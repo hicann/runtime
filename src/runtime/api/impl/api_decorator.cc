@@ -493,9 +493,10 @@ rtError_t ApiDecorator::MemCopySyncEx(
 rtError_t ApiDecorator::MemcpyAsync(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cnt, const rtMemcpyKind_t kind,
     Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, bool checkKind,
-    const rtMemcpyConfig_t* const memcpyConfig)
+    const rtMemcpyConfig_t* const memcpyConfig, MemcpyCaptureArgs* const captureArgs)
 {
-    return impl_->MemcpyAsync(dst, destMax, src, cnt, kind, stm, cfgInfo, addrCfg, checkKind, memcpyConfig);
+    return impl_->MemcpyAsync(
+        dst, destMax, src, cnt, kind, stm, cfgInfo, addrCfg, checkKind, memcpyConfig, captureArgs);
 }
 
 rtError_t ApiDecorator::LaunchSqeUpdateTask(

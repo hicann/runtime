@@ -238,7 +238,8 @@ TEST_F(CloudV2HostFuncUpdateTest, ReplayUsesLatestCallbackAndDataStartingAtTheir
     EXPECT_EQ(queue.back().launchNo, 4U);
     const auto& graphUpdate = model_->GetGraphUpdateInfo();
     EXPECT_EQ(graphUpdate.launchCnt, 5U);
-    EXPECT_TRUE(graphUpdate.hostSqeUpdateBuffers.empty());
+    EXPECT_EQ(queue.front().hostSqeBuffer, nullptr);
+    EXPECT_EQ(queue.back().hostSqeBuffer, nullptr);
     EXPECT_EQ(graphUpdate.totalNeedCqeCnt, 0U);
 
     api_.ProcessHostFunc(report_, device, true);
@@ -264,6 +265,12 @@ TEST_F(CloudV2HostFuncUpdateTest, EndGraphReclaimsCompletedUpdateAndKeepsFutureP
     uint32_t firstResult = 0U;
     uint32_t nextResult = 0U;
     TaskInfo endGraphTask{};
+    endGraphTask.stream = stream_;
+    endGraphTask.u.endGraphNotifyWaitTask.endGraphModel = model_.get();
+    MOCKER_CPP(&Context::ModelIsExistInContext)
+        .stubs()
+        .with(eq(static_cast<const Model*>(model_.get())))
+        .will(returnValue(true));
     ASSERT_EQ(SetHostParams(UpdatedCallback, &firstResult), RT_ERROR_NONE);
     ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
     ASSERT_EQ(AttachGraphUpdateRes(&endGraphTask, model_.get()), RT_ERROR_NONE);

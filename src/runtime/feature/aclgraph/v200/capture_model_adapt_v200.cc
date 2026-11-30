@@ -20,8 +20,6 @@
 #include "drv/driver.hpp"
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
-#include <securec.h>
-#include <vector>
 #include <algorithm>
 
 namespace cce {
@@ -190,7 +188,6 @@ rtError_t UpdateHostSqeBufferByTask(TaskInfo* const task)
             task->sqeNum, SQE_NUM_PER_TASK_MAX, task->stream->Id_(), task->id, task->pos);
         return RT_ERROR_INVALID_VALUE;
     }
-    const size_t sqeBytes = static_cast<size_t>(GetTaskSqeBytes(task->sqeNum));
     uint8_t* const sqeAddr = task->stream->GetHostSqeAddrByPos(task->pos);
     if (sqeAddr == nullptr) {
         RT_LOG(
@@ -198,14 +195,9 @@ rtError_t UpdateHostSqeBufferByTask(TaskInfo* const task)
             task->id, task->pos);
         return RT_ERROR_INVALID_VALUE;
     }
-    std::vector<uint8_t> sqes(sqeBytes);
     const TaskSqeInfo sqeInfo = {0ULL, 0ULL};
-    ToConstructSqe(task, sqes.data(), sqeInfo);
+    ToConstructSqe(task, sqeAddr, sqeInfo);
     SetExpectedTaskReportNum(task, task->sqeNum);
-    const errno_t ret = memcpy_s(sqeAddr, sqeBytes, sqes.data(), sqeBytes);
-    if (ret != EOK) {
-        return RT_ERROR_INVALID_VALUE;
-    }
     return RT_ERROR_NONE;
 }
 

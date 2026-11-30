@@ -21,6 +21,8 @@ void PopCompletedUpdateItems(TaskInfo* const taskInfo, const uint32_t launchNo)
     UNUSED(launchNo);
 }
 
+void PopTaskUpdateItemsOnCqe(TaskInfo* const taskInfo) { UNUSED(taskInfo); }
+
 bool IsEventCapturing(const Event* const evt, const Stream* const stm)
 {
     UNUSED(evt);

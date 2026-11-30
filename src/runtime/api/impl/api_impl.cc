@@ -2602,36 +2602,9 @@ rtError_t ApiImpl::MemCopySync(
     return driver->MemCopySync(dst, destMax, src, cnt, curKind);
 }
 
-static void ConvertMappedAddrToDevice(Device* const device, void*& src, rtMemcpyKind_t& kind)
-{
-#if defined(__x86_64__)
-    RT_LOG(RT_LOG_DEBUG, "On x86, hardware does not support using sdma for h2d copy.");
-    return;
-#endif
-
-    if (!g_isAddrFlatDevice) {
-        return;
-    }
-    // 仅会转换 h2d -> d2d
-    if (kind != RT_MEMCPY_HOST_TO_DEVICE) {
-        return;
-    }
-    Driver* driver = device->Driver_();
-    if (unlikely(driver == nullptr)) {
-        return;
-    }
-    void* devicePtr = nullptr;
-    (void)driver->HostGetDevPointer(src, device->Id_(), &devicePtr, false);
-    if (devicePtr != nullptr) {
-        RT_LOG(RT_LOG_DEBUG, "Convert host addr=%p to device addr=%p, device id=%u.", src, devicePtr, device->Id_());
-        src = devicePtr;
-        kind = RT_MEMCPY_DEVICE_TO_DEVICE;
-    }
-}
-
 static rtError_t LaunchAsyncCopy(
     void* dst, const uint64_t destMax, void* src, const uint64_t cnt, rtMemcpyKind_t kind, Stream* const stm,
-    const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg)
+    const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, MemcpyCaptureArgs* const captureArgs)
 {
     Device* const device = stm->Device_();
     NULL_PTR_RETURN_MSG(device, RT_ERROR_INVALID_VALUE);
@@ -2645,6 +2618,9 @@ static rtError_t LaunchAsyncCopy(
         }
     }
     const uint64_t sqSize = CalculateMemcpyAsyncSingleMaxSize(kind);
+    if (captureArgs != nullptr) {
+        captureArgs->singleMaxSize = sqSize;
+    }
     rtError_t error = RT_ERROR_NONE;
     uint64_t realSize = cnt;
     uint64_t remainSize = cnt;
@@ -2654,7 +2630,7 @@ static rtError_t LaunchAsyncCopy(
         realSize = doingSize;
         error = MemcopyAsync(
             (static_cast<char_t*>(dst)) + doneSize, destMax - doneSize, (static_cast<const char_t*>(src)) + doneSize,
-            doingSize, kind, stm, &realSize, nullptr, cfgInfo, addrCfg);
+            doingSize, kind, stm, &realSize, nullptr, cfgInfo, addrCfg, captureArgs);
         if (error != RT_ERROR_NONE) {
             RT_LOG(
                 RT_LOG_ERROR,
@@ -2671,7 +2647,7 @@ static rtError_t LaunchAsyncCopy(
 rtError_t ApiImpl::MemcpyAsync(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cnt, const rtMemcpyKind_t kind,
     Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, bool checkKind,
-    const rtMemcpyConfig_t* const memcpyConfig)
+    const rtMemcpyConfig_t* const memcpyConfig, MemcpyCaptureArgs* const captureArgs)
 {
     RT_LOG(RT_LOG_DEBUG, "async memcpy, count=%" PRIu64 ", kind=%s", cnt, MemcpyKindToStr(kind));
     UNUSED(memcpyConfig);
@@ -2685,6 +2661,7 @@ rtError_t ApiImpl::MemcpyAsync(
     }
     COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
         curStm, curCtx, RT_ERROR_STREAM_CONTEXT, "Asynchronous memory copy");
+    MemcpyCaptureArgs* const effectiveCaptureArgs = curStm->IsCapturing() ? captureArgs : nullptr;
 
     // UVM memcpyAsync doesn't support RT_MEMCPY_ADDR_DEVICE_TO_DEVICE
     if ((kind != RT_MEMCPY_ADDR_DEVICE_TO_DEVICE) &&
@@ -2700,7 +2677,7 @@ rtError_t ApiImpl::MemcpyAsync(
     }
 
     void* mutableSrc = RtPtrToUnConstPtr<void*>(src);
-    return LaunchAsyncCopy(dst, destMax, mutableSrc, cnt, kind, curStm, cfgInfo, addrCfg);
+    return LaunchAsyncCopy(dst, destMax, mutableSrc, cnt, kind, curStm, cfgInfo, addrCfg, effectiveCaptureArgs);
 }
 
 rtError_t ApiImpl::MemSetSync(const void* const devPtr, const uint64_t destMax, const uint32_t val, const uint64_t cnt)

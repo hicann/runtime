@@ -306,6 +306,8 @@ rtError_t MemcpyAsyncTaskCommonInit(TaskInfo* const taskInfo)
 
     taskInfo->type = TS_TASK_TYPE_MEMCPY;
     taskInfo->typeName = const_cast<char_t*>("MEMCPY_ASYNC");
+    memcpyAsyncTaskInfo->memcpyCaptureInfo = nullptr;
+    memcpyAsyncTaskInfo->isFirstUserTask = true;
     memcpyAsyncTaskInfo->copyType = 0U;
     memcpyAsyncTaskInfo->copyMethod = 0U;
     memcpyAsyncTaskInfo->copyKind = 0U;
@@ -600,7 +602,7 @@ rtError_t MemcpyAsyncTaskInitV2(
 
 rtError_t MemcpyAsyncTaskInitV3(
     TaskInfo* const taskInfo, uint32_t cpyType, const void* srcAddr, void* desAddr, const uint64_t cpySize,
-    const rtTaskCfgInfo_t* cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg)
+    const rtTaskCfgInfo_t* cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, const bool isGraphDynamicUpdate)
 {
     rtError_t error = MemcpyAsyncTaskCommonInit(taskInfo);
     ERROR_RETURN(error, "MemcpyAsyncTaskCommonInit V3 failed, retCode=%#x.", error);
@@ -680,7 +682,8 @@ rtError_t MemcpyAsyncTaskInitV3(
                 (copyType <= RT_MEMCPY_DIR_SDMA_AUTOMATIC_EQUAL ?
                      RtMemCopyAsyncDirectToString(static_cast<rtMemCopyAsyncDirect>(copyType)) :
                      "UNKNOWN")));
-        if (!stream->Device_()->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_TASK_PCIE_DMA_ASYNC_WITH_USER_VA)) {
+        if (!isGraphDynamicUpdate &&
+            !stream->Device_()->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_TASK_PCIE_DMA_ASYNC_WITH_USER_VA)) {
             return RT_ERROR_NONE;
         }
         if (IsDavidUbDma(memcpyAsyncTaskInfo->copyType)) {
@@ -695,6 +698,9 @@ rtError_t MemcpyAsyncTaskInitV3(
                 "Convert memory address from virtual to dma physical failed, retCode=%#x.", error);
             memcpyAsyncTaskInfo->size = memcpyAsyncTaskInfo->dmaAddr.fixed_size;
             taskInfo->needPostProc = true;
+            if (isGraphDynamicUpdate && !stream->Device_()->IsDavidPlatform()) {
+                memcpyAsyncTaskInfo->dmaKernelConvertFlag = false;
+            }
         } else {
             // 除DavidUbDma和PcieDma之外的其他情况不处理
         }

@@ -2216,7 +2216,7 @@ rtError_t ApiErrorDecorator::MemCopySyncEx(
 rtError_t ApiErrorDecorator::MemcpyAsync(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cnt, const rtMemcpyKind_t kind,
     Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, bool checkKind,
-    const rtMemcpyConfig_t* const memcpyConfig)
+    const rtMemcpyConfig_t* const memcpyConfig, MemcpyCaptureArgs* const captureArgs)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(dst, RT_ERROR_INVALID_VALUE, "Asynchronous memory copy");
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(src, RT_ERROR_INVALID_VALUE, "Asynchronous memory copy");
@@ -2262,6 +2262,12 @@ rtError_t ApiErrorDecorator::MemcpyAsync(
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
     NULL_PTR_RETURN_MSG(curCtx->Device_(), RT_ERROR_DEVICE_NULL);
     const uint32_t runMode = curCtx->Device_()->Driver_()->GetRunMode();
+    MemcpyCaptureArgs localCaptureArgs = {
+        {dst, RtPtrToUnConstPtr<void*>(src), static_cast<size_t>(cnt),
+         (kind == RT_MEMCPY_DEFAULT) ? RT_MEMCPY_KIND_DEFAULT : static_cast<rtMemcpyKind>(kind)},
+        nullptr,
+        0U};
+    MemcpyCaptureArgs* const effectiveCaptureArgs = (captureArgs == nullptr) ? &localCaptureArgs : captureArgs;
     if ((kind == RT_MEMCPY_HOST_TO_DEVICE_EX) || (kind == RT_MEMCPY_DEVICE_TO_HOST_EX)) {
         if (runMode == RT_RUN_MODE_ONLINE) {
             error = MemcpyAsyncCheckExLocation(checkKind, kind, src, dst);
@@ -2312,7 +2318,8 @@ rtError_t ApiErrorDecorator::MemcpyAsync(
             "the operation has been converted to a synchronous operation. "
             "operation not permitted when a stream is capturing and the specified capture mode is not relaxed");
     } else {
-        error = impl_->MemcpyAsync(dst, destMax, src, cnt, copyKind, stm, cfgInfo, addrCfg, checkKind);
+        error = impl_->MemcpyAsync(
+            dst, destMax, src, cnt, copyKind, stm, cfgInfo, addrCfg, checkKind, nullptr, effectiveCaptureArgs);
     }
 
     COND_RETURN_ERROR(

@@ -324,6 +324,32 @@ rtError_t UpdateHostSqeBufferByTask(TaskInfo* const task)
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t UpdateSqeBufferAndInitCopyBuffer(TaskInfo* const task, std::shared_ptr<void>& hostCopyBuffer)
+{
+    UNUSED(task);
+    UNUSED(hostCopyBuffer);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AppendTaskUpdateCopy(
+    const TaskInfo* const taskInfo, void* const hostSqeAddr, std::vector<void*>& dsts, std::vector<void*>& srcs,
+    std::vector<size_t>& sizes)
+{
+    UNUSED(taskInfo);
+    UNUSED(hostSqeAddr);
+    UNUSED(dsts);
+    UNUSED(srcs);
+    UNUSED(sizes);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t EnqueueTaskUpdate(TaskInfo* const taskInfo, const TaskUpdateItem& updateItem)
+{
+    UNUSED(taskInfo);
+    UNUSED(updateItem);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 size_t GetExternalRecordRefreshEntrySize() { return 0U; }
 
 rtError_t FillExternalRecordRefreshEntry(void* const entry, uint64_t eventAddr)
@@ -401,7 +427,7 @@ rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo)
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
-rtError_t CaptureModel::PrepareExternalRecordTaskUpdateInfo(
+rtError_t CaptureModel::PrepareExternalRecordTaskUpdate(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
 {
     UNUSED(taskInfo);

@@ -118,10 +118,22 @@ rtError_t FreeGraphUpdateHostMemory(Driver*, void* addr)
     return RT_ERROR_NONE;
 }
 
-rtError_t BuildGraphUpdateSqes(TaskInfo* taskInfo, void* hostAddr)
+rtError_t BuildGraphUpdateSqes(TaskInfo* taskInfo, std::shared_ptr<void>& hostCopyBuffer)
 {
     EXPECT_EQ(taskInfo->u.writeValTask.cqeFlag, TASK_WR_CQE_ALWAYS);
-    std::memset(hostAddr, taskInfo->id, sizeof(rtStarsSqe_t) * GetSendSqeNum(taskInfo));
+    Device* const device = taskInfo->stream->Device_();
+    Driver* const driver = device->Driver_();
+    const size_t copySize = sizeof(rtStarsSqe_t) * GetSendSqeNum(taskInfo);
+    void* hostAddr = nullptr;
+    const rtError_t error = driver->HostMemAlloc(&hostAddr, copySize, device->Id_());
+    if (error != RT_ERROR_NONE) {
+        return error;
+    }
+    if (hostAddr == nullptr) {
+        return RT_ERROR_MEMORY_ALLOCATION;
+    }
+    hostCopyBuffer = std::shared_ptr<void>(hostAddr, [driver](void* addr) { (void)driver->HostMemFree(addr); });
+    std::memset(hostAddr, taskInfo->id, copySize);
     return RT_ERROR_NONE;
 }
 
@@ -1148,8 +1160,6 @@ TEST_F(ExternalEventTaskTest910B, ExternalTaskSqeBuildSkipsNullBuffer)
     for (size_t i = untouchedOffset; i < sizeof(sqeBuffer); ++i) {
         EXPECT_EQ(sqeBuffer[i], 0x5A);
     }
-    MOCKER(memcpy_s).expects(once()).will(returnValue(EINVAL));
-    EXPECT_EQ(UpdateHostSqeBufferByTask(&taskInfo), RT_ERROR_INVALID_VALUE);
     captureStream->SetSqeBuffer(oldSqeBuffer);
     captureStream->SetSqeBufferSize(oldSqeBufferSize);
 
@@ -1276,6 +1286,8 @@ TEST_F(ExternalEventTaskTest910B, ExternalRecordUpdateBuildsSqeRefreshAndConsume
     ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
     Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
     ASSERT_NE(streamObj, nullptr);
+    rtStarsSqe_t deviceSqes[2] = {};
+    MOCKER_CPP(&Stream::GetDeviceSqeAddrByPos).stubs().will(returnValue(static_cast<void*>(deviceSqes)));
 
     Event oldEvent(nullptr, RT_EVENT_DEFAULT, nullptr);
     Event timelineEvent(nullptr, RT_EVENT_TIME_LINE, nullptr);
@@ -1311,13 +1323,13 @@ TEST_F(ExternalEventTaskTest910B, ExternalRecordUpdateBuildsSqeRefreshAndConsume
     std::vector<void*> srcs;
     std::vector<size_t> sizes;
     MOCKER(GetTaskInfo).stubs().will(returnValue(&taskInfo));
-    MOCKER(UpdateHostSqeBufferAndCopySqeByTask).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER(UpdateSqeBufferAndInitCopyBuffer).expects(once()).will(invoke(BuildGraphUpdateSqes));
     ASSERT_EQ(model.PrepareTaskUpdate(&taskInfo, dsts, srcs, sizes), RT_ERROR_NONE);
     ASSERT_EQ(dsts.size(), 1U);
     ASSERT_EQ(srcs.size(), 1U);
     ASSERT_EQ(sizes.size(), 1U);
-    ASSERT_EQ(model.updateInfo_.hostSqeUpdateBuffers.size(), 1U);
-    EXPECT_EQ(srcs[0], model.updateInfo_.hostSqeUpdateBuffers.front().get());
+    ASSERT_EQ(taskUpdate.updateQueue.size(), 1U);
+    EXPECT_EQ(srcs[0], taskUpdate.updateQueue.front().hostSqeBuffer.get());
     EXPECT_EQ(sizes[0], sizeof(rtStarsSqe_t) * 2U);
     EXPECT_EQ(taskInfo.u.writeValTask.cqeFlag, TASK_WR_CQE_ALWAYS);
     ASSERT_EQ(model.PrepareExternalRecordReplayInfo(), RT_ERROR_NONE);
@@ -1434,15 +1446,19 @@ TEST_F(ExternalEventTaskTest910B, UpdateHostSqeBufferCopiesEntireExternalRecordT
     taskInfo.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
     taskInfo.sqeNum = static_cast<uint8_t>(GetSendSqeNum(&taskInfo));
     uint8_t hostSqeBuffer[sizeof(rtStarsSqe_t) * 2U] = {};
-    rtStarsSqe_t copiedSqes[2] = {};
+    std::shared_ptr<void> copiedSqes;
     uint8_t* const oldSqeBuffer = streamObj->sqeBuffer_;
     const uint32_t oldSqeBufferSize = streamObj->sqeBufferSize_;
     streamObj->SetSqeBuffer(hostSqeBuffer);
     streamObj->SetSqeBufferSize(sizeof(hostSqeBuffer));
 
-    ASSERT_EQ(UpdateHostSqeBufferAndCopySqeByTask(&taskInfo, copiedSqes), RT_ERROR_NONE);
+    Driver* const driver = streamObj->Device_()->Driver_();
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemAlloc).expects(once()).will(invoke(AllocateGraphUpdateHostMemory));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).expects(once()).will(invoke(FreeGraphUpdateHostMemory));
+    ASSERT_EQ(UpdateSqeBufferAndInitCopyBuffer(&taskInfo, copiedSqes), RT_ERROR_NONE);
     ASSERT_NE(streamObj->GetHostSqeAddrByPos(taskInfo.pos), nullptr);
-    EXPECT_EQ(memcmp(copiedSqes, streamObj->GetHostSqeAddrByPos(taskInfo.pos), sizeof(copiedSqes)), 0);
+    EXPECT_EQ(memcmp(copiedSqes.get(), streamObj->GetHostSqeAddrByPos(taskInfo.pos), sizeof(hostSqeBuffer)), 0);
+    copiedSqes.reset();
 
     streamObj->SetSqeBuffer(oldSqeBuffer);
     streamObj->SetSqeBufferSize(oldSqeBufferSize);
@@ -1473,7 +1489,6 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateRejectsExternalRecordWaitConflictBe
     EXPECT_EQ(model.externalRecordEventItems_.begin()->second, &oldEvent);
     EXPECT_EQ(model.updateInfo_.updateTask.count(&taskInfo), 1U);
     EXPECT_TRUE(model.updateInfo_.curApplyUpdateTask.empty());
-    EXPECT_TRUE(model.updateInfo_.hostSqeUpdateBuffers.empty());
     EXPECT_TRUE(taskUpdate.updateQueue.empty());
     EXPECT_EQ(model.updateInfo_.launchCnt, 0U);
     GlobalMockObject::verify();
@@ -1539,7 +1554,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocatesIndependentBuffersAndRelea
     Driver* const driver = streamObj->Device_()->Driver_();
     MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemAlloc).expects(exactly(2)).will(invoke(AllocateGraphUpdateHostMemory));
     MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).expects(exactly(2)).will(invoke(FreeGraphUpdateHostMemory));
-    MOCKER(UpdateHostSqeBufferAndCopySqeByTask).expects(exactly(2)).will(invoke(BuildGraphUpdateSqes));
+    MOCKER(UpdateSqeBufferAndInitCopyBuffer).expects(exactly(2)).will(invoke(BuildGraphUpdateSqes));
     MOCKER(BatchSendH2DAsyncTask).expects(once()).will(invoke(VerifyIndependentGraphUpdateCopies));
     MOCKER_CPP(&Stream::GetDeviceSqeAddrByPos)
         .expects(once())
@@ -1551,20 +1566,18 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocatesIndependentBuffersAndRelea
         .will(returnValue(reinterpret_cast<void*>(0x1080ULL)));
 
     ASSERT_EQ(model.PrepareGraphUpdateProc(streamObj), RT_ERROR_NONE);
-    ASSERT_EQ(model.updateInfo_.hostSqeUpdateBuffers.size(), 2U);
+    ASSERT_EQ(updates[0].updateQueue.size(), 1U);
+    ASSERT_EQ(updates[1].updateQueue.size(), 1U);
     EXPECT_TRUE(model.updateInfo_.updateTask.empty());
     EXPECT_EQ(model.updateInfo_.curApplyUpdateTask.size(), 2U);
     EXPECT_EQ(model.updateInfo_.launchCnt, 1U);
-    std::weak_ptr<void> firstBuffer = model.updateInfo_.hostSqeUpdateBuffers[0];
-    std::weak_ptr<void> secondBuffer = model.updateInfo_.hostSqeUpdateBuffers[1];
+    std::weak_ptr<void> firstBuffer = updates[0].updateQueue.front().hostSqeBuffer;
+    std::weak_ptr<void> secondBuffer = updates[1].updateQueue.front().hostSqeBuffer;
     Notify notify(0, 0U);
     notify.SetEndGraphModel(&model);
     TaskInfo endGraphTask = {};
     endGraphTask.stream = streamObj;
     ASSERT_EQ(EndGraphNotifyWaitTaskInit(&endGraphTask, 0U, 0U, &notify), RT_ERROR_NONE);
-    EXPECT_TRUE(model.updateInfo_.hostSqeUpdateBuffers.empty());
-    ASSERT_NE(endGraphTask.u.endGraphNotifyWaitTask.hostSqeUpdateBuffers, nullptr);
-    EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.hostSqeUpdateBuffers->size(), 2U);
     EXPECT_FALSE(firstBuffer.expired());
     EXPECT_FALSE(secondBuffer.expired());
     endGraphTask.bindFlag = 1U;
@@ -1573,7 +1586,6 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocatesIndependentBuffersAndRelea
     DoCompleteSuccessForEndGraphNotifyWaitTask(&endGraphTask, 0U);
     EXPECT_TRUE(firstBuffer.expired());
     EXPECT_TRUE(secondBuffer.expired());
-    EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.hostSqeUpdateBuffers, nullptr);
     EXPECT_TRUE(updates[0].updateQueue.empty());
     EXPECT_TRUE(updates[1].updateQueue.empty());
     EndGraphNotifyWaitTaskUnInit(&endGraphTask);
@@ -1583,7 +1595,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocatesIndependentBuffersAndRelea
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
-TEST_F(ExternalEventTaskTest910B, EndGraphHostBufferOwnerAllocationFailureCleansTransferredTasksForCurrentLaunch)
+TEST_F(ExternalEventTaskTest910B, EndGraphTaskSetAllocationFailureRetainsQueuedBuffers)
 {
     rtStream_t stream = nullptr;
     ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
@@ -1598,39 +1610,37 @@ TEST_F(ExternalEventTaskTest910B, EndGraphHostBufferOwnerAllocationFailureCleans
     taskInfo.updateInfo = &taskUpdate;
     TaskUpdateItem currentItem = {};
     currentItem.launchNo = 7U;
+    currentItem.hostSqeBuffer = std::make_shared<int>(0);
+    std::weak_ptr<void> retainedBuffer = currentItem.hostSqeBuffer;
     TaskUpdateItem futureItem = {};
     futureItem.launchNo = 8U;
     taskUpdate.updateQueue.push(currentItem);
+    currentItem.hostSqeBuffer.reset();
     taskUpdate.updateQueue.push(futureItem);
     model.updateInfo_.launchCnt = 7U;
     model.updateInfo_.totalNeedCqeCnt = 3U;
     model.updateInfo_.isCurExecuteNeedCqe = 1U;
     model.updateInfo_.curApplyUpdateTask.insert(&taskInfo);
-    model.updateInfo_.hostSqeUpdateBuffers.push_back(std::make_shared<int>(0));
-    std::weak_ptr<void> retainedBuffer = model.updateInfo_.hostSqeUpdateBuffers.front();
     Notify notify(0, 0U);
     notify.SetEndGraphModel(&model);
     TaskInfo endGraphTask = {};
     endGraphTask.stream = streamObj;
-    auto* const taskSet = new std::set<TaskInfo*>();
-    MOCKER(static_cast<NothrowNewFunc>(&operator new))
-        .expects(exactly(2))
-        .will(returnValue(static_cast<void*>(taskSet)))
-        .then(invoke(NothrowNewFail));
+    MOCKER(static_cast<NothrowNewFunc>(&operator new)).expects(once()).will(invoke(NothrowNewFail));
 
     EXPECT_EQ(EndGraphNotifyWaitTaskInit(&endGraphTask, 0U, 0U, &notify), RT_ERROR_MEMORY_ALLOCATION);
-    EXPECT_TRUE(model.updateInfo_.curApplyUpdateTask.empty());
-    EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.updateTask, taskSet);
+    EXPECT_EQ(model.updateInfo_.curApplyUpdateTask.count(&taskInfo), 1U);
+    EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.updateTask, nullptr);
     EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.launchNo, 7U);
     EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.expectTotalRecvCqeCnt, 3U);
     EXPECT_TRUE(endGraphTask.u.endGraphNotifyWaitTask.isCurExecuteNeedCqe);
-    EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.hostSqeUpdateBuffers, nullptr);
     EndGraphNotifyWaitTaskUnInit(&endGraphTask);
     EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.updateTask, nullptr);
+    ASSERT_EQ(taskUpdate.updateQueue.size(), 2U);
+    EXPECT_FALSE(retainedBuffer.expired());
+    PopCompletedUpdateItems(&taskInfo, 7U);
+    EXPECT_TRUE(retainedBuffer.expired());
     ASSERT_EQ(taskUpdate.updateQueue.size(), 1U);
     EXPECT_EQ(taskUpdate.updateQueue.front().launchNo, 8U);
-    EXPECT_EQ(model.updateInfo_.hostSqeUpdateBuffers.size(), 1U);
-    EXPECT_FALSE(retainedBuffer.expired());
     GlobalMockObject::verify();
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
@@ -1641,6 +1651,8 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocationFailureReleasesPreparedBu
     ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
     Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
     ASSERT_NE(streamObj, nullptr);
+    rtStarsSqe_t deviceSqes[2] = {};
+    MOCKER_CPP(&Stream::GetDeviceSqeAddrByPos).stubs().will(returnValue(static_cast<void*>(deviceSqes)));
     Event oldEvents[2] = {{nullptr, RT_EVENT_DDSYNC_NS, nullptr}, {nullptr, RT_EVENT_DDSYNC_NS, nullptr}};
     Event updatedEvents[2] = {
         {nullptr, RT_EVENT_DDSYNC_NS | RT_EVENT_TIME_LINE, nullptr},
@@ -1667,20 +1679,22 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocationFailureReleasesPreparedBu
         .will(returnValue(RT_ERROR_NONE))
         .then(returnValue(RT_ERROR_MEMORY_ALLOCATION));
     MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).expects(once()).will(invoke(FreeGraphUpdateHostMemory));
-    MOCKER(UpdateHostSqeBufferAndCopySqeByTask).expects(once()).will(invoke(BuildGraphUpdateSqes));
+    MOCKER(UpdateSqeBufferAndInitCopyBuffer).expects(exactly(2)).will(invoke(BuildGraphUpdateSqes));
     MOCKER(BatchSendH2DAsyncTask).expects(never());
 
     EXPECT_EQ(model.PrepareGraphUpdateProc(streamObj), RT_ERROR_MEMORY_ALLOCATION);
-    EXPECT_TRUE(model.updateInfo_.hostSqeUpdateBuffers.empty());
     EXPECT_TRUE(model.updateInfo_.updateTask.empty());
     ASSERT_EQ(model.updateInfo_.curApplyUpdateTask.size(), 2U);
     EXPECT_EQ(model.updateInfo_.launchCnt, 0U);
     for (size_t index = 0U; index < 2U; ++index) {
-        EXPECT_EQ(
-            tasks[index].u.writeValTask.cqeFlag,
-            (&tasks[index] == *model.updateInfo_.curApplyUpdateTask.begin()) ? TASK_WR_CQE_ALWAYS : TASK_WR_CQE_NEVER);
+        EXPECT_EQ(tasks[index].u.writeValTask.cqeFlag, TASK_WR_CQE_ALWAYS);
         EXPECT_EQ(tasks[index].u.writeValTask.expectCqeCnt, 0U);
-        EXPECT_TRUE(updates[index].updateQueue.empty());
+        EXPECT_EQ(
+            updates[index].updateQueue.size(),
+            (&tasks[index] == *model.updateInfo_.curApplyUpdateTask.begin()) ? 1U : 0U);
+        if (!updates[index].updateQueue.empty()) {
+            updates[index].updateQueue.pop();
+        }
         EXPECT_EQ(
             model.externalRecordEventItems_.at(
                 std::make_tuple(static_cast<uint32_t>(streamObj->Id_()), tasks[index].id)),
@@ -1690,7 +1704,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocationFailureReleasesPreparedBu
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
-TEST_F(ExternalEventTaskTest910B, GraphUpdateSqePreparationFailureReleasesBufferWithoutRollback)
+TEST_F(ExternalEventTaskTest910B, GraphUpdateSqePreparationFailureDoesNotAllocateBuffer)
 {
     rtStream_t stream = nullptr;
     ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
@@ -1707,13 +1721,12 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateSqePreparationFailureReleasesBuffer
         model.AddExternalRecordEvent(&oldEvent, static_cast<uint32_t>(streamObj->Id_()), taskInfo.id), RT_ERROR_NONE);
     model.InsertGraphUpdateTask(&taskInfo);
     Driver* const driver = streamObj->Device_()->Driver_();
-    MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemAlloc).expects(once()).will(invoke(AllocateGraphUpdateHostMemory));
-    MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).expects(once()).will(invoke(FreeGraphUpdateHostMemory));
-    MOCKER(UpdateHostSqeBufferAndCopySqeByTask).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemAlloc).expects(never());
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).expects(never());
+    MOCKER(UpdateSqeBufferAndInitCopyBuffer).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
     MOCKER(BatchSendH2DAsyncTask).expects(never());
 
     EXPECT_EQ(model.PrepareGraphUpdateProc(streamObj), RT_ERROR_DRV_ERR);
-    EXPECT_TRUE(model.updateInfo_.hostSqeUpdateBuffers.empty());
     EXPECT_EQ(taskInfo.u.writeValTask.cqeFlag, TASK_WR_CQE_ALWAYS);
     EXPECT_EQ(model.externalRecordEventItems_.begin()->second, &updatedEvent);
     EXPECT_TRUE(model.updateInfo_.updateTask.empty());
@@ -1730,6 +1743,8 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateBatchFailureRetainsBuffersWithoutRo
     ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
     Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
     ASSERT_NE(streamObj, nullptr);
+    rtStarsSqe_t deviceSqes[2] = {};
+    MOCKER_CPP(&Stream::GetDeviceSqeAddrByPos).stubs().will(returnValue(static_cast<void*>(deviceSqes)));
     Event oldEvent(nullptr, RT_EVENT_DDSYNC_NS, nullptr);
     Event updatedEvent(nullptr, RT_EVENT_DDSYNC_NS | RT_EVENT_TIME_LINE, nullptr);
     TaskUpdateInfo taskUpdate = {};
@@ -1738,7 +1753,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateBatchFailureRetainsBuffersWithoutRo
     Driver* const driver = streamObj->Device_()->Driver_();
     MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemAlloc).expects(once()).will(invoke(AllocateGraphUpdateHostMemory));
     MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).expects(once()).will(invoke(FreeGraphUpdateHostMemory));
-    MOCKER(UpdateHostSqeBufferAndCopySqeByTask).expects(once()).will(invoke(BuildGraphUpdateSqes));
+    MOCKER(UpdateSqeBufferAndInitCopyBuffer).expects(once()).will(invoke(BuildGraphUpdateSqes));
     MOCKER(BatchSendH2DAsyncTask).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
     std::weak_ptr<void> retainedBuffer;
     {
@@ -1750,17 +1765,17 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateBatchFailureRetainsBuffersWithoutRo
         model.InsertGraphUpdateTask(&taskInfo);
 
         EXPECT_EQ(model.PrepareGraphUpdateProc(streamObj), RT_ERROR_DRV_ERR);
-        ASSERT_EQ(model.updateInfo_.hostSqeUpdateBuffers.size(), 1U);
-        retainedBuffer = model.updateInfo_.hostSqeUpdateBuffers.front();
+        ASSERT_EQ(taskUpdate.updateQueue.size(), 1U);
+        retainedBuffer = taskUpdate.updateQueue.front().hostSqeBuffer;
         EXPECT_FALSE(retainedBuffer.expired());
         EXPECT_EQ(model.externalRecordEventItems_.begin()->second, &updatedEvent);
         EXPECT_TRUE(model.updateInfo_.updateTask.empty());
         EXPECT_EQ(model.updateInfo_.curApplyUpdateTask.count(&taskInfo), 1U);
         EXPECT_EQ(taskInfo.u.writeValTask.cqeFlag, TASK_WR_CQE_ALWAYS);
-        EXPECT_TRUE(taskUpdate.updateQueue.empty());
         EXPECT_EQ(model.updateInfo_.launchCnt, 0U);
-        EXPECT_EQ(model.PrepareGraphUpdateProc(streamObj), RT_ERROR_INVALID_VALUE);
     }
+    EXPECT_FALSE(retainedBuffer.expired());
+    taskUpdate.updateQueue.pop();
     EXPECT_TRUE(retainedBuffer.expired());
     GlobalMockObject::verify();
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
@@ -1771,7 +1786,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateRejectsUnsupportedTaskWithoutReadin
     CaptureModel model(RT_MODEL_CAPTURE_MODEL);
     model.context_ = Runtime::Instance()->CurrentContext();
     TaskInfo taskInfo = {};
-    taskInfo.type = TS_TASK_TYPE_MEMCPY;
+    taskInfo.type = TS_TASK_TYPE_EVENT_RECORD;
     model.InsertGraphUpdateTask(&taskInfo);
     MOCKER_CPP_VIRTUAL(model.context_->Device_()->Driver_(), &Driver::HostMemAlloc).expects(never());
     MOCKER(BatchSendH2DAsyncTask).expects(never());
@@ -1780,7 +1795,6 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateRejectsUnsupportedTaskWithoutReadin
     EXPECT_EQ(model.PrepareGraphUpdateProc(nullptr), RT_ERROR_MODEL_EXE_FAILED);
     EXPECT_EQ(model.updateInfo_.updateTask.count(&taskInfo), 1U);
     EXPECT_TRUE(model.updateInfo_.curApplyUpdateTask.empty());
-    EXPECT_TRUE(model.updateInfo_.hostSqeUpdateBuffers.empty());
     EXPECT_EQ(model.updateInfo_.launchCnt, 0U);
 }
 
@@ -1825,7 +1839,6 @@ TEST_F(ExternalEventTaskTest910B, TimelineExternalRecordMaintainsCqeTrackingWith
     MOCKER(static_cast<NothrowNewFunc>(&operator new)).expects(never());
     ASSERT_EQ(EndGraphNotifyWaitTaskInit(&endGraphTask, 0U, 0U, &notify), RT_ERROR_NONE);
     EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.updateTask, nullptr);
-    EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.hostSqeUpdateBuffers, nullptr);
     EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.launchNo, 2U);
     EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.expectTotalRecvCqeCnt, 2U);
     EXPECT_TRUE(endGraphTask.u.endGraphNotifyWaitTask.isCurExecuteNeedCqe);

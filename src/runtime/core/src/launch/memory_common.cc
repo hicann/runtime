@@ -43,6 +43,32 @@ rtError_t CheckMemAddrAlign2B(const uint64_t memAddr)
 }
 } // namespace
 
+void ConvertMappedAddrToDevice(Device* const device, void*& src, rtMemcpyKind_t& kind)
+{
+#if defined(__x86_64__)
+    RT_LOG(RT_LOG_DEBUG, "On x86, hardware does not support using sdma for h2d copy.");
+    return;
+#endif
+
+    if (!g_isAddrFlatDevice) {
+        return;
+    }
+    if (kind != RT_MEMCPY_HOST_TO_DEVICE) {
+        return;
+    }
+    Driver* driver = device->Driver_();
+    if (unlikely(driver == nullptr)) {
+        return;
+    }
+    void* devicePtr = nullptr;
+    (void)driver->HostGetDevPointer(src, device->Id_(), &devicePtr, false);
+    if (devicePtr != nullptr) {
+        RT_LOG(RT_LOG_DEBUG, "Convert host addr=%p to device addr=%p, device id=%u.", src, devicePtr, device->Id_());
+        src = devicePtr;
+        kind = RT_MEMCPY_DEVICE_TO_DEVICE;
+    }
+}
+
 rtError_t CheckMemAlign(const void* const addr, const rtDataType_t type)
 {
     if ((type == RT_DATA_TYPE_FP16) || (type == RT_DATA_TYPE_INT16) || (type == RT_DATA_TYPE_UINT16) ||

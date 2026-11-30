@@ -274,7 +274,6 @@ CaptureModel::~CaptureModel() noexcept
     }
     logicSqs_.clear();
 
-    updateInfo_.hostSqeUpdateBuffers.clear();
     updateInfo_.updateTask.clear();
     updateInfo_.curApplyUpdateTask.clear();
 }
@@ -1060,11 +1059,15 @@ rtError_t CaptureModel::CheckUpdateTask()
         if (taskInfo->type == TS_TASK_TYPE_HOSTFUNC_CALLBACK) {
             continue;
         }
+        if ((taskInfo->type == TS_TASK_TYPE_MEMCPY) &&
+            (taskInfo->u.memcpyAsyncTaskInfo.copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY))) {
+            continue;
+        }
         COND_RETURN_AND_MSG_OUTER(
             taskInfo->type != TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL, RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017,
             "Updating task parameters", "modelRI",
             RtFmtMsg(
-                "ModelRI (model_id=%u) contains non-external event record tasks that cannot be updated."
+                "ModelRI (model_id=%u) contains tasks other than external event records or MemcpyAsync tasks."
                 " Please try calling aclmdlRIUpdate first",
                 Id_()));
 
@@ -1123,14 +1126,21 @@ void CaptureModel::SwapUpdateTask()
 rtError_t CaptureModel::PrepareTaskUpdate(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
 {
+    rtError_t error = RT_ERROR_NONE;
     switch (taskInfo->type) {
         case TS_TASK_TYPE_HOSTFUNC_CALLBACK:
             return PrepareHostFuncTaskUpdateInfo(taskInfo);
         case TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL:
-            return PrepareExternalRecordTaskUpdateInfo(taskInfo, dsts, srcs, sizes);
+            error = PrepareExternalRecordTaskUpdate(taskInfo, dsts, srcs, sizes);
+            break;
+        case TS_TASK_TYPE_MEMCPY:
+            error = PrepareMemcpyTaskUpdate(taskInfo, dsts, srcs, sizes);
+            break;
         default:
-            return RT_ERROR_MODEL_EXE_FAILED;
+            error = RT_ERROR_MODEL_EXE_FAILED;
+            break;
     }
+    return error;
 }
 
 rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo)
@@ -1145,7 +1155,7 @@ rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo)
     return RT_ERROR_NONE;
 }
 
-rtError_t CaptureModel::PrepareExternalRecordTaskUpdateInfo(
+rtError_t CaptureModel::PrepareExternalRecordTaskUpdate(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
 {
     const auto key =
@@ -1157,31 +1167,20 @@ rtError_t CaptureModel::PrepareExternalRecordTaskUpdateInfo(
     Event* const event = eventItem->second;
     const TaskWrCqeFlag lastCqeFlag = taskInfo->u.writeValTask.cqeFlag;
     const TaskWrCqeFlag newCqeFlag = event->IsEventWithTimeline() ? TASK_WR_CQE_ALWAYS : TASK_WR_CQE_NEVER;
-    if (lastCqeFlag == newCqeFlag) {
-        return RT_ERROR_NONE;
+    TaskUpdateItem updateItem = {};
+    updateItem.launchNo = updateInfo_.launchCnt + 1U;
+    updateItem.u.eventRecordInfo.event = event;
+    updateItem.u.eventRecordInfo.expectCqeNo =
+        (newCqeFlag == TASK_WR_CQE_ALWAYS) ? taskInfo->u.writeValTask.expectCqeCnt + 1ULL : 0ULL;
+    if (lastCqeFlag != newCqeFlag) {
+        taskInfo->u.writeValTask.cqeFlag = newCqeFlag;
+        rtError_t error = UpdateSqeBufferAndInitCopyBuffer(taskInfo, updateItem.hostSqeBuffer);
+        COND_PROC((error != RT_ERROR_NONE), return error;);
+
+        error = AppendTaskUpdateCopy(taskInfo, updateItem.hostSqeBuffer.get(), dsts, srcs, sizes);
+        COND_PROC((error != RT_ERROR_NONE), return error;);
     }
-
-    const size_t copySize = sizeof(rtStarsSqe_t) * static_cast<size_t>(GetSendSqeNum(taskInfo));
-    Driver* const deviceDrv = Context_()->Device_()->Driver_();
-    void* hostAddr = nullptr;
-    rtError_t error = deviceDrv->HostMemAlloc(&hostAddr, copySize, Context_()->Device_()->Id_());
-    COND_PROC((error != RT_ERROR_NONE), return error;);
-    NULL_PTR_RETURN_MSG(hostAddr, RT_ERROR_MEMORY_ALLOCATION);
-    std::shared_ptr<void> hostBuffer(hostAddr, [deviceDrv](void* addr) {
-        if (!Runtime::IsProcessExiting(Runtime::Instance())) {
-            (void)deviceDrv->HostMemFree(addr);
-        }
-    });
-
-    taskInfo->u.writeValTask.cqeFlag = newCqeFlag;
-    error = UpdateHostSqeBufferAndCopySqeByTask(taskInfo, hostAddr);
-    COND_PROC((error != RT_ERROR_NONE), return error;);
-
-    srcs.push_back(hostAddr);
-    dsts.push_back(taskInfo->stream->GetDeviceSqeAddrByPos(taskInfo->pos));
-    sizes.push_back(copySize);
-    updateInfo_.hostSqeUpdateBuffers.push_back(std::move(hostBuffer));
-    return RT_ERROR_NONE;
+    return EnqueueTaskUpdate(taskInfo, updateItem);
 }
 
 rtError_t CaptureModel::PrepareExternalRecordReplayInfo()
@@ -1207,20 +1206,19 @@ rtError_t CaptureModel::PrepareExternalRecordReplayInfo()
         }
 
         taskInfo->u.writeValTask.cqeFlag = newCqeFlag;
-
-        if ((updateInfo.curApplyUpdateTask.count(taskInfo) > 0U) || isTimelineEvent) {
+        //  没有在updateTask 里面， 但是本身带了timeline 还是需要入队的。
+        if ((updateInfo.curApplyUpdateTask.count(taskInfo) == 0U) && isTimelineEvent) {
             TaskUpdateItem updateItem = {};
             updateItem.launchNo = updateInfo.launchCnt + 1U;
             updateItem.u.eventRecordInfo.event = event;
             updateItem.u.eventRecordInfo.expectCqeNo = expectCqeNo;
-            /**
+            /** 如果在taskupdate里面，已经入队并更新sqe了。
              * event发生改变，flag没变，不带time， 需要刷新event指针 ，所以要入queue
              * event发生改变，flag改变，不带timeline 到 带timeline，肯定要入queue
              * event发生改变，flag改变，带timeline 到 不带timeline，肯定要入queue
              * event未发生改变，flag 自身带timeline， 肯定要入queue
              */
-            const std::lock_guard<std::mutex> queueLock(taskInfo->updateInfo->updateMutex);
-            taskInfo->updateInfo->updateQueue.push(updateItem);
+            (void)EnqueueTaskUpdate(taskInfo, updateItem);
         }
     }
 
@@ -1241,13 +1239,6 @@ rtError_t AttachGraphUpdateRes(TaskInfo* const taskInfo, CaptureModel* const cap
             sizeof(std::set<TaskInfo*>), "new");
         endGraphWaitTask->updateTask->swap(updateInfo.curApplyUpdateTask);
     }
-    if (!updateInfo.hostSqeUpdateBuffers.empty()) {
-        endGraphWaitTask->hostSqeUpdateBuffers = new (std::nothrow) std::vector<std::shared_ptr<void>>();
-        COND_RETURN_AND_MSG_OUTER(
-            endGraphWaitTask->hostSqeUpdateBuffers == nullptr, RT_ERROR_MEMORY_ALLOCATION, ErrorCode::EE1013,
-            sizeof(std::vector<std::shared_ptr<void>>), "new");
-        endGraphWaitTask->hostSqeUpdateBuffers->swap(updateInfo.hostSqeUpdateBuffers);
-    }
     return RT_ERROR_NONE;
 }
 
@@ -1260,18 +1251,14 @@ rtError_t CaptureModel::PrepareGraphUpdateProc(Stream* const exeStm)
     rtError_t error = RT_ERROR_NONE;
     {
         const std::lock_guard<std::mutex> graphUpdateLock(updateInfo.updateMutex);
-        COND_RETURN_ERROR(
-            !updateInfo.hostSqeUpdateBuffers.empty(), RT_ERROR_INVALID_VALUE,
-            "host sqe update buffers must be empty, model_id=%u.", Id_());
         error = CheckUpdateTask();
         COND_PROC((error != RT_ERROR_NONE), return error;);
         SwapUpdateTask();
-        ScopeGuard releaseBuffers([&updateInfo]() { updateInfo.hostSqeUpdateBuffers.clear(); });
+
         for (TaskInfo* const taskInfo : updateInfo.curApplyUpdateTask) {
             error = PrepareTaskUpdate(taskInfo, dsts, srcs, sizes);
             COND_PROC((error != RT_ERROR_NONE), return error;);
         }
-        releaseBuffers.ReleaseGuard();
     }
 
     if (!srcs.empty()) {

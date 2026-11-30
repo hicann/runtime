@@ -633,7 +633,7 @@ rtError_t ApiProfileDecorator::MemCopySync(
 rtError_t ApiProfileDecorator::MemcpyAsync(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cnt, const rtMemcpyKind_t kind,
     Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, bool checkKind,
-    const rtMemcpyConfig_t* const memcpyConfig)
+    const rtMemcpyConfig_t* const memcpyConfig, MemcpyCaptureArgs* const captureArgs)
 {
     UNUSED(checkKind);
     UNUSED(memcpyConfig);
@@ -648,7 +648,8 @@ rtError_t ApiProfileDecorator::MemcpyAsync(
     }
 
     CallApiBegin(profileType, cnt, kind);
-    const rtError_t error = impl_->MemcpyAsync(dst, destMax, src, cnt, kind, stm, cfgInfo, addrCfg);
+    const rtError_t error =
+        impl_->MemcpyAsync(dst, destMax, src, cnt, kind, stm, cfgInfo, addrCfg, true, nullptr, captureArgs);
     if (error == RT_ERROR_NONE) {
         FillMemcpyExtInfo(cnt, static_cast<uint16_t>(kind), stm);
     }

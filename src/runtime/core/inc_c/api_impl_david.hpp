@@ -69,7 +69,7 @@ public:
         void* const dst, const uint64_t destMax, const void* const src, const uint64_t cnt, const rtMemcpyKind_t kind,
         Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo = nullptr,
         const rtD2DAddrCfgInfo_t* const addrCfg = nullptr, bool checkKind = true,
-        const rtMemcpyConfig_t* const memcpyConfig = nullptr) override;
+        const rtMemcpyConfig_t* const memcpyConfig = nullptr, MemcpyCaptureArgs* const captureArgs = nullptr) override;
     rtError_t ReduceAsync(
         void* const dst, const void* const src, const uint64_t cnt, const rtRecudeKind_t kind, const rtDataType_t type,
         Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo = nullptr) override;

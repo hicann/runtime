@@ -995,7 +995,7 @@ rtError_t ApiImplDavid::MemcpyBatchAsync(
 rtError_t ApiImplDavid::MemcpyAsync(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cnt, const rtMemcpyKind_t kind,
     Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, bool checkKind,
-    const rtMemcpyConfig_t* const memcpyConfig)
+    const rtMemcpyConfig_t* const memcpyConfig, MemcpyCaptureArgs* const captureArgs)
 {
     RT_LOG(RT_LOG_DEBUG, "Async memcpy, count=%" PRIu64 ", kind=%s", cnt, MemcpyKindToStr(kind));
 
@@ -1020,10 +1020,11 @@ rtError_t ApiImplDavid::MemcpyAsync(
 
     COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
         curStm, curCtx, RT_ERROR_STREAM_CONTEXT, "Asynchronous memory copy");
+    MemcpyCaptureArgs* const effectiveCaptureArgs = curStm->IsCapturing() ? captureArgs : nullptr;
     if (Runtime::Instance()->GetConnectUbFlag() &&
         ((kind == RT_MEMCPY_HOST_TO_DEVICE) || (kind == RT_MEMCPY_DEVICE_TO_HOST)) &&
         NpuDriver::CheckIsSupportFeature(curStm->Device_()->Id_(), FEATURE_SVM_GET_ADDR_SEG)) {
-        return MemcopyAsyncForUBDma(dst, destMax, src, cnt, kind, curStm, cfgInfo, addrCfg);
+        return MemcopyAsyncForUBDma(dst, destMax, src, cnt, kind, curStm, cfgInfo, addrCfg, effectiveCaptureArgs);
     }
 
     uint32_t transType = UINT32_MAX;
@@ -1036,6 +1037,9 @@ rtError_t ApiImplDavid::MemcpyAsync(
         }
     }
     const uint64_t sqSize = CalculateMemcpyAsyncSingleMaxSize(kind, transType);
+    if (effectiveCaptureArgs != nullptr) {
+        effectiveCaptureArgs->singleMaxSize = sqSize;
+    }
 
     uint64_t realSize = cnt;
     uint64_t remainSize = cnt;
@@ -1045,7 +1049,7 @@ rtError_t ApiImplDavid::MemcpyAsync(
         realSize = doingSize;
         error = MemcopyAsync(
             (static_cast<char_t*>(dst)) + doneSize, destMax - doneSize, (static_cast<const char_t*>(src)) + doneSize,
-            doingSize, kind, curStm, &realSize, nullptr, cfgInfo, addrCfg);
+            doingSize, kind, curStm, &realSize, nullptr, cfgInfo, addrCfg, effectiveCaptureArgs);
         if (error != RT_ERROR_NONE) {
             RT_LOG(
                 RT_LOG_ERROR,

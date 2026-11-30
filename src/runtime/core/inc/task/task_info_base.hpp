@@ -256,6 +256,8 @@ struct MemcpyBatchTaskParamsInfo {
     size_t numAttrs;
 };
 
+struct MemcpyCaptureInfo;
+
 struct MemcpyAsyncTaskInfo {
     struct DMA_ADDR dmaAddr;
     void* src;
@@ -295,6 +297,8 @@ struct MemcpyAsyncTaskInfo {
     uint64_t srcOffset;
     struct UbDma ubDma;
     bool isConcernedRecycle;
+    bool isFirstUserTask;
+    MemcpyCaptureInfo* memcpyCaptureInfo;
 };
 
 struct MemsetAsyncTaskInfo {

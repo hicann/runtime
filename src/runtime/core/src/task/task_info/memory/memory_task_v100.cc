@@ -403,6 +403,14 @@ void ConstructSqeForMemcpyAsyncTask(TaskInfo* const taskInfo, void* const sqeBuf
 void MemcpyAsyncTaskUnInit(TaskInfo* const taskInfo)
 {
     MemcpyAsyncTaskInfo* memcpyAsyncTaskInfo = &(taskInfo->u.memcpyAsyncTaskInfo);
+    if (memcpyAsyncTaskInfo->copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY)) {
+        // capture 阶段的描述符是由驱动创建与删除的
+        // setParams 之后的 dma 描述符都是由host创建，pop 之后的， taskinfo 要负责释放dma描述符。
+        if (taskInfo->updateInfo != nullptr) {
+            ReleaseMemcpyUpdateDma(taskInfo, &memcpyAsyncTaskInfo->dmaAddr);
+        }
+    }
+    DELETE_O(memcpyAsyncTaskInfo->memcpyCaptureInfo);
 
     if ((memcpyAsyncTaskInfo->isSqeUpdateH2D) && (memcpyAsyncTaskInfo->src != nullptr)) {
         Driver* const driver = taskInfo->stream->Device_()->Driver_();

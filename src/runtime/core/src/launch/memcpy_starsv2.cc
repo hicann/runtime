@@ -255,7 +255,7 @@ static bool isModelByUb(const Stream* const stm)
 rtError_t MemcopyAsync(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cpySize, const rtMemcpyKind_t kind,
     Stream* const stm, uint64_t* const realSize, const std::shared_ptr<void>& guardMem,
-    const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg)
+    const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, MemcpyCaptureArgs* const captureArgs)
 {
     UNUSED(destMax);
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(stm, RT_ERROR_STREAM_NULL, "Asynchronous memory copy");
@@ -289,10 +289,11 @@ rtError_t MemcopyAsync(
     ERROR_RETURN_MSG_INNER(
         error, "Init MemcpyAsyncTask failed, stream_id=%d, retCode=%#x", stm->Id_(), static_cast<uint32_t>(error));
     *realSize = rtMemcpyAsyncTask->u.memcpyAsyncTaskInfo.size;
+    error = RegisterMemcpyCaptureTask(rtMemcpyAsyncTask, captureArgs);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     if (guardMem != nullptr) {
         rtMemcpyAsyncTask->u.memcpyAsyncTaskInfo.guardMemVec->emplace_back(guardMem);
     }
-
     rtMemcpyAsyncTask->stmArgPos = static_cast<DavidStream*>(dstStm)->GetArgPos();
     error = DavidSendTask(rtMemcpyAsyncTask, dstStm);
     ERROR_RETURN_MSG_INNER(
@@ -405,7 +406,8 @@ rtError_t SetMemcpyDesc(
 
 rtError_t MemcopyAsyncForUBDma(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cpySize, const rtMemcpyKind_t kind,
-    Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg)
+    Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg,
+    MemcpyCaptureArgs* const captureArgs)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(stm, RT_ERROR_STREAM_NULL, "Asynchronous memory copy");
     if (cpySize == 0U) {
@@ -457,7 +459,7 @@ rtError_t MemcopyAsyncForUBDma(
         error = MemcopyAsync(
             static_cast<void*>(static_cast<char_t*>(dst) + doneSize), destMax - doneSize,
             static_cast<const void*>(static_cast<const char_t*>(src) + doneSize), doingSize, kind, stm, &realSize,
-            nullptr, cfgInfo, addrCfg);
+            nullptr, cfgInfo, addrCfg, captureArgs);
         if (error != RT_ERROR_NONE) {
             RT_LOG(
                 RT_LOG_ERROR,

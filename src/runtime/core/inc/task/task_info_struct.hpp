@@ -21,6 +21,7 @@
 #include "args/args_inner.h"
 #include "dev.h"
 #include "task_info_base.hpp"
+#include "runtime/mem.h"
 #include "rt_inner_model.h"
 
 #define THREAD_FOR_PRE_LOAD (30U)
@@ -41,6 +42,20 @@ class ArgLoader;
 class CondHandle;
 class Kernel;
 typedef struct tagTaskInfoStru TaskInfo;
+
+struct MemcpyCaptureInfo {
+    rtMemcpyTaskParams originalParams;
+    rtPtrAttributes_t originalSrcAttributes;
+    rtPtrAttributes_t originalDstAttributes;
+    uint64_t singleMaxSize;
+    std::vector<TaskInfo*> splitTasks;
+};
+
+struct MemcpyCaptureArgs {
+    rtMemcpyTaskParams originalParams;
+    TaskInfo* firstTask;
+    uint64_t singleMaxSize;
+};
 
 struct KernelTaskUpdateInfo {
     Kernel* kernel;
@@ -107,6 +122,7 @@ struct TaskUpdateParams {
         KernelTaskUpdateInfo kernelUpdateParams;
         SimtKernelTaskUpdateInfo simtKernelUpdateParams;
         EventRecordTaskUpdateInfo eventRecordUpdateParams;
+        rtMemcpyTaskParams memcpyUpdateParams;
         rtValueWriteTaskParams valueWriteUpdateParams;
         rtValueWaitTaskParams valueWaitUpdateParams;
         rtHostTaskParams hostUpdateParams;
@@ -118,12 +134,21 @@ struct EventRecordUpdateInfo {
     uint64_t expectCqeNo;
 };
 
+struct MemcpyTaskUpdateInfo {
+    void* src;
+    void* dst;
+    uint64_t count;
+    struct DMA_ADDR dmaAddr;
+};
+
 struct TaskUpdateItem {
     uint32_t launchNo;
+    std::shared_ptr<void> hostSqeBuffer;
     union {
         KernelTaskUpdateInfo kernelInfo;
         EventRecordUpdateInfo eventRecordInfo;
         rtHostTaskParams hostInfo;
+        MemcpyTaskUpdateInfo memcpyInfo;
     } u;
 };
 
@@ -477,7 +502,6 @@ struct EndGraphNotifyWaitTaskInfo {
     uint32_t launchNo;
     uint64_t expectTotalRecvCqeCnt;
     std::set<TaskInfo*>* updateTask;
-    std::vector<std::shared_ptr<void>>* hostSqeUpdateBuffers;
     bool isSoftwareSqCaptureModel;
     bool isCurExecuteNeedCqe;
 };

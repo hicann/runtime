@@ -17,12 +17,14 @@
 #include "driver_types.hpp"
 namespace cce {
 namespace runtime {
+void ConvertMappedAddrToDevice(Device* const device, void*& src, rtMemcpyKind_t& kind);
 rtError_t GetPtrAttributes(const void* const ptr, rtPtrAttributes_t* const attributes);
 rtError_t CheckMemAddrRangeValid(const void* const addr, const uint64_t size);
 rtError_t CheckMemCpyAttr(
     const void* const dst, const void* const src, const rtMemcpyBatchAttr& memAttr, rtPtrAttributes_t& dstAttr,
     rtPtrAttributes_t& srcAttr);
 struct MemcpyBatchTaskParamsInput;
+struct MemcpyCaptureArgs;
 
 rtError_t MemcopyAsyncPtr(
     void* const memcpyAddrInfo, const uint64_t destMax, const uint64_t count, Stream* stm,
@@ -37,11 +39,12 @@ rtError_t MemcopyBatchAsync(
 rtError_t MemcopyAsync(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cpySize, const rtMemcpyKind_t kind,
     Stream* const stm, uint64_t* const realSize, const std::shared_ptr<void>& guardMem = nullptr,
-    const rtTaskCfgInfo_t* const cfgInfo = nullptr, const rtD2DAddrCfgInfo_t* const addrCfg = nullptr);
+    const rtTaskCfgInfo_t* const cfgInfo = nullptr, const rtD2DAddrCfgInfo_t* const addrCfg = nullptr,
+    MemcpyCaptureArgs* const captureArgs = nullptr);
 rtError_t MemcopyAsyncForUBDma(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cpySize, const rtMemcpyKind_t kind,
     Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo = nullptr,
-    const rtD2DAddrCfgInfo_t* const addrCfg = nullptr);
+    const rtD2DAddrCfgInfo_t* const addrCfg = nullptr, MemcpyCaptureArgs* const captureArgs = nullptr);
 rtError_t MemSetAsync(
     Stream* const stm, void* const ptr, const uint64_t destMax, const uint32_t fillVal, const uint64_t fillCount);
 rtError_t SetMemcpyDesc(

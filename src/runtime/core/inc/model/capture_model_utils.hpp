@@ -17,18 +17,25 @@
 #include "notify.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace cce {
 namespace runtime {
 class CaptureModel;
+struct GraphUpdateInfo;
 struct EventResource;
 struct ExternalEventRefreshLayout;
 struct ExternalEventRefreshInfo;
 using ExternalPlaceholderSubmitter = rtError_t (*)(Device* dev, TaskInfo* task);
 void TaskClearForUpdate(TaskInfo* taskInfo);
-void TaskUpdateItemPostProc(TaskInfo* const taskInfo, const TaskUpdateItem& updateItem);
+rtError_t AppendTaskUpdateCopy(
+    const TaskInfo* const taskInfo, void* const hostSqeAddr, std::vector<void*>& dsts, std::vector<void*>& srcs,
+    std::vector<size_t>& sizes);
+rtError_t EnqueueTaskUpdate(TaskInfo* const taskInfo, const TaskUpdateItem& updateItem);
+void TaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem);
 void PopCompletedUpdateItems(TaskInfo* const taskInfo, const uint32_t launchNo);
+void PopTaskUpdateItemsOnCqe(TaskInfo* const taskInfo);
 bool IsEventCapturing(const Event* const evt, const Stream* const stm);
 void DetachCaptureEvent(Event* const evt);
 void TerminateCapture(const Event* const evt, const Stream* const stm);
@@ -65,8 +72,8 @@ rtError_t SubmitExternalEventRefreshInfo(
 void CommitExternalEventRecords(ExternalEventRefreshInfo* refreshInfo);
 rtError_t SubmitExternalEventTaskCommon(
     Event* evt, Stream* stm, bool isRecord, ExternalPlaceholderSubmitter submitPlaceholder);
-rtError_t UpdateHostSqeBufferAndCopySqeByTask(TaskInfo* const task, void* hostUpdateSqeAddr);
 rtError_t BindSqPrepare(const uint32_t sqId, Device* const dev);
+rtError_t UpdateSqeBufferAndInitCopyBuffer(TaskInfo* const task, std::shared_ptr<void>& hostCopyBuffer);
 rtError_t GetActiveStreamSqId(TaskInfo* const task, uint32_t& activeStreamSqId);
 rtError_t SetupEndGraphNotifyWithoutAllocNtyId(Notify* const notify);
 } // namespace runtime

@@ -13,11 +13,19 @@
 #include "driver.hpp"
 #include "stars.hpp"
 #include "rt_inner_task.h"
+#include <vector>
 namespace cce {
 namespace runtime {
 
 struct TaskSqeInfo;
 struct TaskUpdateParams;
+struct TaskUpdateItem;
+struct MemcpyCaptureArgs;
+
+rtError_t RegisterMemcpyCaptureTask(TaskInfo* const taskInfo, MemcpyCaptureArgs* const captureArgs);
+rtError_t CacheMemcpyTaskParams(TaskInfo* const taskInfo, const rtTaskParams* const params);
+rtError_t PrepareMemcpyTaskUpdate(
+    TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
 
 struct MemcpyBatchTaskParamsInput {
     void** dsts;
@@ -54,7 +62,7 @@ rtError_t MemcpyAsyncTaskInitV2(
     const uint64_t fixedSize);
 rtError_t MemcpyAsyncTaskInitV3(
     TaskInfo* const taskInfo, uint32_t cpyType, const void* srcAddr, void* desAddr, const uint64_t cpySize,
-    const rtTaskCfgInfo_t* cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg);
+    const rtTaskCfgInfo_t* cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, const bool isGraphDynamicUpdate = false);
 bool NeedUpdateMemcpyTaskInfoForSnapshot(const TaskInfo* const taskInfo);
 rtError_t UpdateMemcpyTaskInfoForSnapshot(TaskInfo* const taskInfo);
 
@@ -106,6 +114,8 @@ void MemWaitTaskUnInit(TaskInfo* taskInfo);
 rtError_t GetWaitValueTaskParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
 rtError_t UpdateWaitValueTaskParams(TaskInfo* const taskInfo, const TaskUpdateParams* const params);
 rtError_t GetMemcpyTaskParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
+void MemcpyTaskUpdatePostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem);
+void ReleaseMemcpyUpdateDma(const TaskInfo* const taskInfo, DMA_ADDR* const dmaAddr);
 rtError_t GetMemsetTaskParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
 
 // common
@@ -116,6 +126,7 @@ rtError_t GetCaptureExternalRecordTaskParams(const TaskInfo* const taskInfo, rtT
 rtError_t GetEventRecordLastestParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
 rtError_t GetWriteValueTaskLastestParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
 rtError_t GetWaitValueTaskLastestParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
+rtError_t GetMemcpyTaskLastestParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
 rtError_t CacheEventRecordTaskParams(TaskInfo* taskInfo, const rtTaskParams* params);
 rtError_t CacheWriteValueTaskParams(TaskInfo* taskInfo, rtTaskParams* params);
 rtError_t CacheWaitValueTaskParams(TaskInfo* taskInfo, rtTaskParams* params);

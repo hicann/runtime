@@ -82,7 +82,6 @@ struct GraphUpdateInfo {
     std::mutex updateMutex;
     std::set<TaskInfo*> updateTask;         /* 通过set接口设置下来的更新任务 */
     std::set<TaskInfo*> curApplyUpdateTask; /* 本次graph launch时，应用的更新任务 */
-    std::vector<std::shared_ptr<void>> hostSqeUpdateBuffers;
 };
 
 class CaptureModel : public Model {
@@ -390,7 +389,7 @@ private:
     rtError_t PrepareTaskUpdate(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
     rtError_t PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo);
-    rtError_t PrepareExternalRecordTaskUpdateInfo(
+    rtError_t PrepareExternalRecordTaskUpdate(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
     rtError_t PrepareExternalRecordReplayInfo();
     void SwapUpdateTask();

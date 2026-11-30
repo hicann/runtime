@@ -422,6 +422,30 @@ rtError_t WaitAsyncCopyComplete(TaskInfo* taskInfo)
     return RT_ERROR_NONE;
 }
 
+void ReleaseMemcpyUpdateDma(const TaskInfo* const taskInfo, DMA_ADDR* const dmaAddr)
+{
+    COND_PROC((dmaAddr->phyAddr.src == nullptr), return);
+    Driver* const driver = taskInfo->stream->Device_()->Driver_();
+    const rtError_t error = driver->MemDestroyAddr(dmaAddr);
+    if (error != RT_ERROR_NONE) {
+        RT_LOG(RT_LOG_ERROR, "Failed to release memcpy update DMA descriptor, retCode=%#x.", error);
+        return;
+    }
+    *dmaAddr = {};
+}
+
+static void TaskUpdateItemFree(TaskInfo* const taskInfo, TaskUpdateItem& updateItem)
+{
+    switch (taskInfo->type) {
+        case TS_TASK_TYPE_MEMCPY:
+            ReleaseMemcpyUpdateDma(taskInfo, &updateItem.u.memcpyInfo.dmaAddr);
+            break;
+        default:
+            break;
+    }
+    updateItem.hostSqeBuffer.reset();
+}
+
 void TaskUpdateInfoFree(TaskInfo* taskInfo)
 {
     COND_PROC((taskInfo->updateInfo == nullptr), return);
@@ -437,6 +461,7 @@ void TaskUpdateInfoFree(TaskInfo* taskInfo)
     {
         const std::lock_guard<std::mutex> taskUpdateLock(taskInfo->updateInfo->updateMutex);
         while (!taskInfo->updateInfo->updateQueue.empty()) {
+            TaskUpdateItemFree(taskInfo, taskInfo->updateInfo->updateQueue.front());
             taskInfo->updateInfo->updateQueue.pop();
         }
     }

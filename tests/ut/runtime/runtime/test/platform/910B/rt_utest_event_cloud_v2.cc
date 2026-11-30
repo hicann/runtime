@@ -158,9 +158,13 @@ TEST_F(EventTest910B, SwitchToSoftwareModeFailsAfterRecord)
     }
 }
 
-TEST(EventNotifyWaitTaskTest, EndGraphNotifyWaitTaskUnInitClearsExternalWaitRetainedOwner)
+TEST_F(EventTest910B, EndGraphNotifyWaitTaskUnInitClearsExternalWaitRetainedOwner)
 {
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ScopeGuard releaseStream([stream]() { EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE); });
     TaskInfo task = {};
+    task.stream = rt_ut::UnwrapOrNull<Stream>(stream);
     auto* resources = new std::vector<EventResource>;
     resources->push_back({nullptr, 0U, INVALID_EVENT_ID});
     task.u.endGraphNotifyWaitTask.externalEventsRes = resources;
@@ -170,8 +174,11 @@ TEST(EventNotifyWaitTaskTest, EndGraphNotifyWaitTaskUnInitClearsExternalWaitReta
     EXPECT_EQ(task.u.endGraphNotifyWaitTask.externalEventsRes, nullptr);
 }
 
-TEST(EventNotifyWaitTaskTest, EndGraphNotifyWaitTaskUnInitClearsUpdatesWithoutModel)
+TEST_F(EventTest910B, EndGraphNotifyWaitTaskUnInitPreservesUpdatesWithoutModel)
 {
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ScopeGuard releaseStream([stream]() { EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE); });
     TaskUpdateInfo updateInfo = {};
     TaskUpdateItem updateItem = {};
     Event* const expectedEvent = RtValueToPtr<Event*>(0x1000U);
@@ -184,6 +191,7 @@ TEST(EventNotifyWaitTaskTest, EndGraphNotifyWaitTaskUnInitClearsUpdatesWithoutMo
     updateTask.updateInfo = &updateInfo;
 
     TaskInfo endGraphTask = {};
+    endGraphTask.stream = rt_ut::UnwrapOrNull<Stream>(stream);
     endGraphTask.u.endGraphNotifyWaitTask.endGraphModel = nullptr;
     endGraphTask.u.endGraphNotifyWaitTask.launchNo = 1U;
     endGraphTask.u.endGraphNotifyWaitTask.updateTask = new std::set<TaskInfo*>({&updateTask});
@@ -191,8 +199,9 @@ TEST(EventNotifyWaitTaskTest, EndGraphNotifyWaitTaskUnInitClearsUpdatesWithoutMo
     EndGraphNotifyWaitTaskUnInit(&endGraphTask);
 
     EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.updateTask, nullptr);
-    EXPECT_TRUE(updateInfo.updateQueue.empty());
-    EXPECT_EQ(updateTask.u.writeValTask.event, expectedEvent);
+    ASSERT_EQ(updateInfo.updateQueue.size(), 1U);
+    EXPECT_EQ(updateInfo.updateQueue.front().u.eventRecordInfo.event, expectedEvent);
+    EXPECT_EQ(updateTask.u.writeValTask.event, nullptr);
 }
 
 TEST_F(EventTest910B, EndGraphNotifyWaitCompletionReleasesRetainedEventsAndUninitIsIdempotent)
@@ -229,6 +238,8 @@ TEST_F(EventTest910B, EndGraphNotifyWaitCompletionReleasesRetainedEventsAndUnini
 
 TEST_F(EventTest910B, EndGraphNotifyWaitTaskUnInitSkipsRetainedEventWhenLaunchEventAddrIsZero)
 {
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
     Event event(device_, RT_EVENT_DEFAULT, nullptr);
     event.isNewMode_ = true;
     event.isIdAllocFromDrv_ = true;
@@ -236,6 +247,7 @@ TEST_F(EventTest910B, EndGraphNotifyWaitTaskUnInitSkipsRetainedEventWhenLaunchEv
     event.EventIdCountAdd(1004);
 
     TaskInfo task = {};
+    task.stream = rt_ut::UnwrapOrNull<Stream>(stream);
     auto* resources = new std::vector<EventResource>;
     resources->push_back({&event, 0U, 1004});
     task.u.endGraphNotifyWaitTask.externalEventsRes = resources;
@@ -244,6 +256,7 @@ TEST_F(EventTest910B, EndGraphNotifyWaitTaskUnInitSkipsRetainedEventWhenLaunchEv
 
     EXPECT_EQ(task.u.endGraphNotifyWaitTask.externalEventsRes, nullptr);
     EXPECT_EQ(event.EventId_(), 1004);
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
 TEST_F(EventTest910B, reset_submitfailed_rollback)

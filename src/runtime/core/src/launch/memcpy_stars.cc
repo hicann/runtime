@@ -151,7 +151,7 @@ rtError_t Memcpy2DAsync(
 rtError_t MemcopyAsync(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cpySize, const rtMemcpyKind_t kind,
     Stream* const stm, uint64_t* const realSize, const std::shared_ptr<void>& guardMem,
-    const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg)
+    const rtTaskCfgInfo_t* const cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, MemcpyCaptureArgs* const captureArgs)
 {
     UNUSED(destMax);
     TaskInfo submitTask = {};
@@ -177,6 +177,13 @@ rtError_t MemcopyAsync(
     }
 
     GET_THREAD_TASKID_AND_STREAMID(rtMemcpyAsyncTask, stm->AllocTaskStreamId());
+    if (captureArgs != nullptr) {
+        Stream* const captureStream = rtMemcpyAsyncTask->stream;
+        TaskInfo* const captureTask =
+            captureStream->Device_()->GetTaskFactory()->GetTask(captureStream->Id_(), rtMemcpyAsyncTask->id);
+        NULL_PTR_RETURN(captureTask, RT_ERROR_INVALID_VALUE);
+        return RegisterMemcpyCaptureTask(captureTask, captureArgs);
+    }
     return RT_ERROR_NONE;
 
 ERROR_RECYCLE:

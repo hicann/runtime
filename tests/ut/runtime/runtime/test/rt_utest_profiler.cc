@@ -421,7 +421,8 @@ public:
 
     rtError_t MemcpyAsync(
         void* const, const uint64_t, const void* const, const uint64_t, const rtMemcpyKind_t, Stream* const,
-        const rtTaskCfgInfo_t* const, const rtD2DAddrCfgInfo_t* const, bool, const rtMemcpyConfig_t* const) override
+        const rtTaskCfgInfo_t* const, const rtD2DAddrCfgInfo_t* const, bool, const rtMemcpyConfig_t* const,
+        MemcpyCaptureArgs* const) override
     {
         return RT_ERROR_NONE;
     }

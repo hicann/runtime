@@ -583,6 +583,7 @@ static void AsyncDmaWqeProc(MemcpyAsyncTaskInfo* memcpyAsyncTaskInfo, const Stre
 void StarsV2MemcpyAsyncTaskUnInit(TaskInfo* const taskInfo)
 {
     MemcpyAsyncTaskInfo* memcpyAsyncTaskInfo = &(taskInfo->u.memcpyAsyncTaskInfo);
+    DELETE_O(memcpyAsyncTaskInfo->memcpyCaptureInfo);
     Stream* const stream = taskInfo->stream;
     Driver* const driver = taskInfo->stream->Device_()->Driver_();
 
@@ -601,7 +602,7 @@ void StarsV2MemcpyAsyncTaskUnInit(TaskInfo* const taskInfo)
         rtError_t error = RT_ERROR_NONE;
         // only for david, other chips free pcie-dma desc in ts_agent
         if (IsPcieDma(memcpyAsyncTaskInfo->copyType) && !(Runtime::Instance()->GetConnectUbFlag()) &&
-            !(memcpyAsyncTaskInfo->isSqeUpdateH2D)) {
+            !(memcpyAsyncTaskInfo->isSqeUpdateH2D) && (memcpyAsyncTaskInfo->dmaAddr.phyAddr.src != nullptr)) {
             error = driver->MemDestroyAddr(&(memcpyAsyncTaskInfo->dmaAddr));
             COND_RETURN_VOID(
                 error != RT_ERROR_NONE, "free dma addr failed after convert memory address, retCode=%#x.", error);

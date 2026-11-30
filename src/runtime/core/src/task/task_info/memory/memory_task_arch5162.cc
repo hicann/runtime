@@ -49,6 +49,8 @@ rtError_t MemcpyAsyncTaskCommonInit(TaskInfo* const taskInfo)
 
     taskInfo->type = TS_TASK_TYPE_MEMCPY;
     taskInfo->typeName = const_cast<char_t*>("MEMCPY_ASYNC");
+    memcpyAsyncTaskInfo->memcpyCaptureInfo = nullptr;
+    memcpyAsyncTaskInfo->isFirstUserTask = true;
     memcpyAsyncTaskInfo->copyType = 0U;
     memcpyAsyncTaskInfo->copyMethod = 0U;
     memcpyAsyncTaskInfo->copyKind = 0U;
@@ -95,8 +97,9 @@ rtError_t MemcpyAsyncTaskCommonInit(TaskInfo* const taskInfo)
 
 rtError_t MemcpyAsyncTaskInitV3(
     TaskInfo* const taskInfo, uint32_t cpyType, const void* srcAddr, void* desAddr, const uint64_t cpySize,
-    const rtTaskCfgInfo_t* cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg)
+    const rtTaskCfgInfo_t* cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, const bool isGraphDynamicUpdate)
 {
+    UNUSED(isGraphDynamicUpdate);
     rtError_t error = MemcpyAsyncTaskCommonInit(taskInfo);
     ERROR_RETURN(error, "MemcpyAsyncTaskCommonInit V3 failed, retCode=%#x.", error);
 
@@ -483,6 +486,7 @@ void ConstructSqeForMemcpyAsyncTask(TaskInfo* const taskInfo, void* const sqeBuf
 void MemcpyAsyncTaskUnInit(TaskInfo* const taskInfo)
 {
     MemcpyAsyncTaskInfo* memcpyAsyncTaskInfo = &(taskInfo->u.memcpyAsyncTaskInfo);
+    DELETE_O(memcpyAsyncTaskInfo->memcpyCaptureInfo);
     memcpyAsyncTaskInfo->src = nullptr;
     memcpyAsyncTaskInfo->destPtr = nullptr;
     memcpyAsyncTaskInfo->dmaAddr.phyAddr.flag = 0U;

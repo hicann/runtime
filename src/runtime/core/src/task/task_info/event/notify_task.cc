@@ -455,7 +455,6 @@ rtError_t EndGraphNotifyWaitTaskInit(
     endGraphWaitTask->timeout = timeOutNum;
     endGraphWaitTask->externalEventsRes = nullptr;
     endGraphWaitTask->updateTask = nullptr;
-    endGraphWaitTask->hostSqeUpdateBuffers = nullptr;
     endGraphWaitTask->isCurExecuteNeedCqe = false;
     CaptureModel* const captureModel = dynamic_cast<CaptureModel*>(endGraphWaitTask->endGraphModel);
     endGraphWaitTask->isSoftwareSqCaptureModel = (captureModel != nullptr) && captureModel->IsSoftwareSqEnable();
@@ -474,14 +473,13 @@ void EndGraphNotifyWaitTaskUnInit(TaskInfo* taskInfo)
 {
     ReleaseExternalEventsRes(taskInfo);
     EndGraphNotifyWaitTaskInfo* const endGraphWaitTask = &(taskInfo->u.endGraphNotifyWaitTask);
-    if (endGraphWaitTask->updateTask != nullptr) {
+    const bool isModelExist = taskInfo->stream->Context_()->ModelIsExistInContext(endGraphWaitTask->endGraphModel);
+    if ((endGraphWaitTask->updateTask != nullptr) && isModelExist) {
         for (TaskInfo* const updateTask : *(endGraphWaitTask->updateTask)) {
             PopCompletedUpdateItems(updateTask, endGraphWaitTask->launchNo);
         }
     }
     DELETE_O(endGraphWaitTask->updateTask);
-
-    DELETE_O(endGraphWaitTask->hostSqeUpdateBuffers);
 }
 
 static void MapNotifyErrorCodeForFastRecovery(TaskInfo* taskInfo, const uint32_t devId)
@@ -607,7 +605,6 @@ static void DoCompleteSuccessForEndGraphNotifyWaitTaskProc(
     }
 
     DELETE_O(endGraphWaitTask->updateTask);
-    DELETE_O(endGraphWaitTask->hostSqeUpdateBuffers);
 
     if (Runtime::Instance()->ChipIsHaveStars() && (taskInfo->bindFlag == 0U)) {
         Stream* const stream = taskInfo->stream;

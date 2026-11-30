@@ -105,6 +105,7 @@ struct rtProfTraceUserData {
 #pragma pack(pop)
 
 class Stream;
+struct MemcpyCaptureArgs;
 class Event;
 class Program;
 class Context;
@@ -301,7 +302,7 @@ public:
         void* const dst, uint64_t destMax, const void* const src, const uint64_t cnt, const rtMemcpyKind_t kind,
         Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo = nullptr,
         const rtD2DAddrCfgInfo_t* const addrCfg = nullptr, bool checkKind = true,
-        const rtMemcpyConfig_t* const memcpyConfig = nullptr) = 0;
+        const rtMemcpyConfig_t* const memcpyConfig = nullptr, MemcpyCaptureArgs* const captureArgs = nullptr) = 0;
     virtual rtError_t LaunchSqeUpdateTask(
         uint32_t streamId, uint32_t taskId, void* src, uint64_t cnt, Stream* const stm, bool needCpuTask = false) = 0;
     virtual rtError_t MemcpyAsyncPtr(

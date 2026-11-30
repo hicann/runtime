@@ -40,6 +40,7 @@
 #include "model_execute_task.h"
 #include "aicpu_timeout_manager.h"
 #include "capture_model.hpp"
+#include "capture_model_utils.hpp"
 
 #include <array>
 
@@ -389,7 +390,8 @@ rtError_t ProcReport(
             RT_LOG_INFO, "taskType=" RT_ENUM_LOG_FORMAT("%u") ".",
             RT_ENUM_LOG_VALUE(static_cast<uint32_t>(reportTask->type), RT_ENUM_LOG_NAME(reportTask->typeName)));
         CaptureModel* const captureModel = dynamic_cast<CaptureModel*>(reportTask->stream->Model_());
-        if ((captureModel != nullptr) && (!ProcReportIsException(report))) {
+        const bool isExceptionFlag = ProcReportIsException(report);
+        if ((captureModel != nullptr) && (!isExceptionFlag)) {
             RT_LOG(
                 RT_LOG_INFO,
                 "Receive capture model CQE, device_id=%u, model_id=%u, stream_id=%d, task_id=%hu, "
@@ -401,6 +403,9 @@ rtError_t ProcReport(
             isFinished = false;
             hasCqeReportErr = false;
             continue;
+        }
+        if (isExceptionFlag) {
+            PopTaskUpdateItemsOnCqe(reportTask);
         }
         if ((reportTask->type == TS_TASK_TYPE_MULTIPLE_TASK) && (reportTask->sqeNum > 1U)) {
             if (CompleteProcMultipleTaskReport(reportTask, report)) {

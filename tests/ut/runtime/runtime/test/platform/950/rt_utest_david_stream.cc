@@ -1715,8 +1715,6 @@ TEST_F(DavidStreamTest, ExternalTaskSqeBuildRejectsInvalidTaskAndSkipsNullSqeBuf
     EXPECT_EQ(funcCall->loadActual.rs1, RT_STARS_COND_ISA_REGISTER_R2);
     EXPECT_EQ(funcCall->loadActual.rd, RT_STARS_COND_ISA_REGISTER_R1);
     EXPECT_EQ(funcCall->waitSatisfied.func3, RT_STARS_COND_ISA_BRANCH_FUNC3_BGEU);
-    MOCKER(memcpy_s).stubs().will(returnValue(EOK)).then(returnValue(EINVAL));
-    EXPECT_EQ(UpdateHostSqeBufferByTask(&taskInfo), RT_ERROR_INVALID_VALUE);
     stream_->SetSqeBuffer(oldSqeBuffer);
     stream_->SetSqeBufferSize(oldSqeBufferSize);
 }

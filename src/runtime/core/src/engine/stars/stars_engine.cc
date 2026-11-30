@@ -41,6 +41,7 @@
 #include "raw_device.hpp"
 #include "cond_handle/cond_handle.hpp"
 #include "capture_model.hpp"
+#include "capture_model_utils.hpp"
 #include "model_c.hpp"
 #include "model_execute_task.h"
 #include "aicpu_timeout_manager.h"
@@ -1482,6 +1483,9 @@ void StarsEngine::ProcLogicCqReport(const rtCqReport_t& logicCq, const bool isSt
                 logicCq.sqHead, static_cast<uint32_t>(logicCq.sqeType), logicCq.errorType, logicCq.errorCode);
             captureModel->ProcessExternalRecordNormalCqe(reportTask, logicCq);
             return;
+        }
+        if (isExceptionFlag) {
+            PopTaskUpdateItemsOnCqe(reportTask);
         }
     }
 
