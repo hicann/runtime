@@ -459,13 +459,20 @@ TEST_F(StreamSyncCallbackTest, InternalNonBlockingLaunchBuildsNonBlockingTask)
 TEST_F(StreamSyncCallbackTest, SubscribeFailureDoesNotLaunchEitherCallbackKind)
 {
     MOCKER(OsalFactory::CreateThread).expects(once()).will(invoke(CreateCallbackThread));
-    MOCKER_CPP(&Runtime::SubscribeCallback).expects(exactly(2)).will(returnValue(RT_ERROR_DRV_ERR));
-    MOCKER_CPP(&ApiImpl::StarsLaunchEventProc).expects(never());
+    MOCKER_CPP(&Runtime::SubscribeCallback)
+        .expects(exactly(4))
+        .will(returnValue(RT_ERROR_DRV_ERR))
+        .then(returnValue(RT_ERROR_DRV_ERR))
+        .then(returnValue(RT_ERROR_SUBSCRIBE_GROUP))
+        .then(returnValue(RT_ERROR_SUBSCRIBE_GROUP));
+    MOCKER_CPP_VIRTUAL(stream_->Device_(), &Device::SubmitTask).expects(never());
     MOCKER_CPP(&ApiImpl::CallbackLaunchWithoutEvent).expects(never());
     uint32_t callbackCount = 0U;
     Api* const api = Runtime::Instance()->ApiImpl_();
-    EXPECT_EQ(api->LaunchHostFunc(stream_, CountCallback, &callbackCount), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(api->LaunchHostFunc(stream_, CountCallback, &callbackCount), RT_ERROR_SUBSCRIBE_STREAM);
     EXPECT_EQ(api->LaunchHostFunc(stream_, CountCallback, &callbackCount, false), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(api->LaunchHostFunc(stream_, CountCallback, &callbackCount), RT_ERROR_SUBSCRIBE_STREAM);
+    EXPECT_EQ(api->LaunchHostFunc(stream_, CountCallback, &callbackCount, false), RT_ERROR_SUBSCRIBE_GROUP);
     EXPECT_EQ(stream_->GetSubscribeFlag(), StreamSubscribeFlag::SUBSCRIBE_NONE);
     EXPECT_EQ(callbackCount, 0U);
     EXPECT_EQ(callbackThreadStarts, 1U);

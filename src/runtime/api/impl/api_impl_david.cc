@@ -2477,13 +2477,14 @@ rtError_t ApiImplDavid::StarsLaunchSubscribeProc(
         ret = NotifyCreate(static_cast<int32_t>(stm->Device_()->Id_()), &curNotify, RT_NOTIFY_DEFAULT);
         ERROR_RETURN(ret, "Call NotifyCreate failed for callback, ret=%#x.", ret);
         ret = rtInstance->SubscribeCallback(threadId, stm, static_cast<void*>(curNotify));
+        // 订阅失败时释放 Notify，阻塞路径交由后续下发流程处理。
         if (ret != RT_ERROR_NONE) {
             (void)NotifyDestroy(curNotify);
-            return ret;
         }
     }
 
     if (!isBlock) {
+        ERROR_RETURN(ret, "Call SubscribeCallback failed for callback, ret=%#x.", ret);
         return CallbackLaunchForDavidNoBlock(callBackFunc, fnData, stm, threadId);
     }
     return CallbackLaunchForDavidWithBlock(callBackFunc, fnData, stm, threadId);

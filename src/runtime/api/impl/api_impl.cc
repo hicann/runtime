@@ -6668,7 +6668,7 @@ rtError_t ApiImpl::StarsLaunchEventProc(
 
 rtError_t ApiImpl::StarsLaunchSubscribeProc(
     Stream* const stm, const rtCallback_t callBackFunc, void* const fnData, const bool needSubscribe,
-    const uint64_t threadId, const bool isBlock)
+    const uint64_t threadId, bool isBlock)
 {
     rtError_t ret = RT_ERROR_NONE;
     Runtime* const rtInstance = Runtime::Instance();
@@ -6677,19 +6677,19 @@ rtError_t ApiImpl::StarsLaunchSubscribeProc(
         ret = EventCreate(&curEvent, RT_EVENT_DDSYNC_NS);
         ERROR_RETURN(ret, "Call EventCreate failed for callback, ret=%#x.", ret);
         ret = rtInstance->SubscribeCallback(threadId, stm, static_cast<void*>(curEvent));
+        // 订阅失败时释放 Event，阻塞路径交由后续下发流程处理。
         if (ret != RT_ERROR_NONE) {
             (void)EventDestroy(curEvent);
-            return ret;
         }
     }
     if (!isBlock) {
+        ERROR_RETURN(ret, "Call SubscribeCallback failed for callback, ret=%#x.", ret);
         return CallbackLaunchWithoutEvent(callBackFunc, fnData, stm, false);
     }
     return StarsLaunchEventProc(stm, callBackFunc, fnData, threadId);
 }
 
-rtError_t ApiImpl::LaunchHostFunc(
-    Stream* const stm, const rtCallback_t callBackFunc, void* const fnData, const bool isBlock)
+rtError_t ApiImpl::LaunchHostFunc(Stream* const stm, const rtCallback_t callBackFunc, void* const fnData, bool isBlock)
 {
     rtError_t ret = RT_ERROR_NONE;
     Context* const curCtx = CurrentContext();
