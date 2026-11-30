@@ -90,16 +90,14 @@ void CopyWorkerLoop()
             task = Ctx().queue.front();
             Ctx().queue.pop_front();
         }
-        // context 绑定不逐任务前置检查：worker 启动时已绑定（BindCurrentThreadDevice），
-        // 正常路径上下文持续有效，逐任务 rtCtxGetCurrent 是纯开销；context 失效的场景
-        // （整网 GE 执行后）由下方拷贝失败的恢复路径兜住——失败时 Ensure 再重试，
-        // 行为等价且正常路径每任务少一次上下文查询。
+        // 逐任务前置确保 context：整网（aclmdlExecute/GE）执行后 worker 启动时绑定的 context
+        // 会失效，直接拷贝将 rtMallocHost 报 107002（context is null）并在 runtime 层打印
+        // ERROR 五连。前置检查消除该 ERROR 噪声（rtCtxGetCurrent 是线程本地读，开销可忽略），
+        // 恢复仍走三级（查当前 → 重设保存的 ctx → 按请求 deviceId rtSetDevice 兜底）。
+        (void)DumpMemory::EnsureDeviceBound();
         void* hostMem = DoRtCopyToHost(task->devMem, task->memSize); // 唯一原语（两类源同按 D2H）
         if (hostMem == nullptr) {
-            // 整网（aclmdlExecute/GE）场景下 worker 线程开头的 context 会失效，
-            // 表现为 rtMallocHost / rtHostGetDevicePointerAddrRange 全部 ErrCode=107002（context is null），
-            // 单算子不出现、整网必现（17 次/次运行）。失败时重新确保本线程有有效 context 再重试一次
-            // （三级恢复：查当前 → 重设保存的 ctx → 按请求 deviceId rtSetDevice 兜底）。
+            // 前置恢复失败（保存的 context 均失效）时的最后重试：恢复路径内部已打 ERROR。
             if (DumpMemory::EnsureDeviceBound()) {
                 hostMem = DoRtCopyToHost(task->devMem, task->memSize);
                 if (hostMem != nullptr) {

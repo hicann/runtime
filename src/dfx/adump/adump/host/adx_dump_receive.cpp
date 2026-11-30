@@ -11,7 +11,6 @@
 #include "adx_dump_receive.h"
 #include "adx_dump_proto_codec.h"
 #include <algorithm>
-#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <set>
@@ -50,9 +49,6 @@ constexpr uint32_t NORMALIZED_STREAM_ID = 65535U;
 // host 编译期支持集：分支3/4 当前都已实现，两位全置。
 constexpr uint64_t DUMP_SUPPORT_BIT_REQ_WITH_ID = 1ULL << 0;
 constexpr uint64_t DUMP_SUPPORT_BIT_REQ_WITH_OPINFO = 1ULL << 1;
-
-// 落盘序号（GenerateDumpFileName 的 g_dumpNumber 同构，manage 侧不可链故本文件自持）
-std::atomic<uint64_t> g_dumpFileNumber(0);
 
 // opName/opType 文件名消毒（aicpu ReplaceStringElem 同字符集：空格/./斜杠会破坏路径）
 const std::set<char> INVALID_FILE_NAME_CHARS = {' ', '.', '/', '\\'};
@@ -95,8 +91,9 @@ OperatorInfo CacheEntryToOpInfo(const DumpOpCache::Entry& entry)
 
 // DumpData proto（文件头）拼装与反序列化见 adx_dump_proto_codec。
 
-// 落盘文件名：dumpPath/<deviceId>/<opType>.<opName>.<dumpNumber>.<taskId>.<streamId>.<timestamp>
-// —— 字段族与老流程一致（aicpu DumpPath :702 + GenerateDumpFileName :208 拼合；deviceId 目录段同两先例）。
+// 落盘文件名：dumpPath/<deviceId>/<opType>.<opName>.<taskId>.<streamId>.<timestamp>
+// —— 与 EP 老链路（aicpu 拼名）逐字段对齐：数字段严格 3 段，序号段不进文件名——
+// 测试框架/下游脚本按 3 段数字解析（4 段会整体失配），唯一性靠时间戳（老链路同款）。
 std::string BuildDumpFileName(const OperatorInfo& opInfo)
 {
     // 落盘目录必须取**用户配置的 dump_path**（acl.json / SetDumpConfig 下发，由
@@ -111,8 +108,7 @@ std::string BuildDumpFileName(const OperatorInfo& opInfo)
     }
     std::ostringstream oss;
     oss << dumpPath << opInfo.deviceId << "/" << SanitizeName(opInfo.opType) << "." << SanitizeName(opInfo.opName)
-        << "." << g_dumpFileNumber.fetch_add(1ULL) << "." << opInfo.taskId << "." << opInfo.streamId << "."
-        << NowMillisecond();
+        << "." << opInfo.taskId << "." << opInfo.streamId << "." << NowMillisecond();
     return oss.str();
 }
 
