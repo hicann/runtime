@@ -315,7 +315,7 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
     - kernel：按kernel级别dump数据。
     - all：默认值，op和kernel级别的数据都dump。kernel是运算逻辑真正进行计算处理的实现，需要分配具体的计算设备完成计算。
 
-    <!-- npu="950,A3,910b,310p,310b" id8 -->
+<!-- npu="950,A3,910b,310p,310b" id8 -->
 
 ### 算子Kernel调测信息Dump配置
 
@@ -371,7 +371,7 @@ Atlas推理系列产品
     Dump文件存储路径的优先级如下：ASCEND\_DUMP\_PATH环境变量 \> ASCEND\_WORK\_PATH环境变量 \> 配置文件中的dump\_path，环境变量的详细描述请参见《[环境变量参考](https://gitcode.com/cann/docs/blob/master/docs/zh/env-vars/README.md)》。
 
     导出的Dump文件无法通过文本工具直接查看其内容，若需查看，需使用show\_kernel\_debug\_data工具将调测信息解析为可读格式，工具使用指导请参见《[Ascend C算子开发](https://gitcode.com/cann/asc-devkit/blob/master/docs/zh/guide/index.md)》。
-    <!-- end id8 -->
+<!-- end id8 -->
 
 ### Profiling采集信息配置
 

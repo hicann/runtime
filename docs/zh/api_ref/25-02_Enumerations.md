@@ -498,7 +498,7 @@ typedef enum aclplatformDevInfo {
 | ACL_PLATFORM_L1_SIZE | L1缓冲区大小，单位Byte。 |
 | ACL_PLATFORM_SOC_VERSION | AI处理器型号名称。 |
 | ACL_PLATFORM_AIC_VERSION | AI Core版本字符串。 |
-| ACL_PLATFORM_NPU_ARCH | NPU架构版本，返回值对应[aclplatformNpuArch](#aclplatformNpuArch)枚举的整数值。<br><br> Ascend 950PR&950DT系列产品对应NPU架构版本为3510，Atlas A3训练系列产品/Atlas A3推理系列产品对应NPU架构版本为2201，Atlas A2训练系列产品/Atlas A2推理系列产品对应NPU架构版本为2201。 |
+| ACL_PLATFORM_NPU_ARCH | NPU架构版本，返回值对应[aclplatformNpuArch](#aclplatformNpuArch)枚举的整数值。 |
 | ACL_PLATFORM_MEMORY_TYPE | 设备内存类型，返回值对应[aclplatformLocalMemType](#aclplatformLocalMemType)枚举的整数值。 |
 | ACL_PLATFORM_MEMORY_BANDWIDTH | 设备内存带宽，单位GB/s。 |
 
@@ -1287,7 +1287,7 @@ typedef enum {
 
         ![](figures/aicore_shares_one_scalar.png)
 
-    - 在AI Core内，Cube和Vector都有各自的Scalar调度单元，因此又被称为Cube Core、Vector Core。这时，一个Cube Core和一组Vector Core被定义为一个AI Core，AI Core数量通常是以多少个Cube Core为基准计算的，例如Atlas A2系列产品。
+    - 在AI Core内，Cube和Vector都有各自的Scalar调度单元，因此又被称为Cube Core、Vector Core。这时，一个Cube Core和一组Vector Core被定义为一个AI Core，AI Core数量通常是以多少个Cube Core为基准计算的。
 
         <!-- npu="910b" id38 -->
         此处以Atlas A2系列产品为例。
@@ -2356,8 +2356,12 @@ typedef enum aclrtRunMode {
 
 | 枚举项 | 说明 |
 | --- | --- |
-| ACL_DEVICE | AI软件栈运行在Device的Control CPU或板端环境上。<br>Ascend 950PR&950DT系列产品，不支持该选项。<br>Atlas A3系列产品，不支持该选项。<br>Atlas A2系列产品，不支持该选项。 |
+| ACL_DEVICE | AI软件栈运行在Device的Control CPU或板端环境上。 |
 | ACL_HOST | AI软件栈运行在Host CPU上。 |
+
+<!-- npu="950,A3,910b" id83 -->
+对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，不支持ACL_DEVICE选项。
+<!-- end id83 -->
 
 <br>
 

@@ -1068,7 +1068,9 @@ aclError aclrtGetErrorVerbose(int32_t deviceId, aclrtErrorInfo *errorInfo);
 ### 约束说明
 
 如果通过[aclrtGetOpTimeOutInterval](12_execution_control.md#aclrtGetOpTimeOutInterval)接口查询到的超时最短时间间隔小于100ms时，本接口返回的故障的详细信息可能不准确。
+<!-- npu="A3,910b" id50 -->
 对于Atlas A3系列产品、Atlas A2系列产品，仅支持获取ACL_RT_NO_ERROR（无错误） 、ACL_RT_ERROR_MEMORY（内存错误） 、ACL_RT_ERROR_OTHERS（其它错误）。
+<!-- end id50 -->
 
 <br>
 <br>

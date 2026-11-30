@@ -1303,7 +1303,9 @@ aclError aclrtGetFloatOverflowStatus(void *outputAddr, uint64_t outputSize, aclr
 
 - 不支持在Stream捕获阶段调用本接口。
 - 本接口仅支持与[aclrtResetFloatOverflowStatus](#aclrtResetFloatOverflowStatus)接口配对使用。
+<!-- npu="950,A3,910b" id15 -->
 - 对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口查询出来的溢出状态是进程级别的。
+<!-- end id15 -->
 
 <br>
 <br>
@@ -1364,7 +1366,9 @@ aclError aclrtResetFloatOverflowStatus(aclrtStream stream)
 ### 约束说明
 
 - 不支持在Stream捕获阶段调用本接口。
+<!-- npu="950,A3,910b" id16 -->
 - 对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口清除的溢出状态是进程级别的。
+<!-- end id16 -->
 
 <br>
 <br>

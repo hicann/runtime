@@ -653,12 +653,16 @@ aclError aclrtGetFunctionAddr(const void *func, void **aicAddr, void **aivAddr)
 
 不同产品上的AI数据处理核心单元不同，关于Core的定义及详细说明，请参见[aclrtDevAttr](25-02_Enumerations.md#aclrtDevAttr)。
 
+<!-- npu="950,A3,910b" id5 -->
+对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，aicAddr返回的是Cube Core上的算子起始地址。
+<!-- end id5 -->
+
 ### 参数说明
 
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: | --- |
 | func | 输入 | 核函数指针。此处可以是`__global__`声明的核函数名（比如myKernel，仅适用于Ascend C语言开发自定义算子并基于毕昇编译器进行Host和Device代码混合编译的场景），也可以是[aclrtFuncHandle](25-05_Typedefs.md#aclrtFuncHandle)类型的核函数句柄。 |
-| aicAddr | 输出 | AI Core或Cube Core上的算子起始地址。<br><br>  - 对于以下产品，此处返回的是Cube Core上的算子起始地址。Ascend 950PR&950DT系列产品<br>Atlas A3系列产品<br>Atlas A2系列产品 |
+| aicAddr | 输出 | AI Core或Cube Core上的算子起始地址。 |
 | aivAddr | 输出 | Vector Core上的算子起始地址。<br>若通过本接口获取到aivAddr为空，则表示该算子不在Vector Core上执行。 |
 
 ### 返回值说明
@@ -1845,7 +1849,7 @@ aclrtBinary aclrtCreateBinary(const void *data, size_t dataLen)
 
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: | --- |
-| data | 输入 | 存放算子二进制文件（*.o文件）数据的内存地址指针。<br>Ascend EP标准形态下，此处需申请Host上的内存；Ascend RC形态或Control CPU开放形态下，此处需申请Device上的内存。 |
+| data | 输入 | 存放算子二进制文件（*.o文件）数据的内存地址指针。 |
 | dataLen | 输入 | 内存大小，单位Byte。 |
 
 ### 返回值说明

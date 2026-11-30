@@ -4,7 +4,7 @@
 
 - [`aclError aclrtIpcMemGetExportKey(void *devPtr, size_t size, char *key, size_t len, uint64_t flags)`](#aclrtIpcMemGetExportKey)：在本进程中将指定Device内存设置为IPC（Inter-Process Communication）共享内存，并返回共享内存key，以便后续将内存共享给其它进程。
 - [`aclError aclrtIpcMemSetImportPid(const char *key, int32_t *pid, size_t num)`](#aclrtIpcMemSetImportPid)：设置IPC共享内存的进程白名单。
-- [`aclError aclrtIpcMemImportPidInterServer(const char *key, aclrtServerPid *serverPids, size_t num)`](#aclrtIpcMemImportPidInterServer)：针对Atlas A3系列产品中的超节点产品，批量设置IPC共享内存的进程白名单。
+- [`aclError aclrtIpcMemImportPidInterServer(const char *key, aclrtServerPid *serverPids, size_t num)`](#aclrtIpcMemImportPidInterServer)：批量设置IPC共享内存的进程白名单。
 - [`aclError aclrtIpcMemImportByKey(void **devPtr, const char *key, uint64_t flags)`](#aclrtIpcMemImportByKey)：在本进程中导入key的信息，并返回本进程可以使用的Device内存地址指针。
 - [`aclError aclrtIpcMemSetAttr(const char *key, aclrtIpcMemAttrType type, uint64_t attr)`](#aclrtIpcMemSetAttr)：设置IPC共享内存的属性信息。
 - [`aclError aclrtIpcMemClose(const char *key)`](#aclrtIpcMemClose)：关闭IPC共享内存，调用[aclrtIpcMemImportByKey](#aclrtIpcMemImportByKey)接口的进程中、调用[aclrtIpcMemGetExportKey](#aclrtIpcMemGetExportKey)接口的进程中都需要调用此接口。
