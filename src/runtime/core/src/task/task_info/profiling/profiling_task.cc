@@ -211,7 +211,8 @@ void ToCommandBodyForOnlineProfEnableTask(TaskInfo* const taskInfo, rtCommand_t*
     RT_LOG(RT_LOG_DEBUG, "Online profiling address=%#" PRIx64, onlineProfEnableTaskInfo->onlineProfAddr);
     const rtError_t error = driver->MemAddressTranslate(
         static_cast<int32_t>(stream->Device_()->Id_()), onlineProfEnableTaskInfo->onlineProfAddr, &onlineProfPhyAddr);
-    COND_RETURN_VOID(error != RT_ERROR_NONE, "translate virtual address to physic failed! retCode=%#x.", error);
+    COND_RETURN_VOID(
+        error != RT_ERROR_NONE, "Failed to translate the virtual address to a physical address, retCode=%#x.", error);
     RT_LOG(
         RT_LOG_INFO, "Online profiling address=%#" PRIx64 ", physical address=%#" PRIx64,
         onlineProfEnableTaskInfo->onlineProfAddr, onlineProfPhyAddr);
