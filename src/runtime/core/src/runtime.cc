@@ -4646,10 +4646,17 @@ rtError_t Runtime::SetTaskAbortCallBack(const char_t* regName, void* callback, v
 
 rtError_t Runtime::AllocAiCpuStreamId(int32_t& id)
 {
+    // 先申请bitmap，如果失败则继续上报EE1013，如果成功则AllocId，AllocId失败原因排除bitmap失败，按照资源不足上报EE1023
+    // AllocId中再次调用bitmap时检查到已经申请成功，则直接返回，不重复申请
+    const rtError_t error = aicpuStreamIdBitmap_->AllocBitmap();
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, RT_ERROR_STREAM_AICPU_ALLOC_FAIL, "Failed to allocate bitmap, retCode=%#x.",
+        static_cast<uint32_t>(error));
+
     const int32_t tmpId = aicpuStreamIdBitmap_->AllocId();
-    COND_RETURN_ERROR_MSG_INNER(
-        tmpId < 0, RT_ERROR_STREAM_AICPU_ALLOC_FAIL,
-        "Alloc AI CPU stream ID failed because tmpId value %d is less than 0.", tmpId);
+    COND_RETURN_AND_MSG_OUTER(
+        tmpId < 0, RT_ERROR_STREAM_AICPU_ALLOC_FAIL, ErrorCode::EE1023, "Allocating AI CPU stream resources",
+        RtFmtMsg("No AI CPU stream ID is available. The maximum number of IDs is %u", RT_MAX_AICPU_STREAM_COUNT));
     id = static_cast<int32_t>(static_cast<uint32_t>(tmpId) | curChipProperties_.baseAicpuStreamId);
     return RT_ERROR_NONE;
 }
