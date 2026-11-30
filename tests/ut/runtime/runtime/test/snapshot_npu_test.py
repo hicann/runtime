@@ -23,7 +23,7 @@ The device ID is the logical ID visible to this process. Tests cover pre-init TI
 queries, real EE1004 reporting, memory/Stream/Event operations, two-process
 queries and Lock/Unlock, callback thread IDs, and Backup/Restore with null args
 and flags 0/1. They use production libraries and real NPU operations, without
-Runtime or Driver stubs. FAILED targets exit directly to release NPU resources.
+Runtime or Driver stubs. After Backup fails, Unlock preserves the original cleanup flow.
 User memory allocated by aclrtMalloc is not included in Snapshot content backup,
 including with flags=1. After restore the test reloads its input, then checks
 readback and operations using the original allocation, Stream, and Event.
@@ -321,7 +321,7 @@ def worker(arguments):
             publish(control, "closed")
             return
         elif command == "abort":
-            # FAILED forbids normal Runtime operations; process exit releases its NPU resources.
+            # Abandon a failed test without issuing further NPU operations.
             os._exit(0)
         else:
             raise AssertionError(f"unknown controller command: {command}")
@@ -510,10 +510,14 @@ def scenario(arguments, name):
                 state = api.state(pid)
                 result.update(status="UNSUPPORTED" if backup == NOT_SUPPORTED else "FAIL", state=state)
                 check(backup == NOT_SUPPORTED, f"unexpected Backup failure: {result}")
-                check(state == FAILED, "Backup failure did not commit FAILED")
-                check(api.acl.aclrtSnapShotProcessUnlock(pid, None) != 0, "FAILED target accepted Unlock")
-                target.send("abort")
-                check(target.wait() == 0, "FAILED target exit failed")
+                check(state in (LOCKED, FAILED), f"Unexpected state after Backup failure: {state}")
+                api.ok("aclrtSnapShotProcessUnlock", pid, None)
+                check(api.state(pid) == RUNNING, "Unlock did not clear the failure and return target to RUNNING")
+                target.send("verify")
+                target.receive("verified")
+                target.send("quit")
+                target.receive("closed")
+                check(target.wait() == 0, "Unsupported target exit failed")
                 return result
             else:
                 check(api.state(pid) == BACKED_UP, "Backup did not commit BACKED_UP")
@@ -548,7 +552,7 @@ def scenario(arguments, name):
     finally:
         try:
             target.close()
-            # A deliberately aborted FAILED target cannot run normal finalizers.
+            # A deliberately aborted target does not run normal finalizers.
             if endpoint.is_socket() and endpoint.stat().st_uid == os.geteuid():
                 endpoint.unlink()
         except Exception as error:

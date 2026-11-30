@@ -39,6 +39,8 @@ public:
     void WaitIfLocked(const char* name);
     rtProcessState GetCurrentState() const;
     void SetCurrentState(const rtProcessState state);
+    rtProcessState GetSnapshotState() const;
+    void SetSnapshotFailed();
     void IncBackgroundThreadCount(const char* name);
     void DecBackgroundThreadCount(const char* name);
     // Background thread checks the status and waits if it is blocked.
@@ -59,6 +61,8 @@ private:
     std::mutex stateMtx_;
     std::condition_variable globalLockCv_;
     std::atomic<rtProcessState> currentState_{RT_PROCESS_STATE_RUNNING};
+    // Query results may report FAILED without changing the legacy operation state.
+    std::atomic<rtProcessState> snapshotState_{RT_PROCESS_STATE_RUNNING};
     mutable std::mutex snapShotVersionInfoMtx_;
     SnapShotVersionInfo snapShotVersionInfo_{};
 

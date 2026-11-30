@@ -55,7 +55,7 @@ void ApiImplSnapshot::StopSnapshotService() { service_.StopSnapshotService(); }
 
 rtError_t ApiImplSnapshot::SnapShotProcessGetState(rtProcessState* state)
 {
-    *state = GlobalStateManager::GetInstance().GetCurrentState();
+    *state = GlobalStateManager::GetInstance().GetSnapshotState();
     return RT_ERROR_NONE;
 }
 
@@ -101,15 +101,15 @@ rtError_t ApiImplSnapshot::SnapShotProcessBackup(const rtSnapShotBackupArgs* con
 
     rtError_t error = callbacks_.InvokeCallbacks(RT_SNAPSHOT_BACKUP_PRE);
     COND_PROC_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetCurrentState(RT_PROCESS_STATE_FAILED),
+        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetSnapshotFailed(),
         "Snapshot operation failed, ret=%#x.", error);
     error = cce::runtime::SnapShotProcessBackup(args);
     COND_PROC_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetCurrentState(RT_PROCESS_STATE_FAILED),
+        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetSnapshotFailed(),
         "Snapshot operation failed, ret=%#x.", error);
     error = callbacks_.InvokeCallbacks(RT_SNAPSHOT_BACKUP_POST);
     COND_PROC_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetCurrentState(RT_PROCESS_STATE_FAILED),
+        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetSnapshotFailed(),
         "Snapshot operation failed, ret=%#x.", error);
     globalStateManagerInstance.SetCurrentState(RT_PROCESS_STATE_BACKED_UP);
     return RT_ERROR_NONE;
@@ -132,15 +132,15 @@ rtError_t ApiImplSnapshot::SnapShotProcessRestore(const rtSnapShotRestoreArgs* c
 
     rtError_t error = callbacks_.InvokeCallbacks(RT_SNAPSHOT_RESTORE_PRE);
     COND_PROC_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetCurrentState(RT_PROCESS_STATE_FAILED),
+        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetSnapshotFailed(),
         "Snapshot operation failed, ret=%#x.", error);
     error = cce::runtime::SnapShotProcessRestore(args);
     COND_PROC_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetCurrentState(RT_PROCESS_STATE_FAILED),
+        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetSnapshotFailed(),
         "Snapshot operation failed, ret=%#x.", error);
     error = callbacks_.InvokeCallbacks(RT_SNAPSHOT_RESTORE_POST);
     COND_PROC_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetCurrentState(RT_PROCESS_STATE_FAILED),
+        error != RT_ERROR_NONE, error, globalStateManagerInstance.SetSnapshotFailed(),
         "Snapshot operation failed, ret=%#x.", error);
     globalStateManagerInstance.SetCurrentState(RT_PROCESS_STATE_LOCKED);
     return RT_ERROR_NONE;

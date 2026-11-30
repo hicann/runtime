@@ -60,13 +60,13 @@ rtError_t GlobalStateManager::Locked()
             return RT_ERROR_SNAPSHOT_LOCK_FAILED;
         }
 
-        currentState_.store(RT_PROCESS_STATE_LOCKED);
+        SetCurrentState(RT_PROCESS_STATE_LOCKED);
         lockedBackgroundThreadCount_.store(0);
     }
     const auto ret = WaitForAllBackgroundThreadLocked();
     if (ret != RT_ERROR_NONE) {
         std::unique_lock<std::mutex> lock(stateMtx_);
-        currentState_.store(RT_PROCESS_STATE_RUNNING);
+        SetCurrentState(RT_PROCESS_STATE_RUNNING);
         // 解除阻塞，通知所有等待的线程
         globalLockCv_.notify_all();
         return ret;
@@ -88,7 +88,7 @@ rtError_t GlobalStateManager::Unlocked()
                     StateToString(currentState_.load())));
             return RT_ERROR_SNAPSHOT_UNLOCK_FAILED;
         }
-        currentState_.store(RT_PROCESS_STATE_RUNNING);
+        SetCurrentState(RT_PROCESS_STATE_RUNNING);
         // 解除阻塞，通知所有等待的线程
         globalLockCv_.notify_all();
     }
@@ -103,12 +103,13 @@ void GlobalStateManager::ForceUnlocked()
     {
         std::unique_lock<std::mutex> lock(stateMtx_);
         if (currentState_.load() == RT_PROCESS_STATE_RUNNING) {
+            SetCurrentState(RT_PROCESS_STATE_RUNNING);
             RT_LOG(RT_LOG_INFO, "already in RUNNING state, no action needed");
             return;
         }
 
         RT_LOG(RT_LOG_EVENT, "forcing state transition from %s to RUNNING", StateToString(currentState_.load()));
-        currentState_.store(RT_PROCESS_STATE_RUNNING);
+        SetCurrentState(RT_PROCESS_STATE_RUNNING);
         lockedBackgroundThreadCount_.store(0);
         globalLockCv_.notify_all();
     }
@@ -229,9 +230,17 @@ rtError_t GlobalStateManager::WaitForAllBackgroundThreadUnlocked() const
     return RT_ERROR_NONE;
 }
 
-void GlobalStateManager::SetCurrentState(const rtProcessState state) { currentState_.store(state); }
+void GlobalStateManager::SetCurrentState(const rtProcessState state)
+{
+    currentState_.store(state);
+    snapshotState_.store(state);
+}
 
 rtProcessState GlobalStateManager::GetCurrentState() const { return currentState_.load(); }
+
+rtProcessState GlobalStateManager::GetSnapshotState() const { return snapshotState_.load(); }
+
+void GlobalStateManager::SetSnapshotFailed() { snapshotState_.store(RT_PROCESS_STATE_FAILED); }
 
 void GlobalStateManager::SetSnapShotVersionInfo(const GlobalStateManager::SnapShotVersionInfo& versionInfo)
 {
