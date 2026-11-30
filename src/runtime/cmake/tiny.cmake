@@ -369,6 +369,7 @@ set(libruntime_common_src_files
     ${RUNTIME_CORE_DIR}/src/device/aicpu_err_msg.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_manager.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_control.cc
+    ${RUNTIME_CORE_DIR}/src/device/stub/aicpu_custom_op_priv_switch_stub.cc
     ${RUNTIME_CORE_DIR}/src/device/ini_parse_utils.cc
     ${RUNTIME_CORE_DIR}/src/stream/dvpp_grp.cc
     ${RUNTIME_CORE_DIR}/src/engine/engine.cc
@@ -545,6 +546,7 @@ set(libruntime_v100_src_files
     ${RUNTIME_CORE_DIR}/src/device/aicpu_err_msg.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_manager.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_control.cc
+    ${RUNTIME_CORE_DIR}/src/device/stub/aicpu_custom_op_priv_switch_stub.cc
     ${RUNTIME_CORE_DIR}/src/device/ini_parse_utils.cc
     ${RUNTIME_CORE_DIR}/src/stream/dvpp_grp.cc
     ${RUNTIME_CORE_DIR}/src/engine/engine.cc

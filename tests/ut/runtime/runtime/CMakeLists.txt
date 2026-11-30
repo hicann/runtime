@@ -1117,6 +1117,7 @@ add_executable(runtime_utest
     ${TOP_DIR}/src/runtime/driver/v100/npu_driver.cc
     ${TOP_DIR}/src/runtime/core/src/kernel/v100/kernel.cc
     ${TOP_DIR}/src/runtime/core/src/task/v100/stub_task.cc
+    ${TOP_DIR}/src/runtime/core/src/device/aicpu_custom_op_priv_switch.cc
     ${TOP_DIR}/src/runtime/core/src/launch/xpu_aicpu_c_stub.cc
     stub/hal_stub.cc
     test/main.cc
@@ -1142,6 +1143,7 @@ add_executable(runtime_utest
     test/rt_utest_agent.cc
     test/rt_utest_aicpu_err_msg.cc
     test/rt_utest_aicpu_timeout.cc
+    test/rt_utest_aicpu_custom_op_priv_switch.cc
     test/rt_utest_launch_blocking.cc
     test/rt_utest_aicpu_scheduler_agent.cc
     test/rt_utest_enum_to_string_utils.cc
