@@ -981,7 +981,7 @@ void Profiler::CallApiBegin(const uint16_t profileType, const uint64_t dataSize,
         // 保证嵌套场景下 CallApiBegin/CallApiEnd 继续严格配对，避免内层 End 提前弹出外层profiling数据。
         profApiContext = PushProfApiContext();
         if (profApiContext == nullptr) {
-            RT_LOG(RT_LOG_ERROR, "push api profiling context failed.");
+            RT_LOG(RT_LOG_ERROR, "push api profiling context failed, profileType=%hu.", profileType);
             return;
         }
         return;
@@ -989,7 +989,7 @@ void Profiler::CallApiBegin(const uint16_t profileType, const uint64_t dataSize,
 
     profApiContext = PushProfApiContext();
     if (profApiContext == nullptr) {
-        RT_LOG(RT_LOG_ERROR, "push api profiling context failed.");
+        RT_LOG(RT_LOG_ERROR, "push api profiling context failed, profileType=%hu.", profileType);
         return;
     }
     profApiContext->needReport = true;
