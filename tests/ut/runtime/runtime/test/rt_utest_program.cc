@@ -12,6 +12,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include "common/scoped_log_level.hpp"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "runtime/base.h"
@@ -1113,7 +1114,7 @@ TEST_F(ProgramTest, AllocAndCopyHbmBuf_MemCopySyncFailed)
 
 TEST_F(ProgramTest, KernelRegistrationLog_PreservesSignedUnknownAndTilingKey)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     PlainProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
     const KernelRegisterType originalType = program.GetKernelRegType();
     const KernelRegisterType types[] = {
@@ -1139,7 +1140,7 @@ TEST_F(ProgramTest, KernelRegistrationLog_PreservesSignedUnknownAndTilingKey)
 
 TEST_F(ProgramTest, KernelMixLog_PreservesMetadataNameAndDefaultReturnPaths)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     ElfProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
     char metaName[] = "log_meta";
     char mixName[] = "log_name_mix_aiv";
@@ -1171,7 +1172,7 @@ TEST_F(ProgramTest, KernelMixLog_PreservesMetadataNameAndDefaultReturnPaths)
 
 TEST_F(ProgramTest, MergeKernelLog_PreservesAllThreeMixTypes)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER(GetPrefetchCnt).stubs().will(returnValue(RT_ERROR_NONE));
     ElfProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
     Kernel kernel("merge_mix_aic", 0ULL, &program, RT_KERNEL_ATTR_TYPE_CUBE, 16U, 0U, MIX_AIC);
@@ -1200,7 +1201,7 @@ TEST_F(ProgramTest, AdviseMemoryLog_PreservesWideSizeAndEarlyReturn)
     ASSERT_NE(ctx, nullptr);
     Device* const device = ctx->Device_();
     ASSERT_NE(device, nullptr);
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::MemAdvise).stubs().will(returnValue(RT_ERROR_NONE));
     const uint64_t size = 4294967301ULL;
     void* const memory = reinterpret_cast<void*>(0x1234UL);

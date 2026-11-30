@@ -11,6 +11,8 @@
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "driver/ascend_hal.h"
+#include <cstdlib>
+#include <unistd.h>
 #define private public
 #include "runtime/rt.h"
 #include "runtime/event.h"
@@ -82,6 +84,7 @@
 #include "errcode_manage.hpp"
 #include "heterogenous.h"
 #include "common/rt_utest_context_reset_helper.hpp"
+#include "common/scoped_log_level.hpp"
 #include "runtime/base.h"
 #include "task_to_sqe.hpp"
 #include "api_impl_kernel_func.hpp"
@@ -220,7 +223,7 @@ private:
 
 TEST_F(ApiImplTest, KernelRegistrationLog_PreservesSignedUnknownAndProgramType)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER_CPP(&Runtime::BinaryGetFunctionByName).stubs().will(returnValue(RT_ERROR_NONE));
     ApiImpl impl;
     PlainProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
@@ -244,7 +247,7 @@ TEST_F(ApiImplTest, KernelRegistrationLog_PreservesSignedUnknownAndProgramType)
 
 TEST_F(ApiImplTest, LaunchKernelArgsLog_PreservesUnsignedUnknownAndFollowingSize)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER_CPP(&ApiImpl::CurrentContext).stubs().will(returnValue(static_cast<Context*>(nullptr)));
     ApiImpl impl;
     const ArgsType types[] = {RT_ARGS_NON_CPU_EX, RT_ARGS_CPU_EX,    RT_ARGS_HANDLE, RT_ARGS_ARRAY,
@@ -272,7 +275,7 @@ TEST_F(ApiImplTest, LaunchKernelArgsLog_PreservesUnsignedUnknownAndFollowingSize
 
 TEST_F(ApiImplTest, TimeoutUnitLog_PreservesUnitAndOriginalTimeout)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER_CPP(&Runtime::SetTimeoutConfig).stubs().will(returnValue(RT_ERROR_NONE));
     ApiImpl impl;
     const RtTaskTimeUnitType units[] = {
@@ -293,7 +296,7 @@ TEST_F(ApiImplTest, TimeoutUnitLog_PreservesUnitAndOriginalTimeout)
 
 TEST_F(ApiImplTest, FunctionRatioLog_UsesRelocatedApiAndKeepsBothRatios)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(true));
     ApiImplKernelFunc impl;
     PlainProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
@@ -328,7 +331,7 @@ TEST_F(ApiImplTest, FunctionRatioLog_UsesRelocatedApiAndKeepsBothRatios)
 
 TEST_F(ApiImplTest, CaptureTaskLog_PairsBorrowedNameAndNullFallback)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER(CheckCaptureModelForUpdate).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(CacheKernelTaskParams).stubs().will(returnValue(RT_ERROR_NONE));
     Context* const context = Runtime::Instance()->CurrentContext();
@@ -387,14 +390,23 @@ public:
 private:
     Event* event_;
 };
-} // namespace
 
-TEST_F(ApiImplTest, CallbackSubscribeLog_PreservesBothStreamFlagsAndFailurePath)
+void CheckCallbackSubscribeLog()
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
-    Device* const device = Runtime::Instance()->CurrentContext()->Device_();
+    const ut::ScopedLogLevel enableLogging(1);
+    Runtime* const runtime = Runtime::Instance();
+    ASSERT_NE(runtime, nullptr);
+    RawDevice localDevice(0U);
+    localDevice.properties_ = runtime->GetCurChipProperties();
+    localDevice.taskFactory_ = new TaskFactory(&localDevice);
+    Device* const device = &localDevice;
     Stream original(device, 0U);
     Stream launch(device, 0U);
+    const ScopeGuard detachStreams([&]() {
+        GlobalMockObject::reset();
+        original.device_ = nullptr;
+        launch.device_ = nullptr;
+    });
     original.SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_ACTIVE);
     launch.SetSubscribeFlag(StreamSubscribeFlag::SUBSCRIBE_NONE);
     TaskInfo task = {};
@@ -441,11 +453,28 @@ TEST_F(ApiImplTest, CallbackSubscribeLog_PreservesBothStreamFlagsAndFailurePath)
     }
     original.SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_NONE);
     ClearLastDlogRecordLine();
+    GlobalMockObject::verify();
+}
+} // namespace
+
+TEST(ApiImplNoDeviceTest, CallbackSubscribeLog_PreservesBothStreamFlagsAndFailurePath)
+{
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // AllocTask and Recycle are shared hooks that publish this case's stack task.
+    EXPECT_EXIT(
+        {
+            alarm(15U);
+            CheckCallbackSubscribeLog();
+            std::_Exit(::testing::Test::HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
 }
 
 TEST_F(ApiImplTest, PointerAttributesLog_PreservesFieldsAndDropsNumericLegend)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     ApiImpl impl;
     ApiErrorDecorator api(&impl);
     MOCKER_CPP_VIRTUAL(&impl, &ApiImpl::PointerGetAttributes).stubs().will(returnValue(RT_ERROR_NONE));
@@ -468,7 +497,7 @@ TEST_F(ApiImplTest, PointerAttributesLog_PreservesFieldsAndDropsNumericLegend)
 
 TEST_F(ApiImplTest, CapabilityLogs_PreserveSupportValuesAndContext)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(true));
     MOCKER(CheckSupportTilingKeyWhenCompile).stubs().will(returnValue(false)).then(returnValue(true));
     Device* const device = Runtime::Instance()->CurrentContext()->Device_();
@@ -502,7 +531,7 @@ TEST_F(ApiImplTest, CapabilityLogs_PreserveSupportValuesAndContext)
 
 TEST_F(ApiImplTest, QueueBufferAndUtilizationLogs_PreserveCommandsAndEarlyReturn)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER_CPP(&ApiImpl::CheckCurCtxValid).stubs().will(returnValue(RT_ERROR_CONTEXT_NULL));
     MOCKER(NpuDriver::BuffGetInfo).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
     ApiImpl impl;
@@ -537,7 +566,7 @@ TEST_F(ApiImplTest, QueueBufferAndUtilizationLogs_PreserveCommandsAndEarlyReturn
 
 TEST_F(ApiImplTest, TaskBufferLog_PreservesBufferLengthAndEnumDomain)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     ApiImpl impl;
     uint32_t length = 0U;
     ClearLastDlogRecordLine();
@@ -553,7 +582,7 @@ TEST_F(ApiImplTest, TaskBufferLog_PreservesBufferLengthAndEnumDomain)
 
 TEST_F(ApiImplTest, DeviceFaultLog_PreservesFaultAndReportedError)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     ApiImpl impl;
     Device* const device = Runtime::Instance()->CurrentContext()->Device_();
     const DeviceFaultType previous = device->GetDeviceFaultType();
@@ -578,7 +607,7 @@ TEST_F(ApiImplTest, DeviceFaultLog_PreservesFaultAndReportedError)
 
 TEST_F(ApiImplTest, AllocationAdviceLog_PreservesSizeTypeModuleAndFailure)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     RawDevice* const device = static_cast<RawDevice*>(Runtime::Instance()->CurrentContext()->Device_());
     const DevDynInfoProcFunc originalProcFunc = device->devInfoProcFuncCache_;
     const ScopeGuard restoreProcFunc(
@@ -608,8 +637,11 @@ TEST_F(ApiImplTest, AllocationAdviceLog_PreservesSizeTypeModuleAndFailure)
 
 TEST_F(ApiImplTest, DeviceMessageLog_PreservesTypeAndFeatureGuard)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
-    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(false));
+    const rtChipType_t previousChip = GlobalContainer::GetRtChipType();
+    const ScopeGuard restoreChip([&]() { GlobalContainer::SetRtChipType(previousChip); });
+    GlobalContainer::SetRtChipType(CHIP_MINI);
+    ASSERT_FALSE(IS_SUPPORT_CHIP_FEATURE(CHIP_MINI, RtOptionalFeatureType::RT_FEATURE_DFX_TS_GET_DEVICE_MSG));
+    const ut::ScopedLogLevel enableLogging(1);
     ApiImpl impl;
     ClearLastDlogRecordLine();
     EXPECT_EQ(impl.GetDevMsg(RT_GET_DEV_PID_SNAPSHOT_MSG, nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
@@ -625,7 +657,7 @@ static void ApiImplTest_Stream_Cb(void* arg) {}
 
 TEST_F(ApiImplTest, ModelBindQueueLog_PreservesFlagAndEarlyReturn)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER_CPP(&ApiImpl::AiCpuTaskSupportCheck).stubs().will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
     ApiImpl impl;
     Model model;
@@ -643,7 +675,7 @@ TEST_F(ApiImplTest, ModelBindQueueLog_PreservesFlagAndEarlyReturn)
 
 TEST_F(ApiImplTest, TaskSqeBuildLog_PreservesUnsignedTypeAndReturn)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER(ConstructSqeByTaskInput).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
     ApiImpl impl;
     rtTaskInput_t task = {};
@@ -668,7 +700,7 @@ TEST_F(ApiImplTest, TaskSqeBuildLog_PreservesUnsignedTypeAndReturn)
 
 TEST_F(ApiImplTest, TaskSqeBuildLog_DisabledDebugSkipsInputRead)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(0));
+    const ut::ScopedLogLevel disableLogging(0);
     MOCKER(ConstructSqeByTaskInput).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
     ApiImpl impl;
     uint32_t length = 99U;
@@ -1848,12 +1880,27 @@ TEST_F(ApiImplTest, GetExceptionRegInfo_DeviceResolutionFailuresPreserveOutputs)
 TEST_F(ApiImplTest, SetMemcpyDesc_ForwardsCurrentDevice)
 {
     ApiImpl impl;
-    Device* const device = Runtime::Instance()->CurrentContext()->Device_();
+    Context* const originalContext = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(originalContext, nullptr);
     ut::MemoryTransferTestDriver driver;
+    RawDevice device(originalContext->Device_()->Id_());
+    device.properties_ = originalContext->Device_()->GetDevProperties();
+    device.driver_ = &driver;
+    Context context(&device, false);
+    context.SetState(ContextState::CTX_STATE_ACTIVE);
+    ContextManage::InsertContext(&context);
+    Context* const previousBinding = InnerThreadLocalContainer::GetCurCtx();
+    const bool internalAccess = InnerThreadLocalContainer::IsInternalContextAccess();
+    const ScopeGuard restoreBinding([&]() {
+        InnerThreadLocalContainer::SetCurCtx(previousBinding, internalAccess);
+        (void)ContextManage::RemoveContextFromSet(&context);
+        context.device_ = nullptr;
+        device.driver_ = nullptr;
+    });
+    InnerThreadLocalContainer::SetCurCtx(&context, false);
     rtMemcpyAddrInfo desc = {};
     uint8_t src[16] = {};
     uint8_t dst[16] = {};
-    MOCKER_CPP_VIRTUAL(device, &Device::Driver_).stubs().will(returnValue(static_cast<Driver*>(&driver)));
     EXPECT_EQ(
         impl.SetMemcpyDesc(&desc, src, dst, sizeof(src), RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr),
         RT_ERROR_NONE);
@@ -2835,14 +2882,21 @@ TEST_F(ApiImplTest, rtSetSocVersionFeGetPlatformInfoFailed)
 
 TEST_F(ApiImplTest, rtSetSocVersionFeGetPlatformInfoSuccess)
 {
-    Runtime* rtInstance = const_cast<Runtime*>(Runtime::Instance());
-    rtChipType_t chipType = rtInstance->GetChipType();
+    Runtime* const rtInstance = Runtime::Instance();
+    const rtChipType_t chipType = GlobalContainer::GetRtChipType();
+    const std::string hardwareSoc = GlobalContainer::GetHardwareSocVersion();
+    const std::string userSoc = GlobalContainer::GetUserSocVersion();
+    const std::string soc = GlobalContainer::GetSocVersion();
+    const bool isUserSetSocVersion = rtInstance->GetIsUserSetSocVersion();
+    const ScopeGuard restoreSoc([&]() {
+        GlobalContainer::SetRtChipType(chipType);
+        GlobalContainer::SetHardwareSocVersion(hardwareSoc);
+        GlobalContainer::SetUserSocVersion(userSoc);
+        GlobalContainer::SetSocVersion(soc);
+        rtInstance->SetIsUserSetSocVersion(isUserSetSocVersion);
+    });
     GlobalContainer::SetHardwareSocVersion("");
-    rtError_t error = rtSetSocVersion("Ascend910A");
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    rtInstance->SetChipType(chipType);
-    GlobalContainer::SetRtChipType(chipType);
-    rtInstance->SetIsUserSetSocVersion(false);
+    EXPECT_EQ(rtSetSocVersion("Ascend910A"), RT_ERROR_NONE);
 }
 
 TEST_F(ApiImplTest, rtSetSocVersionFeGetPlatInfoInvalidChip)
@@ -3235,7 +3289,7 @@ TEST_F(ApiImplTest, hdc_server_create)
 
 TEST_F(ApiImplTest, HdcServerCreateLog_PreservesTypeWhenDriverSucceeds)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER(drvHdcServerCreate).stubs().will(returnValue(DRV_ERROR_NONE));
     Api* oldApi = const_cast<Api*>(Runtime::runtime_->api_);
     ApiDecorator apiDecorator(oldApi);
@@ -3258,7 +3312,7 @@ TEST_F(ApiImplTest, HdcServerCreateLog_PreservesTypeWhenDriverSucceeds)
 
 TEST_F(ApiImplTest, HdcServerCreateLog_PreservesTypeWhenDriverFails)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER(drvHdcServerCreate).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
     ApiImpl impl;
     rtHdcServer_t server = nullptr;
@@ -4062,9 +4116,11 @@ TEST_F(ApiImplTest, rtSetDeviceWithFlags_04)
     EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
 }
 
-TEST_F(ApiImplTest, ExternalEventRejectedWithoutAclGraphFeature)
+TEST(ApiImplNoDeviceTest, ExternalEventRejectedWithoutAclGraphFeature)
 {
-    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).expects(once()).will(returnValue(false));
+    const rtChipType_t originalChipType = GlobalContainer::GetRtChipType();
+    const ScopeGuard restoreChipType([&]() { GlobalContainer::SetRtChipType(originalChipType); });
+    GlobalContainer::SetRtChipType(CHIP_CLOUD);
     ClearLastDlogRecordLine();
     rtEvent_t event = nullptr;
     EXPECT_EQ(rtEventCreateWithFlag(&event, RT_EVENT_EXTERNAL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
@@ -4084,7 +4140,7 @@ TEST_F(ApiImplTest, ExternalEventRejectedOnArch5162)
     GlobalContainer::SetRtChipType(originalChipType);
 }
 
-TEST_F(ApiImplTest, api_event_query_invalid_parameter)
+TEST(ApiImplNoDeviceTest, api_event_query_invalid_parameter)
 {
     ApiImplEvent impl;
     Event event(nullptr, RT_EVENT_DEFAULT, nullptr);

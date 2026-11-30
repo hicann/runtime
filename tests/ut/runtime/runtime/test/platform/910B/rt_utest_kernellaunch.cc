@@ -28,6 +28,7 @@
 #include "task_info.hpp"
 #include "arg_loader.hpp"
 #include "npu_driver.hpp"
+#include "dev_info_manage.h"
 #include "api_error.hpp"
 #include "event.hpp"
 #include "task_res.hpp"
@@ -67,9 +68,32 @@ class ApiDCDisableThreadTest : public testing::Test {
 protected:
     static void SetUpTestCase()
     {
+        Runtime* const runtime = Runtime::Instance();
+        originalChip_ = runtime->chipType_;
+        originalGlobalChip_ = GlobalContainer::GetRtChipType();
+        originalSoc_ = GlobalContainer::GetSocVersion();
+        originalRawSoc_ = runtime->GetRawSocVersion();
+        originalUserSoc_ = GlobalContainer::GetUserSocVersion();
+        originalHardwareSoc_ = GlobalContainer::GetHardwareSocVersion();
+        originalUserSetSoc_ = runtime->GetIsUserSetSocVersion();
+        originalDisableThread_ = runtime->GetDisableThread();
+        originalRuntimeProperties_ = runtime->GetCurChipProperties();
+        originalPendingMax_ = Runtime::starsPendingMax_;
+        originalTimeoutInterval_ = runtime->GetTimeoutConfig().interval;
+        originalTimeoutInitialized_ = runtime->GetTimeoutConfig().isInit;
+        ASSERT_EQ(GET_DEV_PROPERTIES(CHIP_DC, originalDcProperties_), RT_ERROR_NONE);
+        const auto dcProperties = runtime->propertiesMap_.find(CHIP_DC);
+        originalDcCached_ = dcProperties != runtime->propertiesMap_.end();
+        if (originalDcCached_) {
+            originalCachedDcProperties_ = dcProperties->second;
+        }
+        originalDriver_ = runtime->driverFactory_.GetDriverIfCreated(NPU_DRIVER);
+        if (originalDriver_ != nullptr) {
+            originalDriverProperties_ = originalDriver_->GetDevProperties();
+        }
+        GlobalContainer::SetHardwareSocVersion("Ascend310P");
         (void)rtSetSocVersion("Ascend310P");
         ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
-        originType_ = Runtime::Instance()->GetChipType();
         Runtime* rtInstance = (Runtime*)Runtime::Instance();
         rtInstance->SetChipType(CHIP_DC);
         GlobalContainer::SetRtChipType(CHIP_DC);
@@ -116,11 +140,30 @@ protected:
         rtError_t error3 = rtDevBinaryUnRegister(binHandle_);
         std::cout << "api test start end : " << error1 << ", " << error2 << ", " << error3 << std::endl;
         rtDeviceReset(0);
-        (void)rtSetSocVersion("");
-        ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
         Runtime* rtInstance = (Runtime*)Runtime::Instance();
-        rtInstance->SetChipType(originType_);
-        GlobalContainer::SetRtChipType(originType_);
+        rtInstance->SetChipType(originalChip_);
+        rtInstance->SetSocVersion(originalRawSoc_);
+        GlobalContainer::SetRtChipType(originalGlobalChip_);
+        GlobalContainer::SetSocVersion(originalSoc_);
+        GlobalContainer::SetUserSocVersion(originalUserSoc_);
+        GlobalContainer::SetHardwareSocVersion(originalHardwareSoc_);
+        rtInstance->SetIsUserSetSocVersion(originalUserSetSoc_);
+        rtInstance->SetDisableThread(originalDisableThread_);
+        rtInstance->curChipProperties_ = originalRuntimeProperties_;
+        Runtime::starsPendingMax_ = originalPendingMax_;
+        rtInstance->timeoutConfig_.interval = originalTimeoutInterval_;
+        rtInstance->timeoutConfig_.isInit = originalTimeoutInitialized_;
+        SET_DEV_PROPERTIES(CHIP_DC, originalDcProperties_);
+        if (originalDcCached_) {
+            rtInstance->propertiesMap_[CHIP_DC] = originalCachedDcProperties_;
+        } else {
+            rtInstance->propertiesMap_.erase(CHIP_DC);
+        }
+        Driver* const driver = rtInstance->driverFactory_.GetDriverIfCreated(NPU_DRIVER);
+        if (driver != nullptr) {
+            driver->RefreshDevProperties(
+                originalDriver_ != nullptr ? originalDriverProperties_ : originalRuntimeProperties_);
+        }
     }
 
     virtual void SetUp() {}
@@ -133,8 +176,26 @@ public:
     static void* binHandle_;
     static char function_;
     static uint32_t binary_[32];
-    static rtChipType_t originType_;
     static Driver* driver_;
+
+private:
+    inline static rtChipType_t originalChip_{CHIP_BEGIN};
+    inline static rtChipType_t originalGlobalChip_{CHIP_BEGIN};
+    inline static std::string originalSoc_;
+    inline static std::string originalRawSoc_;
+    inline static std::string originalUserSoc_;
+    inline static std::string originalHardwareSoc_;
+    inline static bool originalUserSetSoc_{false};
+    inline static bool originalDisableThread_{false};
+    inline static DevProperties originalRuntimeProperties_{};
+    inline static uint32_t originalPendingMax_{0U};
+    inline static float64_t originalTimeoutInterval_{0.0};
+    inline static bool originalTimeoutInitialized_{false};
+    inline static DevProperties originalDcProperties_{};
+    inline static bool originalDcCached_{false};
+    inline static DevProperties originalCachedDcProperties_{};
+    inline static Driver* originalDriver_ = nullptr;
+    inline static DevProperties originalDriverProperties_{};
 };
 
 rtStream_t ApiDCDisableThreadTest::stream_ = NULL;
@@ -142,7 +203,6 @@ rtEvent_t ApiDCDisableThreadTest::event_ = NULL;
 void* ApiDCDisableThreadTest::binHandle_ = NULL;
 char ApiDCDisableThreadTest::function_ = 'a';
 uint32_t ApiDCDisableThreadTest::binary_[32] = {};
-rtChipType_t ApiDCDisableThreadTest::originType_ = CHIP_BEGIN;
 Driver* ApiDCDisableThreadTest::driver_ = NULL;
 
 TEST_F(ApiDCDisableThreadTest, hwts_veresion_task_to_command_test)

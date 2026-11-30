@@ -749,6 +749,7 @@ TEST_F(RtApiTest, capture_api_23)
 {
     rtError_t error;
     rtStream_t stream;
+    rtModel_t model = nullptr;
 
     error = rtStreamCreate(&stream, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
@@ -758,6 +759,10 @@ TEST_F(RtApiTest, capture_api_23)
 
     error = rtStreamDestroy(stream);
     EXPECT_NE(error, RT_ERROR_NONE);
+
+    EXPECT_EQ(rtStreamEndCapture(stream, &model), RT_ERROR_NONE);
+    EXPECT_EQ(rtModelDestroy(model), RT_ERROR_NONE);
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
 TEST_F(RtApiTest, capture_api_24)

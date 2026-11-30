@@ -9,7 +9,6 @@
  */
 #include <gtest/gtest.h>
 #include <memory>
-#include <mockcpp/mockcpp.hpp>
 #include "runtime/rts/rts_stream.h"
 
 #define private public
@@ -24,24 +23,24 @@ using cce::runtime::RawDevice;
 using cce::runtime::Runtime;
 using cce::runtime::Stream;
 using cce::runtime::StreamLaunchBlocking;
-using mockcpp::GlobalMockObject;
-using mockcpp::invoke;
-using mockcpp::returnValue;
 
 namespace {
 constexpr uint32_t TEST_DEVICE_ID = 3U;
 int32_t g_synchronizeCount = 0;
 rtError_t g_synchronizeResult = RT_ERROR_NONE;
 
-rtError_t SynchronizeStub(Stream* stm, const bool isNeedWaitSyncCq, int32_t timeout, uint32_t mode)
-{
-    UNUSED(mode);
-    UNUSED(stm);
-    UNUSED(isNeedWaitSyncCq);
-    UNUSED(timeout);
-    ++g_synchronizeCount;
-    return g_synchronizeResult;
-}
+class LaunchBlockingStream : public Stream {
+public:
+    explicit LaunchBlockingStream(RawDevice* device) : Stream(device, 0U) {}
+
+    rtError_t Synchronize(bool = false, int32_t = -1, uint32_t = RT_DEVICE_SCHEDULE_AUTO) override
+    {
+        ++g_synchronizeCount;
+        return g_synchronizeResult;
+    }
+
+    void DetachDevice() { device_ = nullptr; }
+};
 } // namespace
 
 class LaunchBlockingTest : public testing::Test {
@@ -52,21 +51,18 @@ protected:
         g_synchronizeResult = RT_ERROR_NONE;
         launchBlockingEnvEnabledBefore_ = Runtime::Instance()->launchBlockingEnvEnabled_;
         Runtime::Instance()->launchBlockingEnvEnabled_ = false;
+        device_.properties_ = {};
         device_.featureSet_[static_cast<size_t>(cce::runtime::RtOptionalFeatureType::RT_FEATURE_LAUNCH_BLOCKING)] =
             true;
-        stream_ = std::make_unique<Stream>(&device_, 0U);
-        MOCKER_CPP_VIRTUAL(&device_, &RawDevice::GetDevRunningState)
-            .stubs()
-            .will(returnValue(static_cast<uint32_t>(DEV_RUNNING_DOWN)));
-        MOCKER_CPP_VIRTUAL(stream_.get(), &Stream::Synchronize).stubs().will(invoke(SynchronizeStub));
+        stream_ = std::make_unique<LaunchBlockingStream>(&device_);
     }
 
     void TearDown() override
     {
         Runtime::Instance()->launchBlockingEnvEnabled_ = launchBlockingEnvEnabledBefore_;
         StreamLaunchBlocking::ReleaseLaunchBlockingState(stream_.get());
+        stream_->DetachDevice();
         stream_.reset();
-        GlobalMockObject::verify();
     }
 
     void SetMode(const uint32_t mode)
@@ -78,7 +74,7 @@ protected:
     }
 
     RawDevice device_{TEST_DEVICE_ID};
-    std::unique_ptr<Stream> stream_;
+    std::unique_ptr<LaunchBlockingStream> stream_;
     bool launchBlockingEnvEnabledBefore_ = false;
 };
 

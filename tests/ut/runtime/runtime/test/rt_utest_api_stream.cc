@@ -7,76 +7,25 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <cstdlib>
+
 #include "rt_utest_api.hpp"
-#include "common/rt_utest_context_reset_helper.hpp"
 
-class ApiStreamTest : public testing::Test {
-public:
-    static Driver* driver_;
-    static rtChipType_t originType_;
-    static bool disableFlag_;
-
-protected:
-    static void SetUpTestCase()
-    {
-        (void)rtSetSocVersion("Ascend910A");
-        ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
-        Runtime* rtInstance = (Runtime*)Runtime::Instance();
-        originType_ = Runtime::Instance()->GetChipType();
-        disableFlag_ = rtInstance->GetDisableThread();
-        rtInstance->SetDisableThread(true);
-        RawDevice* rawDevice = new RawDevice(0);
-        MOCKER_CPP_VIRTUAL(rawDevice, &RawDevice::SetTschVersionForCmodel).stubs().will(ignoreReturnValue());
-        rtInstance->SetChipType(CHIP_CLOUD);
-        GlobalContainer::SetRtChipType(CHIP_CLOUD);
-        (void)rtSetDevice(0);
-        (void)rtSetTSDevice(1);
-        delete rawDevice;
-        std::cout << "ApiStreamTest SetUpTestCase finish:" << std::endl;
-    }
-
-    static void TearDownTestCase()
-    {
-        Runtime* rtInstance = (Runtime*)Runtime::Instance();
-        rtInstance->SetChipType(originType_);
-        GlobalContainer::SetRtChipType(originType_);
-        GlobalMockObject::verify();
-        Context* const curCtx = Runtime::Instance()->CurrentContext();
-        EXPECT_EQ(curCtx != nullptr, true);
-        curCtx->DefaultStream_()->pendingNum_.Set(0U);
-        MOCKER_CPP_VIRTUAL(curCtx->Device_(), &Device::GetDevRunningState).stubs().will(returnValue(1U));
-        StubClearHalSqSendAndRecvCnt(0);
-        ut::ResetPrimaryDeviceIfActiveWithDeviceDown();
-        (void)rtSetSocVersion("");
-        ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
-        rtInstance->SetDisableThread(disableFlag_);
-    }
-
-    virtual void SetUp()
-    {
-        Runtime* rtInstance = (Runtime*)Runtime::Instance();
-        RawDevice* rawDevice = new RawDevice(0);
-        MOCKER_CPP_VIRTUAL(rawDevice, &RawDevice::SetTschVersionForCmodel).stubs().will(ignoreReturnValue());
-        rtInstance->SetChipType(CHIP_CLOUD);
-        GlobalContainer::SetRtChipType(CHIP_CLOUD);
-        delete rawDevice;
-    }
-
-    virtual void TearDown()
-    {
-        Runtime* rtInstance = (Runtime*)Runtime::Instance();
-        rtInstance->SetChipType(originType_);
-        GlobalContainer::SetRtChipType(originType_);
-        GlobalMockObject::verify();
-    }
-};
-
-Driver* ApiStreamTest::driver_ = nullptr;
-rtChipType_t ApiStreamTest::originType_ = CHIP_CLOUD;
-bool ApiStreamTest::disableFlag_ = false;
-
-TEST_F(ApiStreamTest, rtGetAvailStreamNum)
+namespace {
+void CheckAvailableStreamNum()
 {
+    ASSERT_EQ(rtSetSocVersion("Ascend910A"), RT_ERROR_NONE);
+    Runtime* const runtime = Runtime::Instance();
+    runtime->SetIsUserSetSocVersion(false);
+    runtime->SetDisableThread(true);
+    runtime->SetChipType(CHIP_CLOUD);
+    GlobalContainer::SetRtChipType(CHIP_CLOUD);
+
+    RawDevice mockDevice(0U);
+    MOCKER_CPP_VIRTUAL(&mockDevice, &RawDevice::SetTschVersionForCmodel).stubs().will(ignoreReturnValue());
+    ASSERT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+    (void)rtSetTSDevice(1);
+
     rtError_t error;
     uint32_t avaliStrCount;
 
@@ -86,16 +35,15 @@ TEST_F(ApiStreamTest, rtGetAvailStreamNum)
     error = rtGetAvailStreamNum(RT_NORMAL_STREAM, &avaliStrCount);
     EXPECT_EQ(error, ACL_RT_SUCCESS);
 
-    Runtime* rtInstance = (Runtime*)Runtime::Instance();
-    rtChipType_t type = rtInstance->chipType_;
-    rtInstance->SetChipType(CHIP_MINI);
+    const rtChipType_t type = runtime->GetChipType();
+    runtime->SetChipType(CHIP_MINI);
     GlobalContainer::SetRtChipType(CHIP_MINI);
     error = rtGetAvailStreamNum(RT_NORMAL_STREAM, &avaliStrCount);
     EXPECT_EQ(error, ACL_RT_SUCCESS);
     uint32_t avaliEventCount;
     error = rtGetAvailEventNum(&avaliEventCount);
     EXPECT_EQ(error, ACL_RT_SUCCESS);
-    rtInstance->SetChipType(type);
+    runtime->SetChipType(type);
     GlobalContainer::SetRtChipType(type);
 
     GlobalContainer::SetRtChipType(CHIP_CLOUD);
@@ -119,4 +67,20 @@ TEST_F(ApiStreamTest, rtGetAvailStreamNum)
     error = rtGetAvailStreamNum(RT_NORMAL_STREAM, &avaliStrCount);
     EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
     GlobalContainer::SetRtChipType(type);
+}
+} // namespace
+
+TEST(ApiStreamTest, rtGetAvailStreamNum)
+{
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // The no-thread queue path must not change the mode of a live engine from an earlier test.
+    EXPECT_EXIT(
+        {
+            CheckAvailableStreamNum();
+            GlobalMockObject::verify();
+            std::_Exit(HasFailure() ? 1 : 0);
+        },
+        ExitedWithCode(0), "");
 }

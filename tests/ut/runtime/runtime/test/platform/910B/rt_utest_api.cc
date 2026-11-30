@@ -1283,32 +1283,6 @@ TEST_F(CloudV2ApiTest, StreamBatchMemOpFeatureDisabled)
 }
 
 class CloudV2ApiTest2 : public testing::Test {
-protected:
-    static void SetUpTestCase()
-    {
-        (void)rtSetSocVersion("Ascend910B");
-        ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
-        Runtime* rtInstance = (Runtime*)Runtime::Instance();
-        (void)rtSetDevice(0);
-        (void)rtSetTSDevice(1);
-    }
-
-    static void TearDownTestCase()
-    {
-        rtDeviceReset(0);
-        (void)rtSetSocVersion("");
-        ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
-    }
-
-    virtual void SetUp()
-    {
-        RawDevice* rawDevice = new RawDevice(0);
-        MOCKER_CPP_VIRTUAL(rawDevice, &RawDevice::SetTschVersionForCmodel).stubs().will(ignoreReturnValue());
-        delete rawDevice;
-    }
-
-    virtual void TearDown() { GlobalMockObject::verify(); }
-
 public:
     static rtError_t GetNotifyPhyInfo_stub_succ(
         cce::runtime::ApiImpl* api, Notify* const inNotify, rtNotifyPhyInfo* notifyInfo)
@@ -1323,6 +1297,99 @@ public:
     {
         return 0;
     }
+
+protected:
+    static void SetUpTestCase()
+    {
+        Runtime* const runtime = Runtime::Instance();
+        savedChip_ = runtime->chipType_;
+        savedGlobalChip_ = GlobalContainer::GetRtChipType();
+        savedSoc_ = GlobalContainer::GetSocVersion();
+        savedUserSoc_ = GlobalContainer::GetUserSocVersion();
+        savedHardwareSoc_ = GlobalContainer::GetHardwareSocVersion();
+        savedUserSetSoc_ = runtime->GetIsUserSetSocVersion();
+        savedDisableThread_ = runtime->GetDisableThread();
+        savedChipProperties_ = runtime->GetCurChipProperties();
+        savedRawSoc_ = runtime->GetRawSocVersion();
+        savedStarsPendingMax_ = runtime->starsPendingMax_;
+        savedPlatformPropertiesValid_ = (GET_DEV_PROPERTIES(CHIP_910_B_93, savedPlatformProperties_) == RT_ERROR_NONE);
+        const auto properties = runtime->propertiesMap_.find(CHIP_910_B_93);
+        savedRuntimePropertiesPresent_ = (properties != runtime->propertiesMap_.end());
+        if (savedRuntimePropertiesPresent_) {
+            savedRuntimeProperties_ = properties->second;
+        }
+        savedDriver_ = runtime->driverFactory_.GetDriverIfCreated(NPU_DRIVER);
+        if (savedDriver_ != nullptr) {
+            savedDriverProperties_ = savedDriver_->GetDevProperties();
+        }
+        savedTimeoutInitialized_ = runtime->timeoutConfig_.isInit;
+        savedTimeoutInterval_ = runtime->timeoutConfig_.interval;
+        GlobalContainer::SetHardwareSocVersion("Ascend910B");
+        ASSERT_EQ(rtSetSocVersion("Ascend910B"), ACL_RT_SUCCESS);
+        runtime->SetIsUserSetSocVersion(false);
+        ASSERT_EQ(rtSetDevice(0), ACL_RT_SUCCESS);
+        (void)rtSetTSDevice(1);
+    }
+
+    static void TearDownTestCase()
+    {
+        Runtime* const runtime = Runtime::Instance();
+        if (runtime->CurrentContext() != nullptr) {
+            (void)rtDeviceReset(0);
+        }
+        runtime->SetChipType(savedChip_);
+        GlobalContainer::SetRtChipType(savedGlobalChip_);
+        GlobalContainer::SetSocVersion(savedSoc_);
+        GlobalContainer::SetUserSocVersion(savedUserSoc_);
+        GlobalContainer::SetHardwareSocVersion(savedHardwareSoc_);
+        runtime->SetIsUserSetSocVersion(savedUserSetSoc_);
+        runtime->SetDisableThread(savedDisableThread_);
+        runtime->curChipProperties_ = savedChipProperties_;
+        runtime->SetSocVersion(savedRawSoc_);
+        runtime->starsPendingMax_ = savedStarsPendingMax_;
+        if (savedPlatformPropertiesValid_) {
+            SET_DEV_PROPERTIES(CHIP_910_B_93, savedPlatformProperties_);
+        }
+        if (savedRuntimePropertiesPresent_) {
+            runtime->propertiesMap_[CHIP_910_B_93] = savedRuntimeProperties_;
+        } else {
+            runtime->propertiesMap_.erase(CHIP_910_B_93);
+        }
+        if (savedDriver_ != nullptr) {
+            savedDriver_->RefreshDevProperties(savedDriverProperties_);
+        }
+        runtime->timeoutConfig_.interval = savedTimeoutInterval_;
+        runtime->timeoutConfig_.isInit = savedTimeoutInitialized_;
+    }
+
+    virtual void SetUp()
+    {
+        RawDevice* rawDevice = new RawDevice(0);
+        MOCKER_CPP_VIRTUAL(rawDevice, &RawDevice::SetTschVersionForCmodel).stubs().will(ignoreReturnValue());
+        delete rawDevice;
+    }
+
+    virtual void TearDown() { GlobalMockObject::verify(); }
+
+private:
+    inline static rtChipType_t savedChip_{CHIP_BEGIN};
+    inline static rtChipType_t savedGlobalChip_{CHIP_BEGIN};
+    inline static std::string savedSoc_;
+    inline static std::string savedUserSoc_;
+    inline static std::string savedHardwareSoc_;
+    inline static bool savedUserSetSoc_{false};
+    inline static bool savedDisableThread_{false};
+    inline static DevProperties savedChipProperties_{};
+    inline static std::string savedRawSoc_;
+    inline static uint32_t savedStarsPendingMax_{0U};
+    inline static bool savedPlatformPropertiesValid_{false};
+    inline static DevProperties savedPlatformProperties_{};
+    inline static bool savedRuntimePropertiesPresent_{false};
+    inline static DevProperties savedRuntimeProperties_{};
+    inline static Driver* savedDriver_ = nullptr;
+    inline static DevProperties savedDriverProperties_{};
+    inline static bool savedTimeoutInitialized_{false};
+    inline static float64_t savedTimeoutInterval_{0.0};
 };
 
 TEST_F(CloudV2ApiTest2, ipc_open_with_flag_succ)
@@ -1454,30 +1521,33 @@ TEST_F(CloudV2ApiTest2, notify_record1)
 
 TEST_F(CloudV2ApiTest2, rtStreamSetModeTest_normal)
 {
-    rtError_t error;
-    int32_t device_id = 0;
-    uint32_t tsId = 0;
-
-    Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(0, 0);
-    int32_t version = device->GetTschVersion();
+    Runtime* const rt = Runtime::Instance();
+    Device* const device = rt->DeviceRetain(0, 0);
+    ASSERT_NE(device, nullptr);
+    const uint32_t version = device->GetTschVersion();
+    const ScopeGuard restoreDevice([&]() {
+        device->SetTschVersion(version);
+        rt->DeviceRelease(device);
+    });
     device->SetTschVersion(TS_VERSION_SET_STREAM_MODE);
 
-    rtStream_t stm;
-    rtEvent_t event;
-    error = rtStreamCreate(&stm, 0);
-    Stream* stream = rt_ut::UnwrapOrNull<Stream>(stm);
-    rtError_t contextStatus = stream->Context_()->GetFailureError();
-    TsStreamFailureMode ctxMode = stream->Context_()->GetCtxMode();
-    stream->Context_()->SetCtxMode(STOP_ON_FAILURE);
+    rtStream_t stm = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stm, 0), ACL_RT_SUCCESS);
+    const ScopeGuard destroyStream([&]() { EXPECT_EQ(rtStreamDestroy(stm), ACL_RT_SUCCESS); });
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(stm);
+    ASSERT_NE(stream, nullptr);
+    Context* const context = stream->Context_();
+    ASSERT_NE(context, nullptr);
+    const rtError_t contextStatus = context->GetFailureError();
+    const TsStreamFailureMode ctxMode = context->GetCtxMode();
+    const ScopeGuard restoreContext([&]() {
+        context->SetFailureError(contextStatus);
+        context->SetCtxMode(ctxMode);
+    });
+    context->SetCtxMode(STOP_ON_FAILURE);
 
     stream->EnterFailureAbort();
     EXPECT_EQ(stream->GetFailureMode(), 2);
-
-    stream->Context_()->SetFailureError(contextStatus);
-    stream->Context_()->SetCtxMode(ctxMode);
-    error = rtStreamDestroy(stm);
-    device->SetTschVersion(version);
-    ((Runtime*)Runtime::Instance())->DeviceRelease(device);
 }
 
 TEST_F(CloudV2ApiTest2, reset_device_force)
@@ -1506,9 +1576,14 @@ TEST_F(CloudV2ApiTest2, reset_device_force)
 
 TEST_F(CloudV2ApiTest2, set_device_by_default_device_id)
 {
+    Runtime* const runtime = Runtime::Instance();
+    const int32_t previousDefaultDevice = static_cast<int32_t>(runtime->GetDefaultDeviceId());
+    const ScopeGuard restoreDefaultDevice([&]() { runtime->SetDefaultDeviceId(previousDefaultDevice); });
+
     rtError_t error;
     error = rtSetDevice(0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    const ScopeGuard resetDevice([]() { EXPECT_EQ(rtDeviceReset(0), RT_ERROR_NONE); });
     error = rtSetDefaultDeviceId(0);
     EXPECT_EQ(error, RT_ERROR_NONE);
     int32_t devId;
@@ -1520,11 +1595,14 @@ TEST_F(CloudV2ApiTest2, set_device_by_default_device_id)
 
 TEST_F(CloudV2ApiTest2, set_device_by_default_device_id_02)
 {
+    Runtime* const rtInstance = Runtime::Instance();
+    const int32_t previousDefaultDevice = static_cast<int32_t>(rtInstance->GetDefaultDeviceId());
+    const ScopeGuard restoreDefaultDevice([&]() { rtInstance->SetDefaultDeviceId(previousDefaultDevice); });
+
     rtError_t error = rtDeviceResetForce(0);
     EXPECT_EQ(error, RT_ERROR_NONE);
     error = rtSetDefaultDeviceId(0);
     EXPECT_EQ(error, RT_ERROR_NONE);
-    Runtime* rtInstance = (Runtime*)Runtime::Instance();
     EXPECT_EQ(rtInstance->defaultDeviceId_, 0);
     EXPECT_EQ(rtInstance->hasSetDefaultDevId_, true);
     // 隐式setdevice
@@ -1686,10 +1764,16 @@ TEST_F(CloudV2ApiTest3, TaskAbortCallBack)
 
 TEST_F(CloudV2ApiTest3, SetWaitTimeOutMilan)
 {
-    rtError_t error;
-    Runtime* rtInstance = (Runtime*)Runtime::Instance();
-    error = rtSetOpWaitTimeOut(1);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    Runtime* const runtime = Runtime::Instance();
+    const uint32_t previousWaitTimeout = runtime->GetWaitTimeout();
+    const bool previousConfigured = runtime->timeoutConfig_.isCfgOpWaitTaskTimeout;
+    const uint64_t previousTimeout = runtime->timeoutConfig_.opWaitTaskTimeout;
+    const ScopeGuard restoreTimeout([&]() {
+        runtime->SetWaitTimeout(previousWaitTimeout);
+        runtime->timeoutConfig_.isCfgOpWaitTaskTimeout = previousConfigured;
+        runtime->timeoutConfig_.opWaitTaskTimeout = previousTimeout;
+    });
+    EXPECT_EQ(rtSetOpWaitTimeOut(1), RT_ERROR_NONE);
 }
 
 TEST_F(CloudV2ApiTest3, set_device_repeat)
@@ -1745,6 +1829,19 @@ TEST_F(CloudV2ApiTest3, rtsSetDeviceTaskAbortCallback_002)
     char args[] = "0x100";
 
     Runtime* rtInstance = (Runtime*)Runtime::Instance();
+    auto& registrations = rtInstance->taskAbortCallbackMap_;
+    auto savedRegistration = [&]() {
+        const std::lock_guard<std::mutex> lock(rtInstance->taskAbortMutex_);
+        return registrations.extract(moduleName);
+    }();
+    const ScopeGuard restoreRegistration([&]() {
+        const std::lock_guard<std::mutex> lock(rtInstance->taskAbortMutex_);
+        registrations.erase(moduleName);
+        if (!savedRegistration.empty()) {
+            registrations.insert(std::move(savedRegistration));
+        }
+    });
+    ASSERT_EQ(rtSetTaskAbortCallBack(moduleName, StubTaskAbortCallBack, args), RT_ERROR_NONE);
     error = rtsSetDeviceTaskAbortCallback(moduleName, &stubRtsDeviceTaskAbortCallback, args);
     EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
     error = rtInstance->taskAbortCallbackMap_.count("HCCL");

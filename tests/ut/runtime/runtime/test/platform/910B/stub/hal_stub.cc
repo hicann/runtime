@@ -358,12 +358,16 @@ drvError_t halSqMsgSend(uint32_t devId, struct halSqMsgInfo* info)
 
     if (Runtime::Instance()->GetDisableThread()) {
         __atomic_fetch_add(&recvCount[devId], 1, __ATOMIC_RELEASE);
-        rtStarsSqe_t* starsSqe = reinterpret_cast<rtStarsSqe_t*>(cmd);
-        if (starsSqe->phSqe.rt_streamID < 1024) {
-            vCqShmInfo[starsSqe->phSqe.rt_streamID].taskId = starsSqe->phSqe.task_id;
-            vCqShmInfo[starsSqe->phSqe.rt_streamID].valid = 0x5A5A5A5A;
+        const rtChipType_t chip = Runtime::Instance()->GetChipType();
+        const auto* const starsSqe = reinterpret_cast<const rtStarsSqe_t*>(cmd);
+        const bool usesHwtsCommands = (chip == CHIP_DC) || (chip == CHIP_CLOUD);
+        const uint32_t streamId = usesHwtsCommands ? cmd->streamID : starsSqe->phSqe.rt_streamID;
+        const uint16_t taskId = usesHwtsCommands ? cmd->taskID : starsSqe->phSqe.task_id;
+        if (streamId < sizeof(vCqShmInfo) / sizeof(vCqShmInfo[0])) {
+            vCqShmInfo[streamId].taskId = taskId;
+            vCqShmInfo[streamId].valid = 0x5A5A5A5A;
         } else {
-            printf("halSqMsgSend: illegal stream_id=%u, chip_type is cloud_v2", starsSqe->phSqe.rt_streamID);
+            printf("halSqMsgSend: illegal stream_id=%u, chip_type=%u", streamId, static_cast<uint32_t>(chip));
         }
     }
 
@@ -437,7 +441,16 @@ drvError_t halSqCqAllocate(uint32_t devId, struct halSqCqInputInfo* in, struct h
         RT_LOG(RT_LOG_ERROR, "Invalid devId:%u", devId);
         return DRV_ERROR_INVALID_VALUE;
     }
+    if (in->type == DRV_SHM_TYPE) {
+        const rtChipType_t chip = Runtime::Instance()->GetChipType();
+        if ((chip != CHIP_DC) && (chip != CHIP_CLOUD)) {
+            return DRV_ERROR_INVALID_VALUE;
+        }
+    }
     int32_t sqCqId = g_sqcqIdBitmap.AllocId();
+    if ((in->type == DRV_SHM_TYPE) && (sqCqId < 0)) {
+        return DRV_ERROR_NO_RESOURCES;
+    }
     if ((in->flag & TSDRV_FLAG_SPECIFIED_SQ_ID) == TSDRV_FLAG_SPECIFIED_SQ_ID) {
         out->sqId = in->sqId;
     } else {
@@ -450,6 +463,10 @@ drvError_t halSqCqAllocate(uint32_t devId, struct halSqCqInputInfo* in, struct h
     }
     drvSqCqType_t type = in->type;
     switch (type) {
+        case DRV_SHM_TYPE: {
+            out->queueVAddr = reinterpret_cast<uintptr_t>(vCqShmInfo);
+            break;
+        }
         case DRV_NORMAL_TYPE: {
             uint32_t streamId = in->info[0];
             std::lock_guard<std::mutex> lock(g_sqCqInfoMutex);
@@ -502,6 +519,10 @@ drvError_t halSqCqFree(uint32_t devId, struct halSqCqFreeInfo* in)
     }
     drvSqCqType_t type = in->type;
     switch (type) {
+        case DRV_SHM_TYPE: {
+            g_sqcqIdBitmap.FreeId(in->sqId);
+            break;
+        }
         case DRV_NORMAL_TYPE: {
             std::lock_guard<std::mutex> lock(g_sqCqInfoMutex);
             g_sqcqIdBitmap.FreeId(in->sqId);
@@ -991,8 +1012,13 @@ drvError_t halResourceIdFree(uint32_t devId, struct halResourceIdInputInfo* in)
     }
     return DRV_ERROR_NONE;
 }
+thread_local int32_t cmodelDrvMemcpy_flag = 0;
+
 DVresult cmodelDrvMemcpy(DVdeviceptr dst, size_t destMax, DVdeviceptr src, size_t size, drvMemcpyKind_t kind)
 {
+    if (cmodelDrvMemcpy_flag == 1) {
+        (void)memcpy_s(reinterpret_cast<void*>(dst), destMax, reinterpret_cast<const void*>(src), size);
+    }
     return DRV_ERROR_NONE;
 }
 drvError_t cmodelDrvFreeHost(void* pp)
@@ -1259,13 +1285,31 @@ drvError_t halCqReportRecv(uint32_t devId, struct halReportRecvInfo* info)
 
     uint32_t streamId = info->stream_id;
     uint32_t taskId = info->task_id;
+    const rtChipType_t chip = Runtime::Instance()->GetChipType();
+    if ((info->type == DRV_LOGIC_TYPE) && ((chip == CHIP_DC) || (chip == CHIP_CLOUD))) {
+        info->report_cqe_num = 0U;
+        if ((info->cqe_num == 0U) || (streamId >= sizeof(vCqShmInfo) / sizeof(vCqShmInfo[0])) ||
+            (vCqShmInfo[streamId].valid != SQ_SHARE_MEMORY_VALID)) {
+            return DRV_ERROR_NONE;
+        }
+        auto* const report = reinterpret_cast<rtLogicReport_t*>(info->cqe_addr);
+        *report = {};
+        report->SOP = 1U;
+        report->MOP = 1U;
+        report->EOP = 1U;
+        report->streamId = streamId;
+        report->taskId = vCqShmInfo[streamId].taskId;
+        report->logicCqType = LOGIC_RPT_SUCCESS;
+        info->report_cqe_num = 1U;
+        return DRV_ERROR_NONE;
+    }
     if (streamId == MAX_UINT32_NUM) {
         // dvppgrp todo
         RT_LOG(RT_LOG_ERROR, "Unsupported, please add");
         return DRV_ERROR_NONE;
     }
 
-    uint32_t sqId;
+    uint32_t sqId = MAX_SQCQ_NUM;
     std::lock_guard<std::mutex> lock1(g_sqCqInfoMutex);
     for (auto& a : g_sqCqInfo[devId]) {
         if (!a.valid) {
@@ -1276,6 +1320,10 @@ drvError_t halCqReportRecv(uint32_t devId, struct halReportRecvInfo* info)
             sqId = a.sqId;
             break;
         }
+    }
+    if (sqId == MAX_SQCQ_NUM) {
+        info->report_cqe_num = 0U;
+        return DRV_ERROR_NONE;
     }
     std::lock_guard<std::mutex> lock(g_logicCqReportMutex);
     auto& reports = g_logicCqReport[devId][sqId];

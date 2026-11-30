@@ -13,6 +13,7 @@
 #include "base.hpp"
 #include "runtime.hpp"
 #include "rt_utest_stub.h"
+#include "../test/common/scoped_log_level.hpp"
 #include <mutex>
 #define MAX_LOG_BUF_SIZE 2048
 using namespace cce::runtime;
@@ -21,7 +22,15 @@ static const char* logLevel[] = {
     "DEBUG", "INFO", "WARNING", "ERR", "RESERVED",
 };
 
-int CheckLogLevel(int moduleId, int logLevel) { return 0; }
+namespace {
+thread_local int logLevelEnabled = 0;
+}
+
+ut::ScopedLogLevel::ScopedLogLevel(int enabled) : previous_(logLevelEnabled) { logLevelEnabled = enabled; }
+
+ut::ScopedLogLevel::~ScopedLogLevel() { logLevelEnabled = previous_; }
+
+int CheckLogLevel(int moduleId, int logLevel) { return logLevelEnabled; }
 
 // 全局缓冲区：存储最近一条 DlogRecord 渲染后的完整日志行，供 UT 正则看护使用
 // 多线程并发调用 DlogRecord 时通过 mutex 保护，避免数据竞争

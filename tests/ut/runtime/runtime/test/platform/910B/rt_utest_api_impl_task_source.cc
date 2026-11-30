@@ -50,7 +50,8 @@ protected:
     virtual void SetUp()
     {
         ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
-        (void)rtSetDevice(0);
+        ASSERT_EQ(rtSetDevice(0), ACL_RT_SUCCESS);
+        deviceSet_ = true;
         RawDevice* rawDevice = new RawDevice(0);
         MOCKER_CPP_VIRTUAL(rawDevice, &RawDevice::SetTschVersionForCmodel).stubs().will(ignoreReturnValue());
         delete rawDevice;
@@ -60,7 +61,7 @@ protected:
         ASSERT_NE(device_, nullptr);
 
         context_ = new Context(device_, false);
-        context_->Init();
+        ASSERT_EQ(context_->Init(), RT_ERROR_NONE);
 
         stream_ = new Stream(context_, 0);
         stream_->SetContext(context_);
@@ -76,21 +77,22 @@ protected:
         }
 
         if (context_ != nullptr) {
+            // Context destruction releases the reference acquired by DeviceRetain.
             delete context_;
             context_ = nullptr;
-        }
-
-        if (device_ != nullptr) {
-            device_->WaitCompletion();
+        } else if (device_ != nullptr) {
             rtInstance_->DeviceRelease(device_);
-            device_ = nullptr;
         }
+        device_ = nullptr;
 
-        rtDeviceReset(0);
+        if (deviceSet_) {
+            EXPECT_EQ(rtDeviceReset(0), ACL_RT_SUCCESS);
+        }
     }
 
     Runtime* rtInstance_{nullptr};
     Device* device_{nullptr};
+    bool deviceSet_{false};
     Context* context_{nullptr};
     Stream* stream_{nullptr};
 };

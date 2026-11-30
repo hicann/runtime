@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "../../rt_utest_api.hpp"
+#include "inner_thread_local.hpp"
 #include "platform_manager_v2.h"
 #include "../../data/elf.h"
 #include "npu_driver.hpp"
@@ -27,6 +28,12 @@ public:
 protected:
     static void SetUpTestCase()
     {
+        const RtTimeoutConfig& timeout = Runtime::Instance()->GetTimeoutConfig();
+        savedTimeout_.isCfgOpExcTaskTimeout = timeout.isCfgOpExcTaskTimeout;
+        savedTimeout_.opExcTaskTimeout = timeout.opExcTaskTimeout;
+        savedTimeout_.isInit = timeout.isInit;
+        savedTimeout_.isOpTimeoutMs = timeout.isOpTimeoutMs;
+        savedTimeout_.interval = timeout.interval;
         (void)rtSetSocVersion("Ascend910B1");
         ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
         Runtime* rtInstance = (Runtime*)Runtime::Instance();
@@ -64,6 +71,12 @@ protected:
         std::cout << "api test start end : " << error1 << ", " << error2 << ", " << error3 << std::endl;
         GlobalMockObject::verify();
         rtDeviceReset(0);
+        RtTimeoutConfig& timeout = rtInstance->timeoutConfig_;
+        timeout.isCfgOpExcTaskTimeout = savedTimeout_.isCfgOpExcTaskTimeout;
+        timeout.opExcTaskTimeout = savedTimeout_.opExcTaskTimeout;
+        timeout.isInit = savedTimeout_.isInit;
+        timeout.isOpTimeoutMs = savedTimeout_.isOpTimeoutMs;
+        timeout.interval = savedTimeout_.interval;
         (void)rtSetSocVersion("");
         ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
     }
@@ -77,6 +90,9 @@ protected:
     }
 
     virtual void TearDown() { GlobalMockObject::verify(); }
+
+private:
+    inline static RtTimeoutConfig savedTimeout_{};
 };
 rtStream_t NewCloudV2ApiTest::stream_ = NULL;
 rtEvent_t NewCloudV2ApiTest::event_ = NULL;
@@ -107,13 +123,13 @@ TEST_F(NewCloudV2ApiTest, rt_malloc_1G_huge_page_offline_not_supported)
 TEST_F(NewCloudV2ApiTest, rtCmoAddrTaskLaunch)
 {
     rtError_t error;
-    void* cmoAddrInfo;
+    void* cmoAddrInfo = nullptr;
     uint64_t destMax = 1U;
     rtCmoOpCode_t cmoOpCode = RT_CMO_PREFETCH;
     Runtime* rtInstance = (Runtime*)Runtime::Instance();
 
     error = rtMalloc(&cmoAddrInfo, 64, RT_MEMORY_DEFAULT, DEFAULT_MODULEID);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(error, RT_ERROR_NONE);
 
     error = rtCmoAddrTaskLaunch(cmoAddrInfo, destMax, cmoOpCode, stream_, 0);
     EXPECT_EQ(error, ACL_ERROR_RT_INTERNAL_ERROR);
@@ -2447,9 +2463,11 @@ TEST_F(NewCloudV2ApiTest, rtDeviceTaskAbort_04)
 
 TEST_F(NewCloudV2ApiTest, rtDeviceTaskAbort_05)
 {
-    rtError_t error = RT_ERROR_NONE;
-    uint32_t devId = 0U;
-    Runtime* rtInstance = ((Runtime*)Runtime::Instance());
+    constexpr uint32_t devId = 0U;
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Device* const device = context->Device_();
+    ASSERT_NE(device, nullptr);
 
     MOCKER(halTsdrvCtl).stubs().will(returnValue(DRV_ERROR_NONE));
     MOCKER(halSqCqFree).stubs().will(returnValue(DRV_ERROR_NONE));
@@ -2459,28 +2477,37 @@ TEST_F(NewCloudV2ApiTest, rtDeviceTaskAbort_05)
     MOCKER_CPP(&StreamSqCqManage::UpdateStreamSqCq).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(ContextManage::IsSupportDeviceAbort).stubs().will(returnValue(true));
 
-    Device* const device = Runtime::Instance()->CurrentContext()->Device_();
     const size_t failedBefore = device->syncArgs_.size();
     SyncFuncArgs* completedArgs = nullptr;
-    error = CreateSyncFuncArgs(completedArgs);
+    const rtError_t completedError = CreateSyncFuncArgs(completedArgs);
+    EXPECT_EQ(completedError, RT_ERROR_NONE);
     ASSERT_NE(completedArgs, nullptr);
+    const ScopeGuard freeCompleted([&]() { DestroySyncFuncArgs(completedArgs); });
     SyncFuncArgs* pendingArgs = nullptr;
-    error = CreateSyncFuncArgs(pendingArgs);
+    const rtError_t pendingError = CreateSyncFuncArgs(pendingArgs);
+    EXPECT_EQ(pendingError, RT_ERROR_NONE);
     ASSERT_NE(pendingArgs, nullptr);
+    const ScopeGuard freePending([&]() { DestroySyncFuncArgs(pendingArgs); });
     completedArgs->currentCnt = 1U;
     std::list<SyncFuncArgs*> failedArgs{completedArgs, pendingArgs};
     device->AppendSyncArgs(failedArgs);
+    const ScopeGuard removeOwnedArgs([&]() {
+        GlobalMockObject::reset();
+        const std::lock_guard<std::mutex> lock(device->syncArgsMutex_);
+        device->syncArgs_.remove(completedArgs);
+        device->syncArgs_.remove(pendingArgs);
+    });
     MOCKER(DestroySyncFuncArgs).expects(once()).with(eq(completedArgs));
 
-    error = rtDeviceTaskAbort(devId, 1000);
-    EXPECT_EQ(error, DRV_ERROR_NONE);
-    EXPECT_EQ(device->syncArgs_.size(), failedBefore + 1U);
-    EXPECT_EQ(device->syncArgs_.back(), pendingArgs);
+    EXPECT_EQ(rtDeviceTaskAbort(devId, 1000), ACL_RT_SUCCESS);
+    {
+        const std::lock_guard<std::mutex> lock(device->syncArgsMutex_);
+        EXPECT_EQ(device->syncArgs_.size(), failedBefore + 1U);
+        ASSERT_FALSE(device->syncArgs_.empty());
+        EXPECT_EQ(device->syncArgs_.back(), pendingArgs);
+    }
     EXPECT_EQ(pendingArgs->currentCnt, 0U);
     GlobalMockObject::verify();
-    DestroySyncFuncArgs(completedArgs);
-    // No report was published for these test-owned arguments.
-    device->DestroySyncArgs();
 }
 
 TEST_F(NewCloudV2ApiTest, RT_SetOpExecuteWithMs_8)
@@ -2726,6 +2753,13 @@ TEST_F(NewCloudV2ApiTest, create_args_test_02)
 TEST_F(NewCloudV2ApiTest, rt_notify_reset_all_1)
 {
     Runtime* rtInstance = (Runtime*)Runtime::Instance();
+    Context* const previousContext = InnerThreadLocalContainer::GetCurCtx();
+    RefObject<Context*>* const previousPrimary = InnerThreadLocalContainer::GetCurRef();
+    const bool previousInternalAccess = InnerThreadLocalContainer::IsInternalContextAccess();
+    const ScopeGuard restoreContext([=]() {
+        InnerThreadLocalContainer::SetCurRef(previousPrimary, previousInternalAccess);
+        InnerThreadLocalContainer::SetCurCtx(previousContext, previousInternalAccess);
+    });
 
     rtNotify_t notify;
     rtNotify_t notify1;

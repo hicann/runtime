@@ -1255,100 +1255,56 @@ TEST_F(EngineTest, ProcessOverFlowReport_TS_TASK_TYPE_KERNEL_AICORE)
     delete device;
 }
 
-TEST_F(EngineTest, ProcessOverFlowReport_TS_TASK_TYPE_KERNEL_AICORE_1)
+namespace {
+void CheckAicoreOverflowReport(bool useProgramBinary)
 {
-    RawDevice* device = new RawDevice(0);
-    device->Init();
-    std::unique_ptr<AsyncHwtsEngine> engine = std::make_unique<AsyncHwtsEngine>(device);
+    RawDevice device(0U);
+    device.properties_ = {};
+    device.properties_.maxSupportTaskNum = 1U;
+    device.streamSqCqManage_ = new StreamSqCqManage(&device);
+    device.taskFactory_ = new TaskFactory(&device);
+    ASSERT_EQ(device.taskFactory_->Init(), RT_ERROR_NONE);
+    AsyncHwtsEngine engine(&device);
 
-    rtTaskReport_t report;
-    report.streamID = 0;
-    report.streamIDEx = 0;
-    report.streamID = 0;
+    Stream stream(&device, 0U);
+    stream.streamId_ = 0;
+    const ScopeGuard detachStream([&]() { stream.device_ = nullptr; });
 
-    const void* stubFunc = (void*)0x03;
-    const char* stubName = "efg";
-    Kernel* kernel = NULL;
-    PlainProgram stubProg(RT_KERNEL_ATTR_TYPE_AICPU);
-    Program* program = &stubProg;
-    program->kernelNames_ = {'e', 'f', 'g', 'h', '\0'};
+    uint8_t buffer[4096]{};
+    PlainProgram program(RT_KERNEL_ATTR_TYPE_AICPU);
+    program.kernelNames_ = {'e', 'f', 'g', 'h', '\0'};
+    Kernel kernel("", 0ULL, &program, RT_KERNEL_ATTR_TYPE_AICPU, 0U);
+    kernel.SetStub_(reinterpret_cast<const void*>(0x03));
+    kernel.SetDfxAddr(buffer);
+    kernel.SetDfxSize(useProgramBinary ? 6584U : 100U);
+    if (useProgramBinary) {
+        program.binary_ = buffer + 1024;
+        program.binarySize_ = 300;
+    }
+    const ScopeGuard detachBinary([&]() { program.binary_ = nullptr; });
 
-    MOCKER_CPP(&Runtime::GetProgram).stubs().will(returnValue(true));
-    MOCKER_CPP(&Runtime::PutProgram).stubs().will(ignoreReturnValue());
-    kernel = new (std::nothrow) Kernel("", 0ULL, program, RT_KERNEL_ATTR_TYPE_AICPU, 0);
-    kernel->SetStub_(stubFunc);
-    ((Runtime*)Runtime::Instance())->kernelTable_.Add(kernel);
+    rtError_t allocationError = RT_ERROR_NONE;
+    TaskInfo* const task = device.taskFactory_->Alloc(&stream, TS_TASK_TYPE_KERNEL_AICORE, allocationError);
+    ASSERT_NE(task, nullptr);
+    const ScopeGuard recycleTask([&]() { (void)device.taskFactory_->Recycle(task); });
+    task->u.aicTaskInfo.kernel = &kernel;
+    if (!useProgramBinary) {
+        task->u.aicTaskInfo.inputArgsSize.infoAddr = buffer;
+        task->u.aicTaskInfo.comm.args = buffer;
+        task->u.aicTaskInfo.comm.argsSize = 10U;
+    }
+    device.taskFactory_->SetSerialId(&stream, task);
 
-    Stream* stream = new Stream(device, 0);
-    TaskInfo task = {};
-    task.type = TS_TASK_TYPE_KERNEL_AICORE;
-    task.stream = stream;
-
-    AicTaskInfo* aicTaskInfo = &(task.u.aicTaskInfo);
-    aicTaskInfo->kernel = kernel;
-    kernel->SetDfxSize(100U);
-    uint8_t buf[4096] = {0};
-    kernel->SetDfxAddr(buf);
-    aicTaskInfo->inputArgsSize.infoAddr = buf;
-    aicTaskInfo->comm.args = buf;
-    aicTaskInfo->comm.argsSize = 10U;
-
-    MOCKER_CPP(&TaskFactory::GetTask).stubs().with(mockcpp::any(), mockcpp::any()).will(returnValue(&task));
-    uint32_t tsRetCode = RT_ERROR_INVALID_VALUE;
-    engine->ProcessOverFlowReport(&report, RT_ERROR_INVALID_VALUE);
-    EXPECT_EQ(task.errorCode, tsRetCode);
-    GlobalMockObject::reset();
-    DELETE_O(kernel);
-    delete stream;
-    delete device;
+    rtTaskReport_t report{};
+    report.taskID = task->id;
+    engine.ProcessOverFlowReport(&report, RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(task->errorCode, RT_ERROR_INVALID_VALUE);
 }
+} // namespace
 
-TEST_F(EngineTest, ProcessOverFlowReport_TS_TASK_TYPE_KERNEL_AICORE_2)
-{
-    RawDevice* device = new RawDevice(0);
-    device->Init();
-    std::unique_ptr<AsyncHwtsEngine> engine = std::make_unique<AsyncHwtsEngine>(device);
+TEST(EngineOverflowTest, ProcessOverFlowReport_TS_TASK_TYPE_KERNEL_AICORE_1) { CheckAicoreOverflowReport(false); }
 
-    rtTaskReport_t report;
-    report.streamID = 0;
-    report.streamIDEx = 0;
-    report.streamID = 0;
-
-    const void* stubFunc = (void*)0x03;
-    const char* stubName = "efgexample";
-    Kernel* kernel = NULL;
-    PlainProgram stubProg(RT_KERNEL_ATTR_TYPE_AICPU);
-    Program* program = &stubProg;
-    program->kernelNames_ = {'e', 'f', 'g', 'h', '\0'};
-
-    MOCKER_CPP(&Runtime::GetProgram).stubs().will(returnValue(true));
-    MOCKER_CPP(&Runtime::PutProgram).stubs().will(ignoreReturnValue());
-    kernel = new (std::nothrow) Kernel("", 0ULL, program, RT_KERNEL_ATTR_TYPE_AICPU, 0);
-    kernel->SetStub_(stubFunc);
-    ((Runtime*)Runtime::Instance())->kernelTable_.Add(kernel);
-
-    Stream* stream = new Stream(device, 0);
-    TaskInfo task = {};
-    task.type = TS_TASK_TYPE_KERNEL_AICORE;
-    task.stream = stream;
-
-    AicTaskInfo* aicTaskInfo = &(task.u.aicTaskInfo);
-    aicTaskInfo->kernel = kernel;
-    kernel->SetDfxSize(6584);
-    uint8_t buf[4096] = {0};
-    kernel->SetDfxAddr(buf);
-    program->binary_ = buf + 1024;
-    program->binarySize_ = 300;
-
-    MOCKER_CPP(&TaskFactory::GetTask).stubs().with(mockcpp::any(), mockcpp::any()).will(returnValue(&task));
-    uint32_t tsRetCode = RT_ERROR_INVALID_VALUE;
-    engine->ProcessOverFlowReport(&report, RT_ERROR_INVALID_VALUE);
-    EXPECT_EQ(task.errorCode, tsRetCode);
-    GlobalMockObject::reset();
-    DELETE_O(kernel);
-    delete stream;
-    delete device;
-}
+TEST(EngineOverflowTest, ProcessOverFlowReport_TS_TASK_TYPE_KERNEL_AICORE_2) { CheckAicoreOverflowReport(true); }
 
 void ObserverTaskLaunched(EngineObserver* ob, const uint32_t devId, TaskInfo* const tsk, rtTsCommand_t* const command)
 {

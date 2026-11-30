@@ -10,17 +10,23 @@
  * for the full text of the License.
  */
 
+#include <cstdlib>
 #include <memory>
+#include <string>
+#include <unistd.h>
 
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 
 #include "api_handle_guard.h"
 #include "api_impl_kernel_func.hpp"
+#include "api_snapshot.hpp"
 #include "base_david.hpp"
 #include "common/rt_utest_context_reset_helper.hpp"
+#include "context_manage.hpp"
 #include "elf.hpp"
 #include "engine.hpp"
+#include "inner_thread_local.hpp"
 #include "kernel.hpp"
 #include "raw_device.hpp"
 #include "runtime/rt.h"
@@ -30,19 +36,55 @@ using namespace testing;
 
 class ApiKernelFuncTest : public Test {
 protected:
-    void SetUp() override { ASSERT_EQ(rtSetDevice(0), RT_ERROR_NONE); }
+    void TearDown() override { GlobalMockObject::verify(); }
+};
 
+// Only the cleanup regression needs a fixture that opens a device.
+class ApiKernelFuncDeviceCleanupTest : public ApiKernelFuncTest {
+protected:
     void TearDown() override
     {
         GlobalMockObject::verify();
         GlobalMockObject::reset();
-        // Fake-device task completion is outside these query tests.
-        ut::ResetPrimaryDeviceIfActiveWithDeviceDown();
+        if (ownsDevice_) {
+            ut::ResetPrimaryDeviceIfActiveWithDeviceDown();
+            ownsDevice_ = false;
+        }
     }
+
+    bool ownsDevice_ = false;
 };
+
+namespace {
+// Address and symbol lookup need a current context without launching device tasks.
+class KernelQueryContext final : public Context {
+public:
+    KernelQueryContext() : Context(nullptr, false)
+    {
+        queryDevice_.RefreshDevProperties({});
+        device_ = &queryDevice_;
+        SetState(ContextState::CTX_STATE_ACTIVE);
+        ContextManage::InsertContext(this);
+        InnerThreadLocalContainer::SetCurCtx(this);
+    }
+
+    ~KernelQueryContext() override
+    {
+        InnerThreadLocalContainer::SetCurCtx(previousContext_, previousInternalAccess_);
+        EXPECT_EQ(ContextManage::RemoveContextFromSet(this), RT_ERROR_NONE);
+        device_ = nullptr;
+    }
+
+private:
+    RawDevice queryDevice_{0U};
+    Context* const previousContext_ = InnerThreadLocalContainer::GetCurCtx();
+    const bool previousInternalAccess_ = InnerThreadLocalContainer::IsInternalContextAccess();
+};
+} // namespace
 
 TEST_F(ApiKernelFuncTest, QueryFunctionAddressSizeNameAndBinary)
 {
+    KernelQueryContext context;
     ApiImplKernelFunc apiKernelFunc;
     ElfProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
     Kernel kernel("testFunction", 0U, &program, RT_KERNEL_ATTR_TYPE_AICORE, 2048U, 1024U, 0U, 0U, 0U);
@@ -134,23 +176,44 @@ TEST_F(ApiKernelFuncTest, QueryAvailableDynamicUbuf)
     EXPECT_EQ(apiKernelFunc.FunctionGetAvailDynUbufPerBlock(&kernel, 1U, &dynamicUbufSize), RT_ERROR_INVALID_VALUE);
 }
 
-TEST_F(ApiKernelFuncTest, TearDownReleasesDeviceWithUnreportedMockTask)
+TEST_F(ApiKernelFuncDeviceCleanupTest, TearDownReleasesDeviceWithUnreportedMockTask)
 {
-    Context* const context = Runtime::Instance()->CurrentContext();
-    ASSERT_NE(context, nullptr);
-    RawDevice* const device = dynamic_cast<RawDevice*>(context->Device_());
-    ASSERT_NE(device, nullptr);
-    Engine* const engine = device->Engine_();
-    ASSERT_NE(engine, nullptr);
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // A synthetic pending entry has no completion. Use an engine owned by this child.
+    EXPECT_EXIT(
+        {
+            alarm(15U);
+            const auto checkReset = [&]() {
+                ASSERT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+                ownsDevice_ = true;
+                Runtime* const runtime = Runtime::Instance();
+                Context* const context = runtime->CurrentContext();
+                ASSERT_NE(context, nullptr);
+                RawDevice* const device = dynamic_cast<RawDevice*>(context->Device_());
+                ASSERT_NE(device, nullptr);
+                Engine* const engine = device->Engine_();
+                ASSERT_NE(engine, nullptr);
 
-    engine->AddPendingNum();
-    TearDown();
+                engine->AddPendingNum();
+                TearDown();
 
-    EXPECT_FALSE(ut::IsPrimaryDeviceActive());
+                EXPECT_FALSE(ut::IsPrimaryDeviceActive());
+            };
+            checkReset();
+            ApiSnapshot* const snapshot = Runtime::Instance()->ApiSnapshot_();
+            if (snapshot != nullptr) {
+                snapshot->StopSnapshotService();
+            }
+            std::_Exit(HasFailure() ? 1 : 0);
+        },
+        ExitedWithCode(0), "");
 }
 
 TEST_F(ApiKernelFuncTest, GetFunctionBySymbolValidatesAndReportsMissingSymbol)
 {
+    KernelQueryContext context;
     ApiImplKernelFunc apiKernelFunc;
     int symbol = 0;
     Kernel* kernel = nullptr;

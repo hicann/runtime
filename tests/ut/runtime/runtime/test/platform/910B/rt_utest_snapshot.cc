@@ -57,6 +57,7 @@ protected:
 
         device_ = Runtime::Instance()->GetDevice(0, 0);
         ASSERT_NE(device_, nullptr);
+        savedCustomProcess_ = device_->GetHasCustomProcess();
 
         deviceSnapshot_ = new (std::nothrow) DeviceSnapshot(device_);
         ASSERT_NE(deviceSnapshot_, nullptr);
@@ -71,11 +72,15 @@ protected:
         GlobalStateManager::GetInstance().ForceUnlocked();
         DELETE_O(deviceSnapshot_);
         DELETE_O(eventPool_);
+        if (device_ != nullptr) {
+            device_->SetHasCustomProcess(savedCustomProcess_);
+        }
         rtDeviceReset(0);
         GlobalStateManager::GetInstance().ClearSnapShotVersionInfo();
         GlobalMockObject::verify();
     }
 
+    bool savedCustomProcess_{false};
     Device* device_{nullptr};
     DeviceSnapshot* deviceSnapshot_{nullptr};
     EventExpandingPool* eventPool_{nullptr};

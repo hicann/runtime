@@ -28,9 +28,13 @@
 #undef protected
 #undef private
 #include "api.hpp"
+#include "api_snapshot.hpp"
 #include "raw_device.hpp"
 #include "task_info.hpp"
+#include <cstdlib>
 #include <fstream>
+#include <string>
+#include <unistd.h>
 #include "prof_ctrl_callback_manager.hpp"
 #include "api_error.hpp"
 #include "profiling_agent.hpp"
@@ -1058,6 +1062,9 @@ TEST_F(ProfileApiTest, model_api_cacheTrack)
     error = rtStreamDestroy(execStream);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
+    profilerConfig.type = PROF_COMMANDHANDLE_TYPE_STOP;
+    EXPECT_EQ(rtProfSetProSwitch(&profilerConfig, sizeof(profilerConfig)), RT_ERROR_NONE);
+
     ProfCtrlCallbackManager::Instance().DelAllData();
     StubProfilingDelAll();
 }
@@ -1113,6 +1120,9 @@ TEST_F(ProfileApiTest, rtProfSetProSwitch)
     EXPECT_EQ(error, RT_ERROR_NONE);
     error = rtProfSetProSwitch(&profilerConfig, sizeof(profilerConfig));
     EXPECT_EQ(error, ACL_ERROR_RT_INTERNAL_ERROR);
+
+    profilerConfig.type = PROF_COMMANDHANDLE_TYPE_STOP;
+    EXPECT_EQ(rtProfSetProSwitch(&profilerConfig, sizeof(profilerConfig)), RT_ERROR_NONE);
 
     ProfCtrlCallbackManager::Instance().DelAllData();
     StubProfilingDelAll();
@@ -1275,12 +1285,22 @@ TEST_F(ProfileApiTest, prof_mechanism_test)
 
 TEST_F(ProfileApiTest, device_reset_force_test)
 {
-    rtError_t error = RT_ERROR_NONE;
-    error = rtSetDevice(0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    // stream_在此用例中已经销毁 无需在TearDownTestCase()中重复销毁
-    error = rtDeviceResetForce(0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    error = rtSetDevice(0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // Force reset destroys the suite's stream. Use a separate fixture instance for that reset.
+    EXPECT_EXIT(
+        {
+            alarm(15U);
+            EXPECT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+            EXPECT_EQ(rtDeviceResetForce(0), RT_ERROR_NONE);
+            EXPECT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+            // _Exit bypasses the normal runtime teardown that removes the snapshot socket.
+            ApiSnapshot* const snapshot = Runtime::runtime_->apiImplSnapshot_;
+            if (snapshot != nullptr) {
+                snapshot->StopSnapshotService();
+            }
+            std::_Exit(HasFailure() ? 1 : 0);
+        },
+        ExitedWithCode(0), "");
 }

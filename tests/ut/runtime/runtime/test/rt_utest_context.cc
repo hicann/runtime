@@ -13,6 +13,8 @@
 #include <cinttypes>
 #include <stdlib.h>
 #include <string>
+#include <cstdlib>
+#include <unistd.h>
 
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -78,6 +80,7 @@
 #include "task_info_v100.h"
 #include "data/elf.h"
 #include "common/rt_utest_context_reset_helper.hpp"
+#include "common/scoped_log_level.hpp"
 #include "common/rt_utest_memory_transfer_driver.hpp"
 #include "label.hpp"
 
@@ -96,7 +99,8 @@ protected:
     virtual void SetUp()
     {
         std::cout << "ContextTest SetUp" << std::endl;
-        rtSetDevice(0);
+        ASSERT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+        ASSERT_EQ(ut::WaitForCurrentDeviceInitialization(), RT_ERROR_NONE);
         std::cout << "ContextTest SetUp end" << std::endl;
     }
 
@@ -4239,45 +4243,34 @@ TEST_F(ContextTest, StartOnlineProfMallocFailResetState_test)
     GlobalMockObject::verify();
 }
 
-TEST_F(ContextTest, ProfilerTraceEx_test)
+TEST(ContextTaskIsolationTest, ProfilerTraceEx_test)
 {
-    GlobalMockObject::verify();
-    int32_t devId;
-    rtError_t error;
-    Context* ctx;
+    class TraceDevice : public RawDevice {
+    public:
+        TraceDevice() : RawDevice(0U) { properties_ = {}; }
+        rtError_t SubmitTask(TaskInfo* const task, uint32_t* const, int32_t) override
+        {
+            submittedStream = task->stream;
+            return RT_ERROR_NONE;
+        }
+        Stream* submittedStream = nullptr;
+    } device;
 
-    error = rtGetDevice(&devId);
-    RawDevice* device = new RawDevice(0);
-    EXPECT_NE(device, nullptr);
-    device->Init();
-    Stream* stream = new Stream(device, 0);
-    EXPECT_NE(stream, nullptr);
-    RefObject<Context*>* refObject = NULL;
-    refObject = (RefObject<Context*>*)((Runtime*)Runtime::Instance())->PrimaryContextRetain(devId);
-    EXPECT_NE(refObject, nullptr);
-    ctx = refObject->GetVal();
+    Stream forbiddenDefault(static_cast<Device*>(nullptr), 0U);
+    forbiddenDefault.streamId_ = MAX_INT32_NUM;
+    TaskResManage taskResources;
+    Stream defaultStream(&device, 0U);
+    defaultStream.streamId_ = 0;
+    defaultStream.taskResMang_ = &taskResources;
+    Context ctx(nullptr, false);
+    ctx.defaultStream_ = &defaultStream;
+    const ScopeGuard detachResources([&]() {
+        defaultStream.taskResMang_ = nullptr;
+        defaultStream.device_ = nullptr;
+    });
 
-    int tempMemory;
-    auto preVal = stream->taskResMang_;
-    auto preVal_defaultStream = ctx->defaultStream_->taskResMang_;
-    stream->taskResMang_ = reinterpret_cast<TaskResManage*>(&tempMemory);
-    ctx->defaultStream_->taskResMang_ = reinterpret_cast<TaskResManage*>(&tempMemory);
-    auto preStream = ctx->onlineStream_;
-    ctx->onlineStream_ = nullptr;
-
-    MOCKER_CPP_VIRTUAL(ctx->device_, &Device::SubmitTask).stubs().will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP(&TaskFactory::Recycle).stubs().will(returnValue(RT_ERROR_NONE));
-    stream->streamId_ = MAX_INT32_NUM;
-    error = ProfTraceEx(0, 0, 0, stream, ctx);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-
-    ctx->defaultStream_->taskResMang_ = preVal_defaultStream;
-    ctx->onlineStream_ = preStream;
-    (void)((Runtime*)Runtime::Instance())->PrimaryContextRelease(devId);
-    stream->taskResMang_ = preVal;
-    delete stream;
-    delete device;
-    GlobalMockObject::verify();
+    EXPECT_EQ(ProfTraceEx(0, 0, 0, &forbiddenDefault, &ctx), RT_ERROR_NONE);
+    EXPECT_EQ(device.submittedStream, &defaultStream);
 }
 
 TEST_F(ContextTest, RefactoredStreamTaskSuccessPaths)
@@ -4480,10 +4473,41 @@ TEST_F(ContextTest, ReduceAsync_test)
 
 static void CheckReduceFailureRecyclesOnce(const bool useV2)
 {
-    Context* const ctx = Runtime::Instance()->CurrentContext();
-    Stream* const stream = ctx->DefaultStream_();
-    Device* const device = stream->Device_();
+    class ReduceDevice : public RawDevice {
+    public:
+        ReduceDevice() : RawDevice(0U) { properties_ = {}; }
+        rtError_t SubmitTask(TaskInfo* const, uint32_t* const, int32_t) override
+        {
+            ADD_FAILURE() << "The invalid Reduce task must not be submitted";
+            return RT_ERROR_INVALID_VALUE;
+        }
+    };
+
+    NpuDriver driver;
+    ReduceDevice rawDevice;
+    rawDevice.driver_ = &driver;
+    rawDevice.properties_.sdmaReduceKind = 1U << RT_MEMCPY_SDMA_AUTOMATIC_ADD;
+    rawDevice.devCapInfo_.sdma_reduce_kind = 0xFFFFFFFFU;
+    rawDevice.devCapInfo_.sdma_reduce_support = 0xFFFFFFFFU;
+    rawDevice.tschVersion_ = TS_VERSION_REDUCV2_OPTIMIZE;
+    rawDevice.taskFactory_ = new TaskFactory(&rawDevice);
+    TaskResManage taskResources;
+    Stream localStream(&rawDevice, 0U);
+    Stream* const stream = &localStream;
+    Context localContext(nullptr, false);
+    Context* const ctx = &localContext;
+    stream->taskResMang_ = &taskResources;
+    stream->SetContext(ctx);
     alignas(4) uint8_t buffer[8] = {};
+    ctx->overflowAddr_ = buffer;
+    ctx->overflowAddrOffset_ = 4U;
+    const ScopeGuard detachResources([&]() {
+        stream->taskResMang_ = nullptr;
+        stream->device_ = nullptr;
+        stream->SetContext(nullptr);
+        rawDevice.driver_ = nullptr;
+        GlobalMockObject::reset();
+    });
     struct Scenario {
         uint32_t srcOffset;
         uint32_t dstOffset;
@@ -4498,20 +4522,9 @@ static void CheckReduceFailureRecyclesOnce(const bool useV2)
     for (const auto& scenario : scenarios) {
         TaskInfo task = {};
         task.stream = stream;
-        rtDevCapabilityInfo capability = {};
-        capability.sdma_reduce_kind = 0xFFFFFFFFU;
-        capability.sdma_reduce_support = 0xFFFFFFFFU;
-        MOCKER_CPP_VIRTUAL(device, &Device::GetDeviceCapabilities)
-            .stubs()
-            .with(outBound(capability))
-            .will(returnValue(RT_ERROR_NONE));
         MOCKER_CPP(&Stream::AllocTask).expects(once()).will(returnValue(&task));
         MOCKER_CPP(&TaskFactory::Recycle).expects(once()).with(eq(&task)).will(returnValue(RT_ERROR_NONE));
-        MOCKER_CPP_VIRTUAL(device, &Device::SubmitTask).expects(never());
         if (useV2) {
-            MOCKER_CPP_VIRTUAL(device, &Device::GetTschVersion)
-                .stubs()
-                .will(returnValue(static_cast<uint32_t>(TS_VERSION_REDUCV2_OPTIMIZE)));
             MOCKER(ReduceAsyncV2TaskInit).expects(once()).will(returnValue(scenario.initError));
             EXPECT_EQ(
                 ReduceAsyncV2(
@@ -4531,11 +4544,26 @@ static void CheckReduceFailureRecyclesOnce(const bool useV2)
     }
 }
 
-TEST_F(ContextTest, ReduceAsync_AlignmentFailureRecyclesOnce) { CheckReduceFailureRecyclesOnce(false); }
-
-TEST_F(ContextTest, ReduceAsyncV2_AlignmentFailurePreservesOverflowAndRecyclesOnce)
+static void ExpectReduceFailureRecyclesOnce(const bool useV2)
 {
-    CheckReduceFailureRecyclesOnce(true);
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // Keep the exact Recycle expectation away from device receive threads.
+    EXPECT_EXIT(
+        {
+            alarm(15U);
+            CheckReduceFailureRecyclesOnce(useV2);
+            std::_Exit(::testing::Test::HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
+}
+
+TEST(ContextTaskIsolationTest, ReduceAsync_AlignmentFailureRecyclesOnce) { ExpectReduceFailureRecyclesOnce(false); }
+
+TEST(ContextTaskIsolationTest, ReduceAsyncV2_AlignmentFailurePreservesOverflowAndRecyclesOnce)
+{
+    ExpectReduceFailureRecyclesOnce(true);
 }
 
 TEST_F(ContextTest, GetStackBuffer_UsesPassedDeviceAndPreservesOffsets)
@@ -4848,8 +4876,13 @@ private:
 
 TEST_F(ContextTest, CopyTilingTabToDev_WritesOutputsAndPreservesAllocationFlag)
 {
-    Context* const ctx = Runtime::Instance()->CurrentContext();
-    Device* const sourceDevice = ctx->Device_();
+    Device* const fixtureDevice = Runtime::Instance()->CurrentContext()->Device_();
+    RawDevice sourceDevice(fixtureDevice->Id_());
+    sourceDevice.properties_ = fixtureDevice->GetDevProperties();
+    sourceDevice
+        .featureSet_[static_cast<size_t>(RtOptionalFeatureType::RT_FEATURE_KERNEL_TILING_TABLE_PHY_CONTIGUOUS)] = true;
+    Context context(&sourceDevice, false);
+    const ScopeGuard detachContext([&]() { context.device_ = nullptr; });
     PlainProgram program;
     TilingTabl* hostTable = static_cast<TilingTabl*>(malloc(sizeof(TilingTabl)));
     ASSERT_NE(hostTable, nullptr);
@@ -4859,11 +4892,7 @@ TEST_F(ContextTest, CopyTilingTabToDev_WritesOutputsAndPreservesAllocationFlag)
     void* output = nullptr;
     uint32_t outputCount = 0U;
 
-    EXPECT_NE(sourceDevice->Id_(), targetDevice.Id_());
-    MOCKER_CPP_VIRTUAL(sourceDevice, &Device::IsSupportFeature)
-        .stubs()
-        .with(eq(RtOptionalFeatureType::RT_FEATURE_KERNEL_TILING_TABLE_PHY_CONTIGUOUS))
-        .will(returnValue(true));
+    EXPECT_NE(sourceDevice.Id_(), targetDevice.Id_());
     MOCKER_CPP(&Context::GetModule)
         .expects(once())
         .with(eq(static_cast<Program*>(&program)))
@@ -4874,7 +4903,7 @@ TEST_F(ContextTest, CopyTilingTabToDev_WritesOutputsAndPreservesAllocationFlag)
         .expects(once())
         .with(outBoundP(&hostTable), outBoundP(&kernelCount))
         .will(returnValue(RT_ERROR_NONE));
-    EXPECT_EQ(program.CopyTilingTabToDev(ctx, &targetDevice, &output, &outputCount), RT_ERROR_NONE);
+    EXPECT_EQ(program.CopyTilingTabToDev(&context, &targetDevice, &output, &outputCount), RT_ERROR_NONE);
     EXPECT_EQ(output, driver.storage);
     EXPECT_EQ(outputCount, kernelCount);
     EXPECT_TRUE(driver.phyContinuous);
@@ -4899,7 +4928,7 @@ TEST_F(ContextTest, GetDevArgsAddr_WritesOutputsAndIncrementsOnce)
     void* deviceArgs = nullptr;
     void* handle = args;
     const uint32_t before = stream.fftsMemAllocCnt;
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
 
     EXPECT_EQ(stream.GetDevArgsAddr(&info, &deviceArgs, &handle, 7U), RT_ERROR_NONE);
     EXPECT_EQ(deviceArgs, args);
@@ -4918,20 +4947,26 @@ TEST_F(ContextTest, CopyTilingTabToDev_FailuresPreserveOutputsAndReleaseAllocati
         driver.allocationResult = scenario < 2U ? RT_ERROR_MEMORY_ALLOCATION : RT_ERROR_NONE;
         driver.allocateOnFailure = scenario == 1U;
         driver.copyResult = RT_ERROR_INVALID_VALUE;
+        RawDevice localDevice(device->Id_());
+        localDevice.properties_ = device->GetDevProperties();
+        localDevice.driver_ = &driver;
+        Context localContext(&localDevice, false);
+        const ScopeGuard detachResources([&]() {
+            localContext.device_ = nullptr;
+            localDevice.driver_ = nullptr;
+        });
         TilingTabl* hostTable = static_cast<TilingTabl*>(malloc(sizeof(TilingTabl)));
         ASSERT_NE(hostTable, nullptr);
         uint32_t kernelCount = 1U;
         void* output = driver.storage + 64U;
         void* const original = output;
         uint32_t outputCount = 7U;
-        MOCKER_CPP_VIRTUAL(device, &Device::Driver_).stubs().will(returnValue(static_cast<Driver*>(&driver)));
-        MOCKER_CPP_VIRTUAL(device, &Device::IsSupportFeature).stubs().will(returnValue(false));
         MOCKER_CPP(&Program::BuildTilingTbl)
             .expects(once())
             .with(outBoundP(&hostTable), outBoundP(&kernelCount))
             .will(returnValue(RT_ERROR_NONE));
         EXPECT_EQ(
-            program.CopyTilingTabToDev(ctx, device, &output, &outputCount),
+            program.CopyTilingTabToDev(&localContext, &localDevice, &output, &outputCount),
             scenario < 2U ? RT_ERROR_MEMORY_ALLOCATION : RT_ERROR_INVALID_VALUE);
         EXPECT_EQ(output, original);
         EXPECT_EQ(outputCount, 7U);
@@ -4957,11 +4992,14 @@ TEST_F(ContextTest, SetMemcpyDesc_PreservesLayoutAndOnlineFlushOrdering)
             driver.runMode = online ? RT_RUN_MODE_ONLINE : RT_RUN_MODE_OFFLINE;
             driver.copyResult = scenario == 1U ? RT_ERROR_INVALID_VALUE : RT_ERROR_NONE;
             driver.flushResult = scenario == 2U ? RT_ERROR_DRV_ERR : RT_ERROR_NONE;
+            RawDevice localDevice(device->Id_());
+            localDevice.properties_ = device->GetDevProperties();
+            localDevice.driver_ = &driver;
+            const ScopeGuard detachDriver([&]() { localDevice.driver_ = nullptr; });
             rtMemcpyAddrInfo desc = {};
-            MOCKER_CPP_VIRTUAL(device, &Device::Driver_).stubs().will(returnValue(static_cast<Driver*>(&driver)));
             const rtError_t expected =
                 scenario == 1U ? RT_ERROR_INVALID_VALUE : (online && scenario == 2U ? RT_ERROR_DRV_ERR : RT_ERROR_NONE);
-            EXPECT_EQ(cce::runtime::SetMemcpyDesc(&desc, src, dst, sizeof(src), device), expected);
+            EXPECT_EQ(cce::runtime::SetMemcpyDesc(&desc, src, dst, sizeof(src), &localDevice), expected);
             EXPECT_EQ(driver.copyCalls, 1U);
             EXPECT_EQ(driver.copySize, sizeof(rtMemcpyAddrInfo));
             EXPECT_EQ(driver.copyDestMax, MEMCPY_DESC_SIZE);
@@ -5565,7 +5603,7 @@ TEST_F(ContextTest, MixKernelUpdate_test_2)
     TaskInfo taskInfo = {};
     taskInfo.stream = updateStream;
     MOCKER_CPP(&TaskFactory::Alloc).stubs().will(returnValue(&taskInfo));
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER_CPP_VIRTUAL(rawDrv, &NpuDriver::MemCopySync).stubs().will(returnValue(RT_ERROR_NONE));
 
     StarsArgLoaderResult result = {};

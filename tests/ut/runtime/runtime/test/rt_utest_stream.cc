@@ -8,12 +8,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <cstdio>
+#include <cstdlib>
 #include <stdlib.h>
 #include <array>
 #include <chrono>
 #include <future>
 #include <memory>
 #include <unordered_set>
+#include <unistd.h>
 
 #include "driver/ascend_hal.h"
 #include "runtime/rt.h"
@@ -48,6 +50,7 @@
 #undef protected
 #include "ffts_task.h"
 #include "stream_task.h"
+#include "maintenance_task.h"
 #include "context.hpp"
 #include "securec.h"
 #include "api.hpp"
@@ -171,7 +174,8 @@ protected:
     virtual void SetUp()
     {
         GlobalContainer::SetHardwareSocVersion("Ascend910B1");
-        (void)rtSetDevice(0);
+        ASSERT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+        ASSERT_EQ(ut::WaitForCurrentDeviceInitialization(), RT_ERROR_NONE);
         std::cout << "ut test start." << std::endl;
     }
 
@@ -1001,48 +1005,63 @@ TEST_F(StreamTest, UpdateAllPersistentTaskPreservesV100MultiSqeReportCount)
     EXPECT_EQ(rtStreamDestroy(streamHandle), RT_ERROR_NONE);
 }
 
-TEST_F(StreamTest, stream_tearDown_fail)
+namespace {
+void CheckStreamTearDownWithDeviceDown(const bool force)
 {
-    rtError_t error;
-    rtStream_t stream;
     rtContext_t ctx = nullptr;
+    ASSERT_EQ(rtCtxGetCurrent(&ctx), RT_ERROR_NONE);
+    auto* const context = static_cast<Context*>(ctx);
+    ASSERT_NE(context, nullptr);
+    auto* const device = static_cast<RawDevice*>(context->Device_());
+    ASSERT_NE(device, nullptr);
+    Engine* const engine = device->Engine_();
+    ASSERT_NE(engine, nullptr);
 
-    error = rtCtxGetCurrent(&ctx);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    Context* ctxPtr = static_cast<Context*>(ctx);
-    EXPECT_NE(ctxPtr, nullptr);
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    Stream* const streamPtr = rt_ut::UnwrapOrNull<Stream>(stream);
+    ASSERT_NE(streamPtr, nullptr);
+    constexpr int32_t syncTimeoutMs = 5000;
+    // Let the receive thread finish the create task before setting up synthetic pending work.
+    ASSERT_EQ(rtStreamSynchronizeWithTimeout(nullptr, syncTimeoutMs), RT_ERROR_NONE);
+    streamPtr->pendingNum_.Set(force ? 1U : 0U);
+    if (force) {
+        TaskFactory* const factory = device->GetTaskFactory();
+        rtError_t allocationError = RT_ERROR_NONE;
+        TaskInfo* const delayedTask = factory->Alloc(streamPtr, TS_TASK_TYPE_MAINTENANCE, allocationError);
+        ASSERT_NE(delayedTask, nullptr);
+        ASSERT_EQ(
+            MaintenanceTaskInit(delayedTask, MT_STREAM_RECYCLE_TASK, static_cast<uint32_t>(streamPtr->Id_()), false),
+            RT_ERROR_NONE);
+        ASSERT_EQ(factory->GetTask(streamPtr->Id_(), delayedTask->id), delayedTask);
+        streamPtr->delayRecycleTaskid_.push_back(delayedTask->id);
+    }
 
-    error = rtStreamCreate(&stream, 0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    Stream* stream_var = rt_ut::UnwrapOrNull<Stream>(stream);
-    stream_var->pendingNum_.Set(0);
-    std::cout << "stream create success." << std::endl;
-
-    MOCKER_CPP_VIRTUAL(ctxPtr->device_, &Device::GetDevRunningState).stubs().will(returnValue(1));
-    error = rtStreamDestroy(stream);
-    std::cout << "stream destroy success." << std::endl;
+    engine->SetDevRunningState(DEV_RUNNING_DOWN, true);
+    (void)(force ? rtStreamDestroyForce(stream) : rtStreamDestroy(stream));
+    // The HWTS receive thread processes the destroy report before this sync event.
+    EXPECT_EQ(rtStreamSynchronizeWithTimeout(nullptr, syncTimeoutMs), RT_ERROR_NONE);
 }
 
-TEST_F(StreamTest, stream_tearDownforce_test)
+void ExpectStreamTearDownWithDeviceDown(const bool force)
 {
-    rtError_t error;
-    rtStream_t stream;
-    rtContext_t ctx = nullptr;
-
-    error = rtCtxGetCurrent(&ctx);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    Context* ctxPtr = static_cast<Context*>(ctx);
-    EXPECT_NE(ctxPtr, nullptr);
-
-    error = rtStreamCreate(&stream, 0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-
-    Stream* stream_var = rt_ut::UnwrapOrNull<Stream>(stream);
-    stream_var->pendingNum_.Set(1);
-    stream_var->delayRecycleTaskid_.push_back(0);
-    MOCKER_CPP_VIRTUAL(ctxPtr->device_, &Device::GetDevRunningState).stubs().will(returnValue(1));
-    error = rtStreamDestroyForce(stream);
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(
+        {
+            alarm(15U);
+            CheckStreamTearDownWithDeviceDown(force);
+            // Keep the Engine in the simulated down state until the child exits.
+            std::_Exit(::testing::Test::HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
 }
+} // namespace
+
+TEST_F(StreamTest, stream_tearDown_fail) { ExpectStreamTearDownWithDeviceDown(false); }
+
+TEST_F(StreamTest, stream_tearDownforce_test) { ExpectStreamTearDownWithDeviceDown(true); }
 
 TEST_F(StreamTest, stream_freePersistentTaskId_test)
 {

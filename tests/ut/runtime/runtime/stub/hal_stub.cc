@@ -354,6 +354,12 @@ drvError_t halCentreNotifyGet(int index, int* value) { return DRV_ERROR_NONE; }
 
 void StubClearHalSqSendAndRecvCnt(uint32_t devId)
 {
+    // Both TS slots share this report queue. Resetting a live queue can discard a completion.
+    Runtime* const runtime = Runtime::runtime_;
+    if ((runtime != nullptr) && ((runtime->GetDevice(devId, RT_TSC_ID, false) != nullptr) ||
+                                 (runtime->GetDevice(devId, RT_TSV_ID, false) != nullptr))) {
+        return;
+    }
     __atomic_store_n(&sendCount[devId], 0, __ATOMIC_RELEASE);
     __atomic_store_n(&recvCount[devId], 0, __ATOMIC_RELEASE);
 }
@@ -362,7 +368,8 @@ drvError_t halCqReportGet(uint32_t devId, struct halReportGetInput* in, struct h
 {
     if (in->type == DRV_LOGIC_TYPE) {
         std::lock_guard<std::mutex> lock(logicMutex);
-        uint32_t streamId = logicCqStreamId[in->cqId];
+        const auto mapping = logicCqStreamId.find(in->cqId);
+        const uint32_t streamId = mapping == logicCqStreamId.end() ? 0U : mapping->second;
         if (streamId == MAX_UINT32_NUM) {
             logicReport.logicCqType = LOGIC_RPT_TERMINAL;
         } else {
@@ -427,16 +434,22 @@ drvError_t halCqReportGet(uint32_t devId, struct halReportGetInput* in, struct h
 
 drvError_t halSqCqAllocate(uint32_t devId, struct halSqCqInputInfo* in, struct halSqCqOutputInfo* out)
 {
-    int32_t sqCqId = g_sqcqIdBitmap.AllocId();
-    if ((in->flag & TSDRV_FLAG_SPECIFIED_SQ_ID) == TSDRV_FLAG_SPECIFIED_SQ_ID) {
-        out->sqId = in->sqId;
-    } else {
-        out->sqId = sqCqId;
-    }
-    if ((in->flag & TSDRV_FLAG_SPECIFIED_CQ_ID) == TSDRV_FLAG_SPECIFIED_CQ_ID) {
-        out->cqId = in->cqId;
-    } else {
-        out->cqId = sqCqId;
+    const bool specifiedSq = (in->flag & TSDRV_FLAG_SPECIFIED_SQ_ID) != 0U;
+    const bool specifiedCq = (in->flag & TSDRV_FLAG_SPECIFIED_CQ_ID) != 0U;
+    if (in->type == DRV_LOGIC_TYPE) {
+        const std::lock_guard<std::mutex> lock(logicMutex);
+        uint32_t cqId = in->cqId;
+        if (!specifiedCq) {
+            const int32_t id = g_sqcqIdBitmap.AllocId();
+            if (id < 0) {
+                return DRV_ERROR_NO_RESOURCES;
+            }
+            cqId = static_cast<uint32_t>(id);
+        }
+        out->sqId = specifiedSq ? in->sqId : cqId;
+        out->cqId = cqId;
+        logicCqStreamId[cqId] = in->info[0];
+        return DRV_ERROR_NONE;
     }
     if (in->type == DRV_SHM_TYPE) {
         if (Runtime::Instance()->GetDisableThread()) {
@@ -451,6 +464,14 @@ drvError_t halSqCqAllocate(uint32_t devId, struct halSqCqInputInfo* in, struct h
                 return DRV_ERROR_INVALID_VALUE;
             }
         }
+    }
+    const int32_t id = g_sqcqIdBitmap.AllocId();
+    if (id < 0) {
+        return DRV_ERROR_NO_RESOURCES;
+    }
+    out->sqId = specifiedSq ? in->sqId : static_cast<uint32_t>(id);
+    out->cqId = specifiedCq ? in->cqId : static_cast<uint32_t>(id);
+    if (in->type == DRV_SHM_TYPE) {
         if (Runtime::Instance()->GetChipType() == CHIP_DAVID) {
             memset(&logicCqReport, 0, sizeof(rtLogicCqReport_t));
         } else {
@@ -458,16 +479,20 @@ drvError_t halSqCqAllocate(uint32_t devId, struct halSqCqInputInfo* in, struct h
         }
         memset((void*)vCqShmInfo, 0, sizeof(vCqShmInfo));
         out->queueVAddr = reinterpret_cast<uintptr_t>(vCqShmInfo);
-    } else if (in->type == DRV_LOGIC_TYPE) {
-        std::lock_guard<std::mutex> lock(logicMutex);
-        uint32_t streamId = in->info[0];
-        logicCqStreamId[sqCqId] = in->info[0];
     }
     return DRV_ERROR_NONE;
 }
 
 drvError_t halSqCqFree(uint32_t devId, struct halSqCqFreeInfo* in)
 {
+    if (in->type == DRV_LOGIC_TYPE) {
+        const std::lock_guard<std::mutex> lock(logicMutex);
+        if (((in->flag & TSDRV_FLAG_RSV_CQ_ID) == 0U) && (logicCqStreamId.erase(in->cqId) != 0U)) {
+            // The driver passes the logical queue ID in cqId and leaves sqId at zero.
+            g_sqcqIdBitmap.FreeId(in->cqId);
+        }
+        return DRV_ERROR_NONE;
+    }
     g_sqcqIdBitmap.FreeId(in->sqId);
     if (in->type == DRV_SHM_TYPE) {
         if (Runtime::Instance()->GetChipType() == CHIP_DAVID) {
@@ -475,10 +500,6 @@ drvError_t halSqCqFree(uint32_t devId, struct halSqCqFreeInfo* in)
         } else {
             memset(&logicReport, 0, sizeof(rtLogicReport_t));
         }
-    } else if (in->type == DRV_LOGIC_TYPE) {
-        std::lock_guard<std::mutex> lock(logicMutex);
-        uint32_t streamId = logicCqStreamId[in->cqId];
-        logicCqStreamId.erase(in->sqId);
     }
     return DRV_ERROR_NONE;
 }

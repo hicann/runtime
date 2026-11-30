@@ -51,6 +51,9 @@ class ApiCloudDisableThreadDfxTest : public testing::Test {
 protected:
     static void SetUpTestCase()
     {
+        const RtTimeoutConfig& timeout = Runtime::Instance()->GetTimeoutConfig();
+        originalTimeoutInterval_ = timeout.interval;
+        originalTimeoutInitialized_ = timeout.isInit;
         (void)rtSetSocVersion("Ascend910A");
         ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
 
@@ -103,6 +106,10 @@ protected:
         rtDeviceReset(0);
         (void)rtSetSocVersion("");
         ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
+        // Starting the Ascend910A device changes the interval used to calculate kernel credits.
+        RtTimeoutConfig& timeout = Runtime::Instance()->timeoutConfig_;
+        timeout.interval = originalTimeoutInterval_;
+        timeout.isInit = originalTimeoutInitialized_;
     }
 
     virtual void SetUp() {}
@@ -117,6 +124,10 @@ public:
     static uint32_t binary_[32];
     static rtChipType_t originType_;
     static Driver* driver_;
+
+private:
+    inline static float64_t originalTimeoutInterval_ = 0.0;
+    inline static bool originalTimeoutInitialized_ = false;
 };
 
 rtStream_t ApiCloudDisableThreadDfxTest::stream_ = nullptr;

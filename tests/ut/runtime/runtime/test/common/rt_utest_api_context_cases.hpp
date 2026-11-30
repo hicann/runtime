@@ -123,8 +123,22 @@ inline void RunRtsCtxGetAndSetCurrentCase()
 
 inline void RunRtsCtxGetAndSetSysParamOptCase()
 {
+    int32_t devId = 0;
+    ASSERT_EQ(rtGetDevice(&devId), RT_ERROR_NONE);
+    Context* const previousCtx = InnerThreadLocalContainer::GetCurCtx();
+    auto* const previousRef = InnerThreadLocalContainer::GetCurRef();
+    const bool previousInternalAccess = InnerThreadLocalContainer::IsInternalContextAccess();
+
+    rtContext_t ctx = nullptr;
+    ASSERT_EQ(rtsCtxCreate(&ctx, 0, devId), RT_ERROR_NONE);
+    const ScopeGuard restoreContext([&]() {
+        EXPECT_EQ(rtCtxDestroy(ctx), RT_ERROR_NONE);
+        InnerThreadLocalContainer::SetCurRef(previousRef);
+        InnerThreadLocalContainer::SetCurCtx(previousCtx, previousInternalAccess);
+    });
+
     rtError_t error;
-    int64_t val;
+    int64_t val = 0;
     error = rtsCtxGetSysParamOpt(SYS_OPT_DETERMINISTIC, &val);
     EXPECT_EQ(error, ACL_ERROR_RT_SYSPARAMOPT_NOT_SET);
 

@@ -12,7 +12,9 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <string>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 #include "driver/ascend_hal.h"
@@ -33,6 +35,7 @@
 #include "stream_sqcq_manage.hpp"
 #include "scheduler.hpp"
 #include "runtime.hpp"
+#include "inner_thread_local.hpp"
 #include "raw_device.hpp"
 #include "task_info.hpp"
 #include "async_hwts_engine.hpp"
@@ -451,11 +454,15 @@ TEST_F(CloudV2StreamTest, GetCurrentRunningTaskInfo_01)
     (void)memset_s(
         stream->posToTaskIdMap_, stream->posToTaskIdMapSize_ * sizeof(uint16_t), 0xFF,
         stream->posToTaskIdMapSize_ * sizeof(uint16_t));
-    MOCKER_CPP(&Stream::IsSoftwareSqEnable).stubs().will(returnValue(true));
     uint16_t taskId = 0U;
     tsTaskType_t taskType = TS_TASK_TYPE_RESERVED;
     const char_t* taskTypeName = nullptr;
-    stream->GetCurrentRunningTaskInfo(taskId, taskType, taskTypeName);
+    {
+        const bool wasSoftwareSq = stream->IsSoftwareSqEnable();
+        const ScopeGuard restoreSqMode([&]() { stream->isSoftwareSqEnable_ = wasSoftwareSq; });
+        stream->SetSoftWareSqEnable();
+        stream->GetCurrentRunningTaskInfo(taskId, taskType, taskTypeName);
+    }
 
     EXPECT_EQ(taskId, MAX_UINT16_NUM);
     EXPECT_EQ(taskType, TS_TASK_TYPE_RESERVED);
@@ -480,11 +487,15 @@ TEST_F(CloudV2StreamTest, GetCurrentRunningTaskInfo_02)
     (void)memset_s(
         stream->posToTaskIdMap_, stream->posToTaskIdMapSize_ * sizeof(uint16_t), 0xFF,
         stream->posToTaskIdMapSize_ * sizeof(uint16_t));
-    MOCKER_CPP(&Stream::IsSoftwareSqEnable).stubs().will(returnValue(true));
     uint16_t taskId = 0U;
     tsTaskType_t taskType = TS_TASK_TYPE_RESERVED;
     const char_t* taskTypeName = nullptr;
-    stream->GetCurrentRunningTaskInfo(taskId, taskType, taskTypeName);
+    {
+        const bool wasSoftwareSq = stream->IsSoftwareSqEnable();
+        const ScopeGuard restoreSqMode([&]() { stream->isSoftwareSqEnable_ = wasSoftwareSq; });
+        stream->SetSoftWareSqEnable();
+        stream->GetCurrentRunningTaskInfo(taskId, taskType, taskTypeName);
+    }
 
     EXPECT_EQ(taskId, MAX_UINT16_NUM);
     EXPECT_EQ(taskType, TS_TASK_TYPE_RESERVED);
@@ -494,39 +505,42 @@ TEST_F(CloudV2StreamTest, GetCurrentRunningTaskInfo_02)
     rtInstance->DeviceRelease(device);
 }
 
-TEST_F(CloudV2StreamTest, GetCurrentRunningTaskInfo_03)
+TEST(CloudV2StreamTaskInfoTest, GetCurrentRunningTaskInfo_03)
 {
-    Runtime* rtInstance = (Runtime*)Runtime::Instance();
-    Device* device = rtInstance->DeviceRetain(0, 0);
-    rtStream_t stm;
-    rtError_t error = rtStreamCreate(&stm, 0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    Stream* stream = rt_ut::UnwrapOrNull<Stream>(stm);
+    class DriverWithCompletedSq : public NpuDriver {
+    public:
+        rtError_t GetSqHead(uint32_t, uint32_t, uint32_t, uint16_t& head, bool) override
+        {
+            head = 0U;
+            return RT_ERROR_NONE;
+        }
+    } driver;
+    class SingleTaskResource : public TaskResManage {
+    public:
+        TaskInfo* GetTaskInfo(uint32_t taskId) const override { return taskId == 0U ? &task : nullptr; }
+        mutable TaskInfo task{};
+    } taskResources;
 
-    ASSERT_NE(stream, nullptr);
-    ASSERT_NE(stream->posToTaskIdMap_, nullptr);
-    stream->taskHead_ = 0U;
-    (void)memset_s(
-        stream->posToTaskIdMap_, stream->posToTaskIdMapSize_ * sizeof(uint16_t), 0U,
-        stream->posToTaskIdMapSize_ * sizeof(uint16_t));
-    MOCKER_CPP(&Device::IsDavidPlatform).stubs().will(returnValue(true));
-    MOCKER_CPP(&Stream::IsSoftwareSqEnable).stubs().will(returnValue(false));
-    MOCKER_CPP(&Stream::IsAutoSplitSq).stubs().will(returnValue(false));
-    uint16_t taskId = 0U;
+    RawDevice device(0U);
+    device.properties_ = {};
+    device.driver_ = &driver;
+    device.properties_.isStarsV2 = true;
+    Stream stream(&device, 0U);
+    stream.taskResMang_ = &taskResources;
+    const ScopeGuard detach([&]() {
+        stream.taskResMang_ = nullptr;
+        stream.device_ = nullptr;
+        device.driver_ = nullptr;
+    });
+    taskResources.task.typeName = "KERNEL_AICORE";
+    taskResources.task.type = TS_TASK_TYPE_KERNEL_AICORE;
+
+    uint16_t taskId = MAX_UINT16_NUM;
     tsTaskType_t taskType = TS_TASK_TYPE_RESERVED;
     const char_t* taskTypeName = nullptr;
-    tagTaskInfoStru mockTaskInfo = {};
-    mockTaskInfo.typeName = "KERNEL_AICORE";
-    mockTaskInfo.type = TS_TASK_TYPE_KERNEL_AICORE;
-    MOCKER_CPP_VIRTUAL(stream->taskResMang_, &TaskResManage::GetTaskInfo).stubs().will(returnValue(&mockTaskInfo));
-
-    stream->GetCurrentRunningTaskInfo(taskId, taskType, taskTypeName);
+    stream.GetCurrentRunningTaskInfo(taskId, taskType, taskTypeName);
     EXPECT_EQ(taskId, 0U);
     EXPECT_EQ(taskType, TS_TASK_TYPE_KERNEL_AICORE);
-
-    GlobalMockObject::verify();
-    EXPECT_EQ(rtStreamDestroy(stm), RT_ERROR_NONE);
-    rtInstance->DeviceRelease(device);
 }
 
 TEST_F(CloudV2StreamTest, NeedUpdateMemcpyTaskInfoForSnapshot_1D_NotOnlineMode_Skip)
@@ -1550,46 +1564,76 @@ TEST_F(CloudV2StreamTest, SyncSpinDoesNotEnterAdaptiveDelay)
     EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
 }
 
-TEST_F(CloudV2StreamTest, SyncYieldYieldsOnEveryExecutionQuery)
+namespace {
+class PollingDevice : public RawDevice {
+public:
+    PollingDevice() : RawDevice(0U) { properties_ = {}; }
+    uint32_t GetDevRunningState() override { return DEV_RUNNING_NORMAL; }
+    void WakeUpRecycleThread() override {}
+};
+
+template <typename TestBody>
+void RunPollingTest(const TestBody& testBody)
 {
-    rtStream_t handle = nullptr;
-    ASSERT_EQ(rtStreamCreate(&handle, 0), RT_ERROR_NONE);
-    Stream* stream = rt_ut::UnwrapOrNull<Stream>(handle);
-    Device* device = stream->Device_();
-    const bool previousRecycleThread = device->GetIsChipSupportRecycleThread();
-    device->SetIsChipSupportRecycleThread(true);
-    const ScopeGuard restoreRecycleMode(
-        [device, previousRecycleThread]() { device->SetIsChipSupportRecycleThread(previousRecycleThread); });
-    ASSERT_TRUE(stream->IsSeparateSendAndRecycle());
-    StarsEngine* const engine = static_cast<StarsEngine*>(static_cast<RawDevice*>(device)->Engine_());
-    ASSERT_NE(engine->monitorThread_, nullptr);
-    ASSERT_TRUE(engine->monitorThreadRunFlag_.load());
-    engine->monitorThreadRunFlag_ = false;
-    engine->monitorThread_->Join();
-    ScopeGuard restoreMonitorThread([engine]() { EXPECT_TRUE(StartMonitorThread(engine)); });
-    const uint32_t previousLastTaskId = stream->GetLastTaskId();
-    stream->SetLastTaskId(3U);
-    MOCKER_CPP_VIRTUAL(stream, &Stream::GetFinishedTaskIdBySqHead).stubs().will(invoke(AdvanceYieldSyncHead));
-    MOCKER_CPP_VIRTUAL(stream, &Stream::SynchronizeDelayTime).expects(never());
-    MOCKER(sched_yield).expects(exactly(346)).will(invoke(CountSyncYield));
-    MOCKER(mmSleep).expects(never());
-    const ScopeGuard resetYieldCount([]() { syncTestYieldCalls = 0U; });
-    for (bool waitSyncCq : {false, true}) {
-        syncTestHeadQueries = 0U;
-        syncTestYieldCalls = 0U;
-        EXPECT_EQ(stream->Synchronize(waitSyncCq, 100, RT_DEVICE_SCHEDULE_YIELD), RT_ERROR_NONE);
-        EXPECT_EQ(syncTestHeadQueries, 173U);
-        EXPECT_EQ(syncTestYieldCalls, 173U);
-    }
-    stream->SetLastTaskId(previousLastTaskId);
-    GlobalMockObject::verify();
-    const bool monitorStarted = StartMonitorThread(engine);
-    EXPECT_TRUE(monitorStarted);
-    if (monitorStarted) {
-        restoreMonitorThread.ReleaseGuard();
-    }
-    device->SetIsChipSupportRecycleThread(previousRecycleThread);
-    EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // Keep process-wide scheduling and clock hooks away from other tests' workers.
+    EXPECT_EXIT(
+        {
+            alarm(15U);
+            (void)Runtime::Instance();
+            EXPECT_NO_THROW(testBody());
+            std::_Exit(::testing::Test::HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
+}
+} // namespace
+
+TEST(CloudV2StreamPollingTest, SyncYieldYieldsOnEveryExecutionQuery)
+{
+    RunPollingTest([]() {
+        PollingDevice device;
+        device.properties_.isStars = true;
+        device.SetIsChipSupportRecycleThread(true);
+        Context context(&device, false);
+        class PollingStream : public Stream {
+        public:
+            explicit PollingStream(Device* const device) : Stream(device, 0U) {}
+            rtError_t GetFinishedTaskIdBySqHead(uint16_t& sqHead, uint32_t& taskId) override
+            {
+                return AdvanceYieldSyncHead(this, sqHead, taskId);
+            }
+            bool SynchronizeDelayTime(uint16_t, uint16_t) override
+            {
+                ++delayCalls;
+                return false;
+            }
+            uint32_t delayCalls{0U};
+        } stream(&device);
+        const ScopeGuard cleanup([&]() {
+            GlobalMockObject::reset();
+            syncTestHeadQueries = 0U;
+            syncTestYieldCalls = 0U;
+            stream.SetContext(nullptr);
+            stream.device_ = nullptr;
+            context.AttachDevice(nullptr);
+        });
+        stream.SetContext(&context);
+        stream.SetLastTaskId(3U);
+        ASSERT_TRUE(stream.IsSeparateSendAndRecycle());
+        MOCKER(sched_yield).expects(exactly(346)).will(invoke(CountSyncYield));
+        MOCKER(mmSleep).expects(never());
+        for (bool waitSyncCq : {false, true}) {
+            syncTestHeadQueries = 0U;
+            syncTestYieldCalls = 0U;
+            EXPECT_EQ(stream.Synchronize(waitSyncCq, 100, RT_DEVICE_SCHEDULE_YIELD), RT_ERROR_NONE);
+            EXPECT_EQ(syncTestHeadQueries, 173U);
+            EXPECT_EQ(syncTestYieldCalls, 173U);
+        }
+        EXPECT_EQ(stream.delayCalls, 0U);
+        GlobalMockObject::verify();
+    });
 }
 
 TEST_F(CloudV2StreamTest, SyncAutoEntersAdaptiveDelayOnlyAfterFastSyncTimes)
@@ -1651,50 +1695,44 @@ TEST_F(CloudV2StreamTest, SyncWaitModesReportLongWaitAndContinueToCompletion)
     EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
 }
 
-TEST_F(CloudV2StreamTest, SyncWaitModesKeepReportingPastInt32TimeLimit)
+TEST(CloudV2StreamPollingTest, SyncWaitModesKeepReportingPastInt32TimeLimit)
 {
-    rtStream_t handle = nullptr;
-    ASSERT_EQ(rtStreamCreate(&handle, 0), RT_ERROR_NONE);
-    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(handle);
-    StarsEngine* const engine = static_cast<StarsEngine*>(static_cast<RawDevice*>(stream->Device_())->Engine_());
-    ASSERT_NE(engine->monitorThread_, nullptr);
-    ASSERT_TRUE(engine->monitorThreadRunFlag_.load());
-    engine->monitorThreadRunFlag_ = false;
-    engine->monitorThread_->Join();
-    ScopeGuard restoreMonitorThread([engine]() { EXPECT_TRUE(StartMonitorThread(engine)); });
-    const rtErrorCallback previousCallback = Runtime::Instance()->excptCallBack_;
-    const ScopeGuard restoreCallback([previousCallback]() {
-        Runtime::Instance()->excptCallBack_ = previousCallback;
-        syncTestLongReportActive = false;
-        syncTestClockNs = syncTestInitialNs;
-        syncTestHeadQueries = 0U;
-        syncTestTimeoutReports = 0U;
+    RunPollingTest([]() {
+        PollingDevice device;
+        class PollingStream : public Stream {
+        public:
+            explicit PollingStream(Device* const device) : Stream(device, 0U) {}
+            rtError_t GetFinishedTaskIdBySqHead(uint16_t& sqHead, uint32_t& taskId) override
+            {
+                return AdvanceSyncHeadPastReportTimeLimit(this, sqHead, taskId);
+            }
+            bool SynchronizeDelayTime(uint16_t, uint16_t) override { return false; }
+        } stream(&device);
+        const rtErrorCallback previousCallback = Runtime::Instance()->excptCallBack_;
+        const ScopeGuard cleanup([&]() {
+            GlobalMockObject::reset();
+            Runtime::Instance()->excptCallBack_ = previousCallback;
+            stream.device_ = nullptr;
+            syncTestLongReportActive = false;
+            syncTestClockNs = syncTestInitialNs;
+            syncTestHeadQueries = 0U;
+            syncTestTimeoutReports = 0U;
+        });
+        Runtime::Instance()->excptCallBack_ = CountSyncTimeoutReport;
+        MOCKER(clock_gettime).stubs().will(invoke(ReadSyncTestClock));
+        for (uint32_t mode : {RT_DEVICE_SCHEDULE_AUTO, RT_DEVICE_SCHEDULE_SPIN, RT_DEVICE_SCHEDULE_YIELD}) {
+            SCOPED_TRACE(mode);
+            syncTestClockNs = syncTestInitialNs;
+            syncTestHeadQueries = 0U;
+            syncTestTimeoutReports = 0U;
+            syncTestLongReportActive = true;
+            EXPECT_EQ(stream.SynchronizeExecutedTask(3U, mmGetTickCount(), -1, mode), RT_ERROR_NONE);
+            syncTestLongReportActive = false;
+            EXPECT_EQ(syncTestHeadQueries, syncTestReportsPastInt32Max + 3U);
+            EXPECT_EQ(syncTestTimeoutReports, syncTestReportsPastInt32Max + 1U);
+        }
+        GlobalMockObject::verify();
     });
-    Runtime::Instance()->excptCallBack_ = CountSyncTimeoutReport;
-    MOCKER(clock_gettime).stubs().will(invoke(ReadSyncTestClock));
-    MOCKER_CPP_VIRTUAL(stream, &Stream::GetFinishedTaskIdBySqHead)
-        .stubs()
-        .will(invoke(AdvanceSyncHeadPastReportTimeLimit));
-    MOCKER_CPP_VIRTUAL(stream, &Stream::SynchronizeDelayTime).stubs().will(returnValue(false));
-    for (uint32_t mode : {RT_DEVICE_SCHEDULE_AUTO, RT_DEVICE_SCHEDULE_SPIN, RT_DEVICE_SCHEDULE_YIELD}) {
-        SCOPED_TRACE(mode);
-        syncTestClockNs = syncTestInitialNs;
-        syncTestHeadQueries = 0U;
-        syncTestTimeoutReports = 0U;
-        syncTestLongReportActive = true;
-        EXPECT_EQ(stream->SynchronizeExecutedTask(3U, mmGetTickCount(), -1, mode), RT_ERROR_NONE);
-        syncTestLongReportActive = false;
-        EXPECT_EQ(syncTestHeadQueries, syncTestReportsPastInt32Max + 3U);
-        EXPECT_EQ(syncTestTimeoutReports, syncTestReportsPastInt32Max + 1U);
-    }
-    GlobalMockObject::verify();
-    Runtime::Instance()->excptCallBack_ = previousCallback;
-    const bool monitorStarted = StartMonitorThread(engine);
-    EXPECT_TRUE(monitorStarted);
-    if (monitorStarted) {
-        restoreMonitorThread.ReleaseGuard();
-    }
-    EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
 }
 
 TEST_F(CloudV2StreamTest, SyncWaitModesObserveStateChangeFromTimeoutReport)
@@ -1760,28 +1798,32 @@ TEST_F(CloudV2StreamTest, SyncPollingAlreadyCompletedTaskSkipsExecutionQuery)
     EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
 }
 
-TEST_F(CloudV2StreamTest, SyncWaitModesReturnExecutionQueryError)
+TEST(CloudV2StreamPollingTest, SyncWaitModesReturnExecutionQueryError)
 {
-    rtStream_t handle = nullptr;
-    ASSERT_EQ(rtStreamCreate(&handle, 0), RT_ERROR_NONE);
-    Stream* stream = rt_ut::UnwrapOrNull<Stream>(handle);
-    // The recycler can also call this globally hooked method.
-    static thread_local uint32_t queryCount = 0U;
-    MOCKER_CPP_VIRTUAL(stream, &Stream::GetFinishedTaskIdBySqHead)
-        .stubs()
-        .will(invoke(+[](Stream*, uint16_t&, uint32_t&) -> rtError_t {
+    PollingDevice device;
+    Context context(&device, false);
+    class PollingStream : public Stream {
+    public:
+        explicit PollingStream(Device* const device) : Stream(device, 0U) {}
+        rtError_t GetFinishedTaskIdBySqHead(uint16_t&, uint32_t&) override
+        {
             ++queryCount;
             return RT_ERROR_DRV_ERR;
-        }));
+        }
+        uint32_t queryCount{0U};
+    } stream(&device);
+    const ScopeGuard detach([&]() {
+        stream.SetContext(nullptr);
+        stream.device_ = nullptr;
+        context.AttachDevice(nullptr);
+    });
+    stream.SetContext(&context);
     for (uint32_t mode : {RT_DEVICE_SCHEDULE_AUTO, RT_DEVICE_SCHEDULE_SPIN, RT_DEVICE_SCHEDULE_YIELD}) {
         SCOPED_TRACE(testing::Message() << "mode=" << mode);
-        queryCount = 0U;
-        EXPECT_EQ(stream->SynchronizeExecutedTask(3U, mmGetTickCount(), 100, mode), RT_ERROR_DRV_ERR);
-        EXPECT_EQ(queryCount, 1U);
+        stream.queryCount = 0U;
+        EXPECT_EQ(stream.SynchronizeExecutedTask(3U, mmGetTickCount(), 100, mode), RT_ERROR_DRV_ERR);
+        EXPECT_EQ(stream.queryCount, 1U);
     }
-    queryCount = 0U;
-    GlobalMockObject::verify();
-    EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
 }
 
 TEST_F(CloudV2StreamTest, SyncBlockingDeviceAbortRejectsBeforeCallbackSubmission)
@@ -2004,51 +2046,41 @@ TEST_F(CloudV2StreamTest, DeviceSynchronizationKeepsOrdinaryStreamTimeout)
     EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
 }
 
-TEST_F(CloudV2StreamTest, SyncPollingModesCheckTimeoutBeforeNextQuery)
+TEST(CloudV2StreamPollingTest, SyncPollingModesCheckTimeoutBeforeNextQuery)
 {
-    rtStream_t handle = nullptr;
-    ASSERT_EQ(rtStreamCreate(&handle, 0), RT_ERROR_NONE);
-    Stream* stream = rt_ut::UnwrapOrNull<Stream>(handle);
-    Device* device = stream->Device_();
-    const bool previousRecycleThread = device->GetIsChipSupportRecycleThread();
-    device->SetIsChipSupportRecycleThread(true);
-    const ScopeGuard restoreRecycleMode(
-        [device, previousRecycleThread]() { device->SetIsChipSupportRecycleThread(previousRecycleThread); });
-    ASSERT_TRUE(stream->IsSeparateSendAndRecycle());
-    // The recycler can also call this globally hooked method.
-    static thread_local bool isTestThread = false;
-    static thread_local uint32_t queryCount = 0U;
-    static thread_local bool queryCompleted = false;
-    isTestThread = true;
-    const ScopeGuard restoreTestThread([]() { isTestThread = false; });
-    MOCKER_CPP_VIRTUAL(stream, &Stream::GetFinishedTaskIdBySqHead)
-        .stubs()
-        .will(invoke(+[](Stream*, uint16_t& sqHead, uint32_t& taskId) -> rtError_t {
-            if (!isTestThread) {
-                return RT_ERROR_DRV_ERR;
-            }
+    PollingDevice device;
+    class PollingStream : public Stream {
+    public:
+        explicit PollingStream(Device* const device) : Stream(device, 0U) {}
+        rtError_t GetFinishedTaskIdBySqHead(uint16_t& sqHead, uint32_t& taskId) override
+        {
             WaitPastSyncDeadline();
             ++queryCount;
             sqHead = 1U;
             taskId = queryCompleted ? 3U : MAX_UINT16_NUM;
             return RT_ERROR_NONE;
-        }));
+        }
+        uint32_t queryCount{0U};
+        bool queryCompleted{false};
+    } stream(&device);
+    const ScopeGuard detachDevice([&]() { stream.device_ = nullptr; });
+    device.properties_.isStars = true;
+    device.SetIsChipSupportRecycleThread(true);
+    ASSERT_TRUE(stream.IsSeparateSendAndRecycle());
+
     for (uint32_t mode : {RT_DEVICE_SCHEDULE_AUTO, RT_DEVICE_SCHEDULE_SPIN, RT_DEVICE_SCHEDULE_YIELD}) {
         for (bool completed : {true, false}) {
             SCOPED_TRACE(testing::Message() << "mode=" << mode << ", completed=" << completed);
-            queryCompleted = completed;
-            queryCount = 0U;
-            stream->SetNeedSyncFlag(false);
+            stream.queryCompleted = completed;
+            stream.queryCount = 0U;
+            stream.SetNeedSyncFlag(false);
             EXPECT_EQ(
-                stream->SynchronizeExecutedTask(3U, mmGetTickCount(), 10, mode),
+                stream.SynchronizeExecutedTask(3U, mmGetTickCount(), 10, mode),
                 completed ? RT_ERROR_NONE : RT_ERROR_STREAM_SYNC_TIMEOUT);
-            EXPECT_EQ(queryCount, 1U);
-            EXPECT_EQ(stream->GetNeedSyncFlag(), !completed);
+            EXPECT_EQ(stream.queryCount, 1U);
+            EXPECT_EQ(stream.GetNeedSyncFlag(), !completed);
         }
     }
-    GlobalMockObject::verify();
-    device->SetIsChipSupportRecycleThread(previousRecycleThread);
-    EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
 }
 
 TEST_F(CloudV2StreamTest, SyncNonSeparatedModesKeepLegacyReclaimCompletion)
@@ -2110,6 +2142,19 @@ TEST_F(CloudV2StreamTest, SyncNonSeparatedModesKeepLegacyRecordThreshold)
 
 TEST_F(CloudV2StreamTest, SyncNonSeparatedContextYieldKeepsLegacyPreScanInterval)
 {
+    Context* const previousContext = InnerThreadLocalContainer::GetCurCtx();
+    RefObject<Context*>* const previousPrimary = InnerThreadLocalContainer::GetCurRef();
+    const bool previousInternalAccess = InnerThreadLocalContainer::IsInternalContextAccess();
+    rtContext_t testContext = nullptr;
+    const ScopeGuard restoreContext([&]() {
+        if (testContext != nullptr) {
+            EXPECT_EQ(rtCtxDestroy(testContext), RT_ERROR_NONE);
+        }
+        InnerThreadLocalContainer::SetCurRef(previousPrimary, previousContext == nullptr && previousInternalAccess);
+        InnerThreadLocalContainer::SetCurCtx(previousContext, previousInternalAccess);
+    });
+    ASSERT_EQ(rtCtxCreate(&testContext, RT_CTX_NORMAL_MODE, 0), RT_ERROR_NONE);
+
     rtStream_t firstHandle = nullptr;
     rtStream_t secondHandle = nullptr;
     ASSERT_EQ(rtStreamCreate(&firstHandle, 0), RT_ERROR_NONE);
@@ -2588,37 +2633,48 @@ protected:
         hardwareSocVersion_ = GlobalContainer::GetHardwareSocVersion();
         GlobalContainer::SetHardwareSocVersion("Ascend910B1");
         ASSERT_EQ(rtSetDevice(0), ACL_RT_SUCCESS);
+        deviceSet_ = true;
         ASSERT_EQ(rtStreamCreate(&handle_, 0), ACL_RT_SUCCESS);
         stream_ = rt_ut::UnwrapOrNull<Stream>(handle_);
         ASSERT_NE(stream_, nullptr);
         // Synthetic SQ progress must not race a real worker through mockcpp's driver hooks.
         auto* engine = dynamic_cast<StarsEngine*>(static_cast<RawDevice*>(stream_->Device_())->Engine_());
         ASSERT_NE(engine, nullptr);
-        engine->DestroyRecycleThread();
-        MOCKER_CPP_VIRTUAL(stream_->Device_(), &Device::WakeUpRecycleThread).stubs();
+        if (engine->recycleThread_ != nullptr) {
+            engine->DestroyRecycleThread();
+            stoppedRecycler_ = engine;
+        }
     }
 
     void TearDown() override
     {
+        const ScopeGuard restoreSoc([&]() { GlobalContainer::SetHardwareSocVersion(hardwareSocVersion_); });
         GlobalMockObject::verify();
-        StarsEngine* engine = nullptr;
         if (stream_ != nullptr) {
-            engine = dynamic_cast<StarsEngine*>(static_cast<RawDevice*>(stream_->Device_())->Engine_());
-            // These tests use synthetic pending counts, without real device tasks.
-            stream_->pendingNum_.Set(0U);
+            if (syntheticTaskPrepared_) {
+                stream_->taskPosHead_.Set(savedTaskPosHead_);
+                stream_->taskPosTail_.Set(savedTaskPosTail_);
+                stream_->SetExecuteEndTaskId(savedExecuteEndTaskId_);
+                stream_->SetLastTaskId(savedLastTaskId_);
+                stream_->posToTaskIdMap_[0] = savedTaskIds_[0];
+                stream_->posToTaskIdMap_[1] = savedTaskIds_[1];
+                stream_->pendingNum_.Set(savedPendingNum_);
+            }
             stream_->SetAbortStatus(RT_ERROR_NONE);
             stream_->SetBeingAbortedFlag(false);
             stream_->SetStopped(false);
+        }
+        if (stoppedRecycler_ != nullptr) {
+            ASSERT_EQ(stoppedRecycler_->CreateRecycleThread(), RT_ERROR_NONE);
+            // A wakeup may have been dropped while the worker was stopped.
+            stoppedRecycler_->WakeUpRecycleThread();
+        }
+        if (handle_ != nullptr) {
             EXPECT_EQ(rtStreamDestroy(handle_), ACL_RT_SUCCESS);
         }
-        if (engine != nullptr) {
-            // Stream teardown submits a maintenance destroy task, and the recycle thread is destroyed in SetUp,
-            // so those engine-level pending tasks are never reclaimed. 910B waits for completion without a
-            // timeout, so clear the count right before device reset to avoid an endless WaitCompletion loop.
-            engine->pendingNum_.Set(0U);
+        if (deviceSet_) {
+            EXPECT_EQ(rtDeviceReset(0), ACL_RT_SUCCESS);
         }
-        EXPECT_EQ(rtDeviceReset(0), ACL_RT_SUCCESS);
-        GlobalContainer::SetHardwareSocVersion(hardwareSocVersion_);
     }
 
     void Stop()
@@ -2632,6 +2688,14 @@ protected:
 
     void PrepareIncompleteTask(uint16_t sqHead = 0U, rtError_t queryError = RT_ERROR_NONE)
     {
+        savedPendingNum_ = stream_->GetPendingNum();
+        savedTaskPosHead_ = stream_->GetTaskPosHead();
+        savedTaskPosTail_ = stream_->GetTaskPosTail();
+        savedExecuteEndTaskId_ = stream_->GetExecuteEndTaskId();
+        savedLastTaskId_ = stream_->GetLastTaskId();
+        savedTaskIds_[0] = stream_->posToTaskIdMap_[0];
+        savedTaskIds_[1] = stream_->posToTaskIdMap_[1];
+        syntheticTaskPrepared_ = true;
         stream_->pendingNum_.Set(1U);
         stream_->taskPosHead_.Set(0U);
         stream_->taskPosTail_.Set(1U);
@@ -2646,6 +2710,15 @@ protected:
     }
 
     std::string hardwareSocVersion_;
+    bool deviceSet_{false};
+    bool syntheticTaskPrepared_{false};
+    uint32_t savedPendingNum_{0U};
+    uint32_t savedTaskPosHead_{0U};
+    uint32_t savedTaskPosTail_{0U};
+    uint16_t savedExecuteEndTaskId_{0U};
+    uint32_t savedLastTaskId_{0U};
+    uint16_t savedTaskIds_[2]{};
+    StarsEngine* stoppedRecycler_{nullptr};
     rtStream_t handle_{nullptr};
     Stream* stream_{nullptr};
 };

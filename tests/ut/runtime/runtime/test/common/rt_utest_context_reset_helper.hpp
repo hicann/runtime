@@ -12,6 +12,7 @@
 #define TESTS_UT_RUNTIME_RUNTIME_TEST_COMMON_RT_UTEST_CONTEXT_RESET_HELPER_HPP_
 
 #include <cstring>
+#include <thread>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "runtime/rt.h"
@@ -19,6 +20,7 @@
 #include "device.hpp"
 #include "runtime.hpp"
 #include "stream.hpp"
+#include "thread_local_container.hpp"
 #include "device/device_error_proc.hpp"
 #include "toolchain/slog.h"
 
@@ -32,7 +34,7 @@ namespace cce {
 namespace runtime {
 namespace ut {
 
-inline void ClearCurrentDefaultStreamPending();
+inline void ClearCurrentDefaultStreamPending(bool clearPending = true);
 inline void ClearCurrentContextStatusForReset();
 
 inline void ResetPrimaryDevice()
@@ -53,14 +55,53 @@ inline bool IsCurrentContextReadyForReset()
            (curCtx->Device_() != nullptr) && (curCtx->DefaultStream_() != nullptr);
 }
 
-inline void ClearCurrentDefaultStreamPending()
+inline rtError_t WaitForCurrentDeviceInitialization(int32_t timeout = 5000)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    if (context == nullptr) {
+        return RT_ERROR_CONTEXT_NULL;
+    }
+    Device* const device = context->Device_();
+    Stream* const stream = context->DefaultStream_();
+    if (device == nullptr) {
+        return RT_ERROR_DEVICE_NULL;
+    }
+    if (stream == nullptr) {
+        return RT_ERROR_STREAM_NULL;
+    }
+
+    const mmTimespec begin = mmGetTickCount();
+    // Finish initialization before a case replaces live stream resources or task hooks.
+    while (true) {
+        if (IsProcessTimeout(begin, timeout)) {
+            return RT_ERROR_STREAM_SYNC_TIMEOUT;
+        }
+        if (device->GetPendingNum() != 0U) {
+            std::this_thread::yield();
+            continue;
+        }
+        const uint32_t lastTaskId = stream->GetLastTaskId();
+        if (lastTaskId != MAX_UINT16_NUM) {
+            const rtError_t error =
+                stream->WaitConcernedTaskRecycled(static_cast<uint16_t>(lastTaskId), begin, timeout);
+            if (error != RT_ERROR_NONE) {
+                return error;
+            }
+        }
+        if ((device->GetPendingNum() == 0U) && (stream->GetLastTaskId() == lastTaskId)) {
+            return RT_ERROR_NONE;
+        }
+    }
+}
+
+inline void ClearCurrentDefaultStreamPending(bool clearPending)
 {
     Context* const curCtx = Runtime::Instance()->CurrentContext();
     if (!IsCurrentContextReadyForReset()) {
         return;
     }
 
-    auto clearStream = [](Stream* const stream) {
+    auto clearStream = [clearPending](Stream* const stream) {
         if (stream == nullptr) {
             return;
         }
@@ -68,7 +109,9 @@ inline void ClearCurrentDefaultStreamPending()
         stream->SetBeingAbortedFlag(false);
         stream->SetIsSubmitTaskFailFlag(false);
 
-        stream->pendingNum_.Set(0U);
+        if (clearPending) {
+            stream->pendingNum_.Set(0U);
+        }
     };
 
     clearStream(curCtx->DefaultStream_());
@@ -114,7 +157,7 @@ inline void ForceResetPrimaryDeviceIfActive()
 
 inline void ResetPrimaryDeviceIfActive() { ForceResetPrimaryDeviceIfActive(); }
 
-inline void ResetPrimaryDeviceIfActiveWithDeviceDown(const int32_t devId = 0)
+inline void ResetPrimaryDeviceIfActiveWithDeviceDown(const int32_t devId = 0, bool clearPending = false)
 {
     // Kept for existing call sites. This helper no longer flips the device to
     // DEV_RUNNING_DOWN; doing so skips the normal primary stream terminal task
@@ -140,7 +183,8 @@ inline void ResetPrimaryDeviceIfActiveWithDeviceDown(const int32_t devId = 0)
     }
 
     ClearCurrentContextStatusForReset();
-    ClearCurrentDefaultStreamPending();
+    // Receive threads still decrement real pending tasks until reset joins them.
+    ClearCurrentDefaultStreamPending(clearPending);
 
     MOCKER_CPP(&DeviceErrorProc::SendTaskToStopUseRingBuffer)
         .stubs()

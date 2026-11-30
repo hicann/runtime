@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "driver/ascend_hal.h"
+#include <cstdlib>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "securec.h"
@@ -144,7 +145,11 @@ protected:
 
     static void TearDownTestCase() {}
 
-    virtual void SetUp() { rtSetDevice(0); }
+    virtual void SetUp()
+    {
+        ASSERT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+        ASSERT_EQ(ut::WaitForCurrentDeviceInitialization(), RT_ERROR_NONE);
+    }
 
     virtual void TearDown() { ut::ResetPrimaryDeviceIfActiveWithDeviceDown(); }
 };
@@ -1338,61 +1343,40 @@ TEST_F(DeviceTest, STARS_dsa_ErrorInfo)
     GlobalMockObject::verify();
     GlobalMockObject::reset();
 }
-TEST_F(DeviceTest, STARS_AicoreTimeoutDfx)
+TEST(DeviceErrorProcTest, STARS_AicoreTimeoutDfx)
 {
-    rtSetDevice(1);
-    Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(1, 0);
+    RawDevice device(1U);
+    device.properties_ = {};
+    device.properties_.maxSupportTaskNum = 1U;
+    device.streamSqCqManage_ = new StreamSqCqManage(&device);
+    device.taskFactory_ = new TaskFactory(&device);
+    ASSERT_EQ(device.taskFactory_->Init(), RT_ERROR_NONE);
 
-    Stream* stm = new Stream(device, 1);
-    stm->streamId_ = 1;
-    rtError_t errCode = RT_ERROR_NONE;
-    TaskInfo* const tsk = device->GetTaskFactory()->Alloc(stm, TS_TASK_TYPE_KERNEL_AICORE, errCode);
-    Kernel* aicKernel = CreateTestKernel(RT_KERNEL_ATTR_TYPE_AICORE);
-    AicTaskInit(tsk, aicKernel, aicKernel->GetKernelAttrType(), 1, nullptr);
-    delete aicKernel;
+    Stream stream(&device, 1U);
+    const ScopeGuard detachStream([&]() { stream.device_ = nullptr; });
+    stream.streamId_ = 1;
+    Kernel kernel("efgexample", 0ULL, nullptr, RT_KERNEL_ATTR_TYPE_AICORE, 0U);
+    rtError_t error = RT_ERROR_NONE;
+    TaskInfo* const task = device.taskFactory_->Alloc(&stream, TS_TASK_TYPE_KERNEL_AICORE, error);
+    ASSERT_NE(task, nullptr);
+    const ScopeGuard recycleTask([&]() { (void)device.taskFactory_->Recycle(task); });
+    AicTaskInit(task, &kernel, kernel.GetKernelAttrType(), 1U, nullptr);
+    task->u.aicTaskInfo.kernel = &kernel;
+    device.taskFactory_->SetSerialId(&stream, task);
 
-    const void* stubFunc = (void*)0x03;
-    const char* stubName = "efgexample";
-    Kernel* kernel = NULL;
-    PlainProgram stubProg(RT_KERNEL_ATTR_TYPE_AICPU);
-    Program* program = &stubProg;
-    program->kernelNames_ = {'e', 'f', 'g', 'h', '\0'};
-
-    MOCKER_CPP(&Runtime::GetProgram).stubs().will(returnValue(true));
-    MOCKER_CPP(&Runtime::GetProgram).stubs().will(ignoreReturnValue());
-    kernel = new (std::nothrow) Kernel("", 0ULL, program, RT_KERNEL_ATTR_TYPE_AICPU, 0);
-    kernel->SetStub_(stubFunc);
-    ((Runtime*)Runtime::Instance())->kernelTable_.Add(kernel);
-    AicTaskInfo* aicTaskInfo = &(tsk->u.aicTaskInfo);
-    aicTaskInfo->kernel = kernel;
-
-    device->GetTaskFactory()->SetSerialId(stm, tsk);
-
-    DeviceErrorProc* errorProc = new DeviceErrorProc(device);
+    EXPECT_EQ(DeviceErrorProc::ProcessStarsCoreTimeoutDfxInfo(nullptr, 0U, &device, nullptr), RT_ERROR_NONE);
     StarsDeviceErrorInfo errorInfo = {};
+    auto& timeoutInfo = errorInfo.u.coreTimeoutDfxInfo;
+    timeoutInfo.comm.streamId = static_cast<uint16_t>(stream.Id_());
+    timeoutInfo.comm.taskId = task->id;
+    timeoutInfo.comm.slotNum = 1U;
+    timeoutInfo.comm.coreNum = 1U;
+    timeoutInfo.slotInfo[0].streamId = timeoutInfo.comm.streamId;
+    timeoutInfo.slotInfo[0].taskId = task->id;
+    timeoutInfo.coreInfo[0].subError = 1U;
 
-    rtError_t ret = errorProc->ProcessStarsCoreTimeoutDfxInfo(nullptr, 0, device, errorProc);
-    EXPECT_EQ(ret, RT_ERROR_NONE);
-    StarsErrorCommonInfo common = {};
-    common.slotNum = 1U;
-    common.coreNum = 1U;
-    errorInfo.u.coreTimeoutDfxInfo.comm = common;
-    StarsOneTimeoutSlotDfxInfo slotInfo0 = {};
-    slotInfo0.streamId = 1;
-    slotInfo0.taskId = tsk->id;
-    errorInfo.u.coreTimeoutDfxInfo.slotInfo[0] = slotInfo0;
-
-    StarsOneTimeoutCoreDfxInfo coreInfo0 = {};
-    coreInfo0.subError = 1U;
-    errorInfo.u.coreTimeoutDfxInfo.coreInfo[0] = coreInfo0;
-    ret = errorProc->ProcessStarsCoreTimeoutDfxInfo(&errorInfo, 0, device, errorProc);
-    EXPECT_EQ(ret, RT_ERROR_NONE);
-
-    (void)device->GetTaskFactory()->Recycle(tsk);
-    delete stm;
-    delete errorProc;
-    ((Runtime*)Runtime::Instance())->DeviceRelease(device);
-    ut::ResetPrimaryDeviceIfActiveWithDeviceDown(1);
+    EXPECT_EQ(DeviceErrorProc::ProcessStarsCoreTimeoutDfxInfo(&errorInfo, 0U, &device, nullptr), RT_ERROR_NONE);
+    EXPECT_TRUE(task->isRingbufferGet);
 }
 
 TEST_F(DeviceTest, STARS_AicoreTimeoutDfx1)
@@ -1943,36 +1927,49 @@ TEST_F(DeviceTest, CtrlStreamFailSetupTest)
     DELETE_O(device);
 }
 
-TEST_F(DeviceTest, CtrlMsgTypeErrorLogs)
+TEST(DeviceLocalTest, CtrlMsgTypeErrorLogs)
 {
-    RawDevice device(0);
-    device.chipType_ = CHIP_CLOUD;
-    device.properties_.isStarsV2 = false;
-    TaskFactory taskFactory(&device);
-    device.taskFactory_ = &taskFactory;
-    Stream stream(&device, 0);
-    CtrlSQ ctrlSq(&device);
-    ctrlSq.stream_ = &stream;
-    ctrlSq.RegCtrlMsgInitFunc();
+    // The task allocation mock publishes a stack task by function address.
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    const auto exercise = []() {
+        RawDevice device(0U);
+        device.properties_ = {};
+        device.chipType_ = CHIP_CLOUD;
+        device.properties_.isStarsV2 = false;
+        device.taskFactory_ = new TaskFactory(&device);
+        Stream stream(&device, 0U);
+        CtrlSQ ctrlSq(&device);
+        ctrlSq.stream_ = &stream;
+        const ScopeGuard detach([&]() {
+            ctrlSq.stream_ = nullptr;
+            stream.device_ = nullptr;
+            GlobalMockObject::reset();
+        });
+        ctrlSq.RegCtrlMsgInitFunc();
 
-    TaskInfo taskInfo = {};
-    taskInfo.stream = &stream;
-    MOCKER_CPP(&Stream::AllocTask).stubs().will(returnValue(&taskInfo));
-    MOCKER_CPP(&TaskFactory::Recycle).stubs().will(returnValue(0));
-    MOCKER(DebugRegisterTaskInit).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
-    MOCKER_CPP_VIRTUAL(&device, &RawDevice::SubmitTask).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
-    MOCKER_CPP_VIRTUAL(&device, &RawDevice::GetDevRunningState)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(DEV_RUNNING_NORMAL)));
+        TaskInfo taskInfo = {};
+        taskInfo.stream = &stream;
+        MOCKER_CPP(&Stream::AllocTask).stubs().will(returnValue(&taskInfo));
+        MOCKER_CPP(&TaskFactory::Recycle).stubs().will(returnValue(0));
+        MOCKER(DebugRegisterTaskInit).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
+        MOCKER_CPP_VIRTUAL(&device, &RawDevice::SubmitTask).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
 
-    RtCtrlMsgParam param = {};
-    param.taskType = TS_TASK_TYPE_COMMON_CMD;
-    const uint32_t maxType = static_cast<uint32_t>(RtCtrlMsgType::RT_CTRL_MSG_MAX);
-    for (uint32_t type = 0U; type <= maxType + 1U; ++type) {
-        EXPECT_EQ(ctrlSq.CreateCtrlMsg(static_cast<RtCtrlMsgType>(type), param), RT_ERROR_INVALID_VALUE);
-    }
-    ctrlSq.stream_ = nullptr;
-    device.taskFactory_ = nullptr;
+        RtCtrlMsgParam param = {};
+        param.taskType = TS_TASK_TYPE_COMMON_CMD;
+        const uint32_t maxType = static_cast<uint32_t>(RtCtrlMsgType::RT_CTRL_MSG_MAX);
+        for (uint32_t type = 0U; type <= maxType + 1U; ++type) {
+            EXPECT_EQ(ctrlSq.CreateCtrlMsg(static_cast<RtCtrlMsgType>(type), param), RT_ERROR_INVALID_VALUE);
+        }
+        GlobalMockObject::verify();
+    };
+    EXPECT_EXIT(
+        {
+            exercise();
+            std::_Exit(HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
 }
 
 TEST_F(DeviceTest, STARS_CORE_FFTSPLUS_0)

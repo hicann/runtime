@@ -1509,6 +1509,10 @@ TEST_F(CloudV2ApiTest910b, rtsRegDeviceStateCallback_002)
 TEST_F(CloudV2ApiTest910b, rtsRegDeviceStateCallback_003)
 {
     ResetAllDeviceStateV2();
+    constexpr char regName[] = "rtsRegDeviceStateCallback_003";
+    ASSERT_EQ(rtsRegDeviceStateCallback(regName, &stubRtsDeviceStateCallback, nullptr), RT_ERROR_NONE);
+    const ScopeGuard unregisterCallback(
+        [&]() { EXPECT_EQ(rtsRegDeviceStateCallback(regName, nullptr, nullptr), RT_ERROR_NONE); });
     DeviceStateCallbackManager::Instance().Notify(0, false, DEV_CB_POS_BACK, RT_DEVICE_STATE_RESET_POST);
     DeviceStateCallbackManager::Instance().Notify(1, true, DEV_CB_POS_BACK, RT_DEVICE_STATE_SET_POST);
     EXPECT_EQ(g_rtsDeviceStateCallback[0], RT_DEVICE_STATE_RESET_POST);

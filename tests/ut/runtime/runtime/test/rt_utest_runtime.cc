@@ -245,22 +245,45 @@ static void* NothrowNewFailStub(size_t size, const std::nothrow_t& tag)
     return nullptr;
 }
 
-TEST_F(RuntimeTest, BOOT_RUNTIME_TEST_ConstructRuntime)
+class RuntimeProcessExitTest : public testing::Test {
+protected:
+    void SetUp() override
+    {
+        // Re-exec without device workers while these tests replace Runtime::runtime_.
+        originalStyle_ = GTEST_FLAG_GET(death_test_style);
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+    }
+
+    void TearDown() override { GTEST_FLAG_SET(death_test_style, originalStyle_); }
+
+private:
+    std::string originalStyle_;
+};
+
+TEST_F(RuntimeProcessExitTest, BOOT_RUNTIME_TEST_ConstructRuntime)
 {
-    constexpr const int32_t flags = static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW));
-    void* const handlePtr = dlopen(NULL, flags);
+    EXPECT_EXIT(
+        {
+            const auto checkConstruct = []() {
+                constexpr const int32_t flags = static_cast<int32_t>(static_cast<uint32_t>(MMPA_RTLD_NOW));
+                void* const handlePtr = dlopen(nullptr, flags);
+                ASSERT_NE(handlePtr, nullptr);
+                const ScopeGuard closeHandle([&]() { dlclose(handlePtr); });
 
-    EXPECT_NE(handlePtr, nullptr);
-    const ConstructFunc create = reinterpret_cast<ConstructFunc>(dlsym(handlePtr, "ConstructRuntimeImpl"));
-    EXPECT_NE(create, nullptr);
-    Runtime* rt = create();
-    EXPECT_NE(rt, nullptr);
+                const ConstructFunc create = reinterpret_cast<ConstructFunc>(dlsym(handlePtr, "ConstructRuntimeImpl"));
+                ASSERT_NE(create, nullptr);
+                const DesConstructFunc destruct =
+                    reinterpret_cast<DesConstructFunc>(dlsym(handlePtr, "DestructorRuntimeImpl"));
+                ASSERT_NE(destruct, nullptr);
 
-    const DesConstructFunc destruct = reinterpret_cast<DesConstructFunc>(dlsym(handlePtr, "DestructorRuntimeImpl"));
-    EXPECT_NE(destruct, nullptr);
-    destruct(rt);
-
-    dlclose(handlePtr);
+                Runtime* const rt = create();
+                ASSERT_NE(rt, nullptr);
+                destruct(rt);
+            };
+            checkConstruct();
+            std::exit(HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
 }
 
 TEST_F(RuntimeTest, ApiEventInstanceInitialized)
@@ -288,18 +311,26 @@ TEST_F(RuntimeTest, ApiKernelArgsInstanceInitialized)
     EXPECT_EQ(ApiKernelArgs::Instance(), runtime->ApiKernelArgs_());
 }
 
-TEST_F(RuntimeTest, ApiKernelArgsImplDestroyedWithRuntime)
+TEST_F(RuntimeProcessExitTest, ApiKernelArgsImplDestroyedWithRuntime)
 {
-    bool destroyed = false;
-    Runtime* const runtime = ConstructRuntimeImpl();
-    ASSERT_NE(runtime, nullptr);
-    ApiKernelArgs* const apiKernelArgs = new ApiKernelArgsDestroyProbe(destroyed);
-    runtime->apiKernelArgs_ = apiKernelArgs;
-    runtime->apiImplKernelArgs_ = apiKernelArgs;
+    EXPECT_EXIT(
+        {
+            const auto checkDestruction = []() {
+                bool destroyed = false;
+                Runtime* const runtime = ConstructRuntimeImpl();
+                ASSERT_NE(runtime, nullptr);
+                ApiKernelArgs* const apiKernelArgs = new ApiKernelArgsDestroyProbe(destroyed);
+                runtime->apiKernelArgs_ = apiKernelArgs;
+                runtime->apiImplKernelArgs_ = apiKernelArgs;
 
-    DestructorRuntimeImpl(runtime);
+                DestructorRuntimeImpl(runtime);
 
-    EXPECT_TRUE(destroyed);
+                EXPECT_TRUE(destroyed);
+            };
+            checkDestruction();
+            std::exit(HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
 }
 
 TEST_F(RuntimeTest, ApiEschedInstanceInitialized)
@@ -605,29 +636,36 @@ TEST_F(RuntimeTest, InitApiImpliesCreateVmmFailed)
     EXPECT_EQ(error, RT_ERROR_API_NEW);
 }
 
-TEST_F(RuntimeTest, BOOT_RUNTIME_TEST_PrepareRuntimeProcessExitDoesNotDeleteRuntime)
+TEST_F(RuntimeProcessExitTest, BOOT_RUNTIME_TEST_PrepareRuntimeProcessExitDoesNotDeleteRuntime)
 {
-    Runtime* const oldRuntime = Runtime::runtime_;
-    Runtime* rt = ConstructRuntimeImpl();
-    EXPECT_NE(rt, nullptr);
+    EXPECT_EXIT(
+        {
+            const auto checkExit = []() {
+                Runtime* const oldRuntime = Runtime::runtime_;
+                Runtime* const rt = ConstructRuntimeImpl();
+                ASSERT_NE(rt, nullptr);
+                const ScopeGuard restoreRuntime([&]() {
+                    DELETE_O(rt->threadGuard_);
+                    rt->isExiting_ = false;
+                    delete rt;
+                    Runtime::runtime_ = oldRuntime;
+                });
+                rt->threadGuard_ = new (std::nothrow) ThreadGuard();
+                ASSERT_NE(rt->threadGuard_, nullptr);
+                rt->tsNum_ = 1U;
+                Context* const sentinelContext = reinterpret_cast<Context*>(static_cast<uintptr_t>(0xDEADBEEFU));
+                rt->priCtxs_[0][0].SetVal(sentinelContext);
 
-    rt->threadGuard_ = new (std::nothrow) ThreadGuard();
-    ASSERT_NE(rt->threadGuard_, nullptr);
-    rt->tsNum_ = 1U;
-    Context* const sentinelContext = reinterpret_cast<Context*>(static_cast<uintptr_t>(0xDEADBEEFU));
-    rt->priCtxs_[0][0].SetVal(sentinelContext);
+                PrepareRuntimeProcessExitImpl(rt);
 
-    PrepareRuntimeProcessExitImpl(rt);
-
-    EXPECT_TRUE(rt->IsExiting());
-    EXPECT_EQ(rt->priCtxs_[0][0].GetVal(false), nullptr);
-    EXPECT_NE(Runtime::runtime_, rt);
-
-    // The process-exit entry must not delete Runtime. Clean up manually after proving the contract.
-    DELETE_O(rt->threadGuard_);
-    rt->isExiting_ = false;
-    delete rt;
-    Runtime::runtime_ = oldRuntime;
+                EXPECT_TRUE(rt->IsExiting());
+                EXPECT_EQ(rt->priCtxs_[0][0].GetVal(false), nullptr);
+                EXPECT_NE(Runtime::runtime_, rt);
+            };
+            checkExit();
+            std::_Exit(HasFailure() ? 1 : 0);
+        },
+        ExitedWithCode(0), "");
 }
 
 TEST_F(RuntimeTest, BootRuntime_CreateRuntimeFailed)

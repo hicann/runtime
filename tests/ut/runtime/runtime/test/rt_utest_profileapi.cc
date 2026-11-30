@@ -13,7 +13,6 @@
 #include "securec.h"
 #include "runtime/rt.h"
 #include "osal.hpp"
-#include "dev_info_manage.h"
 #define private public
 #define protected public
 #include "runtime.hpp"
@@ -33,11 +32,13 @@
 #include "task_info.hpp"
 #include "rt_unwrap.h"
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <limits>
 #include <thread>
 #include <tuple>
+#include <unistd.h>
 #include "prof_ctrl_callback_manager.hpp"
 #include "api_error.hpp"
 #include "profiling_agent.hpp"
@@ -169,6 +170,8 @@ rtError_t CheckProfSwitchSnapshot(uint32_t dataType, void* data, uint32_t dataLe
 
 class ProfileApiCloudSyncTest : public ProfileApiTest {
 protected:
+    void RunModelCacheTrack();
+
     static void SetUpTestCase()
     {
         Runtime* const runtime = Runtime::Instance();
@@ -195,44 +198,93 @@ private:
 rtChipType_t ProfileApiCloudSyncTest::oldChipType_ = CHIP_END;
 rtChipType_t ProfileApiCloudSyncTest::oldGlobalChipType_ = CHIP_END;
 
-TEST_F(ProfileApiCloudSyncTest, model_api_cacheTrack)
+void ProfileApiCloudSyncTest::RunModelCacheTrack()
 {
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Device* const device = context->Device_();
+    ASSERT_NE(device, nullptr);
+    auto* const rawDevice = static_cast<RawDevice*>(device);
+    Engine* const engine = rawDevice->Engine_();
+    ASSERT_NE(engine, nullptr);
+    const uint64_t originalCompletionTimeout = rawDevice->properties_.engineWaitCompletionTImeout;
+    rawDevice->properties_.engineWaitCompletionTImeout = 5000U;
+    const ScopeGuard restoreCompletionTimeout(
+        [&]() { rawDevice->properties_.engineWaitCompletionTImeout = originalCompletionTimeout; });
+    bool completionFailed = false;
+    const auto waitForCompletion = [&]() {
+        device->WaitCompletion();
+        completionFailed = (engine->GetPendingNum() != 0U);
+        return !completionFailed;
+    };
+
     rtError_t error;
-    rtStream_t stream;
-    rtStream_t execStream;
-    rtModel_t model;
+    rtStream_t stream = nullptr;
+    rtStream_t execStream = nullptr;
+    rtModel_t model = nullptr;
+    bool streamBound = false;
+    const ScopeGuard cleanup([&]() {
+        // On timeout, keep objects referenced by outstanding callbacks alive until the child exits.
+        if (completionFailed) {
+            return;
+        }
+        if (streamBound) {
+            if (!waitForCompletion()) {
+                ADD_FAILURE() << "Model completion did not arrive before cleanup";
+                return;
+            }
+            EXPECT_EQ(rtModelUnbindStream(model, stream), RT_ERROR_NONE);
+            if (!waitForCompletion()) {
+                ADD_FAILURE() << "Model unbind completion did not arrive before cleanup";
+                return;
+            }
+        }
+        if (model != nullptr) {
+            EXPECT_EQ(rtModelDestroy(model), RT_ERROR_NONE);
+        }
+        if (stream != nullptr) {
+            EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+        }
+        if (execStream != nullptr) {
+            EXPECT_EQ(rtStreamDestroy(execStream), RT_ERROR_NONE);
+        }
+        ProfCtrlCallbackManager::Instance().DelAllData();
+    });
     uint32_t taskid = 0;
     uint32_t streamId = 0;
 
     error = rtStreamCreate(&stream, 0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(error, RT_ERROR_NONE);
 
     error = rtStreamCreate(&execStream, 0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(error, RT_ERROR_NONE);
     Stream* const execStreamPtr = rt_ut::UnwrapOrNull<Stream>(execStream);
     ASSERT_NE(execStreamPtr, nullptr);
-    // 910A stream synchronization does not create the temporary Event used by the threaded path.
+    // Synchronize would cache short-lived event tasks during model unbind.
     MOCKER_CPP_VIRTUAL(execStreamPtr, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
 
     error = rtModelCreate(&model, 0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(error, RT_ERROR_NONE);
 
     error = rtModelGetTaskId(model, &taskid, &streamId);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
     error = rtModelBindStream(model, stream, 0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    streamBound = true;
 
     error = rtModelExecute(model, execStream, 0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    // The model must outlive the receive thread's execution-completion callback.
+    ASSERT_TRUE(waitForCompletion());
 
     error = rtModelUnbindStream(model, stream);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    streamBound = false;
+    // The queued unbind command still refers to the model and bound stream.
+    ASSERT_TRUE(waitForCompletion());
 
-    Context* const context = Runtime::Instance()->CurrentContext();
-    ASSERT_NE(context, nullptr);
-    Device* const device = context->Device_();
-    ASSERT_NE(device, nullptr);
     Stream* const profileStream = device->GetCtrlSQStream(device->PrimaryStream_());
     ASSERT_NE(profileStream, nullptr);
     MOCKER_CPP_VIRTUAL(profileStream, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
@@ -265,17 +317,21 @@ TEST_F(ProfileApiCloudSyncTest, model_api_cacheTrack)
 
     profilerConfig.type = PROF_COMMANDHANDLE_TYPE_STOP;
     error = rtProfSetProSwitch(&profilerConfig, sizeof(profilerConfig));
+}
 
-    error = rtModelDestroy(model);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-
-    error = rtStreamDestroy(stream);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-
-    error = rtStreamDestroy(execStream);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-
-    ProfCtrlCallbackManager::Instance().DelAllData();
+TEST_F(ProfileApiCloudSyncTest, model_api_cacheTrack)
+{
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // Use a fresh runtime and CQ for the real model-completion path.
+    EXPECT_EXIT(
+        {
+            alarm(15U);
+            RunModelCacheTrack();
+            std::_Exit(HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
 }
 
 TEST_F(ProfileApiTest, stream_create_and_destroy)
@@ -614,7 +670,7 @@ TEST_F(ProfileApiTest, hosttask_memcpy_host_to_device)
     EXPECT_EQ(error, RT_ERROR_NONE);
 }
 
-TEST_F(ProfileApiTest, hosttask_memcpy_default_stream)
+TEST_F(ProfileApiCloudSyncTest, hosttask_memcpy_default_stream)
 {
     rtError_t error;
     void* hostPtr;
@@ -625,10 +681,6 @@ TEST_F(ProfileApiTest, hosttask_memcpy_default_stream)
 
     error = rtMalloc(&devPtr, 64, RT_MEMORY_HBM, DEFAULT_MODULEID);
     EXPECT_EQ(error, RT_ERROR_NONE);
-    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature)
-        .expects(once())
-        .with(mockcpp::any(), eq(RtOptionalFeatureType::RT_FEATURE_TASK_MEMORY_COPY_DOT_HOST))
-        .will(returnValue(true));
     ApiImpl apiImpl;
     MOCKER_CPP_VIRTUAL(apiImpl, &ApiImpl::MemcpyHostTask).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
     error = rtMemcpyHostTask(devPtr, 64, hostPtr, 64, RT_MEMCPY_HOST_TO_DEVICE, NULL);
@@ -1179,6 +1231,8 @@ TEST_F(ProfileApiTest, rtProfSetProSwitch)
     error = rtProfSetProSwitch(&profilerConfig, sizeof(profilerConfig));
     EXPECT_EQ(error, ACL_ERROR_RT_INTERNAL_ERROR);
 
+    profilerConfig.type = PROF_COMMANDHANDLE_TYPE_STOP;
+    EXPECT_EQ(rtProfSetProSwitch(&profilerConfig, sizeof(profilerConfig)), RT_ERROR_NONE);
     ProfCtrlCallbackManager::Instance().DelAllData();
     StubProfilingDelAll();
 }
@@ -1484,12 +1538,16 @@ TEST_F(ProfileApiTest, prof_mechanism_test)
 
 TEST_F(ProfileApiTest, device_reset_force_test)
 {
-    rtError_t error = RT_ERROR_NONE;
-    error = rtSetDevice(0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    // stream_在此用例中已经销毁 无需在TearDownTestCase()中重复销毁
-    error = rtDeviceResetForce(0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    error = rtSetDevice(0);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // Force reset destroys the suite's stream. Use a separate fixture instance for that reset.
+    EXPECT_EXIT(
+        {
+            EXPECT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+            EXPECT_EQ(rtDeviceResetForce(0), RT_ERROR_NONE);
+            EXPECT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+            std::_Exit(HasFailure() ? 1 : 0);
+        },
+        ExitedWithCode(0), "");
 }

@@ -53,6 +53,9 @@
 #include "stream_task.h"
 #include "osal.hpp"
 #include "../../task_test_helper.h"
+#include <cstdlib>
+#include <string>
+#include <unistd.h>
 
 using namespace testing;
 using namespace cce::runtime;
@@ -124,9 +127,17 @@ protected:
 
         device_ = ((Runtime*)Runtime::Instance())->DeviceRetain(0, 0);
         ASSERT_NE(device_, nullptr);
+        engine_ = ((RawDevice*)device_)->engine_;
+        originalRecycleMode_ = device_->GetIsChipSupportRecycleThread();
+        Stream* const controlStream = device_->GetCtrlStream(device_->PrimaryStream_());
+        if (controlStream != nullptr && controlStream->IsSeparateSendAndRecycle()) {
+            // Device initialization can leave a completed timeout task on the control stream.
+            controlStream->StreamRecycleLock();
+            const ScopeGuard unlock([&]() { controlStream->StreamRecycleUnlock(); });
+            ASSERT_EQ(static_cast<StarsEngine*>(engine_)->TaskReclaimForSeparatedStm(controlStream), RT_ERROR_NONE);
+        }
         device_->SetIsChipSupportRecycleThread(false);
 
-        engine_ = ((RawDevice*)device_)->engine_;
         rtError_t res = rtStreamCreate(&streamHandle_, 0);
         EXPECT_EQ(res, RT_ERROR_NONE);
         stream_ = rt_ut::UnwrapOrNull<Stream>(streamHandle_);
@@ -172,6 +183,10 @@ protected:
         stream_ = nullptr;
         streamDvpp_ = nullptr;
         engine_ = nullptr;
+        if (device_ != nullptr) {
+            // The device's control and primary streams were created in its original mode.
+            device_->SetIsChipSupportRecycleThread(originalRecycleMode_);
+        }
         ((Runtime*)Runtime::Instance())->DeviceRelease(device_);
         rtDeviceReset(0);
         GlobalMockObject::verify();
@@ -216,6 +231,7 @@ protected:
     }
 
     Device* device_ = nullptr;
+    bool originalRecycleMode_ = false;
     Stream* stream_ = nullptr;
     Stream* streamDvpp_ = nullptr;
     Engine* engine_ = nullptr;
@@ -471,6 +487,8 @@ TEST_F(CloudV2StarsEngineTest, SubmitTaskCompletesLegacyAicpuWithoutSending)
     MOCKER_CPP(&TaskFactory::Recycle).expects(once()).with(eq(&task)).will(returnValue(RT_ERROR_NONE));
 
     EXPECT_EQ(engine_->SubmitTask(&task), RT_ERROR_NONE);
+    GlobalMockObject::verify();
+    MockDriverApi();
 }
 
 TEST_F(CloudV2StarsEngineTest, SubmitTaskAicpuSaveRequiresModel)
@@ -494,6 +512,8 @@ TEST_F(CloudV2StarsEngineTest, SubmitTaskAicpuSaveRequiresModel)
     MOCKER_CPP(&TaskFactory::Recycle).expects(never());
 
     EXPECT_EQ(engine_->SubmitTask(&task), RT_ERROR_MODEL_NULL);
+    GlobalMockObject::verify();
+    MockDriverApi();
 }
 
 TEST_F(CloudV2StarsEngineTest, SubmitTaskRejectsInvalidStreamIds)
@@ -1388,14 +1408,30 @@ TEST_F(CloudV2StarsEngineTest, IsSyncTaskFinishGetSqHeadFailed)
     EXPECT_EQ(stream_->GetTaskPosHead(), taskPosHead);
 }
 
-TEST_F(CloudV2StarsEngineTest, RunIgnoresUnknownThreadType)
+TEST(CloudV2StarsEngineRunTest, RunIgnoresUnknownThreadType)
 {
-    MOCKER_CPP(&StarsEngine::RecycleThreadRun).expects(never());
-    MOCKER_CPP(&StarsEngine::MonitoringRun).expects(never());
-    MOCKER_CPP(&Engine::PrintfRun).expects(never());
-    const uint32_t pendingNum = engine_->GetPendingNum();
-    engine_->Run(RtValueToPtr<const void*>(UINT64_MAX));
-    EXPECT_EQ(engine_->GetPendingNum(), pendingNum);
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // The dispatch hooks must not intercept real device worker threads.
+    EXPECT_EXIT(
+        {
+            alarm(15U);
+            const auto checkDispatch = []() {
+                StarsEngine engine(nullptr);
+                const ScopeGuard resetMocks([]() { GlobalMockObject::reset(); });
+                MOCKER_CPP(&StarsEngine::RecycleThreadRun).expects(never());
+                MOCKER_CPP(&StarsEngine::MonitoringRun).expects(never());
+                MOCKER_CPP(&Engine::PrintfRun).expects(never());
+                const uint32_t pendingNum = engine.GetPendingNum();
+                engine.Run(RtValueToPtr<const void*>(UINT64_MAX));
+                EXPECT_EQ(engine.GetPendingNum(), pendingNum);
+                GlobalMockObject::verify();
+            };
+            checkDispatch();
+            std::_Exit(HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
 }
 
 void testDvppGrpCallbackFunc(rtDvppGrpRptInfo_t* report)

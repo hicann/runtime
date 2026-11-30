@@ -9,7 +9,10 @@
  */
 #include <algorithm>
 #include <cstdlib>
+#include <functional>
 #include <list>
+#include <string>
+#include <unistd.h>
 #include <vector>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -20,6 +23,7 @@
 #include "raw_device.hpp"
 #include "context.hpp"
 #include "event.hpp"
+#include "inner_thread_local.hpp"
 #include "npu_driver.hpp"
 #include "osal.hpp"
 #include "task.hpp"
@@ -32,6 +36,7 @@ using namespace cce::runtime;
 namespace {
 constexpr uint64_t CALLBACK_THREAD_ID = 0x12345678U;
 uint32_t callbackThreadStarts = 0U;
+uint64_t callbackThreadId = CALLBACK_THREAD_ID;
 std::vector<Stream*> synchronizedStreams;
 Stream* abortOtherStream = nullptr;
 rtCallback_t pendingCallback = nullptr;
@@ -51,7 +56,7 @@ public:
     }
     void Join() override {}
     bool IsAlive() override { return true; }
-    uint64_t GetThreadId() override { return CALLBACK_THREAD_ID; }
+    uint64_t GetThreadId() override { return callbackThreadId; }
 };
 
 Thread* CreateCallbackThread(const char_t* name, ThreadRunnable*, void*)
@@ -193,12 +198,17 @@ class StreamSyncCallbackTest : public testing::Test {
 protected:
     void SetUp() override
     {
-        ASSERT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+        previousContext_ = InnerThreadLocalContainer::GetCurCtx();
+        previousPrimary_ = InnerThreadLocalContainer::GetCurRef();
+        previousInternalAccess_ = InnerThreadLocalContainer::IsInternalContextAccess();
+        // Use a context owned by this test for its callback thread and stream list.
+        ASSERT_EQ(rtCtxCreate(&contextHandle_, RT_CTX_NORMAL_MODE, 0), RT_ERROR_NONE);
         ASSERT_EQ(rtStreamCreate(&handle_, 0), RT_ERROR_NONE);
         stream_ = rt_ut::UnwrapOrNull<Stream>(handle_);
         ASSERT_NE(stream_, nullptr);
         context_ = stream_->Context_();
         callbackThreadStarts = 0U;
+        callbackThreadId = CALLBACK_THREAD_ID;
         pendingCallback = nullptr;
         pendingArgs = nullptr;
         callbackReport = nullptr;
@@ -209,10 +219,14 @@ protected:
 
     void TearDown() override
     {
-        context_->DestroyContextCallBackThread();
-        GlobalMockObject::verify();
-        stream_->Device_()->DestroySyncArgs();
-        context_->SetDeviceFlags(RT_DEVICE_SCHEDULE_AUTO);
+        if (context_ != nullptr) {
+            context_->DestroyContextCallBackThread();
+        }
+        EXPECT_NO_THROW(GlobalMockObject::verify());
+        if (stream_ != nullptr) {
+            stream_->Device_()->DestroySyncArgs();
+            context_->SetDeviceFlags(RT_DEVICE_SCHEDULE_AUTO);
+        }
         if (abortOtherStream != nullptr) {
             abortOtherStream->SetAbortStatus(RT_ERROR_NONE);
             abortOtherStream = nullptr;
@@ -222,8 +236,14 @@ protected:
         callbackReport = nullptr;
         releasedReports.clear();
         synchronizedStreams.clear();
-        EXPECT_EQ(rtStreamDestroy(handle_), RT_ERROR_NONE);
-        EXPECT_EQ(rtDeviceReset(0), RT_ERROR_NONE);
+        if (handle_ != nullptr) {
+            EXPECT_EQ(rtStreamDestroy(handle_), RT_ERROR_NONE);
+        }
+        if (contextHandle_ != nullptr) {
+            EXPECT_EQ(rtCtxDestroy(contextHandle_), RT_ERROR_NONE);
+        }
+        InnerThreadLocalContainer::SetCurRef(previousPrimary_, previousContext_ == nullptr && previousInternalAccess_);
+        InnerThreadLocalContainer::SetCurCtx(previousContext_, previousInternalAccess_);
     }
 
     void UseOriginalRuntimeSubscription()
@@ -233,6 +253,26 @@ protected:
             .expects(once())
             .will(invoke(AllocateCallbackQueue));
     }
+
+    void RunReportTest(const std::function<void()>& testBody)
+    {
+        const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+        const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+        GTEST_FLAG_SET(death_test_style, "threadsafe");
+        // Only this test's fake callback thread can consume its injected report.
+        EXPECT_EXIT(
+            {
+                alarm(15U);
+                callbackThreadId = PidTidFetcher::GetCurrentUserTid();
+                EXPECT_NO_THROW(testBody());
+                TearDown();
+                std::_Exit(HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+            },
+            testing::ExitedWithCode(EXIT_SUCCESS), "");
+    }
+
+    void CheckTimeoutRetainsArgsUntilLateOriginalReportCompletes();
+    void CheckNonBlockingReportProcessesEntireBatch();
 
     void CheckRuntimeSubscriptionReuse(bool publicFirst)
     {
@@ -264,6 +304,10 @@ protected:
     }
 
     rtStream_t handle_ = nullptr;
+    rtContext_t contextHandle_ = nullptr;
+    Context* previousContext_ = nullptr;
+    RefObject<Context*>* previousPrimary_ = nullptr;
+    bool previousInternalAccess_ = false;
     Stream* stream_ = nullptr;
     Context* context_ = nullptr;
 };
@@ -480,6 +524,11 @@ TEST_F(StreamSyncCallbackTest, SubscribeFailureDoesNotLaunchEitherCallbackKind)
 
 TEST_F(StreamSyncCallbackTest, TimeoutRetainsArgsUntilLateOriginalReportCompletes)
 {
+    RunReportTest([this]() { CheckTimeoutRetainsArgsUntilLateOriginalReportCompletes(); });
+}
+
+void StreamSyncCallbackTest::CheckTimeoutRetainsArgsUntilLateOriginalReportCompletes()
+{
     UseOriginalRuntimeSubscription();
     MOCKER_CPP(&ApiImpl::CallbackLaunchWithoutEvent).expects(once()).will(invoke(CaptureNonBlockingCallback));
     ASSERT_EQ(stream_->SynchronizeBlocking(10), RT_ERROR_STREAM_SYNC_TIMEOUT);
@@ -499,7 +548,6 @@ TEST_F(StreamSyncCallbackTest, TimeoutRetainsArgsUntilLateOriginalReportComplete
     report.isBlock = 0U;
     callbackReport = &report;
     callbackCq = ReadCallbackRoute(stream_).cqId;
-    MOCKER(PidTidFetcher::GetCurrentUserTid).stubs().will(returnValue(CALLBACK_THREAD_ID));
     Driver* const driver = device->Driver_();
     MOCKER_CPP_VIRTUAL(driver, &Driver::CqReportIrqWait).expects(once()).will(invoke(SupplyCallbackIrq));
     MOCKER_CPP_VIRTUAL(driver, &Driver::CqReportGet).expects(once()).will(invoke(SupplyCallbackReport));
@@ -545,6 +593,11 @@ TEST_F(StreamSyncCallbackTest, DeviceDestructionCanReleaseUnreportedFailedArgs)
 
 TEST_F(StreamSyncCallbackTest, NonBlockingReportProcessesEntireBatch)
 {
+    RunReportTest([this]() { CheckNonBlockingReportProcessesEntireBatch(); });
+}
+
+void StreamSyncCallbackTest::CheckNonBlockingReportProcessesEntireBatch()
+{
     UseOriginalRuntimeSubscription();
     MOCKER_CPP(&ApiImpl::StarsLaunchEventProc).expects(once()).will(returnValue(RT_ERROR_NONE));
     uint32_t callbackCount = 0U;
@@ -561,7 +614,6 @@ TEST_F(StreamSyncCallbackTest, NonBlockingReportProcessesEntireBatch)
     }
     callbackReport = reports;
     callbackCq = ReadCallbackRoute(stream_).cqId;
-    MOCKER(PidTidFetcher::GetCurrentUserTid).stubs().will(returnValue(CALLBACK_THREAD_ID));
     Driver* const driver = stream_->Device_()->Driver_();
     MOCKER_CPP_VIRTUAL(driver, &Driver::CqReportIrqWait).expects(once()).will(invoke(SupplyCallbackIrq));
     MOCKER_CPP_VIRTUAL(driver, &Driver::CqReportGet).expects(once()).will(invoke(SupplyTwoCallbackReports));

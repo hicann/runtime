@@ -510,6 +510,10 @@ TEST_F(CloudV2DeviceTest, PrintStreamTimeoutSnapshotInfo_test)
 
 TEST_F(CloudV2DeviceTest, device_reportRingbuffer_02)
 {
+    const uint32_t savedCase = g_case_num;
+    const ScopeGuard restoreCase([&]() { g_case_num = savedCase; });
+    g_case_num = 0U;
+
     Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(0, 0);
     DeviceErrorProc* errorProc = new DeviceErrorProc(device);
     Runtime* rtInstance = (Runtime*)Runtime::Instance();

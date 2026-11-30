@@ -24,7 +24,7 @@
 using namespace testing;
 using namespace cce::runtime;
 
-extern int32_t cmodelDrvMemcpy_flag;
+extern thread_local int32_t cmodelDrvMemcpy_flag;
 
 namespace {
 struct CallbackCapture {

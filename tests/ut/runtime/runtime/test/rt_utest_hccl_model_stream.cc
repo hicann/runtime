@@ -9,6 +9,7 @@
  */
 #include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <memory>
 #include <set>
 #include <thread>
@@ -679,18 +680,30 @@ TEST_F(HcclModelStreamApiTest, HostExitCleanupReleasesOnlyRegistrationNodes)
     EXPECT_EQ(borrowed, streamObj);
 }
 
-TEST_F(HcclModelStreamApiTest, RuntimeInitializationFailurePreservesOutputs)
+TEST(HcclModelStreamInitFailureTest, RuntimeInitializationFailurePreservesOutputs)
 {
-    const rtModel_t model = CreateModel();
-    const rtStream_t stream = CreateStream();
-    MOCKER(Runtime::Instance).stubs().will(returnValue(static_cast<Runtime*>(nullptr)));
-    EXPECT_NE(rtModelAddHcclStream(stream, model), ACL_RT_SUCCESS);
-    uint32_t count = 19U;
-    rtStream_t result = stream;
-    EXPECT_NE(rtModelGetHcclStream(model, &result, &count), ACL_RT_SUCCESS);
-    EXPECT_EQ(count, 19U);
-    EXPECT_EQ(result, stream);
-    rtModel_t bound = model;
-    EXPECT_NE(rtGetModelByStream(stream, &bound), ACL_RT_SUCCESS);
-    EXPECT_EQ(bound, model);
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // Runtime::Instance is also called by the recycle thread of a device opened by another test.
+    EXPECT_EXIT(
+        {
+            Model modelObject;
+            Stream streamObject(static_cast<Device*>(nullptr), 0U);
+            const auto model = rt_ut::InitAndExportHandle<rtModel_t>(&modelObject);
+            const auto stream = rt_ut::InitAndExportHandle<rtStream_t>(&streamObject);
+            MOCKER(Runtime::Instance).stubs().will(returnValue(static_cast<Runtime*>(nullptr)));
+            EXPECT_NE(rtModelAddHcclStream(stream, model), ACL_RT_SUCCESS);
+            uint32_t count = 19U;
+            rtStream_t result = stream;
+            EXPECT_NE(rtModelGetHcclStream(model, &result, &count), ACL_RT_SUCCESS);
+            EXPECT_EQ(count, 19U);
+            EXPECT_EQ(result, stream);
+            rtModel_t bound = model;
+            EXPECT_NE(rtGetModelByStream(stream, &bound), ACL_RT_SUCCESS);
+            EXPECT_EQ(bound, model);
+            GlobalMockObject::verify();
+            std::_Exit(HasFailure() ? 1 : 0);
+        },
+        ExitedWithCode(0), "");
 }

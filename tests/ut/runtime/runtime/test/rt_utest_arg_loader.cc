@@ -1039,12 +1039,14 @@ TEST_F(ArgLoaderTest, uma_arg_loader_find_kernel_info_name)
     delete device;
 }
 
-TEST_F(ArgLoaderTest, uma_arg_loader_copy_err)
+TEST(ArgLoaderCopyErrorTest, uma_arg_loader_copy_err)
 {
     NpuDriver drv;
+    const ScopeGuard resetMocks([]() { GlobalMockObject::reset(); });
 
-    RawDevice* device = new RawDevice(0);
-    device->driver_ = &drv;
+    RawDevice device(0U);
+    device.driver_ = &drv;
+    const ScopeGuard detachDriver([&]() { device.driver_ = nullptr; });
     drv.runMode_ = RT_RUN_MODE_ONLINE;
     char memBase[2000];
     char memBase1[2000];
@@ -1059,28 +1061,20 @@ TEST_F(ArgLoaderTest, uma_arg_loader_copy_err)
         .stubs()
         .with(outBoundP(&mem1, sizeof(mem1)), mockcpp::any())
         .will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP_VIRTUAL(&drv, &NpuDriver::MemConvertAddr).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER_CPP_VIRTUAL(&drv, &NpuDriver::MemDestroyAddr).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER_CPP_VIRTUAL(&drv, &NpuDriver::HostMemFree).stubs().will(returnValue(RT_ERROR_NONE));
     drv.runMode_ = RT_RUN_MODE_ONLINE;
     MOCKER_CPP_VIRTUAL(&drv, &NpuDriver::GetRunMode).stubs().will(returnValue((uint32_t)RT_RUN_MODE_ONLINE));
-    const bool flag = ((Runtime*)Runtime::Instance())->GetDisableThread();
-    ((Runtime*)Runtime::Instance())->SetDisableThread(true);
-    H2DCopyMgr* argAllocator =
-        new (std::nothrow) H2DCopyMgr(device, 5000U, 1U, 1U, BufferAllocator::LINEAR, COPY_POLICY_DEFAULT);
+    H2DCopyMgr argAllocator(&device, 5000U, 1U, 1U, BufferAllocator::LINEAR, COPY_POLICY_DEFAULT);
 
-    void* args = argAllocator->AllocDevMem((uint32_t)10);
+    void* args = argAllocator.AllocDevMem(10U);
     EXPECT_EQ(args, nullptr);
-    argAllocator->FreeDevMem(args);
+    argAllocator.FreeDevMem(args);
 
-    struct DMA_ADDR dmaHandle;
-
+    DMA_ADDR dmaHandle = {};
     MOCKER(drvMemConvertAddr).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
-    dmaHandle.fixed_size = 0;
     drv.MemConvertAddr(0, 1, 0, &dmaHandle);
-    ((Runtime*)Runtime::Instance())->SetDisableThread(flag);
-    delete argAllocator;
-    delete device;
+    GlobalMockObject::verify();
 }
 
 TEST_F(ArgLoaderTest, uma_arg_loader_copy_err3)

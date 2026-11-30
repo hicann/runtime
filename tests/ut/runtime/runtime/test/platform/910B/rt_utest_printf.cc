@@ -111,7 +111,7 @@ int32_t MsprofReportAdditionalInfoStub(uint32_t nonPersistantFlag, const VOID_PT
     return 0;
 }
 
-int32_t cmodelDrvMemcpy_flag;
+extern thread_local int32_t cmodelDrvMemcpy_flag;
 TEST_F(PrintfTest, TestParsePrintInfo)
 {
     rtError_t error = rtSetDevice(0);

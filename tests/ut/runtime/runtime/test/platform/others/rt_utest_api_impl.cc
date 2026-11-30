@@ -35,7 +35,9 @@
 #include "logger.hpp"
 #include "dqs/task_dqs.hpp"
 #undef private
+#include <cstdlib>
 #include <string>
+#include <unistd.h>
 #include "driver/ascend_hal.h"
 #include "device_msg_handler.hpp"
 #include "ttlv.hpp"
@@ -281,8 +283,12 @@ void GetErrorMessage(const char* msg, uint32_t len)
     }
 }
 
-TEST_F(ApiImplTest, rtGetDevMsg)
+namespace {
+void CheckGetDevMsgWithNoContext(const rtRunMode mode)
 {
+    Runtime* const rtInstance = Runtime::Instance();
+    ASSERT_NE(rtInstance, nullptr);
+    const rtChipType_t chipType = rtInstance->GetChipType();
     ApiImpl apiImpl;
     rtError_t error;
     MOCKER_CPP(&DevInfoManage::IsSupportChipFeature)
@@ -291,10 +297,10 @@ TEST_F(ApiImplTest, rtGetDevMsg)
         .will(returnValue(true));
     MOCKER_CPP(&ApiImpl::CurrentContext).stubs().will(returnValue((Context*)NULL));
     MOCKER(ContextManage::CheckContextIsValid).stubs().will(returnValue(false));
-    MOCKER_CPP_VIRTUAL(apiImpl, &ApiImpl::GetRunMode).stubs().will(invoke(GetRunModeStubExt));
+    MOCKER_CPP_VIRTUAL(apiImpl, &ApiImpl::GetRunMode)
+        .stubs()
+        .will(invoke(mode == RT_RUN_MODE_ONLINE ? GetRunModeStubExt : GetRunModeOfflineStub));
 
-    Runtime* rtInstance = (Runtime*)Runtime::Instance();
-    rtChipType_t chipType = rtInstance->GetChipType();
     rtInstance->SetChipType(CHIP_CLOUD);
     GlobalContainer::SetRtChipType(CHIP_CLOUD);
 
@@ -306,6 +312,24 @@ TEST_F(ApiImplTest, rtGetDevMsg)
     GlobalContainer::SetRtChipType(chipType);
     GlobalMockObject::verify();
 }
+
+void ExpectGetDevMsgWithNoContext(const rtRunMode mode)
+{
+    const std::string originalStyle = GTEST_FLAG_GET(death_test_style);
+    const ScopeGuard restoreStyle([&]() { GTEST_FLAG_SET(death_test_style, originalStyle); });
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    // Feature checks must not share the global hook with a device receive thread.
+    EXPECT_EXIT(
+        {
+            alarm(15U);
+            CheckGetDevMsgWithNoContext(mode);
+            std::_Exit(::testing::Test::HasFailure() ? EXIT_FAILURE : EXIT_SUCCESS);
+        },
+        ExitedWithCode(EXIT_SUCCESS), "");
+}
+} // namespace
+
+TEST(ApiImplDeviceMessageTest, rtGetDevMsg) { ExpectGetDevMsgWithNoContext(RT_RUN_MODE_ONLINE); }
 
 rtError_t MemCopySyncStubDavid(
     Driver* drv, void* dst, uint64_t destMax, const void* src, uint64_t size, rtMemcpyKind_t kind)
@@ -314,31 +338,7 @@ rtError_t MemCopySyncStubDavid(
     return DRV_ERROR_NONE;
 }
 
-TEST_F(ApiImplTest, rtGetDevMsgOffline)
-{
-    ApiImpl apiImpl;
-    rtError_t error;
-    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature)
-        .expects(exactly(2))
-        .with(eq(CHIP_CLOUD), eq(RtOptionalFeatureType::RT_FEATURE_DFX_TS_GET_DEVICE_MSG))
-        .will(returnValue(true));
-    MOCKER_CPP(&ApiImpl::CurrentContext).stubs().will(returnValue((Context*)NULL));
-    MOCKER(ContextManage::CheckContextIsValid).stubs().will(returnValue(false));
-    MOCKER_CPP_VIRTUAL(apiImpl, &ApiImpl::GetRunMode).stubs().will(invoke(GetRunModeOfflineStub));
-
-    Runtime* rtInstance = (Runtime*)Runtime::Instance();
-    rtChipType_t chipType = rtInstance->GetChipType();
-    rtInstance->SetChipType(CHIP_CLOUD);
-    GlobalContainer::SetRtChipType(CHIP_CLOUD);
-
-    error = apiImpl.GetDevMsg(RT_GET_DEV_ERROR_MSG, GetErrorMessage);
-    EXPECT_EQ(error, RT_ERROR_CONTEXT_NULL);
-    error = apiImpl.GetDevMsg(RT_GET_DEV_MSG_RESERVE, GetErrorMessage);
-    EXPECT_EQ(error, RT_ERROR_FEATURE_NOT_SUPPORT);
-    rtInstance->SetChipType(chipType);
-    GlobalContainer::SetRtChipType(chipType);
-    GlobalMockObject::verify();
-}
+TEST(ApiImplDeviceMessageTest, rtGetDevMsgOffline) { ExpectGetDevMsgWithNoContext(RT_RUN_MODE_OFFLINE); }
 
 TEST_F(ApiImplTest, IPC_ADAPT)
 {

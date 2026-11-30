@@ -40,6 +40,17 @@ using namespace cce::runtime;
 void ClearLastDlogRecordLine();
 bool DlogRecordContains(const std::string& keyword);
 
+namespace {
+void ResetKernelApiTestDevice()
+{
+    if (ut::IsPrimaryDeviceActive()) {
+        // Context setup can still have an event-destroy task awaiting its completion.
+        ut::ClearCurrentContextStatusForReset();
+        EXPECT_EQ(rtDeviceResetForce(0), ACL_RT_SUCCESS);
+    }
+}
+} // namespace
+
 class ApiKernelTest : public testing::Test {
 protected:
     static void SetUpTestCase() { std::cout << "ApiKernelTest test start start. " << std::endl; }
@@ -52,7 +63,7 @@ protected:
     {
         GlobalMockObject::verify();
         GlobalMockObject::reset();
-        ut::ForceResetPrimaryDeviceIfActive();
+        ResetKernelApiTestDevice();
     }
 };
 
@@ -441,7 +452,7 @@ protected:
     {
         GlobalMockObject::verify();
         GlobalMockObject::reset();
-        ut::ForceResetPrimaryDeviceIfActive();
+        ResetKernelApiTestDevice();
     }
 };
 

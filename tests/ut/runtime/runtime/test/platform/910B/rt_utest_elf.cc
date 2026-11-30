@@ -37,7 +37,17 @@ using namespace cce::runtime;
 
 class CloudV2ELFTest : public testing::Test {
 protected:
-    static void SetUpTestCase() { std::cout << "ELF test start" << std::endl; }
+    static void SetUpTestCase()
+    {
+        // The direct TLV helpers use the byte reader initialized by the ELF metadata entry point.
+        char emptySection = 0;
+        rtElfData elfData{};
+        elfData.obj_ptr_origin = &emptySection;
+        elfData.elf_header.e_ident[EI_DATA] = ELFDATA2LSB;
+        Elf_Internal_Shdr section{};
+        (void)GetMetaInfo(&elfData, &section, RT_FUNCTION_TYPE_FUNCTION_ENTRY_INFO);
+        std::cout << "ELF test start" << std::endl;
+    }
 
     static void TearDownTestCase() { std::cout << "ELF test start end" << std::endl; }
 

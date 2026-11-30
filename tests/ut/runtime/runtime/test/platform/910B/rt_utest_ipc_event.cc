@@ -30,6 +30,7 @@
 #include "thread_local_container.hpp"
 #include "api_impl.hpp"
 #include "memory_task.h"
+#include "rt_unwrap.h"
 #include "../../common/rt_utest_context_reset_helper.hpp"
 using namespace testing;
 using namespace cce::runtime;
@@ -60,6 +61,7 @@ protected:
         while (rd->IsNeedFreeEventId()) {
             rd->PopNextPoolFreeEventId();
         }
+        Runtime::Instance()->DeviceRelease(device_);
         ut::ResetPrimaryDeviceIfActiveWithDeviceDown();
         (void)rtSetSocVersion("");
         ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);
@@ -103,13 +105,6 @@ void IpcVaLockStub() {}
 void IpcVaUnLockStub() {}
 
 void IpcVaLockInitStub() {}
-
-uint8_t value = 0U;
-uint8_t* GetCurrentHostMemStub()
-{
-    uint8_t* ptr = &value;
-    return ptr;
-}
 
 TEST_F(IpcEventTest910B, ipcEventCreate)
 {
@@ -332,6 +327,13 @@ TEST_F(IpcEventTest910B, ipcEventRecordTest)
     }
     error = rtEventSynchronize(event);
     EXPECT_EQ(error, ACL_RT_SUCCESS);
+    Stream* const recordStream = rt_ut::UnwrapOrNull<Stream>(stream);
+    if (recordStream != nullptr && recordStream->IsSeparateSendAndRecycle()) {
+        // Event synchronization can finish before the IPC record completion uses the lock stubs.
+        EXPECT_EQ(
+            recordStream->WaitConcernedTaskRecycled(recordStream->GetLastTaskId(), mmGetTickCount(), 1000),
+            RT_ERROR_NONE);
+    }
     error = rtStreamDestroy(stream);
     EXPECT_EQ(error, ACL_RT_SUCCESS);
     error = rtEventDestroy(event);
@@ -363,32 +365,43 @@ TEST_F(IpcEventTest910B, ipcEventRecordTest2)
 
 TEST_F(IpcEventTest910B, ipcEventRecordTest3)
 {
-    rtError_t error;
-    rtEvent_t event;
-    rtStream_t stream;
-    rtEventStatus_t status;
-    error = rtStreamCreate(&stream, 0);
-    EXPECT_EQ(error, ACL_RT_SUCCESS);
+    IpcHandleVa ipcHandle{};
+    uint8_t recordBuffer[IPC_EVENT_P2P_SIZE]{};
+    void* recordAddress = recordBuffer;
+    void* ipcAddress = &ipcHandle;
+    const size_t recordSize = sizeof(recordBuffer);
+    const size_t ipcHandleSize = sizeof(ipcHandle);
+    size_t granularity = alignof(IpcHandleVa);
+    rtEvent_t event = nullptr;
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), ACL_RT_SUCCESS);
+    const ScopeGuard eventGuard([&]() {
+        if (event != nullptr) {
+            EXPECT_EQ(rtEventDestroy(event), ACL_RT_SUCCESS);
+        }
+    });
+    const ScopeGuard streamGuard([&]() { EXPECT_EQ(rtStreamDestroy(stream), ACL_RT_SUCCESS); });
+
+    // Give record data and IPC metadata separate storage so the real IPC lock can protect concurrent access.
     MOCKER(halMemExportToShareableHandle).stubs().will(invoke(halMemExportToShareableHandleStub));
-    MOCKER(halMemAddressReserve).stubs().will(invoke(halMemAddressReserveStub));
-    MOCKER_CPP(&IpcEvent::GetCurrentHostMem).stubs().will(invoke(GetCurrentHostMemStub));
-    MOCKER_CPP(&IpcEvent::IpcVaLock).stubs().will(invoke(IpcVaLockStub));
-    MOCKER_CPP(&IpcEvent::IpcVaUnLock).stubs().will(invoke(IpcVaUnLockStub));
-    MOCKER_CPP(&IpcEvent::IpcVaLockInit).stubs().will(invoke(IpcVaLockInitStub));
-    error = rtEventCreateExWithFlag(&event, RT_EVENT_IPC);
-    EXPECT_EQ(error, ACL_RT_SUCCESS);
-    error = rtEventRecord(event, stream);
-    EXPECT_EQ(error, ACL_RT_SUCCESS);
-    error = rtEventQueryStatus(event, &status);
-    if (status == RT_EVENT_RECORDED) {
-        EXPECT_EQ(status, RT_EVENT_RECORDED);
-    } else {
-        EXPECT_EQ(status, RT_EVENT_INIT);
-    }
-    error = rtStreamDestroy(stream);
-    EXPECT_EQ(error, ACL_RT_SUCCESS);
-    error = rtEventDestroy(event);
-    EXPECT_EQ(error, ACL_RT_SUCCESS);
+    MOCKER(halMemGetAllocationGranularity)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), outBoundP(&granularity, sizeof(granularity)))
+        .will(returnValue(DRV_ERROR_NONE));
+    MOCKER(halMemAddressReserve)
+        .stubs()
+        .with(outBoundP(&recordAddress), eq(recordSize))
+        .will(returnValue(DRV_ERROR_NONE));
+    MOCKER(halMemAddressReserve)
+        .stubs()
+        .with(outBoundP(&ipcAddress), eq(ipcHandleSize))
+        .will(returnValue(DRV_ERROR_NONE));
+    ASSERT_EQ(rtEventCreateExWithFlag(&event, RT_EVENT_IPC), ACL_RT_SUCCESS);
+
+    ASSERT_EQ(rtEventRecord(event, stream), ACL_RT_SUCCESS);
+    rtEventStatus_t status{};
+    (void)rtEventQueryStatus(event, &status);
+    EXPECT_TRUE(status == RT_EVENT_INIT || status == RT_EVENT_RECORDED);
 }
 
 TEST_F(IpcEventTest910B, ipcEventWaitTest)

@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "common/api_enum_log.hpp"
+#include "common/scoped_log_level.hpp"
 #include "runtime/base.h"
 #include "stars/stars_base.hpp"
 #include "task/task_base.hpp"
@@ -1415,7 +1416,7 @@ TEST_F(TaskTest, stars_eventwait_sqe)
 
 TEST_F(TaskTest, ConvertCopyTypeLogPreservesCopyAndReduceDomains)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     struct CopyCase {
         uint32_t kind;
         uint32_t direction;
@@ -1453,7 +1454,7 @@ TEST_F(TaskTest, ConvertCopyTypeLogPreservesCopyAndReduceDomains)
 
 TEST_F(TaskTest, ConvertCopyTypeLogPreservesUnknownUnsignedCarrier)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     const uint32_t kinds[] = {RT_MEMCPY_RESERVED, RT_RECUDE_KIND_END, 256U, UINT32_MAX};
     for (const auto kind : kinds) {
         TaskInfo task = {};
@@ -1472,7 +1473,7 @@ TEST_F(TaskTest, ConvertCopyTypeLogPreservesUnknownUnsignedCarrier)
 
 TEST_F(TaskTest, ConvertCopyTypeLogRespectsDisabledLogLevel)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(0));
+    const ut::ScopedLogLevel disableLogging(0);
     TaskInfo task = {};
     ClearLastDlogRecordLine();
     EXPECT_EQ(ConvertCpyType(&task, RT_MEMCPY_HOST_TO_DEVICE, nullptr, nullptr), RT_ERROR_NONE);
