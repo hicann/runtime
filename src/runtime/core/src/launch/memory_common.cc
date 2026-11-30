@@ -232,7 +232,7 @@ rtError_t MemSetAsync(
     const rtError_t error = stm->Device_()->Driver_()->PtrGetAttributes(ptr, &attributes);
     ERROR_RETURN_MSG_INNER(error, "get pointer attribute failed, retCode=%#x.", error);
     RT_LOG(
-        RT_LOG_DEBUG, "memset memory type is %s, fillVal=%u, fillCount=%" PRIu64 ", destMax=%" PRIu64 ".",
+        RT_LOG_DEBUG, "memset memory type is %s, fillVal=%u, fillCount=%" PRIu64 "(bytes), destMax=%" PRIu64 "(bytes).",
         MemLocationTypeToString(attributes.location.type).c_str(), fillVal, fillCount, destMax);
 
     if ((attributes.location.type == RT_MEMORY_LOC_HOST) || (attributes.location.type == RT_MEMORY_LOC_UNREGISTERED)) {
@@ -240,11 +240,12 @@ rtError_t MemSetAsync(
         COND_RETURN_AND_MSG_OUTER(
             ret != EOK, RT_ERROR_SEC_HANDLE, ErrorCode::EE1020, "Asynchronous memory set", "memset_s",
             std::to_string(ret), strerror(ret),
-            RtFmtMsg("devPtr=%p, maxCount=%" PRIu64 ", count=%" PRIu64 ".", ptr, destMax, fillCount));
+            RtFmtMsg("devPtr=%p, maxCount=%" PRIu64 "(bytes), count=%" PRIu64 "(bytes).", ptr, destMax, fillCount));
     } else {
         COND_RETURN_ERROR_MSG_INNER(
             fillCount > destMax, RT_ERROR_INVALID_VALUE,
-            "fillCount=%" PRIu64 " must be less than or equal to destMax=%" PRIu64 ".", fillCount, destMax);
+            "fillCount=%" PRIu64 "(bytes) must be less than or equal to destMax=%" PRIu64 "(bytes).", fillCount,
+            destMax);
 
         const DevProperties& props = stm->Device_()->GetDevProperties();
         if (IsSupportMemsetTask(attributes.location.id, stm->Device_()->Id_(), props)) {
@@ -310,9 +311,9 @@ rtError_t DevMemSetAsyncByMemcpy(
                 RtPtrToPtr<char_t*, void*>(ptr), MEM_BLOCK_SIZE, RT_MEMCPY_DEVICE_TO_DEVICE, stm, &realSize);
             ERROR_RETURN_MSG_INNER(
                 error,
-                "Memcpy async step2 failed,"
+                "Memcpy async step2 failed, retCode=%#x,"
                 " max size=%" PRIu64 "(bytes), src size=%" PRIu64 "(bytes), type=%s.",
-                destMax - (idx * MEM_BLOCK_SIZE), MEM_BLOCK_SIZE, MemcpyKindToStr(RT_MEMCPY_DEVICE_TO_DEVICE));
+                error, destMax - (idx * MEM_BLOCK_SIZE), MEM_BLOCK_SIZE, MemcpyKindToStr(RT_MEMCPY_DEVICE_TO_DEVICE));
         }
 
         const uint64_t memRemain = fillCount % MEM_BLOCK_SIZE;
@@ -323,9 +324,10 @@ rtError_t DevMemSetAsyncByMemcpy(
                 RT_MEMCPY_DEVICE_TO_DEVICE, stm, &realSize);
             ERROR_RETURN_MSG_INNER(
                 error,
-                "Memcpy async step3 failed,"
+                "Memcpy async step3 failed, retCode=%#x,"
                 " max size=%" PRIu64 "(bytes), src size=%" PRIu64 "(bytes), type=%s.",
-                destMax - (memBlockNum * MEM_BLOCK_SIZE), memRemain, MemcpyKindToStr(RT_MEMCPY_DEVICE_TO_DEVICE));
+                error, destMax - (memBlockNum * MEM_BLOCK_SIZE), memRemain,
+                MemcpyKindToStr(RT_MEMCPY_DEVICE_TO_DEVICE));
         }
     }
 

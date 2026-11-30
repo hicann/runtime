@@ -375,7 +375,7 @@ rtError_t ApiImplHostMemory::HostRegister(void* ptr, uint64_t size, rtHostRegist
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
         devPtr, RT_ERROR_INVALID_VALUE, "Registering the host memory as device-accessible memory");
 
-    RT_LOG(RT_LOG_INFO, "MemSize=%" PRIu64 ", type=%d.", size, type);
+    RT_LOG(RT_LOG_INFO, "MemSize=%" PRIu64 "(bytes), type=%d.", size, type);
     Context* const curCtx = Runtime::Instance()->CurrentContext(true, DEFAULT_DEVICE_ID);
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
     const Device* const dev = curCtx->Device_();
@@ -412,7 +412,7 @@ rtError_t ApiImplHostMemory::HostRegisterV2(void* ptr, uint64_t size, uint32_t f
         "IOMemory type memory does not support PIN, ACL_HOST_REG_IOMEMORY(0x4UL) and "
         "ACL_HOST_REG_PINNED(0x10000000UL) cannot be combined");
 
-    RT_LOG(RT_LOG_INFO, "MemSize=%" PRIu64 ", flag=%u.", size, flag);
+    RT_LOG(RT_LOG_INFO, "MemSize=%" PRIu64 "(bytes), flag=%u.", size, flag);
     Context* const curCtx = Runtime::Instance()->CurrentContext(true, DEFAULT_DEVICE_ID);
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
     const Device* const dev = curCtx->Device_();
