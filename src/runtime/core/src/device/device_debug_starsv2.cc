@@ -44,7 +44,7 @@ static rtError_t CheckCoreParam(
 {
     if ((coreType == RT_CORE_TYPE_AIC) && (stackType == RT_STACK_TYPE_SIMT) &&
         (device->GetDevProperties().cvArchType != DeviceCvArchType::CV_ARCH_INTERGRATION)) {
-        RT_LOG(RT_LOG_WARNING, "stackType=%u and coreType=%u is not supported.", stackType, coreType);
+        RT_LOG(RT_LOG_WARNING, "stackType=%u and coreType=%u are not supported.", stackType, coreType);
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
     if ((stackType == RT_STACK_TYPE_SIMT) && (device->DevGetTsId() != static_cast<uint32_t>(RT_TSC_ID))) {
@@ -194,7 +194,7 @@ static rtError_t DebugReleaseDevMem(const Context* curCtx)
     const rtError_t ret = SendAndRecvDebugTask(&sendInfo, &reportInfo, curCtx->Device_());
     COND_RETURN_ERROR(
         ((ret != RT_ERROR_NONE) || (reportInfo.returnVal != 0U)), RT_ERROR_INVALID_VALUE,
-        "DebugReleaseDevMem failed, retCode=%#x.", ret, reportInfo.returnVal);
+        "DebugReleaseDevMem failed, retCode=%#x, returnVal=%u.", ret, reportInfo.returnVal);
     return RT_ERROR_NONE;
 }
 

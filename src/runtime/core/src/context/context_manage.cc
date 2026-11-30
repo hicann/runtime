@@ -310,7 +310,8 @@ rtError_t ContextManage::DeviceQuery(const int32_t devId, const uint32_t step, c
             const uint64_t endTime = (static_cast<uint64_t>(endTv.tv_sec) * RT_MS_PER_S) +
                                      (static_cast<uint64_t>(endTv.tv_usec) / RT_US_TO_MS);
             COND_RETURN_ERROR(
-                ((timeout != 0U) && ((endTime - startTime) > timeout)), RT_ERROR_WAIT_TIMEOUT, "kill query timeout");
+                ((timeout != 0U) && ((endTime - startTime) > timeout)), RT_ERROR_WAIT_TIMEOUT,
+                "kill query timeout, timeout=%u.", timeout);
             (void)mmSleep(5U);
         }
     }

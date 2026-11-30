@@ -1728,6 +1728,66 @@ TEST_F(DeviceTest, STARS_AicoreTimeoutDfxSlotInfo4FftsPlus1)
     free(descAlignBuf);
 }
 
+TEST_F(DeviceTest, STARS_AicoreTimeoutDfxSlotInfo4FftsPlus_InvalidDesc)
+{
+    rtSetDevice(1);
+    Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(1, 0);
+    Stream* stm = new Stream(device, 1);
+    stm->streamId_ = 1;
+    rtError_t errCode = RT_ERROR_NONE;
+    TaskInfo* const taskInfo = device->GetTaskFactory()->Alloc(stm, TS_TASK_TYPE_FFTS_PLUS, errCode);
+    ASSERT_NE(taskInfo, nullptr);
+    FftsPlusTaskInfo* fftsPlusTaskInfo = &(taskInfo->u.fftsPlusTask);
+    fftsPlusTaskInfo->descAlignBuf = nullptr;
+    fftsPlusTaskInfo->descBufLen = 256;
+    DeviceErrorProc* errorProc = new DeviceErrorProc(device);
+    StarsDeviceErrorInfo errorInfo = {};
+    StarsErrorCommonInfo common = {};
+    common.slotNum = 1U;
+    common.coreNum = 1U;
+    errorInfo.u.coreTimeoutDfxInfo.comm = common;
+    StarsOneTimeoutSlotDfxInfo slotInfo0 = {};
+    slotInfo0.fftsType = 4U;
+    slotInfo0.streamId = static_cast<uint16_t>(stm->Id_());
+    slotInfo0.taskId = taskInfo->id;
+    errorInfo.u.coreTimeoutDfxInfo.slotInfo[0] = slotInfo0;
+
+    // descAlignBuf 为空时打印失败并提前返回，不应再访问设备内存
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::MemCopySync).expects(never());
+    errorProc->ProcessStarsTimeoutDfxSlotInfo4FftsPlus(&errorInfo, device, 0);
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+    (void)device->GetTaskFactory()->Recycle(taskInfo);
+    delete errorProc;
+    ((Runtime*)Runtime::Instance())->DeviceRelease(device);
+    auto error = rtDeviceReset(1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    stm->device_ = nullptr;
+    delete stm;
+}
+
+TEST_F(DeviceTest, STARS_CORE_ErrorInfo_WithDhaInfo)
+{
+    rtSetDevice(1);
+    Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(1, 0);
+    DeviceErrorProc* errorProc = new DeviceErrorProc(device);
+
+    DeviceErrorInfo errorInfo = {};
+    errorInfo.u.coreErrorInfo.type = static_cast<uint16_t>(AICORE_ERROR);
+    errorInfo.u.coreErrorInfo.coreNum = 1;
+    errorInfo.u.coreErrorInfo.deviceId = 1;
+    errorInfo.u.coreErrorInfo.info[0].coreId = 1;
+    errorInfo.u.coreErrorInfo.info[0].aicError = 0x6;
+    errorInfo.u.coreErrorInfo.dhaNum = 1;
+    errorInfo.u.coreErrorInfo.dhaInfo[0].regId = 0x123U;
+    errorInfo.u.coreErrorInfo.dhaInfo[0].status1 = 0x456U;
+    EXPECT_EQ(DeviceErrorProc::ProcessCoreErrorInfo(&errorInfo, 0, device), RT_ERROR_NONE);
+
+    delete errorProc;
+    ((Runtime*)Runtime::Instance())->DeviceRelease(device);
+    rtDeviceReset(1);
+}
+
 TEST_F(DeviceTest, message_queue_add_test)
 {
     RawDevice* device = new RawDevice(0);
