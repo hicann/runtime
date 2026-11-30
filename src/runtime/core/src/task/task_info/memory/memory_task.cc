@@ -688,13 +688,6 @@ void IpcEventDestroy(IpcEvent** eventPtr, int32_t freeId, bool isNeedDestroy)
     }
 }
 
-static void SetCommonTaskParams(rtTaskParams* const params)
-{
-    params->taskGrp = nullptr;
-    params->opInfoPtr = nullptr;
-    params->opInfoSize = 0U;
-}
-
 static rtError_t GetMemcpyAsyncTaskParams(const MemcpyAsyncTaskInfo* const taskInfo, rtTaskParams* const params)
 {
     COND_RETURN_ERROR(

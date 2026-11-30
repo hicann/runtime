@@ -65,6 +65,13 @@ void SetResultCommon(TaskInfo* taskInfo, const void* const data, const uint32_t 
 void DoCompleteSuccess(TaskInfo* taskInfo, const uint32_t devId);
 void PrintErrorInfoCommon(TaskInfo* taskInfo, const uint32_t devId);
 
+inline void SetCommonTaskParams(rtTaskParams* const params)
+{
+    params->taskGrp = nullptr;
+    params->opInfoPtr = nullptr;
+    params->opInfoSize = 0U;
+}
+
 using PfnTaskToCmd = void (*)(TaskInfo* const taskInfo, rtCommand_t* const command);
 using PfnTaskToSqe = void (*)(TaskInfo* taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo);
 using PfnTaskSqeHeaderPostProc = void (*)(void* const sqeHeader);

@@ -1057,6 +1057,9 @@ rtError_t CaptureModel::CheckUpdateTask()
 {
     std::map<std::tuple<uint32_t, uint32_t>, Event*> updatedEventItems;
     for (const auto& taskInfo : updateInfo_.updateTask) {
+        if (taskInfo->type == TS_TASK_TYPE_HOSTFUNC_CALLBACK) {
+            continue;
+        }
         COND_RETURN_AND_MSG_OUTER(
             taskInfo->type != TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL, RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017,
             "Updating task parameters", "modelRI",
@@ -1121,11 +1124,25 @@ rtError_t CaptureModel::PrepareTaskUpdate(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
 {
     switch (taskInfo->type) {
+        case TS_TASK_TYPE_HOSTFUNC_CALLBACK:
+            return PrepareHostFuncTaskUpdateInfo(taskInfo);
         case TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL:
             return PrepareExternalRecordTaskUpdateInfo(taskInfo, dsts, srcs, sizes);
         default:
             return RT_ERROR_MODEL_EXE_FAILED;
     }
+}
+
+rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo)
+{
+    TaskUpdateInfo* const taskUpdate = taskInfo->updateInfo;
+    NULL_PTR_RETURN_MSG(taskUpdate, RT_ERROR_INVALID_VALUE);
+    TaskUpdateItem updateItem{};
+    updateItem.launchNo = updateInfo_.launchCnt + 1U;
+    updateItem.u.hostInfo = taskUpdate->latestParams.u.hostUpdateParams;
+    const std::lock_guard<std::mutex> queueLock(taskUpdate->updateMutex);
+    taskUpdate->updateQueue.push(updateItem);
+    return RT_ERROR_NONE;
 }
 
 rtError_t CaptureModel::PrepareExternalRecordTaskUpdateInfo(
@@ -1249,14 +1266,13 @@ rtError_t CaptureModel::PrepareGraphUpdateProc(Stream* const exeStm)
         error = CheckUpdateTask();
         COND_PROC((error != RT_ERROR_NONE), return error;);
         SwapUpdateTask();
+        ScopeGuard releaseBuffers([&updateInfo]() { updateInfo.hostSqeUpdateBuffers.clear(); });
+        for (TaskInfo* const taskInfo : updateInfo.curApplyUpdateTask) {
+            error = PrepareTaskUpdate(taskInfo, dsts, srcs, sizes);
+            COND_PROC((error != RT_ERROR_NONE), return error;);
+        }
+        releaseBuffers.ReleaseGuard();
     }
-
-    ScopeGuard releaseBuffers([&updateInfo]() { updateInfo.hostSqeUpdateBuffers.clear(); });
-    for (TaskInfo* const taskInfo : updateInfo.curApplyUpdateTask) {
-        error = PrepareTaskUpdate(taskInfo, dsts, srcs, sizes);
-        COND_PROC((error != RT_ERROR_NONE), return error;);
-    }
-    releaseBuffers.ReleaseGuard();
 
     if (!srcs.empty()) {
         error = BatchSendH2DAsyncTask(dsts.data(), sizes.data(), srcs.data(), sizes.data(), srcs.size(), exeStm);

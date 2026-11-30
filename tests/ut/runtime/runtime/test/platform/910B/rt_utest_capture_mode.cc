@@ -11,6 +11,7 @@
 #include "driver/ascend_hal.h"
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "securec.h"
 #define private public
 #define protected public
+#include "api_impl.hpp"
 #include "runtime.hpp"
 #include "model.hpp"
 #include "model_c.hpp"
@@ -29,8 +31,10 @@
 #include "rt_capture_model_mock_helper.hpp"
 #include "raw_device.hpp"
 #include "stars_engine.hpp"
+#include "stub_task.hpp"
 #include "module.hpp"
 #include "notify.hpp"
+#include "notify_task.h"
 #include "event.hpp"
 #include "event_c.hpp"
 #include "task_info.hpp"
@@ -134,6 +138,171 @@ private:
     bool isCfgOpWaitTaskTimeout{false};
     bool isCfgOpExcTaskTimeout{false};
 };
+
+class CloudV2HostFuncUpdateTest : public CloudV2CaptureModelTest {
+protected:
+    void SetUp() override
+    {
+        CloudV2CaptureModelTest::SetUp();
+        MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
+        ASSERT_EQ(rtStreamCreate(&streamHandle_, 0), RT_ERROR_NONE);
+        stream_ = rt_ut::UnwrapOrNull<Stream>(streamHandle_);
+        ASSERT_NE(stream_, nullptr);
+        model_ = std::make_unique<CaptureModel>(RT_MODEL_CAPTURE_MODEL);
+        model_->context_ = stream_->Context_();
+        model_->SetSoftwareSqEnable();
+        model_->SetCaptureModelStatus(RtCaptureModelStatus::READY);
+        stream_->SetModel(model_.get());
+        stream_->SetSubscribeFlag(StreamSubscribeFlag::SUBSCRIBE_RUNTIME);
+
+        task_.stream = stream_;
+        task_.id = 7U;
+        ASSERT_EQ(CallbackLaunchTaskInit(&task_, OriginalCallback, &originalResult_, true, 0), RT_ERROR_NONE);
+        report_.streamId = static_cast<uint16_t>(stream_->Id_());
+        report_.taskId = task_.id;
+        report_.isBlock = 1U;
+        report_.hostFuncCbPtr = RtPtrToValue(OriginalCallback);
+        report_.fnDataPtr = RtPtrToValue(&originalResult_);
+    }
+
+    void TearDown() override
+    {
+        if (stream_ != nullptr) {
+            stream_->SetModel(nullptr);
+            stream_->SetSubscribeFlag(StreamSubscribeFlag::SUBSCRIBE_NONE);
+        }
+        model_.reset();
+        delete task_.updateInfo;
+        if (streamHandle_ != nullptr) {
+            EXPECT_EQ(rtStreamDestroy(streamHandle_), RT_ERROR_NONE);
+        }
+        CloudV2CaptureModelTest::TearDown();
+    }
+
+    static void OriginalCallback(void* data) { ++*static_cast<uint32_t*>(data); }
+
+    static void UpdatedCallback(void* data) { *static_cast<uint32_t*>(data) += 10U; }
+
+    rtError_t SetHostParams(rtCallback_t fn, void* userData)
+    {
+        rtTaskParams params{};
+        params.type = RT_TASK_HOST;
+        params.hostTaskParams = {fn, userData};
+        return api_.TaskSetParams(&task_, &params, nullptr);
+    }
+
+    ApiImpl api_;
+    TaskInfo task_{};
+    std::unique_ptr<CaptureModel> model_;
+    rtStream_t streamHandle_{nullptr};
+    Stream* stream_{nullptr};
+    rtHostFuncCqReport_t report_{};
+    uint32_t originalResult_{0U};
+};
+
+TEST_F(CloudV2HostFuncUpdateTest, ReplayUsesLatestCallbackAndDataStartingAtTheirLaunch)
+{
+    rtTaskParams queried{};
+    ASSERT_EQ(api_.TaskGetParams(&task_, &queried), RT_ERROR_NONE);
+    EXPECT_EQ(queried.type, RT_TASK_HOST);
+    EXPECT_EQ(queried.hostTaskParams.fn, OriginalCallback);
+    EXPECT_EQ(queried.hostTaskParams.userData, &originalResult_);
+
+    Device* const device = stream_->Device_();
+    MOCKER(GetTaskInfo).stubs().will(returnValue(&task_));
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    api_.ProcessHostFunc(report_, device, true);
+    EXPECT_EQ(task_.u.callbackLaunchTask.replayCount, 1U);
+    EXPECT_EQ(originalResult_, 1U);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+
+    uint32_t overwrittenResult = 0U;
+    uint32_t updateResult = 0U;
+    uint32_t nextResult = 0U;
+    ASSERT_EQ(SetHostParams(OriginalCallback, &overwrittenResult), RT_ERROR_NONE);
+    ASSERT_EQ(SetHostParams(UpdatedCallback, &updateResult), RT_ERROR_NONE);
+    ASSERT_EQ(api_.TaskGetParams(&task_, &queried), RT_ERROR_NONE);
+    EXPECT_EQ(queried.type, RT_TASK_HOST);
+    EXPECT_EQ(queried.hostTaskParams.fn, UpdatedCallback);
+    EXPECT_EQ(queried.hostTaskParams.userData, &updateResult);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    ASSERT_NE(task_.updateInfo, nullptr);
+    auto& queue = task_.updateInfo->updateQueue;
+    ASSERT_EQ(queue.size(), 1U);
+    EXPECT_EQ(queue.front().launchNo, 3U);
+
+    ASSERT_EQ(SetHostParams(OriginalCallback, &nextResult), RT_ERROR_NONE);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    ASSERT_EQ(queue.size(), 2U);
+    EXPECT_EQ(queue.back().launchNo, 4U);
+    const auto& graphUpdate = model_->GetGraphUpdateInfo();
+    EXPECT_EQ(graphUpdate.launchCnt, 5U);
+    EXPECT_TRUE(graphUpdate.hostSqeUpdateBuffers.empty());
+    EXPECT_EQ(graphUpdate.totalNeedCqeCnt, 0U);
+
+    api_.ProcessHostFunc(report_, device, true);
+    EXPECT_EQ(originalResult_, 2U);
+    EXPECT_EQ(updateResult, 0U);
+    ASSERT_EQ(queue.size(), 2U);
+    api_.ProcessHostFunc(report_, device, true);
+    EXPECT_EQ(updateResult, 10U);
+    EXPECT_EQ(nextResult, 0U);
+    ASSERT_EQ(queue.size(), 1U);
+    api_.ProcessHostFunc(report_, device, true);
+    EXPECT_EQ(nextResult, 1U);
+    EXPECT_TRUE(queue.empty());
+    api_.ProcessHostFunc(report_, device, true);
+    EXPECT_EQ(nextResult, 2U);
+    EXPECT_EQ(task_.u.callbackLaunchTask.replayCount, 5U);
+    EXPECT_EQ(originalResult_, 2U);
+    EXPECT_EQ(overwrittenResult, 0U);
+}
+
+TEST_F(CloudV2HostFuncUpdateTest, EndGraphReclaimsCompletedUpdateAndKeepsFutureParams)
+{
+    uint32_t firstResult = 0U;
+    uint32_t nextResult = 0U;
+    TaskInfo endGraphTask{};
+    ASSERT_EQ(SetHostParams(UpdatedCallback, &firstResult), RT_ERROR_NONE);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    ASSERT_EQ(AttachGraphUpdateRes(&endGraphTask, model_.get()), RT_ERROR_NONE);
+
+    EXPECT_EQ(SetHostParams(OriginalCallback, &nextResult), RT_ERROR_NONE);
+    EXPECT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    EndGraphNotifyWaitTaskUnInit(&endGraphTask);
+    EXPECT_EQ(endGraphTask.u.endGraphNotifyWaitTask.updateTask, nullptr);
+    EXPECT_EQ(task_.u.callbackLaunchTask.callBackFunc, UpdatedCallback);
+    EXPECT_EQ(task_.u.callbackLaunchTask.fnData, &firstResult);
+    const auto& queue = task_.updateInfo->updateQueue;
+    ASSERT_EQ(queue.size(), 1U);
+    EXPECT_EQ(queue.front().launchNo, 2U);
+    EXPECT_EQ(queue.front().u.hostInfo.fn, OriginalCallback);
+    EXPECT_EQ(queue.front().u.hostInfo.userData, &nextResult);
+}
+
+TEST_F(CloudV2HostFuncUpdateTest, RejectsNullCallback)
+{
+    EXPECT_EQ(SetHostParams(nullptr, &originalResult_), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
+    EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
+}
+
+TEST_F(CloudV2HostFuncUpdateTest, RejectsUserSubscribedStream)
+{
+    stream_->SetSubscribeFlag(StreamSubscribeFlag::SUBSCRIBE_USER);
+    EXPECT_EQ(SetHostParams(UpdatedCallback, &originalResult_), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
+    EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
+}
+
+TEST_F(CloudV2HostFuncUpdateTest, CallbackReportOutsideCaptureUsesOriginalParams)
+{
+    stream_->SetModel(nullptr);
+    api_.ProcessHostFunc(report_, stream_->Device_(), true);
+    EXPECT_EQ(originalResult_, 1U);
+    EXPECT_EQ(task_.u.callbackLaunchTask.replayCount, 0U);
+}
 
 TEST_F(CloudV2CaptureModelTest, SoftwareSqModelDeconstructTrimsPoolWithoutAllocatedSqCq)
 {

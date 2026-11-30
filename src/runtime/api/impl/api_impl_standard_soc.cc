@@ -1302,6 +1302,8 @@ static rtError_t GetTaskParamsWithUpdate(const TaskInfo* const taskInfo, rtTaskP
             return GetWriteValueTaskLastestParams(taskInfo, params);
         case RT_TASK_VALUE_WAIT:
             return GetWaitValueTaskLastestParams(taskInfo, params);
+        case RT_TASK_HOST:
+            return GetHostFuncLatestParams(taskInfo, params);
         default:
             RT_LOG(
                 RT_LOG_ERROR, "unsupported cached task type, stream_id=%d, task_id=%hu, type=%d.",
@@ -1407,6 +1409,9 @@ rtError_t ApiImpl::TaskSetParams(rtTask_t task, rtTaskParams* const params, Kern
     const TaskUpdateInfo* const taskUpdate = taskInfo->updateInfo;
     TaskUpdateParams oldLatestParams = taskUpdate->latestParams;
     switch (params->type) {
+        case RT_TASK_HOST:
+            error = CacheHostFuncTaskParams(taskInfo, params);
+            break;
         case RT_TASK_KERNEL: {
             error = CacheKernelTaskParams(taskInfo, params, kernel);
             break;
@@ -1430,7 +1435,7 @@ rtError_t ApiImpl::TaskSetParams(rtTask_t task, rtTaskParams* const params, Kern
             RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
                 ErrorCode::EE1003, "Setting task parameters", TaskTypeToString(params->type), "params->type",
                 "TASK_KERNEL(1), TASK_SIMT_KERNEL(15), TASK_EVENT_RECORD(2) for external event record tasks, "
-                "TASK_VALUE_WRITE(5), or TASK_VALUE_WAIT(6)");
+                "TASK_VALUE_WRITE(5), TASK_VALUE_WAIT(6), or TASK_HOST(11) for Runtime-subscribed HostFunc tasks");
             error = RT_ERROR_INVALID_VALUE;
             break;
     }

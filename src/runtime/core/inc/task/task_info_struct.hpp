@@ -109,6 +109,7 @@ struct TaskUpdateParams {
         EventRecordTaskUpdateInfo eventRecordUpdateParams;
         rtValueWriteTaskParams valueWriteUpdateParams;
         rtValueWaitTaskParams valueWaitUpdateParams;
+        rtHostTaskParams hostUpdateParams;
     } u;
 };
 
@@ -122,6 +123,7 @@ struct TaskUpdateItem {
     union {
         KernelTaskUpdateInfo kernelInfo;
         EventRecordUpdateInfo eventRecordInfo;
+        rtHostTaskParams hostInfo;
     } u;
 };
 
@@ -331,6 +333,7 @@ struct CallbackLaunchTaskInfo {
     rtCallback_t callBackFunc; // 定义在kernel.h中
     int32_t eventId;
     bool isBlock;
+    uint32_t replayCount;
 };
 
 // StreamLabelGotoTask

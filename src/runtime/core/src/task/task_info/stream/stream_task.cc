@@ -272,6 +272,7 @@ rtError_t CallbackLaunchTaskInit(
     taskInfo->u.callbackLaunchTask.fnData = functionData;
     taskInfo->u.callbackLaunchTask.isBlock = isBlockFlag;
     taskInfo->u.callbackLaunchTask.eventId = evtId;
+    taskInfo->u.callbackLaunchTask.replayCount = 0U;
     return RT_ERROR_NONE;
 }
 
@@ -280,6 +281,37 @@ rtError_t GetHostTaskParams(const TaskInfo* const taskInfo, rtTaskParams* const 
     params->type = RT_TASK_HOST;
     params->hostTaskParams.fn = taskInfo->u.callbackLaunchTask.callBackFunc;
     params->hostTaskParams.userData = taskInfo->u.callbackLaunchTask.fnData;
+    return RT_ERROR_NONE;
+}
+
+rtError_t GetHostFuncLatestParams(const TaskInfo* const taskInfo, rtTaskParams* const params)
+{
+    const TaskUpdateParams& latestParams = taskInfo->updateInfo->latestParams;
+    params->type = RT_TASK_HOST;
+    SetCommonTaskParams(params);
+    params->hostTaskParams = latestParams.u.hostUpdateParams;
+    return RT_ERROR_NONE;
+}
+
+rtError_t CacheHostFuncTaskParams(TaskInfo* taskInfo, const rtTaskParams* params)
+{
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        taskInfo->type != TS_TASK_TYPE_HOSTFUNC_CALLBACK, RT_ERROR_INVALID_VALUE, "Setting HostFunc parameters",
+        RtFmtMsg("%s(%d)", GetTaskDescByType(taskInfo->type), static_cast<int32_t>(taskInfo->type)), "task",
+        "a task of type TASK_HOST(11)");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        params->hostTaskParams.fn, RT_ERROR_INVALID_VALUE, "Setting HostFunc parameters");
+    const StreamSubscribeFlag subscribeFlag = taskInfo->stream->GetSubscribeFlag();
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        subscribeFlag != StreamSubscribeFlag::SUBSCRIBE_RUNTIME, RT_ERROR_INVALID_VALUE, "Setting HostFunc parameters",
+        RtFmtMsg(
+            "subscription_mode=%u (stream_id=%d, task_id=%hu)", static_cast<uint32_t>(subscribeFlag),
+            taskInfo->stream->Id_(), taskInfo->id),
+        "task", "a Runtime-subscribed HostFunc task");
+
+    TaskUpdateParams& latest = taskInfo->updateInfo->latestParams;
+    latest.type = RT_TASK_HOST;
+    latest.u.hostUpdateParams = params->hostTaskParams;
     return RT_ERROR_NONE;
 }
 

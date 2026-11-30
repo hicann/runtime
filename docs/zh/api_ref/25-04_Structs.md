@@ -490,7 +490,7 @@ typedef struct aclmdlRITaskParams {
 | memcpy2DTaskParams | 二维内存复制任务（通常对应aclrtMemcpy2dAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpy2DTaskParams](#aclmdlRIMemcpy2DTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
 | memsetTaskParams | 内存初始化任务（通常对应aclrtMemsetAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemsetTaskParams](#aclmdlRIMemsetTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
 | memcpyBatchTaskParams | 批量内存复制任务（通常对应aclrtMemcpyBatchAsyncV2接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpyBatchTaskParams](#aclmdlRIMemcpyBatchTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
-| hostTaskParams | Host回调任务（对应aclrtLaunchHostFunc接口下发的任务）的参数。类型定义请参见[aclmdlRIHostTaskParams](#aclmdlRIHostTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
+| hostTaskParams | Host回调任务（对应aclrtLaunchHostFunc接口下发的任务）的参数。类型定义请参见[aclmdlRIHostTaskParams](#aclmdlRIHostTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_HOST`并填写该成员。 |
 | condTaskParams | 条件任务（通常对应aclmdlRIAddCondTask接口下发的任务）的参数。类型定义请参见[aclmdlRICondTaskParams](#aclmdlRICondTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
 | notifyRecordTaskParams | Notify Record任务（通常对应aclrtRecordNotify接口下发的任务）的参数。类型定义请参见[aclmdlRINotifyRecordTaskParams](#aclmdlRINotifyRecordTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
 | notifyWaitTaskParams | Notify Wait任务（通常对应aclrtWaitAndResetNotify接口下发的任务）的参数。类型定义请参见[aclmdlRINotifyWaitTaskParams](#aclmdlRINotifyWaitTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |

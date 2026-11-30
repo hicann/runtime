@@ -50,6 +50,10 @@ void TaskUpdateItemPostProc(TaskInfo* const taskInfo, const TaskUpdateItem& upda
                 taskInfo->u.writeValTask.event = updateItem.u.eventRecordInfo.event;
             }
             break;
+        case TS_TASK_TYPE_HOSTFUNC_CALLBACK:
+            taskInfo->u.callbackLaunchTask.callBackFunc = updateItem.u.hostInfo.fn;
+            taskInfo->u.callbackLaunchTask.fnData = updateItem.u.hostInfo.userData;
+            break;
         default:
             break;
     }

@@ -4603,15 +4603,17 @@ rtError_t ApiImpl::ProcessReport(const int32_t timeout, const bool noLog)
                     report[idx].sqId, report[idx].streamId, report[idx].taskId, report[idx].eventId,
                     report[idx].isBlock);
 
-                ProcessHostFunc(report[idx].hostFuncCbPtr, report[idx].fnDataPtr, dev, report[idx].streamId);
-                if (report[idx].isBlock != 0) {
+                const bool isBlock = report[idx].isBlock != 0U;
+                const bool isStarsBlock = isBlock && rt->ChipIsHaveStars();
+                ProcessHostFunc(report[idx], dev, isStarsBlock);
+                if (isBlock) {
                     uint32_t sqId = 0U;
                     rtHostFuncCommand_t* command = nullptr;
                     (void)rt->GetSqIdByStreamId(deviceId, static_cast<int32_t>(report[idx].streamId), &sqId);
                     ret = curDrv->SqCommandOccupy(deviceId, tsId, sqId, &command, 1U);
                     ERROR_RETURN(ret, "SqCommandOccupy failed, sqId=%u, retCode=%#x.", sqId, ret);
                     NULL_PTR_RETURN_MSG(command, RT_ERROR_DRV_COMMAND);
-                    if (Runtime::Instance()->ChipIsHaveStars()) {
+                    if (isStarsBlock) {
                         command->u.record_msg.cmdType = STARS_CALLBACK_EVENT_RECORD_CMDTYPE;
                         command->u.record_msg.streamId = report[idx].streamId;
                         command->u.record_msg.recordId = report[idx].eventId;
@@ -6743,6 +6745,42 @@ rtError_t ApiImpl::LaunchHostFuncV2(Stream* const stm, const rtHostCpuFunc callB
     ERROR_RETURN(ret, "Register host cpu function failed, retCode=%#x.", ret);
 
     return LaunchHostFunc(stm, legacyView, fnData);
+}
+
+static void GetHostFuncReplayParams(
+    const rtHostFuncCqReport_t& report, const Device* const dev, rtHostTaskParams& params)
+{
+    std::shared_ptr<Stream> stream;
+    const rtError_t error = dev->GetStreamSqCqManage()->GetStreamSharedPtrById(report.streamId, stream);
+    if ((error != RT_ERROR_NONE) || (stream == nullptr)) {
+        return;
+    }
+    auto* const model = dynamic_cast<CaptureModel*>(stream->Model_());
+    if ((model == nullptr) || !model->IsSoftwareSqEnable() || model->IsSubCaptureModel()) {
+        return;
+    }
+    TaskInfo* const task = GetTaskInfo(dev, report.streamId, report.taskId);
+    if (task == nullptr) {
+        return;
+    }
+
+    CallbackLaunchTaskInfo& callback = task->u.callbackLaunchTask;
+    // Count every replay, including those before the first parameter update.
+    ++callback.replayCount;
+    const uint32_t launchNo = callback.replayCount;
+
+    PopCompletedUpdateItems(task, launchNo);
+    params = {callback.callBackFunc, callback.fnData};
+}
+
+void ApiImpl::ProcessHostFunc(
+    const rtHostFuncCqReport_t& report, const Device* const dev, const bool checkReplayUpdate) const
+{
+    rtHostTaskParams params{RtValueToPtr<rtCallback_t>(report.hostFuncCbPtr), RtValueToPtr<void*>(report.fnDataPtr)};
+    if (checkReplayUpdate) {
+        GetHostFuncReplayParams(report, dev, params);
+    }
+    ProcessHostFunc(RtPtrToValue(params.fn), RtPtrToValue(params.userData), dev, report.streamId);
 }
 
 void ApiImpl::ProcessHostFunc(

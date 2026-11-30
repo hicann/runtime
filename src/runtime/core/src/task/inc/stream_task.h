@@ -46,6 +46,8 @@ rtError_t CallbackLaunchTaskInit(
     TaskInfo* taskInfo, rtCallback_t const callBackFunction, void* const functionData, const bool isBlockFlag,
     const int32_t evtId);
 rtError_t GetHostTaskParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
+rtError_t GetHostFuncLatestParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
+rtError_t CacheHostFuncTaskParams(TaskInfo* taskInfo, const rtTaskParams* params);
 void ToCmdBodyForCallbackLaunchTask(TaskInfo* taskInfo, rtCommand_t* const command);
 void FlipTaskInit(
     TaskInfo* taskInfo, const uint16_t flipNum, const uint16_t streamId = 0U, const uint16_t subType = 0U);

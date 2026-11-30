@@ -389,6 +389,7 @@ private:
     rtError_t PrepareGraphUpdateProc(Stream* const exeStm);
     rtError_t PrepareTaskUpdate(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
+    rtError_t PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo);
     rtError_t PrepareExternalRecordTaskUpdateInfo(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
     rtError_t PrepareExternalRecordReplayInfo();
