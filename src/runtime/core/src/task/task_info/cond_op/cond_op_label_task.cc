@@ -8,10 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "capability.hpp"
+#include "device.hpp"
 #include "stream.hpp"
-#include "runtime.hpp"
-#include "context.hpp"
-#include "stars_cond_isa_helper.hpp"
 #include "cond_op_label_task.h"
 
 namespace cce {
@@ -115,23 +114,6 @@ void ToCommandBodyForLabelSwitchTask(TaskInfo* taskInfo, rtCommand_t* const comm
     command->u.labelSwitchTask.value = labelSwitchTask->value;
     command->u.labelSwitchTask.true_label_id = labelSwitchTask->trueLabelId;
     command->u.labelSwitchTask.virAddr = MAX_UINT32_NUM;
-}
-
-#endif
-
-#if F_DESC("LabelGotoTask")
-rtError_t LabelGotoTaskInit(TaskInfo* taskInfo, const uint16_t lblId)
-{
-    TaskCommonInfoInit(taskInfo);
-    taskInfo->type = TS_TASK_TYPE_LABEL_GOTO;
-    taskInfo->typeName = "LABEL_GOTO";
-    taskInfo->u.labelGotoTask.labelId = lblId;
-    return RT_ERROR_NONE;
-}
-
-void ToCommandBodyForLabelGotoTask(TaskInfo* taskInfo, rtCommand_t* const command)
-{
-    command->u.labelGotoTask.labelId = taskInfo->u.labelGotoTask.labelId;
 }
 
 #endif

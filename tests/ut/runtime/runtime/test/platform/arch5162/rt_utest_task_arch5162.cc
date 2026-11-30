@@ -9,6 +9,7 @@
  */
 #include "common/enum_log.hpp"
 #include <string>
+#include <cstring>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "securec.h"
@@ -51,11 +52,13 @@
 #include "kernel_fusion_task.h"
 #include "model_to_aicpu_task.h"
 #include "model_update_task.h"
+#include "barrier_task.h"
+#include "cmo_task.h"
+#include "model_graph_task.h"
+#include "random_num_task.h"
+#include "runtime_dump_task.h"
 
 using namespace cce::runtime;
-
-void ClearLastDlogRecordLine();
-bool DlogRecordContains(const std::string& keyword);
 
 namespace {
 constexpr uint32_t DUMP_ARGS_SIZE = 256U;
@@ -865,55 +868,92 @@ TEST_F(Arch5162TaskTest, LabelSetTaskInit)
     delete device;
 }
 
-TEST_F(Arch5162TaskTest, ToCommandBodyForStreamSwitchNTask)
+struct UnsupportedTaskInitParam {
+    const char* name;
+    rtError_t (*init)(TaskInfo*);
+};
+
+class Arch5162UnsupportedTaskInitTest : public Arch5162TaskTest,
+                                        public testing::WithParamInterface<UnsupportedTaskInitParam> {};
+
+TEST_P(Arch5162UnsupportedTaskInitTest, ReturnsNotSupportWithoutChangingTask)
 {
     TaskInfo task = {};
-    task.u.streamSwitchNTask.dataType = RT_SWITCH_INT32;
-    task.u.streamSwitchNTask.elementSize = 4U;
-    task.u.streamSwitchNTask.phyPtr = 0x1000ULL;
-    task.u.streamSwitchNTask.phyTrueStreamPtr = 0x2000ULL;
-    task.u.streamSwitchNTask.phyValuePtr = 0x3000ULL;
-    task.u.streamSwitchNTask.size = 16U;
-    task.u.streamSwitchNTask.isTransAddr = true;
-    rtCommand_t command = {};
-    ToCommandBodyForStreamSwitchNTask(&task, &command);
-    EXPECT_EQ(command.u.streamSwitchNTask.dataType, static_cast<uint8_t>(RT_SWITCH_INT32));
+    task.type = TS_TASK_TYPE_RESERVED;
+    task.id = 29U;
+    task.u.streamSwitchNTask.phyPtr = 0x12345678ULL;
+    uint8_t original[sizeof(task)] = {};
+    ASSERT_EQ(memcpy_s(original, sizeof(original), &task, sizeof(task)), EOK);
+
+    EXPECT_EQ(GetParam().init(&task), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(std::memcmp(&task, original, sizeof(task)), 0);
 }
 
-TEST_F(Arch5162TaskTest, ToCommandBodyForStreamSwitchNTaskLog_PreservesDataTypeAndCommandFields)
+INSTANTIATE_TEST_SUITE_P(
+    UnsupportedTasks, Arch5162UnsupportedTaskInitTest,
+    testing::Values(
+        UnsupportedTaskInitParam{"Barrier", [](TaskInfo* task) { return BarrierTaskInit(task, nullptr, nullptr, 0U); }},
+        UnsupportedTaskInitParam{"Cmo", [](TaskInfo* task) { return CmoTaskInit(task, nullptr, nullptr, 0U); }},
+        UnsupportedTaskInitParam{
+            "CmoAddr", [](TaskInfo* task) { return CmoAddrTaskInit(task, nullptr, RT_CMO_PREFETCH); }},
+        UnsupportedTaskInitParam{"LabelGoto", [](TaskInfo* task) { return LabelGotoTaskInit(task, 1U); }},
+        UnsupportedTaskInitParam{
+            "StreamSwitchN",
+            [](TaskInfo* task) {
+                return StreamSwitchNTaskInit(task, nullptr, 0U, nullptr, nullptr, 4U, RT_SWITCH_INT32);
+            }},
+        UnsupportedTaskInitParam{"StreamLabelGoto", [](TaskInfo* task) { return StreamLabelGotoTaskInit(task, 1U); }},
+        UnsupportedTaskInitParam{
+            "DebugRegister", [](TaskInfo* task) { return DebugRegisterTaskInit(task, 1U, nullptr, 0U); }},
+        UnsupportedTaskInitParam{"DebugUnRegister", [](TaskInfo* task) { return DebugUnRegisterTaskInit(task, 1U); }},
+        UnsupportedTaskInitParam{
+            "DebugRegisterForStream",
+            [](TaskInfo* task) { return DebugRegisterForStreamTaskInit(task, 1U, nullptr, 0U); }},
+        UnsupportedTaskInitParam{
+            "DebugUnRegisterForStream", [](TaskInfo* task) { return DebugUnRegisterForStreamTaskInit(task, 1U); }},
+        UnsupportedTaskInitParam{"AddModelExit", [](TaskInfo* task) { return AddModelExitTaskInit(task, 1U); }}),
+    [](const testing::TestParamInfo<UnsupportedTaskInitParam>& info) { return info.param.name; });
+
+TEST_F(Arch5162TaskTest, UnsupportedRandomNumTask_DoesNotChangeTaskOrSqe)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
-    const rtSwitchDataType_t dataTypes[] = {RT_SWITCH_INT32, RT_SWITCH_INT64};
-#if RUNTIME_ENABLE_ENUM_LOG_NAMES
-    const char* const descriptions[] = {"SWITCH_INT32(0)", "SWITCH_INT64(1)"};
-#else
-    const char* const descriptions[] = {"0", "1"};
-#endif
-    for (size_t i = 0U; i < sizeof(dataTypes) / sizeof(dataTypes[0]); ++i) {
-        SCOPED_TRACE(static_cast<uint32_t>(dataTypes[i]));
-        TaskInfo task = {};
-        task.u.streamSwitchNTask.dataType = dataTypes[i];
-        task.u.streamSwitchNTask.elementSize = (dataTypes[i] == RT_SWITCH_INT32) ? 4U : 8U;
-        task.u.streamSwitchNTask.phyPtr = 0x1000ULL;
-        task.u.streamSwitchNTask.phyTrueStreamPtr = 0x2000ULL;
-        task.u.streamSwitchNTask.phyValuePtr = 0x3000ULL;
-        task.u.streamSwitchNTask.size = 16U;
-        task.u.streamSwitchNTask.isTransAddr = true;
-        rtCommand_t command = {};
-        command.streamID = 29U;
-        ClearLastDlogRecordLine();
-        ToCommandBodyForStreamSwitchNTask(&task, &command);
-        EXPECT_EQ(command.u.streamSwitchNTask.dataType, static_cast<uint8_t>(dataTypes[i]));
-        EXPECT_EQ(command.u.streamSwitchNTask.elementSize, task.u.streamSwitchNTask.elementSize);
-        EXPECT_EQ(command.u.streamSwitchNTask.pptr, 0x1000ULL);
-        EXPECT_EQ(command.u.streamSwitchNTask.pTrueStreamIdPtr, 0x2000ULL);
-        EXPECT_EQ(command.u.streamSwitchNTask.pValuePtr, 0x3000ULL);
-        EXPECT_EQ(command.u.streamSwitchNTask.size, 16U);
-        EXPECT_EQ(command.u.streamSwitchNTask.isTransAddr, 1U);
-        EXPECT_EQ(command.streamID, 29U);
-        EXPECT_TRUE(DlogRecordContains(std::string("data_type=") + descriptions[i] + ",stream_id=29."));
+    rtRandomNumTaskInfo_t randomInfo = {};
+    TaskInfo task = {};
+    task.type = TS_TASK_TYPE_RESERVED;
+    task.id = 29U;
+    rtStarsDsaSqe_t sqe = {};
+    ASSERT_EQ(memset_s(&sqe, sizeof(sqe), 0xA5, sizeof(sqe)), EOK);
+    uint8_t originalTask[sizeof(task)] = {};
+    uint8_t originalSqe[sizeof(sqe)] = {};
+    ASSERT_EQ(memcpy_s(originalTask, sizeof(originalTask), &task, sizeof(task)), EOK);
+    ASSERT_EQ(memcpy_s(originalSqe, sizeof(originalSqe), &sqe, sizeof(sqe)), EOK);
+
+    EXPECT_EQ(CheckRandomNumTaskInfo(&randomInfo), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(GetDsaSqeByRandomNumTask(&randomInfo, &task, sqe), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(std::memcmp(&task, originalTask, sizeof(task)), 0);
+    EXPECT_EQ(std::memcmp(&sqe, originalSqe, sizeof(sqe)), 0);
+}
+
+TEST_F(Arch5162TaskTest, UnsupportedTaskToCommandCallbacks_AreNotRegistered)
+{
+    const auto& callbacks = g_taskFuncArrays[CHIP_5162A].toCommandFunc;
+    static_assert(
+        sizeof(callbacks) / sizeof(callbacks[0]) == TS_TASK_TYPE_RESERVED,
+        "Task callback array must match the task type range");
+    const tsTaskType_t unsupportedTypes[] = {
+        TS_TASK_TYPE_LABEL_GOTO,
+        TS_TASK_TYPE_STREAM_SWITCH_N,
+        TS_TASK_TYPE_STREAM_LABEL_GOTO,
+        TS_TASK_TYPE_DEBUG_REGISTER,
+        TS_TASK_TYPE_DEBUG_UNREGISTER,
+        TS_TASK_TYPE_DEBUG_REGISTER_FOR_STREAM,
+        TS_TASK_TYPE_DEBUG_UNREGISTER_FOR_STREAM,
+        TS_TASK_TYPE_MODEL_EXIT_GRAPH,
+    };
+    for (const auto type : unsupportedTypes) {
+        SCOPED_TRACE(static_cast<uint32_t>(type));
+        ASSERT_LT(static_cast<size_t>(type), sizeof(callbacks) / sizeof(callbacks[0]));
+        EXPECT_EQ(callbacks[type], nullptr);
     }
-    ClearLastDlogRecordLine();
 }
 
 TEST_F(Arch5162TaskTest, StreamLabelSwitchByIndexTaskInit)

@@ -26,14 +26,14 @@ generate_acl_api_stubs(
 )
 
 set(runtimeut_src_task_list
-    ${TOP_DIR}/src/runtime/core/src/task/host_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/dump_task_arch5162.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/barrier/barrier_task_arch5162.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/cmo/cmo_task_arch5162.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/random_num_task_arch5162.cc
     ${TOP_DIR}/src/runtime/core/src/task/arch5162/task_execute_time.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/task_manager.cc
-    ${TOP_DIR}/src/runtime/core/src/task/task_info/barrier/barrier_task.cc
-    ${TOP_DIR}/src/runtime/core/src/task/task_info/cmo/cmo_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cond_op/cond_op_label_task.cc
-    ${TOP_DIR}/src/runtime/core/src/task/task_info/cond_op/cond_op_stream_task_base.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cond_op/cond_op_manager.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/davinci/davinci_task_arch5162.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/davinci/davinci_kernel_task.cc
@@ -53,7 +53,6 @@ set(runtimeut_src_task_list
     ${TOP_DIR}/src/runtime/core/src/task/task_info/model/model_maintaince_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiling_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiling_task_arch5162.cc
-    ${TOP_DIR}/src/runtime/core/src/task/task_info/random_num_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/stream/stream_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/stream/stream_task_arch5162.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/timeout_set/timeout_set_task.cc

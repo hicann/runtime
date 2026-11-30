@@ -81,13 +81,13 @@ set(ACL_IMPL_WEAK_REAL_SRC_FILES
 )
 
 set(libruntime_v100_task_src_files
-    ${RUNTIME_CORE_DIR}/src/task/host_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/dump/dump_task_arch5162.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/barrier/barrier_task_arch5162.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/cmo/cmo_task_arch5162.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/random_num_task_arch5162.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/task_manager.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/barrier/barrier_task.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/cmo/cmo_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/cond_op_label_task.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/cond_op_stream_task_base.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/cond_op_manager.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/davinci/davinci_task_arch5162.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/davinci/davinci_kernel_task.cc
@@ -107,7 +107,6 @@ set(libruntime_v100_task_src_files
     ${RUNTIME_CORE_DIR}/src/task/task_info/model/model_task_arch5162.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/profiling_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/profiling_task_arch5162.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/random_num_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/stream/stream_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/stream/stream_task_arch5162.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/timeout_set/timeout_set_task.cc

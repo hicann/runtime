@@ -146,22 +146,6 @@ void DoCompleteSuccessForNotifyRecordTask(TaskInfo* taskInfo, const uint32_t dev
     DoCompleteSuccess(taskInfo, devId);
 }
 
-rtError_t NotifyResetTaskInit(
-    TaskInfo* taskInfo, const uint32_t notifyIndex, const SingleBitNotifyRecordInfo* const singleInfo,
-    void* const notify)
-{
-    COND_RETURN_ERROR((notify == nullptr), RT_ERROR_NOTIFY_NULL, "notify is nullptr.");
-    TaskCommonInfoInit(taskInfo);
-    taskInfo->type = TS_TASK_TYPE_NOTIFY_RECORD;
-    taskInfo->typeName = "NOTIFY_RESET";
-    NotifyRecordTaskInfo* notifyReset = &(taskInfo->u.notifyrecordTask);
-    notifyReset->notifyId = notifyIndex;
-    notifyReset->isCountNotify = false;
-    notifyReset->uPtr.notify = static_cast<Notify*>(notify);
-    notifyReset->uInfo.singleBitNtfyInfo = *singleInfo;
-    return RT_ERROR_NONE;
-}
-
 void ToCommandBodyForNotifyRecordTask(TaskInfo* taskInfo, rtCommand_t* const command)
 {
     command->u.notifyrecordTask.notifyId = static_cast<uint16_t>(taskInfo->u.notifyrecordTask.notifyId);

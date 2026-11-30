@@ -28,6 +28,7 @@
 #include "kernel_fusion_task.h"
 #include "model_to_aicpu_task.h"
 #include "model_update_task.h"
+#include "model_graph_task.h"
 
 namespace cce {
 namespace runtime {
@@ -248,6 +249,14 @@ static bool ModelMaintainceTaskRegister()
 }
 
 static bool g_modelMaintainceTaskRegister = ModelMaintainceTaskRegister();
+
+// AddModelExitTask
+rtError_t AddModelExitTaskInit(TaskInfo* taskInfo, const uint32_t modelId)
+{
+    UNUSED(taskInfo);
+    UNUSED(modelId);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
 
 } // namespace runtime
 } // namespace cce

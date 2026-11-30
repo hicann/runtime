@@ -242,5 +242,36 @@ static bool CondOpStreamTaskRegister()
 static bool g_condOpStreamTaskRegister = CondOpStreamTaskRegister();
 static bool g_condOpLabelTaskRegister = CondOpLabelTaskRegister();
 
+// LabelGotoTask
+rtError_t LabelGotoTaskInit(TaskInfo* taskInfo, const uint16_t lblId)
+{
+    UNUSED(taskInfo);
+    UNUSED(lblId);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+// cond_op_stream_task_base.cc
+rtError_t StreamSwitchNTaskInit(
+    TaskInfo* taskInfo, const void* const ptrAddr, const uint32_t ptrSize, const void* const valPtr,
+    const void* const trueStream, const uint32_t eleSize, const rtSwitchDataType_t taskDataType)
+{
+    UNUSED(taskInfo);
+    UNUSED(ptrAddr);
+    UNUSED(ptrSize);
+    UNUSED(valPtr);
+    UNUSED(trueStream);
+    UNUSED(eleSize);
+    UNUSED(taskDataType);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+// cond_op_stream_task_base.cc
+rtError_t StreamLabelGotoTaskInit(TaskInfo* taskInfo, const uint16_t lblId)
+{
+    UNUSED(taskInfo);
+    UNUSED(lblId);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce
