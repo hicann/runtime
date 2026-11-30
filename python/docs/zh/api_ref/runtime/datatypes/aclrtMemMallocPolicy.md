@@ -65,7 +65,7 @@
     Atlas 200I/500 A2推理产品，当前版本不支持该选项。
     <!-- end id3 -->
 
-- ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH = 6
+- ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH = 0x0100
 
     从带宽低的物理内存上申请内存。
 
@@ -73,7 +73,7 @@
     Atlas 200I/500 A2推理产品，设置该选项无效，系统默认会根据硬件支持的内存类型选择。
     <!-- end id4 -->
 
-- ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH = 7
+- ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH = 0x1000
 
     从带宽高的物理内存上申请内存。
 
@@ -81,7 +81,7 @@
     Atlas 200I/500 A2推理产品，设置该选项无效，系统默认会根据硬件支持的内存类型选择。
     <!-- end id5 -->
 
-- ACL\_MEM\_MALLOC\_HUGE1G\_ONLY = 8
+- ACL\_MEM\_MALLOC\_HUGE1G\_ONLY = 6
 
     申请大页内存，内存申请粒度为1G，不足1G的倍数，向上1G对齐。例如申请1.9G时，按向上对齐的原则，实际会申请2G。
 
@@ -93,7 +93,7 @@
     Atlas 200I/500 A2推理产品、Atlas推理系列产品、Atlas训练系列产品，不支持该选项。
     <!-- end id6 -->
 
-- ACL\_MEM\_MALLOC\_HUGE1G\_ONLY\_P2P = 9
+- ACL\_MEM\_MALLOC\_HUGE1G\_ONLY\_P2P = 7
 
     仅两个Device之间内存复制场景下使用该选项申请大页内存，内存申请粒度为1G，不足1G的倍数，向上1G对齐。例如申请1.9G时，按向上对齐的原则，实际会申请2G。
 
@@ -105,6 +105,6 @@
     Atlas 200I/500 A2推理产品、Atlas推理系列产品、Atlas训练系列产品，不支持该选项。
     <!-- end id7 -->
 
-- ACL\_MEM\_ACCESS\_USER\_SPACE\_READONLY = 10
+- ACL\_MEM\_ACCESS\_USER\_SPACE\_READONLY = 0x100000
 
     用于控制申请的内存在用户态为只读，若在用户态修改此内存都会导致失败。
