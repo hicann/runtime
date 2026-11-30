@@ -91,6 +91,7 @@ rtError_t rtBuffGet(const rtMbufPtr_t mbufPtr, void* buff, const uint64_t size)
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiMbufInstance);
     NULL_PTR_RETURN_MSG_OUTER(buff, ACL_ERROR_RT_PARAM_INVALID);
     const rtError_t error = apiMbufInstance->MbufGet(mbufPtr, buff, size);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }
@@ -103,6 +104,7 @@ rtError_t rtBuffPut(const rtMbufPtr_t mbufPtr, void* buff)
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiMbufInstance);
     NULL_PTR_RETURN_MSG_OUTER(buff, ACL_ERROR_RT_PARAM_INVALID);
     const rtError_t error = apiMbufInstance->MbufPut(mbufPtr, buff);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }

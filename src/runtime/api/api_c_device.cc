@@ -640,6 +640,7 @@ rtError_t rtGetStackBuffer(
     RT_VALIDATE_AND_UNWRAP_OBJECT_WITH_VALIDATOR(binHandle, Program, realProgram, ValidateProgramHandleForApi);
     const rtError_t error = apiInstance->GetStackBuffer(
         RtPtrToPtr<rtBinHandle>(realProgram), deviceId, stackType, coreType, coreId, stack, stackSize);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_DRV_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     if (error == RT_ERROR_FEATURE_NOT_SUPPORT) {
         return GetRtExtErrCodeAndSetGlobalErr(error);
     }

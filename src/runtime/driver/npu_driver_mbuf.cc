@@ -93,7 +93,9 @@ rtError_t NpuDriver::MbufAllocEx(
             return RT_GET_DRV_ERRCODE(drvRet);
         }
     } else {
-        RT_LOG_OUTER_MSG_INVALID_PARAM(flag, "[0, 1]");
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+            ErrorCode::EE1003, "Allocating an Mbuf", RtFmtMsg("UNKNOWN(%" PRIu64 ")", flag), "flag",
+            "NORMAL_MEM(0) or DVPP_MEM(1)");
         return RT_ERROR_INVALID_VALUE;
     }
     return RT_ERROR_NONE;
@@ -134,8 +136,7 @@ rtError_t NpuDriver::MbufUnBuild(const rtMbufPtr_t mbufPtr, void** const buff, u
     const drvError_t drvRet = static_cast<drvError_t>(halMbufUnBuild(RtPtrToPtr<Mbuf*>(mbufPtr), buff, size));
     if (drvRet != DRV_ERROR_NONE) {
         DRV_ERROR_PROCESS(
-            drvRet, "Call driver api halMbufUnBuild failed, drvRetCode=%d, size=%" PRIu64 "(bytes).",
-            static_cast<int32_t>(drvRet), (*size));
+            drvRet, "Call driver api halMbufUnBuild failed, drvRetCode=%d.", static_cast<int32_t>(drvRet));
         return RT_GET_DRV_ERRCODE(drvRet);
     }
 
@@ -148,6 +149,9 @@ rtError_t NpuDriver::MbufGet(const rtMbufPtr_t mbufPtr, void* const buff, const 
     COND_RETURN_WARN(&halBuffGet == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halBuffGet does not exist.");
     const drvError_t drvRet = static_cast<drvError_t>(halBuffGet(RtPtrToPtr<Mbuf*>(mbufPtr), buff, size));
     if (drvRet != DRV_ERROR_NONE) {
+        DRV_ERROR_PROCESS(
+            drvRet, "Call driver api halBuffGet failed, drvRetCode=%d, size=%" PRIu64 "(bytes).",
+            static_cast<int32_t>(drvRet), size);
         return RT_GET_DRV_ERRCODE(drvRet);
     }
 

@@ -1392,7 +1392,7 @@ TEST_F(DeviceTest, STARS_AicoreTimeoutDfx)
     delete stm;
     delete errorProc;
     ((Runtime*)Runtime::Instance())->DeviceRelease(device);
-    rtDeviceReset(1);
+    ut::ResetPrimaryDeviceIfActiveWithDeviceDown(1);
 }
 
 TEST_F(DeviceTest, STARS_AicoreTimeoutDfx1)

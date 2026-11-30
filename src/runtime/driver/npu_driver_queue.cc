@@ -467,9 +467,14 @@ rtError_t NpuDriver::MemQueueInit(const int32_t devId)
     QueueQueryOutputPara outputPara = {output, static_cast<uint32_t>(sizeof(QueueQueryOutput))};
 
     drvRet = halQueueQuery(static_cast<uint32_t>(devId), drvCmd, &inputPara, &outputPara);
-    COND_RETURN_ERROR(
-        ((drvRet != DRV_ERROR_NONE) && (drvRet != DRV_ERROR_NOT_SUPPORT)), RT_GET_DRV_ERRCODE(drvRet),
-        "query max queue num failed"); // special state
+    if ((drvRet != DRV_ERROR_NONE) && (drvRet != DRV_ERROR_NOT_SUPPORT)) {
+        DRV_ERROR_PROCESS(
+            drvRet,
+            "Call driver api halQueueQuery failed while querying the maximum IOV count, drvRetCode=%d, "
+            "drvDevId=%d.",
+            static_cast<int32_t>(drvRet), devId);
+        return RT_GET_DRV_ERRCODE(drvRet);
+    }
     // only success g_maxBufCnt can be replaced
     if (drvRet == DRV_ERROR_NONE) {
         g_maxBufCnt = output->queQueryMaxIovecNum.count;

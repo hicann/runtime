@@ -2864,7 +2864,9 @@ rtError_t rtQueryDevPid(rtBindHostpidInfo_t* info, int32_t* devPid)
     Api* const apiInstance = Api::Instance();
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
     const rtError_t error = apiInstance->QueryDevPid(info, devPid);
-    return GetRtExtErrCodeAndSetGlobalErr(error);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
 }
 
 VISIBILITY_DEFAULT
@@ -2887,7 +2889,8 @@ rtError_t rtBuffConfirm(void* buff, const uint64_t size)
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
     const rtError_t error = apiInstance->BuffConfirm(buff, size);
     COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    return GetRtExtErrCodeAndSetGlobalErr(error);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
 }
 
 VISIBILITY_DEFAULT

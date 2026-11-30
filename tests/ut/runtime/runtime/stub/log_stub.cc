@@ -12,6 +12,7 @@
 #include "securec.h"
 #include "base.hpp"
 #include "runtime.hpp"
+#include "rt_utest_stub.h"
 #include <mutex>
 #define MAX_LOG_BUF_SIZE 2048
 using namespace cce::runtime;

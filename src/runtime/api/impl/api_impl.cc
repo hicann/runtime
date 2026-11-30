@@ -6298,7 +6298,10 @@ rtError_t ApiImpl::GetStackBuffer(
     }
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         ((stackType > RT_STACK_TYPE_SIMT)), RT_ERROR_INVALID_VALUE, "Obtaining the stack buffer",
-        StackTypeToString(stackType), "stackType", "[0, " + std::to_string(RT_STACK_TYPE_SIMT) + "]");
+        StackTypeToString(stackType), "stackType",
+        RtFmtMsg(
+            "RT_STACK_TYPE_SCALAR(%d), RT_STACK_TYPE_SIMT(%d)", static_cast<int32_t>(RT_STACK_TYPE_SCALAR),
+            static_cast<int32_t>(RT_STACK_TYPE_SIMT)));
     return cce::runtime::GetStackBuffer(
         RtPtrToPtr<const Program*>(binHandle), deviceId, stackType, coreType, coreId, stack, stackSize,
         curCtx->Device_());

@@ -21,6 +21,9 @@
 #include "runtime/dev.h"
 #include "rt_model.h"
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
 namespace error_message {
 std::string TrimPath(const std::string& str);
 #ifdef __GNUC__
@@ -32,6 +35,7 @@ int FormatErrorMessage(char* str_dst, size_t dst_max, const char* format, ...);
 #endif
 } // namespace error_message
 
+#if defined(CFG_DEV_PLATFORM_PC)
 class ErrorManager {
 public:
     static ErrorManager& GetInstance();
@@ -43,4 +47,5 @@ public:
     std::string GetErrorMessage();
     const std::string& GetLogHeader();
 };
+#endif
 #endif

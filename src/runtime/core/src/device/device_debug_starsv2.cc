@@ -55,24 +55,22 @@ static rtError_t CheckCoreParam(
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         ((stackType > RT_STACK_TYPE_SIMT)), RT_ERROR_INVALID_VALUE,
         "Verifying the validity of the compute core type and stack type", StackTypeToString(stackType), "stackType",
-        "[0, " + std::to_string(RT_STACK_TYPE_SIMT) + "]");
+        RtFmtMsg("[0, %d]", static_cast<int32_t>(RT_STACK_TYPE_SIMT)));
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         ((coreType > RT_CORE_TYPE_AIV)), RT_ERROR_INVALID_VALUE,
         "Verifying the validity of the compute core type and stack type", CoreTypeToString(coreType), "coreType",
-        "[0, " + std::to_string(RT_CORE_TYPE_AIV) + "]");
+        RtFmtMsg("[0, %d]", static_cast<int32_t>(RT_CORE_TYPE_AIV)));
 
     const uint32_t aicNum = device->GetDevProperties().aicNum;
     const uint32_t aivNum = device->GetDevProperties().aivNum;
     if (coreType == RT_CORE_TYPE_AIC) {
         COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-            (coreId >= aicNum), RT_ERROR_INVALID_VALUE,
-            "Verifying the validity of the compute core type and stack type", coreId,
-            "[0, " + std::to_string(aicNum) + ")");
+            (coreId >= aicNum), RT_ERROR_INVALID_VALUE, "Obtaining the stack buffer", coreId,
+            RtFmtMsg("[0, %u)", aicNum));
     } else {
         COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-            (coreId >= aivNum), RT_ERROR_INVALID_VALUE,
-            "Verifying the validity of the compute core type and stack type", coreId,
-            "[0, " + std::to_string(aivNum) + ")");
+            (coreId >= aivNum), RT_ERROR_INVALID_VALUE, "Obtaining the stack buffer", coreId,
+            RtFmtMsg("[0, %u)", aivNum));
     }
     return RT_ERROR_NONE;
 }
@@ -250,12 +248,14 @@ static rtError_t GetSimtStackSharedAddr(const Device* device, uint64_t* simtStkS
         static_cast<void*>(&ctrlMsgAck), &ackSize);
     COND_RETURN_ERROR_MSG_CALL(
         ERR_MODULE_DRV, drvRet != DRV_ERROR_NONE, RT_GET_DRV_ERRCODE(drvRet),
-        "halTsdrvCtl get simt stack shared addr failed, device_id=%u, ts_id=%u, drvRetCode=%d.", device->Id_(),
-        device->DevGetTsId(), static_cast<int32_t>(drvRet));
+        "Failed to obtain the shared SIMT stack address via halTsdrvCtl, device_id=%u, ts_id=%u, drvRetCode=%d.",
+        device->Id_(), device->DevGetTsId(), static_cast<int32_t>(drvRet));
     COND_RETURN_ERROR_MSG_CALL(
         ERR_MODULE_DRV, (ackSize < sizeof(ts_simt_stack_snapshot_info_t)), RT_ERROR_DRV_ERR,
-        "halTsdrvCtl get simt stack shared addr failed, device_id=%u, ts_id=%u, drvRetCode=%d.", device->Id_(),
-        device->DevGetTsId(), static_cast<int32_t>(drvRet));
+        "Failed to obtain the shared SIMT stack address because the driver response is too short, "
+        "device_id=%u, ts_id=%u, ackSize=%zu, expectedMinAckSize=%zu, drvRetCode=%d.",
+        device->Id_(), device->DevGetTsId(), ackSize, sizeof(ts_simt_stack_snapshot_info_t),
+        static_cast<int32_t>(drvRet));
     *simtStkSnapshotUserVaOut = ctrlMsgAck.u.simt_stack_snapshot_info.snapshot_user_va;
     return static_cast<rtError_t>(ctrlMsgAck.u.simt_stack_snapshot_info.snapshot_errcode);
 }

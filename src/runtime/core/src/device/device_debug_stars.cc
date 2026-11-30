@@ -35,17 +35,17 @@ rtError_t CheckCoreParam(const uint32_t coreType, const uint32_t coreId)
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         (coreType != 0 && coreType != 1), RT_ERROR_INVALID_VALUE,
         "Verifying the validity of the compute core type and stack type", CoreTypeToString(coreType), "coreType",
-        "[0, " + std::to_string(RT_CORE_TYPE_AIV) + "]");
+        RtFmtMsg(
+            "RT_CORE_TYPE_AIC(%d), RT_CORE_TYPE_AIV(%d)", static_cast<int32_t>(RT_CORE_TYPE_AIC),
+            static_cast<int32_t>(RT_CORE_TYPE_AIV)));
     if (coreType == 0) {
         COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-            (coreId >= RT_AICORE_NUM_25), RT_ERROR_INVALID_VALUE,
-            "Verifying the validity of the compute core type and stack type", coreId,
-            "[0, " + std::to_string(RT_AICORE_NUM_25) + ")");
+            (coreId >= RT_AICORE_NUM_25), RT_ERROR_INVALID_VALUE, "Obtaining the stack buffer", coreId,
+            RtFmtMsg("[0, %u)", RT_AICORE_NUM_25));
     } else {
         COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-            (coreId >= RT_AIVECTOR_NUM_50), RT_ERROR_INVALID_VALUE,
-            "Verifying the validity of the compute core type and stack type", coreId,
-            "[0, " + std::to_string(RT_AIVECTOR_NUM_50) + ")");
+            (coreId >= RT_AIVECTOR_NUM_50), RT_ERROR_INVALID_VALUE, "Obtaining the stack buffer", coreId,
+            RtFmtMsg("[0, %u)", RT_AIVECTOR_NUM_50));
     }
     return RT_ERROR_NONE;
 }

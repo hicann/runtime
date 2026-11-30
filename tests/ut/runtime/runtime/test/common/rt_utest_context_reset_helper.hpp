@@ -91,11 +91,11 @@ inline void ClearCurrentContextStatusForReset()
     curCtx->Device_()->SetDeviceStatus(RT_ERROR_NONE);
 }
 
-inline bool IsPrimaryDeviceActive()
+inline bool IsPrimaryDeviceActive(const int32_t devId = 0)
 {
     uint32_t flag = 0U;
     int32_t state = 0;
-    const rtError_t error = rtsGetPrimaryCtxState(0, &flag, &state);
+    const rtError_t error = rtsGetPrimaryCtxState(devId, &flag, &state);
     EXPECT_EQ(error, ACL_RT_SUCCESS);
     return (error == ACL_RT_SUCCESS) && (state != 0);
 }
@@ -114,7 +114,7 @@ inline void ForceResetPrimaryDeviceIfActive()
 
 inline void ResetPrimaryDeviceIfActive() { ForceResetPrimaryDeviceIfActive(); }
 
-inline void ResetPrimaryDeviceIfActiveWithDeviceDown()
+inline void ResetPrimaryDeviceIfActiveWithDeviceDown(const int32_t devId = 0)
 {
     // Kept for existing call sites. This helper no longer flips the device to
     // DEV_RUNNING_DOWN; doing so skips the normal primary stream terminal task
@@ -128,12 +128,14 @@ inline void ResetPrimaryDeviceIfActiveWithDeviceDown()
     GlobalMockObject::verify();
     GlobalMockObject::reset();
 
-    if (!IsPrimaryDeviceActive()) {
+    if (!IsPrimaryDeviceActive(devId)) {
         return;
     }
 
-    if (Runtime::Instance()->CurrentContext() == nullptr) {
-        rtError_t setDeviceError = rtSetDevice(0);
+    Context* const previousCtx = Runtime::Instance()->CurrentContext();
+    if ((previousCtx == nullptr) || (previousCtx->Device_() == nullptr) ||
+        (previousCtx->Device_()->Id_() != static_cast<uint32_t>(devId))) {
+        rtError_t setDeviceError = rtSetDevice(devId);
         EXPECT_EQ(setDeviceError, ACL_RT_SUCCESS);
     }
 
@@ -148,9 +150,9 @@ inline void ResetPrimaryDeviceIfActiveWithDeviceDown()
         MOCKER_CPP_VIRTUAL(curCtx->Device_(), &Device::WaitCompletion).stubs();
     }
 
-    rtError_t error = rtDeviceResetForce(0);
+    rtError_t error = rtDeviceResetForce(devId);
     EXPECT_EQ(error, ACL_RT_SUCCESS);
-    StubClearHalSqSendAndRecvCnt(0);
+    StubClearHalSqSendAndRecvCnt(static_cast<uint32_t>(devId));
 
     GlobalMockObject::verify();
     GlobalMockObject::reset();

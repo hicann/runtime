@@ -21,6 +21,18 @@
 #include "runtime.hpp"
 
 #include "gtest/gtest.h"
+#ifndef CFG_DEV_PLATFORM_PC
+#include "mockcpp/mockcpp.hpp"
+#include "error_manager.h"
+#include "api_error.hpp"
+#include "api_impl.hpp"
+#include "api_impl_esched.hpp"
+#include "context.hpp"
+#include "context_manage.hpp"
+#include "device_debug_c.hpp"
+#include "raw_device.hpp"
+#include "runtime/inner_kernel.h"
+#endif
 
 using namespace cce::runtime;
 
@@ -715,3 +727,174 @@ TEST(EnumToStringUtilsTest, HostMemMallocPolicyToString)
     EXPECT_EQ(HostMemMallocPolicyToString(RT_HOST_MEM_MALLOC_HUGE_1G_ONLY), "HOST_MEM_MALLOC_HUGE_1G_ONLY(3)");
     EXPECT_EQ(HostMemMallocPolicyToString(static_cast<rtHostMemMallocPolicy>(2)), "UNKNOWN(2)");
 }
+
+#ifndef CFG_DEV_PLATFORM_PC
+using namespace testing;
+
+namespace {
+class ErrmsgFormattingTest : public testing::Test {
+protected:
+    static void SetUpTestSuite() { ASSERT_EQ(ErrorManager::GetInstance().Init(RUNTIME_ERRMSG_CONFIG_DIR), 0); }
+
+    void SetUp() override { ErrorManager::GetInstance().GetErrorMessage(); }
+
+    void TearDown() override
+    {
+        ErrorManager::GetInstance().GetErrorMessage();
+        GlobalMockObject::verify();
+    }
+
+    void CheckInvalidParameterMessage(const std::string& expected, const std::string& errorCode = "EE1003") const
+    {
+        const std::string message = ErrorManager::GetInstance().GetErrorMessage();
+        EXPECT_NE(message.find(errorCode), std::string::npos) << message;
+        EXPECT_NE(message.find(expected), std::string::npos) << message;
+        EXPECT_EQ(message.find("%s"), std::string::npos) << message;
+        EXPECT_EQ(message.find("%d"), std::string::npos) << message;
+        EXPECT_TRUE(ErrorManager::GetInstance().GetErrorMessage().empty());
+    }
+};
+} // namespace
+
+#if defined(RUNTIME_ERRMSG_DAVID_TEST)
+namespace {
+class StackFormattingTestDavid : public ErrmsgFormattingTest, public WithParamInterface<uint32_t> {};
+} // namespace
+
+TEST_P(StackFormattingTestDavid, InvalidStackTypeReportsActualValueAndExpectedRange)
+{
+    Runtime runtime;
+    MOCKER(Runtime::Instance).stubs().will(returnValue(&runtime));
+    RawDevice device(0U);
+    Context context(&device, false);
+    using CurrentContextMethod = Context* (Runtime::*)() const;
+    MOCKER_CPP_VIRTUAL(&runtime, static_cast<CurrentContextMethod>(&Runtime::CurrentContext))
+        .stubs()
+        .will(returnValue(&context));
+    MOCKER(ContextManage::CheckContextIsValid).stubs().will(returnValue(true));
+    const void* stack = nullptr;
+    uint32_t stackSize = UINT32_MAX;
+
+    EXPECT_EQ(
+        GetStackBuffer(nullptr, 0U, GetParam(), RT_CORE_TYPE_AIV, 0U, &stack, &stackSize), RT_ERROR_INVALID_VALUE);
+    CheckInvalidParameterMessage(
+        "Verifying the validity of the compute core type and stack type failed because value UNKNOWN(" +
+        std::to_string(GetParam()) + ") for parameter stackType is invalid. Expected value: [0, 1].");
+    EXPECT_EQ(stack, nullptr);
+    EXPECT_EQ(stackSize, UINT32_MAX);
+}
+
+TEST_P(StackFormattingTestDavid, InvalidCoreTypeReportsActualValueAndExpectedRange)
+{
+    Runtime runtime;
+    MOCKER(Runtime::Instance).stubs().will(returnValue(&runtime));
+    RawDevice device(0U);
+    Context context(&device, false);
+    using CurrentContextMethod = Context* (Runtime::*)() const;
+    MOCKER_CPP_VIRTUAL(&runtime, static_cast<CurrentContextMethod>(&Runtime::CurrentContext))
+        .stubs()
+        .will(returnValue(&context));
+    MOCKER(ContextManage::CheckContextIsValid).stubs().will(returnValue(true));
+    const void* stack = nullptr;
+    uint32_t stackSize = UINT32_MAX;
+
+    EXPECT_EQ(
+        GetStackBuffer(nullptr, 0U, RT_STACK_TYPE_SCALAR, GetParam(), 0U, &stack, &stackSize), RT_ERROR_INVALID_VALUE);
+    CheckInvalidParameterMessage(
+        "Verifying the validity of the compute core type and stack type failed because value UNKNOWN(" +
+        std::to_string(GetParam()) + ") for parameter coreType is invalid. Expected value: [0, 1].");
+    EXPECT_EQ(stack, nullptr);
+    EXPECT_EQ(stackSize, UINT32_MAX);
+}
+
+INSTANTIATE_TEST_SUITE_P(EnumBoundaries, StackFormattingTestDavid, Values(2U, UINT32_MAX));
+#else
+namespace {
+class BuffGetInfoFormattingTest : public ErrmsgFormattingTest, public WithParamInterface<rtBuffGetCmdType> {};
+class EschedEventFormattingTest : public ErrmsgFormattingTest, public WithParamInterface<int32_t> {};
+class StackTypeFormattingTest : public ErrmsgFormattingTest, public WithParamInterface<uint32_t> {};
+class CoreTypeFormattingTest : public ErrmsgFormattingTest, public WithParamInterface<uint32_t> {};
+} // namespace
+
+TEST_P(BuffGetInfoFormattingTest, ReportsNullInputForAllCommandTypes)
+{
+    ApiDecorator implementation(nullptr);
+    ApiErrorDecorator api(&implementation);
+    uint32_t output = UINT32_MAX;
+    uint32_t outputLength = sizeof(output);
+    MOCKER_CPP_VIRTUAL(static_cast<Api*>(&implementation), &Api::BuffGetInfo).expects(never());
+
+    EXPECT_EQ(api.BuffGetInfo(GetParam(), nullptr, 0U, &output, &outputLength), RT_ERROR_INVALID_VALUE);
+    CheckInvalidParameterMessage(
+        "Obtaining buffer information failed because inBuff cannot be a NULL pointer.", "EE1004");
+    EXPECT_EQ(output, UINT32_MAX);
+    EXPECT_EQ(outputLength, sizeof(output));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ErrmsgRectification, BuffGetInfoFormattingTest,
+    Values(
+        RT_BUFF_GET_MBUF_TIMEOUT_INFO, RT_BUFF_GET_MBUF_USE_INFO, RT_BUFF_GET_MBUF_TYPE_INFO,
+        RT_BUFF_GET_MBUF_BUILD_INFO));
+
+TEST_P(EschedEventFormattingTest, ReportsActualValueAndExpectedEnums)
+{
+    ApiImplEsched api;
+    rtEschedEventSummary_t event = {};
+    event.eventId = GetParam();
+    rtEschedEventReply_t reply = {};
+    reply.replyLen = UINT32_MAX;
+    MOCKER(halEschedSubmitEventSync).expects(never());
+
+    EXPECT_EQ(api.EschedSubmitEventSync(0, &event, &reply), RT_ERROR_FEATURE_NOT_SUPPORT);
+    CheckInvalidParameterMessage(
+        "Synchronous event submission failed because value UNKNOWN(" + std::to_string(GetParam()) +
+        ") for parameter evt->eventId is invalid. Expected value: "
+        "RT_MQ_SCHED_EVENT_QS_MSG(25) or RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG(56).");
+    EXPECT_EQ(reply.replyLen, UINT32_MAX);
+}
+
+INSTANTIATE_TEST_SUITE_P(EnumBoundaries, EschedEventFormattingTest, Values(0, 24, 57));
+
+TEST_P(StackTypeFormattingTest, ReportsActualValueAndExpectedEnums)
+{
+    Runtime runtime;
+    MOCKER(Runtime::Instance).stubs().will(returnValue(&runtime));
+    RawDevice device(0U);
+    Context context(&device, false);
+    ApiImpl api;
+    const void* stack = &device;
+    uint32_t stackSize = UINT32_MAX;
+    MOCKER_CPP(&ApiImpl::CurrentContext).stubs().will(returnValue(&context));
+    MOCKER(ContextManage::CheckContextIsValid).stubs().will(returnValue(true));
+
+    EXPECT_EQ(
+        api.GetStackBuffer(nullptr, 0U, GetParam(), RT_CORE_TYPE_AIV, 0U, &stack, &stackSize), RT_ERROR_INVALID_VALUE);
+    CheckInvalidParameterMessage(
+        "Obtaining the stack buffer failed because value UNKNOWN(" + std::to_string(GetParam()) +
+        ") for parameter stackType is invalid. Expected value: RT_STACK_TYPE_SCALAR(0), RT_STACK_TYPE_SIMT(1).");
+    EXPECT_EQ(stack, static_cast<const void*>(&device));
+    EXPECT_EQ(stackSize, UINT32_MAX);
+}
+
+INSTANTIATE_TEST_SUITE_P(EnumBoundaries, StackTypeFormattingTest, Values(2U, UINT32_MAX));
+
+TEST_P(CoreTypeFormattingTest, ReportsActualValueAndExpectedEnums)
+{
+    const void* stack = nullptr;
+    uint32_t stackSize = UINT32_MAX;
+
+    EXPECT_EQ(
+        GetStackBuffer(nullptr, 0U, RT_STACK_TYPE_SCALAR, GetParam(), 0U, &stack, &stackSize), RT_ERROR_INVALID_VALUE);
+    CheckInvalidParameterMessage(
+        "Verifying the validity of the compute core type and stack type failed because value UNKNOWN(" +
+        std::to_string(GetParam()) +
+        ") for parameter coreType is invalid. Expected value: "
+        "RT_CORE_TYPE_AIC(0), RT_CORE_TYPE_AIV(1).");
+    EXPECT_EQ(stack, nullptr);
+    EXPECT_EQ(stackSize, UINT32_MAX);
+}
+
+INSTANTIATE_TEST_SUITE_P(EnumBoundaries, CoreTypeFormattingTest, Values(2U, UINT32_MAX));
+#endif
+#endif

@@ -1468,7 +1468,7 @@ rtError_t Program::ProcCpuKernelH2DMem(bool isLoadCpuSo, Device* const device)
     const std::string opName = isLoadCpuSo ? LOAD_CPU_SO : DELETE_CPU_SO;
     const rtKernelLaunchNames_t launchName = {nullptr, opName.c_str(), ""};
     ERROR_RETURN_MSG_INNER(
-        Runtime::Instance()->StartAicpuSd(device), "Failed to start AICPU SD when launching CPU kernel.");
+        Runtime::Instance()->StartAicpuSd(device), "Failed to start the AI CPU service when launching a CPU kernel.");
 
     // only 1 so
     BatchProcCpuOpFromBufArgs batchCpuSo = {.soNum = 1U, .args = RtPtrToValue(args)};
@@ -1657,7 +1657,7 @@ rtError_t Program::BinaryMemCopySync(
         devMem, static_cast<uint64_t>(size), data, static_cast<uint64_t>(size), RT_MEMCPY_HOST_TO_DEVICE);
     ERROR_RETURN_MSG_INNER(
         error,
-        "Memcpy failed, size=%u(bytes),"
+        "Failed to copy the binary to device memory, size=%u(bytes), "
         "type=%s, retCode=%#x, device_id=%u.",
         size, MemcpyKindToStr(RT_MEMCPY_HOST_TO_DEVICE), static_cast<uint32_t>(error), devId);
     TIMESTAMP_END(BinaryMemCpy);
@@ -1702,7 +1702,7 @@ rtError_t Program::BinaryPoolMemCopySync(
         devMem, static_cast<uint64_t>(size), data, static_cast<uint64_t>(size), RT_MEMCPY_HOST_TO_DEVICE);
     ERROR_RETURN_MSG_INNER(
         error,
-        "memcpy failed, size=%u(bytes),"
+        "Failed to copy the binary to device memory, size=%u(bytes), "
         "type=%s, retCode=%#x, device_id=%u.",
         size, MemcpyKindToStr(RT_MEMCPY_HOST_TO_DEVICE), static_cast<uint32_t>(error), devId);
     TIMESTAMP_END(BinaryMemCpy);

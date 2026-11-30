@@ -14,6 +14,7 @@
 
 #include "api_impl_creator.hpp"
 #include "context.hpp"
+#include "enum_desc.hpp"
 #include "error_message_manage.hpp"
 #include "heterogenous.h"
 #include "npu_driver.hpp"
@@ -23,6 +24,16 @@ namespace cce {
 namespace runtime {
 namespace {
 inline bool IsHostCpuDevId(const int32_t devId) { return devId == DEFAULT_HOSTCPU_USER_DEVICE_ID; }
+
+std::string EschedEventIdToString(const int32_t eventId)
+{
+    static const std::initializer_list<ErrMsgNamedValue> names = {
+        {RT_MQ_SCHED_EVENT_QS_MSG, "RT_MQ_SCHED_EVENT_QS_MSG"},
+        {RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG, "RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG"},
+    };
+    return EnumValueDescription(eventId, names);
+}
+
 } // namespace
 
 bool IsImplEschedSupported() { return true; }
@@ -78,10 +89,13 @@ rtError_t ApiImplEsched::EschedSubmitEventSync(
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(evt, RT_ERROR_INVALID_VALUE, "Synchronous event submission");
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(ack, RT_ERROR_INVALID_VALUE, "Synchronous event submission");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         ((evt->eventId != RT_MQ_SCHED_EVENT_QS_MSG) && (evt->eventId != RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG)),
-        RT_ERROR_FEATURE_NOT_SUPPORT, "Synchronous event submission", evt->eventId,
-        std::to_string(RT_MQ_SCHED_EVENT_QS_MSG) + " or " + std::to_string(RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG));
+        RT_ERROR_FEATURE_NOT_SUPPORT, "Synchronous event submission", EschedEventIdToString(evt->eventId),
+        "evt->eventId",
+        RtFmtMsg(
+            "RT_MQ_SCHED_EVENT_QS_MSG(%d) or RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG(%d)",
+            static_cast<int32_t>(RT_MQ_SCHED_EVENT_QS_MSG), static_cast<int32_t>(RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG)));
 
     int32_t realDeviceId = 0;
     rtError_t error = ConvertUserDevIdToRealDevId(devId, realDeviceId);

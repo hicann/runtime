@@ -5422,9 +5422,9 @@ rtError_t ApiErrorDecorator::BuffGetInfo(
     const rtBuffGetCmdType type, const void* const inBuff, const uint32_t inLen, void* const outBuff,
     uint32_t* const outLen)
 {
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(inBuff, RT_ERROR_INVALID_VALUE, "Buffer information obtaining");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(outBuff, RT_ERROR_INVALID_VALUE, "Buffer information obtaining");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(outLen, RT_ERROR_INVALID_VALUE, "Buffer information obtaining");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(inBuff, RT_ERROR_INVALID_VALUE, "Obtaining buffer information");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(outBuff, RT_ERROR_INVALID_VALUE, "Obtaining buffer information");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(outLen, RT_ERROR_INVALID_VALUE, "Obtaining buffer information");
     return impl_->BuffGetInfo(type, inBuff, inLen, outBuff, outLen);
 }
 
@@ -5814,9 +5814,12 @@ rtError_t ApiErrorDecorator::GetKernelBin(const char_t* const binFileName, char_
 rtError_t ApiErrorDecorator::GetBinBuffer(
     const rtBinHandle binHandle, const rtBinBufferType_t type, void** bin, uint32_t* binSize)
 {
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(binHandle, RT_ERROR_INVALID_VALUE, "Obtaining the binHandle address");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(bin, RT_ERROR_INVALID_VALUE, "Obtaining the binHandle address");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(binSize, RT_ERROR_INVALID_VALUE, "Obtaining the binHandle address");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        binHandle, RT_ERROR_INVALID_VALUE, "Obtaining the binary buffer address and size");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        bin, RT_ERROR_INVALID_VALUE, "Obtaining the binary buffer address and size");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        binSize, RT_ERROR_INVALID_VALUE, "Obtaining the binary buffer address and size");
     return impl_->GetBinBuffer(binHandle, type, bin, binSize);
 }
 
