@@ -395,6 +395,12 @@ rtError_t CaptureModel::PrepareTaskUpdate(
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo)
+{
+    UNUSED(taskInfo);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t CaptureModel::PrepareExternalRecordTaskUpdateInfo(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
 {
