@@ -6898,13 +6898,20 @@ TEST_F(ApiDavidTest, HostFuncSubscriptionFailureDoesNotSubmitEitherCallbackMode)
     });
     ASSERT_FALSE(context->GetCallBackThreadExistFlag());
     MOCKER(OsalFactory::CreateThread).expects(once()).will(invoke(CreateDavidCallbackThread));
-    MOCKER_CPP(&Runtime::SubscribeCallback).expects(exactly(2)).will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP(&Runtime::SubscribeCallback)
+        .expects(exactly(4))
+        .will(returnValue(RT_ERROR_DRV_ERR))
+        .then(returnValue(RT_ERROR_DRV_ERR))
+        .then(returnValue(RT_ERROR_SUBSCRIBE_GROUP))
+        .then(returnValue(RT_ERROR_SUBSCRIBE_GROUP));
     MOCKER(DavidSendTask).expects(never());
     MOCKER(NtyWait).expects(never());
     ApiImplDavid api;
     uint32_t callbackCount = 0U;
     EXPECT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, false), RT_ERROR_DRV_ERR);
-    EXPECT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount), RT_ERROR_SUBSCRIBE_STREAM);
+    EXPECT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount), RT_ERROR_SUBSCRIBE_STREAM);
+    EXPECT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, false), RT_ERROR_SUBSCRIBE_GROUP);
     EXPECT_EQ(stream_->GetSubscribeFlag(), StreamSubscribeFlag::SUBSCRIBE_NONE);
     EXPECT_EQ(callbackCount, 0U);
 }

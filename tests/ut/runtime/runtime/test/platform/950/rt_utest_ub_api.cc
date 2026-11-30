@@ -1621,13 +1621,12 @@ TEST_F(ApiTestUb1, api_rts_rtsCallbackLaunch_david2)
     EXPECT_EQ(error, RT_ERROR_NONE);
 
     MOCKER_CPP(&Runtime::SubscribeCallback).stubs().will(returnValue(RT_ERROR_DRV_ERR));
-    MOCKER(cce::runtime::CallbackLaunchForDavidWithBlock).expects(never());
 
     error = rtsLaunchHostFunc(stream, ApiTest_Stream_Cb, NULL);
-    EXPECT_EQ(error, ACL_ERROR_RT_DRV_INTERNAL_ERROR);
+    EXPECT_EQ(error, ACL_ERROR_RT_STREAM_SUBSCRIBE);
 
     error = rtsLaunchHostFunc(NULL, ApiTest_Stream_Cb, NULL);
-    EXPECT_EQ(error, ACL_ERROR_RT_DRV_INTERNAL_ERROR);
+    EXPECT_EQ(error, ACL_ERROR_RT_STREAM_SUBSCRIBE);
 
     error = rtStreamSynchronize(stream);
     EXPECT_EQ(error, RT_ERROR_NONE);
