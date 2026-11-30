@@ -1464,6 +1464,79 @@ TEST_F(ApiImplTest, StarsTaskLaunchForwardsNullStreamToImpl)
     device->RefreshDevProperties(oldProperties);
 }
 
+TEST_F(ApiImplTest, LaunchArgsLogsPreservePointerValues)
+{
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    ApiImpl impl;
+    uint64_t argsData[2] = {};
+    uint64_t input = 0U;
+    rtLaunchArgs_t* handle = nullptr;
+    ClearLastDlogRecordLine();
+    ASSERT_EQ(impl.CreateLaunchArgs(sizeof(uint64_t), sizeof(uint64_t), 1U, argsData, &handle), RT_ERROR_NONE);
+    ASSERT_NE(handle, nullptr);
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg("argsData=%p", static_cast<void*>(argsData))));
+    const std::string handleText = RtFmtMsg("argsHandle=%p.", static_cast<void*>(handle));
+    EXPECT_TRUE(DlogRecordContains(handleText));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.AppendLaunchAddrInfo(handle, &input), RT_ERROR_NONE);
+    EXPECT_EQ(argsData[0], RtPtrToValue(&input));
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg("Append LaunchArgs hdl=%p,", static_cast<void*>(handle))));
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg("addrInfo=%p", static_cast<void*>(&input))));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.DestroyLaunchArgs(handle), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("Destroy Launch Args success. " + handleText));
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(ApiImplTest, MultipleTaskInfoLaunchRejectsUnsupportedFlagAndLogsMask)
+{
+    ApiImpl impl;
+    ApiErrorDecorator apiError(&impl);
+    rtTaskDesc_t descriptor = {};
+    rtMultipleTaskInfo_t taskInfo = {};
+    taskInfo.taskNum = 1U;
+    taskInfo.taskDesc = &descriptor;
+    MOCKER_CPP_VIRTUAL(&impl, &ApiImpl::MultipleTaskInfoLaunch).expects(never());
+    const uint32_t flags[] = {RT_KERNEL_DUMPFLAG, RT_KERNEL_DUMPFLAG | RT_KERNEL_CMDLIST_NOT_FREE};
+    for (const uint32_t flag : flags) {
+        ClearLastDlogRecordLine();
+        EXPECT_EQ(apiError.MultipleTaskInfoLaunch(&taskInfo, nullptr, flag), RT_ERROR_FEATURE_NOT_SUPPORT);
+        EXPECT_TRUE(DlogRecordContains(RtFmtMsg("Unsupported flag=%#x,", flag)));
+        EXPECT_TRUE(DlogRecordContains(RtFmtMsg("allowed flag mask=%#x.", RT_KERNEL_CMDLIST_NOT_FREE)));
+    }
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(ApiImplTest, StarsTaskLaunchRejectsUnsupportedFlagAndLogsMask)
+{
+    ApiImpl impl;
+    ApiErrorDecorator apiError(&impl);
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Device* const device = context->Device_();
+    ASSERT_NE(device, nullptr);
+    MOCKER_CPP((static_cast<Context* (Runtime::*)(const bool, int32_t) const>(&Runtime::CurrentContext)))
+        .stubs()
+        .with(eq(true), eq(DEFAULT_DEVICE_ID))
+        .will(returnValue(context));
+    MOCKER_CPP_VIRTUAL(&impl, &ApiImpl::StarsTaskLaunch).expects(never());
+    const DevProperties oldProperties = device->GetDevProperties();
+    DevProperties properties = oldProperties;
+    properties.isSupportDvppAccelerator = true;
+    device->RefreshDevProperties(properties);
+    uint8_t sqe = 0U;
+    const uint32_t flags[] = {RT_KERNEL_CUSTOM_AICPU, RT_KERNEL_CUSTOM_AICPU | RT_KERNEL_DUMPFLAG};
+    for (const uint32_t flag : flags) {
+        ClearLastDlogRecordLine();
+        EXPECT_EQ(apiError.StarsTaskLaunch(&sqe, sizeof(sqe), nullptr, flag), RT_ERROR_FEATURE_NOT_SUPPORT);
+        EXPECT_TRUE(DlogRecordContains(RtFmtMsg("Unsupported flag=%#x,", flag)));
+        EXPECT_TRUE(
+            DlogRecordContains(RtFmtMsg("allowed flag mask=%#x.", RT_KERNEL_DUMPFLAG | RT_KERNEL_CMDLIST_NOT_FREE)));
+    }
+    device->RefreshDevProperties(oldProperties);
+    ClearLastDlogRecordLine();
+}
+
 TEST_F(ApiImplTest, ApiImplStarsTaskLaunchUsesDefaultStreamForNullStream)
 {
     ApiImpl impl;

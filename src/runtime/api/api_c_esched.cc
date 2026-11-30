@@ -122,7 +122,7 @@ RTS_API rtError_t rtEschedQueryInfo(
     if (!IS_SUPPORT_CHIP_FEATURE(
             rtInstance->GetChipType(), RtOptionalFeatureType::RT_FEATURE_DRIVER_ESCHED_QUERY_INFO)) {
         RT_LOG(
-            RT_LOG_ERROR, "Chip type %d does not support this feature.",
+            RT_LOG_ERROR, "Chip type %d does not support driver esched query info.",
             static_cast<int32_t>(rtInstance->GetChipType()));
         return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
     }

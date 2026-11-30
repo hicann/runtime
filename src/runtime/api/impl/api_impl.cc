@@ -708,7 +708,7 @@ rtError_t ApiImpl::CreateLaunchArgs(
     rtLaunchArgs_t** const argsHandle)
 {
     RT_LOG(
-        RT_LOG_DEBUG, "CreateLaunchArgs, argsSize=%zu, hostInfoTotalSize=%zu, hostInfoNum=%zu, argsData=0x%x", argsSize,
+        RT_LOG_DEBUG, "CreateLaunchArgs, argsSize=%zu, hostInfoTotalSize=%zu, hostInfoNum=%zu, argsData=%p", argsSize,
         hostInfoTotalSize, hostInfoNum, argsData);
     auto* hdlHostInputInfo = new (std::nothrow) rtHostInputInfo_t[hostInfoNum];
     COND_RETURN_AND_MSG_OUTER(
@@ -731,7 +731,7 @@ rtError_t ApiImpl::CreateLaunchArgs(
     RT_LOG(
         RT_LOG_DEBUG,
         "Create Launch Args success, argsAddrOffset=%u, argsDataOffset=%u, argsHostInputOffset=%u, "
-        "hostInfoMaxNum=%u, argsInfo->argsSize=%u, argsHandle=0x%x.",
+        "hostInfoMaxNum=%u, argsInfo->argsSize=%u, argsHandle=%p.",
         hdlArgs->argsAddrOffset, hdlArgs->argsDataOffset, hdlArgs->argsHostInputOffset, hdlArgs->hostInfoMaxNum,
         argsInfo->argsSize, hdlArgs);
     return RT_ERROR_NONE;
@@ -740,7 +740,7 @@ rtError_t ApiImpl::CreateLaunchArgs(
 rtError_t ApiImpl::DestroyLaunchArgs(rtLaunchArgs_t* argsHandle)
 {
     // argsHandle->argsInfo.args : Released by the user
-    RT_LOG(RT_LOG_DEBUG, "Destroy Launch Args success. argsHandle=0x%x.", argsHandle);
+    RT_LOG(RT_LOG_DEBUG, "Destroy Launch Args success. argsHandle=%p.", argsHandle);
     if (argsHandle->argsInfo.hostInputInfoPtr != nullptr) {
         delete[] argsHandle->argsInfo.hostInputInfoPtr;
     }
@@ -787,7 +787,7 @@ rtError_t ApiImpl::ResetLaunchArgs(rtLaunchArgs_t* argsHandle)
 rtError_t ApiImpl::AppendLaunchAddrInfo(rtLaunchArgs_t* const hdl, void* const addrInfo)
 {
     RT_LOG(
-        RT_LOG_DEBUG, "Append LaunchArgs hdl=0x%llx, argsAddrOffset=%hu, argsDataOffset=%hu, addrInfo=0x%llx", hdl,
+        RT_LOG_DEBUG, "Append LaunchArgs hdl=%p, argsAddrOffset=%hu, argsDataOffset=%hu, addrInfo=%p", hdl,
         hdl->argsAddrOffset, hdl->argsDataOffset, addrInfo);
     *(RtPtrToPtr<uint64_t*>(RtPtrToPtr<char_t*>(hdl->argsInfo.args) + (hdl->argsAddrOffset))) = RtPtrToValue(addrInfo);
     hdl->argsAddrOffset += sizeof(uint64_t);
@@ -850,13 +850,13 @@ rtError_t ApiImpl::BinaryLoad(const rtDevBinary_t* const bin, Program** const pr
     }
 
     *prog = programPtr;
-    RT_LOG(RT_LOG_DEBUG, "BinaryLoad device_id=%u, hdl=0x%x.", dev->Id_(), programPtr);
+    RT_LOG(RT_LOG_DEBUG, "BinaryLoad device_id=%u, hdl=%p.", dev->Id_(), programPtr);
     return RT_ERROR_NONE;
 }
 
 rtError_t ApiImpl::BinaryGetFunction(const Program* const prog, const uint64_t tilingKey, Kernel** const funcHandle)
 {
-    RT_LOG(RT_LOG_DEBUG, "BinaryGetFunction prog=0x%llx, tilingKey=%llu", prog, tilingKey);
+    RT_LOG(RT_LOG_DEBUG, "BinaryGetFunction prog=%p, tilingKey=%" PRIu64, prog, tilingKey);
     Kernel* kerneltmp = nullptr;
     *funcHandle = nullptr;
     Context* const curCtx = CurrentContext();
@@ -872,7 +872,7 @@ rtError_t ApiImpl::BinaryGetFunction(const Program* const prog, const uint64_t t
 
     *funcHandle = kerneltmp;
     RT_LOG(
-        RT_LOG_DEBUG, "prog=0x%llx, programId=%u, tilingKey=%llu, funcHandle=0x%llx.", prog, prog->Id_(), tilingKey,
+        RT_LOG_DEBUG, "prog=%p, programId=%u, tilingKey=%" PRIu64 ", funcHandle=%p.", prog, prog->Id_(), tilingKey,
         kerneltmp);
     return RT_ERROR_NONE;
 }
@@ -906,7 +906,7 @@ rtError_t ApiImpl::BinaryLoadWithoutTilingKey(const void* data, const uint64_t l
     }
 
     *prog = programPtr;
-    RT_LOG(RT_LOG_DEBUG, "BinaryLoad deviceId=%u, hdl=0x%x.", dev->Id_(), programPtr);
+    RT_LOG(RT_LOG_DEBUG, "BinaryLoad deviceId=%u, hdl=%p.", dev->Id_(), programPtr);
     return RT_ERROR_NONE;
 }
 
@@ -1066,14 +1066,14 @@ rtError_t ApiImpl::RegisterCpuFunc(
 
 rtError_t ApiImpl::BinaryUnLoad(Program* const binHandle)
 {
-    RT_LOG(RT_LOG_DEBUG, "BinaryUnLoad prog=0x%x", binHandle);
+    RT_LOG(RT_LOG_DEBUG, "BinaryUnLoad prog=%p", binHandle);
 
     rtError_t error = RT_ERROR_NONE;
     if (!binHandle->IsNewBinaryLoadFlow()) {
         Context* const curCtx = CurrentContext();
         CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
         Device* const dev = curCtx->Device_();
-        RT_LOG(RT_LOG_DEBUG, "BinaryUnLoad deviceId=%u, prog=0x%x.", dev->Id_(), binHandle);
+        RT_LOG(RT_LOG_DEBUG, "BinaryUnLoad deviceId=%u, prog=%p.", dev->Id_(), binHandle);
         error = Runtime::Instance()->BinaryUnLoad(dev, binHandle);
         if (error != RT_ERROR_NONE) {
             RT_LOG(RT_LOG_WARNING, "binary unload failed, retCode=%#x", error);
@@ -1114,7 +1114,9 @@ rtError_t ApiImpl::BinaryLoadFromData(
     BinaryLoader binaryLdr(data, length, optionalCfg);
     const rtError_t ret = binaryLdr.Load(handle);
     if (ret != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_ERROR, "binary load from data failed");
+        RT_LOG(
+            RT_LOG_ERROR, "Binary load from data failed, data=%p, length=%" PRIu64 ", retCode=%#x.", data, length,
+            static_cast<uint32_t>(ret));
     }
     return ret;
 }

@@ -697,7 +697,7 @@ rtError_t ApiErrorDecorator::CreateLaunchArgs(
         "[1, " + std::to_string(static_cast<size_t>(UINT16_MAX)) + "]");
     const rtError_t error = impl_->CreateLaunchArgs(argsSize, hostInfoTotalSize, hostInfoNum, argsData, argsHandle);
     ERROR_RETURN(
-        error, "CreateLaunchArgs, argsSize=%zu, hostInfoTotalSize=%zu, hostInfoNum=%zu, argsData=0x%x", argsSize,
+        error, "CreateLaunchArgs, argsSize=%zu, hostInfoTotalSize=%zu, hostInfoNum=%zu, argsData=%p", argsSize,
         hostInfoTotalSize, hostInfoNum, argsData);
     return error;
 }
@@ -1158,7 +1158,7 @@ rtError_t ApiErrorDecorator::MultipleTaskInfoLaunch(
     // MultipleTaskInfoLaunch only support RT_KERNEL_DEFAULT and RT_KERNEL_CMDLIST_NOT_FREE
     constexpr uint32_t permitFlag = (RT_KERNEL_DEFAULT | RT_KERNEL_CMDLIST_NOT_FREE);
     if ((flag & (~permitFlag)) != 0U) {
-        RT_LOG(RT_LOG_ERROR, "unsupported flag : %u", flag);
+        RT_LOG(RT_LOG_ERROR, "Unsupported flag=%#x, allowed flag mask=%#x.", flag, permitFlag);
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
     for (size_t idx = 0U; idx < taskInfo->taskNum; idx++) {
@@ -4853,7 +4853,7 @@ rtError_t ApiErrorDecorator::StarsTaskLaunch(
     // StarsTaskLaunch only support RT_KERNEL_DEFAULT \ RT_KERNEL_DUMPFLAG \ RT_KERNEL_CMDLIST_NOT_FREE
     constexpr uint32_t permitFlag = (RT_KERNEL_DEFAULT | RT_KERNEL_DUMPFLAG | RT_KERNEL_CMDLIST_NOT_FREE);
     if ((flag & (~permitFlag)) != 0U) {
-        RT_LOG(RT_LOG_ERROR, "unsupported flag : %u", flag);
+        RT_LOG(RT_LOG_ERROR, "Unsupported flag=%#x, allowed flag mask=%#x.", flag, permitFlag);
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
 

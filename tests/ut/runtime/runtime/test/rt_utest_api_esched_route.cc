@@ -14,6 +14,9 @@
 using namespace cce::runtime;
 using namespace testing;
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
 namespace {
 constexpr uint32_t kReplyLen = 16U;
 constexpr rtChipType_t kSupportEschedQueryInfoChip = CHIP_910_B_93;
@@ -286,8 +289,11 @@ TEST_F(ApiEschedRouteTest, QueryInfoReturnsNotSupportWhenChipFeatureUnsupported)
 
     SetChipType(kUnsupportedEschedQueryInfoChip);
 
+    ClearLastDlogRecordLine();
     EXPECT_EQ(rtEschedQueryInfo(0U, RT_QUERY_TYPE_LOCAL_GRP_ID, &input, &output), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(apiEsched_.queryInfoCount_, 0U);
+    EXPECT_TRUE(DlogRecordContains("does not support driver esched query info."));
+    ClearLastDlogRecordLine();
 }
 
 TEST_F(ApiEschedRouteTest, ReturnsInternalErrorWhenApiEschedMissing)

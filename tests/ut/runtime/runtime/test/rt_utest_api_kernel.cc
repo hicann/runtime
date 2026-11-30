@@ -37,6 +37,9 @@
 using namespace testing;
 using namespace cce::runtime;
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
 class ApiKernelTest : public testing::Test {
 protected:
     static void SetUpTestCase() { std::cout << "ApiKernelTest test start start. " << std::endl; }
@@ -466,11 +469,17 @@ TEST_F(ApiImplKernelTest, TestBinaryLoadFromDataFailed)
 {
     ApiImpl apiImpl;
     MOCKER_CPP(&BinaryLoader::Load).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
-    uint32_t tmp;
-    rtLoadBinaryConfig_t cfg;
-    Program* handle;
+    uint32_t tmp = 0U;
+    rtLoadBinaryConfig_t cfg = {};
+    Program* handle = nullptr;
+    ClearLastDlogRecordLine();
     rtError_t error = apiImpl.BinaryLoadFromData(static_cast<void*>(&tmp), 1024, &cfg, &handle);
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(handle, nullptr);
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+        "Binary load from data failed, data=%p, length=1024, retCode=%#x.", static_cast<void*>(&tmp),
+        static_cast<uint32_t>(RT_ERROR_INVALID_VALUE))));
+    ClearLastDlogRecordLine();
 
     ApiDecorator apiDecorator(&apiImpl);
     error = apiDecorator.BinaryLoadFromData(static_cast<void*>(&tmp), 1024, &cfg, &handle);
