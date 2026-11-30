@@ -379,7 +379,8 @@ rtError_t CCManager::InitDeviceResource(Device* device)
     const uint32_t deviceId = device->Id_();
 
     COND_RETURN_ERROR(
-        deviceId >= RT_MAX_DEV_NUM, RT_ERROR_DEVICE_ID, "Invalid CC resource device id, deviceId=%u.", deviceId);
+        deviceId >= RT_MAX_DEV_NUM, RT_ERROR_DEVICE_ID,
+        "Invalid CC resource device id, deviceId=%u, valid range=[0, %u].", deviceId, RT_MAX_DEV_NUM - 1U);
 
     CCManager& manager = CCManager::Instance();
     const std::lock_guard<std::mutex> initLock(manager.resourceInitMutex_);
@@ -502,7 +503,9 @@ rtError_t CCManager::SubmitCcMemcpyTask(
     Device* const device = resourceStm->Device_();
     COND_RETURN_ERROR(device == nullptr, RT_ERROR_DEVICE_NULL, "CC memcpy stream device is null.");
     const uint32_t deviceId = device->Id_();
-    COND_RETURN_ERROR(deviceId >= RT_MAX_DEV_NUM, RT_ERROR_DEVICE_ID, "Invalid device id %u.", deviceId);
+    COND_RETURN_ERROR(
+        deviceId >= RT_MAX_DEV_NUM, RT_ERROR_DEVICE_ID, "Invalid device id %u, valid range=[0, %u].", deviceId,
+        RT_MAX_DEV_NUM - 1U);
     CCManager& manager = CCManager::Instance();
     COND_RETURN_ERROR(manager.resources_[deviceId] == nullptr, RT_ERROR_CC_INIT_FAILED, "CC resource is null.");
 
@@ -599,7 +602,9 @@ rtError_t CCManager::SubmitSmallCcMemcpyTask(
     Device* const device = stm->Device_();
     COND_RETURN_ERROR(device == nullptr, RT_ERROR_DEVICE_NULL, "CC small data copy stream device is null.");
     const uint32_t deviceId = device->Id_();
-    COND_RETURN_ERROR(deviceId >= RT_MAX_DEV_NUM, RT_ERROR_DEVICE_ID, "Invalid device id %u.", deviceId);
+    COND_RETURN_ERROR(
+        deviceId >= RT_MAX_DEV_NUM, RT_ERROR_DEVICE_ID, "Invalid device id %u, valid range=[0, %u].", deviceId,
+        RT_MAX_DEV_NUM - 1U);
     CCResManage* const resource = Instance().resources_[deviceId].get();
     COND_RETURN_ERROR(resource == nullptr, RT_ERROR_CC_INIT_FAILED, "CC resource is null.");
     COND_RETURN_ERROR(
@@ -1002,7 +1007,10 @@ rtError_t CCManager::CCDevMemSetD32(
         return RT_ERROR_NONE;
     }
     const uint64_t unitSize = sizeof(uint32_t);
-    COND_RETURN_ERROR(count > (UINT64_MAX / sizeof(uint32_t)), RT_ERROR_INVALID_VALUE, "memset size overflow.");
+    const uint64_t maxCount = UINT64_MAX / unitSize;
+    COND_RETURN_ERROR(
+        count > maxCount, RT_ERROR_INVALID_VALUE,
+        "memset size overflow, count=%" PRIu64 ", valid range=[0, %" PRIu64 "].", count, maxCount);
     const uint64_t totalCnt = count * unitSize;
     COND_RETURN_ERROR(totalCnt > destMax, RT_ERROR_INVALID_VALUE, "memset size exceeds destMax.");
 

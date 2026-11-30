@@ -62,6 +62,7 @@
 #include "api_impl_event.hpp"
 #include "api_impl_esched.hpp"
 #include "api_impl_rt_config.hpp"
+#include "api_impl_vmm.hpp"
 #include "inner_thread_local.hpp"
 #include "api_impl_device_topology.hpp"
 #include "api_impl_creator.hpp"
@@ -4935,4 +4936,64 @@ TEST_F(ApiImplTest, device_flags_survive_resource_field_reset)
     context.SetDeviceFlags(RT_DEVICE_SCHEDULE_YIELD);
     context.ResetResourceFieldsAfterTearDown();
     EXPECT_EQ(context.GetDeviceFlags(), RT_DEVICE_SCHEDULE_YIELD);
+}
+
+TEST(ApiImplVmmLogTest, MemSetAccessLogsByteSizeAndDescriptorCountOnDriverError)
+{
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    MOCKER(NpuDriver::MemSetAccess).expects(exactly(2)).will(returnValue(RT_ERROR_INVALID_VALUE));
+    ApiImplVmm impl;
+    uint32_t buffer = 0U;
+    rtMemAccessDesc desc{};
+    desc.location.type = RT_MEMORY_LOC_HOST;
+    for (size_t count : {0U, 1U}) {
+        ClearLastDlogRecordLine();
+        EXPECT_EQ(impl.MemSetAccess(&buffer, sizeof(buffer), &desc, count), RT_ERROR_INVALID_VALUE);
+        EXPECT_TRUE(DlogRecordContains("Failed to set memory access permissions"));
+        EXPECT_TRUE(DlogRecordContains("size=4(bytes), count=" + std::to_string(count)));
+    }
+    ClearLastDlogRecordLine();
+    GlobalMockObject::verify();
+}
+
+TEST(ApiImplVmmLogTest, MemSetAccessReportsUnsupportedWithAndWithoutDescriptors)
+{
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    MOCKER(NpuDriver::MemSetAccess).expects(exactly(2)).will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+    ApiImplVmm impl;
+    uint32_t buffer = 0U;
+    rtMemAccessDesc desc{};
+    desc.location.type = RT_MEMORY_LOC_HOST;
+    for (size_t count : {0U, 1U}) {
+        ClearLastDlogRecordLine();
+        EXPECT_EQ(impl.MemSetAccess(&buffer, sizeof(buffer), &desc, count), RT_ERROR_FEATURE_NOT_SUPPORT);
+        EXPECT_TRUE(DlogRecordContains("Setting memory access permissions is not supported"));
+        EXPECT_TRUE(DlogRecordContains("size=4(bytes), count=" + std::to_string(count)));
+    }
+    ClearLastDlogRecordLine();
+    GlobalMockObject::verify();
+}
+
+TEST(ApiImplVmmLogTest, MemReserveAddressLogsSizeInBytes)
+{
+    uint8_t buffer[16]{};
+    void* base = buffer;
+    void* reserved = nullptr;
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    MOCKER(NpuDriver::ReserveMemAddress)
+        .expects(once())
+        .with(outBoundP(&base, sizeof(base)))
+        .will(returnValue(RT_ERROR_NONE));
+    ApiImplVmm impl;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(
+        impl.MemReserveAddress(&reserved, sizeof(buffer), RT_MEM_MALLOC_HUGE_ONLY, nullptr, nullptr), RT_ERROR_NONE);
+    EXPECT_EQ(reserved, base);
+    char expected[128]{};
+    std::snprintf(
+        expected, sizeof(expected), "size=16(bytes), start ptr=%p, end ptr=%p", base,
+        static_cast<void*>(buffer + sizeof(buffer)));
+    EXPECT_TRUE(DlogRecordContains(expected));
+    ClearLastDlogRecordLine();
+    GlobalMockObject::verify();
 }

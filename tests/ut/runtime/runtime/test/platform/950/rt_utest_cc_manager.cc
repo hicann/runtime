@@ -73,6 +73,9 @@
 using namespace testing;
 using namespace cce::runtime;
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
 // 设备租借样板：44 个用例都是「DeviceRetain(0,0) + 非空断言」，用宏保留 ASSERT 语义（就地展开）。
 #define RETAIN_DEVICE(dev)                                             \
     Device* dev = ((Runtime*)Runtime::Instance())->DeviceRetain(0, 0); \
@@ -3478,9 +3481,14 @@ TEST_F(CCManagerTest, Manager_InitDeviceResource_ErrorPaths)
     }
 
     // ① deviceId 越界
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
     MOCKER_CPP_VIRTUAL(dev, &Device::Id_).stubs().will(invoke(FakeDeviceIdStub));
     gFakeDeviceId = RT_MAX_DEV_NUM;
+    ClearLastDlogRecordLine();
     EXPECT_EQ(CCManager::InitDeviceResource(dev), RT_ERROR_DEVICE_ID);
+    EXPECT_TRUE(DlogRecordContains(
+        "deviceId=" + std::to_string(gFakeDeviceId) + ", valid range=[0, " + std::to_string(RT_MAX_DEV_NUM - 1U) +
+        "]."));
 
     // ② device driver 为空
     gFakeDeviceId = 0U;
@@ -3499,6 +3507,45 @@ TEST_F(CCManagerTest, Manager_InitDeviceResource_ErrorPaths)
 
     CCManager::ReleaseDeviceResource(0U);
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
+}
+
+TEST_F(CCManagerTest, MemcpyRejectsOutOfRangeDeviceAndLogsLimit)
+{
+    Stream* stm = Runtime::Instance()->CurrentContext(true, DEFAULT_DEVICE_ID)->DefaultStream_();
+    Device* dev = stm->Device_();
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    MOCKER_CPP_VIRTUAL(dev, &Device::Id_).stubs().will(invoke(FakeDeviceIdStub));
+    gFakeDeviceId = RT_MAX_DEV_NUM + 1U;
+    const std::string expected = "Invalid device id " + std::to_string(gFakeDeviceId) + ", valid range=[0, " +
+                                 std::to_string(RT_MAX_DEV_NUM - 1U) + "].";
+    uint8_t src = 1U;
+    uint8_t dst = 0U;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(
+        CCManager::SubmitCcMemcpyTask(&dst, &src, sizeof(src), RT_MEMCPY_HOST_TO_DEVICE, stm), RT_ERROR_DEVICE_ID);
+    EXPECT_TRUE(DlogRecordContains(expected));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(
+        CCManager::SubmitSmallCcMemcpyTask(&dst, sizeof(dst), &src, sizeof(src), RT_MEMCPY_HOST_TO_DEVICE, stm, true),
+        RT_ERROR_DEVICE_ID);
+    EXPECT_TRUE(DlogRecordContains(expected));
+    EXPECT_EQ(dst, 0U);
+    gFakeDeviceId = 0U;
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(CCManagerTest, MemSetD32LogsCountAndRangeOnOverflow)
+{
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    constexpr uint64_t maxCount = UINT64_MAX / sizeof(uint32_t);
+    constexpr uint64_t count = maxCount + 1U;
+    uint32_t dst = 0U;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(CCManager::CCDevMemSetD32(&dst, sizeof(dst), 1U, count, nullptr, true), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(
+        DlogRecordContains("count=" + std::to_string(count) + ", valid range=[0, " + std::to_string(maxCount) + "]"));
+    EXPECT_EQ(dst, 0U);
+    ClearLastDlogRecordLine();
 }
 
 TEST_F(CCManagerTest, Manager_ReleaseDeviceResource_Basics)

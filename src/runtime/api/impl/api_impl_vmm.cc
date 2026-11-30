@@ -230,8 +230,11 @@ rtError_t ApiImplVmm::MemSetAccess(void* virPtr, size_t size, rtMemAccessDesc* d
         const rtError_t error = NpuDriver::MemSetAccess(virPtr, size, desc, count);
         COND_RETURN_WARN(
             error == RT_ERROR_FEATURE_NOT_SUPPORT, RT_ERROR_FEATURE_NOT_SUPPORT,
-            "failed, ptr=0x%llx, size=%" PRIu64 ", count=%" PRIu64, RtPtrToValue(virPtr), size, count);
-        ERROR_RETURN(error, "failed, ptr=0x%llx, size=%" PRIu64 ", count=%" PRIu64, RtPtrToValue(virPtr), size, count);
+            "Setting memory access permissions is not supported, ptr=0x%llx, size=%" PRIu64 "(bytes), count=%" PRIu64,
+            RtPtrToValue(virPtr), size, count);
+        ERROR_RETURN(
+            error, "Failed to set memory access permissions, ptr=0x%llx, size=%" PRIu64 "(bytes), count=%" PRIu64,
+            RtPtrToValue(virPtr), size, count);
         return error;
     }
 
@@ -264,8 +267,11 @@ rtError_t ApiImplVmm::MemSetAccess(void* virPtr, size_t size, rtMemAccessDesc* d
     const rtError_t error = NpuDriver::MemSetAccess(virPtr, size, realDesc.get(), count);
     COND_RETURN_WARN(
         error == RT_ERROR_FEATURE_NOT_SUPPORT, RT_ERROR_FEATURE_NOT_SUPPORT,
-        "failed, ptr=0x%llx, size=%" PRIu64 ", count=%" PRIu64, RtPtrToValue(virPtr), size, count);
-    ERROR_RETURN(error, "failed, ptr=0x%llx, size=%" PRIu64 ", count=%" PRIu64, RtPtrToValue(virPtr), size, count);
+        "Setting memory access permissions is not supported, ptr=0x%llx, size=%" PRIu64 "(bytes), count=%" PRIu64,
+        RtPtrToValue(virPtr), size, count);
+    ERROR_RETURN(
+        error, "Failed to set memory access permissions, ptr=0x%llx, size=%" PRIu64 "(bytes), count=%" PRIu64,
+        RtPtrToValue(virPtr), size, count);
     return error;
 }
 
@@ -285,8 +291,8 @@ rtError_t ApiImplVmm::MemGetAccess(void* virPtr, rtMemLocation* location, uint64
     }
     const rtError_t error = NpuDriver::MemGetAccess(virPtr, &realLocation, flags);
     ERROR_RETURN(
-        error, "failed, ptr=%p, location=%d, flags=%#" PRIu64 ".", virPtr, static_cast<int32_t>(realLocation.type),
-        *flags);
+        error, "Failed to get memory access permissions, ptr=%p, location=%d, flags=%#" PRIu64 ".", virPtr,
+        static_cast<int32_t>(realLocation.type), *flags);
     return error;
 }
 
@@ -536,8 +542,8 @@ rtError_t ApiImplVmm::MemReserveAddress(
     }
 
     RT_LOG(
-        RT_LOG_INFO, "device malloc Succ, size=%" PRIu64 ", start ptr=0x%llx, end ptr=0x%llx", size,
-        RtPtrToPtr<uint64_t*>(*virPtr), RtPtrToPtr<uint64_t*>(RtPtrToPtr<uint8_t*>(*virPtr) + size));
+        RT_LOG_INFO, "device malloc Succ, size=%zu(bytes), start ptr=%p, end ptr=%p", size, *virPtr,
+        RtPtrToPtr<void*>(RtPtrToPtr<uint8_t*>(*virPtr) + size));
     return error;
 }
 
@@ -603,8 +609,8 @@ rtError_t ApiImplVmm::MemMallocPhysical(rtMemHandle* handle, size_t size, rtMall
     prop.module_id = cfgVal.moduleId > DEFAULT_MODULEID ? static_cast<uint16_t>(APP) : cfgVal.moduleId;
     prop.devid = realDeviceId;
     RT_LOG(
-        RT_LOG_INFO, "size=%" PRIu64 ", type=%#x, pgType=%#x, moduleId=%hu, deviceId=%d.", size, type, prop.pg_type,
-        prop.module_id, prop.devid);
+        RT_LOG_INFO, "size=%" PRIu64 "(bytes), type=%#x, pgType=%#x, moduleId=%hu, deviceId=%d.", size, type,
+        prop.pg_type, prop.module_id, prop.devid);
     return NpuDriver::MallocPhysical(RtPtrToPtr<rtDrvMemHandle*>(handle), size, &prop, flags);
 }
 
