@@ -23,7 +23,7 @@
 // 快路径弱符号 AdumpHandleDumpRequest：host 库先于 device 库加载时由加载期重定位绑定，零开销；
 // 未绑定（device 库先加载，GOT 已填 0 且不回填）走慢路径 dlopen(RTLD_NOLOAD) 查已加载表兜底。
 // 弱符号不产生 DT_NEEDED 动态依赖，"device 库不依赖 host 库"的约束成立。
-// 【检视修复】慢路径解析成功即缓存原子指针（host 库常驻不卸载，地址不变）；RTLD_NOLOAD 命中
+// 慢路径解析成功即缓存原子指针（host 库常驻不卸载，地址不变）；RTLD_NOLOAD 命中
 // 同样 +1 引用计数，dlsym 后统一 dlclose 归还；失败不缓存，保留 host 库晚加载时的重试语义。
 namespace {
 constexpr char HOST_DUMP_LIB[] = "libascend_dump.so";

@@ -52,6 +52,8 @@ public:
 private:
     std::string CreateDumpPath(Path& dumpPath) const;
     bool FindExceptionOperator(const rtExceptionInfo& exception, DumpOperator& excOp);
+    // pcie through 根因检测入口：DumpException 门控前调用，未开 dump 也执行。
+    void DetectPcieThroughBeforeGate(const rtExceptionInfo& exception);
     int32_t DumpArgsException(const rtExceptionInfo& exception, const std::string& dumpPath);
     int32_t DumpArgsExceptionInner(const rtExceptionInfo& exception, const std::string& dumpPath);
     int32_t DumpArgsExceptionDefault(const rtExceptionInfo& exception, const std::string& dumpPath);

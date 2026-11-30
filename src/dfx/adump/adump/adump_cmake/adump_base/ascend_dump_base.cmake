@@ -35,6 +35,7 @@ set(ascendDumpBaseSrcList
     ${ADUMP_ADUMP_DIR}/exception/dump_tensor_plugin.cpp
     ${ADUMP_ADUMP_DIR}/exception/exception_dumper.cpp
     ${ADUMP_ADUMP_DIR}/exception/exception_dumper_platform.cpp
+    ${ADUMP_ADUMP_DIR}/exception/pcie_through_detector.cpp
     ${ADUMP_ADUMP_DIR}/exception/exception_info_common.cpp
     ${ADUMP_ADUMP_DIR}/exception/kernel_info_collector.cpp
     ${ADUMP_ADUMP_DIR}/exception/kernel_symbol_locator.cpp
@@ -43,6 +44,8 @@ set(ascendDumpBaseSrcList
     ${ADUMP_ADUMP_DIR}/exception/thread_manager.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_datatype.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_memory.cpp
+    ${ADUMP_ADUMP_DIR}/impl/dump_op_cache.cpp
+    ${ADUMP_ADUMP_DIR}/impl/dump_param_pool.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_setting.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_tensor.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_config_converter.cpp
@@ -52,6 +55,7 @@ set(ascendDumpBaseSrcList
     ${ADUMP_ADUMP_DIR}/manage/dump_manager/dump_stream_info.cpp
     ${ADUMP_ADUMP_DIR}/manage/dump_manager/dump_manager_platform.cpp
     ${ADUMP_ADUMP_DIR}/operator/operator_dumper.cpp
+    ${ADUMP_ADUMP_DIR}/operator/dump_ability_probe.cpp
     ${ADUMP_ADUMP_DIR}/operator/kernel_dfx_dumper.cpp
     ${ADUMP_ADUMP_DIR}/operator/dfx_info_parser.cpp
     ${ADUMP_ADUMP_DIR}/operator/dfx_printf_parser.cpp

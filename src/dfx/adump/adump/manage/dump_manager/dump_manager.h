@@ -105,9 +105,16 @@ private:
     void EnableExceptionDumpWithEnv();
     bool AdjustOpExecuteTimeOut();
     bool RestoreOpExecuteTimeOut();
+    // 回收：流状态回调注册（regName="adump"，）——幂等，SetDumpConfig 开 dump 时调。
+    // 回调本体在 .cpp 文件级 static（只做轻量回收，不碰 dump 状态——回调来时 dump 可能已关）。
+    bool RegisterStreamStateCallback();
+    // 回收：capture 桶条目的图销毁回调登记（launch 侧 DumpManager 入口拿到 model 后逐图注册；
+    // regName 唯一性按 runtime 规则校验，同 fn 重复注册被拒）。
+    static bool RegisterModelDestroyCallback(rtModel_t model);
     bool snapCbkRegistered_ = false;
     bool registered_ = false;
     bool isKFCInit_ = false;
+    bool streamStateCbkRegistered_ = false; // 回收：rtRegStreamStateCallback 幂等标志
     ExceptionDumper exceptionDumper_;
     DumpSetting dumpSetting_;
     std::mutex resourceMtx_;

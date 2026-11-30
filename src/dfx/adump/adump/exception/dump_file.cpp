@@ -496,7 +496,7 @@ void DumpFile::HandleMc2CtxV1(const void* hostData, uint64_t& totalSize, std::ve
     }
 
     if (DumpMemory::CheckDeviceMemory(deviceId_, deviceDataPtr) == ADUMP_SUCCESS) {
-        void* hostDataPtr = DumpMemory::CopyDeviceToHost(deviceDataPtr, param->ibverbsDataSize);
+        void* hostDataPtr = DumpMemory::CopyDeviceToHostDirect(deviceDataPtr, param->ibverbsDataSize);
         if (hostDataPtr != nullptr) {
             IbVerbsData* ibverbsData = static_cast<IbVerbsData*>(hostDataPtr);
             dataList.emplace_back(
@@ -555,7 +555,7 @@ uint64_t DumpFile::GetMc2DataSize(const void* addr, size_t index, uint64_t& opPa
     if (ret != ADUMP_SUCCESS) {
         return 0;
     } else {
-        hostData = DumpMemory::CopyDeviceToHost(addr, opParamSize);
+        hostData = DumpMemory::CopyDeviceToHostDirect(addr, opParamSize);
         if (hostData == nullptr) {
             IDE_LOGE("[Dump][Exception] the address maybe invalid, D2H failed, addr info: %p;%llu.", addr, opParamSize);
             return 0;
@@ -623,6 +623,33 @@ int32_t DumpFile::WriteDeviceDataToFile(const DeviceData& devData) const
 
     void* hostData = nullptr;
 
+    // pcie-through 支持：先于 CheckDeviceMemory 判向——命中改走 host 内存语义拷贝
+    // （CopyPcieThroughToHost，底层方向仍按 D2H 执行：register 地址驱动侧是 device 语义，
+    // 按 H2H 传参会 107000；物理上是 host 可见内存，被 CheckDeviceMemory 判非法就进"写0兜底"了）；
+    // 未命中原路径原样（零回归）。
+    // 拷贝失败字节守恒：头部 proto 已按原 size 声明该 tensor，跳过不写会让数据段与
+    // 头部错位、后续 tensor 整体读偏——比写 0 更难排查。写等长 0 兜底并记 ERROR
+    // （既保"头部声明=实际字节"的文件自描述契约，又留下可检索的失败痕迹）。
+    if (DumpMemory::IsPcieThroughAddr(devData.addr, devData.bytes, deviceId_)) {
+        hostData = DumpMemory::CopyTensorData(devData.addr, devData.bytes, deviceId_, false);
+        if (hostData == nullptr) {
+            IDE_LOGE(
+                "[Dump][Exception] pcie-through copy (D2H) failed, write zero-filled placeholder, "
+                "addr: %p; size: %llu.",
+                devData.addr, devData.bytes);
+            if (AllocDefaultMemory(&hostData, devData.bytes) != ADUMP_SUCCESS) {
+                return ADUMP_FAILED;
+            }
+        }
+        HOST_RT_MEMORY_GUARD(hostData);
+        const int64_t writeRet = file_.Write(reinterpret_cast<char*>(hostData), devData.bytes);
+        if (writeRet == EN_ERROR || writeRet == EN_INVALID_PARAM) {
+            IDE_LOGE("Write pcie through data to dump file failed, ret: %ld", writeRet);
+            return ADUMP_FAILED;
+        }
+        return ADUMP_SUCCESS;
+    }
+
     rtMemInfo_t memInfo{};
     uint64_t* deviceAddr[1] = {static_cast<uint64_t*>(const_cast<void*>(devData.addr))};
     memInfo.addrInfo.addr = static_cast<uint64_t**>(deviceAddr);
@@ -640,7 +667,7 @@ int32_t DumpFile::WriteDeviceDataToFile(const DeviceData& devData) const
             return ADUMP_FAILED;
         }
     } else {
-        hostData = DumpMemory::CopyDeviceToHost(devData.addr, devData.bytes);
+        hostData = DumpMemory::CopyDeviceToHostDirect(devData.addr, devData.bytes);
         if (hostData == nullptr) {
             IDE_LOGE(
                 "[Dump][Exception] the address may be invalid, D2H failed, addr info: %p;%llu.", devData.addr,

@@ -20,7 +20,14 @@ void SetStubStreamState(rtStreamCaptureStatus captureStatus, uint32_t streamFlag
 void GetStubStreamState(rtStreamCaptureStatus& captureStatus, uint32_t& streamFlags);
 
 void SetStubCcMode(int32_t mode, rtError_t result);
+
+// pcie through AddrRange 桩：设置 rtHostGetDevicePointerAddrRange 的返回码/区间数/区间值
+void SetStubPcieThroughAddrRange(rtError_t ret, uint32_t count, uintptr_t start, uintptr_t end);
 void SetStubCcModeForDevice(int32_t deviceId, int32_t mode, rtError_t result);
 uint32_t GetStubCcModeQueryCount();
+
+// 回调注册桩：取回最近一次注册的流状态/图销毁回调（UT 断言注册行为与手动触发回收用）
+rtStreamStateCallback GetStubStreamStateCallback();
+rtCallback_t GetStubModelDestroyCallback();
 
 #endif // TEST_RUNTIME_STUB_H

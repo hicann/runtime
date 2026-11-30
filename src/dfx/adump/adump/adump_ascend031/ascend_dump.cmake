@@ -61,6 +61,8 @@ set(ascendDumpSrcList
     ${ADUMP_ADUMP_DIR}/common/sys_utils.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_datatype.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_memory.cpp
+    ${ADUMP_ADUMP_DIR}/impl/dump_op_cache.cpp
+    ${ADUMP_ADUMP_DIR}/impl/dump_param_pool.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_setting.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_tensor.cpp
     ${ADUMP_ADUMP_DIR}/impl/dump_config_converter.cpp

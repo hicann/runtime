@@ -23,6 +23,8 @@
 #include "dump_exception_stub.h"
 #include "operator_dumper.h"
 #include "runtime_stub.h"
+#include "dump_op_cache.h"
+#include "dump_param_pool.h"
 
 using namespace Adx;
 
@@ -518,4 +520,88 @@ TEST_F(DumpManagerUtest, Test_DumpOperatorV2_PersistentStream_DeferSync)
 
     OperatorDumper::FreeDevMemCache();
     SetStubStreamState(RT_STREAM_CAPTURE_STATUS_ACTIVE, 0U);
+}
+
+// ── 流状态回调接线 ──
+// 注册时机：SetDumpConfig 开 dump（datadump status=on）→ 回调进桩；幂等（二次 Set 不重复注册）。
+TEST_F(DumpManagerUtest, Test_M4_StreamStateCallback_RegisterOnSetDumpConfig)
+{
+    std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_tensor.json");
+    int32_t ret = DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size());
+    ASSERT_EQ(ret, ADUMP_SUCCESS);
+    ASSERT_NE(GetStubStreamStateCallback(), nullptr); // 开 dump 即注册
+
+    // 幂等：重复 SetDumpConfig 不重复注册（桩记录同一指针）
+    ret = DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size());
+    ASSERT_EQ(ret, ADUMP_SUCCESS);
+    rtStreamStateCallback first = GetStubStreamStateCallback();
+
+    DumpManager::Instance().UnSetDumpConfig();
+    // 关 dump 不注销（runtime 无注销接口，回调残留为既定行为）——指针仍在
+    EXPECT_NE(GetStubStreamStateCallback(), nullptr);
+    EXPECT_EQ(GetStubStreamStateCallback(), first);
+}
+
+// 回调语义：流销毁前（isCreate=false）按 (deviceId, streamId) 删登记条目；isCreate=true 不动表。
+// 桩侧 rtsStreamGetId 恒回 1、rtGetDevice 恒回 0——手动预登记 (dev=0, stream=1) 一条，触发后应消失。
+TEST_F(DumpManagerUtest, Test_M4_StreamStateCallback_DestroyRecyclesEntry)
+{
+    DumpOpCache::Entry entry{};
+    entry.deviceId = 0U;
+    entry.streamId = 1U; // 与桩的 rtsStreamGetId 返回值对齐
+    entry.taskId = 42U;
+    entry.opName = "M4Cb";
+    DumpOpCache::Instance().Register(entry);
+    ASSERT_EQ(DumpOpCache::Instance().Size(), 1U);
+
+    rtStreamStateCallback cb = GetStubStreamStateCallback();
+    ASSERT_NE(cb, nullptr);
+    cb(reinterpret_cast<rtStream_t>(0x1), true); // 创建通知：不消费
+    EXPECT_EQ(DumpOpCache::Instance().Size(), 1U);
+
+    cb(reinterpret_cast<rtStream_t>(0x1), false); // 销毁前通知：删桶
+    EXPECT_EQ(DumpOpCache::Instance().Size(), 0U);
+}
+
+// UnSetDumpConfig 兜底全清：登记缓存 Clear（回调丢失时的最终防线）；参数池改为进程级常驻
+// （launch 在用窗口内 free = host UAF，块归宿移至 ~DumpParamPool）。
+TEST_F(DumpManagerUtest, Test_M4_UnSetDumpConfig_ClearsCacheAndPool)
+{
+    std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_tensor.json");
+    ASSERT_EQ(DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size()), ADUMP_SUCCESS);
+
+    DumpOpCache::Entry entry{};
+    entry.deviceId = 0U;
+    entry.streamId = 7U;
+    entry.taskId = 99U;
+    DumpOpCache::Instance().Register(entry);
+    ASSERT_EQ(DumpOpCache::Instance().Size(), 1U);
+
+    EXPECT_EQ(DumpManager::Instance().UnSetDumpConfig(), ADUMP_SUCCESS);
+    EXPECT_EQ(DumpOpCache::Instance().Size(), 0U); // 兜底全清
+}
+
+// 跨会话串扰防线回归锚点：persistent 流跨 dump 会话复用时，旧会话
+// 登记条目在重新开 dump 后按会话代号判 MISS——不串扰新会话同键条目的 tensor 映射。
+TEST_F(DumpManagerUtest, Test_M4_EpochRejectsStaleEntriesAfterReopen)
+{
+    DumpOpCache::Entry entry{};
+    entry.deviceId = 0U;
+    entry.streamId = 7U;
+    entry.taskId = 99U;
+    DumpOpCache::Instance().Register(entry);
+    DumpOpCache::Entry out{};
+    ASSERT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 同会话命中
+
+    std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_tensor.json");
+    ASSERT_EQ(DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size()), ADUMP_SUCCESS);
+    EXPECT_FALSE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 旧会话条目：epoch 不符判 MISS
+    EXPECT_FALSE(DumpOpCache::Instance().LookupByTaskId(0U, 99U, out));
+
+    DumpOpCache::Entry fresh{};
+    fresh.deviceId = 0U;
+    fresh.streamId = 7U;
+    fresh.taskId = 99U;                                            // 同键：模拟 persistent 流复用
+    DumpOpCache::Instance().Register(fresh);
+    EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 新会话登记正常命中
 }

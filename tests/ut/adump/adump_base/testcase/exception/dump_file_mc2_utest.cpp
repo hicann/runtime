@@ -56,7 +56,7 @@ TEST_F(DumpFileMc2Utest, SetMc2spaces_InvalidRank)
     hostParam->ibverbsDataSize = sizeof(ibverbsData);
 
     MOCKER(&DumpMemory::CheckDeviceMemory).expects(once()).will(returnValue(ADUMP_SUCCESS));
-    MOCKER(&DumpMemory::CopyDeviceToHost).expects(once()).will(returnValue(static_cast<void*>(hostParam.get())));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).expects(once()).will(returnValue(static_cast<void*>(hostParam.get())));
     MOCKER(&DumpMemory::FreeHost).expects(once());
 
     uint8_t deviceParam[sizeof(HcclCombinOpParam)] = {};

@@ -108,7 +108,7 @@ TEST_F(RegisterManagerPlatformUtest, Test_CloudV5ErrorRegisterTableIntegrity)
         return nullptr;
     };
 
-    // 关键条目校验（覆盖历史检视意见涉及的寄存器）。
+    // 关键条目校验（内存访问错误位所在寄存器）。
     const ErrorRegisterTable* vec = find(RT_V200_VEC_ERR_INFO_T0_3);
     ASSERT_NE(nullptr, vec);
     EXPECT_EQ("VEC_ERR_INFO_T0_3", vec->name);

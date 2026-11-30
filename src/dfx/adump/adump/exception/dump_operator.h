@@ -56,6 +56,11 @@ public:
     int32_t RefreshAddrs(const rtExceptionArgsInfo& argsInfo);
     int32_t DumpException(const uint32_t deviceId, const std::string& dumpPath);
     explicit DumpOperator(const OperatorInfoV2& opInfo);
+    // 只读访问输入/输出/工作区 tensor（pcie through 根因检测取地址；不改动采集逻辑）。
+    const std::vector<DumpTensor>& GetInputTensors() const { return inputTensors_; }
+    const std::vector<DumpTensor>& GetOutputTensors() const { return outputTensors_; }
+    const std::vector<DumpWorkspace>& GetWorkspaces() const { return workspaces_; }
+    const std::string& GetOpName() const { return opName_; }
 
 private:
     int32_t DumpExceptionFile(const uint32_t deviceId, const std::string& dumpPath);

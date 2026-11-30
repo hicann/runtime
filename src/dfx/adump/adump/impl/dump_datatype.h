@@ -70,7 +70,7 @@ enum class ProtoDataType : int32_t {
     DT_UINT8 = 4,           // uint8 type
     DT_INT16 = 5,           // int16 type
     DT_UINT16 = 6,          // uint16 type
-    DT_INT32 = 7,           //
+    DT_INT32 = 7,
     DT_INT64 = 8,           // int64 type
     DT_UINT32 = 9,          // unsigned int32
     DT_UINT64 = 10,         // unsigned int64

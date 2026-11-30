@@ -17,7 +17,8 @@ class DumpTensor {
 public:
     template <typename TensorInfoT>
     explicit DumpTensor(const TensorInfoT& tensorInfo)
-        : dataType_(tensorInfo.dataType),
+        : type_(tensorInfo.type),
+          dataType_(tensorInfo.dataType),
           format_(tensorInfo.format),
           shape_(tensorInfo.shape),
           originShape_(tensorInfo.originShape),
@@ -37,8 +38,27 @@ public:
     void SetAddress(const void* address);
     AddressType GetAddressType() const;
     uint32_t GetArgsOffSet() const;
+    // 下发：登记/反查用——DumpTensor → TensorInfo（登记缓存/数据回传 数据载体）。
+    // type 构造时捕获（GetInputOutputTensors 已按 type 分 input/output 桶，语境在桶上），
+    // 无需调用方再传；placement 不存（登记缓存 场景必为 kOnDeviceHbm——分桶时已过滤，写死）。
+    TensorInfo ToTensorInfo() const
+    {
+        TensorInfo tensor{};
+        tensor.type = type_;
+        tensor.tensorSize = size_;
+        tensor.format = format_;
+        tensor.dataType = dataType_;
+        tensor.tensorAddr = const_cast<int64_t*>(reinterpret_cast<const int64_t*>(address_));
+        tensor.addrType = addrType_;
+        tensor.placement = TensorPlacement::kOnDeviceHbm;
+        tensor.argsOffSet = argsOffSet_;
+        tensor.shape = shape_;
+        tensor.originShape = originShape_;
+        return tensor;
+    }
 
 private:
+    TensorType type_;
     int32_t dataType_;
     int32_t format_;
     std::vector<int64_t> shape_;

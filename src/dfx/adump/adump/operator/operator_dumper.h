@@ -38,9 +38,16 @@ private:
     void DumpOutput(toolkitV2::aicpu::dump::Task& task);
     void FillOpMappingInfoWithCfg(const DumpCfg& dumpCfg, bool& synchronize);
     toolkitV2::aicpu::dump::AddressType ConvertAddressType(const DumpTensor& dumpTensor);
-    int32_t InitDevMemDumpSwitch();
-    int32_t SetDevMemDumpSwitch();
-    uint64_t GetDevMemDumpSwitch();
+    // const 化说明：GetDevMemDumpSwitch 只读成员 setting_，三个函数均可经 const 调用链（下发 新路径）复用
+    int32_t InitDevMemDumpSwitch() const;
+    int32_t SetDevMemDumpSwitch() const;
+    uint64_t GetDevMemDumpSwitch() const;
+    // 下发：任务键采集（老路 FillDumpTask 与新路径共用同一口径——last task id + 16 位平台掩码）
+    int32_t CollectDumpTaskKeys(int32_t deviceId, uint32_t& taskId, uint32_t& streamId) const;
+    // 下发 新路径四步。
+    // true=新路径已接管（ret 为最终结果；launch 进流后不再降级，防同流双下发）；
+    // false=未接管（前置步骤失败已回滚自身资源，调用方走老路原样）。
+    bool TryLaunchDumpKernelWithId(bool synchronize, int32_t& ret) const;
     static void FreeDevMemProtoCache();
     // 判断流上的dump任务是否在host侧返回后才在设备上执行（延迟执行）
     bool IsDeferredExecutionStream() const;

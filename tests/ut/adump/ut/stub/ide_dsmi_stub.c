@@ -16,6 +16,7 @@ int dsmi_get_board_info(int device_id, struct dsmi_board_info_stru* pboard_info)
 
 int dsmi_get_version(int device_id, char* verison_str, unsigned int strLen, unsigned int* len) { return 0; }
 
+#if 0 // 与 adump_base/runtime_stub.cpp 重定义冲突（hdc_dump 链拉入双 stub），由其提供
 rtError_t rtGetDeviceCount(int32_t* cnt)
 {
     *cnt = LOCAL_DEV_NUM;
@@ -37,7 +38,9 @@ rtError_t rtGetDeviceInfo(uint32_t deviceId, int32_t moduleType, int32_t infoTyp
 {
     return RT_ERROR_NONE;
 }
+#endif
 
+#if 0 // 与 adump_base/runtime_stub.cpp 重定义冲突（hdc_dump 链拉入双 stub），由其提供
 rtError_t rtGetRunMode(rtRunMode* runMode)
 {
     *runMode = RT_RUN_MODE_OFFLINE;
@@ -52,3 +55,4 @@ rtError_t rtDeviceGetCcMode(int32_t devId, int32_t* mode)
     *mode = 0;
     return RT_ERROR_NONE;
 }
+#endif

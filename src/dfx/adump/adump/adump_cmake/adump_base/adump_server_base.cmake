@@ -11,6 +11,8 @@
 set(adumpServerBaseHeaderList
     ${ADUMP_DIR}/adump/
     ${ADUMP_DIR}/adump/common/
+    ${ADUMP_ADUMP_DIR}/impl/ # 算子信息登记缓存与内存拷贝工具
+    ${ADUMP_ADUMP_DIR}/host/
     # base/err_msg.h (adump_error_manager.h) lives here; kept target-scoped rather than added to the
     # adump_headers INTERFACE, which 60+ unrelated targets consume.
     ${PROJECT_TOP_DIR}/include/dfx
@@ -28,6 +30,7 @@ set(adumpServerBaseSrcList
     ${ADUMP_ADUMP_DIR}/common/adump_dsmi.cpp
     ${ADUMP_ADUMP_DIR}/common/sys_utils.cpp
     ${ADUMP_ADUMP_DIR}/host/adx_dump_receive.cpp
+    ${ADUMP_ADUMP_DIR}/host/adx_dump_proto_codec.cpp
     ${ADUMP_ADUMP_DIR}/host/adx_datadump_callback.cpp
     ${ADUMP_ADUMP_DIR}/host/adx_datadump_server.cpp
 )

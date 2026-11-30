@@ -149,6 +149,45 @@ rtError_t rtFreeHost(void* hostPtr)
     return RT_ERROR_NONE;
 }
 
+// ===== pcie through AddrRange 桩（判向/检测 UT 用）：可设区间与返回码 =====
+#include "rt_inner_mem.h"
+namespace {
+thread_local rtError_t g_stubAddrRangeRet = RT_ERROR_NONE;
+thread_local uint32_t g_stubAddrRangeCount = 0U;
+thread_local rtAddrRange g_stubAddrRanges[4] = {};
+} // namespace
+
+void SetStubPcieThroughAddrRange(rtError_t ret, uint32_t count, uintptr_t start, uintptr_t end)
+{
+    g_stubAddrRangeRet = ret;
+    // count 与写入容量同界夹紧（写入循环夹到 4 时 count 须同步），
+    // rtHostGetDevicePointerAddrRange 读循环以 count 为界时越界读 g_stubAddrRanges[4+]。
+    g_stubAddrRangeCount = (count < 4U) ? count : 4U;
+    for (uint32_t i = 0U; i < g_stubAddrRangeCount; i++) {
+        g_stubAddrRanges[i].startAddr = reinterpret_cast<void*>(start);
+        g_stubAddrRanges[i].endAddr = reinterpret_cast<void*>(end);
+    }
+}
+
+rtError_t rtHostGetDevicePointerAddrRange(rtAddrRange* addrRange, uint32_t* count)
+{
+    if (count == nullptr) {
+        return RT_ERROR_STUB_FAILURE;
+    }
+    if (addrRange == nullptr) {
+        *count = g_stubAddrRangeCount; // 两段式第一段：回 count
+        return g_stubAddrRangeRet;
+    }
+    if (*count < g_stubAddrRangeCount) {
+        return RT_ERROR_STUB_FAILURE;
+    }
+    for (uint32_t i = 0U; i < g_stubAddrRangeCount; i++) {
+        addrRange[i] = g_stubAddrRanges[i];
+    }
+    *count = g_stubAddrRangeCount;
+    return g_stubAddrRangeRet;
+}
+
 rtError_t rtMemcpy(void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind)
 {
     (void)destMax;
@@ -291,6 +330,30 @@ rtError_t rtRegDeviceStateCallbackEx(
     g_deviceCallBackList.push_back(callback);
     return RT_ERROR_NONE;
 }
+
+// ===== 流状态/图销毁回调桩：记录注册供 UT 断言，默认成功 =====
+namespace {
+rtStreamStateCallback g_stubStreamStateCb = nullptr;
+rtCallback_t g_stubModelDestroyCb = nullptr;
+} // namespace
+
+rtError_t rtRegStreamStateCallback(const char_t* regName, const rtStreamStateCallback callback)
+{
+    (void)regName;
+    g_stubStreamStateCb = callback;
+    return RT_ERROR_NONE;
+}
+
+rtError_t rtModelDestroyRegisterCallback(rtModel_t mdl, rtCallback_t fn, void* ptr)
+{
+    (void)mdl;
+    (void)ptr;
+    g_stubModelDestroyCb = fn;
+    return RT_ERROR_NONE;
+}
+
+rtStreamStateCallback GetStubStreamStateCallback() { return g_stubStreamStateCb; }
+rtCallback_t GetStubModelDestroyCallback() { return g_stubModelDestroyCb; }
 
 rtError_t rtStreamCreateWithFlags(rtStream_t* stm, int32_t priority, uint32_t flags)
 {

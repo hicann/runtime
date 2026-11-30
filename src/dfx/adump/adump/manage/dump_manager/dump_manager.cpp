@@ -11,6 +11,7 @@
 #include <system_error>
 #include <thread>
 #include <cctype>
+#include <new>
 #include <cinttypes>
 #include <map>
 #include <algorithm>
@@ -23,7 +24,9 @@
 #include "log/adx_log.h"
 #include "runtime/context.h"
 #include "runtime/config.h"
+#include "runtime/stream.h"
 #include "rts/rts_snapshot.h"
+#include "rts/rts_stream.h"
 #include "error_codes/rt_error_codes.h"
 #include "adump_dsmi.h"
 #include "common_utils.h"
@@ -40,10 +43,18 @@
 #include "dump_file.h"
 #include "adx_datadump_server.h"
 #include "adump_cc_mode.h"
+#include "dump_op_cache.h"
+#include "dump_memory.h"
+#include "dump_param_pool.h"
+// rtModelDestroyRegisterCallback/rtCallback_t 声明在 runtime 内部头（src/inc，
+// rt_inner_mem.h 同款先例——pkg_inc 公开面无此 API）
+#include "rt_inner_model.h"
 
 namespace Adx {
 constexpr char EXCEPTION_CB_MODULE[] = "AdumpException";
 constexpr char COREDUMP_CB_MODULE[] = "AdumpCoredump";
+// 回收：流状态回调注册名
+constexpr char STREAM_STATE_CB_MODULE[] = "adump";
 
 std::vector<std::shared_ptr<OperatorPreliminary>> DumpManager::operatorMap_;
 
@@ -92,6 +103,45 @@ static uint32_t DumpSnapShotLockPreCallback(int32_t deviceId, void* args)
     return DumpManager::Instance().StopDataDumpServer() ? 0U : 1U;
 }
 
+// 回收：流状态回调（rtStreamStateCallback：stm + isCreate）。
+// 只处理 isCreate=false（流销毁前，RT_STREAM_STATE_DESTROY_PRE 时机）——按流删 登记条目 + 还 参数池格子。
+// 轻量纪律：不碰任何 dump 状态（回调来时 dump 可能已关，删空表是无害幂等）；
+// streamId 经 rtsStreamGetId 反查（回调只给句柄不给 id）；deviceId 用 rtGetDevice 当前值
+// （登记缓存 删除按 (deviceId, streamId) 匹配，回调线程与下发线程同 context 时设备一致）。
+static void DumpStreamStateCallback(rtStream_t stm, const bool isCreate)
+{
+    if (isCreate || (stm == nullptr)) {
+        return; // 创建通知不消费；登记缓存 是下发时登记，不靠创建事件
+    }
+    int32_t streamId = 0;
+    if (rtsStreamGetId(stm, &streamId) != RT_ERROR_NONE) {
+        IDE_LOGW("Dump stream state callback: get stream id failed, skip recycle.");
+        return;
+    }
+    int32_t deviceId = 0;
+    if (rtGetDevice(&deviceId) != RT_ERROR_NONE) {
+        deviceId = 0; // 查询失败按 0 兜底删（RemoveByStream 匹配不上时是无害空操作）
+    }
+    DumpOpCache::Instance().RemoveByStream(static_cast<uint32_t>(deviceId), static_cast<uint32_t>(streamId));
+    IDE_LOGI("Dump stream state callback: recycled entries of stream %d on device %d.", streamId, deviceId);
+}
+
+// capture 条目的图销毁回调（rtCallback_t）。fnData 指向注册时堆分配的
+// ModelTagRecord{deviceId, modelTag}：deviceId 取登记时的当前设备（RemoveByModel
+// 按三元匹配，写死 0 会让非 0 卡上的条目永远匹配不上）；modelTag 是 model 句柄值。
+// 图销毁按记录定点删本图条目后释放记录（回调一次性）。
+struct ModelTagRecord {
+    uint32_t deviceId;
+    uintptr_t modelTag;
+};
+static void DumpModelDestroyCallback(void* fnData)
+{
+    const ModelTagRecord* rec = static_cast<const ModelTagRecord*>(fnData);
+    DumpOpCache::Instance().RemoveByModel(rec->deviceId, rec->modelTag);
+    delete rec;
+    IDE_LOGI("Dump model destroy callback: recycled capture entries by model tag.");
+}
+
 DumpManager& DumpManager::Instance()
 {
     static DumpManager instance;
@@ -115,11 +165,13 @@ bool DumpManager::StartDataDumpServer()
     // 注册快照回调：快照备份前关闭Data Dump Server
     RegisterSnapShotCallback();
 #if !defined(ADUMP_SOC_HOST) || ADUMP_SOC_HOST == 1
-    // 如果没有启动Data Dump Server，启动Data Dump Server
-    int32_t dumpNum = AdxDumpRecord::Instance().GetDumpInitNum();
-    if (dumpNum == 0) {
-        return AdxDataDumpServerInit() == ADUMP_SUCCESS;
-    }
+    // EP 主机路径（decouple/A5）：无条件调用，幂等由 AdxDataDumpServerInit 自带的
+    // HasStartedServer 早退保证。dumpNum 不可作启动条件——device 库（libadump.so 内
+    // 同名单例）HandShake 路径会先行 Init 抬号，若以之为门则接收线程永不创建，
+    // 主机侧无 HDC 接收者。
+    // RC/SOC 形态（couple，ADUMP_SOC_HOST=0）：本分支整体编译期裁掉，恒 return true
+    // ——server 不启动、device 侧本地落盘，语义由编译定义与 stub 源双保证。
+    return AdxDataDumpServerInit() == ADUMP_SUCCESS;
 #endif
     return true;
 }
@@ -150,6 +202,45 @@ void DumpManager::RegisterSnapShotCallback()
         snapCbkRegistered_ = true;
         IDE_LOGI("Register DumpSnapShotLockPreCallback success.");
     }
+}
+
+// 回收：流状态回调注册。注册时机=SetDumpConfig 开 dump（与 Data Dump Server 同点位），
+// 注册一次进程级生效（streamStateCbkRegistered_ 幂等）；runtime 无注销接口（api_c.cc 无
+// UnregStreamStateCallback），关 dump 后回调残留是既定行为——回调本体只做 删除登记条目（空表无害）。
+bool DumpManager::RegisterStreamStateCallback()
+{
+    if (streamStateCbkRegistered_) {
+        return true;
+    }
+    rtError_t ret = rtRegStreamStateCallback(STREAM_STATE_CB_MODULE, &DumpStreamStateCallback);
+    IDE_CTRL_VALUE_WARN(ret == RT_ERROR_NONE, return false, "Register stream state callback failed. ret=%d", ret);
+    streamStateCbkRegistered_ = true;
+    IDE_LOGI("Register stream state callback success (module: %s).", STREAM_STATE_CB_MODULE);
+    return true;
+}
+
+// 回收：capture 图销毁回调登记——DumpManager::DumpOperatorWithCapture 入口对当次 capture 的 model
+// 调用（每图一次；同 fn 重复注册被 runtime 拒绝，注册幂等性由 fn 去重保证）。
+// 声明在 rt_inner_model.h（runtime 内部头，非 pkg_inc 公开面）——include 路径已含 src/inc。
+bool DumpManager::RegisterModelDestroyCallback(rtModel_t model)
+{
+    if (model == nullptr) {
+        return false;
+    }
+    // deviceId 随记录一起入 fnData（回调线程不持有注册时的 context，rtGetDevice 查不到原设备）
+    int32_t deviceId = 0;
+    if (rtGetDevice(&deviceId) != RT_ERROR_NONE) {
+        IDE_LOGW("Register model destroy callback: get device failed, use 0. ret is ignored.");
+    }
+    auto* rec = new (std::nothrow) ModelTagRecord{static_cast<uint32_t>(deviceId), reinterpret_cast<uintptr_t>(model)};
+    IDE_CTRL_VALUE_FAILED(rec != nullptr, return false, "alloc model tag record failed.");
+    rtError_t ret = rtModelDestroyRegisterCallback(model, &DumpModelDestroyCallback, rec);
+    if (ret != RT_ERROR_NONE) {
+        delete rec; // 注册失败无回调，先回收记录防泄漏
+        IDE_LOGW("Register model destroy callback failed. ret=%d", ret);
+        return false;
+    }
+    return true;
 }
 
 void DumpManager::EnableExceptionDumpWithEnv()
@@ -277,9 +368,15 @@ int32_t DumpManager::SetDumpConfig(DumpType dumpType, const DumpConfig& dumpConf
 
     // 启动Data Dump Server
     if (dumpConfig.dumpStatus != ADUMP_DUMP_STATUS_SWITCH_OFF) {
+        // 会话代号递增：此后新登记携带新代号——persistent 流跨 dump 会话复用时，
+        // 旧会话在途回传按旧代号判 MISS 干净回退，不串扰新会话条目。
+        DumpOpCache::BumpEpoch();
         IDE_CTRL_VALUE_FAILED(
             StartDataDumpServer(), return ADUMP_FAILED, "Start data dump server failed! dumpType=%s[%d]",
             DumpConfigConverter::DumpTypeToStr(dumpType).c_str(), dumpType);
+        // 回收：流状态回调注册（失败仅告警不阻断 dump——回调缺失退化为 登记缓存 表容量兜底，
+        // 不改变 dump 主功能；与快照回调同容错口径）
+        (void)RegisterStreamStateCallback();
         // 后续失败不恢复超时时间，不影响功能。
         IDE_CTRL_VALUE_FAILED(AdjustOpExecuteTimeOut(), return ADUMP_FAILED, "Adjust op execute timeout failed.");
     }
@@ -305,6 +402,17 @@ int32_t DumpManager::SetDumpConfig(DumpType dumpType, const DumpConfig& dumpConf
         DumpConfigConverter::DumpTypeToStr(dumpType).c_str(), dumpType, dumpConfig.dumpStatus.c_str(),
         dumpConfig.dumpMode.c_str(), dumpConfig.dumpData.c_str(), dumpConfig.dumpSwitch, dumpConfig.dumpPath.c_str(),
         StrUtils::ToString(dumpConfig.dumpStatsItem).c_str());
+    // 把用户配置的落盘目录发布到 impl 层缓存，供新链路（adx_dump_receive）拼落盘文件名——
+    // 其所在目标不含本目录 include 路径，不能直接 include dump_manager.h。
+    // 须发布 InitDumpPath 初始化后的值而非原始配置：初始化会给路径追加时间戳目录，
+    // 老链路 FillDumpPath 同样取 setting_.GetDumpPath()——发布原始值会让新老链路落盘
+    // 根目录分裂。dump 关闭时 InitDumpPath 未运行，回退原始值。
+    const std::string initializedDumpPath = dumpSetting_.GetDumpPath();
+    DumpOpCache::SetConfiguredDumpPath(initializedDumpPath.empty() ? dumpConfig.dumpPath : initializedDumpPath);
+    // user 线程有 context：提前保存并拉起 D2H 拷贝 worker。整网（aclmdlExecute/GE）
+    // 路径不经过 OperatorDumper::Launch()，若不在此预拉起，回传只能退化为回调线程内
+    // 直拷——回调线程无 context，拷贝失败落零填充占位。
+    DumpMemory::SaveCurrentContext();
     return ADUMP_SUCCESS;
 }
 
@@ -383,6 +491,11 @@ int32_t DumpManager::UnSetDumpConfig()
 
     // 等待所有 dump 操作完成并清理资源
     DumpResourceSafeMap::Instance().waitAndClear();
+    // 兜底：关 dump 清登记缓存（流回调可能残留登记——persistent 条目流未销毁、
+    // capture 条目图未销毁）。Clear 内会按 segRef 把格子归还参数池空闲表。
+    // 参数池不整池释放：Acquire → launch 内 H2D 拷贝存在在用窗口，关 dump 时立即
+    // free 构成 host 侧 UAF；池块进程级常驻（上限有界），最终释放见 ~DumpParamPool。
+    DumpOpCache::Instance().Clear();
     // 释放device资源
     OperatorDumper::FreeDevMemCache();
     // 停止data dump server
@@ -471,14 +584,22 @@ bool DumpManager::IsEnableDumpOperatorWithCapture(
     const std::string& opType, const std::string& opName, aclrtStream stream)
 {
     rtStreamCaptureStatus status = RT_STREAM_CAPTURE_STATUS_MAX;
-    rtModel_t* captureMdl = nullptr;
-    int32_t ret = rtStreamGetCaptureInfo(stream, &status, captureMdl);
+    rtModel_t captureMdl = nullptr;
+    int32_t ret = rtStreamGetCaptureInfo(stream, &status, &captureMdl);
     if (ret != ACL_SUCCESS) {
         IDE_LOGW("Get stream capture info error: %d, will switch to common dump", ret);
         return false;
     }
     IDE_LOGI("%s[%s] : stream capture status: %d", opName.c_str(), opType.c_str(), status);
-    return status == RT_STREAM_CAPTURE_STATUS_ACTIVE;
+    if (status != RT_STREAM_CAPTURE_STATUS_ACTIVE) {
+        return false;
+    }
+    // 取到 model 句柄的同一时机注册图销毁回调，回调按句柄定点回收该图的登记条目。
+    // 注册失败仅告警（漏回收由容量兜底，不影响 dump）。
+    if (captureMdl != nullptr && !RegisterModelDestroyCallback(captureMdl)) {
+        IDE_LOGW("Register model destroy callback failed, op %s[%s].", opName.c_str(), opType.c_str());
+    }
+    return true;
 }
 
 int32_t DumpManager::DumpOperatorWithCfg(
@@ -597,6 +718,16 @@ int32_t DumpManager::DumpOperatorWithCapture(
         IDE_LOGE("%s(%s) collect stream context info failed.", opName.c_str(), opType.c_str());
         return ret;
     }
+
+    // 本路径（图捕获/回放）的落盘拷贝跑在 dump 回调线程，该线程无 context
+    // （rtMallocHost/rtMemcpy 全 107002，数据段落零填充）；且不经 OperatorDumper::Launch，
+    // 存 context 的时机（SetDumpConfig）又早于 aclrtSetDevice。此处是本路径唯一
+    // 处于 aclnn 调用栈内、主线程持有 context 的位置，故：
+    //   ① SaveCurrentContext()：预存 ctx 并拉起 CopyWorker，回调线程据此复用；
+    //   ② SetDeviceIdHint(deviceId)：savedCtx_ 失效时 worker 仍可 rtSetDevice(deviceId) 兜底。
+    // SaveCurrentContext 内的 pcie through 区间查询也在此完成，判向可正常命中。
+    DumpMemory::SetDeviceIdHint(static_cast<int32_t>(deviceId));
+    DumpMemory::SaveCurrentContext();
 
     std::string mainStreamKey = std::to_string(streamId) + "_" + std::to_string(taskId);
     DumpInfoParams params = {

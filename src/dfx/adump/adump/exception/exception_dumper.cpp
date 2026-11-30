@@ -19,6 +19,7 @@
 #include "dump_args.h"
 #include "dump_args_callback.h"
 #include "dump_file.h"
+#include "pcie_through_detector.h"
 #include "exception_info_common.h"
 #include "kernel_symbol_locator.h"
 #include "kernel_info_collector.h"
@@ -169,6 +170,9 @@ int32_t ExceptionDumper::DumpException(const rtExceptionInfo& exception)
     IDE_CTRL_VALUE_WARN(
         ExceptionInfoCommon::IsSupportExceptionDump(exception), return ADUMP_FAILED,
         "Exception dump is not supported for this exception.");
+    // pcie through 根因检测：门控之前执行——未开 dump 也要给用户根因提示；
+    // 不依赖 dumpPath_/开关状态等任何 dump 配置（轻量路径纪律）。内部失败静默不提示。
+    DetectPcieThroughBeforeGate(exception);
     IDE_CTRL_VALUE_WARN(IsEnabledExceptionDump(), return ADUMP_FAILED, "Not enable exception dump.");
     std::string dumpPath = CreateDeviceDumpPath(exception.deviceid);
     if (dumpPath.empty()) {
@@ -190,6 +194,72 @@ int32_t ExceptionDumper::DumpException(const rtExceptionInfo& exception)
         return DumpNormalException(exception, dumpPath);
     } else {
         return DumpArgsException(exception, dumpPath);
+    }
+}
+
+void ExceptionDumper::DetectPcieThroughBeforeGate(const rtExceptionInfo& exception)
+{
+    try {
+        // 步骤 3 所需的逐核 errReg：现有封装获取；失败则检测整体静默放弃（不提示）。
+        ExceptionRegInfo exceptionRegInfo{};
+        if (ExceptionInfoCommon::GetExceptionRegInfo(exception, exceptionRegInfo) != ADUMP_SUCCESS ||
+            exceptionRegInfo.errRegInfo == nullptr || exceptionRegInfo.coreNum == 0U) {
+            return;
+        }
+        // 步骤 2 tensor 地址来源，按异常 dump 等级选择数据源（三档等级机制不同，）：
+        // ① L0(ARGS_EXCEPTION)/Npu Coredump(AIC_ERR_DETAIL_DUMP)——初始化时已建 args 异常内存，
+        //    从异常现场 args+dfx 解析（DfxArgsParser），与该等级自身的 dump 路径同源
+        //   （DumpArgsExceptionDefault 同款 LoadArgsExceptionInfo）。解析失败/为空不报错，
+        //    落到 ② 回退。
+        // ② L1(EXCEPTION)——不建 args 内存，本路无数据；以及 ① 解析为空时：
+        //    反查算子登记簿（aging/resident，由 AdumpAddExceptionOperatorInfo 填充）。
+        // ③ 两者皆空（未开任何 dump/登记簿未填充，如 SOC 形态空实现）——维持跳过不提示。
+        std::string opName;
+        std::vector<const void*> tensorAddrs;
+        std::vector<uint64_t> tensorSizes;
+        if (argsExceptionStatus_ || coredumpStatus_) {
+            DumpArgs args; // 局部对象无共享状态；异常处理线程执行，与 L0 dump 同线程同上下文
+            if (args.LoadArgsExceptionInfo(exception) == ADUMP_SUCCESS) {
+                const auto collectTensor = [&tensorAddrs, &tensorSizes](const void* addr, uint64_t bytes) {
+                    tensorAddrs.push_back(addr);
+                    tensorSizes.push_back(bytes);
+                };
+                for (const auto& tensor : args.DumpArgsGetTensorBuffer()) {
+                    collectTensor(tensor.addr, tensor.GetTotalByteSize());
+                }
+                for (const auto& ws : args.DumpArgsGetWorkSpace()) {
+                    collectTensor(ws.addr, ws.bytes);
+                }
+                opName = ExceptionInfoCommon::GetExceptionKernelName(exception);
+            } else {
+                IDE_LOGI("Pcie through detect: args info unavailable, fall back to operator registry.");
+            }
+        }
+        if (tensorAddrs.empty()) {
+            DumpOperator excOp;
+            if (FindExceptionOperator(exception, excOp)) {
+                const auto collectTensor = [&tensorAddrs, &tensorSizes](const std::vector<DumpTensor>& tensors) {
+                    for (const auto& tensor : tensors) {
+                        tensorAddrs.push_back(tensor.GetAddress());
+                        tensorSizes.push_back(static_cast<uint64_t>(tensor.GetSize()));
+                    }
+                };
+                collectTensor(excOp.GetInputTensors());
+                collectTensor(excOp.GetOutputTensors());
+                for (const auto& ws : excOp.GetWorkspaces()) {
+                    tensorAddrs.push_back(ws.addr);
+                    tensorSizes.push_back(ws.bytes);
+                }
+                opName = excOp.GetOpName();
+            } else {
+                IDE_LOGI("Pcie through detect: Not find dump operator, skip.");
+            }
+        }
+        (void)PcieThroughDetector::DetectAndReport(
+            exception, exceptionRegInfo.errRegInfo, exceptionRegInfo.coreNum, tensorAddrs.data(), tensorSizes.data(),
+            static_cast<uint32_t>(tensorAddrs.size()), opName.c_str());
+    } catch (...) {
+        // 检测绝不拖垮异常处理：一切内部异常静默放弃。
     }
 }
 

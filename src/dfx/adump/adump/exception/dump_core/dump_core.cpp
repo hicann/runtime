@@ -11,6 +11,7 @@
 #include "adump_pub.h"
 #include "log/adx_log.h"
 #include "runtime/mem.h"
+#include "dump_memory.h"
 #include "adump_dsmi.h"
 #include "sys_utils.h"
 #include "path.h"
@@ -261,8 +262,28 @@ void DumpCore::SaveCoreFile(const rtExceptionInfo& exception)
     coreFile_.Save(dumpFilePath.GetString());
 }
 
+// pcie-through 地址在异常发生后不可安全访问：其 D2H 拷贝会在驱动侧
+// devmm_h2h_copy → memcpy_s 处 SIGSEGV（返回不了错误码），一旦尝试即进程崩溃、
+// 整个 .core 都落不了盘。detail 档（aic_err_detail_dump）会 dump 这类 tensor 地址；
+// brief/norm 档不进入本函数，无影响。
+// 故此处直接跳过：由调用方 ProcessGlobalMemory 给 memInfo.size 打 INVALID_DATA_FLAG，
+// 该 section 的数据保持零填充、info 中标为无效，.core 其余 section 正常落盘。
+// 供 WithCheck / WithNoCheck 共用。
+static int32_t SkipPcieThroughInCore(const GlobalMemInfo& memInfo)
+{
+    IDE_LOGW(
+        "[Dump][Exception] skip pcie through addr in core dump: D2H would crash driver. "
+        "addr: 0x%llx, size: %llu",
+        memInfo.devAddr, memInfo.size);
+    return ADUMP_FAILED;
+}
+
 int32_t DumpCore::D2HMemcpyWithNoCheck(const GlobalMemInfo& memInfo, std::string& data) const
 {
+    // pcie through 命中直接跳过（D2H 尝试会 SIGSEGV，见上），未命中原路径原样
+    if (DumpMemory::IsPcieThroughAddr(reinterpret_cast<void*>(memInfo.devAddr), memInfo.size, devId_)) {
+        return SkipPcieThroughInCore(memInfo);
+    }
     std::vector<char> buffer(memInfo.size);
     rtError_t rtRet = rtMemcpyEx(
         static_cast<void*>(buffer.data()), memInfo.size, reinterpret_cast<void*>(memInfo.devAddr), memInfo.size,
@@ -280,6 +301,12 @@ int32_t DumpCore::D2HMemcpyWithNoCheck(const GlobalMemInfo& memInfo, std::string
 
 int32_t DumpCore::D2HMemcpyWithCheck(const GlobalMemInfo& memInfo, std::string& data) const
 {
+    // 跳过判定必须前置于 CheckDeviceMemory：pcie-through 地址会被合法性别名检查判非法，
+    // 且其 D2H 会让驱动 SIGSEGV（同 D2HMemcpyWithNoCheck 的说明）。命中即跳过。
+    // 未命中原检查 + D2H 原样（零回归）。
+    if (DumpMemory::IsPcieThroughAddr(reinterpret_cast<void*>(memInfo.devAddr), memInfo.size, devId_)) {
+        return SkipPcieThroughInCore(memInfo);
+    }
     rtMemInfo_t info{};
     uint64_t* deviceAddr[1] = {reinterpret_cast<uint64_t*>(memInfo.devAddr)};
     info.addrInfo.addr = static_cast<uint64_t**>(deviceAddr);

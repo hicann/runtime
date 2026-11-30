@@ -9,6 +9,7 @@
  */
 
 #include "dump_stream_info.h"
+#include "dump_memory.h"
 #include "dump_manager.h"
 #include "adx_dump_record.h"
 #include "common_utils.h"
@@ -342,7 +343,7 @@ int32_t FlushCurrentChunk(ChunkContext& ctx, uint32_t isLastChunk)
     return ret;
 }
 
-int32_t CopyTensorDataWithFlush(const DumpTensor& tensor, ChunkContext& ctx, bool isLastTensorForChunk)
+int32_t CopyTensorDataWithFlush(const DumpTensor& tensor, ChunkContext& ctx, bool isLastTensorForChunk, uint32_t devId)
 {
     if (tensor.GetAddress() == nullptr) {
         IDE_LOGE("tensor address is null");
@@ -364,18 +365,29 @@ int32_t CopyTensorDataWithFlush(const DumpTensor& tensor, ChunkContext& ctx, boo
         }
 
         size_t copySize = std::min(space, remainSize);
-        void* hostData =
-            DumpMemory::CopyDeviceToHost(static_cast<const char*>(tensor.GetAddress()) + srcOffset, copySize);
+        const void* srcAddr = static_cast<const char*>(tensor.GetAddress()) + srcOffset;
+        // 判向-分派统一入口；本处是 HDC 回调线程形态（byWorker=true）。
+        // 正常/异常两条链路共用同一实现。
+        const bool isPcieThrough = DumpMemory::IsPcieThroughAddr(srcAddr, copySize, devId);
+        void* hostData = DumpMemory::CopyTensorData(srcAddr, copySize, devId, true);
         if (hostData == nullptr) {
-            IDE_LOGE("CopyDeviceToHost failed, size: %zu", copySize);
-            return ADUMP_FAILED;
-        }
-
-        errno_t ret = memcpy_s(ctx.buffer.data() + ctx.offset, space, hostData, copySize);
-        HOST_RT_MEMORY_GUARD(hostData);
-        if (ret != EOK) {
-            IDE_LOGE("memcpy_s failed, ret: %d", ret);
-            return ADUMP_FAILED;
+            // 字节守恒：proto 头已按原 size 声明，跳过/中断会让数据段与头部错位。
+            // 拷贝失败改写等长 0 占位并记 ERROR，保住文件自描述契约。
+            IDE_LOGE(
+                "Copy tensor data to host failed, direction: %s, size: %zu, write zero-filled placeholder.",
+                isPcieThrough ? "pcie-through" : "D2H", copySize);
+            errno_t zeroRet = memset_s(ctx.buffer.data() + ctx.offset, space, 0, copySize);
+            if (zeroRet != EOK) {
+                IDE_LOGE("memset zero placeholder failed, ret: %d", zeroRet);
+                return ADUMP_FAILED;
+            }
+        } else {
+            errno_t ret = memcpy_s(ctx.buffer.data() + ctx.offset, space, hostData, copySize);
+            HOST_RT_MEMORY_GUARD(hostData);
+            if (ret != EOK) {
+                IDE_LOGE("memcpy_s failed, ret: %d", ret);
+                return ADUMP_FAILED;
+            }
         }
 
         ctx.offset += copySize;
@@ -394,12 +406,13 @@ int32_t CopyTensorDataWithFlush(const DumpTensor& tensor, ChunkContext& ctx, boo
     return ADUMP_SUCCESS;
 }
 
-int32_t CopyTensorsWithChunking(const std::vector<DumpTensor>& tensors, ChunkContext& ctx, bool isLastTensorList)
+int32_t CopyTensorsWithChunking(
+    const std::vector<DumpTensor>& tensors, ChunkContext& ctx, bool isLastTensorList, uint32_t devId)
 {
     size_t tensorCount = tensors.size();
     for (size_t i = 0; i < tensorCount; ++i) {
         bool isLastTensorForChunk = isLastTensorList && (i == tensorCount - 1);
-        int ret = CopyTensorDataWithFlush(tensors[i], ctx, isLastTensorForChunk);
+        int ret = CopyTensorDataWithFlush(tensors[i], ctx, isLastTensorForChunk, devId);
         if (ret != ADUMP_SUCCESS) {
             IDE_LOGE("CopyTensorDataWithFlush failed, ret: %d", ret);
             return ret;
@@ -448,12 +461,13 @@ void DumpTensorToQueue(DumpStreamInfo* dumpInfoPtr)
         outputTensorSize += dumpInfoPtr->outputTensors[i].GetSize();
     }
 
-    if (CopyTensorsWithChunking(dumpInfoPtr->inputTensors, ctx, (outputTensorSize == 0)) != ADUMP_SUCCESS) {
+    if (CopyTensorsWithChunking(dumpInfoPtr->inputTensors, ctx, (outputTensorSize == 0), dumpInfoPtr->deviceId) !=
+        ADUMP_SUCCESS) {
         IDE_LOGE("%s copy input tensors failed", fileName.c_str());
         return;
     }
 
-    if (CopyTensorsWithChunking(dumpInfoPtr->outputTensors, ctx, true) != ADUMP_SUCCESS) {
+    if (CopyTensorsWithChunking(dumpInfoPtr->outputTensors, ctx, true, dumpInfoPtr->deviceId) != ADUMP_SUCCESS) {
         IDE_LOGE("%s copy output tensors failed", fileName.c_str());
         return;
     }

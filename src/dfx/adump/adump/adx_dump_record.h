@@ -87,6 +87,8 @@ public:
     int32_t Init(const std::string& hostPid);
     int32_t UnInit();
     void SetWorkPath(const std::string& path);
+    // 数据回传分支3/4落盘文件名的路径前缀（老分片由对端带全路径，新链路 host 自己组名需要它）
+    const std::string& GetDumpPath() const { return dumpPath_; }
     int32_t StartRecord();
     void RecordDumpInfo();
     bool RecordDumpDataToQueue(HostDumpDataInfo& info);

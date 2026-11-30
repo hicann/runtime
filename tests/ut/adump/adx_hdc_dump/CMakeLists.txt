@@ -10,7 +10,20 @@
 
 #  cmakelist for adx hdc data dump ut
 
+# receive 链使用 DumpData proto（文件头拼装）——本目标自生成一份（TARGET 仅 custom_target，
+# .pb.cc 须进源列表才会编译；ut/ 与 adump_base 同款先例）
+set(adxHdcDumpProtoList
+    "${TOP_DIR}/src/dfx/adump/proto/op_mapping.proto"
+    "${TOP_DIR}/src/dfx/adump/proto/op_mapping_v2.proto"
+    "${TOP_DIR}/src/dfx/adump/proto/dump_task.proto"
+)
+generate_cann_protobuf(adx_hdc_dump_proto adxHdcDumpProtoSrcs adxHdcDumpProtoHeaders ${adxHdcDumpProtoList} TARGET)
+add_dependencies(adx_hdc_dump_proto ascend_protobuf_static)
+
+set(ADUMP_BASE_UT_ROOT_PATH ${TOP_DIR}/tests/ut/adump/adump_base)
+
 set(adxHdcDumpApiSrcList
+    ${adxHdcDumpProtoSrcs}
     ${SRC_CODE_ROOT_PATH}/adcore/hdc/hdc_api.cpp
     ${SRC_CODE_ROOT_PATH}/adcore/device/adx_dsmi.cpp
     ${SRC_CODE_ROOT_PATH}/adcore/common/memory_utils.cpp
@@ -38,6 +51,11 @@ set(adxHdcDumpApiSrcList
     ${SRC_CODE_ROOT_PATH}/adcore/component/adx_component_api_c.cpp
     ${SRC_CODE_ROOT_PATH}/adump/device/adx_dump_hdc_helper.cpp
     ${SRC_CODE_ROOT_PATH}/adump/host/adx_dump_receive.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/host/adx_dump_proto_codec.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_memory.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_op_cache.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_param_pool.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_datatype.cpp
     ${SRC_CODE_ROOT_PATH}/adump/device/adx_dump_hdc_api.cpp
     ${SRC_CODE_ROOT_PATH}/adump/device/adx_dump_soc_helper.cpp
     ${SRC_CODE_ROOT_PATH}/adump/device/adx_datadump_server_soc.cpp
@@ -50,6 +68,7 @@ set(adxHdcDumpApiSrcList
 set(adxHeaders
     ${SRC_CODE_ROOT_PATH}/external
     ${SRC_CODE_ROOT_PATH}/inc/adump
+    ${TOP_DIR}/src/inc
     ${SRC_CODE_ROOT_PATH}/adcore
     ${SRC_CODE_ROOT_PATH}/adcore/common
     ${SRC_CODE_ROOT_PATH}/adcore/log
@@ -61,7 +80,10 @@ set(adxHeaders
     ${SRC_CODE_ROOT_PATH}/adump
     ${SRC_CODE_ROOT_PATH}/adump/device
     ${SRC_CODE_ROOT_PATH}/adump/host
+    ${SRC_CODE_ROOT_PATH}/adump/impl
     ${SRC_CODE_ROOT_PATH}/adump/common
+    ${SRC_CODE_ROOT_PATH}/adump/exception
+    ${SRC_CODE_ROOT_PATH}/adcore/log
 
     ${LLT_CODE_ROOT_PATH}/stub
     ${LLT_CODE_ROOT_PATH}/common_stub
@@ -73,10 +95,11 @@ set(adxHeaders
     ${TOP_DIR}/pkg_inc/dump/
 
     ${ASCEND_PROTOBUF_SHARED_INCLUDE_DIR}
-    ${CMAKE_BINARY_DIR}/proto/adump_base_proto
+    ${CMAKE_BINARY_DIR}/proto/adx_hdc_dump_proto
 )
 
 set(adxHdcDumpApiUtSrcList
+    ${ADUMP_BASE_UT_ROOT_PATH}/stub/runtime_stub.cpp
     ${LLT_CODE_ROOT_PATH}/stub/ide_hdc_stub.cc
     ${LLT_CODE_ROOT_PATH}/stub/ide_dsmi_stub.c
     ${LLT_CODE_ROOT_PATH}/stub/ide_daemon_stub.cc
@@ -113,7 +136,7 @@ add_executable(adx_hdc_dump_utest
     ${adxHdcDumpApiUtSrcList}
 )
 
-add_dependencies(adx_hdc_dump_utest adump_base_proto)
+add_dependencies(adx_hdc_dump_utest adx_hdc_dump_proto)
 
 target_include_directories(adx_hdc_dump_utest PRIVATE
     ${LIBC_SEC_HEADER}
@@ -131,11 +154,17 @@ target_compile_definitions(adx_hdc_dump_utest PRIVATE
     IDE_DAEMON_CFG=\"ide_daemon.cfg\"
     ADX_LIB_DEVICE_DRV
     ADUMP_BASE_DIR=\"${SRC_CODE_ROOT_PATH}\"
+    # protobuf 命名空间改写（libascend_protobuf 为 ascend_private 构建，pb.cc 须同命名空间编译）
+    google=ascend_private
+    # pkg_inc/runtime/runtime 下废弃接口调用错误抑制（receive 链拉入 runtime/mem.h）
+    RT_RUNTIME_DISABLE_DEPRECATED_WARNINGS
 )
 
 target_link_libraries(adx_hdc_dump_utest PRIVATE
     $<BUILD_INTERFACE:adx_utestonetrack_pub>
     GTestShared::gtest
+    ascend_protobuf_static
+    runtime_headers
     ${CMAKE_DL_LIBS}
 )
 
