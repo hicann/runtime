@@ -74,7 +74,7 @@ Sets the specified device memory to IPC shared memory in the current process and
 | dev_ptr | Int, device memory address.|
 | size | Int, memory size, in bytes.|
 | len | Int, length of the key. The value is fixed at `65`.|
-| flags | Int, whether to enable process trustlist verification.<br>The options are as follows:<br>`0x0: ACL_RT_IPC_MEM_EXPORT_FLAG_DEFAULT` (default value): process trustlist verification is enabled. If this value is used, call [acl.rt.ipc_mem_set_import_pid](function-ipc_mem_get_export_key.md) separately to add the ID of the process that uses the shared memory key to the trustlist.<br>`0x1: ACL_RT_IPC_MEM_EXPORT_FLAG_DISABLE_PID_VALIDATION`: process trustlist verification is disabled. If this value is used, you do not need to call [acl.rt.ipc_mem_set_import_pid](function-ipc_mem_set_import_pid.md).|
+| flags | Int, whether to enable process trustlist verification.<br>The options are as follows:<br>`0x0: ACL_RT_IPC_MEM_EXPORT_FLAG_DEFAULT` (default value): process trustlist verification is enabled. If this value is used, call [acl.rt.ipc_mem_set_import_pid](function-ipc_mem_set_import_pid.md) separately to add the ID of the process that uses the shared memory key to the trustlist.<br>`0x1: ACL_RT_IPC_MEM_EXPORT_FLAG_DISABLE_PID_VALIDATION`: process trustlist verification is disabled. If this value is used, you do not need to call [acl.rt.ipc_mem_set_import_pid](function-ipc_mem_set_import_pid.md).|
 
 ## Return Values
 

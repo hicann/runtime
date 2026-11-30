@@ -46,7 +46,7 @@ Obtains the tensor description of the specified input or output from the data of
 | Parameter| Description|
 | --- | --- |
 | dataset | Int, pointer address of the input or output data structure for model execution.|
-| index | Int, input or output index. When a model has multiple inputs and outputs, call [acl.mdl.get_input_name_by_index](function-get_input_name_by_index.md) and [acl.mdl.get_output_name_by_index](function-get_output_size_by_index.md) to obtain the input or output names and set the index accordingly.|
+| index | Int, input or output index. When a model has multiple inputs and outputs, call [acl.mdl.get_input_name_by_index](function-get_input_name_by_index.md) and [acl.mdl.get_output_name_by_index](function-get_output_name_by_index.md) to obtain the input or output names and set the index accordingly.|
 
 ## Return Values
 

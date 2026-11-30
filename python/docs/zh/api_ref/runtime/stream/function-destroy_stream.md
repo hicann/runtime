@@ -53,7 +53,7 @@
 
 ## 约束说明
 
-- 调用[acl.rt.destroy\_stream](../stream/function-destroy_stream.md)接口销毁指定Stream前，需要先调用[acl.rt.synchronize\_stream](function-destroy_stream.md)接口确保Stream中的任务都已完成。
+- 调用[acl.rt.destroy\_stream](../stream/function-destroy_stream.md)接口销毁指定Stream前，需要先调用[acl.rt.synchronize\_stream](function-synchronize_stream.md)接口确保Stream中的任务都已完成。
 - 调用[acl.rt.destroy\_stream](../stream/function-destroy_stream.md)接口销毁指定Stream时，需确保该Stream在当前Context下。
 - 调用[acl.rt.destroy\_stream](../stream/function-destroy_stream.md)接口销毁指定Stream时，需确保其它接口没有正在使用该Stream。
 

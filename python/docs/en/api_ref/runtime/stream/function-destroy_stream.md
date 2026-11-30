@@ -53,7 +53,7 @@ Destroys a stream created by calling [acl.rt.create\_stream](../stream/function-
 
 ## Constraints
 
-- Before calling [acl.rt.destroy\_stream](../stream/function-destroy_stream.md) to destroy a specified stream, call [acl.rt.synchronize\_stream](function-destroy_stream.md) to ensure that all tasks in the stream are complete.
+- Before calling [acl.rt.destroy\_stream](../stream/function-destroy_stream.md) to destroy a specified stream, call [acl.rt.synchronize\_stream](function-synchronize_stream.md) to ensure that all tasks in the stream are complete.
 - When calling [acl.rt.destroy\_stream](../stream/function-destroy_stream.md) to destroy a specified stream, ensure that the stream is in the current context.
 - Before calling [acl.rt.destroy\_stream](../stream/function-destroy_stream.md) to destroy a specified stream, ensure that the stream is not being used by other APIs.
 

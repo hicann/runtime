@@ -59,4 +59,4 @@ The system determines whether the memory to be initialized is on the host or dev
 
 ## Constraints
 
-This API is asynchronous. A successful call indicates only that the task has been delivered, not that it has completed. After this API is called, call the synchronization API (for example, [acl.rt.synchronize\_stream](function-memset_async.md)) to ensure that the memory initialization task is complete. Otherwise, unknown problems may occur, such as training or inference exceptions, device disconnection, or card disconnection.
+This API is asynchronous. A successful call indicates only that the task has been delivered, not that it has completed. After this API is called, call the synchronization API (for example, [acl.rt.synchronize\_stream](../stream/function-synchronize_stream.md)) to ensure that the memory initialization task is complete. Otherwise, unknown problems may occur, such as training or inference exceptions, device disconnection, or card disconnection.

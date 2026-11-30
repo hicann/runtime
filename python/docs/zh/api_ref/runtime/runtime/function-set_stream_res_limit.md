@@ -27,7 +27,7 @@
 
 本接口应在调用[acl.rt.set\_device](../device/function-set_device.md)接口之后且在执行算子之前使用。如果对同一Stream进行多次设置，将以最后一次设置为准。
 
-调用本接口设置指定Stream的Device资源限制后，需配合调用[acl.rt.use\_stream\_res\_in\_current\_thread](function-use_stream_res_in_current_thread.md)接口，设置在当前线程中使用指定Stream上的Device资源限制。可通过[acl.rt.get\_stream\_res\_limit](function-set_stream_res_limit.md)接口查询默认的资源限制。
+调用本接口设置指定Stream的Device资源限制后，需配合调用[acl.rt.use\_stream\_res\_in\_current\_thread](function-use_stream_res_in_current_thread.md)接口，设置在当前线程中使用指定Stream上的Device资源限制。可通过[acl.rt.get\_stream\_res\_limit](function-get_stream_res_limit.md)接口查询默认的资源限制。
 
 ## 函数原型
 

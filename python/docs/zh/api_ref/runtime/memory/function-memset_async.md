@@ -59,4 +59,4 @@
 
 ## 约束说明
 
-该接口是异步接口，调用接口成功仅表示任务下发成功，不表示任务执行成功。调用该接口后，必须调用同步等待接口（例如，[acl.rt.synchronize\_stream](function-memset_async.md)）确保内存初始化的任务已执行完成，否则可能会导致训练或推理等业务异常、Device断链掉卡等未知情况。
+该接口是异步接口，调用接口成功仅表示任务下发成功，不表示任务执行成功。调用该接口后，必须调用同步等待接口（例如，[acl.rt.synchronize\_stream](../stream/function-synchronize_stream.md)）确保内存初始化的任务已执行完成，否则可能会导致训练或推理等业务异常、Device断链掉卡等未知情况。

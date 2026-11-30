@@ -27,7 +27,7 @@ Sets the device resource limits for a specified stream.
 
 This API must be called after [acl.rt.set_device](../device/function-set_device.md) and before operator execution. If the same stream is set multiple times, the last setting takes effect.
 
-After calling this API to set the device resource limit for a specified stream, call [acl.rt.use\_stream\_res\_in\_current\_thread](function-use_stream_res_in_current_thread.md) to set the device resource limit for the specified stream in the current thread. You can call [acl.rt.get\_stream\_res\_limit](function-set_stream_res_limit.md) to query the default resource limits.
+After calling this API to set the device resource limit for a specified stream, call [acl.rt.use\_stream\_res\_in\_current\_thread](function-use_stream_res_in_current_thread.md) to set the device resource limit for the specified stream in the current thread. You can call [acl.rt.get\_stream\_res\_limit](function-get_stream_res_limit.md) to query the default resource limits.
 
 ## Prototype
 
