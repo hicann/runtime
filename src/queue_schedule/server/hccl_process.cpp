@@ -178,7 +178,7 @@ FsmStatus HcclProcess::ProcessCongestionReliefEvent(
     (void)deviceId;
     (void)event;
     (void)resIndex;
-    DGW_LOG_ERROR("WARNING! Receive congestion relief event!");
+    DGW_LOG_RUN_WARN("WARNING! Receive congestion relief event!");
     bqs::StatisticManager::GetInstance().HcclMpiF2nfEventStat();
     return FsmStatus::FSM_SUCCESS;
 }

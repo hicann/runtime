@@ -82,10 +82,10 @@ void BqsServer::InitBuff() const
     BuffCfg defaultCfg = {};
     const int32_t drvRet = halBuffInit(&defaultCfg);
     if ((drvRet != DRV_ERROR_NONE) && (drvRet != DRV_ERROR_REPEATED_INIT)) {
-        BQS_LOG_ERROR("[BqsServer]Buffer initial failed ret[%d]", drvRet);
+        BQS_LOG_ERROR("[BqsServer]Buffer init failed, ret is [%d]", drvRet);
         return;
     }
-    BQS_LOG_INFO("[RouterServer] Buffer init success ret = %d", drvRet);
+    BQS_LOG_INFO("[BqsServer] Buffer init success ret = %d", drvRet);
 }
 
 /**

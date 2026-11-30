@@ -990,7 +990,7 @@ static int32_t GroupQueueTransform(
     }
 
     if (!isNeedTransform) {
-        BQS_LOG_INFO("[GroupQueueTransform] group no mem queue do not to transfer");
+        BQS_LOG_INFO("[GroupQueueTransform] group has no mem queue, do not need to transfer.");
         return static_cast<int32_t>(BQS_STATUS_NO_NEED_MEM_QUEUE_TRANSFORM);
     }
 
@@ -1015,7 +1015,7 @@ static int32_t MemQueueAttr2queueAttrTransform(Route* routes, uint32_t routeNum,
     }
 
     if (!isNeedTransform) {
-        BQS_LOG_INFO("[MemQueueAttr2queueAttrTransform] no mem queue do not to transfer");
+        BQS_LOG_INFO("[MemQueueAttr2queueAttrTransform] there's no mem queue, do not need to transfer.");
         return static_cast<int32_t>(BQS_STATUS_NO_NEED_MEM_QUEUE_TRANSFORM);
     }
 
@@ -1126,7 +1126,7 @@ int32_t DgwClient::CalcConfigInfoLen(
                 const int32_t ret = MemQueueAttr2queueAttrTransform(routes, routeNum, spareRoutes);
                 if (ret != static_cast<int32_t>(BQS_STATUS_OK) &&
                     ret != static_cast<int32_t>(BQS_STATUS_NO_NEED_MEM_QUEUE_TRANSFORM)) {
-                    BQS_LOG_ERROR("[CalcConfigInfoLen] ret is not okay or routes client is nullptr");
+                    BQS_LOG_ERROR("[CalcConfigInfoLen] MemQueueAttr2queueAttrTransform failed, ret is %d.", ret);
                     return ret;
                 }
                 if (ret == static_cast<int32_t>(BQS_STATUS_NO_NEED_MEM_QUEUE_TRANSFORM)) {
@@ -1176,7 +1176,7 @@ int32_t DgwClient::CalcConfigInfoLen(
                 const int32_t ret = GroupQueueTransform(endpoints, endpointNum, spareEndpoints);
                 if (ret != static_cast<int32_t>(BQS_STATUS_OK) &&
                     ret != static_cast<int32_t>(BQS_STATUS_NO_NEED_MEM_QUEUE_TRANSFORM)) {
-                    BQS_LOG_ERROR("[CalcConfigInfoLen] ret is not okay or routes client is nullptr");
+                    BQS_LOG_ERROR("[CalcConfigInfoLen] GroupQueueTransform failed, ret is %d.", ret);
                     return ret;
                 }
                 if (ret == static_cast<int32_t>(BQS_STATUS_NO_NEED_MEM_QUEUE_TRANSFORM)) {
@@ -1359,7 +1359,7 @@ int32_t DgwClient::GetQryGroupRet(
             }
             const int32_t ret = EndpointTransformQ2MemQ(spareEndpoints, cfgInfo.cfg.groupCfg.endpointNum);
             if (ret != static_cast<int32_t>(BQS_STATUS_OK)) {
-                BQS_LOG_ERROR("ret is not okay or routes client is nullptr");
+                BQS_LOG_ERROR("EndpointTransformQ2MemQ failed, ret is %d.", ret);
                 return ret;
             }
             Endpoint* endpoints = cfgInfo.cfg.groupCfg.endpoints;
@@ -1519,7 +1519,7 @@ void DgwClient::SplitString(const std::string& str, std::vector<std::string>& re
     while (end != std::string::npos) {
         std::string substr = str.substr(start, end - start);
         if (!IsNumeric(substr)) {
-            BQS_LOG_WARN("[DgwClient] invalid device id [%s]", substr.c_str());
+            BQS_LOG_WARN("[DgwClient] invalid device id [%s], device id should be numeric", substr.c_str());
             return;
         }
         result.push_back(substr);
@@ -1529,7 +1529,7 @@ void DgwClient::SplitString(const std::string& str, std::vector<std::string>& re
 
     std::string substr = str.substr(start);
     if (!IsNumeric(substr)) {
-        BQS_LOG_WARN("[DgwClient] invalid device id [%s]", substr.c_str());
+        BQS_LOG_WARN("[DgwClient] invalid device id [%s], device id should be numeric", substr.c_str());
         return;
     }
     result.push_back(substr);

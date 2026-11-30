@@ -116,7 +116,7 @@ int32_t AicpuStream::ExecuteNextTask(const RunContext& runContext, bool& streamE
     // need lock all execute period
     const std::unique_lock<std::mutex> lockForSteam(mutexForStream_);
     if (nextTaskIndex_ >= tasks_.size()) {
-        aicpusd_err(
+        aicpusd_run_info(
             "Model[%u] stream[%u] has reached task end, total taskNum[%zu], nextTaskIndex[%zu].", runContext.modelId,
             streamId_, tasks_.size(), nextTaskIndex_);
         streamEnd = true;

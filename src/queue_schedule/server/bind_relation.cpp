@@ -154,7 +154,8 @@ BqsStatus BindRelation::CheckBind(
     }
 
     if (GetBindRelationIndex(srcEntity, dstEntity, index) != BQS_STATUS_OK) {
-        BQS_LOG_ERROR("GetBindRelationIndex error");
+        BQS_LOG_ERROR(
+            "GetBindRelationIndex for [%s->%s] failed.", srcEntity.ToString().c_str(), dstEntity.ToString().c_str());
         return BQS_STATUS_PARAM_INVALID;
     }
 
@@ -580,7 +581,7 @@ void BindRelation::OrderOneTable(
 
     if (orderedSubscribeQueueId.size() != srcToDstRelation.size()) {
         BQS_LOG_ERROR(
-            "orderedSubscribeQueueId.size is [%zu] is not equal to srcToDstRelation.size[%zu], "
+            "orderedSubscribeQueueId.size[%zu] is not equal to srcToDstRelation.size[%zu], "
             "may be with loop in bind relation, use unordered instead.",
             orderedSubscribeQueueId.size(), srcToDstRelation.size());
         isHasLoop_ = true;
