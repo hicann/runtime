@@ -1651,6 +1651,29 @@ TEST_F(CloudV2DeviceTest, STARS_SDMA_Normal_0)
     rtDeviceReset(1);
 }
 
+TEST_F(CloudV2DeviceTest, STARS_SDMA_ErrorInfo_TooLong)
+{
+    rtSetDevice(1);
+    Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(1, 0);
+    DeviceErrorProc* errorProc = new DeviceErrorProc(device);
+
+    // 已知错误位的描述拼接后不足 400 字符，向错误映射临时插入超长描述以触发过长截断分支
+    auto& channelErrorMap = const_cast<std::map<uint64_t, std::string>&>(DeviceErrorProc::channelErrorMapInfo_);
+    channelErrorMap[63] = std::string(500U, 'x');
+
+    DeviceErrorInfo errorInfo = {};
+    errorInfo.u.sdmaErrorInfo.channelStatus = (1ULL << 63U);
+    errorInfo.u.sdmaErrorInfo.cqeStatus = 0U;
+    errorInfo.u.sdmaErrorInfo.deviceId = 1U;
+    const rtError_t ret = DeviceErrorProc::ProcessSdmaErrorInfo(&errorInfo, 0, device);
+    channelErrorMap.erase(63);
+
+    EXPECT_EQ(ret, RT_ERROR_NONE);
+    delete errorProc;
+    ((Runtime*)Runtime::Instance())->DeviceRelease(device);
+    rtDeviceReset(1);
+}
+
 TEST_F(CloudV2DeviceTest, STARS_CORE_Normal_0)
 {
     rtSetDevice(1);

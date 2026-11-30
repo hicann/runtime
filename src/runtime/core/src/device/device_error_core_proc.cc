@@ -705,7 +705,7 @@ rtError_t DeviceErrorProc::ProcessCoreErrorInfo(
         RT_LOG(RT_LOG_DEBUG, "dha num:%hu", dhaNum);
         for (uint16_t dhaIndex = 0U; (dhaIndex < dhaNum) && (dhaIndex < MAX_RECORD_DHA_NUM); ++dhaIndex) {
             RT_LOG_CALL_MSG(
-                ERR_MODULE_TBE, "The dha(mata) info comes from device(%hu), the dha id is %u, dha status 1 info: 0x%x.",
+                ERR_MODULE_TBE, "The dha(meta) info comes from device(%hu), the dha id is %u, dha status 1 info: 0x%x.",
                 coreInfo->u.coreErrorInfo.deviceId, coreInfo->u.coreErrorInfo.dhaInfo[dhaIndex].regId,
                 coreInfo->u.coreErrorInfo.dhaInfo[dhaIndex].status1);
         }
@@ -1486,7 +1486,7 @@ void DeviceErrorProc::ProcessStarsTimeoutDfxSlotInfo4FftsPlus(
         RT_LOG(
             RT_LOG_ERROR,
             "fftsplus task timeout dfx print failed, dev_id=%u, stream_id=%d, "
-            "task_id=%u, context_id=%u, descBufLen=%" PRIu64 ", descAlignBuf=%u, descAlignBuf is invalid.",
+            "task_id=%u, context_id=%u, descBufLen=%" PRIu64 ", descAlignBuf=%p, descAlignBuf is invalid.",
             dev->Id_(), streamId, taskId, slotInfo.cxtId, fftsPlusTaskInfo->descBufLen, fftsPlusTaskInfo->descAlignBuf);
         return;
     }

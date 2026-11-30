@@ -2662,6 +2662,39 @@ TEST_F(CloudV2ContextTest, DebugReadAICore_invalid_param)
     GlobalMockObject::verify();
 }
 
+static rtError_t StubQuerySqForDeviceQueryTimeout(
+    Driver* const driver, const uint32_t deviceId, const uint32_t tsId, const uint32_t sqId, const uint32_t queryType,
+    uint32_t& status)
+{
+    (void)driver;
+    (void)deviceId;
+    (void)tsId;
+    (void)sqId;
+    (void)queryType;
+    status = static_cast<uint32_t>(APP_ABORT_TERMINATE_FAIL);
+    return RT_ERROR_NONE;
+}
+
+TEST_F(CloudV2ContextTest, DeviceQueryKillQueryTimeout)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(ctx, nullptr);
+    Device* const device = ctx->Device_();
+    ASSERT_NE(device, nullptr);
+    Driver* const driver = device->Driver_();
+    ASSERT_NE(driver, nullptr);
+    int32_t devId = 0;
+    ASSERT_EQ(rtGetDevice(&devId), RT_ERROR_NONE);
+
+    // 流状态始终未达到 KILL_FINISH，超时设置为 1ms，轮询休眠 5ms 后第二次检查即超时
+    MOCKER_CPP_VIRTUAL(driver, &Driver::QuerySq).stubs().will(invoke(StubQuerySqForDeviceQueryTimeout));
+
+    EXPECT_EQ(ContextManage::DeviceQuery(devId, APP_ABORT_KILL_FINISH, 1U), RT_ERROR_WAIT_TIMEOUT);
+
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+}
+
 TEST_F(CloudV2ContextTest, GetSatStatusForStars_test)
 {
     GlobalMockObject::verify();

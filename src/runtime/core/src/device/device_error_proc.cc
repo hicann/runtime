@@ -520,7 +520,9 @@ rtError_t DeviceErrorProc::ProcessSdmaErrorInfo(
             // if the string is too long, the log will truncate to 1024.
             // so the error string only show 400.
             if (unlikely((it->second.size() + str.size())) > 400UL) {
-                RT_LOG(RT_LOG_WARNING, "The error info is too long.");
+                RT_LOG(
+                    RT_LOG_WARNING, "The error info is too long, current length=%zu, max length=%lu.",
+                    (it->second.size() + str.size()), 400UL);
                 break;
             }
             str += it->second;
