@@ -19,29 +19,31 @@
 namespace AicpuSchedule {
 constexpr uint32_t SOC_VERSION_LEN = 50U;
 
-typedef enum tagChipType {
-    CHIP_ASCEND_910A = 1,
-    CHIP_ASCEND_910B = 5,
-    CHIP_ASCEND_950 = 15,
-    CHIP_CLOUD_V5 = 16,
-    CHIP_ASCEND_350 = 19,
-    CHIP_CLOUD_V6 = 22,
-} ChipType_t;
+enum class ChipType : uint32_t {
+    ASCEND_910A = 1U,
+    ASCEND_910B = 5U,
+    ASCEND_950 = 15U,
+    CLOUD_V5 = 16U,
+    ASCEND_350 = 19U,
+    CLOUD_V6 = 22U,
+};
+
+ChipType FeatureCtrl::chipType_{};
 
 void FeatureCtrl::Init(const int64_t hardwareVersion, const uint32_t deviceId)
 {
-    const ChipType_t chipType = static_cast<ChipType_t>(AICPU_PLAT_GET_CHIP(static_cast<uint64_t>(hardwareVersion)));
-    if ((chipType == CHIP_CLOUD_V5) || (chipType == CHIP_CLOUD_V6)) {
+    chipType_ = static_cast<ChipType>(AICPU_PLAT_GET_CHIP(static_cast<uint64_t>(hardwareVersion)));
+    if ((chipType_ == ChipType::CLOUD_V5) || (chipType_ == ChipType::CLOUD_V6)) {
         aicpuFeatureUseMsqV2_ = true;
     }
 
-    if ((chipType == CHIP_ASCEND_910A) || (chipType == CHIP_ASCEND_910B) || (chipType == CHIP_ASCEND_950) ||
-        (chipType == CHIP_ASCEND_350)) {
+    if ((chipType_ == ChipType::ASCEND_910A) || (chipType_ == ChipType::ASCEND_910B) ||
+        (chipType_ == ChipType::ASCEND_950) || (chipType_ == ChipType::ASCEND_350)) {
         aicpuFeatureBindPidByHal_ = true;
     }
 
     InitMsqEnableStatus(deviceId);
-    if ((chipType == CHIP_ASCEND_910B) && (&halGetSocVersion != nullptr)) {
+    if ((chipType_ == ChipType::ASCEND_910B) && (&halGetSocVersion != nullptr)) {
         char_t socVersion[SOC_VERSION_LEN] = {};
         const auto drvRet = halGetSocVersion(deviceId, &socVersion[0U], SOC_VERSION_LEN);
         aicpusd_info("socVersion is %s", &socVersion[0U]);
@@ -52,7 +54,7 @@ void FeatureCtrl::Init(const int64_t hardwareVersion, const uint32_t deviceId)
         }
     }
 
-    if (chipType == CHIP_ASCEND_910B) {
+    if (chipType_ == ChipType::ASCEND_910B) {
         aicpuFeatureCheckEventSender_ = true;
     }
 }
@@ -103,6 +105,15 @@ bool FeatureCtrl::BindCpuOnlyOneDevice() { return false; }
 bool FeatureCtrl::IfCheckEventSender() { return aicpuFeatureCheckEventSender_; }
 
 bool FeatureCtrl::IsUseMsqV2() { return aicpuFeatureUseMsqV2_; }
+
+bool FeatureCtrl::SetCustomOpPrivilegeEnabled(const bool enable)
+{
+    const bool customOpPrivSwitchEnabled = enable && (chipType_ >= ChipType::ASCEND_950);
+    customOpPrivSwitchEnabled_.store(customOpPrivSwitchEnabled, std::memory_order_relaxed);
+    return customOpPrivSwitchEnabled;
+}
+
+bool FeatureCtrl::IsCustomOpPrivilegeEnabled() { return customOpPrivSwitchEnabled_.load(std::memory_order_relaxed); }
 
 bool FeatureCtrl::ShouldInitDrvThread() { return aicpuFeatureInitDrvScheModule_; }
 

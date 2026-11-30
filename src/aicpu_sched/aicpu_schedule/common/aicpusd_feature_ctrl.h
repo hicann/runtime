@@ -15,6 +15,8 @@
 #include "aicpusd_info.h"
 
 namespace AicpuSchedule {
+enum class ChipType : uint32_t;
+
 // min number of vDeviceId
 constexpr const uint32_t VDEVICE_MIN_CPU_NUM = 32U;
 // mid number of vDeviceId
@@ -45,6 +47,10 @@ public:
     static bool IfCheckEventSender();
 
     static bool IsUseMsqV2();
+
+    static bool SetCustomOpPrivilegeEnabled(const bool enable);
+
+    static bool IsCustomOpPrivilegeEnabled();
 
     static bool ShouldInitDrvThread();
 
@@ -124,6 +130,8 @@ private:
     static uint16_t tsMsgVersion_;
     static std::atomic<bool> isSetTsMsgVersion_;
     static bool aicpuFeatureUseMsqV2_;
+    static ChipType chipType_;
+    static std::atomic<bool> customOpPrivSwitchEnabled_;
     static AicpuSchedMode aicpuSchedMode_;
 };
 

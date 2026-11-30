@@ -11,6 +11,7 @@
 #ifndef HWTS_KERNEL_CUST_SO_H
 #define HWTS_KERNEL_CUST_SO_H
 
+#include <istream>
 #include <mutex>
 #include <thread>
 #include <set>
@@ -19,6 +20,17 @@
 #include "hwts_kernel.h"
 
 namespace AicpuSchedule {
+class CustomOpPrivSwitchTsKernel : public HwTsKernelHandler {
+public:
+    CustomOpPrivSwitchTsKernel() = default;
+    ~CustomOpPrivSwitchTsKernel() override = default;
+    int32_t Compute(const aicpu::HwtsTsKernel& tsKernelInfo) override;
+
+private:
+    static bool IsOpSignatureVerificationDisabled(const uint32_t uniqueVfId);
+    static bool ParseVerifyFlag(std::istream& file);
+};
+
 class CustOperationCommon {
 public:
     CustOperationCommon() = default;

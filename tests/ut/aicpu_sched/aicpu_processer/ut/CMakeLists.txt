@@ -29,6 +29,7 @@ set(local_lib_cpu_src_files
     ae_kernel_lib_aicpu_kfc_ut.cc
     ae_kernel_lib_fwk_ut.cc
     ae_so_manager_ut.cc
+    custom_priv_engine_test.cpp
     stub.cc
 )
 
@@ -75,4 +76,9 @@ target_compile_definitions(aicpu_processer_utest PRIVATE
     __AICPU_UT_TEST__
     DAVINCI_MINI
     DEBUG
+)
+add_library(custom_priv_probe_first SHARED custom_priv_probe.cpp)
+add_dependencies(aicpu_processer_utest custom_priv_probe_first)
+target_compile_definitions(aicpu_processer_utest PRIVATE
+    CUSTOM_PRIV_PROBE_FIRST="$<TARGET_FILE:custom_priv_probe_first>"
 )

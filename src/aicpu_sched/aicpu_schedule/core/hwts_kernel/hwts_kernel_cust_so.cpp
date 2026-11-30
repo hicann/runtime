@@ -8,10 +8,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <fstream>
+
 #include "hwts_kernel_cust_so.h"
 
+#include "aicpu_engine.h"
 #include "aicpusd_cust_so_manager.h"
 #include "aicpusd_drv_manager.h"
+#include "aicpusd_feature_ctrl.h"
 #include "aicpusd_monitor.h"
 #include "hwts_kernel_common.h"
 
@@ -20,14 +24,92 @@ namespace {
 const std::string LOADOP_FROM_BUFF = "loadOpFromBuf";
 const std::string BATCH_LOADSO_FROM_BUFF = "batchLoadsoFrombuf";
 const std::string DELETE_CUSTOP = "deleteCustOp";
+const std::string CUSTOM_OP_PRIV_SWITCH = "CustomOpPrivSwitch";
 
 constexpr uint32_t MAX_CUSTOM_SO_NUM = 1024U;
+constexpr uint32_t MAX_VERIFY_FLAG_LINE_NUM = 10U;
 constexpr uint32_t CCPU_DEFAULT_GROUP_ID = 30U;
+constexpr uint8_t CUSTOM_OP_PRIV_SWITCH_ENABLE = 1U;
 constexpr GroupShareAttr GROUP_WITH_ALL_ATTR = {1U, 1U, 1U, 1U, 0U}; // admin + read + write + alloc
 } // namespace
 
 std::mutex LoadOpFromBuffTsKernel::mutexForStartCustProcess_;
 std::set<std::string> LoadOpFromBuffTsKernel::alreadyLoadSoName_;
+
+bool CustomOpPrivSwitchTsKernel::IsOpSignatureVerificationDisabled(const uint32_t uniqueVfId)
+{
+    const std::string path = "/var/asdrv/dev" + std::to_string(uniqueVfId) + "/device-sw-plugin/verify/flag";
+    std::ifstream file(path);
+    if (!file) {
+        aicpusd_run_warn(
+            "AI CPU operator signature verification remains enabled because the configuration file is unavailable, "
+            "uniqueVfId[%u], rdstate[%u], badbit[%u], failbit[%u], eofbit[%u].",
+            uniqueVfId, static_cast<uint32_t>(file.rdstate()), static_cast<uint32_t>(file.bad()),
+            static_cast<uint32_t>(file.fail()), static_cast<uint32_t>(file.eof()));
+        return false;
+    }
+    return ParseVerifyFlag(file);
+}
+
+bool CustomOpPrivSwitchTsKernel::ParseVerifyFlag(std::istream& file)
+{
+    static constexpr char prefix[] = "verify_flag=";
+    constexpr size_t prefixLength = sizeof(prefix) - 1U;
+    std::string line;
+    uint32_t lineNum = 0U;
+    while ((lineNum < MAX_VERIFY_FLAG_LINE_NUM) && std::getline(file, line)) {
+        ++lineNum;
+        if (line.compare(0U, prefixLength, prefix) == 0) {
+            const std::string value = line.substr(prefixLength);
+            const bool isVerificationDisabled = value == "0";
+            aicpusd_run_info(
+                "AI CPU operator signature verification flag was found, line[%s], verification[%s].", line.c_str(),
+                isVerificationDisabled ? "disabled" : "enabled");
+            return isVerificationDisabled;
+        }
+    }
+    const bool streamReadAbnormal = file.bad() || (file.fail() && !file.eof());
+    aicpusd_run_warn(
+        "AI CPU operator signature verification flag was not obtained in the checked lines, linesRead[%u], "
+        "maxLines[%u], streamReadAbnormal[%u], badbit[%u], failbit[%u], eofbit[%u], verification[enabled].",
+        lineNum, MAX_VERIFY_FLAG_LINE_NUM, static_cast<uint32_t>(streamReadAbnormal), static_cast<uint32_t>(file.bad()),
+        static_cast<uint32_t>(file.fail()), static_cast<uint32_t>(file.eof()));
+    return false;
+}
+
+int32_t CustomOpPrivSwitchTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
+{
+    aicpusd_run_info("Begin to process kernel CustomOpPrivSwitchTsKernel event.");
+    (void)FeatureCtrl::SetCustomOpPrivilegeEnabled(false);
+    const auto args = PtrToPtr<void, CustomOpPrivSwitchArgs>(ValueToPtr(tsKernelInfo.kernelBase.cceKernel.paramBase));
+    if (args == nullptr) {
+        aicpusd_err("CustomOpPrivSwitch parameter is null.");
+        return AICPU_SCHEDULE_FAIL;
+    }
+    args->retCode = static_cast<uint8_t>(AICPU_SCHEDULE_FAIL);
+    if (args->switchFlag > CUSTOM_OP_PRIV_SWITCH_ENABLE) {
+        aicpusd_err("Invalid CustomOpPrivSwitch switchFlag[%u].", static_cast<uint32_t>(args->switchFlag));
+        return AICPU_SCHEDULE_FAIL;
+    }
+
+    const uint32_t uniqueVfId = AicpuDrvManager::GetInstance().GetUniqueVfId();
+    if (args->switchFlag == 0U) {
+        aicpusd_run_info(
+            "Finish to process kernel CustomOpPrivSwitchTsKernel event. uniqueVfId[%u], switchFlag[0], "
+            "signature verification skipped, customOpPrivSwitchEnabled[0], retCode[%u].",
+            uniqueVfId, static_cast<uint32_t>(args->retCode));
+        return AICPU_SCHEDULE_OK;
+    }
+    const bool isVerificationDisabled = IsOpSignatureVerificationDisabled(uniqueVfId);
+    const bool customOpPrivSwitchEnabled = FeatureCtrl::SetCustomOpPrivilegeEnabled(isVerificationDisabled);
+    args->retCode = static_cast<uint8_t>(customOpPrivSwitchEnabled ? AICPU_SCHEDULE_SUCCESS : AICPU_SCHEDULE_FAIL);
+    aicpusd_run_info(
+        "Finish to process kernel CustomOpPrivSwitchTsKernel event. uniqueVfId[%u], switchFlag[%u], "
+        "signatureVerificationDisabled[%u], customOpPrivSwitchEnabled[%u], retCode[%u].",
+        uniqueVfId, static_cast<uint32_t>(args->switchFlag), static_cast<uint32_t>(isVerificationDisabled),
+        static_cast<uint32_t>(customOpPrivSwitchEnabled), static_cast<uint32_t>(args->retCode));
+    return AICPU_SCHEDULE_OK;
+}
 
 int32_t CustOperationCommon::SendCtrlCpuMsg(
     int32_t custAicpuPid, const uint32_t eventType, char_t* msg, const uint32_t msgLen) const
@@ -276,6 +358,20 @@ int32_t LoadOpFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     if (ret != AICPU_SCHEDULE_OK) {
         return ret;
     }
+    if (FeatureCtrl::IsCustomOpPrivilegeEnabled()) {
+        constexpr uint32_t loadSoNum = 1U;
+        const char_t* soNames[loadSoNum] = {realSoName.c_str()};
+        const aeStatus_t loadRet =
+            aeBatchLoadKernelSo(static_cast<uint32_t>(aicpu::KERNEL_TYPE_AICPU_CUSTOM), loadSoNum, &soNames[0]);
+        if (loadRet != AE_STATUS_SUCCESS) {
+            aicpusd_run_info(
+                "The custom AICPU SO was not preloaded and will be loaded when the kernel executes, "
+                "soName[%s], ret[%u].",
+                realSoName.c_str(), loadRet);
+        }
+        aicpusd_run_info("The custom AICPU process does not need to be started, soName[%s].", realSoName.c_str());
+        return AICPU_SCHEDULE_OK;
+    }
 
     // if have cust pid, create or find cust pid
     uint32_t runMode;
@@ -380,6 +476,19 @@ int32_t BatchLoadSoFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernel
         soNames[index] = soNameVec[index].data();
     }
 
+    if (FeatureCtrl::IsCustomOpPrivilegeEnabled()) {
+        const aeStatus_t loadRet =
+            aeBatchLoadKernelSo(static_cast<uint32_t>(aicpu::KERNEL_TYPE_AICPU_CUSTOM), soNum, soNames.get());
+        if (loadRet != AE_STATUS_SUCCESS) {
+            aicpusd_run_info(
+                "The custom AICPU SOs were not preloaded and will be loaded when the kernels execute, "
+                "soNum[%u], ret[%u].",
+                soNum, loadRet);
+        }
+        aicpusd_run_info("The custom AICPU process does not need to be started, soNum[%u].", soNum);
+        return AICPU_SCHEDULE_OK;
+    }
+
     if (TryToStartCustProcess(soNames, soNum) != AICPU_SCHEDULE_OK) {
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
@@ -429,4 +538,5 @@ int32_t DeleteCustOpTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
 REGISTER_HWTS_KERNEL(LOADOP_FROM_BUFF, LoadOpFromBuffTsKernel);
 REGISTER_HWTS_KERNEL(BATCH_LOADSO_FROM_BUFF, BatchLoadSoFromBuffTsKernel);
 REGISTER_HWTS_KERNEL(DELETE_CUSTOP, DeleteCustOpTsKernel);
+REGISTER_HWTS_KERNEL(CUSTOM_OP_PRIV_SWITCH, CustomOpPrivSwitchTsKernel);
 } // namespace AicpuSchedule

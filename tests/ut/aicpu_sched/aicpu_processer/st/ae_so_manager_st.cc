@@ -443,7 +443,7 @@ TEST_F(SoManagerSTest, multi_so_mgr_init_success_getrunmode_fail)
     aeStatus_t ret = soMngr_.Init();
     EXPECT_EQ(AE_STATUS_INNER_ERROR, ret);
 }
-TEST_F(SoManagerSTest, multi_so_mgr_LoadSo)
+TEST_F(SoManagerSTest, CustomSoLoadDoesNotApplySchedulerPolicy)
 {
     MOCKER_CPP(
         &MultiSoManager::CreateSingleSoMgr,
@@ -451,9 +451,10 @@ TEST_F(SoManagerSTest, multi_so_mgr_LoadSo)
         .stubs()
         .will(invoke(CreateSingleSoMgrStub));
     MOCKER(aicpu::GetAicpuRunMode).stubs().will(invoke(GetAicpuRunModePCIE));
-    SingleSoManager* sinsoMgr;
+    SingleSoManager* sinsoMgr = nullptr;
     aeStatus_t ret = soMngr_.LoadSo(aicpu::KERNEL_TYPE_AICPU_CUSTOM, "libtf_kernels.so", sinsoMgr);
-    EXPECT_EQ(AE_STATUS_BAD_PARAM, ret);
+    EXPECT_EQ(AE_STATUS_SUCCESS, ret);
+    EXPECT_EQ(&g_singleSoManager, sinsoMgr);
 }
 
 const std::string rootPath = "/root";

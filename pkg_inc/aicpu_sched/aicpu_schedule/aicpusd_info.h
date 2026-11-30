@@ -270,6 +270,12 @@ struct __attribute__((visibility("default"))) CheckKernelSupportedConfig {
     uint32_t checkResultLen;
 } __attribute__((packed));
 
+struct __attribute__((visibility("default"))) CustomOpPrivSwitchArgs {
+    uint8_t switchFlag; // 0: disable custom AICPU system privilege, 1: enable it
+    uint8_t retCode;    // 0 only when the custom AICPU process is not started
+    uint8_t rsv[2];
+} __attribute__((packed));
+
 struct __attribute__((visibility("default"))) DataFlowExceptionNotify {
     uint64_t transId;
     uint32_t type;         // 0: Exception occurred, 1: Exception expired

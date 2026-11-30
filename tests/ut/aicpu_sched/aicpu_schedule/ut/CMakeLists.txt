@@ -209,6 +209,7 @@ set(event_process_kernel_test_src_file
     testcase/hwts_kernel/hwts_kernel_shape_config_test.cpp
     testcase/hwts_kernel/hwts_kernel_model_stop_test.cpp
     testcase/hwts_kernel/hwts_kernel_model_clear_and_restart_test.cpp
+    testcase/hwts_kernel/hwts_kernel_custom_priv_test.cpp
     testcase/hwts_kernel/hwts_kernel_check_supported_test.cpp
     testcase/hwts_kernel/hwts_kernel_process_data_exception_test.cpp
     testcase/hwts_kernel/hwts_kernel_soma_memmng_test.cpp
@@ -597,6 +598,7 @@ set(SIM_STUB_SRC
 # 仿真用例
 set(SIM_TEST_SRC
     testcase/sim/aicpu_sched_sim_test.cc
+    testcase/sim/custom_priv_flow_test.cpp
 )
 
 add_executable(aicpu_sched_sim_utest
@@ -628,3 +630,7 @@ target_compile_definitions(aicpu_sched_sim_utest PRIVATE
 target_link_libraries(aicpu_sched_sim_utest PRIVATE
     ${COMMON_C_LINK}
 )
+
+add_dependencies(aicpu_sched_sim_utest custom_priv_probe_first)
+target_include_directories(aicpu_sched_sim_utest PRIVATE ${RUNTIME_DIR}/tests/ut/aicpu_sched/aicpu_processer/ut)
+target_compile_definitions(aicpu_sched_sim_utest PRIVATE CUSTOM_PRIV_PROBE_FIRST="$<TARGET_FILE:custom_priv_probe_first>")

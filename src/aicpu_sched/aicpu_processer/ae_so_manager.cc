@@ -524,14 +524,6 @@ aeStatus_t MultiSoManager::LoadSo(
         return AE_STATUS_BAD_PARAM;
     }
 
-    if (!aicpu::IsCustAicpuSd()) {
-        if ((runMode_ != aicpu::AicpuRunMode::THREAD_MODE) &&
-            ((kernelType == aicpu::KERNEL_TYPE_AICPU_CUSTOM) || (kernelType == aicpu::KERNEL_TYPE_AICPU_CUSTOM_KFC))) {
-            AE_ERR_LOG(AE_MODULE_ID, "runmode is not THREAD_MODE AND kernelType is [%u]", kernelType);
-            return AE_STATUS_BAD_PARAM;
-        }
-    }
-
     AE_RW_LOCK_RD_LOCK(&rwLock_);
     auto soIter = soCacher_.find(soName);
     if ((soCacher_.end() != soIter) && (soIter->second != nullptr)) {

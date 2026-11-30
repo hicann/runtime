@@ -16,6 +16,7 @@
 #include "ascend_hal.h"
 #include "aicpusd_interface_process.h"
 #include "aicpusd_event_process.h"
+#include "aicpusd_feature_ctrl.h"
 #include "aicpusd_threads_process.h"
 #include "dump_task.h"
 #include "ts_api.h"
@@ -621,7 +622,8 @@ int32_t AicpuEventManager::HWTSKernelEventMessageParse(
     GetStreamIdAndTaskIdFromEvent(tsKernel, streamId, taskId, drvEventInfo.comm.subevent_id);
     const uint32_t kernelType = tsKernel.kernel_type;
     switch (kernelType) {
-        case aicpu::KERNEL_TYPE_AICPU_KFC: {
+        case aicpu::KERNEL_TYPE_AICPU_KFC:
+        case aicpu::KERNEL_TYPE_AICPU_CUSTOM_KFC: {
             info.kernelType = kernelType;
             info.kernelBase.cceKernel.kernelName = static_cast<uint64_t>(tsKernel.kernelName & CONVER_DRIVER_2_AICPU);
             info.kernelBase.cceKernel.kernelSo = static_cast<uint64_t>(tsKernel.kernelSo & CONVER_DRIVER_2_AICPU);
@@ -664,7 +666,9 @@ int32_t AicpuEventManager::ExecuteHWTSKFCEventTask(
     const event_info& drvEventInfo, const aicpu::HwtsTsKernel& aicpufwKernelInfo, const uint32_t threadIndex,
     const uint32_t streamId, const uint64_t taskId) const
 {
-    aicpusd_info("kfc task, streamId[%u], taskId[%lu].", streamId, taskId);
+    aicpusd_info(
+        "Execute KFC kernel in the AICPU process, kernelType[%u], streamId[%u], taskId[%lu].",
+        aicpufwKernelInfo.kernelType, streamId, taskId);
     std::shared_ptr<aicpu::ProfMessage> profMsg = nullptr;
     const bool profFlag = aicpu::IsProfOpen();
     uint64_t tickBeforeRun = 0LLU;
@@ -686,7 +690,7 @@ int32_t AicpuEventManager::ExecuteHWTSKFCEventTask(
             .tickBeforeRun = tickBeforeRun,
             .drvSubmitTick = static_cast<uint64_t>(drvEventInfo.comm.submit_timestamp),
             .drvSchedTick = static_cast<uint64_t>(drvEventInfo.comm.sched_timestamp),
-            .kernelType = aicpu::KERNEL_TYPE_AICPU_KFC};
+            .kernelType = aicpufwKernelInfo.kernelType};
 
         const ProfIdentity profIdentity = {
             .taskId = taskId,
@@ -721,10 +725,21 @@ int32_t AicpuEventManager::ProcessHWTSKernelEvent(const event_info& drvEventInfo
     hwtsResp.mailbox_id = mailboxId;
     hwtsResp.serial_no = serialNo;
     const auto kernelType = aicpufwKernelInfo.kernelType;
-    if (kernelType == aicpu::KERNEL_TYPE_AICPU_KFC) {
+    const bool executeKfc =
+        (kernelType == aicpu::KERNEL_TYPE_AICPU_KFC) ||
+        ((kernelType == aicpu::KERNEL_TYPE_AICPU_CUSTOM_KFC) && FeatureCtrl::IsCustomOpPrivilegeEnabled());
+    if (executeKfc) {
         ret = ExecuteHWTSKFCEventTask(drvEventInfo, aicpufwKernelInfo, threadIndex, streamId, taskId);
         hwtsResp.status =
             (ret == AICPU_SCHEDULE_OK) ? static_cast<uint32_t>(TASK_SUCC) : static_cast<uint32_t>(TASK_FAIL);
+    } else if (kernelType == aicpu::KERNEL_TYPE_AICPU_CUSTOM_KFC) {
+        aicpusd_err(
+            "The custom KFC kernel must run in the custom AICPU process, "
+            "kernelType[%u], streamId[%u], taskId[%lu], blockId[%u], blockNum[%u].",
+            kernelType, streamId, taskId, aicpufwKernelInfo.kernelBase.cceKernel.blockId,
+            aicpufwKernelInfo.kernelBase.cceKernel.blockNum);
+        ret = AICPU_SCHEDULE_ERROR_INNER_ERROR;
+        hwtsResp.status = static_cast<uint32_t>(TASK_FAIL);
     } else {
         const TaskInfoForMonitor monitorTaskInfo = {
             .serialNo = serialNo, .taskId = taskId, .streamId = streamId, .isHwts = true};

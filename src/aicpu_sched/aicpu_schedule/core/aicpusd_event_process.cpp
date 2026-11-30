@@ -27,7 +27,7 @@
 #include "aicpusd_monitor.h"
 #include "aicpusd_msg_send.h"
 #include "aicpu_context.h"
-#include "aicpusd_cust_so_manager.h"
+#include "aicpusd_feature_ctrl.h"
 #include "aicpusd_model_err_process.h"
 #include "aicpu_async_event.h"
 #include "aicpusd_context.h"
@@ -743,8 +743,13 @@ int32_t AicpuEventProcess::ExecuteTsKernelTask(
     }
 
     // check cust aicpu kernel RunMode
-    if ((kernelType == aicpu::KernelType::KERNEL_TYPE_AICPU_CUSTOM) &&
+    if ((kernelType == aicpu::KernelType::KERNEL_TYPE_AICPU_CUSTOM) && !FeatureCtrl::IsCustomOpPrivilegeEnabled() &&
         (AicpuUtil::CheckCustAicpuThreadMode() != AICPU_SCHEDULE_OK)) {
+        aicpusd_err(
+            "The custom AICPU kernel must run in the custom AICPU process, "
+            "kernelType[%u], streamId[%lu], taskId[%lu], blockId[%u], blockNum[%u].",
+            tsKernelInfo.kernelType, streamId, taskId, tsKernelInfo.kernelBase.cceKernel.blockId,
+            tsKernelInfo.kernelBase.cceKernel.blockNum);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
