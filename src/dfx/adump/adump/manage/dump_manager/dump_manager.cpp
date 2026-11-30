@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "dump_manager.h"
+#include <atomic>
 #include <system_error>
 #include <thread>
 #include <cctype>
@@ -47,8 +48,14 @@
 #include "dump_memory.h"
 #include "dump_param_pool.h"
 // rtModelDestroyRegisterCallback/rtCallback_t 声明在 runtime 内部头（src/inc，
-// rt_inner_mem.h 同款先例——pkg_inc 公开面无此 API）
+// rt_inner_mem.h 同款先例——pkg_inc 公开面无此 API）。
 #include "rt_inner_model.h"
+// 上头两个回调注册 API 补 weak 重复声明（较新，滞后 runtime 可能无符号）：符号缺失时
+// 解析为 nullptr 而非链接期失败，调用前判空落到“注册失败仅告警”降级路径。
+extern "C" __attribute__((weak)) rtError_t rtModelDestroyRegisterCallback(
+    rtModel_t const mdl, rtCallback_t fn, void* ptr);
+extern "C" __attribute__((weak)) rtError_t rtRegStreamStateCallback(
+    const char_t* regName, rtStreamStateCallback callback);
 
 namespace Adx {
 constexpr char EXCEPTION_CB_MODULE[] = "AdumpException";
@@ -212,6 +219,17 @@ bool DumpManager::RegisterStreamStateCallback()
     if (streamStateCbkRegistered_) {
         return true;
     }
+    // 弱符号未绑定（滞后 runtime 无此 API）：无流回调登记缓存的实时回收，靠容量兜底淘汰追踪——
+    // 与注册失败仅告警同口径（回调缺失不影响 dump 主功能）。
+    if (rtRegStreamStateCallback == nullptr) {
+        // 一次性告警：本函数每次开 dump 都会调用，滞后 runtime 下永久命中。
+        static std::atomic<bool> s_streamCbUnavailableWarned{false};
+        if (!s_streamCbUnavailableWarned.exchange(true)) {
+            IDE_LOGW("rtRegStreamStateCallback unavailable (older runtime), stream state recycle falls back to "
+                     "capacity eviction.");
+        }
+        return false;
+    }
     rtError_t ret = rtRegStreamStateCallback(STREAM_STATE_CB_MODULE, &DumpStreamStateCallback);
     IDE_CTRL_VALUE_WARN(ret == RT_ERROR_NONE, return false, "Register stream state callback failed. ret=%d", ret);
     streamStateCbkRegistered_ = true;
@@ -225,6 +243,15 @@ bool DumpManager::RegisterStreamStateCallback()
 bool DumpManager::RegisterModelDestroyCallback(rtModel_t model)
 {
     if (model == nullptr) {
+        return false;
+    }
+    // 弱符号未绑定：判空前置免去每 capture 算子一次无意义分配；告警一次性收敛防噪声。
+    if (rtModelDestroyRegisterCallback == nullptr) {
+        static std::atomic<bool> s_modelCbUnavailableWarned{false};
+        if (!s_modelCbUnavailableWarned.exchange(true)) {
+            IDE_LOGW("rtModelDestroyRegisterCallback unavailable (older runtime), capture entries rely on capacity "
+                     "eviction.");
+        }
         return false;
     }
     // deviceId 随记录一起入 fnData（回调线程不持有注册时的 context，rtGetDevice 查不到原设备）

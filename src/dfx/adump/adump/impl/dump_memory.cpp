@@ -19,6 +19,11 @@
 // rtHostGetDevicePointerAddrRange/rtAddrRange 声明在 runtime 内部头（非 pkg_inc 公开面），
 // include 路径已含 src/inc（acl 侧 "runtime/rt_inner_*.h" 同款先例）。
 #include "rt_inner_mem.h"
+// 上头同名函数补一份带 weak 属性的重复声明（GCC 重复声明合并，属性衰变为
+// weak undefined）：该 API 较新（滞后 runtime 的固件分支可能无此符号），weak 化后符号缺失时
+// 解析为 nullptr 而非链接期失败，运行时判空落到降级——与 halGetVdevNum 等既有弱符号先例
+// 同款（adump_dsmi.cpp）。
+extern "C" __attribute__((weak)) rtError_t rtHostGetDevicePointerAddrRange(rtAddrRange* addrRange, uint32_t* count);
 #include "log/hdc_log.h"
 #include "adump_pub.h"
 
@@ -445,6 +450,11 @@ bool DumpMemory::QueryPcieThroughRanges(uint32_t devId, std::vector<PcieThroughA
     // RT_ERROR_DRV_NOT_SUPPORT 转换而来）——与调用时机/是否注册无关，永久关闭，
     // 避免无 context 的回调线程每个 tensor 都白打一次 ioctl。
     if (g_pcieThroughUnsupported.load()) {
+        return false;
+    }
+    // 弱符号未绑定（滞后 runtime 无此 API）：等价于驱动不支持，判向恒 false 走降级。不置永久关闭标记
+    // （符号缺失属链接环境特性而非驱动确定性不支持）。
+    if (rtHostGetDevicePointerAddrRange == nullptr) {
         return false;
     }
     // 两段式查询：先取 count，再按 count 取 range（rtHostGetDevicePointerAddrRange 语义）。
