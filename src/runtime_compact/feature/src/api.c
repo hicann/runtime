@@ -110,7 +110,7 @@ rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t* freeSize, size_t* 
     uint32_t type = 0U;
     rtError_t ret = GetMemInfoType(memInfoType, &type);
     if (ret != ACL_RT_SUCCESS) {
-        RT_LOG_ERROR("GetMemInfoType failed!");
+        RT_LOG_ERROR("GetMemInfoType failed, ret = %d.", ret);
         return ret;
     }
     struct MemInfo info;
@@ -145,7 +145,7 @@ rtError_t rtInit(void)
     InitCtxMemPool();
     drvError_t halRet = (drvError_t)halTsInit();
     if (halRet != DRV_ERROR_NONE) {
-        RT_LOG_ERROR("call halTsInit failed.");
+        RT_LOG_ERROR("call halTsInit failed, drvRet = %d.", (int32_t)halRet);
         return ErrorConvert(halRet);
     }
 
@@ -181,7 +181,7 @@ void rtDeinit(void)
     DeinitCtxRecord();
     drvError_t halRet = (drvError_t)halTsDeinit();
     if (halRet != DRV_ERROR_NONE) {
-        RT_LOG_ERROR("call halTsDeInit failed.");
+        RT_LOG_ERROR("call halTsDeinit failed, drvRet = %d.", (int32_t)halRet);
     }
     return;
 }
@@ -203,7 +203,7 @@ static void DestroyDeviceRef(RefObj* obj)
 Device* RetainDevice(const uint32_t devId)
 {
     if (devId >= RT_MAX_DEV_NUM) {
-        RT_LOG_ERROR("Device retain fail, devId=%d, valid range is [0,%u)", devId, RT_MAX_DEV_NUM);
+        RT_LOG_ERROR("Device retain fail, devId=%u, valid range is [0,%u)", devId, RT_MAX_DEV_NUM);
         return NULL;
     }
     return GetObjRef(&(g_runTime.devices[devId]), CreateDeviceRef);
