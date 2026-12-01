@@ -16,10 +16,12 @@ namespace {
 // 老流程 DumpData.version 同值（dump_task.cpp / dump_stream_info.cpp 先例）。
 constexpr char DUMP_FILE_VERSION[] = "2.0";
 
-uint64_t NowMillisecond()
+// dump_time 单位对齐老链路：异常链/流链先例（SysUtils::GetTimestamp）为微秒，
+// 毫秒会让文件头时间字段与同类产物差三个数量级（下游按时间排序/对账会错位）。
+uint64_t NowMicrosecond()
 {
     return static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch())
             .count());
 }
 } // namespace
@@ -69,7 +71,7 @@ toolkit::dump::DumpData BuildDumpDataProto(const OperatorInfo& opInfo)
 {
     toolkit::dump::DumpData dumpData;
     dumpData.set_version(DUMP_FILE_VERSION);
-    dumpData.set_dump_time(NowMillisecond());
+    dumpData.set_dump_time(NowMicrosecond());
     dumpData.set_op_name(opInfo.opName);
     for (const auto& t : opInfo.tensorInfos) {
         const auto irDataType = DumpDataType::GetIrDataType(static_cast<GeDataType>(t.dataType));

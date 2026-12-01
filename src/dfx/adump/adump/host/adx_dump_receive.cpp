@@ -65,10 +65,12 @@ std::string SanitizeName(const std::string& name)
     return sanitized;
 }
 
-uint64_t NowMillisecond()
+// 微秒粒度：与 aicpu 老链路（dump_task.cpp gettimeofday）对齐。落盘是追加写，
+// 毫秒粒度下同名两次 dump 会把两段数据追加进同一文件（proto 头与数据段错位）。
+uint64_t NowMicrosecond()
 {
     return static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch())
             .count());
 }
 
@@ -108,7 +110,7 @@ std::string BuildDumpFileName(const OperatorInfo& opInfo)
     }
     std::ostringstream oss;
     oss << dumpPath << opInfo.deviceId << "/" << SanitizeName(opInfo.opType) << "." << SanitizeName(opInfo.opName)
-        << "." << opInfo.taskId << "." << opInfo.streamId << "." << NowMillisecond();
+        << "." << opInfo.taskId << "." << opInfo.streamId << "." << NowMicrosecond();
     return oss.str();
 }
 
@@ -212,10 +214,8 @@ bool AppendZeroPlaceholder(FileChunkContext& ctx, uint64_t totalSize, bool isLas
     return true;
 }
 
-// 单 tensor 拷入分片缓冲：判方向（判向）→ pcie-through/D2H 逐段拷 → 满片冲刷。
-// 方向是 tensor 级属性，逐 tensor 判定。
-// 拷贝走 CopyPcieThroughByWorker/CopyDeviceToHost 现役封装（rtsMemcpyBatch 为 RT_DEPRECATED
-// 接口且逐 tensor 失败隔离更细；合批优化可后续切换）。
+// 单 tensor 拷入分片缓冲：投递 worker 逐段拷 → 满片冲刷。判向在 worker 侧
+// （本线程无 context，判向必踩三连 ERROR；判向结果也不改变拷贝行为）。
 // 成功/失败两个分支共用同一段"写入 + 推进 + 按需冲刷"尾段。
 bool CopyTensorToFileChunk(const TensorInfo& tensor, FileChunkContext& ctx, bool isLastTensor, uint32_t devId)
 {
@@ -229,17 +229,17 @@ bool CopyTensorToFileChunk(const TensorInfo& tensor, FileChunkContext& ctx, bool
         }
         const size_t copySize = std::min(space, remainSize);
         const uint8_t* srcAddr = reinterpret_cast<const uint8_t*>(tensor.tensorAddr) + srcOffset;
-        // 判向-分派统一入口；本处在 HDC 回调线程（byWorker=true）：pcie through 投递
-        // worker（回调线程无 context），普通 HBM 走 D2H 投递
-        const bool isPcieThrough = DumpMemory::IsPcieThroughAddr(srcAddr, copySize, devId);
+        // 判向下沉到 worker：本处是 HDC 回调线程（无 context），判向查询会调需 ctx 的
+        // rt 接口并刷 EE1018/107002 三连 ERROR；且判向结果不改变拷贝行为
+        // （worker 内两类源统一按 D2H，见 DoRtCopyToHost），直接投递行为等价。
         void* hostData = DumpMemory::CopyTensorData(srcAddr, copySize, devId, true);
         if (hostData == nullptr) {
             // 字节守恒：proto 头已按原 size 声明，跳过不写会让数据段与头部错位、后续
             // tensor 整体读偏——比写 0 更难排查。写等长 0 占位并记 ERROR（保文件自描述
             // 契约 + 可检索的失败痕迹）。
             IDE_LOGE(
-                "copy tensor data failed, dir: %s, addr: %p, size: %zu, write zero-filled placeholder.",
-                isPcieThrough ? "pcie-through" : "D2H", static_cast<const void*>(srcAddr), copySize);
+                "copy tensor data failed, addr: %p, size: %zu, write zero-filled placeholder.",
+                static_cast<const void*>(srcAddr), copySize);
             const int32_t cpyZero = memset_s(ctx.buffer.data() + ctx.offset, space, 0, copySize);
             IDE_CTRL_VALUE_FAILED(cpyZero == EOK, return false, "memset zero placeholder failed");
         } else {
@@ -704,7 +704,7 @@ int32_t AdxDumpReceive::HandleDumpReqWithOpInfo(uint32_t deviceId, const DumpChu
 //  ④ A2A3 带信息（REQ_WITH_OPINFO）：proto 头 = 对端原产 proto 字节原样透传
 //     （不可经 BuildDumpDataProto 重建——本包 Build 未覆盖的 proto 字段会被抹掉），
 //     文件名 = aicpu 拼好的落盘路径（消息 fileName 通道）。
-// 算法：逐 tensor 判方向（判向）→ CopyPcieThroughByWorker/CopyDeviceToHost 现役封装 →
+// 算法：逐 tensor 投递 CopyDeviceToHost（判向下沉 worker）→
 //  85% 上限保护（队列满即 RecordDumpDataToQueue false）。
 //  产物布局与老 aicpu 文件逐字节同构：[8B protoSize][DumpData proto][input 数据…][output 数据…]，
 //  数据段保持 input→output 原序（方向分组只影响拷贝调用，不重排文件内容），下游解析零改动。

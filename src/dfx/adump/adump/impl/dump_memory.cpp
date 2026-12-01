@@ -46,9 +46,9 @@ constexpr rtError_t RT_PCIE_THROUGH_UNSUPPORTED = 207000;
 struct DevToHostTask {
     const void* devMem = nullptr;
     uint64_t memSize = 0U;
-    // 任务类型：false=D2H（devMem 为 device 地址，原语义）；true=pcie-through（devMem 复用为源
-    // host 地址，拷贝方向固定 D2H——register 地址驱动侧是 device 语义）。默认 false，D2H 投递点零改动。
-    bool isPcieThrough = false;
+    // 设备号快照：投递时从全局 hint 拷出。多线程并发投递不同 devId 时全局
+    // hint 会被后到者覆盖，worker 必须按任务快照恢复该任务所属设备的 context。
+    int32_t devId = -1;
     // 结果经 std::promise 回传（get 自带异常传播）。
     std::promise<void*> result;
 };
@@ -99,16 +99,16 @@ void CopyWorkerLoop()
         // 会失效，直接拷贝将 rtMallocHost 报 107002（context is null）并在 runtime 层打印
         // ERROR 五连。前置检查消除该 ERROR 噪声（rtCtxGetCurrent 是线程本地读，开销可忽略），
         // 恢复仍走三级（查当前 → 重设保存的 ctx → 按请求 deviceId rtSetDevice 兜底）。
-        (void)DumpMemory::EnsureDeviceBound();
+        (void)DumpMemory::EnsureDeviceBound(task->devId);
         void* hostMem = DoRtCopyToHost(task->devMem, task->memSize); // 唯一原语（两类源同按 D2H）
         if (hostMem == nullptr) {
             // 前置恢复失败（保存的 context 均失效）时的最后重试：恢复路径内部已打 ERROR。
-            if (DumpMemory::EnsureDeviceBound()) {
+            if (DumpMemory::EnsureDeviceBound(task->devId)) {
                 hostMem = DoRtCopyToHost(task->devMem, task->memSize);
                 if (hostMem != nullptr) {
                     IDE_LOGI(
-                        "%s copy retry after rebinding context succeeded, size=%llu.",
-                        task->isPcieThrough ? "pcie-through" : "D2H", static_cast<unsigned long long>(task->memSize));
+                        "D2H copy retry after rebinding context succeeded, size=%llu.",
+                        static_cast<unsigned long long>(task->memSize));
                 }
             }
         }
@@ -297,17 +297,26 @@ void DumpMemory::BindCurrentThreadDevice()
 // 确保**当前线程**有可用 context。整网（aclmdlExecute/GE）场景下，worker 线程启动时
 // 绑定的 context 会失效（rtMallocHost 等全部 ErrCode=107002，拷贝失败走零填充占位）。
 // 按「查→重设保存的 ctx→rtSetDevice 兜底」三级恢复。
-bool DumpMemory::EnsureDeviceBound()
+bool DumpMemory::EnsureDeviceBound(int32_t hintDevId)
 {
+    // 快路径不能只看 context 非空：worker 单线程顺序处理，服务完 dev A 后线程仍持
+    // A 的 context，下一个 dev B 任务会假命中"A 有 ctx"而在 A 的设备下执行
+    // rtMallocHost/rtMemcpy（跨设备失败→零填充）。带显式 devId 时必须核对当前
+    // 设备号一致才算命中。
     rtContext_t curCtx = nullptr;
-    if ((rtCtxGetCurrent(&curCtx) == RT_ERROR_NONE) && (curCtx != nullptr)) {
-        return true;
+    const bool hasCtx = (rtCtxGetCurrent(&curCtx) == RT_ERROR_NONE) && (curCtx != nullptr);
+    if (hintDevId < 0) { // 兼容无快照调用点：退全局 hint
+        hintDevId = g_deviceIdHint.load();
+    }
+    int32_t curDevId = -1;
+    const bool hasCurDevId = (rtGetDevice(&curDevId) == RT_ERROR_NONE) && (curDevId >= 0);
+    if (hasCtx && ((hintDevId < 0) || (hasCurDevId && (curDevId == hintDevId)))) {
+        return true; // 有 ctx 且（无可比提示 或 当前设备即目标设备）
     }
     // 优先按请求 deviceId 取分槽 context：多设备下各设备各自保存的 context 才是
-    // 拷贝地址所属设备的正确上下文；单设备下分槽与兜底槽等价。
+    // 拷贝地址所属设备的正确上下文；单设备下分槽即唯一槽。
     // 读持 savedCtxMtx_ 拷出候选副本（快照法同 BindCurrentThreadDevice）：
-    // 先请求 deviceId 的分槽，再兜底槽；rtCtxSetCurrent 移到锁外（rt 调用不进临界区）。
-    const int32_t hintDevId = g_deviceIdHint.load();
+    // 只取 deviceId 分槽（不退兜底槽，见下方注释）；rtCtxSetCurrent 移到锁外。
     void* devSlotCtx = nullptr;
     {
         const std::lock_guard<std::mutex> lock(savedCtxMtx_);
@@ -317,9 +326,9 @@ bool DumpMemory::EnsureDeviceBound()
                 devSlotCtx = iter->second;
             }
         }
-        if (devSlotCtx == nullptr) {
-            devSlotCtx = savedCtx_; // 兜底槽：最后观测到的 context（分槽未命中或未带 deviceId 时）
-        }
+        // 分槽 miss 且带显式 devId 时不退兜底槽：兜底槽是"最后观测"的 context，
+        // 大概率属于另一台设备——用它等于把跨卡错误从快路径挪到慢路径，没消除。
+        // miss 直接走下方 rtSetDevice(hintDevId) 兜底（不依赖当前线程 ctx）。
     }
     if (devSlotCtx != nullptr) {
         if (rtCtxSetCurrent(static_cast<rtContext_t>(devSlotCtx)) == RT_ERROR_NONE) {
@@ -329,7 +338,7 @@ bool DumpMemory::EnsureDeviceBound()
     }
     // 关键兜底：保存的 context 均为空或失效（SetDumpConfig 早于 aclrtSetDevice，取不到 ctx）。
     // 用 数据回传请求里带的 deviceId 直接 rtSetDevice（该接口不依赖当前线程已有 ctx）。
-    int32_t devId = g_deviceIdHint.load();
+    int32_t devId = hintDevId;
     if (devId >= 0) {
         const rtError_t rtRet = rtSetDevice(devId);
         if (rtRet == RT_ERROR_NONE) {
@@ -349,7 +358,7 @@ bool DumpMemory::EnsureDeviceBound()
 
 void DumpMemory::SetDeviceIdHint(int32_t devId) { g_deviceIdHint.store(devId); }
 
-void* DumpMemory::CopyDeviceToHost(const void* devMem, uint64_t memSize)
+void* DumpMemory::CopyDeviceToHost(const void* devMem, uint64_t memSize, int32_t devId)
 {
     if (devMem == nullptr || memSize == 0) {
         IDE_LOGW("Input device mem is nullptr or size equal 0, ptr: %p, size: %lu", devMem, memSize);
@@ -369,6 +378,10 @@ void* DumpMemory::CopyDeviceToHost(const void* devMem, uint64_t memSize)
     DevToHostTask task;
     task.devMem = devMem;
     task.memSize = memSize;
+    // 设备快照：优先调用方透传的本请求真实 devId（多线程并发投递不同设备时，进程级
+    // 全局 hint 会被后到者覆盖，读全局可能拿到别台卡的号）；仅在未提供（负值）时回退
+    // 全局 hint（老调用点无 devId 信息）。worker 按快照恢复对应设备的 context。
+    task.devId = (devId >= 0) ? devId : g_deviceIdHint.load();
     std::future<void*> fut = task.result.get_future(); // 先取 future 再入队：set_value 只能发生一次
     {
         const std::lock_guard<std::mutex> lock(Ctx().mtx);
@@ -409,12 +422,21 @@ void* DumpMemory::CopyDeviceToHostDirect(const void* devMem, uint64_t memSize)
 
 void* DumpMemory::CopyTensorData(const void* src, uint64_t size, uint32_t devId, bool byWorker)
 {
-    if (DumpMemory::IsPcieThroughAddr(src, size, devId)) {
-        return byWorker ? CopyPcieThroughByWorker(src, size) : CopyPcieThroughToHost(src, size);
+    // byWorker=true 的调用线程是 HDC 回调线程（无 context）：不判向。判向查询会调需
+    // context 的 rtHostGetDevicePointerAddrRange（失败刷三连 ERROR，失败不缓存→逐分片重踩）；
+    // 而判向结果不改变拷贝行为（worker 内两类源统一按 D2H，见 DoRtCopyToHost），跳过等价。
+    // byWorker=false 的调用线程持有 context（异常 dump 直拷线程），判向决定拷贝入口。
+    if (!byWorker) {
+        if (DumpMemory::IsPcieThroughAddr(src, size, devId)) {
+            return CopyPcieThroughToHost(src, size);
+        }
+        return CopyDeviceToHostDirect(src, size);
     }
-    // 未命中 pcie-through（普通 HBM）：按线程形态分派——回调线程投递 worker（byWorker=true），
-    // 持 context 的异常 dump 线程本线程直拷（byWorker=false）。
-    return byWorker ? CopyDeviceToHost(src, size) : CopyDeviceToHostDirect(src, size);
+    // 投递任务带 devId 快照：多线程并发投递不同设备时全局 hint 会互相覆盖，
+    // worker 按任务快照绑设备（savedCtxs_ 分槽命中 / rtSetDevice 兜底）。
+    // devId 透传：HDC 侧调用点的 devId 来自数据回传请求（每条请求自带），入队即本请求
+    // 真实设备号，不再读全局 hint。
+    return CopyDeviceToHost(src, size, static_cast<int32_t>(devId));
 }
 
 void DumpMemory::FreeHost(void*& hostMem)
@@ -594,36 +616,6 @@ bool DumpMemory::IsPcieThroughAddr(const void* addr, uint64_t size, uint32_t dev
         }
     }
     return false;
-}
-
-// pcie-through 专用拷贝：投递给常驻 CopyWorker 执行（与 CopyDeviceToHost 同构）。
-// 投递方是 HDC 回调线程（无 context），直拷 rt 接口会在驱动侧重入挂死——只在
-// worker 内直拷；worker 未就绪时降级返回空指针，由调用方按字节守恒写等长零占位。
-// 异常 dump 链的既有调用点同走 CopyPcieThroughToHost。
-void* DumpMemory::CopyPcieThroughByWorker(const void* hostMem, uint64_t memSize)
-{
-    if (hostMem == nullptr || memSize == 0UL) {
-        IDE_LOGW("Input host mem is nullptr or size equal 0, ptr: %p, size: %lu", hostMem, memSize);
-        return nullptr;
-    }
-    if (g_inCopyWorker) {
-        return DoRtCopyToHost(hostMem, memSize); // worker 内：本线程已绑定 context，直拷正确
-    }
-    if (!IsCopyWorkerReady()) {
-        IDE_LOGE("Copy worker not ready, degrade to zero placeholder, size: %lu.", memSize);
-        return nullptr;
-    }
-    DevToHostTask task;
-    task.devMem = hostMem;
-    task.memSize = memSize;
-    task.isPcieThrough = true;
-    std::future<void*> fut = task.result.get_future();
-    {
-        const std::lock_guard<std::mutex> lock(Ctx().mtx);
-        Ctx().queue.push_back(&task);
-    }
-    Ctx().cv.notify_one();
-    return fut.get();
 }
 
 } // namespace Adx

@@ -366,16 +366,13 @@ int32_t CopyTensorDataWithFlush(const DumpTensor& tensor, ChunkContext& ctx, boo
 
         size_t copySize = std::min(space, remainSize);
         const void* srcAddr = static_cast<const char*>(tensor.GetAddress()) + srcOffset;
-        // 判向-分派统一入口；本处是 HDC 回调线程形态（byWorker=true）。
-        // 正常/异常两条链路共用同一实现。
-        const bool isPcieThrough = DumpMemory::IsPcieThroughAddr(srcAddr, copySize, devId);
+        // 判向下沉到 worker（本处是 HDC 回调线程形态，无 context，判向查询会刷
+        // 三连 ERROR 且不改变拷贝行为——见 CopyTensorData 注释）。
         void* hostData = DumpMemory::CopyTensorData(srcAddr, copySize, devId, true);
         if (hostData == nullptr) {
             // 字节守恒：proto 头已按原 size 声明，跳过/中断会让数据段与头部错位。
             // 拷贝失败改写等长 0 占位并记 ERROR，保住文件自描述契约。
-            IDE_LOGE(
-                "Copy tensor data to host failed, direction: %s, size: %zu, write zero-filled placeholder.",
-                isPcieThrough ? "pcie-through" : "D2H", copySize);
+            IDE_LOGE("Copy tensor data to host failed, size: %zu, write zero-filled placeholder.", copySize);
             errno_t zeroRet = memset_s(ctx.buffer.data() + ctx.offset, space, 0, copySize);
             if (zeroRet != EOK) {
                 IDE_LOGE("memset zero placeholder failed, ret: %d", zeroRet);

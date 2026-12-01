@@ -38,11 +38,8 @@ public:
     // pcie-through 地址 → host 的拷贝：源是驱动侧 device 语义的 register 地址，方向固定 D2H
     // （H2H 一律 107000）。仅限 IsPcieThroughAddr 命中路径调用，禁止用于普通 host 内存拷贝。
     static void* CopyPcieThroughToHost(const void* hostMem, uint64_t memSize);
-    // pcie-through 专用变体：投递给常驻 CopyWorker 执行（回调线程无 context，直拷会 107002 落零填充）；
-    // worker 内直拷走文件内唯一 D2H 原语（方向同上固定 D2H），未就绪降级返回 nullptr 由调用方零占位。
-    static void* CopyPcieThroughByWorker(const void* hostMem, uint64_t memSize);
     static void* CopyHostToDevice(const void* hostMem, uint64_t memSize);
-    static void* CopyDeviceToHost(const void* devMem, uint64_t memSize);
+    static void* CopyDeviceToHost(const void* devMem, uint64_t memSize, int32_t devId = -1);
     // 本线程直拷变体：调用线程必须持有 context（异常 dump 线程等）——直接
     // rtMallocHost+rtMemcpy，不投递 CopyWorker、不依赖 worker 就绪；
     // CopyDeviceToHost 的 worker 投递语义面向无 context 的 HDC 回调线程，两者分工。
@@ -51,7 +48,7 @@ public:
     // 判向-分派单一入口："IsPcieThroughAddr 判定 → 命中 pcie-through 拷贝 / 未命中
     // D2H"的统一收敛。按线程形态二选一：
     //   - byWorker=true：调用线程是 HDC 回调线程（无 context）——投递 CopyWorker 执行
-    //     （pcie-through 走 CopyPcieThroughByWorker；普通 HBM 的 CopyDeviceToHost 本身即投递）。
+    //     （pcie-through/HBM 统一走 CopyDeviceToHost 投递，判向在 worker 侧）。
     //   - byWorker=false：调用线程持 context（异常 dump 线程）——直拷
     //     （pcie-through 走 CopyPcieThroughToHost；普通 HBM 走 CopyDeviceToHostDirect，
     //     不依赖 worker 就绪——投递语义下 worker 未就绪会丢异常 dump 参数）。
@@ -67,7 +64,7 @@ public:
     static void BindCurrentThreadDevice();
     // 确保当前线程有可用 context（整网 GE 执行后 worker 绑定的 ctx 会失效）。
     // 返回 true 表示可用；内部按「查→重设 savedCtx→rtSetDevice」三级恢复。
-    static bool EnsureDeviceBound();
+    static bool EnsureDeviceBound(int32_t hintDevId = -1);
     // 数据回传请求携带的 deviceId，供 worker 在无 ctx 时 rtSetDevice 自恢复。
     static void SetDeviceIdHint(int32_t devId);
     static void FreeHost(void*& hostMem);
