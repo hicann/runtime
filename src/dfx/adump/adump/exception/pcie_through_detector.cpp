@@ -10,7 +10,6 @@
 #include "pcie_through_detector.h"
 #include <securec.h>
 #include <algorithm>
-#include <cstring>
 #include "common/adump_dsmi.h"
 #include "acc_error_info.h"
 #include "dump_memory.h"
@@ -76,17 +75,6 @@ bool PcieThroughDetector::IsMemAccessErrorByPlatform(uint32_t platformType, cons
         return IsMemAccessErrorV200(errReg);
     }
     return false; // 其余平台不在判定集合内，返回 false
-}
-
-bool PcieThroughDetector::IsMemAccessError(uint32_t coreId, const uint32_t (&errReg)[RT_ERR_REG_NUMS])
-{
-    (void)coreId; // 判定按平台查表，与核号无关（各核同一寄存器布局）；保留参数对齐既定签名。
-    uint32_t platformType = 0U;
-    if (!AdumpDsmi::DrvGetPlatformType(platformType)) {
-        // 平台类型取不到：无法选表，静默不判（检测失败的最坏后果是"没有提示"）。
-        return false;
-    }
-    return IsMemAccessErrorByPlatform(platformType, errReg);
 }
 
 bool PcieThroughDetector::HasPcieThroughTensor(

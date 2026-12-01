@@ -42,7 +42,6 @@ private:
     // 错误码位查表：a2a3 = AIC_ERROR_0(0x700).mte_biu_rdwr_resp bit23 + AIC_ERROR_2(0x760).ccu_bus_err bit15；
     // a5a6 = MTE_ERROR_T0_0(0x6700).mte_biu_rdwr_resp_t0 bit31 + VEC_ERROR_T0_0(0x7700).vec_err_biu_resp_err_t0 bit14。
     // 平台分发经 dsmi 平台类型（CHIP_CLOUD_V2 系 vs CHIP_CLOUD_V3/V4/V5 系）。
-    static bool IsMemAccessError(uint32_t coreId, const uint32_t (&errReg)[RT_ERR_REG_NUMS]);
     static bool IsMemAccessErrorV100(const uint32_t (&errReg)[RT_ERR_REG_NUMS]);
     static bool IsMemAccessErrorV200(const uint32_t (&errReg)[RT_ERR_REG_NUMS]);
     // 按已知平台值查表（纯判定，无 dsmi 调用——平台查询由调用方在循环外做一次）。
