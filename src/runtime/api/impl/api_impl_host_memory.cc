@@ -350,14 +350,23 @@ rtError_t ApiImplHostMemory::HostRegisterByPciAtu(void* ptr, uint64_t size, uint
 
 rtError_t ApiImplHostMemory::HostUnRegisterByPciAtu(void* ptr)
 {
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(ptr, RT_ERROR_INVALID_VALUE, "Unregistering host memory through PCIe ATU");
+    constexpr char_t funcDesc[] = "Unregistering host memory through PCIe ATU";
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(ptr, RT_ERROR_INVALID_VALUE, funcDesc);
     Context* const curCtx = Runtime::Instance()->CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
     Device* const dev = curCtx->Device_();
     NULL_PTR_RETURN_MSG(dev, RT_ERROR_DEVICE_NULL);
     Driver* const driver = dev->Driver_();
     NULL_PTR_RETURN_MSG(driver, RT_ERROR_DRV_NULL);
-    return driver->HostUnRegisterByPciAtu(ptr, dev->Id_());
+    const rtError_t error = driver->HostUnRegisterByPciAtu(ptr, dev->Id_());
+    COND_RETURN_AND_MSG_OUTER(
+        error == RT_ERROR_HOST_MEMORY_NOT_REGISTERED, error, ErrorCode::EE1018, funcDesc,
+        RtFmtMsg(
+            "Host pointer ptr=%p is not registered on device (device_id=%u). "
+            "Ensure rtHostRegisterByPciAtu succeeds on the same device before unregistering, "
+            "and do not unregister the same registration twice",
+            ptr, dev->Id_()));
+    return error;
 }
 
 rtError_t ApiImplHostMemory::HostRegister(void* ptr, uint64_t size, rtHostRegisterType type, void** devPtr)

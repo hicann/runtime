@@ -1432,6 +1432,24 @@ TEST_F(RtMemoryApiTest, HostRegisterByPciAtu_DuplicateRegistrationPreservesFirst
     EXPECT_EQ(rtHostUnRegisterByPciAtu(hostPtr), ACL_RT_SUCCESS);
 }
 
+TEST_F(RtMemoryApiTest, HostUnRegisterByPciAtu_UnregisteredMemoryReturnsSpecificError)
+{
+    void* const hostPtr = reinterpret_cast<void*>(0x12340000ULL);
+    void* devPtr = nullptr;
+    g_atuRegisterResult = DRV_ERROR_NONE;
+    MOCKER(halHostRegisterByPcieATU).expects(once()).will(invoke(CaptureAtuRegister));
+    MOCKER(halHostUnregisterByPcieATU)
+        .expects(exactly(3))
+        .will(returnValue(DRV_ERROR_NOT_EXIST))
+        .then(returnValue(DRV_ERROR_NONE))
+        .then(returnValue(DRV_ERROR_NOT_EXIST));
+
+    EXPECT_EQ(rtHostUnRegisterByPciAtu(hostPtr), ACL_ERROR_HOST_MEMORY_NOT_REGISTERED);
+    ASSERT_EQ(rtHostRegisterByPciAtu(hostPtr, 4096U, 0x2U, &devPtr), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtHostUnRegisterByPciAtu(hostPtr), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtHostUnRegisterByPciAtu(hostPtr), ACL_ERROR_HOST_MEMORY_NOT_REGISTERED);
+}
+
 TEST_F(RtMemoryApiTest, HostRegisterByPciAtu_InvalidArgumentsDoNotCallDriver)
 {
     void* const hostPtr = reinterpret_cast<void*>(0x12340000ULL);
