@@ -162,6 +162,36 @@ TEST_F(PlatformManagerGeUTest, platform_ge_instance_kirin9020)
     EXPECT_EQ(ret3, 0U);
 }
 
+TEST_F(PlatformManagerGeUTest, platform_ge_instance_kirin8020)
+{
+    PlatformInfoManager& ge_instance = PlatformInfoManager::GeInstance();
+    std::string soc_version = "Kirin8020";
+    ge_instance.InitRuntimePlatformInfos(soc_version);
+    PlatFormInfos platform_infos;
+    OptionalInfos optional_infos;
+    uint32_t ret1 = ge_instance.GetPlatformInfos(soc_version, platform_infos, optional_infos);
+    EXPECT_EQ(ret1, 0U);
+    uint32_t ret2 = ge_instance.GetRuntimePlatformInfosByDevice(0, platform_infos);
+    EXPECT_EQ(ret2, 0U);
+    uint32_t ret3 = ge_instance.UpdateRuntimePlatformInfosByDevice(0, platform_infos);
+    EXPECT_EQ(ret3, 0U);
+}
+
+TEST_F(PlatformManagerGeUTest, platform_ge_instance_kirin9030s)
+{
+    PlatformInfoManager& ge_instance = PlatformInfoManager::GeInstance();
+    std::string soc_version = "Kirin9030s";
+    ge_instance.InitRuntimePlatformInfos(soc_version);
+    PlatFormInfos platform_infos;
+    OptionalInfos optional_infos;
+    uint32_t ret1 = ge_instance.GetPlatformInfos(soc_version, platform_infos, optional_infos);
+    EXPECT_EQ(ret1, 0U);
+    uint32_t ret2 = ge_instance.GetRuntimePlatformInfosByDevice(0, platform_infos);
+    EXPECT_EQ(ret2, 0U);
+    uint32_t ret3 = ge_instance.UpdateRuntimePlatformInfosByDevice(0, platform_infos);
+    EXPECT_EQ(ret3, 0U);
+}
+
 TEST_F(PlatformManagerGeUTest, platform_ge_instance_InitRuntimePlatformInfos_success)
 {
     PlatformInfoManager& ge_instance = PlatformInfoManager::GeInstance();

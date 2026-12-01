@@ -308,6 +308,38 @@ TEST_F(PlatformManagerUTest, platform_instance_014)
     EXPECT_EQ(aicore_num, 1);
 }
 
+TEST_F(PlatformManagerUTest, platform_instance_015)
+{
+    PlatformInfoManager& instance = PlatformInfoManager::Instance();
+    uint32_t ret = instance.InitializePlatformInfo();
+    EXPECT_EQ(ret, 0U);
+    std::string soc_version = "Kirin8020";
+    PlatFormInfos platform_infos;
+    OptionalInfos optional_infos;
+    (void)instance.GetPlatformInfos(soc_version, platform_infos, optional_infos);
+    auto fixpipe_map = optional_infos.GetFixPipeDtypeMap();
+    uint32_t aicore_num = platform_infos.GetCoreNumByType("AiCore");
+    uint32_t vector_core_num = platform_infos.GetCoreNumByType("VectorCore");
+    EXPECT_EQ(vector_core_num, 1);
+    EXPECT_EQ(aicore_num, 1);
+}
+
+TEST_F(PlatformManagerUTest, platform_instance_016)
+{
+    PlatformInfoManager& instance = PlatformInfoManager::Instance();
+    uint32_t ret = instance.InitializePlatformInfo();
+    EXPECT_EQ(ret, 0U);
+    std::string soc_version = "Kirin9030s";
+    PlatFormInfos platform_infos;
+    OptionalInfos optional_infos;
+    (void)instance.GetPlatformInfos(soc_version, platform_infos, optional_infos);
+    auto fixpipe_map = optional_infos.GetFixPipeDtypeMap();
+    uint32_t aicore_num = platform_infos.GetCoreNumByType("AiCore");
+    uint32_t vector_core_num = platform_infos.GetCoreNumByType("VectorCore");
+    EXPECT_EQ(vector_core_num, 1);
+    EXPECT_EQ(aicore_num, 1);
+}
+
 TEST_F(PlatformManagerUTest, platform_instance_Trim)
 {
     PlatformInfoManager& instance = PlatformInfoManager::Instance();

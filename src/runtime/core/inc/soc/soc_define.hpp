@@ -50,6 +50,8 @@ typedef enum tagRtChipType {
     CHIP_DEV_0002,             /* KirinDev0002 */
     CHIP_DEV_0003,             /* KirinDev0003 */
     CHIP_9020,                 /* Kirin9020 */
+    CHIP_8020,                 /* Kirin8020 */
+    CHIP_9030S,                /* Kirin9030s */
     CHIP_EXT_END               /* 扩展芯片类型结束边界 */
 } rtChipType_t;
 

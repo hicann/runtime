@@ -101,6 +101,14 @@ TEST_F(DevInfoManageTest, GetChipTypeFromPlatform)
     result = GetChipTypeFromPlatform("Kirin9020", chipType);
     EXPECT_EQ(result, RT_ERROR_NONE);
     EXPECT_EQ(chipType, CHIP_9020);
+
+    result = GetChipTypeFromPlatform("Kirin8020", chipType);
+    EXPECT_EQ(result, RT_ERROR_NONE);
+    EXPECT_EQ(chipType, CHIP_8020);
+
+    result = GetChipTypeFromPlatform("Kirin9030s", chipType);
+    EXPECT_EQ(result, RT_ERROR_NONE);
+    EXPECT_EQ(chipType, CHIP_9030S);
 }
 
 TEST_F(DevInfoManageTest, GetNpuArchByName)
@@ -439,6 +447,92 @@ TEST_F(DevInfoManageTest, DevInfoManageChipFeatureAllFalseKirin9020)
 
     for (uint32_t i = 0; i < FEATURE_MAX_VALUE; i++) {
         EXPECT_EQ(features[i], false) << "Feature[" << i << "] should be false for CHIP_9020";
+    }
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageSocInfoKirin8020)
+{
+    DevInfoManage info;
+    std::string soName;
+    rtError_t result = info.GetPlatformSoName(CHIP_8020, soName);
+    EXPECT_NE(result, RT_ERROR_NONE);
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageDevInfoKirin8020)
+{
+    DevInfoManage info;
+    DevProperties out;
+    rtError_t result = info.GetDevProperties(CHIP_8020, out);
+    EXPECT_NE(result, RT_ERROR_NONE);
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageChipFeatureKirin8020)
+{
+    DevInfoManage info;
+    bool ret = info.IsSupportChipFeature(CHIP_8020, RtOptionalFeatureType::RT_FEATURE_DEVICE_SPM_POOL);
+    EXPECT_EQ(ret, false);
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageDevPropertiesKirin8020)
+{
+    DevInfoManage info;
+    DevProperties out;
+    rtError_t result = info.GetDevProperties(CHIP_8020, out);
+    EXPECT_NE(result, RT_ERROR_NONE);
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageChipFeatureAllFalseKirin8020)
+{
+    DevInfoManage info;
+    std::array<bool, FEATURE_MAX_VALUE> features;
+    rtError_t result = info.GetChipFeatureSet(CHIP_8020, features);
+    EXPECT_EQ(result, RT_ERROR_NONE);
+
+    for (uint32_t i = 0; i < FEATURE_MAX_VALUE; i++) {
+        EXPECT_EQ(features[i], false) << "Feature[" << i << "] should be false for CHIP_8020";
+    }
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageSocInfoKirin9030s)
+{
+    DevInfoManage info;
+    std::string soName;
+    rtError_t result = info.GetPlatformSoName(CHIP_9030S, soName);
+    EXPECT_NE(result, RT_ERROR_NONE);
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageDevInfoKirin9030s)
+{
+    DevInfoManage info;
+    DevProperties out;
+    rtError_t result = info.GetDevProperties(CHIP_9030S, out);
+    EXPECT_NE(result, RT_ERROR_NONE);
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageChipFeatureKirin9030s)
+{
+    DevInfoManage info;
+    bool ret = info.IsSupportChipFeature(CHIP_9030S, RtOptionalFeatureType::RT_FEATURE_DEVICE_SPM_POOL);
+    EXPECT_EQ(ret, false);
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageDevPropertiesKirin9030s)
+{
+    DevInfoManage info;
+    DevProperties out;
+    rtError_t result = info.GetDevProperties(CHIP_9030S, out);
+    EXPECT_NE(result, RT_ERROR_NONE);
+}
+
+TEST_F(DevInfoManageTest, DevInfoManageChipFeatureAllFalseKirin9030s)
+{
+    DevInfoManage info;
+    std::array<bool, FEATURE_MAX_VALUE> features;
+    rtError_t result = info.GetChipFeatureSet(CHIP_9030S, features);
+    EXPECT_EQ(result, RT_ERROR_NONE);
+
+    for (uint32_t i = 0; i < FEATURE_MAX_VALUE; i++) {
+        EXPECT_EQ(features[i], false) << "Feature[" << i << "] should be false for CHIP_9030S";
     }
 }
 

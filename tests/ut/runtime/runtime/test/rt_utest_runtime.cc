@@ -1037,6 +1037,14 @@ TEST_F(RuntimeTest, SocTypeByChipType_kirin)
     rt.SetChipType(static_cast<rtChipType_t>(PLAT_GET_CHIP(static_cast<uint64_t>(0xce00))));
     rt.GetSocVersionByHardwareVer(0, 0, 0);
     EXPECT_EQ(rt.GetRawSocVersion(), "Kirin9020");
+
+    rt.SetChipType(static_cast<rtChipType_t>(PLAT_GET_CHIP(static_cast<uint64_t>(0xcf00))));
+    rt.GetSocVersionByHardwareVer(0, 0, 0);
+    EXPECT_EQ(rt.GetRawSocVersion(), "Kirin8020");
+
+    rt.SetChipType(static_cast<rtChipType_t>(PLAT_GET_CHIP(static_cast<uint64_t>(0xd000))));
+    rt.GetSocVersionByHardwareVer(0, 0, 0);
+    EXPECT_EQ(rt.GetRawSocVersion(), "Kirin9030s");
 }
 
 extern "C" {

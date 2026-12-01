@@ -135,6 +135,8 @@ macro(runtime_platform_kirin_obj target_name)
         ${RUNTIME_DIR}/src/runtime/config/kirin_dev_0002/dev_info_reg.cc
         ${RUNTIME_DIR}/src/runtime/config/kirin_dev_0003/dev_info_reg.cc
         ${RUNTIME_DIR}/src/runtime/config/kirin9020/dev_info_reg.cc
+        ${RUNTIME_DIR}/src/runtime/config/kirin8020/dev_info_reg.cc
+        ${RUNTIME_DIR}/src/runtime/config/kirin9030s/dev_info_reg.cc
     )
 
     target_include_directories(runtime_platform_kirin PRIVATE
