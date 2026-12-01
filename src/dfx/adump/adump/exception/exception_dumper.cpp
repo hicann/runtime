@@ -170,9 +170,14 @@ int32_t ExceptionDumper::DumpException(const rtExceptionInfo& exception)
     IDE_CTRL_VALUE_WARN(
         ExceptionInfoCommon::IsSupportExceptionDump(exception), return ADUMP_FAILED,
         "Exception dump is not supported for this exception.");
+    // 异常现场逐核 errReg 全链只取一次：根因检测与 dump 路径（回调链/符号化/dump_core）
+    // 共用同一份。此处在 L0 快照恢复的必经段，重复取数会把 rt 调用成本叠加到恢复
+    // 时长上。取数失败：检测整体放弃（不提示），下游按 coreNum=0 兜底。
+    ExceptionRegInfo exceptionRegInfo{0U, nullptr};
+    (void)ExceptionInfoCommon::GetExceptionRegInfo(exception, exceptionRegInfo);
     // pcie through 根因检测：门控之前执行——未开 dump 也要给用户根因提示；
     // 不依赖 dumpPath_/开关状态等任何 dump 配置（轻量路径纪律）。内部失败静默不提示。
-    DetectPcieThroughBeforeGate(exception);
+    DetectPcieThroughBeforeGate(exception, exceptionRegInfo);
     IDE_CTRL_VALUE_WARN(IsEnabledExceptionDump(), return ADUMP_FAILED, "Not enable exception dump.");
     std::string dumpPath = CreateDeviceDumpPath(exception.deviceid);
     if (dumpPath.empty()) {
@@ -189,21 +194,20 @@ int32_t ExceptionDumper::DumpException(const rtExceptionInfo& exception)
         static_cast<int32_t>(exception.expandInfo.type), exceptionType.c_str(), kernelName.c_str());
 
     if (coredumpStatus_) {
-        return DumpDetailException(exception, dumpPath);
+        return DumpDetailException(exception, dumpPath, exceptionRegInfo);
     } else if (exceptionStatus_) {
-        return DumpNormalException(exception, dumpPath);
+        return DumpNormalException(exception, dumpPath, exceptionRegInfo);
     } else {
-        return DumpArgsException(exception, dumpPath);
+        return DumpArgsException(exception, dumpPath, exceptionRegInfo);
     }
 }
 
-void ExceptionDumper::DetectPcieThroughBeforeGate(const rtExceptionInfo& exception)
+void ExceptionDumper::DetectPcieThroughBeforeGate(const rtExceptionInfo& exception, const ExceptionRegInfo& regInfo)
 {
     try {
-        // 步骤 3 所需的逐核 errReg：现有封装获取；失败则检测整体静默放弃（不提示）。
-        ExceptionRegInfo exceptionRegInfo{};
-        if (ExceptionInfoCommon::GetExceptionRegInfo(exception, exceptionRegInfo) != ADUMP_SUCCESS ||
-            exceptionRegInfo.errRegInfo == nullptr || exceptionRegInfo.coreNum == 0U) {
+        // 逐核 errReg 由 DumpException 入口统一获取后引用传入（全链单次取数）；
+        // 取数失败/为空时检测整体静默放弃（不提示）。
+        if (regInfo.errRegInfo == nullptr || regInfo.coreNum == 0U) {
             return;
         }
         // 步骤 2 tensor 地址来源，按异常 dump 等级选择数据源（三档等级机制不同，）：
@@ -256,7 +260,7 @@ void ExceptionDumper::DetectPcieThroughBeforeGate(const rtExceptionInfo& excepti
             }
         }
         (void)PcieThroughDetector::DetectAndReport(
-            exception, exceptionRegInfo.errRegInfo, exceptionRegInfo.coreNum, tensorAddrs.data(), tensorSizes.data(),
+            exception, regInfo.errRegInfo, regInfo.coreNum, tensorAddrs.data(), tensorSizes.data(),
             static_cast<uint32_t>(tensorAddrs.size()), opName.c_str());
     } catch (...) {
         // 检测绝不拖垮异常处理：一切内部异常静默放弃。
@@ -458,12 +462,14 @@ std::string ExceptionDumper::DumpHostKernelBinBeforeSymbolize(
     return hostOPath;
 }
 
-int32_t ExceptionDumper::DumpNormalException(const rtExceptionInfo& exception, const std::string& dumpPath)
+int32_t ExceptionDumper::DumpNormalException(
+    const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo)
 {
-    return DumpExceptionWithCallbacks(exception, dumpPath, &ExceptionDumper::DumpNormalExceptionDefault);
+    return DumpExceptionWithCallbacks(exception, dumpPath, regInfo, &ExceptionDumper::DumpNormalExceptionDefault);
 }
 
-int32_t ExceptionDumper::DumpNormalExceptionDefault(const rtExceptionInfo& exception, const std::string& dumpPath)
+int32_t ExceptionDumper::DumpNormalExceptionDefault(
+    const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo)
 {
     IDE_CTRL_VALUE_WARN(
         ExceptionInfoCommon::IsSupportDefaultExceptionDump(exception), return ADUMP_FAILED,
@@ -471,7 +477,7 @@ int32_t ExceptionDumper::DumpNormalExceptionDefault(const rtExceptionInfo& excep
     // 先无条件提前落 _host.o，再符号化（symbolize 复用已落盘文件，不重复落盘）；
     // 传递真实落盘路径（超长名为哈希路径），符号化不再按算子名推导。
     const std::string hostOPath = DumpHostKernelBinBeforeSymbolize(exception, dumpPath);
-    KernelSymbolLocator::DumpErrorSymbols(exception, dumpPath, hostOPath);
+    KernelSymbolLocator::DumpErrorSymbols(exception, regInfo, dumpPath, hostOPath);
     DumpOperator excOp;
     bool find = FindExceptionOperator(exception, excOp);
     if (!find) {
@@ -494,7 +500,8 @@ int32_t ExceptionDumper::DumpNormalExceptionDefault(const rtExceptionInfo& excep
     return ADUMP_SUCCESS;
 }
 
-int32_t ExceptionDumper::DumpArgsExceptionDefault(const rtExceptionInfo& exception, const std::string& dumpPath)
+int32_t ExceptionDumper::DumpArgsExceptionDefault(
+    const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo)
 {
     IDE_CTRL_VALUE_WARN(
         ExceptionInfoCommon::IsSupportDefaultExceptionDump(exception), return ADUMP_FAILED,
@@ -502,7 +509,7 @@ int32_t ExceptionDumper::DumpArgsExceptionDefault(const rtExceptionInfo& excepti
     // 先无条件提前落 _host.o，再符号化（symbolize 复用已落盘文件，不重复落盘）；
     // 传递真实落盘路径（超长名为哈希路径），符号化不再按算子名推导。
     const std::string hostOPath = DumpHostKernelBinBeforeSymbolize(exception, dumpPath);
-    KernelSymbolLocator::DumpErrorSymbols(exception, dumpPath, hostOPath);
+    KernelSymbolLocator::DumpErrorSymbols(exception, regInfo, dumpPath, hostOPath);
     DumpArgs args;
     if (args.LoadArgsExceptionInfo(exception) != ADUMP_SUCCESS) {
         return ADUMP_FAILED;
@@ -515,12 +522,12 @@ int32_t ExceptionDumper::DumpArgsExceptionDefault(const rtExceptionInfo& excepti
 }
 
 int32_t ExceptionDumper::DumpExceptionWithCallbacks(
-    const rtExceptionInfo& exception, const std::string& dumpPath,
-    int32_t (ExceptionDumper::*defaultDump)(const rtExceptionInfo&, const std::string&))
+    const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo,
+    int32_t (ExceptionDumper::*defaultDump)(const rtExceptionInfo&, const std::string&, const ExceptionRegInfo&))
 {
     ExceptionDumpMode dumpMode = ExceptionDumpMode::DUMP_MODE_NONE;
     std::vector<ExceptionDumpInfo> dumpInfos;
-    int32_t invokeRet = InvokeCallbacks(exception, dumpInfos, dumpMode);
+    int32_t invokeRet = InvokeCallbacks(exception, regInfo, dumpInfos, dumpMode);
     if (invokeRet != ADUMP_SUCCESS) {
         return invokeRet;
     }
@@ -530,25 +537,27 @@ int32_t ExceptionDumper::DumpExceptionWithCallbacks(
             return ADUMP_FAILED;
         }
         IDE_LOGI("DumpMode of callbacks is OVERWRITE, skip default dump, dump callback data only.");
-        DumpCallbackData(exception, dumpInfos, dumpPath);
+        DumpCallbackData(exception, dumpInfos, dumpPath, regInfo);
         return ADUMP_SUCCESS;
     }
 
     if (dumpMode == ExceptionDumpMode::DUMP_MODE_ADDITIONAL && !dumpInfos.empty()) {
         IDE_LOGI("DumpMode of callbacks is ADDITIONAL, dump callback data and default.");
-        DumpCallbackData(exception, dumpInfos, dumpPath);
+        DumpCallbackData(exception, dumpInfos, dumpPath, regInfo);
     }
 
-    return (this->*defaultDump)(exception, dumpPath);
+    return (this->*defaultDump)(exception, dumpPath, regInfo);
 }
 
-int32_t ExceptionDumper::DumpArgsExceptionInner(const rtExceptionInfo& exception, const std::string& dumpPath)
+int32_t ExceptionDumper::DumpArgsExceptionInner(
+    const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo)
 {
-    return DumpExceptionWithCallbacks(exception, dumpPath, &ExceptionDumper::DumpArgsExceptionDefault);
+    return DumpExceptionWithCallbacks(exception, dumpPath, regInfo, &ExceptionDumper::DumpArgsExceptionDefault);
 }
 
 int32_t ExceptionDumper::InvokeCallbacks(
-    const rtExceptionInfo& exception, std::vector<ExceptionDumpInfo>& dumpInfos, ExceptionDumpMode& dumpMode)
+    const rtExceptionInfo& exception, const ExceptionRegInfo& regInfo, std::vector<ExceptionDumpInfo>& dumpInfos,
+    ExceptionDumpMode& dumpMode)
 {
     dumpMode = ExceptionDumpMode::DUMP_MODE_NONE;
     dumpInfos.clear();
@@ -559,13 +568,7 @@ int32_t ExceptionDumper::InvokeCallbacks(
         return ADUMP_SUCCESS;
     }
 
-    ExceptionRegInfo exceptionRegInfo{0, nullptr};
-    int32_t ret = ExceptionInfoCommon::GetExceptionRegInfo(exception, exceptionRegInfo);
-    IDE_CTRL_VALUE_WARN(
-        ret == ADUMP_SUCCESS, return ADUMP_FAILED, "GetExceptionRegInfo failed, ret=%d, coreNum=%u.", ret,
-        exceptionRegInfo.coreNum);
-
-    uint32_t maxDumpSize = exceptionRegInfo.coreNum == 0 ? 1 : exceptionRegInfo.coreNum;
+    uint32_t maxDumpSize = regInfo.coreNum == 0 ? 1 : regInfo.coreNum;
     IDE_LOGI("Exception callbacks size=%zu, maxDumpSize=%u.", callbacks_.size(), maxDumpSize);
 
     for (auto& callback : callbacks_) {
@@ -610,7 +613,8 @@ int32_t ExceptionDumper::InvokeCallbacks(
 }
 
 void ExceptionDumper::DumpCallbackData(
-    const rtExceptionInfo& exception, const std::vector<ExceptionDumpInfo>& dumpInfos, const std::string& dumpPath)
+    const rtExceptionInfo& exception, const std::vector<ExceptionDumpInfo>& dumpInfos, const std::string& dumpPath,
+    const ExceptionRegInfo& regInfo)
 {
     // 收集每个回调 info(单核) 的定位结果，循环结束后按 (.o, 偏移) 聚类打印。
     std::vector<ErrorLocation> allLocations;
@@ -620,7 +624,7 @@ void ExceptionDumper::DumpCallbackData(
             "argAddr=%p, argSize=%u, binHandle=%p, extraTensorNum=%u, kernelName=%s.",
             info.coreType, info.coreId, info.argAddr, info.argSize, info.bin, info.extraTensorNum, info.kernelName);
         IDE_LOGE("[Dump][Exception] Callback exception. kernelDisplayName=%s.", info.kernelDisplayName);
-        DumpArgsCallback argsCallback(exception, info, dumpPath);
+        DumpArgsCallback argsCallback(exception, info, dumpPath, regInfo);
         int32_t ret = argsCallback.DumpDfxArgs();
         if (ret != ADUMP_SUCCESS) {
             IDE_LOGW("Dump callback args failed.");

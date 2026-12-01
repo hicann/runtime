@@ -10,71 +10,34 @@
 #include "pcie_through_detector.h"
 #include <securec.h>
 #include <algorithm>
-#include "common/adump_dsmi.h"
-#include "acc_error_info.h"
 #include "dump_memory.h"
 #include "log/adx_log.h"
 
 namespace Adx {
 namespace {
-// ===== 内存访问错误 AICore 错误码 =====
-// a2a3（V100/CloudV2 系）：
-//   errReg[RT_V100_AIC_ERR_0] bit23  mte_biu_rdwr_resp（读写总线返回 bresp/rresp error）
-//   errReg[RT_V100_AIC_ERR_2] bit15  ccu_bus_err（位名表作 reserved_ccu_bus_err，语义同位）
-// a5a6（V200 系）：
-//   errReg[RT_V200_MTE_ERROR_T0_0] bit31 mte_biu_rdwr_resp_t0
-//   errReg[RT_V200_VEC_ERROR_T0_0] bit14 vec_err_biu_resp_err_t0
-constexpr uint32_t V100_AIC_ERR_0_MEM_ACCESS_BIT = 23U;
-constexpr uint32_t V100_AIC_ERR_2_MEM_ACCESS_BIT = 15U;
-constexpr uint32_t V200_MTE_ERR_0_MEM_ACCESS_BIT = 31U;
-constexpr uint32_t V200_VEC_ERR_0_MEM_ACCESS_BIT = 14U;
-
 // 提示语字面值（跨仓识别契约，按定稿字面输出，不得改动）。
 constexpr const char* PCIE_THROUGH_HINT_FORMAT =
     "[Dump][Exception] %s failed to access the host memory through PCIe. You can enable the environment "
     "variable OP_PCIE_THROUGH_ACCESS_HOST_MEM_CHECK_ENABLE to enable the address check for the PCIe "
     "through feature.";
 
-bool IsV200Family(uint32_t platformType)
-{
-    return (platformType == static_cast<uint32_t>(PlatformType::CHIP_CLOUD_V3)) ||
-           (platformType == static_cast<uint32_t>(PlatformType::CHIP_CLOUD_V4)) ||
-           (platformType == static_cast<uint32_t>(PlatformType::CHIP_CLOUD_V5)) ||
-           (platformType == static_cast<uint32_t>(PlatformType::CHIP_CLOUD_V6));
-}
 } // namespace
 
-bool PcieThroughDetector::IsMemAccessErrorV100(const uint32_t (&errReg)[RT_ERR_REG_NUMS])
+// 条件②的判定面收敛在平台注册表（ExceptionDumpInterface::IsMemAccessError）：
+// V100 位表在 CloudV2Exception、V200 位表在 CloudV4Exception（V5/V6 继承）。
+// 名单外平台未注册 → Manager 返回 nullptr → 不判（与旧白名单"名单外一律 false"同口径）。
+bool PcieThroughDetector::IsMemAccessErrorByPlatform(const uint32_t (&errReg)[RT_ERR_REG_NUMS])
 {
-    const uint32_t aicErr0 = errReg[static_cast<size_t>(RT_V100_AIC_ERR_0)];
-    const uint32_t aicErr2 = errReg[static_cast<size_t>(RT_V100_AIC_ERR_2)];
-    return (
-        ((aicErr0 & (1U << V100_AIC_ERR_0_MEM_ACCESS_BIT)) != 0U) ||
-        ((aicErr2 & (1U << V100_AIC_ERR_2_MEM_ACCESS_BIT)) != 0U));
+    return IsMemAccessErrorByPlatform(ExceptionDumpManager::Get(), errReg);
 }
 
-bool PcieThroughDetector::IsMemAccessErrorV200(const uint32_t (&errReg)[RT_ERR_REG_NUMS])
+bool PcieThroughDetector::IsMemAccessErrorByPlatform(
+    const ExceptionDumpInterface* plat, const uint32_t (&errReg)[RT_ERR_REG_NUMS])
 {
-    const uint32_t mteErr0 = errReg[static_cast<size_t>(RT_V200_MTE_ERROR_T0_0)];
-    const uint32_t vecErr0 = errReg[static_cast<size_t>(RT_V200_VEC_ERROR_T0_0)];
-    return (
-        ((mteErr0 & (1U << V200_MTE_ERR_0_MEM_ACCESS_BIT)) != 0U) ||
-        ((vecErr0 & (1U << V200_VEC_ERR_0_MEM_ACCESS_BIT)) != 0U));
-}
-
-// 按已知平台值查表（纯判定，无 dsmi 调用——平台查询由调用方在循环外做一次）。
-// 平台判定用显式枚举白名单而非补集：补集实现会把 MINI/MDC/DC/TINY/NANO 等布局
-// 未知的平台连同未来新平台一律按 V100 查——位语义可能是其他错误，造成误报提示。
-// 名单外一律不判。
-bool PcieThroughDetector::IsMemAccessErrorByPlatform(uint32_t platformType, const uint32_t (&errReg)[RT_ERR_REG_NUMS])
-{
-    if (platformType == static_cast<uint32_t>(PlatformType::CHIP_CLOUD_V2)) {
-        return IsMemAccessErrorV100(errReg); // V100（CloudV2 系，含 a2a3/910B）寄存器布局
+    if (plat == nullptr) {
+        return false; // 平台未注册该域/平台类型取不到：不判（检测失败的最坏后果是"没有提示"）
     }
-    if (IsV200Family(platformType)) {
-        return IsMemAccessErrorV200(errReg);
-    }
-    return false; // 其余平台不在判定集合内，返回 false
+    return plat->IsMemAccessError(errReg);
 }
 
 bool PcieThroughDetector::HasPcieThroughTensor(
@@ -127,16 +90,13 @@ bool PcieThroughDetector::DetectAndReport(
             return false;
         }
         // 先做便宜的错误码判定再做昂贵的地址比对（短路顺序）。
-        // 判定 1 错误码：任一核命中内存访问错误位即条件②成立（逐核查表，平台分发）。
-        // 平台类型进程级恒定：循环外查询一次、循环内纯查表（避免逐核重复 dsmi 调用）。
+        // 判定 1 错误码：任一核命中内存访问错误位即条件②成立（逐核查表，平台分发经注册表）。
+        // 平台实例循环外取一次：未注册平台时 Manager 内部仍会走一次 dsmi 查询+日志，
+        // 逐核重复会在多核场景放大该开销（且缓存实例后本就是纯指针读）。
         bool memAccessErr = false;
-        uint32_t platformType = 0U;
-        if (!AdumpDsmi::DrvGetPlatformType(platformType)) {
-            IDE_LOGI("pcie through detect skipped: platform type unavailable.");
-            return false; // 取不到平台：无法选表，整链不判（检测失败的最坏后果是"没有提示"）
-        }
+        const auto* plat = ExceptionDumpManager::Get();
         for (uint32_t i = 0U; i < coreNum; i++) {
-            if (IsMemAccessErrorByPlatform(platformType, errRegInfo[i].errReg)) {
+            if (IsMemAccessErrorByPlatform(plat, errRegInfo[i].errReg)) {
                 memAccessErr = true;
                 break;
             }

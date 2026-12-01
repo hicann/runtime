@@ -11,6 +11,7 @@
 #define ADUMP_COMMON_EXCEPTION_DUMP_INTERFACE_H
 
 #include <cstdint>
+#include "runtime/rt_external_base.h"
 
 namespace Adx {
 
@@ -23,6 +24,9 @@ public:
     virtual bool SupportMc2SpacesDump() const { return false; }
     virtual uint64_t GetMc2StructSize() const { return 0; } // 910_93 子型号判断内聚于 V2 实现
     virtual bool IsArgsDataTypeSizeByByte() const { return false; }
+    // 内存访问错误位判定（pcie through 根因检测条件②）：按平台寄存器布局查表。
+    // errReg 为逐核 64 项错误码数组（RT_ERR_REG_NUMS）；默认 false = 本平台不判。
+    virtual bool IsMemAccessError(const uint32_t (& /* errReg */)[RT_ERR_REG_NUMS]) const { return false; }
 };
 
 } // namespace Adx

@@ -44,6 +44,8 @@ public:
     bool SupportMc2SpacesDump() const override;
     uint64_t GetMc2StructSize() const override;
     bool IsArgsDataTypeSizeByByte() const override;
+    // V100 布局：AIC_ERROR_0 bit23 mte_biu_rdwr_resp / AIC_ERROR_2 bit15 ccu_bus_err
+    bool IsMemAccessError(const uint32_t (&errReg)[RT_ERR_REG_NUMS]) const override;
 };
 
 class CloudV2DataDump : public DataDumpInterface {

@@ -21,6 +21,7 @@
 #include "acc_error_info.h"
 #include "pcie_through_detector.h"
 #include "dump_memory.h"
+#include "adump_platform_manager.h"
 #include "runtime_stub.h"
 
 using namespace Adx;
@@ -75,12 +76,18 @@ class PcieThroughDetectorUtest : public testing::Test {
 protected:
     virtual void SetUp()
     {
+        // 平台注册表缓存每用例复位：检测经 Manager::Get 按当前 mock 平台重取实例
+        ResetAllPlatformManagers();
         SetStubPcieThroughAddrRange(RT_ERROR_NONE, 1U, RANGE_START, RANGE_END);
         // 建立范围缓存（进程级静态，首个用例后只读——各用例重复调用验证幂等）
         const std::vector<PcieThroughAddrRange>* ranges = nullptr;
         (void)DumpMemory::GetPcieThroughAddrRanges(DEV_ID, ranges);
     }
-    virtual void TearDown() { GlobalMockObject::verify(); }
+    virtual void TearDown()
+    {
+        GlobalMockObject::verify();
+        ResetAllPlatformManagers();
+    }
 };
 
 // ---- V100（a2a3）错误码判定面：TC1（命中提示）----

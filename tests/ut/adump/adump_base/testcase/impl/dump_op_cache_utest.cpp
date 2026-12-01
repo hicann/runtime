@@ -82,6 +82,37 @@ TEST_F(DumpOpCacheUtest, Test_Register_SameKeyOverwrite)
     EXPECT_EQ(found.opName, "Second");
 }
 
+// 同键覆盖/容量淘汰路径归还参数池格子：被删条目若持池 SegRef，erase 前必须 Release，
+// 否则格子从 freeSegs_ 永久消失（host 内存单调增长）。裸地址格（isPoolIndex=false）
+// Release 无操作，两条路径共用同一守卫语义。
+TEST_F(DumpOpCacheUtest, Test_Register_SameKeyOverwrite_ReleasesPoolSeg)
+{
+    // 开池领一格（真实池；UT 专用复位保证起点干净），记下空闲数。
+    DumpParamPool::Instance().ResetForUt();
+    void* segAddr = nullptr;
+    const DumpParamPool::SegRef ref = DumpParamPool::Instance().Acquire(&segAddr);
+    ASSERT_TRUE(ref.isPoolIndex);
+    const size_t freeAfterAcquire = DumpParamPool::Instance().FreeCount();
+
+    // 条目持池 SegRef 登记后，同键再登覆盖它——旧格子应归还（空闲数回升一格）。
+    DumpOpCache::Entry first = MakeEntry(0U, 3U, 42U, DumpOpCache::StreamKind::kNormal, "First");
+    first.segRef = ref;
+    DumpOpCache::Instance().Register(first);
+    DumpOpCache::Instance().Register(MakeEntry(0U, 3U, 42U, DumpOpCache::StreamKind::kNormal, "Second"));
+    EXPECT_EQ(DumpParamPool::Instance().FreeCount(), freeAfterAcquire + 1U);
+
+    // 新条目可复用归还的格子（编号最小优先），且反查命中的是覆盖后的条目。
+    void* reusedSeg = nullptr;
+    const DumpParamPool::SegRef reused = DumpParamPool::Instance().Acquire(&reusedSeg);
+    EXPECT_TRUE(reused.isPoolIndex);
+    EXPECT_EQ(reused.poolIndex, ref.poolIndex);
+    DumpOpCache::Entry found{};
+    ASSERT_TRUE(DumpOpCache::Instance().Lookup(0U, 3U, 42U, found));
+    EXPECT_EQ(found.opName, "Second");
+    DumpOpCache::Instance().Clear(); // 收尾：Clear 本身 Release（幂等，重复归还安全）
+    DumpParamPool::Instance().ResetForUt();
+}
+
 // 65535 退化：单 taskId 跨全部桶查（A2A3 场景，aicpu 无有效流 id）。
 TEST_F(DumpOpCacheUtest, Test_LookupByTaskId_NormalizedStream)
 {

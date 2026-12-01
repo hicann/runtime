@@ -17,6 +17,7 @@
 #include "str_utils.h"
 #include "adump_pub.h"
 #include "dump_args.h"
+#include "exception_info_common.h" // ExceptionRegInfo（入口单次取数透传）
 #include "dump_file.h"
 #include "dump_tensor.h"
 #include "kernel_symbol_locator.h"
@@ -28,7 +29,11 @@ namespace Adx {
 
 class DumpArgsCallback {
 public:
-    DumpArgsCallback(const rtExceptionInfo& exception, const ExceptionDumpInfo& info, const std::string& dumpPath);
+    // regInfo：入口单次取数的异常寄存器信息（多回调共享，不逐回调重取——
+    // rtGetExceptionRegInfo 是 L0 快照恢复路径，重复调用放大现场恢复耗时）。
+    DumpArgsCallback(
+        const rtExceptionInfo& exception, const ExceptionDumpInfo& info, const std::string& dumpPath,
+        const ExceptionRegInfo& regInfo);
     int32_t DumpDfxArgs();
     int32_t DumpExtraTensors();
     int32_t Dump();
@@ -50,6 +55,7 @@ private:
     // 未落盘/失败时为空，符号化回退按算子名推导。
     std::string hostOPath_;
     std::string dumpFilePath_;
+    ExceptionRegInfo regInfo_{0, nullptr}; // 入口单次取数透传
     DumpFile dumpFile_;
     std::vector<uint8_t> dfxBuffer_;
     bool isTik_{false};

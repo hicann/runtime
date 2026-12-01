@@ -104,6 +104,7 @@ void DumpOpCache::Register(const Entry& entry)
     for (size_t i = 0U; i < entries_.size(); ++i) {
         const Entry& cur = entries_[i];
         if ((cur.deviceId == entry.deviceId) && (cur.streamId == entry.streamId) && (cur.taskId == entry.taskId)) {
+            DumpParamPool::Instance().Release(cur.segRef); // 被覆盖条目先归还池格子，再删条目
             EraseTaskIndexOne(taskIndex_, cur.taskId, i);
             entries_.erase(entries_.begin() + static_cast<int64_t>(i));
             break;
@@ -115,6 +116,7 @@ void DumpOpCache::Register(const Entry& entry)
         IDE_LOGW(
             "Dump op cache reaches upper limit(%zu), drop the oldest entry (taskId: %u).", MAX_ENTRIES_PER_DEVICE,
             entries_.front().taskId);
+        DumpParamPool::Instance().Release(entries_.front().segRef); // 淘汰条目同样先还格再删
         EraseTaskIndexOne(taskIndex_, entries_.front().taskId, 0U);
         entries_.erase(entries_.begin());
     }

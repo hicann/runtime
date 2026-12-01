@@ -20,9 +20,11 @@
 #include "dump_core.h"
 
 namespace Adx {
-int32_t DumpCore::DumpCoreFile(const rtExceptionInfo& exception)
+int32_t DumpCore::DumpCoreFile(const rtExceptionInfo& exception, const ExceptionRegInfo& regInfo)
 {
-    if (ExceptionInfoCommon::GetExceptionRegInfo(exception, exceptionRegInfo_) == ADUMP_SUCCESS) {
+    // regInfo 由调用链入口（DumpException）单次取数传入；coreNum>0 才有符号化输入。
+    if (regInfo.coreNum != 0U && regInfo.errRegInfo != nullptr) {
+        exceptionRegInfo_ = regInfo;
         KernelSymbolLocator::DumpErrorSymbols(exception, exceptionRegInfo_, path_);
     }
     DumpCoreInfo(exception.deviceid);

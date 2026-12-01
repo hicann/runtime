@@ -35,7 +35,13 @@ public:
 class CloudV4Exception : public ExceptionDumpInterface {
 public:
     bool IsArgsDataTypeSizeByByte() const override;
+    // V200 布局：MTE_ERROR_T0_0 bit31 mte_biu_rdwr_resp_t0 / VEC_ERROR_T0_0 bit14 vec_err_biu_resp_err_t0
+    bool IsMemAccessError(const uint32_t (&errReg)[RT_ERR_REG_NUMS]) const override;
 };
+
+// V3 无独立平台文件：寄存器布局与 V4 同源（V200 系），空派生承载独立注册
+// （注册宏符号名只含实现类名，同名类双注册会同 TU 重定义）。
+class CloudV3Exception : public CloudV4Exception {};
 
 class CloudV4DataDump : public DataDumpInterface {
 public:

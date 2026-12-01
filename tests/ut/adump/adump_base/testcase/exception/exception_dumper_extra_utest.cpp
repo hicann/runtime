@@ -767,7 +767,9 @@ TEST_F(ExceptionDumperExtraUtest, DumpException_L1_CallbackOverwriteEmptyData_Fa
     EXPECT_EQ(dumper.DumpException(exception), ADUMP_SUCCESS);
 }
 
-// GetExceptionRegInfo 失败：InvokeCallbacks 直接返回失败，不执行默认 dump 兜底。
+// 入口取数失败（errReg 全链单次取数后语义）：regInfo 为空传下游，InvokeCallbacks 按
+// maxDumpSize=1 继续，ADDITIONAL 回调数据正常落盘后回落默认 dump——取数失败不再
+// 整链中止（旧语义：InvokeCallbacks 自取失败直接 ADUMP_FAILED）。
 TEST_F(ExceptionDumperExtraUtest, DumpException_L1_GetRegInfoFailed_NoDefaultFallback)
 {
     ExceptionDumper dumper;
@@ -778,15 +780,15 @@ TEST_F(ExceptionDumperExtraUtest, DumpException_L1_GetRegInfoFailed_NoDefaultFal
     ASSERT_EQ(dumper.RegisterExceptionDumpCallback(MockCallbackWithAdditional), ADUMP_SUCCESS);
 
     MOCKER_CPP(&ExceptionInfoCommon::GetExceptionRegInfo).stubs().will(returnValue(ADUMP_FAILED));
-    MOCKER_CPP(&ExceptionDumper::DumpCallbackData).expects(never());
-    MOCKER_CPP(&ExceptionDumper::DumpNormalExceptionDefault).expects(never());
+    MOCKER_CPP(&ExceptionDumper::DumpCallbackData).expects(once());
+    MOCKER_CPP(&ExceptionDumper::DumpNormalExceptionDefault).expects(once()).will(returnValue(ADUMP_SUCCESS));
 
     rtExceptionInfo exception = {};
     exception.deviceid = 0U;
     exception.taskid = 1U;
     exception.streamid = 6U;
     exception.expandInfo.type = RT_EXCEPTION_AICORE;
-    EXPECT_EQ(dumper.DumpException(exception), ADUMP_FAILED);
+    EXPECT_EQ(dumper.DumpException(exception), ADUMP_SUCCESS);
 }
 
 // 多回调聚合优先级：OVERWRITE(1) + NONE(0) → 聚合 OVERWRITE，仅 dump 回调数据。

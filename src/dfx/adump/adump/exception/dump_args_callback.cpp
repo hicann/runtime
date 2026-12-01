@@ -20,7 +20,8 @@
 namespace Adx {
 
 DumpArgsCallback::DumpArgsCallback(
-    const rtExceptionInfo& exception, const ExceptionDumpInfo& info, const std::string& dumpPath)
+    const rtExceptionInfo& exception, const ExceptionDumpInfo& info, const std::string& dumpPath,
+    const ExceptionRegInfo& regInfo)
     : exception_(exception),
       info_(info),
       dumpPath_(dumpPath),
@@ -29,6 +30,8 @@ DumpArgsCallback::DumpArgsCallback(
           "." + std::to_string(exception.streamid) + "." + std::to_string(exception.taskid) + "." +
           std::to_string(info.coreType) + "." + std::to_string(info.coreId) + "." +
           SysUtils::GetCurrentTimeWithMillisecond()),
+      // 按声明序初始化（dumpFilePath_ 之后）：init 顺序与成员声明不一致会触发 -Werror=reorder
+      regInfo_(regInfo),
       dumpFile_(exception.deviceid, dumpFilePath_)
 {}
 
@@ -85,11 +88,9 @@ int32_t DumpArgsCallback::DumpKernelErrorSymbols(ErrorLocation& outLocation)
     }
     locator.SetOFilePath(KernelSymbolLocator::ResolveOFilePath(hostOPath));
 
-    ExceptionRegInfo exceptionRegInfo{0, nullptr};
-    ret = ExceptionInfoCommon::GetExceptionRegInfo(exception_, exceptionRegInfo);
-    IDE_CTRL_VALUE_WARN(
-        ret == ADUMP_SUCCESS, return ADUMP_FAILED,
-        "Get exception register information failed for callback exception. ret=%d", ret);
+    // 入口单次取数的 regInfo 经构造透传至此：不再逐回调重取 rtGetExceptionRegInfo
+    // （L0 快照恢复路径，多回调条目重复调用放大现场恢复耗时）。
+    const ExceptionRegInfo& exceptionRegInfo = regInfo_;
 
     // 构建 ErrorLocation：LocateErrorSymbolsForCore 内部定位偏移后对该 .o 逐偏移 symbolize 并回填 src。
     ret = locator.LocateErrorSymbolsForCore(info_.coreId, info_.coreType, exceptionRegInfo, outLocation);

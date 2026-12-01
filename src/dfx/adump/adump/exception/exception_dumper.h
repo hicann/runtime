@@ -17,7 +17,9 @@
 #include "dump_operator.h"
 #include "dump_setting.h"
 #include "adump_api.h"
+#include "exception_info_common.h" // ExceptionRegInfo（入口单次取数透传）
 #include "path.h"
+#include "exception_info_common.h"
 
 namespace Adx {
 class ExceptionDumper {
@@ -53,22 +55,31 @@ private:
     std::string CreateDumpPath(Path& dumpPath) const;
     bool FindExceptionOperator(const rtExceptionInfo& exception, DumpOperator& excOp);
     // pcie through 根因检测入口：DumpException 门控前调用，未开 dump 也执行。
-    void DetectPcieThroughBeforeGate(const rtExceptionInfo& exception);
-    int32_t DumpArgsException(const rtExceptionInfo& exception, const std::string& dumpPath);
-    int32_t DumpArgsExceptionInner(const rtExceptionInfo& exception, const std::string& dumpPath);
-    int32_t DumpArgsExceptionDefault(const rtExceptionInfo& exception, const std::string& dumpPath);
+    // regInfo 由 DumpException 入口统一取数引用传入（全链单次取数）。
+    void DetectPcieThroughBeforeGate(const rtExceptionInfo& exception, const ExceptionRegInfo& regInfo);
+    int32_t DumpArgsException(
+        const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo);
+    int32_t DumpArgsExceptionInner(
+        const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo);
+    int32_t DumpArgsExceptionDefault(
+        const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo);
     int32_t DumpArgsExceptionFastRecovery(const rtExceptionInfo& exception) const;
 
     int32_t InvokeCallbacks(
-        const rtExceptionInfo& exception, std::vector<ExceptionDumpInfo>& dumpInfos, ExceptionDumpMode& finalMode);
+        const rtExceptionInfo& exception, const ExceptionRegInfo& regInfo, std::vector<ExceptionDumpInfo>& dumpInfos,
+        ExceptionDumpMode& finalMode);
     void DumpCallbackData(
-        const rtExceptionInfo& exception, const std::vector<ExceptionDumpInfo>& dumpInfos, const std::string& dumpPath);
-    int32_t DumpNormalException(const rtExceptionInfo& exception, const std::string& dumpPath);
-    int32_t DumpNormalExceptionDefault(const rtExceptionInfo& exception, const std::string& dumpPath);
-    int32_t DumpDetailException(const rtExceptionInfo& exception, const std::string& dumpPath);
+        const rtExceptionInfo& exception, const std::vector<ExceptionDumpInfo>& dumpInfos, const std::string& dumpPath,
+        const ExceptionRegInfo& regInfo);
+    int32_t DumpNormalException(
+        const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo);
+    int32_t DumpNormalExceptionDefault(
+        const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo);
+    int32_t DumpDetailException(
+        const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo);
     int32_t DumpExceptionWithCallbacks(
-        const rtExceptionInfo& exception, const std::string& dumpPath,
-        int32_t (ExceptionDumper::*defaultDump)(const rtExceptionInfo&, const std::string&));
+        const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo,
+        int32_t (ExceptionDumper::*defaultDump)(const rtExceptionInfo&, const std::string&, const ExceptionRegInfo&));
     // 在符号化(DumpErrorSymbols)之前，提前同步把 _host.o 落盘，供后续按错误 PC 解析源码行使用。best-effort。
     // 返回真实落盘路径（超长名为哈希路径）供符号化消费；前置跳过/失败返回空串，由调用方回退按算子名推导。
     std::string DumpHostKernelBinBeforeSymbolize(const rtExceptionInfo& exception, const std::string& dumpPath) const;

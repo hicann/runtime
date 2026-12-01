@@ -29,7 +29,8 @@ int32_t ExceptionDumper::LoadTensorPluginLib()
     return DumpTensorPlugin::Instance().InitPluginLib();
 }
 
-int32_t ExceptionDumper::DumpArgsException(const rtExceptionInfo& exception, const std::string& dumpPath)
+int32_t ExceptionDumper::DumpArgsException(
+    const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo)
 {
     // L0 exception dump: support fast recovery
     uint32_t timeout = 0;
@@ -44,7 +45,7 @@ int32_t ExceptionDumper::DumpArgsException(const rtExceptionInfo& exception, con
         }
     }
 
-    return DumpArgsExceptionInner(exception, dumpPath);
+    return DumpArgsExceptionInner(exception, dumpPath, regInfo);
 }
 
 int32_t ExceptionDumper::DumpArgsExceptionFastRecovery(const rtExceptionInfo& exception) const
@@ -75,7 +76,8 @@ int32_t ExceptionDumper::DumpArgsExceptionFastRecovery(const rtExceptionInfo& ex
     return ADUMP_SUCCESS;
 }
 
-int32_t ExceptionDumper::DumpDetailException(const rtExceptionInfo& exception, const std::string& dumpPath)
+int32_t ExceptionDumper::DumpDetailException(
+    const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo)
 {
     IDE_CTRL_VALUE_WARN(
         ExceptionInfoCommon::IsSupportDefaultExceptionDump(exception), return ADUMP_FAILED,
@@ -83,7 +85,8 @@ int32_t ExceptionDumper::DumpDetailException(const rtExceptionInfo& exception, c
     if (coredumpEnableComplete_) {
         std::lock_guard<std::mutex> lock(mutex_);
         DumpCore core(dumpPath, exception.deviceid);
-        if (core.DumpCoreFile(exception) != ADUMP_SUCCESS) {
+        // regInfo（入口单次取数）传入：dump_core 内的符号化复用同一份逐核 errReg。
+        if (core.DumpCoreFile(exception, regInfo) != ADUMP_SUCCESS) {
             return ADUMP_FAILED;
         }
         // exit the process after detail exception dump
@@ -92,7 +95,7 @@ int32_t ExceptionDumper::DumpDetailException(const rtExceptionInfo& exception, c
         IDE_CTRL_VALUE_WARN(
             LoadTensorPluginLib() == ADUMP_SUCCESS, return ADUMP_FAILED, "Load tensor custom plugin failed.");
         // detail exception dump downgrade to L0 exception dump
-        return DumpArgsException(exception, dumpPath);
+        return DumpArgsException(exception, dumpPath, regInfo);
     }
     return ADUMP_SUCCESS;
 }

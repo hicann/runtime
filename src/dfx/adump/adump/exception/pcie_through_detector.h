@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <string>
 #include "runtime/rt.h"
+#include "adump_platform_manager.h"
 
 namespace Adx {
 // G.FMT.14 与 clang-format 对 'const void* const*' 写法口径冲突，typedef 消歧：
@@ -39,14 +40,12 @@ public:
         ConstAddrList tensorAddrs, const uint64_t* tensorSizes, uint32_t tensorCount, const char* opName);
 
 private:
-    // 错误码位查表：a2a3 = AIC_ERROR_0(0x700).mte_biu_rdwr_resp bit23 + AIC_ERROR_2(0x760).ccu_bus_err bit15；
-    // a5a6 = MTE_ERROR_T0_0(0x6700).mte_biu_rdwr_resp_t0 bit31 + VEC_ERROR_T0_0(0x7700).vec_err_biu_resp_err_t0 bit14。
-    // 平台分发经 dsmi 平台类型（CHIP_CLOUD_V2 系 vs CHIP_CLOUD_V3/V4/V5 系）。
-    static bool IsMemAccessErrorV100(const uint32_t (&errReg)[RT_ERR_REG_NUMS]);
-    static bool IsMemAccessErrorV200(const uint32_t (&errReg)[RT_ERR_REG_NUMS]);
-    // 按已知平台值查表（纯判定，无 dsmi 调用——平台查询由调用方在循环外做一次）。
-    // 白名单：CloudV2 走 V100 表、CloudV3/V4/V5/V6 走 V200 表，其余平台一律不判。
-    static bool IsMemAccessErrorByPlatform(uint32_t platformType, const uint32_t (&errReg)[RT_ERR_REG_NUMS]);
+    // 错误码位查表：V100 表在 CloudV2Exception、V200 表在 CloudV4Exception（V5/V6 继承），
+    // 经 ExceptionDumpManager 平台注册表分发；未注册平台一律不判（防误报提示）。
+    // plat 实参重载供逐核循环使用：调用方循环外取一次平台实例传入，避免逐核重复取。
+    static bool IsMemAccessErrorByPlatform(const uint32_t (&errReg)[RT_ERR_REG_NUMS]);
+    static bool IsMemAccessErrorByPlatform(
+        const ExceptionDumpInterface* plat, const uint32_t (&errReg)[RT_ERR_REG_NUMS]);
     // 条件①：反查登记簿取 tensor 地址比对（复用现状 FindExceptionOperator 的地址来源——
     // 由调用方查得 DumpOperator 后取其输入/输出/工作区 tensor 地址，此处仅判定）。
     static bool HasPcieThroughTensor(uint32_t deviceId, ConstAddrList addrs, const uint64_t* sizes, uint32_t count);

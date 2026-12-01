@@ -33,7 +33,9 @@ class DumpCore {
 public:
     explicit DumpCore(const std::string& path, uint32_t devId) : path_(path), devId_(devId){};
     ~DumpCore() = default;
-    int32_t DumpCoreFile(const rtExceptionInfo& exception);
+    // regInfo 由调用链入口单次取数传入（符号化与寄存器 dump 共用）；
+    // coreNum=0/空指针时跳过符号化，寄存器 dump 走空表。
+    int32_t DumpCoreFile(const rtExceptionInfo& exception, const ExceptionRegInfo& regInfo);
     // 寄存器 dump 入口，两者仅记录条目宽度不同：标准(RegInfo, value 16B) / 加宽(RegInfoWide, value 32B)。
     // 与平台无关，表选取与读取通道由平台注册的 RegisterType 决定。
     void DumpStdRegRegister(uint8_t coreType, uint16_t coreId);

@@ -312,7 +312,7 @@ void CoreDumpBaseProcess(uint32_t chipType)
 
     system("mkdir -p /tmp/adump_coredump_utest");
     DumpCore dumpCore("/tmp/adump_coredump_utest", 0);
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr}); // 入口单次取数改造后由调用方传入
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -t"));
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -p .ascend.global"));
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -p .ascend.host_kernel_object"));
@@ -410,7 +410,7 @@ TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_OLD)
 
     system("mkdir -p /tmp/adump_coredump_utest");
     DumpCore dumpCore("/tmp/adump_coredump_utest", 0);
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr}); // 入口单次取数改造后由调用方传入
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -t"));
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -p .ascend.global"));
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -p .ascend.host_kernel_object"));
@@ -574,19 +574,19 @@ TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_RUNTIME_FUNC_FAILED)
     DumpCore dumpCore("/tmp/adump_coredump_utest", 0);
 
     MOCKER(memcpy_s).stubs().will(returnValue(EN_ERROR));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr}); // 入口单次取数改造后由调用方传入
 
     MOCKER(rtDebugReadAICore).stubs().will(returnValue(rtError));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr}); // 入口单次取数改造后由调用方传入
 
     MOCKER(rtGetStackBuffer).stubs().will(returnValue(rtError));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr}); // 入口单次取数改造后由调用方传入
 
     MOCKER(rtMemcpy).stubs().will(returnValue(rtError));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr}); // 入口单次取数改造后由调用方传入
 
     MOCKER(rtMemGetInfoByType).stubs().will(returnValue(rtError));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr}); // 入口单次取数改造后由调用方传入
 
     system("mkdir -p /tmp/adump_coredump_utest");
     ExceptionDumper dumper;
