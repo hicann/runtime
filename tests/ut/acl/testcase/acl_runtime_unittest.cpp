@@ -1560,6 +1560,10 @@ TEST_F(UTEST_ACL_Runtime, aclrtRecordEventTest)
     ret = aclrtRecordEvent(nullptr, stream);
     EXPECT_NE(ret, ACL_SUCCESS);
 
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventRecord(event, nullptr)).WillOnce(Return(RT_ERROR_NONE));
+    ret = aclrtRecordEvent(event, nullptr);
+    EXPECT_EQ(ret, ACL_SUCCESS);
+
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventRecord(_, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtRecordEvent(event, stream);
@@ -1596,6 +1600,17 @@ TEST_F(UTEST_ACL_Runtime, aclrtRecordEventWithFlagTest)
         .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
     ret = aclrtRecordEventWithFlag(event, stream, ACL_EVENT_RECORD_EXTERNAL);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtRecordEventWithFlagDefaultNullStreamTest)
+{
+    aclrtEvent event = (aclrtEvent)0x01;
+
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventRecord(event, nullptr)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventRecordWithFlag(_, _, _)).Times(0);
+
+    aclError ret = aclrtRecordEventWithFlag(event, nullptr, ACL_EVENT_RECORD_DEFAULT);
+    EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtResetEventTest)

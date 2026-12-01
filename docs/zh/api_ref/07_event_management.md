@@ -441,7 +441,7 @@ aclrtRecordEvent接口与aclrtStreamWaitEvent接口配合使用时，主要用�
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: | --- |
 | event | 输入 | 待记录的Event。类型定义请参见[aclrtEvent](25-05_Typedefs.md#aclrtEvent)。 |
-| stream | 输入 | 指定Stream。类型定义请参见[aclrtStream](25-05_Typedefs.md#aclrtStream)。<br>多Stream同步等待场景下，例如，Stream2等待Stream1的场景，此处配置为Stream1。 |
+| stream | 输入 | 指定Stream。类型定义请参见[aclrtStream](25-05_Typedefs.md#aclrtStream)。<br>多Stream同步等待场景下，例如，Stream2等待Stream1的场景，此处配置为Stream1。<br>如果使用默认Stream，此处设置为NULL。 |
 
 ### 返回值说明
 
@@ -497,7 +497,7 @@ aclError aclrtRecordEventWithFlag(aclrtEvent event, aclrtStream stream, uint32_t
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: |---|
 | event | 输入 | 待记录的Event。类型定义请参见[aclrtEvent](25-05_Typedefs.md#aclrtEvent)。<br>当flag为ACL_EVENT_RECORD_EXTERNAL时，event仅支持通过[aclrtCreateEventExWithFlag](#aclrtCreateEventExWithFlag)接口创建，且flag必须为ACL_EVENT_SYNC或ACL_EVENT_SYNC \| ACL_EVENT_TIME_LINE，其他flag或其他创建Event的接口均不支持。 |
-| stream | 输入 | 指定Stream。类型定义请参见[aclrtStream](25-05_Typedefs.md#aclrtStream)。<br>当flag为ACL_EVENT_RECORD_EXTERNAL时，仅支持在图捕获（ACL Graph）场景下使用，且stream参数处指定的Stream必须是正处于捕获状态。 |
+| stream | 输入 | 指定Stream。类型定义请参见[aclrtStream](25-05_Typedefs.md#aclrtStream)。<br>当flag为ACL_EVENT_RECORD_EXTERNAL时，仅支持在图捕获（ACL Graph）场景下使用，且stream参数处指定的Stream必须是正处于捕获状态。<br>当flag为ACL_EVENT_RECORD_DEFAULT时，如需使用默认Stream，此处设置为NULL。 |
 | flag | 输入 | 指定记录动作的行为。flag取值如下：<br>- 当flag为ACL_EVENT_RECORD_DEFAULT时，表示默认行为，适用于普通场景，等价于[aclrtRecordEvent](#aclrtRecordEvent)接口。<br>- 当flag为ACL_EVENT_RECORD_EXTERNAL时，仅适用于图捕获场景，当用户正在把Stream上的任务捕获成计算图时，带上这个flag，本次记录的事件对外部可见，用于实现图和外部Stream之间做同步、以及实现图和图之间做同步。非图捕获场景下，flag为ACL_EVENT_RECORD_EXTERNAL时，返回报错。<br><br>  宏定义如下：<br>#define ACL_EVENT_RECORD_DEFAULT 0x00U <br> #define ACL_EVENT_RECORD_EXTERNAL 0x01U<br> |
 
 ### 返回值说明
