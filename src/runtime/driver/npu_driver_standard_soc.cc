@@ -35,7 +35,7 @@ rtError_t NpuDriver::HostUnRegisterByPciAtu(void* ptr, const uint32_t deviceId)
         DRV_ERROR_PROCESS(
             drvRet, "halHostUnregisterByPcieATU failed, device_id=%u, drvRetCode=%d.", deviceId,
             static_cast<int32_t>(drvRet));
-        return RT_GET_DRV_ERRCODE(drvRet);
+        return (drvRet == DRV_ERROR_NOT_EXIST) ? RT_ERROR_HOST_MEMORY_NOT_REGISTERED : RT_GET_DRV_ERRCODE(drvRet);
     }
     return RT_ERROR_NONE;
 }
