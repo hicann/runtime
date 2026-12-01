@@ -295,6 +295,15 @@ std::string IpcMemAttrTypeToString(const int64_t value)
     return EnumValueDescription(value, names);
 }
 
+std::string MemRangeHandleTypeToString(const uint32_t value)
+{
+    static constexpr std::initializer_list<ErrMsgNamedValue> names = {
+        {RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, "RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD"},
+        {RT_MEM_RANGE_HANDLE_TYPE_MAX, "RT_MEM_RANGE_HANDLE_TYPE_MAX"},
+    };
+    return EnumValueDescription(value, names);
+}
+
 std::string IpcMemAttrToString(const uint64_t value)
 {
     static constexpr std::initializer_list<ErrMsgNamedValue> names = {

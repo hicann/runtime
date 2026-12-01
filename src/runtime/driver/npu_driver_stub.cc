@@ -355,5 +355,16 @@ rtError_t NpuDriver::HostGetDevicePointerAddrRange(uint32_t deviceId, rtAddrRang
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t NpuDriver::MemGetHandleForAddressRange(
+    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    UNUSED(ptr);
+    UNUSED(size);
+    UNUSED(handleType);
+    UNUSED(flags);
+    UNUSED(handle);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce

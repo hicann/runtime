@@ -221,6 +221,10 @@ void MockFunctionTest::ResetToDefaultMock()
         .WillByDefault([this](void* dst, uint64_t destMax, const void* src, uint64_t count, rtMemcpyKind_t kind) {
             return aclStub::rtMemcpy(dst, destMax, src, count, kind);
         });
+    ON_CALL(*this, rtMemGetHandleForAddressRange)
+        .WillByDefault([this](void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle) {
+            return aclStub::rtMemGetHandleForAddressRange(ptr, size, handleType, flags, handle);
+        });
     ON_CALL(*this, GetErrMgrErrorMessage).WillByDefault([this]() { return aclStub::GetErrMgrErrorMessage(); });
     ON_CALL(*this, ReportPredefinedErrMsg)
         .WillByDefault([this](const char* errorCode, const ErrorMsgArgs& keys, const ErrorMsgArgs& values) {

@@ -1249,6 +1249,10 @@ RUNTIME_API(memory, rtError_t, rtMemGetAllocationPropertiesFromHandle,
     (rtDrvMemHandle handle, rtDrvMemProp_t* prop),
     (handle, prop), FEATURE_NOT_SUPPORT, EXPORT)
 
+RUNTIME_API(memory, rtError_t, rtMemGetHandleForAddressRange,
+    (void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle),
+    (ptr, size, handleType, flags, handle), FEATURE_NOT_SUPPORT, EXPORT)
+
 RUNTIME_API(memory, rtError_t, rtMemGetInfoEx,
     (rtMemInfoType_t memInfoType, size_t* freeSize, size_t* totalSize),
     (memInfoType, freeSize, totalSize), FEATURE_NOT_SUPPORT, EXPORT)

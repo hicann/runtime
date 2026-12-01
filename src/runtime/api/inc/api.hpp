@@ -322,6 +322,8 @@ public:
         void* const dst, const uint64_t destMax, const uint32_t value, const uint64_t count) = 0;
     virtual rtError_t MemsetD32Async(
         void* const dst, const uint64_t destMax, const uint32_t value, const uint64_t count, Stream* const stm) = 0;
+    virtual rtError_t MemGetHandleForAddressRange(
+        void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle) = 0;
     virtual rtError_t MemGetInfoByDeviceId(
         uint32_t deviceId, bool isHugeOnly, size_t* const freeSize, size_t* const totalSize) = 0;
     virtual rtError_t MemGetInfo(size_t* const freeSize, size_t* const totalSize) = 0;

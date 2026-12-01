@@ -193,6 +193,17 @@ rtError_t NpuDriver::ExportToShareableHandleV2(
     return RT_ERROR_NONE;
 }
 
+rtError_t NpuDriver::MemGetHandleForAddressRange(
+    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    UNUSED(ptr);
+    UNUSED(size);
+    UNUSED(handleType);
+    UNUSED(flags);
+    UNUSED(handle);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t NpuDriver::ImportFromShareableHandle(uint64_t shareableHandle, int32_t devId, rtDrvMemHandle* handle)
 {
     UNUSED(shareableHandle);

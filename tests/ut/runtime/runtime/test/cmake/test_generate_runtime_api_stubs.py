@@ -281,12 +281,12 @@ RUNTIME_API_STUB(rtNoop)
         )
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
-        self.assertEqual(len(catalog), 808)
-        self.assertEqual(len(names), 635)
+        self.assertEqual(len(catalog), 809)
+        self.assertEqual(len(names), 636)
         self.assertEqual(len(set(catalog) - set(names)), 173)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            631,
+            632,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3
@@ -353,6 +353,7 @@ RUNTIME_API_STUB(rtNoop)
             "rtGetModelByStream",
             "rtMemAlloc",
             "rtMemGetAddressRange",
+            "rtMemGetHandleForAddressRange",
             "rtMemMapSelectedLink",
             "rtModelAddHcclStream",
             "rtModelGetTasks",
@@ -406,7 +407,7 @@ RUNTIME_API_STUB(rtNoop)
                 mappings.append((fields[0], fields[1]))
 
         acl_names = [acl_name for acl_name, _ in mappings]
-        self.assertEqual(len(acl_names), 250)
+        self.assertEqual(len(acl_names), 251)
         self.assertIn(("aclrtStreamBatchMemOp", "rtStreamBatchMemOp"), mappings)
         self.assertFalse(any(name.startswith("acltdt") for name in acl_names))
         self.assertEqual(len(acl_names), len(set(acl_names)))

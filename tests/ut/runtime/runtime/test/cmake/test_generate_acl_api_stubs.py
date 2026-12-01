@@ -88,9 +88,9 @@ class GenerateAclApiStubsTest(unittest.TestCase):
             REPO_ROOT / "src/acl/aclrt_impl/acl_rt_wrapper.h"
         )
 
-        self.assertEqual(len(entries), 418)
+        self.assertEqual(len(entries), 419)
         self.assertEqual(
-            sum(entry.return_type == "aclError" for entry in entries.values()), 400
+            sum(entry.return_type == "aclError" for entry in entries.values()), 401
         )
         self.assertEqual(
             sum(entry.return_type != "aclError" for entry in entries.values()), 18
@@ -173,9 +173,9 @@ ACL_API_STUB(aclZero, ZERO)
 
         self.assertEqual(version, 1)
         self.assertEqual(real_provider_count, 118)
-        self.assertEqual(len(entries), 300)
+        self.assertEqual(len(entries), 301)
         self.assertEqual(
-            sum(entry.policy == "RT_FEATURE_NOT_SUPPORT" for entry in entries), 286
+            sum(entry.policy == "RT_FEATURE_NOT_SUPPORT" for entry in entries), 287
         )
         self.assertEqual(sum(entry.policy == "NULLPTR" for entry in entries), 3)
         self.assertEqual(sum(entry.policy == "INVALID_EXCEPTION_INFO" for entry in entries), 5)
@@ -260,6 +260,7 @@ ACL_API_STUB(aclZero, ZERO)
             "aclrtGetSocSeries",
             "aclrtMallocAlign32",
             "aclrtMallocWithCfg",
+            "aclrtMemGetHandleForAddressRange",
             "aclrtNonBlockingLaunchBegin",
             "aclrtNonBlockingLaunchEnd",
             "aclrtRecordEventWithFlag",

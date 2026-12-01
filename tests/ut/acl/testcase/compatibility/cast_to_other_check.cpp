@@ -20,6 +20,7 @@
 #include "runtime/rt_inner_task.h"
 #include "runtime/rt_inner_device.h"
 #include "runtime/rt_inner_model.h"
+#include "runtime/rt_inner_mem.h"
 #undef private
 #endif
 
@@ -186,6 +187,15 @@ TEST_F(UTEST_ACL_compatibility_cast_check, aclrtMemMallocPolicy)
     EXPECT_EQ(sizeof(aclrtMemMallocPolicy), sizeof(rtMallocPolicy));
 }
 
+TEST_F(UTEST_ACL_compatibility_cast_check, aclrtMemRangeHandleType)
+{
+    EXPECT_EQ(static_cast<uint32_t>(ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD), 0U);
+    EXPECT_EQ(
+        static_cast<uint32_t>(ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD),
+        static_cast<uint32_t>(RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD));
+    EXPECT_EQ(sizeof(aclrtMemRangeHandleType), sizeof(rtMemRangeHandleType));
+}
+
 TEST_F(UTEST_ACL_compatibility_cast_check, aclrtHostRegisterType)
 {
     EXPECT_EQ((uint64_t)ACL_HOST_REGISTER_MAPPED, (uint64_t)RT_HOST_REGISTER_MAPPED);
@@ -347,6 +357,11 @@ TEST_F(UTEST_ACL_compatibility_cast_check, aclrtDevAttr)
     EXPECT_EQ((uint64_t)ACL_DEV_ATTR_SUPER_POD_CHASSIS_ID, (uint64_t)RT_DEV_ATTR_SUPER_POD_CHASSIS_ID);
     EXPECT_EQ((uint64_t)ACL_DEV_ATTR_NPU_ARCH, (uint64_t)RT_DEV_ATTR_NPU_ARCH);
     EXPECT_EQ((uint64_t)ACL_DEV_ATTR_IS_VIRTUAL, (uint64_t)RT_DEV_ATTR_IS_VIRTUAL);
+
+    EXPECT_EQ(static_cast<uint32_t>(ACL_DEV_ATTR_DMA_BUF_SUPPORTED), 701U);
+    EXPECT_EQ(
+        static_cast<uint32_t>(ACL_DEV_ATTR_DMA_BUF_SUPPORTED), static_cast<uint32_t>(RT_DEV_ATTR_DMA_BUF_SUPPORTED));
+    EXPECT_EQ(static_cast<rtDevAttr>(ACL_DEV_ATTR_DMA_BUF_SUPPORTED), RT_DEV_ATTR_DMA_BUF_SUPPORTED);
 
     // check total size
     EXPECT_EQ(sizeof(aclrtDevAttr), sizeof(rtDevAttr));

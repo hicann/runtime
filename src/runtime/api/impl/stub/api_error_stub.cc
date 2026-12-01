@@ -270,6 +270,17 @@ rtError_t ApiErrorDecorator::LaunchDqsTask(Stream* const stm, const rtDqsTaskCfg
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t ApiErrorDecorator::MemGetHandleForAddressRange(
+    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    UNUSED(ptr);
+    UNUSED(size);
+    UNUSED(handleType);
+    UNUSED(flags);
+    UNUSED(handle);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t ApiErrorDecorator::MemGetInfoByDeviceId(
     uint32_t deviceId, bool isHugeOnly, size_t* const freeSize, size_t* const totalSize)
 {

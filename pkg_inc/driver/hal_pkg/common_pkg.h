@@ -148,6 +148,11 @@ typedef enum {
     MEM_HANDLE_TYPE_MAX = 0x2,
 } drv_mem_handle_type;
 
+enum svmMemRangeHandleType {
+    SVM_MEM_RANGE_HANDLE_TYPE_DMABUF_FD = 0,
+    SVM_MEM_RANGE_HANDLE_TYPE_MAX,
+};
+
 struct ShareHandleAttr {
     unsigned int enableFlag; /* wlist enable: 0 no wlist enable: 1 */
     unsigned int rsv[8];

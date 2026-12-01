@@ -24,6 +24,7 @@
 - [`aclError aclrtMemGetAddressRange(void *ptr, void **pbase, size_t *psize)`](#aclrtMemGetAddressRange)：获取待查询地址所属内存块的起始地址以及内存块大小。
 - [`aclError aclrtMemMapSelectedLink(void *virPtrDst, size_t size, void *virPtrSrc, uint32_t linkIdx)`](#aclrtMemMapSelectedLink)：将虚拟地址 virPtrSrc 映射到虚拟地址 virPtrDst 对应的物理地址，可以通过 linkIdx 选择 HCCS 链路或者 SIO 链路。
 - [`aclError aclrtMemMapSetLink(aclrtDrvMemHandle handle, aclrtMemLinkType adviceLink)`](#aclrtMemMapSetLink)：设置物理内存handle在映射时使用的访问链路类型。
+- [`aclError aclrtMemGetHandleForAddressRange(void *ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void *handle)`](#aclrtMemGetHandleForAddressRange)：将`aclrtMalloc`分配的设备内存导出DMA(Direct Memory Access Buffer) Buffer文件描述符。
 
 <a class="method_anchor" id="aclrtMallocPhysical"></a>
 
@@ -1586,3 +1587,66 @@ aclError aclrtMemMapSetLink(aclrtDrvMemHandle handle, aclrtMemLinkType adviceLin
 <!-- end id3369 -->
 若当前产品不支持adviceLink指定的访问链路类型，则返回[ACL_ERROR_RT_LINK_TYPE_NOT_SUPPORTED](25-01_aclError.md)错误码。
 <!-- end id37 -->
+
+
+<br>
+<br>
+<br>
+
+
+
+<a class="method_anchor" id="aclrtMemGetHandleForAddressRange"></a>
+
+## aclrtMemGetHandleForAddressRange
+
+```c
+aclError aclrtMemGetHandleForAddressRange(void *ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void *handle)
+```
+
+### 产品支持情况
+
+<!-- npu="950" id3370 -->
+- Ascend 950PR&950DT系列产品：支持
+<!-- end id3370 -->
+<!-- npu="A3" id3371 -->
+- Atlas A3系列产品：不支持
+<!-- end id3371 -->
+<!-- npu="910b" id3372 -->
+- Atlas A2系列产品：不支持
+<!-- end id3372 -->
+<!-- npu="310b" id3373 -->
+- Atlas 200I/500 A2推理产品：不支持
+<!-- end id3373 -->
+<!-- npu="310p" id3374 -->
+- Atlas推理系列产品：不支持
+<!-- end id3374 -->
+<!-- npu="910" id3375 -->
+- Atlas训练系列产品：不支持
+<!-- end id3375 -->
+<!-- npu="IPV350" id3376 -->
+- IPV350：不支持
+<!-- end id3376 -->
+<!-- npu="5162A" id3377 -->
+- Hisilicon5162A：不支持
+<!-- end id3377 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id23 -->
+
+### 功能说明
+
+将`aclrtMalloc`分配的设备内存导出DMA Buffer文件描述符。内存分配、文件描述符导出和使用须在同一进程内。
+
+调用前可查询指定设备的`ACL_DEV_ATTR_DMA_BUF_SUPPORTED`属性。查询成功且属性值为1表示设备支持DMA Buffer导出。查询方法请参见[aclrtGetDeviceInfo](04_device_management.md#aclrtGetDeviceInfo)。
+
+### 参数说明
+
+| 参数名 | 输入/输出 | 说明 |
+| --- | :---: | --- |
+| ptr | 输入 | `aclrtMalloc`分配的设备内存的起始地址，须按照系统页大小对齐。 |
+| size | 输入 | 导出长度，单位为字节。须为系统页大小的正整数倍，并与`ptr`指向的设备内存大小一致。 |
+| handleType | 输入 | 文件描述符类型。当前仅支持`ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD`(0)，类型定义请参见[aclrtMemRangeHandleType](25-02_Enumerations.md#aclrtMemRangeHandleType)。|
+| flags | 输入 | 预留参数，必须为0。 |
+| handle | 输出 | DMA Buffer文件描述符。 |
+
+### 返回值说明
+
+返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。

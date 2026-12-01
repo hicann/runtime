@@ -762,6 +762,17 @@ rtError_t ApiErrorDecorator::LaunchDqsTask(Stream* const stm, const rtDqsTaskCfg
     return impl_->LaunchDqsTask(stm, taskCfg);
 }
 
+rtError_t ApiErrorDecorator::MemGetHandleForAddressRange(
+    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    const uint32_t typeValue = static_cast<uint32_t>(handleType);
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        typeValue >= static_cast<uint32_t>(RT_MEM_RANGE_HANDLE_TYPE_MAX), RT_ERROR_INVALID_VALUE,
+        "DMA-BUF file descriptor export", MemRangeHandleTypeToString(typeValue), "handleType",
+        MemRangeHandleTypeToString(static_cast<uint32_t>(RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD)));
+    return impl_->MemGetHandleForAddressRange(ptr, size, handleType, flags, handle);
+}
+
 rtError_t ApiErrorDecorator::MemGetInfoByDeviceId(
     uint32_t deviceId, bool isHugeOnly, size_t* const freeSize, size_t* const totalSize)
 {

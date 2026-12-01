@@ -6917,6 +6917,36 @@ TEST_F(UTEST_ACL_Runtime, aclrtGetDeviceInfo_success)
     EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
+TEST_F(UTEST_ACL_Runtime, DmaBufDeviceInfoForwardsAttributeAndSupportValue)
+{
+    constexpr uint32_t deviceId = 3U;
+    for (const int64_t supported : {int64_t{0}, int64_t{1}}) {
+        SCOPED_TRACE(supported);
+        int64_t value = -1;
+        EXPECT_CALL(
+            MockFunctionTest::aclStubInstance(), rtsDeviceGetInfo(deviceId, RT_DEV_ATTR_DMA_BUF_SUPPORTED, &value))
+            .WillOnce(DoAll(SetArgPointee<2>(supported), Return(RT_ERROR_NONE)));
+        EXPECT_EQ(aclrtGetDeviceInfo(deviceId, ACL_DEV_ATTR_DMA_BUF_SUPPORTED, &value), ACL_SUCCESS);
+        EXPECT_EQ(value, supported);
+    }
+}
+
+TEST_F(UTEST_ACL_Runtime, DmaBufDeviceInfoPropagatesRuntimeErrorWithoutWritingOutput)
+{
+    constexpr uint32_t deviceId = 3U;
+    const rtError_t errors[] = {
+        ACL_ERROR_RT_PARAM_INVALID, ACL_ERROR_RT_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_INVALID_DEVICEID};
+    for (const auto error : errors) {
+        SCOPED_TRACE(error);
+        int64_t value = -1;
+        EXPECT_CALL(
+            MockFunctionTest::aclStubInstance(), rtsDeviceGetInfo(deviceId, RT_DEV_ATTR_DMA_BUF_SUPPORTED, &value))
+            .WillOnce(Return(error));
+        EXPECT_EQ(aclrtGetDeviceInfo(deviceId, ACL_DEV_ATTR_DMA_BUF_SUPPORTED, &value), error);
+        EXPECT_EQ(value, int64_t{-1});
+    }
+}
+
 TEST_F(UTEST_ACL_Runtime, aclrtGetDeviceInfo_npu_arch_failed_with_invalid_args)
 {
     uint32_t deviceId = 0;
@@ -10156,6 +10186,156 @@ TEST_F(UTEST_ACL_Runtime, aclrtMemGetAddressRange_failed_with_rt_error)
 
     aclError ret = aclrtMemGetAddressRange(ptr, &pbase, &psize);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(UTEST_ACL_Runtime, MemRangeHandleRejectsBasicInvalidInputsBeforeRuntime)
+{
+    constexpr size_t rangeSize = 4096U;
+    constexpr char apiName[] = "aclrtMemGetHandleForAddressRange";
+    void* const ptr = reinterpret_cast<void*>(rangeSize);
+    struct InvalidInput {
+        const char* name;
+        void* ptr;
+        size_t size;
+        aclrtMemRangeHandleType handleType;
+        uint64_t flags;
+        bool nullOutput;
+        const char* errorCode;
+        std::vector<std::string> keys;
+        std::vector<std::string> values;
+    };
+    const std::vector<InvalidInput> inputs = {
+        {"null address",
+         nullptr,
+         rangeSize,
+         ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD,
+         0U,
+         false,
+         "EH0008",
+         {"func", "param"},
+         {apiName, "ptr"}},
+        {"null output",
+         ptr,
+         rangeSize,
+         ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD,
+         0U,
+         true,
+         "EH0008",
+         {"func", "param"},
+         {apiName, "handle"}},
+        {"zero size",
+         ptr,
+         0U,
+         ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD,
+         0U,
+         false,
+         "EH0007",
+         {"func", "value", "param", "expect"},
+         {apiName, "0", "size", "must be greater than 0"}},
+        {"nonzero flags",
+         ptr,
+         rangeSize,
+         ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD,
+         1U,
+         false,
+         "EH0009",
+         {"func", "value", "param", "reason"},
+         {apiName, "1", "flags", "flags is a reserved parameter and must be 0"}},
+        {"high flags",
+         ptr,
+         rangeSize,
+         ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD,
+         1ULL << 32U,
+         false,
+         "EH0009",
+         {"func", "value", "param", "reason"},
+         {apiName, "4294967296", "flags", "flags is a reserved parameter and must be 0"}},
+    };
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemGetHandleForAddressRange(_, _, _, _, _)).Times(0);
+    for (const auto& input : inputs) {
+        SCOPED_TRACE(input.name);
+        ErrorMsgCapture capture;
+        EXPECT_CALL(MockFunctionTest::aclStubInstance(), ReportPredefinedErrMsg(_, _, _))
+            .Times(1)
+            .WillOnce(Invoke(&capture, &ErrorMsgCapture::Capture));
+        int fd = -1;
+        EXPECT_EQ(
+            aclrtMemGetHandleForAddressRange(
+                input.ptr, input.size, input.handleType, input.flags, input.nullOutput ? nullptr : &fd),
+            ACL_ERROR_INVALID_PARAM);
+        EXPECT_EQ(fd, -1);
+        EXPECT_EQ(capture.errorCode, input.errorCode);
+        EXPECT_EQ(capture.keys, input.keys);
+        EXPECT_EQ(capture.values, input.values);
+    }
+}
+
+TEST_F(UTEST_ACL_Runtime, MemRangeHandleForwardsRangeAndHandleTypeForLowerLayerValidation)
+{
+    constexpr size_t rangeSize = 4096U;
+    void* const ptr = reinterpret_cast<void*>(rangeSize);
+    const struct {
+        const char* name;
+        void* ptr;
+        size_t size;
+        aclrtMemRangeHandleType aclHandleType;
+        rtMemRangeHandleType rtHandleType;
+    } inputs[] = {
+        {"invalid handle type", ptr, rangeSize, static_cast<aclrtMemRangeHandleType>(1), RT_MEM_RANGE_HANDLE_TYPE_MAX},
+        {"unaligned address", reinterpret_cast<void*>(rangeSize + 1U), rangeSize, ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD,
+         RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD},
+        {"unaligned size", ptr, rangeSize + 1U, ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD,
+         RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD},
+        {"overflowing range", reinterpret_cast<void*>(UINTPTR_MAX - (rangeSize - 1U)), rangeSize,
+         ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD},
+    };
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), ReportPredefinedErrMsg(_, _, _)).Times(0);
+    for (const auto& input : inputs) {
+        SCOPED_TRACE(input.name);
+        int fd = -1;
+        EXPECT_CALL(
+            MockFunctionTest::aclStubInstance(),
+            rtMemGetHandleForAddressRange(input.ptr, input.size, input.rtHandleType, 0U, &fd))
+            .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
+        EXPECT_EQ(
+            aclrtMemGetHandleForAddressRange(input.ptr, input.size, input.aclHandleType, 0U, &fd),
+            ACL_ERROR_RT_PARAM_INVALID);
+        EXPECT_EQ(fd, -1);
+    }
+}
+
+TEST_F(UTEST_ACL_Runtime, MemRangeHandleForwardsOutputObjectAndAcceptsFdZero)
+{
+    constexpr size_t rangeSize = 4096U;
+    void* const ptr = reinterpret_cast<void*>(rangeSize);
+    const size_t sizes[] = {rangeSize, 2U * rangeSize};
+    for (const auto size : sizes) {
+        SCOPED_TRACE(size);
+        int fd = -1;
+        EXPECT_CALL(
+            MockFunctionTest::aclStubInstance(),
+            rtMemGetHandleForAddressRange(ptr, size, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd))
+            .WillOnce(Invoke([](void*, size_t, rtMemRangeHandleType, uint64_t, void* handle) {
+                *static_cast<int*>(handle) = 0;
+                return ACL_SUCCESS;
+            }));
+        EXPECT_EQ(
+            aclrtMemGetHandleForAddressRange(ptr, size, ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd), ACL_SUCCESS);
+        EXPECT_EQ(fd, 0);
+    }
+}
+
+TEST_F(UTEST_ACL_Runtime, MemRangeHandlePropagatesRuntimeError)
+{
+    constexpr size_t rangeSize = 4096U;
+    void* const ptr = reinterpret_cast<void*>(rangeSize);
+    int fd = -1;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemGetHandleForAddressRange(_, _, _, _, &fd))
+        .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+    EXPECT_EQ(
+        aclrtMemGetHandleForAddressRange(ptr, rangeSize, ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(fd, -1);
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtHostGetDevicePointerAddrRange)

@@ -111,6 +111,8 @@ typedef enum {
 
     RT_DEV_ATTR_NPU_ARCH = 601U,             // npu arch
 
+    RT_DEV_ATTR_DMA_BUF_SUPPORTED = 701U,    // device memory DMA-BUF export feature
+
     RT_DEV_ATTR_MAX
 } rtDevAttr;
 #endif // RT_DEVICE_ATTR_DEFINED

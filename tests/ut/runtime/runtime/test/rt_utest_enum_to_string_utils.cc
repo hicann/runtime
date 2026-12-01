@@ -373,6 +373,19 @@ TEST(EnumToStringUtilsTest, MemInfoTypeToStringUnknownValue)
     EXPECT_EQ(MemInfoTypeToString(static_cast<rtMemInfoType_t>(100)), "UNKNOWN(100)");
 }
 
+TEST(EnumToStringUtilsTest, MemRangeHandleTypeToStringKnownValue)
+{
+    EXPECT_EQ(
+        MemRangeHandleTypeToString(RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD), "RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD(0)");
+    EXPECT_EQ(MemRangeHandleTypeToString(RT_MEM_RANGE_HANDLE_TYPE_MAX), "RT_MEM_RANGE_HANDLE_TYPE_MAX(1)");
+}
+
+TEST(EnumToStringUtilsTest, MemRangeHandleTypeToStringUnknownValue)
+{
+    EXPECT_EQ(MemRangeHandleTypeToString(100U), "UNKNOWN(100)");
+    EXPECT_EQ(MemRangeHandleTypeToString(UINT32_MAX), "UNKNOWN(4294967295)");
+}
+
 TEST(EnumToStringUtilsTest, RemediatedEnumToStringKnownValue)
 {
     EXPECT_EQ(
@@ -603,6 +616,7 @@ TEST(EnumToStringUtilsTest, CommonExecutionEnumsAllKnownValues)
     EXPECT_STREQ(DevAttrToString(RT_DEV_ATTR_HOST_NUMA_ID), "DEV_ATTR_HOST_NUMA_ID(411)");
     EXPECT_STREQ(DevAttrToString(RT_DEV_ATTR_IS_VIRTUAL), "DEV_ATTR_IS_VIRTUAL(501)");
     EXPECT_STREQ(DevAttrToString(RT_DEV_ATTR_NPU_ARCH), "DEV_ATTR_NPU_ARCH(601)");
+    EXPECT_STREQ(DevAttrToString(RT_DEV_ATTR_DMA_BUF_SUPPORTED), "DEV_ATTR_DMA_BUF_SUPPORTED(701)");
 
     EXPECT_EQ(HacTypeToString(RT_HAC_TYPE_STARS), "HAC_TYPE_STARS(0)");
     EXPECT_EQ(HacTypeToString(RT_HAC_TYPE_AICPU), "HAC_TYPE_AICPU(1)");

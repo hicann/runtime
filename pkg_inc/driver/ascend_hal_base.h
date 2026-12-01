@@ -2948,6 +2948,22 @@ DLLEXPORT drvError_t halMemGetAddressRange(DVdeviceptr ptr, DVdeviceptr* pbase, 
 
 /**
  * @ingroup driver
+ * @brief This command is used to export an HBM SVM range as a DMA-BUF file descriptor.
+ * @attention Only supported within the same process.
+ * @param [in] ptr: Start address of a valid HBM SVM range allocated by halMemAlloc, aligned to the host
+ *                  system page size.
+ * @param [in] size: Export length in bytes, a positive multiple of the host system page size.
+ * @param [in] handleType: requested handle type, must be SVM_MEM_RANGE_HANDLE_TYPE_DMABUF_FD.
+ * @param [in] flag: reserved, must be 0.
+ * @param [out] handle: pointer to an int receiving the DMA-BUF file descriptor, owned by the caller.
+ * @return DRV_ERROR_NONE : success
+ * @return DV_ERROR_XXX : fail
+ */
+DLLEXPORT drvError_t halMemGetHandleForAddressRange(
+    void* ptr, size_t size, enum svmMemRangeHandleType handleType, uint64_t flag, void* handle);
+
+/**
+ * @ingroup driver
  * @brief This command is used to register a memory range as a UB segment.
  * @attention
  * 1. Only support ONLINE scene.

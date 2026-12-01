@@ -301,6 +301,123 @@ TEST_P(ApiDeviceHostNumaErrorTest, TestRtsDeviceGetInfoHostNumaIdDriverFailure)
 INSTANTIATE_TEST_SUITE_P(
     HostNumaErrors, ApiDeviceHostNumaErrorTest, testing::Values(DRV_ERROR_NOT_SUPPORT, DRV_ERROR_INVALID_VALUE));
 
+namespace {
+struct DmaBufSupportCase {
+    bool deviceSupported;
+};
+
+class DmaBufDeviceInfoTest : public ApiDeviceTest {};
+
+class DmaBufDeviceInfoSupportTest : public DmaBufDeviceInfoTest,
+                                    public testing::WithParamInterface<DmaBufSupportCase> {};
+} // namespace
+
+TEST_P(DmaBufDeviceInfoSupportTest, ReportsDeviceSupport)
+{
+    const auto& support = GetParam();
+    MOCKER(halGetDeviceInfo).expects(never());
+    MOCKER(halSupportFeature)
+        .expects(once())
+        .with(eq(uint32_t{0}), eq(FEATURE_SVM_SUPPORT_DMA_BUF_EXPORT))
+        .will(returnValue(support.deviceSupported));
+
+    int64_t deviceSupport = -1;
+    EXPECT_EQ(rtsDeviceGetInfo(0U, RT_DEV_ATTR_DMA_BUF_SUPPORTED, &deviceSupport), ACL_RT_SUCCESS);
+    EXPECT_EQ(deviceSupport, support.deviceSupported ? int64_t{1} : int64_t{0});
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DmaBufSupportCombinations, DmaBufDeviceInfoSupportTest,
+    testing::Values(DmaBufSupportCase{false}, DmaBufSupportCase{true}));
+
+TEST_F(DmaBufDeviceInfoTest, PassesMappedDriverDeviceIdToFeatureQuery)
+{
+    Runtime* const runtime = Runtime::Instance();
+    Driver* const driver = runtime->driverFactory_.GetDriver(NPU_DRIVER);
+    ASSERT_NE(driver, nullptr);
+    uint32_t driverDeviceId = 1U;
+    uint32_t userDeviceId = 0U;
+    int32_t deviceCount = 2;
+    MOCKER_CPP_VIRTUAL(runtime, &Runtime::ChgUserDevIdToDeviceId)
+        .expects(once())
+        .with(eq(userDeviceId), outBoundP(&driverDeviceId), mockcpp::any())
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetDeviceCount)
+        .expects(once())
+        .with(outBoundP(&deviceCount))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Runtime::GetUserDevIdByDeviceId)
+        .expects(once())
+        .with(eq(driverDeviceId), outBoundP(&userDeviceId), mockcpp::any(), mockcpp::any(), mockcpp::any())
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER(halSupportFeature)
+        .expects(once())
+        .with(eq(driverDeviceId), eq(FEATURE_SVM_SUPPORT_DMA_BUF_EXPORT))
+        .will(returnValue(true));
+
+    int64_t value = -1;
+    EXPECT_EQ(rtsDeviceGetInfo(userDeviceId, RT_DEV_ATTR_DMA_BUF_SUPPORTED, &value), ACL_RT_SUCCESS);
+    EXPECT_EQ(value, int64_t{1});
+}
+
+TEST_F(DmaBufDeviceInfoTest, RejectsNullOutputBeforeFeatureQuery)
+{
+    MOCKER(halSupportFeature).expects(never());
+    EXPECT_EQ(rtsDeviceGetInfo(0U, RT_DEV_ATTR_DMA_BUF_SUPPORTED, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(DmaBufDeviceInfoTest, PreservesOutputWhenUserDeviceMappingFails)
+{
+    MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChgUserDevIdToDeviceId)
+        .expects(once())
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER(halSupportFeature).expects(never());
+    int64_t value = -1;
+    EXPECT_EQ(rtsDeviceGetInfo(0U, RT_DEV_ATTR_DMA_BUF_SUPPORTED, &value), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(value, int64_t{-1});
+}
+
+TEST_F(DmaBufDeviceInfoTest, RejectsOutOfRangeDeviceBeforeFeatureQuery)
+{
+    Runtime* const runtime = Runtime::Instance();
+    Driver* const driver = runtime->driverFactory_.GetDriver(NPU_DRIVER);
+    ASSERT_NE(driver, nullptr);
+    uint32_t driverDeviceId = 1U;
+    int32_t deviceCount = 1;
+    MOCKER_CPP_VIRTUAL(runtime, &Runtime::ChgUserDevIdToDeviceId)
+        .expects(once())
+        .with(eq(uint32_t{0}), outBoundP(&driverDeviceId), mockcpp::any())
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetDeviceCount)
+        .expects(once())
+        .with(outBoundP(&deviceCount))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER(halSupportFeature).expects(never());
+    int64_t value = -1;
+    EXPECT_EQ(rtsDeviceGetInfo(0U, RT_DEV_ATTR_DMA_BUF_SUPPORTED, &value), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(value, int64_t{-1});
+}
+
+TEST_F(DmaBufDeviceInfoTest, PreservesOutputWhenDeviceCountQueryFails)
+{
+    Driver* const driver = Runtime::Instance()->driverFactory_.GetDriver(NPU_DRIVER);
+    ASSERT_NE(driver, nullptr);
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetDeviceCount).expects(once()).will(returnValue(RT_ERROR_DRV_INPUT));
+    MOCKER(halSupportFeature).expects(never());
+    int64_t value = -1;
+    EXPECT_EQ(rtsDeviceGetInfo(0U, RT_DEV_ATTR_DMA_BUF_SUPPORTED, &value), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(value, int64_t{-1});
+}
+
+TEST_F(DmaBufDeviceInfoTest, PreservesOutputWhenReverseDeviceMappingFails)
+{
+    MOCKER_CPP(&Runtime::GetUserDevIdByDeviceId).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER(halSupportFeature).expects(never());
+    int64_t value = -1;
+    EXPECT_EQ(rtsDeviceGetInfo(0U, RT_DEV_ATTR_DMA_BUF_SUPPORTED, &value), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(value, int64_t{-1});
+}
+
 TEST_F(ApiDeviceTest, TestRtsDeviceGetInfoSuperPodChassisIdMapping)
 {
     constexpr int32_t devid = 0;

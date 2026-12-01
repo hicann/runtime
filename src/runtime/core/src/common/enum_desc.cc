@@ -537,6 +537,8 @@ const char_t* DevAttrToString(const rtDevAttr attr)
             return "DEV_ATTR_IS_VIRTUAL(501)";
         case RT_DEV_ATTR_NPU_ARCH:
             return "DEV_ATTR_NPU_ARCH(601)";
+        case RT_DEV_ATTR_DMA_BUF_SUPPORTED:
+            return "DEV_ATTR_DMA_BUF_SUPPORTED(701)";
         case RT_DEV_ATTR_MAX:
             (void)snprintf_s(
                 enumBuf, sizeof(enumBuf), sizeof(enumBuf) - 1, "DEV_ATTR_MAX(%d)",

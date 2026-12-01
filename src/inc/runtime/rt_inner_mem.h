@@ -162,6 +162,26 @@ RTS_API rtError_t rtMemPoolGetAttr(rtMemPool_t memPool, rtMemPoolAttr attr, void
  */
 RTS_API rtError_t rtMemGetAddressRange(void* ptr, void** pbase, size_t* psize);
 
+typedef enum tagMemRangeHandleType {
+    RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD = 0,
+    RT_MEM_RANGE_HANDLE_TYPE_MAX,
+} rtMemRangeHandleType;
+
+/**
+ * @ingroup dvrt_mem
+ * @brief Export a supported memory address range as a DMA-BUF file descriptor.
+ * @attention Only supported within the same process.
+ * @param [in] ptr Start address of a valid HBM SVM range, aligned to the host system page size.
+ * @param [in] size Export length in bytes, a positive multiple of the host system page size.
+ * @param [in] handleType Handle type, must be RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD.
+ * @param [in] flags Reserved, must be zero.
+ * @param [out] handle Pointer to an int receiving the DMA-BUF file descriptor, owned by the caller.
+ * @return RT_ERROR_NONE for ok
+ * @return Other values for failure
+ */
+RTS_API rtError_t
+rtMemGetHandleForAddressRange(void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle);
+
 /**
  * @ingroup dvrt_mem
  * @brief Register a memory range as a UB segment on the current device.

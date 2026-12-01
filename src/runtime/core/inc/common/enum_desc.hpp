@@ -460,6 +460,7 @@ std::string ShapeFlagToString(const int64_t value);
 std::string SchedModeToString(const int64_t value);
 std::string ModuleTypeToString(const int64_t value);
 std::string IpcMemAttrTypeToString(const int64_t value);
+std::string MemRangeHandleTypeToString(const uint32_t value);
 std::string IpcMemAttrToString(const uint64_t value);
 std::string ModelAttrToString(const int64_t value);
 std::string ModelSchedModeToString(const int64_t value);

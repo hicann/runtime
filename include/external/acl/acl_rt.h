@@ -389,6 +389,10 @@ typedef enum aclrtMemHandleType {
     ACL_MEM_HANDLE_TYPE_POSIX = 2,
 } aclrtMemHandleType;
 
+typedef enum aclrtMemRangeHandleType {
+    ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD = 0,
+} aclrtMemRangeHandleType;
+
 typedef enum aclrtMemSharedHandleType {
     ACL_MEM_SHARE_HANDLE_TYPE_DEFAULT = 0x1,
     ACL_MEM_SHARE_HANDLE_TYPE_FABRIC = 0x2,
@@ -901,6 +905,8 @@ typedef enum {
     ACL_DEV_ATTR_IS_VIRTUAL = 501U,           // whether it is in compute power splitting mode
 
     ACL_DEV_ATTR_NPU_ARCH = 601U,             // npu arch
+
+    ACL_DEV_ATTR_DMA_BUF_SUPPORTED = 701U,    // device memory DMA-BUF export feature
 } aclrtDevAttr;
 
 // Device form factor returned by aclrtGetDeviceInfo with ACL_DEV_ATTR_DEVICE_FORM_FACTOR.
@@ -6388,6 +6394,24 @@ ACL_FUNC_VISIBILITY aclError aclrtMemGetAddressRange(void* ptr, void** pbase, si
  * @retval OtherValues Failure
  */
 ACL_FUNC_VISIBILITY aclError aclrtMemRegisterUbSegment(void* addr, size_t size);
+
+/**
+ * @ingroup AscendCL
+ * @brief Export a supported memory address range as a DMA-BUF file descriptor.
+ * @param ptr [IN]         Start address of a valid HBM SVM range, aligned to the host system page size.
+ * @param size [IN]        Export length in bytes, a positive multiple of the host system page size.
+ * @param handleType [IN]  Handle type, must be ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD.
+ * @param flags [IN]       Reserved, must be 0.
+ * @param handle [OUT]     Pointer to an int receiving the DMA-BUF file descriptor.
+ *
+ * @attention Only supported within the same process. The caller must close the file descriptor
+ * after all consumers have finished accessing the memory and before freeing the source allocation.
+ *
+ * @retval ACL_SUCCESS The function is successfully executed.
+ * @retval OtherValues Failure
+ */
+ACL_FUNC_VISIBILITY aclError aclrtMemGetHandleForAddressRange(
+    void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle);
 
 /**
  * @ingroup AscendCL

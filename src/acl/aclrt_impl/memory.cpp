@@ -2238,6 +2238,20 @@ aclError aclrtMemGetAddressRangeImpl(void* ptr, void** pbase, size_t* psize)
     return ACL_SUCCESS;
 }
 
+aclError aclrtMemGetHandleForAddressRangeImpl(
+    void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    ACL_PROFILING_REG(acl::AclProfType::AclrtMemGetHandleForAddressRange);
+    ACL_LOG_DEBUG("start to execute aclrtMemGetHandleForAddressRange");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(ptr);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
+    ACL_REQUIRES_POSITIVE_REPORT(size);
+    ACL_CHECK_RESERVED_PARAM_REPORT_RET(flags, 0U, ACL_ERROR_INVALID_PARAM);
+    ACL_REQUIRES_RTS_OK(
+        rtMemGetHandleForAddressRange(ptr, size, static_cast<rtMemRangeHandleType>(handleType), flags, handle));
+    return ACL_SUCCESS;
+}
+
 aclError aclrtMemP2PMapImpl(void* devPtr, size_t size, int32_t dstDevId, uint64_t flags)
 {
     ACL_PROFILING_REG(acl::AclProfType::aclrtMemP2PMap);

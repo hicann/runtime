@@ -1630,3 +1630,9 @@ DVresult halShmemOpenHandleV2(DVdevice dev_id, const char* name, DVdeviceptr* vp
 }
 
 DVresult halShmemMapRouteCheck(const char* name, DVdevice dst_devid, uint32_t map_route) { return DRV_ERROR_NONE; }
+
+drvError_t halMemGetHandleForAddressRange(
+    void* ptr, size_t size, enum svmMemRangeHandleType handleType, uint64_t flag, void* handle)
+{
+    return DRV_ERROR_NONE;
+}

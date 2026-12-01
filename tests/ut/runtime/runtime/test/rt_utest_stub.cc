@@ -418,6 +418,31 @@ TEST_F(TinyStubTest, ModelTaskUpdateUnsupported)
     EXPECT_EQ(api.ModelTaskUpdate(nullptr, 0U, nullptr, &updateInfo), RT_ERROR_FEATURE_NOT_SUPPORT);
 }
 
+TEST_F(TinyStubTest, MemRangeHandleUnsupportedWithoutWritingOutput)
+{
+    void* const ptr = reinterpret_cast<void*>(0x1000U);
+    int fd = -1;
+    EXPECT_EQ(
+        NpuDriver::MemGetHandleForAddressRange(ptr, 4096U, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(fd, -1);
+    MOCKER(NpuDriver::MemGetHandleForAddressRange).expects(never());
+    ApiImpl impl;
+    ApiErrorDecorator api(nullptr);
+    EXPECT_EQ(
+        rtMemGetHandleForAddressRange(ptr, 4096U, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(fd, -1);
+    EXPECT_EQ(
+        api.MemGetHandleForAddressRange(ptr, 4096U, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(fd, -1);
+    EXPECT_EQ(
+        impl.MemGetHandleForAddressRange(ptr, 4096U, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(fd, -1);
+}
+
 TEST_F(TinyStubTest, api_error_stub)
 {
     ApiImpl impl;

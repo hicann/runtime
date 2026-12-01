@@ -348,6 +348,7 @@ const std::map<AclProfType, std::string> PROF_TYPE_TO_NAMES = {
     {AclProfType::AclrtBinaryEnumerateFunctions, "aclrtBinaryEnumerateFunctions"},
     {AclProfType::AclrtSetDeviceFlags, "aclrtSetDeviceFlags"},
     {AclProfType::AclrtGetDeviceFlags, "aclrtGetDeviceFlags"},
+    {AclProfType::AclrtMemGetHandleForAddressRange, "aclrtMemGetHandleForAddressRange"},
 };
 
 aclError RegisterType(const uint32_t index)

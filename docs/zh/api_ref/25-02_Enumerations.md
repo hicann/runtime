@@ -72,6 +72,7 @@ enum 类型数据。
 - [aclrtMemManagedLocationType](#aclrtMemManagedLocationType)
 - [aclrtMemManagedRangeAttribute](#aclrtMemManagedRangeAttribute)
 - [aclrtMemPoolAttr](#aclrtMemPoolAttr)
+- [aclrtMemRangeHandleType](#aclrtMemRangeHandleType)
 - [aclrtMemSharedHandleType](#aclrtMemSharedHandleType)
 - [aclrtModelAttr](#aclrtModelAttr)
 - [aclrtRandomNumFuncType](#aclrtRandomNumFuncType)
@@ -997,6 +998,8 @@ typedef enum {
     ACL_DEV_ATTR_IS_VIRTUAL = 501U,
 
     ACL_DEV_ATTR_NPU_ARCH = 601U,
+
+    ACL_DEV_ATTR_DMA_BUF_SUPPORTED = 701U,
 } aclrtDevAttr;
 ```
 
@@ -1273,6 +1276,10 @@ typedef enum {
     - Kirin X90：3003
     <!-- end id36 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id4 -->
+
+- ACL\_DEV\_ATTR\_DMA\_BUF\_SUPPORTED
+
+    通过[aclrtGetDeviceInfo](04_device_management.md#aclrtGetDeviceInfo)查询指定设备的内存DMA Buffer导出能力。查询成功时，属性值为1表示支持，为0表示不支持。
 
 ### 了解AI Core、Cube Core、Vector Core的关系
 
@@ -2255,6 +2262,17 @@ typedef enum aclrtMemPoolAttr{
 | ACL_RT_MEM_POOL_ATTR_RESERVED_MEM_HIGH | 内存池中当前被申请的内存总量的历史峰值。<br>属性值类型为uint64_t。<br>设置该属性时，属性值只能为0。 |
 | ACL_RT_MEM_POOL_ATTR_USED_MEM_CURRENT | 内存池中实际正在使用的内存总量，该属性只读。<br>属性值类型为uint64_t。 |
 | ACL_RT_MEM_POOL_ATTR_USED_MEM_HIGH | 内存池中实际正在使用的内存总量的历史峰值。<br>属性值类型为uint64_t。<br>设置该属性时，属性值只能为0。 |
+
+
+<a id="aclrtMemRangeHandleType"></a>
+
+## aclrtMemRangeHandleType
+
+```c
+typedef enum aclrtMemRangeHandleType {
+    ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD = 0, // 导出的句柄为DMA Buffer文件描述符
+} aclrtMemRangeHandleType;
+```
 
 <br>
 

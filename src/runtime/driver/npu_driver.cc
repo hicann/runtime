@@ -1193,6 +1193,7 @@ bool NpuDriver::CheckIsSupportFeature(uint32_t devId, int32_t featureType)
         "FEATURE_SVM_GET_ADDR_SEG",
         "FEATURE_TRSDRV_SUPPORT_UNLIMIT_STREAM",
         "FEATURE_SVM_MEMCPY_SUPPORT_REGISTER_ADDR",
+        "FEATURE_SVM_SUPPORT_DMA_BUF_EXPORT",
     };
 
     static_assert(

@@ -7099,6 +7099,9 @@ rtError_t ApiImpl::GetDeviceInfoByAttrMisc(uint32_t deviceId, rtDevAttr attr, in
         case RT_DEV_ATTR_IS_VIRTUAL:
             error = GetDeviceVirtualInfo(deviceId, val);
             break;
+        case RT_DEV_ATTR_DMA_BUF_SUPPORTED:
+            *val = NpuDriver::CheckIsSupportFeature(deviceId, FEATURE_SVM_SUPPORT_DMA_BUF_EXPORT) ? 1 : 0;
+            break;
         default:
             RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
                 ErrorCode::EE1003, "Getting the device attributes", DevAttrToString(attr), "attr",
@@ -7107,8 +7110,8 @@ rtError_t ApiImpl::GetDeviceInfoByAttrMisc(uint32_t deviceId, rtDevAttr attr, in
                 "DEV_ATTR_MAX_GRID_DIM_X(205), DEV_ATTR_MAX_GRID_DIM_Y(206), DEV_ATTR_MAX_GRID_DIM_Z(207), "
                 "DEV_ATTR_MAX_BLOCK_PER_GRID(208), DEV_ATTR_MAX_THREADS_PER_BLOCK(209), "
                 "DEV_ATTR_MAX_BLOCK_DIM_X(210), DEV_ATTR_MAX_BLOCK_DIM_Y(211), DEV_ATTR_MAX_BLOCK_DIM_Z(212), "
-                "DEV_ATTR_TOTAL_GLOBAL_MEM_SIZE(301), DEV_ATTR_L2_CACHE_SIZE(302), DEV_ATTR_NPU_ARCH(601), or "
-                "DEV_ATTR_IS_VIRTUAL(501)");
+                "DEV_ATTR_TOTAL_GLOBAL_MEM_SIZE(301), DEV_ATTR_L2_CACHE_SIZE(302), DEV_ATTR_NPU_ARCH(601), "
+                "DEV_ATTR_IS_VIRTUAL(501), or DEV_ATTR_DMA_BUF_SUPPORTED(701)");
             error = RT_ERROR_INVALID_VALUE;
             break;
     }

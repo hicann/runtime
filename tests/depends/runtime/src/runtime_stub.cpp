@@ -753,6 +753,12 @@ rtError_t aclStub::rtMemGetAllocationPropertiesFromHandle(rtDrvMemHandle handle,
 rtError_t aclStub::rtMemGetAddressRange(void* ptr, void** pbase, size_t* psize) { return RT_ERROR_NONE; }
 rtError_t aclStub::rtMemRegisterUbSegment(void* const addr, const size_t size) { return RT_ERROR_NONE; }
 
+rtError_t aclStub::rtMemGetHandleForAddressRange(
+    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    return RT_ERROR_NONE;
+}
+
 rtError_t aclStub::rtHostGetDevicePointerAddrRange(rtAddrRange* addrRange, uint32_t* count) { return RT_ERROR_NONE; }
 
 rtError_t aclStub::rtMemPrefetchToDevice(void* devPtr, uint64_t len, int32_t devId) { return RT_ERROR_NONE; }
@@ -3426,6 +3432,12 @@ rtError_t rtMemGetAddressRange(void* ptr, void** pbase, size_t* psize)
 rtError_t rtMemRegisterUbSegment(void* const addr, const size_t size)
 {
     return MockFunctionTest::aclStubInstance().rtMemRegisterUbSegment(addr, size);
+}
+
+rtError_t rtMemGetHandleForAddressRange(
+    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    return MockFunctionTest::aclStubInstance().rtMemGetHandleForAddressRange(ptr, size, handleType, flags, handle);
 }
 
 rtError_t rtHostGetDevicePointerAddrRange(rtAddrRange* addrRange, uint32_t* count)

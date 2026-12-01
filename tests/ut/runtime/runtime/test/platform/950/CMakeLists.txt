@@ -27,6 +27,7 @@ add_executable(runtime_utest_api_david
     rt_utest_david_snapshot.cc
     rt_utest_cc_manager.cc
     keystream_manager_test.cc
+    ${TOP_DIR}/tests/ut/runtime/runtime/test/rt_utest_mem_range_handle.cc
 )
 
 target_compile_definitions(runtime_utest_api_david PUBLIC

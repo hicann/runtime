@@ -894,5 +894,34 @@ rtError_t NpuDriver::HostGetDevicePointerAddrRange(uint32_t deviceId, rtAddrRang
     return RT_ERROR_NONE;
 }
 
+rtError_t NpuDriver::MemGetHandleForAddressRange(
+    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    COND_RETURN_WARN(
+        &halMemGetHandleForAddressRange == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT,
+        "[drv api] Failed to export the specified memory range as a DMA-BUF file descriptor. "
+        "The HAL symbol halMemGetHandleForAddressRange is unavailable.");
+    const drvError_t drvRet =
+        halMemGetHandleForAddressRange(ptr, size, static_cast<svmMemRangeHandleType>(handleType), flags, handle);
+    COND_RETURN_WARN(
+        drvRet == DRV_ERROR_NOT_SUPPORT, RT_ERROR_DRV_NOT_SUPPORT,
+        "[drv api] halMemGetHandleForAddressRange does not support.");
+    if (drvRet == DRV_ERROR_PARA_ERROR) {
+        RT_LOG_OUTER_MSG_IMPL(
+            ErrorCode::EE1012, "DMA-BUF file descriptor export",
+            RtFmtMsg("(%p, %zu, %u, %" PRIu64 ", %p)", ptr, size, static_cast<uint32_t>(handleType), flags, handle),
+            "(ptr, size, handleType, flags, handle)",
+            "The driver rejected the supplied arguments. Check that the requested memory range is eligible for export "
+            "and that handle points to writable int storage");
+        return RT_ERROR_INVALID_VALUE;
+    }
+    DRV_PROCESS_ERROR_RETURN(
+        drvRet,
+        "Failed to export the specified memory range as a DMA-BUF file descriptor, "
+        "size=%zu, handleType=%u, flags=%" PRIu64 ", drvRetCode=%u.",
+        size, static_cast<uint32_t>(handleType), flags, static_cast<uint32_t>(drvRet));
+    return RT_ERROR_NONE;
+}
+
 } // namespace runtime
 } // namespace cce

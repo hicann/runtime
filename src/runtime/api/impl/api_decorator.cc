@@ -597,6 +597,12 @@ rtError_t ApiDecorator::MemsetD32Async(
     return impl_->MemsetD32Async(dst, destMax, value, count, stm);
 }
 
+rtError_t ApiDecorator::MemGetHandleForAddressRange(
+    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    return impl_->MemGetHandleForAddressRange(ptr, size, handleType, flags, handle);
+}
+
 rtError_t ApiDecorator::MemGetInfoByDeviceId(
     uint32_t deviceId, bool isHugeOnly, size_t* const freeSize, size_t* const totalSize)
 {

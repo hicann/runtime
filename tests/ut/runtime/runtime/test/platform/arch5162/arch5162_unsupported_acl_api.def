@@ -196,6 +196,7 @@ ARCH5162_UNSUPPORTED_ACL_API_WITH_ARGS(
     (ValidPhysicalMemProp(), ACL_RT_MEM_ALLOC_GRANULARITY_MINIMUM,
      reinterpret_cast<size_t*>(g_defaultArgumentStorage)))
 ARCH5162_UNSUPPORTED_ACL_API(aclrtMemGetAllocationPropertiesFromHandle, rtMemGetAllocationPropertiesFromHandle)
+ARCH5162_UNSUPPORTED_ACL_API(aclrtMemGetHandleForAddressRange, rtMemGetHandleForAddressRange)
 ARCH5162_UNSUPPORTED_ACL_API(aclrtMemImportFromShareableHandle, rtMemImportFromShareableHandle)
 ARCH5162_UNSUPPORTED_ACL_API_WITH_ARGS(
     aclrtMemImportFromShareableHandleV2, rtMemImportFromShareableHandleV2,

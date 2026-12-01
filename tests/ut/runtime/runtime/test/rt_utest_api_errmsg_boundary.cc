@@ -19,6 +19,14 @@ protected:
 
     ApiDecorator api_{nullptr};
 };
+
+struct RangeHandleErrorCase {
+    const char* name;
+    rtError_t internalError;
+    rtError_t publicError;
+};
+
+class RangeHandleErrorTest : public ApiErrmsgBoundaryTest, public testing::WithParamInterface<RangeHandleErrorCase> {};
 } // namespace
 
 TEST_F(ApiErrmsgBoundaryTest, PhysicalDeviceInfoUnsupportedDoesNotInvokeFallback)
@@ -480,3 +488,55 @@ TEST_F(ErrmsgDriverSourceTest, QueueQueryUnsupportedRemainsCompatible)
     EXPECT_FALSE(DlogRecordContains("halQueueQuery failed"));
     EXPECT_TRUE(DlogRecordContains("get max queue cnt"));
 }
+
+TEST_F(ApiErrmsgBoundaryTest, ForwardsRangeHandleArgumentsToApi)
+{
+    int fd = -1;
+    const struct {
+        void* ptr;
+        size_t size;
+        rtMemRangeHandleType handleType;
+        uint64_t flags;
+        void* handle;
+    } inputs[] = {
+        {nullptr, 0U, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 7U, nullptr},
+        {reinterpret_cast<void*>(UINTPTR_MAX), 4097U, RT_MEM_RANGE_HANDLE_TYPE_MAX, 1ULL << 32U, &fd},
+    };
+    // This fixture substitutes Api; parameter validation belongs to ApiErrorDecorator.
+    for (const auto& input : inputs) {
+        MOCKER_CPP_VIRTUAL(static_cast<Api*>(&api_), &Api::MemGetHandleForAddressRange)
+            .expects(once())
+            .with(eq(input.ptr), eq(input.size), eq(input.handleType), eq(input.flags), eq(input.handle))
+            .will(returnValue(RT_ERROR_NONE));
+        EXPECT_EQ(
+            rtMemGetHandleForAddressRange(input.ptr, input.size, input.handleType, input.flags, input.handle),
+            ACL_RT_SUCCESS);
+        EXPECT_EQ(fd, -1);
+    }
+}
+
+TEST_P(RangeHandleErrorTest, ConvertsRangeHandleDriverErrorsWithoutWritingOutput)
+{
+    const auto& input = GetParam();
+    void* const ptr = reinterpret_cast<void*>(0x1000U);
+    int fd = -1;
+    const auto handleType = RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD;
+    SCOPED_TRACE(input.name);
+
+    MOCKER_CPP_VIRTUAL(static_cast<Api*>(&api_), &Api::MemGetHandleForAddressRange)
+        .expects(once())
+        .with(eq(ptr), eq(size_t{4096}), eq(handleType), eq(uint64_t{0}), eq(static_cast<void*>(&fd)))
+        .will(returnValue(input.internalError));
+
+    EXPECT_EQ(
+        rtMemGetHandleForAddressRange(ptr, 4096U, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd), input.publicError);
+    EXPECT_EQ(fd, -1);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DriverErrors, RangeHandleErrorTest,
+    testing::Values(
+        RangeHandleErrorCase{"invalid value", RT_ERROR_INVALID_VALUE, ACL_ERROR_RT_PARAM_INVALID},
+        RangeHandleErrorCase{"driver input", RT_ERROR_DRV_INPUT, ACL_ERROR_RT_PARAM_INVALID},
+        RangeHandleErrorCase{"unsupported feature", RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT},
+        RangeHandleErrorCase{"unsupported driver", RT_ERROR_DRV_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT}));

@@ -549,6 +549,9 @@
       (virPtr, size, alignment, expectPtr, flags))                                                                     \
     _(aclError, aclrtMemGetAddressRange, (void* ptr, void** pbase, size_t* psize), (ptr, pbase, psize))                \
     _(aclError, aclrtMemRegisterUbSegment, (void* addr, size_t size), (addr, size))                                    \
+    _(aclError, aclrtMemGetHandleForAddressRange,                                                                      \
+      (void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle),                      \
+      (ptr, size, handleType, flags, handle))                                                                          \
     _(const char*, aclrtGetSocName, (), ())                                                                            \
     _(const char*, aclrtGetSocSeries, (void), ())                                                                      \
     _(aclError, aclrtGetVersion, (int32_t * majorVersion, int32_t * minorVersion, int32_t * patchVersion),             \

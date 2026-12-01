@@ -1569,6 +1569,7 @@ typedef enum tagDrvFeature {
     FEATURE_SVM_GET_ADDR_SEG = 16,
     FEATURE_TRSDRV_SUPPORT_UNLIMIT_STREAM = 17,
     FEATURE_SVM_MEMCPY_SUPPORT_REGISTER_ADDR = 18,
+    FEATURE_SVM_SUPPORT_DMA_BUF_EXPORT = 19,
     FEATURE_MAX
 } drvFeature_t;
 /*=============================== query feature END ===============================*/

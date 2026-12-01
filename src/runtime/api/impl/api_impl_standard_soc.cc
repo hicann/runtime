@@ -387,6 +387,12 @@ rtError_t ApiImpl::LaunchDqsTask(Stream* const stm, const rtDqsTaskCfg_t* const 
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t ApiImpl::MemGetHandleForAddressRange(
+    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    return NpuDriver::MemGetHandleForAddressRange(ptr, size, handleType, flags, handle);
+}
+
 rtError_t ApiImpl::MemGetInfoByDeviceId(
     uint32_t deviceId, bool isHugeOnly, size_t* const freeSize, size_t* const totalSize)
 {
