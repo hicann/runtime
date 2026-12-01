@@ -904,9 +904,9 @@ rtError_t DeviceErrorProc::ProcessReportRingBuffer(
     COND_RETURN_WITH_NOLOG((stm == nullptr), RT_ERROR_TASK_MONITOR);
     if ((stm->Model_() != nullptr) && (stm->Model_()->GetExeStream() != nullptr) &&
         !stm->Model_()->IsSupportDecoupling()) {
-        streamId = stm->Model_()->GetExeStream()->Id_();
+        streamId = static_cast<uint32_t>(stm->Model_()->GetExeStream()->Id_());
     }
-    *errorStreamId = streamId;
+    *errorStreamId = static_cast<uint16_t>(streamId);
 
     if (stm->Model_() != nullptr && stm->Model_()->GetModelExecutorType() == MODEL_EXECUTOR_AICPU) {
         (void)ProcTaskErrorWithoutLock(nullptr, true);

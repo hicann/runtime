@@ -192,7 +192,7 @@ void ConstructSqeForCallbackLaunchTask(TaskInfo* taskInfo, void* const sqeBuffer
     sqe->header.ie = RT_STARS_SQE_INT_DIR_NO;
     sqe->header.pre_p = RT_STARS_SQE_INT_DIR_NO;
     sqe->header.post_p = RT_STARS_SQE_INT_DIR_NO;
-    sqe->header.wr_cqe = 1U; // callback need write cqe
+    sqe->header.wr_cqe = stm->GetStarsWrCqeFlag();
     sqe->header.reserved = 0U;
     sqe->header.block_dim = 1U;
     sqe->header.rt_stream_id = static_cast<uint16_t>(stm->Id_());
