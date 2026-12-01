@@ -7,8 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-// 参数内存池 UT（ 桩级断言）：懒开池/领还格主链/池耗尽追加/追加失败降级
-// （无效 SegRef）/重复归还幂等/裸地址 SegRef 无操作/ResetForUt 复位后可重开（生产路径池常驻，归宿在析构）。
+// 参数内存池 UT：懒开池/领还格主链/池耗尽追加/追加失败降级（无效 SegRef）/
+// 重复归还幂等/裸地址 SegRef 无操作/Reset 复位后可重开。
 // 注：池块由实现直接 std::calloc 采 host 内存（不经 runtime 接口），故失败注入拦
 // libc 的 calloc；其余用例均走真实分配，无桩。
 #include <cstdlib>
@@ -38,10 +38,10 @@ void* PoolBlockCallocFail(size_t nmemb, size_t size)
 
 class DumpParamPoolUtest : public testing::Test {
 protected:
-    virtual void SetUp() { DumpParamPool::Instance().ResetForUt(); } // 每用例从干净池起步（UT 专用复位）
+    virtual void SetUp() { DumpParamPool::Instance().Reset(); }
     virtual void TearDown()
     {
-        DumpParamPool::Instance().ResetForUt();
+        DumpParamPool::Instance().Reset();
         GlobalMockObject::verify();
     }
 };
@@ -49,15 +49,21 @@ protected:
 // 主链：首次 Acquire 懒开池（1 块 256 格），SegRef 有效、地址非空。
 TEST_F(DumpParamPoolUtest, Test_Acquire_LazyInit)
 {
-    EXPECT_EQ(DumpParamPool::Instance().BlockCount(), 0U); // 未开池零占用
+    EXPECT_EQ(DumpParamPool::Instance().blocks_.size(), 0U); // 未开池零占用
     void* seg = nullptr;
     DumpParamPool::SegRef ref = DumpParamPool::Instance().Acquire(&seg);
     EXPECT_TRUE(ref.isPoolIndex);
     ASSERT_TRUE(seg != nullptr);
-    EXPECT_EQ(DumpParamPool::Instance().BlockCount(), 1U);
-    EXPECT_EQ(DumpParamPool::Instance().TotalCount(), DumpParamPool::SEGS_PER_BLOCK);
-    EXPECT_EQ(DumpParamPool::Instance().FreeCount(), DumpParamPool::SEGS_PER_BLOCK - 1U);
+    EXPECT_EQ(DumpParamPool::Instance().blocks_.size(), 1U);
+    EXPECT_EQ(DumpParamPool::Instance().freeSegs_.size(), DumpParamPool::SEGS_PER_BLOCK - 1U);
     DumpParamPool::Instance().Release(ref);
+    // 防御：出参空指针——无效 SegRef 且无池副作用（不消耗空闲格、不追加块）
+    const size_t freeBefore = DumpParamPool::Instance().freeSegs_.size();
+    const size_t blocksBefore = DumpParamPool::Instance().blocks_.size();
+    DumpParamPool::SegRef nullRef = DumpParamPool::Instance().Acquire(nullptr);
+    EXPECT_FALSE(nullRef.isPoolIndex);
+    EXPECT_EQ(DumpParamPool::Instance().freeSegs_.size(), freeBefore);
+    EXPECT_EQ(DumpParamPool::Instance().blocks_.size(), blocksBefore);
 }
 
 // 领还主链：Release 后空闲数回升，且格子可复用（再 Acquire 拿到同一格——首编号最小）。
@@ -69,7 +75,7 @@ TEST_F(DumpParamPoolUtest, Test_AcquireRelease_Reuse)
     DumpParamPool::SegRef ref2 = DumpParamPool::Instance().Acquire(&seg2);
     EXPECT_NE(ref1.poolIndex, ref2.poolIndex); // 不重复发放
     DumpParamPool::Instance().Release(ref1);
-    EXPECT_EQ(DumpParamPool::Instance().FreeCount(), DumpParamPool::SEGS_PER_BLOCK - 1U);
+    EXPECT_EQ(DumpParamPool::Instance().freeSegs_.size(), DumpParamPool::SEGS_PER_BLOCK - 1U);
     void* seg3 = nullptr;
     DumpParamPool::SegRef ref3 = DumpParamPool::Instance().Acquire(&seg3);
     EXPECT_EQ(ref3.poolIndex, ref1.poolIndex); // 归还的格子优先复用（编号最小优先）
@@ -85,13 +91,13 @@ TEST_F(DumpParamPoolUtest, Test_Acquire_ExhaustAppendBlock)
         DumpParamPool::SegRef ref = DumpParamPool::Instance().Acquire(&seg);
         ASSERT_TRUE(ref.isPoolIndex) << "seg #" << i;
     }
-    EXPECT_EQ(DumpParamPool::Instance().BlockCount(), 1U);
+    EXPECT_EQ(DumpParamPool::Instance().blocks_.size(), 1U);
     void* seg = nullptr;
     DumpParamPool::SegRef ref = DumpParamPool::Instance().Acquire(&seg);
     ASSERT_TRUE(ref.isPoolIndex);                            // 追加成功
     EXPECT_EQ(ref.poolIndex, DumpParamPool::SEGS_PER_BLOCK); // 第 2 块首格
-    EXPECT_EQ(DumpParamPool::Instance().BlockCount(), 2U);
-    // 清理：销毁重建太重，直接归还让 TearDown ResetForUt 收尾
+    EXPECT_EQ(DumpParamPool::Instance().blocks_.size(), 2U);
+    // 清理：销毁重建太重，直接归还让 TearDown Reset 收尾
 }
 
 // 追加失败降级：池块 calloc 失败 → 无效 SegRef + 地址空（下发侧据此走老算子路径）。
@@ -113,11 +119,11 @@ TEST_F(DumpParamPoolUtest, Test_Release_BareAddrNoop)
 {
     void* seg = nullptr;
     DumpParamPool::SegRef ref = DumpParamPool::Instance().Acquire(&seg);
-    const size_t freeBefore = DumpParamPool::Instance().FreeCount();
+    const size_t freeBefore = DumpParamPool::Instance().freeSegs_.size();
     DumpParamPool::SegRef bare{};
     bare.isPoolIndex = false;                // 裸地址
     DumpParamPool::Instance().Release(bare); // 幂等无操作
-    EXPECT_EQ(DumpParamPool::Instance().FreeCount(), freeBefore);
+    EXPECT_EQ(DumpParamPool::Instance().freeSegs_.size(), freeBefore);
     DumpParamPool::Instance().Release(ref);
 }
 
@@ -127,9 +133,9 @@ TEST_F(DumpParamPoolUtest, Test_Release_Idempotent)
     void* seg = nullptr;
     DumpParamPool::SegRef ref = DumpParamPool::Instance().Acquire(&seg);
     DumpParamPool::Instance().Release(ref);
-    const size_t freeAfter = DumpParamPool::Instance().FreeCount();
-    DumpParamPool::Instance().Release(ref);                      // 重复归还
-    EXPECT_EQ(DumpParamPool::Instance().FreeCount(), freeAfter); // 不虚增
+    const size_t freeAfter = DumpParamPool::Instance().freeSegs_.size();
+    DumpParamPool::Instance().Release(ref);                           // 重复归还
+    EXPECT_EQ(DumpParamPool::Instance().freeSegs_.size(), freeAfter); // 不虚增
     void* seg2 = nullptr;
     DumpParamPool::SegRef ref2 = DumpParamPool::Instance().Acquire(&seg2);
     EXPECT_EQ(ref2.poolIndex, ref.poolIndex); // 复用同一格
@@ -143,21 +149,19 @@ TEST_F(DumpParamPoolUtest, Test_Release_InvalidIndexIgnored)
     bogus.isPoolIndex = true;
     bogus.poolIndex = 999999U;                // 超界
     DumpParamPool::Instance().Release(bogus); // 不崩、不入表
-    EXPECT_EQ(DumpParamPool::Instance().FreeCount(), 0U);
+    EXPECT_EQ(DumpParamPool::Instance().freeSegs_.size(), 0U);
 }
 
-// ResetForUt（仅 UT 复位）：块清空、可重开（再 Acquire 回到 1 块）；生产池常驻。
-TEST_F(DumpParamPoolUtest, Test_ResetForUt_Reopenable)
+TEST_F(DumpParamPoolUtest, Test_Reset_Reopenable)
 {
     void* seg = nullptr;
     (void)DumpParamPool::Instance().Acquire(&seg);
-    DumpParamPool::Instance().ResetForUt();
-    EXPECT_EQ(DumpParamPool::Instance().BlockCount(), 0U);
-    EXPECT_EQ(DumpParamPool::Instance().TotalCount(), 0U);
-    EXPECT_EQ(DumpParamPool::Instance().FreeCount(), 0U);
+    DumpParamPool::Instance().Reset();
+    EXPECT_EQ(DumpParamPool::Instance().blocks_.size(), 0U);
+    EXPECT_EQ(DumpParamPool::Instance().freeSegs_.size(), 0U);
     void* seg2 = nullptr;
     DumpParamPool::SegRef ref = DumpParamPool::Instance().Acquire(&seg2); // 重开
     ASSERT_TRUE(ref.isPoolIndex);
-    EXPECT_EQ(DumpParamPool::Instance().BlockCount(), 1U);
+    EXPECT_EQ(DumpParamPool::Instance().blocks_.size(), 1U);
     DumpParamPool::Instance().Release(ref);
 }

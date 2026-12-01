@@ -10,18 +10,9 @@
 // 参数内存池实现。头文件注释为设计契约，此处为实现细节。
 #include "dump_param_pool.h"
 #include <cstdlib>
-#include <mutex>
 #include "log/hdc_log.h"
 
 namespace Adx {
-namespace {
-// 懒初始化的池级互斥（std::mutex 非平凡初始化，用指针 + 函数内静态首次构造）
-std::mutex& PoolMtx()
-{
-    static std::mutex mtx;
-    return mtx;
-}
-} // namespace
 
 DumpParamPool& DumpParamPool::Instance()
 {
@@ -31,14 +22,13 @@ DumpParamPool& DumpParamPool::Instance()
 
 bool DumpParamPool::AppendBlock()
 {
-    // 池块必须是 **host 内存**：领到格子后由 host 侧逐字段填 DumpOpParamWithId（36B），
-    // 再以 argsInfo.isNoNeedH2DCopy=0 交给 runtime 做 H2D 拷贝。
-    // 若用 device 内存，host 直接写该地址即 SIGSEGV。
+    // 池块必须是 host 内存（host 逐字段填 DumpOpParamWithId 后交 runtime H2D 拷贝）；
+    // device 内存 host 直接写即 SIGSEGV。
     void* block = std::calloc(SEGS_PER_BLOCK, SEGMENT_SIZE);
     if (block == nullptr) {
-        IDE_LOGW(
-            "Dump param pool append block failed, keep free count(%zu), caller degrades to old path.",
-            freeSegs_.size());
+        IDE_LOGE(
+            "Dump param pool append block failed, size: %zu, keep free count(%zu), caller degrades to old path.",
+            SEGS_PER_BLOCK * SEGMENT_SIZE, freeSegs_.size());
         return false;
     }
     blocks_.emplace_back(block);
@@ -56,16 +46,16 @@ DumpParamPool::SegRef DumpParamPool::Acquire(void** segAddr)
         return SegRef{};
     }
     *segAddr = nullptr;
-    const std::lock_guard<std::mutex> lock(PoolMtx());
+    const std::lock_guard<std::mutex> lock(mtx_);
     if (!inited_) {
-        inited_ = true; // 懒开池：首个 Acquire 才占 host 内存——未开 dump 的进程零占用
+        inited_ = true; // 懒开池：未开 dump 的进程零占用
         if (!AppendBlock()) {
             inited_ = false;
-            return SegRef{}; // 追加失败→无效 SegRef，下发 降级走老算子路径
+            return SegRef{};
         }
     }
     if (freeSegs_.empty() && !AppendBlock()) {
-        return SegRef{}; // 池耗尽且追加失败→降级
+        return SegRef{};
     }
     const uint32_t segIdx = *freeSegs_.begin();
     (void)freeSegs_.erase(freeSegs_.begin());
@@ -82,61 +72,29 @@ DumpParamPool::SegRef DumpParamPool::Acquire(void** segAddr)
 void DumpParamPool::Release(const SegRef& segRef)
 {
     if (!segRef.isPoolIndex) {
-        return; // 裸地址格子（降级路径）：调用方自管，幂等无操作
+        return; // 裸地址格子（降级路径）：调用方自管
     }
-    const std::lock_guard<std::mutex> lock(PoolMtx());
+    const std::lock_guard<std::mutex> lock(mtx_);
     const uint32_t total = static_cast<uint32_t>(blocks_.size()) * static_cast<uint32_t>(SEGS_PER_BLOCK);
     if (segRef.poolIndex >= total) {
         IDE_LOGW("Dump param pool release invalid index %u (total %u), ignore.", segRef.poolIndex, total);
         return;
     }
-    if (freeSegs_.find(segRef.poolIndex) != freeSegs_.end()) {
-        return; // 重复归还：幂等，不重复入表（set 天然去重，此处显式短路省一次插入）
-    }
-    (void)freeSegs_.emplace(segRef.poolIndex);
+    (void)freeSegs_.emplace(segRef.poolIndex); // set 幂等：重复归还自动去重
 }
 
-DumpParamPool::~DumpParamPool()
+void DumpParamPool::Reset()
 {
-    // 池块进程级常驻的最终释放点（静态析构期，free 与 AppendBlock 的 std::calloc 配对）。
-    // 不加池锁：函数级静态锁与本单例的析构先后无保证，exit 期取锁反而引入风险；
-    // 静态析构晚于业务/回调线程退出，纯 free 无竞争窗口。
+    const std::lock_guard<std::mutex> lock(mtx_);
     for (void* blk : blocks_) {
         std::free(blk);
     }
     blocks_.clear();
     freeSegs_.clear();
+    inited_ = false;
+    IDE_LOGI("Dump param pool reset.");
 }
 
-void DumpParamPool::ResetForUt()
-{
-    // 仅 UT 复位用（生产不调用）：与析构同款释放 + 关池标记，供用例从干净池起步。
-    const std::lock_guard<std::mutex> lock(PoolMtx());
-    for (void* blk : blocks_) {
-        std::free(blk);
-    }
-    blocks_.clear();
-    freeSegs_.clear();
-    inited_ = false; // 复位后可重新 Acquire（重新开池）
-    IDE_LOGI("Dump param pool reset for ut.");
-}
-
-size_t DumpParamPool::FreeCount() const
-{
-    const std::lock_guard<std::mutex> lock(PoolMtx());
-    return freeSegs_.size();
-}
-
-size_t DumpParamPool::TotalCount() const
-{
-    const std::lock_guard<std::mutex> lock(PoolMtx());
-    return blocks_.size() * SEGS_PER_BLOCK;
-}
-
-size_t DumpParamPool::BlockCount() const
-{
-    const std::lock_guard<std::mutex> lock(PoolMtx());
-    return blocks_.size();
-}
+DumpParamPool::~DumpParamPool() { Reset(); }
 
 } // namespace Adx
