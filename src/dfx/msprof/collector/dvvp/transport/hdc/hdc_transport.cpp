@@ -167,7 +167,6 @@ SHARED_PTR_ALIA<AdxTransport> HDCTransportFactory::CreateHdcTransport(HDC_SESSIO
         return nullptr;
     }
     SHARED_PTR_ALIA<HDCTransport> hdcTransport;
-    MSVP_MAKE_SHARED1(hdcTransport, HDCTransport, session, return hdcTransport);
     int32_t devId = 0;
     const int32_t err = Analysis::Dvvp::Adx::AdxIdeGetDevIdBySession(session, &devId);
     if (err != IDE_DAEMON_OK) {
@@ -181,7 +180,10 @@ SHARED_PTR_ALIA<AdxTransport> HDCTransportFactory::CreateHdcTransport(HDC_SESSIO
     }
     MSPROF_LOGI("IdeGetDevIdBySession success, devid:%d", devId);
     std::string moduleName = HDC_PERFCOUNT_MODULE_NAME + "_" + std::to_string(devId);
-    MSVP_MAKE_SHARED2(hdcTransport->perfCount_, PerfCount, moduleName, TRANSPORT_PRI_FREQ, return nullptr);
+    SHARED_PTR_ALIA<PerfCount> perfCount;
+    MSVP_MAKE_SHARED2(perfCount, PerfCount, moduleName, TRANSPORT_PRI_FREQ, return nullptr);
+    MSVP_MAKE_SHARED1(hdcTransport, HDCTransport, session, return hdcTransport);
+    hdcTransport->perfCount_ = perfCount;
     return hdcTransport;
 }
 
@@ -199,7 +201,6 @@ SHARED_PTR_ALIA<AdxTransport> HDCTransportFactory::CreateHdcServerTransport(int3
     }
     SHARED_PTR_ALIA<HDCTransport> hdcTransport;
     MSVP_MAKE_SHARED2(hdcTransport, HDCTransport, session, false, return hdcTransport);
-
     MSPROF_LOGI("CreateHdcServerTransport success, logicDevId:%d", logicDevId);
     std::string moduleName = HDC_PERFCOUNT_MODULE_NAME + "_" + std::to_string(logicDevId);
     MSVP_MAKE_SHARED2(hdcTransport->perfCount_, PerfCount, moduleName, TRANSPORT_PRI_FREQ, return nullptr);
@@ -221,9 +222,11 @@ SHARED_PTR_ALIA<AdxTransport> HDCTransportFactory::CreateHdcTransport(HDC_CLIENT
         "CreateHdcTransport did not complete successfully, ret is %d", ret);
     SHARED_PTR_ALIA<HDCTransport> hdcTransport;
     do {
-        MSVP_MAKE_SHARED2_NODO(hdcTransport, HDCTransport, session, true, break);
         std::string moduleName = HDC_PERFCOUNT_MODULE_NAME + "_" + std::to_string(devId);
-        MSVP_MAKE_SHARED2_NODO(hdcTransport->perfCount_, PerfCount, moduleName, TRANSPORT_PRI_FREQ, break);
+        SHARED_PTR_ALIA<PerfCount> perfCount;
+        MSVP_MAKE_SHARED2_NODO(perfCount, PerfCount, moduleName, TRANSPORT_PRI_FREQ, break);
+        MSVP_MAKE_SHARED2_NODO(hdcTransport, HDCTransport, session, true, break);
+        hdcTransport->perfCount_ = perfCount;
     } while (0);
 
     if (hdcTransport == nullptr || hdcTransport->perfCount_ == nullptr) {
@@ -247,9 +250,11 @@ SHARED_PTR_ALIA<AdxTransport> HDCTransportFactory::CreateHdcClientTransport(
         "CreateHdcTransport did not complete successfully, ret is %d", ret);
     SHARED_PTR_ALIA<HDCTransport> hdcTransport;
     do {
-        MSVP_MAKE_SHARED3_NODO(hdcTransport, HDCTransport, session, true, client, break);
         std::string moduleName = HDC_PERFCOUNT_MODULE_NAME + "_" + std::to_string(hostPid);
-        MSVP_MAKE_SHARED2_NODO(hdcTransport->perfCount_, PerfCount, moduleName, TRANSPORT_PRI_FREQ, break);
+        SHARED_PTR_ALIA<PerfCount> perfCount;
+        MSVP_MAKE_SHARED2_NODO(perfCount, PerfCount, moduleName, TRANSPORT_PRI_FREQ, break);
+        MSVP_MAKE_SHARED3_NODO(hdcTransport, HDCTransport, session, true, client, break);
+        hdcTransport->perfCount_ = perfCount;
     } while (0);
 
     if (hdcTransport == nullptr || hdcTransport->perfCount_ == nullptr) {

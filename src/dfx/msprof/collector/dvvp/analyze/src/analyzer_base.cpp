@@ -87,20 +87,20 @@ int32_t AnalyzerBase::InitFrequency()
 void AnalyzerBase::EraseRtMapByStreamId(uint16_t streamId, std::map<std::string, RtOpInfo>& rtOpInfo) const
 {
     for (auto iter = rtOpInfo.begin(); iter != rtOpInfo.end();) {
-        const auto pos = iter->first.find(KEY_SEPARATOR);
+        auto currentIter = iter++;
+        const auto pos = currentIter->first.find(KEY_SEPARATOR);
         int32_t iterStreamIdInt = 0;
         FUNRET_CHECK_EXPR_ACTION(
-            !Utils::StrToInt32(iterStreamIdInt, iter->first.substr(pos + 1)), continue, "iterStreamId %s is invalid",
-            iter->first.substr(pos + 1).c_str());
+            pos == std::string::npos || !Utils::StrToInt32(iterStreamIdInt, currentIter->first.substr(pos + 1)),
+            continue, "iterStreamId %s is invalid", currentIter->first.c_str());
         FUNRET_CHECK_EXPR_ACTION(
             iterStreamIdInt > std::numeric_limits<uint16_t>::max() ||
                 iterStreamIdInt < std::numeric_limits<uint16_t>::min(),
             continue, "iterStreamId %d is out of range", iterStreamIdInt)
         if (static_cast<uint16_t>(iterStreamIdInt) != streamId) {
-            iter++;
             continue;
         }
-        rtOpInfo.erase(iter++);
+        rtOpInfo.erase(currentIter);
     }
 }
 

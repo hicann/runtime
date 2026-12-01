@@ -44,7 +44,7 @@ int32_t AclApiStart(aclprofConfig* config, uint64_t dataTypeConfig)
         MSPROF_LOGE("aclmdlExecute failed");
         return ret;
     }
-    if (dataTypeConfig | ACL_PROF_AICPU != 0) {
+    if ((dataTypeConfig & ACL_PROF_AICPU) != 0) {
         usleep(100 * 1000); // sleep 100ms for aicpu
     }
     ret = aclprofStop(config);
@@ -79,7 +79,7 @@ int32_t AclApiRepeatStart(aclprofConfig* config, uint64_t dataTypeConfig)
         MSPROF_LOGE("aclmdlExecute failed");
         return ret;
     }
-    if (dataTypeConfig | ACL_PROF_AICPU != 0) {
+    if ((dataTypeConfig & ACL_PROF_AICPU) != 0) {
         usleep(100 * 1000); // sleep 100ms for aicpu
     }
     ret = aclprofStop(config);
@@ -98,7 +98,7 @@ int32_t AclApiRepeatStart(aclprofConfig* config, uint64_t dataTypeConfig)
         MSPROF_LOGE("aclmdlExecute failed");
         return ret;
     }
-    if (dataTypeConfig | ACL_PROF_AICPU != 0) {
+    if ((dataTypeConfig & ACL_PROF_AICPU) != 0) {
         usleep(100 * 1000); // sleep 100ms for aicpu
     }
     ret = aclprofStop(config);
@@ -135,7 +135,7 @@ int32_t AclApiStartWithSetDeviceBehind(aclprofConfig* config, uint64_t dataTypeC
         MSPROF_LOGE("aclmdlExecute failed");
         return ret;
     }
-    if (dataTypeConfig | ACL_PROF_AICPU != 0) {
+    if ((dataTypeConfig & ACL_PROF_AICPU) != 0) {
         usleep(100 * 1000); // sleep 100ms for aicpu
     }
     aclrtResetDevice(0);

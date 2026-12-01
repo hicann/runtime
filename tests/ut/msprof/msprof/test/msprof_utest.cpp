@@ -681,3 +681,15 @@ TEST_F(MSPROF_TEST, HdcDataHandle_SendData_InvalidParam)
     // UnInit hdcSender null -> SUCCESS
     EXPECT_EQ(PROFILING_SUCCESS, handle.UnInit());
 }
+
+TEST_F(MSPROF_TEST, HdcDataHandle_SendData_InvalidMessageType)
+{
+    GlobalMockObject::verify();
+    HdcDataHandle handle("DATA_PREPROCESS-100-2", 100, 2);
+    handle.hdcSender_ = std::make_shared<analysis::dvvp::transport::HdcSender>();
+    MOCKER_CPP(&analysis::dvvp::transport::HdcSender::SendData).stubs().will(returnValue(PROFILING_SUCCESS));
+    std::shared_ptr<Response> response(new Response());
+    const std::string data = analysis::dvvp::message::EncodeMessage(response);
+    EXPECT_FALSE(data.empty());
+    EXPECT_EQ(PROFILING_FAILED, handle.SendData(data.c_str(), data.size(), "f", "ctx"));
+}

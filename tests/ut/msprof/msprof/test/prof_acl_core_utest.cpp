@@ -3154,6 +3154,22 @@ TEST_F(MSPROF_ACL_CORE_UTEST, InitFrequency)
     configManger->Uninit();
 }
 
+TEST_F(MSPROF_ACL_CORE_UTEST, EraseRtMapByStreamIdWithInvalidKeys)
+{
+    Analysis::Dvvp::Analyze::AnalyzerBase analyzer;
+    std::map<std::string, Analysis::Dvvp::Analyze::RtOpInfo> rtOpInfo;
+    rtOpInfo["invalid-key"] = Analysis::Dvvp::Analyze::RtOpInfo();
+    rtOpInfo["1-abc"] = Analysis::Dvvp::Analyze::RtOpInfo();
+    rtOpInfo["1-70000"] = Analysis::Dvvp::Analyze::RtOpInfo();
+    rtOpInfo["1-2"] = Analysis::Dvvp::Analyze::RtOpInfo();
+    rtOpInfo["1-3"] = Analysis::Dvvp::Analyze::RtOpInfo();
+
+    analyzer.EraseRtMapByStreamId(2, rtOpInfo);
+    EXPECT_EQ(0, rtOpInfo.count("1-2"));
+    EXPECT_EQ(4, rtOpInfo.size());
+    EXPECT_EQ(1, rtOpInfo.count("1-3"));
+}
+
 TEST_F(MSPROF_ACL_CORE_UTEST, Buffer_RemainingData)
 {
     Analysis::Dvvp::Analyze::AnalyzerBase Buffer;

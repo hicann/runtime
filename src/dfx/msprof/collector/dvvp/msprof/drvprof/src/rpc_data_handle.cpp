@@ -88,6 +88,10 @@ int32_t HdcDataHandle::SendData(
         return PROFILING_FAILED;
     }
     auto fileChunkReq = std::dynamic_pointer_cast<FileChunkReq>(message);
+    if (fileChunkReq == nullptr) {
+        MSPROF_LOGE("receive stream data type is invalid");
+        return PROFILING_FAILED;
+    }
     struct DataChunk dataChunk;
     if (fileChunkReq->islastchunk() && fileChunkReq->chunksizeinbytes() == 0) {
         dataChunk.isLastChunk = 1;

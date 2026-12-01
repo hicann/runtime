@@ -145,7 +145,7 @@ int32_t DataReportManager::ProcessGeSwitch(void* const data, const uint32_t len)
     if (ret == REPORT_SUCCESS && msprofConfig_ != StProfConfigType::PROF_CONFIG_DYNAMIC) {
         MsprofCommandHandle* const profilerConfig = static_cast<MsprofCommandHandle*>(data);
         cfg_.profSwitch = profilerConfig->profSwitch;
-        cfg_.profSwitchHi = profilerConfig->profSwitch;
+        cfg_.profSwitchHi = profilerConfig->profSwitchHi;
         cfg_.type = profilerConfig->type;
         cfg_.devNums = 1;
         cfg_.devIdList[1] = {64};

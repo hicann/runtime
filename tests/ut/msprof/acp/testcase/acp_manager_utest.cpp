@@ -391,10 +391,11 @@ TEST_F(ACP_MANAGER_UTEST, ParseDavidPcSamplingData)
     chunk->chunkSize = sizeof(pcSamplingData2);
     ret = trans->SendBuffer(chunk);
     EXPECT_EQ(ret, PROFILING_SUCCESS);
-    chunk->fileName = "end_info.0";
+    chunk->fileName = Utils::PackDotInfo("end_info", "1");
     chunk->extraInfo = "./.0";
-    chunk->chunk = psSampling2;
-    chunk->chunkSize = sizeof(pcSamplingData2);
+    chunk->chunk = "Custom:0x1,0x2,0x3,0x4,0x5";
+    chunk->chunkSize = chunk->chunk.size();
+    chunk->id = "1";
     ret = trans->SendBuffer(chunk);
     EXPECT_EQ(ret, PROFILING_SUCCESS);
     Platform::instance()->Uninit();

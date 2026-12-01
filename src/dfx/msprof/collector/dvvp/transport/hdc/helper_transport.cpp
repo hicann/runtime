@@ -268,9 +268,11 @@ SHARED_PTR_ALIA<ITransport> HelperTransportFactory::CreateHdcClientTransport(
     }
     SHARED_PTR_ALIA<HelperTransport> hdcTransport;
     do {
-        MSVP_MAKE_SHARED3_NODO(hdcTransport, HelperTransport, session, true, client, break);
         std::string moduleName = HDC_PERFCOUNT_MODULE_NAME + "_" + std::to_string(hostPid);
-        MSVP_MAKE_SHARED2_NODO(hdcTransport->perfCount_, PerfCount, moduleName, TRANSPORT_PRI_FREQ, break);
+        SHARED_PTR_ALIA<PerfCount> perfCount;
+        MSVP_MAKE_SHARED2_NODO(perfCount, PerfCount, moduleName, TRANSPORT_PRI_FREQ, break);
+        MSVP_MAKE_SHARED3_NODO(hdcTransport, HelperTransport, session, true, client, break);
+        hdcTransport->perfCount_ = perfCount;
     } while (0);
 
     if (hdcTransport == nullptr || hdcTransport->perfCount_ == nullptr) {

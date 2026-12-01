@@ -98,7 +98,6 @@ protected:
         auto comParams = std::make_shared<Analysis::Dvvp::JobWrapper::CollectionJobCommonParams>();
         comParams->params = params;
         comParams->jobCtx = jobCtx;
-        comParams->jobCtx = std::make_shared<analysis::dvvp::message::JobContext>();
         collectionJobCfg_->comParams = comParams;
         collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
         collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
