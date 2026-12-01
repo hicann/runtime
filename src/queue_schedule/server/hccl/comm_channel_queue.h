@@ -64,11 +64,11 @@ public:
             BQS_LOG_ERROR("Failed to kzalloc memory for queue, depth=[%u].", depth_);
             return FsmStatus::FSM_FAILED;
         }
-        BQS_LOG_DEBUG("Successfully alloced memory[%zu] bytes.", sizeof(T) * depth_);
+        BQS_LOG_DEBUG("Successfully allocated %zu bytes of memory.", sizeof(T) * depth_);
 
         head_ = 0U;
         tail_ = 0U;
-        BQS_LOG_DEBUG("Successfully inited comm channel queue, depth:[%u].", depth_);
+        BQS_LOG_DEBUG("Successfully initialized comm channel queue, depth:[%u].", depth_);
         return FsmStatus::FSM_SUCCESS;
     }
 
@@ -85,7 +85,7 @@ public:
         head_ = 0U;
         tail_ = 0U;
         depth_ = 1U;
-        BQS_LOG_DEBUG("Successfully uninited comm channel queue.");
+        BQS_LOG_DEBUG("Successfully deinitialized comm channel queue.");
     }
 
     /**

@@ -25,7 +25,7 @@ HcclSoManager* HcclSoManager::GetInstance()
 void HcclSoManager::LoadSo()
 {
     if (soHandle_ != nullptr) {
-        DGW_LOG_INFO("Already load libhccd.so");
+        DGW_LOG_INFO("libhccd.so is already loaded");
         return;
     }
     soHandle_ = dlopen("libhccd.so", RTLD_LAZY);

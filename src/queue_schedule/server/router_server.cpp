@@ -169,7 +169,7 @@ void RouterServer::HandleBqsMsg(event_info& info)
     // check subEventId, SendRspEvent need drvSyncMsg if event from acl
     const auto iter = g_qsOperation.find(subEventId_);
     if (iter == g_qsOperation.end()) {
-        BQS_LOG_RUN_INFO("[RouterServer]SubEventId is invalid[%d]", subEventId_);
+        BQS_LOG_RUN_INFO("[RouterServer]SubEventId is invalid[%u]", subEventId_);
         SendRspEvent(static_cast<int32_t>(BQS_STATUS_PARAM_INVALID));
         return;
     }
@@ -177,7 +177,7 @@ void RouterServer::HandleBqsMsg(event_info& info)
     // aicpu message is not allowed in thread mode.
     if (isAicpuEvent_ && (deployMode_ == QueueSchedulerRunMode::MULTI_THREAD)) {
         BQS_LOG_ERROR(
-            "[RouterServer]Thread mode[%u] does not support event[%u] from aicpu.", static_cast<int32_t>(deployMode_),
+            "[RouterServer]Thread mode[%d] does not support event[%u] from aicpu.", static_cast<int32_t>(deployMode_),
             subEventId_);
         return;
     }
@@ -193,7 +193,7 @@ void RouterServer::PreProcessEvent(const event_info& info)
     const auto iter = g_qsOperation.find(subEventId_);
     if (iter == g_qsOperation.end()) {
         SendRspEvent(static_cast<int32_t>(BQS_STATUS_PARAM_INVALID));
-        BQS_LOG_ERROR("[RouterServer] RouterServer receive unsupported msg type:%d", subEventId_);
+        BQS_LOG_ERROR("[RouterServer] RouterServer receive unsupported msg type:%u", subEventId_);
         return;
     }
 
@@ -273,7 +273,7 @@ void RouterServer::ProcessConfigEvent(const QsOperType operType)
     }
 
     if (srcVersion_ != 0U) {
-        BQS_LOG_INFO("Enque mbuf back");
+        BQS_LOG_INFO("Enqueue mbuf back");
         drvRet = halQueueEnQueue(deviceId_, pipelineQueueId_, mbuf);
         if (drvRet != DRV_ERROR_NONE) {
             BQS_LOG_ERROR(
@@ -334,12 +334,12 @@ void RouterServer::ProcessQueueRelationEvent(Mbuf* mbuf)
             break;
         }
         default:
-            BQS_LOG_ERROR("[RouterServer]unsupport subEventId[%u] in bind relation procedure", subEventId_);
+            BQS_LOG_ERROR("[RouterServer]Unsupported subEventId[%u] in bind relation procedure", subEventId_);
             break;
     }
 
     if (srcVersion_ != 0U) {
-        BQS_LOG_INFO("Enque mbuf back.");
+        BQS_LOG_INFO("Enqueue mbuf back.");
         const auto drvRet = halQueueEnQueue(deviceId_, pipelineQueueId_, mbuf);
         if (drvRet != DRV_ERROR_NONE) {
             BQS_LOG_ERROR(
@@ -390,11 +390,13 @@ BqsStatus RouterServer::AttachAndInitGroup()
         }
         // not in any group, cannot do attach process
         if (groupInfoLen == 0U) {
-            BQS_LOG_ERROR("[RouterServer]QS should be add sharepool group before initial by aicpu or acl.");
+            BQS_LOG_ERROR("[RouterServer]QS must be added to a sharepool group before initialization.");
             return BQS_STATUS_INNER_ERROR;
         }
         if ((groupInfoLen % sizeof(groupInfo.grpQueryGroupsOfProcInfo[0])) != 0U) {
-            BQS_LOG_ERROR("[RouterServer]Group info size[%d] is invalid", groupInfoLen);
+            BQS_LOG_ERROR(
+                "[RouterServer]Group info size[%u] is not a multiple of entry size[%zu]", groupInfoLen,
+                sizeof(groupInfo.grpQueryGroupsOfProcInfo[0]));
             return BQS_STATUS_DRIVER_ERROR;
         }
         const uint32_t groupNum = static_cast<uint32_t>(groupInfoLen / sizeof(groupInfo.grpQueryGroupsOfProcInfo[0]));
@@ -458,7 +460,7 @@ BqsStatus RouterServer::CreateAndGrantPipelineQueue()
     }
     drvRet = halQueueAttach(deviceId_, queueId, 0);
     if (drvRet != DRV_ERROR_NONE) {
-        BQS_LOG_ERROR("Fail to attach queue[%ud], result[%d]", queueId, static_cast<int32_t>(drvRet));
+        BQS_LOG_ERROR("Fail to attach queue[%u], result[%d]", queueId, static_cast<int32_t>(drvRet));
         return BQS_STATUS_DRIVER_ERROR;
     }
     pipelineQueueId_ = queueId;
@@ -471,7 +473,7 @@ BqsStatus RouterServer::CreateAndGrantPipelineQueue()
     drvRet = halQueueGrant(deviceId_, static_cast<int32_t>(queueId), srcPid_, ADMIN_QUEUE_ATTR);
     if (drvRet != DRV_ERROR_NONE) {
         BQS_LOG_ERROR(
-            "[RouterServer]Fail to add queue[%d] authority for aicpusd[%d], result[%d].", queueId, srcPid_,
+            "[RouterServer]Fail to add queue[%u] authority for aicpusd[%d], result[%d].", queueId, srcPid_,
             static_cast<int32_t>(drvRet));
         return BQS_STATUS_DRIVER_ERROR;
     }
@@ -482,12 +484,14 @@ BqsStatus RouterServer::CreateAndGrantPipelineQueue()
 BqsStatus RouterServer::ProcessBindInit(const event_info& info)
 {
     if (info.priv.msg_len != sizeof(QsBindInit)) {
-        BQS_LOG_ERROR("[RouterServer]Bind initial event message invalid, msgLen[%u]", info.priv.msg_len);
+        BQS_LOG_ERROR(
+            "[RouterServer]Bind initial event message invalid, msgLen[%u], expected[%zu]", info.priv.msg_len,
+            sizeof(QsBindInit));
         return BQS_STATUS_PARAM_INVALID;
     }
     // bind initial already done
     if ((pipelineQueueId_ < MAX_QUEUE_ID_NUM) && (srcPid_ != -1)) {
-        BQS_LOG_RUN_INFO("Pipeline queue already existed[%d], return pipelineQueueId", pipelineQueueId_.load());
+        BQS_LOG_RUN_INFO("Pipeline queue already existed[%u], return pipelineQueueId", pipelineQueueId_.load());
         return BQS_STATUS_OK;
     }
     const QsBindInit* const bindInitMsg = reinterpret_cast<const QsBindInit*>(info.priv.msg);
@@ -513,13 +517,15 @@ BqsStatus RouterServer::ProcessBindInit(const event_info& info)
     if (qsInitGroupName_.empty()) {
         auto queueInitRet = QueueManager::GetInstance().InitQueue();
         if (queueInitRet != BQS_STATUS_OK) {
-            BQS_LOG_ERROR("[RouterServer] Queue init failed");
+            BQS_LOG_ERROR(
+                "[RouterServer] InitQueue failed, deviceId[%u], ret[%d]", deviceId_,
+                static_cast<int32_t>(queueInitRet));
             return queueInitRet;
         }
         if (numaFlag_) {
             queueInitRet = QueueManager::GetInstance().InitQueueExtra();
             if (queueInitRet != BQS_STATUS_OK) {
-                BQS_LOG_ERROR("[RouterServer] Queue init failed");
+                BQS_LOG_ERROR("[RouterServer] InitQueueExtra failed, ret[%d]", static_cast<int32_t>(queueInitRet));
                 return queueInitRet;
             }
         }
@@ -718,7 +724,7 @@ void RouterServer::BindMsgProc(const uint32_t index)
                                                    static_cast<int32_t>(cfgInfoOperator_->ProcessUpdateConfig(index));
         BQS_LOG_INFO("[RouterServer] Process update config ret is %d.", retCode_);
     } else {
-        BQS_LOG_ERROR("[RouterServer]Invalid subEventId_[%d] in bind relation process.", subEventId_);
+        BQS_LOG_ERROR("[RouterServer]Invalid subEventId_[%u] in bind relation process.", subEventId_);
     }
 
     processing = false;
@@ -771,7 +777,7 @@ BqsStatus RouterServer::InitRouterServer(const InitQsParams& params)
         std::unique_lock<std::mutex> lk(manageThreadMutex_);
         manageThreadCv_.wait(lk, [this] { return manageThreadStatus_ != ThreadStatus::NOT_INIT; });
         if (manageThreadStatus_ != ThreadStatus::INIT_SUCCESS) {
-            BQS_LOG_ERROR("RouterServer thread fail to start");
+            BQS_LOG_ERROR("RouterServer thread failed to start");
             return BQS_STATUS_INNER_ERROR;
         }
 
@@ -814,19 +820,19 @@ BqsStatus RouterServer::ParseRelationInfo(Mbuf** mbufPtr)
         if ((((qsRouterHeadPtr_->routeNum * sizeof(QueueRoute)) + sizeof(QsRouteHead)) + sizeof(QueueRouteQuery)) !=
             qsRouterHeadPtr_->length) {
             BQS_LOG_ERROR(
-                "[RouterServer]RouteNum[%d] is inconsistent with dataLen[%d] in query msg, subEventId[%u]",
+                "[RouterServer]RouteNum[%u] is inconsistent with dataLen[%u] in query msg, subEventId[%u]",
                 qsRouterHeadPtr_->routeNum, qsRouterHeadPtr_->length, subEventId_);
             return BQS_STATUS_PARAM_INVALID;
         }
         qsRouterQueryPtr_ =
             PtrToPtr<uint8_t, QueueRouteQuery>(PtrToPtr<QsRouteHead, uint8_t>(qsRouterHeadPtr_) + sizeof(QsRouteHead));
-        BQS_LOG_INFO("[RouterServer]Get query info success. queryType[%d]", qsRouterQueryPtr_->queryType);
+        BQS_LOG_INFO("[RouterServer]Get query info success. queryType[%u]", qsRouterQueryPtr_->queryType);
         qsRouteListPtr_ = PtrToPtr<uint8_t, QueueRoute>(
             PtrToPtr<QueueRouteQuery, uint8_t>(qsRouterQueryPtr_) + sizeof(QueueRouteQuery));
     } else {
         if (((qsRouterHeadPtr_->routeNum * sizeof(QueueRoute)) + sizeof(QsRouteHead)) != qsRouterHeadPtr_->length) {
             BQS_LOG_ERROR(
-                "[RouterServer]RouteNum[%d] is inconsistent with dataLen[%d] in non-query msg, subEventId[%u]",
+                "[RouterServer]RouteNum[%u] is inconsistent with dataLen[%u] in non-query msg, subEventId[%u]",
                 qsRouterHeadPtr_->routeNum, qsRouterHeadPtr_->length, subEventId_);
             return BQS_STATUS_PARAM_INVALID;
         }
@@ -834,7 +840,7 @@ BqsStatus RouterServer::ParseRelationInfo(Mbuf** mbufPtr)
         qsRouteListPtr_ =
             PtrToPtr<uint8_t, QueueRoute>(PtrToPtr<QsRouteHead, uint8_t>(qsRouterHeadPtr_) + sizeof(QsRouteHead));
     }
-    BQS_LOG_INFO("[RouterServer]Get relation mbuff success, bind/unbind queue num[%d]", qsRouterHeadPtr_->routeNum);
+    BQS_LOG_INFO("[RouterServer]Get relation mbuff success, bind/unbind queue num[%u]", qsRouterHeadPtr_->routeNum);
     return BQS_STATUS_OK;
 }
 
@@ -853,9 +859,8 @@ BqsStatus RouterServer::ParseBindUnbindMsg() const
             static_cast<int32_t>(srcEntity.GetType()), dstEntity.GetId(), static_cast<int32_t>(dstEntity.GetType()));
         if ((srcEntity.GetId() >= MAX_QUEUE_ID_NUM) || (dstEntity.GetId() >= MAX_QUEUE_ID_NUM)) {
             BQS_LOG_ERROR(
-                "[RouterServer]Src[%s] or Dst[%s] is invalid in this "
-                "bind/unbind relation",
-                srcEntity.ToString().c_str(), dstEntity.ToString().c_str());
+                "[RouterServer]Src[%s] or Dst[%s] has an invalid ID; valid ID range is [0, %u)",
+                srcEntity.ToString().c_str(), dstEntity.ToString().c_str(), MAX_QUEUE_ID_NUM);
             queueRouteList->status = static_cast<int32_t>(BQS_STATUS_QUEUE_ID_ERROR);
             queueRouteList = queueRouteList + 1;
             continue;
@@ -924,13 +929,13 @@ void RouterServer::SearchRelation(
 void RouterServer::GetBindRspBySingle(const EntityInfo& entityInfo, const uint32_t& queryType)
 {
     BQS_LOG_INFO(
-        "[RouterServer]RouterServer serialize get bind response by entityId[%u], entityType[%d], Type[%d].",
+        "[RouterServer]RouterServer serialize get bind response by entityId[%u], entityType[%d], Type[%u].",
         entityInfo.GetId(), static_cast<int32_t>(entityInfo.GetType()), queryType);
     auto& relationInstance = BindRelation::GetInstance();
     queueRouteQueryList_.clear();
     if ((queryType != static_cast<uint32_t>(BQS_QUERY_TYPE_SRC)) &&
         (queryType != static_cast<uint32_t>(BQS_QUERY_TYPE_DST))) {
-        BQS_LOG_ERROR("[RouterServer]QueryType[%d] is not supported.", queryType);
+        BQS_LOG_ERROR("[RouterServer]QueryType[%u] is not supported.", queryType);
         return;
     }
 
@@ -1016,7 +1021,7 @@ void RouterServer::GetBindRspByDouble(const EntityInfo& src, const EntityInfo& d
         }
         return;
     }
-    BQS_LOG_ERROR("[RouterServer]QueryType[%d] is not supported.", queryType);
+    BQS_LOG_ERROR("[RouterServer]QueryType[%u] is not supported.", queryType);
     return;
 }
 
@@ -1069,7 +1074,7 @@ BqsStatus RouterServer::ProcessGetBindMsg(const uint32_t& queryType, const Entit
 
     if (queueRouteQueryList_.size() != qsRouterHeadPtr_->routeNum) {
         BQS_LOG_ERROR(
-            "[RouterServer]Prepare number[%d] is different with real route number[%zu].", qsRouterHeadPtr_->routeNum,
+            "[RouterServer]Expected route count[%u] differs from actual count[%zu].", qsRouterHeadPtr_->routeNum,
             queueRouteQueryList_.size());
         return BQS_STATUS_PARAM_INVALID;
     }
@@ -1089,7 +1094,9 @@ void RouterServer::ParseGetBindNumMsg(const event_info& info)
 {
     BQS_LOG_INFO("[RouterServer]Bind relation number [get], stage [server:process], type [request]");
     if (info.priv.msg_len != sizeof(QueueRouteQuery)) {
-        BQS_LOG_ERROR("[RouterServer]Query event[%u] message invalid, msgLen[%u]", subEventId_, info.priv.msg_len);
+        BQS_LOG_ERROR(
+            "[RouterServer]Query event[%u] message invalid, msgLen[%u], expected[%zu]", subEventId_, info.priv.msg_len,
+            sizeof(QueueRouteQuery));
         SendRspEvent(static_cast<int32_t>(BQS_STATUS_PARAM_INVALID));
         return;
     }
@@ -1191,7 +1198,7 @@ void RouterServer::ManageQsEvent()
                 HandleBqsMsg(event);
             } else {
                 BQS_LOG_WARN(
-                    "Thread[%u] process unsupported eventId[%d] subEventId[%u].", 0,
+                    "Thread[%u] process unsupported eventId[%d] subEventId[%u].", 0U,
                     static_cast<int32_t>(event.comm.event_id), event.comm.subevent_id);
             }
         } else if (schedRet == DRV_ERROR_SCHED_WAIT_TIMEOUT) {

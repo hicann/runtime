@@ -180,7 +180,7 @@ void StatisticManager::StartStatisticManager(
     enqueGroupIdExtra_ = enqueGroupIdExtra;
     procMemStat_.InitProcMemStatistic();
     hostPid_ = hostPid;
-    BQS_LOG_RUN_INFO("StartStatisticManager, abnormalInterval: %u, numaFlag: %d", abnormalInterval, numaFlag);
+    BQS_LOG_RUN_INFO("StartStatisticManager, abnormalInterval: %u s, numaFlag: %d", abnormalInterval, numaFlag);
     timerThread_ = std::thread(&StatisticManager::ThreadFunc, this);
 }
 

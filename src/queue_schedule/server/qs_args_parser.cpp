@@ -136,7 +136,7 @@ bool ArgsParser::ParseHostPid(const std::string& para)
     }
 
     if (val <= 0) {
-        BQS_LOG_ERROR("Pid param[%s] value invalid", para.c_str());
+        BQS_LOG_ERROR("Pid param[%s] invalid, expected a value greater than 0", para.c_str());
         return false;
     }
 
@@ -271,13 +271,13 @@ bool ArgsParser::ParseReschedInterval(const std::string& para)
 {
     int32_t val = 0;
     if (!TransStrToInt(para, val)) {
-        BQS_LOG_WARN("Parse resched interval not success, using default value %d ms", reschedInterval_);
+        BQS_LOG_WARN("Parse resched interval not success, retaining value %d ms", reschedInterval_);
         return true;
     }
 
     if ((val < RESCHED_INTERVAL_CLOSE) || (val > RESCHED_INTERVAL_MAX)) {
         BQS_LOG_WARN(
-            "resched interval param[%s] invalid, value is not in [%d, %d], using default value[%d] ms", para.c_str(),
+            "resched interval param %s ms invalid, value is not in [%d, %d], retaining value %d ms", para.c_str(),
             RESCHED_INTERVAL_CLOSE, RESCHED_INTERVAL_MAX, reschedInterval_);
         return true;
     }
@@ -344,13 +344,13 @@ bool ArgsParser::ParseAbnormalInterval(const std::string& para)
 {
     int32_t val = 0;
     if (!TransStrToInt(para, val)) {
-        BQS_LOG_INFO("Parse abnormal interval not success, using default value %d ms", abnormalInterval_);
+        BQS_LOG_INFO("Parse abnormal interval failed, retaining value %d s", abnormalInterval_);
         return true;
     }
 
-    if ((val <= ABNORMAL_INTERVAL_MIN) || (val > ABNORMAL_INTERVAL_MAX)) {
+    if ((val <= ABNORMAL_INTERVAL_MIN) || (val >= ABNORMAL_INTERVAL_MAX)) {
         BQS_LOG_WARN(
-            "abnormal interval param[%s] invalid, value is not in [%d, %d], using default value[%d]", para.c_str(),
+            "abnormal interval param %s s invalid, effective range is (%d, %d) s, retaining value %d s", para.c_str(),
             ABNORMAL_INTERVAL_MIN, ABNORMAL_INTERVAL_MAX, abnormalInterval_);
         return true;
     }

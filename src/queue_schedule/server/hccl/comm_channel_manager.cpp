@@ -37,7 +37,7 @@ FsmStatus CommChannelManager::DeleteCommChannel(const CommChannel& channel)
     const std::lock_guard<std::mutex> commChannelLock(commChannelMapMutex_);
     const auto iter = commChannelMap_.find(channel);
     if (iter == commChannelMap_.end()) {
-        BQS_LOG_WARN("Not find channel[%s] in commChannelMap_.", channel.ToString().c_str());
+        BQS_LOG_WARN("Channel[%s] not found in commChannelMap_.", channel.ToString().c_str());
         return FsmStatus::FSM_SUCCESS;
     }
     (void)commChannelMap_.erase(iter);

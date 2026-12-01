@@ -79,7 +79,7 @@ FsmStatus IdleState::ProcessWaitingData(Entity& entity) const
 {
     auto& sendDataObjs = entity.GetSendDataObjs();
     auto sendDataCount = sendDataObjs.size();
-    DGW_LOG_INFO("Entity[%s] current send objects is %zu", entity.ToString().c_str(), sendDataCount);
+    DGW_LOG_INFO("Entity[%s] current send object count is %zu", entity.ToString().c_str(), sendDataCount);
     do {
         sendDataCount = sendDataObjs.size();
         if (sendDataCount == 0U) {
@@ -106,7 +106,8 @@ FsmStatus IdleState::ProcessWaitingData(Entity& entity) const
             }
         }
     } while (sendDataObjs.size() != sendDataCount);
-    DGW_LOG_INFO("Entity[%s] send objects is %zu after process", entity.ToString().c_str(), sendDataObjs.size());
+    DGW_LOG_INFO(
+        "Entity[%s] send object count after processing is %zu", entity.ToString().c_str(), sendDataObjs.size());
 
     return FsmStatus::FSM_SUCCESS;
 }

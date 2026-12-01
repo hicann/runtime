@@ -129,7 +129,8 @@ FsmStatus TryPushState::SendRequestForDynamicGroup(
         DynamicSchedMgr::GetInstance(entity.GetResIndex()).SendRequest(schedCfgKey, dynamicRequests);
     if (requestRet != FsmStatus::FSM_SUCCESS) {
         DGW_LOG_WARN(
-            "Entity:[%s] sendRequest fail, ret is %d.", entity.ToString().c_str(), static_cast<int32_t>(requestRet));
+            "Failed to send request for entity[%s], ret is %d.", entity.ToString().c_str(),
+            static_cast<int32_t>(requestRet));
         return requestRet;
     }
     DGW_LOG_INFO("Entity[%s] SetWaitDecisionState to true", entity.ToString().c_str());

@@ -86,7 +86,7 @@ bool SubModuleInterface::QsSubModuleAttachGroup(const ArgsParser& startParams)
 {
     BQS_LOG_INFO("Begin to attach group.");
     if (!startParams.GetWithGroupName()) {
-        BQS_LOG_INFO("withGroupName is false, no need attach now.");
+        BQS_LOG_INFO("withGroupName is false, no need to attach now.");
         return true;
     }
 
