@@ -11,6 +11,14 @@
 
 namespace cce {
 namespace runtime {
+
+rtError_t ApiErrorDecorator::AdcProfiler(const uint64_t addr, const uint32_t length)
+{
+    UNUSED(addr);
+    UNUSED(length);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t ApiErrorDecorator::DirectNotifyRecord(Notify* const notify)
 {
     UNUSED(notify);

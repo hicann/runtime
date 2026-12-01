@@ -76,6 +76,9 @@ set(runtimeut_common_src_task_list
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cond_op/label_goto_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cond_op/cond_op_stream_task_base.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiling_task.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/online_profiling_task.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiler_trace_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/dump_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/fusion_dump_addr_set_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/debug_register_task.cc
@@ -108,6 +111,7 @@ set(runtimeut_src_task_list
     ${TOP_DIR}/src/runtime/core/src/task/task_info/barrier/barrier_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cmo/cmo_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiling_task_v100.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/stream/stream_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/dump_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cond_op/cond_op_stream_task_v100.cc
@@ -449,6 +453,8 @@ set(runtimeut_src_callback_list
 set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/feature/soma/soma.cc
     ${TOP_DIR}/src/runtime/feature/soma/stream_mem_pool.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task_v100.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/snapshot_socket.cc
     ${TOP_DIR}/src/runtime/api/api_c_device_topology.cc
     ${TOP_DIR}/src/runtime/core/src/cqe/v100/stars_cq_adapter.cc
@@ -464,6 +470,7 @@ set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/api/impl/api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_xpu_creator.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/impl/api_adc_profiler.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/api_impl_snapshot.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_ipc_memory.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_soma.cc
@@ -691,6 +698,7 @@ set(runtimeut_src_list
     ${TOP_DIR}/src/runtime/api/impl/api_impl_vmm.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_mbuf.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/impl/api_adc_profiler.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/api_impl_snapshot.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_ipc_memory.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_soma.cc
@@ -858,6 +866,7 @@ set(runtimeut_david_src_list
     ${TOP_DIR}/src/runtime/api/impl/api_impl_creator.cc
     ${TOP_DIR}/src/runtime/api/impl/v200/api_impl_creator_c.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/impl/api_adc_profiler.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/api_impl_snapshot.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_soma.cc
     ${TOP_DIR}/src/runtime/config/950/dev_info_proc_func.cc
@@ -969,6 +978,9 @@ set(runtimeut_david_src_list
     ${TOP_DIR}/src/runtime/core/src/engine/engine_factory.cc
     ${TOP_DIR}/src/runtime/core/src/engine/hwts/shm_cq.cc
      ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiling_task.cc
+     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/online_profiling_task.cc
+     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task.cc
+     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiler_trace_task.cc
      ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiling_task_v200_base.cc
      ${TOP_DIR}/src/runtime/driver/npu_driver_res.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
@@ -1862,6 +1874,7 @@ set(runtimeut_v201_src_list
     ${TOP_DIR}/src/runtime/api/impl/v201/api_impl_v200_adapt.cc
     ${TOP_DIR}/src/runtime/api/impl/v201/api_impl_creator_c.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/impl/api_adc_profiler.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/api_impl_snapshot.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_soma.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error.cc

@@ -35,6 +35,8 @@
 #include "model_graph_task.h"
 #include "model_update_task.h"
 #include "profiling_task.h"
+#include "debug_task.h"
+#include <cstring>
 #include "cond_op_stream_task.h"
 #include "cond_op_label_task.h"
 #include "host_task.hpp"
@@ -434,6 +436,121 @@ TEST_F(TaskTest, OnlineProfEnable_to_cmd)
     MOCKER_CPP_VIRTUAL(drv, &NpuDriver::MemAddressTranslate).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
     onlineProfTask.stream = stream_;
     ToCommand(&onlineProfTask, &command);
+}
+
+TEST_F(TaskTest, OnlineProfilingRealTask_TranslatesEnableAndCopiesDisableAddress)
+{
+    MOCKER(SetTaskTag).stubs();
+    ASSERT_NE(stream_, nullptr);
+    auto* const driver = static_cast<NpuDriver*>(stream_->Device_()->Driver_());
+    ASSERT_NE(driver, nullptr);
+    const uint64_t virtualAddress = 0x123456789ULL;
+    uint64_t physicalAddress = 0x987654321ULL;
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemAddressTranslate)
+        .expects(once())
+        .with(eq(static_cast<int32_t>(stream_->Device_()->Id_())), eq(virtualAddress), outBoundP(&physicalAddress))
+        .will(returnValue(RT_ERROR_NONE));
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    ASSERT_EQ(OnlineProfEnableTaskInit(&task, virtualAddress), RT_ERROR_NONE);
+    EXPECT_EQ(task.type, TS_TASK_TYPE_ONLINEPROF_START);
+    EXPECT_EQ(task.u.onlineProfEnableTaskInfo.onlineProfAddr, virtualAddress);
+    rtCommand_t command = {};
+    ToCommandBodyForOnlineProfEnableTask(&task, &command);
+    EXPECT_EQ(command.u.onlineProfStartTask.onlineProfAddr, physicalAddress);
+    EXPECT_EQ(command.u.onlineProfStartTask.virAddr, MAX_UINT32_NUM);
+
+    ASSERT_EQ(OnlineProfDisableTaskInit(&task, virtualAddress), RT_ERROR_NONE);
+    EXPECT_EQ(task.type, TS_TASK_TYPE_ONLINEPROF_STOP);
+    EXPECT_EQ(task.u.onlineProfDisableTaskInfo.onlineProfAddr, virtualAddress);
+    ToCommandBodyForOnlineProfDisableTask(&task, &command);
+    EXPECT_EQ(command.u.onlineProfStopTask.onlineProfAddr, virtualAddress);
+}
+
+TEST_F(TaskTest, OnlineProfilingRealTask_TranslateFailurePreservesCommand)
+{
+    MOCKER(SetTaskTag).stubs();
+    ASSERT_NE(stream_, nullptr);
+    auto* const driver = static_cast<NpuDriver*>(stream_->Device_()->Driver_());
+    ASSERT_NE(driver, nullptr);
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemAddressTranslate)
+        .expects(once())
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    ASSERT_EQ(OnlineProfEnableTaskInit(&task, 0x1234ULL), RT_ERROR_NONE);
+    rtCommand_t command = {};
+    command.u.onlineProfStartTask.onlineProfAddr = 0xDEADBEEFULL;
+    command.u.onlineProfStartTask.virAddr = 17U;
+    const rtCommand_t original = command;
+    ToCommandBodyForOnlineProfEnableTask(&task, &command);
+    EXPECT_EQ(std::memcmp(&command, &original, sizeof(command)), 0);
+}
+
+TEST_F(TaskTest, AdcProfilingRealTask_InitializesAndTranslatesPayload)
+{
+    MOCKER(SetTaskTag).stubs();
+    ASSERT_NE(stream_, nullptr);
+    auto* const driver = static_cast<NpuDriver*>(stream_->Device_()->Driver_());
+    ASSERT_NE(driver, nullptr);
+    const uint64_t virtualAddress = 0x123456789ULL;
+    uint64_t physicalAddress = 0xFEDCBA987ULL;
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemAddressTranslate)
+        .expects(exactly(2))
+        .with(eq(static_cast<int32_t>(stream_->Device_()->Id_())), eq(virtualAddress), outBoundP(&physicalAddress))
+        .will(returnValue(RT_ERROR_NONE));
+    for (const uint32_t length : {0U, 4096U}) {
+        SCOPED_TRACE(length);
+        TaskInfo task = {};
+        InitByStream(&task, stream_);
+        ASSERT_EQ(AdcProfTaskInit(&task, virtualAddress, length), RT_ERROR_NONE);
+        EXPECT_EQ(task.type, TS_TASK_TYPE_ADCPROF);
+        EXPECT_EQ(task.u.adcProfTaskInfo.addr, virtualAddress);
+        EXPECT_EQ(task.u.adcProfTaskInfo.length, length);
+        rtCommand_t command = {};
+        ToCommandBodyForAdcProfTask(&task, &command);
+        EXPECT_EQ(command.u.mdcProfTask.profAddr, physicalAddress);
+        EXPECT_EQ(command.u.mdcProfTask.length, length);
+    }
+}
+
+TEST_F(TaskTest, AdcProfilingRealTask_TranslateFailurePreservesCommand)
+{
+    MOCKER(SetTaskTag).stubs();
+    ASSERT_NE(stream_, nullptr);
+    auto* const driver = static_cast<NpuDriver*>(stream_->Device_()->Driver_());
+    ASSERT_NE(driver, nullptr);
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemAddressTranslate)
+        .expects(once())
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    ASSERT_EQ(AdcProfTaskInit(&task, 0x1234ULL, 4096U), RT_ERROR_NONE);
+    rtCommand_t command = {};
+    command.u.mdcProfTask.profAddr = 0xDEADBEEFULL;
+    command.u.mdcProfTask.length = 17U;
+    const rtCommand_t original = command;
+    ToCommandBodyForAdcProfTask(&task, &command);
+    EXPECT_EQ(std::memcmp(&command, &original, sizeof(command)), 0);
+}
+
+TEST_F(TaskTest, ProfilerTraceRealTask_PreservesIdAndNotificationFlag)
+{
+    MOCKER(SetTaskTag).stubs();
+    ASSERT_NE(stream_, nullptr);
+    for (const bool notify : {false, true}) {
+        SCOPED_TRACE(notify);
+        TaskInfo task = {};
+        InitByStream(&task, stream_);
+        ASSERT_EQ(ProfilerTraceTaskInit(&task, UINT64_MAX, notify, 0U), RT_ERROR_NONE);
+        EXPECT_EQ(task.type, TS_TASK_TYPE_PROFILER_TRACE);
+        EXPECT_EQ(task.u.profilertraceTask.profilerTraceId, UINT64_MAX);
+        EXPECT_EQ(task.u.profilertraceTask.notify, notify ? 1U : 0U);
+        rtCommand_t command = {};
+        ToCommandBodyForProfilerTraceTask(&task, &command);
+        EXPECT_EQ(command.u.profilertraceTask.profilerTraceId, UINT64_MAX);
+        EXPECT_EQ(command.u.profilertraceTask.notify, notify ? 1U : 0U);
+    }
 }
 
 TEST_F(TaskTest, fusion_dump_addr_set_ToCommandBody)

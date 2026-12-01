@@ -18,6 +18,13 @@ bool IsImplSomaSupported() { return false; }
 
 ApiSoma* CreateImplSomaAndGet() { return nullptr; }
 
+rtError_t ApiImpl::AdcProfiler(const uint64_t addr, const uint32_t length)
+{
+    UNUSED(addr);
+    UNUSED(length);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t ApiImpl::DirectNotifyRecord(Notify* const notify)
 {
     UNUSED(notify);

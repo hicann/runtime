@@ -47,6 +47,8 @@ set(libruntime_v100_task_src_files
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/label_goto_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/cond_op_label_task_v100.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/profiling_task.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/online_profiling_task.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/profiler_trace_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/profiling_task_v100.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/dump/dump_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/dump/fusion_dump_addr_set_task.cc

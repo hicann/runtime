@@ -15,6 +15,7 @@
 #include "debug_task.h"
 #include "task_info_v100.h"
 #include "runtime_task_manager.h"
+#include "profiling_task.h"
 
 namespace cce {
 namespace runtime {
@@ -147,6 +148,32 @@ static bool ProfilingTaskRegister()
 
 static bool g_profilingTaskRegister = ProfilingTaskRegister();
 #endif
+
+// OnlineProfEnableTask
+rtError_t OnlineProfEnableTaskInit(TaskInfo* const taskInfo, const uint64_t onlineProfilingAddr)
+{
+    UNUSED(taskInfo);
+    UNUSED(onlineProfilingAddr);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+// OnlineProfDisableTask
+rtError_t OnlineProfDisableTaskInit(TaskInfo* const taskInfo, const uint64_t onlineProfilingAddr)
+{
+    UNUSED(taskInfo);
+    UNUSED(onlineProfilingAddr);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+// ProfilerTraceTask
+rtError_t ProfilerTraceTaskInit(TaskInfo* taskInfo, const uint64_t id, const bool notifyFlag, const uint32_t flags)
+{
+    UNUSED(taskInfo);
+    UNUSED(id);
+    UNUSED(notifyFlag);
+    UNUSED(flags);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
 
 } // namespace runtime
 } // namespace cce

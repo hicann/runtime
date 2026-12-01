@@ -19,6 +19,18 @@
 
 using namespace cce::runtime;
 
+TEST(Arch5162ApiTest, AdcProfilerInternalProviders_NotSupport)
+{
+    ApiImpl impl;
+    ApiDecorator decorator(nullptr);
+    ApiErrorDecorator error(nullptr);
+
+    for (Api* const api : {static_cast<Api*>(&impl), static_cast<Api*>(&decorator), static_cast<Api*>(&error)}) {
+        EXPECT_EQ(api->AdcProfiler(0U, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+        EXPECT_EQ(api->AdcProfiler(0x1000U, 64U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    }
+}
+
 TEST(Arch5162ApiTest, GetDevMsg_NullCallback_ReturnsSuccess)
 {
     ApiImpl api;

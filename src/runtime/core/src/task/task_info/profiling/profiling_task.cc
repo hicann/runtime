@@ -8,11 +8,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "stream.hpp"
-#include "runtime.hpp"
-#include "context.hpp"
 #include "profiling_task.h"
 #include "debug_task.h"
+#include "error_message_manage.hpp"
+#include "securec.h"
 
 namespace cce {
 namespace runtime {
@@ -186,113 +185,6 @@ void ToCommandBodyForProfilingDisableTask(TaskInfo* const taskInfo, rtCommand_t*
     command->u.profilingDisable.isTaskBasedProfDis = profilingDisableTaskInfo->isTaskBasedProfEn;
     command->u.profilingDisable.isProfLogDis = profilingDisableTaskInfo->isProfLogEn;
     command->u.profilingDisable.isHwtsLogDis = profilingDisableTaskInfo->isHwtsLogEn;
-}
-#endif
-
-#if F_DESC("OnlineProfEnableTask")
-rtError_t OnlineProfEnableTaskInit(TaskInfo* const taskInfo, const uint64_t onlineProfilingAddr)
-{
-    OnlineProfEnableTaskInfo* onlineProfEnableTaskInfo = &(taskInfo->u.onlineProfEnableTaskInfo);
-    TaskCommonInfoInit(taskInfo);
-
-    taskInfo->type = TS_TASK_TYPE_ONLINEPROF_START;
-    taskInfo->typeName = "ONLINE_PROF_ENABLE";
-    onlineProfEnableTaskInfo->onlineProfAddr = onlineProfilingAddr;
-    return RT_ERROR_NONE;
-}
-
-void ToCommandBodyForOnlineProfEnableTask(TaskInfo* const taskInfo, rtCommand_t* const command)
-{
-    OnlineProfEnableTaskInfo* onlineProfEnableTaskInfo = &(taskInfo->u.onlineProfEnableTaskInfo);
-    Stream* const stream = taskInfo->stream;
-    Driver* const driver = taskInfo->stream->Device_()->Driver_();
-
-    uint64_t onlineProfPhyAddr;
-    RT_LOG(RT_LOG_DEBUG, "Online profiling address=%#" PRIx64, onlineProfEnableTaskInfo->onlineProfAddr);
-    const rtError_t error = driver->MemAddressTranslate(
-        static_cast<int32_t>(stream->Device_()->Id_()), onlineProfEnableTaskInfo->onlineProfAddr, &onlineProfPhyAddr);
-    COND_RETURN_VOID(
-        error != RT_ERROR_NONE, "Failed to translate the virtual address to a physical address, retCode=%#x.", error);
-    RT_LOG(
-        RT_LOG_INFO, "Online profiling address=%#" PRIx64 ", physical address=%#" PRIx64,
-        onlineProfEnableTaskInfo->onlineProfAddr, onlineProfPhyAddr);
-
-    command->u.onlineProfStartTask.onlineProfAddr = onlineProfPhyAddr;
-    command->u.onlineProfStartTask.virAddr = MAX_UINT32_NUM;
-}
-#endif
-
-#if F_DESC("OnlineProfDisableTask")
-rtError_t OnlineProfDisableTaskInit(TaskInfo* const taskInfo, const uint64_t onlineProfilingAddr)
-{
-    OnlineProfDisableTaskInfo* onlineProfDisableTaskInfo = &(taskInfo->u.onlineProfDisableTaskInfo);
-    TaskCommonInfoInit(taskInfo);
-
-    taskInfo->type = TS_TASK_TYPE_ONLINEPROF_STOP;
-    taskInfo->typeName = "ONLINE_PROF_DISABLE";
-
-    onlineProfDisableTaskInfo->onlineProfAddr = onlineProfilingAddr;
-    return RT_ERROR_NONE;
-}
-
-void ToCommandBodyForOnlineProfDisableTask(TaskInfo* const taskInfo, rtCommand_t* const command)
-{
-    OnlineProfDisableTaskInfo* onlineProfDisableTaskInfo = &(taskInfo->u.onlineProfDisableTaskInfo);
-
-    command->u.onlineProfStopTask.onlineProfAddr = onlineProfDisableTaskInfo->onlineProfAddr;
-}
-#endif
-
-#if F_DESC("MdcProfTask")
-rtError_t AdcProfTaskInit(TaskInfo* const taskInfo, const uint64_t address, const uint32_t len)
-{
-    AdcProfTaskInfo* adcProfTaskInfo = &(taskInfo->u.adcProfTaskInfo);
-    TaskCommonInfoInit(taskInfo);
-
-    taskInfo->type = TS_TASK_TYPE_ADCPROF;
-    taskInfo->typeName = "ADC_PROF";
-    adcProfTaskInfo->addr = address;
-    adcProfTaskInfo->length = len;
-
-    return RT_ERROR_NONE;
-}
-
-void ToCommandBodyForAdcProfTask(TaskInfo* const taskInfo, rtCommand_t* const command)
-{
-    rtError_t error;
-    uint64_t offset = 0UL;
-    AdcProfTaskInfo* adcProfTaskInfo = &(taskInfo->u.adcProfTaskInfo);
-    Stream* const stream = taskInfo->stream;
-    Driver* const driver = taskInfo->stream->Device_()->Driver_();
-    const uint64_t addr = adcProfTaskInfo->addr;
-
-    error = driver->MemAddressTranslate(static_cast<int32_t>(stream->Device_()->Id_()), addr, &offset);
-    COND_RETURN_VOID(error != RT_ERROR_NONE, "MdcProfTask address retCode=%#x, addr=%#" PRIx64 "", error, addr);
-
-    RT_LOG(RT_LOG_INFO, "MdcProfTask offset=%#" PRIx64 ", virtual addr=%#" PRIx64 "", offset, addr);
-
-    command->u.mdcProfTask.profAddr = offset;
-    command->u.mdcProfTask.length = adcProfTaskInfo->length;
-}
-#endif
-
-#if F_DESC("ProfilerTraceTask")
-rtError_t ProfilerTraceTaskInit(TaskInfo* taskInfo, const uint64_t id, const bool notifyFlag, const uint32_t flags)
-{
-    UNUSED(flags);
-    TaskCommonInfoInit(taskInfo);
-    taskInfo->type = TS_TASK_TYPE_PROFILER_TRACE;
-    taskInfo->typeName = "PROFILER_TRACE";
-    taskInfo->u.profilertraceTask.profilerTraceId = id;
-    taskInfo->u.profilertraceTask.notify = (notifyFlag) ? 1U : 0U;
-
-    return RT_ERROR_NONE;
-}
-
-void ToCommandBodyForProfilerTraceTask(TaskInfo* taskInfo, rtCommand_t* const command)
-{
-    command->u.profilertraceTask.profilerTraceId = static_cast<uint64_t>(taskInfo->u.profilertraceTask.profilerTraceId);
-    command->u.profilertraceTask.notify = static_cast<uint8_t>(taskInfo->u.profilertraceTask.notify);
 }
 #endif
 

@@ -47,6 +47,7 @@
 #include "stream_task.h"
 #include "task_res.hpp"
 #include "davinci_kernel_task.h"
+#include "profiling_task.h"
 #include "event.hpp"
 #include "reduce_task.h"
 #include "kernel_fusion_task.h"
@@ -1322,18 +1323,24 @@ TEST_F(Arch5162TaskTest, ProfilingTaskRegister)
 class Arch5162ProfilerTraceExTest : public Arch5162TaskTest,
                                     public testing::WithParamInterface<ProfilerTraceExTaskInfo> {};
 
-TEST_P(Arch5162ProfilerTraceExTest, RegisteredConstructorBuildsSqeAndClearsReservedBytes)
+TEST_P(Arch5162ProfilerTraceExTest, InitAndRegisteredConstructorBuildSqeAndClearReservedBytes)
 {
     // No device resources are allocated; keep stream teardown on the host-only path.
     MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::GetDisableThread).stubs().will(returnValue(false));
+    MOCKER(SetTaskTag).stubs();
     ProfilerTraceExTestDevice device(3U);
     Stream stream(&device, 0U);
     TaskInfo taskInfo = {};
     taskInfo.stream = &stream;
-    taskInfo.type = TS_TASK_TYPE_PROFILER_TRACE_EX;
     taskInfo.id = 52U;
     taskInfo.taskSn = 9U;
-    taskInfo.u.profilerTraceExTask = GetParam();
+    ASSERT_EQ(
+        ProfilerTraceExTaskInit(&taskInfo, GetParam().profilerTraceId, GetParam().modelId, GetParam().tagId),
+        RT_ERROR_NONE);
+    EXPECT_EQ(taskInfo.type, TS_TASK_TYPE_PROFILER_TRACE_EX);
+    EXPECT_EQ(taskInfo.u.profilerTraceExTask.profilerTraceId, GetParam().profilerTraceId);
+    EXPECT_EQ(taskInfo.u.profilerTraceExTask.modelId, GetParam().modelId);
+    EXPECT_EQ(taskInfo.u.profilerTraceExTask.tagId, GetParam().tagId);
     rtStarsSqe_t sqe = {};
     ASSERT_EQ(memset_s(&sqe, sizeof(sqe), 0xA5, sizeof(sqe)), EOK);
 
@@ -1943,3 +1950,37 @@ TEST_F(Arch5162TaskTest, ModelTaskUpdateInit_NotSupport)
     rtError_t ret = ModelTaskUpdateInit(nullptr, 0U, 0U, 0U, nullptr, 0U, &para);
     EXPECT_EQ(ret, RT_ERROR_FEATURE_NOT_SUPPORT);
 }
+
+struct UnsupportedProfilingTaskInitParam {
+    const char* name;
+    rtError_t (*init)(TaskInfo*);
+};
+
+class Arch5162UnsupportedProfilingTaskInitTest : public Arch5162TaskTest,
+                                                 public testing::WithParamInterface<UnsupportedProfilingTaskInitParam> {
+};
+
+TEST_P(Arch5162UnsupportedProfilingTaskInitTest, ReturnsNotSupportWithoutChangingTask)
+{
+    TaskInfo task = {};
+    task.type = TS_TASK_TYPE_RESERVED;
+    task.id = 29U;
+    task.u.streamSwitchNTask.phyPtr = 0x12345678ULL;
+    uint8_t original[sizeof(task)] = {};
+    ASSERT_EQ(memcpy_s(original, sizeof(original), &task, sizeof(task)), EOK);
+
+    EXPECT_EQ(GetParam().init(&task), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(std::memcmp(&task, original, sizeof(task)), 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    UnsupportedProfilingTasks, Arch5162UnsupportedProfilingTaskInitTest,
+    testing::Values(
+
+        UnsupportedProfilingTaskInitParam{
+            "OnlineProfEnable", [](TaskInfo* task) { return OnlineProfEnableTaskInit(task, 0x1000ULL); }},
+        UnsupportedProfilingTaskInitParam{
+            "OnlineProfDisable", [](TaskInfo* task) { return OnlineProfDisableTaskInit(task, 0x1000ULL); }},
+        UnsupportedProfilingTaskInitParam{
+            "ProfilerTrace", [](TaskInfo* task) { return ProfilerTraceTaskInit(task, 1ULL, true, 0U); }}),
+    [](const testing::TestParamInfo<UnsupportedProfilingTaskInitParam>& info) { return info.param.name; });

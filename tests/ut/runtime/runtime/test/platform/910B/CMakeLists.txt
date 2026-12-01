@@ -45,6 +45,9 @@ set(runtimeut_common_src_task_list
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cond_op/cond_op_label_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cond_op/aclgraph_cond_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiling_task.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/online_profiling_task.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiler_trace_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/dump_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/fusion_dump_addr_set_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/debug_register_task.cc
@@ -84,6 +87,7 @@ set(runtimeut_src_task_list
     ${TOP_DIR}/src/runtime/core/src/task/task_info/barrier/barrier_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cmo/cmo_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/profiling_task_v100.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/stream/stream_task_v100.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/stream/stream_task_active.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/dump_task_v100.cc
@@ -290,6 +294,7 @@ set(runtimeut_910b_src_list
     ${TOP_DIR}/src/runtime/api/impl/api_impl_vmm.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_mbuf.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/impl/api_adc_profiler.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/api_impl_snapshot.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_ipc_memory.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_soma.cc

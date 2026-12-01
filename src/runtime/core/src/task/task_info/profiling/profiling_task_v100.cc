@@ -193,18 +193,6 @@ static bool ProfilingTaskRegister()
         .setStarsResultFunc = &SetStarsResultCommon,
     };
 
-    // TS_TASK_TYPE_ADCPROF
-    TaskFuncSingle adcProfFuncs = {
-        .toCommandFunc = &ToCommandBodyForAdcProfTask,
-        .toSqeFunc = &ConstructSqeBase,
-        .doCompleteSuccFunc = &DoCompleteSuccess,
-        .taskUnInitFunc = nullptr,
-        .waitAsyncCpCompleteFunc = nullptr,
-        .printErrorInfoFunc = &PrintErrorInfoCommon,
-        .setResultFunc = &SetResultCommon,
-        .setStarsResultFunc = &SetStarsResultCommon,
-    };
-
     // TS_TASK_TYPE_PROFILER_TRACE
     TaskFuncSingle profilerTraceFuncs = {
         .toCommandFunc = &ToCommandBodyForProfilerTraceTask,
@@ -237,7 +225,6 @@ static bool ProfilingTaskRegister()
         RegTaskFunc(chip, TS_TASK_TYPE_PROFILING_DISABLE, profilingDisableFuncs);
         RegTaskFunc(chip, TS_TASK_TYPE_ONLINEPROF_START, onlineProfStartFuncs);
         RegTaskFunc(chip, TS_TASK_TYPE_ONLINEPROF_STOP, onlineProfStopFuncs);
-        RegTaskFunc(chip, TS_TASK_TYPE_ADCPROF, adcProfFuncs);
         RegTaskFunc(chip, TS_TASK_TYPE_PROFILER_TRACE, profilerTraceFuncs);
         RegTaskFunc(chip, TS_TASK_TYPE_PROFILER_TRACE_EX, profilerTraceExFuncs);
     }

@@ -109,32 +109,5 @@ FREE_MEM:
     return error;
 }
 
-rtError_t AdcProfiler(Stream* const stm, const uint64_t addr, const uint32_t length)
-{
-    Device* const device = stm->Device_();
-    TaskInfo submitTask = {};
-    rtError_t errorReason;
-    TaskInfo* rtMdcProfTask = stm->AllocTask(&submitTask, TS_TASK_TYPE_ADCPROF, errorReason);
-    NULL_PTR_RETURN_MSG(rtMdcProfTask, errorReason);
-
-    rtError_t error = AdcProfTaskInit(rtMdcProfTask, addr, length);
-    if (error != RT_ERROR_NONE) {
-        goto ERROR_RECYCLE;
-    }
-
-    error = device->SubmitTask(rtMdcProfTask);
-    if (error != RT_ERROR_NONE) {
-        RT_LOG_INNER_MSG(RT_LOG_ERROR, "Failed to submit mdc profiling task, retCode=%#x.", error);
-        goto ERROR_RECYCLE;
-    }
-
-    error = stm->Synchronize();
-    return error;
-
-ERROR_RECYCLE:
-    (void)device->GetTaskFactory()->Recycle(rtMdcProfTask);
-    return error;
-}
-
 } // namespace runtime
 } // namespace cce

@@ -3579,19 +3579,6 @@ rtError_t ApiImpl::GetOnlineProfData(Stream* const stm, rtProfDataInfo_t* const 
     return curCtx->GetOnlineProfData(curStm, pProfData, profDataNum);
 }
 
-rtError_t ApiImpl::AdcProfiler(const uint64_t addr, const uint32_t length)
-{
-    RT_LOG(RT_LOG_DEBUG, "addr=%#" PRIx64 ", length=%u.", addr, length);
-    Context* const curCtx = CurrentContext();
-    CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
-
-    Stream* const stm = curCtx->DefaultStream_();
-    NULL_STREAM_PTR_RETURN_MSG(stm);
-    COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
-        stm, curCtx, RT_ERROR_STREAM_CONTEXT, "Delivering a profiling task");
-    return cce::runtime::AdcProfiler(stm, addr, length);
-}
-
 rtError_t ApiImpl::SetMsprofReporterCallback(const MsprofReporterCallback callback)
 {
     RT_LOG(RT_LOG_DEBUG, "Set prof reporter callback.");

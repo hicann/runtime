@@ -36,6 +36,7 @@
 #include "cmo_barrier_c.hpp"
 #include "stream_task_c.hpp"
 #include "profiler_c.hpp"
+#include "api_impl.hpp"
 #include "profiling_task.h"
 #include "cond_op_stream_task.h"
 #include "reduce_task.h"
@@ -76,6 +77,7 @@
 #include "device_debug_c.hpp"
 #include "inner_kernel.h"
 #include "barrier_task.h"
+#include "runtime_task_manager.h"
 #include "stream_task.h"
 #include "task_info_v100.h"
 #include "data/elf.h"
@@ -4103,6 +4105,23 @@ TEST_F(ContextTest, SetStreamTag_test)
     GlobalMockObject::verify();
 }
 
+TEST_F(ContextTest, AdcProfilerRealApi_ForwardsDefaultStreamAndPropagatesError)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Stream* const stream = context->DefaultStream_();
+    ASSERT_NE(stream, nullptr);
+    ApiImpl impl;
+    const uint64_t address = 0x123456789ULL;
+    MOCKER(AdcProfiler)
+        .expects(exactly(2))
+        .with(eq(stream), eq(address), eq(4096U))
+        .will(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_INVALID_VALUE));
+    EXPECT_EQ(impl.AdcProfiler(address, 4096U), RT_ERROR_NONE);
+    EXPECT_EQ(impl.AdcProfiler(address, 4096U), RT_ERROR_INVALID_VALUE);
+}
+
 TEST_F(ContextTest, AdcProfiler_test)
 {
     GlobalMockObject::verify();
@@ -4336,6 +4355,22 @@ TEST_F(ContextTest, RefactoredStreamTaskSuccessPaths)
     delete stream;
     (void)Runtime::Instance()->PrimaryContextRelease(devId);
     GlobalMockObject::verify();
+}
+
+TEST_F(ContextTest, AdcProfilingTaskRegistration_PreservesV100Callbacks)
+{
+    for (const auto chip : GetV100Chips()) {
+        SCOPED_TRACE(static_cast<uint32_t>(chip));
+        const auto& funcs = g_taskFuncArrays[chip];
+        EXPECT_EQ(funcs.toCommandFunc[TS_TASK_TYPE_ADCPROF], &ToCommandBodyForAdcProfTask);
+        EXPECT_EQ(funcs.toSqeFunc[TS_TASK_TYPE_ADCPROF], &ConstructSqeBase);
+        EXPECT_EQ(funcs.doCompleteSuccFunc[TS_TASK_TYPE_ADCPROF], &DoCompleteSuccess);
+        EXPECT_EQ(funcs.taskUnInitFunc[TS_TASK_TYPE_ADCPROF], nullptr);
+        EXPECT_EQ(funcs.waitAsyncCpCompleteFunc[TS_TASK_TYPE_ADCPROF], nullptr);
+        EXPECT_EQ(funcs.printErrorInfoFunc[TS_TASK_TYPE_ADCPROF], &PrintErrorInfoCommon);
+        EXPECT_EQ(funcs.setResultFunc[TS_TASK_TYPE_ADCPROF], &SetResultCommon);
+        EXPECT_EQ(funcs.setStarsResultFunc[TS_TASK_TYPE_ADCPROF], &SetStarsResultCommon);
+    }
 }
 
 TEST_F(ContextTest, RefactoredProfilerTaskPaths)

@@ -1041,11 +1041,6 @@ rtError_t ApiDecorator::GetOnlineProfData(
     return impl_->GetOnlineProfData(stm, pProfData, profDataNum);
 }
 
-rtError_t ApiDecorator::AdcProfiler(const uint64_t addr, const uint32_t length)
-{
-    return impl_->AdcProfiler(addr, length);
-}
-
 rtError_t ApiDecorator::SetMsprofReporterCallback(const MsprofReporterCallback callback)
 {
     return impl_->SetMsprofReporterCallback(callback);

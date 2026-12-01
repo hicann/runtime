@@ -73,6 +73,9 @@ set(david_series_common_task_src_file
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/aclgraph_cond_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/aclgraph_cond_task_v200_base.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/profiling_task.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/online_profiling_task.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/adc_profiling_task.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/profiler_trace_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/profiling/profiling_task_v200_base.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/dump/dump_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/dump/fusion_dump_addr_set_task.cc
@@ -255,6 +258,7 @@ set(libruntime_v200_callback_files
 set(libruntime_v200_src_files_exclude_for_tiny
     ${RUNTIME_API_DIR}/impl/api_error_standard_soc.cc
     ${RUNTIME_API_DIR}/impl/api_impl_standard_soc.cc
+    ${RUNTIME_API_DIR}/impl/api_adc_profiler.cc
     ${RUNTIME_FEATURE_DIR}/snapshot/api_impl_snapshot.cc
     ${RUNTIME_API_DIR}/impl/api_impl_rt_config.cc
     ${RUNTIME_API_DIR}/impl/api_impl_device_topology.cc

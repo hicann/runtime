@@ -12,6 +12,13 @@
 namespace cce {
 namespace runtime {
 
+rtError_t ApiDecorator::AdcProfiler(const uint64_t addr, const uint32_t length)
+{
+    UNUSED(addr);
+    UNUSED(length);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t ApiDecorator::StreamBeginCapture(Stream* const stm, const rtStreamCaptureMode mode, Model* const mdl)
 {
     UNUSED(stm);

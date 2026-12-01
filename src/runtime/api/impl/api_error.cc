@@ -3580,11 +3580,6 @@ rtError_t ApiErrorDecorator::StopOnlineProf(Stream* const stm)
     return error;
 }
 
-rtError_t ApiErrorDecorator::AdcProfiler(const uint64_t addr, const uint32_t length)
-{
-    return impl_->AdcProfiler(addr, length);
-}
-
 rtError_t ApiErrorDecorator::SetMsprofReporterCallback(const MsprofReporterCallback callback)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(

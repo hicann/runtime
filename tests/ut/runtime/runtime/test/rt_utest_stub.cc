@@ -71,6 +71,7 @@
 #include "funcsymbol_table.hpp"
 #include "symbol_table.hpp"
 #include "task_to_sqe.hpp"
+#include "runtime_task_manager.h"
 #include "program.hpp"
 #include "memory_task.h"
 #include "stream_c.hpp"
@@ -116,6 +117,20 @@ TEST_F(TinyStubTest, device_flags_are_unsupported)
     EXPECT_EQ(rtGetDeviceFlags(&flags), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(flags, UINT32_MAX);
     EXPECT_EQ(rtGetDeviceFlags(nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(TinyStubTest, adc_profiling_is_unsupported_without_task_registration)
+{
+    ApiImpl impl;
+    ApiDecorator decorator(nullptr);
+    ApiErrorDecorator error(nullptr);
+    for (Api* const api : {static_cast<Api*>(&impl), static_cast<Api*>(&decorator), static_cast<Api*>(&error)}) {
+        EXPECT_EQ(api->AdcProfiler(0U, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+        EXPECT_EQ(api->AdcProfiler(0x1000U, 64U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    }
+
+    EXPECT_EQ(g_taskFuncArrays[CHIP_ASCEND_031].toCommandFunc[TS_TASK_TYPE_ADCPROF], nullptr);
+    EXPECT_EQ(g_taskFuncArrays[CHIP_ASCEND_031].toSqeFunc[TS_TASK_TYPE_ADCPROF], nullptr);
 }
 
 TEST_F(TinyStubTest, hccl_model_stream_public_apis_preserve_outputs_on_invalid_arguments)
