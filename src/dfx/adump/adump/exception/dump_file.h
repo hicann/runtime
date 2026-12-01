@@ -56,7 +56,9 @@ private:
         uint64_t bytes;
     };
     int32_t WriteDeviceDataToFile(const DeviceData& devData) const;
-    bool CheckDeviceDataAddr(const DeviceData& devData, bool& isPcieThrough) const;
+    // precheckPassed/precheckErr 透出预检结论供拷贝失败侧的 507899 定界日志使用
+    bool CheckDeviceDataAddr(
+        const DeviceData& devData, bool& isPcieThrough, bool& precheckPassed, int32_t& precheckErr) const;
     void LogIsOtherDeviceAddress(const DeviceData& devData, rtMemInfo_t& memInfo) const;
     int32_t AllocDefaultMemory(void** hostPtr, uint64_t size) const;
 #if !defined(ADUMP_SOC_HOST) || ADUMP_SOC_HOST == 1
