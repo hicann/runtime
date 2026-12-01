@@ -12,6 +12,7 @@
 #include "mockcpp/mockcpp.hpp"
 #include "aicpusd_status.h"
 #include "aicpusd_drv_manager.h"
+#include "aicpu_context.h"
 #define private public
 #include "aicpu_sharder.h"
 #include "aicpusd_threads_process.h"
@@ -45,6 +46,24 @@ TEST_F(ComputeProcessTest, RegisterScheduleTaskSuccess)
     ComputeProcess inst;
     const int32_t ret = inst.RegisterScheduleTask();
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+}
+
+TEST_F(ComputeProcessTest, RegisterScheduleTaskInitMonitorSuccess)
+{
+    ComputeProcess inst;
+    inst.aicpuNum_ = 2U;
+    MOCKER(aicpu::InitTaskMonitorContext).stubs().will(returnValue(aicpu::AICPU_ERROR_NONE));
+    const int32_t ret = inst.RegisterScheduleTask();
+    EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+}
+
+TEST_F(ComputeProcessTest, RegisterScheduleTaskInitMonitorFail)
+{
+    ComputeProcess inst;
+    inst.aicpuNum_ = 2U;
+    MOCKER(aicpu::InitTaskMonitorContext).stubs().will(returnValue(aicpu::AICPU_ERROR_FAILED));
+    const int32_t ret = inst.RegisterScheduleTask();
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
 }
 
 TEST_F(ComputeProcessTest, SubmitRandomKernelTaskSuccess)

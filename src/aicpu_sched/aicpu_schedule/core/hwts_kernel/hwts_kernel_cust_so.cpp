@@ -188,7 +188,7 @@ int32_t CustOperationCommon::StartCustProcess(const uint32_t loadLibNum, const c
         para.infoPara.paraWithoutSoInfo.firstStart = &firstStart;
         tdtStatus = CreateOrFindCustPidEx(&para);
     } else {
-        aicpusd_info("Create or find custom pid by CreateOrFindCustPid, load so event will be send to tsd.");
+        aicpusd_info("Create or find custom pid by CreateOrFindCustPid, load so event will be sent to tsd.");
         tdtStatus = CreateOrFindCustPid(
             AicpuDrvManager::GetInstance().GetDeviceId(), loadLibNum, loadLibName,
             static_cast<uint32_t>(AicpuDrvManager::GetInstance().GetHostPid()),
@@ -377,7 +377,7 @@ int32_t LoadOpFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     uint32_t runMode;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed.");
+        aicpusd_err("Get current aicpu ctx failed, status=%d.", status);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -388,7 +388,7 @@ int32_t LoadOpFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
         if (alreadyLoadSoName_.find(realSoName) == alreadyLoadSoName_.end()) {
             const int32_t startRet = StartCustProcess(soNum, &soNames[0UL]);
             if (startRet != AICPU_SCHEDULE_OK) {
-                aicpusd_err("Get aicpu group, start up and add group to cust aicpu failed.");
+                aicpusd_err("Get aicpu group, start up and add group to cust aicpu failed, ret=%d.", startRet);
                 return AICPU_SCHEDULE_ERROR_INNER_ERROR;
             }
             alreadyLoadSoName_.insert(realSoName);
@@ -408,14 +408,14 @@ int32_t BatchLoadSoFromBuffTsKernel::TryToStartCustProcess(
     uint32_t runMode = 0U;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed.");
+        aicpusd_err("Get current aicpu ctx failed, status=%d.", status);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
     if (runMode != aicpu::AicpuRunMode::THREAD_MODE) {
         const int32_t ret = StartCustProcess(soNum, soNames.get());
         if (ret != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Get aicpu group, start up and add group to cust aicpu failed.");
+            aicpusd_err("Get aicpu group, start up and add group to cust aicpu failed, ret=%d.", ret);
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
     }

@@ -66,7 +66,7 @@ Mbuf* BufManager::MallocBufU64(const uint64_t allocSize)
     drvRet =
         halMbufAllocEx(static_cast<uint64_t>(allocSize), MBUF_ALLOC_ALIGN_SIZE, flag, MBUF_ALLOC_DEFAULT_GRP_ID, &mbuf);
     if (drvRet != DRV_ERROR_NONE) {
-        aicpusd_err("Failed to alloc mbuf, size[%lu], ret[%d].", allocSize, drvRet);
+        aicpusd_err("Failed to alloc mbuf, size=%lu bytes, ret[%d].", allocSize, drvRet);
         return nullptr;
     }
     drvRet = halMbufSetDataLen(mbuf, static_cast<uint64_t>(allocSize));

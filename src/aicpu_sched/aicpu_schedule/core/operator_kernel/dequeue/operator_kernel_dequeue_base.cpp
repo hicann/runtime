@@ -204,7 +204,9 @@ int32_t OperatorKernelDequeueBase::AlignTimestamp(
         void* headBuf = nullptr;
         (void)halMbufGetPrivInfo(*mbufpPtr, &headBuf, &headSize);
         if (headBuf == nullptr || static_cast<size_t>(headSize) < sizeof(MbufHeadMsg)) {
-            aicpusd_err("Mbuf head is error headSize[%u]", headSize);
+            aicpusd_err(
+                "Mbuf head size[%u] is invalid, should not be less than sizeof(MbufHeadMsg)=%zu.", headSize,
+                sizeof(MbufHeadMsg));
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
         const MbufHeadMsg* const curHeadInfo = PtrToPtr<uint8_t, MbufHeadMsg>(PtrAdd<uint8_t>(

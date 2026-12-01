@@ -103,9 +103,9 @@ int32_t AicpuSdCustDumpProcess::SetDataDumpThreadAffinity() const
         pthread_t threadId = pthread_self();
         cpu_set_t cpuset;
         CPU_ZERO(&cpuset);
+        aicpusd_info("prepare bind threadId=%lu to %zu cpus", threadId, ccpuIds.size());
         for (const auto cpuId : ccpuIds) {
             CPU_SET(cpuId, &cpuset);
-            aicpusd_info("prepare bind threadId=%lu to cpuId=%u", threadId, static_cast<uint32_t>(cpuId));
         }
         const int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
         if (ret != 0) {
@@ -271,7 +271,7 @@ int32_t AicpuSdCustDumpProcess::DoUdfDatadumpSubmitEventSync(
 {
     uint32_t headLen = sizeof(struct event_sync_msg);
     if ((msg == nullptr) || (rsp == nullptr) || (len < headLen)) {
-        aicpusd_err("len[%u], headLen[%u].", len, headLen);
+        aicpusd_err("Check msg failed: msg or rsp is null, or len[%u] is less than headLen[%u].", len, headLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     struct event_sync_msg msgHead = {};
@@ -310,11 +310,11 @@ int32_t AicpuSdCustDumpProcess::DoUdfDatadumpTask(const event_info& drvEventInfo
 {
     uint32_t headLen = sizeof(struct event_sync_msg);
     aicpusd_info(
-        "event id[%u], headLen[%u], msg len[%u] udfInfo len[%u]", drvEventInfo.comm.subevent_id, headLen,
+        "event id[%u], headLen[%u], msg len[%zu] udfInfo len[%zu]", drvEventInfo.comm.subevent_id, headLen,
         static_cast<size_t>(drvEventInfo.priv.msg_len), sizeof(AICPUDumpUdfInfo));
     if (static_cast<size_t>(drvEventInfo.priv.msg_len) != (sizeof(AICPUDumpUdfInfo) + headLen)) {
         aicpusd_err(
-            "The len[%u] is not correct[%u + %u].", drvEventInfo.priv.msg_len, sizeof(AICPUDumpUdfInfo), headLen);
+            "The len[%u] is not correct[%zu + %u].", drvEventInfo.priv.msg_len, sizeof(AICPUDumpUdfInfo), headLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     if (!IsValidUdf(drvEventInfo.comm.host_pid)) {
@@ -336,7 +336,7 @@ int32_t AicpuSdCustDumpProcess::DoUdfDatadumpTask(const event_info& drvEventInfo
     uint32_t udfPid = info->udfPid;
     UNUSED(udfPid);
     aicpusd_info(
-        "udf data dump begin dumpInfo[%p], length[%llu], info->udfInfo[%llu], udfPid[%d]", dumpInfo, length,
+        "udf data dump begin dumpInfo[%p], length=%llu bytes, info->udfInfo[%llu], udfPid[%d]", dumpInfo, length,
         info->udfInfo, udfPid);
     const int32_t hostPid = static_cast<int32_t>(AicpuSchedule::AicpuDrvManager::GetInstance().GetHostPid());
     const uint32_t deviceId = deviceId_;
@@ -353,7 +353,7 @@ int32_t AicpuSdCustDumpProcess::DoUdfDatadumpTask(const event_info& drvEventInfo
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     aicpusd_info(
-        "udf data dump finish dumpInfo[%p], length[%lld], udfPid[%d], deviceId[%u]", dumpInfo, length, udfPid,
+        "udf data dump finish dumpInfo[%p], length=%llu bytes, udfPid[%d], deviceId[%u]", dumpInfo, length, udfPid,
         deviceId);
     return AICPU_SCHEDULE_OK;
 }

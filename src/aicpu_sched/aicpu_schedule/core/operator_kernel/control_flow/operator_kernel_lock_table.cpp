@@ -58,7 +58,7 @@ int32_t OperatorKernelLockTable::Compute(const AicpuTaskInfo& kernelTaskInfo, co
         } else if (lockType == 1) {
             lockRet = TableLockManager::GetInstance().WrLockTable(tableId);
         } else {
-            aicpusd_err("Invalid lockType[%d].", lockType);
+            aicpusd_err("Invalid lockType[%d], valid values are 0(RdLock) or 1(WrLock).", lockType);
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
 

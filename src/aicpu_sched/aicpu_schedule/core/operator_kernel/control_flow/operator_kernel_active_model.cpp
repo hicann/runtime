@@ -36,7 +36,7 @@ int32_t OperatorKernelActiveModel::Compute(const AicpuTaskInfo& kernelTaskInfo, 
         aicpusd_warn(
             "modelId mismatch: paraBase[%u] vs context[%u], using paraBase.", *modelIdPtr, taskContext.modelId);
     }
-    aicpusd_info("Begin to active modelId[%u].", *modelIdPtr);
+    aicpusd_info("Begin to activate modelId[%u].", *modelIdPtr);
     AICPUSubEventInfo subEventInfo = {};
     subEventInfo.modelId = *modelIdPtr;
     return AicpuMsgSend::SendAICPUSubEvent(

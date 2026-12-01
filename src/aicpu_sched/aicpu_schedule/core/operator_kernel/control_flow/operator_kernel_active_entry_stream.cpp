@@ -39,7 +39,7 @@ int32_t OperatorKernelActiveEntryStream::Compute(const AicpuTaskInfo& kernelTask
 
 int32_t OperatorKernelActiveEntryStream::DoCompute(const uint32_t streamId, const RunContext& taskContext) const
 {
-    aicpusd_info("Begin to active modelId[%u] streamId[%u].", taskContext.modelId, streamId);
+    aicpusd_info("Begin to activate modelId[%u] streamId[%u].", taskContext.modelId, streamId);
     uint32_t streamFlag = 0U;
     auto ret = ModelStreamManager::GetInstance().GetStreamFlag(streamId, streamFlag);
     if (ret != AICPU_SCHEDULE_OK) {
@@ -93,7 +93,7 @@ int32_t OperatorKernelActiveEntryStream::DoCompute(const uint32_t streamId, cons
         AicpuSqeAdapter aicpuSqeAdapter(FeatureCtrl::GetTsMsgVersion());
         const uint32_t deviceId = AicpuDrvManager::GetInstance().GetDeviceId();
         aicpusd_info(
-            "Begin to active drv ts stream, tsId[%u], tsStreamId[%u], modelId[%u], streamId[%u], pid[%u],"
+            "Begin to activate drv ts stream, tsId[%u], tsStreamId[%u], modelId[%u], streamId[%u], pid[%u], "
             "devId[%u].",
             tsId, streamId, taskContext.modelId, taskContext.streamId, pid, deviceId);
         AicpuSqeAdapter::ActiveStreamInfo activateInfo(

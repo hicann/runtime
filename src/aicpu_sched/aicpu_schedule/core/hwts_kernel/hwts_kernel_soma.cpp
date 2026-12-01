@@ -35,7 +35,7 @@ int32_t SomaMemMngTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
         case SomaOpType::SOMA_OP_MALLOC:
             opName = "SOMA_OP_MALLOC(" + opName + ")";
             aicpusd_info(
-                "SOMA: malloc deviceId=%u,mempoolId=%llx,va=%llx,size=%llu,memAsyncSubCMD=%u.", Mng->deviceId,
+                "SOMA: malloc deviceId=%u,mempoolId=%llx,va=%llx,size=%llu bytes,memAsyncSubCMD=%u.", Mng->deviceId,
                 Mng->mempoolId, Mng->va, Mng->size, Mng->memAsyncSubCMD);
             ret = halMemPoolMalloc(pool, Mng->va, Mng->size, Mng->memAsyncSubCMD);
             break;
@@ -47,7 +47,9 @@ int32_t SomaMemMngTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
             ret = halMemPoolFree(pool, Mng->va, Mng->size, Mng->memAsyncSubCMD);
             break;
         default:
-            aicpusd_err("Ts Kernel SomaMemMng OpType [%d] is invalid.", static_cast<int32_t>(op));
+            aicpusd_err(
+                "Ts Kernel SomaMemMng OpType [%d] is invalid, valid range is [%d-%d].", static_cast<int32_t>(op),
+                static_cast<int32_t>(SomaOpType::SOMA_OP_MALLOC), static_cast<int32_t>(SomaOpType::SOMA_OP_FREE));
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }

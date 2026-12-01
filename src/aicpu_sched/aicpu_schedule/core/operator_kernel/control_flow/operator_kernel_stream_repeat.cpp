@@ -41,7 +41,7 @@ int32_t OperatorKernelStreamRepeat::Compute(const AicpuTaskInfo& kernelTaskInfo,
 
     const AicpuModel* model = AicpuModelManager::GetInstance().GetModel(taskContext.modelId);
     if ((model != nullptr) && (model->GetModelRetCode() != 0) && (model->AbnormalNeedBreak())) {
-        aicpusd_err("Model stream repeat failed, model execute failed. modelId=%d.", taskContext.modelId);
+        aicpusd_err("Model stream repeat failed, model execute failed. modelId=%u.", taskContext.modelId);
         return AICPU_SCHEDULE_ERROR_TASK_EXECUTE_FAILED;
     }
     *(const_cast<int32_t*>(&taskContext.gotoTaskIndex)) = 0;

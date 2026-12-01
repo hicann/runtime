@@ -93,7 +93,7 @@ void AicpuSoManager::SetDeviceIdToDvpp(uint32_t deviceId)
 
     const int32_t ret = funcSetDeviceId(deviceId);
     if (ret != 0) {
-        aicpusd_err("HiMpiSysSetDeviceId fail");
+        aicpusd_err("HiMpiSysSetDeviceId failed, ret=%d", ret);
     }
 }
 } // namespace AicpuSchedule

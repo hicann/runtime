@@ -248,7 +248,8 @@ StatusCode OpDumpTask::UpdatePreProcessFftsPlusInputAndOutput(const aicpu::dump:
     uint32_t inputFromContextSize = static_cast<uint32_t>(inputFromContext.size());
     if (inputFromContextSize != static_cast<uint32_t>(baseDumpData_.input_size())) {
         aicpusd_err(
-            "inputFromContextSize[%u], baseDumpData_.input_size[%u]", inputFromContextSize, baseDumpData_.input_size());
+            "Input size mismatch, inputFromContextSize[%u], expected baseDumpData_.input_size[%u]",
+            inputFromContextSize, baseDumpData_.input_size());
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     inputTotalSize_ = 0;
@@ -261,14 +262,14 @@ StatusCode OpDumpTask::UpdatePreProcessFftsPlusInputAndOutput(const aicpu::dump:
         inputsBaseAddr_[j] = dataAddr;
         inputsSize_[j] = size;
         inputTotalSize_ += size;
-        aicpusd_info("size[%llu]", size);
+        aicpusd_info("size=%llu bytes", size);
     }
     const auto& outputFromContext = item.output();
     uint32_t outputFromContextSize = static_cast<uint32_t>(outputFromContext.size());
     if (outputFromContextSize != static_cast<uint32_t>(baseDumpData_.output_size())) {
         aicpusd_err(
-            "outputFromContextSize[%u], baseDumpData_.output_size[%u]", outputFromContextSize,
-            baseDumpData_.output_size());
+            "Output size mismatch, outputFromContextSize[%u], expected baseDumpData_.output_size[%u]",
+            outputFromContextSize, baseDumpData_.output_size());
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     outputTotalSize_ = 0;
@@ -281,10 +282,10 @@ StatusCode OpDumpTask::UpdatePreProcessFftsPlusInputAndOutput(const aicpu::dump:
         outputsBaseAddr_[j] = dataAddr;
         outputSize_[j] = size;
         outputTotalSize_ += size;
-        aicpusd_info("size[%llu]", size);
+        aicpusd_info("size=%llu bytes", size);
     }
     aicpusd_info(
-        "PreProcessFFTSPLUSInputAndOutput inputTotalSize[%llu], outputTotalSize[%llu]", inputTotalSize_,
+        "PreProcessFFTSPLUSInputAndOutput inputTotalSize=%llu bytes, outputTotalSize=%llu bytes", inputTotalSize_,
         outputTotalSize_);
     return AICPU_SCHEDULE_OK;
 }
@@ -391,7 +392,7 @@ StatusCode OpDumpTask::ProcessInputDump(
             continue;
         }
         uint64_t dataAddr = input.address();
-        aicpusd_info("op name[%s], input[%d], size[%llu]", opName_.c_str(), i, len);
+        aicpusd_info("op name[%s], input[%d], size=%llu bytes", opName_.c_str(), i, len);
         if (dataAddr == 0U) {
             aicpusd_warn("op name[%s], input[%d] src is zero", opName_.c_str(), i);
             continue;
@@ -404,7 +405,8 @@ StatusCode OpDumpTask::ProcessInputDump(
             const uint64_t srcAddr = dataAddr + innerOffset;
             aicpusd_info(
                 "op name[%s], begin to copy data from HBM to DDR for input[%d],"
-                " srcSize[%llu], innerOffset[%llu], offset[%llu], dstSize[%llu], dst value[%lx], src value[%lx]",
+                " srcSize=%llu bytes, innerOffset=%llu bytes, offset=%llu bytes, dstSize=%llu bytes, "
+                "dst value[%lx], src value[%lx]",
                 opName_.c_str(), i, actSize, innerOffset, offset_, emptyBufferSize, buff_.get() + offset_, srcAddr);
             const errno_t eRet = memcpy_s(buff_.get() + offset_, emptyBufferSize, ValueToPtr(srcAddr), actSize);
             if (eRet != EOK) {
@@ -414,7 +416,8 @@ StatusCode OpDumpTask::ProcessInputDump(
                 return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
             }
             aicpusd_info(
-                "op name[%s], end of copy data from HBM to DDR for input[%d], size[%llu]", opName_.c_str(), i, actSize);
+                "op name[%s], end of copy data from HBM to DDR for input[%d], size=%llu bytes", opName_.c_str(), i,
+                actSize);
             offset_ += actSize;
             innerOffset += actSize;
             dumpedSize += actSize;
@@ -470,7 +473,7 @@ StatusCode OpDumpTask::ProcessOutputDump(
             continue;
         }
         uint64_t dataAddr = output.address();
-        aicpusd_info("op name[%s], output[%d] size[%llu].", opName_.c_str(), i, len);
+        aicpusd_info("op name[%s], output[%d] size=%llu bytes.", opName_.c_str(), i, len);
         if (dataAddr == 0U) {
             aicpusd_warn("op name[%s], output[%d] addr is null", opName_.c_str(), i);
             continue;
@@ -482,7 +485,7 @@ StatusCode OpDumpTask::ProcessOutputDump(
             const uint64_t srcAddr = dataAddr + innerOffset;
             aicpusd_info(
                 "op name[%s], begin to copy data from HBM to DDR for output[%d],"
-                " srcSize[%llu], innerOffset[%llu], offset[%llu], dstSize[%llu]",
+                " srcSize=%llu bytes, innerOffset=%llu bytes, offset=%llu bytes, dstSize=%llu bytes",
                 opName_.c_str(), i, actSize, innerOffset, offset_, emptyBufferSize);
             const errno_t eRet = memcpy_s(
                 buff_.get() + offset_, emptyBufferSize, PtrToPtr<const void, const char_t>(ValueToPtr(srcAddr)),
@@ -495,7 +498,7 @@ StatusCode OpDumpTask::ProcessOutputDump(
             }
             aicpusd_info(
                 "op name[%s], end of copy data from HBM to DDR for output[%d],"
-                " srcSize[%llu], dstSize[%llu]",
+                " srcSize=%llu bytes, dstSize=%llu bytes",
                 opName_.c_str(), i, actSize, emptyBufferSize);
             offset_ += actSize;
             innerOffset += actSize;
@@ -539,7 +542,7 @@ StatusCode OpDumpTask::ProcessOpBufferDump(
             const uint64_t srcAddr = opBufferAddr_[opBufferAddrIndex] + innerOffset;
             aicpusd_info(
                 "op name[%s], begin to copy data from HBM to DDR for op buffer[%d],"
-                " srcSize[%llu], dstSize[%llu]",
+                " srcSize=%llu bytes, dstSize=%llu bytes",
                 opName_.c_str(), i, actSize, emptyBufferSize);
             const errno_t eRet = memcpy_s(buff_.get() + offset_, emptyBufferSize, ValueToPtr(srcAddr), actSize);
             if (eRet != EOK) {
@@ -550,7 +553,7 @@ StatusCode OpDumpTask::ProcessOpBufferDump(
             }
             aicpusd_info(
                 "op name[%s], end of copy data from HBM to DDR for op buffer[%d],"
-                " srcSize[%llu], dstSize[%llu]",
+                " srcSize=%llu bytes, dstSize=%llu bytes",
                 opName_.c_str(), i, actSize, emptyBufferSize);
             offset_ += actSize;
             innerOffset += actSize;
@@ -592,7 +595,7 @@ StatusCode OpDumpTask::ProcessOpWorkspaceDump(
             const uint64_t srcAddr = opWorkspaceAddr_[opWorkspaceAddrIndex] + innerOffset;
             aicpusd_info(
                 "op name[%s], begin to copy data from HBM to DDR for spaceIndex[%d],"
-                " srcSize[%llu], innerOffset[%llu], offset[%llu], dstSize[%llu]",
+                " srcSize=%llu bytes, innerOffset=%llu bytes, offset=%llu bytes, dstSize=%llu bytes",
                 opName_.c_str(), i, actSize, innerOffset, offset_, emptyWorkspaceSize);
             const errno_t eRet = memcpy_s(
                 buff_.get() + offset_, emptyWorkspaceSize, PtrToPtr<void, char_t>(ValueToPtr(srcAddr)), actSize);
@@ -1187,10 +1190,10 @@ bool OpDumpTask::CheckAndGetKfcDumpStatsAPI()
 
     kfcDumpFunc_ = PtrToFunctionPtr<void, AicpuKfcDumpFuncPtr>(dlsym(RTLD_DEFAULT, kfcDumpKernelName));
     if (kfcDumpFunc_ == nullptr) {
-        aicpusd_info("Kfc dump API[%s] not get.", kfcDumpKernelName);
+        aicpusd_info("Kfc dump API[%s] not found.", kfcDumpKernelName);
         return false;
     }
-    aicpusd_info("Kfc dump API[%s] has get, no need get again.", kfcDumpKernelName);
+    aicpusd_info("Kfc dump API[%s] has been obtained, no need to get again.", kfcDumpKernelName);
     return true;
 }
 
@@ -1205,7 +1208,7 @@ bool OpDumpTask::IsSupportKfcDump()
     }
     bool isHasKfcDumpFun = CheckAndGetKfcDumpStatsAPI();
     if (!isHasKfcDumpFun) {
-        aicpusd_info("Not find kfc statistical dump api [%s] from kfc op.", KFC_DUMP_KERNEL_NAME.c_str());
+        aicpusd_info("Kfc statistical dump api [%s] not found in kfc op.", KFC_DUMP_KERNEL_NAME.c_str());
         return false;
     }
     aicpusd_info("Get kfc dump statistical api.");
@@ -1216,7 +1219,7 @@ StatusCode OpDumpTask::ProcessKfcDumpStats(KfcDumpTask& taskInfo, const std::str
 {
     dumpPath_ = dumpFilePath;
     if (kfcDumpFunc_ == nullptr) {
-        aicpusd_err("Not get kfc statistical dump api [%s].", KFC_DUMP_KERNEL_NAME.c_str());
+        aicpusd_err("Failed to get kfc statistical dump api [%s].", KFC_DUMP_KERNEL_NAME.c_str());
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     void* param = PtrToPtr<KfcDumpTask, void>(&taskInfo);
@@ -1438,7 +1441,7 @@ void OpDumpTask::GetKfcDumpInfo(std::shared_ptr<KfcDumpInfo> dumpInfo)
     for (size_t i = 0; i < opWorkspaceAddr_.size(); i++) {
         dumpInfo->workspace.push_back({LOG, opWorkspaceAddr_[i], opWorkspaceSize_[i]});
         aicpusd_info(
-            "Dump op info for kfc op: opWorkspaceAddr[%lu] size[%lu].", dumpInfo->workspace[i].data_addr,
+            "Dump op info for kfc op: opWorkspaceAddr[%lu] size=%lu bytes.", dumpInfo->workspace[i].data_addr,
             dumpInfo->workspace[i].size);
     }
     for (size_t i = 0; i < inputsBaseAddr_.size(); i++) {

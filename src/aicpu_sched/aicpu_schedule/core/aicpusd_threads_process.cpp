@@ -119,7 +119,7 @@ int32_t ComputeProcess::Start(
     if (runMode_ == aicpu::AicpuRunMode::PROCESS_PCIE_MODE) {
         ret = MemorySvmDevice();
         if (ret != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Memory svm device failed.");
+            aicpusd_err("Memory svm device failed, ret=%d.", ret);
             return ret;
         }
     }
@@ -140,7 +140,7 @@ int32_t ComputeProcess::Start(
 
     ret = RegisterScheduleTask();
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Register aicpu nonblock task and async event manager task failed.");
+        aicpusd_err("Register aicpu nonblock task and async event manager task failed, ret=%d.", ret);
         return ret;
     }
 
@@ -268,9 +268,13 @@ int32_t ComputeProcess::RegisterScheduleTask()
 
     aicpu::SharderNonBlock::GetInstance().Register(
         aicpuNum_, randomKernelScheduler, splitKernelScheduler, splitKernelGetProcesser);
-    if ((aicpuNum_ > 0U) && (aicpu::InitTaskMonitorContext(aicpuNum_) != aicpu::AICPU_ERROR_NONE)) {
-        aicpusd_err("Init task monitor context failed");
-        return AICPU_SCHEDULE_ERROR_INNER_ERROR;
+    int32_t monitorRet = aicpu::AICPU_ERROR_NONE;
+    if (aicpuNum_ > 0U) {
+        monitorRet = aicpu::InitTaskMonitorContext(aicpuNum_);
+        if (monitorRet != aicpu::AICPU_ERROR_NONE) {
+            aicpusd_err("Init task monitor context failed, ret=%d", monitorRet);
+            return AICPU_SCHEDULE_ERROR_INNER_ERROR;
+        }
     }
 
     const auto notifyWaitFunc = [](const void* const notifyParam, const uint32_t paramLen) {

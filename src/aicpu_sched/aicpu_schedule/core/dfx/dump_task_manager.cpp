@@ -95,7 +95,7 @@ int32_t OpDumpTaskManager::Load(const aicpu::dump::OpMappingInfo& opMappingInfo,
 
     DumpStep dumpStep;
     if (!GetDumpStepFromString(dumpStepStr, dumpStep)) {
-        aicpusd_err("Step error[%s].", dumpStepStr.c_str());
+        aicpusd_err("Invalid dump step[%s], expected format like \"0|5-10\".", dumpStepStr.c_str());
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     const int32_t hostPid = static_cast<int32_t>(AicpuSchedule::AicpuDrvManager::GetInstance().GetHostPid());
@@ -131,7 +131,8 @@ int32_t OpDumpTaskManager::Load(const aicpu::dump::OpMappingInfo& opMappingInfo,
                         aicpusd_err("Create opDumpTask failed, hostPid[%d], deviceId[%u]", hostPid, deviceId);
                         return ret;
                     }
-                    aicpusd_memory_log("MallocMemory, func=new, size=%zu, purpose=data dumper", sizeof(OpDumpTask));
+                    aicpusd_memory_log(
+                        "MallocMemory, func=new, size=%zu Bytes, purpose=data dumper", sizeof(OpDumpTask));
                     if (opDumpTaskPtr == nullptr) {
                         aicpusd_err("malloc memory for OpDumpTask object failed in Load with fftsplus task");
                         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
@@ -164,7 +165,7 @@ int32_t OpDumpTaskManager::Load(const aicpu::dump::OpMappingInfo& opMappingInfo,
                     aicpusd_err("Create opDumpTask failed");
                     return ret;
                 }
-                aicpusd_memory_log("MallocMemory, func=new, size=%zu, purpose=data dumper", sizeof(OpDumpTask));
+                aicpusd_memory_log("MallocMemory, func=new, size=%zu Bytes, purpose=data dumper", sizeof(OpDumpTask));
                 if (opDumpTaskPtr == nullptr) {
                     aicpusd_err("malloc memory for OpDumpTask object failed in Load");
                     return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
@@ -462,7 +463,7 @@ int32_t OpDumpTaskManager::DoDump(
         aicpusd_err("Create opDumpTask failed, hostPid[%d], deviceId[%u]", hostPid, deviceId);
         return ret;
     }
-    aicpusd_memory_log("MallocMemory, func=new, size=%zu, purpose=data dumper", sizeof(OpDumpTask));
+    aicpusd_memory_log("MallocMemory, func=new, size=%zu Bytes, purpose=data dumper", sizeof(OpDumpTask));
     if (opDumpTaskPtr == nullptr) {
         aicpusd_err("malloc memory for OpDumpTask object failed in DoDump");
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
@@ -515,8 +516,7 @@ int32_t OpDumpTaskManager::GetAndClearOverflowStatus(
     para.msg = static_cast<void*>(&queryIn);
     if (!EnsureDeviceOpened(deviceId)) {
         aicpusd_err(
-            "The open device interface return failed, device id is %u, stream id is %u, op type is %u.", deviceId,
-            streamId, opType);
+            "Failed to open device, device id is %u, stream id is %u, op type is %u.", deviceId, streamId, opType);
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
     const drvError_t drvRet = halTsdrvCtl(
@@ -595,7 +595,7 @@ int32_t OpDumpTaskManager::DoDumpBySwitchBitmap(
             aicpusd_err("Create opDumpTask failed, hostPid[%d], deviceId[%u].", hostPid, deviceId);
             return ret;
         }
-        aicpusd_memory_log("MallocMemory, func=new, size=%zu, purpose=data dumper.", sizeof(OpDumpTask));
+        aicpusd_memory_log("MallocMemory, func=new, size=%zu Bytes, purpose=data dumper.", sizeof(OpDumpTask));
         if (opDumpTaskPtr == nullptr) {
             aicpusd_err("Malloc memory for OpDumpTask object failed.");
             return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
@@ -733,7 +733,7 @@ bool OpDumpTaskManager::MatchAndInsert(const std::string& step, DumpStep& tmpDum
             tmpDumpStep.intervalStep.push_back(std::move(intervalStep));
         }
     } else {
-        aicpusd_err("invalid step[%s], please check.", step.c_str());
+        aicpusd_err("invalid step[%s], expected format like \"0|5-10\", please check.", step.c_str());
         return false;
     }
     return true;
@@ -742,7 +742,7 @@ bool OpDumpTaskManager::MatchAndInsert(const std::string& step, DumpStep& tmpDum
 bool OpDumpTaskManager::GetDumpStepFromString(const std::string& str, DumpStep& dumpStep) const
 {
     // split by |, such as "0|5-10"
-    aicpusd_info("Step need to dump[%s].", str.c_str());
+    aicpusd_info("The step to dump is [%s].", str.c_str());
     const std::vector<std::string> steps = Split(str, "|");
     DumpStep tmpDumpStep;
     for (const auto& step : steps) {
@@ -756,7 +756,7 @@ bool OpDumpTaskManager::GetDumpStepFromString(const std::string& str, DumpStep& 
                 e.what());
             return false;
         } catch (...) {
-            aicpusd_err("invalid step[%s], please check.", step.c_str());
+            aicpusd_err("invalid step[%s], expected format like \"0|5-10\", please check.", step.c_str());
             return false;
         }
     }

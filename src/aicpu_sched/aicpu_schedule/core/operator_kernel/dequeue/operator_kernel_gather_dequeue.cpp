@@ -35,7 +35,9 @@ int32_t OperatorKernelGatherDequeue::Compute(const AicpuTaskInfo& kernelTaskInfo
 
     const GatherDequeParam* const batchDeqInfo = PtrToPtr<void, GatherDequeParam>(ValueToPtr(kernelTaskInfo.paraBase));
     if ((batchDeqInfo->inputNums == 0U) || (batchDeqInfo->queueIdsAddr == 0U) || (batchDeqInfo->mbufAddrsAddr == 0U)) {
-        aicpusd_err("inputNums or queueIdsAddr or mbufAddrsAddr is invalid");
+        aicpusd_err(
+            "Invalid GatherDequeParam: inputNums=%u, queueIdsAddr=%llu, mbufAddrsAddr=%llu, all should be non-zero.",
+            batchDeqInfo->inputNums, batchDeqInfo->queueIdsAddr, batchDeqInfo->mbufAddrsAddr);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -142,7 +144,7 @@ Mbuf* OperatorKernelGatherDequeue::MakeUpPassedMbuf(const uint32_t modelId) cons
 
     MbufHeadMsg* const headMsg = GetMbufHeadMsg(stubMbuf);
     if (headMsg == nullptr) {
-        aicpusd_err("null head");
+        aicpusd_err("Failed to get mbuf head, head is null, modelId=%u.", modelId);
         return nullptr;
     }
 
