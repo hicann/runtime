@@ -2419,10 +2419,17 @@ ACL_FUNC_VISIBILITY aclError aclrtFree(void* devPtr);
  * @brief alloc memory on host
  *
  * @par Restriction
- * @li The requested memory cannot be used in the Device
- * and needs to be explicitly copied to the Device.
+ * @li The returned pointer is a Host address and cannot be passed directly to the Device.
+ * On products that support Host memory mapping, to let the Device access this allocation
+ * without copying, register the pinned Host memory with aclrtHostRegister using
+ * ACL_HOST_REGISTER_MAPPED, or with aclrtHostRegisterV2 using ACL_HOST_REG_MAPPED. Use the
+ * mapped Device pointer returned by aclrtHostRegister, or obtain it with
+ * aclrtHostGetDevicePointer after either registration API. Otherwise, copy the data
+ * explicitly to Device memory.
  * @li The memory requested by the aclrtMallocHost interface
- * needs to be released through the aclrtFreeHost interface.
+ * needs to be released through the aclrtFreeHost interface. If the memory was registered
+ * for Device mapping, wait until the Device finishes accessing it, unregister it with
+ * aclrtHostUnregister, and then release it with aclrtFreeHost.
  *
  * @param  hostPtr [OUT] pointer to pointer to allocated memory on the host
  * @param  size [IN]     alloc memory size
