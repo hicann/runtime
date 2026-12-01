@@ -104,7 +104,7 @@ void XpuPrintAICpuErrorInfoForDavinciTask(TaskInfo* taskInfo, const uint32_t dev
 
     RT_LOG_CALL_MSG(
         ERR_MODULE_AICPU,
-        "Aicpu kernel execution failed, device_id=%u, stream_id=%d,"
+        "Aicpu kernel execution failed, device_id=%u, stream_id=%d, "
         "%s=%u, soName=%s, funcName=%s, kernelName=%s, errorCode=%#x.",
         devId, streamId, TaskIdDesc(), taskId, soName.c_str(), funcName.c_str(), kernelName.c_str(),
         taskInfo->errorCode);
