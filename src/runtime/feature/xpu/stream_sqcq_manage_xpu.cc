@@ -72,7 +72,7 @@ rtError_t XpuStreamSqCqManage::DeAllocXpuStreamSqCq(const uint32_t devId, const 
     streamIdToCqIdMap_.erase(streamId);
 
     rtError_t error = static_cast<XpuDriver*>(Device_()->Driver_())->XpuDriverSqCqDestroy(devId, sqId, cqId);
-    RT_LOG(RT_LOG_INFO, "[SqCqManage]success to release sq, sq_id=%u, cq_id=%u, stream_id=%u", sqId, cqId, streamId);
+    RT_LOG(RT_LOG_INFO, "[SqCqManage]successfully released sq, sq_id=%u, cq_id=%u, stream_id=%u", sqId, cqId, streamId);
     return error;
 }
 

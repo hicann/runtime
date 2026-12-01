@@ -249,7 +249,9 @@ static rtError_t XpuStarsResumeSq(const TprtLogicCqReport_t* logicCq, const Task
             const uint64_t count = (endCnt > beginCnt) ? (endCnt - beginCnt) : 0ULL;
             const int32_t spendTime = static_cast<int32_t>(count);
             if (spendTime > getSqTimeout) {
-                RT_LOG(RT_LOG_ERROR, "sq disable timeout, stream_id=%d.", failStm->Id_());
+                RT_LOG(
+                    RT_LOG_ERROR, "sq disable timeout, stream_id=%d, spendTime=%dms, timeout=%dms.", failStm->Id_(),
+                    spendTime, getSqTimeout);
                 return RT_ERROR_REPORT_TIMEOUT;
             }
         }

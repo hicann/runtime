@@ -35,7 +35,7 @@ bool XpuArgManage::CreateArgRes()
         return false;
     }
     devArgResBaseAddr_ = devAddr;
-    RT_LOG(RT_LOG_DEBUG, "Malloc args stm pool mem success, size=%u, device_id=%u.", argPoolSize_, dev->Id_());
+    RT_LOG(RT_LOG_DEBUG, "Malloc args stm pool mem success, size=%u bytes, device_id=%u.", argPoolSize_, dev->Id_());
     return true;
 }
 void XpuArgManage::FreeArgMem() { free(devArgResBaseAddr_); }
@@ -54,7 +54,7 @@ rtError_t XpuArgManage::MallocArgMem(void*& devAddr, void*& hostAddr)
     UNUSED(hostAddr);
     devAddr = malloc(argPoolSize_);
     if (devAddr == nullptr) {
-        RT_LOG(RT_LOG_WARNING, "Alloc stream args pool host mem failed size=%u.", argPoolSize_);
+        RT_LOG(RT_LOG_WARNING, "Alloc stream args pool host mem failed size=%u bytes.", argPoolSize_);
         return RT_ERROR_MEMORY_ALLOCATION;
     }
     return RT_ERROR_NONE;

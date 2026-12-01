@@ -42,7 +42,8 @@ rtError_t XpuLaunchKernel(
     StarsArgLoaderResult result = {nullptr, nullptr, nullptr, UINT32_MAX, nullptr, nullptr};
     TaskInfo* kernelTask = nullptr;
     rtError_t error = XpuCheckTaskCanSend(stm);
-    ERROR_RETURN_MSG_INNER(error, "stream_id=%d, retCode=%#x.", streamId, static_cast<uint32_t>(error));
+    ERROR_RETURN_MSG_INNER(
+        error, "Check task can send failed, stream_id=%d, retCode=%#x.", streamId, static_cast<uint32_t>(error));
     XpuStream* xpuStm = static_cast<XpuStream*>(stm);
     Kernel* newKernel =
         new (std::nothrow) Kernel(kernel->GetCpuKernelSo(), kernel->GetCpuFuncName(), kernel->GetCpuOpType());

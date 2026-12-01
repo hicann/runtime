@@ -52,7 +52,7 @@ rtError_t XpuArgLoader::Init()
     COND_RETURN_AND_MSG_OUTER(
         handleAllocator_ == nullptr, RT_ERROR_MEMORY_ALLOCATION, ErrorCode::EE1013,
         std::to_string(sizeof(BufferAllocator)).c_str(), "new");
-    RT_LOG(RT_LOG_INFO, "new BufferAllocator handleAllocator_ ok, Runtime_alloc_size %zu", sizeof(BufferAllocator));
+    RT_LOG(RT_LOG_INFO, "new BufferAllocator handleAllocator_ ok, Runtime_alloc_size %zuB", sizeof(BufferAllocator));
 
     return RT_ERROR_NONE;
 }

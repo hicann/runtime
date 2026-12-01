@@ -45,7 +45,8 @@ rtError_t XpuAllocTaskInfo(TaskInfo** taskInfo, Stream* const stm, uint32_t& pos
     while (error == RT_ERROR_TASKRES_QUEUE_FULL) {
         stm->StreamUnLock();
         rtError_t status = stm->CheckContextStatus();
-        ERROR_RETURN(status, "context is abort, stream_id=%d, status=%#x.", stm->Id_(), static_cast<uint32_t>(status));
+        ERROR_RETURN(
+            status, "context is aborted, stream_id=%d, status=%#x.", stm->Id_(), static_cast<uint32_t>(status));
         if (!stm->Device_()->GetIsDoingRecycling()) {
             stm->Device_()->WakeUpRecycleThread();
         }
@@ -132,7 +133,7 @@ rtError_t XpuCheckTaskCanSend(Stream* const stm)
     }
 
     rtError_t status = stm->CheckContextStatus();
-    ERROR_RETURN(status, "context is abort, stream_id=%d, status=%#x.", stm->Id_(), static_cast<uint32_t>(status));
+    ERROR_RETURN(status, "context is aborted, stream_id=%d, status=%#x.", stm->Id_(), static_cast<uint32_t>(status));
     return RT_ERROR_NONE;
 }
 
