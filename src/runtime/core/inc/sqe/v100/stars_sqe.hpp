@@ -17,6 +17,7 @@
 #include "stars_dma.hpp"
 #include "stars_stream.hpp"
 #include "stars_kernel.hpp"
+#include "rt_external_stars_define.h"
 
 namespace cce {
 namespace runtime {

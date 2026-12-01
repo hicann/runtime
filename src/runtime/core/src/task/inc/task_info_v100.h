@@ -11,6 +11,7 @@
 #define TASK_INFO_V100_H
 
 #include "stars.hpp"
+#include "rt_external_ffts_define.h"
 
 namespace cce {
 namespace runtime {
