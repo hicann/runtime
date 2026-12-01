@@ -903,7 +903,7 @@ STATIC bool LocalIsGroupMember(UINT32 gid)
     return isMember;
 }
 
-/* issue #1112: signed parse + [0, UINT_MAX] clamp; strtoul must not be used here
+/* signed parse + [0, UINT_MAX - 1] clamp; strtoul must not be used here
  * because its unsigned modular arithmetic wraps huge negatives to small positives */
 STATIC INT32 LocalGetEnvLogGid(UINT32* gid)
 {
@@ -919,7 +919,7 @@ STATIC INT32 LocalGetEnvLogGid(UINT32* gid)
         SELF_LOG_WARN("invalid %s(%s), use process primary group.", LOG_ENV_ASCEND_LOG_GID, env);
         return SYS_ERROR;
     }
-    if ((value < 0) || ((UINT64)value > (UINT64)UINT_MAX)) {
+    if ((value < 0) || ((UINT64)value >= (UINT64)UINT_MAX)) {
         SELF_LOG_WARN("invalid %s(%s), use process primary group.", LOG_ENV_ASCEND_LOG_GID, env);
         return SYS_ERROR;
     }

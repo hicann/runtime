@@ -327,6 +327,9 @@ TEST_F(DlogAttrUtest, GroupIdByEnv)
     (void)setenv("ASCEND_LOG_GID", "12345", 1);
     DlogInitGlobalAttr();
     EXPECT_EQ(12345U, DlogGetGid());
+    (void)setenv("ASCEND_LOG_GID", "4294967295", 1);
+    DlogInitGlobalAttr();
+    EXPECT_EQ(12345U, DlogGetGid());
     /* restore deterministic gid=0 for later suites (stub keeps previous value) */
     (void)setenv("ASCEND_LOG_GID", "0", 1);
     DlogInitGlobalAttr();
