@@ -64,6 +64,10 @@ public:
     // 不含 manage/dump_manager 的 include 路径（引 dump_manager.h 编译不过），故借道本 impl 层缓存。
     static void SetConfiguredDumpPath(const std::string& path);
     static std::string GetConfiguredDumpPath();
+    // 进程级保存用户配置的 dump_mode（与落盘目录同款借道，SetDumpConfig 发布）：
+    // 新链路 branch③ 落盘前过滤 tensor 用。
+    static void SetConfiguredDumpMode(uint32_t mode);
+    static uint32_t GetConfiguredDumpMode();
 
     // dump 会话代号递增（SetDumpConfig 开 dump 时调用）：此后登记的条目携带新代号，
     // 旧代号条目一律判 MISS——关 dump 再开（persistent 流复用场景）的跨会话串扰防线。

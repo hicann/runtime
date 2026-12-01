@@ -68,6 +68,8 @@ void DumpOpCache::BumpEpoch() { g_dumpEpoch.fetch_add(1U, std::memory_order_rele
 namespace {
 std::mutex g_configuredDumpPathMtx;
 std::string g_configuredDumpPath;
+std::mutex g_configuredDumpModeMtx;
+uint32_t g_configuredDumpMode = 0U;
 } // namespace
 
 void DumpOpCache::SetConfiguredDumpPath(const std::string& path)
@@ -80,6 +82,18 @@ std::string DumpOpCache::GetConfiguredDumpPath()
 {
     const std::lock_guard<std::mutex> lock(g_configuredDumpPathMtx);
     return g_configuredDumpPath;
+}
+
+void DumpOpCache::SetConfiguredDumpMode(uint32_t mode)
+{
+    const std::lock_guard<std::mutex> lock(g_configuredDumpModeMtx);
+    g_configuredDumpMode = mode;
+}
+
+uint32_t DumpOpCache::GetConfiguredDumpMode()
+{
+    const std::lock_guard<std::mutex> lock(g_configuredDumpModeMtx);
+    return g_configuredDumpMode;
 }
 
 void DumpOpCache::Register(const Entry& entry)

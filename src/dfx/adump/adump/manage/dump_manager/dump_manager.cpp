@@ -392,6 +392,9 @@ int32_t DumpManager::SetDumpConfig(DumpType dumpType, const DumpConfig& dumpConf
     if (ret != ADUMP_SUCCESS) {
         return ret;
     }
+    // dump_mode 紧随 Init 发布（先于所有可失败早退）：发布太晚时早退路径会让 mode
+    // 保持 0，接收侧按 0 位 fail-open。Init 后即就位。
+    DumpOpCache::SetConfiguredDumpMode(dumpSetting_.GetDumpMode());
 
     // 启动Data Dump Server
     if (dumpConfig.dumpStatus != ADUMP_DUMP_STATUS_SWITCH_OFF) {

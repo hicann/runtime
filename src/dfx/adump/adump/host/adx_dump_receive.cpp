@@ -26,6 +26,7 @@
 #include "adump_cc_mode.h"
 #include "dump_op_cache.h"
 #include "dump_memory.h"
+#include "dump_setting.h" // dump_mode 位常量（DUMP_MODE_INPUT/OUTPUT）——branch③落盘前过滤用
 #include "dump/adump_device_pub.h"
 #include "log/adx_log.h"
 #include "proto/dump_task.pb.h"
@@ -631,7 +632,38 @@ int32_t AdxDumpReceive::HandleDumpReqWithId(
         "req_with_id hit: op %s[%s], streamId: %u, taskId: %u, tensors: %zu.", entry.opName.c_str(),
         entry.opType.c_str(), streamId, taskId, entry.tensorInfos.size());
 
-    const OperatorInfo opInfo = CacheEntryToOpInfo(entry);
+    OperatorInfo opInfo = CacheEntryToOpInfo(entry); // 非 const：下方把过滤后集合 move 回 tensorInfos，免整份深拷
+    // dump_mode 过滤（老链路在 FillDumpTask 生效，新链路在此补齐）：不匹配 mode 的
+    // 整条请求丢弃（应答成功、不落盘）；proto 现拼非透传，过滤后重拼天然一致无错位。
+    // mode 未就位（初值 0）不过滤（fail-open）：把"未知"解释成"丢弃一切"会零产物
+    // 且无可检索痕迹，比原缺陷更糟。
+    const uint32_t dumpMode = DumpOpCache::GetConfiguredDumpMode();
+    if (dumpMode != 0U) {
+        std::vector<TensorInfo> modeMatched;
+        modeMatched.reserve(opInfo.tensorInfos.size());
+        for (const auto& t : opInfo.tensorInfos) {
+            const bool typeMatch = ((t.type == TensorType::INPUT) && ((dumpMode & DUMP_MODE_INPUT) != 0U)) ||
+                                   ((t.type == TensorType::OUTPUT) && ((dumpMode & DUMP_MODE_OUTPUT) != 0U));
+            if (typeMatch) {
+                modeMatched.emplace_back(t);
+            }
+        }
+        if (modeMatched.empty()) {
+            // 全部 tensor 被 mode 排除（典型：input 时机请求在 mode=input 下对 output 请求）：整条丢弃，
+            // 应答成功保会话干净（aicpu 不重发、不查错）。
+            IDE_LOGI(
+                "req_with_id all tensors filtered by dump_mode, drop request. op %s[%s], streamId: %u, "
+                "taskId: %u.",
+                entry.opName.c_str(), entry.opType.c_str(), streamId, taskId);
+            resp.status = MsgStatus::MSG_STATUS_NONE_ERROR;
+            return IDE_DAEMON_OK;
+        }
+        opInfo.tensorInfos = std::move(modeMatched); // 原集合被 move 空，免深拷
+    } else {
+        IDE_LOGW(
+            "dump_mode not published yet, skip mode filter for this request. streamId: %u, taskId: %u.", streamId,
+            taskId);
+    }
     // ③专属：proto 头现拼（登记条目转 proto），文件名 host 自拼（登记缓存 有四元组）
     const toolkit::dump::DumpData dumpData = BuildDumpDataProto(opInfo);
     if (!CopyTensorsAndEnqueue(dumpData.SerializeAsString(), BuildDumpFileName(opInfo), opInfo.tensorInfos, deviceId)) {
@@ -664,7 +696,6 @@ int32_t AdxDumpReceive::HandleDumpReqWithOpInfo(uint32_t deviceId, const DumpChu
         "parse DumpData proto failed, bufLen: %u.", bufLen);
     // 文件名来自消息 fileName（发送侧拼好的完整落盘路径）；空串/缺失/过长均按坏包应答
     // （空串会生成空路径文件；分支3 MISS 同款语义，不杀会话）。fileName 为该 flag 的
-    // 必填载荷——proto 内无 taskId/streamId/opType，host 无法代拼同构文件名，静默兜底
     // 自拼会掩盖发送侧组装问题、落出格式残缺文件。
     if ((fileName == nullptr) || (fileName[0] == '\0') ||
         (strnlen(fileName, MAX_FILE_PATH_LENGTH) >= MAX_FILE_PATH_LENGTH)) {
@@ -751,14 +782,20 @@ bool AdxDumpReceive::CopyTensorsAndEnqueue(
             continue;
         }
         ++doneCount;
-        if (t.tensorAddr == nullptr || t.tensorSize == 0U) {
-            // 非法条目写等长 0 占位：proto 头按原条目数声明，跳过不写会让数据段与
-            // 头部错位、后续 tensor 整体读偏——与拷贝失败路径同口径（字节守恒），记
-            // ERROR 留下可检索的失败痕迹。size 为 0 时占位长度自然为 0。
+        if (t.tensorSize == 0U) {
+            // 合法空槽位（torchair 可选输出/索引形态）：proto 头已声明、数据段长 0，
+            // 不写不占位不打 ERROR，DEBUG 留痕（收尾冲刷由 FlushFileChunk 兜底）。
+            IDE_LOGD(
+                "empty tensor slot (size 0), no data section. file: %s, addr: %p.", ctx.fileName.c_str(),
+                static_cast<const void*>(t.tensorAddr));
+            continue;
+        }
+        if (t.tensorAddr == nullptr) {
+            // addr 空 + size>0 才是非法条目：写等长 0 占位保字节守恒（防数据段与
+            // 头部错位），ERROR 留可检索失败痕迹。
             IDE_LOGE(
-                "tensor addr null or size 0, write zero-filled placeholder. file: %s, addr: %p, size: %llu.",
-                ctx.fileName.c_str(), static_cast<const void*>(t.tensorAddr),
-                static_cast<unsigned long long>(t.tensorSize));
+                "tensor addr null (size %llu), write zero-filled placeholder. file: %s.",
+                static_cast<unsigned long long>(t.tensorSize), ctx.fileName.c_str());
             if (!AppendZeroPlaceholder(ctx, t.tensorSize, doneCount == validCount)) {
                 IDE_LOGE("append zero placeholder failed, file: %s.", ctx.fileName.c_str());
                 allOk = false;
