@@ -65,7 +65,7 @@ rtError_t AsyncHwtsEngine::Init()
         scheduler_ = new (std::nothrow) FifoScheduler();
         COND_RETURN_AND_MSG_OUTER(
             scheduler_ == nullptr, RT_ERROR_MEMORY_ALLOCATION, ErrorCode::EE1013, sizeof(FifoScheduler), "new");
-        RT_LOG(RT_LOG_INFO, "new FifoScheduler ok,Runtime_alloc_size %zu.", sizeof(FifoScheduler));
+        RT_LOG(RT_LOG_INFO, "new FifoScheduler ok, Runtime_alloc_size %zu bytes.", sizeof(FifoScheduler));
     }
     return RT_ERROR_NONE;
 }
@@ -101,13 +101,13 @@ rtError_t AsyncHwtsEngine::Start()
     sendRunFlag_ = true;
     receiveRunFlag_ = true;
     err = sendThread_->Start();
-    COND_PROC_GOTO_MSG_INNER(err != EN_OK, ERROR_RETURN, error = RT_ERROR_MEMORY_ALLOCATION;
-                             , "Failed to start send thread.");
+    COND_PROC_GOTO_MSG_INNER(
+        err != EN_OK, ERROR_RETURN, error = RT_ERROR_MEMORY_ALLOCATION, "Failed to start send thread, err=%d.", err);
     sendThreadStarted = true;
 
     err = receiveThread_->Start();
-    COND_PROC_GOTO_MSG_INNER(err != EN_OK, ERROR_RETURN, error = RT_ERROR_MEMORY_ALLOCATION;
-                             , "Failed to start receive thread.");
+    COND_PROC_GOTO_MSG_INNER(
+        err != EN_OK, ERROR_RETURN, error = RT_ERROR_MEMORY_ALLOCATION, "Failed to start receive thread, err=%d.", err);
 
     return RT_ERROR_NONE;
 
@@ -311,8 +311,19 @@ void AsyncHwtsEngine::ReceivingRun(void)
                     break;
                 default:
                     RT_LOG(
-                        RT_LOG_WARNING, "invalid package type, idx=%d, packageType=%d.", idx,
-                        static_cast<int32_t>(packageType));
+                        RT_LOG_WARNING,
+                        "Unsupported TS report packageType=" RT_ENUM_LOG_FORMAT(
+                            "%u") ", idx=%d, device_id=%u, "
+                                  "ts_id=%u, cq_id=%u. Expected " RT_ENUM_LOG_FORMAT("%u") " or " RT_ENUM_LOG_FORMAT(
+                                      "%u") ".",
+                        RT_ENUM_LOG_VALUE(static_cast<uint32_t>(packageType), RtReportPackageTypeToString(packageType)),
+                        idx, deviceId, tsId, cqId,
+                        RT_ENUM_LOG_VALUE(
+                            static_cast<uint32_t>(RT_PACKAGE_TYPE_TASK_REPORT),
+                            RtReportPackageTypeToString(RT_PACKAGE_TYPE_TASK_REPORT)),
+                        RT_ENUM_LOG_VALUE(
+                            static_cast<uint32_t>(RT_PACKAGE_TYPE_ERROR_REPORT),
+                            RtReportPackageTypeToString(RT_PACKAGE_TYPE_ERROR_REPORT)));
                     break;
             }
             // when receiveRunFlag_ is false cq is released, no need release report

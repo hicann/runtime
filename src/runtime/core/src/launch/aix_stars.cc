@@ -232,16 +232,19 @@ rtError_t InternalUpdateMixKernelTask(
     rtError_t error = MixKernelUpdatePrepare(updateTask, &hostAddr, copySize);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "device_id=%u, stream_id=%d, allocSize=%llu, retCode=%#x.", device->Id_(), stm->Id_(),
-            copySize, error);
+            RT_LOG_ERROR,
+            "Failed to prepare mix kernel update, device_id=%u, stream_id=%d, copySize=%" PRIu64 " bytes, retCode=%#x.",
+            device->Id_(), stm->Id_(), copySize, static_cast<uint32_t>(error));
         goto ERROR_RECYCLE;
     }
 
     error = SqeUpdateH2DTaskInit(rtMemcpyAsyncTask, hostAddr, dstContextAddr, copySize, oldArgHandle, updateArgHandle);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "device_id=%u, stream_id=%d, allocSize=%llu, retCode=%#x.", device->Id_(), stm->Id_(),
-            copySize, error);
+            RT_LOG_ERROR,
+            "Failed to initialize mix kernel update H2D task, device_id=%u, stream_id=%d, copySize=%" PRIu64
+            " bytes, retCode=%#x.",
+            device->Id_(), stm->Id_(), copySize, static_cast<uint32_t>(error));
         (void)curDrv->HostMemFree(hostAddr);
         goto ERROR_RECYCLE;
     }
@@ -252,8 +255,10 @@ rtError_t InternalUpdateMixKernelTask(
     error = device->SubmitTask(rtMemcpyAsyncTask);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "device_id=%u, stream_id=%d, allocSize=%u, retCode=%#x.", device->Id_(), stm->Id_(), copySize,
-            error);
+            RT_LOG_ERROR,
+            "Failed to submit mix kernel update H2D task, device_id=%u, stream_id=%d, copySize=%" PRIu64
+            " bytes, retCode=%#x.",
+            device->Id_(), stm->Id_(), copySize, static_cast<uint32_t>(error));
         goto ERROR_RECYCLE;
     }
 
@@ -285,8 +290,10 @@ rtError_t InternalUpdateNormalKernelTaskH2DSubmitComm(
     rtError_t error = NormalKernelUpdatePrepare(updateTask, &hostAddr, allocSize);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "prepare failed, device_id=%u, stream_id=%d, allocSize=%llu, retCode=%#x.", device->Id_(),
-            stm->Id_(), allocSize, error);
+            RT_LOG_ERROR,
+            "Failed to prepare normal kernel update, device_id=%u, stream_id=%d, allocSize=%" PRIu64
+            " bytes, retCode=%#x.",
+            device->Id_(), stm->Id_(), allocSize, static_cast<uint32_t>(error));
         goto ERROR_RECYCLE;
     }
 
@@ -294,8 +301,10 @@ rtError_t InternalUpdateNormalKernelTaskH2DSubmitComm(
         rtMemcpyAsyncTask, hostAddr, targetAddrOfUpdatedSqe, allocSize, oldArgHandle, updateArgHandle);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "device_id=%u, stream_id=%d, allocSize=%llu, retCode=%#x.", device->Id_(), stm->Id_(),
-            allocSize, error);
+            RT_LOG_ERROR,
+            "Failed to initialize normal kernel update H2D task, device_id=%u, stream_id=%d, allocSize=%" PRIu64
+            " bytes, retCode=%#x.",
+            device->Id_(), stm->Id_(), allocSize, static_cast<uint32_t>(error));
         (void)curDrv->HostMemFree(hostAddr);
         goto ERROR_RECYCLE;
     }
@@ -306,8 +315,10 @@ rtError_t InternalUpdateNormalKernelTaskH2DSubmitComm(
     error = device->SubmitTask(rtMemcpyAsyncTask);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "device_id=%u, stream_id=%d, allocSize=%u, retCode=%#x.", device->Id_(), stm->Id_(),
-            allocSize, error);
+            RT_LOG_ERROR,
+            "Failed to submit normal kernel update H2D task, device_id=%u, stream_id=%d, allocSize=%" PRIu64
+            " bytes, retCode=%#x.",
+            device->Id_(), stm->Id_(), allocSize, static_cast<uint32_t>(error));
         goto ERROR_RECYCLE;
     }
 
@@ -346,16 +357,20 @@ rtError_t InternalUpdateNormalKernelTaskD2HSubmit(
         UpdateD2HTaskInit(rtMemcpyAsyncTask, sqeDevBuf, copySize, sqId, pos, updateTask->u.aicTaskInfo.updateSqeOffset);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "device_id=%u, stream_id=%d, allocSize=%u, retCode=%#x.", device->Id_(), stm->Id_(),
-            allocSize, error);
+            RT_LOG_ERROR,
+            "Failed to initialize normal kernel update D2H task, device_id=%u, stream_id=%d, copySize=%zu bytes, "
+            "retCode=%#x.",
+            device->Id_(), stm->Id_(), copySize, static_cast<uint32_t>(error));
         goto ERROR_RECYCLE;
     }
 
     error = device->SubmitTask(rtMemcpyAsyncTask);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "device_id=%u, stream_id=%d, allocSize=%u, retCode=%#x.", device->Id_(), stm->Id_(),
-            allocSize, error);
+            RT_LOG_ERROR,
+            "Failed to submit normal kernel update D2H task, device_id=%u, stream_id=%d, copySize=%zu bytes, "
+            "retCode=%#x.",
+            device->Id_(), stm->Id_(), copySize, static_cast<uint32_t>(error));
         goto ERROR_RECYCLE;
     }
 
