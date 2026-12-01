@@ -8,6 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <gtest/gtest.h>
+#include <cstring>
+#include <memory>
 #include "mockcpp/mockcpp.hpp"
 #include "case_workspace.h"
 #include "dump_file_checker.h"
@@ -19,6 +21,7 @@
 #include "adump_cc_mode.h"
 #include "ascend_hal.h"
 #include "adump_dsmi.h"
+#include "adump_platform_manager.h"
 #include "hccl_mc2_define.h"
 #include "dump_manager.h"
 #include "runtime_stub.h"
@@ -27,6 +30,21 @@ using namespace Adx;
 namespace {
 constexpr int32_t NON_CC_MODE = 0;
 constexpr int32_t NORMAL_CC_MODE = static_cast<int32_t>(HAL_CC_MODE_NORMAL);
+
+rtError_t GetAscend910BSocVersion(char* version, const uint32_t maxLen)
+{
+    (void)strcpy_s(version, maxLen, "Ascend910B4");
+    return RT_ERROR_NONE;
+}
+
+template <typename T>
+std::vector<uint8_t> GetTensorData(T& tensor)
+{
+    std::vector<uint8_t> tensorData;
+    tensorData.resize(sizeof(tensor));
+    memcpy(tensorData.data(), &tensor, sizeof(tensor));
+    return tensorData;
+}
 } // namespace
 static std::vector<std::string> logRecord;
 class DumpFileUtest : public testing::Test {
@@ -50,25 +68,6 @@ TEST_F(DumpFileUtest, Test_DumpData)
     Tools::CaseWorkspace ws("Test_Dump_Success");
     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
 
-    // new gert tensor
-    // std::vector<int32_t> tensorValue = {1, 2, 3, 4, 5, 6, 7, 8};
-    // auto th = gert::TensorBuilder()
-    //               .Placement(gert::kOnDeviceHbm)
-    //               .DataType(ge::DT_INT32)
-    //               .StorageShape({2, 4})
-    //               .OriginShape({2, 4})
-    //               .StorageFormat(ge::FORMAT_ND)
-    //               .Value(tensorValue)
-    //               .Build();
-
-    std::vector<DumpTensor> inputTensors;
-    std::vector<DumpTensor> outputTensors;
-    std::vector<DumpWorkspace> dumpWorkspaces;
-
-    // TensorInfoV2 tensorV2 = {};
-    // tensorV2.addrType = AddressType::TRADITIONAL;
-    // tensorV2.argsOffSet = 0U;
-
     TensorInfoV2 tensorV2 = {};
     tensorV2.addrType = AddressType::TRADITIONAL;
     tensorV2.type = TensorType::INPUT;
@@ -81,8 +80,9 @@ TEST_F(DumpFileUtest, Test_DumpData)
     tensorV2.originShape = {2, 4};
     tensorV2.placement = TensorPlacement::kOnDeviceHbm;
 
-    // TensorInfo tensor1 = {th.GetTensor(), TensorType::INPUT, AddressType::TRADITIONAL};
-    // DumpManager::Instance().ConvertTensorInfo(tensor1, tensorV2);
+    std::vector<DumpTensor> inputTensors;
+    std::vector<DumpTensor> outputTensors;
+    std::vector<DumpWorkspace> dumpWorkspaces;
 
     inputTensors.emplace_back(tensorV2);
     outputTensors.emplace_back(tensorV2);
@@ -187,300 +187,117 @@ TEST_F(DumpFileUtest, Test_DumpDataWithCcMode)
     EXPECT_EQ(checker.Load(dumpFilePath), false);
 }
 
-// TEST_F(DumpFileUtest, Test_Dump_With_CopyDeviceData_Fail)
-// {
-//     Tools::CaseWorkspace ws("Test_Dump_With_CopyDeviceData_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
+TEST_F(DumpFileUtest, Test_DumpData_WithZeroSizeTensorKept)
+{
+    Tools::CaseWorkspace ws("Test_DumpData_WithZeroSizeTensorKept");
+    std::string dumpFilePath = ws.Root() + "/dump_file_zero_size.bin";
 
-//     // create a stub data
-//     std::vector<int32_t> stubTensor = {1, 2, 3, 4, 5, 6, 7, 8};
+    // 真实 tensor：有地址有数据
+    int64_t hostData = 12345;
+    TensorInfoV2 realTensor = {};
+    realTensor.addrType = AddressType::TRADITIONAL;
+    realTensor.type = TensorType::INPUT;
+    realTensor.dataType = static_cast<int32_t>(GeDataType::DT_INT64);
+    realTensor.argsOffSet = 0;
+    realTensor.format = 2; // ND
+    realTensor.shape = {1};
+    realTensor.originShape = {1};
+    realTensor.tensorAddr = &hostData;
+    realTensor.tensorSize = sizeof(hostData);
+    realTensor.placement = TensorPlacement::kOnDeviceHbm;
 
-//     // new gert tensor
-//     auto th = gert::TensorBuilder()
-//                   .Placement(gert::kOnDeviceHbm)
-//                   .DataType(ge::DT_INT32)
-//                   .StorageShape({2, 4})
-//                   .OriginShape({2, 4})
-//                   .StorageFormat(ge::FORMAT_ND)
-//                   .Value(stubTensor)
-//                   .Build();
+    // 占位 tensor：size=0 但 shape 有效，须保留进 dump 文件
+    TensorInfoV2 placeholdTensor = realTensor;
+    placeholdTensor.shape = {2, 4};
+    placeholdTensor.originShape = {2, 4};
+    placeholdTensor.tensorSize = 0;
 
-//     std::vector<DumpTensor> inputTensors;
-//     std::vector<DumpTensor> outputTensors;
-//     std::vector<DumpWorkspace> dumpWorkspaces;
-//     TensorInfoV2 tensor = {};
-//     tensor.addrType = AddressType::TRADITIONAL;
-//     tensor.argsOffSet = 0U;
-//     TensorInfo tensor1 = {th.GetTensor(), TensorType::INPUT, AddressType::TRADITIONAL};
-//     DumpManager::Instance().ConvertTensorInfo(tensor1, tensor);
+    std::vector<TensorInfo> tensors;
+    DumpTensor realDump(realTensor);
+    DumpTensor placeholdDump(placeholdTensor);
+    tensors.emplace_back(realDump.ToTensorInfo());
+    tensors.emplace_back(placeholdDump.ToTensorInfo());
 
-//     inputTensors.emplace_back(tensor);
-//     outputTensors.emplace_back(tensor);
-//     dumpWorkspaces.emplace_back(tensor.tensorAddr, tensor.tensorSize, 0U);
+    // 屏蔽真实 device 内存拷贝，直接写 host 数据（WriteDeviceDataToFile 普通分支走 Direct 变体）
+    void* fakeHostData = malloc(sizeof(hostData));
+    ASSERT_NE(fakeHostData, nullptr);
+    *(static_cast<int64_t*>(fakeHostData)) = hostData;
+    MOCKER(rtMemGetInfoByType).stubs().will(returnValue((rtError_t)RT_ERROR_NONE));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).stubs().will(returnValue(fakeHostData));
+    MOCKER(&DumpMemory::FreeHost).stubs();
 
-//     DumpFile dumpFile(0, dumpFilePath);
-//     dumpFile.SetHeader("test_op");
-//     dumpFile.SetInputTensors(inputTensors);
-//     dumpFile.SetOutputTensors(outputTensors);
-//     dumpFile.SetWorkspaces(dumpWorkspaces);
+    DumpFile dumpFile(0, dumpFilePath);
+    dumpFile.SetHeader("zero_size_op");
+    std::vector<std::string> dumpLogRecord;
+    dumpFile.SetTensors(tensors, dumpLogRecord);
 
-//     //Stub write failed.
-//     void *nullHostMem = nullptr;
-//     MOCKER(&DumpMemory::CopyDeviceToHost).stubs().will(returnValue(nullHostMem));
-//     MOCKER(memset_s).stubs().will(returnValue(1));
-//     EXPECT_EQ(ADUMP_FAILED, dumpFile.Dump(logRecord));
+    int32_t ret = dumpFile.Dump(dumpLogRecord);
+    EXPECT_EQ(ret, ADUMP_SUCCESS);
 
-//     MOCKER(rtMallocHost).stubs().will(returnValue(1));
-//     EXPECT_EQ(ADUMP_FAILED, dumpFile.Dump(logRecord));
+    // header 声明 2 个 input；占位条目 size=0 且 shape 完整保留；真实条目数据完整落盘
+    DumpFileChecker checker;
+    EXPECT_EQ(checker.Load(dumpFilePath), true);
+    EXPECT_TRUE(checker.CheckInputTensorNum(2));
+    EXPECT_TRUE(checker.CheckInputTensorSize(0, sizeof(hostData)));
+    EXPECT_TRUE(checker.CheckInputTensorData(0, GetTensorData(hostData)));
+    EXPECT_TRUE(checker.CheckInputTensorSize(1, 0));
+    EXPECT_TRUE(checker.CheckInputTensorShape(1, {2, 4}));
+    free(fakeHostData);
+}
 
-//     // rtMemGetInfoByType check the device address failed
-//     MOCKER(rtMemGetInfoByType).stubs().will(returnValue(1));
-//     EXPECT_EQ(ADUMP_FAILED, dumpFile.Dump(logRecord));
-// }
+TEST_F(DumpFileUtest, Test_DumpData_WithPcieThroughAddr)
+{
+    Tools::CaseWorkspace ws("Test_DumpData_WithPcieThroughAddr");
+    std::string dumpFilePath = ws.Root() + "/dump_file_pcie_through.bin";
+    constexpr uintptr_t PCIE_RANGE_START = 0x50000000000UL;
+    constexpr uintptr_t PCIE_RANGE_END = 0x60000000000UL;
+    constexpr uint32_t PCIE_DEV_ID = 9U; // 独立 devId，避免污染其他用例的进程级区间缓存
 
-// TEST_F(DumpFileUtest, Test_Dump_With_Check_Address_Fail)
-// {
-//     Tools::CaseWorkspace ws("Test_Dump_With_CopyDeviceData_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
+    // 建 pcie-through 区间缓存（桩掉驱动区间查询；缓存进程级，首次查询后只读）
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 1U, PCIE_RANGE_START, PCIE_RANGE_END);
+    const auto* pcieAddr = reinterpret_cast<const void*>(PCIE_RANGE_START + 0x1000UL);
+    ASSERT_TRUE(DumpMemory::IsPcieThroughAddr(pcieAddr, sizeof(int64_t), PCIE_DEV_ID));
 
-//     // create a stub data
-//     std::vector<int32_t> stubTensor = {1, 2, 3, 4, 5, 6, 7, 8};
+    int64_t hostData = 12345;
+    TensorInfoV2 pcieTensor = {};
+    pcieTensor.addrType = AddressType::TRADITIONAL;
+    pcieTensor.type = TensorType::INPUT;
+    pcieTensor.dataType = static_cast<int32_t>(GeDataType::DT_INT64);
+    pcieTensor.argsOffSet = 0;
+    pcieTensor.format = 2; // ND
+    pcieTensor.shape = {1};
+    pcieTensor.originShape = {1};
+    pcieTensor.tensorAddr = reinterpret_cast<int64_t*>(const_cast<void*>(pcieAddr));
+    pcieTensor.tensorSize = sizeof(hostData);
+    pcieTensor.placement = TensorPlacement::kOnDeviceHbm;
 
-//     // new gert tensor
-//     auto th = gert::TensorBuilder()
-//                   .Placement(gert::kOnDeviceHbm)
-//                   .DataType(ge::DT_INT32)
-//                   .StorageShape({2, 4})
-//                   .OriginShape({2, 4})
-//                   .StorageFormat(ge::FORMAT_ND)
-//                   .Value(stubTensor)
-//                   .Build();
+    std::vector<DumpTensor> inputTensors;
+    inputTensors.emplace_back(pcieTensor);
 
-//     std::vector<DumpTensor> inputTensors;
-//     std::vector<DumpTensor> outputTensors;
-//     std::vector<DumpWorkspace> dumpWorkspaces;
-//     TensorInfoV2 tensor = {};
-//     tensor.addrType = AddressType::TRADITIONAL;
-//     tensor.argsOffSet = 0U;
-//     TensorInfo tensor1 = {th.GetTensor(), TensorType::INPUT, AddressType::TRADITIONAL};
-//     DumpManager::Instance().ConvertTensorInfo(tensor1, tensor);
+    // pcie 路径专属拷贝走桩；直拷与地址校验均不允许被触发（分流断言）
+    void* fakeHostData = malloc(sizeof(hostData));
+    ASSERT_NE(fakeHostData, nullptr);
+    *(static_cast<int64_t*>(fakeHostData)) = hostData;
+    MOCKER(&DumpMemory::CopyPcieThroughToHost).stubs().will(returnValue(fakeHostData));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).expects(never());
+    MOCKER(rtMemGetInfoByType).expects(never());
+    MOCKER(&DumpMemory::FreeHost).stubs();
 
-//     inputTensors.emplace_back(tensor);
-//     outputTensors.emplace_back(tensor);
-//     dumpWorkspaces.emplace_back(tensor.tensorAddr, tensor.tensorSize, 0U);
+    DumpFile dumpFile(PCIE_DEV_ID, dumpFilePath);
+    dumpFile.SetHeader("pcie_op");
+    dumpFile.SetInputTensors(inputTensors);
+    std::vector<std::string> dumpLogRecord;
+    int32_t ret = dumpFile.Dump(dumpLogRecord);
+    EXPECT_EQ(ret, ADUMP_SUCCESS);
 
-//     uint32_t deviceId = 7;
-//     DumpFile dumpFile(deviceId, dumpFilePath);
-//     dumpFile.SetHeader("test_op");
-//     dumpFile.SetInputTensors(inputTensors);
-//     dumpFile.SetOutputTensors(outputTensors);
-//     dumpFile.SetWorkspaces(dumpWorkspaces);
-
-//     EXPECT_EQ(ADUMP_SUCCESS, dumpFile.Dump(logRecord));
-
-//     // rtMemGetInfoByType check the device address failed
-//     MOCKER(rtMemGetInfoByType).stubs().will(returnValue(1));
-//     EXPECT_EQ(ADUMP_SUCCESS, dumpFile.Dump(logRecord));
-
-//     MOCKER(rtGetDeviceIDs).stubs().will(returnValue(1));
-//     EXPECT_EQ(ADUMP_SUCCESS, dumpFile.Dump(logRecord));
-
-//     MOCKER(rtGetDeviceCount).stubs().will(returnValue(1));
-//     EXPECT_EQ(ADUMP_SUCCESS, dumpFile.Dump(logRecord));
-// }
-
-// TEST_F(DumpFileUtest, Test_Dump_With_Serialize_Fail)
-// {
-//     Tools::CaseWorkspace ws("Test_Dump_With_Serialize_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
-
-//     MOCKER_CPP(&toolkit::dump::DumpData::SerializeToString).stubs().will(returnValue(false));
-//     DumpFile dumpFile(0, dumpFilePath);
-//     int32_t ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-// }
-
-// TEST_F(DumpFileUtest, Test_Dump_With_OpenFile_Fail)
-// {
-//     Tools::CaseWorkspace ws("Test_Dump_With_OpenFile_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
-
-//     MOCKER_CPP(&File::Open).stubs().will(returnValue(ADUMP_FAILED));
-//     DumpFile dumpFile(0, dumpFilePath);
-//     int32_t ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-// }
-
-// TEST_F(DumpFileUtest, Test_Dump_With_Write_ProtoHeaderSize_Fail)
-// {
-//     Tools::CaseWorkspace ws("Test_Dump_With_Write_ProtoHeaderSize_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
-
-//     int64_t enError = EN_ERROR;
-//     MOCKER_CPP(&File::Write).stubs().will(returnValue((int64_t)EN_ERROR));  // write proto msg size fail
-//     DumpFile dumpFile(0, dumpFilePath);
-//     dumpFile.SetHeader("test_op");
-//     int32_t ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-// }
-
-// TEST_F(DumpFileUtest, Test_Dump_With_Write_ProtoHeaderData_Fail)
-// {
-//     Tools::CaseWorkspace ws("Test_Dump_With_Write_ProtoHeaderData_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
-
-//     MOCKER_CPP(&File::Write)
-//         .stubs()
-//         .will(returnValue((int64_t)EN_OK))      // write proto msg size success
-//         .then(returnValue((int64_t)EN_ERROR));  // write proto msg fail
-//     DumpFile dumpFile(0, dumpFilePath);
-//     dumpFile.SetHeader("test_op");
-//     int32_t ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-// }
-
-// TEST_F(DumpFileUtest, Test_Dump_With_Write_InputTensor_Fail)
-// {
-//     Tools::CaseWorkspace ws("Test_Dump_With_Write_InputTensor_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
-
-//     auto th = gert::TensorBuilder()
-//                   .Placement(gert::kOnDeviceHbm)
-//                   .DataType(ge::DT_INT32)
-//                   .StorageShape({2, 4})
-//                   .OriginShape({2, 4})
-//                   .StorageFormat(ge::FORMAT_ND)
-//                   .Build();
-
-//     MOCKER_CPP(&File::Write)
-//         .stubs()
-//         .will(returnValue((int64_t)EN_OK))      // write proto msg size success
-//         .then(returnValue((int64_t)EN_OK))      // write proto msg success
-//         .then(returnValue((int64_t)EN_ERROR));  // write input tensor fail
-
-//     TensorInfoV2 tensor = {};
-//     tensor.addrType = AddressType::TRADITIONAL;
-//     tensor.argsOffSet = 0U;
-//     TensorInfo tensor1 = {th.GetTensor(), TensorType::INPUT, AddressType::TRADITIONAL};
-//     DumpManager::Instance().ConvertTensorInfo(tensor1, tensor);
-
-//     DumpFile dumpFile(0, dumpFilePath);
-//     dumpFile.SetHeader("test_op");
-//     dumpFile.SetInputTensors({DumpTensor(tensor)});
-//     int32_t ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-// }
-
-// TEST_F(DumpFileUtest, Test_Dump_With_Write_OutputTensor_Fail)
-// {
-//     Tools::CaseWorkspace ws("Test_Dump_With_Write_OutputTensor_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
-
-//     auto th = gert::TensorBuilder()
-//                   .Placement(gert::kOnDeviceHbm)
-//                   .DataType(ge::DT_INT32)
-//                   .StorageShape({2, 4})
-//                   .OriginShape({2, 4})
-//                   .StorageFormat(ge::FORMAT_ND)
-//                   .Build();
-
-//     MOCKER_CPP(&File::Write)
-//         .stubs()
-//         .will(returnValue((int64_t)EN_OK))      // write proto msg size success
-//         .then(returnValue((int64_t)EN_OK))      // write proto msg success
-//         .then(returnValue((int64_t)EN_ERROR));  // write output tensor fail
-
-//     TensorInfoV2 tensor = {};
-//     tensor.addrType = AddressType::TRADITIONAL;
-//     tensor.argsOffSet = 0U;
-//     TensorInfo tensor1 = {th.GetTensor(), TensorType::INPUT, AddressType::TRADITIONAL};
-//     DumpManager::Instance().ConvertTensorInfo(tensor1, tensor);
-
-//     DumpFile dumpFile(0, dumpFilePath);
-//     dumpFile.SetHeader("test_op");
-//     dumpFile.SetOutputTensors({DumpTensor(tensor)});
-//     int32_t ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-// }
-
-// TEST_F(DumpFileUtest, Test_Dump_With_Write_Workspace_Fail)
-// {
-//     Tools::CaseWorkspace ws("Test_Dump_With_Write_Workspace_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
-
-//     std::vector<int32_t> stubWorkspace = {1, 2, 3, 4};
-//     DumpWorkspace workspace(stubWorkspace.data(), stubWorkspace.size() * sizeof(int32_t), 0);
-
-//     MOCKER_CPP(&File::Write)
-//         .stubs()
-//         .will(returnValue((int64_t)EN_OK))      // write proto msg size success
-//         .then(returnValue((int64_t)EN_OK))      // write proto msg success
-//         .then(returnValue((int64_t)EN_ERROR));  // write workspace  fail
-
-//     DumpFile dumpFile(0, dumpFilePath);
-//     dumpFile.SetHeader("test_op");
-//     dumpFile.SetWorkspaces({workspace});
-//     int32_t ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-// }
-
-// static HcclCombinOpParam g_combinOpParam;
-// static uint8_t workSpaceData[128] = {1,2,3,4,5};
-// static IbVerbsData g_ibVerbsData;
-
-// TEST_F(DumpFileUtest, Test_Dump_With_Write_MC2_CTX_Fail)
-// {
-//     g_combinOpParam.mc2WorkSpace =  {(uint64_t)&workSpaceData, 128};
-//     g_combinOpParam.rankId = 33;     // out of range
-//     g_combinOpParam.winSize = 128;
-//     g_ibVerbsData.localInput = {128, (uint64_t)&workSpaceData, 0};
-//     g_ibVerbsData.localOutput = {128, (uint64_t)&workSpaceData, 0};
-//     g_combinOpParam.ibverbsData = (uint64_t)&g_ibVerbsData;
-//     g_combinOpParam.ibverbsDataSize = sizeof(g_ibVerbsData);
-
-//     Tools::CaseWorkspace ws("Test_Dump_With_Write_MC2_CTX_Fail");
-//     std::string dumpFilePath = ws.Root() + "/dump_file.bin";
-
-//     std::vector<int32_t> stubWorkspace = {1, 2, 3, 4};
-//     DumpWorkspace mc2Space(stubWorkspace.data(), stubWorkspace.size() * sizeof(int32_t), 0);
-
-//     DumpFile dumpFile(0, dumpFilePath);
-//     uint64_t opParamSize = 0;
-//     EXPECT_EQ(sizeof(HcclCombinOpParam) + 128 + 128 * 2 + sizeof(IbVerbsData),
-//         dumpFile.GetMc2DataSize((const void*)&g_combinOpParam, 0, opParamSize));
-
-//     void *nullHostMem = nullptr;
-//     int32_t returnVal = 0;
-//     MOCKER(&DumpMemory::CopyDeviceToHost).stubs().will(returnValue(nullHostMem)).then(returnValue(&returnVal));
-//     dumpFile.SetHeader("test_op");
-//     dumpFile.SetMc2spaces({mc2Space});
-
-//     MOCKER(rtMemGetInfoByType).stubs().will(returnValue(1));
-//     MOCKER_CPP(&File::Write)
-//         .stubs()
-//         .will(returnValue((int64_t)EN_OK))      // write proto msg size success
-//         .then(returnValue((int64_t)EN_OK))      // write proto msg success
-//         .then(returnValue((int64_t)EN_ERROR));  // write workspace  fail
-
-//     dumpFile.SetMc2spaces({mc2Space});
-//     int32_t ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_SUCCESS);
-
-//     ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-
-//     EXPECT_EQ(0, dumpFile.GetMc2DataSize(nullptr, 0, opParamSize));
-//     MOCKER(rtGetSocVersion).stubs().will(returnValue(1));
-//     EXPECT_EQ(0, dumpFile.GetMc2DataSize((const void*)&returnVal, 0, opParamSize));
-
-//     MOCKER(&DumpFile::GetMc2DataSize).stubs().will(returnValue(0));
-//     ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-
-//     MOCKER(&DumpFile::WriteDeviceDataToFile).stubs().will(returnValue(ADUMP_FAILED));
-//     ret = dumpFile.Dump(logRecord);
-//     EXPECT_EQ(ret, ADUMP_FAILED);
-
+    // 数据经 pcie-through 拷贝路径完整落盘
+    DumpFileChecker checker;
+    EXPECT_EQ(checker.Load(dumpFilePath), true);
+    EXPECT_TRUE(checker.CheckInputTensorNum(1));
+    EXPECT_TRUE(checker.CheckInputTensorSize(0, sizeof(hostData)));
+    EXPECT_TRUE(checker.CheckInputTensorData(0, GetTensorData(hostData)));
+    free(fakeHostData);
+}
 // ============================================================================
 // Extra tests: SetInputTensors / SetOutputTensors with non-null address
 // ============================================================================
@@ -719,4 +536,89 @@ TEST_F(DumpFileExtraUtest, WriteDeviceDataToFile_CheckAddrFailed_UsesDefaultMem)
     EXPECT_TRUE(true);
 }
 
-// }
+// ============================================================================
+// MC2 space 用例：独立 fixture——平台管理器隔离（ExceptionDumpManager 单例受
+// DrvGetPlatformType 桩影响，须每用例重置防跨用例污染）
+// ============================================================================
+class DumpFileMc2Utest : public testing::Test {
+protected:
+    void SetUp() override { ResetAllPlatformManagers(); }
+
+    void TearDown() override
+    {
+        ResetAllPlatformManagers();
+        GlobalMockObject::verify();
+    }
+};
+
+TEST_F(DumpFileMc2Utest, SetMc2spaces_InvalidRank)
+{
+    uint32_t platformType = static_cast<uint32_t>(PlatformType::CHIP_CLOUD_V2);
+    MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(platformType)).will(returnValue(true));
+    MOCKER(rtGetSocVersion).stubs().will(invoke(GetAscend910BSocVersion));
+
+    auto hostParam = std::make_unique<HcclCombinOpParam>();
+    uint8_t workspaceData[16] = {};
+    IbVerbsData ibverbsData = {};
+    hostParam->mc2WorkSpace = {reinterpret_cast<uint64_t>(workspaceData), sizeof(workspaceData)};
+    hostParam->rankId = RANK_NUM;
+    hostParam->winSize = sizeof(workspaceData);
+    hostParam->ibverbsData = reinterpret_cast<uint64_t>(&ibverbsData);
+    hostParam->ibverbsDataSize = sizeof(ibverbsData);
+
+    MOCKER(&DumpMemory::CheckDeviceMemory).expects(once()).will(returnValue(ADUMP_SUCCESS));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).expects(once()).will(returnValue(static_cast<void*>(hostParam.get())));
+    MOCKER(&DumpMemory::FreeHost).expects(once());
+
+    uint8_t deviceParam[sizeof(HcclCombinOpParam)] = {};
+    DumpWorkspace mc2Space(deviceParam, sizeof(deviceParam), 0U);
+    DumpFile dumpFile(0U, "/tmp/adump_mc2_invalid_rank_test.bin");
+    dumpFile.SetMc2spaces({mc2Space});
+}
+
+// mc2 ctx 数据写文件失败必须中止 Dump() 并返回 ADUMP_FAILED（原实现静默继续返回 SUCCESS）。
+// 桩 File::Write：前两次成功（头部 8 字节 size + proto），第三次 mc2 space 本体成功，
+// 第四次（ctx 第一段）失败——WriteMc2Space 内层循环须捕获该失败并中止。
+TEST_F(DumpFileMc2Utest, WriteMc2Space_CtxWriteFail_AbortsDump)
+{
+    uint32_t platformType = static_cast<uint32_t>(PlatformType::CHIP_CLOUD_V2);
+    MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(platformType)).will(returnValue(true));
+    MOCKER(rtGetSocVersion).stubs().will(invoke(GetAscend910BSocVersion));
+
+    // 构造合法 rankId，使 HandleMc2CtxV1 展开 ctx 段（workspace + windowsIn/Out + ibverbs）
+    auto hostParam = std::make_unique<HcclCombinOpParam>();
+    uint8_t workspaceData[16] = {};
+    IbVerbsData ibverbsData = {};
+    hostParam->mc2WorkSpace = {reinterpret_cast<uint64_t>(workspaceData), sizeof(workspaceData)};
+    hostParam->rankId = 0;
+    hostParam->winSize = sizeof(workspaceData);
+    hostParam->ibverbsData = reinterpret_cast<uint64_t>(&ibverbsData);
+    hostParam->ibverbsDataSize = sizeof(ibverbsData);
+
+    // 拷贝桩返回填好的 host 参数结构体，让 HandleMc2CtxV1 能展开出带真实尺寸的 ctx 段
+    // （workspace 16B + windowsIn/Out 各 16B + ibverbs 56B，均非零——保证每段都真正写文件）
+    MOCKER(&DumpMemory::CheckDeviceMemory).stubs().will(returnValue(ADUMP_SUCCESS));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).stubs().will(returnValue(static_cast<void*>(hostParam.get())));
+    MOCKER(&DumpMemory::FreeHost).stubs();
+
+    Tools::CaseWorkspace ws("WriteMc2Space_CtxWriteFail_AbortsDump");
+    std::string dumpFilePath = ws.Root() + "/dump_file_mc2_ctx_fail.bin";
+    uint8_t deviceParam[sizeof(HcclCombinOpParam)] = {};
+    DumpWorkspace mc2Space(deviceParam, sizeof(deviceParam), 0U);
+    DumpFile dumpFile(0U, dumpFilePath);
+    dumpFile.SetHeader("mc2_ctx_fail_op");
+    dumpFile.SetMc2spaces({mc2Space});
+
+    // 写桩序列：头部 size 成功 → proto 成功 → mc2 space 本体成功 → ctx 段失败
+    MOCKER_CPP(&File::Write)
+        .stubs()
+        .will(returnValue((int64_t)EN_OK))
+        .then(returnValue((int64_t)EN_OK))
+        .then(returnValue((int64_t)EN_OK))
+        .then(returnValue((int64_t)EN_ERROR));
+
+    std::vector<std::string> mc2LogRecord;
+    // ctx 段包含 (nullptr, winSize) 占位等地址，拷贝会失败走写 0 兜底再落盘——
+    // 兜底后的写操作同样经过 File::Write，失败序列命中 ctx 数据段写入。
+    EXPECT_EQ(dumpFile.Dump(mc2LogRecord), ADUMP_FAILED);
+}
