@@ -46,7 +46,7 @@ error = aclrtMemcpyAsync(hostPtr, hostSize, devPtr, devSize, ACL_MEMCPY_DEVICE_T
 error = aclrtSynchronizeDevice();
 if (error != ACL_RT_SUCCESS) {
     // Obtain ErrorMsg.
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     // Output to the log.
     printf("Error: %s\n", errMsg);
     ......
@@ -71,7 +71,7 @@ aclError error = aclrtSetDevice(0);
 error = aclrtMemcpy(devPtr, devSize, hostPtr, hostSize, ACL_MEMCPY_HOST_TO_DEVICE);
 if (error != ACL_RT_SUCCESS) {
     // Obtain ErrorMsg.
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     // Output to the log.
     printf("Error: %s\n", errMsg);
     ......

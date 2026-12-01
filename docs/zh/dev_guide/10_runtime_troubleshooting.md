@@ -44,7 +44,7 @@ error = aclrtMemcpyAsync(hostPtr, hostSize, devPtr, devSize, ACL_MEMCPY_DEVICE_T
 error = aclrtSynchronizeDevice();
 if (error != ACL_RT_SUCCESS) {
     // 获取ErrorMsg
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     // 输出到日志
     printf("Error: %s\n", errMsg);
     ......
@@ -69,7 +69,7 @@ aclError error = aclrtSetDevice(0);
 error = aclrtMemcpy(devPtr, devSize, hostPtr, hostSize, ACL_MEMCPY_HOST_TO_DEVICE);
 if (error != ACL_RT_SUCCESS) {
     // 获取ErrorMsg
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     // 输出到日志
     printf("Error: %s\n", errMsg);
     ......

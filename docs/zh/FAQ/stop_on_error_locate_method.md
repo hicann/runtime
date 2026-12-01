@@ -59,7 +59,7 @@ if (error != ACL_RT_SUCCESS) {
 error = aclrtSynchronizeStream(stream);
 if (error != ACL_RT_SUCCESS) {
     printf("Task 1 execution failed: %d\n", error);
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     printf("Error: %s\n", errMsg);
     return error;
 }
@@ -69,7 +69,7 @@ kernel1<<<8, nullptr, stream>>>(args1);
 error = aclrtSynchronizeStream(stream);
 if (error != ACL_RT_SUCCESS) {
     printf("Task 2 (kernel1) execution failed: %d\n", error);
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     printf("Error: %s\n", errMsg);
     return error;
 }
@@ -79,7 +79,7 @@ kernel2<<<8, nullptr, stream>>>(args2);
 error = aclrtSynchronizeStream(stream);
 if (error != ACL_RT_SUCCESS) {
     printf("Task 3 (kernel2) execution failed: %d\n", error);
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     printf("Error: %s\n", errMsg);
     return error;
 }
@@ -146,7 +146,7 @@ if (error != ACL_RT_SUCCESS) {
         printf("Task failed between event2 and event3 (kernel2 failed)\n");
     }
 
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     printf("Error detail: %s\n", errMsg);
 }
 
@@ -180,7 +180,7 @@ if (error != ACL_RT_SUCCESS) {
     printf("Last error: %d (0x%x)\n", lastError, lastError);
 
     // 3. 获取详细错误信息
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     if (errMsg != nullptr) {
         printf("Error message: %s\n", errMsg);
     }
@@ -245,7 +245,7 @@ if (error != ACL_RT_SUCCESS) {
     aclError lastError = aclrtPeekAtLastError(ACL_RT_THREAD_LEVEL);
     printf("Last error: %d\n", lastError);
 
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     printf("Error message: %s\n", errMsg);
 
     // 查看哪些任务执行成功，哪些失败

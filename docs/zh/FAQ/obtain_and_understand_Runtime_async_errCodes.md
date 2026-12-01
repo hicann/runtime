@@ -74,7 +74,7 @@ error = aclrtSynchronizeStream(stream);
 if (error != ACL_RT_SUCCESS) {
     // 处理错误
     printf("Async task failed with error: %d\n", error);
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     printf("Error message: %s\n", errMsg);
 }
 
@@ -118,7 +118,7 @@ lastError = aclrtGetLastError(ACL_RT_THREAD_LEVEL);
 ```cpp
 aclError error = aclrtSynchronizeDevice();
 if (error != ACL_RT_SUCCESS) {
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     if (errMsg != nullptr) {
         printf("Error detail: %s\n", errMsg);
     }
@@ -164,7 +164,7 @@ error = aclrtSynchronizeStream(stream);
 if (error != ACL_RT_SUCCESS) {
     // 首个错误发生时即停止，便于定位
     printf("First error occurred: %d\n", error);
-    char *errMsg = aclGetRecentErrMsg();
+    const char *errMsg = aclGetRecentErrMsg();
     printf("Error message: %s\n", errMsg);
 }
 
