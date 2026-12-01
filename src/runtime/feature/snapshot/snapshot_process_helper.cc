@@ -20,6 +20,7 @@
 #include "model.hpp"
 #include "jetty_manager.h"
 #include "aicpu_timeout_manager.h"
+#include "aicpu_custom_op_priv_switch.hpp"
 #include "logic_sq_manage.hpp"
 #include "program.hpp"
 #include "stream.hpp"
@@ -654,6 +655,11 @@ rtError_t SnapShotProcessRestore(const rtSnapShotRestoreArgs* const args)
 #ifndef CFG_DEV_PLATFORM_PC
         ret = AicpuTimeoutManager::TryCloseAicpuMonitor(dev);
         ERROR_RETURN(ret, "Close AI CPU monitor failed, ret=%#x, devId=%u.", ret, devId);
+        // Reapply the CP2 policy after CP1 restarts, before custom SO loading can create CP2.
+        ret = TrySetCustomOpPrivSwitch(dev);
+        ERROR_RETURN(
+            ret, "Restore AICPU custom operator privilege configuration failed, ret=%#x, devId=%u.",
+            static_cast<uint32_t>(ret), devId);
 #endif
         ret = BatchLoadCustomAicpuSo(dev);
         ERROR_RETURN(ret, "BatchLoadCustomAicpuSo failed, ret=%#x, devId=%u.", static_cast<uint32_t>(ret), devId);

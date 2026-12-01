@@ -442,6 +442,8 @@ public:
 
     bool IsLaunchBlockingEnvEnabled() const { return launchBlockingEnvEnabled_; }
 
+    uint8_t GetCustomOpPrivSwitch() const { return customOpPrivSwitch_; }
+
     void SetProfileEnableFlag(bool isEnable)
     {
         if (isEnable) {
@@ -756,6 +758,7 @@ private:
     rtError_t InitSetRuntimeVersion();
     void InitNpuCollectPath();
     void InitLaunchBlocking();
+    void InitCustomOpPrivSwitch();
     void InitStreamSyncMode();
     void NotifyProcWhenNewDevice(const uint32_t devId);
     void NotifyProcWhenReleaseDevice(const uint32_t devId) const;
@@ -943,6 +946,7 @@ private:
 
     // Corresponding to the environment ASCEND_RT_LAUNCH_BLOCKING
     bool launchBlockingEnvEnabled_ = false;
+    uint8_t customOpPrivSwitch_ = 0U;
 
     bool enableOstFlag_{true};
 

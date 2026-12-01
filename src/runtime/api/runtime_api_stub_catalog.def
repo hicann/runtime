@@ -962,19 +962,19 @@ RUNTIME_API(device, rtError_t, rtDeviceSynchronizeWithTimeout,
     (timeout), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(device, rtError_t, rtDeviceSetSuspendConfig,
-    (int32_t deviceId, const rtDeviceSuspendConfig* config),
+    (const int32_t deviceId, const rtDeviceSuspendConfig* const config),
     (deviceId, config), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(device, rtError_t, rtDeviceGetSuspendConfig,
-    (int32_t deviceId, rtDeviceSuspendConfig* config),
+    (const int32_t deviceId, rtDeviceSuspendConfig* const config),
     (deviceId, config), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(device, rtError_t, rtDeviceSuspendExecution,
-    (int32_t deviceId, uint32_t flag),
+    (const int32_t deviceId, const uint32_t flag),
     (deviceId, flag), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(device, rtError_t, rtDeviceResumeExecution,
-    (int32_t deviceId, uint32_t flag),
+    (const int32_t deviceId, const uint32_t flag),
     (deviceId, flag), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(device, rtError_t, rtDeviceTaskAbort,

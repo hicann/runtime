@@ -331,6 +331,7 @@ set(libruntime_src_files
     ${RUNTIME_CORE_DIR}/src/event/event.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_manager.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_control.cc
+    ${RUNTIME_CORE_DIR}/src/device/stub/aicpu_custom_op_priv_switch_stub.cc
     ${RUNTIME_CORE_DIR}/src/launch/aicpu_stars.cc
     ${RUNTIME_CORE_DIR}/src/launch/aix_stars.cc
     ${RUNTIME_CORE_DIR}/src/launch/cmo_barrier_common.cc

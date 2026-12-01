@@ -66,6 +66,7 @@
 #include "stream_mem_pool.hpp"
 #include "api_impl_soma.hpp"
 #include "aicpu_timeout_manager.h"
+#include "aicpu_custom_op_priv_switch.hpp"
 #include "enum_desc.hpp"
 #include "task.hpp"
 #include "heterogenous.h"
@@ -89,6 +90,8 @@ constexpr uint32_t TSD_CLOSE_EX_FLAG_QUICK_CLOSE = 1U;
 constexpr uint32_t PAGE_FAULT_CNT_THRESHOLD = 5000U; // 单次aicore可能发生最多缺页数量48*48
 constexpr uint64_t PAGE_FAULT_TIME_THRESHOLD = 2000U;
 constexpr uint32_t KERNEL_INFO_EXT_MAX = 4096U;
+constexpr const char_t* CUSTOM_OP_PRIV_SWITCH_ENV = "CANN_RT_ENABLE_CUSTOM_AICPU_KERNEL_SYSTEM_PRIVILEGE";
+constexpr uint64_t CUSTOM_OP_PRIV_SWITCH_ENV_SIZE = 2U;
 
 enum AiCpuProfilingConfig : uint32_t {
     PROFILING_FEATURE_SWITCH = 0U,      // bit0 means profiling start or profiling stop
@@ -153,9 +156,7 @@ rtError_t InitializePrimaryContext(PrimaryContextInitInfo& initInfo)
     ERROR_RETURN(
         err, "Primary context close AI CPU monitor failed, devId=%u, retCode=%#x.", initInfo.dev->Id_(),
         static_cast<uint32_t>(err));
-#endif
 
-#ifndef CFG_DEV_PLATFORM_PC
     if (!initInfo.dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_AICPUSD_LATER_PROCEDURE)) {
         err = initInfo.dev->CheckAicpuDfxSupport();
         if (err != RT_ERROR_NONE) {
@@ -165,6 +166,11 @@ rtError_t InitializePrimaryContext(PrimaryContextInitInfo& initInfo)
             initInfo.dev->SetAicpuDfxSupport(false);
         }
     }
+
+    err = TrySetCustomOpPrivSwitch(initInfo.dev);
+    ERROR_RETURN(
+        err, "Primary context configure AICPU custom operator privilege failed, devId=%u, retCode=%#x.",
+        initInfo.dev->Id_(), static_cast<uint32_t>(err));
 #endif
 
     err = initInfo.dev->UpdateTimeoutConfig();
@@ -1504,6 +1510,25 @@ void Runtime::InitLaunchBlocking()
     return;
 }
 
+void Runtime::InitCustomOpPrivSwitch()
+{
+    customOpPrivSwitch_ = 0U;
+    std::array<char_t, CUSTOM_OP_PRIV_SWITCH_ENV_SIZE> value{};
+    const int32_t ret = mmGetEnv(CUSTOM_OP_PRIV_SWITCH_ENV, value.data(), static_cast<uint32_t>(value.size()));
+    if ((ret != EN_OK) || (value[0U] != '1') || (value[1U] != '\0')) {
+        RT_LOG(
+            RT_LOG_INFO,
+            "Environment variable %s is unavailable or not set to '1'. Custom AICPU kernel system privilege is "
+            "disabled, ret=%d.",
+            CUSTOM_OP_PRIV_SWITCH_ENV, ret);
+        return;
+    }
+    RT_LOG(
+        RT_LOG_INFO, "Environment variable %s is set to '1'. Custom AICPU kernel system privilege is requested.",
+        CUSTOM_OP_PRIV_SWITCH_ENV);
+    customOpPrivSwitch_ = 1U;
+}
+
 void Runtime::InitStreamSyncMode()
 {
     // StreamSyncEschedMode for 310P helper scene
@@ -1784,6 +1809,7 @@ rtError_t Runtime::Init()
 
     InitNpuCollectPath();
     InitLaunchBlocking();
+    InitCustomOpPrivSwitch();
     InitStreamSyncMode();
     FindDcacheLockOp();
 

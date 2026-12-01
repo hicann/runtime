@@ -410,6 +410,7 @@ set(libruntime_v200_v201_common_src_files
     ${RUNTIME_CORE_DIR}/src/device/aicpu_err_msg.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_manager.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_control.cc
+    ${RUNTIME_CORE_DIR}/src/device/aicpu_custom_op_priv_switch.cc
     ${RUNTIME_CORE_DIR}/src/device/ini_parse_utils.cc
     ${RUNTIME_CORE_DIR}/src/task/host_task.cc
     ${RUNTIME_CORE_DIR}/src/stream/dvpp_grp.cc
