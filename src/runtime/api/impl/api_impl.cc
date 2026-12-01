@@ -6723,7 +6723,7 @@ static void GetHostFuncReplayParams(
     if ((model == nullptr) || !model->IsSoftwareSqEnable() || model->IsSubCaptureModel()) {
         return;
     }
-    TaskInfo* const task = GetTaskInfo(dev, report.streamId, report.taskId);
+    TaskInfo* const task = GetTaskInfo(dev, report.streamId, report.taskId, true);
     if (task == nullptr) {
         return;
     }
