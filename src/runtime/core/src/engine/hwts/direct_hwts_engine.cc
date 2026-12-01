@@ -158,8 +158,8 @@ rtError_t DirectHwtsEngine::Start()
 
     monitorThreadRunFlag_ = true;
     err = monitorThread_->Start();
-    COND_PROC_GOTO_MSG_INNER(err != EN_OK, ERROR_RETURN, error = RT_ERROR_MEMORY_ALLOCATION;
-                             , "Failed to start monitor thread.");
+    COND_PROC_GOTO_MSG_INNER(
+        err != EN_OK, ERROR_RETURN, error = RT_ERROR_MEMORY_ALLOCATION, "Failed to start monitor thread, err=%d.", err);
 
     if (device_->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_TASK_RECYCLE_THREAD)) {
         if ((device_->Driver_()->GetRunMode() == RT_RUN_MODE_ONLINE)) {
@@ -497,9 +497,12 @@ rtError_t DirectHwtsEngine::SyncTask(
                 report.payLoad, error);
 
             (void)ProcLogicReport(report, static_cast<uint32_t>(error), isStreamSync);
-            COND_PROC((report.streamId != streamId),
-                      RT_LOG(RT_LOG_ERROR, "reportStmId=%hu waitStmId=%u, cqId=%u.", report.streamId, streamId, cqId);
-                      continue);
+            COND_PROC((report.streamId != streamId), {
+                RT_LOG(
+                    RT_LOG_ERROR, "CQ report stream mismatch, reportStmId=%hu, waitStmId=%u, cqId=%u.", report.streamId,
+                    streamId, cqId);
+                continue;
+            });
             COND_PROC(TaskIdIsGEQ(taskIdVar, taskId), isNotified = true)
             ProIsSetNotified(taskId, taskIdVar, &isNotified); // rcv cq is not real cq
         }
@@ -1036,7 +1039,9 @@ bool DirectHwtsEngine::UpdateTaskIdForTaskStatus(const uint32_t streamId, const 
     TaskInfo* const reportTask = taskGenerator->GetTask(static_cast<int32_t>(streamId), taskId);
     if (reportTask == nullptr) {
         RT_LOG(
-            RT_LOG_WARNING, "Get null task, is already recycle. device_id=%u, stream_id=%u, task_id=%hu",
+            RT_LOG_WARNING,
+            "Task not found in task factory, it may have already been recycled. device_id=%u, stream_id=%u, "
+            "task_id=%hu.",
             device_->Id_(), streamId, taskId);
         return false;
     }
@@ -1161,7 +1166,7 @@ bool DirectHwtsEngine::ProcessReport(const rtTaskReport_t* const report, const u
     }
     // from loop body of ReceivingRun.
     TaskInfo* const reportTask = taskGenerator->GetTask(static_cast<int32_t>(streamId), report->taskID);
-    RT_LOG(RT_LOG_INFO, "report receive, stream_id=%hu, task_id=%hu, drvErr=%u.", streamId, report->taskID, drvErr);
+    RT_LOG(RT_LOG_DEBUG, "report receive, stream_id=%hu, task_id=%hu, drvErr=%u.", streamId, report->taskID, drvErr);
 
     reportCount_++;
     if (likely(reportTask != nullptr)) {

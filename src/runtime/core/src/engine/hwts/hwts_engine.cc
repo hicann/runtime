@@ -44,7 +44,10 @@ void HwtsEngine::ProcessOverFlowReport(const rtTaskReport_t* const errorReport, 
         errorReport->taskID, errorReport->SQ_head);
 
     TaskFactory* const taskGenerator = device_->GetTaskFactory();
-    COND_RETURN_VOID(taskGenerator == nullptr, "Failed to get task factory.");
+    COND_RETURN_VOID(
+        taskGenerator == nullptr,
+        "Failed to get task factory for overflow report, device_id=%u, stream_id=%hu, task_id=%hu, tsRetCode=%#x.",
+        device_->Id_(), streamId, errorReport->taskID, tsRetCode);
 
     TaskInfo* const reportTask = taskGenerator->GetTask(static_cast<int32_t>(streamId), errorReport->taskID);
     if (reportTask == nullptr) {

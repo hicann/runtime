@@ -104,8 +104,10 @@ rtError_t EventPool::FreeAllEvent() noexcept
     }
     for (auto& id : tempEventBuffer) {
         const rtError_t error = device_->FreeEventIdFromDrv(id);
-        COND_LOG_ERROR((error != RT_ERROR_NONE), "Event Id Free failed, retCode=%#x.", error);
-        RT_LOG(RT_LOG_INFO, "free pool event_id=%d", id);
+        COND_LOG_ERROR(
+            (error != RT_ERROR_NONE), "Failed to free pooled event ID, device_id=%u, event_id=%d, retCode=%#x.",
+            device_->Id_(), id, static_cast<uint32_t>(error));
+        RT_LOG(RT_LOG_DEBUG, "Attempted to free pooled event, event_id=%d.", id);
     }
     return RT_ERROR_NONE;
 }
@@ -141,7 +143,7 @@ rtError_t EventPool::EventIdReAlloc()
         ERROR_RETURN(
             error, "Failed to reallocate event id, eventId=%d, drv devId=%u, retCode=%#x.", eventId, device_->Id_(),
             error);
-        RT_LOG(RT_LOG_INFO, "Reallocate event id successfully, drv devId=%u, eventId=%d", device_->Id_(), eventId);
+        RT_LOG(RT_LOG_DEBUG, "Reallocate event id successfully, drv devId=%u, eventId=%d", device_->Id_(), eventId);
         index = (index + 1) % poolSize_;
     }
     return RT_ERROR_NONE;

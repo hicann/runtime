@@ -12,6 +12,7 @@
 #include "runtime/rt.h"
 #include "runtime/event.h"
 #include "gtest/gtest.h"
+#include <string>
 #define private public
 #define protected public
 #include "event.hpp"
@@ -31,8 +32,20 @@
 #include "thread_local_container.hpp"
 #include "rt_unwrap.h"
 #include "task.hpp"
+#include "event_state_callback_manager.hpp"
 using namespace testing;
 using namespace cce::runtime;
+
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
+namespace {
+void CountEventStateCallback(Stream*, Event*, EventStatePeriod, void* args)
+{
+    auto* const invokeCount = static_cast<int32_t*>(args);
+    ++(*invokeCount);
+}
+} // namespace
 
 class EventTest910 : public testing::Test {
 protected:
@@ -564,4 +577,69 @@ TEST_F(EventTest910, event_sync_01)
 
     error = rtStreamDestroy(stream);
     EXPECT_EQ(error, ACL_RT_SUCCESS);
+}
+
+TEST_F(EventTest910, AllocEventIdResourceSucceedsAfterRetry)
+{
+    Runtime* rtInstance = Runtime::Instance();
+    Device* device = rtInstance->GetDevice(0, 0);
+    ASSERT_NE(device, nullptr);
+    Context* ctx = rtInstance->CurrentContext();
+    ASSERT_NE(ctx, nullptr);
+    Driver* driver = device->Driver_();
+    ASSERT_NE(driver, nullptr);
+
+    Stream stm(device, 0U);
+    stm.SetContext(ctx);
+    Event evt(device, RT_EVENT_DEFAULT, ctx);
+    constexpr int32_t expectedEventId = 7;
+    int32_t newEventId = INVALID_EVENT_ID;
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportEventPool).stubs().will(returnValue(false));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::EventIdAlloc)
+        .expects(exactly(3))
+        .will(returnValue(RT_ERROR_DRV_NO_EVENT_RESOURCES))
+        .then(returnValue(RT_ERROR_DRV_NO_EVENT_RESOURCES))
+        .then(invoke(+[](Driver*, int32_t* id, uint32_t, uint32_t, uint32_t, bool) -> rtError_t {
+            *id = expectedEventId;
+            return RT_ERROR_NONE;
+        }));
+    MOCKER_CPP_VIRTUAL(device, &Device::TaskReclaimAllForNoRes).expects(exactly(2)).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(&stm, &Stream::CheckContextStatus).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device, &Device::GetDevStatus).stubs().will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(evt.AllocEventIdResource(&stm, newEventId), RT_ERROR_NONE);
+    EXPECT_EQ(newEventId, expectedEventId);
+    GlobalMockObject::verify();
+}
+
+TEST_F(EventTest910, RegisterEventStateCallbackRejectsInvalidType)
+{
+    int32_t invokeCount = 0;
+    EventStateCallbackManager manager;
+    ClearLastDlogRecordLine();
+    const rtError_t ret = manager.RegEventStateCallback(
+        "Stub#InvalidRegType", RtPtrToPtr<void*>(CountEventStateCallback), &invokeCount,
+        EventStateCallbackType::RT_EVENT_STATE_CALLBACK_TYPE_MAX);
+    EXPECT_EQ(ret, RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(manager.callbackMap_.empty());
+    EXPECT_TRUE(
+        DlogRecordContains("Register event state cbType=UNKNOWN(1) is invalid, expected=RT_EVENT_STATE_CALLBACK(0)."));
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(EventTest910, NotifyEventStateRejectsInvalidType)
+{
+    int32_t invokeCount = 0;
+    EventStateCallbackManager manager;
+    // Registration rejects invalid types, so inject one entry into the local manager for Notify.
+    const EventStateCallbackInfo invalidCallback{
+        EventStateCallbackType::RT_EVENT_STATE_CALLBACK_TYPE_MAX, CountEventStateCallback, &invokeCount};
+    manager.callbackMap_.emplace("Stub#InvalidNotifyType", invalidCallback);
+
+    ClearLastDlogRecordLine();
+    manager.Notify(nullptr, nullptr, EventStatePeriod::EVENT_STATE_PERIOD_RECORD);
+    EXPECT_EQ(invokeCount, 0);
+    EXPECT_TRUE(
+        DlogRecordContains("Notify event state type=UNKNOWN(1) is invalid, expected=RT_EVENT_STATE_CALLBACK(0)."));
+    ClearLastDlogRecordLine();
 }

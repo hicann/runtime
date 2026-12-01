@@ -125,13 +125,13 @@ Event::~Event() noexcept
     if (!IsEventTaskEmpty()) {
 #ifndef CFG_DEV_PLATFORM_PC
         RT_LOG(
-            RT_LOG_ERROR, "device_id=%u, Event task not empty, recordSize=%d, waitSize=%d, idSize=%d", device_->Id_(),
-            recordResetMap_.size(), waitTaskMap_.size(), idMap_.size());
+            RT_LOG_ERROR, "device_id=%u, Event task not empty, recordSize=%zu, waitSize=%zu, idSize=%zu",
+            device_->Id_(), recordResetMap_.size(), waitTaskMap_.size(), idMap_.size());
 #endif
     }
     if (device_ != nullptr) {
         RT_LOG(
-            RT_LOG_INFO, "event destructor, device_id=%u, recordSize=%u, waitSize=%u, idSize=%u", device_->Id_(),
+            RT_LOG_INFO, "event destructor, device_id=%u, recordSize=%zu, waitSize=%zu, idSize=%zu", device_->Id_(),
             recordResetMap_.size(), waitTaskMap_.size(), idMap_.size());
         device_ = nullptr;
     }
@@ -435,6 +435,7 @@ rtError_t Event::AllocEventIdResource(Stream* const stm, int32_t& newEventId)
     rtError_t errorAbort = RT_ERROR_NONE;
     uint32_t taskId = 0U;
     uint16_t tryCount = 0U;
+    bool sawNoEventResources = false;
     const bool isDisableThreadFlag = Runtime::Instance()->GetDisableThread();
     // isExtendId_ capture events bypass the event pool: pool ids are shared and reused by
     // all events, an extend id (SW pool) allocated into it would poison the pool.
@@ -445,6 +446,12 @@ rtError_t Event::AllocEventIdResource(Stream* const stm, int32_t& newEventId)
                         &newEventId, device_->Id_(), device_->DevGetTsId(),
                         (isExtendId_ ? RT_EVENT_FLAG_EXTEND_ID_INTERNAL : 0U), false);
         if (unlikely(error == RT_ERROR_DRV_NO_EVENT_RESOURCES)) {
+            if (!sawNoEventResources) {
+                sawNoEventResources = true;
+                RT_LOG(
+                    RT_LOG_DEBUG, "Event IDs unavailable, reclaiming tasks, device_id=%u, stream_id=%d.",
+                    device_->Id_(), stm->Id_());
+            }
             tryCount++;
             (void)device_->TaskReclaimAllForNoRes(false, taskId);
             errorAbort = stm->CheckContextStatus();
@@ -452,9 +459,13 @@ rtError_t Event::AllocEventIdResource(Stream* const stm, int32_t& newEventId)
                 errorAbort, "Failed to check the context status for the stream. Reason: context is abort, status=%#x.",
                 static_cast<uint32_t>(errorAbort));
         }
-        RT_LOG(RT_LOG_INFO, "alloc_id=%d, event_id=%d, err_code=%d.", newEventId, eventId_, error);
     } while ((error == RT_ERROR_DRV_NO_EVENT_RESOURCES) && (device_->GetDevStatus() == RT_ERROR_NONE) &&
              ((!isDisableThreadFlag || (tryCount < 1000U))));
+    if (error == RT_ERROR_NONE) {
+        RT_LOG(
+            RT_LOG_INFO, "Allocated event ID, alloc_id=%d, event_id=%d, resource_shortage=%s.", newEventId, eventId_,
+            sawNoEventResources ? "true" : "false");
+    }
     if ((error == RT_ERROR_DRV_NO_EVENT_RESOURCES) && (device_->GetDevStatus() == RT_ERROR_NONE)) {
         RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1023, "Alloc Event resource", "Too many events are created");
     }
@@ -1374,7 +1385,7 @@ rtError_t Event::QueryEventWaitStatus(const bool disableThread, bool& waitFlag)
     const std::lock_guard<std::mutex> queryLock(taskMapMutex_);
     waitFlag = true;
     if (IsEventWithoutWaitTask() || waitTaskMap_.empty()) {
-        RT_LOG(RT_LOG_INFO, "waitTaskNum=%u, flag=%" PRIu64 "", waitTaskMap_.size(), eventFlag_);
+        RT_LOG(RT_LOG_INFO, "waitTaskNum=%zu, flag=%" PRIu64 "", waitTaskMap_.size(), eventFlag_);
         return RT_ERROR_NONE;
     }
     if (!disableThread) { // !disableThread not support QueryCqShm

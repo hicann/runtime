@@ -42,7 +42,8 @@ rtError_t SetMemcpyDesc(
         ERROR_RETURN(error, "Failed to memory copy stream info, device_id=%u, retCode=%#x", device->Id_(), error);
     }
 
-    RT_LOG(RT_LOG_INFO, "Set memcpyDesc info success, srcAddr=%p, dstAddr=%p, count=%llu", srcAddr, dstAddr, count);
+    RT_LOG(
+        RT_LOG_INFO, "Set memcpyDesc info success, srcAddr=%p, dstAddr=%p, count=%zu bytes.", srcAddr, dstAddr, count);
     return RT_ERROR_NONE;
 }
 

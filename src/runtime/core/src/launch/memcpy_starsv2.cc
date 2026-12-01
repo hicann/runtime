@@ -400,7 +400,8 @@ rtError_t SetMemcpyDesc(
             static_cast<uint32_t>(error));
     }
 
-    RT_LOG(RT_LOG_INFO, "Set memcpyDesc info success, srcAddr=%p, dstAddr=%p, count=%llu", srcAddr, dstAddr, count);
+    RT_LOG(
+        RT_LOG_INFO, "Set memcpyDesc info success, srcAddr=%p, dstAddr=%p, count=%zu bytes.", srcAddr, dstAddr, count);
     return RT_ERROR_NONE;
 }
 
@@ -415,10 +416,13 @@ rtError_t MemcopyAsyncForUBDma(
     }
 
     constexpr uint64_t maxSegmentNumPerChunk = 2U;
+    constexpr uint64_t maxChunkNum = std::numeric_limits<uint32_t>::max() / maxSegmentNumPerChunk;
     const uint64_t chunkNum = (cpySize / MEMCPY_ASYNC_UB_SIZE) + (((cpySize % MEMCPY_ASYNC_UB_SIZE) != 0U) ? 1U : 0U);
     COND_RETURN_ERROR(
-        chunkNum > (std::numeric_limits<uint32_t>::max() / maxSegmentNumPerChunk), RT_ERROR_INVALID_VALUE,
-        "The number of host VMM address segments exceeds the upper limit, count=%" PRIu64 ".", cpySize);
+        chunkNum > maxChunkNum, RT_ERROR_INVALID_VALUE,
+        "Host VMM address segment capacity exceeds the limit, chunkNum=%" PRIu64 ", maxChunkNum=%" PRIu64
+        ", copySize=%" PRIu64 " bytes.",
+        chunkNum, maxChunkNum, cpySize);
     uint32_t rangeCnt = static_cast<uint32_t>(chunkNum * maxSegmentNumPerChunk);
     std::unique_ptr<addr_range[]> ranges(new (std::nothrow) addr_range[rangeCnt]);
     COND_RETURN_ERROR(
