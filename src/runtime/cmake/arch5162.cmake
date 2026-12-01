@@ -249,7 +249,7 @@ set(runtime_src_aclgraph_list
 
 set(libruntime_src_files_include_for_arch5162
     ${RUNTIME_API_DIR}/impl/stub/api_error_stub.cc
-    ${RUNTIME_CORE_DIR}/src/context/context_stub.cc
+    ${RUNTIME_CORE_DIR}/src/context/context_dfx_stub.cc
     ${RUNTIME_CORE_DIR}/src/dfx/printf_stub.cc
     ${RUNTIME_CORE_DIR}/src/event/ipc_event_stub.cc
     ${RUNTIME_CORE_DIR}/src/event/event_software_stub.cc

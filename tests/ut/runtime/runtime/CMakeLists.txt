@@ -347,7 +347,6 @@ set(runtimeut_platform_list
 set(runtimeut_src_context_list
     ${TOP_DIR}/src/runtime/core/src/context/context.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx.cc
-    ${TOP_DIR}/src/runtime/core/src/context/context_standard_soc.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_manage.cc
 )
 
@@ -482,7 +481,6 @@ set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/api/impl/api_error_uvm.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_uvm.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx.cc
-    ${TOP_DIR}/src/runtime/core/src/context/context_standard_soc.cc
     ${TOP_DIR}/src/runtime/core/src/launch/rdma_common.cc
     ${TOP_DIR}/src/runtime/core/src/stream/ext_task_launch.cc
     ${TOP_DIR}/src/runtime/core/src/device/device_sq_cq_pool.cc
@@ -581,7 +579,7 @@ set(runtimeut_src_tiny_include_list
     ${TOP_DIR}/src/runtime/api/impl/api_impl_xpu_creator.cc
     ${TOP_DIR}/src/runtime/feature/xpu/api_impl_xpu_stub.cc
     ${TOP_DIR}/src/runtime/core/src/cqe/tiny/stars_cq_adapter.cc
-    ${TOP_DIR}/src/runtime/core/src/context/context_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/context/context_dfx_stub.cc
     ${TOP_DIR}/src/runtime/core/src/device/stub/device_sq_cq_pool_stub.cc
     ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_adapt_stub.cc
     ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_model_stub.cc
@@ -715,7 +713,6 @@ set(runtimeut_src_list
     ${TOP_DIR}/src/runtime/core/src/uvm/uvm_callback.cc
     ${TOP_DIR}/src/runtime/core/src/context/context.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx.cc
-    ${TOP_DIR}/src/runtime/core/src/context/context_standard_soc.cc
     ${TOP_DIR}/src/runtime/core/src/device/device.cc
     ${TOP_DIR}/src/runtime/core/src/device/device_debug_common.cc
     ${TOP_DIR}/src/runtime/core/src/device/device_debug_stars.cc
@@ -881,7 +878,6 @@ set(runtimeut_david_src_list
     ${TOP_DIR}/src/runtime/core/src/uvm/uvm_callback.cc
     ${TOP_DIR}/src/runtime/core/src/context/context.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx.cc
-    ${TOP_DIR}/src/runtime/core/src/context/context_standard_soc.cc
     ${TOP_DIR}/src/runtime/core/src/device/device.cc
     ${TOP_DIR}/src/runtime/core/src/device/raw_device.cc
     ${TOP_DIR}/src/runtime/core/src/device/raw_device_res.cc
@@ -1884,7 +1880,6 @@ set(runtimeut_v201_src_list
     ${TOP_DIR}/src/runtime/core/src/uvm/uvm_callback.cc
     ${TOP_DIR}/src/runtime/core/src/context/context.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx.cc
-    ${TOP_DIR}/src/runtime/core/src/context/context_standard_soc.cc
     ${TOP_DIR}/src/runtime/core/src/device/device.cc
     ${TOP_DIR}/src/runtime/core/src/device/raw_device.cc
     ${TOP_DIR}/src/runtime/core/src/device/raw_device_res.cc

@@ -68,7 +68,7 @@ set(libruntime_src_files_include_for_arch5162
     ${TOP_DIR}/src/runtime/api/impl/stub/api_error_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_stub.cc
     ${TOP_DIR}/src/runtime/feature/xpu/api_impl_xpu_stub.cc
-    ${TOP_DIR}/src/runtime/core/src/context/context_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/context/context_dfx_stub.cc
     ${TOP_DIR}/src/runtime/core/src/dfx/printf_stub.cc
     ${TOP_DIR}/src/runtime/core/src/event/ipc_event_stub.cc
     ${TOP_DIR}/src/runtime/core/src/pool/event_pool_stub.cc

@@ -979,7 +979,8 @@ classDiagram
 | Runtime | `src/runtime/core/inc/runtime.hpp`, `src/runtime/core/src/runtime.cc` | Default Context retain/release, current Context resolution, and internal access context |
 | Context header | `src/runtime/core/inc/context/context.hpp` | Context class, state machine, access modes, validation macros, and core method declarations |
 | Context implementation | `src/runtime/core/src/context/context.cc` | Context lifecycle, resource management, state transition, thread binding reference, synchronization, and error states |
-| Context platform implementation | `src/runtime/core/src/context/context_standard_soc.cc`, `src/runtime/core/src/context/context_stub.cc` | Context difference implementations for the standard platform and stub |
+| Context DFX implementation | `src/runtime/core/src/context/context_dfx.cc` | Real implementations of DFX members such as model diagnosis, online profiling data, and float status |
+| Context stub implementation | `src/runtime/core/src/context/context_dfx_stub.cc` | Stub implementation of Context DFX members |
 | ContextManage | `src/runtime/core/inc/context/context_manage.hpp`, `src/runtime/core/src/context/context_manage.cc` | Global Context set, USER/INTERNAL validity check, inactive destruction wrap-up, and device exception propagation |
 | ContextDataManage | `src/runtime/core/src/common/context_data_manage.h`, `src/runtime/core/src/common/context_data_manage.cc` | Add, remove, query, and traverse the Context set. Also used by validity checks, fast recovery, and Snapshot |
 | InnerThreadLocalContainer | `src/runtime/core/inc/common/inner_thread_local.hpp`, `src/runtime/core/src/common/inner_thread_local.cpp` | Current Context in thread local storage, internal access flag, and thread association reference increment and decrement |

@@ -17,6 +17,24 @@
 #include "acl/acl_rt_allocator.h"
 #include "acl/acl_rt_memory_soma.h"
 #include "gtest/gtest.h"
+#include "context.hpp"
+
+TEST(Arch5162ContextProviderTest, DfxStubsPreserveStateAndOutputs)
+{
+    cce::runtime::Context ctx(nullptr, false);
+    const auto initialState = ctx.GetState();
+    uint32_t count = 0x1234U;
+    rtProfDataInfo_t data = {};
+    data.totalcycle = 0x5678U;
+    EXPECT_EQ(ctx.ModelGetNodes(nullptr, &count), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ctx.ModelDebugDotPrint(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ctx.ModelDebugJsonPrint(nullptr, nullptr, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ctx.GetOnlineProfData(nullptr, &data, 1U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ctx.GetSatStatusForStars(sizeof(uint64_t), nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(count, 0x1234U);
+    EXPECT_EQ(data.totalcycle, 0x5678U);
+    EXPECT_EQ(ctx.GetState(), initialState);
+}
 
 namespace {
 alignas(std::max_align_t) uint8_t g_defaultArgumentStorage[4096] = {1U};

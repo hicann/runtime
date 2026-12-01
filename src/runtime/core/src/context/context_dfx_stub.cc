@@ -33,10 +33,19 @@ rtError_t Context::ModelDebugJsonPrint(const Model* const mdl, const char* path,
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
-rtError_t Context::CreateNotify(Notify** notify, uint32_t flag)
+rtError_t Context::GetOnlineProfData(
+    const Stream* const stm, rtProfDataInfo_t* const pProfData, const uint32_t profDataNum) const
 {
-    UNUSED(notify);
-    UNUSED(flag);
+    UNUSED(stm);
+    UNUSED(pProfData);
+    UNUSED(profDataNum);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t Context::GetSatStatusForStars(const uint64_t outputSize, Stream* const curStm)
+{
+    UNUSED(outputSize);
+    UNUSED(curStm);
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 

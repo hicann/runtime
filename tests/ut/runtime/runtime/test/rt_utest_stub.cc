@@ -108,6 +108,23 @@ protected:
     virtual void TearDown() { GlobalMockObject::verify(); }
 };
 
+TEST_F(TinyStubTest, context_dfx_stubs_preserve_state_and_outputs)
+{
+    Context ctx(nullptr, false);
+    const auto initialState = ctx.GetState();
+    uint32_t count = 0x1234U;
+    rtProfDataInfo_t data = {};
+    data.totalcycle = 0x5678U;
+    EXPECT_EQ(ctx.ModelGetNodes(nullptr, &count), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ctx.ModelDebugDotPrint(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ctx.ModelDebugJsonPrint(nullptr, nullptr, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ctx.GetOnlineProfData(nullptr, &data, 1U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ctx.GetSatStatusForStars(sizeof(uint64_t), nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(count, 0x1234U);
+    EXPECT_EQ(data.totalcycle, 0x5678U);
+    EXPECT_EQ(ctx.GetState(), initialState);
+}
+
 TEST_F(TinyStubTest, device_flags_are_unsupported)
 {
     for (const uint32_t mode : {0U, 1U, 2U, 4U, 3U, UINT32_MAX}) {
@@ -1518,14 +1535,16 @@ TEST_F(TinyStubTest, context_capture_model_stub)
     ctx.device_ = nullptr;
 }
 
-TEST_F(TinyStubTest, context_capture_notify_stub)
+TEST_F(TinyStubTest, context_capture_notify_setup_failure_releases_resource)
 {
     RawDevice* dev = new RawDevice(0);
     dev->Init();
     Context ctx(dev, 0);
     ctx.Init();
     Notify* notify = nullptr;
-    EXPECT_EQ(ctx.CreateNotify(&notify, 0), RT_ERROR_FEATURE_NOT_SUPPORT);
+    MOCKER_CPP(&Notify::Setup).stubs().will(returnValue(RT_ERROR_DRV_NO_RESOURCES));
+    EXPECT_EQ(ctx.CreateNotify(&notify, 0), RT_ERROR_DRV_NO_RESOURCES);
+    EXPECT_EQ(notify, nullptr);
     delete dev;
     dev = nullptr;
     ctx.device_ = nullptr;
