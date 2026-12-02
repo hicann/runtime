@@ -236,6 +236,48 @@ TEST_F(DumpManagerUtest, Test_DumpOperatorV2_WithCapture_Success)
     }
 }
 
+TEST_F(DumpManagerUtest, Test_DumpOperatorV2_CaptureRegistersModelCbOnce)
+{
+    std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_stats.json");
+    int32_t ret = DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size());
+    ASSERT_EQ(ret, ADUMP_SUCCESS);
+
+    int64_t data[1024] = {0};
+    std::vector<TensorInfoV2> tensors;
+    TensorInfoV2 tensor;
+    tensor.tensorAddr = reinterpret_cast<int64_t*>(data);
+    tensor.tensorSize = 1024;
+    tensor.placement = TensorPlacement::kOnDeviceHbm;
+    tensor.type = TensorType::INPUT;
+    tensors.push_back(tensor);
+
+    rtStream_t stream = reinterpret_cast<rtStream_t>(0x1);
+    // 全链路覆盖 IsEnableDumpOperatorWithCapture → RegisterModelDestroyCallback：
+    // 捕获态由桩置 ACTIVE，model 句柄非空走真实注册路径（非幂等短路）。
+    static rtModel_t captureModel = reinterpret_cast<rtModel_t>(0x2000);
+    ResetStubModelDestroyRegister();
+    SetStubCaptureModel(captureModel);
+    SetStubStreamState(RT_STREAM_CAPTURE_STATUS_ACTIVE, 0U);
+
+    ret = DumpManager::Instance().DumpOperatorV2("Add", "add_op", tensors, stream);
+    EXPECT_EQ(ret, ADUMP_SUCCESS);
+    // 同图多次算子：注册按 (model,fn) 去重——runtime 实际只收到一次
+    ret = DumpManager::Instance().DumpOperatorV2("Mul", "mul_op", tensors, stream);
+    EXPECT_EQ(ret, ADUMP_SUCCESS);
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 1U);
+
+    // 图销毁：回调擦除占位，句柄复用可重注册
+    InvokeStubModelDestroyCallback();
+    ret = DumpManager::Instance().DumpOperatorV2("Add", "add_op", tensors, stream);
+    EXPECT_EQ(ret, ADUMP_SUCCESS);
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 2U);
+
+    SetStubCaptureModel(nullptr);
+    SetStubStreamState(RT_STREAM_CAPTURE_STATUS_ACTIVE, 0U);
+    ResetStubModelDestroyRegister();
+    DumpManager::Instance().UnSetDumpConfig();
+}
+
 TEST_F(DumpManagerUtest, Test_DumpOperatorV2_WithCapture_NullStream)
 {
     std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_tensor.json");
@@ -423,6 +465,73 @@ TEST_F(DumpManagerUtest, Test_RegisterSnapShotCallback_Failture)
 
     DumpManager::Instance().RegisterSnapShotCallback();
     EXPECT_EQ(DumpManager::Instance().snapCbkRegistered_, false);
+}
+
+static rtModel_t MakeCaptureModel()
+{
+    static uintptr_t modelTag = 0x1000;
+    modelTag++;
+    return reinterpret_cast<rtModel_t>(modelTag);
+}
+
+// 同 model 连续注册 N 次只实际注册 1 次（runtime (model,fn) 去重语义，
+// 断言 rtModelDestroyRegisterCallback 实际被调 1 次，回归 EE1017 刷屏问题）
+TEST_F(DumpManagerUtest, Test_RegisterModelDestroyCallback_DedupSameModel)
+{
+    ResetStubModelDestroyRegister();
+    rtModel_t model = MakeCaptureModel();
+    ASSERT_TRUE(DumpManager::RegisterModelDestroyCallback(model));
+    EXPECT_TRUE(DumpManager::RegisterModelDestroyCallback(model)); // 重复：幂等静默成功
+    EXPECT_TRUE(DumpManager::RegisterModelDestroyCallback(model)); // 第三次：仍幂等
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 1U);             // runtime 实际只收到 1 次注册
+    // 图销毁：回调触发后擦除，句柄复用（新图拿到同句柄）可重新注册
+    InvokeStubModelDestroyCallback();
+    ASSERT_TRUE(DumpManager::RegisterModelDestroyCallback(model)); // 句柄复用场景
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 2U);
+    ResetStubModelDestroyRegister();
+}
+
+// 不同 model 各注册一次（runtime 语义是每 model 的 fn 集合，跨图不能互相挤占）
+TEST_F(DumpManagerUtest, Test_RegisterModelDestroyCallback_DistinctModels)
+{
+    ResetStubModelDestroyRegister();
+    rtModel_t modelA = MakeCaptureModel();
+    rtModel_t modelB = MakeCaptureModel();
+    ASSERT_TRUE(DumpManager::RegisterModelDestroyCallback(modelA));
+    ASSERT_TRUE(DumpManager::RegisterModelDestroyCallback(modelB));
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 2U);
+    // stub 只保存最近一次注册（modelB）：触发的是 B 的回调、被擦除的是 B 的占位，
+    // A 的注册仍在（与下方断言对应）；跨图隔离由"擦除只作用于触发回调的那个句柄"承担。
+    InvokeStubModelDestroyCallback();
+    EXPECT_TRUE(DumpManager::RegisterModelDestroyCallback(modelB)); // B 占位已擦除：可重新注册（计数+1）
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 3U);
+    // A 未触发销毁仍占位，未被 B 的销毁波及；B 自身刚注册过，重复注册仍幂等（计数不变）。
+    EXPECT_TRUE(DumpManager::RegisterModelDestroyCallback(modelB));
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 3U);
+    ResetStubModelDestroyRegister();
+}
+
+// 注册失败回滚：占位被擦除，下次重试能真正再调 runtime 注册
+TEST_F(DumpManagerUtest, Test_RegisterModelDestroyCallback_FailureRollback)
+{
+    ResetStubModelDestroyRegister();
+    rtModel_t model = MakeCaptureModel();
+    SetStubModelDestroyRegisterResult(1);                          // EE1017 等失败注入
+    EXPECT_FALSE(DumpManager::RegisterModelDestroyCallback(model));
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 1U);             // runtime 被调过但失败
+    SetStubModelDestroyRegisterResult(0);
+    ASSERT_TRUE(DumpManager::RegisterModelDestroyCallback(model)); // 回滚后重试成功
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 2U);
+    ResetStubModelDestroyRegister();
+}
+
+// 非法入参：空句柄直接拒绝，不产生注册调用
+TEST_F(DumpManagerUtest, Test_RegisterModelDestroyCallback_NullModel)
+{
+    ResetStubModelDestroyRegister();
+    EXPECT_FALSE(DumpManager::RegisterModelDestroyCallback(nullptr));
+    EXPECT_EQ(GetStubModelDestroyRegisterCount(), 0U);
+    ResetStubModelDestroyRegister();
 }
 
 static int32_t g_callbackInvoked = 0;

@@ -108,8 +108,8 @@ private:
     // 回收：流状态回调注册（regName="adump"，）——幂等，SetDumpConfig 开 dump 时调。
     // 回调本体在 .cpp 文件级 static（只做轻量回收，不碰 dump 状态——回调来时 dump 可能已关）。
     bool RegisterStreamStateCallback();
-    // 回收：capture 桶条目的图销毁回调登记（launch 侧 DumpManager 入口拿到 model 后逐图注册；
-    // regName 唯一性按 runtime 规则校验，同 fn 重复注册被拒）。
+    // 回收：capture 条目的图销毁回调登记（每图一次，重复注册被 runtime 拒绝 EE1017——
+    // 幂等由本侧 g_modelCbRegistered 按 model 句柄去重；图销毁回调内擦除，句柄复用不误判）。
     static bool RegisterModelDestroyCallback(rtModel_t model);
     bool snapCbkRegistered_ = false;
     bool registered_ = false;

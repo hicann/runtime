@@ -141,10 +141,27 @@ struct ModelTagRecord {
     uint32_t deviceId;
     uintptr_t modelTag;
 };
+// 已注册图销毁回调的 model 句柄集合：runtime 对同 (model, fn) 重复注册直接拒
+// 绝（EE1017），每算子注册一次——幂等由本集合保证；回调内擦除防句柄复用误判。
+static std::mutex g_modelCbMtx;
+static std::set<rtModel_t> g_modelCbRegistered;
+
+// 失败路径统一回滚占位：分配失败与 runtime 注册失败共用，保证"集合含该 model"
+// 等价于"回调已注册成功"，失败后同 model 下次可重试。
+static void RollbackModelCbPlaceholder(rtModel_t model)
+{
+    const std::lock_guard<std::mutex> lk(g_modelCbMtx);
+    g_modelCbRegistered.erase(model);
+}
+
 static void DumpModelDestroyCallback(void* fnData)
 {
     const ModelTagRecord* rec = static_cast<const ModelTagRecord*>(fnData);
     DumpOpCache::Instance().RemoveByModel(rec->deviceId, rec->modelTag);
+    {
+        const std::lock_guard<std::mutex> lk(g_modelCbMtx);
+        g_modelCbRegistered.erase(reinterpret_cast<rtModel_t>(rec->modelTag));
+    }
     delete rec;
     IDE_LOGI("Dump model destroy callback: recycled capture entries by model tag.");
 }
@@ -238,7 +255,8 @@ bool DumpManager::RegisterStreamStateCallback()
 }
 
 // 回收：capture 图销毁回调登记——DumpManager::DumpOperatorWithCapture 入口对当次 capture 的 model
-// 调用（每图一次；同 fn 重复注册被 runtime 拒绝，注册幂等性由 fn 去重保证）。
+// 调用（重复注册被 runtime 拒绝 EE1017，幂等由本侧 g_modelCbRegistered 按 model 句柄去重；
+// 图销毁回调内擦除，句柄复用不误判）。
 // 声明在 rt_inner_model.h（runtime 内部头，非 pkg_inc 公开面）——include 路径已含 src/inc。
 bool DumpManager::RegisterModelDestroyCallback(rtModel_t model)
 {
@@ -254,16 +272,31 @@ bool DumpManager::RegisterModelDestroyCallback(rtModel_t model)
         }
         return false;
     }
+    // 记录分配先于占位插入：保证"集合含该 model"等价于"回调已注册成功"——
+    // 分配失败不回滚会让同 model 后续注册被静默吞掉（失去定点回收）。
     // deviceId 随记录一起入 fnData（回调线程不持有注册时的 context，rtGetDevice 查不到原设备）
     int32_t deviceId = 0;
     if (rtGetDevice(&deviceId) != RT_ERROR_NONE) {
         IDE_LOGW("Register model destroy callback: get device failed, use 0. ret is ignored.");
     }
     auto* rec = new (std::nothrow) ModelTagRecord{static_cast<uint32_t>(deviceId), reinterpret_cast<uintptr_t>(model)};
-    IDE_CTRL_VALUE_FAILED(rec != nullptr, return false, "alloc model tag record failed.");
+    if (rec == nullptr) {
+        IDE_LOGW("alloc model tag record failed.");
+        return false;
+    }
+    // 幂等去重前置：runtime 对同一 (model, fn) 重复注册直接拒绝（EE1017）。
+    // 每个 capture 算子都会调本函数一次，不去重则同图逐算子刷三行 ERROR。
+    {
+        const std::lock_guard<std::mutex> lk(g_modelCbMtx);
+        if (!g_modelCbRegistered.insert(model).second) {
+            delete rec; // 已注册：静默成功（幂等），多余记录回收
+            return true;
+        }
+    }
     rtError_t ret = rtModelDestroyRegisterCallback(model, &DumpModelDestroyCallback, rec);
     if (ret != RT_ERROR_NONE) {
-        delete rec; // 注册失败无回调，先回收记录防泄漏
+        RollbackModelCbPlaceholder(model); // 回滚本次占位，下次重试
+        delete rec;                        // 注册失败无回调，先回收记录防泄漏
         IDE_LOGW("Register model destroy callback failed. ret=%d", ret);
         return false;
     }

@@ -18,6 +18,7 @@
 #include "dump_manager.h"
 #include "coredump_register_interface.h"
 #include "dump_exception_stub.h"
+#include "runtime_stub.h"
 
 using namespace Adx;
 
@@ -599,6 +600,74 @@ TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_RUNTIME_FUNC_FAILED)
     EXPECT_EQ(ADUMP_FAILED, dumper.DumpException(exceptionInfo));
     dumper.ExceptionModeDowngrade();
     EXPECT_EQ(ADUMP_FAILED, dumper.DumpException(exceptionInfo));
+    system("rm -r /tmp/adump_coredump_utest");
+}
+
+// pcie-through 先拷后降级（本 PR 主修复）：拷贝失败 → WARN 降级 + INVALID_DATA_FLAG，
+// 不再走"地址非法"报文。桩：rtMemGetInfoByType 成功（预检过）、rtMemcpy 失败、
+// 判向命中（SetStubPcieThroughAddrRange 覆盖 args 地址区间）。
+TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_PcieThrough_DegradeOnCopyFail)
+{
+    system("mkdir -p /tmp/adump_coredump_utest");
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 1U, 0x50000000000UL, 0x60000000000UL);
+    MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(5U)).will(returnValue(true));
+    rtExceptionInfo exceptionInfo = {0};
+    exceptionInfo.streamid = 1;
+    exceptionInfo.taskid = 1;
+    exceptionInfo.deviceid = 40U;
+    exceptionInfo.expandInfo.type = RT_EXCEPTION_AICORE;
+    // args 落在 pcie-through 区间内（DumpArgsInfo → ProcessGlobalMemory 判向命中）
+    // 地址取区间内常量：判向按区间相交，拷贝由桩接管
+    // （失败/成功都由 mock 决定，该地址不会真正解引用）。
+    static uint64_t pcieArgs[8] = {0};
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argAddr = reinterpret_cast<uint64_t*>(0x51000000000UL);
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argsize = sizeof(pcieArgs);
+    // nullptr+0 is UB (CI segfault).
+    static char kernelNameBuf[] = "test_pcie_kernel";
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelName = kernelNameBuf;
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelNameSize = sizeof(kernelNameBuf) - 1U;
+
+    DumpCore dumpCore("/tmp/adump_coredump_utest", 40U);
+    // 预检成功、拷贝失败：走 DegradePcieThroughInCore（WARN + FAILED → 上层打 INVALID_DATA_FLAG）
+    MOCKER(rtMemGetInfoByType).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(rtMemcpy).stubs().will(returnValue(static_cast<rtError_t>(-1)));
+    // rtDebugReadAICore 桩对 DCACHE/ICACHE 会 memcpy 参数 srcAddr（即 argsParam_.memAddr = 0x510... 假地址）——不 mock
+    // 则未映射地址解引引发段错误（run#9126/9146 根因）； mock 为失败让 cache dump 早退，本用例不关心 cache 段内容。
+    MOCKER(rtDebugReadAICore).stubs().will(returnValue(static_cast<rtError_t>(-1)));
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr});
+    GlobalMockObject::verify();
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 0U, 0U, 0U);
+    system("rm -r /tmp/adump_coredump_utest");
+}
+
+// pcie-through 拷贝成功：正常数据落 section，不打 INVALID_DATA_FLAG（无"先拷后降级"回归）。
+TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_PcieThrough_CopySuccess)
+{
+    system("mkdir -p /tmp/adump_coredump_utest");
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 1U, 0x50000000000UL, 0x60000000000UL);
+    MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(5U)).will(returnValue(true));
+    rtExceptionInfo exceptionInfo = {0};
+    exceptionInfo.streamid = 1;
+    exceptionInfo.taskid = 1;
+    exceptionInfo.deviceid = 40U;
+    exceptionInfo.expandInfo.type = RT_EXCEPTION_AICORE;
+    // 同上：地址取区间内常量，拷贝桩返回成功（数据内容不校验）。
+    static uint64_t pcieArgs[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argAddr = reinterpret_cast<uint64_t*>(0x51000000000UL);
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argsize = sizeof(pcieArgs);
+    static char kernelNameBuf2[] = "test_pcie_kernel";
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelName = kernelNameBuf2;
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelNameSize =
+        sizeof(kernelNameBuf2) - 1U;
+
+    DumpCore dumpCore("/tmp/adump_coredump_utest", 40U);
+    MOCKER(rtMemGetInfoByType).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(rtMemcpy).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(rtDebugReadAICore).stubs().will(returnValue(static_cast<rtError_t>(-1)));
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr});
+    EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -t"));
+    GlobalMockObject::verify();
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 0U, 0U, 0U);
     system("rm -r /tmp/adump_coredump_utest");
 }
 

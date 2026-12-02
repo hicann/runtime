@@ -42,6 +42,7 @@ static constexpr uint32_t LOCAL_DEV_NUM = 8;
 static std::vector<rtDeviceStateCallback> g_deviceCallBackList;
 std::vector<void*> g_exceptionRegInfoList;
 static rtStreamCaptureStatus g_stubCaptureStatus = RT_STREAM_CAPTURE_STATUS_ACTIVE;
+static rtModel_t g_stubCaptureMdl = nullptr;
 static uint32_t g_stubStreamFlags = 0U;
 static int32_t g_stubCcMode = 0;
 static rtError_t g_stubCcModeResult = RT_ERROR_NONE;
@@ -53,6 +54,8 @@ void SetStubStreamState(rtStreamCaptureStatus captureStatus, uint32_t streamFlag
     g_stubCaptureStatus = captureStatus;
     g_stubStreamFlags = streamFlags;
 }
+
+void SetStubCaptureModel(rtModel_t mdl) { g_stubCaptureMdl = mdl; }
 
 void GetStubStreamState(rtStreamCaptureStatus& captureStatus, uint32_t& streamFlags)
 {
@@ -344,12 +347,34 @@ rtError_t rtRegStreamStateCallback(const char_t* regName, const rtStreamStateCal
     return RT_ERROR_NONE;
 }
 
+namespace {
+uint32_t g_stubModelDestroyRegisterCount = 0U;
+rtError_t g_stubModelDestroyRegisterResult = 0;
+void* g_stubModelDestroyRegisterPtr = nullptr;
+rtModel_t g_stubModelDestroyRegisterMdl = nullptr;
+} // namespace
 rtError_t rtModelDestroyRegisterCallback(rtModel_t mdl, rtCallback_t fn, void* ptr)
 {
-    (void)mdl;
-    (void)ptr;
+    g_stubModelDestroyRegisterCount++;
+    g_stubModelDestroyRegisterMdl = mdl;
+    g_stubModelDestroyRegisterPtr = ptr;
     g_stubModelDestroyCb = fn;
-    return RT_ERROR_NONE;
+    return g_stubModelDestroyRegisterResult;
+}
+void ResetStubModelDestroyRegister()
+{
+    g_stubModelDestroyRegisterCount = 0U;
+    g_stubModelDestroyRegisterResult = 0;
+    g_stubModelDestroyRegisterPtr = nullptr;
+    g_stubModelDestroyRegisterMdl = nullptr;
+}
+uint32_t GetStubModelDestroyRegisterCount() { return g_stubModelDestroyRegisterCount; }
+void SetStubModelDestroyRegisterResult(rtError_t result) { g_stubModelDestroyRegisterResult = result; }
+void InvokeStubModelDestroyCallback()
+{
+    if ((g_stubModelDestroyCb != nullptr) && (g_stubModelDestroyRegisterPtr != nullptr)) {
+        g_stubModelDestroyCb(g_stubModelDestroyRegisterPtr);
+    }
 }
 
 rtStreamStateCallback GetStubStreamStateCallback() { return g_stubStreamStateCb; }
@@ -680,7 +705,7 @@ rtError_t rtStreamGetCaptureInfo(rtStream_t stream, rtStreamCaptureStatus* const
     }
     *status = g_stubCaptureStatus;
     if (captureMdl != nullptr) {
-        *captureMdl = nullptr;
+        *captureMdl = g_stubCaptureMdl;
     }
     return RT_ERROR_NONE;
 }
