@@ -22,8 +22,7 @@ namespace Adx {
 DumpArgsCallback::DumpArgsCallback(
     const rtExceptionInfo& exception, const ExceptionDumpInfo& info, const std::string& dumpPath,
     const ExceptionRegInfo& regInfo)
-    : exception_(exception),
-      info_(info),
+    : info_(info),
       dumpPath_(dumpPath),
       dumpFilePath_(
           dumpPath + "/" + std::string(info.kernelDisplayName[0] != '\0' ? info.kernelDisplayName : "exception_info") +

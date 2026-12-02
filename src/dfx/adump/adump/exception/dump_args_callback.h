@@ -45,7 +45,6 @@ private:
     int32_t QueryDfxIsTikInfo(rtFuncHandle funcHandle);
     void RecordDumpLog(const std::string& log);
 
-    rtExceptionInfo exception_;
     std::vector<std::string> logRecord_;
     std::vector<TensorBuffer> tensorBuffer_;
     std::vector<DumpWorkspace> workspaces_;
