@@ -50,6 +50,16 @@ public:
         // 图销毁回调按此定点回收）。非 capture 条目恒 0；取不到句柄的 capture 条目
         // 也为 0（不匹配任何回调，由容量兜底淘汰——宁可慢回收不可误删他图条目）。
         uintptr_t modelTag{0U};
+        // 落盘目录的 model 层（GE 下发的 model_name）：空不加层。
+        std::string modelName;
+        // 落盘目录的 modelId 层（proto oneof set-ness 直传）：未下发不加层。
+        uint32_t modelId{0U};
+        bool hasModelId{false};
+        // stepId 目录层的三个 device 地址：值在 device 内存随循环变化，登记只存地址，
+        // 落盘请求到达时由拷贝 worker 读值算 dumpNumber。stepIdAddr=0 表示未下发不加层。
+        uint64_t stepIdAddr{0U};
+        uint64_t iterPerLoopAddr{0U};
+        uint64_t loopCondAddr{0U};
         DumpParamPool::SegRef segRef; // 参数池格子引用（下发侧领格时记入；数据回传完成后按此归还，裸地址无操作）
         // 登记时的 dump 会话代号：persistent 流跨 dump 会话存活，键可能跨会话复用——
         // 旧会话在途回传若命中新会话同键条目会串扰 tensor 映射。Lookup 比对 epoch，

@@ -9,6 +9,7 @@
  */
 #include <gtest/gtest.h>
 #include <cstring>
+#include <cstdlib>
 #include "mockcpp/mockcpp.hpp"
 #define protected public
 #define private public
@@ -440,4 +441,186 @@ TEST_F(ADX_DUMP_RECEIVE_TEST, Terminate)
     adxDumpReceive.StoreSession(0, &handle);
     adxDumpReceive.Terminate();
     EXPECT_EQ(IDE_DAEMON_OK, adxDumpReceive.Terminate());
+}
+// ── BuildDumpFileName 直测（目录层拼装/消毒/守卫）──
+// 落盘名助手从匿名空间提为具名（adx_dump_file_name_internal.h），供本组用例直测：
+// 分层（modelName/modelId/stepId 有则加、未下发不加）、消毒字符集对齐 aicpu
+// ReplaceStringElem、NAME_MAX 255 整层放弃；stepId 层的 dumpNumber 公式与 D2H 失败不加层分支
+// （TryAppendStepDir：device 三地址经 DumpMemory::CopyTensorData 读取，UT 以桩替代 D2H）。
+#include "adx_dump_file_name_internal.h"
+#include "dump_memory.h"
+
+// stepId 层读取桩的回填队列（桩函数见下方 CopyStepIdValuesStub），fixture 负责清空。
+static std::vector<uint64_t> g_stepIdStubValues;
+
+// 本组用例读写进程级的落盘目录：fixture 在用例前后设值/还原（进入前的值），TearDown 并统一
+// verify + reset 桩状态——后续用例的兜底分支仍可达，也不会带着上一个用例的桩跑。
+class ADX_DUMP_FILE_NAME_TEST : public testing::Test {
+protected:
+    virtual void SetUp()
+    {
+        savedPath_ = DumpOpCache::GetConfiguredDumpPath();
+        DumpOpCache::SetConfiguredDumpPath("/tmp/adx_ut_dump");
+        g_stepIdStubValues.clear();
+    }
+
+    virtual void TearDown()
+    {
+        GlobalMockObject::verify();
+        GlobalMockObject::reset();
+        DumpOpCache::SetConfiguredDumpPath(savedPath_);
+        g_stepIdStubValues.clear();
+    }
+
+private:
+    std::string savedPath_;
+};
+
+static DumpOpCache::Entry MakeEntryForName()
+{
+    DumpOpCache::Entry entry{};
+    entry.taskId = 7U;
+    entry.streamId = 3U;
+    entry.deviceId = 1U;
+    entry.opType = "Add";
+    entry.opName = "add_op";
+    return entry;
+}
+
+// 基线：无任何 model 层下发——目录只有 deviceId 一层，数字段严格 3 段。
+TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_NoModelLayers)
+{
+    DumpOpCache::Entry entry = MakeEntryForName();
+    const std::string name = BuildDumpFileName(entry);
+    // 布局：/tmp/adx_ut_dump/1/Add.add_op.7.3.<us 时间戳>——数字段恰 3 段（taskId/streamId/时间戳）
+    EXPECT_NE(std::string::npos, name.find("Add.add_op.7.3."));
+    EXPECT_NE(std::string::npos, name.find("/1/Add.add_op."));
+}
+
+// modelName 下发：加 modelName 层，'.'与空格按 aicpu 字符集消毒（"net.v2 model" → net_v2_model）。
+TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_ModelNameSanitized)
+{
+    DumpOpCache::Entry entry = MakeEntryForName();
+    entry.modelName = "net.v2 model";
+    const std::string name = BuildDumpFileName(entry);
+    EXPECT_NE(std::string::npos, name.find("/1/net_v2_model/Add.add_op."));
+}
+
+// modelId 下发：modelId 层在 modelName 层之内；4294967295（旧值哨兵）真值也加层。
+TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_ModelIdLayer)
+{
+    DumpOpCache::Entry entry = MakeEntryForName();
+    entry.modelName = "net";
+    entry.hasModelId = true;
+    entry.modelId = 4294967295U; // 0xFFFFFFFF：按布尔判层，真值照常加层
+    const std::string name = BuildDumpFileName(entry);
+    EXPECT_NE(std::string::npos, name.find("/1/net/4294967295/Add.add_op."));
+}
+
+// 目录穿越防御由字符替换承担：'.'、'/'、'\\' 一律替换，modelName 无法引入 ".." 或路径分隔符。
+TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_PathCharsReplaced)
+{
+    DumpOpCache::Entry entry = MakeEntryForName();
+    entry.modelName = "..a\\..b";
+    const std::string name = BuildDumpFileName(entry);
+    // 目录层只剩一个：消毒后的 modelName 紧邻 deviceId 层与文件名
+    EXPECT_NE(std::string::npos, name.find("/1/__a___b/Add.add_op."));
+    EXPECT_EQ(std::string::npos, name.find(".."));
+}
+
+// modelName 超 255：整层放弃（不截断），其余层不受影响。
+TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_OverlongNameDropped)
+{
+    DumpOpCache::Entry entry = MakeEntryForName();
+    entry.modelName = std::string(256U, 'x');
+    const std::string name = BuildDumpFileName(entry);
+    EXPECT_EQ(std::string::npos, name.find("xxx"));
+    EXPECT_NE(std::string::npos, name.find("/1/Add.add_op."));
+}
+
+// stepId 层读取桩：模拟 D2H，按调用顺序回填预置值（stepId / iterPerLoop / loopCond 各取一值）。
+// 返回 malloc 缓冲——与 HOST_RT_MEMORY_GUARD → DumpMemory::FreeHost → rtFreeHost(free) 的释放路径配对。
+static void* CopyStepIdValuesStub(const void* addr, uint64_t size, uint32_t devId, bool byWorker)
+{
+    (void)addr;
+    (void)devId;
+    (void)byWorker;
+    if (size != sizeof(uint64_t) || g_stepIdStubValues.empty()) {
+        return nullptr;
+    }
+    const uint64_t value = g_stepIdStubValues.front();
+    g_stepIdStubValues.erase(g_stepIdStubValues.begin());
+    void* buf = std::malloc(sizeof(uint64_t));
+    if (buf != nullptr) {
+        (void)memcpy_s(buf, sizeof(uint64_t), &value, sizeof(uint64_t));
+    }
+    return buf;
+}
+
+// stepId 层：三个地址下发 → dumpNumber = stepId * (iterPerLoop + 1) + loopCond，落在 modelId 层之内。
+TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_StepIdLayerFormula)
+{
+    DumpOpCache::Entry entry = MakeEntryForName();
+    entry.modelName = "net";
+    entry.hasModelId = true;
+    entry.modelId = 1U;
+    // 地址值仅作标识（桩按调用顺序回填）；公式 3 * (2 + 1) + 1 = 10
+    entry.stepIdAddr = 4096U;
+    entry.iterPerLoopAddr = 8192U;
+    entry.loopCondAddr = 12288U;
+    g_stepIdStubValues = {3U, 2U, 1U};
+    MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).expects(exactly(3)).will(invoke(CopyStepIdValuesStub));
+    const std::string name = BuildDumpFileName(entry);
+    EXPECT_NE(std::string::npos, name.find("/1/net/1/10/Add.add_op."));
+}
+
+// stepId 层：iterPerLoop / loopCond 地址未下发时按 0 参与公式（aicpu 同款）。
+TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_StepIdLayerMissingAuxAddrs)
+{
+    DumpOpCache::Entry entry = MakeEntryForName();
+    entry.stepIdAddr = 4096U;
+    // 7 * (0 + 1) + 0 = 7：只有 stepId 一次读取
+    g_stepIdStubValues = {7U};
+    MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).expects(exactly(1)).will(invoke(CopyStepIdValuesStub));
+    const std::string name = BuildDumpFileName(entry);
+    EXPECT_NE(std::string::npos, name.find("/1/7/Add.add_op."));
+}
+
+// stepId 层 D2H 失败：不加 step 层 + WARN，modelName/modelId 层与文件名不受影响。
+TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_StepIdLayerDroppedOnD2HFailure)
+{
+    DumpOpCache::Entry entry = MakeEntryForName();
+    entry.modelName = "net";
+    entry.hasModelId = true;
+    entry.modelId = 1U;
+    entry.stepIdAddr = 4096U;
+    entry.iterPerLoopAddr = 8192U;
+    entry.loopCondAddr = 12288U;
+    // atLeast(1)：step 层确实尝试过读取（否则"从未拼 step 层"的回归也会让本用例通过）
+    MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).expects(atLeast(1)).will(returnValue(static_cast<void*>(nullptr)));
+    const std::string name = BuildDumpFileName(entry);
+    // step 层未追加，且紧随其后即文件名：modelName/modelId 层与文件名不受影响
+    EXPECT_NE(std::string::npos, name.find("/1/net/1/Add.add_op."));
+}
+
+// 进出作用域时把 AdxDumpRecord 的记录目录还原为构造时的值。
+class RecordPathRestore {
+public:
+    RecordPathRestore() : savedPath_(AdxDumpRecord::Instance().GetDumpPath()) {}
+    ~RecordPathRestore() { AdxDumpRecord::Instance().SetDumpPath(savedPath_); }
+
+private:
+    std::string savedPath_;
+};
+
+// 兜底分支：未配置落盘目录时退回 AdxDumpRecord 的记录临时目录，文件名以其为前缀。
+TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_FallbackToRecordPath)
+{
+    // 记录目录同为进程级状态：守卫对象在析构时还原（断言失败也不留给后续用例）；配置目录由 TearDown 还原
+    RecordPathRestore recordPathRestore;
+    AdxDumpRecord::Instance().SetDumpPath("/tmp/adx_ut_record/");
+    DumpOpCache::SetConfiguredDumpPath("");
+    DumpOpCache::Entry entry = MakeEntryForName();
+    const std::string name = BuildDumpFileName(entry);
+    EXPECT_EQ(0U, name.find("/tmp/adx_ut_record/1/Add.add_op."));
 }

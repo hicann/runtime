@@ -492,6 +492,19 @@ bool OperatorDumper::TryLaunchDumpKernelWithId(bool synchronize, int32_t& ret) c
     entry.opName = opName_;
     entry.kind = kind;
     entry.modelTag = modelTag;
+    // model 层随条目登记：GE WithCfg 路径才有值，普通 Launch 不填（不加层）。
+    if (opMappingInfo_.has_model_name()) {
+        entry.modelName = opMappingInfo_.model_name();
+    }
+    // modelId 层：proto oneof set-ness 直传布尔，去掉值哨兵（0xFFFFFFFF 真值不再误判）。
+    entry.hasModelId = opMappingInfo_.has_model_id();
+    if (entry.hasModelId) {
+        entry.modelId = opMappingInfo_.model_id();
+    }
+    // stepId 层三地址（proto oneof）：只存地址，落盘请求到达时再读值。
+    entry.stepIdAddr = opMappingInfo_.step_id_addr();
+    entry.iterPerLoopAddr = opMappingInfo_.iterations_per_loop_addr();
+    entry.loopCondAddr = opMappingInfo_.loop_cond_addr();
     entry.tensorInfos.reserve(inputTensors_.size() + outputTensors_.size());
     for (const auto& dumpTensor : inputTensors_) {
         entry.tensorInfos.emplace_back(dumpTensor.ToTensorInfo());

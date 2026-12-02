@@ -9,6 +9,7 @@
  */
 
 #include "adx_dump_receive.h"
+#include "adx_dump_file_name_internal.h"
 #include "adx_dump_proto_codec.h"
 #include <algorithm>
 #include <chrono>
@@ -50,8 +51,11 @@ constexpr uint32_t NORMALIZED_STREAM_ID = 65535U;
 // host 编译期支持集：分支3/4 当前都已实现，两位全置。
 constexpr uint64_t DUMP_SUPPORT_BIT_REQ_WITH_ID = 1ULL << 0;
 constexpr uint64_t DUMP_SUPPORT_BIT_REQ_WITH_OPINFO = 1ULL << 1;
+} // namespace
 
-// opName/opType 文件名消毒（aicpu ReplaceStringElem 同字符集：空格/./斜杠会破坏路径）
+// 路径分量消毒：opName/opType 文件名段与 modelName/modelId 目录层共用（aicpu ReplaceStringElem
+// 同字符集：空格/./斜杠会破坏路径）。'.' 一并替换，路径分隔符与 ".." 均无法成形，目录层即防目录穿越；
+// 降级回老路径的算子与新路径落同一目录，同名模型不分裂。
 const std::set<char> INVALID_FILE_NAME_CHARS = {' ', '.', '/', '\\'};
 constexpr char REPLACE_FILE_NAME_CHAR = '_';
 
@@ -65,6 +69,8 @@ std::string SanitizeName(const std::string& name)
     }
     return sanitized;
 }
+// 目录分量超 NAME_MAX 255 时整层放弃 + WARN（截断名同样不可 grep，与缺失无异）。
+constexpr size_t MAX_DIR_COMPONENT_LEN = 255U;
 
 // 微秒粒度：与 aicpu 老链路（dump_task.cpp gettimeofday）对齐。落盘是追加写，
 // 毫秒粒度下同名两次 dump 会把两段数据追加进同一文件（proto 头与数据段错位）。
@@ -94,10 +100,46 @@ OperatorInfo CacheEntryToOpInfo(const DumpOpCache::Entry& entry)
 
 // DumpData proto（文件头）拼装与反序列化见 adx_dump_proto_codec。
 
-// 落盘文件名：dumpPath/<deviceId>/<opType>.<opName>.<taskId>.<streamId>.<timestamp>
+// stepId 目录层：读 device 三地址算 dumpNumber = stepId*(iterPerLoop+1)+loopCond
+// （与 aicpu GetDumpNumber 同公式同时机——都在落盘请求到达后取值）。读走拷贝
+// worker（HDC 回调线程无 ctx 不能直调）；失败不加层 + WARN（fail-open）。
+bool TryAppendStepDir(std::string& dirSuffix, uint64_t stepIdAddr, uint64_t iterAddr, uint64_t loopAddr, uint32_t devId)
+{
+    if (stepIdAddr == 0U) {
+        return false; // 未下发（proto oneof 未 set），与老链路 hasStepId=false 不加层同款
+    }
+    uint64_t stepId = 0;
+    uint64_t iterPerLoop = 0;
+    uint64_t loopCond = 0;
+    auto readDevU64 = [devId](uint64_t addr, uint64_t& out) -> bool {
+        if (addr == 0U) {
+            return true; // 辅助地址未下发按 0 参与公式（aicpu 同款：迭代/循环变量缺省 0）
+        }
+        void* hostVal = DumpMemory::CopyTensorData(reinterpret_cast<const void*>(addr), sizeof(uint64_t), devId, true);
+        if (hostVal == nullptr) {
+            return false;
+        }
+        HOST_RT_MEMORY_GUARD(hostVal);
+        out = *static_cast<const uint64_t*>(hostVal);
+        return true;
+    };
+    if (!readDevU64(stepIdAddr, stepId) || !readDevU64(iterAddr, iterPerLoop) || !readDevU64(loopAddr, loopCond)) {
+        IDE_LOGW(
+            "read stepId addrs failed (dev D2H), skip step dir layer. devId: %u, stepIdAddr: 0x%llx.", devId,
+            static_cast<unsigned long long>(stepIdAddr));
+        return false;
+    }
+    const uint64_t dumpNumber = stepId * (iterPerLoop + 1U) + loopCond;
+    dirSuffix += std::to_string(dumpNumber) + "/";
+    return true;
+}
+
+// 落盘文件名：dumpPath/<deviceId>/[<modelName>/][<modelId>/][<dumpNumber>/]<opType>...
+// 各目录层有则加（与老链路 OpDumpTask::DumpPath 同款语义），未下发不加层。
+// 入参取登记条目：model/step 层的信息都在条目里，直接读字段，不经过 OperatorInfo.additionalInfo 中转。
 // —— 与 EP 老链路（aicpu 拼名）逐字段对齐：数字段严格 3 段，序号段不进文件名——
 // 测试框架/下游脚本按 3 段数字解析（4 段会整体失配），唯一性靠时间戳（老链路同款）。
-std::string BuildDumpFileName(const OperatorInfo& opInfo)
+std::string BuildDumpFileName(const DumpOpCache::Entry& entry)
 {
     // 落盘目录必须取**用户配置的 dump_path**（acl.json / SetDumpConfig 下发，由
     // DumpManager::SetDumpConfig 发布到 DumpOpCache）——AdxDumpRecord::GetDumpPath()
@@ -109,11 +151,29 @@ std::string BuildDumpFileName(const OperatorInfo& opInfo)
     if (!dumpPath.empty() && dumpPath.back() != '/') {
         dumpPath.push_back('/');
     }
+    std::string modelDir;
+    if (!entry.modelName.empty()) {
+        const std::string safeModelName = SanitizeName(entry.modelName);
+        if (safeModelName.size() > MAX_DIR_COMPONENT_LEN) {
+            IDE_LOGW("model_name exceeds dir component limit, drop model layer. len=%zu.", safeModelName.size());
+        } else {
+            modelDir = safeModelName + "/";
+        }
+    }
+    // modelId 层：仅 GE 下发过 model_id 才加（proto oneof set-ness 直传的布尔）。
+    if (entry.hasModelId) {
+        modelDir += SanitizeName(std::to_string(entry.modelId)) + "/";
+    }
+    // stepId 层：下发了 step_id_addr 才加，落盘请求到达时读值算 dumpNumber（aicpu GetDumpNumber 同公式）。
+    (void)TryAppendStepDir(modelDir, entry.stepIdAddr, entry.iterPerLoopAddr, entry.loopCondAddr, entry.deviceId);
     std::ostringstream oss;
-    oss << dumpPath << opInfo.deviceId << "/" << SanitizeName(opInfo.opType) << "." << SanitizeName(opInfo.opName)
-        << "." << opInfo.taskId << "." << opInfo.streamId << "." << NowMicrosecond();
+    // modelDir（modelName/modelId/stepId 有则加层）各层经 SanitizeName 消毒，空则原路径
+    oss << dumpPath << entry.deviceId << "/" << modelDir << SanitizeName(entry.opType) << "."
+        << SanitizeName(entry.opName) << "." << entry.taskId << "." << entry.streamId << "." << NowMicrosecond();
     return oss.str();
 }
+
+namespace {
 
 // SOC 直调线程标记：DispatchDirect 入口置位（RAII 复位），落盘分流用。
 // SOC（一体机）内存紧张，新链路分片同步直写磁盘、不入异步队列——异步队列满时
@@ -235,9 +295,7 @@ bool CopyTensorToFileChunk(const TensorInfo& tensor, FileChunkContext& ctx, bool
         // （worker 内两类源统一按 D2H，见 DoRtCopyToHost），直接投递行为等价。
         void* hostData = DumpMemory::CopyTensorData(srcAddr, copySize, devId, true);
         if (hostData == nullptr) {
-            // 字节守恒：proto 头已按原 size 声明，跳过不写会让数据段与头部错位、后续
-            // tensor 整体读偏——比写 0 更难排查。写等长 0 占位并记 ERROR（保文件自描述
-            // 契约 + 可检索的失败痕迹）。
+            // 字节守恒：跳过不写会让后续 tensor 整体读偏，写等长 0 占位并记 ERROR。
             IDE_LOGE(
                 "copy tensor data failed, addr: %p, size: %zu, write zero-filled placeholder.",
                 static_cast<const void*>(srcAddr), copySize);
@@ -632,7 +690,8 @@ int32_t AdxDumpReceive::HandleDumpReqWithId(
         "req_with_id hit: op %s[%s], streamId: %u, taskId: %u, tensors: %zu.", entry.opName.c_str(),
         entry.opType.c_str(), streamId, taskId, entry.tensorInfos.size());
 
-    OperatorInfo opInfo = CacheEntryToOpInfo(entry); // 非 const：下方把过滤后集合 move 回 tensorInfos，免整份深拷
+    // 非 const：下方把过滤后集合 move 回 tensorInfos，免整份深拷。model/step 目录层不在这里传递，拼名直接读 entry。
+    OperatorInfo opInfo = CacheEntryToOpInfo(entry);
     // dump_mode 过滤（老链路在 FillDumpTask 生效，新链路在此补齐）：不匹配 mode 的
     // 整条请求丢弃（应答成功、不落盘）；proto 现拼非透传，过滤后重拼天然一致无错位。
     // mode 未就位（初值 0）不过滤（fail-open）：把"未知"解释成"丢弃一切"会零产物
@@ -666,7 +725,7 @@ int32_t AdxDumpReceive::HandleDumpReqWithId(
     }
     // ③专属：proto 头现拼（登记条目转 proto），文件名 host 自拼（登记缓存 有四元组）
     const toolkit::dump::DumpData dumpData = BuildDumpDataProto(opInfo);
-    if (!CopyTensorsAndEnqueue(dumpData.SerializeAsString(), BuildDumpFileName(opInfo), opInfo.tensorInfos, deviceId)) {
+    if (!CopyTensorsAndEnqueue(dumpData.SerializeAsString(), BuildDumpFileName(entry), opInfo.tensorInfos, deviceId)) {
         resp.status = MsgStatus::MSG_STATUS_CACHE_FULL_ERROR;
         return IDE_DAEMON_OK;
     }
