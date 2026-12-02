@@ -517,13 +517,14 @@ rtError_t ApiImplDavid::EventRecord(Event* const evt, Stream* const stm, const u
         COND_RETURN_WARN(
             evt->IsEventWithTimeline() && (!curCtx->Device_()->CheckFeatureSupport(TS_FEATURE_SQ_DYNAMIC_ENABLE_CQE)),
             RT_ERROR_FEATURE_NOT_SUPPORT,
-            "This tsfw version does not support external event record with timeline flag ACL_EVENT_TIMELINE.");
+            "This TS firmware version does not support external event record with timeline flag ACL_EVENT_TIMELINE.");
         return Starsv2CaptureExternalEventRecord(evt, curStm);
     }
     if (evt->ToBeCaptured(curStm)) {
         COND_RETURN_WARN(
             !evt->IsNewMode(), RT_ERROR_FEATURE_NOT_SUPPORT,
-            "Not support call rtEventCreate or rtEventCreateWithFlag without external flag, mode=%d", evt->IsNewMode());
+            "Calling rtEventCreate or rtEventCreateWithFlag without the external flag is not supported, mode=%d",
+            evt->IsNewMode());
         const char_t* const unsupportedFlag = GetUnsupportedCaptureStreamFlag(curStm->Flags());
         COND_RETURN_AND_MSG_OUTER(
             unsupportedFlag != nullptr, RT_ERROR_STREAM_INVALID, ErrorCode::EE1006, "Event recording",
@@ -566,7 +567,7 @@ rtError_t ApiImplDavid::EventReset(Event* const evt, Stream* const stm)
         (evt->IsNewMode()) || ((evt->GetEventFlag() == RT_EVENT_DEFAULT) && curStm->IsModelStream());
     COND_RETURN_WARN(
         supportFlag, RT_ERROR_FEATURE_NOT_SUPPORT,
-        "Not support current mode bind stm, mode=%d, flag=%" PRIu64 ", isModel=%d.", evt->IsNewMode(),
+        "Binding the current mode stream is not supported, mode=%d, flag=%" PRIu64 ", isModel=%d.", evt->IsNewMode(),
         evt->GetEventFlag(), curStm->IsModelStream());
     // David硬件默认event reset沿用历史no-op；software event reset需要下发写0任务，不能提前返回。
     if ((evt->GetEventFlag() == RT_EVENT_DEFAULT) && evt->IsHardwareMode() && !curStm->IsModelStream()) {
@@ -862,8 +863,8 @@ rtError_t ApiImplDavid::MemCopy2DAsync(
             // UB互联的H2D/D2H/D2D场景，realSize表示从二维拷贝起点累计处理的字节数
             COND_RETURN_ERROR(
                 realSize > totalSize, RT_ERROR_DRV_ERR,
-                "Cumulative memcpy2d size exceeds total size, realSize=%" PRIu64 ", totalSize=%" PRIu64 ".", realSize,
-                totalSize);
+                "Cumulative memcpy2d size exceeds total size, realSize=%" PRIu64 "bytes, totalSize=%" PRIu64 "bytes.",
+                realSize, totalSize);
             fixedSize = realSize;
             remainSize = totalSize - fixedSize;
             if (remainSize > 0UL && (!curStm->IsCapturing()) && (!curStm->GetBindFlag())) {
@@ -875,8 +876,8 @@ rtError_t ApiImplDavid::MemCopy2DAsync(
             // 非UB的H2D/D2H/D2D场景，realSize表示本轮处理的字节数
             COND_RETURN_ERROR(
                 realSize > remainSize, RT_ERROR_DRV_ERR,
-                "Current memcpy2d size exceeds remaining size, realSize=%" PRIu64 ", remainSize=%" PRIu64 ".", realSize,
-                remainSize);
+                "Current memcpy2d size exceeds remaining size, realSize=%" PRIu64 "bytes, remainSize=%" PRIu64 "bytes.",
+                realSize, remainSize);
             fixedSize += realSize;
             remainSize -= realSize;
         }
@@ -1055,7 +1056,8 @@ rtError_t ApiImplDavid::MemcpyAsync(
         if (error != RT_ERROR_NONE) {
             RT_LOG(
                 RT_LOG_ERROR,
-                "MemcpyAsync failed, retCode=%#x, count=%" PRIu64 ", doingSize=%" PRIu64 ", realSize=%" PRIu64 ".",
+                "MemcpyAsync failed, retCode=%#x, count=%" PRIu64 "bytes, doingSize=%" PRIu64 ", realSize=%" PRIu64
+                "bytes.",
                 static_cast<uint32_t>(error), cnt, doingSize, realSize);
             return error;
         }
@@ -1222,7 +1224,7 @@ rtError_t ApiImplDavid::CntNotifyWaitWithTimeout(
     ERROR_RETURN(
         error,
         "count notify wait failed, device_id=%u, stream_id=%d, count notify_id=%u,"
-        " time_out = %u, retCode=%#x",
+        " time_out = %ums, retCode=%#x",
         dev->Id_(), targetStm->Id_(), notifyId, info->timeout, static_cast<uint32_t>(error));
     return RT_ERROR_NONE;
 }
