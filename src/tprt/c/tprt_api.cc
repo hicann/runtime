@@ -182,7 +182,7 @@ uint32_t TprtCqReportRecv(uint32_t devId, TprtReportCqeInfo_t* cqeInfo)
     }
     cce::tprt::TprtCqHandle* cqHandle = dev->TprtGetCqHandleByCqId(cqeInfo->cqId);
     if (cqHandle == nullptr) {
-        TPRT_LOG(TPRT_LOG_ERROR, "device_id[%u] cq_id=%u cqhandle can not find.", devId, cqeInfo->cqId);
+        TPRT_LOG(TPRT_LOG_ERROR, "device_id[%u] cq_id=%u cqhandle can not be found.", devId, cqeInfo->cqId);
         return TPRT_CQ_HANDLE_INVALID;
     }
     cqHandle->TprtCqHandleGetCqe(cqeInfo);

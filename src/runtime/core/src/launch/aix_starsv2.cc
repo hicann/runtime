@@ -62,7 +62,9 @@ rtError_t CheckAndGetTotalShareMemorySize(
         RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
             ErrorCode::EE1017, "Checking whether the size of the dynamic shared memory exceeds the limit",
             "dynamicShareMemSize",
-            "the sum of dynamic shared memory and kernel shared memory exceeds the maximum limit");
+            RtFmtMsg(
+                "the sum (%u) of dynamic shared memory and kernel shared memory exceeds the maximum limit %u",
+                totalSmSize, maxSmSize));
         RT_LOG(
             RT_LOG_ERROR, "kernelName=%s, kernelVfType=%u, dynamicShareMemSize=%u, shareMemSize=%u, maxSmSize=%u",
             kernel->Name_().c_str(), kernelVfType, dynamicShareMemSize, kernel->ShareMemSize_(), maxSmSize);

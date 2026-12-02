@@ -200,7 +200,7 @@ rtError_t InternalUpdateTaskPrepare(
             ErrorCode::EE1015,
             RT_LOG(
                 RT_LOG_ERROR,
-                "current ts version does not support update no mix op, kernel name=%s, drv devId=%u, stream_id=%d, "
+                "current ts version does not support update non-mix op, kernel name=%s, drv devId=%u, stream_id=%d, "
                 "task_id=%hu.",
                 kernel->Name_().c_str(), device->Id_(), updateTask->stream->Id_(), updateTask->id),
             "Updating the captured non-mix kernel task",

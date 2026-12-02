@@ -27,7 +27,7 @@ void TprtTimer::Start(uint32_t interval)
         return;
     }
     if (interval == 0) {
-        TPRT_LOG(TPRT_LOG_WARNING, "TprtTimer interval is 0.");
+        TPRT_LOG(TPRT_LOG_WARNING, "TprtTimer interval is 0, invalid, should be greater than 0.");
         return;
     }
     is_running_ = true;
