@@ -93,6 +93,35 @@ TEST_F(ApiKernelFuncTest, QueryFunctionAttribute)
         RT_ERROR_INVALID_VALUE);
 }
 
+TEST_F(ApiKernelFuncTest, QueryFunctionAttributeRejectsInvalidKernelType)
+{
+    ApiImplKernelFunc apiKernelFunc;
+    ElfProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
+    Kernel kernel("invalidType", 0U, &program, RT_KERNEL_ATTR_TYPE_AICORE, 0U, 0U, 0U, 0U, 0U);
+    kernel.SetKernelAttrType(static_cast<rtKernelAttrType>(RT_KERNEL_ATTR_TYPE_INVALID));
+
+    int64_t attrValue = 0;
+    EXPECT_EQ(
+        apiKernelFunc.FunctionGetAttribute(&kernel, RT_FUNCTION_ATTR_KERNEL_TYPE, &attrValue), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(attrValue, static_cast<int64_t>(RT_KERNEL_ATTR_TYPE_INVALID));
+}
+
+TEST_F(ApiKernelFuncTest, QueryFunctionParametersRejectsMissingParameterStorage)
+{
+    ApiImplKernelFunc apiKernelFunc;
+    ElfProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
+    Kernel kernel("missingParams", 0U, &program, RT_KERNEL_ATTR_TYPE_AICORE, 0U, 0U, 0U, 0U, 0U);
+    kernel.SetHasParamSummary(true);
+    kernel.SetParamCount(1U);
+    kernel.SetParamInfos(std::shared_ptr<ElfParamInfo[]>());
+
+    size_t offset = 17U;
+    size_t size = 23U;
+    EXPECT_EQ(apiKernelFunc.FunctionGetParamInfo(&kernel, 0U, &offset, &size), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(offset, 17U);
+    EXPECT_EQ(size, 23U);
+}
+
 TEST_F(ApiKernelFuncTest, QueryFunctionParameters)
 {
     ApiImplKernelFunc apiKernelFunc;

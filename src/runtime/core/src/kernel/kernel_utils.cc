@@ -255,7 +255,8 @@ rtError_t GetKernelTaskParams(const TaskInfo* const taskInfo, rtTaskParams* cons
     RT_LOG(
         RT_LOG_INFO,
         "stream_id=%d, task_id=%hu, task_type=%d(%s), kernel_name=%s, funcHandle=%p, numBlocks=%u, argsType=%s, "
-        "argsAddr=%p, argsSize=%zu, loadedArgsAddr=%p, loadedArgsSize=%zu, opInfoPtr=%p, opInfoSize=%zu.",
+        "argsAddr=%p, argsSize=%zu bytes, loadedArgsAddr=%p, loadedArgsSize=%zu bytes, "
+        "opInfoPtr=%p, opInfoSize=%zu bytes.",
         taskInfo->stream->Id_(), taskInfo->id, taskInfo->type, taskInfo->typeName,
         kernelUpdateInfo.kernel->Name_().c_str(), kernelTaskParams->funcHandle, kernelTaskParams->numBlocks,
         KernelArgsTypeToString(kernelUpdateInfo.argsType).c_str(), logArgsAddr, logArgsSize, kernelTaskParams->args,
@@ -888,12 +889,12 @@ rtError_t UpdateKernelParams(TaskInfo* const taskInfo, KernelTaskUpdateInfo* con
     ERROR_RETURN(error, "PostUpdateKernelParams failed, retCode=%#x.", error);
     RT_LOG(
         RT_LOG_INFO,
-        "device_id=%u, stream_id=%d, task_id=%hu, kernelAttrType=%s, kernel_name=%s, argsType=%s, arg_size=%u, "
+        "device_id=%u, stream_id=%d, task_id=%hu, kernelAttrType=%s, kernel_name=%s, argsType=%s, arg_size=%u bytes, "
         "blockDim=%u, taskRation=%u, funcType=%u, addr1=0x%llx, addr2=0x%llx, "
         "mixType=" RT_ENUM_LOG_FORMAT(
             "%u") ", kernelFlag=0x%x, qos=%u, partId=%u, "
                   "schemMode=%u, infoAddr=%p, atomicIndex=%u, "
-                  "shareMemSize=%u, kernelVfType=%u, dynamicShareMemSize=%u, simtDcuSmSize=%u.",
+                  "shareMemSize=%u bytes, kernelVfType=%u, dynamicShareMemSize=%u bytes, simtDcuSmSize=%u bytes.",
         dev->Id_(), stm->Id_(), taskInfo->id, KernelAttrTypeToString(kernelAttrType).c_str(), kernel->Name_().c_str(),
         KernelArgsTypeToString(kernelUpdateInfo->argsType).c_str(), argsInfo.argsSize, kernelUpdateInfo->numBlocks,
         kernel->GetTaskRation(), kernel->GetFuncType(), kernelPc1, kernelPc2,

@@ -118,7 +118,8 @@ rtError_t ApiImplKernelArgs::ProcessOverFlowArgs(RtArgsHandle* argsHandle)
     COND_PROC(
         needOccupyOffset > argsHandle->bufferSize,
         RT_LOG(
-            RT_LOG_ERROR, "process overflow args failed, para size overflow, needOccupyOffset=%zu,total=%zu",
+            RT_LOG_ERROR,
+            "process overflow args failed, para size overflow, needOccupyOffset=%zu bytes, total=%zu bytes",
             needOccupyOffset, argsHandle->bufferSize));
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         (needOccupyOffset > argsHandle->bufferSize), RT_ERROR_INVALID_VALUE,
@@ -368,8 +369,8 @@ rtError_t ApiImplKernelArgs::KernelArgsAppendPlaceHolder(RtArgsHandle* argsHandl
         COND_PROC(
             (argsHandle->realUserParamNum + 1U) > argsHandle->maxUserParamNum,
             RT_LOG(
-                RT_LOG_ERROR, "para num exceed max num,current real user para num is %u,max user para num is %u",
-                argsHandle->realUserParamNum, argsHandle->maxUserParamNum));
+                RT_LOG_ERROR, "User parameter count exceeds the maximum, current=%u, requested=%u, maximum=%u",
+                argsHandle->realUserParamNum, argsHandle->realUserParamNum + 1U, argsHandle->maxUserParamNum));
         COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
             ((argsHandle->realUserParamNum + 1U) > argsHandle->maxUserParamNum), RT_ERROR_INVALID_VALUE,
             "Adding placeholder parameters to the kernel parameter handle", argsHandle->realUserParamNum + 1U,

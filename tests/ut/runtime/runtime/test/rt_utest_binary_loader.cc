@@ -20,6 +20,7 @@
 #include "binary_loader.hpp"
 #undef private
 #include "utils.h"
+#include "json_parse.hpp"
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -468,6 +469,83 @@ TEST_F(BinaryLoaderTest, TestRtsBinaryLoad_CpuKernel_ArgsUserByMem)
 
     delete[] argsHandle;
     delete[] userHostMem;
+}
+
+TEST_F(BinaryLoaderTest, LoadFromFileStopsWhenBinaryReadFails)
+{
+    MOCKER_CPP(&BinaryLoader::ReadBinaryFile).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP(&Program::Register).expects(never());
+    BinaryLoader loader("read_failure.o", nullptr);
+    EXPECT_EQ(loader.LoadFromFile(), nullptr);
+}
+
+TEST_F(BinaryLoaderTest, LoadCpuMode1StopsWhenBinaryReadFails)
+{
+    MOCKER_CPP(&BinaryLoader::ReadBinaryFile).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    BinaryLoader loader("cpu_read_failure.so", nullptr);
+    EXPECT_EQ(loader.LoadCpuMode1Program(), nullptr);
+}
+
+TEST_F(BinaryLoaderTest, LoadFromDataRejectsProgramRegistrationFailure)
+{
+    MOCKER_CPP(&Program::Register).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    const uint8_t binary[] = {0U};
+    BinaryLoader loader(binary, sizeof(binary), nullptr);
+    EXPECT_EQ(loader.LoadFromData(), nullptr);
+}
+
+TEST_F(BinaryLoaderTest, LoadFromFileRejectsProgramRegistrationFailure)
+{
+    MOCKER_CPP(&BinaryLoader::ReadBinaryFile).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Program::Register).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP(&BinaryLoader::ParseKernelJsonFile).expects(never());
+
+    BinaryLoader loader("register_failure.o", nullptr);
+    EXPECT_EQ(loader.LoadFromFile(), nullptr);
+}
+
+TEST_F(BinaryLoaderTest, LoadNonCpuPropagatesKernelRegistrationFailure)
+{
+    auto* program = new ElfProgram(RT_KERNEL_ATTR_TYPE_AICORE);
+    MOCKER_CPP(&BinaryLoader::LoadProgram).expects(once()).will(returnValue(program));
+    MOCKER_CPP(&ElfProgram::UnifiedKernelRegister).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+
+    BinaryLoader loader("kernel_registration_failure.o", nullptr);
+    Program* loadedProgram = nullptr;
+    EXPECT_EQ(loader.LoadNonCpu(&loadedProgram), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(loadedProgram, nullptr);
+}
+
+static rtError_t GetJsonWithUnsupportedMagic(const std::string& path, std::string& realPath, nlohmann::json& jsonObj)
+{
+    realPath = path;
+    jsonObj = nlohmann::json::parse(R"({"magic": "unsupported_magic"})");
+    return RT_ERROR_NONE;
+}
+
+TEST_F(BinaryLoaderTest, UnsupportedJsonMagicKeepsDefaultKernelType)
+{
+    MOCKER(GetJsonObj).expects(once()).will(invoke(GetJsonWithUnsupportedMagic));
+    BinaryLoader loader("unsupported_magic.o", nullptr);
+    ElfProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
+
+    EXPECT_EQ(loader.ParseKernelJsonFile(&program), RT_ERROR_NONE);
+    EXPECT_EQ(program.GetDefaultKernelAttrType(), Runtime::Instance()->GetDefaultKernelAttrType());
+}
+
+TEST_F(BinaryLoaderTest, CpuKernelMetadataSkipsMalformedEntryAndContinues)
+{
+    const auto jsonObj = nlohmann::json::parse(
+        R"({"a_bad": {"opInfo": {"functionName": 123}},
+            "b_good": {"opInfo": {"functionName": "RunCpuKernel", "kernelSo": "libtest.so"}}})");
+    std::vector<CpuKernelInfo> kernelInfos;
+
+    GetCpuKernelFromJson(jsonObj, kernelInfos);
+
+    ASSERT_EQ(kernelInfos.size(), 1U);
+    EXPECT_EQ(kernelInfos[0].key, "b_good");
+    EXPECT_EQ(kernelInfos[0].funcName, "RunCpuKernel");
+    EXPECT_EQ(kernelInfos[0].kernelSo, "libtest.so");
 }
 
 TEST_F(BinaryLoaderTest, TestLoadFromFileWithParseKernelJsonFileError)

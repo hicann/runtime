@@ -213,7 +213,7 @@ rtError_t KernelTable::AllocKernelArr()
         const errno_t ret =
             memcpy_s(kernelArrTmp, static_cast<size_t>(copySize), kernelArr_, static_cast<size_t>(copySize));
         if (ret != EOK) {
-            RT_LOG(RT_LOG_ERROR, "Call memcpy_s failed, copy size is %u", copySize);
+            RT_LOG(RT_LOG_ERROR, "Call memcpy_s failed, copy size is %u bytes.", copySize);
             delete[] kernelArrTmp;
             kernelArrTmp = nullptr;
             return RT_ERROR_SEC_HANDLE;
@@ -444,7 +444,7 @@ rtError_t Kernel::GetParamInfo(uint32_t paramIndex, uint32_t* paramOffset, uint3
     }
 
     RT_LOG(
-        RT_LOG_INFO, "GetParamInfo success, paramIndex=%u, offset=%u, size=%u.", paramIndex,
+        RT_LOG_INFO, "GetParamInfo success, paramIndex=%u, offset=%u bytes, size=%u bytes.", paramIndex,
         paramInfos_[paramIndex].info.offset, paramInfos_[paramIndex].info.size);
 
     return RT_ERROR_NONE;

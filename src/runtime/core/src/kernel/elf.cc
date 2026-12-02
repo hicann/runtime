@@ -634,7 +634,7 @@ static void ElfParseParamSummary(const uint8_t* buf, ElfKernelInfo* tlvInfo)
         static_cast<uint32_t>(GetByte(RtPtrToPtr<const uint8_t*>(&(paramSummary->paraNums)), sizeof(uint32_t)));
     tlvInfo->paramTotalSize = GetByte(RtPtrToPtr<const uint8_t*>(&(paramSummary->paramTotalSize)), sizeof(uint64_t));
     tlvInfo->hasParamSummary = true;
-    RT_LOG(RT_LOG_INFO, "paramCount=%u, paramTotalSize=%llu.", tlvInfo->paramCount, tlvInfo->paramTotalSize);
+    RT_LOG(RT_LOG_INFO, "paramCount=%u, paramTotalSize=%llu bytes.", tlvInfo->paramCount, tlvInfo->paramTotalSize);
 }
 
 static void ElfParseParamInfo(const uint8_t* buf, ElfKernelInfo* tlvInfo)
@@ -718,7 +718,7 @@ static rtError_t ElfParseTlvInfo(uint16_t tlvType, const uint8_t* buf, ElfKernel
             reportSzInfo = RtPtrToPtr<const ElfKernelReportSzInfo*>(buf);
             tlvInfo->shareMemSize = static_cast<uint32_t>(
                 GetByte(RtPtrToPtr<const uint8_t*>(&(reportSzInfo->shareMemSize)), sizeof(uint32_t)));
-            RT_LOG(RT_LOG_INFO, "shareMemSize=%u.", tlvInfo->shareMemSize);
+            RT_LOG(RT_LOG_INFO, "shareMemSize=%u bytes.", tlvInfo->shareMemSize);
             break;
         case RT_FUNCTION_TYPE_SU_STACK_SIZE:
             minStackSizeInfo = RtPtrToPtr<const ElfKernelMinStackSizeInfo*>(buf);
@@ -727,7 +727,7 @@ static rtError_t ElfParseTlvInfo(uint16_t tlvType, const uint8_t* buf, ElfKernel
                 static_cast<int32_t>(sizeof(uint16_t))));
             tlvInfo->minStackSize = static_cast<uint32_t>(
                 GetByte(RtPtrToPtr<const uint8_t*, const uint32_t*>(&(minStackSizeInfo->minStackSize)), tlvLength));
-            RT_LOG(RT_LOG_INFO, "tlvLength=%u, minStackSize=%u.", tlvLength, tlvInfo->minStackSize);
+            RT_LOG(RT_LOG_INFO, "tlvLength=%u bytes, minStackSize=%u bytes.", tlvLength, tlvInfo->minStackSize);
             break;
         case RT_FUNCTION_TYPE_EARLY_START_ENABLE:
             earlyStartInfo = RtPtrToPtr<const ElfKernelEarlyStartInfo*>(buf);
@@ -996,10 +996,10 @@ static void ParseKernelMetaData(
         RT_LOG(
             RT_LOG_INFO,
             "kernel_name=%s, ration[0]=%u, ration[1]=%u, "
-            "dfxAddr=0x%llx, dfxSize=%u, "
+            "dfxAddr=0x%llx, dfxSize=%u bytes, "
             "funcType=" RT_ENUM_LOG_FORMAT(
-                "%u") ", crossCoreSync=%u, kernelVfType=%u, shareMemSize=%u, minStackSize=%u, earlyStartEnable=%d, "
-                      "isSupportFuncEntry=%d, functionEntryFlag=%u, functionEntry=%" PRIu64 ".",
+                "%u") ", crossCoreSync=%u, kernelVfType=%u, shareMemSize=%u bytes, minStackSize=%u bytes, "
+                      "earlyStartEnable=%d, isSupportFuncEntry=%d, functionEntryFlag=%u, functionEntry=%" PRIu64 ".",
             kernelName.c_str(), kernelInfo->taskRation[0], kernelInfo->taskRation[1], RtPtrToValue(kernelInfo->dfxAddr),
             kernelInfo->dfxSize,
             RT_ENUM_LOG_VALUE(
@@ -1047,8 +1047,8 @@ uint32_t GetRatioEnum(ElfKernelInfo* elfKernelInfo)
     auto it = ratioMap.find(rationKey);
     if (it == ratioMap.end()) {
         RT_LOG(
-            RT_LOG_ERROR, "error cubeRatio=%u, vectorRatio=%u", elfKernelInfo->taskRation[0],
-            elfKernelInfo->taskRation[1]);
+            RT_LOG_ERROR, "Invalid cubeRatio=%u, vectorRatio=%u, supported cube:vector ratios=[1:2,2:1,1:1,1:0,0:1].",
+            elfKernelInfo->taskRation[0], elfKernelInfo->taskRation[1]);
         return RATION_TYPE_MAX;
     }
 
@@ -1111,7 +1111,7 @@ rtError_t UpdateKernelsMinStackSizeInfo(RtKernel* const kernels, const ElfKernel
     if (metaInfo->minStackSize > customerStackSize) {
         RT_LOG(
             RT_LOG_ERROR,
-            "kernel_name:%s min stack size is %u, larger than current process default size %u. "
+            "kernel_name:%s min stack size is %u bytes, larger than current process configured stack size %u bytes. "
             "Please modify aclInit json, and reboot process.",
             kernels->name, metaInfo->minStackSize, customerStackSize);
         return RT_ERROR_INVALID_VALUE;
@@ -1349,7 +1349,7 @@ RtKernel* GetKernels(rtElfData* const elfData)
         ParseSymbols(stringTab, symTab.get(), numSyms, elfData);
         funcNum = GetFuncNum(symTab.get(), numSyms);
         if (funcNum < 1U) {
-            RT_LOG(RT_LOG_ERROR, "funcNum is invalid.");
+            RT_LOG(RT_LOG_ERROR, "funcNum=%u is invalid, expected at least 1.", funcNum);
             return nullptr;
         }
 

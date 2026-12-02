@@ -83,7 +83,7 @@ void GetCpuKernelFromJson(const nlohmann::json& jsonObj, std::vector<CpuKernelIn
 
             kernelInfos.push_back(kernelInfo);
         } catch (nlohmann::json::exception& e) {
-            RT_LOG(RT_LOG_ERROR, "Parse kernel json file failed, because %s.", e.what());
+            RT_LOG(RT_LOG_ERROR, "Parse CPU kernel metadata failed, key=%s, reason=%s.", op.key().c_str(), e.what());
         }
     }
     return;
