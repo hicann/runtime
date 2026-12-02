@@ -1181,6 +1181,30 @@ TEST_F(CloudV2StarsEngineTest, GetLastTaskIdFromRtsq)
     devicetmp = nullptr;
 }
 
+TEST_F(CloudV2StarsEngineTest, GetLastTaskIdFromRtsqInvalidPosition)
+{
+    uint16_t sqHead = 1U;
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::GetSqHead)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBound(sqHead))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::GetTaskIdByPos).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
+
+    uint32_t taskId = 0U;
+    EXPECT_EQ(stream_->GetLastTaskIdFromRtsq(taskId), RT_ERROR_INVALID_VALUE);
+    GlobalMockObject::reset();
+    MockDriverApi();
+}
+
+TEST_F(CloudV2StarsEngineTest, SubmitRecordTaskSendFail)
+{
+    MOCKER_CPP_VIRTUAL(device_, &Device::SubmitTask).stubs().will(returnValue(RT_ERROR_STREAM_ABORT_SEND_TASK_FAIL));
+
+    EXPECT_EQ(stream_->SubmitRecordTask(200), RT_ERROR_STREAM_ABORT_SEND_TASK_FAIL);
+    GlobalMockObject::reset();
+    MockDriverApi();
+}
+
 TEST_F(CloudV2StarsEngineTest, TryRecycleTask)
 {
     rtError_t error = RT_ERROR_NONE;

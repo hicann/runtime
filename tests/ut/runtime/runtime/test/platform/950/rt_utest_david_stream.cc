@@ -687,6 +687,15 @@ TEST_F(DavidStreamTest, setup_normal_modelexe)
     rtStreamDestroy(stream);
 }
 
+TEST_F(DavidStreamTest, get_dvpp_rr_task_addr_alloc_fail)
+{
+    MOCKER_CPP_VIRTUAL((NpuDriver*)device_->Driver_(), &NpuDriver::DevMemAllocWithBackupFlag)
+        .stubs()
+        .will(returnValue(RT_ERROR_DRV_ERR));
+
+    EXPECT_EQ(stream_->GetDvppRRTaskAddr(), nullptr);
+}
+
 TEST_F(DavidStreamTest, setup_cnt_free_fail)
 {
     rtStream_t stream = 0;

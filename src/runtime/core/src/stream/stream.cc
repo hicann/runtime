@@ -4261,8 +4261,8 @@ rtError_t Stream::SubmitRecordTask(int32_t timeout)
     if ((error == RT_ERROR_STREAM_SYNC_TIMEOUT) || (error == RT_ERROR_STREAM_ABORT_SYNC_TASK_FAIL) ||
         (error == RT_ERROR_DEVICE_ABORT_SYNC_TASK_FAIL)) {
         RT_LOG(
-            RT_LOG_WARNING, "fail to submit EventRecordTask, because timeout or stream is abort status, error=%u.",
-            error);
+            RT_LOG_WARNING, "Failed to submit EventRecordTask, because timeout or stream is abort status, retCode=%#x.",
+            static_cast<uint32_t>(error));
         SetNeedSyncFlag(true);
         return error;
     }
@@ -4271,7 +4271,9 @@ rtError_t Stream::SubmitRecordTask(int32_t timeout)
         eventRecordTsk->event->DeleteRecordResetFromMap(tsk);
         eventRecordTsk->event->EventIdCountSub(eventRecordTsk->eventid);
         (void)device_->GetTaskFactory()->Recycle(tsk);
-        RT_LOG(RT_LOG_ERROR, "fail to submit EventRecordTask.");
+        RT_LOG(
+            RT_LOG_ERROR, "Failed to submit EventRecordTask, retCode=%#x, device_id=%u, stream_id=%d.",
+            static_cast<uint32_t>(error), device_->Id_(), streamId_);
     }
     return error;
 }
@@ -4355,7 +4357,9 @@ rtError_t Stream::StarsWaitForTask(const uint32_t taskId, const bool isNeedWaitS
             const uint64_t timeCnt1 = isNeedRecordSyncTimeout ? GetTimeInterval(beginTime) : 0ULL;
             COND_PROC(
                 (isNeedRecordSyncTimeout && (timeCnt1 > ADC_MODEL_EXE_TIMEOUT)),
-                RT_LOG(RT_LOG_EVENT, "sync/model exec timeout, timeCnt1=%ums, stream_id=%u", timeCnt1, streamId_));
+                RT_LOG(
+                    RT_LOG_EVENT, "sync/model exec timeout, timeCnt1=%" PRIu64 "ms, stream_id=%d", timeCnt1,
+                    streamId_));
             return RT_ERROR_NONE;
         }
 
@@ -4401,8 +4405,8 @@ rtError_t Stream::StarsWaitForTask(const uint32_t taskId, const bool isNeedWaitS
     COND_PROC(
         (isNeedRecordSyncTimeout && (timeCnt3 > ADC_MODEL_EXE_TIMEOUT)),
         RT_LOG(
-            RT_LOG_EVENT, "sync/model exec timeout, timeCnt2=%lums, timeCnt3=%lums, stream_id=%u", timeCnt2, timeCnt3,
-            streamId_));
+            RT_LOG_EVENT, "sync/model exec timeout, timeCnt2=%" PRIu64 "ms, timeCnt3=%" PRIu64 "ms, stream_id=%d",
+            timeCnt2, timeCnt3, streamId_));
     return errorCode;
 }
 
@@ -4673,7 +4677,9 @@ rtError_t Stream::GetLastTaskIdFromRtsq(uint32_t& lastTaskId)
     error = GetTaskIdByPos(pos, lastTaskId);
     lastTaskId = lastTaskId & 0xFFFFU;
     if ((error != RT_ERROR_NONE) && (sqHead != 0U)) {
-        COND_RETURN_ERROR_MSG_INNER(error != RT_ERROR_NONE, error, "GetTaskIdByPos fail, sqHead=%hu", sqHead);
+        COND_RETURN_ERROR_MSG_INNER(
+            error != RT_ERROR_NONE, error, "GetTaskIdByPos fail, sqHead=%hu, retCode=%#x.", sqHead,
+            static_cast<uint32_t>(error));
         return error;
     }
     return error;
@@ -4771,8 +4777,8 @@ void* Stream::GetDvppRRTaskAddr(void)
         &addr, DVPP_RR_WRITE_VALUE_LEN, RT_MEMORY_DEFAULT, device_->Id_(), DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP);
     if (error != RT_ERROR_NONE) {
         RT_LOG_INNER_MSG(
-            RT_LOG_ERROR, "Failed to allocate device memory, stream_id=%d, size=%u, retCode=%#x", streamId_,
-            DVPP_RR_WRITE_VALUE_LEN, error);
+            RT_LOG_ERROR, "Failed to allocate device memory, stream_id=%d, size=%u bytes, retCode=%#x", streamId_,
+            DVPP_RR_WRITE_VALUE_LEN, static_cast<uint32_t>(error));
         return nullptr;
     }
 
