@@ -46,6 +46,13 @@ struct RtStarsDqsEnqueueFc {
     RtStarsCondOpLHWI lhwi3;
     RtStarsCondOpLLWI llwi7;
     RtStarsCondOpLHWI lhwi7;
+    RtStarsCondOpLoad loadOutputHandleForCheck;
+    RtStarsCondOpImmSLLI slliCheckOutputHandle;
+    RtStarsCondOpImmSLLI srliCheckOutputHandle;
+    RtStarsCondOpLLWI llwiOutputInvalid;
+    RtStarsCondOpLHWI lhwiOutputInvalid;
+    RtStarsSetCsrJumpPc jumpErrorIfOutputInvalid;
+    RtStarsCondOpBranch bgeuOutputInvalid;
     RtStarsCondOpLoad ldr1;
     RtStarsCondOpLoad ldr2;
     RtStarsCondOpImmSLLI slli1;
@@ -78,6 +85,9 @@ struct RtStarsDqsEnqueueFc {
     // 入队前计数
     MbufOpCntFc enqueOpPreCntFc;
     RtStarsCondOpStore enquei;
+    RtStarsCondOpLLWI llwiInvalidHandle;
+    RtStarsCondOpLHWI lhwiInvalidHandle;
+    RtStarsCondOpStore invalidateOutputHandle;
 
     // 入队后计数
     MbufOpCntFc enqueOpPostCntFc;
@@ -102,6 +112,10 @@ struct RtStarsDqsEnqueueFc {
     RtStarsCondOpLHWI lhwi10;
     RtStarsCondOpSystemCsr dfxFsm2;
     RtStarsCondOpErrorInstr err2;
+    RtStarsCondOpLLWI llwiInvalidOutputError;
+    RtStarsCondOpLHWI lhwiInvalidOutputError;
+    RtStarsCondOpSystemCsr dfxInvalidOutput;
+    RtStarsCondOpErrorInstr invalidOutputErr;
     RtStarsCondOpNop end;
 };
 

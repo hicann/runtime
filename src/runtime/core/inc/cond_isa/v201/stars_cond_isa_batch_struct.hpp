@@ -284,6 +284,10 @@ struct RtStarsDqsMbufFreeFc {
     RtStarsCondOpLoad ldr1; // 读mbuf handle 32bit
     RtStarsCondOpImmSLLI slli1;
     RtStarsCondOpImmSLLI srli1;
+    RtStarsCondOpLLWI llwiInputInvalid;
+    RtStarsCondOpLHWI lhwiInputInvalid;
+    RtStarsSetCsrJumpPc jumpNextIfInputInvalid;
+    RtStarsCondOpBranch bgeuInputInvalid;
     RtStarsCondOpLLWI llwi4;
     RtStarsCondOpLHWI lhwi4;
     RtStarsCondOpLLWI llwi5;
@@ -314,7 +318,15 @@ struct RtStarsDqsMbufFreeFc {
     RtStarsCondOpSystemCsr csrrc; // use PA
     RtStarsCondOpStore sw3;
     RtStarsCondOpSystemCsr csrrs; // restore to VA
+    RtStarsCondOpLLWI llwiInvalidHandle;
+    RtStarsCondOpLHWI lhwiInvalidHandle;
+    RtStarsCondOpStore invalidateInputHandle;
     MbufOpCntFc freePostCntFc;
+    RtStarsSetCsrJumpPc jumpNextAfterFree;
+    RtStarsCondOpBranch beqNextAfterFree;
+    // Skipped routes still advance the snapshot position without a hardware free.
+    MbufOpCntFc skippedFreePreCntFc;
+    MbufOpCntFc skippedFreePostCntFc;
     RtStarsCondOpImm addi2;
     RtStarsCondOpImm addi3;
     RtStarsCondOpImm addi4;

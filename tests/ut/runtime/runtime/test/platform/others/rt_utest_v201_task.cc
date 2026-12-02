@@ -8,7 +8,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <algorithm>
+#include <cstring>
 #include <iostream>
+#include <map>
+#include <utility>
+#include <vector>
 #include <unistd.h>
 
 #include "driver/ascend_hal.h"
@@ -3008,4 +3013,526 @@ TEST_F(TaskTestV201, Test_DqsFrameAlignTaskInit_MemCopySyncFailed)
     EXPECT_NE(error, RT_ERROR_NONE);
 
     delete stm;
+}
+
+namespace {
+// Execute generated FCs against byte-addressable memory. MMIO stores are recorded as lifecycle events.
+class DqsHandleIsaMachine {
+public:
+    uint64_t regs[11] = {};
+    uint64_t csrs[4] = {0x900000009ULL};
+    std::map<uint64_t, uint8_t> memory;
+    std::vector<uint64_t> reads;
+    std::vector<std::pair<uint64_t, uint64_t>> writes;
+
+    uint64_t Read(uint64_t addr, size_t size = 8U)
+    {
+        uint64_t value = 0U;
+        for (size_t i = 0; i < size; ++i) {
+            value |= static_cast<uint64_t>(memory[addr + i]) << (i * 8U);
+        }
+        return value;
+    }
+
+    void Write(uint64_t addr, uint64_t value, size_t size = 8U)
+    {
+        for (size_t i = 0; i < size; ++i) {
+            memory[addr + i] = static_cast<uint8_t>(value >> (i * 8U));
+        }
+    }
+
+    template <typename T>
+    static T Decode(const uint8_t* code)
+    {
+        T instr;
+        (void)memcpy(&instr, code, sizeof(instr));
+        return instr;
+    }
+
+    template <typename T>
+    bool Run(const T& fc)
+    {
+        const auto code = reinterpret_cast<const uint8_t*>(&fc);
+        size_t pc = 0U;
+        for (size_t step = 0U; step < 10000U && pc < sizeof(fc); ++step) {
+            const auto inst = Decode<RtStarsCondOpImm>(code + pc);
+            const auto lhs = inst.rs1 < 11U ? regs[inst.rs1] : 0U;
+            size_t next = pc + 4U;
+            switch (inst.opCode) {
+                case RT_STARS_COND_ISA_OP_CODE_LWI:
+                    if (inst.func3 == RT_STARS_COND_ISA_LWI_FUNC3_LLWI) {
+                        const auto op = Decode<RtStarsCondOpLLWI>(code + pc);
+                        regs[op.rd] = (regs[op.rd] & 0xFFFE000000000000ULL) |
+                                      (static_cast<uint64_t>(op.immdHigh) << 32U) | op.immdLow;
+                        next += 4U;
+                    } else {
+                        const auto op = Decode<RtStarsCondOpLHWI>(code + pc);
+                        regs[op.rd] = (regs[op.rd] & 0x1FFFFFFFFFFFFULL) | (static_cast<uint64_t>(op.immd) << 49U);
+                    }
+                    break;
+                case RT_STARS_COND_ISA_OP_CODE_LOAD: {
+                    const auto addr = lhs + static_cast<int64_t>(static_cast<int32_t>(inst.immd << 20U) >> 20U);
+                    reads.push_back(addr);
+                    regs[inst.rd] = Read(addr);
+                    break;
+                }
+                case RT_STARS_COND_ISA_OP_CODE_STORE: {
+                    const auto op = Decode<RtStarsCondOpStore>(code + pc);
+                    const auto addr = regs[op.rs1] + ((op.immdHigh << 5U) | op.immdLow);
+                    const auto size = 1U << op.func3;
+                    const auto value = regs[op.rs2] & (size == 8U ? UINT64_MAX : (1ULL << (size * 8U)) - 1U);
+                    if (value == 0x20000U &&
+                        (csrs[RT_STARS_COND_CSR_AXI_USER_REG] & 0x900000009ULL) != 0x900000009ULL) {
+                        return false; // Handle state is stored only after restoring virtual addressing.
+                    }
+                    writes.emplace_back(addr, value);
+                    Write(addr, value, size);
+                    break;
+                }
+                case RT_STARS_COND_ISA_OP_CODE_OP_IMM:
+                    if (inst.func3 == RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI) {
+                        regs[inst.rd] = lhs + static_cast<int64_t>(static_cast<int32_t>(inst.immd << 20U) >> 20U);
+                    } else if (inst.func3 == RT_STARS_COND_ISA_OP_IMM_FUNC3_ANDI) {
+                        regs[inst.rd] = lhs & inst.immd;
+                    } else if (inst.func3 == RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI) {
+                        regs[inst.rd] = lhs << (inst.immd & 63U);
+                    } else if (inst.func3 == RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI) {
+                        regs[inst.rd] = lhs >> (inst.immd & 63U);
+                    } else {
+                        return false;
+                    }
+                    break;
+                case RT_STARS_COND_ISA_OP_CODE_OP: {
+                    const auto op = Decode<RtStarsCondOpOp>(code + pc);
+                    if (op.func7 == RT_STARS_COND_ISA_OP_FUNC7_MUL) {
+                        regs[op.rd] = regs[op.rs1] * regs[op.rs2];
+                    } else if (op.func3 == RT_STARS_COND_ISA_OP_FUNC3_AND) {
+                        regs[op.rd] = regs[op.rs1] & regs[op.rs2];
+                    } else if (op.func3 == RT_STARS_COND_ISA_OP_FUNC3_ADD) {
+                        regs[op.rd] = regs[op.rs1] + regs[op.rs2];
+                    } else {
+                        return false;
+                    }
+                    break;
+                }
+                case RT_STARS_COND_ISA_OP_CODE_BRANCH: {
+                    const auto op = Decode<RtStarsCondOpBranch>(code + pc);
+                    const auto a = regs[op.rs1];
+                    const auto b = regs[op.rs2];
+                    bool take = false;
+                    switch (op.func3) {
+                        case RT_STARS_COND_ISA_BRANCH_FUNC3_BEQ:
+                            take = a == b;
+                            break;
+                        case RT_STARS_COND_ISA_BRANCH_FUNC3_BNE:
+                            take = a != b;
+                            break;
+                        case RT_STARS_COND_ISA_BRANCH_FUNC3_BLT:
+                            take = static_cast<int64_t>(a) < static_cast<int64_t>(b);
+                            break;
+                        case RT_STARS_COND_ISA_BRANCH_FUNC3_BLTU:
+                            take = a < b;
+                            break;
+                        case RT_STARS_COND_ISA_BRANCH_FUNC3_BGEU:
+                            take = a >= b;
+                            break;
+                        default:
+                            return false;
+                    }
+                    if (take) {
+                        next = ((csrs[RT_STARS_COND_CSR_JUMP_PC_REG] << 4U) | op.jumpInstrOffset) * 4U;
+                    }
+                    break;
+                }
+                case RT_STARS_COND_ISA_OP_CODE_SYSTEM: {
+                    const auto op = Decode<RtStarsCondOpSystemCsr>(code + pc);
+                    if (op.func3 == RT_STARS_COND_ISA_SYSTEM_FUNC3_BIA) {
+                        break; // Memory is immediately visible in this sequential interpreter.
+                    }
+                    const auto old = csrs[op.csrReg];
+                    if (op.func3 == RT_STARS_COND_ISA_SYSTEM_FUNC3_CSRRW) {
+                        csrs[op.csrReg] = regs[op.rs1];
+                    } else if (op.func3 == RT_STARS_COND_ISA_SYSTEM_FUNC3_CSRRS) {
+                        csrs[op.csrReg] |= regs[op.rs1];
+                    } else {
+                        csrs[op.csrReg] &= ~regs[op.rs1];
+                    }
+                    regs[op.rd] = old;
+                    break;
+                }
+                default:
+                    return false; // Includes the intentional error instruction.
+            }
+            regs[0] = 0U;
+            pc = next;
+        }
+        return pc == sizeof(fc);
+    }
+
+    size_t Event(uint64_t addr, uint64_t value) const
+    {
+        for (size_t i = 0U; i < writes.size(); ++i) {
+            if (writes[i].first == addr && writes[i].second == value) {
+                return i;
+            }
+        }
+        return writes.size();
+    }
+};
+constexpr uint32_t DQS_TEST_INVALID_HANDLE = 0x20000U;
+} // namespace
+
+TEST_F(TaskTestV201, DqsFreeInvalidatesEachInputAfterFree)
+{
+    for (uint8_t schedType : {1U, 2U}) {
+        RtDqsMbufFreeFcPara para = {};
+        para.mbufFreeAddr = 0x1000U;
+        para.mbufHandleAddr = 0x2000U;
+        para.freePreDotAddr = 0x3000U;
+        para.freePostDotAddr = 0x3010U;
+        para.mbufPoolIndexMax = 2U;
+        para.schedType = schedType;
+        RtStarsDqsMbufFreeFc fc = {};
+        ConstructMbufFreeInstrFc(fc, para);
+        DqsHandleIsaMachine vm;
+        vm.Write(0x1000U, 0x4000U);
+        vm.Write(0x1008U, 0x4010U);
+        vm.Write(0x2000U, 0x123U, 4U);
+        vm.Write(0x2004U, 0x456U, 4U);
+        vm.Write(0x2008U, 0xABCDEFU, 4U);
+        ASSERT_TRUE(vm.Run(fc));
+        EXPECT_EQ(vm.Read(0x4000U, 4U), 0x123U);
+        EXPECT_EQ(vm.Read(0x4010U, 4U), 0x456U);
+        EXPECT_EQ(vm.Read(0x2000U, 4U), DQS_TEST_INVALID_HANDLE);
+        EXPECT_EQ(vm.Read(0x2004U, 4U), DQS_TEST_INVALID_HANDLE);
+        EXPECT_EQ(vm.Read(0x2008U, 4U), 0xABCDEFU);
+        EXPECT_LT(vm.Event(0x4000U, 0x123U), vm.Event(0x2000U, DQS_TEST_INVALID_HANDLE));
+        EXPECT_LT(vm.Event(0x4010U, 0x456U), vm.Event(0x2004U, DQS_TEST_INVALID_HANDLE));
+        EXPECT_EQ(vm.Read(para.freePreDotAddr, 1U), 2U);
+        EXPECT_EQ(vm.Read(para.freePostDotAddr, 1U), 2U);
+        EXPECT_LT(vm.Event(para.freePreDotAddr, 1U), vm.Event(0x4000U, 0x123U));
+        EXPECT_LT(vm.Event(0x4000U, 0x123U), vm.Event(para.freePostDotAddr, 1U));
+        EXPECT_LT(vm.Event(para.freePreDotAddr, 2U), vm.Event(0x4010U, 0x456U));
+        EXPECT_LT(vm.Event(0x4010U, 0x456U), vm.Event(para.freePostDotAddr, 2U));
+    }
+}
+
+TEST_F(TaskTestV201, DqsFreeSkipsInvalidInputsOnEveryIterationAndRetry)
+{
+    for (uint8_t schedType : {1U, 2U}) {
+        RtDqsMbufFreeFcPara para = {};
+        para.mbufFreeAddr = 0x1000U;
+        para.mbufHandleAddr = 0x2000U;
+        para.freePreDotAddr = 0x3000U;
+        para.freePostDotAddr = 0x3010U;
+        para.mbufPoolIndexMax = 4U;
+        para.schedType = schedType;
+        RtStarsDqsMbufFreeFc fc = {};
+        ConstructMbufFreeInstrFc(fc, para);
+        DqsHandleIsaMachine vm;
+        const uint32_t handles[] = {DQS_TEST_INVALID_HANDLE, 0U, UINT32_MAX, DQS_TEST_INVALID_HANDLE - 1U};
+        for (uint32_t i = 0U; i < 4U; ++i) {
+            vm.Write(0x1000U + i * 8U, 0x4000U + i * 16U);
+            vm.Write(0x2000U + i * 4U, handles[i], 4U);
+        }
+        // A second invocation has no new input; a third refreshes only one route.
+        for (uint32_t round = 0U; round < 3U; ++round) {
+            if (round == 2U) {
+                vm.Write(0x2000U, 0x123U, 4U);
+            }
+            vm.reads.clear();
+            vm.writes.clear();
+            ASSERT_TRUE(vm.Run(fc));
+            for (uint32_t i = 0U; i < 4U; ++i) {
+                const bool freed = (round == 0U && (i == 1U || i == 3U)) || (round == 2U && i == 0U);
+                const auto handle = round == 2U && i == 0U ? 0x123U : handles[i];
+                EXPECT_EQ(vm.Event(0x4000U + i * 16U, handle) < vm.writes.size(), freed);
+                EXPECT_EQ(std::count(vm.reads.begin(), vm.reads.end(), 0x1000U + i * 8U), freed ? 1U : 0U);
+                EXPECT_EQ(vm.Read(0x2000U + i * 4U, 4U), i == 2U ? UINT32_MAX : DQS_TEST_INVALID_HANDLE);
+            }
+            // Snapshot counters track completed input routes, including skipped invalid slots.
+            EXPECT_EQ(vm.Read(para.freePreDotAddr, 1U), 4U);
+            EXPECT_EQ(vm.Read(para.freePostDotAddr, 1U), 4U);
+            for (uint32_t i = 0U; i < 4U; ++i) {
+                const bool freed = (round == 0U && (i == 1U || i == 3U)) || (round == 2U && i == 0U);
+                const auto handle = round == 2U && i == 0U ? 0x123U : handles[i];
+                EXPECT_EQ(
+                    std::count(
+                        vm.writes.begin(), vm.writes.end(),
+                        std::make_pair(para.freePreDotAddr, static_cast<uint64_t>(i + 1U))),
+                    1U);
+                EXPECT_EQ(
+                    std::count(
+                        vm.writes.begin(), vm.writes.end(),
+                        std::make_pair(para.freePostDotAddr, static_cast<uint64_t>(i + 1U))),
+                    1U);
+                if (freed) {
+                    EXPECT_LT(vm.Event(para.freePreDotAddr, i + 1U), vm.Event(0x4000U + i * 16U, handle));
+                    EXPECT_LT(vm.Event(0x4000U + i * 16U, handle), vm.Event(para.freePostDotAddr, i + 1U));
+                }
+            }
+            EXPECT_EQ(vm.regs[1], 0x1020U);
+            EXPECT_EQ(vm.regs[2], 0x2010U);
+            EXPECT_EQ(vm.regs[6], 4U);
+        }
+    }
+}
+
+TEST_F(TaskTestV201, DqsFreeKeepsDssRetainedFrame)
+{
+    for (uint32_t oldHandle : {DQS_TEST_INVALID_HANDLE, UINT32_MAX, 0x321U}) {
+        for (uint32_t input : {DQS_TEST_INVALID_HANDLE, UINT32_MAX, 0x123U}) {
+            RtDqsMbufFreeFcPara para = {};
+            para.mbufFreeAddr = 0x1000U;
+            para.mbufHandleAddr = 0x2000U;
+            para.lastMbufHandleAddr = 0x5000U;
+            para.freePreDotAddr = 0x3000U;
+            para.freePostDotAddr = 0x3010U;
+            para.mbufPoolIndexMax = 1U;
+            para.schedType = 3U;
+            RtStarsDqsMbufFreeFc fc = {};
+            ConstructMbufFreeInstrFc(fc, para);
+            DqsHandleIsaMachine vm;
+            vm.Write(0x1000U, 0x4000U);
+            vm.Write(0x2000U, input, 4U);
+            vm.Write(0x5000U, oldHandle, 4U);
+            ASSERT_TRUE(vm.Run(fc));
+            EXPECT_EQ(vm.Read(0x2000U, 4U), input < DQS_TEST_INVALID_HANDLE ? DQS_TEST_INVALID_HANDLE : input);
+            EXPECT_EQ(vm.Read(0x5000U, 4U), input >= DQS_TEST_INVALID_HANDLE ? oldHandle : input);
+            const bool freed = input < DQS_TEST_INVALID_HANDLE && oldHandle < DQS_TEST_INVALID_HANDLE;
+            EXPECT_EQ(vm.Event(0x4000U, oldHandle) < vm.writes.size(), freed);
+            EXPECT_EQ(vm.Read(para.freePreDotAddr, 1U), 1U);
+            EXPECT_EQ(vm.Read(para.freePostDotAddr, 1U), 1U);
+        }
+    }
+}
+
+TEST_F(TaskTestV201, DqsEnqueueInvalidatesOnlyTransferredOutputs)
+{
+    for (uint32_t error : {0U, 1U, 2U, 3U}) {
+        RtStarsDqsFcPara para = {};
+        para.prodqOwAddr = 0x1000U;
+        para.ouputMbufHandleAddr = 0x2000U;
+        para.enqueOpAddr = 0x3000U;
+        para.mbufFreePara.mbufFreeAddr = 0x4000U;
+        para.enquePreDotAddr = 0x5000U;
+        para.enquePostDotAddr = 0x5010U;
+        para.mbufPoolIndexMax = 2U;
+        RtStarsDqsEnqueueFc fc = {};
+        ConstructDqsEnqueueFc(fc, para);
+        DqsHandleIsaMachine vm;
+        for (uint32_t i = 0U; i < 2U; ++i) {
+            vm.Write(0x1000U + i * 8U, 0x6000U + i * 16U);
+            vm.Write(0x6000U + i * 16U, (static_cast<uint64_t>(i == 0U ? 1U : error) << 29U) | 0x789U);
+            vm.Write(0x2000U + i * 4U, 0x123U + i, 4U);
+            vm.Write(0x3000U + i * 8U, 0x7000U + i * 16U);
+            vm.Write(0x4000U + i * 8U, 0x8000U + i * 16U);
+        }
+        const bool success = error < 2U;
+        EXPECT_EQ(vm.Run(fc), success);
+        EXPECT_EQ(vm.csrs[RT_STARS_COND_CSR_CSQ_STATUS_REG], success ? 0U : (error == 2U ? 0x6A6AU : 0x6B6BU));
+        EXPECT_EQ(vm.Read(0x2000U, 4U), DQS_TEST_INVALID_HANDLE);
+        EXPECT_EQ(vm.Read(0x2004U, 4U), success ? DQS_TEST_INVALID_HANDLE : 0x124U);
+        EXPECT_EQ(vm.Read(0x7000U, 4U), 0x123U);
+        EXPECT_EQ(vm.Read(0x7010U, 4U), success ? 0x124U : 0U);
+        EXPECT_EQ(vm.Event(0x8010U, 0x789U) < vm.writes.size(), error == 0U);
+        EXPECT_EQ(vm.Read(para.enquePostDotAddr, 1U), success ? 2U : 1U);
+        if (success) {
+            EXPECT_LT(vm.Event(0x7010U, 0x124U), vm.Event(0x2004U, DQS_TEST_INVALID_HANDLE));
+        }
+    }
+}
+
+TEST_F(TaskTestV201, DqsEnqueueRejectsInvalidOutputsBeforeOverwriteOnEveryIterationAndRetry)
+{
+    for (uint32_t position : {0U, 1U, 2U}) {
+        for (uint32_t invalid : {DQS_TEST_INVALID_HANDLE, UINT32_MAX}) {
+            for (uint32_t owError : {0U, 1U, 2U, 3U}) {
+                RtStarsDqsFcPara para = {};
+                para.prodqOwAddr = 0x1000U;
+                para.ouputMbufHandleAddr = 0x2000U;
+                para.enqueOpAddr = 0x3000U;
+                para.mbufFreePara.mbufFreeAddr = 0x4000U;
+                para.enquePreDotAddr = 0x5000U;
+                para.enquePostDotAddr = 0x5010U;
+                para.mbufPoolIndexMax = 3U;
+                RtStarsDqsEnqueueFc fc = {};
+                ConstructDqsEnqueueFc(fc, para);
+                DqsHandleIsaMachine vm;
+                const uint32_t handles[] = {0U, DQS_TEST_INVALID_HANDLE - 1U, 0x123U};
+                for (uint32_t i = 0U; i < 3U; ++i) {
+                    vm.Write(0x1000U + i * 8U, 0x6000U + i * 16U);
+                    vm.Write(0x6000U + i * 16U, (static_cast<uint64_t>(i == position ? owError : 1U) << 29U) | 0x789U);
+                    vm.Write(0x2000U + i * 4U, i == position ? invalid : handles[i], 4U);
+                    vm.Write(0x3000U + i * 8U, 0x7000U + i * 16U);
+                    vm.Write(0x4000U + i * 8U, 0x8000U + i * 16U);
+                }
+                vm.Write(0x200CU, 0xABCDEFU, 4U);
+                for (uint32_t round = 0U; round < 3U; ++round) {
+                    if (round == 2U) {
+                        // Refresh every previously transferred output as PREPARE_OUT would.
+                        for (uint32_t i = 0U; i <= position; ++i) {
+                            vm.Write(0x2000U + i * 4U, 0x456U + i, 4U);
+                        }
+                        vm.Write(0x6000U + position * 16U, 1ULL << 29U);
+                    }
+                    vm.reads.clear();
+                    vm.writes.clear();
+                    vm.csrs[RT_STARS_COND_CSR_CSQ_STATUS_REG] = 0U;
+                    const bool success = round == 2U;
+                    EXPECT_EQ(vm.Run(fc), success);
+                    EXPECT_EQ(vm.csrs[RT_STARS_COND_CSR_CSQ_STATUS_REG], success ? 0U : 0x5B5BU);
+                    const uint32_t completed = round == 0U ? position : (success ? 3U : 0U);
+                    EXPECT_EQ(vm.Read(para.enquePreDotAddr, 1U), completed);
+                    EXPECT_EQ(vm.Read(para.enquePostDotAddr, 1U), completed);
+                    for (uint32_t i = 0U; i < 3U; ++i) {
+                        const bool enqueued = success || (round == 0U && i < position);
+                        const uint32_t handle = success && i <= position ? 0x456U + i : handles[i];
+                        EXPECT_EQ(vm.Event(0x7000U + i * 16U, handle) < vm.writes.size(), enqueued);
+                        EXPECT_EQ(std::count(vm.reads.begin(), vm.reads.end(), 0x1000U + i * 8U), enqueued ? 1U : 0U);
+                        EXPECT_EQ(std::count(vm.reads.begin(), vm.reads.end(), 0x6000U + i * 16U), enqueued ? 1U : 0U);
+                        EXPECT_EQ(vm.Event(0x8000U + i * 16U, 0x789U), vm.writes.size());
+                        const uint32_t expected =
+                            success || i < position ? DQS_TEST_INVALID_HANDLE : (i == position ? invalid : handles[i]);
+                        EXPECT_EQ(vm.Read(0x2000U + i * 4U, 4U), expected);
+                        if (enqueued) {
+                            EXPECT_LT(
+                                vm.Event(0x7000U + i * 16U, handle),
+                                vm.Event(0x2000U + i * 4U, DQS_TEST_INVALID_HANDLE));
+                        }
+                    }
+                    EXPECT_EQ(vm.Read(0x200CU, 4U), 0xABCDEFU);
+                    EXPECT_EQ(vm.regs[10], completed);
+                }
+            }
+        }
+    }
+}
+
+TEST_F(TaskTestV201, DqsFreeDssCountsSkippedAndFreedRoutesOnce)
+{
+    RtDqsMbufFreeFcPara para = {};
+    para.mbufFreeAddr = 0x1000U;
+    para.mbufHandleAddr = 0x2000U;
+    para.lastMbufHandleAddr = 0x5000U;
+    para.sizeofHandleCache = sizeof(input_mbuf_cache_t);
+    para.freePreDotAddr = 0x3000U;
+    para.freePostDotAddr = 0x3010U;
+    para.mbufPoolIndexMax = 3U;
+    para.schedType = 3U;
+    RtStarsDqsMbufFreeFc fc = {};
+    ConstructMbufFreeInstrFc(fc, para);
+    DqsHandleIsaMachine vm;
+    const uint32_t inputs[] = {DQS_TEST_INVALID_HANDLE, 0x123U, 0x456U};
+    const uint32_t last[] = {0x789U, DQS_TEST_INVALID_HANDLE, 0U};
+    for (uint32_t i = 0U; i < 3U; ++i) {
+        vm.Write(0x1000U + 8U * i, 0x4000U + 16U * i);
+        vm.Write(0x2000U + 4U * i, inputs[i], 4U);
+        vm.Write(0x5000U + para.sizeofHandleCache * i, last[i], 4U);
+    }
+    ASSERT_TRUE(vm.Run(fc));
+    EXPECT_EQ(vm.Event(0x4000U, 0x789U), vm.writes.size());
+    EXPECT_EQ(vm.Event(0x4010U, DQS_TEST_INVALID_HANDLE), vm.writes.size());
+    EXPECT_LT(vm.Event(para.freePreDotAddr, 3U), vm.Event(0x4020U, 0U));
+    EXPECT_LT(vm.Event(0x4020U, 0U), vm.Event(para.freePostDotAddr, 3U));
+    for (uint32_t i = 0U; i < 3U; ++i) {
+        EXPECT_EQ(vm.Read(0x2000U + 4U * i, 4U), DQS_TEST_INVALID_HANDLE);
+        EXPECT_EQ(vm.Read(0x5000U + para.sizeofHandleCache * i, 4U), i == 0U ? last[i] : inputs[i]);
+        EXPECT_EQ(
+            std::count(
+                vm.writes.begin(), vm.writes.end(), std::make_pair(para.freePreDotAddr, static_cast<uint64_t>(i + 1U))),
+            1U);
+        EXPECT_EQ(
+            std::count(
+                vm.writes.begin(), vm.writes.end(),
+                std::make_pair(para.freePostDotAddr, static_cast<uint64_t>(i + 1U))),
+            1U);
+    }
+    EXPECT_EQ(vm.Read(para.freePreDotAddr, 1U), 3U);
+    EXPECT_EQ(vm.Read(para.freePostDotAddr, 1U), 3U);
+}
+
+namespace {
+RtStarsDqsPrepareFcPara DqsPrepareTestParams()
+{
+    RtStarsDqsPrepareFcPara para = {};
+    para.outputQueueNum = 3U;
+    para.csPtrInputMbufHandleAddr = 0x1000U;
+    para.csPtrInputHeadPoolBaseAddr = 0x1100U;
+    para.csPtrInputHeadPoolBlockSize = 0x1200U;
+    para.csPtrOutputMbufAllocAddr = 0x2000U;
+    para.csPtrOutputMbufHandleAddr = 0x4000U;
+    para.csPtrOutputHeadPoolBaseAddr = 0x5000U;
+    para.csPtrOutputHeadPoolBlockSize = 0x6000U;
+    para.allocPostDotAddr = 0x7000U;
+    para.prepareErrorCodeAddr = 0x7010U;
+    para.dfxMbufAllocPoolIdx = 0x7020U;
+    para.dfxMbufAllocResult = 0x7030U;
+    return para;
+}
+
+void InitDqsPrepareTestMemory(DqsHandleIsaMachine& vm, const uint32_t failedRoute, const uint32_t error)
+{
+    vm.Write(0x1000U, 0U, 4U);
+    vm.Write(0x1100U, 0x10000U);
+    vm.Write(0x1200U, 256U, 4U);
+    for (uint32_t j = 0U; j < 32U; ++j) {
+        vm.Write(0x10000U + j * 8U, 0x8899AABB00000000ULL + j);
+    }
+    const uint32_t handles[] = {0U, 0x400U, DQS_TEST_INVALID_HANDLE - 1U};
+    for (uint32_t i = 0U; i < 3U; ++i) {
+        vm.Write(0x2000U + 8U * i, 0x3000U + 16U * i);
+        vm.Write(0x3000U + 16U * i, (static_cast<uint64_t>(i == failedRoute ? error : 0U) << 29U) | handles[i]);
+        vm.Write(0x4000U + 4U * i, DQS_TEST_INVALID_HANDLE, 4U);
+        vm.Write(0x5000U + 8U * i, 0x100000U * (i + 1U));
+        vm.Write(0x6000U + 4U * i, 256U, 4U);
+    }
+    vm.Write(0x400CU, 0xABCDEFU, 4U);
+}
+} // namespace
+
+TEST_F(TaskTestV201, DqsPreparePopulatesEveryOutputBeforeSuccessfulReturn)
+{
+    auto para = DqsPrepareTestParams();
+    RtStarsDqsPrepareOutFc fc = {};
+    ConstructDqsPrepareFc(fc, para);
+    DqsHandleIsaMachine vm;
+    InitDqsPrepareTestMemory(vm, 3U, 0U);
+    ASSERT_TRUE(vm.Run(fc));
+    const uint32_t handles[] = {0U, 0x400U, DQS_TEST_INVALID_HANDLE - 1U};
+    for (uint32_t i = 0U; i < 3U; ++i) {
+        EXPECT_EQ(vm.Read(0x4000U + i * 4U, 4U), handles[i]);
+        EXPECT_EQ(std::count(vm.reads.begin(), vm.reads.end(), 0x3000U + 16U * i), 1U);
+        const uint64_t dst = 0x100000U * (i + 1U) + (handles[i] >> 10U) * 256U;
+        for (uint32_t j = 0U; j < 32U; ++j) {
+            EXPECT_EQ(vm.Read(dst + 8U * j), vm.Read(0x10000U + 8U * j));
+        }
+    }
+    EXPECT_EQ(vm.Read(para.allocPostDotAddr, 1U), 3U);
+    EXPECT_EQ(vm.Read(para.prepareErrorCodeAddr, 1U), 0U);
+    EXPECT_EQ(vm.Read(0x400CU, 4U), 0xABCDEFU);
+}
+
+TEST_F(TaskTestV201, DqsPrepareStopsAtFailedAllocationAndPreservesRemainingSlots)
+{
+    for (uint32_t failedRoute : {0U, 1U, 2U}) {
+        for (uint32_t error : {1U, 2U, 3U, 4U, 5U, 6U, 7U}) {
+            auto para = DqsPrepareTestParams();
+            RtStarsDqsPrepareOutFc fc = {};
+            ConstructDqsPrepareFc(fc, para);
+            DqsHandleIsaMachine vm;
+            InitDqsPrepareTestMemory(vm, failedRoute, error);
+            EXPECT_FALSE(vm.Run(fc));
+            EXPECT_EQ(vm.Read(para.allocPostDotAddr, 1U), failedRoute);
+            EXPECT_EQ(vm.Read(para.prepareErrorCodeAddr, 1U), error);
+            EXPECT_EQ(vm.Read(para.dfxMbufAllocPoolIdx, 4U), failedRoute);
+            EXPECT_EQ(vm.Read(para.dfxMbufAllocResult, 4U), error << 29U);
+            const uint32_t handles[] = {0U, 0x400U, DQS_TEST_INVALID_HANDLE - 1U};
+            for (uint32_t i = 0U; i < 3U; ++i) {
+                EXPECT_EQ(vm.Read(0x4000U + i * 4U, 4U), i < failedRoute ? handles[i] : DQS_TEST_INVALID_HANDLE);
+                EXPECT_EQ(std::count(vm.reads.begin(), vm.reads.end(), 0x3000U + 16U * i), i <= failedRoute ? 1U : 0U);
+            }
+            EXPECT_EQ(vm.Read(0x400CU, 4U), 0xABCDEFU);
+        }
+    }
 }

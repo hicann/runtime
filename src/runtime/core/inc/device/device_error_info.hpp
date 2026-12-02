@@ -204,7 +204,7 @@ enum rtAICPUErrorType : std::uint16_t {
 // when a func-call fails, and they are reported to host through rtCqReport_t::errorCode.
 enum rtDqsCondErrorType : std::uint32_t {
     DQS_COND_GQM_EMPTY = 0x5A5AU,        // gqm queue is empty when dequeue
-    DQS_COND_MBUF_INVALID = 0x5B5BU,     // mbuf handle is invalid when dequeue
+    DQS_COND_MBUF_INVALID = 0x5B5BU,     // mbuf handle is invalid when dequeue or enqueue
     DQS_COND_QUEUE_NOT_ENABLE = 0x6A6AU, // enqueue target queue is not enabled
     DQS_COND_OW_NOT_ENABLE = 0x6B6BU,    // overwrite is not enabled when enqueue
     DQS_COND_INVALID_CONDITION = 0x7A7BU // condition value is invalid when condition copy

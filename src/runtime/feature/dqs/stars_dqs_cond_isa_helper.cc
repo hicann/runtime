@@ -272,7 +272,7 @@ static void ConstructMbufFreeDssDelayPart(RtStarsDqsMbufFreeFc& fc, const RtDqsM
     ConstructLHWI(r5, RT_DQS_MBUF_INVALID, fc.lhwiMaxMbuf);
 
     // 如果当前路没有新数据到达，跳转到下个input队列
-    offset = offsetof(RtStarsDqsMbufFreeFc, addi2);
+    offset = offsetof(RtStarsDqsMbufFreeFc, skippedFreePreCntFc);
     offset = offset / sizeof(uint32_t);
     ConstructSetJumpPcFc(r7, offset, fc.jumpPc2);
     ConstructBranch(r4, r5, RT_STARS_COND_ISA_BRANCH_FUNC3_BGEU, static_cast<uint8_t>(offset), fc.bgeu1);
@@ -302,7 +302,7 @@ static void ConstructMbufFreeDssDelayPart(RtStarsDqsMbufFreeFc& fc, const RtDqsM
     // 将last_used_handle挪到r4，供后续释放
     ConstructOpImmAndi(r9, r4, 0U, RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI, fc.addi1);
 
-    offset = offsetof(RtStarsDqsMbufFreeFc, addi2);
+    offset = offsetof(RtStarsDqsMbufFreeFc, skippedFreePreCntFc);
     offset = offset / sizeof(uint32_t);
     ConstructSetJumpPcFc(r7, offset, fc.jumpPc3);
     // 如果last_used_handle大于mbuf handle最大值，代表是第一次执行mbuf free，需要跳过
@@ -336,6 +336,14 @@ void ConstructMbufFreeInstrFc(RtStarsDqsMbufFreeFc& fc, const RtDqsMbufFreeFcPar
     ConstructOpImmSlli(r4, r4, 32U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SLLI, fc.slli1);
     ConstructOpImmSlli(r4, r4, 32U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SRLI, fc.srli1);
 
+    // Invalid slots need no hardware free, but must advance both snapshot counters.
+    ConstructLLWI(r5, RT_DQS_MBUF_INVALID, fc.llwiInputInvalid);
+    ConstructLHWI(r5, RT_DQS_MBUF_INVALID, fc.lhwiInputInvalid);
+    uint64_t offset = offsetof(RtStarsDqsMbufFreeFc, skippedFreePreCntFc);
+    offset = offset / sizeof(uint32_t);
+    ConstructSetJumpPcFc(r7, offset, fc.jumpNextIfInputInvalid);
+    ConstructBranch(r4, r5, RT_STARS_COND_ISA_BRANCH_FUNC3_BGEU, static_cast<uint8_t>(offset), fc.bgeuInputInvalid);
+
     ConstructMbufFreeDssDelayPart(fc, funcCallPara);
 
     // r5 = mbuf_free_op_addr，根据mbufFreeAddr的地址 r1 读mbuf pool 到 r5 寄存器中
@@ -366,8 +374,23 @@ void ConstructMbufFreeInstrFc(RtStarsDqsMbufFreeFc& fc, const RtDqsMbufFreeFcPar
     // restore to use VA
     ConstructSystemCsr(r8, r0, RT_STARS_COND_CSR_AXI_USER_REG, RT_STARS_COND_ISA_SYSTEM_FUNC3_CSRRS, fc.csrrs);
 
+    // The input slot no longer owns the freed handle. DSS retains its new frame in last_used_handle.
+    ConstructLLWI(r9, RT_DQS_MBUF_INVALID, fc.llwiInvalidHandle);
+    ConstructLHWI(r9, RT_DQS_MBUF_INVALID, fc.lhwiInvalidHandle);
+    ConstructStore(r2, r9, 0U, RT_STARS_COND_ISA_STORE_FUNC3_SW, fc.invalidateInputHandle);
+
     // increment freePostDotAddr
     AddMbufOpDot(funcCallPara.freePostDotAddr, fc.freePostCntFc, r10, r9);
+
+    // A real free already updated both counters; do not count this route twice.
+    offset = offsetof(RtStarsDqsMbufFreeFc, addi2);
+    offset = offset / sizeof(uint32_t);
+    ConstructSetJumpPcFc(r7, offset, fc.jumpNextAfterFree);
+    ConstructBranch(r0, r0, RT_STARS_COND_ISA_BRANCH_FUNC3_BEQ, static_cast<uint8_t>(offset), fc.beqNextAfterFree);
+
+    // Keep snapshot positions aligned with input routes even when there is nothing to free.
+    AddMbufOpDot(funcCallPara.freePreDotAddr, fc.skippedFreePreCntFc, r10, r9);
+    AddMbufOpDot(funcCallPara.freePostDotAddr, fc.skippedFreePostCntFc, r10, r9);
 
     // r2 mbufHandleAddr + 4， 下一个mbuf handle 的地址
     ConstructOpImmAndi(r2, r2, 4, RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI, fc.addi2);
@@ -383,7 +406,7 @@ void ConstructMbufFreeInstrFc(RtStarsDqsMbufFreeFc& fc, const RtDqsMbufFreeFcPar
     ConstructLHWI(r3, funcCallPara.mbufPoolIndexMax, fc.lhwi3);
 
     // Jump pc 在 Func call 中，跳转指令大于15时，需要借助 CSR寄存器(JUMP_PC)完成跳转
-    uint64_t offset = offsetof(RtStarsDqsMbufFreeFc, ldr1);
+    offset = offsetof(RtStarsDqsMbufFreeFc, ldr1);
     offset = offset / sizeof(uint32_t);
     ConstructSetJumpPcFc(r7, offset, fc.jumpPc4);
 
@@ -423,6 +446,21 @@ void ConstructDqsEnqueueFc(RtStarsDqsEnqueueFc& fc, const RtStarsDqsFcPara& func
     ConstructLLWI(r9, funcCallPara.mbufFreePara.mbufFreeAddr, fc.llwi7);
     ConstructLHWI(r9, funcCallPara.mbufFreePara.mbufFreeAddr, fc.lhwi7);
 
+    // PREPARE_OUT must populate every output. Reject invalid state before any OW side effect.
+    ConstructLoad(r2, 0U, r6, RT_STARS_COND_ISA_LOAD_FUNC3_LDR, fc.loadOutputHandleForCheck);
+    ConstructOpImmSlli(
+        r6, r5, 32U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SLLI,
+        fc.slliCheckOutputHandle);
+    ConstructOpImmSlli(
+        r5, r5, 32U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SRLI,
+        fc.srliCheckOutputHandle);
+    ConstructLLWI(r7, RT_DQS_MBUF_INVALID, fc.llwiOutputInvalid);
+    ConstructLHWI(r7, RT_DQS_MBUF_INVALID, fc.lhwiOutputInvalid);
+    uint64_t offset = offsetof(RtStarsDqsEnqueueFc, llwiInvalidOutputError);
+    offset = offset / sizeof(uint32_t);
+    ConstructSetJumpPcFc(r8, offset, fc.jumpErrorIfOutputInvalid);
+    ConstructBranch(r5, r7, RT_STARS_COND_ISA_BRANCH_FUNC3_BGEU, static_cast<uint8_t>(offset), fc.bgeuOutputInvalid);
+
     // 加载 QMGR_PRODQ_OW 寄存器内容到r5
     ConstructLoad(r1, 0U, r5, RT_STARS_COND_ISA_LOAD_FUNC3_LDR, fc.ldr1);
     ConstructLoad(r5, 0U, r5, RT_STARS_COND_ISA_LOAD_FUNC3_LDR, fc.ldr2);
@@ -436,7 +474,7 @@ void ConstructDqsEnqueueFc(RtStarsDqsEnqueueFc& fc, const RtStarsDqsFcPara& func
     ConstructLLWI(r7, dqsErrorQueueNotEnable, fc.llwi5);
     ConstructLHWI(r7, dqsErrorQueueNotEnable, fc.lhwi5);
     // if queue not enable, goto err1
-    uint64_t offset = offsetof(RtStarsDqsEnqueueFc, llwi9);
+    offset = offsetof(RtStarsDqsEnqueueFc, llwi9);
     offset = offset / sizeof(uint32_t);
     ConstructSetJumpPcFc(r8, offset, fc.jumpPc1);
     ConstructBranch(r7, r6, RT_STARS_COND_ISA_BRANCH_FUNC3_BEQ, static_cast<uint8_t>(offset), fc.beq1);
@@ -511,6 +549,11 @@ void ConstructDqsEnqueueFc(RtStarsDqsEnqueueFc& fc, const RtStarsDqsFcPara& func
     // Qmanager enqueue
     ConstructStore(r7, r5, 0U, RT_STARS_COND_ISA_STORE_FUNC3_SW, fc.enquei);
 
+    // Ownership has passed to the queue; ctrl-space cleanup must not free this output again.
+    ConstructLLWI(r4, RT_DQS_MBUF_INVALID, fc.llwiInvalidHandle);
+    ConstructLHWI(r4, RT_DQS_MBUF_INVALID, fc.lhwiInvalidHandle);
+    ConstructStore(r2, r4, 0U, RT_STARS_COND_ISA_STORE_FUNC3_SW, fc.invalidateOutputHandle);
+
     // increment enquePostDotAddr
     AddMbufOpDot(funcCallPara.enquePostDotAddr, fc.enqueOpPostCntFc, r5, r7);
 
@@ -534,11 +577,11 @@ void ConstructDqsEnqueueFc(RtStarsDqsEnqueueFc& fc, const RtStarsDqsFcPara& func
     ConstructLHWI(r4, funcCallPara.mbufPoolIndexMax, fc.lhwi4);
 
     // Jump pc 在 Func call 中，跳转指令大于15时，需要借助 CSR寄存器(JUMP_PC)完成跳转
-    offset = offsetof(RtStarsDqsEnqueueFc, ldr1);
+    offset = offsetof(RtStarsDqsEnqueueFc, loadOutputHandleForCheck);
     offset = offset / sizeof(uint32_t);
     ConstructSetJumpPcFc(r8, offset, fc.jumpPc4);
 
-    // 构造 branch 指令，  index(r10) < mbufPoolIndexMax(r4)  时，跳转到LOAD1
+    // 构造 branch 指令，index(r10) < mbufPoolIndexMax(r4) 时，检查下一路输出handle
     ConstructBranch(r10, r4, RT_STARS_COND_ISA_BRANCH_FUNC3_BLT, static_cast<uint8_t>(offset), fc.blt1);
 
     // skip error
@@ -557,6 +600,12 @@ void ConstructDqsEnqueueFc(RtStarsDqsEnqueueFc& fc, const RtStarsDqsFcPara& func
     ConstructLHWI(r8, DQS_COND_OW_NOT_ENABLE, fc.lhwi10);
     ConstructSystemCsr(r8, r0, RT_STARS_COND_CSR_CSQ_STATUS_REG, RT_STARS_COND_ISA_SYSTEM_FUNC3_CSRRW, fc.dfxFsm2);
     ConstructErrorInstr(fc.err2);
+
+    ConstructLLWI(r7, DQS_COND_MBUF_INVALID, fc.llwiInvalidOutputError);
+    ConstructLHWI(r7, DQS_COND_MBUF_INVALID, fc.lhwiInvalidOutputError);
+    ConstructSystemCsr(
+        r7, r0, RT_STARS_COND_CSR_CSQ_STATUS_REG, RT_STARS_COND_ISA_SYSTEM_FUNC3_CSRRW, fc.dfxInvalidOutput);
+    ConstructErrorInstr(fc.invalidOutputErr);
 
     // end instr
     ConstructNop(fc.end);
