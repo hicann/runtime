@@ -162,9 +162,8 @@ rtError_t AllocFuncCallMemForStreamSwitchTask(TaskInfo* taskInfo)
     const uint64_t allocSize = streamSwitchTask->funCallMemSize + TS_STARS_COND_DFX_SIZE + FUNC_CALL_INSTR_ALIGN_SIZE;
     const rtError_t ret = dev->Driver_()->DevMemAllocWithBackupFlag(&devMem, allocSize, RT_MEMORY_DDR, dev->Id_());
     COND_RETURN_ERROR(
-        (ret != RT_ERROR_NONE) || (devMem == nullptr), ret,
-        "alloc func call memory failed,retCode=%#x,size=%" PRIu64 "(bytes),dev_id=%u", ret,
-        streamSwitchTask->funCallMemSize, dev->Id_());
+        ret != RT_ERROR_NONE, ret, "alloc func call memory failed, retCode=%#x, size=%" PRIu64 "(bytes), dev_id=%u.",
+        ret, streamSwitchTask->funCallMemSize, dev->Id_());
 
     streamSwitchTask->baseFuncCallSvmMem = devMem;
     // instr addr should align to 256b
@@ -406,8 +405,8 @@ rtError_t AllocFuncCallMemForStmLblSwiByIdxTask(TaskInfo* taskInfo)
     const uint64_t allocSize = stmLblSwiByIdx->funCallMemSize + TS_STARS_COND_DFX_SIZE + FUNC_CALL_INSTR_ALIGN_SIZE;
     const rtError_t ret = dev->Driver_()->DevMemAllocWithBackupFlag(&devMem, allocSize, RT_MEMORY_DDR, dev->Id_());
     COND_RETURN_ERROR(
-        (ret != RT_ERROR_NONE) || (devMem == nullptr), ret,
-        "Alloc func call svm memory failed,retCode=%#x,size=%" PRIu64 "(bytes),dev_id=%u.", ret,
+        ret != RT_ERROR_NONE, ret,
+        "Alloc func call svm memory failed, retCode=%#x, size=%" PRIu64 "(bytes), dev_id=%u.", ret,
         stmLblSwiByIdx->funCallMemSize, dev->Id_());
     stmLblSwiByIdx->baseFuncCallSvmMem = devMem;
     // instr addr should align to 256b

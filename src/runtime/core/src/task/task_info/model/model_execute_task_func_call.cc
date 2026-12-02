@@ -114,7 +114,7 @@ static rtError_t DfxCombineFuncCallDevMemAlloc(Model* model, TaskInfo* const tas
         model->GetFunCallMemSize() + TS_STARS_COND_DFX_SIZE + static_cast<uint64_t>(FUNC_CALL_INSTR_ALIGN_SIZE);
     ret = dev->Driver_()->DevMemAllocWithBackupFlag(
         &devMem, allocSize, RT_MEMORY_DDR, dev->Id_(), DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP);
-    if ((ret != RT_ERROR_NONE) || (devMem == nullptr)) {
+    if (ret != RT_ERROR_NONE) {
         RT_LOG(
             RT_LOG_ERROR, "alloc func call memory failed, retCode=%#x, size=%" PRIu64 "(bytes), device_id=%u", ret,
             model->GetFunCallMemSize(), dev->Id_());
@@ -150,7 +150,7 @@ static rtError_t DfxSplitFuncCallDevMemAlloc(Model* model, TaskInfo* const taskI
     const uint64_t drvFlag = NpuDriver::BuildDevMemAllocFlag(dev->Id_(), &allocConfig);
     // alloc funcCall devMem which is readonly.
     ret = dev->Driver_()->DevMemAllocWithFlag(&devMem, allocSize, RT_MEMORY_DDR, dev->Id_(), &allocConfig, drvFlag);
-    if ((ret != RT_ERROR_NONE) || (devMem == nullptr)) {
+    if (ret != RT_ERROR_NONE) {
         RT_LOG(
             RT_LOG_ERROR, "alloc funcCall memory failed, retCode=%#x, size=%" PRIu64 "(bytes), device_id=%u", ret,
             model->GetFunCallMemSize(), dev->Id_());
@@ -160,7 +160,7 @@ static rtError_t DfxSplitFuncCallDevMemAlloc(Model* model, TaskInfo* const taskI
     allocSize = TS_STARS_COND_DFX_SIZE + static_cast<uint64_t>(FUNC_CALL_INSTR_ALIGN_SIZE);
     ret = dev->Driver_()->DevMemAllocWithBackupFlag(
         &devMemDfx, allocSize, RT_MEMORY_DDR, dev->Id_(), DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP);
-    if ((ret != RT_ERROR_NONE) || (devMemDfx == nullptr)) {
+    if (ret != RT_ERROR_NONE) {
         (void)dev->Driver_()->DevMemFree(devMem, dev->Id_());
         devMem = nullptr;
         RT_LOG(

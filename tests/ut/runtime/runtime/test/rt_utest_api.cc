@@ -6656,7 +6656,12 @@ TEST_F(ApiTest, dev_alloc_mem_offline_1910_test)
     rtInstance->SetChipType(CHIP_MINI);
     GlobalContainer::SetRtChipType(CHIP_MINI);
 
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_NONE));
 
     NpuDriver* rawDrv = new NpuDriver();
     int32_t ret = rawDrv->DevMemAllocHugePolicyPageOffline(&dptr, 1024 * 1024 + 1, RT_MEMORY_TS, 0);

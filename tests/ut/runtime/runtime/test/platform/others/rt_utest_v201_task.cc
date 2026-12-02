@@ -1588,7 +1588,12 @@ TEST_F(TaskTestV201, Test_GetIpcSqeWriteAddrForNotifyRecordTask)
     notify->adcDieId_ = 2;
     error = GetIpcSqeWriteAddrForNotifyRecordTask(tmpTask, addr);
     EXPECT_EQ(error, RT_ERROR_NONE);
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_NONE));
     void* dptr = nullptr;
     error = ((NpuDriver*)(device_->Driver_()))
                 ->DevMemAllocHugePolicyPageOffline(&dptr, HUGE_PAGE_MEM_CRITICAL_VALUE + 1, RT_MEMORY_P2P_DDR, 0);

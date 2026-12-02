@@ -418,8 +418,8 @@ static rtError_t AllocFuncCallMemForMemWaitTask(TaskInfo* taskInfo)
         ret = dev->Driver_()->DevMemAllocWithBackupFlag(&devMem, allocSize, RT_MEMORY_DDR, dev->Id_());
     }
     COND_RETURN_ERROR(
-        (ret != RT_ERROR_NONE) || (devMem == nullptr), ret,
-        "alloc func call memory failed, retCode=%#x, size=%" PRIu64 "(bytes), dev_id=%u", ret, allocSize, dev->Id_());
+        ret != RT_ERROR_NONE, ret, "alloc func call memory failed, retCode=%#x, size=%" PRIu64 "(bytes), dev_id=%u.",
+        ret, allocSize, dev->Id_());
 
     memWaitValueTask->baseFuncCallSvmMem = devMem;
     // instr addr should align to 256b

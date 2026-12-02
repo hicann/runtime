@@ -2720,7 +2720,12 @@ TEST_F(NpuDriverTest2, DevMemAllocHugePage)
     void* ptr = NULL;
     NpuDriver* rawDrv = new NpuDriver();
     MOCKER(halGetDeviceInfo).stubs().will(invoke(halGetDeviceInfoStub));
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_NONE));
     rawDrv->chipType_ = CHIP_DC;
     error = rawDrv->DevMemAllocHugePage(&ptr, size, RT_MEMORY_TS, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
@@ -2737,7 +2742,12 @@ TEST_F(NpuDriverTest2, DevMemAllocNormalPage)
     void* ptr = NULL;
     NpuDriver* rawDrv = new NpuDriver();
     MOCKER(halGetDeviceInfo).stubs().will(invoke(halGetDeviceInfoStub));
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_NONE));
     rawDrv->chipType_ = CHIP_DC;
     error = rawDrv->DevMemAllocNormalPage(&ptr, size, RT_MEMORY_TS, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
@@ -3635,7 +3645,12 @@ TEST_F(NpuDriverTest3, memory_dev_alloc_online_06)
     void* ptr;
     NpuDriver* rawDrv = new NpuDriver();
 
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_NONE));
     error = rawDrv->DevMemAllocHugePage(&ptr, size, RT_MEMORY_HBM, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
     delete rawDrv;
@@ -3786,7 +3801,13 @@ TEST_F(NpuDriverTest3, memory_dev_free_offline_01)
     void* ptr = NULL;
     NpuDriver* rawDrv = new NpuDriver();
 
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE)).then(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_INVALID_VALUE))
+        .then(returnValue(DRV_ERROR_NONE));
     MOCKER(halGetDeviceInfo).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE)).then(returnValue(DRV_ERROR_NONE));
     error = rawDrv->DevMemAllocOffline(&ptr, size, (rtMemType_t)0, 0);
     EXPECT_EQ(error, RT_ERROR_DRV_INPUT);
@@ -3984,7 +4005,12 @@ TEST_F(NpuDriverTest5, memory_dev_alloc_online_06)
     void* ptr;
     NpuDriver* rawDrv = new NpuDriver();
 
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_NONE));
     error = rawDrv->DevMemAllocHugePage(&ptr, size, RT_MEMORY_HBM, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
     delete rawDrv;
@@ -4037,7 +4063,12 @@ TEST_F(NpuDriverTest5, memory_dev_alloc_online_10)
     void* ptr = NULL;
     NpuDriver* rawDrv = new NpuDriver();
     MOCKER(halGetDeviceInfo).stubs().will(invoke(halGetDeviceInfoStub));
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_NONE));
     auto chip = rawDrv->chipType_;
     rawDrv->chipType_ = CHIP_910_B_93;
     error = rawDrv->DevMemAllocNormalPage(&ptr, size, RT_MEMORY_HOST_SVM, 0);
@@ -4053,7 +4084,12 @@ TEST_F(NpuDriverTest5, memory_dev_alloc_online_11)
     void* ptr = NULL;
     NpuDriver* rawDrv = new NpuDriver();
     MOCKER(halGetDeviceInfo).stubs().will(invoke(halGetDeviceInfoStub));
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_NONE));
     auto chip = rawDrv->chipType_;
     rawDrv->chipType_ = CHIP_CLOUD_V5;
     error = rawDrv->DevMemAllocNormalPage(&ptr, size, RT_MEMORY_HOST_SVM, 0);
@@ -4162,7 +4198,13 @@ TEST_F(NpuDriverTest5, memory_dev_free_offline_01)
     void* ptr = NULL;
     NpuDriver* rawDrv = new NpuDriver();
 
-    MOCKER(halMemAlloc).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE)).then(returnValue(DRV_ERROR_NONE));
+    uint64_t allocatedStorage = 0U;
+    void* allocatedAddr = &allocatedStorage;
+    MOCKER(halMemAlloc)
+        .stubs()
+        .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_INVALID_VALUE))
+        .then(returnValue(DRV_ERROR_NONE));
     error = rawDrv->DevMemAllocOffline(&ptr, size, (rtMemType_t)0, 0);
     EXPECT_EQ(error, RT_ERROR_DRV_INPUT);
 

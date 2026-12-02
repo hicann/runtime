@@ -1063,6 +1063,13 @@ static rtError_t DevMemAllocByFlag(
 {
     const drvError_t drvRet = halMemAlloc(dptr, static_cast<UINT64>(size), static_cast<UINT64>(drvFlag));
     if (drvRet == DRV_ERROR_NONE) {
+        if ((dptr == nullptr) || (*dptr == nullptr)) {
+            RtLogErrorLevelControl(
+                config->isLogError,
+                "halMemAlloc returned a null pointer, size=%" PRIu64 "(bytes), type=%u, drvFlag=%#" PRIx64 ".", size,
+                type, drvFlag);
+            return RT_ERROR_DRV_PTRNULL;
+        }
         return RT_ERROR_NONE;
     }
 

@@ -2513,8 +2513,8 @@ rtError_t Model::MemWaitDevAlloc(void** devMem, const Device* const dev)
         allocTimes_ = 0;
         ret = dev->Driver_()->DevMemAllocWithBackupFlag(&currentAddr_, PAGE_SIZE, RT_MEMORY_DDR, dev->Id_());
         COND_RETURN_ERROR(
-            (ret != RT_ERROR_NONE) || (devMem == nullptr), ret,
-            "alloc dev memory failed, retCode=%#x, size=%" PRIu64 "(bytes), dev_id=%u", ret, PAGE_SIZE, dev->Id_());
+            ret != RT_ERROR_NONE, ret, "alloc dev memory failed, retCode=%#x, size=%" PRIu64 "(bytes), dev_id=%u.", ret,
+            PAGE_SIZE, dev->Id_());
         devAddrList_.push_back(currentAddr_);
     }
     *devMem = RtValueToPtr<void*>((RtPtrToValue)(currentAddr_) + allocTimes_ * MEM_WAIT_SPLIT_SIZE);

@@ -54,7 +54,7 @@ static rtError_t CondTaskFuncCallDevMemAlloc(TaskInfo* taskInfo, CondHandle* con
         (totalSqCount * 2U + modelCount * 3U) * sizeof(uint64_t) + static_cast<uint64_t>(FUNC_CALL_INSTR_ALIGN_SIZE);
     const rtError_t ret = dev->Driver_()->DevMemAllocWithBackupFlag(
         &devMem, allocSize, RT_MEMORY_DDR, dev->Id_(), DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP);
-    if ((ret != RT_ERROR_NONE) || (devMem == nullptr)) {
+    if (ret != RT_ERROR_NONE) {
         RT_LOG(
             RT_LOG_ERROR, "alloc func call memory failed, retCode=%#x, size=%" PRIu64 "(bytes), device_id=%u", ret,
             condTaskInfo->funCallMemSize, dev->Id_());
@@ -105,7 +105,7 @@ static rtError_t AllocCondTaskFuncCallMem(TaskInfo* taskInfo)
                                COND_TASK_RESV_LEN_FOR_COND_EXECUTE + static_cast<uint64_t>(FUNC_CALL_INSTR_ALIGN_SIZE);
     const rtError_t ret = dev->Driver_()->DevMemAllocWithBackupFlag(
         &devMem, allocSize, RT_MEMORY_DDR, dev->Id_(), DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP);
-    if ((ret != RT_ERROR_NONE) || (devMem == nullptr)) {
+    if (ret != RT_ERROR_NONE) {
         RT_LOG(
             RT_LOG_ERROR, "alloc func call memory failed, retCode=%#x, size=%" PRIu64 "(bytes), device_id=%u", ret,
             condTaskInfo->funCallMemSize, dev->Id_());

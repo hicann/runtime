@@ -86,9 +86,8 @@ rtError_t AllocFuncCallMemForStreamActiveTask(TaskInfo* taskInfo)
     const uint64_t allocSize = streamActiveTask->funCallMemSize + TS_STARS_COND_DFX_SIZE + FUNC_CALL_INSTR_ALIGN_SIZE;
     const rtError_t ret = dev->Driver_()->DevMemAllocWithBackupFlag(&devMem, allocSize, RT_MEMORY_DDR, dev->Id_());
     COND_RETURN_ERROR(
-        (ret != RT_ERROR_NONE) || (devMem == nullptr), ret,
-        "alloc func call memory failed,retCode=%#x,size=%" PRIu64 "(bytes),dev_id=%u", ret,
-        streamActiveTask->funCallMemSize, dev->Id_());
+        ret != RT_ERROR_NONE, ret, "alloc func call memory failed, retCode=%#x, size=%" PRIu64 "(bytes), dev_id=%u.",
+        ret, streamActiveTask->funCallMemSize, dev->Id_());
     streamActiveTask->baseFuncCallSvmMem = devMem;
     // instr addr should align to 256b
     if ((RtPtrToValue<void*>(devMem) & 0xFFULL) != 0ULL) {

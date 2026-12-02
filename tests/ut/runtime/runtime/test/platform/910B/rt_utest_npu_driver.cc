@@ -60,6 +60,15 @@ drvError_t HalMemAllocFailThenSuccess(void** dptr, UINT64 size, UINT64 flag)
     *dptr = reinterpret_cast<void*>(0x3000);
     return (g_halMemAllocCallCount == 1U) ? DRV_ERROR_IOCRL_FAIL : DRV_ERROR_NONE;
 }
+
+drvError_t HalMemAllocNullThenSuccess(void** dptr, UINT64 size, UINT64 flag)
+{
+    UNUSED(size);
+    UNUSED(flag);
+    ++g_halMemAllocCallCount;
+    *dptr = (g_halMemAllocCallCount == 1U) ? nullptr : reinterpret_cast<void*>(0x3000);
+    return DRV_ERROR_NONE;
+}
 } // namespace
 
 class CloudV2NpuDriverTest : public testing::Test {
@@ -816,6 +825,63 @@ TEST_F(CloudV2NpuDriverTest, device_memory_alloc)
     EXPECT_NE(error, RT_ERROR_NONE);
 
     delete rawDrv;
+}
+
+class CloudV2AllocationResultTest : public CloudV2NpuDriverTest {
+protected:
+    void CheckAllocationResult(
+        bool withBackup, drvError_t driverResult, void* allocatedAddr, rtError_t expected,
+        uint32_t runMode = RT_RUN_MODE_ONLINE)
+    {
+        NpuDriver driver;
+        driver.runMode_ = runMode;
+        driver.chipType_ = CHIP_CLOUD;
+        MOCKER(halMemAlloc)
+            .expects(once())
+            .with(outBoundP(&allocatedAddr, sizeof(allocatedAddr)), mockcpp::any(), mockcpp::any())
+            .will(returnValue(driverResult));
+        if (expected != RT_ERROR_NONE) {
+            MOCKER(drvMbindHbm).expects(never());
+        } else {
+            MOCKER(drvMbindHbm).stubs().will(returnValue(DRV_ERROR_NONE));
+        }
+
+        void* ptr = nullptr;
+        DevMemAllocConfig config = {};
+        config.isLogError = false;
+        rtError_t ret;
+        if (withBackup) {
+            ret = driver.DevMemAllocWithBackupFlag(
+                &ptr, 64U, RT_MEMORY_DDR, 0U, DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP, &config);
+        } else {
+            config.readOnlyFlag = true;
+            const uint64_t flag = NpuDriver::BuildDevMemAllocFlag(0U, &config);
+            ret = driver.DevMemAllocWithFlag(&ptr, 64U, RT_MEMORY_DDR, 0U, &config, flag);
+        }
+        EXPECT_EQ(ret, expected);
+        EXPECT_EQ(ptr, allocatedAddr);
+    }
+};
+
+TEST_F(CloudV2AllocationResultTest, BackupAllocationRejectsSuccessWithNullAddress)
+{
+    CheckAllocationResult(true, DRV_ERROR_NONE, nullptr, RT_ERROR_DRV_PTRNULL);
+}
+
+TEST_F(CloudV2AllocationResultTest, ExplicitFlagAllocationRejectsSuccessWithNullAddress)
+{
+    CheckAllocationResult(false, DRV_ERROR_NONE, nullptr, RT_ERROR_DRV_PTRNULL, RT_RUN_MODE_OFFLINE);
+}
+
+TEST_F(CloudV2AllocationResultTest, BackupAllocationPreservesDriverError)
+{
+    CheckAllocationResult(true, DRV_ERROR_INVALID_VALUE, nullptr, RT_ERROR_DRV_INPUT);
+}
+
+TEST_F(CloudV2AllocationResultTest, BackupAllocationPreservesValidAddress)
+{
+    uint64_t storage = 0U;
+    CheckAllocationResult(true, DRV_ERROR_NONE, &storage, RT_ERROR_NONE);
 }
 
 TEST_F(CloudV2NpuDriverTest, device_memory_alloc_offline_p2p)
@@ -3002,6 +3068,20 @@ TEST_F(CloudV2NpuDriverTest, DevMemAllocOnline_HugeFirstFallsBackToNormalPage)
     const rtError_t error = rawDrv.DevMemAllocOnline(&ptr, size, RT_MEMORY_HBM, 0U);
     EXPECT_EQ(error, RT_ERROR_NONE);
     EXPECT_EQ(g_halMemAllocCallCount, 2U);
+}
+
+TEST_F(CloudV2NpuDriverTest, DevMemAllocOnline_NullHugePageAddressFallsBackToNormalPage)
+{
+    const uint32_t originalCallCount = g_halMemAllocCallCount;
+    g_halMemAllocCallCount = 0U;
+    MOCKER(halMemAlloc).expects(exactly(2)).will(invoke(HalMemAllocNullThenSuccess));
+    NpuDriver driver;
+    void* ptr = nullptr;
+
+    EXPECT_EQ(driver.DevMemAllocOnline(&ptr, HUGE_PAGE_MEM_CRITICAL_VALUE + 1U, RT_MEMORY_HBM, 0U), RT_ERROR_NONE);
+    EXPECT_EQ(ptr, reinterpret_cast<void*>(0x3000));
+    EXPECT_EQ(g_halMemAllocCallCount, 2U);
+    g_halMemAllocCallCount = originalCallCount;
 }
 
 TEST_F(CloudV2NpuDriverTest, DevMemAllocOnline_HugeOnlyFailureDoesNotFallBackToNormalPage)
