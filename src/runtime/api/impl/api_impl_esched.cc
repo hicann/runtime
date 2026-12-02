@@ -46,7 +46,7 @@ ApiEsched* CreateImplEschedAndGet()
         RT_LOG(RT_LOG_ERROR, "create ApiImplEsched failed.");
         return nullptr;
     }
-    RT_LOG(RT_LOG_INFO, "ApiImplEsched:Runtime_alloc_size %zu", sizeof(ApiImplEsched));
+    RT_LOG(RT_LOG_INFO, "ApiImplEsched:Runtime_alloc_size %zu bytes", sizeof(ApiImplEsched));
     return apiImplEsched;
 }
 

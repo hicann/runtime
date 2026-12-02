@@ -3576,6 +3576,12 @@ TEST_F(CCManagerTest, Manager_ReleaseDeviceResource_Basics)
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
 }
 
+TEST_F(CCManagerTest, CCDevMemSetD32RejectsOversizedCount)
+{
+    uint32_t dst = 0U;
+    EXPECT_EQ(CCManager::CCDevMemSetD32(&dst, 4U, 0U, 2U, nullptr, true), RT_ERROR_INVALID_VALUE);
+}
+
 TEST_F(CCManagerTest, Manager_UnsupportedCopyKind_ReturnsContinueExecute)
 {
     EXPECT_EQ(CCManager::CCMemCopySync(nullptr, 0U, nullptr, 0U, RT_MEMCPY_DEVICE_TO_DEVICE), RT_ERROR_INVALID_VALUE);

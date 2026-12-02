@@ -1012,7 +1012,9 @@ rtError_t CCManager::CCDevMemSetD32(
         count > maxCount, RT_ERROR_INVALID_VALUE,
         "memset size overflow, count=%" PRIu64 ", valid range=[0, %" PRIu64 "].", count, maxCount);
     const uint64_t totalCnt = count * unitSize;
-    COND_RETURN_ERROR(totalCnt > destMax, RT_ERROR_INVALID_VALUE, "memset size exceeds destMax.");
+    COND_RETURN_ERROR(
+        totalCnt > destMax, RT_ERROR_INVALID_VALUE,
+        "memset size exceeds destMax, totalCnt=%" PRIu64 ", destMax=%" PRIu64 ".", totalCnt, destMax);
 
     Context* const curCtx = Runtime::Instance()->CurrentContext(true, DEFAULT_DEVICE_ID);
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);

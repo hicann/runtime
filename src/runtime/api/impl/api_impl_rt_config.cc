@@ -65,7 +65,10 @@ static rtError_t UpdatePlatformRes(
             res["vector_core_cnt"] = std::to_string(value);
             break;
         default:
-            RT_LOG(RT_LOG_ERROR, "Unsupported resource type: %s", DevResLimitTypeToString(type));
+            RT_LOG(
+                RT_LOG_ERROR, "Unsupported resource type: %s, valid values are %s and %s.",
+                DevResLimitTypeToString(type), DevResLimitTypeToString(RT_DEV_RES_CUBE_CORE),
+                DevResLimitTypeToString(RT_DEV_RES_VECTOR_CORE));
             return RT_ERROR_INVALID_VALUE;
     }
 

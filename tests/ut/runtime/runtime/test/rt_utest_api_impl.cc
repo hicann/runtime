@@ -47,6 +47,7 @@
 #include "dqs/task_dqs.hpp"
 #include "stub_task.hpp"
 #include "device_error_proc.hpp"
+#include "api_impl_mbuf.hpp"
 #undef private
 #include <mutex>
 #include <cstdio>
@@ -1071,6 +1072,55 @@ TEST_F(ApiImplTest, ApiImplRtConfigStreamResLimitRoundTrip)
     EXPECT_EQ(apiImpl.ResetStreamResLimit(nullptr), RT_ERROR_NONE);
     EXPECT_EQ(apiImpl.GetStreamResLimit(nullptr, RT_DEV_RES_CUBE_CORE, &value), RT_ERROR_NONE);
     EXPECT_EQ(value, device->GetResValue(RT_DEV_RES_CUBE_CORE));
+}
+
+TEST_F(ApiImplTest, ApiImplTaskGetParamsWithoutCaptureModelWarns)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Stream* const stream = context->DefaultStream_();
+    ASSERT_NE(stream, nullptr);
+
+    TaskInfo task = {};
+    task.stream = stream;
+    rtTaskParams params = {};
+    ApiImpl impl;
+
+    EXPECT_EQ(impl.TaskGetParams(reinterpret_cast<rtTask_t>(&task), &params), RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(ApiImplTest, ApiImplModelTaskUpdateLogsStreamIds)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Stream* const stream = context->DefaultStream_();
+    ASSERT_NE(stream, nullptr);
+
+    rtMdlTaskUpdateInfo_t para = {};
+    MOCKER_CPP(&Context::ModelTaskUpdate).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
+    ApiImpl impl;
+    EXPECT_EQ(impl.ModelTaskUpdate(stream, 0U, stream, &para), RT_ERROR_INVALID_VALUE);
+}
+
+TEST_F(ApiImplTest, ApiImplNotifyResetRejectsNonStarsPlatform)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Device* const device = context->Device_();
+    ASSERT_NE(device, nullptr);
+    MOCKER_CPP(&Device::IsStarsPlatform).stubs().will(returnValue(false));
+
+    ApiImpl impl;
+    EXPECT_EQ(impl.NotifyReset(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(ApiImplTest, ApiImplMbufUnBuildLogsMbufPointer)
+{
+    ApiImplMbuf impl;
+    void* buff = nullptr;
+    uint64_t size = 0U;
+    MOCKER(NpuDriver::MbufUnBuild).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
+    EXPECT_EQ(impl.MbufUnBuild(nullptr, &buff, &size), RT_ERROR_INVALID_VALUE);
 }
 
 TEST_F(ApiImplTest, RegisterHostCpuFunc)

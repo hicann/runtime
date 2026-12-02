@@ -371,7 +371,7 @@ rtError_t ApiImpl::ModelUpdate(Model* mdl)
     if (isRunning) {
         RT_LOG_OUTER_MSG_IMPL(
             ErrorCode::EE1017, "Checking whether the capture model is updatable", "modelRI",
-            RtFmtMsg("ModelRI (model_id=%u) is in running", captureModel->Id_()));
+            RtFmtMsg("ModelRI (model_id=%u) is in running state", captureModel->Id_()));
         captureModel->ClearGraphUpdateTask();
         captureModel->SetCaptureModelStatus(RtCaptureModelStatus::FAULT);
         return RT_ERROR_MODEL_UPDATE_FAILED;

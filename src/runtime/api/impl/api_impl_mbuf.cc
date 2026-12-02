@@ -61,7 +61,7 @@ rtError_t ApiImplMbuf::MbufAllocEx(
 
 rtError_t ApiImplMbuf::MbufUnBuild(const rtMbufPtr_t mbufPtr, void** const buff, uint64_t* const size)
 {
-    RT_LOG(RT_LOG_DEBUG, "Start to unBuild mbuf, size is %p", size);
+    RT_LOG(RT_LOG_DEBUG, "Start to unBuild mbuf, mbuf=%p", mbufPtr);
     return NpuDriver::MbufUnBuild(mbufPtr, buff, size);
 }
 

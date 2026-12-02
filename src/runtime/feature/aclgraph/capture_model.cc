@@ -2153,7 +2153,7 @@ rtError_t CaptureModel::Update(void)
     if (IsCaptureModelRunning()) {
         RT_LOG_OUTER_MSG_IMPL(
             ErrorCode::EE1017, "Checking whether the capture model is updatable", "modelRI",
-            RtFmtMsg("ModelRI (model_id=%u) is in running", Id_()));
+            RtFmtMsg("ModelRI (model_id=%u) is in running state", Id_()));
         return RT_ERROR_MODEL_UPDATE_FAILED;
     }
 

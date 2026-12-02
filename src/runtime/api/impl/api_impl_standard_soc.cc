@@ -414,7 +414,12 @@ rtError_t ApiImpl::GetDeviceVirtualInfo(uint32_t deviceId, int64_t* val) const
         } else if (split_mode == RT_VMNG_VIRTUAL_SPLIT_MODE || split_mode == RT_VMNG_CONTAINER_SPLIT_MODE) {
             *val = static_cast<int64_t>(SplitMode::RT_SPLIT_MODE);
         } else {
-            RT_LOG(RT_LOG_WARNING, "Invalid split mode=%u.", split_mode);
+            RT_LOG(
+                RT_LOG_WARNING,
+                "Invalid split mode=%u, valid values are RT_VMNG_NORMAL_NONE_SPLIT_MODE(%u), "
+                "RT_VMNG_VIRTUAL_SPLIT_MODE(%u), RT_VMNG_CONTAINER_SPLIT_MODE(%u).",
+                split_mode, static_cast<uint32_t>(RT_VMNG_NORMAL_NONE_SPLIT_MODE),
+                static_cast<uint32_t>(RT_VMNG_VIRTUAL_SPLIT_MODE), static_cast<uint32_t>(RT_VMNG_CONTAINER_SPLIT_MODE));
         }
     } else {
         DRV_ERROR_PROCESS(
@@ -552,7 +557,7 @@ rtError_t ApiImpl::NotifyReset(Notify* const notify)
 
     Device* const dev = curCtx->Device_();
     if (!dev->IsStarsPlatform()) {
-        RT_LOG(RT_LOG_ERROR, "Feature support only in stars platform");
+        RT_LOG(RT_LOG_ERROR, "The feature is supported only on the Stars platform.");
         RT_LOG_OUTER_MSG_WITH_FUNC_DESC(ErrorCode::EE1005, "notify resetting");
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
@@ -1095,8 +1100,9 @@ rtError_t ApiImpl::LaunchSqeUpdateTask(
 
         error = StreamLaunchCpuKernelExWithArgs(
             1U, &argsInfo, nullptr, curStm, RT_KERNEL_DEFAULT, KERNEL_TYPE_AICPU_KFC, nullptr);
-        COND_RETURN_ERROR_MSG_INNER(error != RT_ERROR_NONE, error, "Update dsa failed, due to launch cpu task failed.");
-        RT_LOG(RT_LOG_INFO, "launch dsa update cpu task success.");
+        COND_RETURN_ERROR_MSG_INNER(
+            error != RT_ERROR_NONE, error, "Update DSA failed because the CPU task failed to launch.");
+        RT_LOG(RT_LOG_INFO, "Launch DSA update CPU task succeeded.");
         // LaunchSqeUpdateTask only update sqe from offset=DSA_SQE_UPDATE_OFFSET, so need add offset.
         constexpr uint32_t dsaSqeUpdateOffset = 16U;
         constexpr uint32_t dsaSqeUpdateSize = 40U; // SqeUpdateTask only can copy 40 bytes;
@@ -1157,7 +1163,7 @@ rtError_t ApiImpl::ReduceAsyncV2(
 
 rtError_t ApiImpl::ModelTaskUpdate(Stream* desStm, uint32_t desTaskId, Stream* sinkStm, rtMdlTaskUpdateInfo_t* para)
 {
-    RT_LOG(RT_LOG_INFO, "ModelTaskUpdate, desStm=%d.desTaskId=%u,sinkStm=%d", desStm->Id_(), desTaskId, sinkStm->Id_());
+    RT_LOG(RT_LOG_INFO, "desStm=%d, desTaskId=%u, sinkStm=%d.", desStm->Id_(), desTaskId, sinkStm->Id_());
     Context* const curCtx = CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
 
@@ -1285,7 +1291,8 @@ static rtError_t GetTaskParamsWithoutUpdate(const TaskInfo* const taskInfo, rtTa
                 "The current task type RT_TASK_DEFAULT(0) does not support obtaining of parameters."
                 " Only task types other than RT_TASK_DEFAULT(0) support obtaining parameters");
             RT_LOG(
-                RT_LOG_ERROR, "now this task doesn't support get params, stream_id=%d, task_id=%hu, task_type=%s(%d)",
+                RT_LOG_ERROR,
+                "Now this task doesn't support getting params, stream_id=%d, task_id=%hu, task_type=%s(%d)",
                 taskInfo->stream->Id_(), taskInfo->id, taskInfo->typeName, taskInfo->type);
             error = RT_ERROR_INVALID_VALUE;
             break;
@@ -1347,7 +1354,7 @@ rtError_t ApiImpl::TaskGetParams(rtTask_t task, rtTaskParams* const params)
     NULL_PTR_RETURN(stm, RT_ERROR_STREAM_NULL);
     CaptureModel* captureModel = dynamic_cast<CaptureModel*>(stm->Model_());
     COND_RETURN_WARN(
-        (captureModel == nullptr), RT_ERROR_FEATURE_NOT_SUPPORT, "Obtaining task parameters",
+        (captureModel == nullptr), RT_ERROR_FEATURE_NOT_SUPPORT, "Obtaining task parameters failed: %s.",
         "Non ACL Graph mode is not supported");
 
     const rtError_t error = CheckCaptureModelSupportSoftwareSq(stm->Device_());
