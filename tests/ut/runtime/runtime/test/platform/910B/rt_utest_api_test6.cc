@@ -41,6 +41,7 @@
 #include "api_profile_decorator.hpp"
 #include "api_profile_log_decorator.hpp"
 #include "device_state_callback_manager.hpp"
+#include "dev_info_manage.h"
 #include "task_fail_callback_manager.hpp"
 #include "model.hpp"
 #include "capture_model.hpp"
@@ -5162,6 +5163,18 @@ protected:
 private:
     rtChipType_t oldChipType;
 };
+
+TEST_F(CloudV2ApiTest6, binary_get_function_by_name_feature_not_supported)
+{
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature)
+        .expects(once())
+        .with(mockcpp::any(), eq(RtOptionalFeatureType::RT_FEATURE_KERNEL_BINARY_LOAD_DOT_WITHOUT_TILING))
+        .will(returnValue(false));
+
+    rtFuncHandle funcHandle = nullptr;
+    EXPECT_EQ(rtBinaryGetFunctionByName(nullptr, "add_custom", &funcHandle), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(funcHandle, nullptr);
+}
 
 TEST_F(CloudV2ApiTest6, CREAT_LAUNCH_ARGS_TEST_1)
 {

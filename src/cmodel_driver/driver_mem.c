@@ -310,7 +310,9 @@ drvError_t drvModelMemcpy(void* dst, uint64_t destMax, const void* src, uint64_t
     COND_RETURN_CMODEL(dst == NULL, DRV_ERROR_INVALID_HANDLE, "dst is NULL");
     COND_RETURN_CMODEL(src == NULL, DRV_ERROR_INVALID_HANDLE, "src is NULL");
     COND_RETURN_CMODEL(size > MAX_ALLOC, DRV_ERROR_INVALID_VALUE, "too large size=%" PRIu64, size);
-    COND_RETURN_CMODEL(destMax < size, DRV_ERROR_INVALID_VALUE, "size is larger than destMax");
+    COND_RETURN_CMODEL(
+        destMax < size, DRV_ERROR_INVALID_VALUE, "size is larger than destMax, size=%" PRIu64 ", destMax=%" PRIu64,
+        size, destMax);
 
     switch (kind) {
 #ifndef __DRV_CFG_DEV_PLATFORM_ESL__

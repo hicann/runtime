@@ -694,6 +694,20 @@ TEST_F(ProfileApiCloudSyncTest, hosttask_memcpy_default_stream)
     EXPECT_EQ(error, RT_ERROR_NONE);
 }
 
+TEST_F(ProfileApiTest, hosttask_memcpy_feature_not_supported)
+{
+    char src[64] = {};
+    char dst[64] = {};
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature)
+        .expects(once())
+        .with(mockcpp::any(), eq(RtOptionalFeatureType::RT_FEATURE_TASK_MEMORY_COPY_DOT_HOST))
+        .will(returnValue(false));
+
+    EXPECT_EQ(
+        rtMemcpyHostTask(dst, sizeof(dst), src, sizeof(src), RT_MEMCPY_HOST_TO_DEVICE, stream_),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
 TEST_F(ProfileApiTest, memcpy_async_host_to_device_default_stream)
 {
     uint8_t hostBuffer[64] = {};

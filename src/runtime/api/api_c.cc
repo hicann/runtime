@@ -1418,7 +1418,7 @@ rtError_t rtStartOnlineProf(rtStream_t stm, uint32_t sampleNum)
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
     const rtChipType_t chipType = rtInstance->GetChipType();
     if (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_PROFILING_ONLINE)) {
-        RT_LOG(RT_LOG_WARNING, "Chip type(%d) does not support.", rtInstance->GetChipType());
+        RT_LOG(RT_LOG_WARNING, "Chip type(%d) does not support online profiling.", static_cast<int32_t>(chipType));
         return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
     }
     RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
@@ -1436,7 +1436,7 @@ rtError_t rtStopOnlineProf(rtStream_t stm)
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
     const rtChipType_t chipType = rtInstance->GetChipType();
     if (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_PROFILING_ONLINE)) {
-        RT_LOG(RT_LOG_WARNING, "Chip type(%d) does not support.", rtInstance->GetChipType());
+        RT_LOG(RT_LOG_WARNING, "Chip type(%d) does not support online profiling.", static_cast<int32_t>(chipType));
         return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
     }
     RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
@@ -1454,7 +1454,7 @@ rtError_t rtGetOnlineProfData(rtStream_t stm, rtProfDataInfo_t* pProfData, uint3
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
     const rtChipType_t chipType = rtInstance->GetChipType();
     if (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_PROFILING_ONLINE)) {
-        RT_LOG(RT_LOG_WARNING, "Chip type(%d) does not support.", rtInstance->GetChipType());
+        RT_LOG(RT_LOG_WARNING, "Chip type(%d) does not support online profiling.", static_cast<int32_t>(chipType));
         return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
     }
     RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
@@ -1603,7 +1603,9 @@ rtError_t rtModelSetExtId(rtModel_t mdl, uint32_t extId)
     Runtime* rtInstance = Runtime::Instance();
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
     if (!IS_SUPPORT_CHIP_FEATURE(rtInstance->GetChipType(), RtOptionalFeatureType::RT_FEATURE_MODEL_ID_FOR_AICPU)) {
-        RT_LOG(RT_LOG_WARNING, "Chip type(%d) does not support.", rtInstance->GetChipType());
+        RT_LOG(
+            RT_LOG_WARNING, "Chip type(%d) does not support setting the model ID for AICPU.",
+            static_cast<int32_t>(rtInstance->GetChipType()));
         return RT_GET_EXT_ERRCODE(RT_ERROR_FEATURE_NOT_SUPPORT);
     }
     Api* const apiInstance = Api::Instance();
@@ -2545,7 +2547,9 @@ rtError_t rtGetC2cCtrlAddr(uint64_t* addr, uint32_t* len)
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
     const rtChipType_t chipType = rtInstance->GetChipType();
     if (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_DEVICE_C2C_SYNC)) {
-        RT_LOG(RT_LOG_WARNING, "chip type(%d) does not support.", static_cast<int32_t>(chipType));
+        RT_LOG(
+            RT_LOG_WARNING, "Chip type(%d) does not support device C2C synchronization.",
+            static_cast<int32_t>(chipType));
         return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;
     }
 
@@ -2995,7 +2999,9 @@ rtError_t rtMemcpyHostTask(
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
     if (!IS_SUPPORT_CHIP_FEATURE(
             rtInstance->GetChipType(), RtOptionalFeatureType::RT_FEATURE_TASK_MEMORY_COPY_DOT_HOST)) {
-        RT_LOG(RT_LOG_WARNING, "chip type(%d) does not support.", static_cast<int32_t>(rtInstance->GetChipType()));
+        RT_LOG(
+            RT_LOG_WARNING, "Chip type(%d) does not support host memory copy tasks.",
+            static_cast<int32_t>(rtInstance->GetChipType()));
         return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
     }
 
@@ -3303,7 +3309,9 @@ rtError_t rtBinaryGetFunctionByName(rtBinHandle binHandle, const char* kernelNam
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
     const rtChipType_t chipType = rtInstance->GetChipType();
     if (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_KERNEL_BINARY_LOAD_DOT_WITHOUT_TILING)) {
-        RT_LOG(RT_LOG_WARNING, "chip type(%d) does not support.", static_cast<int32_t>(chipType));
+        RT_LOG(
+            RT_LOG_WARNING, "Chip type(%d) does not support loading kernel binaries without tiling.",
+            static_cast<int32_t>(chipType));
         return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
     }
 
@@ -3565,7 +3573,9 @@ rtError_t rtDevVA2PA(uint64_t devAddr, uint64_t len, rtStream_t stm, bool isAsyn
         error != RT_ERROR_NONE, RT_ERROR_DRV_INVALID_DEVICE, "GetDevProperties failed, chipType=%d.",
         static_cast<int32_t>(chipType));
     if (!(devProperty.isSupportDevVA2PA)) {
-        RT_LOG(RT_LOG_ERROR, "Chip type %d does not support.", static_cast<int32_t>(chipType));
+        RT_LOG(
+            RT_LOG_ERROR, "Chip type(%d) does not support device virtual-to-physical address translation.",
+            static_cast<int32_t>(chipType));
         return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
     }
 

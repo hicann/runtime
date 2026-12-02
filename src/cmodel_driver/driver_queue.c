@@ -68,7 +68,7 @@ drvError_t drvMoveTsReport(int32_t deviceId)
     if (result != 0) {
         DRVSTUB_LOG("pthread unlock failed. result=%d", result);
     }
-    DRVSTUB_LOG("memcpy one report from TS to Driver stub successfully.\n");
+    DRVSTUB_LOG("memcpy one report from TS to Driver stub successfully.");
     return DRV_ERROR_NONE;
 EXIT:
     (void)pthread_mutex_unlock(&g_cq_report_mutex);
