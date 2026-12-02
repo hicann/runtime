@@ -676,7 +676,6 @@ install_run() {
         sh "${curpath}/run_runtime_install.sh" "install" "${runtime_input_install_path}" "${runtime_install_type}" \
             "${is_quiet}" "${input_setenv}" "${docker_root}" "${in_install_for_all}" "$pkg_version_dir"
         if [ $? -eq 0 ]; then
-            update_version_info_version
             log "INFO" "Runtime package installed successfully! The new version takes effect immediately."
             log_operation "${operation}" "succeeded"
             chmod_end
@@ -718,7 +717,6 @@ upgrade_run() {
         sh "${curpath}/run_runtime_upgrade.sh" "upgrade" "${runtime_input_install_path}" "${runtime_install_type}" \
             "${is_quiet}" "${input_setenv}" "${docker_root}" "${in_install_for_all}" "$pkg_version_dir"
         if [ $? -eq 0 ]; then
-            update_version_info_version
             log "INFO" "Runtime package upgraded successfully! The new version takes effect immediately."
             log_operation "${operation}" "succeeded"
             chmod_end

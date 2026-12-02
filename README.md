@@ -244,10 +244,10 @@ runtime在编译时，依赖的第三方开源软件列表如下：
 | makeself | 2.5.0 | [makeself-release-2.5.0.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/makeself/makeself-release-2.5.0.tar.gz) |
 | makeself_patch | 2.5.0 | [patch/makeself-2.5.0.patch](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/makeself/fix/makeself-2.5.0.patch) |
 | asc-comm | cacb3ec39b70552231f534727adf5519eafd732b | [asc-comm](https://gitcode.com/cann/asc-comm) |
-| cann-cmake | master-064 | [cmake-master-064.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-064.tar.gz) |
+| cann-cmake | master-066 | [cmake-master-066.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-066.tar.gz) |
 
 > [!NOTE]注意
-> 下载列表和补丁布局适配 [cann/cmake master-064](https://gitcode.com/cann/cmake/tree/master-064/third_party)，下载地址和 SHA256 固定在本地 `download_3rd_party.sh` 中。
+> 下载列表和补丁布局适配 [cann/cmake master-066](https://gitcode.com/cann/cmake/tree/master-066/third_party)，下载地址和 SHA256 固定在本地 `download_3rd_party.sh` 中。
 > 如果您从其他地址下载，请确保版本号和 SHA256 一致。
 > Abseil 补丁保存在 `patch` 目录，并复制一份到 `patch/device`，分别供 Host 和 Device 离线构建使用。
 

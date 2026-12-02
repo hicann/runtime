@@ -43,8 +43,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 OBS_URL="https://cann-3rd.obs.cn-north-4.myhuaweicloud.com"
-# Source: https://gitcode.com/cann/cmake/tree/master-064/third_party
-# Tag commit: ff7675482512206e56d523a4d578e5f7e479ae1d
+# Source: https://gitcode.com/cann/cmake/tree/master-066/third_party
 # Format: "URL SHA256 Path relative to third_party"
 DOWNLOAD_LIST=(
     "${OBS_URL}/abseil-cpp/abseil-cpp-20230802.1.tar.gz 987ce98f02eefbaf930d6e38ab16aa05737234d7afbab2d5c4ea7adbe50c28ed abseil-cpp-20230802.1.tar.gz"
@@ -64,7 +63,7 @@ DOWNLOAD_LIST=(
     "${OBS_URL}/makeself/makeself-release-2.5.0.tar.gz 705d0376db9109a8ef1d4f3876c9997ee6bed454a23619e1dbc03d25033e46ea makeself-release-2.5.0.tar.gz"
     "${OBS_URL}/makeself/fix/makeself-2.5.0.patch 0ecac3fe200221353322626900d5257a59d98347f83653b98456e08475994486 patch/makeself-2.5.0.patch"
     # Version and SHA256 match cmake/fetch_cann_cmake.cmake.
-    "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-064.tar.gz bf5702aa46824fb1e701533e127e8eda144f3bb0c150ee9315c11aacf9572522 cmake-master-064.tar.gz"
+    "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-066.tar.gz dc3b4b2af23dfac66cf39760efc475181fc2d57844312d846c1dab5818c9e509 cmake-master-066.tar.gz"
 )
 
 TEMP_FILE=""
@@ -128,7 +127,7 @@ for ITEM in "${DOWNLOAD_LIST[@]}"; do
     echo "Downloaded and verified: ${FILE_NAME}"
 done
 
-# master-064 reads the Abseil patch from separate Host and Device directories.
+# master-066 reads the Abseil patch from separate Host and Device directories.
 mkdir -p -- "${WORK_DIR}/patch/device"
 cp -f -- "${WORK_DIR}/patch/backport-CVE-2025-0838.patch" "${WORK_DIR}/patch/device/backport-CVE-2025-0838.patch"
 

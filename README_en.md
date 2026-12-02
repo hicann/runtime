@@ -246,10 +246,10 @@ The third-party open-source software dependencies for runtime compilation are as
 | makeself | 2.5.0 | [makeself-release-2.5.0.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/makeself/makeself-release-2.5.0.tar.gz) |
 | makeself_patch | 2.5.0 | [patch/makeself-2.5.0.patch](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/makeself/fix/makeself-2.5.0.patch) |
 | asc-comm | cacb3ec39b70552231f534727adf5519eafd732b | [asc-comm](https://gitcode.com/cann/asc-comm) |
-| cann-cmake | master-064 | [cmake-master-064.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-064.tar.gz) |
+| cann-cmake | master-066 | [cmake-master-066.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-066.tar.gz) |
 
 > [!NOTE]
-> The download list and patch layout match [cann/cmake master-064](https://gitcode.com/cann/cmake/tree/master-064/third_party). The local `download_3rd_party.sh` file defines download URLs and SHA256 (256-bit Secure Hash Algorithm) checksums.
+> The download list and patch layout match [cann/cmake master-066](https://gitcode.com/cann/cmake/tree/master-066/third_party). The local `download_3rd_party.sh` file defines download URLs and SHA256 (256-bit Secure Hash Algorithm) checksums.
 > If you download from other addresses, ensure that both versions and SHA256 checksums match.
 > The script saves the Abseil patch in `patch` for offline host builds. It copies the patch to `patch/device` for offline device builds.
 
