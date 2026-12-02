@@ -2492,8 +2492,9 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
     const rtChipType_t chipType = GetCurrentChipType();
     DevDynInfoProcFunc originalProcFunc{};
     ASSERT_EQ(GET_DEV_INFO_PROC_FUNC(chipType, originalProcFunc), RT_ERROR_NONE);
-    originalProcFunc.regCCFeatureProcFunc = &RegCCManagerProcFunc;
-    ASSERT_TRUE(DevInfoManage::Instance().RegDevInfoProcFunc(chipType, originalProcFunc));
+    DevDynInfoProcFunc testProcFunc = originalProcFunc;
+    testProcFunc.regCCFeatureProcFunc = &RegCCManagerProcFunc;
+    ASSERT_TRUE(DevInfoManage::Instance().RegDevInfoProcFunc(chipType, testProcFunc));
     const char_t* const visibleDevices = std::getenv("ASCEND_RT_VISIBLE_DEVICES");
     const bool visibleDevicesSet = visibleDevices != nullptr;
     const std::string originalVisibleDevices = visibleDevicesSet ? visibleDevices : "";
@@ -2534,6 +2535,12 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
     // 测试点5：通过已注册的资源回调初始化当前 Device 的密钥和 6 Worker 线程池。
     Device* dev = ((Runtime*)Runtime::Instance())->DeviceRetain(0, 0);
     ASSERT_NE(dev, (Device*)nullptr);
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev);
+    const DevDynInfoProcFunc originalDeviceProcFunc = rawDev->devInfoProcFuncCache_;
+    ScopeGuard restoreDeviceProcFunc(
+        [rawDev, originalDeviceProcFunc]() { rawDev->devInfoProcFuncCache_ = originalDeviceProcFunc; });
+    // Fixture 已提前创建设备；显式模拟生产时“先注册、后创建设备缓存”的初始化顺序。
+    rawDev->devInfoProcFuncCache_ = registeredProcFunc;
     Stream* const ctrlStm = dev->GetCtrlSQStream(nullptr);
     ASSERT_NE(ctrlStm, nullptr);
     MOCKER_CPP_VIRTUAL(ctrlStm, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
@@ -2547,8 +2554,8 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
     // Host 回调 / mem-wait / crypto kernel 三条流任务提交边界均打桩，不产生真实流任务，避免 TearDown 复位时挂起。
     Api* const apiImpl = Runtime::Instance()->ApiImpl_();
     ASSERT_NE(apiImpl, nullptr);
-    MOCKER_CPP_VIRTUAL(apiImpl, &Api::LaunchHostFunc).stubs().will(returnValue(RT_ERROR_NONE));
-    MOCKER(CondMemWaitValue).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(apiImpl, &Api::LaunchHostFunc).expects(exactly(2)).will(returnValue(RT_ERROR_NONE));
+    MOCKER(CondMemWaitValue).expects(once()).will(returnValue(RT_ERROR_NONE));
     ApiImplDavid apiImplDavid;
     EXPECT_EQ(
         apiImplDavid.MemcpyAsync(
@@ -2564,6 +2571,8 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
     // 测试点8：通过已注册的释放回调销毁当前 Device 的线程池并释放密钥。
     registeredProcFunc.ccProcFunc.devResourceRelease(0U);
 
+    rawDev->devInfoProcFuncCache_ = originalDeviceProcFunc;
+    restoreDeviceProcFunc.ReleaseGuard();
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
 
     // drvGetDevNum 的 expects(once()) 已被消费，TearDown 的 rtDeviceReset 还会再调，
@@ -2573,19 +2582,11 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
 
 TEST_F(CCManagerTest, RawDeviceDestructor_ReleasesCcResource)
 {
-    const rtChipType_t chipType = GetCurrentChipType();
-    DevDynInfoProcFunc originalProcFunc{};
-    ASSERT_EQ(GET_DEV_INFO_PROC_FUNC(chipType, originalProcFunc), RT_ERROR_NONE);
-    const ScopeGuard restoreProcFunc([chipType, originalProcFunc]() {
-        (void)DevInfoManage::Instance().RegDevInfoProcFunc(chipType, originalProcFunc);
-    });
-
-    DevDynInfoProcFunc procFunc = originalProcFunc;
+    DevDynInfoProcFunc procFunc{};
     procFunc.ccProcFunc.devResourceRelease = &ReleaseCcResourceStub;
-    ASSERT_TRUE(DevInfoManage::Instance().RegDevInfoProcFunc(chipType, procFunc));
     {
         RawDevice device(0U);
-        device.chipType_ = chipType;
+        device.devInfoProcFuncCache_ = procFunc;
     }
 
     EXPECT_EQ(gCcResourceReleaseCount, 1U);

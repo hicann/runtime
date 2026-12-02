@@ -3634,8 +3634,14 @@ TEST_F(TaskTest, TestTaskFailCallBackWithRawAicpuExceptionInfo)
     g_rawAicpuExceptionCallbackCalled = false;
     MOCKER(GetTaskInfo).stubs().will(returnValue(&taskInfo));
     MOCKER_CPP(&TaskFactory::GetTask).stubs().will(returnValue(&taskInfo));
-    NpuDriver drv;
-    MOCKER_CPP_VIRTUAL(drv, &NpuDriver::MemCopySync).stubs().will(invoke(MemCopySync_stub));
+
+    RawDevice* const device = static_cast<RawDevice*>(stream_->Device_());
+    ASSERT_NE(device, nullptr);
+    const DevDynInfoProcFunc originalProcFunc = device->devInfoProcFuncCache_;
+    const ScopeGuard restoreProcFunc(
+        [device, originalProcFunc]() { device->devInfoProcFuncCache_ = originalProcFunc; });
+    device->devInfoProcFuncCache_.memProcFunc.memCopySync = &RawAicpuMemCopyCallback;
+    g_rawAicpuMemCopyCallbackResult = RT_ERROR_NONE;
 
     TaskFailCallBack(
         static_cast<uint32_t>(stream_->Id_()), taskInfo.id, 0U, TS_ERROR_AICPU_EXCEPTION, stream_->Device_(), false);
@@ -3700,6 +3706,15 @@ TEST_F(TaskTest, TestTaskFailCallBackHandlesRawAicpuNameCopyFailure)
     g_invalidRawAicpuExceptionCallbackCount = 0U;
     MOCKER(GetTaskInfo).stubs().will(returnValue(&taskInfo));
     MOCKER_CPP(&TaskFactory::GetTask).stubs().will(returnValue(&taskInfo));
+
+    RawDevice* const device = static_cast<RawDevice*>(stream_->Device_());
+    ASSERT_NE(device, nullptr);
+    const DevDynInfoProcFunc originalProcFunc = device->devInfoProcFuncCache_;
+    const ScopeGuard restoreProcFunc(
+        [device, originalProcFunc]() { device->devInfoProcFuncCache_ = originalProcFunc; });
+    device->devInfoProcFuncCache_.memProcFunc.memCopySync = &RawAicpuMemCopyCallback;
+    g_rawAicpuMemCopyCallbackResult = RT_ERROR_CONTINUE_EXECUTE;
+
     NpuDriver drv;
     MOCKER_CPP_VIRTUAL(drv, &NpuDriver::MemCopySync).stubs().will(returnValue(RT_ERROR_DEVICE_NULL));
 

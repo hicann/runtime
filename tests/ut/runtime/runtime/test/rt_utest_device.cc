@@ -54,6 +54,11 @@ static uint64_t g_expectAicCond = 0U;
 static uint64_t g_expectRsvExt0 = 0U;
 static uint32_t g_expectAicCondIndex = 1U;
 
+static rtError_t MemCopySyncCallbackStub(void*, const uint64_t, const void*, const uint64_t, const rtMemcpyKind_t)
+{
+    return RT_ERROR_NONE;
+}
+
 namespace {
 constexpr char_t AICORE_SYNC_MATCH_CHECK_ENV_NAME[] = "ASCEND_AICORE_SYNC_MATCH_CHECK";
 
@@ -135,6 +140,24 @@ class AiCoreTaskSyncCheckDeviceTest : public testing::Test {
 protected:
     void TearDown() override { GlobalMockObject::verify(); }
 };
+
+TEST_F(DeviceTest, InitDevInfoProcFuncCachesRegisteredTable)
+{
+    DevDynInfoProcFunc original{};
+    ASSERT_EQ(GET_DEV_INFO_PROC_FUNC(CHIP_910_B_93, original), RT_ERROR_NONE);
+    const ScopeGuard restore(
+        [&original]() { (void)DevInfoManage::Instance().RegDevInfoProcFunc(CHIP_910_B_93, original); });
+
+    DevDynInfoProcFunc expected = original;
+    expected.memProcFunc.memCopySync = &MemCopySyncCallbackStub;
+    ASSERT_TRUE(DevInfoManage::Instance().RegDevInfoProcFunc(CHIP_910_B_93, expected));
+
+    RawDevice device(0U);
+    device.chipType_ = CHIP_910_B_93;
+    device.InitDevInfoProcFuncCache();
+    ASSERT_TRUE(DevInfoManage::Instance().RegDevInfoProcFunc(CHIP_910_B_93, original));
+    EXPECT_EQ(device.GetCachedDevInfoProcFunc().memProcFunc.memCopySync, &MemCopySyncCallbackStub);
+}
 
 TEST_F(AiCoreTaskSyncCheckDeviceTest, FeatureUnsupportedSkipsEnvironmentAndDriver)
 {

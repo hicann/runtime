@@ -174,14 +174,6 @@ rtError_t InitializePrimaryContext(PrimaryContextInitInfo& initInfo)
         err, "Primary context register dcache lock op failed, devId=%u, retCode=%#x.", initInfo.dev->Id_(),
         static_cast<uint32_t>(err));
 
-    DevDynInfoProcFunc devInfoProcFunc{};
-    if ((GET_DEV_INFO_PROC_FUNC(initInfo.dev->GetChipType(), devInfoProcFunc) == RT_ERROR_NONE) &&
-        (devInfoProcFunc.ccProcFunc.devResourceInit != nullptr)) {
-        err = devInfoProcFunc.ccProcFunc.devResourceInit(initInfo.dev);
-        ERROR_RETURN_MSG_INNER(
-            err, "Primary context CC resource initialization failed, devId=%u, retCode=%#x.", initInfo.dev->Id_(),
-            static_cast<uint32_t>(err));
-    }
     return RT_ERROR_NONE;
 }
 
@@ -3225,6 +3217,7 @@ Device* Runtime::DeviceRetain(const uint32_t devId, const uint32_t tsId)
             TraHandle curAtraceHandle = -1;
             rtError_t errorTrace = RT_ERROR_NONE;
             bool aicpuExecutorStarted = false;
+            DevDynInfoProcFunc devInfoProcFunc{};
             error = PrepareDeviceRetain(devId, tsId, errorTrace, aicpuExecutorStarted);
             ERROR_GOTO(error, DEV_ROLLBACK, "Start AI CPU executor failed, retCode=%#x, devId=%u.", error, devId);
 
@@ -3259,6 +3252,21 @@ Device* Runtime::DeviceRetain(const uint32_t devId, const uint32_t tsId)
 
             error = dev->Start();
             ERROR_GOTO(error, DEV_ROLLBACK, "Failed to start device.");
+
+            if ((GET_DEV_INFO_PROC_FUNC(dev->GetChipType(), devInfoProcFunc) == RT_ERROR_NONE) &&
+                (devInfoProcFunc.ccProcFunc.devResourceInit != nullptr)) {
+                error = devInfoProcFunc.ccProcFunc.devResourceInit(dev);
+                if (error != RT_ERROR_NONE) {
+                    // Cache the release callback for device rollback.
+                    dev->InitDevInfoProcFuncCache();
+                    dev->SetDeviceRelease();
+                    (void)dev->Stop();
+                    ERROR_GOTO(
+                        error, DEV_ROLLBACK, "Failed to initialize CC device resource, device_id=%u, retCode=%#x.",
+                        devId, static_cast<uint32_t>(error));
+                }
+            }
+            dev->InitDevInfoProcFuncCache();
 
             if (!IS_SUPPORT_CHIP_FEATURE(chipType_, RtOptionalFeatureType::RT_FEATURE_DFX_ATRACE)) {
                 InitAtrace(dev, curAtraceHandle);
