@@ -33,6 +33,7 @@
 #undef private
 #undef protected
 #include "rdma_task.h"
+#include "utils/osal.hpp"
 
 using namespace testing;
 using namespace cce::runtime;
@@ -271,6 +272,516 @@ TEST_F(ChipDeviceTest, device_error_proc_check_ringbuffer_len)
 
     ((Runtime*)Runtime::Instance())->DeviceRelease(device);
 }
+
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+extern std::string g_allDlogRecordLines;
+
+namespace {
+enum ControlScenario : uint32_t {
+    VALID_FIRST_INDEX,
+    VALID_LAST_INDEX,
+    INVALID_HEAD,
+    INVALID_TAIL,
+    ZERO_LENGTH,
+    INVALID_MAGIC
+};
+enum CleanupScenario : uint32_t {
+    CLEAN_SUCCESS,
+    CLEAN_READ_FAILURE,
+    CLEAN_RETRY_SUCCESS,
+    CLEAN_RETRY_FAILURE,
+    CLEAN_WRITE_FAILURE
+};
+enum ProcessingScenario : uint32_t {
+    EMPTY_BUFFER,
+    PROCESS_READ_FAILURE,
+    PROCESS_WRITE_FAILURE,
+    PROCESS_SUCCESS,
+    RECORD_FAILURE
+};
+enum CapabilityScenario : uint32_t { BAD_CAPABILITY_MAGIC, BAD_CAPABILITY_DEPTH, EMPTY_CAPABILITY, VALID_CAPABILITY };
+enum RecordScenario : uint32_t { CONTIGUOUS_RECORDS, WRAPPED_RECORDS };
+} // namespace
+
+class RingbufferRegressionTest : public ChipDeviceTest {
+protected:
+    void TearDown() override
+    {
+        GlobalMockObject::verify();
+        ClearLastDlogRecordLine();
+        ChipDeviceTest::TearDown();
+    }
+};
+
+class RingbufferControlBoundaryTest : public RingbufferRegressionTest, public WithParamInterface<ControlScenario> {};
+
+TEST_P(RingbufferControlBoundaryTest, CheckValidPreservesControlAndReturnsExpectedResult)
+{
+    Device* device = Runtime::Instance()->DeviceRetain(0, 0);
+    ASSERT_NE(device, nullptr);
+    const ScopeGuard releaseDevice([&]() { Runtime::Instance()->DeviceRelease(device); });
+    {
+        DeviceErrorProc errorProc(device);
+        const uint32_t capacity = GetRingbufferElementNum();
+        ASSERT_GT(capacity, 1U);
+        DevRingBufferCtlInfo control = {};
+        control.magic = RINGBUFFER_MAGIC;
+        control.ringBufferLen = capacity;
+        const ControlScenario scenario = GetParam();
+        switch (scenario) {
+            case VALID_FIRST_INDEX:
+                break;
+            case VALID_LAST_INDEX:
+                control.head = capacity - 1U;
+                control.tail = capacity - 1U;
+                break;
+            case INVALID_HEAD:
+                control.head = capacity;
+                break;
+            case INVALID_TAIL:
+                control.tail = capacity;
+                break;
+            case ZERO_LENGTH:
+                control.ringBufferLen = 0U;
+                break;
+            case INVALID_MAGIC:
+                control.magic = RINGBUFFER_MAGIC ^ 1U;
+                break;
+        }
+        const auto original = control;
+        const rtError_t expected =
+            (scenario == VALID_FIRST_INDEX || scenario == VALID_LAST_INDEX) ? RT_ERROR_NONE : RT_ERROR_INVALID_VALUE;
+        ClearLastDlogRecordLine();
+        const rtError_t actual = errorProc.CheckValid(&control);
+        EXPECT_EQ(actual, expected);
+        EXPECT_EQ(control.magic, original.magic);
+        EXPECT_EQ(control.ringBufferLen, original.ringBufferLen);
+        EXPECT_EQ(control.head, original.head);
+        EXPECT_EQ(control.tail, original.tail);
+        if (scenario == INVALID_HEAD || scenario == INVALID_TAIL) {
+            EXPECT_TRUE(DlogRecordContains("Invalid ringbuffer control information:"));
+            EXPECT_TRUE(DlogRecordContains(
+                "Expected: head and tail in [0, " + std::to_string(capacity) + "), depth=" + std::to_string(capacity)));
+        }
+        if (scenario == ZERO_LENGTH) {
+            EXPECT_TRUE(DlogRecordContains("Invalid ringbuffer length: ringBufferLen=0. Expected: ringBufferLen > 0."));
+        }
+        if (scenario == INVALID_MAGIC) {
+            EXPECT_TRUE(DlogRecordContains(
+                "Invalid ringbuffer magic: magic=" + std::to_string(control.magic) +
+                ". Expected: magic=" + std::to_string(RINGBUFFER_MAGIC) + "."));
+        }
+        if (expected != RT_ERROR_NONE) {
+            EXPECT_TRUE(DlogRecordContains(". The ringbuffer magic"));
+            EXPECT_TRUE(DlogRecordContains(", the tail of ringbuffer"));
+            EXPECT_TRUE(DlogRecordContains(", the elementSize of ringbuffer"));
+        }
+    }
+    GlobalMockObject::verify();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DeviceErrorLogRegression, RingbufferControlBoundaryTest,
+    Values<ControlScenario>(
+        VALID_FIRST_INDEX, VALID_LAST_INDEX, INVALID_HEAD, INVALID_TAIL, ZERO_LENGTH, INVALID_MAGIC));
+
+TEST_F(ChipDeviceTest, device_error_zero_element_size_rejects_before_processing)
+{
+    Device* device = Runtime::Instance()->DeviceRetain(0, 0);
+    ASSERT_NE(device, nullptr);
+    const ScopeGuard releaseDevice([&]() { Runtime::Instance()->DeviceRelease(device); });
+    {
+        DeviceErrorProc errorProc(device);
+        DevRingBufferCtlInfo control = {};
+        control.magic = RINGBUFFER_MAGIC;
+        control.ringBufferLen = GetRingbufferElementNum();
+        control.tail = 1U;
+        ClearLastDlogRecordLine();
+        const rtError_t actual = errorProc.ProcessOneElementInRingBufferImpl(
+            &control, 0U, 1U, false, nullptr, 0U, DeviceErrorProc::ExtProcessorFn{});
+        EXPECT_EQ(actual, RT_ERROR_INVALID_VALUE);
+        EXPECT_EQ(control.head, 0U);
+        EXPECT_EQ(control.tail, 1U);
+        EXPECT_TRUE(DlogRecordContains("elementSize=0 bytes. Expected: elementSize > 0 bytes."));
+        ClearLastDlogRecordLine();
+    }
+    GlobalMockObject::verify();
+}
+
+namespace {
+struct CleanupCopyState {
+    CleanupScenario scenario = CLEAN_SUCCESS;
+    uint32_t reads = 0U;
+    uint32_t writes = 0U;
+    uint32_t writtenHead = 0U;
+    uint32_t writtenTail = 0U;
+};
+CleanupCopyState cleanupCopyState;
+
+rtError_t CleanupCopyStub(
+    NpuDriver*, void* dst, uint64_t destMax, const void* src, uint64_t size, rtMemcpyKind_t kind, bool, uint32_t)
+{
+    EXPECT_GE(destMax, size);
+    if (kind == RT_MEMCPY_DEVICE_TO_HOST) {
+        ++cleanupCopyState.reads;
+        if (cleanupCopyState.scenario == CLEAN_READ_FAILURE ||
+            (cleanupCopyState.scenario == CLEAN_RETRY_FAILURE && cleanupCopyState.reads == 2U)) {
+            return RT_ERROR_DRV_INPUT;
+        }
+        auto* control = static_cast<DevRingBufferCtlInfo*>(dst);
+        *control = {};
+        control->magic = RINGBUFFER_MAGIC;
+        control->ringBufferLen = GetRingbufferElementNum();
+        control->tail = 1U;
+        if ((cleanupCopyState.scenario == CLEAN_RETRY_SUCCESS || cleanupCopyState.scenario == CLEAN_RETRY_FAILURE) &&
+            cleanupCopyState.reads == 1U) {
+            control->ringBufferLen = 0U;
+        }
+        return RT_ERROR_NONE;
+    }
+    EXPECT_EQ(kind, RT_MEMCPY_HOST_TO_DEVICE);
+    EXPECT_EQ(size, 2U * sizeof(uint32_t));
+    ++cleanupCopyState.writes;
+    const auto* control = static_cast<const DevRingBufferCtlInfo*>(src);
+    cleanupCopyState.writtenHead = control->head;
+    cleanupCopyState.writtenTail = control->tail;
+    return cleanupCopyState.scenario == CLEAN_WRITE_FAILURE ? RT_ERROR_DRV_INPUT : RT_ERROR_NONE;
+}
+} // namespace
+
+class RingbufferCleanupRegressionTest : public RingbufferRegressionTest, public WithParamInterface<CleanupScenario> {};
+
+TEST_P(RingbufferCleanupRegressionTest, CleanupPropagatesCopyFailureAndWritesConsumedHead)
+{
+    Device* device = Runtime::Instance()->DeviceRetain(0, 0);
+    ASSERT_NE(device, nullptr);
+    const ScopeGuard releaseDevice([&]() { Runtime::Instance()->DeviceRelease(device); });
+    {
+        DeviceErrorProc errorProc(device);
+        // Only the external memcpy boundary is replaced; CheckValid remains real.
+        // This placeholder is never dereferenced and ownership is restored before destruction.
+        DevRingBufferCtlInfo placeholder = {};
+        const ScopeGuard restoreBuffer([&]() { errorProc.deviceRingBufferAddr_ = nullptr; });
+        errorProc.deviceRingBufferAddr_ = &placeholder;
+        cleanupCopyState = {};
+        cleanupCopyState.scenario = GetParam();
+        MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+        MOCKER_CPP_VIRTUAL(static_cast<NpuDriver*>(device->Driver_()), &NpuDriver::MemCopySync)
+            .stubs()
+            .will(invoke(CleanupCopyStub));
+        ClearLastDlogRecordLine();
+        const rtError_t actual = errorProc.ProcCleanRingbuffer();
+        const bool success = GetParam() == CLEAN_SUCCESS || GetParam() == CLEAN_RETRY_SUCCESS;
+        EXPECT_EQ(actual, success ? RT_ERROR_NONE : RT_ERROR_DRV_INPUT);
+        EXPECT_EQ(
+            cleanupCopyState.reads, GetParam() == CLEAN_RETRY_SUCCESS || GetParam() == CLEAN_RETRY_FAILURE ? 2U : 1U);
+        EXPECT_EQ(
+            cleanupCopyState.writes, GetParam() == CLEAN_READ_FAILURE || GetParam() == CLEAN_RETRY_FAILURE ? 0U : 1U);
+        if (cleanupCopyState.writes != 0U) {
+            EXPECT_EQ(cleanupCopyState.writtenHead, 1U);
+            EXPECT_EQ(cleanupCopyState.writtenTail, 1U);
+        }
+        EXPECT_EQ(DlogRecordContains("Ringbuffer cleanup is complete."), success);
+        if (!success) {
+            EXPECT_TRUE(DlogRecordContains(" bytes, copy size="));
+            EXPECT_TRUE(DlogRecordContains(" bytes."));
+        }
+        GlobalMockObject::verify();
+    }
+    cleanupCopyState = {};
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DeviceErrorLogRegression, RingbufferCleanupRegressionTest,
+    Values<CleanupScenario>(
+        CLEAN_SUCCESS, CLEAN_READ_FAILURE, CLEAN_RETRY_SUCCESS, CLEAN_RETRY_FAILURE, CLEAN_WRITE_FAILURE));
+
+namespace {
+ProcessingScenario processingScenario = EMPTY_BUFFER;
+rtError_t ProcessingCopyStub(
+    NpuDriver*, void* dst, uint64_t destMax, const void* src, uint64_t size, rtMemcpyKind_t kind, bool, uint32_t)
+{
+    EXPECT_GE(destMax, size);
+    if (kind == RT_MEMCPY_DEVICE_TO_HOST) {
+        ++cleanupCopyState.reads;
+        if (processingScenario == PROCESS_READ_FAILURE) {
+            return RT_ERROR_DRV_INPUT;
+        }
+        auto* control = static_cast<DevRingBufferCtlInfo*>(dst);
+        *control = {};
+        control->magic = RINGBUFFER_MAGIC;
+        control->ringBufferLen = GetRingbufferElementNum();
+        control->tail = processingScenario == EMPTY_BUFFER ? 0U : 1U;
+        return RT_ERROR_NONE;
+    }
+    EXPECT_EQ(kind, RT_MEMCPY_HOST_TO_DEVICE);
+    EXPECT_EQ(size, 2U * sizeof(uint32_t));
+    ++cleanupCopyState.writes;
+    EXPECT_EQ(static_cast<const DevRingBufferCtlInfo*>(src)->head, 1U);
+    return processingScenario == PROCESS_WRITE_FAILURE ? RT_ERROR_DRV_INPUT : RT_ERROR_NONE;
+}
+
+} // namespace
+
+class RingbufferProcessingRegressionTest : public RingbufferRegressionTest,
+                                           public WithParamInterface<ProcessingScenario> {};
+
+TEST_P(RingbufferProcessingRegressionTest, ProcessingPreservesFailureBoundaryAndCompletionCode)
+{
+    Device* device = Runtime::Instance()->DeviceRetain(0, 0);
+    ASSERT_NE(device, nullptr);
+    const ScopeGuard releaseDevice([&]() { Runtime::Instance()->DeviceRelease(device); });
+    const auto oldProperties = device->GetDevProperties();
+    const ScopeGuard restoreProperties([&]() { device->RefreshDevProperties(oldProperties); });
+    auto properties = oldProperties;
+    properties.ringBufferMemCopyCycleTimes = 1U;
+    device->RefreshDevProperties(properties);
+    const bool oldTaskError = device->GetHasTaskError();
+    const ScopeGuard restoreTaskError([&]() { device->SetHasTaskError(oldTaskError); });
+    {
+        DeviceErrorProc errorProc(device);
+        DevRingBufferCtlInfo placeholder = {};
+        const ScopeGuard restoreBuffer([&]() { errorProc.deviceRingBufferAddr_ = nullptr; });
+        errorProc.deviceRingBufferAddr_ = &placeholder;
+        processingScenario = GetParam();
+        cleanupCopyState = {};
+        device->SetHasTaskError(false);
+        MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+        MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChipIsHaveStars).stubs().will(returnValue(false));
+        MOCKER_CPP(&Runtime::SetWatchDogDevStatus).stubs().will(returnValue(RT_ERROR_NONE));
+        MOCKER_CPP_VIRTUAL(static_cast<NpuDriver*>(device->Driver_()), &NpuDriver::MemCopySync)
+            .stubs()
+            .will(invoke(ProcessingCopyStub));
+        MOCKER_CPP(&DeviceErrorProc::ProcessOneElementInRingBuffer)
+            .expects(exactly((GetParam() == PROCESS_SUCCESS || GetParam() == RECORD_FAILURE) ? 1U : 0U))
+            .with(mockcpp::any(), eq(uint32_t{0}), eq(uint32_t{1}))
+            .will(returnValue(GetParam() == RECORD_FAILURE ? RT_ERROR_DRV_INPUT : RT_ERROR_NONE));
+        ClearLastDlogRecordLine();
+        const rtError_t actual = errorProc.ProcErrorInfoWithoutLock(nullptr, false);
+        const rtError_t expected = GetParam() == EMPTY_BUFFER ?
+                                       RT_ERROR_DEVICE_RINGBUFFER_NO_DATA :
+                                       (GetParam() == PROCESS_SUCCESS ? RT_ERROR_NONE : RT_ERROR_DRV_INPUT);
+        EXPECT_EQ(actual, expected);
+        EXPECT_EQ(cleanupCopyState.reads, 1U);
+        EXPECT_EQ(
+            cleanupCopyState.writes,
+            (GetParam() == PROCESS_WRITE_FAILURE || GetParam() == PROCESS_SUCCESS || GetParam() == RECORD_FAILURE) ?
+                1U :
+                0U);
+        EXPECT_EQ(
+            device->GetHasTaskError(),
+            (GetParam() == PROCESS_WRITE_FAILURE || GetParam() == PROCESS_SUCCESS || GetParam() == RECORD_FAILURE));
+        EXPECT_EQ(DlogRecordContains("No error info for the device."), GetParam() == EMPTY_BUFFER);
+        EXPECT_EQ(
+            DlogRecordContains("Device error info processing is complete"),
+            (GetParam() == PROCESS_SUCCESS || GetParam() == RECORD_FAILURE));
+        if ((GetParam() == PROCESS_SUCCESS || GetParam() == RECORD_FAILURE)) {
+            char code[32] = {};
+            snprintf(code, sizeof(code), "retCode=%#x.", actual);
+            EXPECT_TRUE(DlogRecordContains(code));
+        } else if (GetParam() != EMPTY_BUFFER) {
+            EXPECT_TRUE(DlogRecordContains(" bytes, copy size="));
+        }
+        GlobalMockObject::verify();
+    }
+    cleanupCopyState = {};
+    processingScenario = EMPTY_BUFFER;
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DeviceErrorLogRegression, RingbufferProcessingRegressionTest,
+    Values<ProcessingScenario>(
+        EMPTY_BUFFER, PROCESS_READ_FAILURE, PROCESS_WRITE_FAILURE, PROCESS_SUCCESS, RECORD_FAILURE));
+
+TEST_F(ChipDeviceTest, device_error_sdma_log_separates_description_and_preserves_config)
+{
+    DeviceErrorInfo info = {};
+    info.u.sdmaErrorInfo.deviceId = 7U;
+    info.u.sdmaErrorInfo.channel = 0x12U;
+    info.u.sdmaErrorInfo.channelStatus = SDMA_ERROR_TIMEOUT;
+    info.u.sdmaErrorInfo.setting1 = 0x123456789abcdef0ULL;
+    info.u.sdmaErrorInfo.setting2 = 0x23456789abcdef01ULL;
+    info.u.sdmaErrorInfo.setting3 = 0x3456789abcdef012ULL;
+    info.u.sdmaErrorInfo.sqBaseAddr = 0x456789abcdef0123ULL;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(DeviceErrorProc::ProcessSdmaErrorInfo(&info, 4294967297ULL, nullptr), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("device(7), serial number is 4294967297."));
+    EXPECT_TRUE(DlogRecordContains("sdma channel is 0x12"));
+    EXPECT_TRUE(DlogRecordContains("time out Its config includes: setting1=0x123456789abcdef0"));
+    EXPECT_TRUE(DlogRecordContains("setting2=0x23456789abcdef01, setting3=0x3456789abcdef012"));
+    EXPECT_TRUE(DlogRecordContains("sq base addr=0x456789abcdef0123"));
+    EXPECT_FALSE(DlogRecordContains(".. Its config includes:"));
+    EXPECT_FALSE(DlogRecordContains(".;"));
+
+    info.u.sdmaErrorInfo.channelStatus = 0U;
+    info.u.sdmaErrorInfo.cqeStatus = 3U;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(DeviceErrorProc::ProcessSdmaErrorInfo(&info, 4294967297ULL, nullptr), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("the description of CQE status: Reserved. Its config includes:"));
+    EXPECT_FALSE(DlogRecordContains(".. Its config includes:"));
+    EXPECT_FALSE(DlogRecordContains(".;"));
+    EXPECT_TRUE(DlogRecordContains("setting1=0x123456789abcdef0"));
+    EXPECT_TRUE(DlogRecordContains("sq base addr=0x456789abcdef0123"));
+
+    info.u.sdmaErrorInfo.cqeStatus = 0xffU;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(DeviceErrorProc::ProcessSdmaErrorInfo(&info, 4294967297ULL, nullptr), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("the value of CQE status is 255."));
+    EXPECT_TRUE(DlogRecordContains("the description of CQE status:  Its config includes:"));
+    EXPECT_FALSE(DlogRecordContains(".. Its config includes:"));
+    EXPECT_FALSE(DlogRecordContains(".;"));
+    EXPECT_TRUE(DlogRecordContains("setting1=0x123456789abcdef0"));
+    EXPECT_TRUE(DlogRecordContains("sq base addr=0x456789abcdef0123"));
+    ClearLastDlogRecordLine();
+    GlobalMockObject::verify();
+}
+
+namespace {
+TschCapability capabilityInput = {};
+uint32_t capabilityReads = 0U;
+rtError_t CapabilityCopyStub(
+    NpuDriver*, void* dst, uint64_t destMax, const void*, uint64_t size, rtMemcpyKind_t kind, bool, uint32_t)
+{
+    ++capabilityReads;
+    EXPECT_EQ(kind, RT_MEMCPY_DEVICE_TO_HOST);
+    EXPECT_EQ(size, sizeof(TschCapability));
+    EXPECT_EQ(destMax, sizeof(TschCapability));
+    return memcpy_s(dst, destMax, &capabilityInput, sizeof(capabilityInput)) == EOK ? RT_ERROR_NONE :
+                                                                                      RT_ERROR_SEC_HANDLE;
+}
+} // namespace
+
+class TschCapabilityRegressionTest : public RingbufferRegressionTest, public WithParamInterface<CapabilityScenario> {};
+
+TEST_P(TschCapabilityRegressionTest, InvalidHeaderUsesLegacyAndValidHeaderInitializesCapability)
+{
+    auto* device = static_cast<RawDevice*>(Runtime::Instance()->DeviceRetain(0, 0));
+    ASSERT_NE(device, nullptr);
+    const ScopeGuard releaseDevice([&]() { Runtime::Instance()->DeviceRelease(device); });
+    // Preserve existing device-owned capability; InitTschCapability deletes its previous allocation.
+    const auto* oldCapability = device->tschCapability_;
+    const auto oldLen = device->tschCapaLen_;
+    const auto oldDepth = device->tschCapaDepth_;
+    const auto oldTiling = Runtime::Instance()->GetTilingkeyFlag();
+    const ScopeGuard restoreCapability([&]() {
+        delete[] device->tschCapability_;
+        device->tschCapability_ = oldCapability;
+        device->tschCapaLen_ = oldLen;
+        device->tschCapaDepth_ = oldDepth;
+        Runtime::Instance()->SetTilingkeyFlag(oldTiling);
+        capabilityInput = {};
+        capabilityReads = 0U;
+    });
+    device->tschCapability_ = nullptr;
+    device->tschCapaLen_ = 0U;
+    device->tschCapaDepth_ = 0U;
+    {
+        DeviceErrorProc errorProc(device);
+        std::vector<char> deviceMemory(errorProc.ringBufferSize_, 0);
+        capabilityInput = {};
+        capabilityInput.header.magic = RINGBUFFER_CAPABILITY_MAGIC;
+        capabilityInput.header.depth = sizeof(capabilityInput.capability);
+        capabilityInput.header.tail = 2U;
+        capabilityInput.capability[0] = 0x5aU;
+        capabilityInput.capability[1] = 0xa5U;
+        if (GetParam() == BAD_CAPABILITY_MAGIC) {
+            capabilityInput.header.magic ^= 1U;
+        }
+        if (GetParam() == BAD_CAPABILITY_DEPTH) {
+            --capabilityInput.header.depth;
+        }
+        if (GetParam() == EMPTY_CAPABILITY) {
+            capabilityInput.header.tail = 0U;
+        }
+        capabilityReads = 0U;
+        MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+        MOCKER_CPP_VIRTUAL(device, &RawDevice::IsSupportFeature).stubs().will(returnValue(false));
+        MOCKER_CPP_VIRTUAL(device, &RawDevice::SetSupportFlipVersionSwitch).stubs().will(ignoreReturnValue());
+        MOCKER_CPP_VIRTUAL(static_cast<NpuDriver*>(device->Driver_()), &NpuDriver::MemCopySync)
+            .stubs()
+            .will(invoke(CapabilityCopyStub));
+        ClearLastDlogRecordLine();
+        EXPECT_EQ(errorProc.GetTschCapability(deviceMemory.data()), RT_ERROR_NONE);
+        EXPECT_EQ(capabilityReads, 1U);
+        EXPECT_EQ(
+            DlogRecordContains("TSCH does not support the capability feature. Using the old solution."),
+            GetParam() != VALID_CAPABILITY);
+        if (GetParam() != VALID_CAPABILITY) {
+            EXPECT_EQ(device->tschCapability_, nullptr);
+            EXPECT_EQ(device->tschCapaLen_, 0U);
+        } else {
+            EXPECT_EQ(device->tschCapaLen_, 2U);
+            EXPECT_EQ(device->tschCapaDepth_, sizeof(capabilityInput.capability));
+            EXPECT_NE(device->tschCapability_, nullptr);
+            if (device->tschCapability_ != nullptr) {
+                EXPECT_EQ(device->tschCapability_[0], 0x5aU);
+                EXPECT_EQ(device->tschCapability_[1], 0xa5U);
+            }
+        }
+        GlobalMockObject::verify();
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DeviceErrorLogRegression, TschCapabilityRegressionTest,
+    Values<CapabilityScenario>(BAD_CAPABILITY_MAGIC, BAD_CAPABILITY_DEPTH, EMPTY_CAPABILITY, VALID_CAPABILITY));
+
+class RingbufferRecordOrderTest : public RingbufferRegressionTest, public WithParamInterface<RecordScenario> {};
+
+TEST_P(RingbufferRecordOrderTest, ValidCompleteRecordsAreProcessedOnceInRingOrder)
+{
+    Device* device = Runtime::Instance()->DeviceRetain(0, 0);
+    ASSERT_NE(device, nullptr);
+    const ScopeGuard releaseDevice([&]() { Runtime::Instance()->DeviceRelease(device); });
+    const uint32_t oldVersion = device->GetTschVersion();
+    const ScopeGuard restoreVersion([&]() { device->SetTschVersion(oldVersion); });
+    device->SetTschVersion(TS_VERSION_AIC_ERR_REG_EXT);
+    {
+        DeviceErrorProc errorProc(device);
+        const uint32_t capacity = GetRingbufferElementNum();
+        const size_t elementSize = sizeof(RingBufferElementInfo) + sizeof(DeviceErrorInfo);
+        const size_t bytes = sizeof(DevRingBufferCtlInfo) + capacity * elementSize;
+        std::vector<uint64_t> memory((bytes + sizeof(uint64_t) - 1U) / sizeof(uint64_t), 0U);
+        auto* control = reinterpret_cast<DevRingBufferCtlInfo*>(memory.data());
+        control->magic = RINGBUFFER_MAGIC;
+        control->ringBufferLen = capacity;
+        control->elementSize = elementSize;
+        const uint32_t head = GetParam() == CONTIGUOUS_RECORDS ? 0U : capacity - 1U;
+        const uint32_t tail = (head + 2U) % capacity;
+        for (uint32_t i = 0U; i < 2U; ++i) {
+            const uint32_t index = (head + i) % capacity;
+            auto* element = reinterpret_cast<RingBufferElementInfo*>(
+                reinterpret_cast<char*>(control) + sizeof(*control) + index * elementSize);
+            element->errorType = SDMA_ERROR;
+            element->errorNumber = 10001U + i;
+            auto* payload = reinterpret_cast<DeviceErrorInfo*>(element + 1);
+            payload->u.sdmaErrorInfo.channelStatus = SDMA_ERROR_TIMEOUT;
+        }
+        control->head = head;
+        control->tail = tail;
+        ClearLastDlogRecordLine();
+        EXPECT_EQ(errorProc.ProcessOneElementInRingBuffer(control, head, tail), RT_ERROR_NONE);
+        const std::string first = "serial number is 10001.";
+        const std::string second = "serial number is 10002.";
+        const size_t firstPos = g_allDlogRecordLines.find(first);
+        const size_t secondPos = g_allDlogRecordLines.find(second);
+        EXPECT_NE(firstPos, std::string::npos);
+        EXPECT_NE(secondPos, std::string::npos);
+        EXPECT_LT(firstPos, secondPos);
+        if (firstPos != std::string::npos) {
+            EXPECT_EQ(g_allDlogRecordLines.find(first, firstPos + 1U), std::string::npos);
+        }
+        if (secondPos != std::string::npos) {
+            EXPECT_EQ(g_allDlogRecordLines.find(second, secondPos + 1U), std::string::npos);
+        }
+        EXPECT_EQ(control->head, head);
+        EXPECT_EQ(control->tail, tail);
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    DeviceErrorLogRegression, RingbufferRecordOrderTest, Values<RecordScenario>(CONTIGUOUS_RECORDS, WRAPPED_RECORDS));
 
 TEST_F(ChipDeviceTest, device_error_report_ringbuffer_01)
 {

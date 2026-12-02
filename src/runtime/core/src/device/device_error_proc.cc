@@ -261,7 +261,7 @@ rtError_t DeviceErrorProc::GetTschCapability(const void* devMem) const
     TschCapability* tschCapa = RtPtrToPtr<TschCapability*, char_t*>(hostAddr.get());
     if ((tschCapa->header.magic != RINGBUFFER_CAPABILITY_MAGIC) ||
         (tschCapa->header.depth != sizeof(tschCapa->capability)) || (tschCapa->header.head == tschCapa->header.tail)) {
-        RT_LOG(RT_LOG_EVENT, "Tsch not support capability feature, use old solution.");
+        RT_LOG(RT_LOG_EVENT, "TSCH does not support the capability feature. Using the old solution.");
         return RT_ERROR_NONE;
     }
 
@@ -539,8 +539,8 @@ rtError_t DeviceErrorProc::ProcessSdmaErrorInfo(
         ERR_MODULE_GE,
         "The error from device(%u), serial number is %" PRIu64 ". "
         "there is a sdma error, sdma channel is %#" PRIx64 ", "
-        "%s"
-        "it's config include: "
+        "%s "
+        "Its config includes: "
         "setting1=%#" PRIx64 ", setting2=%#" PRIx64 ", setting3=%#" PRIx64 ", sq base addr=%#" PRIx64,
         info->u.sdmaErrorInfo.deviceId, errorNumber, info->u.sdmaErrorInfo.channel, str.c_str(),
         info->u.sdmaErrorInfo.setting1, info->u.sdmaErrorInfo.setting2, info->u.sdmaErrorInfo.setting3,
@@ -618,10 +618,10 @@ rtError_t DeviceErrorProc::PrintRingbufferErrorInfo(const DevRingBufferCtlInfo* 
 {
     RT_LOG(
         RT_LOG_ERROR,
-        "The error from device(%u), tsId(%u)."
-        "the ringbuffer magic is %u, the ringBufferLen is %u, the head of ringbuffer is %u,"
-        "the tail of ringbuffer is %u, the pid of ringbuffer is %u,"
-        "the elementSize of ringbuffer is %u",
+        "The error from device(%u), tsId(%u). "
+        "The ringbuffer magic is %u, the ringBufferLen is %u, the head of ringbuffer is %u, "
+        "the tail of ringbuffer is %u, the pid of ringbuffer is %u, "
+        "the elementSize of ringbuffer is %u.",
         device_->Id_(), device_->DevGetTsId(), ctrlInfo->magic, ctrlInfo->ringBufferLen, ctrlInfo->head, ctrlInfo->tail,
         ctrlInfo->pid, ctrlInfo->elementSize);
     return RT_ERROR_NONE;
@@ -630,22 +630,27 @@ rtError_t DeviceErrorProc::PrintRingbufferErrorInfo(const DevRingBufferCtlInfo* 
 rtError_t DeviceErrorProc::CheckValid(const DevRingBufferCtlInfo* const ctrlInfo)
 {
     if (ctrlInfo->ringBufferLen == 0U) {
-        RT_LOG(RT_LOG_ERROR, "The length of ringbuffer is invalid.");
+        RT_LOG(
+            RT_LOG_ERROR, "Invalid ringbuffer length: ringBufferLen=%u. Expected: ringBufferLen > 0.",
+            ctrlInfo->ringBufferLen);
         PrintRingbufferErrorInfo(ctrlInfo);
         return RT_ERROR_INVALID_VALUE;
     }
 
     if (ctrlInfo->magic != RINGBUFFER_MAGIC) {
-        RT_LOG(RT_LOG_ERROR, "The magic(%u) of ringbuffer is invalid.", ctrlInfo->magic);
+        RT_LOG(
+            RT_LOG_ERROR, "Invalid ringbuffer magic: magic=%u. Expected: magic=%u.", ctrlInfo->magic, RINGBUFFER_MAGIC);
         PrintRingbufferErrorInfo(ctrlInfo);
         return RT_ERROR_INVALID_VALUE;
     }
 
-    if ((ctrlInfo->head >= GetRingbufferElementNum()) || (ctrlInfo->tail >= GetRingbufferElementNum()) ||
-        (ctrlInfo->ringBufferLen != GetRingbufferElementNum())) {
+    const uint32_t elementNum = GetRingbufferElementNum();
+    if ((ctrlInfo->head >= elementNum) || (ctrlInfo->tail >= elementNum) || (ctrlInfo->ringBufferLen != elementNum)) {
         RT_LOG(
-            RT_LOG_ERROR, "The head(%u), tail(%u) or ringBufferLen(%u) of ringbuffer is invalid.", ctrlInfo->head,
-            ctrlInfo->tail, ctrlInfo->ringBufferLen);
+            RT_LOG_ERROR,
+            "Invalid ringbuffer control information: head=%u, tail=%u, depth=%u. "
+            "Expected: head and tail in [0, %u), depth=%u.",
+            ctrlInfo->head, ctrlInfo->tail, ctrlInfo->ringBufferLen, elementNum, elementNum);
         PrintRingbufferErrorInfo(ctrlInfo);
         return RT_ERROR_INVALID_VALUE;
     }
@@ -684,7 +689,8 @@ rtError_t DeviceErrorProc::ProcErrorInfoWithoutLock(const TaskInfo* const taskPt
         NULL_PTR_RETURN(devDrv, RT_ERROR_DEVICE_RINGBUFFER_NO_DATA);
         error = devDrv->MemCopySync(hostAddr.get(), destMax, devMem, copySize, RT_MEMCPY_DEVICE_TO_HOST, false);
         ERROR_RETURN(
-            error, "Failed to Memcpy from dev to host, destMax=%" PRIu64 ", copy size=%" PRIu64, destMax, copySize);
+            error, "Failed to Memcpy from dev to host, destMax=%" PRIu64 " bytes, copy size=%" PRIu64 " bytes.",
+            destMax, copySize);
         if ((tmpCtrlInfo->tail != tmpCtrlInfo->head) || (GetWallUs() - beginTime > 12000000ULL) || // 尝试12s后退出
             (Runtime::Instance()->IsSupportOpTimeoutMs())) { // 算子ms超时时故障上报不等待
             break;
@@ -705,7 +711,7 @@ rtError_t DeviceErrorProc::ProcErrorInfoWithoutLock(const TaskInfo* const taskPt
     const uint32_t tail = ctrlInfo->tail;
     const uint32_t head = ctrlInfo->head;
     if (head == tail) {
-        RT_LOG(RT_LOG_INFO, "There isn't errInfo of device.");
+        RT_LOG(RT_LOG_INFO, "No error info for the device.");
         return RT_ERROR_DEVICE_RINGBUFFER_NO_DATA;
     }
 
@@ -720,8 +726,8 @@ rtError_t DeviceErrorProc::ProcErrorInfoWithoutLock(const TaskInfo* const taskPt
         RT_MEMCPY_HOST_TO_DEVICE, false);
     ERROR_RETURN(
         error,
-        "Failed to Memcpy from host to device, max len=%u,"
-        " copy size=%zu.",
+        "Failed to Memcpy from host to device, max len=%u bytes,"
+        " copy size=%zu bytes.",
         ringBufferSize_, sizeof(uint32_t) + sizeof(uint32_t));
 
     const uint32_t procNum = ((tail - head) + ctrlInfo->ringBufferLen) % ctrlInfo->ringBufferLen;
@@ -738,7 +744,7 @@ rtError_t DeviceErrorProc::ProcErrorInfoWithoutLock(const TaskInfo* const taskPt
         error = ProcessOneElementInRingBuffer(ctrlInfo, head, tail); // isPrintTaskInfo is false
     }
 
-    RT_LOG(RT_LOG_INFO, "Finished to process device errInfo, retCode=%#x.", error);
+    RT_LOG(RT_LOG_INFO, "Device error info processing is complete, retCode=%#x.", error);
     return error;
 }
 
@@ -1002,13 +1008,15 @@ rtError_t DeviceErrorProc::ProcCleanRingbuffer()
     NULL_PTR_RETURN(devDrv, RT_ERROR_DEVICE_RINGBUFFER_NO_DATA);
     error = devDrv->MemCopySync(hostAddr.get(), destMax, devMem, copySize, RT_MEMCPY_DEVICE_TO_HOST, false);
     ERROR_RETURN(
-        error, "Failed to Memcpy from dev to host, destMax=%" PRIu64 ", copy size=%" PRIu64, destMax, copySize);
+        error, "Failed to Memcpy from dev to host, destMax=%" PRIu64 " bytes, copy size=%" PRIu64 " bytes.", destMax,
+        copySize);
 
     if (tmpCtrlInfo->ringBufferLen == 0U) {
         RT_LOG(RT_LOG_EVENT, "The D2H copied data may be inconsistent. Try again.");
         error = devDrv->MemCopySync(hostAddr.get(), destMax, devMem, copySize, RT_MEMCPY_DEVICE_TO_HOST, false);
         ERROR_RETURN(
-            error, "Failed to Memcpy from dev to host, destMax=%" PRIu64 ", copy size=%" PRIu64, destMax, copySize);
+            error, "Failed to Memcpy from dev to host, destMax=%" PRIu64 " bytes, copy size=%" PRIu64 " bytes.",
+            destMax, copySize);
     }
 
     DevRingBufferCtlInfo* const ctrlInfo = tmpCtrlInfo;
@@ -1022,11 +1030,11 @@ rtError_t DeviceErrorProc::ProcCleanRingbuffer()
         RT_MEMCPY_HOST_TO_DEVICE, false);
     ERROR_RETURN(
         error,
-        "Failed to Memcpy from host to device, max len=%u,"
-        " copy size=%zu.",
+        "Failed to Memcpy from host to device, max len=%u bytes,"
+        " copy size=%zu bytes.",
         ringBufferSize_, sizeof(uint32_t) + sizeof(uint32_t));
 
-    RT_LOG(RT_LOG_INFO, "finished to clean ringbuffer.");
+    RT_LOG(RT_LOG_INFO, "Ringbuffer cleanup is complete.");
     return error;
 }
 
@@ -1811,7 +1819,11 @@ rtError_t DeviceErrorProc::ProcessOneElementInRingBufferImpl(
     const TaskInfo* const taskPtr, size_t elementSize, const ExtProcessorFn& extMergeProcessor) const
 {
     if (elementSize == 0U) {
-        RT_LOG(RT_LOG_ERROR, "The element size in ringbuffer is invalid.");
+        RT_LOG(
+            RT_LOG_ERROR,
+            "The element size in ringbuffer is invalid: elementSize=%zu bytes. "
+            "Expected: elementSize > 0 bytes.",
+            elementSize);
         (void)PrintRingbufferErrorInfo(ctlInfo);
         return RT_ERROR_INVALID_VALUE;
     }
