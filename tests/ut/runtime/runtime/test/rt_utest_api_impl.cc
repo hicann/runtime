@@ -91,6 +91,8 @@
 #include "soma.hpp"
 #include "kernel_utils.hpp"
 #include "capture_model_utils.hpp"
+#include "platform_manager_v2.h"
+#include <limits>
 
 void ClearLastDlogRecordLine();
 bool DlogRecordContains(const std::string& keyword);
@@ -5126,3 +5128,217 @@ TEST(ApiImplVmmLogTest, MemReserveAddressLogsSizeInBytes)
     ClearLastDlogRecordLine();
     GlobalMockObject::verify();
 }
+class ApiImplLogTest : public ApiImplTest {
+protected:
+    void TearDown() override
+    {
+        ApiImplTest::TearDown();
+        ClearLastDlogRecordLine();
+    }
+
+private:
+    const ut::ScopedLogLevel enableLogging_{1};
+};
+
+class ApiImplCoreCountLogTest : public ApiImplLogTest, public WithParamInterface<const char*> {};
+
+TEST_P(ApiImplCoreCountLogTest, AiCoreCountExplainsConversionFailure)
+{
+    std::string value = GetParam();
+    MOCKER_CPP(&PlatformManagerV2::GetSocSpec)
+        .stubs()
+        .with(mockcpp::any(), eq(std::string("SoCInfo")), eq(std::string("ai_core_cnt")), outBound(value))
+        .will(returnValue(RT_ERROR_NONE));
+    ApiImpl impl;
+    uint32_t count = 17U;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.GetAiCoreCount(&count), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(count, 17U);
+    EXPECT_TRUE(
+        DlogRecordContains("ai_core_cnt=" + value + " is invalid, expected a decimal integer in uint32_t range."));
+    ClearLastDlogRecordLine();
+}
+
+TEST_P(ApiImplCoreCountLogTest, AiCpuCountExplainsConversionFailure)
+{
+    std::string value = GetParam();
+    MOCKER_CPP(&PlatformManagerV2::GetSocSpec)
+        .stubs()
+        .with(mockcpp::any(), eq(std::string("SoCInfo")), eq(std::string("ai_cpu_cnt")), outBound(value))
+        .will(returnValue(RT_ERROR_NONE));
+    ApiImpl impl;
+    uint32_t count = 17U;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.GetAiCpuCount(&count), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(count, 17U);
+    EXPECT_TRUE(
+        DlogRecordContains("ai_cpu_cnt=" + value + " is invalid, expected a decimal integer in uint32_t range."));
+    ClearLastDlogRecordLine();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    InvalidAndOutOfRange, ApiImplCoreCountLogTest, Values("invalid", "999999999999999999999999999999"));
+
+TEST_F(ApiImplLogTest, CacheLastTaskOpInfoLogPreservesSizeTOnUnboundStream)
+{
+    const uint32_t oldStreamId = InnerThreadLocalContainer::GetLastStreamId();
+    Stream* const stream = Runtime::Instance()->CurrentContext()->DefaultStream_();
+    InnerThreadLocalContainer::SetLastStreamId(static_cast<uint32_t>(stream->Id_()));
+    ApiImpl impl;
+    const size_t size = std::numeric_limits<size_t>::max();
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.CacheLastTaskOpInfo(nullptr, size), RT_ERROR_MODEL_NULL);
+    EXPECT_TRUE(DlogRecordContains("Received data: infoSize=" + std::to_string(size) + ", stream_id="));
+    ClearLastDlogRecordLine();
+    InnerThreadLocalContainer::SetLastStreamId(oldStreamId);
+}
+
+TEST_F(ApiImplLogTest, DeviceSatStatusCopyFailureLogsSizeAndError)
+{
+    uint64_t output = 23U;
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_EQ(context->SetOverflowAddr(), RT_ERROR_NONE);
+    ASSERT_NE(context->CtxGetOverflowAddr(), nullptr);
+    MOCKER_CPP(&Context::GetSatStatusForStars).stubs().will(returnValue(RT_ERROR_NONE));
+    ApiImpl impl;
+    MOCKER(MemcopyAsync).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+    const uint64_t size = (1ULL << 32U) + 9U;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.GetDeviceSatStatus(&output, size, nullptr), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(output, 23U);
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+        "MemcpyAsync failed, destMax=%" PRIu64 "(bytes), retCode=%#x.", size,
+        static_cast<uint32_t>(RT_ERROR_DRV_ERR))));
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(ApiImplLogTest, ModelExecutorLogUsesModelId)
+{
+    rtModel_t handle = nullptr;
+    ASSERT_EQ(rtModelCreate(&handle, 0U), RT_ERROR_NONE);
+    Model* const model = rt_ut::UnwrapOrNull<Model>(handle);
+    ASSERT_NE(model, nullptr);
+    MOCKER_CPP(&Runtime::StartAicpuSd).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Context::ModelExecutorSet).stubs().will(returnValue(RT_ERROR_NONE));
+    ApiImpl impl;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.ModelExecutorSet(model, 0U), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("model executor set, model_id=" + std::to_string(model->Id_()) + ", flags=0"));
+    EXPECT_FALSE(DlogRecordContains("mode_id="));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(rtModelDestroy(handle), RT_ERROR_NONE);
+}
+
+TEST_F(ApiImplLogTest, ModelAbortLogUsesModelId)
+{
+    rtModel_t handle = nullptr;
+    ASSERT_EQ(rtModelCreate(&handle, 0U), RT_ERROR_NONE);
+    Model* const model = rt_ut::UnwrapOrNull<Model>(handle);
+    ASSERT_NE(model, nullptr);
+    model->SetModelExecutorType(EXECUTOR_AICPU);
+    MOCKER_CPP(&Context::ModelAbort).stubs().will(returnValue(RT_ERROR_NONE));
+    ApiImpl impl;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.ModelAbort(model), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("model abort, model_id=" + std::to_string(model->Id_())));
+    EXPECT_FALSE(DlogRecordContains("mode_id="));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(rtModelDestroy(handle), RT_ERROR_NONE);
+}
+
+class ApiImplLogLevelTest : public ApiImplLogTest, public WithParamInterface<bool> {};
+
+TEST_P(ApiImplLogLevelTest, MemUceEventDetailsUseDebugLevel)
+{
+    MOCKER(CheckLogLevel).defaults().will(returnValue(0));
+    MOCKER(CheckLogLevel).stubs().with(mockcpp::any(), eq(DLOG_DEBUG)).will(returnValue(static_cast<int>(GetParam())));
+    rtDmsFaultEvent events[2] = {};
+    events[0].eventId = 0x123U;
+    events[1].eventId = 0x456U;
+    uint32_t count = 2U;
+    MOCKER(NpuDriver::GetAllFaultEvent)
+        .expects(once())
+        .with(mockcpp::any(), outBoundP(events, sizeof(events)), outBoundP(&count, sizeof(count)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::GetSmmuFaultValid).stubs().will(returnValue(RT_ERROR_DRV_ERR));
+    ApiImpl impl;
+    rtMemUceInfo info = {};
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.GetMemUceInfo(0U, &info), RT_ERROR_DRV_ERR);
+    for (const auto& event : events) {
+        EXPECT_EQ(DlogRecordContains(RtFmtMsg("eventId=0x%x", event.eventId)), GetParam());
+    }
+    EXPECT_EQ(info.count, 0U);
+    ClearLastDlogRecordLine();
+}
+
+static void CountApiLogReportCallback(void* data) { ++(*static_cast<uint32_t*>(data)); }
+
+TEST_P(ApiImplLogLevelTest, ProcessReportDetailsUseDebugAndProcessWholeBatch)
+{
+    MOCKER(CheckLogLevel).defaults().will(returnValue(0));
+    MOCKER(CheckLogLevel).stubs().with(mockcpp::any(), eq(DLOG_DEBUG)).will(returnValue(static_cast<int>(GetParam())));
+    Runtime* runtime = Runtime::Instance();
+    const Device* device = runtime->CurrentContext()->Device_();
+    uint32_t groupId = 0U;
+    MOCKER_CPP(&Runtime::GetDevAndGroupIdByThreadId)
+        .stubs()
+        .with(mockcpp::any(), outBoundP(&device, sizeof(device)), outBoundP(&groupId, sizeof(groupId)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Runtime::LockGroupId).stubs().will(ignoreReturnValue());
+    MOCKER_CPP(&Runtime::UnlockGroupId).stubs().will(ignoreReturnValue());
+    Driver* driver = device->Driver_();
+    uint64_t cqBit = 1U;
+    MOCKER_CPP_VIRTUAL(driver, &Driver::CqReportIrqWait)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&cqBit, sizeof(cqBit)))
+        .will(returnValue(RT_ERROR_NONE));
+    uint32_t callbackCount = 0U;
+    rtHostFuncCqReport_t reports[2] = {};
+    for (auto& report : reports) {
+        report.hostFuncCbPtr = RtPtrToValue(CountApiLogReportCallback);
+        report.fnDataPtr = RtPtrToValue(&callbackCount);
+    }
+    rtHostFuncCqReport_t* reportPtr = reports;
+    uint32_t count = 2U;
+    const auto reportOutput = outBoundP(&reportPtr, sizeof(reportPtr));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::CqReportGet)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), reportOutput, outBoundP(&count, sizeof(count)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::CqReportRelease).expects(exactly(2)).will(returnValue(RT_ERROR_NONE));
+    ApiImpl impl;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.ProcessReport(0, true), RT_ERROR_NONE);
+    EXPECT_EQ(callbackCount, 2U);
+    for (uint32_t i = 0U; i < count; ++i) {
+        EXPECT_EQ(DlogRecordContains("report[" + std::to_string(i) + "], sqId="), GetParam());
+    }
+    ClearLastDlogRecordLine();
+}
+
+INSTANTIATE_TEST_SUITE_P(DebugEnabledOrDisabled, ApiImplLogLevelTest, Bool());
+
+class ApiImplSnapshotLogTest : public ApiImplLogTest, public WithParamInterface<bool> {};
+
+TEST_P(ApiImplSnapshotLogTest, MissingSnapshotLogsAddressAndLength)
+{
+    Device* device = Runtime::Instance()->CurrentContext()->Device_();
+    uint64_t buffer = 0U;
+    void* const address = GetParam() ? nullptr : static_cast<void*>(&buffer);
+    const uint32_t length = GetParam() ? sizeof(buffer) : 0U;
+    MOCKER_CPP_VIRTUAL(device, &Device::IsPrintStreamTimeoutSnapshot).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(device, &Device::GetSnapshotAddr).stubs().will(returnValue(address));
+    MOCKER_CPP_VIRTUAL(device, &Device::GetSnapshotLen).stubs().will(returnValue(length));
+    MOCKER(SyncGetDeviceMsg).expects(never());
+    ApiImpl impl;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(impl.GetStreamTimeoutSnapshotMsg(), RT_ERROR_NONE);
+#ifndef CFG_DEV_PLATFORM_PC
+    EXPECT_TRUE(DlogRecordContains(
+        RtFmtMsg("Snapshot not initialized, snapshotAddr=%p, snapshotLen=%u(bytes).", address, length)));
+#endif
+    ClearLastDlogRecordLine();
+}
+
+INSTANTIATE_TEST_SUITE_P(NullAddressOrZeroLength, ApiImplSnapshotLogTest, Bool());

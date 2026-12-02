@@ -3743,7 +3743,9 @@ rtError_t ApiImpl::ModelEndGraph(Model* const mdl, Stream* const stm, const uint
 
 rtError_t ApiImpl::ModelExecutorSet(Model* const mdl, const uint8_t flags)
 {
-    RT_LOG(RT_LOG_DEBUG, "model executor set, mode_id=%u, flags=%hhu", mdl->Id_(), flags);
+    if (mdl != nullptr) {
+        RT_LOG(RT_LOG_DEBUG, "model executor set, model_id=%u, flags=%hhu", mdl->Id_(), flags);
+    }
 
     Context* const curCtx = CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
@@ -3758,7 +3760,7 @@ rtError_t ApiImpl::ModelExecutorSet(Model* const mdl, const uint8_t flags)
 rtError_t ApiImpl::ModelAbort(Model* const mdl)
 {
     if (mdl != nullptr) {
-        RT_LOG(RT_LOG_INFO, "model abort, mode_id=%u", mdl->Id_());
+        RT_LOG(RT_LOG_INFO, "model abort, model_id=%u", mdl->Id_());
     }
 
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(mdl, RT_ERROR_MODEL_NULL, "Aborting the model running instance");
@@ -3783,7 +3785,7 @@ rtError_t ApiImpl::ModelAbort(Model* const mdl)
 
 rtError_t ApiImpl::ModelExit(Model* const mdl, Stream* const stm)
 {
-    RT_LOG(RT_LOG_DEBUG, "model add model exit task mode_id=%u, stream_id=%d.", mdl->Id_(), stm->Id_());
+    RT_LOG(RT_LOG_DEBUG, "model add model exit task model_id=%u, stream_id=%d.", mdl->Id_(), stm->Id_());
 
     Context* const curCtx = CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
@@ -4563,7 +4565,7 @@ rtError_t ApiImpl::ProcessReport(const int32_t timeout, const bool noLog)
                 NULL_PTR_RETURN_MSG(hostFunc, RT_ERROR_DRV_REPORT);
 
                 RT_LOG(
-                    RT_LOG_INFO, "report[%u], sqid=%hu, streamId=%hu, taskId=%hu, eventId=%hu, isBlock=%hhu", idx,
+                    RT_LOG_DEBUG, "report[%u], sqId=%hu, streamId=%hu, taskId=%hu, eventId=%hu, isBlock=%hhu", idx,
                     report[idx].sqId, report[idx].streamId, report[idx].taskId, report[idx].eventId,
                     report[idx].isBlock);
 
@@ -4772,7 +4774,8 @@ rtError_t ApiImpl::GetAiCoreCount(uint32_t* const aiCoreCnt)
         const uint32_t aiCoreCount = static_cast<uint32_t>(std::stoul(result));
         *aiCoreCnt = aiCoreCount;
     } catch (...) {
-        RT_LOG(RT_LOG_ERROR, "ai_core_cnt=%s is invalid.", result.c_str());
+        RT_LOG(
+            RT_LOG_ERROR, "ai_core_cnt=%s is invalid, expected a decimal integer in uint32_t range.", result.c_str());
         return RT_ERROR_INVALID_VALUE;
     }
 
@@ -4793,7 +4796,7 @@ rtError_t ApiImpl::GetAiCpuCount(uint32_t* const aiCpuCnt)
         const uint32_t aiCpuCount = static_cast<uint32_t>(std::stoi(result));
         *aiCpuCnt = aiCpuCount;
     } catch (...) {
-        RT_LOG(RT_LOG_ERROR, "ai_cpu_cnt=%s is invalid.", result.c_str());
+        RT_LOG(RT_LOG_ERROR, "ai_cpu_cnt=%s is invalid, expected a decimal integer in uint32_t range.", result.c_str());
         return RT_ERROR_INVALID_VALUE;
     }
 
@@ -5065,7 +5068,7 @@ rtError_t ApiImpl::GetMemUceInfo(const uint32_t deviceId, rtMemUceInfo* memUceIn
     }
     (void)mmGetTimeOfDay(&tv[index++], nullptr);
     for (uint32_t faultIndex = 0; faultIndex < eventCount; faultIndex++) {
-        RT_LOG(RT_LOG_INFO, "eventId=0x%x", faultEventInfo[faultIndex].eventId);
+        RT_LOG(RT_LOG_DEBUG, "eventId=0x%x", faultEventInfo[faultIndex].eventId);
         if (g_mulBitEccEventId.find(faultEventInfo[faultIndex].eventId) != g_mulBitEccEventId.end()) {
             std::ostringstream oss;
             oss << std::hex << faultEventInfo[faultIndex].eventId;
@@ -5452,7 +5455,9 @@ rtError_t ApiImpl::GetStreamTimeoutSnapshotMsg()
     ERROR_RETURN(error, "Init device stream snapshot msg handler failed, retCode=%#x.", static_cast<uint32_t>(error));
     if ((dev->GetSnapshotAddr() == nullptr) || (dev->GetSnapshotLen() == 0)) {
 #ifndef CFG_DEV_PLATFORM_PC
-        RT_LOG(RT_LOG_ERROR, "snapshotLen=%u", dev->GetSnapshotLen());
+        RT_LOG(
+            RT_LOG_ERROR, "Snapshot not initialized, snapshotAddr=%p, snapshotLen=%u(bytes).", dev->GetSnapshotAddr(),
+            dev->GetSnapshotLen());
 #endif
         return RT_ERROR_NONE;
     }
@@ -5968,7 +5973,9 @@ rtError_t ApiImpl::GetDeviceSatStatus(void* const outputAddrPtr, const uint64_t 
         outputAddrPtr, outputSize, curCtx->CtxGetOverflowAddr(), outputSize, RT_MEMCPY_DEVICE_TO_DEVICE, curStm,
         &realSize, nullptr, nullptr);
     if (error != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_ERROR, "MemcpyAsync failed destMax=%llu.", outputSize);
+        RT_LOG(
+            RT_LOG_ERROR, "MemcpyAsync failed, destMax=%" PRIu64 "(bytes), retCode=%#x.", outputSize,
+            static_cast<uint32_t>(error));
     }
 
     return error;
@@ -6806,7 +6813,7 @@ void ApiImpl::SetHostFuncStreamError(const Device* const dev, const uint16_t str
 rtError_t ApiImpl::CacheLastTaskOpInfo(const void* const infoPtr, const size_t infoSize)
 {
     const uint32_t lastStreamId = InnerThreadLocalContainer::GetLastStreamId();
-    RT_LOG(RT_LOG_INFO, "Received data: infoSize=%u, stream_id=%u", infoSize, lastStreamId);
+    RT_LOG(RT_LOG_INFO, "Received data: infoSize=%zu, stream_id=%u", infoSize, lastStreamId);
     Context* const curCtx = CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
 
