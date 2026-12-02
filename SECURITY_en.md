@@ -39,9 +39,9 @@ The public network addresses included in this project code are shown below:
 | Dependency | Not applicable | download_3rd_party.sh | https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/protobuf/protobuf-25.1.tar.gz | Download Protobuf source code from Huawei Cloud for building |
 | Dependency | Not applicable | download_3rd_party.sh | https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/makeself/makeself-release-2.5.0.tar.gz | Download makeself source code from Huawei Cloud for building |
 | Dependency | Not applicable | download_3rd_party.sh | https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/makeself/fix/makeself-2.5.0.patch | Download the makeself patch from Huawei Cloud for building |
-| Dependency | Not applicable | download_3rd_party.sh | https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-064.tar.gz | Download the cann/cmake master-064 build configuration from Huawei Cloud for building |
+| Dependency | Not applicable | download_3rd_party.sh | https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-9.3.0-001.tar.gz | Download the cann/cmake 9.3.0-001 build configuration from Huawei Cloud for building |
 | Dependency | Not applicable | cmake/third_party/acl_compat.cmake | https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/20261112_newest/acl-compat_9.3.0_linux-${TARGET_ARCH}.tar.gz | Download ACL compatibility binary dependencies for the target architecture from Huawei Cloud |
-| Dependency | Not applicable | cmake/fetch_cann_cmake.cmake | https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-064.tar.gz | Fetch the cann/cmake master-064 build configuration online |
+| Dependency | Not applicable | cmake/fetch_cann_cmake.cmake | https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-9.3.0-001.tar.gz | Fetch the cann/cmake 9.3.0-001 build configuration online |
 | Dependency | Not applicable | install_deps.sh | https://apt.kitware.com/keys/kitware-archive-latest.asc | Download the signing key for the Kitware APT repository |
 | Dependency | Not applicable | install_deps.sh | https://apt.kitware.com/ubuntu/ | Install the CMake build dependency from the Kitware APT repository |
 

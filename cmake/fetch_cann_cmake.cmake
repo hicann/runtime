@@ -9,8 +9,8 @@
 # -----------------------------------------------------------------------------------------------------------
 
 if(NOT PROJECT_SOURCE_DIR)
-    set(CANN_CMAKE_TAG "master-064")
-    set(CANN_CMAKE_SHA256 "bf5702aa46824fb1e701533e127e8eda144f3bb0c150ee9315c11aacf9572522")
+    set(CANN_CMAKE_TAG "9.3.0-001")
+    set(CANN_CMAKE_SHA256 "c61a001ffe49ac775c2940f697ce30e5599b0ac584c7481b3c32014480641fbd")
     if(CANN_3RD_LIB_PATH AND IS_DIRECTORY "${CANN_3RD_LIB_PATH}/cann-cmake")
         include("${CANN_3RD_LIB_PATH}/cann-cmake/function/prepare.cmake")
     else()
