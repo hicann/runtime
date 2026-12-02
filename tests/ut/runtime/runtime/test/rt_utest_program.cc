@@ -109,6 +109,18 @@ protected:
     }
 };
 
+TEST_F(ProgramTest, DependencyRegisterRejectsUnavailableProgram)
+{
+    ElfProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
+    ElfProgram dependency(RT_KERNEL_ATTR_TYPE_AICORE);
+    MOCKER_CPP(&Runtime::GetProgram).expects(once()).will(returnValue(false));
+    MOCKER_CPP(&Runtime::PutProgram).expects(never());
+
+    program.DependencyRegister(&dependency);
+
+    EXPECT_TRUE(program.dependencies_.empty());
+}
+
 TEST_F(ProgramTest, ModuleLoadCopiesPatchedBinaryAndPreservesSourceForAiCoreTaskSyncCheck)
 {
     Context* ctx = Runtime::Instance()->CurrentContext();

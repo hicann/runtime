@@ -12,6 +12,7 @@
 
 #include "api_impl_kernel_func.hpp"
 
+#include <cinttypes>
 #include <cstring>
 #include <new>
 #include <sstream>
@@ -40,7 +41,7 @@ ApiKernelFunc* CreateImplKernelFuncAndGet()
         RT_LOG(RT_LOG_ERROR, "create ApiImplKernelFunc failed.");
         return nullptr;
     }
-    RT_LOG(RT_LOG_INFO, "ApiImplKernelFunc:Runtime_alloc_size %zu", sizeof(ApiImplKernelFunc));
+    RT_LOG(RT_LOG_INFO, "ApiImplKernelFunc:Runtime_alloc_size %zu bytes", sizeof(ApiImplKernelFunc));
     return apiImplKernelFunc;
 }
 
@@ -157,7 +158,9 @@ rtError_t ApiImplKernelFunc::FunctionGetAttribute(rtFuncHandle funcHandle, rtFun
             *attrValue = static_cast<int64_t>(kernel->GetKernelAttrType());
             COND_RETURN_ERROR_MSG_INNER(
                 *attrValue == static_cast<int64_t>(RT_KERNEL_ATTR_TYPE_INVALID), RT_ERROR_INVALID_VALUE,
-                "Invalid kernel type.");
+                "Invalid kernel type, attrValue=%" PRId64 ", "
+                "valid values=[0(AICORE), 1(CUBE), 2(VECTOR), 3(MIX), 100(AICPU)].",
+                *attrValue);
             break;
         }
         case RT_FUNCTION_ATTR_KERNEL_RATIO: {
@@ -261,7 +264,7 @@ rtError_t ApiImplKernelFunc::FunctionGetParamInfo(
     uint32_t offset = 0U;
     uint32_t size = 0U;
     const rtError_t error = funcHandle->GetParamInfo(static_cast<uint32_t>(paramIndex), &offset, &size);
-    ERROR_RETURN(error, "GetParamInfo failed, paramIndex=%zu.", paramIndex);
+    ERROR_RETURN(error, "GetParamInfo failed, paramIndex=%zu, retCode=%#x.", paramIndex, static_cast<uint32_t>(error));
     if (paramOffset != nullptr) {
         *paramOffset = static_cast<size_t>(offset);
     }

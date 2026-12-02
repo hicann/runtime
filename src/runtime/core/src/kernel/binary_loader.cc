@@ -54,7 +54,11 @@ static uint32_t ConvertMagic(const std::string& magicStr)
         (magicStr == "FFTS_BINARY_MAGIC_ELF_MIX_AIV")) {
         return RT_DEV_BINARY_MAGIC_ELF_AIVEC;
     } else {
-        RT_LOG(RT_LOG_ERROR, "Invalid magic=%s", magicStr.c_str());
+        RT_LOG(
+            RT_LOG_ERROR,
+            "Invalid magic=%s, supported values=[RT_DEV_BINARY_MAGIC_ELF, RT_DEV_BINARY_MAGIC_ELF_AICUBE, "
+            "RT_DEV_BINARY_MAGIC_ELF_AIVEC, FFTS_BINARY_MAGIC_ELF_MIX_AIC, FFTS_BINARY_MAGIC_ELF_MIX_AIV].",
+            magicStr.c_str());
         return 0U;
     }
 }
@@ -302,7 +306,9 @@ ElfProgram* BinaryLoader::LoadFromFile()
 {
     rtError_t ret = ReadBinaryFile();
     if (ret != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_ERROR, "Read binary file failed");
+        RT_LOG(
+            RT_LOG_ERROR, "Read binary file failed, binPath=%s, retCode=%#x.", binPath_.c_str(),
+            static_cast<uint32_t>(ret));
         return nullptr;
     }
 
@@ -322,11 +328,11 @@ ElfProgram* BinaryLoader::LoadFromFile()
         DELETE_A(buffer);
         return nullptr;
     }
-    RT_LOG(RT_LOG_INFO, "New ElfProgram ok, Runtime_alloc_size %zu", sizeof(ElfProgram));
+    RT_LOG(RT_LOG_INFO, "New ElfProgram ok, Runtime_alloc_size %zu bytes", sizeof(ElfProgram));
 
     ret = prog->Register(binaryBuffer_, static_cast<uint64_t>(binarySize_), true);
     if (ret != RT_ERROR_NONE) {
-        RT_LOG_CALL_MSG(ERR_MODULE_GE, "program register failed");
+        RT_LOG_CALL_MSG(ERR_MODULE_GE, "Program register failed, retCode=%#x.", static_cast<uint32_t>(ret));
         delete prog;
         return nullptr;
     }
@@ -401,7 +407,7 @@ ElfProgram* BinaryLoader::LoadFromData() const
         return nullptr;
     }
     RT_LOG(
-        RT_LOG_INFO, "New ElfProgram ok, magic=%u, kernelAttrType=%s, Runtime_alloc_size=%zu", magic_,
+        RT_LOG_INFO, "New ElfProgram ok, magic=%u, kernelAttrType=%s, Runtime_alloc_size=%zu bytes", magic_,
         KernelAttrTypeToString(kernelAttrType).c_str(), sizeof(ElfProgram));
 
     if (magic_ != 0) {
@@ -409,7 +415,7 @@ ElfProgram* BinaryLoader::LoadFromData() const
     }
     const rtError_t ret = prog->Register(binaryBuffer_, static_cast<uint64_t>(binarySize_));
     if (ret != RT_ERROR_NONE) {
-        RT_LOG_CALL_MSG(ERR_MODULE_GE, "program register failed");
+        RT_LOG_CALL_MSG(ERR_MODULE_GE, "Program register failed, retCode=%#x.", static_cast<uint32_t>(ret));
         delete prog;
         return nullptr;
     }
@@ -433,7 +439,7 @@ PlainProgram* BinaryLoader::ParseJsonAndRegisterCpuKernel()
         RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1013, sizeof(PlainProgram), "new");
         return nullptr;
     }
-    RT_LOG(RT_LOG_INFO, "New PlainProgram ok, Runtime_alloc_size %zu", sizeof(PlainProgram));
+    RT_LOG(RT_LOG_INFO, "New PlainProgram ok, Runtime_alloc_size %zu bytes", sizeof(PlainProgram));
 
     std::string jsonFilePath = GetFilePathByExtension(binPath_, ".json");
     std::string jsonFileRealPath;
@@ -475,7 +481,9 @@ PlainProgram* BinaryLoader::LoadCpuMode1Program()
 {
     rtError_t ret = ReadBinaryFile();
     if (ret != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_ERROR, "Read binary file failed");
+        RT_LOG(
+            RT_LOG_ERROR, "Read binary file failed, binPath=%s, retCode=%#x.", binPath_.c_str(),
+            static_cast<uint32_t>(ret));
         return nullptr;
     }
 
@@ -526,7 +534,9 @@ rtError_t BinaryLoader::LoadNonCpu(Program** prog)
     // 2. Register all the kernels to kernel table in program
     rtError_t error = program->UnifiedKernelRegister();
     if (error != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_ERROR, "Register kernel failed");
+        RT_LOG(
+            RT_LOG_ERROR, "Register kernel failed, program_id=%u, retCode=%#x.", program->Id_(),
+            static_cast<uint32_t>(error));
         delete program;
         return error;
     }

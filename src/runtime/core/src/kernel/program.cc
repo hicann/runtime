@@ -267,7 +267,7 @@ void Program::SaveBinaryData(const void* data, uint64_t length, const bool isLoa
     auto buffer = std::unique_ptr<char_t[]>(new (std::nothrow) char_t[length]());
     if (buffer != nullptr) {
         if (memcpy_s(buffer.get(), length, data, length) == EOK) {
-            RT_LOG(RT_LOG_INFO, "Malloc the buffer for elfData, len=%llu", length);
+            RT_LOG(RT_LOG_INFO, "Allocated buffer for elfData, len=%llu bytes", length);
             binary_ = RtPtrToPtr<void*>(buffer.release());
             isUserData_ = false;
             return;
@@ -473,7 +473,7 @@ void Program::DependencyRegister(Program* const prog)
 {
     const bool success = Runtime::Instance()->GetProgram(prog);
     if (unlikely(!success)) {
-        RT_LOG_INNER_MSG(RT_LOG_ERROR, "The depended program may have been released.");
+        RT_LOG_INNER_MSG(RT_LOG_ERROR, "The required program may have been released.");
         return;
     }
 
@@ -727,7 +727,9 @@ rtError_t Program::Load2Device()
     // load program binary to device
     const rtError_t error = runtime->BinaryLoad(device, this);
     if (error != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_ERROR, "Load program to device failed");
+        RT_LOG(
+            RT_LOG_ERROR, "Load program to device failed, device_id=%u, program_id=%u, retCode=%#x.", device->Id_(),
+            Id_(), static_cast<uint32_t>(error));
     }
     load2DeviceLock_.Unlock();
     RT_LOG(RT_LOG_DEBUG, "Program was loaded to device successfully.");
@@ -2073,7 +2075,9 @@ rtError_t Program::CopyTilingTabToDev(
         TilingTablForDavid* tilingTab = nullptr;
         ret = BuildTilingTblForDavid(module, &tilingTab, &kernelLen);
         if (ret != RT_ERROR_NONE) {
-            RT_LOG(RT_LOG_ERROR, "BuildTilingTbl fail");
+            RT_LOG(
+                RT_LOG_ERROR, "BuildTilingTblForDavid failed, program_id=%u, device_id=%u, retCode=%#x.", Id_(),
+                targetDevice->Id_(), static_cast<uint32_t>(ret));
             return ret;
         }
         copyLen = static_cast<uint32_t>(kernelLen * sizeof(TilingTablForDavid));
@@ -2092,7 +2096,9 @@ rtError_t Program::CopyTilingTabToDev(
             devMem, static_cast<uint64_t>(copyLen), tilingTab, static_cast<uint64_t>(copyLen),
             RT_MEMCPY_HOST_TO_DEVICE);
         if (error != RT_ERROR_NONE) {
-            RT_LOG(RT_LOG_ERROR, "MemCopySync failed.");
+            RT_LOG(
+                RT_LOG_ERROR, "MemCopySync H2D failed, program_id=%u, device_id=%u, copyLen=%u bytes, retCode=%#x.",
+                Id_(), targetDevice->Id_(), copyLen, static_cast<uint32_t>(error));
             if (devMem != nullptr) {
                 (void)curDrv->DevMemFree(devMem, targetDevice->Id_());
             }
@@ -2132,7 +2138,9 @@ rtError_t Program::CopyTilingTabToDev(
             devMem, static_cast<uint64_t>(copyLen), tilingTab, static_cast<uint64_t>(copyLen),
             RT_MEMCPY_HOST_TO_DEVICE);
         if (error != RT_ERROR_NONE) {
-            RT_LOG(RT_LOG_ERROR, "MemCopySync failed.");
+            RT_LOG(
+                RT_LOG_ERROR, "MemCopySync H2D failed, program_id=%u, device_id=%u, copyLen=%u bytes, retCode=%#x.",
+                Id_(), targetDevice->Id_(), copyLen, static_cast<uint32_t>(error));
             if (devMem != nullptr) {
                 (void)curDrv->DevMemFree(devMem, targetDevice->Id_());
             }
