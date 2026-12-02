@@ -38,7 +38,7 @@ void ConstructDavidSqeForProfilingEnableTask(TaskInfo* const taskInfo, void* con
     PrintDavidSqe(davidSqe, "DynamicProfilingEnableTask");
     RT_LOG(
         RT_LOG_INFO,
-        "ProfilingEnableTask, device_id=%u, stream_id=%d, task_id=%hu, pid=%llu."
+        "ProfilingEnableTask, device_id=%u, stream_id=%d, task_id=%hu, pid=%llu, "
         "isSocLogEn=%hhu, isTaskBasedProfEn=%hhu.",
         taskInfo->stream->Device_()->Id_(), stream->Id_(), taskInfo->id, profilingEnableTaskInfo->pid,
         phSqe->u.dynamicProfilingInfo.isSocLogEn, phSqe->u.dynamicProfilingInfo.isTaskBasedProfEn);

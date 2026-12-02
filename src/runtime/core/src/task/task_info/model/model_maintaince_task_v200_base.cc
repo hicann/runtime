@@ -103,7 +103,7 @@ static void ConstructDavidSqeForModelMaintainceTask(
             RT_LOG(
                 RT_LOG_INFO,
                 "model maintenance type=" RT_ENUM_LOG_FORMAT(
-                    "%d") ", device_id=%u, unbind stream_id=%hu from modelId=%hu,"
+                    "%d") ", device_id=%u, unbind stream_id=%hu from modelId=%hu, "
                           "task_id=%hu",
                 RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), "MMT_STREAM_DEL"), taskInfo->stream->Device_()->Id_(),
                 phSqe->u.modelMaintainceInfo.streamId, phSqe->u.modelMaintainceInfo.modelId, taskInfo->id);
@@ -125,7 +125,7 @@ static void ConstructDavidSqeForModelMaintainceTask(
             RT_LOG(
                 RT_LOG_INFO,
                 "model maintenance type=" RT_ENUM_LOG_FORMAT(
-                    "%d") ", device_id=%u, pre proc stream_id=%hu of modelId=%hu,"
+                    "%d") ", device_id=%u, pre proc stream_id=%hu of modelId=%hu, "
                           "endgraphNotifyId=%hu, taskId=%hu, executorFlag=" RT_ENUM_LOG_FORMAT("%u") ".",
                 RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), "MMT_MODEL_PRE_PROC"), taskInfo->stream->Device_()->Id_(),
                 phSqe->u.modelMaintainceInfo.streamId, phSqe->u.modelMaintainceInfo.modelId,
@@ -140,7 +140,7 @@ static void ConstructDavidSqeForModelMaintainceTask(
             RT_LOG(
                 RT_LOG_INFO,
                 "model maintenance type=" RT_ENUM_LOG_FORMAT(
-                    "%d") ", device_id=%u, load complete stream_id=%hu of modelId=%hu,"
+                    "%d") ", device_id=%u, load complete stream_id=%hu of modelId=%hu, "
                           "task_id=%hu",
                 RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), "MMT_MODEL_LOAD_COMPLETE"),
                 taskInfo->stream->Device_()->Id_(), phSqe->u.modelMaintainceInfo.streamId,

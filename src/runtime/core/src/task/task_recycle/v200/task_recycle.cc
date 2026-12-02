@@ -124,12 +124,12 @@ rtError_t TryRecycleTask(Stream* const stm)
     const rtError_t streamAbortStatus = stm->GetAbortStatus();
     COND_RETURN_ERROR(
         (deviceStatus == RT_ERROR_DEVICE_TASK_ABORT), deviceStatus,
-        "stream is in device task abort status, try recycle task fail, stream_id=%d, task_head=%u,"
+        "stream is in device task abort status, try recycle task fail, stream_id=%d, task_head=%u, "
         "task_tail=%u, pendingNum=%hu.",
         stm->Id_(), taskResMang->GetResHead(), taskResMang->GetResTail(), taskResMang->GetPendingNum());
     COND_RETURN_ERROR(
         (streamAbortStatus == RT_ERROR_STREAM_ABORT), streamAbortStatus,
-        "stream is in stream abort status, try recycle task fail, stream_id=%d, task_head=%u,"
+        "stream is in stream abort status, try recycle task fail, stream_id=%d, task_head=%u, "
         "task_tail=%u, pendingNum=%hu.",
         stm->Id_(), taskResMang->GetResHead(), taskResMang->GetResTail(), taskResMang->GetPendingNum());
 
@@ -227,7 +227,7 @@ void RecycleLabelInfoWithModel(TaskInfo* labeltask)
 {
     Stream* stm = labeltask->stream;
     COND_RETURN_NORMAL((stm == nullptr), "Stream is null");
-    COND_RETURN_NORMAL((stm->labels_.empty() == true), "Labels is empty");
+    COND_RETURN_NORMAL((stm->labels_.empty() == true), "Labels are empty");
     Label* targetLabel = nullptr;
     for (Label* label : stm->labels_) {
         COND_RETURN_NORMAL((label == nullptr), "Label clean done");
