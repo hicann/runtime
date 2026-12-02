@@ -596,7 +596,9 @@ rtError_t ApiImplDavid::EventReset(Event* const evt, Stream* const stm)
     } else {
         // hardware event reset没有software写0任务可捕获，仍沿用capture限制；software event reset可转成mem-write任务。
         if ((curStm != curCtx->DefaultStream_()) && evt->IsHardwareMode() && (evt->ToBeCaptured(curStm))) {
-            RT_LOG(RT_LOG_WARNING, "Not support call rtEventCreate or rtEventCreateWithFlag without external flag");
+            RT_LOG(
+                RT_LOG_WARNING, "Calling rtEventCreate or rtEventCreateWithFlag without external flag is"
+                                " not supported.");
             return RT_ERROR_FEATURE_NOT_SUPPORT;
         }
     }
@@ -667,8 +669,8 @@ rtError_t ApiImplDavid::StreamWaitEvent(
     const bool supFlag = ((evt->IsNewMode()) || (evt->GetEventFlag() == RT_EVENT_DEFAULT)) && curStm->IsModelStream();
     COND_RETURN_WARN(
         supFlag, RT_ERROR_FEATURE_NOT_SUPPORT,
-        "Not support current mode bind stream, mode=%d, flag=%" PRIu64 ", isModel=%d.", evt->IsNewMode(),
-        evt->GetEventFlag(), curStm->IsModelStream());
+        "Current mode or event flag does not support model stream, mode=%d, flag=%" PRIu64 ", isModel=%d.",
+        evt->IsNewMode(), evt->GetEventFlag(), curStm->IsModelStream());
     COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
         curStm, curCtx, RT_ERROR_STREAM_CONTEXT, "Triggering stream event waiting");
     const bool isCrossDevice = evt->Device_()->Id_() != curStm->Device_()->Id_();

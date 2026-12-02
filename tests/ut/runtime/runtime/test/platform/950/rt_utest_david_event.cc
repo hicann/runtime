@@ -1977,6 +1977,23 @@ TEST_F(EventTestDavid, EventResetSoftwareModeDispatchesSoftwareHelper)
     rtEventDestroy(event);
 }
 
+TEST_F(EventTestDavid, EventResetRejectsHardwareEventOnCapturingStream)
+{
+    rtEvent_t event = nullptr;
+    ASSERT_EQ(rtEventCreateWithFlag(&event, RT_EVENT_WITH_FLAG), RT_ERROR_NONE);
+    DavidEvent* evt = static_cast<DavidEvent*>(rt_ut::UnwrapOrNull<Event>(event));
+    ASSERT_NE(evt, nullptr);
+    ASSERT_TRUE(evt->IsHardwareMode());
+    ASSERT_FALSE(evt->IsNewMode());
+
+    ApiImplDavid apiImpl;
+    stream_->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_ACTIVE);
+    EXPECT_EQ(apiImpl.EventReset(evt, stream_), RT_ERROR_FEATURE_NOT_SUPPORT);
+    stream_->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_NONE);
+
+    rtEventDestroy(event);
+}
+
 TEST_F(EventTestDavid, EventRecordAndResetRejectCrossDevice)
 {
     RawDevice eventDevice(1U);

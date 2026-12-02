@@ -626,7 +626,7 @@ void AddExceptionRegInfo(
     const StarsDeviceErrorInfo* const starsInfo, const uint32_t coreIdx, const uint16_t type,
     const TaskInfo* errTaskPtr)
 {
-    COND_RETURN_NORMAL(type != AICORE_ERROR && type != AIVECTOR_ERROR, "the type[%hu] not match", type);
+    COND_RETURN_NORMAL(type != AICORE_ERROR && type != AIVECTOR_ERROR, "the type[%hu] does not match", type);
     COND_RETURN_VOID(
         errTaskPtr == nullptr || errTaskPtr->stream == nullptr || errTaskPtr->stream->Device_() == nullptr,
         "Cannot get the device by errTaskPtr");
