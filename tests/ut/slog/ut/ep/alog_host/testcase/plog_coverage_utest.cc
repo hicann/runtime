@@ -420,6 +420,10 @@ TEST_F(PlogFileMgrCovUtest, DlogGetGid_EnvOverride)
         EXPECT_EQ((uint32_t)getgid(), DlogGetGid()); /* non-member falls back */
     }
 
+    setenv("ASCEND_LOG_GID", "4294967295", 1);
+    DlogInitGlobalAttr();
+    EXPECT_EQ((uint32_t)getgid(), DlogGetGid());
+
     unsetenv("ASCEND_LOG_GID");
     DlogInitGlobalAttr();
     EXPECT_EQ((uint32_t)getgid(), DlogGetGid()); /* restored */

@@ -735,6 +735,26 @@ TEST_F(SYS_PACKAGE_TEST, ToolChownPathEnvGidNotMember)
     (void)unsetenv("ASCEND_LOG_GID");
 }
 
+TEST_F(SYS_PACKAGE_TEST, ToolChownPathEnvGidReserved)
+{
+    char path[128] = "/tmp/log_ut_envgid_b3";
+    int fd = open(path, O_CREAT | O_WRONLY, 0644);
+    ASSERT_GE(fd, 0);
+    (void)close(fd);
+
+    (void)setenv("ASCEND_LOG_GID", "4294967295", 1);
+    UINT32 parsedGid = 0x5A5AU;
+    EXPECT_NE(SYS_OK, ToolGetEnvLogGid(&parsedGid));
+    EXPECT_EQ(0x5A5AU, parsedGid);
+    EXPECT_EQ(SYS_OK, ToolChownPath(path));
+    struct stat st = {0};
+    EXPECT_EQ(0, stat(path, &st));
+    EXPECT_EQ((gid_t)getgid(), st.st_gid);
+
+    (void)unlink(path);
+    (void)unsetenv("ASCEND_LOG_GID");
+}
+
 TEST_F(SYS_PACKAGE_TEST, ToolFChownPathEnvGid)
 {
     char path[128] = "/tmp/log_ut_envgid_c";

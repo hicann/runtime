@@ -8,7 +8,7 @@ In real-world multi-user collaboration, logs belong by default to the primary gr
 
 To solve this problem, you can use the environment variable ASCEND\_LOG\_GID to specify the owning group of log directories and log files. User1 only needs to set ASCEND\_LOG\_GID to the gid of the common group group2 before starting the process. The generated log directories and log files then automatically belong to group2, and User2 can read them directly without modifying permissions or performing complex authorization.
 
-ASCEND\_LOG\_GID specifies the owning group of process log directories and log files, changing the default primary group of the process owner to the specified user group gid for more flexible log access control. The value of the environment variable is the gid of the target user group (decimal, in the range \[0, 4294967295\]).
+ASCEND\_LOG\_GID specifies the owning group of process log directories and log files, changing the default primary group of the process owner to the specified user group gid for more flexible log access control. The value of the environment variable is the gid of the target user group (decimal, in the range \[0, 4294967294\]).
 
 After the setting takes effect, the owning group of the log directories and log files changes to the specified gid, while the owner and permission bits remain unchanged. The following example shows the owning group changes before and after the setting:
 
