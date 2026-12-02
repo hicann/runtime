@@ -426,6 +426,7 @@ private:
     std::mutex captureLock_;
     mutable std::mutex extensionLock_;
     mutable std::unique_ptr<ContextExtension> extension_;
+    mutable std::atomic<bool> hasExtension_{false};
     bool isForceReset_ = false;
     Atomic<bool> callBackThreadExist_;
     ContextCallBack threadCallBack_;
