@@ -3808,6 +3808,21 @@ TEST_F(ProfilerTest, LableTest)
     delete apiImpl_;
 }
 
+TEST_F(ProfilerTest, OnlineProfMallocMemsetFailure)
+{
+    Device* const device = Runtime::Instance()->DeviceRetain(0U, 0U);
+    ASSERT_NE(device, nullptr);
+    Driver* const drv = device->Driver_();
+    Stream* const stream = new Stream(device, 0U);
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportFeature).stubs().will(returnValue(false));
+    MOCKER_CPP_VIRTUAL(drv, &Driver::DevMemAllocWithBackupFlag).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(drv, &Driver::MemSetSync).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP_VIRTUAL(drv, &Driver::HostMemAlloc).expects(never());
+    EXPECT_EQ(OnlineProf::OnlineProfMalloc(stream), RT_ERROR_DRV_ERR);
+    delete stream;
+    Runtime::Instance()->DeviceRelease(device);
+}
+
 TEST_F(ProfilerTest, OnlineProfMallocTest)
 {
     Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(0, 0);

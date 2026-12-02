@@ -221,6 +221,115 @@ TEST_F(PrintfTest, ParsePrintfWrapReadsDelayedHeadNextRound)
 
 TEST_F(PrintfTest, ParsePrintfExactFullRingIsNotEmpty) { CheckPrintfCommittedRanges(0U, {920U}, {920U}); }
 
+static void CheckPrintfDiagnostic(const DumpType type, const uint32_t infoLen, const std::vector<uint8_t>& payload)
+{
+    ASSERT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+    RawDevice* const dev = static_cast<RawDevice*>(Runtime::Instance()->GetDevice(0U, 0U));
+    ASSERT_NE(dev, nullptr);
+    constexpr size_t blockSize = 1024U;
+    const auto props = dev->GetDevProperties();
+    const size_t coreNum = static_cast<size_t>(props.aicNum) + props.aivNum;
+    ASSERT_GT(coreNum, 0U);
+    std::vector<uint8_t> deviceMemory(blockSize * coreNum, 0U);
+    uint8_t* const blockAddr = deviceMemory.data();
+    BlockInfo* const blockInfo = RtPtrToPtr<BlockInfo*>(blockAddr);
+    blockInfo->length = blockSize;
+    blockInfo->remainLen = blockSize - sizeof(BlockInfo) - sizeof(BlockReadInfo) - sizeof(BlockWriteInfo);
+    blockInfo->dumpAddr = RtPtrToValue(blockAddr + sizeof(BlockInfo) + sizeof(BlockReadInfo));
+    DumpInfoHead* const head = RtPtrToPtr<DumpInfoHead*>(RtValueToPtr<void*>(blockInfo->dumpAddr));
+    head->type = type;
+    head->infoLen = infoLen;
+    ASSERT_EQ(
+        memcpy_s(head->infoMsg, blockInfo->remainLen - sizeof(DumpInfoHead), payload.data(), payload.size()), EOK);
+    BlockWriteInfo* const writeInfo = RtPtrToPtr<BlockWriteInfo*>(blockAddr + blockSize - sizeof(BlockWriteInfo));
+    writeInfo->writeIdx = sizeof(DumpInfoHead) + infoLen;
+    writeInfo->packIdx = 1U;
+    dev->simtPrintTlvCnt_.Set(0U);
+    dev->aicpuPrintTlvCnt_.Set(0U);
+    MOCKER_CPP_VIRTUAL(dev->driver_, &Driver::MemSetSync).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&KernelDfxInfo::ExecuteKernelDfxInfoFunc).stubs().will(returnValue(RT_ERROR_NONE));
+    cmodelDrvMemcpy_flag = 1;
+    rtError_t ret;
+    if (type == DumpType::DUMP_AICPU) {
+        ret = ParseAicpuPrintf(blockAddr, blockSize, dev->driver_, dev);
+    } else if (type == DumpType::DUMP_SIMT_PRINTF) {
+        ret = ParseSimtPrintf(blockAddr, blockSize, dev->driver_, dev);
+    } else {
+        ret = ParsePrintf(blockAddr, blockSize, dev->driver_);
+    }
+    EXPECT_EQ(ret, RT_ERROR_NONE);
+    const BlockReadInfo* const readInfo = RtPtrToPtr<const BlockReadInfo*>(blockAddr + sizeof(BlockInfo));
+    EXPECT_EQ(readInfo->readIdx, writeInfo->writeIdx);
+    cmodelDrvMemcpy_flag = 0;
+    GlobalMockObject::verify();
+    dev->simtPrintTlvCnt_.Set(0U);
+    dev->aicpuPrintTlvCnt_.Set(0U);
+    ut::ForceResetPrimaryDeviceIfActive();
+}
+
+TEST_F(PrintfTest, PrintDumpLogsMinimumLength)
+{
+    CheckPrintfDiagnostic(DumpType::DUMP_SCALAR, 15U, std::vector<uint8_t>(15U, 0U));
+    CheckPrintfDiagnostic(DumpType::DUMP_SIMT_PRINTF, 47U, std::vector<uint8_t>(47U, 0U));
+}
+
+TEST_F(PrintfTest, PrintDumpLogsUnterminatedFormat)
+{
+    for (const auto type : {DumpType::DUMP_SCALAR, DumpType::DUMP_SIMT_PRINTF}) {
+        const size_t reserved = (type == DumpType::DUMP_SCALAR) ? SIMD_PRINT_RSV_LEN : SIMT_PRINT_RSV_LEN;
+        // Keep the bounded scan in allocated memory even when no terminator is present.
+        std::vector<uint8_t> payload(128U, 'x');
+        const uint64_t offset = PARAM_VALUE_LEN;
+        ASSERT_EQ(memcpy_s(payload.data() + reserved, sizeof(offset), &offset, sizeof(offset)), EOK);
+        CheckPrintfDiagnostic(type, 64U, payload);
+    }
+}
+
+TEST_F(PrintfTest, PrintDumpLogsUnterminatedSimdStringParam)
+{
+    std::vector<uint8_t> payload(128U, 'x');
+    const uint64_t offset = 2U * PARAM_VALUE_LEN;
+    ASSERT_EQ(memcpy_s(payload.data() + SIMD_PRINT_RSV_LEN, sizeof(offset), &offset, sizeof(offset)), EOK);
+    ASSERT_EQ(
+        memcpy_s(payload.data() + SIMD_PRINT_RSV_LEN + PARAM_VALUE_LEN, sizeof(offset), &offset, sizeof(offset)), EOK);
+    ASSERT_EQ(memcpy_s(payload.data() + SIMD_PRINT_RSV_LEN + offset, 3U, "%s", 3U), EOK);
+    CheckPrintfDiagnostic(DumpType::DUMP_SCALAR, 64U, payload);
+}
+
+TEST_F(PrintfTest, PrintDumpLogsUnterminatedSimtStringParam)
+{
+    std::vector<uint8_t> payload(128U, 'x');
+    const uint64_t offset = 2U * PARAM_VALUE_LEN;
+    ASSERT_EQ(memcpy_s(payload.data() + SIMT_PRINT_RSV_LEN, sizeof(offset), &offset, sizeof(offset)), EOK);
+    ASSERT_EQ(
+        memcpy_s(payload.data() + SIMT_PRINT_RSV_LEN + PARAM_VALUE_LEN, sizeof(offset), &offset, sizeof(offset)), EOK);
+    ASSERT_EQ(memcpy_s(payload.data() + SIMT_PRINT_RSV_LEN + offset, 3U, "%s", 3U), EOK);
+    CheckPrintfDiagnostic(DumpType::DUMP_SIMT_PRINTF, 64U, payload);
+}
+
+TEST_F(PrintfTest, PrintAicpuDumpLogsMinimumLengthAndOffset)
+{
+    CheckPrintfDiagnostic(DumpType::DUMP_AICPU, 16U, std::vector<uint8_t>(16U, 0U));
+    std::vector<uint8_t> payload(17U, 0U);
+    const uint64_t offset = 16U;
+    ASSERT_EQ(memcpy_s(payload.data() + SIMD_PRINT_RSV_LEN, sizeof(offset), &offset, sizeof(offset)), EOK);
+    CheckPrintfDiagnostic(DumpType::DUMP_AICPU, 17U, payload);
+}
+
+TEST_F(PrintfTest, PrintDumpLogsShapeOverflowOperands)
+{
+    DumpTensorInfo tensor = {};
+    tensor.dataType = 4U;
+    tensor.dim = 3U;
+    tensor.shape[0] = UINT32_MAX;
+    tensor.shape[1] = UINT32_MAX;
+    tensor.shape[2] = 2U;
+    tensor.dumpSize = 1U;
+    std::vector<uint8_t> payload(sizeof(tensor) + 1U, 0U);
+    ASSERT_EQ(memcpy_s(payload.data(), payload.size(), &tensor, sizeof(tensor)), EOK);
+    CheckPrintfDiagnostic(DumpType::DUMP_TENSOR, static_cast<uint32_t>(payload.size()), payload);
+}
+
 TEST_F(PrintfTest, TestParsePrintInfo)
 {
     rtError_t error = rtSetDevice(0);
@@ -1884,6 +1993,7 @@ TEST_F(PrintfTest, TestParseBlockInfo_TimeStamp)
     handle.type = PROF_COMMANDHANDLE_TYPE_START;
     rtProfilingCommandHandle(PROF_CTRL_SWITCH, (void*)(&handle), sizeof(rtProfCommandHandle_t));
     ret = ParsePrintf(workSpaceAddr, blockSize, dev->driver_);
+    EXPECT_EQ(ret, RT_ERROR_NONE);
 
     ConstructBlock((unsigned char*)addr, timeStampInfoLen);
     handle.profSwitch = 0x0000100000000ULL;

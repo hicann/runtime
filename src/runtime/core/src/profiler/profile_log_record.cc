@@ -34,8 +34,10 @@ void ProfileLogRecord::PrintRecord(const rtProfileRecordSyncRt_t& recordSyncRt) 
 {
     RT_LOG(
         RT_LOG_INFO,
+        // clang-format off
         "RtApiCall: RecordType=" RT_ENUM_LOG_FORMAT("%u") " OperationType=%hu"
-                                                          " pid=%u tid=%u seq=%u start=%" PRIu64 " end=%" PRIu64 "",
+        " pid=%u tid=%u seq=%u start=%" PRIu64 " ns end=%" PRIu64 " ns",
+        // clang-format on
         RT_ENUM_LOG_VALUE(
             static_cast<uint32_t>(recordSyncRt.type),
             (recordSyncRt.type <= PROFILE_RECORD_TYPE_END ?
