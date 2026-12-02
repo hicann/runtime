@@ -1589,7 +1589,7 @@ aclError aclrtLaunchKernelV2(aclrtFuncHandle funcHandle, uint32_t numBlocks, con
 | --- | :---: | --- |
 | funcHandle | 输入 | 核函数句柄。类型定义请参见[aclrtFuncHandle](25-05_Typedefs.md#aclrtFuncHandle)。 |
 | numBlocks | 输入 | 指定核函数将会在几个核上执行。 |
-| argsData | 输入 | 存放核函数所有入参数据的Device内存地址指针。<br>内存申请接口请参见[内存管理](11_memory_management.md)。<br>注意，执行本接口下发任务的Device需与argsData中使用的Device内存要是同一个Device。 |
+| argsData | 输入 | 存放核函数所有入参数据的Device内存地址指针。<br>对于AI Core算子，argsData指向的参数区首地址必须8字节对齐；若自行划分Device内存作为多个参数区，每个参数区的首地址也需满足该要求。<br>内存申请接口请参见[内存管理](11_memory_management.md)。<br>注意：argsData指向的Device内存需与执行本接口下发任务的Device为同一个Device。 |
 | argsSize | 输入 | argsData参数值的大小，单位为Byte。 |
 | cfg | 输入 | 任务下发的配置信息。类型定义请参见[aclrtLaunchKernelCfg](25-04_Structs.md#aclrtLaunchKernelCfg)。<br>不指定配置时，此处可传NULL。 |
 | stream | 输入 | 指定执行任务的Stream。类型定义请参见[aclrtStream](25-05_Typedefs.md#aclrtStream)。 |
