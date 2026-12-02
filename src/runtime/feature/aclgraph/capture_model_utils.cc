@@ -312,8 +312,8 @@ rtError_t GetCaptureStream(Context* const ctx, Stream* const stm, const Event* c
     NULL_PTR_RETURN_MSG(captureSession, RT_ERROR_CONTEXT_BASE);
     const rtError_t error = captureSession->StreamAddToCaptureModelProc(stm, captureMdl);
     ERROR_RETURN_MSG_INNER(
-        error, "New capture stream failed, stream_id=%d, event_id=[%d->%d].", stm->Id_(), evt->EventId_(),
-        captureEvt->EventId_());
+        error, "New capture stream failed, stream_id=%d, event_id=[%d->%d], retCode=%#x.", stm->Id_(), evt->EventId_(),
+        captureEvt->EventId_(), static_cast<uint32_t>(error));
 
     curStm = stm->GetCaptureStream();
     COND_RETURN_ERROR_MSG_INNER(
@@ -370,7 +370,7 @@ rtError_t CheckCaptureModelSupportSoftwareSq(const Device* const dev)
     NULL_PTR_RETURN(dev, RT_ERROR_DEVICE_NULL);
     if (!(dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_MODEL_ACL_GRAPH_SOFTWARE_ENABLE))) {
         const rtChipType_t chipType = Runtime::Instance()->GetChipType();
-        RT_LOG(RT_LOG_WARNING, "chipType=%d does not support", chipType);
+        RT_LOG(RT_LOG_WARNING, "chipType=%d does not support ACL Graph software SQ.", chipType);
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
 
