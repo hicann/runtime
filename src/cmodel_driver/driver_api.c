@@ -198,7 +198,11 @@ drvError_t halResourceIdAlloc(uint32_t devId, struct halResourceIdInputInfo* in,
             out->resourceId = 1;
             break;
         default:
-            DRVSTUB_LOG("[ERROR] invalid type:%u", (uint32_t)in->type);
+            DRVSTUB_LOG(
+                "[ERROR] invalid type:%u, supported types: DRV_STREAM_ID(%u), DRV_EVENT_ID(%u), "
+                "DRV_MODEL_ID(%u), DRV_NOTIFY_ID(%u)",
+                (uint32_t)in->type, (uint32_t)DRV_STREAM_ID, (uint32_t)DRV_EVENT_ID, (uint32_t)DRV_MODEL_ID,
+                (uint32_t)DRV_NOTIFY_ID);
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }
@@ -225,7 +229,11 @@ drvError_t halResourceIdFree(uint32_t devId, struct halResourceIdInputInfo* in)
             UNUSED(devId);
             break;
         default:
-            DRVSTUB_LOG("[ERROR] invalid type:%u", (uint32_t)in->type);
+            DRVSTUB_LOG(
+                "[ERROR] invalid type:%u, supported types: DRV_STREAM_ID(%u), DRV_EVENT_ID(%u), "
+                "DRV_MODEL_ID(%u), DRV_NOTIFY_ID(%u)",
+                (uint32_t)in->type, (uint32_t)DRV_STREAM_ID, (uint32_t)DRV_EVENT_ID, (uint32_t)DRV_MODEL_ID,
+                (uint32_t)DRV_NOTIFY_ID);
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }
@@ -257,7 +265,9 @@ drvError_t halSqMemGet(uint32_t devId, struct halSqMemGetInput* in, struct halSq
             break;
         case DRV_NORMAL_TYPE:
             deviceId = DEVICE_HANDLE_TO_ID(devId);
-            COND_RETURN_CMODEL(deviceId >= MAX_DEV_NUM, DRV_ERROR_INVALID_VALUE, "invalid device %u", deviceId);
+            COND_RETURN_CMODEL(
+                deviceId >= MAX_DEV_NUM, DRV_ERROR_INVALID_VALUE, "invalid device %u, valid range is [0, %u)", deviceId,
+                (uint32_t)MAX_DEV_NUM);
 
             queue = &(g_drvQosQueue[deviceId][qos]);
             qMgmt = &(g_drvQosQueueMgmt[deviceId][qos]);
@@ -265,14 +275,19 @@ drvError_t halSqMemGet(uint32_t devId, struct halSqMemGetInput* in, struct halSq
             COND_RETURN_CMODEL(
                 ((queue->headIndex) == (queue->tailIndex + 1) % DRV_QOS_QUEUE_SIZE) ||
                     (qMgmt->IsOccupy[queue->tailIndex] == 1),
-                DRV_ERROR_INNER_ERR, "queue is full");
+                DRV_ERROR_INNER_ERR,
+                "queue is full, deviceId=%u, qos=%d, headIndex=%u, tailIndex=%u, queue size=%u, occupied=%u", deviceId,
+                qos, (uint32_t)queue->headIndex, (uint32_t)queue->tailIndex, (uint32_t)DRV_QOS_QUEUE_SIZE,
+                qMgmt->IsOccupy[queue->tailIndex]);
 
             qMgmt->IsOccupy[queue->tailIndex] = 1;
             out->cmdPtr = (void**)&queue->taskCommand[queue->tailIndex];
             queue->tailIndex = (queue->tailIndex + 1) % DRV_QOS_QUEUE_SIZE;
             break;
         default:
-            DRVSTUB_LOG("[ERROR] invalid type:%u", (uint32_t)in->type);
+            DRVSTUB_LOG(
+                "[ERROR] invalid type:%u, supported types: DRV_NORMAL_TYPE(%u), DRV_CALLBACK_TYPE(%u)",
+                (uint32_t)in->type, (uint32_t)DRV_NORMAL_TYPE, (uint32_t)DRV_CALLBACK_TYPE);
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }
@@ -299,7 +314,8 @@ drvError_t halSqMsgSend(uint32_t devId, struct halSqMsgInfo* info)
             drvQosMgmt_t* qMgmt = NULL;
 
             COND_RETURN_CMODEL(
-                (deviceId < 0) || (deviceId >= MAX_DEV_NUM), DRV_ERROR_INVALID_VALUE, "invalid device %d", deviceId);
+                (deviceId < 0) || (deviceId >= MAX_DEV_NUM), DRV_ERROR_INVALID_VALUE,
+                "invalid device %d, valid range is [0, %u)", deviceId, (uint32_t)MAX_DEV_NUM);
 
             queue = &(g_drvQosQueue[deviceId][qos]);
             drvCommand_t command;

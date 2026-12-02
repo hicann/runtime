@@ -23,7 +23,9 @@ aclError aclrtSubscribeReport(uint64_t threadId, aclrtStream stream)
 aclError aclrtLaunchCallback(aclrtCallback fn, void* userData, aclrtCallbackBlockType blockType, aclrtStream stream)
 {
     if ((blockType != ACL_CALLBACK_BLOCK) && (blockType != ACL_CALLBACK_NO_BLOCK)) {
-        ACL_LOG_INNER_ERROR("invalid block type, the current blockType = UNKNOWN(%d)", (int32_t)blockType);
+        ACL_LOG_INNER_ERROR(
+            "invalid block type UNKNOWN(%d), expected ACL_CALLBACK_BLOCK(%d) or ACL_CALLBACK_NO_BLOCK(%d)",
+            (int32_t)blockType, (int32_t)ACL_CALLBACK_BLOCK, (int32_t)ACL_CALLBACK_NO_BLOCK);
         return ACL_ERROR_INVALID_PARAM;
     }
     return rtCallbackLaunch((rtCallback_t)(fn), userData, (rtStream_t)(stream), (blockType == ACL_CALLBACK_BLOCK));

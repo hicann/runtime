@@ -43,7 +43,7 @@ static void* InitHookFunc(RefObj* obj, const void* userData)
     }
     Status ret = GeInitialize();
     if (ret != (Status)SUCCESS) {
-        ACL_LOG_INNER_ERROR("ge init fail, ret = %d", ret);
+        ACL_LOG_INNER_ERROR("ge init fail, ret = %u", ret);
         (void)rtDeinit();
         return NULL;
     }
@@ -51,6 +51,7 @@ static void* InitHookFunc(RefObj* obj, const void* userData)
     if (PathIsLegal(configPath)) {
         ret = GeDbgInit(configPath);
         if (ret != (Status)SUCCESS) {
+            ACL_LOG_INNER_ERROR("ge debug init fail, ret = %u", ret);
             (void)GeFinalize();
             (void)rtDeinit();
             return NULL;
@@ -62,7 +63,7 @@ static void* InitHookFunc(RefObj* obj, const void* userData)
 aclError aclInit(const char* configPath)
 {
     if (GetObjRefWithUserData(&gInitRefCount, configPath, InitHookFunc) == NULL) {
-        ACL_LOG_ERROR("Add refCount err");
+        ACL_LOG_ERROR("Add refCount failed, refCount: %llu", (unsigned long long)gInitRefCount.refCount);
         return ACL_ERROR_INTERNAL_ERROR;
     }
     ACL_LOG_INFO("Increased refCount: %" PRIu64, (uint64_t)gInitRefCount.refCount);
