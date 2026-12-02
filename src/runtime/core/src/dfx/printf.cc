@@ -187,7 +187,11 @@ static void PrintFormatS(const uint8_t* paramBegin, std::string& printInfo, cons
     const size_t maxLen = static_cast<size_t>(*(RtPtrToPtr<const uint32_t*>(paramBegin - PRINT_MSG_LEN_OFFSET)));
     const size_t dataLen = strnlen(data, maxLen);
     RT_LOG(RT_LOG_DEBUG, "Get string param length[%zu bytes], max length[%zu bytes].", dataLen, maxLen);
-    COND_RETURN_VOID(dataLen == maxLen, "String param length is greater than max length[%zu bytes]", maxLen);
+    COND_RETURN_VOID(
+        dataLen == maxLen,
+        "String param scan length(%zu bytes) reached max length[%zu bytes], no null terminator found within this "
+        "limit.",
+        dataLen, maxLen);
 
     std::stringstream stream;
     stream << data;
@@ -202,7 +206,11 @@ static void SimtPrintFormatS(const uint8_t* paramBegin, std::string& printInfo, 
     const size_t maxLen = static_cast<size_t>(*(RtPtrToPtr<const uint32_t*>(paramBegin - SIMT_PRINT_MSG_LEN_OFFSET)));
     const size_t dataLen = strnlen(data, maxLen);
     RT_LOG(RT_LOG_DEBUG, "Get string param length[%zu bytes], max length[%zu bytes].", dataLen, maxLen);
-    COND_RETURN_VOID(dataLen == maxLen, "String param length is greater than max length[%zu bytes]", maxLen);
+    COND_RETURN_VOID(
+        dataLen == maxLen,
+        "String param scan length(%zu bytes) reached max length[%zu bytes], no null terminator found within this "
+        "limit.",
+        dataLen, maxLen);
 
     std::stringstream stream;
     stream << data;
@@ -313,7 +321,9 @@ void PrintDumpBase(const DumpInfoHead* dumpHead, uint32_t flag)
     RT_LOG(RT_LOG_DEBUG, "Get dump print dataLen[%u bytes], flag[%u].", dumpHead->infoLen, flag);
     // 预留8字节, strOffset占位8字节
     COND_RETURN_VOID(
-        dumpHead->infoLen < (PRINT_ARG_LEN + resvOffset), "dumpHead infoLen(%u) is too small", dumpHead->infoLen);
+        dumpHead->infoLen < (PRINT_ARG_LEN + resvOffset),
+        "dumpHead infoLen(%u bytes) is too small, must be at least %u bytes, flag=%u.", dumpHead->infoLen,
+        PRINT_ARG_LEN + resvOffset, flag);
 
     const uint64_t strOffset = *(RtPtrToPtr<const uint64_t*>(dumpHead->infoMsg + resvOffset));
     // 第一个位置填的是offset，所以通过-1得到的实际参数个数
@@ -321,7 +331,9 @@ void PrintDumpBase(const DumpInfoHead* dumpHead, uint32_t flag)
     const char* str = RtPtrToPtr<const char*>(dumpHead->infoMsg + strOffset + resvOffset);
     const size_t strLen = strnlen(str, static_cast<size_t>(dumpHead->infoLen));
     RT_LOG(RT_LOG_DEBUG, "Get print str len[%zu bytes]", strLen);
-    COND_RETURN_VOID(strLen == static_cast<size_t>(dumpHead->infoLen), "Print str len is greater than infoLen");
+    COND_RETURN_VOID(
+        strLen == static_cast<size_t>(dumpHead->infoLen), "Print string is not terminated within infoLen(%u bytes).",
+        dumpHead->infoLen);
 
     const bool isAssert = (dumpHead->type == DumpType::DUMP_ASSERT || dumpHead->type == DumpType::DUMP_SIMT_ASSERT);
     ParsePrintToLog(str, RtPtrToPtr<const uint8_t*>(dumpHead->infoMsg + resvOffset), argsNum, isAssert, flag);
@@ -336,13 +348,14 @@ void PrintAicpuDump(const DumpInfoHead* dumpHead)
     constexpr uint64_t minInfoLen = static_cast<uint64_t>(RESV_LEN) + PRINT_ARG_LEN + 1U;
     RT_LOG(RT_LOG_DEBUG, "Get aicpu dump print dataLen[%u bytes].", dumpHead->infoLen);
     COND_RETURN_VOID(
-        static_cast<uint64_t>(dumpHead->infoLen) < minInfoLen, "Aicpu dumpHead infoLen(%u) is too small",
-        dumpHead->infoLen);
+        static_cast<uint64_t>(dumpHead->infoLen) < minInfoLen,
+        "Aicpu dumpHead infoLen(%u bytes) is too small, must be at least %" PRIu64 " bytes.", dumpHead->infoLen,
+        minInfoLen);
 
     const uint64_t strOffset = *(RtPtrToPtr<const uint64_t*>(dumpHead->infoMsg + RESV_LEN));
     COND_RETURN_VOID(
-        strOffset != PRINT_ARG_LEN, "Aicpu dumpHead strOffset(%llu) is invalid",
-        static_cast<unsigned long long>(strOffset));
+        strOffset != PRINT_ARG_LEN, "Aicpu dumpHead strOffset(%llu bytes) is invalid, expected %u bytes.",
+        static_cast<unsigned long long>(strOffset), PRINT_ARG_LEN);
 
     const uint64_t stringOffset = static_cast<uint64_t>(RESV_LEN) + strOffset;
     const size_t maxStrLen = static_cast<size_t>(static_cast<uint64_t>(dumpHead->infoLen) - stringOffset);
@@ -377,12 +390,15 @@ void PrintDumpTimestamp(
         static_cast<bool>(ProfCtrlCallbackManager::Instance().GetSwitchData() & PROF_OP_TIMESTAMP_MASK);
     if (!timeStampFlag) {
         (void)printf(
-            "descId is %u, rsv is %u, timeStamp is %lu, pcPtr is %lu, entry is %lu.\n", timeInfo.descId, rsv,
-            timeInfo.syscyc, timeInfo.curPc, dumpInfoMsg->entry);
+            "descId is %u, rsv is %u, timeStamp is %" PRIu64 " system cycles, pcPtr is %" PRIu64 ", entry is %" PRIu64
+            " system cycles.\n",
+            timeInfo.descId, rsv, timeInfo.syscyc, timeInfo.curPc, dumpInfoMsg->entry);
     }
     RT_LOG(
-        RT_LOG_INFO, "descId is %u, rsv is %u, timeStamp is %lu, pcPtr is %lu, entry is %lu.", timeInfo.descId, rsv,
-        timeInfo.syscyc, timeInfo.curPc, dumpInfoMsg->entry);
+        RT_LOG_INFO,
+        "descId is %u, rsv is %u, timeStamp is %" PRIu64 " system cycles, pcPtr is %" PRIu64 ", entry is %" PRIu64
+        " system cycles.",
+        timeInfo.descId, rsv, timeInfo.syscyc, timeInfo.curPc, dumpInfoMsg->entry);
 }
 
 void ReportTimeStampInfo(const std::vector<MsprofAicTimeStampInfo>& timeStampInfo)
@@ -771,8 +787,8 @@ void PrintTensorWithShape(
             shape[i] == 0, "Value 0 for parameter shape[%zu] is invalid. Expected value: not equal to 0.", i);
         COND_RETURN_VOID_AND_MSG_INNER(
             totalNum > (std::numeric_limits<size_t>::max() / shape[i]),
-            "The accumulated product of dimensions in the shape exceeds the maximum value %zu of size_t.",
-            std::numeric_limits<size_t>::max());
+            "Multiplying accumulated element count %zu by shape[%zu]=%zu would exceed the maximum value %zu of size_t.",
+            totalNum, i, shape[i], std::numeric_limits<size_t>::max());
         totalNum *= shape[i];
         shapeStr += std::to_string(shape[i]);
         if (i + 1U < shape.size()) {

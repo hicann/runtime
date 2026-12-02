@@ -47,7 +47,7 @@ rtError_t OnlineProf::OnlineProfMalloc(Stream* const stm)
         ERROR_GOTO_MSG_INNER(
             ret, ERROR_FREE,
             "Failed to synchronize memset on device memory, "
-            "size=%" PRIu64 ", retCode=%#x.",
+            "size=%" PRIu64 " bytes, retCode=%#x.",
             memSize, static_cast<uint32_t>(ret));
 
         ret = deviceDrv->DevMemFlushCache(RtPtrToValue(deviceMem), static_cast<size_t>(memSize));
