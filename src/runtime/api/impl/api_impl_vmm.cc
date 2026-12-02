@@ -124,7 +124,7 @@ rtError_t ApiImplVmm::ReserveMemAddress(void** devPtr, size_t size, size_t align
 rtError_t ApiImplVmm::ReleaseMemAddress(void* devPtr)
 {
     Runtime::Instance()->CallApiBegin(RT_PROF_API_DEV_FREE);
-    RT_LOG(RT_LOG_INFO, "device free mem=0x%llx", RtPtrToPtr<uint64_t*>(devPtr));
+    RT_LOG(RT_LOG_INFO, "device free mem=%p.", devPtr);
     const rtError_t error = NpuDriver::ReleaseMemAddress(devPtr);
     if (error == RT_ERROR_NONE) {
         Runtime::Instance()->FillRuntimeMemMngExtInfo(
@@ -198,18 +198,20 @@ rtError_t ApiImplVmm::MapMem(void* devPtr, size_t size, size_t offset, rtDrvMemH
 {
     /* handle在上下文中作为一个整体使用, 内部的devid不用进行转换 */
     const rtError_t error = NpuDriver::MapMem(devPtr, size, offset, handle, flags);
-    ERROR_RETURN(error, "failed, size=%" PRIu64 ", ptr=%p.", size, devPtr);
+    ERROR_RETURN(
+        error, "Failed to map physical memory to a virtual address, size=%" PRIu64 "(bytes), ptr=%p.", size, devPtr);
     RT_LOG(
-        RT_LOG_INFO, "device malloc Succ, size=%" PRIu64 ", start ptr=%p, end ptr=%p", size, devPtr,
-        RtPtrToPtr<void*>(RtPtrToPtr<uint8_t*>(devPtr) + size));
+        RT_LOG_INFO,
+        "Successfully mapped physical memory to a virtual address, size=%" PRIu64 "(bytes), start ptr=%p, end ptr=%p.",
+        size, devPtr, RtPtrToPtr<void*>(RtPtrToPtr<uint8_t*>(devPtr) + size));
     return error;
 }
 
 rtError_t ApiImplVmm::UnmapMem(void* devPtr)
 {
-    RT_LOG(RT_LOG_INFO, "device free mem=%p", devPtr);
+    RT_LOG(RT_LOG_INFO, "Unmapping physical memory from a virtual address, ptr=%p.", devPtr);
     const rtError_t error = NpuDriver::UnmapMem(devPtr);
-    ERROR_RETURN(error, "failed mem=%p", devPtr);
+    ERROR_RETURN(error, "Failed to unmap physical memory from a virtual address, ptr=%p.", devPtr);
     return error;
 }
 
@@ -218,7 +220,10 @@ rtError_t ApiImplVmm::MemMapNoAccess(void* virPtr, size_t size, size_t offset, r
     const rtError_t error = NpuDriver::MemMapNoAccess(virPtr, size, offset, handle, flags);
     COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, error);
     ERROR_RETURN(
-        error, "failed, ptr=%p, size=%zu, offset=%zu, handle=%p, flags=%" PRIu64, virPtr, size, offset, handle, flags);
+        error,
+        "Mapping memory without access permission failed, ptr=%p, size=%zu(bytes), offset=%zu, handle=%p, "
+        "flags=%" PRIu64 ".",
+        virPtr, size, offset, handle, flags);
     return error;
 }
 
