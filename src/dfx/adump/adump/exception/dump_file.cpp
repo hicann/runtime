@@ -564,11 +564,8 @@ uint64_t DumpFile::GetMc2DataSize(const void* addr, size_t index, uint64_t& opPa
         opParamSize);
 
     hostData = DumpMemory::CopyDeviceToHostDirect(addr, opParamSize);
-    // 同款定界措辞：本处预检已过，拷贝失败同为"驱动拷贝路径拒绝"（507899 同源）。
     IDE_CTRL_VALUE_FAILED(
-        hostData != nullptr, return 0,
-        "D2H failed after precheck passed (driver rejected on copy path, typical 507899), addr info=%p;%llu.", addr,
-        opParamSize);
+        hostData != nullptr, return 0, "The address may be invalid, D2H failed, addr info=%p;%llu.", addr, opParamSize);
     HOST_RT_MEMORY_GUARD(hostData);
 
     uint64_t totalSize = HandleMc2Ctx(hostData, opParamSize, index);
@@ -612,9 +609,7 @@ int32_t DumpFile::AllocDefaultMemory(void** hostPtr, uint64_t size) const
     return ADUMP_SUCCESS;
 }
 
-// precheckPassed/precheckErr 透出预检结论供拷贝失败侧的 507899 定界日志使用
-bool DumpFile::CheckDeviceDataAddr(
-    const DeviceData& devData, bool& isPcieThrough, bool& precheckPassed, int32_t& precheckErr) const
+bool DumpFile::CheckDeviceDataAddr(const DeviceData& devData, bool& isPcieThrough) const
 {
     // pcie-through 地址不校验（属于Host地址范畴，校验体系不认它）
     isPcieThrough = DumpMemory::IsPcieThroughAddr(devData.addr, devData.bytes, deviceId_);
@@ -629,8 +624,6 @@ bool DumpFile::CheckDeviceDataAddr(
     memInfo.addrInfo.memType = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_RSVD_TYPE;
     memInfo.addrInfo.flag = true;
     const rtError_t err = rtMemGetInfoByType(deviceId_, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
-    precheckErr = static_cast<int32_t>(err);
-    precheckPassed = (err == RT_ERROR_NONE) && (memInfo.addrInfo.flag == true);
     if ((err != RT_ERROR_NONE) || (memInfo.addrInfo.flag == false)) {
         IDE_LOGE(
             "[Dump][Exception] The address may be invalid, check addr failed, ret=%d, addr info=%p;%llu.",
@@ -650,18 +643,13 @@ int32_t DumpFile::WriteDeviceDataToFile(const DeviceData& devData) const
 
     void* hostData = nullptr;
     bool isPcieThrough = false;
-    bool precheckPassed = false;
-    int32_t precheckErr = 0;
-    if (CheckDeviceDataAddr(devData, isPcieThrough, precheckPassed, precheckErr)) {
+    if (CheckDeviceDataAddr(devData, isPcieThrough)) {
         hostData = isPcieThrough ? DumpMemory::CopyPcieThroughToHost(devData.addr, devData.bytes) :
                                    DumpMemory::CopyDeviceToHostDirect(devData.addr, devData.bytes);
         if (hostData == nullptr) {
-            // 预检已过而拷贝失败 = 驱动拷贝路径拒绝（典型 507899）；真非法走
-            // CheckDeviceDataAddr 失败分支已有日志。
             IDE_LOGE(
-                "[Dump][Exception] D2H failed after precheck passed (driver rejected on copy path, "
-                "typical 507899), addr info=%p;%llu; precheck: passed=%d, err=%d.",
-                devData.addr, devData.bytes, static_cast<int32_t>(precheckPassed), precheckErr);
+                "[Dump][Exception] The address may be invalid, D2H failed, addr info=%p;%llu.", devData.addr,
+                devData.bytes);
         }
     }
     // 头部 proto 已按原 size 声明，少写一段后面全错位，所以拷贝/校验失败也要写等长 0 占位。
