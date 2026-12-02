@@ -159,8 +159,8 @@ EntityPtr EntityManager::CreateEntity(const EntityMaterial& material)
     auto entity = GetEntityById(material.queueType, material.resId, material.eType, material.id, material.direction);
     if (entity != nullptr) {
         DGW_LOG_INFO(
-            "Type:[%s] id:[%u], direction:[%d] is existed", entity->GetTypeDesc().c_str(), material.id,
-            static_cast<int32_t>(material.direction));
+            "Entity already exists, type:[%s], id:[%u], direction:[%s(%d)].", entity->GetTypeDesc().c_str(),
+            material.id, GetDirectionDesc(material.direction), static_cast<int32_t>(material.direction));
         entity->IncreaseRefCount();
         return entity;
     }
@@ -181,7 +181,9 @@ EntityPtr EntityManager::CreateEntity(const EntityMaterial& material)
     }
     const auto ret = entity->Init(state, material.direction);
     if (ret != FsmStatus::FSM_SUCCESS) {
-        DGW_LOG_ERROR("Init entity failed, direction:[%s].", entity->ToString().c_str());
+        DGW_LOG_ERROR(
+            "Init entity[%s] failed, direction:[%s], ret:[%d].", entity->ToString().c_str(),
+            GetDirectionDesc(material.direction), static_cast<int32_t>(ret));
         return nullptr;
     }
     entity->IncreaseRefCount();
@@ -395,7 +397,13 @@ EntityPtr EntityManager::AllocEntity(const EntityMaterial& material) const
     try {
         DoAllocEntity(material, entity);
     } catch (std::exception& e) {
-        DGW_LOG_ERROR("catch %s", e.what());
+        const char* const typeDesc =
+            ((material.eType >= EntityType::ENTITY_QUEUE) && (material.eType < EntityType::ENTITY_INVALID)) ?
+                StateManager::Instance().GetTypeDesc(material.eType).c_str() :
+                "UNKNOWN";
+        DGW_LOG_ERROR(
+            "Failed to allocate entity, type:[%s(%d)], id:[%u], direction:[%s], exception:[%s].", typeDesc,
+            static_cast<int32_t>(material.eType), material.id, GetDirectionDesc(material.direction), e.what());
     }
     return entity;
 }

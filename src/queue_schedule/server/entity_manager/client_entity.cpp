@@ -134,7 +134,9 @@ FsmStatus ClientEntity::FillMbufWithDeque(const uint64_t deqLen, Mbuf* const mbu
         return FsmStatus::FSM_FAILED;
     }
     if (headBufSize < MBUF_HEAD_MAX_SIZE) {
-        DGW_LOG_ERROR("mbuf head size:%u is invalid.", headBufSize);
+        DGW_LOG_ERROR(
+            "Invalid mbuf head size[%u] bytes in entity[%s]. Minimum size is [%u] bytes.", headBufSize,
+            entityDesc_.c_str(), MBUF_HEAD_MAX_SIZE);
         return FsmStatus::FSM_FAILED;
     }
 
@@ -246,7 +248,9 @@ FsmStatus ClientEntity::DoEnqueueMbuf(Mbuf* const mbuf) const
         return FsmStatus::FSM_FAILED;
     }
     if (headBufSize < MBUF_HEAD_MAX_SIZE) {
-        DGW_LOG_ERROR("mbuf head size:%u is invalid.", headBufSize);
+        DGW_LOG_ERROR(
+            "Invalid mbuf head size[%u] bytes in entity[%s]. Minimum size is [%u] bytes.", headBufSize,
+            entityDesc_.c_str(), MBUF_HEAD_MAX_SIZE);
         return FsmStatus::FSM_FAILED;
     }
 
@@ -287,7 +291,9 @@ FsmStatus ClientEntity::DoEnqueueMbuf(Mbuf* const mbuf) const
         return FsmStatus::FSM_DEST_FULL;
     }
     if (ret != DRV_ERROR_NONE) {
-        DGW_LOG_ERROR("halQueueEnQueueBuff queue id:[%u] on device:[%u] FAILED!!!!.", id_, deviceId_);
+        DGW_LOG_ERROR(
+            "halQueueEnQueueBuff failed for queue[%u] on device[%u], ret[%d].", id_, deviceId_,
+            static_cast<int32_t>(ret));
         return (ret == DRV_ERROR_NOT_EXIST) ? FsmStatus::FSM_ERROR_PENDING : FsmStatus::FSM_FAILED;
     }
     return FsmStatus::FSM_SUCCESS;

@@ -329,7 +329,7 @@ void DynamicSchedMgr::GetResponseFromCacheResult(std::vector<ResponseInfo>& resp
             groupResults.emplace_back(cacheInfo.second.result);
             ResponseInfo response = {cacheInfo.first.srcQueueInfo, groupResults};
             responses.emplace_back(std::move(response));
-            DGW_LOG_INFO(
+            DGW_LOG_DEBUG(
                 "get response from cache result, root_model_id=%u, src queue_id=%u, "
                 "logic_id=%u, logic_group_id=%u, result_index=%u.",
                 cacheInfo.first.srcQueueInfo.rootModelId, cacheInfo.first.srcQueueInfo.queueId,

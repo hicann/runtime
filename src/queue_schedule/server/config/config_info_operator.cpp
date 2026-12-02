@@ -97,7 +97,7 @@ BqsStatus ConfigInfoOperator::ParseConfigEvent(
             break;
         }
         default: {
-            BQS_LOG_ERROR("Unsupport subEventId[%u] in bind relation procedure", subEventId);
+            BQS_LOG_ERROR("Unsupported subEventId[%u] in bind relation procedure", subEventId);
             ret = BQS_STATUS_PARAM_INVALID;
             break;
         }
@@ -263,7 +263,9 @@ BqsStatus ConfigInfoOperator::QureySelfMemGroup(std::vector<std::string>& groupN
         return BQS_STATUS_OK;
     }
     if ((groupInfoLen % sizeof(groupInfo.grpQueryGroupsOfProcInfo[0])) != 0U) {
-        BQS_LOG_ERROR("Group info size[%d] is invalid", groupInfoLen);
+        BQS_LOG_ERROR(
+            "Group info size[%u] bytes is invalid. It must be a multiple of the record size[%zu] bytes.", groupInfoLen,
+            sizeof(groupInfo.grpQueryGroupsOfProcInfo[0]));
         return BQS_STATUS_DRIVER_ERROR;
     }
     const uint32_t groupNum = static_cast<uint32_t>(groupInfoLen / sizeof(groupInfo.grpQueryGroupsOfProcInfo[0]));
@@ -346,7 +348,7 @@ BqsStatus ConfigInfoOperator::CreateHcomHandle(const uintptr_t mbufData, const u
                 HcclFinalizeComm(hcomHandle);
                 break;
             }
-            BQS_LOG_INFO("Register memory size[%lu]", memorySize);
+            BQS_LOG_INFO("Registered memory size[%lu] bytes.", memorySize);
         }
         if (result == BQS_STATUS_OK) {
             info->hcomHandle = PtrToValue(hcomHandle);
@@ -421,7 +423,8 @@ BqsStatus ConfigInfoOperator::DestroyHcomHandle(const uintptr_t mbufData, const 
 BqsStatus ConfigInfoOperator::QueryGroup(const uintptr_t mbufData, const uint64_t dataLen, const bool onlyQryNum) const
 {
     if (dataLen < sizeof(ConfigQuery)) {
-        BQS_LOG_ERROR("dataLen[%lu] is invalid.", dataLen);
+        BQS_LOG_ERROR(
+            "dataLen[%lu] bytes is invalid. Minimum ConfigQuery size is [%zu] bytes.", dataLen, sizeof(ConfigQuery));
         return BQS_STATUS_PARAM_INVALID;
     }
     // no need check cfgQry nullptr
@@ -477,7 +480,8 @@ BqsStatus ConfigInfoOperator::QueryRoutes(const uintptr_t mbufData, const uint64
 {
     // check data len
     if (dataLen < sizeof(ConfigQuery)) {
-        BQS_LOG_ERROR("dataLen[%lu] is invalid.", dataLen);
+        BQS_LOG_ERROR(
+            "dataLen[%lu] bytes is invalid. Minimum ConfigQuery size is [%zu] bytes.", dataLen, sizeof(ConfigQuery));
         return BQS_STATUS_PARAM_INVALID;
     }
     // no need check cfgQry nullptr
@@ -724,7 +728,7 @@ BqsStatus ConfigInfoOperator::ConvertToEndpoint(const EntityInfo& entity, Endpoi
         }
         default: {
             BQS_LOG_ERROR(
-                "Unsupport entity type[%s(%d)].", dgw::GetEnumName(entity.GetType()).c_str(),
+                "Unsupported entity type[%s(%d)].", dgw::GetEnumName(entity.GetType()).c_str(),
                 static_cast<int32_t>(entity.GetType()));
             ret = BQS_STATUS_PARAM_INVALID;
             break;
@@ -778,7 +782,7 @@ EntityInfoPtr ConfigInfoOperator::CreateEntityInfo(const Endpoint& endpoint, con
         }
         default: {
             ret = BQS_STATUS_PARAM_INVALID;
-            BQS_LOG_DEBUG("Unsupport endpoint type[%d].", static_cast<int32_t>(endpoint.type));
+            BQS_LOG_DEBUG("Unsupported endpoint type[%d].", static_cast<int32_t>(endpoint.type));
             break;
         }
     }
@@ -1020,7 +1024,8 @@ BqsStatus ConfigInfoOperator::CheckAndRecordUpdateCfgInfo(const uintptr_t mbufDa
 {
     // check min dataLen
     if (dataLen < sizeof(ConfigInfo)) {
-        BQS_LOG_ERROR("dataLen[%lu] is invalid.", dataLen);
+        BQS_LOG_ERROR(
+            "dataLen[%lu] bytes is invalid. Minimum ConfigInfo size is [%zu] bytes.", dataLen, sizeof(ConfigInfo));
         return BQS_STATUS_PARAM_INVALID;
     }
     // check cfgInfo
@@ -1095,7 +1100,7 @@ BqsStatus ConfigInfoOperator::CheckAndRecordRouteInfo() const
     const size_t totalLen = sizeof(ConfigInfo) + (routeNum * sizeof(Route)) + (routeNum * sizeof(CfgRetInfo));
     const uint64_t dataLen = updateCfgInfo_->dataLen;
     if (totalLen != dataLen) {
-        BQS_LOG_ERROR("dataLen[%lu] is not equal with totalLen[%zu].", dataLen, totalLen);
+        BQS_LOG_ERROR("dataLen[%lu] is not equal to totalLen[%zu].", dataLen, totalLen);
         return BQS_STATUS_PARAM_INVALID;
     }
 
@@ -1139,7 +1144,7 @@ BqsStatus ConfigInfoOperator::CheckAndRecordAddGrpInfo() const
     const size_t totalLen = sizeof(ConfigInfo) + (endpointNum * sizeof(Endpoint)) + sizeof(CfgRetInfo);
     const uint64_t dataLen = updateCfgInfo_->dataLen;
     if (totalLen != dataLen) {
-        BQS_LOG_ERROR("dataLen[%lu] is not equal with totalLen[%zu].", dataLen, totalLen);
+        BQS_LOG_ERROR("dataLen[%lu] is not equal to totalLen[%zu].", dataLen, totalLen);
         return BQS_STATUS_PARAM_INVALID;
     }
 
@@ -1177,7 +1182,7 @@ BqsStatus ConfigInfoOperator::CheckAndRecordAddGrpInfo() const
 
     // check whether group has the same entity
     if (entitySet.size() != endpointNum) {
-        BQS_LOG_ERROR("entitySet size[%lu] is not equal with endpointNum[%lu].", entitySet.size(), endpointNum);
+        BQS_LOG_ERROR("entitySet size[%lu] is not equal to endpointNum[%lu].", entitySet.size(), endpointNum);
         return BQS_STATUS_PARAM_INVALID;
     }
     return BQS_STATUS_OK;
@@ -1240,7 +1245,7 @@ BqsStatus ConfigInfoOperator::ProcessUpdateRoutes(const uint32_t index) const
         retInfo->retCode = static_cast<int32_t>(ret);
         returnCode = (returnCode == BQS_STATUS_OK) ? ret : returnCode;
         BQS_LOG_RUN_INFO(
-            "Bind/unbind relation operate, cmd[%d], stage[server:process],"
+            "Bind/unbind relation operate, cmd[%d], stage[server:process], "
             "relation[src:%s, dst:%s, result:%d]",
             static_cast<int32_t>(cfgInfo->cmd), entityPair.first->ToString().c_str(),
             entityPair.second->ToString().c_str(), static_cast<int32_t>(ret));
@@ -1323,7 +1328,9 @@ BqsStatus ConfigInfoOperator::ProcessUpdateHcclProtocol() const
     } else if (protocol == HcclProtocolType::TCP) {
         strProtocol = "TCP";
     } else {
-        BQS_LOG_ERROR("Invalid protocol type[%d]", static_cast<int32_t>(protocol));
+        BQS_LOG_ERROR(
+            "Invalid protocol type[%u]. Supported types: RDMA[%u], TCP[%u].", static_cast<uint32_t>(protocol),
+            static_cast<uint32_t>(HcclProtocolType::RDMA), static_cast<uint32_t>(HcclProtocolType::TCP));
         retCode = BQS_STATUS_PARAM_INVALID;
     }
 
@@ -1440,7 +1447,9 @@ uint32_t ConfigInfoOperator::ParseDeviceId(const uint32_t rawDeviceId) const
     if ((bqs::GetRunContext() != bqs::RunContext::HOST) && (&drvGetLocalDevIDByHostDevID != nullptr)) {
         auto retCode = drvGetLocalDevIDByHostDevID(rawDeviceId, &localDeviceId);
         if (retCode != static_cast<int32_t>(DRV_ERROR_NONE)) {
-            BQS_LOG_INFO("host devid(%u) transform to local devid not success.", rawDeviceId);
+            BQS_LOG_INFO(
+                "Failed to convert host device ID[%u] to a local device ID, ret[%d]. Use the raw device ID instead.",
+                rawDeviceId, static_cast<int32_t>(retCode));
             localDeviceId = rawDeviceId;
         }
     }

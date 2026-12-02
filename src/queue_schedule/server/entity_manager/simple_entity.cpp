@@ -96,11 +96,13 @@ FsmStatus SimpleEntity::RefreshWithData()
     uint32_t headBufSize = 0U;
     const auto drvRet = halMbufGetPrivInfo(mbuf_, &headBuf, &headBufSize);
     if (drvRet != static_cast<int32_t>(DRV_ERROR_NONE)) {
-        DGW_LOG_ERROR("halMbufGetPrivInfo from mbuf in entity[%s] failed.", entityDesc_.c_str());
+        DGW_LOG_ERROR("halMbufGetPrivInfo from mbuf in entity[%s] failed, ret[%d].", entityDesc_.c_str(), drvRet);
         return FsmStatus::FSM_FAILED;
     }
     if (headBufSize < MBUF_HEAD_MAX_SIZE) {
-        DGW_LOG_ERROR("mbuf head size:%u in entity[%s] is invalid.", headBufSize, entityDesc_.c_str());
+        DGW_LOG_ERROR(
+            "Invalid mbuf head size[%u] bytes in entity[%s]. Minimum size is [%u] bytes.", headBufSize,
+            entityDesc_.c_str(), MBUF_HEAD_MAX_SIZE);
         return FsmStatus::FSM_FAILED;
     }
 

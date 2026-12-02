@@ -215,7 +215,7 @@ FsmStatus ChannelEntity::Probe(uint64_t& dataCount, HcclMessage& msg, uint64_t& 
         EnvelopeInfo info = {.msg = msg, .dataSize = dataCount, .probeTick = probeSuccTick};
         if (cachedEnvelopeQueue_.Push(info) != 1) {
             DGW_LOG_ERROR(
-                "Unhandle error! cached req count of channel[%s] is up to max[%u], but cache envelope failed!"
+                "Unhandled error! cached req count of channel[%s] is up to max[%u], but cache envelope failed!"
                 " Current cache envelope count is [%u].",
                 entityDesc_.c_str(), maxCachedReqCount_, cachedEnvelopeQueue_.Size());
             return FsmStatus::FSM_FAILED;
@@ -500,7 +500,7 @@ FsmStatus ChannelEntity::ReceiveMbufHead(HcclMessage& msg)
 FsmStatus ChannelEntity::DoSendData(Mbuf* const mbuf)
 {
     if (linkStatus_ == ChannelLinkStatus::ABNORMAL) {
-        DGW_LOG_ERROR("channel is abnormal send data failed.");
+        DGW_LOG_ERROR("Failed to send data because channel[%s] is abnormal.", entityDesc_.c_str());
         return FsmStatus::FSM_ERROR_PENDING;
     }
     bqs::ProfInfo reportData = {};
