@@ -126,6 +126,7 @@ class KeystreamManagerTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        ASSERT_TRUE(OpenSSLLoader::Instance().Init());
         g_fakeOps = &fake_;
         ops_.allocSegment = FakeAllocSegment;
         ops_.freeSegment = FakeFreeSegment;
@@ -219,14 +220,14 @@ TEST_F(KeystreamManagerTest, InitFillWaitPredicateCoversSuccessInFlightAndFailur
     std::atomic<int32_t> fillError{0};
 
     for (auto& segment : segments) {
-        segment->ready.store(true, std::memory_order_release);
+        segment->needFill.store(false, std::memory_order_release);
         segment->fillInFlight.store(false, std::memory_order_release);
     }
     EXPECT_FALSE(KeystreamContext::InitFillFailed(segments, fillError));
     EXPECT_TRUE(KeystreamContext::InitFillDone(segments, fillError));
 
     // 仍有段在填充：既未成功也未失败，继续等
-    segments[1]->ready.store(false, std::memory_order_release);
+    segments[1]->needFill.store(true, std::memory_order_release);
     segments[1]->fillInFlight.store(true, std::memory_order_release);
     EXPECT_FALSE(KeystreamContext::InitFillFailed(segments, fillError));
     EXPECT_FALSE(KeystreamContext::InitFillDone(segments, fillError));
@@ -237,7 +238,7 @@ TEST_F(KeystreamManagerTest, InitFillWaitPredicateCoversSuccessInFlightAndFailur
     EXPECT_TRUE(KeystreamContext::InitFillDone(segments, fillError));
 
     // fillError 单独置位同样判失败
-    segments[1]->ready.store(true, std::memory_order_release);
+    segments[1]->needFill.store(false, std::memory_order_release);
     fillError.store(static_cast<int32_t>(RT_ERROR_CC_CRYPTO_FAILED), std::memory_order_release);
     EXPECT_TRUE(KeystreamContext::InitFillFailed(segments, fillError));
     EXPECT_TRUE(KeystreamContext::InitFillDone(segments, fillError));
@@ -358,6 +359,21 @@ TEST_F(KeystreamManagerTest, GetFailsFastWhenFillFails)
     KeystreamPair pair{};
     // fail-fast：任一填充任务失败即返回该错误码，不再空等到 timeout（超时为 RT_ERROR_INVALID_VALUE）
     EXPECT_EQ(manager_->GetKeystreamPair(pair, 16, 5000), RT_ERROR_CC_CRYPTO_FAILED);
+}
+
+TEST_F(KeystreamManagerTest, RejectsFillWhenRandomGenerationFails)
+{
+    auto& randBytes = OpenSSLLoader::Instance().Api.RandBytes;
+    const auto saved = randBytes;
+    ScopeGuard restore([&]() {
+        manager_.reset();
+        randBytes = saved;
+    });
+    randBytes = [](unsigned char*, int) { return 0; };
+    Start({{64, 256, 1}}, false);
+    KeystreamPair pair{};
+    EXPECT_EQ(manager_->GetKeystreamPair(pair, 16, 5000), RT_ERROR_CC_CRYPTO_FAILED);
+    EXPECT_EQ(fake_.fillCount.load(), 0);
 }
 
 TEST_F(KeystreamManagerTest, ReleaseAndReinit)

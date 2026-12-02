@@ -22,7 +22,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <random>
 #include <vector>
 
 #include "base.hpp"
@@ -129,7 +128,6 @@ struct KeystreamSegment {
     KeystreamContext* ksContext = nullptr; // 所属 KeystreamContext
     std::atomic<bool> needFill = true;     // 是否需要填充密钥流
     std::atomic<bool> fillInFlight = false; // 是否已有填充任务在途，保证同段同时只有一个填充任务
-    std::atomic<bool> ready = false;        // 段内容有效（首次填充完成）；Get 以此为门控
     std::atomic<int> currentConsumers = 0; // 当前正在使用该段的消费者数量
     std::atomic<int> availablePos = -1;    // 指向可用缓冲的字节偏移，对齐到 AICC_BLOCK_SIZE 字节
     std::atomic<int32_t> fillResult = 0;   // 最近一次填充任务返回码（0 成功），供 Get 侧感知失败

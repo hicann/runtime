@@ -118,7 +118,7 @@ rtError_t TryPickSegment(std::deque<std::unique_ptr<KeystreamSegment>>& segments
     for (auto& segmentPtr : segments) {
         KeystreamSegment* segment = segmentPtr.get();
         if ((segment == nullptr) || segment->needFill.load(std::memory_order_acquire) ||
-            !segment->ready.load(std::memory_order_acquire) || (length > segment->segmentSize) ||
+            (length > segment->segmentSize) ||
             (segment->availablePos.load(std::memory_order_acquire) > (segment->segmentSize - length))) {
             continue;
         }
@@ -410,18 +410,20 @@ static rtError_t FillKeystreamTask(KeystreamSegment* segment, Stream* stream)
 
     FillTaskCleanup cleanup{segment->ksContext, segment->fillInFlight, segment->fillResult};
 
-    static thread_local std::random_device rd;
-    std::uniform_int_distribution<uint32_t> distU32(0, UINT32_MAX);
-    std::uniform_int_distribution<uint64_t> distU64(0, UINT64_MAX);
-
     uint8_t iv[AICC_CTR_IV_SIZE] = {0};
-    constexpr size_t ivRandom64Size = sizeof(uint64_t);
-    constexpr size_t ivRandom32Size = sizeof(uint32_t);
-    static_assert((ivRandom64Size + (2U * ivRandom32Size)) == AICC_CTR_IV_SIZE, "IV layout must match the CTR ABI");
-    const uint64_t ivRandom64 = distU64(rd);
-    const uint32_t ivRandom32 = distU32(rd);
-    (void)memcpy_s(iv, ivRandom64Size, &ivRandom64, ivRandom64Size);
-    (void)memcpy_s(iv + ivRandom64Size, ivRandom32Size, &ivRandom32, ivRandom32Size);
+    constexpr int nonceSize = AICC_CTR_IV_SIZE - AICC_IV_COUNTER_SIZE;
+    auto& ssl = OpenSSLLoader::Instance();
+    if (!ssl.Ready() || ssl.Api.RandBytes == nullptr) {
+        cleanup.result = RT_ERROR_CC_CRYPTO_FAILED;
+        RT_LOG(RT_LOG_ERROR, "Cannot generate CTR IV, OpenSSL library is not ready, seg=%d.", segment->segmentId);
+        return cleanup.result;
+    }
+    const int randRet = ssl.Api.RandBytes(iv, nonceSize);
+    if (randRet != 1) {
+        cleanup.result = RT_ERROR_CC_CRYPTO_FAILED;
+        RT_LOG(RT_LOG_ERROR, "Cannot generate CTR IV, seg=%d, RAND_bytes returned %d.", segment->segmentId, randRet);
+        return cleanup.result;
+    }
 
     const rtError_t error = FillSegment(*segment, stream, iv, sizeof(iv));
     cleanup.result = error;
@@ -430,9 +432,8 @@ static rtError_t FillKeystreamTask(KeystreamSegment* segment, Stream* stream)
             RT_LOG_ERROR, "Keystream fill task failed, seg=%d size=%d ret=%#x", segment->segmentId,
             segment->segmentSize, static_cast<uint32_t>(error));
         RT_LOG(
-            RT_LOG_DEBUG, "fill failed snapshot, seg=%d ret=%#x needFill=%d ready=%d avail=%d", segment->segmentId,
+            RT_LOG_DEBUG, "fill failed snapshot, seg=%d ret=%#x needFill=%d avail=%d", segment->segmentId,
             static_cast<uint32_t>(error), static_cast<int>(segment->needFill.load(std::memory_order_relaxed)),
-            static_cast<int>(segment->ready.load(std::memory_order_relaxed)),
             segment->availablePos.load(std::memory_order_relaxed));
         return error;
     }
@@ -441,7 +442,6 @@ static rtError_t FillKeystreamTask(KeystreamSegment* segment, Stream* stream)
     segment->availablePos.store(0, std::memory_order_release);
     segment->currentConsumers.store(0, std::memory_order_release);
     segment->needFill.store(false, std::memory_order_release);
-    segment->ready.store(true, std::memory_order_release);
 
     if (segment->ksContext != nullptr) {
         segment->ksContext->fillError.store(0, std::memory_order_release);
@@ -478,7 +478,7 @@ void KeystreamSegment::Release()
 
 rtError_t KeystreamSegment::GetKeystreamPair(KeystreamPair& pair, int length)
 {
-    if ((length <= 0) || (length > this->segmentSize) || !this->ready.load(std::memory_order_acquire)) {
+    if ((length <= 0) || (length > this->segmentSize) || this->needFill.load(std::memory_order_acquire)) {
         return RT_ERROR_INVALID_VALUE;
     }
 
@@ -545,7 +545,7 @@ bool KeystreamContext::InitFillFailed(
         if (segment == nullptr) {
             return false;
         }
-        const bool notReady = !segment->ready.load(std::memory_order_acquire);
+        const bool notReady = segment->needFill.load(std::memory_order_acquire);
         const bool notInFlight = !segment->fillInFlight.load(std::memory_order_acquire);
         return notReady && notInFlight;
     });
@@ -558,7 +558,7 @@ bool KeystreamContext::InitFillDone(
         return true;
     }
     return std::all_of(segments.begin(), segments.end(), [](const auto& segment) {
-        return (segment == nullptr) || segment->ready.load(std::memory_order_acquire);
+        return (segment == nullptr) || !segment->needFill.load(std::memory_order_acquire);
     });
 }
 
@@ -783,10 +783,9 @@ rtError_t KeystreamManager::GetKeystreamPair(KeystreamPair& ksPair, int length, 
             continue;
         }
         RT_LOG(
-            RT_LOG_DEBUG, "pool snapshot, seg=%d size=%d needFill=%d ready=%d avail=%d consumers=%d inflight=%d",
+            RT_LOG_DEBUG, "pool snapshot, seg=%d size=%d needFill=%d avail=%d consumers=%d inflight=%d",
             segment->segmentId, segment->segmentSize,
             static_cast<int>(segment->needFill.load(std::memory_order_relaxed)),
-            static_cast<int>(segment->ready.load(std::memory_order_relaxed)),
             segment->availablePos.load(std::memory_order_relaxed),
             segment->currentConsumers.load(std::memory_order_relaxed),
             static_cast<int>(segment->fillInFlight.load(std::memory_order_relaxed)));
