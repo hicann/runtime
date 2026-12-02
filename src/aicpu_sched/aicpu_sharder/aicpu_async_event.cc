@@ -194,7 +194,7 @@ void AsyncEventManager::UnregEventCb(const uint32_t eventId, const uint32_t subE
     if (iter == g_asyncTaskMap.end()) {
         AICPUE_LOGW("AsyncEventManager pass call UnregEventCb with eventId[%u], subEventId[%u]", eventId, subEventId);
         for (auto& kv : g_asyncTaskMap) {
-            AICPUE_LOGI("UnregEventCb show: eventId[%u], subEventId[%u]", kv.first.eventId, kv.first.eventId);
+            AICPUE_LOGI("UnregEventCb show: eventId[%u], subEventId[%u]", kv.first.eventId, kv.first.subEventId);
         }
         return;
     }
@@ -204,7 +204,7 @@ void AsyncEventManager::UnregEventCb(const uint32_t eventId, const uint32_t subE
 
 void AsyncEventManager::ProcessEvent(const uint32_t eventId, const uint32_t subEventId, void* const param)
 {
-    AICPUE_LOGI("AsyncEventManager proc eventId = %d, subEventId = %d", eventId, subEventId);
+    AICPUE_LOGI("AsyncEventManager proc eventId = %u, subEventId = %u", eventId, subEventId);
     AsyncEventInfo info;
     info.eventId = eventId;
     info.subEventId = subEventId;

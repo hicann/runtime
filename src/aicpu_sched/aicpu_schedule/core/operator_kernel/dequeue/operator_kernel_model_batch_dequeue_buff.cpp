@@ -138,7 +138,7 @@ int32_t OperatorKernelModelBatchDequeueBuff::ModelDequeueBuffTaskKernel(
     const int32_t deqRet = DequeueBuff(bufInfo, taskContext, respLen, queueId, deviceId);
     if (deqRet != AICPU_SCHEDULE_OK) {
         aicpusd_warn(
-            "DequeueBuff failed from queue[%u] in device[%u] failed, deqRet[%d], respLen[%llu]", queueId, deviceId,
+            "DequeueBuff failed from queue[%u] in device[%u], deqRet[%d], respLen[%llu]", queueId, deviceId,
             static_cast<int32_t>(deqRet), respLen);
     }
     return deqRet;

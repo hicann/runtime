@@ -109,7 +109,7 @@ int32_t PrepareDynamicInputOutputBase::AllocateAndInitOutput(
         }
 
         if (hostAllocDynamicOutput && (outputTensorSizes[outputIndex] == 0)) {
-            aicpusd_info("Skip allocate mbuf for [%zu]th output for its size is 0.", outputIndex);
+            aicpusd_info("Skip allocating mbuf for output[%zu] because its size is 0.", outputIndex);
             *(reinterpret_cast<Mbuf**>(outputPptrs[outputIndex])) = nullptr;
             continue;
         }
@@ -117,7 +117,9 @@ int32_t PrepareDynamicInputOutputBase::AllocateAndInitOutput(
         Mbuf* mbuf =
             BufManager::GetInstance().MallocAndGuardBufU64(static_cast<uint64_t>(allocSize), taskContext.modelId);
         if (mbuf == nullptr) {
-            aicpusd_err("model[%u] alloc mbuf fail, size: %zu bytes.", taskContext.modelId, allocSize);
+            aicpusd_err(
+                "Failed to prepare output mbuf, modelId[%u], outputIndex[%zu], size is %zu bytes.", taskContext.modelId,
+                outputIndex, allocSize);
             return AICPU_SCHEDULE_ERROR_FROM_DRV;
         }
         mbufsToFree.emplace_back(mbuf);
@@ -152,7 +154,7 @@ int32_t PrepareDynamicInputOutputBase::PrepareReqMsg(
     Mbuf* reqMbuf =
         BufManager::GetInstance().MallocAndGuardBufU64(static_cast<uint64_t>(reqMsgSize), taskContext.modelId);
     if (reqMbuf == nullptr) {
-        aicpusd_err("model[%u] alloc mbuf fail, size: %zu bytes.", taskContext.modelId, reqMsgSize);
+        aicpusd_err("Failed to prepare request mbuf, modelId[%u], size is %zu bytes.", taskContext.modelId, reqMsgSize);
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
     mbufsToFree.emplace_back(reqMbuf);

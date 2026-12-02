@@ -190,7 +190,9 @@ void AicpuSdModelStatistic::StatNNModelOutput(
 {
     const std::lock_guard<std::mutex> lock(statMutex_);
     if ((modelId >= MAX_MODEL_COUNT) || (nextIndex <= 0) || (tensorDesc == nullptr)) {
-        aicpusd_err("invalid modelId:%u, max:%u, nextIndex:%d", modelId, MAX_MODEL_COUNT, nextIndex);
+        aicpusd_err(
+            "Invalid output statistics parameters, modelId[%u], maxModelCount[%u], nextIndex[%d], tensorDescValid[%u].",
+            modelId, MAX_MODEL_COUNT, nextIndex, static_cast<uint32_t>(tensorDesc != nullptr));
         return;
     }
     const uint32_t curIndex = static_cast<uint32_t>(nextIndex) - 1U;

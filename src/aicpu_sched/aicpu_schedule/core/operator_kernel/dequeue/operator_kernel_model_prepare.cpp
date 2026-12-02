@@ -64,7 +64,7 @@ int32_t OperatorKernelModelPrepare::Compute(const AicpuTaskInfo& kernelTaskInfo,
     }
     if ((prepareInfo->outQueueNum != ONLY_ONE_QUEUE) && (prepareInfo->outQueueNum != prepareInfo->outputMbufNum)) {
         aicpusd_err(
-            "Failed check AicpuPrepareInfo, outQueueNum[%u] is not 1 or equal with outputMbufNum[%u].",
+            "Invalid AicpuPrepareInfo, outQueueNum[%u] must be 1 or equal to outputMbufNum[%u].",
             prepareInfo->outQueueNum, prepareInfo->outputMbufNum);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
@@ -341,7 +341,7 @@ int32_t OperatorKernelModelPrepare::GetDataPtrsFromMbufs(
         for (uint32_t i = 0U; i < mbufListNum; i++) {
             ret = GetMbufListDataPtr(mbufPtrStore[0U], &dataPtr, i);
             if (ret != AICPU_SCHEDULE_OK) {
-                aicpusd_err("Failed to get mbuf data addr.");
+                aicpusd_err("Failed to get output mbuf chain data addr, index:[%u], ret:[%d].", i, ret);
                 return ret;
             }
             dataPtrStore[i] = dataPtr;
@@ -350,7 +350,7 @@ int32_t OperatorKernelModelPrepare::GetDataPtrsFromMbufs(
         for (uint32_t i = 0U; i < msgInfo.outputMbufNum; i++) {
             ret = OperatorKernelCommon::GetMbufDataPtr(PtrToValue(&(mbufPtrStore[i])), &dataPtr);
             if (ret != AICPU_SCHEDULE_OK) {
-                aicpusd_err("Failed to get mbuf data addr.");
+                aicpusd_err("Failed to get output mbuf data addr, index[%u], ret[%d].", i, ret);
                 return ret;
             }
             dataPtrStore[i] = dataPtr;
@@ -381,7 +381,7 @@ int32_t OperatorKernelModelPrepare::CopyOutputDataPtrToOutputAddr(
                 static_cast<uint64_t>(reinterpret_cast<uintptr_t>(dataPtrStore[outputIndexList[addrIndex]]));
         } else {
             aicpusd_err(
-                "Prepare output datas index out of range, index:[%u], outputIndexList[addrIndex]:[%u], "
+                "Prepare output data index out of range, index:[%u], outputIndexList[addrIndex]:[%u], "
                 "msgInfo.outputMbufNum is:[%u].",
                 addrIndex, outputIndexList[addrIndex], msgInfo.outputMbufNum);
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;

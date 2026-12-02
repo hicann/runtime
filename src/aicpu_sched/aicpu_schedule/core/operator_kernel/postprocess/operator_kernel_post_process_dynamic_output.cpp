@@ -231,7 +231,7 @@ int32_t OperatorKernelPostProcessDynamicOutput::MakeupDynamicOutputMbuf(
     const uint64_t allocSize = runtimeTensorDesc->dataSize + static_cast<uint64_t>(sizeof(RuntimeTensorDesc));
     Mbuf* mbuf = BufManager::GetInstance().MallocAndGuardBufU64(static_cast<uint64_t>(allocSize), taskContext.modelId);
     if (mbuf == nullptr) {
-        aicpusd_err("model[%u] alloc mbuf fail, size: %zu.", taskContext.modelId, allocSize);
+        aicpusd_err("model[%u] alloc mbuf fail, size: %zu bytes.", taskContext.modelId, allocSize);
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
 

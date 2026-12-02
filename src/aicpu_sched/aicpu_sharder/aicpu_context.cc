@@ -513,7 +513,7 @@ void GetDvppBufAndLenByStreamId(const uint32_t streamId, const AicpuDvppChlType 
     const std::map<uint32_t, AicpuStreamDvpp>::iterator iter = g_streamAndChannelMap[chlType].find(streamId);
     if (iter != g_streamAndChannelMap[chlType].end()) {
         *buff = iter->second.dvppBuff;
-        AICPUE_LOGI("GetDvppBufAndLenByStreamId stream [%d].", streamId);
+        AICPUE_LOGI("GetDvppBufAndLenByStreamId stream [%u].", streamId);
     }
     (void)pthread_rwlock_unlock(&g_streamAndChannelMapLock[chlType]);
     return;

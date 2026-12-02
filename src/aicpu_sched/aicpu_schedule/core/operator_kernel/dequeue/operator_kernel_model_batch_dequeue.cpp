@@ -85,7 +85,7 @@ int32_t OperatorKernelModelBatchDequeue::CheckAndParseBatchDequeueParams(
     auto& inputsIsDequeue = model->MutableInputsIsDequeue();
     if (batchDeqDesc->inputNums != inputsIsDequeue.size()) {
         aicpusd_err(
-            "KernelTaskInfo inputNums[%u] is not equal model input queue size[%zu],"
+            "KernelTaskInfo inputNums[%u] is not equal to model input queue size[%zu], "
             "modelId[%u], streamId[%u], taskId[%u]",
             batchDeqDesc->inputNums, inputsIsDequeue.size(), taskContext.modelId, taskContext.streamId,
             kernelTaskInfo.taskID);

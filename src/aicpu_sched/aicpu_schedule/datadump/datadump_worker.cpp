@@ -110,7 +110,7 @@ int32_t ThreadPool::CreateWorker(const AicpuSchedMode schedMode)
             }
             if (threadStatusList_[i] != ThreadStatus::THREAD_RUNNING) {
                 (void)signal(SIGCHLD, oldHandler);
-                aicpusd_err("create thread[%zu] failed", i);
+                aicpusd_err("create thread[%zu] failed, status:[%d].", i, static_cast<int>(threadStatusList_[i]));
                 return AICPU_SCHEDULE_ERROR_INIT_FAILED;
             }
         }
@@ -304,7 +304,7 @@ int32_t ThreadPool::SetAffinity(const size_t threadIndex, const uint32_t deviceI
 {
     int32_t res = static_cast<int32_t>(AICPU_SCHEDULE_OK);
     if (AicpuUtil::IsEnvValEqual(ENV_NAME_PROCMGR_AICPU_CPUSET, "1")) {
-        aicpusd_err("aicpu bind tid by pm, index[%zu], deviceId[%u].", threadIndex, deviceId);
+        aicpusd_run_info("aicpu bind tid by pm, index[%zu], deviceId[%u].", threadIndex, deviceId);
     } else {
         res = SetAffinityBySelf(threadIndex, deviceId);
         aicpusd_run_info("aicpu bind tid by self, index[%zu], deviceId[%u], res[%d].", threadIndex, deviceId, res);

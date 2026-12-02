@@ -80,12 +80,12 @@ void OperatorKernelRegister::Register(const std::string& type, const KernelCreat
     std::unique_lock<std::mutex> lock(kernelInstMapMutex_);
     std::map<std::string, std::shared_ptr<OperatorKernel>>::const_iterator iter = kernelInstMap_.find(type);
     if (iter != kernelInstMap_.end()) {
-        aicpusd_run_warn("Register[%s] creator already exist.", type.c_str());
+        aicpusd_run_warn("Register[%s] creator already exists.", type.c_str());
         return;
     }
 
     kernelInstMap_[type] = func();
-    aicpusd_debug("Kernel[%s] register successfully.", type.c_str());
+    aicpusd_debug("Kernel[%s] registered successfully.", type.c_str());
     return;
 }
 

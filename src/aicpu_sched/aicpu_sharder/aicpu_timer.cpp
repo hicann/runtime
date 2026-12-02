@@ -100,7 +100,7 @@ void AicpuTimer::CallTimeoutCallback(const TimerHandle timerHandle)
         const std::lock_guard<std::mutex> lk(timeoutCbkMapMutex_);
         const auto iter = timeoutCbkMap_.find(timerHandle);
         if (iter == timeoutCbkMap_.end()) {
-            AICPUE_LOGE("Call timeout callback func, TimerHandle=%lu.", timerHandle);
+            AICPUE_LOGE("Timeout callback not found, TimerHandle=%lu.", timerHandle);
             return;
         }
 

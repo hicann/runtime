@@ -45,11 +45,11 @@ int32_t OperatorKernelModelPostpare::Compute(const AicpuTaskInfo& kernelTaskInfo
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     if (postpareInfo->outQueueIdList == 0UL) {
-        aicpusd_err("outQueueIdList pointers is nullptr!");
+        aicpusd_err("outQueueIdList pointer is nullptr!");
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     if (postpareInfo->mbufPtrlist == 0UL) {
-        aicpusd_err("mbufPtrlist pointers is nullptr!");
+        aicpusd_err("mbufPtrlist pointer is nullptr!");
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     if (!CheckPointListNullptr(
