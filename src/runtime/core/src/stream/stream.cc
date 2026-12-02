@@ -4821,14 +4821,20 @@ void Stream::EnterFailureAbort()
         }
     } else {
         const bool isSupportDecoupling = ((Model_() != nullptr) && (Model_()->IsSupportDecoupling()));
-        if (IsSeparateSendAndRecycle() || isSupportDecoupling) {
+        const bool isNeedPushError = (IsSeparateSendAndRecycle() || isSupportDecoupling);
+        if (isNeedPushError) {
             context_->PushContextErrMsg();
         }
         if (context_->GetCtxMode() != STOP_ON_FAILURE) {
             return;
         }
         if (context_->GetFailureError() == RT_ERROR_NONE) {
-            context_->SetFailureError(GetError());
+            // GetError 中会打印打屏日志， 如果是异步线程回收的信息，需要在给context置错之前push。
+            const rtError_t err = GetError();
+            if (isNeedPushError) {
+                context_->PushContextErrMsg();
+            }
+            context_->SetFailureError(err);
         }
     }
     SetFailureMode(ABORT_ON_FAILURE);
