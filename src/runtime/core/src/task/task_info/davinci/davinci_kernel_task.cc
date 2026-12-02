@@ -485,14 +485,21 @@ void ParseExtendInfo(
     while (offset < extInfoLen) {
         const uint64_t extInfoBuf = RtPtrToValue(extInfos + offset);
         COND_RETURN_VOID(
-            offset > (SIZE_MAX - (sizeof(int32_t) + sizeof(uint32_t))), "Overflow occurs when parsing extend info");
+            offset > (SIZE_MAX - (sizeof(int32_t) + sizeof(uint32_t))),
+            "Extend info header offset overflow, offset=%zu bytes, headerBytes=%zu, "
+            "expected offset range=[0, %zu] bytes.",
+            offset, sizeof(int32_t) + sizeof(uint32_t), SIZE_MAX - (sizeof(int32_t) + sizeof(uint32_t)));
         if ((offset + sizeof(int32_t) + sizeof(uint32_t)) > extInfoLen) {
             break;
         }
         offset += (sizeof(int32_t) + sizeof(uint32_t));
         const int32_t infoType = *(RtValueToPtr<int32_t*>(extInfoBuf));
         const size_t infoLen = static_cast<size_t>(*(RtValueToPtr<uint32_t*>(extInfoBuf + sizeof(int32_t))));
-        COND_RETURN_VOID(offset > (SIZE_MAX - infoLen), "Overflow occurs when parsing extend info");
+        COND_RETURN_VOID(
+            offset > (SIZE_MAX - infoLen),
+            "Extend info payload offset overflow, offset=%zu bytes, infoLen=%zu bytes, "
+            "expected offset range=[0, %zu] bytes, extInfoLen=%" PRIu64 " bytes.",
+            offset, infoLen, SIZE_MAX - infoLen, extInfoLen);
         if ((offset + infoLen) > extInfoLen) {
             break;
         }
@@ -630,8 +637,10 @@ void GetFirstExtendInfoForAicpuTask(TaskInfo* taskInfo, const uint32_t devId, st
     }
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "MemCopySync for extInfos failed, device_id=%u, stream_id=%d, task_id=%u.", devId, streamId,
-            static_cast<uint32_t>(taskId));
+            RT_LOG_ERROR,
+            "MemCopySync for extInfos failed, device_id=%u, stream_id=%d, task_id=%u, retCode=%#x, "
+            "extInfoLen=%" PRIu64 " bytes.",
+            devId, streamId, static_cast<uint32_t>(taskId), static_cast<uint32_t>(error), extInfoLen);
         return;
     }
 
@@ -778,7 +787,7 @@ static void PrintAicpuErrorInfo(TaskInfo* taskInfo, const uint32_t devId)
 
     RT_LOG_CALL_MSG(
         ERR_MODULE_AICPU,
-        "AI CPU kernel execution failed, device_id=%u, stream_id=%d,"
+        "AI CPU kernel execution failed, device_id=%u, stream_id=%d, "
         "%s=%u, soName=%s, funcName=%s, kernelName=%s.",
         devId, streamId, TaskIdDesc(), taskId, soName.c_str(), funcName.c_str(), kernelName.c_str());
     STREAM_REPORT_ERR_MSG(
@@ -1018,7 +1027,10 @@ void PreCheckTaskErr(TaskInfo* taskInfo, const uint32_t devId)
     const tsTaskType_t type = taskInfo->type;
 
     if ((type == TS_TASK_TYPE_KERNEL_AICPU) && (errorCode == AE_STATUS_TASK_ABORT)) {
-        RT_LOG(RT_LOG_ERROR, "aicpu errcode=0x%x", errorCode);
+        RT_LOG(
+            RT_LOG_ERROR,
+            "AI CPU task aborted, status=AE_STATUS_TASK_ABORT(%u), device_id=%u, stream_id=%d, task_id=%u.", errorCode,
+            devId, taskInfo->stream->Id_(), static_cast<uint32_t>(taskInfo->id));
         return;
     }
 

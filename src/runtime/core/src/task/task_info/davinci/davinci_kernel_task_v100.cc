@@ -670,8 +670,12 @@ static void UpdateQosCfgInFftsCtx(rtFftsPlusMixAicAivCtx_t* fftsCtx, const TaskI
         }
     } else {
         RT_LOG(
-            RT_LOG_ERROR, "masterType=UNKNOWN(%u) is invalid, the QoS will not be updated.",
-            static_cast<uint32_t>(masterType));
+            RT_LOG_ERROR,
+            "Invalid QoS masterType=" RT_ENUM_LOG_FORMAT("%u") ", expected range=[%u, %u], contextType=%u; "
+                                                               "QoS configuration will not be updated.",
+            RT_ENUM_LOG_VALUE(static_cast<uint32_t>(masterType), QosMasterTypeToString(masterType)),
+            static_cast<uint32_t>(QosMasterType::MASTER_AIC_DAT), static_cast<uint32_t>(QosMasterType::MASTER_AIV_INS),
+            static_cast<uint32_t>(fftsCtx->contextType));
     }
     return;
 }
@@ -749,7 +753,15 @@ void FillFftsAicAivCtxForDavinciTask(
             fftsCtx->aivIcachePrefetchCnt = static_cast<uint16_t>(prefetchCnt2);
             break;
         default:
-            RT_LOG(RT_LOG_ERROR, "DavinciKernelTask mix error. ");
+            RT_LOG(
+                RT_LOG_ERROR,
+                "Invalid mixType=" RT_ENUM_LOG_FORMAT(
+                    "%u") ", supported types={MIX_AIC(%u), MIX_AIV(%u), MIX_AIC_AIV_MAIN_AIC(%u), "
+                          "MIX_AIC_AIV_MAIN_AIV(%u)}, device_id=%u, stream_id=%d, task_id=%u.",
+                RT_ENUM_LOG_VALUE(static_cast<uint32_t>(mixType), RtMixTypeToString(static_cast<RtMixType>(mixType))),
+                static_cast<uint32_t>(MIX_AIC), static_cast<uint32_t>(MIX_AIV),
+                static_cast<uint32_t>(MIX_AIC_AIV_MAIN_AIC), static_cast<uint32_t>(MIX_AIC_AIV_MAIN_AIV),
+                taskInfo->stream->Device_()->Id_(), taskInfo->stream->Id_(), static_cast<uint32_t>(taskInfo->id));
             return;
     }
 
@@ -842,8 +854,12 @@ static void UpdateQosCfgInAicoreSqe(RtFftsPlusKernelSqe* sqe, const TaskInfo* co
         }
     } else {
         RT_LOG(
-            RT_LOG_ERROR, "masterType=UNKNOWN(%u) is invalid, the QoS will not be updated.",
-            static_cast<uint32_t>(masterType));
+            RT_LOG_ERROR,
+            "Invalid QoS masterType=" RT_ENUM_LOG_FORMAT("%u") ", expected range=[%u, %u], fftsType=%u; "
+                                                               "QoS configuration will not be updated.",
+            RT_ENUM_LOG_VALUE(static_cast<uint32_t>(masterType), QosMasterTypeToString(masterType)),
+            static_cast<uint32_t>(QosMasterType::MASTER_AIC_DAT), static_cast<uint32_t>(QosMasterType::MASTER_AIV_INS),
+            static_cast<uint32_t>(sqe->fftsType));
     }
     return;
 }
@@ -996,13 +1012,13 @@ void ConstructAICoreSqeForDavinciTask(TaskInfo* const taskInfo, void* const sqeB
 
 void ShowDavinciTaskMixDebug(const rtFftsPlusMixAicAivCtx_t* const fftsCtx)
 {
-    if (CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_INFO) == 0) {
+    if (CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_DEBUG) == 0) {
         return;
     }
 
     const uint32_t* const buf = RtPtrToPtr<const uint32_t*>(fftsCtx);
     RT_LOG(
-        RT_LOG_INFO,
+        RT_LOG_DEBUG,
         "The DavinciTask Mix context-buf:"
         "%#010x, %#010x, %#010x, %#010x, %#010x, %#010x, %#010x, %#010x, "
         "%#010x, %#010x, %#010x, %#010x, %#010x, %#010x, %#010x, %#010x, "

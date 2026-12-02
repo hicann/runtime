@@ -907,7 +907,7 @@ void ConstructSqeForUpdateAddressTask(TaskInfo* const taskInfo, void* const sqeB
 #if F_DESC("MixKernelUpdateTask")
 static void MixKernelUpdateDebug(TaskInfo* const updateTask, const rtFftsPlusMixAicAivCtx_t* const newFftsCtx)
 {
-    if (CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_INFO) == 0) {
+    if (CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_DEBUG) == 0) {
         return;
     }
 
@@ -922,13 +922,13 @@ static void MixKernelUpdateDebug(TaskInfo* const updateTask, const rtFftsPlusMix
     COND_RETURN_VOID(error != RT_ERROR_NONE, "MemCopySync failed, retCode=%#x.", static_cast<uint32_t>(error));
 
     RT_LOG(
-        RT_LOG_INFO, "update mix kernel, device_id=%u, stream_id=%u, task_id=%hu", stream->Device_()->Id_(),
+        RT_LOG_DEBUG, "update mix kernel, device_id=%u, stream_id=%u, task_id=%hu", stream->Device_()->Id_(),
         stream->Id_(), updateTask->id);
 
-    RT_LOG(RT_LOG_INFO, "old context info");
+    RT_LOG(RT_LOG_DEBUG, "old context info");
     ShowDavinciTaskMixDebug(&oldFftsCtx);
 
-    RT_LOG(RT_LOG_INFO, "new context info");
+    RT_LOG(RT_LOG_DEBUG, "new context info");
     ShowDavinciTaskMixDebug(newFftsCtx);
     return;
 }

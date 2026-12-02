@@ -53,9 +53,49 @@
 #include "../../common/rt_utest_context_reset_helper.hpp"
 #include "memory_task.h"
 #include "stars_external_event_cond_isa_helper.hpp"
+#include "../../common/scoped_log_level.hpp"
+#include "npu_driver.hpp"
+#include "rt_utest_stub.h"
 
 using namespace testing;
 using namespace cce::runtime;
+
+namespace {
+class ScopedMixQosConfig {
+public:
+    explicit ScopedMixQosConfig(RawDevice* device)
+        : config_(const_cast<qos_master_config_t&>(device->GetQosCfg())), previous_(config_)
+    {}
+
+    ~ScopedMixQosConfig() { config_ = previous_; }
+
+private:
+    // SetQosCfg cannot restore isAicoreQosConfiged=false; retain the complete original snapshot.
+    qos_master_config_t& config_;
+    const qos_master_config_t previous_;
+};
+
+class ScopedMixLogRecords {
+public:
+    ScopedMixLogRecords() { ClearLastDlogRecordLine(); }
+    ~ScopedMixLogRecords() { ClearLastDlogRecordLine(); }
+};
+
+int MixInfoOnlyLogLevelForTest(int moduleId, int logLevel)
+{
+    (void)moduleId;
+    return logLevel == DLOG_DEBUG ? 0 : 1;
+}
+
+rtError_t CopyMixContextForTest(
+    cce::runtime::NpuDriver* driver, void* dst, uint64_t destMax, const void* src, uint64_t size, rtMemcpyKind_t kind)
+{
+    (void)driver;
+    EXPECT_TRUE(kind == RT_MEMCPY_HOST_TO_HOST || kind == RT_MEMCPY_DEVICE_TO_HOST);
+    EXPECT_EQ(size, sizeof(rtFftsPlusMixAicAivCtx_t));
+    return memcpy_s(dst, destMax, src, size) == EOK ? RT_ERROR_NONE : RT_ERROR_INVALID_VALUE;
+}
+} // namespace
 
 rtError_t stubGetHardVerBySocVer(const uint32_t deviceId, int64_t& hardwareVersion)
 {
@@ -2166,4 +2206,201 @@ TEST_F(StarsTaskTest, SchedMode_CheckBlockDim)
 
     rtStreamDestroy(stream);
     delete k1;
+}
+
+TEST_F(StarsTaskTest, ShowDavinciTaskMixDebug_LogsContextWhenDebugEnabled)
+{
+    const ut::ScopedLogLevel enableLogging(1);
+    const ScopedMixLogRecords logRecords;
+    rtFftsPlusMixAicAivCtx_t context = {};
+    context.nonTailAicTaskStartPcL = 0x12345678U;
+
+    ShowDavinciTaskMixDebug(&context);
+
+    EXPECT_TRUE(DlogRecordContains("The DavinciTask Mix context-buf:"));
+    EXPECT_TRUE(DlogRecordContains("0x12345678"));
+}
+
+TEST_F(StarsTaskTest, ShowDavinciTaskMixDebug_SkipsContextWhenDebugDisabled)
+{
+    MOCKER(CheckLogLevel).stubs().will(invoke(MixInfoOnlyLogLevelForTest));
+    EXPECT_EQ(CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_INFO), 1);
+    EXPECT_EQ(CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_DEBUG), 0);
+    const ScopedMixLogRecords logRecords;
+    rtFftsPlusMixAicAivCtx_t context = {};
+
+    ShowDavinciTaskMixDebug(&context);
+
+    EXPECT_FALSE(DlogRecordContains("The DavinciTask Mix context-buf:"));
+}
+
+TEST_F(StarsTaskTest, FillFftsAicAivCtx_InvalidMixTypeLogsValueAndPreservesOtherFields)
+{
+    const ut::ScopedLogLevel enableLogging(1);
+    const ScopedMixLogRecords logRecords;
+    Kernel kernel("invalid_mix", 0ULL, nullptr, RT_KERNEL_ATTR_TYPE_AICORE, 0U);
+    kernel.SetMixType(0xFEU);
+    TaskInfo task = {};
+    task.stream = stream_;
+    task.id = 37U;
+    task.u.aicTaskInfo.kernel = &kernel;
+    rtFftsPlusMixAicAivCtx_t context = {};
+    context.contextType = RT_CTX_TYPE_MIX_AIV;
+    context.successorNum = 3U;
+    context.successorList[0] = 11U;
+    context.threadDim = 5U;
+    context.aicTaskParamPtrL = 0x87654321U;
+    context.pmg = 2U;
+    context.partId = 17U;
+    context.qos = 9U;
+    uint32_t minStackSize = 0U;
+
+    FillFftsAicAivCtxForDavinciTask(&task, &context, minStackSize);
+
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    EXPECT_TRUE(DlogRecordContains("Invalid mixType=UNKNOWN(254)"));
+#else
+    EXPECT_TRUE(DlogRecordContains("Invalid mixType=254"));
+#endif
+    const std::string supported = "supported types={MIX_AIC(" + std::to_string(MIX_AIC) + "), MIX_AIV(" +
+                                  std::to_string(MIX_AIV) + "), MIX_AIC_AIV_MAIN_AIC(" +
+                                  std::to_string(MIX_AIC_AIV_MAIN_AIC) + "), MIX_AIC_AIV_MAIN_AIV(" +
+                                  std::to_string(MIX_AIC_AIV_MAIN_AIV) + ")}";
+    EXPECT_TRUE(DlogRecordContains(supported));
+    EXPECT_TRUE(DlogRecordContains("device_id=" + std::to_string(dev_->Id_())));
+    EXPECT_TRUE(DlogRecordContains("stream_id=" + std::to_string(stream_->Id_())));
+    EXPECT_TRUE(DlogRecordContains("task_id=37"));
+    EXPECT_EQ(context.contextType, RT_CTX_TYPE_MIX_AIV);
+    EXPECT_EQ(context.successorNum, 3U);
+    EXPECT_EQ(context.successorList[0], 11U);
+    EXPECT_EQ(context.threadDim, 5U);
+    EXPECT_EQ(context.aicTaskParamPtrL, 0x87654321U);
+    EXPECT_EQ(static_cast<uint32_t>(context.pmg), 2U);
+    EXPECT_EQ(static_cast<uint32_t>(context.partId), 17U);
+    EXPECT_EQ(static_cast<uint32_t>(context.qos), 9U);
+}
+
+TEST_F(StarsTaskTest, FillFftsAicAivCtx_MixAicAndAivApplyMatchingQosModeZero)
+{
+    RawDevice* const device = static_cast<RawDevice*>(dev_);
+    const ScopedMixQosConfig restoreQos(device);
+    Kernel kernel("mix_qos", 0ULL, nullptr, RT_KERNEL_ATTR_TYPE_AICORE, 0U);
+    TaskInfo task = {};
+    task.stream = stream_;
+    task.type = TS_TASK_TYPE_KERNEL_AICORE;
+    task.u.aicTaskInfo.kernel = &kernel;
+    task.u.aicTaskInfo.comm.dim = 2U;
+    task.u.aicTaskInfo.funcAddr = 0x12345678ULL;
+
+    const uint8_t mixTypes[] = {MIX_AIC, MIX_AIV};
+    const uint16_t contextTypes[] = {RT_CTX_TYPE_MIX_AIC, RT_CTX_TYPE_MIX_AIV};
+    const QosMasterType masters[] = {QosMasterType::MASTER_AIC_INS, QosMasterType::MASTER_AIV_INS};
+    for (uint32_t i = 0U; i < 2U; ++i) {
+        QosMasterConfigType config = {};
+        config.type = masters[i];
+        config.mode = 0U;
+        config.pmg = i + 1U;
+        config.mpamId = i + 31U;
+        config.qos = i + 7U;
+        const uint32_t index = static_cast<uint32_t>(masters[i]) - static_cast<uint32_t>(QosMasterType::MASTER_AIC_DAT);
+        ASSERT_EQ(device->SetQosCfg(config, index), RT_ERROR_NONE);
+        kernel.SetMixType(mixTypes[i]);
+        rtFftsPlusMixAicAivCtx_t context = {};
+        uint32_t minStackSize = 0U;
+
+        FillFftsAicAivCtxForDavinciTask(&task, &context, minStackSize);
+
+        EXPECT_EQ(context.contextType, contextTypes[i]);
+        EXPECT_EQ(static_cast<uint32_t>(context.pmg), config.pmg);
+        EXPECT_EQ(static_cast<uint32_t>(context.partId), config.mpamId);
+        EXPECT_EQ(static_cast<uint32_t>(context.qos), config.qos);
+        EXPECT_EQ(context.nonTailBlockdim, 2U);
+        EXPECT_EQ(context.tailBlockdim, 2U);
+    }
+}
+
+TEST_F(StarsTaskTest, MixKernelUpdatePrepare_DebugEnabledCopiesOldContext)
+{
+    const ut::ScopedLogLevel enableLogging(1);
+    const ScopedMixLogRecords logRecords;
+    Kernel kernel("mix_update_debug", 0ULL, nullptr, RT_KERNEL_ATTR_TYPE_AICORE, 0U);
+    kernel.SetMixType(MIX_AIC);
+    rtFftsPlusMixAicAivCtx_t oldContext = {};
+    oldContext.nonTailAicTaskStartPcL = 0x12345678U;
+    const void* const oldCtxAddr = &oldContext;
+    constexpr uint64_t copySize = CONTEXT_LEN;
+    rtFftsPlusMixAicAivCtx_t hostContext = {};
+    const uint64_t ctxSize = sizeof(hostContext);
+    void* hostBuffer = &hostContext;
+    void* hostAddr = nullptr;
+    TaskInfo task = {};
+    task.stream = stream_;
+    task.u.aicTaskInfo.kernel = &kernel;
+    task.u.aicTaskInfo.descAlignBuf = &oldContext;
+    task.u.aicTaskInfo.funcAddr = 0x87654321ULL;
+    NpuDriver* const driver = static_cast<NpuDriver*>(dev_->Driver_());
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::HostMemAlloc)
+        .expects(once())
+        .with(outBoundP(&hostBuffer, sizeof(hostBuffer)), eq(sizeof(hostContext)), eq(dev_->Id_()))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemCopySync)
+        .expects(once())
+        .with(eq(hostBuffer), eq(ctxSize), mockcpp::any(), eq(ctxSize), eq(RT_MEMCPY_HOST_TO_HOST))
+        .will(invoke(CopyMixContextForTest));
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemCopySync)
+        .expects(once())
+        .with(mockcpp::any(), eq(ctxSize), eq(oldCtxAddr), eq(copySize), eq(RT_MEMCPY_DEVICE_TO_HOST))
+        .will(invoke(CopyMixContextForTest));
+
+    EXPECT_EQ(MixKernelUpdatePrepare(&task, &hostAddr, sizeof(hostContext)), RT_ERROR_NONE);
+
+    EXPECT_EQ(hostAddr, hostBuffer);
+    EXPECT_EQ(hostContext.contextType, RT_CTX_TYPE_MIX_AIC);
+    EXPECT_EQ(hostContext.nonTailAicTaskStartPcL, 0x87654321U);
+    EXPECT_EQ(oldContext.nonTailAicTaskStartPcL, 0x12345678U);
+    EXPECT_TRUE(DlogRecordContains("old context info"));
+    EXPECT_TRUE(DlogRecordContains("new context info"));
+    EXPECT_TRUE(DlogRecordContains("0x12345678"));
+    EXPECT_TRUE(DlogRecordContains("0x87654321"));
+}
+
+TEST_F(StarsTaskTest, MixKernelUpdatePrepare_DebugDisabledSkipsOldContextCopy)
+{
+    MOCKER(CheckLogLevel).stubs().will(invoke(MixInfoOnlyLogLevelForTest));
+    EXPECT_EQ(CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_INFO), 1);
+    EXPECT_EQ(CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_DEBUG), 0);
+    const ScopedMixLogRecords logRecords;
+    Kernel kernel("mix_update_no_debug", 0ULL, nullptr, RT_KERNEL_ATTR_TYPE_AICORE, 0U);
+    kernel.SetMixType(MIX_AIC);
+    rtFftsPlusMixAicAivCtx_t oldContext = {};
+    rtFftsPlusMixAicAivCtx_t hostContext = {};
+    const uint64_t ctxSize = sizeof(hostContext);
+    void* hostBuffer = &hostContext;
+    void* hostAddr = nullptr;
+    TaskInfo task = {};
+    task.stream = stream_;
+    task.u.aicTaskInfo.kernel = &kernel;
+    task.u.aicTaskInfo.descAlignBuf = &oldContext;
+    task.u.aicTaskInfo.funcAddr = 0x87654321ULL;
+    NpuDriver* const driver = static_cast<NpuDriver*>(dev_->Driver_());
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::HostMemAlloc)
+        .expects(once())
+        .with(outBoundP(&hostBuffer, sizeof(hostBuffer)), eq(sizeof(hostContext)), eq(dev_->Id_()))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemCopySync)
+        .expects(once())
+        .with(eq(hostBuffer), eq(ctxSize), mockcpp::any(), eq(ctxSize), eq(RT_MEMCPY_HOST_TO_HOST))
+        .will(invoke(CopyMixContextForTest));
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemCopySync)
+        .expects(never())
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), mockcpp::any(), eq(RT_MEMCPY_DEVICE_TO_HOST));
+
+    EXPECT_EQ(MixKernelUpdatePrepare(&task, &hostAddr, sizeof(hostContext)), RT_ERROR_NONE);
+
+    EXPECT_EQ(hostAddr, hostBuffer);
+    EXPECT_EQ(hostContext.contextType, RT_CTX_TYPE_MIX_AIC);
+    EXPECT_EQ(hostContext.nonTailAicTaskStartPcL, 0x87654321U);
+    EXPECT_FALSE(DlogRecordContains("old context info"));
+    EXPECT_FALSE(DlogRecordContains("new context info"));
+    EXPECT_FALSE(DlogRecordContains("The DavinciTask Mix context-buf:"));
 }

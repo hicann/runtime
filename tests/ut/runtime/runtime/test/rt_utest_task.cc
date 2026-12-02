@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -51,6 +51,7 @@
 #undef protected
 #undef private
 #include <thread>
+#include <array>
 #include <chrono>
 #include <limits>
 #include <new>
@@ -79,6 +80,7 @@
 #include "kernel_fusion_task.h"
 #include "task_fail_callback_manager.hpp"
 #include "davinci_kernel_task.h"
+#include "fwk_adpt_struct.h"
 #include "stub_task.hpp"
 #include "task_info.hpp"
 #include "printf.hpp"
@@ -1008,6 +1010,96 @@ TEST_F(TaskTest, davinci_kernel_aic_task_print1)
     task.mte_error = 0x58;
     PreCheckTaskErr(&task, 0);
     rtStreamDestroy(stream);
+}
+
+TEST_F(TaskTest, AicpuAbortLogPreservesTaskAndStreamErrorState)
+{
+    const ut::ScopedLogLevel logLevel(1);
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    AicpuTaskInit(&task, 1U, 0U);
+    task.id = 7U;
+    task.errorCode = AE_STATUS_TASK_ABORT;
+    const uint32_t streamError = stream_->GetErrCode();
+    ClearLastDlogRecordLine();
+
+    PreCheckTaskErr(&task, stream_->Device_()->Id_());
+
+    EXPECT_EQ(task.errorCode, static_cast<uint32_t>(AE_STATUS_TASK_ABORT));
+    EXPECT_EQ(stream_->GetErrCode(), streamError);
+    EXPECT_TRUE(DlogRecordContains("status=AE_STATUS_TASK_ABORT(8)"));
+    EXPECT_TRUE(DlogRecordContains("task_id=7"));
+    EXPECT_TRUE(DlogRecordContains("stream_id=" + std::to_string(stream_->Id_())));
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(TaskTest, GetAicpuExtendInfoLogsSecondCopyFailure)
+{
+    const ut::ScopedLogLevel logLevel(1);
+    struct ExtendInfo {
+        int32_t infoType;
+        uint32_t infoLen;
+        char_t message[4];
+    } extInfo = {4, 4U, {'t', 'e', 's', 't'}};
+    // FMK wire layout is uint32_t followed by two packed uint64_t fields.
+    std::array<char_t, sizeof(uint32_t) + 2U * sizeof(uint64_t)> args = {};
+    const uint64_t extLen = sizeof(extInfo);
+    const uint64_t extAddr = RtPtrToValue(&extInfo);
+    ASSERT_EQ(memcpy_s(args.data() + sizeof(uint32_t), 2U * sizeof(uint64_t), &extLen, sizeof(extLen)), EOK);
+    ASSERT_EQ(
+        memcpy_s(args.data() + sizeof(uint32_t) + sizeof(uint64_t), sizeof(uint64_t), &extAddr, sizeof(extAddr)), EOK);
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    AicpuTaskInit(&task, 1U, 0U);
+    task.id = 9U;
+    task.u.aicpuTaskInfo.aicpuKernelType = TS_AICPU_KERNEL_FMK;
+    task.u.aicpuTaskInfo.comm.args = args.data();
+    task.u.aicpuTaskInfo.comm.argsSize = args.size();
+    const uint64_t argsSize = args.size();
+    const void* const argsAddr = args.data();
+    const void* const extInfoAddr = &extInfo;
+    auto* const driver = static_cast<NpuDriver*>(stream_->Device_()->Driver_());
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::GetRunMode)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(RT_RUN_MODE_ONLINE)));
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemCopySync)
+        .expects(once())
+        .with(mockcpp::any(), eq(argsSize), eq(argsAddr), eq(argsSize), eq(RT_MEMCPY_DEVICE_TO_HOST))
+        .will(invoke(MemCopySync_stub));
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::MemCopySync)
+        .expects(once())
+        .with(mockcpp::any(), eq(extLen), eq(extInfoAddr), eq(extLen), eq(RT_MEMCPY_DEVICE_TO_HOST))
+        .will(returnValue(RT_ERROR_DRV_NULL));
+    std::string result = "unchanged";
+    ClearLastDlogRecordLine();
+
+    GetFirstExtendInfoForAicpuTask(&task, stream_->Device_()->Id_(), result);
+
+    EXPECT_EQ(result, "unchanged");
+    EXPECT_TRUE(DlogRecordContains("MemCopySync for extInfos failed"));
+    std::array<char_t, 32U> errorText = {};
+    (void)snprintf(errorText.data(), errorText.size(), "retCode=%#x", static_cast<uint32_t>(RT_ERROR_DRV_NULL));
+    EXPECT_TRUE(DlogRecordContains(errorText.data()));
+    EXPECT_TRUE(DlogRecordContains("extInfoLen=" + std::to_string(sizeof(extInfo)) + " bytes"));
+    EXPECT_TRUE(DlogRecordContains("task_id=9"));
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(TaskTest, ParseAicpuExtendInfoStopsAtTruncatedPayload)
+{
+    TaskInfo task = {};
+    task.u.aicpuTaskInfo.aicpuKernelType = TS_AICPU_KERNEL_AICPU;
+    struct ExtendInfo {
+        int32_t infoType;
+        uint32_t infoLen;
+        int32_t shapeType;
+    } extInfo = {aicpu::FWKAdapter::FWK_ADPT_EXT_SHAPE_TYPE, sizeof(int32_t) + 1U, 7};
+    constexpr uint64_t headerSize = sizeof(int32_t) + sizeof(uint32_t);
+    std::string result = "unchanged";
+
+    ParseExtendInfo(&task, reinterpret_cast<const char_t*>(&extInfo), sizeof(extInfo), headerSize, result);
+
+    EXPECT_EQ(result, "unchanged");
 }
 
 TEST_F(TaskTest, parse_fmk_extend_info_valid_message)
