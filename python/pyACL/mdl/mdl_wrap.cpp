@@ -1066,7 +1066,7 @@ PyObject* WrapAclMdlSetInputDynamicDims(PyObject* /* self */, PyObject* args)
     for (uint i = 0; i < dims.dimCount; ++i) {
         PyObject* object = PyList_GetItem(pyListDims, i);
         if ((object == nullptr) || (PyObject_TypeCheck(object, &PyLong_Type) == 0)) {
-            PyErr_SetString(PyExc_TypeError, "the dims of fourth parameter is not list of int");
+            PyErr_SetString(PyExc_TypeError, "the dims of fourth parameter are not a list of int");
             return nullptr;
         }
         dims.dims[i] = PyLong_AsLongLong(object);
@@ -1099,7 +1099,7 @@ PyObject* WrapAclMdlGetInputDynamicDims(PyObject* /* self */, PyObject* args)
 
     const size_t gearCountLimit = 4096;
     if (gearCount > gearCountLimit) {
-        ACL_APP_LOG(ACL_ERROR, "Invalid param of gear_count");
+        ACL_APP_LOG(ACL_ERROR, "Invalid param of gear_count: %zu, should not exceed %zu", gearCount, gearCountLimit);
         return Py_BuildValue("Oi", Py_None, ACL_ERROR_INVALID_PARAM);
     }
 
@@ -1160,7 +1160,7 @@ PyObject* WrapAclMdlCreateAndGetOpDesc(PyObject* /* self */, PyObject* args)
 
     const size_t opNameLenLimit = 4096;
     if (opNameLen > opNameLenLimit) {
-        ACL_APP_LOG(ACL_ERROR, "Invalid param of op_name_len");
+        ACL_APP_LOG(ACL_ERROR, "Invalid param of op_name_len: %zu, should not exceed %zu", opNameLen, opNameLenLimit);
         return Py_BuildValue("skkkki", "", 0, 0, 0, 0, ACL_ERROR_INVALID_PARAM);
     }
 

@@ -287,7 +287,7 @@ PyObject* WrapAclOpSetAttrListBool(PyObject* /* self */, PyObject* args)
         numValues = static_cast<int>(PyList_Size(valuesObj));
     } else {
         constexpr int stackLevel = 1;
-        PyErr_WarnEx(PyExc_Warning, "argument 3 only support the format of list in the future.", stackLevel);
+        PyErr_WarnEx(PyExc_Warning, "argument 3 only supports the format of list in the future.", stackLevel);
         import_array();
         CHECK_NULL(PyArray_Check(valuesObj), "argument 3 is not list or numpy array");
         valuesPtr = reinterpret_cast<uint8_t*>(PyArray_DATA(reinterpret_cast<PyArrayObject*>(valuesObj)));
@@ -317,7 +317,7 @@ PyObject* WrapAclOpSetAttrListInt(PyObject* /* self */, PyObject* args)
         numValues = static_cast<int>(PyList_Size(valuesObj));
     } else {
         constexpr int stackLevel = 1;
-        PyErr_WarnEx(PyExc_Warning, "argument 3 only support the format of list in the future.", stackLevel);
+        PyErr_WarnEx(PyExc_Warning, "argument 3 only supports the format of list in the future.", stackLevel);
         import_array();
         CHECK_NULL(PyArray_Check(valuesObj), "argument 3 is not list or numpy array");
         valuesPtr = reinterpret_cast<int64_t*>(PyArray_DATA(reinterpret_cast<PyArrayObject*>(valuesObj)));
@@ -347,7 +347,7 @@ PyObject* WrapAclOpSetAttrListFloat(PyObject* /* self */, PyObject* args)
         numValues = static_cast<int>(PyList_Size(valuesObj));
     } else {
         constexpr int stackLevel = 1;
-        PyErr_WarnEx(PyExc_Warning, "argument 3 only support the format of list in the future.", stackLevel);
+        PyErr_WarnEx(PyExc_Warning, "argument 3 only supports the format of list in the future.", stackLevel);
         import_array();
         CHECK_NULL(PyArray_Check(valuesObj), "argument 3 is not list or numpy array");
         valuesPtr = reinterpret_cast<float*>(PyArray_DATA(reinterpret_cast<PyArrayObject*>(valuesObj)));
@@ -410,7 +410,7 @@ static bool ParseListListInt(
             valuesSize = static_cast<int>(PyList_Size(object));
         } else {
             constexpr int stackLevel = 1;
-            PyErr_WarnEx(PyExc_Warning, "argument 3 only support the format of list in the future.", stackLevel);
+            PyErr_WarnEx(PyExc_Warning, "argument 3 only supports the format of list in the future.", stackLevel);
             import_array();
             CHECK_BOOL(PyArray_Check(object), "arg is not list or numpy array");
             valuesPtr = reinterpret_cast<int64_t*>(PyArray_DATA(reinterpret_cast<PyArrayObject*>(object)));

@@ -179,7 +179,7 @@ PyObject* WrapAclProfGetOpType(PyObject* /* self */, PyObject* args)
 
     const size_t opTypeLenLimit = 4096;
     if (opTypeLen > opTypeLenLimit) {
-        ACL_APP_LOG(ACL_ERROR, "Invalid param of op_type_len");
+        ACL_APP_LOG(ACL_ERROR, "Invalid param of op_type_len: %zu, should not exceed %zu", opTypeLen, opTypeLenLimit);
         return Py_BuildValue("si", "", ACL_ERROR_INVALID_PARAM);
     }
     std::vector<char> opType(opTypeLen + 1);
@@ -201,7 +201,7 @@ PyObject* WrapAclProfGetOpName(PyObject* /* self */, PyObject* args)
 
     const size_t opNameLenLimit = 4096;
     if (opNameLen > opNameLenLimit) {
-        ACL_APP_LOG(ACL_ERROR, "Invalid param of op_name_len");
+        ACL_APP_LOG(ACL_ERROR, "Invalid param of op_name_len: %zu, should not exceed %zu", opNameLen, opNameLenLimit);
         return Py_BuildValue("si", "", ACL_ERROR_INVALID_PARAM);
     }
     std::vector<char> opName(opNameLen + 1);

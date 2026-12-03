@@ -44,7 +44,7 @@ static void VencCallback(acldvppPicDesc* input, acldvppStreamDesc* output, void*
     if (result == nullptr) {
         delete wrapData;
         wrapData = nullptr;
-        ACL_APP_LOG(ACL_ERROR, "VencCallback wrong");
+        ACL_APP_LOG(ACL_ERROR, "VencCallback wrong: PyObject_CallObject returned nullptr");
         PyGILState_Release(state);
         return;
     }
