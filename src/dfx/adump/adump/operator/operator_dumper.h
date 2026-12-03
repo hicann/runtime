@@ -29,6 +29,9 @@ public:
     int32_t LaunchWithCfg(const DumpCfg& dumpCfg);
     int32_t UpdateDevMemCache();
     static void FreeDevMemCache();
+    // 配置已变更（含同一 aclmdlInitDump 生命周期内重复 aclmdlSetDump）：置脏并递增配置版本，由持有
+    // context 的下发路径在下次下发前刷新设备开关。本函数不访问设备，任意线程可调。
+    static void MarkDevMemSwitchDirty();
 
 private:
     int32_t FillOpMappingInfo();

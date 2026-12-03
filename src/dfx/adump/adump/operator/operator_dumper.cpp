@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "operator_dumper.h"
+#include <atomic>
 #include "runtime/rt.h"
 #include "rts/rts_device.h"
 #include "rts/rts_stream.h"
@@ -30,6 +31,12 @@ constexpr int32_t TASK_ID_LEN_16 = 16;
 constexpr char DUMP_KERNAL_OP_NAME[] = "DumpDataInfo";
 // Dump开关的device内存
 void* g_devMemDumpSwitch{nullptr};
+// 配置在开关分配之后又变过（重复 aclmdlSetDump 换 tensor/stats/overflow）：开关内存里还是旧位图，
+// 由下次下发补写。常态为 false，检查只是一次 atomic 读。
+std::atomic<bool> g_devMemSwitchDirty{false};
+// 配置版本：每次配置变更自增。写设备前先取快照，写完仅当版本未变才清脏——否则说明写入期间
+// 又有新配置落地，脏标记必须留着，由下一次下发再补写。
+std::atomic<uint32_t> g_devMemSwitchVersion{0U};
 // 静态图下发Dump算子proto的device内存
 std::vector<void*> g_devMemProtoInfo;
 constexpr uint32_t DUMP_SWITCH_DUMP_TENSOR = 0x1U;
@@ -62,6 +69,7 @@ OperatorDumper& OperatorDumper::OutputDumpTensor(const std::vector<DumpTensor>& 
 int32_t OperatorDumper::InitDevMemDumpSwitch() const
 {
     if (g_devMemDumpSwitch == nullptr) {
+        const uint32_t versionBeforeAlloc = g_devMemSwitchVersion.load(std::memory_order_acquire);
         uint64_t dumpSwitchSize = static_cast<uint64_t>(sizeof(uint64_t));
         uint16_t moduleId = static_cast<uint16_t>(IDEDD);
         rtError_t rtRet = rtMalloc(&g_devMemDumpSwitch, dumpSwitchSize, RT_MEMORY_HBM, moduleId);
@@ -73,6 +81,15 @@ int32_t OperatorDumper::InitDevMemDumpSwitch() const
             DumpMemory::FreeDevice(g_devMemDumpSwitch);
             return ADUMP_FAILED;
         }
+        // 首次分配即按当前配置写入，此前累积的"待刷新"一并满足；写入期间若又有新配置则保留标记。
+        if (g_devMemSwitchVersion.load(std::memory_order_acquire) == versionBeforeAlloc) {
+            g_devMemSwitchDirty.store(false, std::memory_order_release);
+        }
+        return ADUMP_SUCCESS;
+    }
+    // 已分配：配置在分配之后变更过才补写。不下发时这里只是一次 atomic 读。
+    if (g_devMemSwitchDirty.load(std::memory_order_acquire)) {
+        return SetDevMemDumpSwitch();
     }
     return ADUMP_SUCCESS;
 }
@@ -80,12 +97,17 @@ int32_t OperatorDumper::InitDevMemDumpSwitch() const
 int32_t OperatorDumper::SetDevMemDumpSwitch() const
 {
     if (g_devMemDumpSwitch != nullptr) {
+        const uint32_t versionBeforeWrite = g_devMemSwitchVersion.load(std::memory_order_acquire);
         uint64_t dumpSwitch = GetDevMemDumpSwitch();
         uint64_t dumpSwitchSize = static_cast<uint64_t>(sizeof(uint64_t));
         rtError_t rtRet =
             rtMemcpy(g_devMemDumpSwitch, dumpSwitchSize, &dumpSwitch, dumpSwitchSize, RT_MEMCPY_HOST_TO_DEVICE);
         IDE_CTRL_VALUE_FAILED(
             rtRet == RT_ERROR_NONE, return ADUMP_FAILED, "rtMemcpy for dump switch on device failed! ret: 0x%X", rtRet);
+        // 写入期间有新配置落地（版本变了）：本次写入的已过期，保留脏标记由下次下发再补。
+        if (g_devMemSwitchVersion.load(std::memory_order_acquire) == versionBeforeWrite) {
+            g_devMemSwitchDirty.store(false, std::memory_order_release);
+        }
         IDE_LOGI("Set dump switch on device success. addr: %p, dump switch: %lu", g_devMemDumpSwitch, dumpSwitch);
     }
     return ADUMP_SUCCESS;
@@ -128,7 +150,16 @@ void OperatorDumper::FreeDevMemCache()
         DumpMemory::FreeDevice(g_devMemDumpSwitch);
         IDE_LOGI("Free the dump switch on device success.");
     }
+    // 内存已释放，下次分配会重新写入，待刷新标记与版本随之作废。
+    g_devMemSwitchDirty.store(false, std::memory_order_release);
+    g_devMemSwitchVersion.store(0U, std::memory_order_release);
     FreeDevMemProtoCache();
+}
+
+void OperatorDumper::MarkDevMemSwitchDirty()
+{
+    g_devMemSwitchDirty.store(true, std::memory_order_release);
+    (void)g_devMemSwitchVersion.fetch_add(1U, std::memory_order_acq_rel);
 }
 
 OperatorDumper& OperatorDumper::RuntimeStream(aclrtStream stream)

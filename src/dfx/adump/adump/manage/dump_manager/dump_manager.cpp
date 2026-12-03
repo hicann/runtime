@@ -455,10 +455,10 @@ int32_t DumpManager::SetDumpConfig(DumpType dumpType, const DumpConfig& dumpConf
         }
     }
 
-    ret = OperatorDumper(dumpSetting_).UpdateDevMemCache();
-    IDE_CTRL_VALUE_FAILED(
-        ret == ADUMP_SUCCESS, return ADUMP_FAILED, "Update device memory cache for data dump failed! dumpType=%s[%d]",
-        DumpConfigConverter::DumpTypeToStr(dumpType).c_str(), dumpType);
+    // 不在此写设备开关：配置链的线程可能没有 context（早于 aclrtSetDevice 或晚于 aclrtResetDevice），
+    // H2D 写报 107002 会让 finalize 失败、下一轮 init 连锁报错。只置脏，由持有 context 的下发路径
+    // 在下次下发前刷新——重复 aclmdlSetDump 换 tensor/stats/overflow 也靠这条生效。
+    OperatorDumper::MarkDevMemSwitchDirty();
 
     IDE_RUN_LOGI(
         "Set %s[%d] dump setting, status: %s, mode: %s, data: %s, dump switch: %llu, path:%s, dump stats:%s.",
