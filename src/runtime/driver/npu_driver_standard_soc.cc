@@ -906,7 +906,7 @@ rtError_t NpuDriver::MemGetHandleForAddressRange(
     COND_RETURN_WARN(
         drvRet == DRV_ERROR_NOT_SUPPORT, RT_ERROR_DRV_NOT_SUPPORT,
         "[drv api] halMemGetHandleForAddressRange does not support.");
-    if (drvRet == DRV_ERROR_PARA_ERROR) {
+    if (drvRet == DRV_ERROR_INVALID_VALUE) {
         RT_LOG_OUTER_MSG_IMPL(
             ErrorCode::EE1012, "DMA-BUF file descriptor export",
             RtFmtMsg("(%p, %zu, %u, %" PRIu64 ", %p)", ptr, size, static_cast<uint32_t>(handleType), flags, handle),

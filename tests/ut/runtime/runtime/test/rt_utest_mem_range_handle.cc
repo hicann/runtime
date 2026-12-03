@@ -77,7 +77,7 @@ TEST_F(MemRangeHandleTest, DriverAdapterPassesInvalidInputs)
         .will(returnValue(DRV_ERROR_INVALID_VALUE));
     EXPECT_EQ(
         NpuDriver::MemGetHandleForAddressRange(ptr, 0U, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, flags, handle),
-        RT_ERROR_DRV_INPUT);
+        RT_ERROR_INVALID_VALUE);
 }
 
 TEST_F(MemRangeHandleTest, RejectsNullRuntimeBeforeValidation)
@@ -134,7 +134,7 @@ TEST_P(MemRangeHandleInvalidInputTest, ForwardsInvalidInputsToHal)
     MOCKER(halMemGetHandleForAddressRange)
         .expects(once())
         .with(eq(ptr), eq(input.size), eq(SVM_MEM_RANGE_HANDLE_TYPE_DMABUF_FD), eq(input.flags), eq(handle))
-        .will(returnValue(DRV_ERROR_PARA_ERROR));
+        .will(returnValue(DRV_ERROR_INVALID_VALUE));
 
     EXPECT_EQ(
         rtMemGetHandleForAddressRange(ptr, input.size, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, input.flags, handle),
@@ -164,7 +164,7 @@ TEST_F(MemRangeHandleTest, InvokesRuntimeFallbackForHalParameterError)
     MOCKER(halMemGetHandleForAddressRange)
         .expects(once())
         .with(eq(ptr), eq(kRangeSize), eq(handleType), eq(uint64_t{0}), eq(static_cast<void*>(&fd)))
-        .will(returnValue(DRV_ERROR_PARA_ERROR));
+        .will(returnValue(DRV_ERROR_INVALID_VALUE));
 
     EXPECT_EQ(
         rtMemGetHandleForAddressRange(ptr, kRangeSize, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd),
@@ -205,7 +205,7 @@ TEST_F(MemRangeHandleTest, ForwardsAlignedOverflowingRangeAndMapsDriverError)
         .will(returnValue(DRV_ERROR_INVALID_VALUE));
     EXPECT_EQ(
         api.MemGetHandleForAddressRange(ptr, kRangeSize, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd),
-        RT_ERROR_DRV_INPUT);
+        RT_ERROR_INVALID_VALUE);
     EXPECT_EQ(fd, -1);
 }
 
@@ -232,7 +232,8 @@ INSTANTIATE_TEST_SUITE_P(
     testing::Values(
         MemRangeHandleDriverErrorCase{DRV_ERROR_NO_RESOURCES, RT_ERROR_DRV_NO_RESOURCES},
         MemRangeHandleDriverErrorCase{DRV_ERROR_NOT_SUPPORT, RT_ERROR_DRV_NOT_SUPPORT},
-        MemRangeHandleDriverErrorCase{DRV_ERROR_PARA_ERROR, RT_ERROR_INVALID_VALUE}));
+        MemRangeHandleDriverErrorCase{DRV_ERROR_INVALID_VALUE, RT_ERROR_INVALID_VALUE},
+        MemRangeHandleDriverErrorCase{DRV_ERROR_PARA_ERROR, RT_ERROR_DRV_ERR}));
 
 TEST_F(MemRangeHandleTest, ConvertsHalResourceErrorToPublicError)
 {
