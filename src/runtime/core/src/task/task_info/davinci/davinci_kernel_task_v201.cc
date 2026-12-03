@@ -60,7 +60,7 @@ void ConstructDavidAICpuSqeForDavinciTask(TaskInfo* const taskInfo, void* const 
         RT_LOG_INFO,
         // clang-format off
         "type=" RT_ENUM_LOG_FORMAT("%u") ", topic_type=" RT_ENUM_LOG_FORMAT("%hu")
-        ", kernel_type=" RT_ENUM_LOG_FORMAT("%u") ", dump_en=%u",
+        ", kernel_type=" RT_ENUM_LOG_FORMAT("%u") ", debug_dump_en=%u",
         // clang-format on
         RT_ENUM_LOG_VALUE(static_cast<uint32_t>(aicpuKernelSqe->header.type), "DAVID_SQE_TYPE_AICPU_D"),
         RT_ENUM_LOG_VALUE(aicpuKernelSqe->topicType, RtTopicTypeToString(aicpuKernelSqe->topicType)),

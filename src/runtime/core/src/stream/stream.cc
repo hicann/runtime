@@ -2224,7 +2224,9 @@ rtError_t Stream::SyncWaitPolling(const uint32_t taskId, const mmTimespec& begin
             (abortStatus_ == RT_ERROR_STREAM_ABORT), RT_ERROR_STREAM_ABORT,
             "The stream is in abort state, stream_id=%u.", streamId_);
         error = CheckContextStatus(false);
-        COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Context is abort, status=%#x.", static_cast<uint32_t>(error));
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "Context is abort, status=%#x, device_id=%u, stream_id=%d, task_id=%u.",
+            static_cast<uint32_t>(error), device_->Id_(), streamId_, taskId);
         COND_RETURN_ERROR_MSG_INNER(
             (GetStreamStatus() != StreamStatus::NORMAL), RT_ERROR_STREAM_SYNC,
             "The stream status is ABNORMAL(%u), device_id=%u, stream_id=%d.", static_cast<uint32_t>(GetStreamStatus()),

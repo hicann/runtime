@@ -33,7 +33,8 @@ void ConstructDavidAICpuSqeForDavinciTask(TaskInfo* const taskInfo, void* const 
     RtDavidStarsAicpuKernelSqe* const aicpuKernelSqe = &(davidSqe->aicpuSqe);
     PrintDavidSqe(davidSqe, "AICpuTask");
     RT_LOG(
-        RT_LOG_INFO, "topic_type=" RT_ENUM_LOG_FORMAT("%hu") ", kernel_type=" RT_ENUM_LOG_FORMAT("%u") ", dump_en=%u",
+        RT_LOG_INFO,
+        "topic_type=" RT_ENUM_LOG_FORMAT("%hu") ", kernel_type=" RT_ENUM_LOG_FORMAT("%u") ", debug_dump_en=%u",
         RT_ENUM_LOG_VALUE(aicpuKernelSqe->topicType, RtTopicTypeToString(aicpuKernelSqe->topicType)),
         RT_ENUM_LOG_VALUE(aicpuKernelSqe->kernelType, AicpuTaskKernelTypeToString(aicpuKernelSqe->kernelType)),
         aicpuKernelSqe->usrData.debugDumpEn);

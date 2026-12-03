@@ -558,7 +558,7 @@ rtError_t DavidStream::TearDown(const bool terminal, bool flag)
     const int32_t stmId = streamId_;
     uint16_t head = 0U;
     uint16_t tail = 0U;
-
+    rtError_t error = RT_ERROR_NONE;
     Runtime* const rt = Runtime::Instance();
     if (Runtime::IsProcessExiting(rt)) {
         return SkipTearDownOnExit(dev, stmId);
@@ -574,7 +574,6 @@ rtError_t DavidStream::TearDown(const bool terminal, bool flag)
     if (taskResMang_ == nullptr) {
         return RT_ERROR_NONE;
     }
-
     taskResMang_->GetHeadTail(head, tail);
     bool isForceRecycle = GetForceRecycleFlag(flag);
     if (isForceRecycle) {
@@ -592,40 +591,53 @@ rtError_t DavidStream::TearDown(const bool terminal, bool flag)
         stmId, sqId_, head, tail, isForceRecycle, flag,
         RT_ENUM_LOG_VALUE(failureMode, StreamFailureModeLogToString(failureMode)));
     if (!taskResMang_->IsEmpty()) {
+        COND_RETURN_AND_MSG_OUTER(
+            IsStopped() && !isForceRecycle, RT_ERROR_STREAM_STOPPED, ErrorCode::EE1018, "Destroying a stream",
+            RtFmtMsg(
+                "Stream (stream_id=%d) is stopped and has unfinished tasks. Call aclrtStreamAbort to clean up tasks "
+                "and restore the stream before destroying it",
+                stmId));
         NULL_PTR_RETURN_MSG(exeStream, RT_ERROR_STREAM_NULL);
         (void)static_cast<DavidStream*>(exeStream)->SubmitMaintenanceTask(
             MT_STREAM_RECYCLE_TASK, isForceRecycle, stmId);
     }
 
-    bool oldFlag = isForceRecycle;
+    bool hasSubmittedForceRecycle = isForceRecycle;
     while ((!taskResMang_->IsEmpty()) && (device_->GetDevRunningState() == static_cast<uint32_t>(DEV_RUNNING_NORMAL))) {
         if (abortStatus_ == RT_ERROR_DEVICE_TASK_ABORT) {
             RT_LOG(RT_LOG_WARNING, "stream is aborted, stream_id=%d, pendingNum=%d.", stmId, pendingNum_.Value());
             break;
         }
-
-        if (oldFlag != true) {
-            isForceRecycle = GetForceRecycleFlag(flag);
+        isForceRecycle = GetForceRecycleFlag(flag);
+        if (isForceRecycle) {
             exeStream = dev->GetCtrlSQStream(dev->PrimaryStream_());
             if (this == exeStream) {
                 isForceRecycle = false;
             }
-
             isForceRecycle_ = isForceRecycle;
-            oldFlag = isForceRecycle;
-            (void)static_cast<DavidStream*>(exeStream)->SubmitMaintenanceTask(
-                MT_STREAM_RECYCLE_TASK, isForceRecycle, stmId);
         }
-
-        StreamSyncLock();
-        taskResMang_->GetHeadTail(head, tail);
-        COND_PROC_RETURN_AND_MSG_OUTER(
-            IsStopped() && !isForceRecycle, RT_ERROR_STREAM_STOPPED, ErrorCode::EE1018, StreamSyncUnLock(),
-            "Destroying a stream",
+        COND_RETURN_AND_MSG_OUTER(
+            IsStopped() && !isForceRecycle, RT_ERROR_STREAM_STOPPED, ErrorCode::EE1018, "Destroying a stream",
             RtFmtMsg(
                 "Stream (stream_id=%d) is stopped and has unfinished tasks. Call aclrtStreamAbort to clean up tasks "
                 "and restore the stream before destroying it",
                 stmId));
+        if (isForceRecycle && !hasSubmittedForceRecycle) {
+            NULL_PTR_RETURN_MSG(exeStream, RT_ERROR_STREAM_NULL);
+            error = static_cast<DavidStream*>(exeStream)->SubmitMaintenanceTask(
+                MT_STREAM_RECYCLE_TASK, isForceRecycle, stmId);
+            if (error != RT_ERROR_NONE) {
+                RT_LOG(
+                    RT_LOG_WARNING,
+                    "Failed to submit force stream recycle task, execute_stream_id=%d, target_stream_id=%d, "
+                    "retCode=%#x. Continue tearing down the stream.",
+                    exeStream->Id_(), stmId, static_cast<uint32_t>(error));
+            }
+            hasSubmittedForceRecycle = true;
+        }
+
+        StreamSyncLock();
+        taskResMang_->GetHeadTail(head, tail);
         RT_LOG(
             RT_LOG_DEBUG, "recycling stream_id=%d, head=%hu, tail=%hu, isForceRecycle=%u.", stmId, head, tail,
             isForceRecycle);

@@ -115,6 +115,18 @@ static rtError_t MemCopySyncCopyStub(
     return (ret == EOK) ? RT_ERROR_NONE : RT_ERROR_SEC_HANDLE;
 }
 
+static Stream* g_tearDownTransitionStream = nullptr;
+static uint32_t g_tearDownRunningStateCallCount = 0U;
+
+static uint32_t TransitionToForceRecycleAfterInitialSubmit()
+{
+    if (g_tearDownRunningStateCallCount++ == 0U) {
+        g_tearDownTransitionStream->SetStreamStatus(StreamStatus::ABNORMAL);
+        return static_cast<uint32_t>(DEV_RUNNING_NORMAL);
+    }
+    return static_cast<uint32_t>(DEV_RUNNING_DOWN);
+}
+
 rtError_t TaskAbortByTypeTimeoutStub(Stream* stm, uint32_t& result, const uint32_t opType, const uint32_t targetId)
 {
     (void)stm;
@@ -1979,4 +1991,197 @@ TEST_F(DavidStreamTest, TearDownLoopRejectsStoppedUnfinishedTasks)
     // The Stop error path must release StreamSyncLock so cleanup can acquire it again.
     stream_->StreamSyncLock();
     stream_->StreamSyncUnLock();
+}
+
+TEST_F(DavidStreamTest, TearDownSubmitsNormalRecycleOnlyOnceBeforePolling)
+{
+    auto* const resources = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    ASSERT_NE(resources, nullptr);
+    const ScopeGuard restoreResources([resources]() { resources->ResetTaskRes(); });
+    resources->taskResATail_.Set(1U);
+    const int32_t streamId = stream_->Id_();
+    MOCKER_CPP(&DavidStream::SubmitMaintenanceTask)
+        .expects(once())
+        .with(eq(MT_STREAM_RECYCLE_TASK), eq(false), eq(streamId), eq(0U), eq(false))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetDevRunningState)
+        .expects(once())
+        .will(returnValue(static_cast<uint32_t>(DEV_RUNNING_DOWN)));
+    MOCKER(TaskReclaimByStream).expects(never());
+
+    EXPECT_EQ(stream_->TearDown(false, false), RT_ERROR_NONE);
+    GlobalMockObject::verify();
+}
+
+TEST_F(DavidStreamTest, TearDownInitialForceRecycleUsesCtrlStreamOnlyOnce)
+{
+    auto* const resources = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    ASSERT_NE(resources, nullptr);
+    const ScopeGuard restoreResources([resources]() { resources->ResetTaskRes(); });
+    resources->taskResATail_.Set(1U);
+    Stream* const ctrlStream = device_->PrimaryStream_();
+    ASSERT_NE(ctrlStream, nullptr);
+    ASSERT_NE(ctrlStream, stream_);
+    const int32_t streamId = stream_->Id_();
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetCtrlSQStream).expects(exactly(2)).will(returnValue(ctrlStream));
+    MOCKER_CPP(&DavidStream::SubmitMaintenanceTask)
+        .expects(once())
+        .with(eq(MT_STREAM_RECYCLE_TASK), eq(true), eq(streamId), eq(0U), eq(false))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetDevRunningState)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(DEV_RUNNING_NORMAL)))
+        .then(returnValue(static_cast<uint32_t>(DEV_RUNNING_DOWN)));
+    MOCKER(TaskReclaimByStream).expects(once()).will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(stream_->TearDown(false, true), RT_ERROR_NONE);
+    EXPECT_TRUE(stream_->isForceRecycle_);
+    GlobalMockObject::verify();
+}
+
+TEST_F(DavidStreamTest, TearDownForceTransitionSubmitsAtMostTwice)
+{
+    auto* const resources = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    ASSERT_NE(resources, nullptr);
+    const ScopeGuard restoreResources([resources]() { resources->ResetTaskRes(); });
+    resources->taskResATail_.Set(1U);
+    Stream* const ctrlStream = device_->PrimaryStream_();
+    ASSERT_NE(ctrlStream, nullptr);
+    ASSERT_NE(ctrlStream, stream_);
+    g_tearDownTransitionStream = stream_;
+    g_tearDownRunningStateCallCount = 0U;
+    const ScopeGuard restoreTransitionState([this]() {
+        stream_->SetStreamStatus(StreamStatus::NORMAL);
+        g_tearDownTransitionStream = nullptr;
+        g_tearDownRunningStateCallCount = 0U;
+    });
+    const int32_t streamId = stream_->Id_();
+    MOCKER_CPP(&DavidStream::SubmitMaintenanceTask)
+        .expects(once())
+        .with(eq(MT_STREAM_RECYCLE_TASK), eq(false), eq(streamId), eq(0U), eq(false))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&DavidStream::SubmitMaintenanceTask)
+        .expects(once())
+        .with(eq(MT_STREAM_RECYCLE_TASK), eq(true), eq(streamId), eq(0U), eq(false))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetCtrlSQStream).expects(once()).will(returnValue(ctrlStream));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetDevRunningState)
+        .stubs()
+        .will(invoke(TransitionToForceRecycleAfterInitialSubmit));
+    MOCKER(TaskReclaimByStream).expects(once()).will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(stream_->TearDown(false, false), RT_ERROR_NONE);
+    EXPECT_TRUE(stream_->isForceRecycle_);
+    EXPECT_EQ(g_tearDownRunningStateCallCount, 2U);
+    GlobalMockObject::verify();
+}
+
+TEST_F(DavidStreamTest, TearDownContinuesAfterInitialMaintenanceSubmitError)
+{
+    auto* const resources = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    ASSERT_NE(resources, nullptr);
+    const ScopeGuard restoreResources([resources]() { resources->ResetTaskRes(); });
+    resources->taskResATail_.Set(1U);
+    MOCKER_CPP(&DavidStream::SubmitMaintenanceTask).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetDevRunningState)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(DEV_RUNNING_NORMAL)))
+        .then(returnValue(static_cast<uint32_t>(DEV_RUNNING_DOWN)));
+    MOCKER(TaskReclaimByStream).expects(once()).will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(stream_->TearDown(false, false), RT_ERROR_NONE);
+    GlobalMockObject::verify();
+}
+
+TEST_F(DavidStreamTest, TearDownContinuesAfterInitialForceMaintenanceSubmitError)
+{
+    auto* const resources = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    ASSERT_NE(resources, nullptr);
+    const ScopeGuard restoreResources([resources]() { resources->ResetTaskRes(); });
+    resources->taskResATail_.Set(1U);
+    Stream* const ctrlStream = device_->PrimaryStream_();
+    ASSERT_NE(ctrlStream, nullptr);
+    ASSERT_NE(ctrlStream, stream_);
+    const int32_t streamId = stream_->Id_();
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetCtrlSQStream).expects(exactly(2)).will(returnValue(ctrlStream));
+    MOCKER_CPP(&DavidStream::SubmitMaintenanceTask)
+        .expects(once())
+        .with(eq(MT_STREAM_RECYCLE_TASK), eq(true), eq(streamId), eq(0U), eq(false))
+        .will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetDevRunningState)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(DEV_RUNNING_NORMAL)))
+        .then(returnValue(static_cast<uint32_t>(DEV_RUNNING_DOWN)));
+    MOCKER(TaskReclaimByStream).expects(once()).will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(stream_->TearDown(false, true), RT_ERROR_NONE);
+    EXPECT_TRUE(stream_->isForceRecycle_);
+    GlobalMockObject::verify();
+}
+
+TEST_F(DavidStreamTest, TearDownContinuesAfterForceTransitionSubmitError)
+{
+    auto* const resources = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    ASSERT_NE(resources, nullptr);
+    const ScopeGuard restoreResources([resources]() { resources->ResetTaskRes(); });
+    resources->taskResATail_.Set(1U);
+    Stream* const ctrlStream = device_->PrimaryStream_();
+    ASSERT_NE(ctrlStream, nullptr);
+    ASSERT_NE(ctrlStream, stream_);
+    g_tearDownTransitionStream = stream_;
+    g_tearDownRunningStateCallCount = 0U;
+    const ScopeGuard restoreTransitionState([this]() {
+        stream_->SetStreamStatus(StreamStatus::NORMAL);
+        g_tearDownTransitionStream = nullptr;
+        g_tearDownRunningStateCallCount = 0U;
+    });
+    const int32_t streamId = stream_->Id_();
+    MOCKER_CPP(&DavidStream::SubmitMaintenanceTask)
+        .expects(once())
+        .with(eq(MT_STREAM_RECYCLE_TASK), eq(false), eq(streamId), eq(0U), eq(false))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&DavidStream::SubmitMaintenanceTask)
+        .expects(once())
+        .with(eq(MT_STREAM_RECYCLE_TASK), eq(true), eq(streamId), eq(0U), eq(false))
+        .will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetCtrlSQStream).expects(once()).will(returnValue(ctrlStream));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetDevRunningState)
+        .stubs()
+        .will(invoke(TransitionToForceRecycleAfterInitialSubmit));
+    MOCKER(TaskReclaimByStream).expects(once()).will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(stream_->TearDown(false, false), RT_ERROR_NONE);
+    EXPECT_TRUE(stream_->isForceRecycle_);
+    EXPECT_EQ(g_tearDownRunningStateCallCount, 2U);
+    GlobalMockObject::verify();
+}
+
+TEST_F(DavidStreamTest, TearDownForceTransitionRejectsMissingCtrlStream)
+{
+    auto* const resources = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    ASSERT_NE(resources, nullptr);
+    const ScopeGuard restoreResources([resources]() { resources->ResetTaskRes(); });
+    resources->taskResATail_.Set(1U);
+    g_tearDownTransitionStream = stream_;
+    g_tearDownRunningStateCallCount = 0U;
+    const ScopeGuard restoreTransitionState([this]() {
+        stream_->SetStreamStatus(StreamStatus::NORMAL);
+        g_tearDownTransitionStream = nullptr;
+        g_tearDownRunningStateCallCount = 0U;
+    });
+    const int32_t streamId = stream_->Id_();
+    MOCKER_CPP(&DavidStream::SubmitMaintenanceTask)
+        .expects(once())
+        .with(eq(MT_STREAM_RECYCLE_TASK), eq(false), eq(streamId), eq(0U), eq(false))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetCtrlSQStream)
+        .expects(once())
+        .will(returnValue(static_cast<Stream*>(nullptr)));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetDevRunningState)
+        .expects(once())
+        .will(invoke(TransitionToForceRecycleAfterInitialSubmit));
+    MOCKER(TaskReclaimByStream).expects(never());
+
+    EXPECT_EQ(stream_->TearDown(false, false), RT_ERROR_STREAM_NULL);
+    GlobalMockObject::verify();
 }

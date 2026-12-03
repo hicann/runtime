@@ -5130,6 +5130,9 @@ TEST(ApiImplVmmLogTest, MemSetAccessLogsByteSizeAndDescriptorCountOnDriverError)
     for (size_t count : {0U, 1U}) {
         ClearLastDlogRecordLine();
         EXPECT_EQ(impl.MemSetAccess(&buffer, sizeof(buffer), &desc, count), RT_ERROR_INVALID_VALUE);
+        EXPECT_TRUE(DlogRecordContains(
+            (count == 0U) ? "MemSetAccess enters the direct driver branch" :
+                            "MemSetAccess enters the descriptor conversion branch"));
         EXPECT_TRUE(DlogRecordContains("Failed to set memory access permissions"));
         EXPECT_TRUE(DlogRecordContains("size=4(bytes), count=" + std::to_string(count)));
     }

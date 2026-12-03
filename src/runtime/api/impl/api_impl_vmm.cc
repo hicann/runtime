@@ -231,6 +231,9 @@ rtError_t ApiImplVmm::MemSetAccess(void* virPtr, size_t size, rtMemAccessDesc* d
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(virPtr, RT_ERROR_INVALID_VALUE, "Setting the memory access permission");
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(desc, RT_ERROR_INVALID_VALUE, "Setting the memory access permission");
+    RT_LOG(
+        RT_LOG_INFO, "MemSetAccess enters the %s branch, ptr=0x%llx, size=%" PRIu64 "(bytes), count=%" PRIu64 ".",
+        (count == 0U) ? "direct driver" : "descriptor conversion", RtPtrToValue(virPtr), size, count);
     if (count == 0U) {
         const rtError_t error = NpuDriver::MemSetAccess(virPtr, size, desc, count);
         COND_RETURN_WARN(
