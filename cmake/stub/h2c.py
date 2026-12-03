@@ -168,7 +168,7 @@ def generate_function(header_files):
         content.append("// stub for " + os.path.basename(header_file) + "\n")
         functions = collect_functions(header_file)
 
-        print("inc file:{}, functions numbers:{}".format(header_file, len(functions)))
+        print("inc file:{}, number of functions:{}".format(header_file, len(functions)))
         for func in functions:
             if PATTERN_FUNCTION_WEAK.match(func):
                 delete_weak_func = re.sub(r'\s+ASCEND_HAL_WEAK(?=\s*;)', '', func)
