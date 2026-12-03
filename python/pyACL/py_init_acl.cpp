@@ -441,14 +441,15 @@ PyObject* WrapAclGetTensorDescDimRange(PyObject* /* self */, PyObject* args)
 
     const size_t dimRangeNumLimit = 4096;
     if (dimRangeNum > dimRangeNumLimit) {
-        ACL_APP_LOG(ACL_ERROR, "Invalid param of dim_range_num");
+        ACL_APP_LOG(
+            ACL_ERROR, "Invalid param of dim_range_num: %zu, should not exceed %zu", dimRangeNum, dimRangeNumLimit);
         return Py_BuildValue("Oi", Py_None, ACL_ERROR_INVALID_PARAM);
     }
 
     std::vector<int64_t> dimRange(dimRangeNum + 1);
     aclError ret = aclGetTensorDescDimRange(tensorDesc, index, dimRangeNum, dimRange.data());
     if (ret != ACL_SUCCESS) {
-        ACL_APP_LOG(ACL_ERROR, "aclGetTensorDescDimRange failed, dimRangeNum = %d, ret = %d", dimRangeNum, ret);
+        ACL_APP_LOG(ACL_ERROR, "aclGetTensorDescDimRange failed, dimRangeNum = %zu, ret = %d", dimRangeNum, ret);
         return Py_BuildValue("Oi", Py_None, ret);
     }
 
