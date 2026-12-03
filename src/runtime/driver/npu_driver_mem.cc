@@ -202,12 +202,13 @@ rtError_t NpuDriver::FreeHostSharedMemory(rtFreeHostSharedMemoryIn* const in, co
 
 rtError_t NpuDriver::MemRegisterUbSegment(const uint32_t deviceId, const void* const addr, const size_t size)
 {
-    COND_PROC_RETURN_AND_MSG_OUTER(
-        &halMemRegUbSegment == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1015,
-        RT_LOG(RT_LOG_WARNING, "[drv api] halMemRegUbSegment does not exist"), "Registering a UB memory segment",
-        "The driver interface halMemRegUbSegment does not exist.");
+    COND_RETURN_WARN(
+        &halMemRegUbSegment == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halMemRegUbSegment does not exist");
     const uint64_t va = RtPtrToValue(addr);
     const drvError_t drvRet = halMemRegUbSegment(deviceId, va, static_cast<uint64_t>(size));
+    COND_RETURN_WARN(
+        drvRet == DRV_ERROR_NOT_SUPPORT, RT_ERROR_FEATURE_NOT_SUPPORT,
+        "[drv api] halMemRegUbSegment does not support, deviceId=%u, size=%zu.", deviceId, size);
     COND_PROC_RETURN_AND_MSG_OUTER(
         drvRet == DRV_ERROR_IOCRL_FAIL, RT_ERROR_UB_MEMORY_ALREADY_REGISTERED, ErrorCode::EE1018,
         RT_LOG(
