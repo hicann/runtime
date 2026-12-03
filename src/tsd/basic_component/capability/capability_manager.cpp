@@ -9,6 +9,7 @@
  */
 
 #include "capability_manager.h"
+#include "enum_name.h"
 #include "error_manager.h"
 #include "tsd_log.h"
 #include "tsd/status.h"
@@ -348,7 +349,7 @@ bool CapabilityManager::IsOkToGetCapability(const int32_t type) const
 TSD_StatusT CapabilityManager::SendCapabilityMsg(const int32_t type)
 {
     if (!commAgent_.IsInit()) {
-        TSD_WARN("[TsdClient] tsd client need open first");
+        TSD_WARN("[TsdClient] TSD client must be opened first");
         return TSD_OK;
     }
     HDCMessage msg;
@@ -467,7 +468,9 @@ TSD_StatusT CapabilityManager::WaitCapabilityRsp(const int32_t type, const uint6
 
     const TSD_StatusT ret = WaitRspForCapability(timeout, ignoreFail);
     if ((ignoreFail) && (ret != TSD_OK)) {
-        TSD_RUN_INFO("not recv capability:%d rsp", type);
+        TSD_RUN_INFO(
+            "Continuing capability query via the compatibility path, capability:%s(%d).",
+            GetEnumName(static_cast<TsdCapabilityType>(type)).c_str(), type);
         if ((spec != nullptr) && (spec->hasTimeoutFallback)) {
             spec->writeUnsupported(ptr);
         }
@@ -482,7 +485,7 @@ TSD_StatusT CapabilityManager::WaitCapabilityRsp(const int32_t type, const uint6
 TSD_StatusT CapabilityManager::CapabilityGet(const int32_t type, const uint64_t ptr)
 {
     if ((!commAgent_.IsInit()) && (type == TSD_CAPABILITY_PIDQOS)) {
-        TSD_WARN("[CapabilityManager] tsd client need open first");
+        TSD_WARN("[CapabilityManager] TSD client must be opened first");
         return TSD_OK;
     }
 

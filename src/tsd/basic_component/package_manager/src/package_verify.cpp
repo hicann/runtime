@@ -10,6 +10,7 @@
 #include "package_verify.h"
 
 #include <unistd.h>
+#include <cerrno>
 #include <fstream>
 #include "mmpa/mmpa_api.h"
 #include "tsd_log.h"
@@ -209,7 +210,9 @@ TSD_StatusT PackageVerify::GetPkgCodeLen(const std::string& srcPath, uint32_t& m
 
     const uint32_t freadBytes = fread(pktHeader, sizeof(uint8_t), sizeof(SeImageHead), fp);
     if (freadBytes != sizeof(SeImageHead)) {
-        TSD_ERROR("[CMSCBB_VERIFY] fread fileHead failed. readn[%d]", freadBytes);
+        TSD_ERROR(
+            "[CMSCBB_VERIFY] fread fileHead failed. path[%s], readn[%u], expectedBytes[%zu]", srcPath.c_str(),
+            freadBytes, sizeof(SeImageHead));
         return static_cast<uint32_t>(TSD_START_FAIL);
     }
     mixCodeLen = pktHeader->uwLCodeLen;
@@ -249,7 +252,9 @@ TSD_StatusT PackageVerify::ProcessSendStepVerify(const std::string& srcPath, con
     }
     const uint32_t freadBytes = fread(srcFile, sizeof(uint8_t), fileTotalLen, fp);
     if (freadBytes != fileTotalLen) {
-        TSD_ERROR("[CMSCBB_VERIFY] fread failed. readn[%d], totalLen:%u", freadBytes, fileTotalLen);
+        TSD_ERROR(
+            "[CMSCBB_VERIFY] fread failed. path[%s], readn[%u], totalLen:%u", srcPath.c_str(), freadBytes,
+            fileTotalLen);
         return static_cast<uint32_t>(TSD_START_FAIL);
     }
 
@@ -274,7 +279,9 @@ TSD_StatusT PackageVerify::ReWriteAicpuPackage(
     const ScopeGuard closeFileGuard([&fp]() { (void)fclose(fp); });
     const size_t writeRet = fwrite(buf, len, 1, fp);
     if (writeRet != 1) {
-        TSD_ERROR("[CMSCBB_VERIFY] fwrite failed writeRet[%zu]", writeRet);
+        TSD_ERROR(
+            "[CMSCBB_VERIFY] fwrite failed, path[%s], expectedBytes[%u], writtenElements[%zu], errno[%d]",
+            srcPath.c_str(), len, writeRet, errno);
         return static_cast<uint32_t>(TSD_START_FAIL);
     }
     TSD_INFO("[CMSCBB_VERIFY] end write new file:%s, len:%u", srcPath.c_str(), len);

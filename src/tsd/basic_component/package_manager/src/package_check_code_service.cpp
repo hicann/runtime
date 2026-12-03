@@ -101,7 +101,7 @@ TSD_StatusT PackageCheckCodeService::GetDeviceCheckCodeOnce(const HDCMessage& ms
         commAgent_.GetSessionId());
     ret = commAgent_.RecvData();
     if (ret != TSD_OK) {
-        TSD_RUN_INFO("not receive TSD_CHECK_PACKAGE rsp msg, just send pkg to server");
+        TSD_RUN_INFO("TSD_CHECK_PACKAGE response unavailable; send the package to the server.");
     }
     return TSD_OK;
 }
@@ -110,7 +110,9 @@ TSD_StatusT PackageCheckCodeService::PrepareForCheckCode()
 {
     const TSD_StatusT ret = this->InitTsdClient();
     if (ret != TSD_OK) {
-        TSD_RUN_WARN("[PackageManager][deviceId=%u] init failed for send aicpu package", envInfo_.GetLogicDeviceId());
+        TSD_RUN_WARN(
+            "[PackageManager][deviceId=%u] TSD client initialization failed before sending the aicpu package",
+            envInfo_.GetLogicDeviceId());
         if (ret >= TSD_SUBPROCESS_NUM_EXCEED_THE_LIMIT) {
             return ret;
         }
@@ -125,7 +127,7 @@ TSD_StatusT PackageCheckCodeService::GetDeviceCheckCode()
 {
     if (ctx_.aicpuPackageExistInDevice) {
         TSD_RUN_INFO(
-            "[PackageManager][deviceId=%u] aicpu package already exist in device", envInfo_.GetLogicDeviceId());
+            "[PackageManager][deviceId=%u] aicpu package already exists on the device", envInfo_.GetLogicDeviceId());
         return TSD_AICPUPACKAGE_EXISTED;
     }
 
@@ -140,7 +142,7 @@ TSD_StatusT PackageCheckCodeService::GetDeviceCheckCode()
     TSD_CHECK_NULLPTR(versionVerify, TSD_INTERNAL_ERROR, "no VersionVerify available.");
 
     if (!versionVerify->SpecialFeatureCheck(HDCMessage::TSD_CHECK_PACKAGE)) {
-        TSD_RUN_INFO("[TsdClient] Device does not support search check_code before send aicpu package.");
+        TSD_RUN_INFO("[TsdClient] Device does not support querying check_code before sending the aicpu package.");
         ctx_.aicpuPackageExistInDevice = true;
         return TSD_OK;
     }
@@ -251,10 +253,10 @@ TSD_StatusT PackageCheckCodeService::GetDeviceHsPkgCheckCode(
     ret = this->WaitPkgRsp(HELPER_PKG_LOAD_TIMEOUT);
     if (ret != TSD_OK) {
         if (beforeSendFlag) {
-            TSD_RUN_INFO("not receive TSD_CHECK_PACKAGE rsp msg, just send pkg to server");
+            TSD_RUN_INFO("Package check-code response unavailable; send the package to the server.");
         } else {
             TSD_ERROR(
-                "not receive TSD_CHECK_PACKAGE failed msgType:%s(%u)", HDCMessage::MsgType_Name(msgType).c_str(),
+                "Package check-code response failed, msgType:%s(%u).", HDCMessage::MsgType_Name(msgType).c_str(),
                 static_cast<uint32_t>(msgType));
             return TSD_INTERNAL_ERROR;
         }

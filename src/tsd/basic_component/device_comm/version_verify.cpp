@@ -64,7 +64,7 @@ void VersionVerify::SetVersionInfo(HDCMessage& msg) const
 bool VersionVerify::PeerVersionCheck(const HDCMessage::VersionInfo& peerVersionInfo)
 {
     if (peerVersionInfo.version() <= 0U) {
-        TSD_ERROR("VersionVerify: Get peer version[%u] is invalid", peerVersionInfo.version());
+        TSD_ERROR("VersionVerify: peer version[%u] is invalid, expected version > 0", peerVersionInfo.version());
         return false;
     }
     TSD_RUN_INFO(

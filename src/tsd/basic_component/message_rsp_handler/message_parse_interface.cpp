@@ -46,12 +46,12 @@ void MessageParseInterface::ProcessMessage(const uint32_t sessionID, const HDCMe
             func = pos->second;
         } else {
             TSD_RUN_INFO(
-                "Version is not matched(message_type:%u), you need update the software, "
+                "Version mismatch (message_type:%s(%u)), you need to update the software, "
                 "FuncMap size = %zu",
-                static_cast<uint32_t>(type), parseFuncMap_.size());
+                HDCMessage::MsgType_Name(type).c_str(), static_cast<uint32_t>(type), parseFuncMap_.size());
             uint32_t i = 0;
             for (auto iter = parseFuncMap_.begin(); iter != parseFuncMap_.end(); iter++, i++) {
-                TSD_RUN_INFO("func type = %u\n", static_cast<uint32_t>(iter->first));
+                TSD_RUN_INFO("func type = %u", static_cast<uint32_t>(iter->first));
             }
         }
     }

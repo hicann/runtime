@@ -108,7 +108,7 @@ void ProcessModeManager::ParseModuleLogLevelByKey(const std::string& keyStr, con
             } else if (keyStr == "AICPU") {
                 aicpuLogLevel_ = valStr;
             } else {
-                TSD_INFO("[TsdClient] invalid key[%s]", keyStr.c_str());
+                TSD_INFO("[TsdClient] unsupported key[%s], supported keys: CCECPU, AICPU", keyStr.c_str());
             }
         }
     }

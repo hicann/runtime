@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "tsd/tsd_client.h"
+#include <cinttypes>
 #include "common/enum_name.h"
 #include "tsd_log.h"
 #include "inc/client_manager.h"
@@ -221,7 +222,9 @@ uint32_t TsdFileLoad(
     TSD_CHECK_NULLPTR(clientManager, tsd::TSD_CLT_OPEN_FAILED, "Get ClientManager failed for TsdFileLoad.");
     const tsd::TSD_StatusT ret = clientManager->LoadFileToDevice(filePath, pathLen, fileName, fileNameLen);
     if (ret != tsd::TSD_OK) {
-        TSD_ERROR("TsdFileLoad failed, pathLen[%llu], fileNameLen[%llu].", pathLen, fileNameLen);
+        TSD_ERROR(
+            "TsdFileLoad failed, deviceId[%u], ret[%u], pathLen[%" PRIu64 "], fileNameLen[%" PRIu64 "].", logicDeviceId,
+            ret, pathLen, fileNameLen);
     }
     return ret;
 }
@@ -236,7 +239,7 @@ uint32_t TsdProcessOpen(const uint32_t logicDeviceId, ProcOpenArgs* openArgs)
     TSD_CHECK_NULLPTR(clientManager, tsd::TSD_INTERNAL_ERROR, "Get ClientManager failed for TsdProcessOpen.");
     const tsd::TSD_StatusT ret = clientManager->ProcessOpenSubProc(openArgs);
     if (ret != tsd::TSD_OK) {
-        TSD_ERROR("TsdProcessOpen failed.");
+        TSD_ERROR("TsdProcessOpen failed, deviceId[%u], ret[%u].", logicDeviceId, ret);
     }
     return ret;
 }
@@ -251,7 +254,7 @@ uint32_t TsdProcessClose(const uint32_t logicDeviceId, const pid_t closePid)
     TSD_CHECK_NULLPTR(clientManager, tsd::TSD_INTERNAL_ERROR, "Get ClientManager failed for TsdProcessClose.");
     const tsd::TSD_StatusT ret = clientManager->ProcessCloseSubProc(closePid);
     if (ret != tsd::TSD_OK) {
-        TSD_ERROR("TsdProcessClose failed");
+        TSD_ERROR("TsdProcessClose failed, deviceId[%u], closePid[%d], ret[%u].", logicDeviceId, closePid, ret);
     }
     return ret;
 }
@@ -281,7 +284,7 @@ uint32_t TsdGetProcStatus(const uint32_t logicDeviceId, ProcStatusInfo* pidInfo,
     TSD_CHECK_NULLPTR(clientManager, tsd::TSD_INTERNAL_ERROR, "Get ClientManager failed for TsdGetProcStatus.");
     const tsd::TSD_StatusT ret = clientManager->GetSubProcStatus(pidInfo, arrayLen);
     if (ret != tsd::TSD_OK) {
-        TSD_ERROR("TsdGetProcStatus failed");
+        TSD_ERROR("TsdGetProcStatus failed, deviceId[%u], ret[%u].", logicDeviceId, ret);
     }
     return ret;
 }
@@ -303,7 +306,7 @@ uint32_t ProcessCloseSubProcList(
     TSD_CHECK_NULLPTR(clientManager, tsd::TSD_INTERNAL_ERROR, "Get ClientManager failed for ProcessCloseSubProcList.");
     const tsd::TSD_StatusT ret = clientManager->ProcessCloseSubProcList(closeList, listSize);
     if ((ret != tsd::TSD_OK) && (ret != tsd::TSD_HDC_CLIENT_CLOSED_EXTERNAL)) {
-        TSD_ERROR("ProcessCloseSubProcList failed");
+        TSD_ERROR("ProcessCloseSubProcList failed, deviceId[%u], ret[%u].", logicDeviceId, ret);
     }
     return ret;
 }
@@ -318,7 +321,7 @@ uint32_t TsdGetProcListStatus(const uint32_t logicDeviceId, ProcStatusParam* pid
     TSD_CHECK_NULLPTR(clientManager, tsd::TSD_INTERNAL_ERROR, "Get ClientManager failed for TsdGetProcListStatus.");
     const tsd::TSD_StatusT ret = clientManager->GetSubProcListStatus(pidInfo, arrayLen);
     if (ret != tsd::TSD_OK) {
-        TSD_ERROR("TsdGetProcListStatus failed");
+        TSD_ERROR("TsdGetProcListStatus failed, deviceId[%u], ret[%u].", logicDeviceId, ret);
     }
     return ret;
 }
@@ -336,7 +339,7 @@ uint32_t TsdOpenNetService(const uint32_t logicDeviceId, const NetServiceOpenArg
         if (ret == tsd::ErroCodeExt::TSD_OPEN_DEFAULT_NET_SERVICE_FAILED) {
             clientManager->Destroy();
         }
-        TSD_ERROR("TsdOpenNetService failed");
+        TSD_ERROR("TsdOpenNetService failed, deviceId[%u], ret[%u].", logicDeviceId, ret);
     }
     return ret;
 }
@@ -351,7 +354,7 @@ uint32_t TsdCloseNetService(const uint32_t logicDeviceId)
     TSD_CHECK_NULLPTR(clientManager, tsd::TSD_INTERNAL_ERROR, "Get ClientManager failed for TsdCloseNetService.");
     const tsd::TSD_StatusT ret = clientManager->CloseNetService();
     if (ret != tsd::TSD_OK) {
-        TSD_ERROR("TsdCloseNetService failed");
+        TSD_ERROR("TsdCloseNetService failed, deviceId[%u], ret[%u].", logicDeviceId, ret);
     }
     return ret;
 }

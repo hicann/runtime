@@ -33,7 +33,7 @@ std::shared_ptr<DeviceComm> DeviceComm::GetInstance(const uint32_t devId, const 
 {
     // 校验Client端，device ID范围[0-128)
     if (devId >= MAX_DEVNUM_PER_HOST) {
-        TSD_ERROR("deviceId=%u is not supported, not in [0-128]", devId);
+        TSD_ERROR("deviceId=%u is not supported, not in [0, %u)", devId, MAX_DEVNUM_PER_HOST);
         return nullptr;
     }
     uint64_t curIndex = KeyCompose(devId, commType);
