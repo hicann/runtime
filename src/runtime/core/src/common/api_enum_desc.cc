@@ -431,5 +431,14 @@ std::string StackTypeToString(const int64_t value)
     return EnumValueDescription(value, names);
 }
 
+std::string EschedEventIdToString(const int32_t eventId)
+{
+    static constexpr std::initializer_list<ErrMsgNamedValue> names = {
+        {RT_MQ_SCHED_EVENT_QS_MSG, "RT_MQ_SCHED_EVENT_QS_MSG"},
+        {RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG, "RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG"},
+    };
+    return EnumValueDescription(eventId, names);
+}
+
 } // namespace runtime
 } // namespace cce

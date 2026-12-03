@@ -420,7 +420,7 @@ fp16_t& fp16_t::operator=(const double& dVal)
     const auto ret = memcpy_s(&ui64V, sizeof(ui64V), &dVal, sizeof(dVal));
     if (ret != EOK) {
         RT_LOG(RT_LOG_ERROR, "Failed to copy double bits, retCode=%d.", ret);
-        val = 0;
+        val = 0U;
         return *this;
     }
     uint32_t mLenDelta;

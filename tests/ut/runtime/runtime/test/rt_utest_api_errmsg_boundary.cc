@@ -216,6 +216,20 @@ protected:
 
     void TearDown() override { GlobalMockObject::verify(); }
 
+    rtError_t ExpectConversionWithoutFallback() const
+    {
+        const rtError_t error = GetParam();
+        rtError_t expected = ACL_RT_SUCCESS;
+        if ((error == RT_ERROR_FEATURE_NOT_SUPPORT) || (error == RT_ERROR_DRV_NOT_SUPPORT)) {
+            expected = ACL_ERROR_RT_FEATURE_NOT_SUPPORT;
+        } else if (error != RT_ERROR_NONE) {
+            expected = ACL_ERROR_RT_DRV_INTERNAL_ERROR;
+        }
+        MOCKER(ErrorMessageUtils::FuncErrorReason).expects(never());
+        MOCKER(GetRtExtErrCodeAndSetGlobalErr).expects(once()).with(eq(error)).will(returnValue(expected));
+        return expected;
+    }
+
     rtError_t ExpectFallback(const bool convertUnsupported = false) const
     {
         const rtError_t error = GetParam();
@@ -356,11 +370,11 @@ TEST_F(BuffGetInfoRectificationTest, RejectsNullOutputLengthWithoutForwarding)
     EXPECT_EQ(output_, UINT32_MAX);
 }
 
-TEST_P(ErrmsgApiFallbackTest, QueryDevPidReportsOnlyUnexpectedErrors)
+TEST_P(ErrmsgApiFallbackTest, QueryDevPidPreservesErrorConversionWithoutFallback)
 {
     rtBindHostpidInfo_t info = {};
     int32_t devicePid = -1;
-    const rtError_t expected = ExpectFallback();
+    const rtError_t expected = ExpectConversionWithoutFallback();
     MOCKER_CPP_VIRTUAL(static_cast<Api*>(&api_), &Api::QueryDevPid)
         .expects(once())
         .with(eq(&info), eq(&devicePid))

@@ -10,7 +10,6 @@
 #include "api_impl_esched.hpp"
 
 #include <new>
-#include <string>
 
 #include "api_impl_creator.hpp"
 #include "context.hpp"
@@ -24,15 +23,6 @@ namespace cce {
 namespace runtime {
 namespace {
 inline bool IsHostCpuDevId(const int32_t devId) { return devId == DEFAULT_HOSTCPU_USER_DEVICE_ID; }
-
-std::string EschedEventIdToString(const int32_t eventId)
-{
-    static const std::initializer_list<ErrMsgNamedValue> names = {
-        {RT_MQ_SCHED_EVENT_QS_MSG, "RT_MQ_SCHED_EVENT_QS_MSG"},
-        {RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG, "RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG"},
-    };
-    return EnumValueDescription(eventId, names);
-}
 
 } // namespace
 

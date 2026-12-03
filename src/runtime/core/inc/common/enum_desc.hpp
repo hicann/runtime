@@ -472,6 +472,7 @@ std::string NotifyExportFlagToString(const int64_t value);
 std::string MemoryPolicyToString(const uint64_t value);
 std::string BinaryMetaTypeToString(const int64_t value);
 std::string StackTypeToString(const int64_t value);
+std::string EschedEventIdToString(const int32_t eventId);
 
 } // namespace runtime
 } // namespace cce

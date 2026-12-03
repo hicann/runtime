@@ -184,6 +184,24 @@ TEST(EnumToStringUtilsTest, ErrorLogEnumDescriptions)
     EXPECT_STREQ(KernelDfxInfoTypeName(RT_KERNEL_DFX_INFO_PRINTF), "KERNEL_DFX_INFO_PRINTF");
 }
 
+TEST(EnumToStringUtilsTest, EschedEventIdToStringKnownValue)
+{
+    EXPECT_EQ(EschedEventIdToString(RT_MQ_SCHED_EVENT_QS_MSG), "RT_MQ_SCHED_EVENT_QS_MSG(25)");
+    EXPECT_EQ(EschedEventIdToString(RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG), "RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG(56)");
+}
+
+TEST(EnumToStringUtilsTest, EschedEventIdToStringUnknownValue)
+{
+    EXPECT_EQ(EschedEventIdToString(0), "UNKNOWN(0)");
+    EXPECT_EQ(EschedEventIdToString(24), "UNKNOWN(24)");
+    EXPECT_EQ(EschedEventIdToString(26), "UNKNOWN(26)");
+    EXPECT_EQ(EschedEventIdToString(55), "UNKNOWN(55)");
+    EXPECT_EQ(EschedEventIdToString(57), "UNKNOWN(57)");
+    EXPECT_EQ(EschedEventIdToString(-1), "UNKNOWN(-1)");
+    EXPECT_EQ(EschedEventIdToString(INT32_MIN), "UNKNOWN(-2147483648)");
+    EXPECT_EQ(EschedEventIdToString(INT32_MAX), "UNKNOWN(2147483647)");
+}
+
 TEST(EnumToStringUtilsTest, ModuleTypeToStringKnownValue)
 {
     EXPECT_EQ(ModuleTypeToString(RT_MODULE_TYPE_MEMORY), "MEMORY(10)");
