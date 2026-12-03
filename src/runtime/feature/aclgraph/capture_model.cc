@@ -1765,7 +1765,7 @@ rtError_t CaptureModel::TryRecycleResource(uint32_t& releaseSqNum, uint32_t& rel
 {
     releaseSqNum = 0U;
     releaseNtyNum = 0U;
-    if (!IsSoftwareSqEnable() || !ModelSqOperTryLock()) {
+    if (!IsSoftwareSqEnable() || IsCaptureModelRunning() || !ModelSqOperTryLock()) {
         return RT_ERROR_NONE;
     }
 

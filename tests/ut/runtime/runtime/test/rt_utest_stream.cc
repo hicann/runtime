@@ -300,7 +300,7 @@ TEST_F(StreamExecTimesSvmTest, PoolAddressTracksSqBindingAndReset)
     ASSERT_EQ(AllocCounter(), RT_ERROR_NONE);
     BindSq(3U);
     EXPECT_EQ(svmStream_->GetExecutedTimesSvm(), counters_.data() + 3U);
-    ExpectPoolReset(3U);
+    MOCKER_CPP_VIRTUAL(dev_->Driver_(), &Driver::MemSetSync).expects(never());
     svmStream_->ResetSqCq();
     EXPECT_EQ(svmStream_->GetSqId(), UINT32_MAX);
     EXPECT_EQ(svmStream_->GetExecutedTimesSvm(), nullptr);

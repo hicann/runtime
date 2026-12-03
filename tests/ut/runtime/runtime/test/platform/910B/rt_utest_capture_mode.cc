@@ -3635,3 +3635,52 @@ TEST_F(CloudV2CaptureModelTest, UnBindSqCqAllowsMissingSwitchInfo)
 
     EXPECT_EQ(model.UnBindSqCq(), RT_ERROR_NONE);
 }
+
+TEST_F(CloudV2CaptureModelTest, BindSqPrepareDisablesSqWithoutQueryingSqEnable)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Device* const device = context->Device_();
+    ASSERT_NE(device, nullptr);
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::GetSqEnable).expects(never());
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::DisableSq)
+        .expects(once())
+        .with(eq(device->Id_()), eq(device->DevGetTsId()), eq(7U))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(BindSqPrepare(7U, device), RT_ERROR_NONE);
+}
+
+TEST_F(CloudV2CaptureModelTest, BindSqPreparePropagatesDisableSqFailure)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Device* const device = context->Device_();
+    ASSERT_NE(device, nullptr);
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::DisableSq)
+        .expects(once())
+        .with(eq(device->Id_()), eq(device->DevGetTsId()), eq(7U))
+        .will(returnValue(RT_ERROR_DRV_ERR));
+
+    EXPECT_EQ(BindSqPrepare(7U, device), RT_ERROR_DRV_ERR);
+}
+
+TEST_F(CloudV2CaptureModelTest, TryRecycleResourceSkipsRunningCaptureModel)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    CaptureModel model;
+    model.context_ = context;
+    model.SetSoftwareSqEnable();
+    model.refCount_ = 1U;
+    EXPECT_TRUE(model.IsSoftwareSqEnable());
+    EXPECT_TRUE(model.IsCaptureModelRunning());
+    MOCKER_CPP(&CaptureModel::ReleaseSqCqAndNotifyId).expects(never());
+
+    uint32_t releaseSqNum = 1U;
+    uint32_t releaseNtyNum = 1U;
+    EXPECT_EQ(model.TryRecycleResource(releaseSqNum, releaseNtyNum), RT_ERROR_NONE);
+    EXPECT_EQ(releaseSqNum, 0U);
+    EXPECT_EQ(releaseNtyNum, 0U);
+    GlobalMockObject::verify();
+}
