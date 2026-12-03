@@ -172,8 +172,8 @@ ACL_API_STUB(aclZero, ZERO)
         entries = GENERATOR.select_entries(wrapper, product_entries)
 
         self.assertEqual(version, 1)
-        self.assertEqual(real_provider_count, 118)
-        self.assertEqual(len(entries), 301)
+        self.assertEqual(real_provider_count, 117)
+        self.assertEqual(len(entries), 302)
         self.assertEqual(
             sum(entry.policy == "RT_FEATURE_NOT_SUPPORT" for entry in entries), 287
         )
@@ -183,8 +183,22 @@ ACL_API_STUB(aclZero, ZERO)
         self.assertEqual(sum(entry.policy == "COUNT_ONE" for entry in entries), 1)
         self.assertEqual(sum(entry.policy == "RUN_MODE_DEVICE" for entry in entries), 1)
         self.assertEqual(sum(entry.policy == "DELEGATE_ACLRT_MALLOC" for entry in entries), 1)
+        self.assertEqual(sum(entry.policy == "SUCCESS_NOOP" for entry in entries), 1)
         GENERATOR.validate_real_provider_count(wrapper, entries, real_provider_count)
         policies = dict(product_entries)
+        self.assertEqual(policies["aclrtProfTrace"], "SUCCESS_NOOP")
+        prof_trace_entry = next(entry for entry in entries if entry.public_name == "aclrtProfTrace")
+        self.assertEqual(
+            GENERATOR.render_stub(prof_trace_entry),
+            "ACL_FUNC_VISIBILITY\n"
+            "aclError aclrtProfTraceImpl(void* userdata, int32_t length, aclrtStream stream)\n"
+            "{\n"
+            "    (void)userdata;\n"
+            "    (void)length;\n"
+            "    (void)stream;\n"
+            "    return ACL_SUCCESS;\n"
+            "}",
+        )
         self.assertEqual(policies["aclrtGetDeviceCount"], "COUNT_ONE")
         self.assertEqual(policies["aclrtGetRunMode"], "RUN_MODE_DEVICE")
         self.assertEqual(policies["aclrtMallocWithCfg"], "DELEGATE_ACLRT_MALLOC")
@@ -402,6 +416,17 @@ ACL_API_STUB(aclZero, COUNT_ONE)
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("COUNT_ONE requires aclError return type", result.stderr)
+
+    def test_rejects_success_noop_for_non_acl_error_return_type(self):
+        product = self.write_product("""\
+ACL_API_CATALOG_VERSION(1)
+ACL_API_REAL_PROVIDER_COUNT(4)
+ACL_API_STUB(aclZero, SUCCESS_NOOP)
+""")
+        result = self.run_generator(product)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("SUCCESS_NOOP requires aclError return type", result.stderr)
 
     def test_rejects_run_mode_device_for_non_run_mode_signature(self):
         product = self.write_product("""\

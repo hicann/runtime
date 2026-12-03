@@ -23,11 +23,12 @@
 // RUN_MODE_DEVICE: aclrtGetRunMode (the stub reports execution on the device).
 // DELEGATE_ACLRT_MALLOC: aclrtMallocWithCfg (the stub forwards to the aclrtMalloc flow and
 //                        discards the aclrtMallocConfig* parameter).
+// SUCCESS_NOOP: aclrtProfTrace (OM model compatibility; succeeds without submitting a task).
 // ACL wrapper entries not listed below become weak real providers. Adding a new unsupported ACL API leaves this
 // count unchanged; moving an existing real provider to a stub decreases it.
 
 ACL_API_CATALOG_VERSION(1)
-ACL_API_REAL_PROVIDER_COUNT(118)
+ACL_API_REAL_PROVIDER_COUNT(117)
 
 ACL_API_STUB(aclFloat16ToFloat, ZERO)
 ACL_API_STUB(aclFloatToFloat16, ZERO)
@@ -274,6 +275,7 @@ ACL_API_STUB(aclrtNpuClearFloatOverFlowStatus, RT_FEATURE_NOT_SUPPORT)
 ACL_API_STUB(aclrtNpuGetFloatOverFlowStatus, RT_FEATURE_NOT_SUPPORT)
 ACL_API_STUB(aclrtPersistentTaskClean, RT_FEATURE_NOT_SUPPORT)
 ACL_API_STUB(aclrtProcessReport, RT_FEATURE_NOT_SUPPORT)
+ACL_API_STUB(aclrtProfTrace, SUCCESS_NOOP)
 ACL_API_STUB(aclrtQueryDeviceStatus, RT_FEATURE_NOT_SUPPORT)
 ACL_API_STUB(aclrtQueryEvent, RT_FEATURE_NOT_SUPPORT)
 ACL_API_STUB(aclrtQueryEventStatus, RT_FEATURE_NOT_SUPPORT)

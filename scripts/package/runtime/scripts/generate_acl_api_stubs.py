@@ -33,6 +33,7 @@ SUPPORTED_POLICIES = {
     "NULLPTR",
     "RT_FEATURE_NOT_SUPPORT",
     "RUN_MODE_DEVICE",
+    "SUCCESS_NOOP",
     "VOID_NOOP",
     "ZERO",
 }
@@ -162,7 +163,7 @@ def is_count_out_param(entry: AclApiEntry) -> bool:
 
 
 def validate_policy(entry: AclApiEntry) -> None:
-    if entry.policy in {"RT_FEATURE_NOT_SUPPORT", "ACL_FEATURE_UNSUPPORTED"}:
+    if entry.policy in {"RT_FEATURE_NOT_SUPPORT", "ACL_FEATURE_UNSUPPORTED", "SUCCESS_NOOP"}:
         if entry.return_type != "aclError":
             raise ValueError(f"{entry.public_name}: {entry.policy} requires aclError return type")
     elif entry.policy == "INVALID_EXCEPTION_INFO":
@@ -285,6 +286,8 @@ def validate_delegation(
 
 
 def render_return(policy: str) -> str:
+    if policy == "SUCCESS_NOOP":
+        return "    return ACL_SUCCESS;"
     if policy == "RT_FEATURE_NOT_SUPPORT":
         return "    return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;"
     if policy == "ACL_FEATURE_UNSUPPORTED":

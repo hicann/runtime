@@ -33,6 +33,7 @@ using InvalidExceptionInfoPolicy = AclErrorPolicy<ACL_ERROR_INVALID_EXCEPTION_IN
 using CountOneNullGuardPolicy = AclErrorPolicy<ACL_ERROR_INVALID_PARAM>;
 using RunModeDeviceNullGuardPolicy = AclErrorPolicy<ACL_ERROR_INVALID_PARAM>;
 using DelegatedMallocFlowPolicy = AclErrorPolicy<ACL_ERROR_INVALID_PARAM>;
+using SuccessNoopPolicy = AclErrorPolicy<ACL_SUCCESS>;
 
 struct NullptrPolicy {
     template <typename ReturnType>
@@ -96,6 +97,7 @@ void VerifyStub(VoidNoopPolicy, void (*impl)(Args...), void (*api)(Args...))
 #define ACL_STUB_POLICY_COUNT_ONE CountOneNullGuardPolicy
 #define ACL_STUB_POLICY_RUN_MODE_DEVICE RunModeDeviceNullGuardPolicy
 #define ACL_STUB_POLICY_DELEGATE_ACLRT_MALLOC DelegatedMallocFlowPolicy
+#define ACL_STUB_POLICY_SUCCESS_NOOP SuccessNoopPolicy
 #define ACL_STUB_POLICY_INNER(policy) ACL_STUB_POLICY_##policy
 #define ACL_STUB_POLICY(policy) ACL_STUB_POLICY_INNER(policy)
 #define ACL_API_CATALOG_VERSION(version)
@@ -104,6 +106,18 @@ void VerifyStub(VoidNoopPolicy, void (*impl)(Args...), void (*api)(Args...))
     TEST(Arch5162AclEntryStubTest, name) { VerifyStub(ACL_STUB_POLICY(policy){}, &name##Impl, &name); }
 
 #include <arch5162_unsupported_acl_api.def>
+
+TEST(Arch5162AclEntryStubTest, ProfTraceSucceedsWithoutChangingUserData)
+{
+    uint64_t userdata[] = {1ULL, 2ULL, 3ULL};
+    for (const int32_t length : {-1, 0, static_cast<int32_t>(sizeof(userdata))}) {
+        EXPECT_EQ(aclrtProfTrace(userdata, length, nullptr), ACL_SUCCESS);
+        EXPECT_EQ(aclrtProfTraceImpl(userdata, length, nullptr), ACL_SUCCESS);
+        EXPECT_EQ(userdata[0], 1ULL);
+        EXPECT_EQ(userdata[1], 2ULL);
+        EXPECT_EQ(userdata[2], 3ULL);
+    }
+}
 
 TEST(Arch5162AclEntryStubTest, DeviceFlagsPreserveOutput)
 {
@@ -162,6 +176,7 @@ TEST(Arch5162AclEntryStubTest, MallocWithCfgFollowsMallocFlow)
 #undef ACL_STUB_POLICY
 #undef ACL_STUB_POLICY_INNER
 #undef ACL_STUB_POLICY_DELEGATE_ACLRT_MALLOC
+#undef ACL_STUB_POLICY_SUCCESS_NOOP
 #undef ACL_STUB_POLICY_COUNT_ONE
 #undef ACL_STUB_POLICY_RUN_MODE_DEVICE
 #undef ACL_STUB_POLICY_VOID_NOOP

@@ -34,5 +34,26 @@ void ToCommandBodyForProfilerTraceTask(TaskInfo* taskInfo, rtCommand_t* const co
 }
 #endif
 
+#if F_DESC("ProfilerTraceExTask")
+rtError_t ProfilerTraceExTaskInit(TaskInfo* taskInfo, const uint64_t id, const uint64_t mdlId, const uint16_t tag)
+{
+    TaskCommonInfoInit(taskInfo);
+    taskInfo->type = TS_TASK_TYPE_PROFILER_TRACE_EX;
+    taskInfo->typeName = "PROFILER_TRACE_EX";
+    taskInfo->u.profilerTraceExTask.profilerTraceId = id;
+    taskInfo->u.profilerTraceExTask.modelId = mdlId;
+    taskInfo->u.profilerTraceExTask.tagId = tag;
+
+    return RT_ERROR_NONE;
+}
+
+void ToCommandBodyForProfilerTraceExTask(TaskInfo* taskInfo, rtCommand_t* const command)
+{
+    command->u.profilerTraceExTask.profilerTraceId = taskInfo->u.profilerTraceExTask.profilerTraceId;
+    command->u.profilerTraceExTask.modelId = taskInfo->u.profilerTraceExTask.modelId;
+    command->u.profilerTraceExTask.tagId = taskInfo->u.profilerTraceExTask.tagId;
+}
+#endif
+
 } // namespace runtime
 } // namespace cce

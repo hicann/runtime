@@ -279,14 +279,15 @@ RUNTIME_API_STUB(rtNoop)
                 "rtsStreamGetAttribute": "EXPORT",
             },
         )
+        self.assertIn("rtsProfTrace", names)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
         self.assertEqual(len(catalog), 809)
-        self.assertEqual(len(names), 636)
-        self.assertEqual(len(set(catalog) - set(names)), 173)
+        self.assertEqual(len(names), 637)
+        self.assertEqual(len(set(catalog) - set(names)), 172)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            632,
+            633,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3
