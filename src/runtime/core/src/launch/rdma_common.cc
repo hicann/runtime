@@ -80,29 +80,18 @@ ERROR_RECYCLE:
 rtError_t RdmaDbSend(const uint32_t dbIndex, const uint64_t dbInfo, Stream* const stm)
 {
     rtError_t error;
-    if ((Runtime::Instance()->ChipIsHaveStars()) && (stm->IsCapturing())) {
-        if (stm->IsCapturing()) {
-            for (uint32_t taskSeq = 0U; taskSeq < RT_STARS_MODEL_RDMADB_TASK_NUM; taskSeq++) {
-                error = RdmaDbSendToDev(dbIndex, dbInfo, stm, (taskSeq + 1U));
-                ERROR_RETURN(
-                    error, "Failed to send RDMA DB capture model task, seq=%u, retCode=%#x.", taskSeq,
-                    static_cast<uint32_t>(error));
-            }
-            return RT_ERROR_NONE;
-        }
-    }
-    if ((Runtime::Instance()->ChipIsHaveStars()) && (stm->GetBindFlag())) {
+    if (Runtime::Instance()->ChipIsHaveStars() && (stm->IsCapturing() || stm->GetBindFlag())) {
         for (uint32_t taskSeq = 0U; taskSeq < RT_STARS_MODEL_RDMADB_TASK_NUM; taskSeq++) {
             error = RdmaDbSendToDev(dbIndex, dbInfo, stm, (taskSeq + 1U));
             ERROR_RETURN(
                 error, "Failed to send RDMA DB model task, seq=%u, retCode=%#x.", taskSeq,
                 static_cast<uint32_t>(error));
         }
-    } else {
-        error = RdmaDbSendToDev(dbIndex, dbInfo, stm);
-        ERROR_RETURN(error, "Failed to send RDMA DB task, retCode=%#x.", static_cast<uint32_t>(error));
+        return RT_ERROR_NONE;
     }
 
+    error = RdmaDbSendToDev(dbIndex, dbInfo, stm);
+    ERROR_RETURN(error, "Failed to send RDMA DB task, retCode=%#x.", static_cast<uint32_t>(error));
     return error;
 }
 

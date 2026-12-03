@@ -648,8 +648,16 @@ drvError_t StubHalSqTaskSendNormalType(uint32_t devId, struct halTaskSendInfo* i
     return DRV_ERROR_NONE;
 }
 
+drvError_t StubNotifyRdmaStars(const halTaskSendInfo* info) __attribute__((weak));
+
 drvError_t halSqTaskSend(uint32_t devId, struct halTaskSendInfo* info)
 {
+    if (StubNotifyRdmaStars != nullptr) {
+        const drvError_t result = StubNotifyRdmaStars(info);
+        if (result != DRV_ERROR_NONE) {
+            return result;
+        }
+    }
     drvSqCqType_t type = info->type;
     switch (type) {
         case DRV_NORMAL_TYPE: {

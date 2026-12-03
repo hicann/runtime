@@ -730,6 +730,7 @@ add_executable(runtime_utest_task_910B
     rt_utest_external_event_task.cc
     rt_utest_task.cc
     rt_utest_task_stars.cc
+    rt_utest_rdma_launch.cc
 )
 
 target_compile_definitions(runtime_utest_task_910B PUBLIC

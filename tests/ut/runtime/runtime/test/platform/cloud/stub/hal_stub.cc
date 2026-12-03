@@ -30,6 +30,8 @@
 #include "../../../rt_utest_config_define.hpp"
 #include "maintenance_task.h"
 
+void StubNotifySqMsgObserver(uint32_t deviceId, const halSqMsgInfo& info, const cce::runtime::rtCommand_t& command);
+
 #if defined(__cplusplus)
 extern "C" {
 #endif
@@ -244,6 +246,7 @@ drvError_t halSqMsgSend(uint32_t devId, struct halSqMsgInfo* info)
     // std::cout<<"halSqMsgSend"<<""<<sendCount[devId]<<";"<<""<<recvCount[devId]<<std::endl;
 
     rtCommand_t* cmd = &g_command[devId];
+    StubNotifySqMsgObserver(devId, *info, *cmd);
     int32_t pingpong = __atomic_load_n(&sendCount[devId], __ATOMIC_RELAXED) % 2;
     rtTaskReport_t* report;
     rtHostFuncCqReport_t* cbReport;
@@ -420,14 +423,15 @@ drvError_t halSqCqAllocate(uint32_t devId, struct halSqCqInputInfo* in, struct h
 
 drvError_t halSqCqFree(uint32_t devId, struct halSqCqFreeInfo* in)
 {
-    g_sqcqIdBitmap.FreeId(in->sqId);
+    const uint32_t queueId = (in->type == DRV_LOGIC_TYPE) ? in->cqId : in->sqId;
     if (in->type == DRV_SHM_TYPE) {
         memset(&logicReport, 0, sizeof(rtLogicReport_t));
     } else if (in->type == DRV_LOGIC_TYPE) {
         std::lock_guard<std::mutex> lock(logicMutex);
-        uint32_t streamId = logicCqStreamId[in->cqId];
-        logicCqStreamId.erase(in->sqId);
+        logicCqStreamId.erase(in->cqId);
     }
+    // Publish the ID for reuse only after its old mapping has been removed.
+    g_sqcqIdBitmap.FreeId(queueId);
     return DRV_ERROR_NONE;
 }
 
