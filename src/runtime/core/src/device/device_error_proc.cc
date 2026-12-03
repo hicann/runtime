@@ -1283,10 +1283,6 @@ rtError_t ProcessStarsAicpuErrorInfo(
     if (type == static_cast<uint16_t>(AICPU_ERROR)) {
         std::string msg = "aicpu execute failed";
         const uint64_t errcode = info->u.aicpuErrorInfo.aicpu.rspErrorInfo.errcode;
-        const auto it = g_aicpuErrorMapInfo.find(errcode);
-        if (it != g_aicpuErrorMapInfo.end()) {
-            msg = it->second;
-        }
         RT_LOG_CALL_MSG(
             ERR_MODULE_AICPU,
             "The error from device(chipId:%u, dieId:%u), serial number is %" PRIu64 ", "
