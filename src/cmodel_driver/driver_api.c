@@ -324,7 +324,8 @@ drvError_t halSqMsgSend(uint32_t devId, struct halSqMsgInfo* info)
 
             ret = drvQosHandleToId(deviceId, &qos, &qid, command);
             COND_RETURN_CMODEL(ret != DRV_ERROR_NONE, ret, "drvQosHandleToId failed");
-            COND_RETURN_CMODEL(qid < 0, DRV_ERROR_INVALID_VALUE, "invalid qid %d", qid);
+            COND_RETURN_CMODEL(
+                qid < 0, DRV_ERROR_INVALID_VALUE, "invalid qid %d, qid must be greater than or equal to 0", qid);
 
             qMgmt = &(g_drvQosQueueMgmt[deviceId][qos]);
 
@@ -332,7 +333,9 @@ drvError_t halSqMsgSend(uint32_t devId, struct halSqMsgInfo* info)
             ret = drvSetTaskCommand(deviceId, qos, queue, qMgmt);
             break;
         default:
-            DRVSTUB_LOG("[ERROR] invalid type:%u", (uint32_t)info->type);
+            DRVSTUB_LOG(
+                "[ERROR] invalid type:%u, supported types: DRV_CALLBACK_TYPE(%u), DRV_NORMAL_TYPE(%u)",
+                (uint32_t)info->type, (uint32_t)DRV_CALLBACK_TYPE, (uint32_t)DRV_NORMAL_TYPE);
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }
@@ -526,7 +529,9 @@ drvError_t halSqCqAllocate(uint32_t devId, struct halSqCqInputInfo* in, struct h
             ret = DRV_ERROR_INVALID_VALUE;
             break;
         default:
-            DRVSTUB_LOG("[ERROR] invalid type:%u", (uint32_t)in->type);
+            DRVSTUB_LOG(
+                "[ERROR] invalid type:%u, supported types: DRV_NORMAL_TYPE(%u), DRV_CALLBACK_TYPE(%u)",
+                (uint32_t)in->type, (uint32_t)DRV_NORMAL_TYPE, (uint32_t)DRV_CALLBACK_TYPE);
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }
@@ -550,7 +555,9 @@ drvError_t halSqCqFree(uint32_t devId, struct halSqCqFreeInfo* info)
             UNUSED(devId);
             break;
         default:
-            DRVSTUB_LOG("[ERROR] invalid type:%u", (uint32_t)info->type);
+            DRVSTUB_LOG(
+                "[ERROR] invalid type:%u, supported range: DRV_NORMAL_TYPE(%u) to DRV_CALLBACK_TYPE(%u)",
+                (uint32_t)info->type, (uint32_t)DRV_NORMAL_TYPE, (uint32_t)DRV_CALLBACK_TYPE);
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }
@@ -575,7 +582,9 @@ drvError_t halCqReportIrqWait(uint32_t devId, struct halReportInfoInput* in, str
             UNUSED(out);
             break;
         default:
-            DRVSTUB_LOG("[ERROR] invalid type:%u", (uint32_t)in->type);
+            DRVSTUB_LOG(
+                "[ERROR] invalid type:%u, supported range: DRV_NORMAL_TYPE(%u) to DRV_CALLBACK_TYPE(%u)",
+                (uint32_t)in->type, (uint32_t)DRV_NORMAL_TYPE, (uint32_t)DRV_CALLBACK_TYPE);
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }
@@ -614,7 +623,9 @@ drvError_t halCqReportGet(uint32_t devId, struct halReportGetInput* in, struct h
             drvReportQueuePoint->headIndex = (drvReportQueuePoint->headIndex + 1) % DRV_REPORT_QUEUE_SIZE;
             break;
         default:
-            DRVSTUB_LOG("[ERROR] invalid type:%u", (uint32_t)in->type);
+            DRVSTUB_LOG(
+                "[ERROR] invalid type:%u, supported range: DRV_NORMAL_TYPE(%u) to DRV_CALLBACK_TYPE(%u)",
+                (uint32_t)in->type, (uint32_t)DRV_NORMAL_TYPE, (uint32_t)DRV_CALLBACK_TYPE);
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }
@@ -636,7 +647,9 @@ drvError_t halReportRelease(uint32_t devId, struct halReportReleaseInfo* info)
             UNUSED(devId);
             break;
         default:
-            DRVSTUB_LOG("[ERROR] invalid type:%u", (uint32_t)info->type);
+            DRVSTUB_LOG(
+                "[ERROR] invalid type:%u, supported range: DRV_NORMAL_TYPE(%u) to DRV_CALLBACK_TYPE(%u)",
+                (uint32_t)info->type, (uint32_t)DRV_NORMAL_TYPE, (uint32_t)DRV_CALLBACK_TYPE);
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }

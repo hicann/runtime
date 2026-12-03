@@ -66,7 +66,9 @@ drvError_t __drvIdAlloc(int32_t* id, uint32_t device, int resType)
             i++;
         }
     }
-    COND_RETURN_CMODEL(i >= maxId, g_fullErrors[resType], "too much resource");
+    COND_RETURN_CMODEL(
+        i >= maxId, g_fullErrors[resType], "resource exhausted for resType %d. supported id range [0, %d] is full",
+        resType, maxId - 1);
 
     resList[i] = 1;
     *id = i;
@@ -84,7 +86,7 @@ drvError_t __drvIdFree(int32_t id, uint32_t device, int resType)
     int8_t* resList = g_idLists[resType] + ((uint32_t)maxId * device);
 
     COND_RETURN_CMODEL((id < 0) || (id >= maxId), DRV_ERROR_INVALID_VALUE, "invalid id %d", id);
-    COND_RETURN_CMODEL(resList[id] == 0, DRV_ERROR_INVALID_VALUE, "id %d is not alloced", id);
+    COND_RETURN_CMODEL(resList[id] == 0, DRV_ERROR_INVALID_VALUE, "id %d is not allocated", id);
 
     resList[id] = 0;
 

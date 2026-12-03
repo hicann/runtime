@@ -120,7 +120,9 @@ drvError_t drvMemAllocDeviceHBM(void** dptr, uint64_t requestSize, int32_t devic
     COND_RETURN_CMODEL(dptr == NULL, DRV_ERROR_INVALID_HANDLE, "dptr is NULL");
     COND_RETURN_CMODEL(
         (deviceId < 0) || (deviceId >= MAX_DEV_NUM), DRV_ERROR_INVALID_VALUE, "invalid device_id=%d", deviceId);
-    COND_RETURN_CMODEL(requestSize > MAX_ALLOC, DRV_ERROR_INVALID_VALUE, "too large requestSize=%" PRIu64, requestSize);
+    COND_RETURN_CMODEL(
+        requestSize > MAX_ALLOC, DRV_ERROR_INVALID_VALUE, "too large requestSize=%" PRIu64 ", max allowed=%" PRIu64,
+        requestSize, (uint64_t)MAX_ALLOC);
 
 #ifdef __LIBFUZZER_HBM_ASAN__
     posix_memalign(dptr, 512, requestSize); // 512:alignment
@@ -259,7 +261,9 @@ drvError_t drvMemAlloc(void** dptr, uint64_t size, drvMemType_t type, int32_t no
     int32_t deviceId;
     drvError_t ret = DRV_ERROR_RESERVED;
     COND_RETURN_CMODEL(dptr == NULL, DRV_ERROR_INVALID_HANDLE, "dptr is NULL");
-    COND_RETURN_CMODEL(size > MAX_ALLOC, DRV_ERROR_OUT_OF_MEMORY, "too large size=%" PRIu64, size);
+    COND_RETURN_CMODEL(
+        size > MAX_ALLOC, DRV_ERROR_OUT_OF_MEMORY, "too large size=%" PRIu64 ", max allowed=%" PRIu64, size,
+        (uint64_t)MAX_ALLOC);
     COND_RETURN_CMODEL(size == 0, DRV_ERROR_INVALID_VALUE, "size is 0");
 
     uint64_t tSize = size;
