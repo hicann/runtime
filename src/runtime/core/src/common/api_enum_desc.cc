@@ -301,7 +301,7 @@ std::string MemRangeHandleTypeToString(const uint32_t value)
         {RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, "RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD"},
         {RT_MEM_RANGE_HANDLE_TYPE_MAX, "RT_MEM_RANGE_HANDLE_TYPE_MAX"},
     };
-    return EnumValueDescription(value, names);
+    return EnumValueDescription(static_cast<int64_t>(value), names);
 }
 
 std::string IpcMemAttrToString(const uint64_t value)

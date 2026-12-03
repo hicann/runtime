@@ -333,7 +333,7 @@ rtError_t GetIpcSqeWriteAddrForNotifyRecordTask(TaskInfo* taskInfo, uint64_t& ad
     if ((notify != nullptr) && (notify->GetServiceId() <= RT_NOTIFY_MAX_SRV_ID)) {
         Stream* const stream = taskInfo->stream;
         const uint32_t localDevId = stream->Device_()->Id_();
-        int64_t localServerId = RT_NOTIFY_INVALID_SRV_ID;
+        int64_t localServerId = static_cast<int64_t>(RT_NOTIFY_INVALID_SRV_ID);
         const rtError_t queryError = stream->Device_()->Driver_()->GetDevInfo(
             localDevId, MODULE_TYPE_SYSTEM, INFO_TYPE_SERVER_ID, &localServerId);
         const bool isCrossServer = (queryError == RT_ERROR_NONE) && (localServerId >= 0) &&
@@ -348,7 +348,8 @@ rtError_t GetIpcSqeWriteAddrForNotifyRecordTask(TaskInfo* taskInfo, uint64_t& ad
             }
             COND_RETURN_ERROR(
                 error != RT_ERROR_DRV_NOT_SUPPORT, error,
-                "Failed to get IPC Notify VA, retCode=%#x, device_id=%u, remote_server_id=%u, local_server_id=%u.",
+                "Failed to get IPC Notify VA, retCode=%#x, device_id=%u, remote_server_id=%u, "
+                "local_server_id=%" PRId64 ".",
                 static_cast<uint32_t>(error), localDevId, notify->GetServiceId(), localServerId);
         }
     }
