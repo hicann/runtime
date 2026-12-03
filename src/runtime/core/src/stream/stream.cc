@@ -998,13 +998,6 @@ void Stream::UpdateSqCq(const rtDeviceSqCqInfo_t* const sqCqInfo)
 
 void Stream::ResetSqCq(void)
 {
-    if (isPoolMemForExecutedTimesSvm_) {
-        uint16_t* const execTimesSvm = GetExecutedTimesSvm();
-        if (execTimesSvm != nullptr) {
-            (void)device_->Driver_()->MemSetSync(execTimesSvm, sizeof(uint16_t), 0xFFU, sizeof(uint16_t));
-        }
-    }
-
     StreamSqCqManage* stmSqCqManage = device_->GetStreamSqCqManage();
     (void)stmSqCqManage->UnBindSqToStream(static_cast<uint32_t>(streamId_), sqId_);
 
@@ -5968,6 +5961,14 @@ rtError_t Stream::RestoreForSoftwareSq()
             logicalCqId_, error);
     }
 
+    uint16_t* const execTimesSvm = GetExecutedTimesSvm();
+    if (execTimesSvm != nullptr) {
+        error = device_->Driver_()->MemSetSync(execTimesSvm, sizeof(uint16_t), 0xFFU, sizeof(uint16_t));
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "MemSetSync stream executed times SVM failed, retCode=%#x.",
+            static_cast<uint32_t>(error));
+    }
+
     // SqId_恢复默认值、cqId_恢复默认值、sqRegVirtualAddr恢复默认值
     ResetSqCq();
 
@@ -5993,13 +5994,6 @@ rtError_t Stream::RestoreForSoftwareSq()
                 deviceId, error);
             SetSqBaseAddr(0ULL);
         }
-    }
-
-    if (executedTimesSvm_ != nullptr) {
-        error = drv->MemSetSync(executedTimesSvm_, sizeof(uint16_t), 0xFFU, sizeof(uint16_t));
-        COND_RETURN_ERROR(
-            error != RT_ERROR_NONE, error, "Set stream executed times SVM to invalid value failed, retCode=%#x.",
-            static_cast<uint32_t>(error));
     }
 
     return RT_ERROR_NONE;
