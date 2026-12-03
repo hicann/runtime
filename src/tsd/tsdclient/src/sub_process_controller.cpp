@@ -151,7 +151,7 @@ TSD_StatusT SubProcessController::OpenSubProc(ProcOpenArgs* openArgs)
 TSD_StatusT SubProcessController::CloseSubProc(const pid_t closePid)
 {
     if (closePid <= 0) {
-        TSD_ERROR("input param is invalid in CloseSubProc");
+        TSD_ERROR("input param is invalid in CloseSubProc, closePid:%d, expected closePid > 0", closePid);
         return TSD_INTERNAL_ERROR;
     }
     if (!capabilityMgr_.IsSupportCommonInterface(TSD_SUPPORT_HS_AISERVER_FEATURE_BIT)) {

@@ -346,7 +346,7 @@ TSD_StatusT TsdProcessController::UpdateProfilingConf(const uint32_t flag)
         commAgent_.GetSessionId(), flag);
 
     if (!commAgent_.IsInit()) {
-        TSD_WARN("[TsdClient] tsd client need open first");
+        TSD_WARN("[TsdClient] TSD client must be opened first");
         return TSD_OK;
     }
     TSD_CHECK_NULLPTR(

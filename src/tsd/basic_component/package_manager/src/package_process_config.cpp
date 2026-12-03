@@ -110,7 +110,7 @@ TSD_StatusT PackageProcessConfig::ParseConfigDataFromFile(const std::string& pkg
             }
             if (configMap_.find(packageName) == configMap_.end()) {
                 if (!SetConfigDataOnHost(inFile, packageName, pkgTitle)) {
-                    TSD_ERROR("package:%s config read but not store, clear all config", packageName.c_str());
+                    TSD_ERROR("Failed to store config for package:%s; clearing all config", packageName.c_str());
                     configMap_.clear();
                     return TSD_START_FAIL;
                 }
@@ -164,7 +164,7 @@ bool PackageProcessConfig::ParseOptionalFlag(const std::string& para, PackConfDe
     if ((para == "true") || (para == "false")) {
         tempNode.optionalFlag = para == "true" ? true : false;
     } else {
-        TSD_ERROR("invalid optionalFlag:%s", para.c_str());
+        TSD_ERROR("invalid optionalFlag:%s, expected true or false", para.c_str());
         return false;
     }
     return true;
@@ -175,7 +175,7 @@ bool PackageProcessConfig::ParsePackagePath(const std::string& para, PackConfDet
     if (!para.empty()) {
         tempNode.findPath = para;
     } else {
-        TSD_ERROR("invalid packagePath:%s", para.c_str());
+        TSD_ERROR("invalid packagePath: value is empty, expected a non-empty path");
         return false;
     }
     return true;
@@ -186,7 +186,7 @@ bool PackageProcessConfig::ParseLoadAsPerSocFlag(const std::string& para, PackCo
     if ((para == "true") || (para == "false")) {
         tempNode.loadAsPerSocFlag = para == "true" ? true : false;
     } else {
-        TSD_ERROR("invalid loadAsPerSocFlag:%s", para.c_str());
+        TSD_ERROR("invalid loadAsPerSocFlag:%s, expected true or false", para.c_str());
         return false;
     }
     return true;
@@ -208,7 +208,7 @@ bool PackageProcessConfig::SetConfigDataOnHost(
         itCnt++;
     }
     if (finishedParseItemSet.size() != configItemNum) {
-        TSD_ERROR("not all config items parsed");
+        TSD_ERROR("not all config items parsed, package:%s", fileName.c_str());
         return false;
     }
     tempNode.validFlag = true;

@@ -277,7 +277,7 @@ TSD_StatusT HdcCommon::RecvHdcDefaultMsg(
     // start check head
     const uint32_t currMsgSize = *(PtrToPtr<char_t, uint32_t>(buffer));
     if (static_cast<uint32_t>(receivedLenEachTime) != currMsgSize) {
-        TSD_ERROR("length not match receivedLenEachTime[%d], currMsgSize[%u]", receivedLenEachTime, currMsgSize);
+        TSD_ERROR("length mismatch: receivedLenEachTime[%d], currMsgSize[%u]", receivedLenEachTime, currMsgSize);
         return TSD_HDC_RECV_MSG_ERROR;
     }
     bufferLengthOut = static_cast<uint32_t>(receivedLenEachTime);
