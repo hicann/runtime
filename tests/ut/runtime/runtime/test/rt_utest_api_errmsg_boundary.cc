@@ -8,6 +8,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "rt_utest_api.hpp"
+#include <thread>
+
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
 
 namespace {
 class ApiErrmsgBoundaryTest : public Test {
@@ -18,7 +22,130 @@ protected:
 
     ApiDecorator api_{nullptr};
 };
+
+rtError_t WaitForCurrentDeviceInitialization(int32_t timeout = 5000)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    if (context == nullptr) {
+        return RT_ERROR_CONTEXT_NULL;
+    }
+    Device* const device = context->Device_();
+    Stream* const stream = context->DefaultStream_();
+    if (device == nullptr) {
+        return RT_ERROR_DEVICE_NULL;
+    }
+    if (stream == nullptr) {
+        return RT_ERROR_STREAM_NULL;
+    }
+
+    const mmTimespec begin = mmGetTickCount();
+    // Finish initialization before a case replaces live stream resources or task hooks.
+    while (true) {
+        if (IsProcessTimeout(begin, timeout)) {
+            return RT_ERROR_STREAM_SYNC_TIMEOUT;
+        }
+        if (device->GetPendingNum() != 0U) {
+            std::this_thread::yield();
+            continue;
+        }
+        const uint32_t lastTaskId = stream->GetLastTaskId();
+        if (lastTaskId != MAX_UINT16_NUM) {
+            const rtError_t error =
+                stream->WaitConcernedTaskRecycled(static_cast<uint16_t>(lastTaskId), begin, timeout);
+            if (error != RT_ERROR_NONE) {
+                return error;
+            }
+        }
+        if ((device->GetPendingNum() == 0U) && (stream->GetLastTaskId() == lastTaskId)) {
+            return RT_ERROR_NONE;
+        }
+    }
+}
+
+class ModelAbortErrmsgTest : public Test {
+protected:
+    void SetUp() override
+    {
+        ASSERT_EQ(rtSetDevice(0), ACL_RT_SUCCESS);
+        // Finish CREATE_STREAM tasks before installing mocks or releasing the device.
+        ASSERT_EQ(WaitForCurrentDeviceInitialization(), RT_ERROR_NONE);
+        ClearLastDlogRecordLine();
+    }
+
+    void TearDown() override
+    {
+        GlobalMockObject::verify();
+        ut::ResetPrimaryDeviceIfActiveWithDeviceDown();
+        ClearLastDlogRecordLine();
+    }
+
+    ApiDecorator impl_{nullptr};
+    ApiErrorDecorator api_{&impl_};
+};
+
+struct UnsupportedModelAbortCase {
+    bool decoupling;
+    bool subModel;
+    bool warningEnabled;
+    const char* description;
+};
+
+class UnsupportedModelAbortTest : public ModelAbortErrmsgTest, public WithParamInterface<UnsupportedModelAbortCase> {};
+class SupportedCaptureModelAbortTest : public ModelAbortErrmsgTest, public WithParamInterface<rtError_t> {};
 } // namespace
+
+TEST_P(UnsupportedModelAbortTest, ReturnsNotSupportedWithWarningWithoutForwarding)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    CaptureModel model;
+    ASSERT_EQ(model.Setup(context), RT_ERROR_NONE);
+    const auto& param = GetParam();
+    if (param.decoupling) {
+        model.SetSupportDecouplingEnable();
+    }
+    if (param.subModel) {
+        model.SetSubCaptureModelEnable();
+    }
+    MOCKER_CPP_VIRTUAL(static_cast<Api*>(&impl_), &Api::ModelAbort).expects(never());
+    // Only WARN logs are enabled, so the assertion also guards the log level.
+    MOCKER(CheckLogLevel).defaults().will(returnValue(0));
+    MOCKER(CheckLogLevel)
+        .stubs()
+        .with(mockcpp::any(), eq(DLOG_WARN))
+        .will(returnValue(static_cast<int>(param.warningEnabled)));
+    ClearLastDlogRecordLine();
+
+    EXPECT_EQ(api_.ModelAbort(&model), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        DlogRecordContains(std::string(": ") + param.description + " does not support aborting model"),
+        param.warningEnabled);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ModelAbort, UnsupportedModelAbortTest,
+    Values(
+        UnsupportedModelAbortCase{true, false, true, "ACL Graph"},
+        UnsupportedModelAbortCase{false, true, true, "sub ACL Graph"},
+        UnsupportedModelAbortCase{true, true, true, "sub ACL Graph"},
+        UnsupportedModelAbortCase{true, false, false, "ACL Graph"}));
+
+TEST_P(SupportedCaptureModelAbortTest, ForwardsModelAndPreservesImplementationResult)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    CaptureModel model;
+    ASSERT_EQ(model.Setup(context), RT_ERROR_NONE);
+    MOCKER_CPP_VIRTUAL(static_cast<Api*>(&impl_), &Api::ModelAbort)
+        .expects(once())
+        .with(eq(static_cast<Model*>(&model)))
+        .will(returnValue(GetParam()));
+
+    EXPECT_EQ(api_.ModelAbort(&model), GetParam());
+    EXPECT_FALSE(DlogRecordContains("does not support aborting model"));
+}
+
+INSTANTIATE_TEST_SUITE_P(ModelAbort, SupportedCaptureModelAbortTest, Values(RT_ERROR_NONE, RT_ERROR_DRV_ERR));
 
 TEST_F(ApiErrmsgBoundaryTest, PhysicalDeviceInfoUnsupportedDoesNotInvokeFallback)
 {
