@@ -523,15 +523,16 @@ rtError_t UpdateLabelSwitchTask(TaskInfo* const updateTask)
     rtError_t error =
         updateTask->stream->Device_()->Driver_()->MemAddressTranslate(devId, streamSwitchTask->ptr, &physicPtr);
     COND_RETURN_ERROR(
-        (error != RT_ERROR_NONE), error, "Convert memory address to dma physic failed,retCode=%#x,ptr=%#" PRIx64 ".",
-        error, streamSwitchTask->ptr);
+        (error != RT_ERROR_NONE), error,
+        "Convert memory address to DMA physical address failed, retCode=%#x, ptr=%#" PRIx64 ".", error,
+        streamSwitchTask->ptr);
 
     uint64_t physicValuePtr = 0UL;
     error = updateTask->stream->Device_()->Driver_()->MemAddressTranslate(
         devId, streamSwitchTask->valuePtr, &physicValuePtr);
     COND_RETURN_ERROR(
         (error != RT_ERROR_NONE), error,
-        "Convert memory address to dma physic failed,retCode=%#x,valuePtr=%#" PRIx64 ".", error,
+        "Convert memory address to DMA physical address failed, retCode=%#x, valuePtr=%#" PRIx64 ".", error,
         streamSwitchTask->valuePtr);
 
     streamSwitchTask->phyPtr = physicPtr;

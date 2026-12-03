@@ -11,6 +11,7 @@
 #define CCE_RUNTIME_API_ESCHED_HPP
 
 #include "base.hpp"
+#include "runtime/rt_external_mem.h"
 
 namespace cce {
 namespace runtime {

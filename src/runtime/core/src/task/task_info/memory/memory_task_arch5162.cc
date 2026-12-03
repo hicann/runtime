@@ -129,8 +129,10 @@ rtError_t MemcpyAsyncTaskInitV3(
         memcpyAsyncTaskInfo->dstOffset = addrCfg->dstOffset;
         memcpyAsyncTaskInfo->srcOffset = addrCfg->srcOffset;
         RT_LOG(
-            RT_LOG_INFO, "cpySize=%llu, srcOffset=%llu, dstOffset=%llu.", memcpyAsyncTaskInfo->size,
-            memcpyAsyncTaskInfo->srcOffset, memcpyAsyncTaskInfo->dstOffset);
+            RT_LOG_INFO,
+            "cpySize=%" PRIu64 " bytes, srcOffset=%" PRIu64 " bytes, "
+            "dstOffset=%" PRIu64 " bytes.",
+            memcpyAsyncTaskInfo->size, memcpyAsyncTaskInfo->srcOffset, memcpyAsyncTaskInfo->dstOffset);
     }
 
     memcpyAsyncTaskInfo->src = const_cast<void*>(srcAddr);
@@ -442,8 +444,8 @@ void ConstructSqeForUpdateAddressTask(TaskInfo* const taskInfo, void* const sqeB
     PrintSqe(command, "UpdateAddressTask");
     RT_LOG(
         RT_LOG_INFO,
-        "UpdateAddressTask stream_id=%d, task_id=%hu, dev_addr=%#" PRIx64 ", len=%" PRIu64 ", sqe_sub_type=%" PRIu16
-        ".",
+        "UpdateAddressTask stream_id=%d, task_id=%hu, dev_addr=%#" PRIx64 ", len=%" PRIu64
+        " bytes, sqe_sub_type=%" PRIu16 ".",
         stream->Id_(), taskInfo->id, updateAddrTask->devAddr, updateAddrTask->len, sqe->header.u.sqeSubType);
 }
 
