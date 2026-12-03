@@ -285,7 +285,7 @@ static rtError_t MemGrpGrpQueryGroupAddrInfo(
         GRP_QUERY_GROUP_ADDR_INFO, &drvInput, static_cast<uint32_t>(sizeof(drvInput)), drvOutput, &drvOutputLen));
     COND_RETURN_ERROR(
         drvRet != DRV_ERROR_NONE, RT_GET_DRV_ERRCODE(drvRet),
-        "[drv api] halGrpQuery failed:"
+        "[drv api] halGrpQuery failed: "
         "device_id=%u, drvRetCode=%d.",
         input->grpQueryGroupAddrPara.devId, static_cast<int32_t>(drvRet));
 
@@ -697,7 +697,7 @@ static rtError_t GetBuffIovec(struct buff_iovec* const vec, const rtMemQueueBuff
             delete[] tempBuff;
             tempBuff = nullptr;
             DRV_ERROR_PROCESS(
-                drvRet, "Call driver api drvMemcpy failed, drvRetCode=%d, copy size is %zu.",
+                drvRet, "Call driver api drvMemcpy failed, drvRetCode=%d, copySize=%zu(bytes).",
                 static_cast<int32_t>(drvRet), inBuf->buffInfo[i].len);
             return RT_GET_DRV_ERRCODE(drvRet);
         }
@@ -860,7 +860,7 @@ rtError_t NpuDriver::MemQueueQuery(
 
 rtError_t NpuDriver::MemQueueGetQidByName(const int32_t devId, const char_t* const name, uint32_t* const qId)
 {
-    RT_LOG(RT_LOG_INFO, "Esched attach device, drv devId=%d.", devId);
+    RT_LOG(RT_LOG_INFO, "Get queue ID by name, drv devId=%d, name=%s.", devId, name);
 
     COND_RETURN_WARN(
         &halQueueGetQidbyName == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT,

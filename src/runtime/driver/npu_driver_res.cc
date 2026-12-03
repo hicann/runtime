@@ -495,8 +495,9 @@ rtError_t NpuDriver::QueryAbortStatusByType(
         static_cast<int32_t>(drvRet));
     COND_RETURN_ERROR_MSG_CALL(
         ERR_MODULE_DRV, (ackCount != sizeof(ts_ctrl_msg_body_t)), RT_GET_DRV_ERRCODE(DRV_ERROR_PARA_ERROR),
-        "[drv api] halTsdrvCtl device_id=%u, ts_id=%u, target_id=%u, drvRetCode=%d.", deviceId, tsId, targetId,
-        static_cast<int32_t>(drvRet));
+        "[drv api] halTsdrvCtl device_id=%u, ts_id=%u, target_id=%u, "
+        "ackCount=%zu(bytes), expectedSize=%zu(bytes), the returned ack body size is unexpected.",
+        deviceId, tsId, targetId, ackCount, sizeof(ts_ctrl_msg_body_t));
     status = queryAck.u.query_abort_ack_info.status;
 
     return RT_ERROR_NONE;
@@ -566,8 +567,9 @@ rtError_t NpuDriver::QueryRecoverStatusByType(
         static_cast<int32_t>(drvRet));
     COND_RETURN_ERROR_MSG_CALL(
         ERR_MODULE_DRV, (ackCount != sizeof(ts_ctrl_msg_body_t)), RT_GET_DRV_ERRCODE(DRV_ERROR_PARA_ERROR),
-        "[drv api] halTsdrvCtl device_id=%u, ts_id=%u, target_id=%u, drvRetCode=%d.", deviceId, tsId, targetId,
-        static_cast<int32_t>(drvRet));
+        "[drv api] halTsdrvCtl device_id=%u, ts_id=%u, target_id=%u, "
+        "ackCount=%zu(bytes), expectedSize=%zu(bytes), the returned ack body size is unexpected.",
+        deviceId, tsId, targetId, ackCount, sizeof(ts_ctrl_msg_body_t));
     status = queryAck.u.query_abort_ack_info.status;
 
     return RT_ERROR_NONE;
@@ -846,8 +848,9 @@ rtError_t NpuDriver::QuerySq(
         static_cast<int32_t>(drvRet));
     COND_RETURN_ERROR_MSG_CALL(
         ERR_MODULE_DRV, (ackCount != sizeof(ts_ctrl_msg_body_t)), RT_GET_DRV_ERRCODE(DRV_ERROR_PARA_ERROR),
-        "[drv api] halTsdrvCtl device_id=%u, ts_id=%u, sq_id=%u, drvRetCode=%d.", deviceId, tsId, sqId,
-        static_cast<int32_t>(drvRet));
+        "[drv api] halTsdrvCtl device_id=%u, ts_id=%u, sq_id=%u, "
+        "ackCount=%zu(bytes), expectedSize=%zu(bytes), the returned ack body size is unexpected.",
+        deviceId, tsId, sqId, ackCount, sizeof(ts_ctrl_msg_body_t));
     status = queryAck.u.query_task_ack_info.status;
 
     return RT_ERROR_NONE;
