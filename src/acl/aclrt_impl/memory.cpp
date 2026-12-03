@@ -775,8 +775,8 @@ aclError aclrtMemcpyAsyncWithConditionImpl(
 
     ACL_PROFILING_REG(acl::AclProfType::AclrtMemcpyAsyncWithCondition);
     ACL_LOG_DEBUG(
-        "start to execute aclrtMemcpyAsyncWithCondition, destMaxSize = %zu, srcSize = %zu, kind = %s", destMax, count,
-        acl::GetMemcpyKindDesc(kind));
+        "start to execute aclrtMemcpyAsyncWithCondition, destMaxSize = %zu bytes, srcSize = %zu bytes, kind = %s",
+        destMax, count, acl::GetMemcpyKindDesc(kind));
     if (count == 0UL) {
         ACL_LOG_INFO("zero-size memcpy, no memory copy async will be performed");
         return ACL_SUCCESS;
@@ -805,7 +805,9 @@ aclError aclrtMemcpyAsyncWithConditionImpl(
 aclError aclrtMemsetAsyncImpl(void* devPtr, size_t maxCount, int32_t value, size_t count, aclrtStream stream)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclrtMemsetAsync);
-    ACL_LOG_DEBUG("start to execute aclrtMemsetAsync, maxCount = %zu, value = %d, count = %zu", maxCount, value, count);
+    ACL_LOG_DEBUG(
+        "start to execute aclrtMemsetAsync, maxCount = %zu bytes, value = %d, count = %zu bytes", maxCount, value,
+        count);
     if (count == 0UL) {
         ACL_LOG_INFO("zero-size memset, no memory set async will be performed");
         return ACL_SUCCESS;
@@ -840,7 +842,7 @@ aclError aclrtMemsetD32Impl(void* ptr, size_t memSize, uint32_t value, size_t N)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclrtMemsetD32);
 
-    ACL_LOG_DEBUG("start to execute aclrtMemsetD32, memSize = %zu, N = %zu, value = 0x%x", memSize, N, value);
+    ACL_LOG_DEBUG("start to execute aclrtMemsetD32, memSize = %zu bytes, N = %zu, value = 0x%x", memSize, N, value);
 
     if (N == 0UL) {
         ACL_LOG_INFO("zero-size memsetD32, no memory set will be performed");
@@ -910,7 +912,8 @@ aclError aclrtMemsetD32AsyncImpl(void* ptr, size_t memSize, uint32_t value, size
 {
     ACL_PROFILING_REG(acl::AclProfType::AclrtMemsetD32Async);
 
-    ACL_LOG_DEBUG("start to execute aclrtMemsetD32Async, memSize = %zu, N = %zu, value = 0x%x", memSize, N, value);
+    ACL_LOG_DEBUG(
+        "start to execute aclrtMemsetD32Async, memSize = %zu bytes, N = %zu, value = 0x%x", memSize, N, value);
 
     if (N == 0UL) {
         ACL_LOG_INFO("zero-size memsetD32 async, no memory set will be performed");
@@ -1159,7 +1162,7 @@ aclError aclrtReserveMemAddressImpl(void** virPtr, size_t size, size_t alignment
 {
     ACL_PROFILING_REG(acl::AclProfType::AclrtReserveMemAddress);
     ACL_ADD_APPLY_TOTAL_COUNT(acl::ACL_STATISTICS_RESERVE_RELEASE_MEMORY_ADDRESS);
-    ACL_LOG_DEBUG("start to execute aclrtReserveMemAddress, size = %zu", size);
+    ACL_LOG_DEBUG("start to execute aclrtReserveMemAddress, size = %zu bytes", size);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(virPtr);
 
     ACL_REQUIRES_POSITIVE_REPORT(size);
