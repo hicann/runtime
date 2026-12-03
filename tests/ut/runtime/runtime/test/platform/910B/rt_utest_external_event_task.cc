@@ -19,6 +19,7 @@
 #define private public
 #define protected public
 #include "runtime.hpp"
+#include "api_impl.hpp"
 #include "capture_model.hpp"
 #include "capture_model_utils.hpp"
 #include "event.hpp"
@@ -1311,20 +1312,20 @@ TEST_F(ExternalEventTaskTest910B, ExternalRecordUpdateBuildsSqeRefreshAndConsume
     model.InsertGraphUpdateTask(&taskInfo);
 
     ASSERT_EQ(model.CheckUpdateTask(), RT_ERROR_NONE);
-    EXPECT_EQ(model.externalRecordEventItems_.begin()->second, &timelineEvent);
+    EXPECT_EQ(model.externalRecordEventItems_.begin()->second, &oldEvent);
     EXPECT_EQ(model.updateInfo_.updateTask.count(&taskInfo), 1U);
     model.SwapUpdateTask();
     EXPECT_TRUE(model.updateInfo_.updateTask.empty());
     EXPECT_EQ(model.updateInfo_.curApplyUpdateTask.count(&taskInfo), 1U);
-    taskUpdate.latestParams.u.eventRecordUpdateParams.event = &waitEvent;
-    model.InsertGraphUpdateTask(&taskInfo);
-
     std::vector<void*> dsts;
     std::vector<void*> srcs;
     std::vector<size_t> sizes;
     MOCKER(GetTaskInfo).stubs().will(returnValue(&taskInfo));
     MOCKER(UpdateSqeBufferAndInitCopyBuffer).expects(once()).will(invoke(BuildGraphUpdateSqes));
     ASSERT_EQ(model.PrepareTaskUpdate(&taskInfo, dsts, srcs, sizes), RT_ERROR_NONE);
+    EXPECT_EQ(model.externalRecordEventItems_.begin()->second, &timelineEvent);
+    taskUpdate.latestParams.u.eventRecordUpdateParams.event = &waitEvent;
+    model.InsertGraphUpdateTask(&taskInfo);
     ASSERT_EQ(dsts.size(), 1U);
     ASSERT_EQ(srcs.size(), 1U);
     ASSERT_EQ(sizes.size(), 1U);
@@ -1465,61 +1466,173 @@ TEST_F(ExternalEventTaskTest910B, UpdateHostSqeBufferCopiesEntireExternalRecordT
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
-TEST_F(ExternalEventTaskTest910B, GraphUpdateRejectsExternalRecordWaitConflictBeforeAllocation)
+TEST_F(ExternalEventTaskTest910B, SetParamsRejectsExternalEventsAlreadyInGraph)
 {
     rtStream_t stream = nullptr;
+    rtEvent_t oldEventHandle = nullptr;
+    rtEvent_t updatedEventHandle = nullptr;
     ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&oldEventHandle, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&updatedEventHandle, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
     Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
     ASSERT_NE(streamObj, nullptr);
-    Event oldEvent(nullptr, RT_EVENT_DDSYNC_NS, nullptr);
-    Event updatedEvent(nullptr, RT_EVENT_DDSYNC_NS | RT_EVENT_TIME_LINE, nullptr);
+    Event* const oldEvent = rt_ut::UnwrapOrNull<Event>(oldEventHandle);
+    Event* const updatedEvent = rt_ut::UnwrapOrNull<Event>(updatedEventHandle);
+    ASSERT_NE(oldEvent, nullptr);
+    ASSERT_NE(updatedEvent, nullptr);
     TaskUpdateInfo taskUpdate = {};
     TaskInfo taskInfo = {};
-    InitExternalRecordUpdateTask(taskInfo, taskUpdate, streamObj, 7U, &oldEvent, &updatedEvent);
+    InitExternalRecordUpdateTask(taskInfo, taskUpdate, streamObj, 7U, oldEvent, oldEvent);
     CaptureModel model(RT_MODEL_CAPTURE_MODEL);
     model.context_ = streamObj->Context_();
+    streamObj->SetModel(&model);
     const uint32_t streamId = static_cast<uint32_t>(streamObj->Id_());
-    ASSERT_EQ(model.AddExternalRecordEvent(&oldEvent, streamId, taskInfo.id), RT_ERROR_NONE);
-    ASSERT_EQ(model.AddExternalWaitEvent(&updatedEvent, streamId, 8U), RT_ERROR_NONE);
-    model.InsertGraphUpdateTask(&taskInfo);
+    ASSERT_EQ(model.AddExternalRecordEvent(oldEvent, streamId, taskInfo.id), RT_ERROR_NONE);
+    ASSERT_EQ(model.AddExternalRecordEvent(updatedEvent, streamId, 8U), RT_ERROR_NONE);
+    MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Event::TrySwitchToSoftwareMode).expects(never());
     MOCKER_CPP_VIRTUAL(streamObj->Device_()->Driver_(), &Driver::HostMemAlloc).expects(never());
     MOCKER(BatchSendH2DAsyncTask).expects(never());
 
-    EXPECT_EQ(model.PrepareGraphUpdateProc(streamObj), RT_ERROR_MODEL_EXE_FAILED);
-    EXPECT_EQ(model.externalRecordEventItems_.begin()->second, &oldEvent);
-    EXPECT_EQ(model.updateInfo_.updateTask.count(&taskInfo), 1U);
+    ApiImpl apiImpl;
+    rtTaskParams params = {};
+    params.type = RT_TASK_EVENT_RECORD;
+    params.eventRecordTaskParams.event = updatedEventHandle;
+    params.eventRecordTaskParams.eventFlag = RT_EVENT_DDSYNC_NS;
+    params.eventRecordTaskParams.recordFlag = RT_EVENT_RECORD_EXTERNAL;
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
+    EXPECT_EQ(apiImpl.TaskSetParams(&taskInfo, &params, nullptr), RT_ERROR_INVALID_VALUE);
+    model.externalRecordEventItems_.erase(std::make_tuple(streamId, 8U));
+    ASSERT_EQ(model.AddExternalWaitEvent(updatedEvent, streamId, 8U), RT_ERROR_NONE);
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
+    EXPECT_EQ(apiImpl.TaskSetParams(&taskInfo, &params, nullptr), RT_ERROR_INVALID_VALUE);
+    params.eventRecordTaskParams.event = oldEventHandle;
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
+    EXPECT_EQ(apiImpl.TaskSetParams(&taskInfo, &params, nullptr), RT_ERROR_INVALID_VALUE);
+
+    EXPECT_EQ(taskUpdate.latestParams.u.eventRecordUpdateParams.event, oldEvent);
+    EXPECT_EQ(updatedEvent->GetRecordFlag(), UINT32_MAX);
+    EXPECT_EQ(model.externalRecordEventItems_.begin()->second, oldEvent);
+    EXPECT_TRUE(model.updateInfo_.updateTask.empty());
     EXPECT_TRUE(model.updateInfo_.curApplyUpdateTask.empty());
     EXPECT_TRUE(taskUpdate.updateQueue.empty());
     EXPECT_EQ(model.updateInfo_.launchCnt, 0U);
+    streamObj->SetModel(nullptr);
     GlobalMockObject::verify();
+    EXPECT_EQ(rtEventDestroy(updatedEventHandle), RT_ERROR_NONE);
+    EXPECT_EQ(rtEventDestroy(oldEventHandle), RT_ERROR_NONE);
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
-TEST_F(ExternalEventTaskTest910B, ExternalUpdateValidationUsesFinalMappingForEventSwap)
+TEST_F(ExternalEventTaskTest910B, SetParamsRejectsExternalEventSwapBeforeGraphUpdate)
 {
     rtStream_t stream = nullptr;
+    rtEvent_t firstEventHandle = nullptr;
+    rtEvent_t secondEventHandle = nullptr;
     ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&firstEventHandle, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&secondEventHandle, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
     Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
     ASSERT_NE(streamObj, nullptr);
-    Event firstEvent(nullptr, RT_EVENT_DDSYNC_NS, nullptr);
-    Event secondEvent(nullptr, RT_EVENT_DDSYNC_NS, nullptr);
+    Event* const firstEvent = rt_ut::UnwrapOrNull<Event>(firstEventHandle);
+    Event* const secondEvent = rt_ut::UnwrapOrNull<Event>(secondEventHandle);
+    ASSERT_NE(firstEvent, nullptr);
+    ASSERT_NE(secondEvent, nullptr);
     TaskInfo tasks[2] = {};
     TaskUpdateInfo updates[2] = {};
-    InitExternalRecordUpdateTask(tasks[0], updates[0], streamObj, 7U, &firstEvent, &secondEvent);
-    InitExternalRecordUpdateTask(tasks[1], updates[1], streamObj, 8U, &secondEvent, &firstEvent);
+    InitExternalRecordUpdateTask(tasks[0], updates[0], streamObj, 7U, firstEvent, firstEvent);
+    InitExternalRecordUpdateTask(tasks[1], updates[1], streamObj, 8U, secondEvent, secondEvent);
     CaptureModel model(RT_MODEL_CAPTURE_MODEL);
     model.context_ = streamObj->Context_();
+    streamObj->SetModel(&model);
     const uint32_t streamId = static_cast<uint32_t>(streamObj->Id_());
-    ASSERT_EQ(model.AddExternalRecordEvent(&firstEvent, streamId, tasks[0].id), RT_ERROR_NONE);
-    ASSERT_EQ(model.AddExternalRecordEvent(&secondEvent, streamId, tasks[1].id), RT_ERROR_NONE);
-    model.InsertGraphUpdateTask(&tasks[0]);
-    model.InsertGraphUpdateTask(&tasks[1]);
+    ASSERT_EQ(model.AddExternalRecordEvent(firstEvent, streamId, tasks[0].id), RT_ERROR_NONE);
+    ASSERT_EQ(model.AddExternalRecordEvent(secondEvent, streamId, tasks[1].id), RT_ERROR_NONE);
+    MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Event::TrySwitchToSoftwareMode).expects(never());
 
+    ApiImpl apiImpl;
+    rtTaskParams params = {};
+    params.type = RT_TASK_EVENT_RECORD;
+    params.eventRecordTaskParams.eventFlag = RT_EVENT_DDSYNC_NS;
+    params.eventRecordTaskParams.recordFlag = RT_EVENT_RECORD_EXTERNAL;
+    params.eventRecordTaskParams.event = secondEventHandle;
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
+    EXPECT_EQ(apiImpl.TaskSetParams(&tasks[0], &params, nullptr), RT_ERROR_INVALID_VALUE);
+    params.eventRecordTaskParams.event = firstEventHandle;
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
+    EXPECT_EQ(apiImpl.TaskSetParams(&tasks[1], &params, nullptr), RT_ERROR_INVALID_VALUE);
+
+    EXPECT_EQ(model.externalRecordEventItems_.at(std::make_tuple(streamId, tasks[0].id)), firstEvent);
+    EXPECT_EQ(model.externalRecordEventItems_.at(std::make_tuple(streamId, tasks[1].id)), secondEvent);
+    EXPECT_TRUE(model.updateInfo_.updateTask.empty());
+    EXPECT_TRUE(model.updateInfo_.curApplyUpdateTask.empty());
+    streamObj->SetModel(nullptr);
+    GlobalMockObject::verify();
+    EXPECT_EQ(rtEventDestroy(secondEventHandle), RT_ERROR_NONE);
+    EXPECT_EQ(rtEventDestroy(firstEventHandle), RT_ERROR_NONE);
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+}
+
+TEST_F(ExternalEventTaskTest910B, CacheExternalRecordUpdateAllowsRepeatedPendingEvents)
+{
+    rtStream_t stream = nullptr;
+    rtEvent_t firstUpdatedHandle = nullptr;
+    rtEvent_t secondUpdatedHandle = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&firstUpdatedHandle, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&secondUpdatedHandle, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
+    ASSERT_NE(streamObj, nullptr);
+    Event* const firstUpdatedEvent = rt_ut::UnwrapOrNull<Event>(firstUpdatedHandle);
+    Event* const secondUpdatedEvent = rt_ut::UnwrapOrNull<Event>(secondUpdatedHandle);
+    ASSERT_NE(firstUpdatedEvent, nullptr);
+    ASSERT_NE(secondUpdatedEvent, nullptr);
+    Event oldEvents[2] = {{nullptr, RT_EVENT_DDSYNC_NS, nullptr}, {nullptr, RT_EVENT_DDSYNC_NS, nullptr}};
+    TaskInfo tasks[2] = {};
+    TaskUpdateInfo updates[2] = {};
+    CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+    model.context_ = streamObj->Context_();
+    streamObj->SetModel(&model);
+    const uint32_t streamId = static_cast<uint32_t>(streamObj->Id_());
+    for (size_t index = 0U; index < 2U; index++) {
+        InitExternalRecordUpdateTask(
+            tasks[index], updates[index], streamObj, 7U + index, &oldEvents[index], &oldEvents[index]);
+        ASSERT_EQ(model.AddExternalRecordEvent(&oldEvents[index], streamId, tasks[index].id), RT_ERROR_NONE);
+    }
+    rtTaskParams params = {};
+    params.eventRecordTaskParams.event = firstUpdatedHandle;
+    params.eventRecordTaskParams.eventFlag = RT_EVENT_DDSYNC_NS;
+    params.eventRecordTaskParams.recordFlag = RT_EVENT_RECORD_EXTERNAL;
+    ASSERT_EQ(CacheEventRecordTaskParams(&tasks[0], &params), RT_ERROR_NONE);
+    model.InsertGraphUpdateTask(&tasks[0]);
+    EXPECT_EQ(model.externalRecordEventItems_.at(std::make_tuple(streamId, tasks[0].id)), &oldEvents[0]);
+    EXPECT_EQ(CacheEventRecordTaskParams(&tasks[0], &params), RT_ERROR_NONE);
+    EXPECT_EQ(CacheEventRecordTaskParams(&tasks[1], &params), RT_ERROR_NONE);
+    EXPECT_EQ(updates[1].latestParams.u.eventRecordUpdateParams.event, firstUpdatedEvent);
+
+    params.eventRecordTaskParams.event = secondUpdatedHandle;
+    ASSERT_EQ(CacheEventRecordTaskParams(&tasks[0], &params), RT_ERROR_NONE);
+    params.eventRecordTaskParams.event = firstUpdatedHandle;
+    ASSERT_EQ(CacheEventRecordTaskParams(&tasks[1], &params), RT_ERROR_NONE);
+    model.InsertGraphUpdateTask(&tasks[1]);
+    MOCKER_CPP(&CaptureModel::CheckExternalEventConstraints).expects(never());
     ASSERT_EQ(model.CheckUpdateTask(), RT_ERROR_NONE);
-    EXPECT_EQ(model.externalRecordEventItems_.at(std::make_tuple(streamId, tasks[0].id)), &secondEvent);
-    EXPECT_EQ(model.externalRecordEventItems_.at(std::make_tuple(streamId, tasks[1].id)), &firstEvent);
+    EXPECT_EQ(model.externalRecordEventItems_.at(std::make_tuple(streamId, tasks[0].id)), &oldEvents[0]);
+    EXPECT_EQ(model.externalRecordEventItems_.at(std::make_tuple(streamId, tasks[1].id)), &oldEvents[1]);
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    ASSERT_EQ(model.PrepareExternalRecordTaskUpdate(&tasks[0], dsts, srcs, sizes), RT_ERROR_NONE);
+    ASSERT_EQ(model.PrepareExternalRecordTaskUpdate(&tasks[1], dsts, srcs, sizes), RT_ERROR_NONE);
+    EXPECT_EQ(model.externalRecordEventItems_.at(std::make_tuple(streamId, tasks[0].id)), secondUpdatedEvent);
+    EXPECT_EQ(model.externalRecordEventItems_.at(std::make_tuple(streamId, tasks[1].id)), firstUpdatedEvent);
     EXPECT_EQ(model.updateInfo_.updateTask.size(), 2U);
     EXPECT_TRUE(model.updateInfo_.curApplyUpdateTask.empty());
+    streamObj->SetModel(nullptr);
+    GlobalMockObject::verify();
+    EXPECT_EQ(rtEventDestroy(secondUpdatedHandle), RT_ERROR_NONE);
+    EXPECT_EQ(rtEventDestroy(firstUpdatedHandle), RT_ERROR_NONE);
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
@@ -1798,6 +1911,46 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateRejectsUnsupportedTaskWithoutReadin
     EXPECT_EQ(model.updateInfo_.launchCnt, 0U);
 }
 
+TEST_F(ExternalEventTaskTest910B, ExternalRecordPreparationRejectsUnmappedTaskWithoutChangingMapping)
+{
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
+    ASSERT_NE(streamObj, nullptr);
+    Event oldEvent(nullptr, RT_EVENT_DDSYNC_NS, nullptr);
+    Event updatedEvent(nullptr, RT_EVENT_DDSYNC_NS, nullptr);
+    TaskInfo tasks[2] = {};
+    TaskUpdateInfo updates[2] = {};
+    InitExternalRecordUpdateTask(tasks[0], updates[0], streamObj, 7U, &oldEvent, &updatedEvent);
+    InitExternalRecordUpdateTask(tasks[1], updates[1], streamObj, 8U, &oldEvent, &updatedEvent);
+    CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+    model.context_ = streamObj->Context_();
+    const uint32_t streamId = static_cast<uint32_t>(streamObj->Id_());
+    const auto firstKey = std::make_tuple(streamId, tasks[0].id);
+    ASSERT_EQ(model.AddExternalRecordEvent(&oldEvent, streamId, tasks[0].id), RT_ERROR_NONE);
+    model.InsertGraphUpdateTask(&tasks[0]);
+    model.InsertGraphUpdateTask(&tasks[1]);
+    ASSERT_EQ(*model.updateInfo_.updateTask.begin(), &tasks[0]);
+
+    tasks[1].type = TS_TASK_TYPE_EVENT_RECORD;
+    EXPECT_EQ(model.CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
+    EXPECT_EQ(model.externalRecordEventItems_.at(firstKey), &oldEvent);
+    tasks[1].type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    EXPECT_EQ(model.CheckUpdateTask(), RT_ERROR_NONE);
+    EXPECT_EQ(model.PrepareTaskUpdate(&tasks[1], dsts, srcs, sizes), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(model.externalRecordEventItems_.at(firstKey), &oldEvent);
+    EXPECT_EQ(model.externalRecordEventItems_.size(), 1U);
+    EXPECT_TRUE(dsts.empty());
+    EXPECT_TRUE(srcs.empty());
+    EXPECT_TRUE(sizes.empty());
+    EXPECT_EQ(model.updateInfo_.updateTask.size(), 2U);
+    EXPECT_TRUE(model.updateInfo_.curApplyUpdateTask.empty());
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+}
+
 TEST_F(ExternalEventTaskTest910B, TimelineExternalRecordMaintainsCqeTrackingWithoutPendingUpdates)
 {
     rtStream_t stream = nullptr;
@@ -1860,11 +2013,14 @@ TEST_F(ExternalEventTaskTest910B, CacheExternalRecordUpdatePropagatesSoftwareMod
     ASSERT_NE(oldEvent, nullptr);
     ASSERT_NE(newEvent, nullptr);
     newEvent->SetRecord(true);
+    CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+    model.context_ = Runtime::Instance()->CurrentContext();
 
     TaskUpdateInfo updateInfo = {};
     updateInfo.latestParams.type = RT_TASK_VALUE_WRITE;
     TaskInfo taskInfo = {};
     taskInfo.stream = rt_ut::UnwrapOrNull<Stream>(stream);
+    taskInfo.stream->SetModel(&model);
     taskInfo.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
     taskInfo.updateInfo = &updateInfo;
     taskInfo.u.writeValTask.event = oldEvent;
@@ -1877,6 +2033,7 @@ TEST_F(ExternalEventTaskTest910B, CacheExternalRecordUpdatePropagatesSoftwareMod
     EXPECT_EQ(updateInfo.latestParams.type, RT_TASK_VALUE_WRITE);
     EXPECT_EQ(newEvent->GetRecordFlag(), UINT32_MAX);
 
+    taskInfo.stream->SetModel(nullptr);
     EXPECT_EQ(rtEventDestroy(newEventHandle), RT_ERROR_NONE);
     EXPECT_EQ(rtEventDestroy(oldEventHandle), RT_ERROR_NONE);
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);

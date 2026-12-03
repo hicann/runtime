@@ -1196,9 +1196,6 @@ rtError_t CacheEventRecordTaskParams(TaskInfo* taskInfo, const rtTaskParams* par
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         params->opInfoSize != 0U, RT_ERROR_INVALID_VALUE, "Setting task parameters", params->opInfoSize,
         "params->opInfoSize", "0");
-    COND_RETURN_WARN(
-        IsTaskBelongToSubCaptureMdl(taskInfo), RT_ERROR_FEATURE_NOT_SUPPORT,
-        "task belongs to sub ACL Graph, does not support updating task parameters");
 
     const rtEventRecordTaskParams& recordParams = params->eventRecordTaskParams;
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
@@ -1239,6 +1236,11 @@ rtError_t CacheEventRecordTaskParams(TaskInfo* taskInfo, const rtTaskParams* par
             !dev->CheckFeatureSupport(TS_FEATURE_SQ_DYNAMIC_ENABLE_CQE), RT_ERROR_FEATURE_NOT_SUPPORT,
             "current device does not support changing external record timeline mode");
     }
+
+    const CaptureModel* const captureModel = static_cast<CaptureModel*>(taskInfo->stream->Model_());
+    NULL_PTR_RETURN(captureModel, RT_ERROR_MODEL_NULL);
+    error = captureModel->CheckExternalEventConstraints(newEvent, true);
+    ERROR_RETURN(error, "External event constraints check failed, retCode=%#x.", static_cast<uint32_t>(error));
 
     error = newEvent->TrySwitchToSoftwareMode();
     ERROR_RETURN(error, "Failed to switch event to software mode, retCode=%#x.", static_cast<uint32_t>(error));

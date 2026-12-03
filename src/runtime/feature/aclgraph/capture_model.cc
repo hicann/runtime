@@ -1054,7 +1054,6 @@ rtError_t CaptureModel::PrepareExternalEventRefreshInfo(ExternalEventRefreshInfo
 
 rtError_t CaptureModel::CheckUpdateTask()
 {
-    std::map<std::tuple<uint32_t, uint32_t>, Event*> updatedEventItems;
     for (const auto& taskInfo : updateInfo_.updateTask) {
         if (taskInfo->type == TS_TASK_TYPE_HOSTFUNC_CALLBACK) {
             continue;
@@ -1070,49 +1069,8 @@ rtError_t CaptureModel::CheckUpdateTask()
                 "ModelRI (model_id=%u) contains tasks other than external event records or MemcpyAsync tasks."
                 " Please try calling aclmdlRIUpdate first",
                 Id_()));
-
-        const auto key =
-            std::make_tuple(static_cast<uint32_t>(taskInfo->stream->Id_()), static_cast<uint32_t>(taskInfo->id));
-        const auto eventItem = externalRecordEventItems_.find(key);
-        COND_RETURN_ERROR(
-            (eventItem == externalRecordEventItems_.end()), RT_ERROR_INVALID_VALUE,
-            "task does not match, model_id=%u, stream_id=%d, task_id=%hu.", Id_(), taskInfo->stream->Id_(),
-            taskInfo->id);
-        NULL_PTR_RETURN_MSG(taskInfo->updateInfo, RT_ERROR_INVALID_VALUE);
-        Event* const newEvent = taskInfo->updateInfo->latestParams.u.eventRecordUpdateParams.event;
-        NULL_PTR_RETURN_MSG(newEvent, RT_ERROR_INVALID_VALUE);
-        (void)updatedEventItems.emplace(key, newEvent);
     }
 
-    std::unordered_set<Event*> usedEvents;
-    usedEvents.reserve(externalRecordEventItems_.size() + externalWaitEventItems_.size());
-    for (const auto& eventItem : externalRecordEventItems_) {
-        const auto updatedEventItem = updatedEventItems.find(eventItem.first);
-        Event* const finalEvent =
-            (updatedEventItem == updatedEventItems.end()) ? eventItem.second : updatedEventItem->second;
-        NULL_PTR_RETURN_MSG(finalEvent, RT_ERROR_INVALID_VALUE);
-        const auto insertResult = usedEvents.insert(finalEvent);
-        COND_RETURN_AND_MSG_OUTER(
-            !insertResult.second, RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017, "Updating an external event", "modelRI",
-            RtFmtMsg(
-                "The same event cannot be used by multiple external record or wait tasks in the same"
-                " modelRI (model_id=%u). Use a different event for each external task",
-                Id_()));
-    }
-    for (const auto& eventItem : externalWaitEventItems_) {
-        NULL_PTR_RETURN_MSG(eventItem.second, RT_ERROR_EVENT_NULL);
-        const auto insertResult = usedEvents.insert(eventItem.second);
-        COND_RETURN_AND_MSG_OUTER(
-            !insertResult.second, RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017, "Updating an external event", "modelRI",
-            RtFmtMsg(
-                "The same event cannot be used by multiple external record or wait tasks in the same"
-                " modelRI (model_id=%u). Use a different event for each external task",
-                Id_()));
-    }
-
-    for (const auto& updatedEventItem : updatedEventItems) {
-        externalRecordEventItems_.find(updatedEventItem.first)->second = updatedEventItem.second;
-    }
     return RT_ERROR_NONE;
 }
 
@@ -1130,7 +1088,8 @@ rtError_t CaptureModel::PrepareTaskUpdate(
     rtError_t error = RT_ERROR_NONE;
     switch (taskInfo->type) {
         case TS_TASK_TYPE_HOSTFUNC_CALLBACK:
-            return PrepareHostFuncTaskUpdateInfo(taskInfo);
+            error = PrepareHostFuncTaskUpdateInfo(taskInfo);
+            break;
         case TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL:
             error = PrepareExternalRecordTaskUpdate(taskInfo, dsts, srcs, sizes);
             break;
@@ -1165,7 +1124,8 @@ rtError_t CaptureModel::PrepareExternalRecordTaskUpdate(
     COND_RETURN_ERROR(
         (eventItem == externalRecordEventItems_.end()), RT_ERROR_INVALID_VALUE,
         "task does not match, model_id=%u, stream_id=%d, task_id=%hu.", Id_(), taskInfo->stream->Id_(), taskInfo->id);
-    Event* const event = eventItem->second;
+    Event* const event = taskInfo->updateInfo->latestParams.u.eventRecordUpdateParams.event;
+    eventItem->second = event;
     const TaskWrCqeFlag lastCqeFlag = taskInfo->u.writeValTask.cqeFlag;
     const TaskWrCqeFlag newCqeFlag = event->IsEventWithTimeline() ? TASK_WR_CQE_ALWAYS : TASK_WR_CQE_NEVER;
     TaskUpdateItem updateItem = {};
