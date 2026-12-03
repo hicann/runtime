@@ -73,6 +73,17 @@ public:
         rMsg_.dataCount = values.size() * sizeof(T);
     }
 
+    // 填充 tensor 之后、缓冲区之内的区域（dataCount 不变），用于尾核越界读哨兵
+    template <typename T>
+    void FillBeyondData(size_t offsetElems, size_t countElems, T value)
+    {
+        ASSERT_LE((offsetElems + countElems) * sizeof(T), dataBuf_.size());
+        T* base = reinterpret_cast<T*>(dataBuf_.data());
+        for (size_t i = 0; i < countElems; ++i) {
+            base[offsetElems + i] = value;
+        }
+    }
+
     KfcDumpContext& Context() { return context_; }
     KfcDumpStatMsg& RMsg() { return rMsg_; }
     KfcDumpStatMsg& SMsg() { return sMsg_; }
@@ -324,7 +335,8 @@ TEST_F(DumpStatSingleCoreTest, FloatAllPositiveMinNotZero)
     EXPECT_FLOAT_EQ(1.5f, OutF32(env, StatIdx(StatClass::STAT_MAX)));
     EXPECT_FLOAT_EQ(1.5f, OutF32(env, StatIdx(StatClass::STAT_MIN)));
     EXPECT_FLOAT_EQ(1.5f, OutF32(env, StatIdx(StatClass::STAT_MEAN)));
-    EXPECT_NEAR(OutF32(env, StatIdx(StatClass::STAT_L2NORM)), 1.5f * sqrtf(130.0f), 1e-2f);
+    // 130 个元素取整到 128 后统计（末尾 2 个元素不参与）：L2NORM 期望按实际统计的 128 个元素计算
+    EXPECT_NEAR(OutF32(env, StatIdx(StatClass::STAT_L2NORM)), 1.5f * sqrtf(128.0f), 1e-2f);
 }
 
 // int16 全负 + 非对齐尾块（回归验证）
@@ -384,7 +396,8 @@ TEST_F(DumpStatSingleCoreTest, Fp8MixedStats)
     RunOp<fp8_e4m3fn_t>();
     EXPECT_FLOAT_EQ(8.0f, OutF32(env, StatIdx(StatClass::STAT_MAX)));
     EXPECT_FLOAT_EQ(-8.0f, OutF32(env, StatIdx(StatClass::STAT_MIN)));
-    EXPECT_NEAR(OutF32(env, StatIdx(StatClass::STAT_MEAN)), -35.0f / 129.0f, 1e-4f);
+    // 129 个元素取整到 128 后统计（丢末元素 1，和由 -35 变 -36）：mean 期望按实际统计的 128 个元素计算
+    EXPECT_NEAR(OutF32(env, StatIdx(StatClass::STAT_MEAN)), -36.0f / 128.0f, 1e-4f);
 }
 
 // float 含 NaN/Inf：nan=2, posInf=1, negInf=1
@@ -750,7 +763,8 @@ TEST(KfcDumpStatEntryTest, SingleFloatRequestAllStats)
     const auto& rsp = env.GetResponse(0);
     EXPECT_EQ(DUMP_MSG_VALID_MASK, rsp.valid);
     EXPECT_EQ(MSG_RESULT_SUCCESS, rsp.result);
-    EXPECT_FLOAT_EQ(49.0f, env.Out<float>(StatIdx(StatClass::STAT_MAX)));
+    // 100 个元素取整到 96（丢 i=96..99 的 46..49，max 在尾部）：max 期望按实际统计的 96 个元素计算
+    EXPECT_FLOAT_EQ(45.0f, env.Out<float>(StatIdx(StatClass::STAT_MAX)));
     EXPECT_FLOAT_EQ(-50.0f, env.Out<float>(StatIdx(StatClass::STAT_MIN)));
     EXPECT_EQ(1, env.Out<int32_t>(StatIdx(StatClass::STAT_NAN)));
     EXPECT_EQ(0, env.Out<int32_t>(StatIdx(StatClass::STAT_POS_INF)));
@@ -789,8 +803,9 @@ TEST(KfcDumpStatEntryTest, MultipleRequestsThenFinish)
 
     RunKernelEntry(env);
 
-    // output 缓冲被两条消息先后复用，最终停留在最后一条消息（int32）的结果上
-    EXPECT_EQ(99, env.Out<int32_t>(StatIdx(StatClass::STAT_MAX)));
+    // output 缓冲被两条消息先后复用，最终停留在最后一条消息（int32）的结果上。
+    // 100 个 int32 取整到 96（丢 i=96..99 的 96..99，max 在尾部）：max 期望按实际统计的 96 个元素计算
+    EXPECT_EQ(95, env.Out<int32_t>(StatIdx(StatClass::STAT_MAX)));
     EXPECT_EQ(0, env.Out<int32_t>(StatIdx(StatClass::STAT_MIN)));
 }
 
@@ -1040,6 +1055,25 @@ TEST_F(DumpStatMultiCoreReduceTest, UnalignedSplitTiling)
     EXPECT_NEAR(OutF32(env, StatIdx(StatClass::STAT_MEAN)), 6.0f / 4.0f, 0.1f); // 摊薄
 }
 
+// 尾核分片严格止于 tensor 末尾：同 UnalignedSplitTiling 的入参跑满 4 核，缓冲区在 tensor 之后多留一段
+// 哨兵区（缓冲区之内、tensor 之外，填 999.0f）。尾核若按整除走快捷分支会多读 24 个元素，max 变成 999；
+// 尾核长度按余数计算时各核分片合计恰为 totalCount_，哨兵区不被读取
+TEST_F(DumpStatMultiCoreReduceTest, TailCoreStopsAtTensorEnd)
+{
+    constexpr int64_t kDataBytes = 16 * 1024 + 40; // 4106 个 float，取整后 totalCount_=4104
+    constexpr int64_t kSentinelBytes = 128;        // 哨兵区：缓冲区之内、tensor 之外
+    constexpr float kSentinel = 999.0f;
+    env.Init(kDataBytes + kSentinelBytes, 127, 4);
+    std::vector<float> data(static_cast<size_t>(kDataBytes / 4), 6.0f);
+    env.FillData(data);
+    env.FillBeyondData(kDataBytes / 4, kSentinelBytes / 4, kSentinel);
+    env.RMsg().dataType = static_cast<uint32_t>(OutputDataType::DUMP_DT_FLOAT);
+    RunAllCoresAndCheckBarrier<float>(4);
+    EXPECT_FLOAT_EQ(6.0f, OutF32(env, StatIdx(StatClass::STAT_MAX))); // 哨兵区被读取则变为 999
+    EXPECT_FLOAT_EQ(6.0f, OutF32(env, StatIdx(StatClass::STAT_MIN)));
+    EXPECT_NEAR(OutF32(env, StatIdx(StatClass::STAT_MEAN)), 6.0f, 1e-4f);
+}
+
 // aiCoreNum=4：StatReduce 跨核归并（mean 累加、l2norm 平方和 + sqrt、max/min 逐核比较）。
 // 单线程语义：仅 block0 分片产生有效结果，其余 3 槽为 0，mean 摊薄 1/4、l2 求和后开方
 TEST_F(DumpStatMultiCoreReduceTest, CrossCoreReduceAllStats)
@@ -1100,7 +1134,8 @@ TEST_F(DumpStatMultiCoreReduceTest, CrossCoreReduceInt32)
 TEST_F(DumpStatMultiCoreReduceTest, SlightlyMoreElementsThanCores)
 {
     constexpr int64_t kCores = 70;
-    constexpr int64_t kTotal = 2050; // 2050 = 29*70 + 20：usedCoreNum=69，尾核 20 元素
+    constexpr int64_t kTotal =
+        2050; // 取整到 32B 块后 totalCount_=2048，blockLengthMean_ 对齐到 32 元素 → usedCoreNum=64
     std::vector<float> data(static_cast<size_t>(kTotal), -1.5f);
     env.Init(kTotal * 4, 127, kCores);
     env.FillData(data);
@@ -1112,11 +1147,11 @@ TEST_F(DumpStatMultiCoreReduceTest, SlightlyMoreElementsThanCores)
     EXPECT_NEAR(OutF32(env, StatIdx(StatClass::STAT_MEAN)), -1.5f, 1e-4f); // 分核累加有浮点误差
 }
 
-// 高编号核视角：blockIdx >= usedCoreNum(69) 时跳过搬运直接归并，不读 GM、不写 workspace
+// 高编号核视角：blockIdx >= usedCoreNum 时跳过搬运直接归并，不读 GM、不写 workspace
 TEST_F(DumpStatMultiCoreReduceTest, IdleCoreSkipsCopyIn)
 {
     constexpr int64_t kCores = 70;
-    constexpr int64_t kTotal = 2050; // usedCoreNum=69：block69 为空闲核
+    constexpr int64_t kTotal = 2050; // 取整后 usedCoreNum=64：block64 起为空闲核
     std::vector<float> data(static_cast<size_t>(kTotal), 2.0f);
     env.Init(kTotal * 4, 127, kCores);
     env.FillData(data);

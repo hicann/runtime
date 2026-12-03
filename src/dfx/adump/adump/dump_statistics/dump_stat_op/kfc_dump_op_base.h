@@ -33,7 +33,13 @@ public:
         syncspace_ = kfcDumpContext->syncspace;
 
         xDtypeSize_ = sizeof(T);
-        totalCount_ = rMsg->dataCount / xDtypeSize_;
+        // 元素总数向下取整到 32B 整块：每个 tile 因此 32B 对齐，不会落入逐元素读尾段（pcie-through 上挂死）。
+        // 取整对全部 tensor 生效，末尾不足 32 字节的元素不参与统计（最多 perBlockElemCount - 1 个）。
+        // 不足一个 32B 块的 tensor 不取整：取整后为 0 个元素，统计结果会是未初始化的值。
+        uint64_t rawElemCount = rMsg->dataCount / static_cast<uint64_t>(xDtypeSize_);
+        uint64_t perBlockElemCount = static_cast<uint64_t>(BLOCK_SIZE) / static_cast<uint64_t>(xDtypeSize_);
+        totalCount_ =
+            (rawElemCount < perBlockElemCount) ? rawElemCount : (rawElemCount / perBlockElemCount) * perBlockElemCount;
         dataAddr_ = rMsg->dataAddr;
         dumpStatClass_ = rMsg->dumpStatClass;
         outputAddr_ = rMsg->outputAddr;
