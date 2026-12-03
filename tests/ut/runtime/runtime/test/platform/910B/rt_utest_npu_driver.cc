@@ -28,6 +28,9 @@
 using namespace testing;
 using namespace cce::runtime;
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
 namespace {
 uint32_t g_halMapErrorCodeCallCount = 0U;
 uint32_t g_halMemAllocCallCount = 0U;
@@ -1218,6 +1221,7 @@ TEST_F(CloudV2NpuDriverTest, stream_event_id_alloc_fail)
 
 TEST_F(CloudV2NpuDriverTest, memory_address)
 {
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
     rtError_t error;
     NpuDriver* rawDrv = new NpuDriver();
     DMA_ADDR dmaAddr;
@@ -1232,8 +1236,15 @@ TEST_F(CloudV2NpuDriverTest, memory_address)
     EXPECT_EQ(error, RT_ERROR_NONE);
 
     dmaAddr.fixed_size = 1;
+    ClearLastDlogRecordLine();
     error = rawDrv->MemConvertAddr(0, 0, 0, &dmaAddr);
-    EXPECT_NE(error, RT_ERROR_NONE);
+    EXPECT_EQ(error, RT_ERROR_DRV_ERR);
+#if !defined(WIN32) && !defined(CFG_DEV_PLATFORM_PC)
+    // Structured reports are compiled out in PC UT builds; check the reason only in reporting builds.
+    EXPECT_TRUE(DlogRecordContains("len=0(bytes), actual transfer size=1(bytes)"));
+#endif
+    EXPECT_TRUE(DlogRecordContains("len=0(bytes), fixed_size:1(bytes)"));
+    ClearLastDlogRecordLine();
 
     error = rawDrv->MemDestroyAddr((struct DMA_ADDR*)NULL);
     EXPECT_EQ(error, RT_ERROR_NONE);

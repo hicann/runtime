@@ -1500,7 +1500,7 @@ rtError_t Model::GetStreamToAsyncExecute(Stream* stm)
         COND_RETURN_AND_MSG_OUTER(
             (!isModelComplete_), RT_ERROR_MODEL_NOT_END, ErrorCode::EE1018, "Executing the model running instance",
             RtFmtMsg(
-                "The model (model_id=%u) is not load complete. Before executing the model, call "
+                "The model (model_id=%u) has not been fully loaded. Before executing the model, call "
                 "aclmdlRIBuildEnd to complete the model loading",
                 modelId));
     }

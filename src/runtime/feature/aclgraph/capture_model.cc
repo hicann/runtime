@@ -1683,7 +1683,11 @@ rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
         RT_LOG(
             RT_LOG_ERROR, "exestream_id=%d, model_id=%u, totalSqcqNum=%u, sqcqPoolResNum=%u, maxResNum=%u.",
             exeStream->Id_(), Id_(), totalSqcqNum, sqcqPoolResNum, RT_DEVICE_SQCQ_RES_MAX_NUM),
-        "Check Stream resource capacity", "Too many streams are captured to the ACL Graph");
+        "Check Stream resource capacity",
+        RtFmtMsg(
+            "The ACL Graph requires %u SQ/CQ resources, exceeding the maximum of %u. Reduce the number of captured "
+            "streams",
+            totalSqcqNum, RT_DEVICE_SQCQ_RES_MAX_NUM));
 
     // 阶段一：Notify申请，发送endgraph挪到了endcapture阶段
 
@@ -2511,7 +2515,11 @@ rtError_t CaptureModel::ModelEndGraph()
             Context_()->Device_()->Id_(), Id_(), origCaptureStream->Id_(), static_cast<uint32_t>(error));
         if ((error == RT_ERROR_DRV_NO_NOTIFY_RESOURCES) || (error == RT_ERROR_DRV_NO_RESOURCES)) {
             RT_LOG_OUTER_MSG_IMPL(
-                ErrorCode::EE1023, "Alloc Notify resource", "Too many ACL graphs are executed concurrently");
+                ErrorCode::EE1023, "Alloc Notify resource",
+                RtFmtMsg(
+                    "Insufficient Notify resources for ACL Graph (model_id=%u, device_id=%u). Reduce concurrent graph "
+                    "executions, wait for running graphs to complete, or release unused graphs before retrying",
+                    Id_(), Context_()->Device_()->Id_()));
         }
         return error;
     }
@@ -2590,15 +2598,21 @@ rtError_t CaptureModel::AllocSqCqAndBindInternal()
 
     rtError_t error = AllocSqCqProc(logicSqNum);
     if (error != RT_ERROR_NONE) {
+        const uint32_t freeResNum = Context_()->Device_()->GetDeviceSqCqManage()->GetSqCqPoolFreeResNum();
+        const uint32_t totalResNum = Context_()->Device_()->GetDeviceSqCqManage()->GetSqCqPoolTotalResNum();
         RT_LOG(
             RT_LOG_ERROR,
             "alloc sq resource failed, model_id=%u, required number=%u, current available number=%u, "
-            "maximum number=%u, retCode=%#x.",
-            Id_(), logicSqNum, Context_()->Device_()->GetDeviceSqCqManage()->GetSqCqPoolFreeResNum(),
-            Context_()->Device_()->GetDeviceSqCqManage()->GetSqCqPoolTotalResNum(), static_cast<uint32_t>(error));
+            "pool capacity=%u, retCode=%#x.",
+            Id_(), logicSqNum, freeResNum, totalResNum, static_cast<uint32_t>(error));
         if ((error == RT_ERROR_DRV_NO_RESOURCES) || (error == RT_ERROR_DEVICE_SQCQ_POOL_RESOURCE_FULL)) {
             RT_LOG_OUTER_MSG_IMPL(
-                ErrorCode::EE1023, "Alloc Stream resource", "Too many streams are captured to the ACL Graph");
+                ErrorCode::EE1023, "Alloc Stream resource",
+                RtFmtMsg(
+                    "Insufficient SQ/CQ resources for ACL Graph (model_id=%u): required=%u, available=%u, pool "
+                    "capacity=%u, maximum=%u. Reduce the number of captured streams or release unused graphs before "
+                    "retrying",
+                    Id_(), logicSqNum, freeResNum, totalResNum, RT_DEVICE_SQCQ_RES_MAX_NUM));
         }
         DELETE_A(sqCqArray_);
         return error;

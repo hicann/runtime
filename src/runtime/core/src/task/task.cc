@@ -227,7 +227,8 @@ TaskInfo* TaskFactory::Alloc(Stream* stream, tsTaskType_t taskType, rtError_t& e
                 "Allocating task info",
                 RtFmtMsg(
                     "The device limit for non-sink tasks has been reached "
-                    "(device_id=%u, stream_id=%d, allocation_result=%d, task_limit=%u)",
+                    "(device_id=%u, stream_id=%d, allocation_result=%d, task_limit=%u). Synchronize streams to reclaim "
+                    "completed tasks before submitting more tasks",
                     device_->Id_(), stream->Id_(), id, device_->GetDevProperties().maxSupportTaskNum));
             COND_RETURN_AND_MSG_OUTER(
                 !exitFlag_ && (id < 0) && (errCode == RT_ERROR_TASK_NEW), nullptr, ErrorCode::EE1013,

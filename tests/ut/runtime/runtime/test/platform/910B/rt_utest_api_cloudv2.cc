@@ -40,6 +40,7 @@
 #include "stream.hpp"
 #include "stream_sqcq_manage.hpp"
 #include "notify.hpp"
+#include "osal.hpp"
 #include "count_notify.hpp"
 #include "profiler.hpp"
 #include "api_profile_decorator.hpp"
@@ -57,6 +58,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <cstring>
+#include <string>
 #include "thread_local_container.hpp"
 #include "heterogenous.h"
 #include "task_execute_time.h"
@@ -71,6 +73,9 @@
 
 using namespace testing;
 using namespace cce::runtime;
+
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
 
 namespace {
 errno_t MemcpySSuccessStub(void* dest, size_t destMax, const void* src, size_t count)
@@ -441,6 +446,45 @@ TEST_F(RtApiTest, capture_external_refresh_table_mixed_layout)
     EXPECT_EQ(rtEventDestroy(event2), RT_ERROR_NONE);
     EXPECT_EQ(rtEventDestroy(event1), RT_ERROR_NONE);
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+}
+
+TEST_F(RtApiTest, StreamEndCaptureNotifyResourceFailureClearsCapture)
+{
+    rtStream_t streamHandle = nullptr;
+    ASSERT_EQ(rtStreamCreate(&streamHandle, 0), RT_ERROR_NONE);
+    const ScopeGuard streamGuard([&]() {
+        rtStreamCaptureStatus status = RT_STREAM_CAPTURE_STATUS_NONE;
+        const rtError_t statusRet = rtStreamGetCaptureInfo(streamHandle, &status, nullptr);
+        EXPECT_EQ(statusRet, RT_ERROR_NONE);
+        if ((statusRet == RT_ERROR_NONE) && (status != RT_STREAM_CAPTURE_STATUS_NONE)) {
+            rtModel_t leftoverModel = nullptr;
+            (void)rtStreamEndCapture(streamHandle, &leftoverModel);
+            if (leftoverModel != nullptr) {
+                EXPECT_EQ(rtModelDestroy(leftoverModel), RT_ERROR_NONE);
+            }
+        }
+        EXPECT_EQ(rtStreamDestroy(streamHandle), RT_ERROR_NONE);
+    });
+    ASSERT_EQ(rtStreamBeginCapture(streamHandle, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(streamHandle);
+    ASSERT_NE(stream, nullptr);
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    CaptureSession* const session = GetCaptureSession(context);
+    ASSERT_NE(session, nullptr);
+    Api* const api = Runtime::Instance()->ApiImpl_();
+    ASSERT_NE(api, nullptr);
+    MOCKER_CPP_VIRTUAL(api, &Api::ModelEndGraph).expects(once()).will(returnValue(RT_ERROR_DRV_NO_RESOURCES));
+    Model* model = nullptr;
+
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(session->StreamEndCapture(stream, &model), RT_ERROR_DRV_NO_RESOURCES);
+    EXPECT_EQ(model, nullptr);
+    EXPECT_EQ(stream->GetCaptureStatus(), RT_STREAM_CAPTURE_STATUS_NONE);
+    EXPECT_EQ(stream->GetCaptureStream(), nullptr);
+    EXPECT_TRUE(DlogRecordContains("capture model end graph failed"));
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg("retCode=%#x.", static_cast<uint32_t>(RT_ERROR_DRV_NO_RESOURCES))));
+    ClearLastDlogRecordLine();
 }
 
 TEST_F(RtApiTest, capture_api_03)

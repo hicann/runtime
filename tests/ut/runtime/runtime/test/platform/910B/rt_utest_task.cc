@@ -1134,16 +1134,25 @@ TEST_F(TaskResSenderTest, InitialAbortOnlyUnlocks)
 
 TEST_F(TaskResSenderTest, BindTaskResourceFullOnlyUnlocks)
 {
+    TaskResManage* const taskRes = stream_->taskResMang_;
+    ASSERT_NE(taskRes, nullptr);
+    ASSERT_GT(taskRes->GetTaskPoolNum(), 1U);
+    ASSERT_TRUE(taskRes->IsEmpty());
+    const ScopeGuard restoreTaskRes([&]() { taskRes->ResetTaskRes(); });
+    const uint32_t capacity = static_cast<uint32_t>(taskRes->GetTaskPoolNum()) - 1U;
+    uint32_t taskResId = RTS_INVALID_RES_ID;
+    for (uint32_t i = 0U; i < capacity; ++i) {
+        ASSERT_TRUE(taskRes->AllocTaskResId(taskResId));
+    }
+    ASSERT_EQ(taskRes->GetPendingNum(), capacity);
     stream_->SetBindFlag(true);
     stream_->pendingNum_.Set(4U);
     MOCKER_CPP_VIRTUAL(device_->Engine_(), &Engine::TryRecycleTask).expects(once()).will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP(&TaskResManage::AllocTaskInfoByTaskResId)
-        .expects(once())
-        .will(returnValue(static_cast<TaskInfo*>(nullptr)));
     MOCKER_CPP(&TaskFactory::Recycle).expects(never());
 
     EXPECT_EQ(StarsAllocTaskAndSend(&source_, stream_, nullptr), RT_ERROR_STREAM_FULL);
     EXPECT_EQ(stream_->GetPendingNum(), 4U);
+    EXPECT_EQ(taskRes->GetPendingNum(), capacity);
     ExpectStreamUnlocked();
     stream_->SetBindFlag(false);
 }

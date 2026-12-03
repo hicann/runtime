@@ -572,14 +572,18 @@ rtError_t StarsAllocTaskAndSend(TaskInfo* submitTask, Stream* stm, uint32_t* con
     while (taskInfo == nullptr) {
         if (stm->GetBindFlag()) {
             const uint32_t pendingTaskCount = stm->GetPendingNum();
+            const uint32_t pendingTaskResCount = static_cast<uint32_t>(taskResMang->GetPendingNum());
             UNUSED(pendingTaskCount);
+            UNUSED(pendingTaskResCount);
             stm->StreamUnLock();
             RT_LOG_OUTER_MSG_IMPL(
                 ErrorCode::EE1019, "Allocating task info",
                 RtFmtMsg(
                     "The task resource queue for stream (stream_id=%d) could not accept the requested task "
-                    "(pending_tasks=%u, task_resource_limit=%u)",
-                    stm->Id_(), pendingTaskCount, taskPool - 1U));
+                    "(pending_tasks=%u, pending_task_resources=%u, task_resource_limit=%u). Reduce the number of tasks "
+                    "in the model or release unused task resources before "
+                    "retrying",
+                    stm->Id_(), pendingTaskCount, pendingTaskResCount, static_cast<uint32_t>(taskPool) - 1U));
             return RT_ERROR_STREAM_FULL;
         }
         stm->StreamUnLock();
