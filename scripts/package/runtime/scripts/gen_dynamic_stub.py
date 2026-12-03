@@ -254,7 +254,7 @@ def collect_functions_from_wrapper(wrapper_path):
             logging.warning("map not found in wrapper: %s", map_name)
             continue
         parsed_entries = parse_wrapper_entries(map_body)
-        logging.info("parsed map %s, functions numbers:%s", map_name, len(parsed_entries))
+        logging.info("parsed map %s, number of functions:%s", map_name, len(parsed_entries))
         for entry in parsed_entries:
             symbol_name = entry["symbol"]
             if symbol_name in seen_symbols:
@@ -276,7 +276,7 @@ def process_headers(headers, inc_dir, content):
             so_handler = "GetSoHandleAclRt"
         content.append("// stub for {}\n".format(header[len(inc_dir):]))
         function_entries = collect_functions(header)
-        logging.info("inc file:%s, functions numbers:%s", header, len(function_entries))
+        logging.info("inc file:%s, number of functions:%s", header, len(function_entries))
         total += len(function_entries)
         for function_entry in function_entries:
             content.append("{}\n".format(implement_function(function_entry, so_handler)))
@@ -352,7 +352,7 @@ def generate_function(ge_header_files, runtime_header_files, ge_inc_dir, runtime
     total += process_headers(ge_header_files, ge_inc_dir, content)
     total += process_headers(runtime_header_files, runtime_inc_dir, content)
     logging.info("implementation content built successfully")
-    logging.info('total functions number is %s', total)
+    logging.info('total number of functions is %s', total)
     content.append('} // extern "C"\n')
     content.append('\n')
     content.append('// LCOV_EXCL_STOP\n')
