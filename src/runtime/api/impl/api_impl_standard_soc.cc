@@ -1333,17 +1333,20 @@ rtError_t ApiImpl::ModelTaskCopyArgsDeviceBuffer(rtTask_t task, void** devBuffer
     Stream* const stm = taskInfo->stream;
     NULL_PTR_RETURN(stm, RT_ERROR_STREAM_NULL);
     CaptureModel* const model = dynamic_cast<CaptureModel*>(stm->Model_());
-    COND_RETURN_WARN(model == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "Only ACL Graph supports kernel argument backup.");
-    COND_RETURN_WARN(
-        model->IsSubCaptureModel(), RT_ERROR_FEATURE_NOT_SUPPORT,
-        "Sub ACL Graph does not support kernel argument backup.");
+    COND_RETURN_AND_MSG_OUTER(
+        model == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Backing up kernel task arguments",
+        "Non ACL Graph mode is not supported");
+    COND_RETURN_AND_MSG_OUTER(
+        model->IsSubCaptureModel(), RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Backing up kernel task arguments",
+        "Sub ACL Graph mode is not supported");
     const rtError_t error = CheckCaptureModelSupportSoftwareSq(stm->Device_());
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     rtTaskType type = RT_TASK_DEFAULT;
     const rtError_t typeError = ConvertTaskType(taskInfo, &type);
     COND_RETURN_WITH_NOLOG(typeError != RT_ERROR_NONE, typeError);
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-        type != RT_TASK_KERNEL, RT_ERROR_INVALID_VALUE, "Backing up kernel task arguments", type, "TASK_KERNEL");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        type != RT_TASK_KERNEL, RT_ERROR_INVALID_VALUE, "Backing up kernel task arguments", TaskTypeToString(type),
+        "task type", TaskTypeToString(RT_TASK_KERNEL));
     return model->CopyTaskArgsDeviceBuffer(taskInfo, devBufferAddr, size);
 }
 

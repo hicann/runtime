@@ -59,8 +59,16 @@ RTS_API rtError_t rtModelTaskCopyArgsDeviceBuffer(rtTask_t task, void** devBuffe
     Api* const apiInstance = Api::Instance();
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
     const rtError_t error = apiInstance->ModelTaskCopyArgsDeviceBuffer(task, devBufferAddr, size);
-    COND_RETURN_WITH_NOLOG(
-        (error == RT_ERROR_FEATURE_NOT_SUPPORT || error == RT_ERROR_DRV_NOT_SUPPORT), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    if (error == RT_ERROR_FEATURE_NOT_SUPPORT) {
+        RT_LOG_OUTER_MSG_WITH_FUNC(
+            ErrorCode::EE1016, "The current task or platform does not support kernel argument backup");
+        return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;
+    }
+    if (error == RT_ERROR_DRV_NOT_SUPPORT) {
+        RT_LOG_OUTER_MSG_WITH_FUNC(
+            ErrorCode::EE1016, "The driver does not support an operation required for kernel argument backup");
+        return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;
+    }
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }
