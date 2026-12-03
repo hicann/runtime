@@ -41,6 +41,7 @@
 #include "data/elf.h"
 #include "common/rt_utest_context_reset_helper.hpp"
 #include "npu_driver.hpp"
+#include "notify.hpp"
 #include "task_david.hpp"
 #include "model_to_aicpu_task.h"
 #include "dev_info_manage.h"
@@ -134,6 +135,43 @@ protected:
         ut::ForceResetPrimaryDeviceIfActive();
     }
 };
+
+TEST_F(ModelTest, AsyncExecuteIncompleteModelRejectsBeforeTaskSubmission)
+{
+    rtModel_t modelHandle = nullptr;
+    ASSERT_EQ(rtModelCreate(&modelHandle, 0), RT_ERROR_NONE);
+    const ScopeGuard modelGuard([&]() { EXPECT_EQ(rtModelDestroy(modelHandle), RT_ERROR_NONE); });
+    Model* const model = rt_ut::UnwrapOrNull<Model>(modelHandle);
+    ASSERT_NE(model, nullptr);
+    Context* const context = model->Context_();
+    ASSERT_NE(context, nullptr);
+    Device* const device = context->Device_();
+    ASSERT_NE(device, nullptr);
+    Stream* const stream = context->DefaultStream_();
+    ASSERT_NE(stream, nullptr);
+    std::unique_ptr<Notify> endGraphNotify = std::make_unique<Notify>(device->Id_(), device->DevGetTsId());
+    ASSERT_EQ(endGraphNotify->Setup(), RT_ERROR_NONE);
+    model->SetEndGraphNotify(endGraphNotify.release());
+    const DevProperties originalProperties = device->GetDevProperties();
+    const ScopeGuard restoreState([&]() {
+        GlobalMockObject::verify();
+        GlobalMockObject::reset();
+        device->RefreshDevProperties(originalProperties);
+    });
+    DevProperties properties = originalProperties;
+    properties.isStars = true;
+    device->RefreshDevProperties(properties);
+    model->SetModelExecutorType(EXECUTOR_TS);
+    model->SetModelLoadComplete(false);
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportFeature)
+        .stubs()
+        .with(eq(RtOptionalFeatureType::RT_FEATURE_MODEL_EXE_DOT_NEED_LOAD_COMPLETE))
+        .will(returnValue(true));
+    MOCKER_CPP(&Model::SubmitExecuteTask).expects(never());
+
+    EXPECT_EQ(model->GetStreamToAsyncExecute(stream), RT_ERROR_MODEL_NOT_END);
+    EXPECT_FALSE(model->IsModelLoadComplete());
+}
 
 TEST_F(ModelTest, PrintErrorInfoForModelToAicpuTaskCmdTypeName)
 {

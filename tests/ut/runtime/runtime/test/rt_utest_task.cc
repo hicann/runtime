@@ -4564,6 +4564,28 @@ TEST_F(TaskTest, TaskFactory_Alloc_TryAgainAllocFailed)
     delete device;
 }
 
+TEST_F(TaskTest, TaskFactoryAllocReturnsNullWhenDeviceTaskCapacityExhausted)
+{
+    const bool oldBindFlag = stream_->GetBindFlag();
+    const ScopeGuard restoreBindFlag([&]() { stream_->SetBindFlag(oldBindFlag); });
+    stream_->SetBindFlag(false);
+    TaskFactory taskFactory(stream_->Device_());
+    ASSERT_EQ(taskFactory.Init(), RT_ERROR_NONE);
+    rtError_t errCode = RT_ERROR_NONE;
+    MOCKER_CPP(&TaskAllocator::AllocId)
+        .expects(once())
+        .with(eq(static_cast<const Stream*>(stream_)), outBound(static_cast<rtError_t>(RT_ERROR_TASK_OUT_OF_RANGE)))
+        .will(returnValue(cce::runtime::RT_INVALID_ID));
+    MOCKER_CPP(&TaskFactory::TryAgainAlloc)
+        .expects(once())
+        .with(eq(stream_), outBound(static_cast<rtError_t>(RT_ERROR_TASK_OUT_OF_RANGE)))
+        .will(returnValue(cce::runtime::RT_INVALID_ID));
+    MOCKER_CPP(&TaskAllocator::GetItemById).expects(never());
+
+    EXPECT_EQ(taskFactory.Alloc(stream_, TS_TASK_TYPE_KERNEL_AICORE, errCode), nullptr);
+    EXPECT_EQ(errCode, RT_ERROR_TASK_OUT_OF_RANGE);
+}
+
 TEST_F(TaskTest, TaskFactory_TearDownIsIdempotent)
 {
     RawDevice* device = new RawDevice(0);

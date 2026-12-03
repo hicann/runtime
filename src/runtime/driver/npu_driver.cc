@@ -305,9 +305,10 @@ rtError_t NpuDriver::MemConvertAddr(
     if (dmaAddress->fixed_size > len) {
         RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
             ErrorCode::EE1017, "Converting the memory address", "len",
-            "DMA transfer size exceeds the requested length, please check whether len is smaller than the actual "
-            "transfer size, len=" +
-                std::to_string(len) + ", actual transfer size=" + std::to_string(dmaAddress->fixed_size));
+            RtFmtMsg(
+                "DMA transfer size exceeds the requested length, len=%" PRIu64
+                "(bytes), actual transfer size=%u(bytes). Check that len is not smaller than the actual transfer size",
+                len, dmaAddress->fixed_size));
         return RT_ERROR_DRV_ERR;
     }
 

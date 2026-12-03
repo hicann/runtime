@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 #include "gtest/gtest.h"
@@ -61,6 +62,9 @@
 
 using namespace testing;
 using namespace cce::runtime;
+
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
 
 Notify* CreateStubNotifyForCondHandle(Context* ctx, uint32_t flag)
 {
@@ -3388,6 +3392,33 @@ TEST_F(CloudV2CaptureModelTest, CaptureModelEndGraphInnerError)
     model.streams_.clear();
 }
 
+TEST_F(CloudV2CaptureModelTest, CaptureModelEndGraphNotifyResourceFailure)
+{
+    Runtime* const runtime = Runtime::Instance();
+    Context* const context = runtime->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Api* const api = runtime->ApiImpl_();
+    ASSERT_NE(api, nullptr);
+    CaptureModel model;
+    model.context_ = context;
+    Stream stream(static_cast<Device*>(nullptr), 0U);
+    stream.SetContext(context);
+    StreamCapture* const capture = StreamCapture::GetOrCreate(&stream);
+    ASSERT_NE(capture, nullptr);
+    capture->MarkOrigCaptureStream(true);
+    model.streams_.push_back(&stream);
+    MOCKER_CPP_VIRTUAL(api, &Api::ModelEndGraph).expects(once()).will(returnValue(RT_ERROR_DRV_NO_RESOURCES));
+
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(model.ModelEndGraph(), RT_ERROR_DRV_NO_RESOURCES);
+    EXPECT_EQ(model.GetEndGraphNotify(), nullptr);
+    EXPECT_TRUE(DlogRecordContains("capture model end graph failed"));
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg("retCode=%#x.", static_cast<uint32_t>(RT_ERROR_DRV_NO_RESOURCES))));
+    ClearLastDlogRecordLine();
+
+    model.streams_.clear();
+}
+
 TEST_F(CloudV2CaptureModelTest, CreateNotifySetupNoResource)
 {
     Runtime* rtInstance = Runtime::Instance();
@@ -3420,7 +3451,12 @@ TEST_F(CloudV2CaptureModelTest, BuildSqCqStreamResourceCapacityExceeded)
     }
     MOCKER_CPP(&CaptureModel::BindJettyForUbdma).stubs().will(returnValue(RT_ERROR_NONE));
 
+    ClearLastDlogRecordLine();
     EXPECT_EQ(model.BuildSqCq(&exeStream), RT_ERROR_DRV_NO_RESOURCES);
+    EXPECT_EQ(model.sqCqArray_, nullptr);
+    EXPECT_EQ(model.sqCqNum_, 0U);
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg("totalSqcqNum=%u,", RT_DEVICE_SQCQ_RES_MAX_NUM + 1U)));
+    ClearLastDlogRecordLine();
 
     model.streams_.clear();
     model.logicSqs_.clear();
@@ -3510,9 +3546,16 @@ TEST_F(CloudV2CaptureModelTest, AllocSqCqAndBindInternalNoResource)
     model.streams_.push_back(&stream);
     LogicSq logicSq(device);
     model.logicSqs_.push_back(&logicSq);
-    MOCKER_CPP(&CaptureModel::AllocSqCqProc).stubs().will(returnValue(RT_ERROR_DRV_NO_RESOURCES));
+    MOCKER_CPP(&CaptureModel::AllocSqCqProc).expects(once()).with(eq(1U)).will(returnValue(RT_ERROR_DRV_NO_RESOURCES));
+    MOCKER_CPP(&DeviceSqCqPool::GetSqCqPoolFreeResNum).stubs().will(returnValue(0U));
+    MOCKER_CPP(&DeviceSqCqPool::GetSqCqPoolTotalResNum).stubs().will(returnValue(4U));
 
+    ClearLastDlogRecordLine();
     EXPECT_EQ(model.AllocSqCqAndBindInternal(), RT_ERROR_DRV_NO_RESOURCES);
+    EXPECT_EQ(model.sqCqArray_, nullptr);
+    EXPECT_EQ(model.sqCqNum_, 0U);
+    EXPECT_TRUE(DlogRecordContains("required number=1, current available number=0, pool capacity=4,"));
+    ClearLastDlogRecordLine();
 
     model.streams_.clear();
     model.logicSqs_.clear();
