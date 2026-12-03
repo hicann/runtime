@@ -160,6 +160,9 @@ void ValidateStreamDestroyPreCallback(rtStream_t stm, rtStreamState state, void*
 }
 } // namespace
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
 class StreamTest : public testing::Test {
 protected:
     static void SetUpTestCase() { std::cout << "stream test start" << std::endl; }
@@ -2849,6 +2852,152 @@ TEST_F(StreamTest, rtsStreamSynchronize_invalidTime2)
 
     error = rtsStreamDestroy(stream, 0x0);
     EXPECT_EQ(error, RT_ERROR_NONE);
+}
+
+class LaunchBlockingDfxStream : public Stream {
+public:
+    explicit LaunchBlockingDfxStream(Context* const context) : Stream(context->Device_(), 0U) { SetContext(context); }
+    ~LaunchBlockingDfxStream() override { device_ = nullptr; }
+
+    rtError_t Synchronize(bool = false, int32_t = -1) override
+    {
+        ++synchronizeCount;
+        return synchronizeResult;
+    }
+
+    uint32_t synchronizeCount = 0U;
+    rtError_t synchronizeResult = RT_ERROR_NONE;
+};
+
+class LaunchBlockingDfxTest : public StreamTest {
+protected:
+    void SetUp() override
+    {
+        StreamTest::SetUp();
+        Context* const context = Runtime::Instance()->CurrentContext();
+        ASSERT_NE(context, nullptr);
+        stream_.reset(new LaunchBlockingDfxStream(context));
+        streamObj_ = stream_.get();
+        EnableLaunchBlockingFeature(streamObj_);
+        MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+        ClearLastDlogRecordLine();
+    }
+
+    void TearDown() override
+    {
+        GlobalMockObject::verify();
+        stream_.reset();
+        ClearLastDlogRecordLine();
+        StreamTest::TearDown();
+    }
+
+    std::unique_ptr<LaunchBlockingDfxStream> stream_;
+    LaunchBlockingDfxStream* streamObj_ = nullptr;
+};
+
+TEST_F(LaunchBlockingDfxTest, ModeNamesAndSectionStateAppearInDebugLogs)
+{
+    LaunchBlockingFlagGuard envGuard(false);
+    const struct {
+        uint32_t mode;
+        const char* description;
+        bool blocking;
+    } cases[] = {
+        {RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV, "CTRL_BY_ENV(0)", false},
+        {RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING, "NON_BLOCKING(1)", false},
+        {RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING, "BLOCKING(2)", true},
+        {100U, "UNKNOWN(100)", false},
+    };
+
+    for (const auto& testCase : cases) {
+        SCOPED_TRACE(testCase.description);
+        ClearLastDlogRecordLine();
+        // Inject the unknown mode below the public API validation to check the DFX fallback.
+        ASSERT_EQ(StreamLaunchBlocking::SetLaunchBlockingMode(streamObj_, testCase.mode), RT_ERROR_NONE);
+        EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+            "Set launch blocking mode, stream_id=%d, mode=%s, depth=0, launch_blocking=%d.", streamObj_->Id_(),
+            testCase.description, testCase.blocking)));
+        EXPECT_EQ(StreamLaunchBlocking::ShouldLaunchBlock(streamObj_), testCase.blocking);
+
+        ClearLastDlogRecordLine();
+        ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+        EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+            "NonBlockingLaunchBegin, stream_id=%d, mode=%s, depth=1, launch_blocking=0.", streamObj_->Id_(),
+            testCase.description)));
+        EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+
+        ClearLastDlogRecordLine();
+        ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
+        EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+            "NonBlockingLaunchEnd, stream_id=%d, mode=%s, depth=0, synchronize=%d.", streamObj_->Id_(),
+            testCase.description, testCase.blocking)));
+        EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+    }
+    EXPECT_EQ(streamObj_->synchronizeCount, 1U);
+}
+
+TEST_F(LaunchBlockingDfxTest, NestedEndLogsRemainingDepthWithoutSynchronizing)
+{
+    LaunchBlockingFlagGuard envGuard(false);
+    ASSERT_EQ(
+        StreamLaunchBlocking::SetLaunchBlockingMode(streamObj_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
+        RT_ERROR_NONE);
+    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+    ClearLastDlogRecordLine();
+    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), depth=2, launch_blocking=0."));
+
+    ClearLastDlogRecordLine();
+    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), depth=1, synchronize=0."));
+    EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+    EXPECT_EQ(streamObj_->synchronizeCount, 0U);
+
+    ClearLastDlogRecordLine();
+    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), depth=0, synchronize=1."));
+    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+    EXPECT_EQ(streamObj_->synchronizeCount, 1U);
+}
+
+TEST_F(LaunchBlockingDfxTest, ImplicitSyncFailureLogsEndPhaseAndOriginalError)
+{
+    LaunchBlockingFlagGuard envGuard(false);
+    ASSERT_EQ(
+        StreamLaunchBlocking::SetLaunchBlockingMode(streamObj_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
+        RT_ERROR_NONE);
+    streamObj_->synchronizeResult = RT_ERROR_DRV_ERR;
+    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+    ClearLastDlogRecordLine();
+
+    EXPECT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_DRV_ERR);
+    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), depth=0, synchronize=1."));
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+        "Implicit synchronization triggered by NonBlockingLaunchEnd failed, stream_id=%d, retCode=%#x.",
+        streamObj_->Id_(), RT_ERROR_DRV_ERR)));
+    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+    EXPECT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(streamObj_->synchronizeCount, 1U);
+}
+
+TEST_F(LaunchBlockingDfxTest, DisabledDebugLoggingPreservesBlockingBehavior)
+{
+    LaunchBlockingFlagGuard envGuard(false);
+    GlobalMockObject::reset();
+    ClearLastDlogRecordLine();
+
+    ASSERT_EQ(
+        StreamLaunchBlocking::SetLaunchBlockingMode(streamObj_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
+        RT_ERROR_NONE);
+    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+    EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
+    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+    EXPECT_TRUE(StreamLaunchBlocking::ShouldLaunchBlock(streamObj_));
+    EXPECT_EQ(streamObj_->synchronizeCount, 1U);
+    EXPECT_FALSE(DlogRecordContains("Set launch blocking mode,"));
+    EXPECT_FALSE(DlogRecordContains("NonBlockingLaunchBegin,"));
+    EXPECT_FALSE(DlogRecordContains("NonBlockingLaunchEnd,"));
 }
 
 TEST_F(StreamTest, rtNonBlockingLaunch_flagIgnored)

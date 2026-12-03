@@ -51,10 +51,9 @@ rtError_t ValidateStreamLaunchBlockingSet(const Stream* const stream, const uint
             RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Setting the stream launch blocking mode",
             RtFmtMsg(
                 "Stream (stream_id=%d) does not support launch blocking control because it is a model stream, a bound "
-                "stream, or has RT_STREAM_PERSISTENT(0x%X), RT_STREAM_AICPU(0x%X), or RT_STREAM_CP_PROCESS_USE(0x%X) "
-                "set",
-                stream->Id_(), static_cast<uint32_t>(RT_STREAM_PERSISTENT), static_cast<uint32_t>(RT_STREAM_AICPU),
-                static_cast<uint32_t>(RT_STREAM_CP_PROCESS_USE)));
+                "stream, or has ACL_STREAM_PERSISTENT(0x4), ACL_STREAM_CPU_SCHEDULE(0x10), or "
+                "ACL_STREAM_DEVICE_USE_ONLY(0x20) set",
+                stream->Id_()));
         COND_RETURN_AND_MSG_OUTER(
             stream->IsCapturing(), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016,
             "Setting the stream launch blocking mode",
@@ -77,10 +76,9 @@ rtError_t ValidateStreamLaunchBlockingGet(const Stream* const stream)
             RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Obtaining the stream launch blocking mode",
             RtFmtMsg(
                 "Stream (stream_id=%d) does not support launch blocking control because it is a model stream, a bound "
-                "stream, or has RT_STREAM_PERSISTENT(0x%X), RT_STREAM_AICPU(0x%X), or RT_STREAM_CP_PROCESS_USE(0x%X) "
-                "set",
-                stream->Id_(), static_cast<uint32_t>(RT_STREAM_PERSISTENT), static_cast<uint32_t>(RT_STREAM_AICPU),
-                static_cast<uint32_t>(RT_STREAM_CP_PROCESS_USE)));
+                "stream, or has ACL_STREAM_PERSISTENT(0x4), ACL_STREAM_CPU_SCHEDULE(0x10), or "
+                "ACL_STREAM_DEVICE_USE_ONLY(0x20) set",
+                stream->Id_()));
         COND_RETURN_AND_MSG_OUTER(
             stream->IsCapturing(), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016,
             "Obtaining the stream launch blocking mode",
@@ -104,9 +102,9 @@ rtError_t ApiErrorDecorator::NonBlockingLaunchBegin(Stream* const stream, const 
         RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Starting a non-blocking launch section",
         RtFmtMsg(
             "Stream (stream_id=%d) does not support launch blocking control because it is a model stream, a bound "
-            "stream, or has RT_STREAM_PERSISTENT(0x%X), RT_STREAM_AICPU(0x%X), or RT_STREAM_CP_PROCESS_USE(0x%X) set",
-            targetStm->Id_(), static_cast<uint32_t>(RT_STREAM_PERSISTENT), static_cast<uint32_t>(RT_STREAM_AICPU),
-            static_cast<uint32_t>(RT_STREAM_CP_PROCESS_USE)));
+            "stream, or has ACL_STREAM_PERSISTENT(0x4), ACL_STREAM_CPU_SCHEDULE(0x10), or "
+            "ACL_STREAM_DEVICE_USE_ONLY(0x20) set",
+            targetStm->Id_()));
     COND_RETURN_AND_MSG_OUTER(
         targetStm->IsCapturing(), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016, "Starting a non-blocking launch section",
         RtFmtMsg("Stream (stream_id=%d) during the capture stage is not supported", targetStm->Id_()));
@@ -128,9 +126,9 @@ rtError_t ApiErrorDecorator::NonBlockingLaunchEnd(Stream* const stream, const ui
         RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Ending a non-blocking launch section",
         RtFmtMsg(
             "Stream (stream_id=%d) does not support launch blocking control because it is a model stream, a bound "
-            "stream, or has RT_STREAM_PERSISTENT(0x%X), RT_STREAM_AICPU(0x%X), or RT_STREAM_CP_PROCESS_USE(0x%X) set",
-            targetStm->Id_(), static_cast<uint32_t>(RT_STREAM_PERSISTENT), static_cast<uint32_t>(RT_STREAM_AICPU),
-            static_cast<uint32_t>(RT_STREAM_CP_PROCESS_USE)));
+            "stream, or has ACL_STREAM_PERSISTENT(0x4), ACL_STREAM_CPU_SCHEDULE(0x10), or "
+            "ACL_STREAM_DEVICE_USE_ONLY(0x20) set",
+            targetStm->Id_()));
     COND_RETURN_AND_MSG_OUTER(
         targetStm->IsCapturing(), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016, "Ending a non-blocking launch section",
         RtFmtMsg("Stream (stream_id=%d) during the capture stage is not supported", targetStm->Id_()));
