@@ -54,3 +54,9 @@ TEST_F(UpdateDevPropertiesValueTest, AclGraphStreamExpansionFeatures)
     EXPECT_TRUE(IS_SUPPORT_CHIP_FEATURE(
         CHIP_CLOUD_V5, RtOptionalFeatureType::RT_FEATURE_MODEL_PERSISTENT_STREAM_UNLIMITED_DEPTH));
 }
+
+TEST_F(UpdateDevPropertiesValueTest, RuntimeAllocStreamIdAndModelIdFeature)
+{
+    EXPECT_TRUE(IS_SUPPORT_CHIP_FEATURE(
+        CHIP_CLOUD_V5, RtOptionalFeatureType::RT_FEATURE_SUPPORT_RUNTIME_ALLOC_STREAMID_AND_MODELID));
+}

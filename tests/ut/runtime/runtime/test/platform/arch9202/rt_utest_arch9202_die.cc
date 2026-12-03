@@ -144,6 +144,12 @@ TEST_F(Arch9202DieTest, RegisteredCoreNumPerDie)
     EXPECT_EQ(props.aivNum, 72U);       // 2 dies
 }
 
+TEST_F(Arch9202DieTest, RuntimeAllocStreamIdAndModelIdFeature)
+{
+    EXPECT_TRUE(IS_SUPPORT_CHIP_FEATURE(
+        CHIP_CLOUD_V6, RtOptionalFeatureType::RT_FEATURE_SUPPORT_RUNTIME_ALLOC_STREAMID_AND_MODELID));
+}
+
 TEST_F(Arch9202DieTest, AllocStackPhyBaseForSingleDie) { CheckStackAllocSize(1U, 32ULL * 1024ULL * (18ULL + 36ULL)); }
 
 TEST_F(Arch9202DieTest, AllocStackPhyBaseForDualDie)
