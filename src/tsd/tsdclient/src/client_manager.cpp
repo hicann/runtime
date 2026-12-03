@@ -141,9 +141,6 @@ std::shared_ptr<ClientManager> ClientManager::GetInstance(
     if (iter != tsdClientInstanceMap_.end()) {
         return iter->second;
     } else {
-        TSD_INFO(
-            "[ClientManager] GetInstance, deviceId[%u], g_runningMode[%d], begin saving instance", logicDeviceId,
-            g_runningMode);
         const RunningMode curMode = GetClientRunMode(logicDeviceId);
         TSD_RUN_INFO("[ClientManager] Current mode:%u", static_cast<uint32_t>(curMode));
         if (curMode == RunningMode::PROCESS_MODE) {
