@@ -11,6 +11,9 @@
 add_executable(runtime_utest_arch9201
     ${runtimeut_david_src_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_standard_soc.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_soma.cc
     stub/hal_stub.cc

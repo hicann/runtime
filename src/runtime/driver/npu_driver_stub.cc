@@ -366,5 +366,94 @@ rtError_t NpuDriver::MemGetHandleForAddressRange(
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t NpuDriver::CreateIpcMem(
+    const void* const vptr, const uint64_t byteCount, char_t* const name, const uint32_t len)
+{
+    UNUSED(vptr);
+    UNUSED(byteCount);
+    UNUSED(name);
+    UNUSED(len);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::SetIpcMemAttr(const char* name, uint32_t type, uint64_t attr)
+{
+    UNUSED(name);
+    UNUSED(type);
+    UNUSED(attr);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::OpenIpcMem(const char_t* const name, uint64_t* const vptr, uint32_t devId, uint64_t attr)
+{
+    UNUSED(name);
+    UNUSED(vptr);
+    UNUSED(devId);
+    UNUSED(attr);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::GetPhyDevIdByIpcMemName(const char* name, uint32_t* const phyDevId)
+{
+    UNUSED(name);
+    UNUSED(phyDevId);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::CloseIpcMem(const uint64_t vptr)
+{
+    UNUSED(vptr);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::DestroyIpcMem(const char_t* const name)
+{
+    UNUSED(name);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::CheckIpcMapRoute(const char_t* const name, uint64_t attr, uint32_t devId)
+{
+    UNUSED(name);
+    UNUSED(attr);
+    UNUSED(devId);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::SetIpcMemPid(const char_t* const name, int32_t pid[], const int32_t num)
+{
+    UNUSED(name);
+    UNUSED(pid);
+    UNUSED(num);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::GetDqsQueInfo(const uint32_t devId, const uint32_t qid, DqsQueueInfo* queInfo)
+{
+    UNUSED(devId);
+    UNUSED(qid);
+    UNUSED(queInfo);
+    return RT_ERROR_DRV_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::GetDqsMbufPoolInfo(const uint32_t poolId, DqsPoolInfo* dqsPoolInfo)
+{
+    UNUSED(poolId);
+    UNUSED(dqsPoolInfo);
+    return RT_ERROR_DRV_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::ProcessResBackup(const uint32_t backupFlags)
+{
+    UNUSED(backupFlags);
+    return RT_ERROR_DRV_NOT_SUPPORT;
+}
+
+rtError_t NpuDriver::ProcessResRestore(const uint32_t restoreFlags)
+{
+    UNUSED(restoreFlags);
+    return RT_ERROR_DRV_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce

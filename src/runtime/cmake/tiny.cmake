@@ -878,7 +878,7 @@ macro(add_runtime_v100_library target_name)
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mbuf.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_res.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
@@ -992,7 +992,7 @@ else()
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mbuf.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_res.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp

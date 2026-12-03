@@ -688,6 +688,9 @@ target_link_libraries(intf_910b_llt_pub INTERFACE
 add_executable(runtime_utest_task_910B
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -744,6 +747,9 @@ target_link_libraries(runtime_utest_task_910B PRIVATE
 add_executable(runtime_utest_api_910B
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -825,6 +831,9 @@ target_link_libraries(runtime_utest_api_910B PRIVATE
 add_executable(runtime_utest_xpu_910B
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc

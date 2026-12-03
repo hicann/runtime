@@ -784,6 +784,9 @@ macro(add_runtime_v100_library target_name)
         ${libruntime_v100_src_files}
         ${libruntime_dev_info_src_files}
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_ipc.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dqs.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_snapshot.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched.cc

@@ -643,6 +643,9 @@ macro(add_runtime_v200_library target_name)
             ${libruntime_v200_src_files}
             ${libruntime_v200_dev_info_src_files}
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_ipc.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dqs.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_snapshot.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_win.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_common.cpp
@@ -654,6 +657,9 @@ macro(add_runtime_v200_library target_name)
             ${libruntime_v200_src_files}
             ${libruntime_v200_dev_info_src_files}
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_ipc.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dqs.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_snapshot.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -760,6 +766,9 @@ macro(add_runtime_v201_library target_name)
             ${libruntime_v201_src_files}
             ${libruntime_v201_dev_info_src_files}
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_ipc.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dqs.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_snapshot.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_win.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_common.cpp
@@ -771,6 +780,9 @@ macro(add_runtime_v201_library target_name)
             ${libruntime_v201_src_files}
             ${libruntime_v201_dev_info_src_files}
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_ipc.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dqs.cc
+            ${RUNTIME_DIR}/src/runtime/driver/npu_driver_snapshot.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
             ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched.cc

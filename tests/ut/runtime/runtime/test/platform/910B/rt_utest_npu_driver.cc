@@ -3035,6 +3035,100 @@ TEST_F(CloudV2NpuDriverTest, ProcessResRestore_RequiredOnlyFlag)
     EXPECT_EQ(g_processResReserve, 0U);
 }
 
+TEST_F(CloudV2NpuDriverTest, IpcMemoryPhysicalDeviceQueryReturnsDriverOutput)
+{
+    const char name[] = "physical-device-query";
+    ShmemGetInfo info = {};
+    info.phyDevid = 5U;
+    uint32_t deviceId = 99U;
+    MOCKER(halShmemInfoGet)
+        .expects(once())
+        .with(eq(static_cast<const char*>(name)), outBoundP(&info, sizeof(info)))
+        .will(returnValue(DRV_ERROR_NONE));
+
+    EXPECT_EQ(NpuDriver::GetPhyDevIdByIpcMemName(name, &deviceId), RT_ERROR_NONE);
+    EXPECT_EQ(deviceId, 5U);
+}
+
+TEST_F(CloudV2NpuDriverTest, IpcMemoryPhysicalDeviceQueryPreservesOutputOnDriverFailure)
+{
+    const char name[] = "physical-device-query";
+    uint32_t deviceId = 99U;
+    MOCKER(halShmemInfoGet)
+        .expects(once())
+        .with(eq(static_cast<const char*>(name)), mockcpp::any())
+        .will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(NpuDriver::GetPhyDevIdByIpcMemName(name, &deviceId), RT_GET_DRV_ERRCODE(DRV_ERROR_INVALID_VALUE));
+    EXPECT_EQ(deviceId, 99U);
+}
+
+TEST_F(CloudV2NpuDriverTest, DqsQueueQueryReturnsHalAddresses)
+{
+    NpuDriver driver;
+    DqsQueueInfo expected = {};
+    expected.queType = QMNGR_ENTITY_TYPE;
+    expected.enqueOpAddr = 0x1000U;
+    expected.dequeOpAddr = 0x2000U;
+    expected.prodqOwAddr = 0x3000U;
+    expected.prodqStatAddr = 0x4000U;
+    DqsQueueInfo actual = {};
+    MOCKER(halQueueGetDqsQueInfo)
+        .expects(once())
+        .with(eq(0U), eq(3U), outBoundP(&expected, sizeof(expected)))
+        .will(returnValue(DRV_ERROR_NONE));
+
+    EXPECT_EQ(driver.GetDqsQueInfo(0U, 3U, &actual), RT_ERROR_NONE);
+    EXPECT_EQ(actual.queType, expected.queType);
+    EXPECT_EQ(actual.enqueOpAddr, expected.enqueOpAddr);
+    EXPECT_EQ(actual.dequeOpAddr, expected.dequeOpAddr);
+    EXPECT_EQ(actual.prodqOwAddr, expected.prodqOwAddr);
+    EXPECT_EQ(actual.prodqStatAddr, expected.prodqStatAddr);
+}
+
+TEST_F(CloudV2NpuDriverTest, DqsPoolQueryReturnsHalLayout)
+{
+    NpuDriver driver;
+    DqsPoolInfo expected = {};
+    expected.dataPoolBaseAddr = 0x1000U;
+    expected.dataPoolBlkSize = 64U;
+    expected.dataPoolBlkOffset = 16U;
+    expected.headPoolBaseAddr = 0x2000U;
+    expected.headPoolBlkSize = 32U;
+    expected.headPoolBlkOffset = 8U;
+    expected.allocOpAddr = 0x3000U;
+    expected.freeOpAddr = 0x4000U;
+    DqsPoolInfo actual = {};
+    MOCKER(halBuffGetDQSPoolInfoById)
+        .expects(once())
+        .with(eq(4U), outBoundP(&expected, sizeof(expected)))
+        .will(returnValue(DRV_ERROR_NONE));
+
+    EXPECT_EQ(driver.GetDqsMbufPoolInfo(4U, &actual), RT_ERROR_NONE);
+    EXPECT_EQ(actual.dataPoolBaseAddr, expected.dataPoolBaseAddr);
+    EXPECT_EQ(actual.dataPoolBlkSize, expected.dataPoolBlkSize);
+    EXPECT_EQ(actual.dataPoolBlkOffset, expected.dataPoolBlkOffset);
+    EXPECT_EQ(actual.headPoolBaseAddr, expected.headPoolBaseAddr);
+    EXPECT_EQ(actual.headPoolBlkSize, expected.headPoolBlkSize);
+    EXPECT_EQ(actual.headPoolBlkOffset, expected.headPoolBlkOffset);
+    EXPECT_EQ(actual.allocOpAddr, expected.allocOpAddr);
+    EXPECT_EQ(actual.freeOpAddr, expected.freeOpAddr);
+}
+
+TEST_F(CloudV2NpuDriverTest, ProcessResBackupPropagatesDriverFailure)
+{
+    MOCKER(halProcessResBackup).expects(once()).will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(NpuDriver::ProcessResBackup(1U), RT_GET_DRV_ERRCODE(DRV_ERROR_INVALID_VALUE));
+}
+
+TEST_F(CloudV2NpuDriverTest, ProcessResRestorePropagatesDriverFailure)
+{
+    MOCKER(halProcessResRestore).expects(once()).will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(NpuDriver::ProcessResRestore(1U), RT_GET_DRV_ERRCODE(DRV_ERROR_INVALID_VALUE));
+}
+
 TEST_F(CloudV2NpuDriverTest, get_topology_type_device_id)
 {
     rtError_t error;

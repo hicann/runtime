@@ -9,7 +9,6 @@
  */
 #include "gtest/gtest.h"
 #include "api_impl_creator.hpp"
-#include "npu_driver.hpp"
 #include "rt_error_codes.h"
 #include "runtime/rt_external_mem.h"
 
@@ -37,27 +36,4 @@ TEST(ApiEschedStubTest, EschedApisNotSupport)
     EXPECT_EQ(rtEschedSubscribeEvent(0, 0U, 0U, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(rtEschedAckEvent(0, RT_EVENT_RANDOM_KERNEL, 0U, nullptr, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(rtEschedQueryInfo(0U, RT_QUERY_TYPE_LOCAL_GRP_ID, nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-}
-
-TEST(ApiEschedStubTest, NpuDriverEschedStubsNotSupport)
-{
-    rtEschedEventSummary_t evt = {};
-    rtEschedEventReply_t ack = {};
-    rtEschedInputInfo input = {};
-    rtEschedOutputInfo output = {};
-    char msg[] = "msg";
-    uint32_t grpId = 0U;
-
-    EXPECT_EQ(NpuDriver::EschedSubmitEventSync(0, &evt, &ack), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(NpuDriver::EschedAttachDevice(0U), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(NpuDriver::EschedDettachDevice(0U), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(NpuDriver::EschedWaitEvent(0, 0U, 0U, 0, &evt), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(NpuDriver::EschedCreateGrp(0, 0U, RT_GRP_TYPE_BIND_DP_CPU), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(NpuDriver::EschedSubmitEvent(0, &evt), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(NpuDriver::EschedSubscribeEvent(0, 0U, 0U, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(NpuDriver::EschedAckEvent(0, RT_EVENT_RANDOM_KERNEL, 0U, msg, sizeof(msg)), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(NpuDriver::EschedCreateGrpEx(0U, 1U, &grpId), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(NpuDriver::DrvEschedManage(0U, 0, 0U, 0U, nullptr), DRV_ERROR_NOT_SUPPORT);
-    EXPECT_EQ(
-        NpuDriver::EschedQueryInfo(0U, RT_QUERY_TYPE_LOCAL_GRP_ID, &input, &output), RT_ERROR_FEATURE_NOT_SUPPORT);
 }

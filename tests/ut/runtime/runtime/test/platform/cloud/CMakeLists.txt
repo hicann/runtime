@@ -17,6 +17,9 @@ set(runtime_raw_device_adpt_common_list
 add_executable(runtime_utest_cloud
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc

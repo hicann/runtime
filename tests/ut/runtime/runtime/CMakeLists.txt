@@ -1116,6 +1116,9 @@ target_link_libraries(runtimeut_camodel_src_v200_static_lib PRIVATE $<BUILD_INTE
 add_executable(runtime_utest
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -1200,6 +1203,9 @@ target_link_libraries(runtime_utest PRIVATE
 add_executable(runtime_utest_camodel
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -1235,6 +1241,9 @@ target_link_libraries(runtime_utest_camodel PRIVATE
 add_executable(runtime_camodel_utest_v200
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -1269,6 +1278,9 @@ target_link_libraries(runtime_camodel_utest_v200 PRIVATE
 add_executable(runtime_utest_model
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -1305,6 +1317,9 @@ target_link_libraries(runtime_utest_model PRIVATE
 add_executable(runtime_utest_engine
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -1370,6 +1385,9 @@ target_link_libraries(runtime_utest_engine PRIVATE
 add_executable(runtime_utest_api
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -1431,6 +1449,9 @@ target_include_directories(runtime_utest_api PRIVATE
 add_executable(runtime_utest_api_ext_others
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -1471,6 +1492,9 @@ target_link_libraries(runtime_utest_api_ext_others PRIVATE
 add_executable(runtime_utest_task_normal
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -1506,6 +1530,9 @@ target_link_libraries(runtime_utest_task_normal PRIVATE
 add_executable(runtime_utest_dfx
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -1553,7 +1580,7 @@ set(runtimeut_src_tiny_list_all
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
-    ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mbuf.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_res.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_dcache_lock_opb.cpp
@@ -1581,6 +1608,7 @@ add_executable(runtime_utest_tiny_stub
     test/rt_utest_api_kernel_func_stub.cc
     test/rt_utest_device_topology_stub.cc
     test/rt_utest_stub.cc
+    test/npu_driver_stub_test.cc
     ${TOP_DIR}/tests/ut/runtime/runtime/test/rt_utest_arg_loader_utils.cc
 )
 set_property(TARGET runtime_utest_tiny_stub PROPERTY RUNTIME_API_WEAK_PROVIDER TRUE)
@@ -1993,6 +2021,9 @@ list(REMOVE_ITEM runtimeut_v201_src_list
 add_executable(runtime_utest_task_v201
     ${runtimeut_v201_src_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -2096,6 +2127,9 @@ target_link_options(runtime_utest_v201_intf_pub INTERFACE
 add_executable(runtime_utest_api_normal
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc
@@ -2159,6 +2193,9 @@ target_link_libraries(runtime_utest_api_normal PRIVATE
 add_executable(runtime_utest_api_others
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
+    ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched.cc

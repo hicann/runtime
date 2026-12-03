@@ -346,44 +346,6 @@ rtError_t NpuDriver::MemDestroyAddr(struct DMA_ADDR* const ptr)
     return RT_ERROR_NONE;
 }
 
-rtError_t NpuDriver::ProcessResBackup(const uint32_t backupFlags)
-{
-    COND_RETURN_WARN(
-        &halProcessResBackup == nullptr, RT_ERROR_DRV_NOT_SUPPORT, "[drv api] halProcessResBackup does not exist.");
-
-    halProcResBackupInfo info = {0};
-    if (backupFlags == 1U) {
-        info.reserve[0] = HAL_PROC_RES_BACKUP_INCLUDE_OPTIONAL;
-    }
-    const drvError_t drvRet = halProcessResBackup(&info);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "Call driver api halProcessResBackup failed, drvRetCode=%d.", static_cast<int32_t>(drvRet));
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-    RT_LOG(RT_LOG_INFO, "Process res backup success.");
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::ProcessResRestore(const uint32_t restoreFlags)
-{
-    COND_RETURN_WARN(
-        &halProcessResRestore == nullptr, RT_ERROR_DRV_NOT_SUPPORT, "[drv api] halProcessResRestore does not exist.");
-
-    halProcResRestoreInfo info = {0};
-    if (restoreFlags == 1U) {
-        info.reserve[0] = HAL_PROC_RES_RESTORE_INCLUDE_OPTIONAL;
-    }
-    const drvError_t drvRet = halProcessResRestore(&info);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "Call driver api halProcessResRestore failed, drvRetCode=%d.", static_cast<int32_t>(drvRet));
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-    RT_LOG(RT_LOG_INFO, "Process res restore success.");
-    return RT_ERROR_NONE;
-}
-
 rtError_t NpuDriver::HostDeviceClose(const uint32_t deviceId)
 {
     COND_RETURN_WARN(&halDeviceClose == nullptr, RT_ERROR_DRV_NOT_SUPPORT, "[drv api] halDeviceClose does not exist.");
@@ -562,139 +524,6 @@ rtError_t NpuDriver::GetPhyDevInfo(
             moduleType, infoType, static_cast<int32_t>(drvRet));
         return RT_GET_DRV_ERRCODE(drvRet);
     }
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::CreateIpcMem(
-    const void* const vptr, const uint64_t byteCount, char_t* const name, const uint32_t len)
-{
-    const drvError_t drvRet = halShmemCreateHandle(RtPtrToPtr<DVdeviceptr>(vptr), byteCount, name, len);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "halShmemCreateHandle call failed, drvRetCode=%d, name=%s, byteCount=%" PRIu64 ", len=%u(bytes).",
-            static_cast<int32_t>(drvRet), name, byteCount, len);
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-
-    RT_LOG(RT_LOG_DEBUG, "create ipc mem success, name=%s, byteCount=%#" PRIx64 ", len=%u.", name, byteCount, len);
-
-    return RT_ERROR_NONE;
-}
-
-static std::string DriverIpcAttrTypeToString(const uint32_t type)
-{
-    static constexpr std::initializer_list<ErrMsgNamedValue> names = {
-        {RT_ATTR_TYPE_MEM_MAP, "RT_ATTR_TYPE_MEM_MAP"},
-        {SHMEM_ATTR_TYPE_NO_WLIST_IN_SERVER, "SHMEM_ATTR_TYPE_NO_WLIST_IN_SERVER"},
-    };
-    return EnumValueDescription(type, names);
-}
-
-rtError_t NpuDriver::SetIpcMemAttr(const char* name, uint32_t type, uint64_t attr)
-{
-    COND_RETURN_WARN(
-        &halShmemSetAttribute == nullptr, RT_ERROR_DRV_NOT_SUPPORT, "[drv api] halShmemSetAttribute does not exist.");
-    const drvError_t drvRet = halShmemSetAttribute(name, type, attr);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "halShmemSetAttribute call failed, drvRetCode=%d, type=%s, attr=%" PRIu64 ".",
-            static_cast<int32_t>(drvRet), DriverIpcAttrTypeToString(type).c_str(), attr);
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-    RT_LOG(RT_LOG_DEBUG, "set ipc mem attr success, name=%s, type=%u, attr=%" PRIx64 ".", name, type, attr);
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::OpenIpcMem(const char_t* const name, uint64_t* const vptr, uint32_t devId, uint64_t attr)
-{
-    drvError_t drvRet = DRV_ERROR_NONE;
-
-    if (&halShmemOpenHandleV2 != nullptr) {
-        RT_LOG(RT_LOG_DEBUG, "use halShmemOpenHandleV2 api.");
-        drvRet = halShmemOpenHandleV2(devId, name, RtPtrToPtr<DVdeviceptr*>(vptr), attr);
-    } else if (&halShmemOpenHandleByDevId == nullptr) {
-        RT_LOG(RT_LOG_DEBUG, "not support halShmemOpenHandleByDevId api, use halShmemOpenHandle api.");
-        drvRet = halShmemOpenHandle(name, RtPtrToPtr<DVdeviceptr*>(vptr));
-    } else {
-        drvRet = halShmemOpenHandleByDevId(devId, name, RtPtrToPtr<DVdeviceptr*>(vptr));
-    }
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "Call driver api failed, drvRetCode=%d, name=%s, drvDevId=%u.", static_cast<int32_t>(drvRet), name,
-            devId);
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-
-    RT_LOG(RT_LOG_INFO, "Open ipc mem success, name=%s.", name);
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::GetPhyDevIdByIpcMemName(const char* name, uint32_t* const phyDevId)
-{
-    COND_RETURN_AND_MSG_OUTER(
-        &halShmemInfoGet == nullptr, RT_ERROR_DRV_NOT_SUPPORT, ErrorCode::EE1015, "Obtaining the physical device ID",
-        "The driver interface halShmemInfoGet does not exist.");
-    struct ShmemGetInfo info {};
-    const drvError_t drvRet = halShmemInfoGet(name, &info);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "Call driver api halShmemInfoGet failed, drvRetCode=%d, name=%s.", static_cast<int32_t>(drvRet),
-            name);
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-    *phyDevId = info.phyDevid;
-    RT_LOG(RT_LOG_DEBUG, "name=%s, physical deviceId=%u.", name, *phyDevId);
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::CloseIpcMem(const uint64_t vptr)
-{
-    const drvError_t drvRet = halShmemCloseHandle(static_cast<DVdeviceptr>(vptr));
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "halShmemCloseHandle call failed, drvRetCode=%d, vptr=%#" PRIx64 ".", static_cast<int32_t>(drvRet),
-            vptr);
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-
-    RT_LOG(RT_LOG_DEBUG, "close ipc mem success, vptr=%#" PRIx64, vptr);
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::DestroyIpcMem(const char_t* const name)
-{
-    const drvError_t drvRet = halShmemDestroyHandle(name);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "halShmemDestroyHandle call failed, drvRetCode=%d, name=%s.", static_cast<int32_t>(drvRet), name);
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-
-    RT_LOG(RT_LOG_INFO, "Destroy ipc mem success, name=%s.", name);
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::CheckIpcMapRoute(const char_t* const name, uint64_t attr, uint32_t devId)
-{
-    COND_RETURN_WARN(
-        &halShmemMapRouteCheck == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT,
-        "[drv api] halShmemMapRouteCheck does not exist.");
-
-    const drvError_t drvRet = halShmemMapRouteCheck(name, devId, static_cast<uint32_t>(attr));
-    if (drvRet == DRV_ERROR_NOT_EXIST) {
-        RT_LOG(
-            RT_LOG_WARNING, "attr=%" PRIu64 " does not exist, drvRetCode=%d, name=%s, devId=%u.", attr,
-            static_cast<int32_t>(drvRet), name, devId);
-        return RT_ERROR_DRV_LINK_TYPE_NOT_SUPPORTED;
-    }
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "halShmemMapRouteCheck call failed, drvRetCode=%d, name=%s, devId=%u, attr=%" PRIu64 ".",
-            static_cast<int32_t>(drvRet), name, devId, attr);
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-
-    RT_LOG(RT_LOG_DEBUG, "Check ipc map route success, name=%s, devId=%u, attr=%" PRIu64 ".", name, devId, attr);
     return RT_ERROR_NONE;
 }
 
@@ -942,19 +771,6 @@ rtError_t NpuDriver::SetIpcNotifyPid(const char_t* const name, int32_t pid[], co
         return RT_GET_DRV_ERRCODE(drvRet);
     }
     RT_LOG(RT_LOG_INFO, "set ipc notify pid success, name=%s, pid[0]=%d.", name, pid[0]);
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::SetIpcMemPid(const char_t* const name, int32_t pid[], const int32_t num)
-{
-    const drvError_t drvRet = halShmemSetPidHandle(name, pid, num);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "Call driver api halShmemSetPidHandle failed, drvRetCode=%d.", static_cast<int32_t>(drvRet));
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-
-    RT_LOG(RT_LOG_INFO, "set ipc mem pid success, name=%s, pid[0]=%d, num=%d", name, pid[0], num);
     return RT_ERROR_NONE;
 }
 
@@ -1580,55 +1396,6 @@ rtError_t NpuDriver::GetPageFaultCount(const uint32_t deviceId, uint32_t* const 
     }
     *value = out.result;
     RT_LOG(RT_LOG_DEBUG, "drv devId=%u, page fault count=%u.", deviceId, *value);
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::GetDqsQueInfo(const uint32_t devId, const uint32_t qid, DqsQueueInfo* queInfo)
-{
-    COND_RETURN_WARN(
-        &halQueueGetDqsQueInfo == nullptr, RT_ERROR_DRV_NOT_SUPPORT, "[drv api] halQueueGetDqsQueInfo does not exist");
-
-    const drvError_t drvRet = halQueueGetDqsQueInfo(devId, qid, queInfo);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "Call driver api halQueueGetDqsQueInfo failed, drvRetCode=%d, qid=%u.",
-            static_cast<int32_t>(drvRet), qid);
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-
-    RT_LOG(
-        RT_LOG_INFO,
-        "halQueueGetDqsQueInfo: qid=%u, type=%d, enqueOpAddr=%#llx, dequeOpAddr=%#llx, "
-        "prodqOwAddr=%#llx, prodqStatAddr=%#llx",
-        qid, queInfo->queType, queInfo->enqueOpAddr, queInfo->dequeOpAddr, queInfo->prodqOwAddr,
-        queInfo->prodqStatAddr);
-
-    return RT_ERROR_NONE;
-}
-
-rtError_t NpuDriver::GetDqsMbufPoolInfo(const uint32_t poolId, DqsPoolInfo* dqsPoolInfo)
-{
-    COND_RETURN_WARN(
-        &halBuffGetDQSPoolInfoById == nullptr, RT_ERROR_DRV_NOT_SUPPORT,
-        "[drv api] halBuffGetDQSPoolInfoById does not exist");
-
-    const drvError_t drvRet = halBuffGetDQSPoolInfoById(poolId, dqsPoolInfo);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "halBuffGetDQSPoolInfoById call failed, drvRetCode=%d, poolId=%u.", static_cast<int32_t>(drvRet),
-            poolId);
-        return RT_GET_DRV_ERRCODE(drvRet);
-    }
-
-    RT_LOG(
-        RT_LOG_INFO,
-        "dqs mbuf pool info, pool_id=%u, dataPoolBaseAddr=%#llx, dataPoolBlkSize=%#x, "
-        "dataPoolBlkOffset=%#x, headPoolBaseAddr=%#llx, headPoolBlkSize=%#x, headPoolBlkOffset=%#x, allocOpAddr=%#llx, "
-        "freeOpAddr=%#llx",
-        poolId, dqsPoolInfo->dataPoolBaseAddr, dqsPoolInfo->dataPoolBlkSize, dqsPoolInfo->dataPoolBlkOffset,
-        dqsPoolInfo->headPoolBaseAddr, dqsPoolInfo->headPoolBlkSize, dqsPoolInfo->headPoolBlkOffset,
-        dqsPoolInfo->allocOpAddr, dqsPoolInfo->freeOpAddr);
-
     return RT_ERROR_NONE;
 }
 
