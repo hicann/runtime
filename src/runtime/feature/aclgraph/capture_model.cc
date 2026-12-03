@@ -1070,7 +1070,8 @@ rtError_t CaptureModel::CheckUpdateTask()
         const auto eventItem = externalRecordEventItems_.find(key);
         COND_RETURN_ERROR(
             (eventItem == externalRecordEventItems_.end()), RT_ERROR_INVALID_VALUE,
-            "task is not match, model_id=%u, stream_id=%d, task_id=%hu.", Id_(), taskInfo->stream->Id_(), taskInfo->id);
+            "task does not match, model_id=%u, stream_id=%d, task_id=%hu.", Id_(), taskInfo->stream->Id_(),
+            taskInfo->id);
         NULL_PTR_RETURN_MSG(taskInfo->updateInfo, RT_ERROR_INVALID_VALUE);
         Event* const newEvent = taskInfo->updateInfo->latestParams.u.eventRecordUpdateParams.event;
         NULL_PTR_RETURN_MSG(newEvent, RT_ERROR_INVALID_VALUE);
@@ -1136,7 +1137,7 @@ rtError_t CaptureModel::PrepareExternalRecordTaskUpdateInfo(
     const auto eventItem = externalRecordEventItems_.find(key);
     COND_RETURN_ERROR(
         (eventItem == externalRecordEventItems_.end()), RT_ERROR_INVALID_VALUE,
-        "task is not match, model_id=%u, stream_id=%d, task_id=%hu.", Id_(), taskInfo->stream->Id_(), taskInfo->id);
+        "task does not match, model_id=%u, stream_id=%d, task_id=%hu.", Id_(), taskInfo->stream->Id_(), taskInfo->id);
     Event* const event = eventItem->second;
     const TaskWrCqeFlag lastCqeFlag = taskInfo->u.writeValTask.cqeFlag;
     const TaskWrCqeFlag newCqeFlag = event->IsEventWithTimeline() ? TASK_WR_CQE_ALWAYS : TASK_WR_CQE_NEVER;
@@ -1261,8 +1262,8 @@ rtError_t CaptureModel::PrepareGraphUpdateProc(Stream* const exeStm)
     if (!srcs.empty()) {
         error = BatchSendH2DAsyncTask(dsts.data(), sizes.data(), srcs.data(), sizes.data(), srcs.size(), exeStm);
         COND_RETURN_ERROR(
-            (error != RT_ERROR_NONE), error, "sqe batch update async failed, model_id=%u, count=%zu.", Id_(),
-            srcs.size());
+            (error != RT_ERROR_NONE), error, "sqe batch update async failed, model_id=%u, count=%zu, retCode=%#x.",
+            Id_(), srcs.size(), static_cast<uint32_t>(error));
     }
 
     error = PrepareExternalRecordReplayInfo();
@@ -1574,7 +1575,7 @@ rtError_t CaptureModel::AllocSqCqProc(const uint32_t logicSqNum) const
 
     do {
         error = Context_()->CheckStatus();
-        ERROR_RETURN(error, "context is abort, status=%#x.", static_cast<uint32_t>(error));
+        ERROR_RETURN(error, "context is aborted, status=%#x.", static_cast<uint32_t>(error));
         error = Context_()->Device_()->GetDeviceSqCqManage()->AllocSqCq(logicSqNum, sqCqArray_);
         if ((error == RT_ERROR_DRV_NO_RESOURCES) || (error == RT_ERROR_DEVICE_SQCQ_POOL_RESOURCE_FULL)) {
             Context_()->Device_()->WakeUpRecycleThread();
@@ -1620,7 +1621,7 @@ rtError_t CaptureModel::UpdateNotifyId(Stream* const exeStream)
         // 所有子模型共用一个notify，其中一个申请，其他的就不用再申请了
         COND_PROC(ntf->GetNotifyId() != MAX_UINT32_NUM, break;);
         error = Context_()->CheckStatus();
-        ERROR_RETURN(error, "context is abort, status=%#x.", static_cast<uint32_t>(error));
+        ERROR_RETURN(error, "context is aborted, status=%#x.", static_cast<uint32_t>(error));
         error = ntf->AllocId();
         COND_PROC(error != RT_ERROR_NONE, errorTmp = Context_()->TryRecycleModelResource(0U, 1U, this));
         COND_PROC(errorTmp != RT_ERROR_NONE, mmSleep(1U));
@@ -1656,8 +1657,8 @@ rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
     SetRootExeStreamIdAll(static_cast<uint32_t>(exeStream->Id_()));
     rtError_t error = BindJettyForUbdma();
     COND_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, "bind jetties for streams failed, stream_id=%d, model_id=%u", exeStream->Id_(),
-        Id_());
+        error != RT_ERROR_NONE, error, "bind jetties for streams failed, stream_id=%d, model_id=%u, retCode=%#x.",
+        exeStream->Id_(), Id_(), static_cast<uint32_t>(error));
 
     /* model execute repeat */
     COND_PROC_RETURN_WARN(
@@ -1677,8 +1678,8 @@ rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
     COND_PROC_RETURN_AND_MSG_OUTER(
         (totalSqcqNum > RT_DEVICE_SQCQ_RES_MAX_NUM), RT_ERROR_DRV_NO_RESOURCES, ErrorCode::EE1023,
         RT_LOG(
-            RT_LOG_ERROR, "exestream_id=%d, model_id=%u, totalSqcqNum=%u, sqcqPoolResNum=%u", exeStream->Id_(), Id_(),
-            totalSqcqNum, sqcqPoolResNum),
+            RT_LOG_ERROR, "exec stream_id=%d, model_id=%u, totalSqcqNum=%u, sqcqPoolResNum=%u, maxResNum=%u.",
+            exeStream->Id_(), Id_(), totalSqcqNum, sqcqPoolResNum, RT_DEVICE_SQCQ_RES_MAX_NUM),
         "Check Stream resource capacity", "Too many streams are captured to the ACL Graph");
 
     // 阶段一：Notify申请，发送endgraph挪到了endcapture阶段
@@ -1948,7 +1949,7 @@ rtError_t CaptureModel::BindSqCq(void)
             dev->Id_(), Id_(), stm->Id_(), logicSq->GetRtsqId(), logicSq->Id_(), static_cast<uint32_t>(error));
         index++;
         RT_LOG(
-            RT_LOG_INFO,
+            RT_LOG_DEBUG,
             "logic sq bind sq, device_id=%u, model_id=%u, stream_id=%d, logic_sq_id=%u, sqId=%u, sqe_num=%u, "
             "sqDepth=%u.",
             dev->Id_(), Id_(), stm->Id_(), logicSq->Id_(), stm->GetSqId(), logicSq->GetSqeNum(),
@@ -2328,7 +2329,7 @@ void CaptureModel::ReportShapeInfoForProfiling() const
             MsprofShapeHeader header = {};
             auto err = memcpy_s(&header, MS_PROF_SHAPE_HEADER_SIZE, shapeInfo->data, MS_PROF_SHAPE_HEADER_SIZE);
             if (err != EOK) {
-                RT_LOG(RT_LOG_ERROR, "Memcpy shape header failed.");
+                RT_LOG(RT_LOG_ERROR, "Memcpy shape header failed, retCode=%d.", err);
                 continue;
             }
             const uint32_t shapeSize = shapeInfo->dataLen - MS_PROF_SHAPE_HEADER_SIZE;
@@ -2359,8 +2360,8 @@ void CaptureModel::ReportShapeInfoForProfilingForAllModels()
 {
     std::vector<CaptureModel*> models;
     models.push_back(this);
-    auto& subs = GetAllSubCaptureModels();
-    models.insert(models.end(), subs.begin(), subs.end());
+    auto& subModels = GetAllSubCaptureModels();
+    models.insert(models.end(), subModels.begin(), subModels.end());
 
     for (CaptureModel* curMdl : models) {
         curMdl->ReportShapeInfoForProfiling();
@@ -2488,7 +2489,7 @@ rtError_t CaptureModel::ModelEndGraph()
 
     do {
         error = Context_()->CheckStatus();
-        ERROR_RETURN(error, "context is abort, status=%#x.", static_cast<uint32_t>(error));
+        ERROR_RETURN(error, "context is aborted, status=%#x.", static_cast<uint32_t>(error));
         loopCnt++;
         error = apiObj->ModelEndGraph(this, origCaptureStream, 0U);
         COND_PROC(
@@ -2669,8 +2670,8 @@ rtError_t CaptureModel::ReleaseAllSubModelSqCq(uint32_t& releaseNum)
         rtError_t error = subModel->ReleaseSqCqInternal(releaseNum);
         COND_RETURN_ERROR(
             error != RT_ERROR_NONE, error,
-            "release all sqcq failed. root model_id=%u, sub model_id=%u, sqCqNum=%u, releaseNum=%u", Id_(),
-            subModel->Id_(), subModel->sqCqNum_, releaseNum);
+            "release all sqcq failed. root model_id=%u, sub model_id=%u, sqCqNum=%u, releaseNum=%u, retCode=%#x.",
+            Id_(), subModel->Id_(), subModel->sqCqNum_, releaseNum, static_cast<uint32_t>(error));
     }
 
     return RT_ERROR_NONE;
@@ -2793,8 +2794,9 @@ rtError_t CaptureModel::UpdateCondTaskNotifyWaitSqe(Stream* const exeStream)
             NULL_PTR_RETURN_MSG(captureSession, RT_ERROR_CONTEXT_BASE);
             error = captureSession->UpdateSuModelExeStreamNotifyWaitSqe(taskInfo, exeStream);
             COND_RETURN_ERROR(
-                error != RT_ERROR_NONE, error, "update cond task notify wait sqe failed, stream_id=%d, task_id=%u.",
-                streamId, taskId);
+                error != RT_ERROR_NONE, error,
+                "update cond task notify wait sqe failed, stream_id=%d, task_id=%u, retCode=%#x.", streamId, taskId,
+                static_cast<uint32_t>(error));
         }
     }
     return RT_ERROR_NONE;

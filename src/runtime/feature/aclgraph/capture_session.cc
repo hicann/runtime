@@ -414,11 +414,11 @@ rtError_t CaptureSession::StreamEndTaskGrp(Stream* const stm, TaskGroup** const 
 
 rtError_t CaptureSession::StreamBeginTaskUpdate(Stream* const stm, TaskGroup* handle) const
 {
-    StreamCapture* const streamCapture = StreamCapture::GetOrCreate(stm);
+    StreamCapture* const stmCapture = StreamCapture::GetOrCreate(stm);
     COND_RETURN_ERROR_MSG_INNER(
-        streamCapture == nullptr, RT_ERROR_MEMORY_ALLOCATION, "Failed to allocate stream capture state, stream_id=%d.",
+        stmCapture == nullptr, RT_ERROR_MEMORY_ALLOCATION, "Failed to allocate stream capture state, stream_id=%d.",
         stm->Id_());
-    const std::lock_guard<std::mutex> tskGrpLock(streamCapture->GetTaskGroupMutex());
+    const std::lock_guard<std::mutex> tskGrpLock(stmCapture->GetTaskGroupMutex());
     const StreamTaskGroupStatus status = stm->GetTaskGroupStatus();
     COND_RETURN_AND_MSG_OUTER(
         status != StreamTaskGroupStatus::NONE, RT_ERROR_STREAM_TASKGRP_STATUS, ErrorCode::EE1018,
@@ -451,8 +451,8 @@ rtError_t CaptureSession::StreamBeginTaskUpdate(Stream* const stm, TaskGroup* ha
         ret, "update stream task group status failed, ret:%#x, status:%s(%u).", static_cast<uint32_t>(ret),
         StreamTaskGroupStatusName(currentStatus), static_cast<uint32_t>(currentStatus));
 
-    streamCapture->SetUpdateTaskGroup(handle);
-    RT_LOG(RT_LOG_INFO, "Success to begin update tasks, stream_id=%d.", stm->Id_());
+    stmCapture->SetUpdateTaskGroup(handle);
+    RT_LOG(RT_LOG_INFO, "Successfully began updating tasks, stream_id=%d.", stm->Id_());
     return RT_ERROR_NONE;
 }
 
@@ -610,7 +610,7 @@ rtError_t CaptureSession::StreamAddToCaptureModelProc(Stream* const stm, Model* 
 
     if (captureMdl->GetModelType() != RT_MODEL_CAPTURE_MODEL) {
         RT_LOG(
-            RT_LOG_ERROR, "model type not match, device_id=%u, original stream_id=%d, model_id=%u.",
+            RT_LOG_ERROR, "model type does not match, device_id=%u, original stream_id=%d, model_id=%u.",
             ctx_->Device_()->Id_(), streamId, captureMdl->Id_());
         return RT_ERROR_INVALID_VALUE;
     }
@@ -720,7 +720,7 @@ rtError_t CaptureSession::StreamBeginCapture(Stream* const stm, const rtStreamCa
     std::unique_lock<std::mutex> taskLock(ctx_->GetCaptureLock());
     rtError_t error = CheckCaptureModelIsCaptured(mdl);
     COND_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, "stream begin captured failed, stream_id=%d, model_id=%u.", stm->Id_(),
+        error != RT_ERROR_NONE, error, "stream begin capture failed, stream_id=%d, model_id=%u.", stm->Id_(),
         mdl->Id_());
 
     const rtStreamCaptureStatus status = stm->GetCaptureStatus();
@@ -803,7 +803,7 @@ rtError_t CaptureSession::CheckCaptureModelValidity(Model* const captureMdl) con
     NULL_PTR_RETURN(captureMdl, RT_ERROR_MODEL_NULL);
     std::list<Stream*> streams = captureMdl->StreamList_();
     COND_RETURN_ERROR(
-        (streams.empty() == true), RT_ERROR_STREAM_UNJOINED, "No streams is bound to the capture model, model_id=%u.",
+        (streams.empty() == true), RT_ERROR_STREAM_UNJOINED, "No streams are bound to the capture model, model_id=%u.",
         captureMdl->Id_());
 
     CaptureModel* const mdl = dynamic_cast<CaptureModel* const>(captureMdl);
