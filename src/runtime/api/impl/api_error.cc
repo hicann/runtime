@@ -4034,9 +4034,9 @@ rtError_t ApiErrorDecorator::ModelAbort(Model* const mdl)
         const bool isDecoupling = mdl->IsSupportDecoupling();
         CaptureModel* captureModel = dynamic_cast<CaptureModel*>(mdl);
         const bool isSubModel = (captureModel != nullptr) && captureModel->IsSubCaptureModel();
-        COND_RETURN_AND_MSG_OUTER(
-            (isDecoupling || isSubModel), RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Model abort",
-            isSubModel ? "Sub ACL Graph mode is not supported" : "ACL Graph mode is not supported");
+        COND_RETURN_WARN(
+            (isDecoupling || isSubModel), RT_ERROR_FEATURE_NOT_SUPPORT, "%s does not support aborting model",
+            isSubModel ? "sub ACL Graph" : "ACL Graph");
     }
     const rtError_t error = impl_->ModelAbort(mdl);
     ERROR_RETURN(error, "Abort model failed.");

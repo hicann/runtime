@@ -27,7 +27,91 @@ struct RangeHandleErrorCase {
 };
 
 class RangeHandleErrorTest : public ApiErrmsgBoundaryTest, public testing::WithParamInterface<RangeHandleErrorCase> {};
+
+class ModelAbortErrmsgTest : public Test {
+protected:
+    void SetUp() override
+    {
+        ASSERT_EQ(rtSetDevice(0), ACL_RT_SUCCESS);
+        // Finish CREATE_STREAM tasks before installing mocks or releasing the device.
+        ASSERT_EQ(ut::WaitForCurrentDeviceInitialization(), RT_ERROR_NONE);
+        ClearLastDlogRecordLine();
+    }
+
+    void TearDown() override
+    {
+        GlobalMockObject::verify();
+        ut::ResetPrimaryDeviceIfActiveWithDeviceDown();
+        ClearLastDlogRecordLine();
+    }
+
+    ApiDecorator impl_{nullptr};
+    ApiErrorDecorator api_{&impl_};
+};
+
+struct UnsupportedModelAbortCase {
+    bool decoupling;
+    bool subModel;
+    bool warningEnabled;
+    const char* description;
+};
+
+class UnsupportedModelAbortTest : public ModelAbortErrmsgTest, public WithParamInterface<UnsupportedModelAbortCase> {};
+class SupportedCaptureModelAbortTest : public ModelAbortErrmsgTest, public WithParamInterface<rtError_t> {};
 } // namespace
+
+TEST_P(UnsupportedModelAbortTest, ReturnsNotSupportedWithWarningWithoutForwarding)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    CaptureModel model;
+    ASSERT_EQ(model.Setup(context), RT_ERROR_NONE);
+    const auto& param = GetParam();
+    if (param.decoupling) {
+        model.SetSupportDecouplingEnable();
+    }
+    if (param.subModel) {
+        model.SetSubCaptureModelEnable();
+    }
+    MOCKER_CPP_VIRTUAL(static_cast<Api*>(&impl_), &Api::ModelAbort).expects(never());
+    // Only WARN logs are enabled, so the assertion also guards the log level.
+    MOCKER(CheckLogLevel).defaults().will(returnValue(0));
+    MOCKER(CheckLogLevel)
+        .stubs()
+        .with(mockcpp::any(), eq(DLOG_WARN))
+        .will(returnValue(static_cast<int>(param.warningEnabled)));
+    ClearLastDlogRecordLine();
+
+    EXPECT_EQ(api_.ModelAbort(&model), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        DlogRecordContains(std::string(": ") + param.description + " does not support aborting model"),
+        param.warningEnabled);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ModelAbort, UnsupportedModelAbortTest,
+    Values(
+        UnsupportedModelAbortCase{true, false, true, "ACL Graph"},
+        UnsupportedModelAbortCase{false, true, true, "sub ACL Graph"},
+        UnsupportedModelAbortCase{true, true, true, "sub ACL Graph"},
+        UnsupportedModelAbortCase{true, false, false, "ACL Graph"}));
+
+TEST_P(SupportedCaptureModelAbortTest, ForwardsModelAndPreservesImplementationResult)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    CaptureModel model;
+    ASSERT_EQ(model.Setup(context), RT_ERROR_NONE);
+    MOCKER_CPP_VIRTUAL(static_cast<Api*>(&impl_), &Api::ModelAbort)
+        .expects(once())
+        .with(eq(static_cast<Model*>(&model)))
+        .will(returnValue(GetParam()));
+
+    EXPECT_EQ(api_.ModelAbort(&model), GetParam());
+    EXPECT_FALSE(DlogRecordContains("does not support aborting model"));
+}
+
+INSTANTIATE_TEST_SUITE_P(ModelAbort, SupportedCaptureModelAbortTest, Values(RT_ERROR_NONE, RT_ERROR_DRV_ERR));
 
 TEST_F(ApiErrmsgBoundaryTest, PhysicalDeviceInfoUnsupportedDoesNotInvokeFallback)
 {
