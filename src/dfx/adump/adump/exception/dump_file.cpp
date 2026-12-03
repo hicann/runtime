@@ -27,7 +27,6 @@
 namespace Adx {
 namespace {
 constexpr char DUMP_FILE_VERSION[] = "2.0";
-constexpr uint32_t MAX_DEV_NUM = 64;
 } // namespace
 
 void DumpFile::SetHeader(const std::string& opName)
@@ -43,7 +42,7 @@ void DumpFile::SetOpAttr(const std::string& name, const std::string& value)
     attr.set_name(name);
     attr.set_value(value);
     header_.mutable_attr()->Add(std::move(attr));
-    IDE_LOGI("[Set][DumpData] Set op attr, name: %s", name.c_str());
+    IDE_LOGI("[Set][DumpData] Set op attr, name=%s.", name.c_str());
 }
 
 void DumpFile::SetInputTensors(const std::vector<DumpTensor>& inputTensors)
@@ -65,7 +64,9 @@ void DumpFile::SetInputTensors(const std::vector<DumpTensor>& inputTensors)
         input.set_size(size);
         input.set_arg_index(tensor.GetArgsOffSet());
         input.set_input_type(static_cast<uint32_t>(DfxTensorType::INPUT_TENSOR));
-        IDE_LOGI("[Set][DumpData] The input size exception is %llu bytes.", size);
+        IDE_LOGI(
+            "[Set][DumpData] The input tensor size is %llu bytes, shape=%s, index=%zu, argIndex=%u.", size,
+            StrUtils::ToString(shape).c_str(), i, tensor.GetArgsOffSet());
         header_.mutable_input()->Add(std::move(input));
 
         inputs_.emplace_back(tensor.GetAddress(), size);
@@ -90,7 +91,9 @@ void DumpFile::SetOutputTensors(const std::vector<DumpTensor>& outputTensors)
         uint64_t size = static_cast<uint64_t>(tensor.GetSize());
         output.set_size(size);
         output.set_arg_index(tensor.GetArgsOffSet());
-        IDE_LOGI("[Set][DumpData] The output size exception is %llu bytes.", size);
+        IDE_LOGI(
+            "[Set][DumpData] The output tensor size is %llu bytes, shape=%s, index=%zu, argIndex=%u.", size,
+            StrUtils::ToString(shape).c_str(), i, tensor.GetArgsOffSet());
         header_.mutable_output()->Add(std::move(output));
 
         outputs_.emplace_back(tensor.GetAddress(), size);
@@ -99,19 +102,22 @@ void DumpFile::SetOutputTensors(const std::vector<DumpTensor>& outputTensors)
 
 void DumpFile::SetWorkspaces(const std::vector<DumpWorkspace>& workspaces)
 {
-    IDE_LOGI("[Set][DumpData] Workspace size is %zu bytes", workspaces.size());
+    IDE_LOGI("[Set][DumpData] Workspace tensor count is %zu.", workspaces.size());
     for (size_t i = 0U; i < workspaces.size(); ++i) {
-        if (workspaces[i].addr == nullptr) {
+        const DumpWorkspace& workspace = workspaces[i];
+        if (workspace.addr == nullptr) {
             continue;
         }
-        toolkit::dump::Workspace workspace;
-        workspace.set_size(workspaces[i].bytes);
-        workspace.set_arg_index(workspaces[i].argsOffset);
-        IDE_LOGI("[Set][DumpData] The workspace size exception is %llu bytes.", workspaces[i].bytes);
-        workspace.set_type(toolkit::dump::Workspace::LOG);
-        header_.mutable_space()->Add(std::move(workspace));
+        toolkit::dump::Workspace ws;
+        ws.set_size(workspace.bytes);
+        ws.set_arg_index(workspace.argsOffset);
+        IDE_LOGI(
+            "[Set][DumpData] The workspace tensor size is %llu bytes, index=%zu, argIndex=%u.", workspace.bytes, i,
+            workspace.argsOffset);
+        ws.set_type(toolkit::dump::Workspace::LOG);
+        header_.mutable_space()->Add(std::move(ws));
 
-        workspaces_.emplace_back(workspaces[i].addr, workspaces[i].bytes);
+        workspaces_.emplace_back(workspace.addr, workspace.bytes);
     }
 }
 
@@ -122,20 +128,22 @@ void DumpFile::SetTensors(const std::vector<TensorInfo>& tensors, std::vector<st
     std::vector<DumpWorkspace> workspaces;
     for (size_t index = 0U; index < tensors.size(); ++index) {
         const TensorInfo& tensor = tensors[index];
-        if (tensor.tensorAddr == nullptr || tensor.tensorSize == 0) {
-            IDE_LOGW(
-                "[Set][DumpData] skip null/empty tensor[%zu], addr=%p, size=%zu, type=%d.", index, tensor.tensorAddr,
-                tensor.tensorSize, static_cast<int32_t>(tensor.type));
+        // 仅过滤非法空地址，size=0 的占位条目保留
+        if (tensor.tensorAddr == nullptr) {
+            if (tensor.tensorSize != 0) {
+                LogInvalidAddress(
+                    index, tensor.argsOffSet, tensor.tensorAddr, static_cast<uint64_t>(tensor.tensorSize));
+            }
             continue;
         }
 
         std::string info = StrUtils::Format(
-            "[Dump][Exception] exception info dump tensor data, type=%s; index=%zu; shape=%s; format=%s; "
+            "[Dump][Exception] Exception info dump tensor data, type=%s; index=%zu; shape=%s; format=%s; "
             "dtype=%s; address=%p; size=%zu bytes",
             DumpDataType::TensorTypeToSerialString(tensor.type).c_str(), index,
             StrUtils::ToString(tensor.shape).c_str(), DumpDataType::FormatToSerialString(tensor.format).c_str(),
             DumpDataType::DataTypeToSerialString(tensor.dataType).c_str(), tensor.tensorAddr, tensor.tensorSize);
-        IDE_LOGI("%s", info.c_str());
+        IDE_LOGE("%s", info.c_str());
         record.emplace_back(info + "\n");
 
         if (tensor.type == TensorType::INPUT) {
@@ -154,114 +162,113 @@ void DumpFile::SetTensors(const std::vector<TensorInfo>& tensors, std::vector<st
 #if !defined(ADUMP_SOC_HOST) || ADUMP_SOC_HOST == 1
 void DumpFile::SetMc2spaces(const std::vector<DumpWorkspace>& mc2Spaces)
 {
-    IDE_CTRL_VALUE_WARN(SupportDumpMc2spaces(), return, "Not support to dump mc2 spaces data");
-    IDE_LOGI("[Set][DumpData] mc2 space size is %zu", mc2Spaces.size());
+    IDE_CTRL_VALUE_WARN(SupportDumpMc2spaces(), return, "Dumping mc2 spaces data is not supported.");
+    IDE_LOGI("[Set][DumpData] mc2 space count is %zu.", mc2Spaces.size());
     for (size_t i = 0U; i < mc2Spaces.size(); ++i) {
-        if (mc2Spaces[i].addr == nullptr) {
+        const DumpWorkspace& mc2Space = mc2Spaces[i];
+        if (mc2Space.addr == nullptr) {
             continue;
         }
         uint64_t opParamSize = 0;
-        uint64_t newSize = GetMc2DataSize(mc2Spaces[i].addr, i, opParamSize);
+        uint64_t newSize = GetMc2DataSize(mc2Space.addr, i, opParamSize);
         if (opParamSize == 0 || newSize == 0) {
             continue;
         }
         toolkit::dump::Workspace workspace;
         workspace.set_size(newSize);
-        workspace.set_arg_index(mc2Spaces[i].argsOffset);
+        workspace.set_arg_index(mc2Space.argsOffset);
         workspace.set_type(toolkit::dump::Workspace::LOG);
         header_.mutable_space()->Add(std::move(workspace));
-        IDE_LOGI("[Set][DumpData] The mc2 space size exception is %llu bytes.", newSize);
+        IDE_LOGI(
+            "[Set][DumpData] The mc2 space size is %llu bytes, index=%zu, argIndex=%u.", newSize, i,
+            mc2Space.argsOffset);
 
-        mc2Spaces_.emplace_back(mc2Spaces[i].addr, opParamSize);
+        mc2Spaces_.emplace_back(mc2Space.addr, opParamSize);
     }
 }
 #endif
 
-void DumpFile::SetInputBuffer(const std::vector<InputBuffer> input)
+void DumpFile::SetInputBuffer(const std::vector<InputBuffer>& input)
 {
-    IDE_LOGI("[Set][DumpData] input buffer size is %zu", input.size());
+    IDE_LOGI("[Set][DumpData] input buffer count is %zu.", input.size());
     for (size_t i = 0U; i < input.size(); ++i) {
-        if (input[i].addr == nullptr) {
-            if (input[i].length != 0) {
-                std::ostringstream oss;
-                oss << "[Dump][Exception] the address maybe invalid, addr info: " << input[i].addr << ";"
-                    << input[i].length << ".";
-                IDE_LOGE("%s", oss.str().c_str());
-                logRecord_.emplace_back(oss.str() + "\n");
+        const InputBuffer& inputBuf = input[i];
+        // 仅过滤非法空地址，size=0 的占位条目保留
+        if (inputBuf.addr == nullptr) {
+            if (inputBuf.length != 0) {
+                LogInvalidAddress(i, inputBuf.argIndex, inputBuf.addr, inputBuf.length);
             }
             continue;
         }
         toolkit::dump::OpInput opInput;
         opInput.set_data_type(toolkit::dump::OutputDataType::DT_UNDEFINED);
-        opInput.set_size(input[i].length);
-        opInput.set_arg_index(input[i].argIndex);
+        opInput.set_size(inputBuf.length);
+        opInput.set_arg_index(inputBuf.argIndex);
         opInput.set_input_type(static_cast<uint32_t>(DfxTensorType::GENERAL_TENSOR));
-        IDE_LOGI("[Set][DumpData] The input size exception is %llu", input[i].length);
+        IDE_LOGI(
+            "[Set][DumpData] The input buffer size is %llu bytes, index=%zu, argIndex=%u.", inputBuf.length, i,
+            inputBuf.argIndex);
         header_.mutable_input()->Add(std::move(opInput));
 
-        inputBuffer_.emplace_back(input[i].addr, input[i].length);
+        inputBuffer_.emplace_back(inputBuf.addr, inputBuf.length);
     }
 }
 
 void DumpFile::SetTensorBuffer(const std::vector<TensorBuffer>& tensorBuffer)
 {
+    IDE_LOGI("[Set][DumpData] tensor buffer count is %zu.", tensorBuffer.size());
     for (size_t i = 0U; i < tensorBuffer.size(); ++i) {
-        if (tensorBuffer[i].addr == nullptr) {
-            if (tensorBuffer[i].size != 0) {
-                std::ostringstream oss;
-                oss << "[Dump][Exception] the address maybe invalid, addr info: " << tensorBuffer[i].addr << ";"
-                    << tensorBuffer[i].size << ".";
-                IDE_LOGE("%s", oss.str().c_str());
-                logRecord_.emplace_back(oss.str() + "\n");
+        const TensorBuffer& buf = tensorBuffer[i];
+        // 仅过滤非法空地址，size=0 的占位条目保留
+        if (buf.addr == nullptr) {
+            if (buf.size != 0) {
+                LogInvalidAddress(i, buf.argIndex, buf.addr, buf.size);
             }
             continue;
         }
-        if (tensorBuffer[i].tensorType <= DfxTensorType::INPUT_TENSOR) {
+        if (buf.tensorType <= DfxTensorType::INPUT_TENSOR) {
             toolkit::dump::OpInput input;
             input.set_data_type(toolkit::dump::OutputDataType::DT_UNDEFINED);
-            uint64_t dimension = tensorBuffer[i].dimension;
-            IDE_LOGI("[Set][DumpData] The input dim is %llu", dimension);
-            for (uint64_t j = 0; j < dimension; ++j) {
-                input.mutable_shape()->add_dim(tensorBuffer[i].shape[j]);
-                IDE_LOGI("[Set][DumpData] The input shape is %llu", tensorBuffer[i].shape[j]);
+            for (uint64_t j = 0; j < buf.dimension; ++j) {
+                input.mutable_shape()->add_dim(buf.shape[j]);
             }
-            uint64_t size = tensorBuffer[i].GetTotalByteSize();
+            uint64_t size = buf.GetTotalByteSize();
             input.set_size(size);
-            input.set_arg_index(tensorBuffer[i].argIndex);
-            input.set_input_type(static_cast<uint32_t>(tensorBuffer[i].tensorType));
-            IDE_LOGI("[Set][DumpData] The input size exception is %llu", size);
+            input.set_arg_index(buf.argIndex);
+            input.set_input_type(static_cast<uint32_t>(buf.tensorType));
+            IDE_LOGI(
+                "[Set][DumpData] The input tensor size is %llu bytes, shape=%s, index=%zu, argIndex=%u.", size,
+                StrUtils::ToString(buf.shape).c_str(), i, buf.argIndex);
             header_.mutable_input()->Add(std::move(input));
 
-            inputs_.emplace_back(tensorBuffer[i].addr, size);
-        } else if (
-            tensorBuffer[i].tensorType == DfxTensorType::OUTPUT_TENSOR ||
-            tensorBuffer[i].tensorType == DfxTensorType::SHAPE_TENSOR) {
+            inputs_.emplace_back(buf.addr, size);
+        } else if (buf.tensorType == DfxTensorType::OUTPUT_TENSOR || buf.tensorType == DfxTensorType::SHAPE_TENSOR) {
             toolkit::dump::OpOutput output;
             output.set_data_type(toolkit::dump::OutputDataType::DT_UNDEFINED);
-            uint64_t dimension = tensorBuffer[i].dimension;
-            IDE_LOGI("[Set][DumpData] The output dim is %llu", dimension);
-            for (uint64_t j = 0; j < dimension; ++j) {
-                output.mutable_shape()->add_dim(tensorBuffer[i].shape[j]);
-                IDE_LOGI("[Set][DumpData] The output shape is %llu", tensorBuffer[i].shape[j]);
+            for (uint64_t j = 0; j < buf.dimension; ++j) {
+                output.mutable_shape()->add_dim(buf.shape[j]);
             }
-            uint64_t size = tensorBuffer[i].GetTotalByteSize();
+            uint64_t size = buf.GetTotalByteSize();
             output.set_size(size);
-            output.set_arg_index(tensorBuffer[i].argIndex);
-            IDE_LOGI("[Set][DumpData] The output size exception is %llu", size);
+            output.set_arg_index(buf.argIndex);
+            IDE_LOGI(
+                "[Set][DumpData] The output tensor size is %llu bytes, shape=%s, index=%zu, argIndex=%u.", size,
+                StrUtils::ToString(buf.shape).c_str(), i, buf.argIndex);
             header_.mutable_output()->Add(std::move(output));
 
-            outputs_.emplace_back(tensorBuffer[i].addr, size);
-        } else if (tensorBuffer[i].tensorType == DfxTensorType::TILING_DATA) {
+            outputs_.emplace_back(buf.addr, size);
+        } else if (buf.tensorType == DfxTensorType::TILING_DATA) {
             toolkit::dump::OpInput input;
             input.set_data_type(toolkit::dump::OutputDataType::DT_UNDEFINED);
-            uint64_t size = tensorBuffer[i].GetTotalByteSize();
+            uint64_t size = buf.GetTotalByteSize();
             input.set_size(size);
-            input.set_arg_index(tensorBuffer[i].argIndex);
-            input.set_input_type(static_cast<uint32_t>(tensorBuffer[i].tensorType));
-            IDE_LOGI("[Set][DumpData] The tiling size exception is %llu", size);
+            input.set_arg_index(buf.argIndex);
+            input.set_input_type(static_cast<uint32_t>(buf.tensorType));
+            IDE_LOGI(
+                "[Set][DumpData] The tiling data size is %llu bytes, index=%zu, argIndex=%u.", size, i, buf.argIndex);
             header_.mutable_input()->Add(std::move(input));
 
-            inputs_.emplace_back(tensorBuffer[i].addr, size);
+            inputs_.emplace_back(buf.addr, size);
         }
     }
 }
@@ -331,7 +338,7 @@ int32_t DumpFile::Dump(std::vector<std::string>& record)
 
 void DumpFile::SetAicInfo(std::vector<std::string>& record)
 {
-    IDE_LOGI("[Set][DumpData] Start to set aic info");
+    IDE_LOGI("[Set][DumpData] Start to set aic info.");
     std::ostringstream oss;
     for (const auto& str : record) {
         oss << str;
@@ -344,25 +351,35 @@ void DumpFile::SetAicInfo(std::vector<std::string>& record)
     logRecord_.clear();
 }
 
+void DumpFile::LogInvalidAddress(uint32_t index, uint32_t argIndex, const void* addr, uint64_t size)
+{
+    std::string info = StrUtils::Format(
+        "[Dump][Exception] The tensor address is null, skip dump, index=%u, argIndex=%u, addr=%p, size=%llu.", index,
+        argIndex, addr, size);
+    IDE_LOGE("%s", info.c_str());
+    logRecord_.emplace_back(info + "\n");
+}
+
 int32_t DumpFile::WriteHeader() const
 {
     std::string protoHeader;
     uint64_t protoHeaderSize = header_.ByteSizeLong();
     const bool pbRet = header_.SerializeToString(&protoHeader);
     if ((!pbRet) || (protoHeaderSize == 0U)) {
-        IDE_LOGE("Serialize dump header proto msg failed, size is %lu", protoHeaderSize);
+        IDE_LOGE("Serialize dump header proto msg failed, size=%llu.", protoHeaderSize);
         return ADUMP_FAILED;
     }
 
     int64_t ret = file_.Write(reinterpret_cast<char*>(&protoHeaderSize), sizeof(protoHeaderSize));
     if (ret == EN_ERROR || ret == EN_INVALID_PARAM) {
-        IDE_LOGE("Write header proto msg size to dump file failed, ret: %ld", ret);
+        IDE_LOGE(
+            "Write header proto msg size to dump file failed, file=%s, ret=%ld.", file_.GetRealFilePath().c_str(), ret);
         return ADUMP_FAILED;
     }
 
     ret = file_.Write(protoHeader.c_str(), protoHeaderSize);
     if (ret == EN_ERROR || ret == EN_INVALID_PARAM) {
-        IDE_LOGE("Write header proto msg to dump file failed, ret: %ld", ret);
+        IDE_LOGE("Write header proto msg to dump file failed, file=%s, ret=%ld.", file_.GetRealFilePath().c_str(), ret);
         return ADUMP_FAILED;
     }
     return ADUMP_SUCCESS;
@@ -370,39 +387,33 @@ int32_t DumpFile::WriteHeader() const
 
 int32_t DumpFile::WriteInputTensors()
 {
-    IDE_LOGI("[Dump][ExceptionInput] Start to dump exception input");
+    IDE_LOGI("[Dump][ExceptionInput] Start to dump exception input.");
     for (size_t i = 0U; i < inputs_.size(); ++i) {
         const auto ret = WriteDeviceDataToFile(inputs_[i]);
-        if (ret != ADUMP_SUCCESS) {
-            IDE_LOGE("[Dump][ExceptionInput] Dump %zu input device data failed.", i);
-            return ADUMP_FAILED;
-        }
+        IDE_CTRL_VALUE_FAILED(
+            ret == ADUMP_SUCCESS, return ADUMP_FAILED, "[Dump][ExceptionInput] Dump %zu input data failed.", i);
     }
     return ADUMP_SUCCESS;
 }
 
 int32_t DumpFile::WriteOutputTensors()
 {
-    IDE_LOGI("[Dump][ExceptionOutput] Start to dump exception output");
+    IDE_LOGI("[Dump][ExceptionOutput] Start to dump exception output.");
     for (size_t i = 0U; i < outputs_.size(); ++i) {
         const auto ret = WriteDeviceDataToFile(outputs_[i]);
-        if (ret != ADUMP_SUCCESS) {
-            IDE_LOGE("[Dump][ExceptionOutput] Dump %zu output device data failed.", i);
-            return ADUMP_FAILED;
-        }
+        IDE_CTRL_VALUE_FAILED(
+            ret == ADUMP_SUCCESS, return ADUMP_FAILED, "[Dump][ExceptionOutput] Dump %zu output data failed.", i);
     }
     return ADUMP_SUCCESS;
 }
 
 int32_t DumpFile::WriteWorkspace()
 {
-    IDE_LOGI("[Dump][ExceptionWorkspace] Start to dump exception workspace");
+    IDE_LOGI("[Dump][ExceptionWorkspace] Start to dump exception workspace.");
     for (size_t i = 0U; i < workspaces_.size(); ++i) {
         const auto ret = WriteDeviceDataToFile(workspaces_[i]);
-        if (ret != ADUMP_SUCCESS) {
-            IDE_LOGE("[Dump][ExceptionWorkspace] Dump %zu workspace failed.", i);
-            return ADUMP_FAILED;
-        }
+        IDE_CTRL_VALUE_FAILED(
+            ret == ADUMP_SUCCESS, return ADUMP_FAILED, "[Dump][ExceptionWorkspace] Dump %zu workspace data failed.", i);
     }
     return ADUMP_SUCCESS;
 }
@@ -411,15 +422,20 @@ int32_t DumpFile::WriteMc2Space() const
 {
 #if !defined(ADUMP_SOC_HOST) || ADUMP_SOC_HOST == 1
     IDE_LOGI("[Dump][ExceptionMc2Space] Start to dump exception mc2 space on device %u.", deviceId_);
-    for (size_t idx = 0U; idx < mc2Spaces_.size(); ++idx) {
-        auto ret = WriteDeviceDataToFile(mc2Spaces_[idx]);
+    for (size_t i = 0U; i < mc2Spaces_.size(); ++i) {
+        const auto ret = WriteDeviceDataToFile(mc2Spaces_[i]);
         IDE_CTRL_VALUE_FAILED(
-            ret == ADUMP_SUCCESS, return ADUMP_FAILED, "[Dump][ExceptionWorkspace] Dump %zu workspace failed.", idx);
+            ret == ADUMP_SUCCESS, return ADUMP_FAILED, "[Dump][ExceptionMc2Space] Dump %zu mc2 space failed.", i);
 
-        auto it = mc2Ctx_.find(idx);
+        auto it = mc2Ctx_.find(i);
         if (it != mc2Ctx_.end()) {
+            size_t j = 0U;
             for (const DeviceData& devData : it->second) {
-                ret = WriteDeviceDataToFile(devData);
+                const auto ctxRet = WriteDeviceDataToFile(devData);
+                IDE_CTRL_VALUE_FAILED(
+                    ctxRet == ADUMP_SUCCESS, return ADUMP_FAILED,
+                    "[Dump][ExceptionMc2Space] Dump %zu mc2 space ctx data failed.", j);
+                ++j;
             }
         }
     }
@@ -429,13 +445,11 @@ int32_t DumpFile::WriteMc2Space() const
 
 int32_t DumpFile::WriteInputBuffer()
 {
-    IDE_LOGI("[Dump][ExceptionWorkspace] Start to dump exception args");
+    IDE_LOGI("[Dump][ExceptionInput] Start to dump exception input args.");
     for (size_t i = 0U; i < inputBuffer_.size(); ++i) {
         const auto ret = WriteDeviceDataToFile(inputBuffer_[i]);
-        if (ret != ADUMP_SUCCESS) {
-            IDE_LOGE("[Dump][ExceptionOutput] Dump %zu input args failed.", i);
-            return ADUMP_FAILED;
-        }
+        IDE_CTRL_VALUE_FAILED(
+            ret == ADUMP_SUCCESS, return ADUMP_FAILED, "[Dump][ExceptionInput] Dump %zu input args failed.", i);
     }
     return ADUMP_SUCCESS;
 }
@@ -444,20 +458,16 @@ int32_t DumpFile::WriteInputBuffer()
 bool DumpFile::SupportDumpMc2spaces() const
 {
     auto* plat = ExceptionDumpManager::Get();
-    if (plat == nullptr) {
-        IDE_LOGW("[Dump][Exception] Platform unavailable, mc2 spaces dump disabled.");
-        return false;
-    }
+    IDE_CTRL_VALUE_WARN(
+        plat != nullptr, return false, "[Dump][Exception] Platform unavailable, mc2 spaces dump disabled.");
     return plat->SupportMc2SpacesDump();
 }
 
 uint64_t DumpFile::ComputeStructSize() const
 {
     auto* plat = ExceptionDumpManager::Get();
-    if (plat == nullptr) {
-        IDE_LOGE("[Dump][Exception] Platform unavailable, cannot determine mc2 struct size.");
-        return 0;
-    }
+    IDE_CTRL_VALUE_FAILED(
+        plat != nullptr, return 0, "[Dump][Exception] Platform unavailable, cannot determine mc2 struct size.");
     return plat->GetMc2StructSize();
 }
 
@@ -467,53 +477,56 @@ void DumpFile::HandleMc2CtxV1(const void* hostData, uint64_t& totalSize, std::ve
     dataList.emplace_back(
         reinterpret_cast<const void*>(param->mc2WorkSpace.workSpace), param->mc2WorkSpace.workSpaceSize);
     IDE_LOGI(
-        "[Dump][Exception] MC2 workspace addr 0x%llx and size %llu bytes, rankId %u", param->mc2WorkSpace.workSpace,
+        "[Dump][Exception] MC2 workspace addr 0x%llx and size %llu bytes, rankId %u.", param->mc2WorkSpace.workSpace,
         param->mc2WorkSpace.workSpaceSize, param->rankId);
 
     if (param->rankId < RANK_NUM) {
         dataList.emplace_back(reinterpret_cast<const void*>(param->windowsIn[param->rankId]), param->winSize);
         dataList.emplace_back(reinterpret_cast<const void*>(param->windowsOut[param->rankId]), param->winSize);
         IDE_LOGI(
-            "[Dump][Exception] MC2 winSize %llu bytes, windowsIn addr 0x%llx, windowsOut addr 0x%llx", param->winSize,
+            "[Dump][Exception] MC2 winSize %llu bytes, windowsIn addr 0x%llx, windowsOut addr 0x%llx.", param->winSize,
             param->windowsIn[param->rankId], param->windowsOut[param->rankId]);
     } else {
         dataList.emplace_back(nullptr, param->winSize); // windowsIn 占位
         dataList.emplace_back(nullptr, param->winSize); // windowsOut 占位
         IDE_LOGW(
-            "[Dump][Exception] MC2 winSize %llu bytes, rankId %u is invalid, valid range [0, %u)", param->winSize,
+            "[Dump][Exception] MC2 winSize %llu bytes, rankId %u is invalid, valid range [0, %u).", param->winSize,
             param->rankId, RANK_NUM);
     }
     const void* deviceDataPtr = reinterpret_cast<const void*>(param->ibverbsData);
     dataList.emplace_back(deviceDataPtr, param->ibverbsDataSize);
     totalSize += param->mc2WorkSpace.workSpaceSize + param->winSize + param->winSize + param->ibverbsDataSize;
 
-    if (param->rankId >= param->ibverbsDataSize / sizeof(IbVerbsData)) {
-        IDE_LOGW(
-            "[Dump][Exception] MC2 ibverbsData size %llu bytes, rankId %u is out of range, valid range [0, %llu)",
-            param->ibverbsDataSize, param->rankId,
-            static_cast<unsigned long long>(param->ibverbsDataSize / sizeof(IbVerbsData)));
-        return;
-    }
+    IDE_CTRL_VALUE_WARN(
+        param->rankId < param->ibverbsDataSize / sizeof(IbVerbsData), return,
+        "[Dump][Exception] MC2 ibverbsData size %llu bytes, rankId %u is out of range, valid range [0, %llu).",
+        param->ibverbsDataSize, param->rankId,
+        static_cast<unsigned long long>(param->ibverbsDataSize / sizeof(IbVerbsData)));
 
-    if (DumpMemory::CheckDeviceMemory(deviceId_, deviceDataPtr) == ADUMP_SUCCESS) {
-        void* hostDataPtr = DumpMemory::CopyDeviceToHost(deviceDataPtr, param->ibverbsDataSize);
-        if (hostDataPtr != nullptr) {
-            IbVerbsData* ibverbsData = static_cast<IbVerbsData*>(hostDataPtr);
-            dataList.emplace_back(
-                reinterpret_cast<const void*>(ibverbsData[param->rankId].localInput.addr),
-                ibverbsData[param->rankId].localInput.size);
-            dataList.emplace_back(
-                reinterpret_cast<const void*>(ibverbsData[param->rankId].localOutput.addr),
-                ibverbsData[param->rankId].localOutput.size);
-            totalSize += ibverbsData[param->rankId].localInput.size + ibverbsData[param->rankId].localOutput.size;
-            IDE_LOGI(
-                "[Dump][Exception] MC2 ibverbsData localInput addr 0x%llx and size %llu bytes, "
-                "localOutput addr 0x%llx and size %llu bytes",
-                ibverbsData[param->rankId].localInput.addr, ibverbsData[param->rankId].localInput.size,
-                ibverbsData[param->rankId].localOutput.addr, ibverbsData[param->rankId].localOutput.size);
-            DumpMemory::FreeHost(hostDataPtr);
-        }
-    }
+    IDE_CTRL_VALUE_WARN(
+        DumpMemory::CheckDeviceMemory(deviceId_, deviceDataPtr) == ADUMP_SUCCESS, return,
+        "[Dump][Exception] MC2 ibverbsData addr is not valid device memory, addr=0x%llx, size=%llu.",
+        param->ibverbsData, param->ibverbsDataSize);
+
+    void* hostDataPtr = DumpMemory::CopyDeviceToHost(deviceDataPtr, param->ibverbsDataSize);
+    IDE_CTRL_VALUE_WARN(
+        hostDataPtr != nullptr, return, "[Dump][Exception] MC2 ibverbsData D2H failed, addr=0x%llx, size=%llu.",
+        param->ibverbsData, param->ibverbsDataSize);
+
+    IbVerbsData* ibverbsData = static_cast<IbVerbsData*>(hostDataPtr);
+    dataList.emplace_back(
+        reinterpret_cast<const void*>(ibverbsData[param->rankId].localInput.addr),
+        ibverbsData[param->rankId].localInput.size);
+    dataList.emplace_back(
+        reinterpret_cast<const void*>(ibverbsData[param->rankId].localOutput.addr),
+        ibverbsData[param->rankId].localOutput.size);
+    totalSize += ibverbsData[param->rankId].localInput.size + ibverbsData[param->rankId].localOutput.size;
+    IDE_LOGI(
+        "[Dump][Exception] MC2 ibverbsData localInput addr 0x%llx and size %llu bytes, "
+        "localOutput addr 0x%llx and size %llu bytes.",
+        ibverbsData[param->rankId].localInput.addr, ibverbsData[param->rankId].localInput.size,
+        ibverbsData[param->rankId].localOutput.addr, ibverbsData[param->rankId].localOutput.size);
+    DumpMemory::FreeHost(hostDataPtr);
 }
 
 uint64_t DumpFile::HandleMc2Ctx(const void* hostData, uint64_t opParamSize, size_t index)
@@ -528,7 +541,7 @@ uint64_t DumpFile::HandleMc2Ctx(const void* hostData, uint64_t opParamSize, size
         totalSize += param->mc2WorkSpace.workSpaceSize + param->winExpSize;
         IDE_LOGI(
             "[Dump][Exception] MC2 workspace addr 0x%llx and size %llu bytes, windowsExp addr 0x%llx and "
-            "size %llu bytes",
+            "size %llu bytes.",
             param->mc2WorkSpace.workSpace, param->mc2WorkSpace.workSpaceSize, param->localWindowsExp,
             param->winExpSize);
     } else {
@@ -540,27 +553,19 @@ uint64_t DumpFile::HandleMc2Ctx(const void* hostData, uint64_t opParamSize, size
 
 uint64_t DumpFile::GetMc2DataSize(const void* addr, size_t index, uint64_t& opParamSize)
 {
-    if (addr == nullptr) {
-        IDE_LOGW("The addr from index %zu is nullptr, nothing need to do.", index);
-        return 0;
-    }
+    IDE_CTRL_VALUE_WARN(addr != nullptr, return 0, "The mc2 space address from index %zu is null, skip it.", index);
     void* hostData = nullptr;
     opParamSize = ComputeStructSize();
-    if (opParamSize == 0) {
-        IDE_LOGE("[Dump][Exception] Get struct size failed, size is 0.");
-        return 0;
-    }
+    IDE_CTRL_VALUE_FAILED(opParamSize != 0, return 0, "Get mc2 struct size failed, size is 0.");
 
-    int32_t ret = DumpMemory::CheckDeviceMemory(deviceId_, addr);
-    if (ret != ADUMP_SUCCESS) {
-        return 0;
-    } else {
-        hostData = DumpMemory::CopyDeviceToHost(addr, opParamSize);
-        if (hostData == nullptr) {
-            IDE_LOGE("[Dump][Exception] the address maybe invalid, D2H failed, addr info: %p;%llu.", addr, opParamSize);
-            return 0;
-        }
-    }
+    IDE_CTRL_VALUE_FAILED(
+        DumpMemory::CheckDeviceMemory(deviceId_, addr) == ADUMP_SUCCESS, return 0,
+        "The mc2 space address from index %zu is not valid device memory, addr info=%p;%llu.", index, addr,
+        opParamSize);
+
+    hostData = DumpMemory::CopyDeviceToHost(addr, opParamSize);
+    IDE_CTRL_VALUE_FAILED(
+        hostData != nullptr, return 0, "The address may be invalid, D2H failed, addr info=%p;%llu.", addr, opParamSize);
     HOST_RT_MEMORY_GUARD(hostData);
 
     uint64_t totalSize = HandleMc2Ctx(hostData, opParamSize, index);
@@ -571,27 +576,21 @@ uint64_t DumpFile::GetMc2DataSize(const void* addr, size_t index, uint64_t& opPa
 
 void DumpFile::LogIsOtherDeviceAddress(const DeviceData& devData, rtMemInfo_t& memInfo) const
 {
-    uint32_t devNum = AdumpDsmi::DrvGetDevNum();
-    if (devNum == 0) {
-        IDE_LOGE("[Dump][Exception] DrvGetDevNum failed");
-        return;
-    }
+    const uint32_t devNum = AdumpDsmi::DrvGetDevNum();
+    IDE_CTRL_VALUE_FAILED(devNum != 0, return, "[Dump][Exception] DrvGetDevNum failed.");
 
-    uint32_t length = MAX_DEV_NUM;
-    std::vector<uint32_t> deviceIds(length, 0);
-    if (!AdumpDsmi::DrvGetDevIds(length, deviceIds)) {
-        IDE_LOGE("[Dump][Exception] DrvGetDevIds failed, length: %u", length);
-        return;
-    }
+    std::vector<uint32_t> deviceIds;
+    IDE_CTRL_VALUE_FAILED(AdumpDsmi::DrvGetDevIds(devNum, deviceIds), return, "[Dump][Exception] DrvGetDevIds failed.");
 
-    for (size_t i = 0; i < devNum; ++i) {
-        if (deviceIds[i] == deviceId_) {
+    for (const uint32_t devId : deviceIds) {
+        if (devId == deviceId_) {
             continue;
         }
-        rtError_t ret = rtMemGetInfoByType(deviceIds[i], RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
+        rtError_t ret = rtMemGetInfoByType(devId, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
         if ((ret == RT_ERROR_NONE) && (memInfo.addrInfo.flag == true)) {
             IDE_LOGE(
-                "[Dump][Exception] the address[%p] is the valid address of device[%d]", devData.addr, deviceIds[i]);
+                "[Dump][Exception] The address[%p] is the valid address of device[%u], not current device[%u].",
+                devData.addr, devId, deviceId_);
             return;
         }
     }
@@ -599,17 +598,13 @@ void DumpFile::LogIsOtherDeviceAddress(const DeviceData& devData, rtMemInfo_t& m
 
 int32_t DumpFile::AllocDefaultMemory(void** hostPtr, uint64_t size) const
 {
-    rtError_t rtRet = rtMallocHost(hostPtr, size, static_cast<uint16_t>(IDEDD));
-    if (rtRet != RT_ERROR_NONE) {
-        IDE_LOGE("Call rtMallocHost failed, size: %lu, ret: 0x%X", size, rtRet);
-        return ADUMP_FAILED;
-    }
+    const rtError_t rtRet = rtMallocHost(hostPtr, size, static_cast<uint16_t>(IDEDD));
+    IDE_CTRL_VALUE_FAILED(
+        rtRet == RT_ERROR_NONE, return ADUMP_FAILED, "Call rtMallocHost failed, size=%llu, ret=0x%X.", size, rtRet);
+
     errno_t ret = memset_s(*hostPtr, size, 0, size);
-    if (ret != EOK) {
-        IDE_LOGE("Call memset_s failed, ret: %d", ret);
-        DumpMemory::FreeHost(*hostPtr);
-        return ADUMP_FAILED;
-    }
+    IDE_CTRL_VALUE_FAILED(ret == EOK, DumpMemory::FreeHost(*hostPtr);
+                          return ADUMP_FAILED, "Call memset_s failed, ret=%d.", ret);
 
     return ADUMP_SUCCESS;
 }
@@ -655,7 +650,7 @@ int32_t DumpFile::WriteDeviceDataToFile(const DeviceData& devData) const
 
     const int64_t ret = file_.Write(reinterpret_cast<char*>(hostData), devData.bytes);
     if (ret == EN_ERROR || ret == EN_INVALID_PARAM) {
-        IDE_LOGE("Write data to dump file failed, ret: %ld", ret);
+        IDE_LOGE("Write data to dump file failed, file=%s, ret=%ld.", file_.GetRealFilePath().c_str(), ret);
         return ADUMP_FAILED;
     }
     return ADUMP_SUCCESS;

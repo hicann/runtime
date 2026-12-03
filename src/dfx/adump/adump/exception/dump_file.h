@@ -32,7 +32,7 @@ public:
     void SetOutputTensors(const std::vector<DumpTensor>& outputTensors);
     void SetWorkspaces(const std::vector<DumpWorkspace>& workspaces);
     void SetTensors(const std::vector<TensorInfo>& tensors, std::vector<std::string>& record);
-    void SetInputBuffer(const std::vector<InputBuffer> input);
+    void SetInputBuffer(const std::vector<InputBuffer>& input);
     void SetTensorBuffer(const std::vector<TensorBuffer>& tensorBuffer);
     int32_t Dump(std::vector<std::string>& record);
 #if !defined(ADUMP_SOC_HOST) || ADUMP_SOC_HOST == 1
@@ -42,6 +42,7 @@ public:
 private:
     bool HasDumpData() const;
     void SetAicInfo(std::vector<std::string>& record);
+    void LogInvalidAddress(uint32_t index, uint32_t argIndex, const void* addr, uint64_t size);
     int32_t WriteHeader() const;
     int32_t WriteInputTensors();
     int32_t WriteOutputTensors();
