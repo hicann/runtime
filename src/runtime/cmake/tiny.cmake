@@ -343,6 +343,7 @@ set(libruntime_common_src_files
     ${RUNTIME_CORE_DIR}/src/notify/notify.cc
     ${RUNTIME_CORE_DIR}/src/engine/logger.cc
     ${RUNTIME_CORE_DIR}/src/runtime.cc
+    ${RUNTIME_CORE_DIR}/src/runtime_dfx_stub.cc
     ${RUNTIME_CORE_DIR}/src/runtime_v100/runtime_adapt.cc
     ${RUNTIME_CORE_DIR}/src/plugin_manage/runtime_keeper.cc
     ${RUNTIME_CORE_DIR}/src/utils/capability.cc
@@ -521,6 +522,7 @@ set(libruntime_v100_src_files
     ${RUNTIME_CORE_DIR}/src/notify/notify.cc
     ${RUNTIME_CORE_DIR}/src/engine/logger.cc
     ${RUNTIME_CORE_DIR}/src/runtime.cc
+    ${RUNTIME_CORE_DIR}/src/runtime_dfx_stub.cc
     ${RUNTIME_CORE_DIR}/src/runtime_v100/runtime_adapt.cc
     ${RUNTIME_CORE_DIR}/src/utils/capability.cc
     ${RUNTIME_CORE_DIR}/src/utils/osal.cc

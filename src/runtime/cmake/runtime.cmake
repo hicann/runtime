@@ -425,6 +425,7 @@ set(libruntime_v100_src_files
     ${RUNTIME_CORE_DIR}/src/notify/notify.cc
     ${RUNTIME_CORE_DIR}/src/engine/logger.cc
     ${RUNTIME_CORE_DIR}/src/runtime.cc
+    ${RUNTIME_CORE_DIR}/src/runtime_dfx.cc
     ${RUNTIME_CORE_DIR}/src/runtime_v200/runtime_adapt.cc
     ${RUNTIME_CORE_DIR}/src/utils/capability.cc
     ${RUNTIME_CORE_DIR}/src/utils/osal.cc

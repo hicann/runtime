@@ -69,6 +69,7 @@ set(libruntime_src_files_include_for_arch5162
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_stub.cc
     ${TOP_DIR}/src/runtime/feature/xpu/api_impl_xpu_stub.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/runtime_dfx_stub.cc
     ${TOP_DIR}/src/runtime/core/src/dfx/printf_stub.cc
     ${TOP_DIR}/src/runtime/core/src/event/ipc_event_stub.cc
     ${TOP_DIR}/src/runtime/core/src/pool/event_pool_stub.cc
@@ -405,6 +406,7 @@ add_executable(runtime_utest_arch5162
     ${TOP_DIR}/tests/ut/runtime/runtime/test/rt_utest_arg_loader_utils.cc
     ../../rt_utest_esched_stub.cc
     ../../rt_utest_device_topology_stub.cc
+    ../../rt_utest_runtime_dfx_stub.cc
     rt_utest_device_arch5162.cc
     rt_utest_npu_driver_arch5162.cc
     ../../npu_driver_stub_test.cc

@@ -366,6 +366,7 @@ set(runtimeut_910b_src_list
     ${TOP_DIR}/src/runtime/core/src/event/ipc_event.cc
     ${TOP_DIR}/src/runtime/core/src/engine/logger.cc
     ${TOP_DIR}/src/runtime/core/src/runtime.cc
+    ${TOP_DIR}/src/runtime/core/src/runtime_dfx.cc
     ${TOP_DIR}/src/runtime/core/src/device/ini_parse_utils.cc
     ${TOP_DIR}/src/runtime/core/src/memory/mem_type.cc
     ${TOP_DIR}/src/runtime/core/src/memory/common_memset_d32.cpp

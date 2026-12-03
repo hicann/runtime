@@ -350,6 +350,7 @@ set(libruntime_src_files
     ${RUNTIME_CORE_DIR}/src/plugin_manage/runtime_keeper.cc
     ${RUNTIME_CORE_DIR}/src/plugin_manage/v100/plugin_old_arch.cc
     ${RUNTIME_CORE_DIR}/src/runtime.cc
+    ${RUNTIME_CORE_DIR}/src/runtime_dfx_stub.cc
     ${RUNTIME_CORE_DIR}/src/runtime_v100/runtime_adapt.cc
     ${RUNTIME_CORE_DIR}/src/utils/aicpu_scheduler_agent.cc
     ${RUNTIME_CORE_DIR}/src/utils/capability.cc

@@ -455,6 +455,7 @@ set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task_v100.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/snapshot_socket.cc
+    ${TOP_DIR}/src/runtime/core/src/runtime_dfx.cc
     ${TOP_DIR}/src/runtime/api/api_c_device_topology.cc
     ${TOP_DIR}/src/runtime/core/src/cqe/v100/stars_cq_adapter.cc
     ${TOP_DIR}/src/runtime/api/api_c_dqs.cc
@@ -581,6 +582,7 @@ set(runtimeut_src_tiny_include_list
     ${TOP_DIR}/src/runtime/core/src/cqe/tiny/stars_cq_adapter.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx_stub.cc
     ${TOP_DIR}/src/runtime/core/src/device/stub/device_sq_cq_pool_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/runtime_dfx_stub.cc
     ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_adapt_stub.cc
     ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_model_stub.cc
     ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_model_utils_stub.cc
@@ -776,6 +778,7 @@ set(runtimeut_src_list
     ${TOP_DIR}/src/runtime/core/src/event/ipc_event.cc
     ${TOP_DIR}/src/runtime/core/src/engine/logger.cc
     ${TOP_DIR}/src/runtime/core/src/runtime.cc
+    ${TOP_DIR}/src/runtime/core/src/runtime_dfx.cc
     ${TOP_DIR}/src/runtime/core/src/device/ini_parse_utils.cc
     ${TOP_DIR}/src/runtime/core/src/memory/mem_type.cc
     ${TOP_DIR}/src/runtime/core/src/memory/common_memset_d32.cpp
@@ -925,6 +928,7 @@ set(runtimeut_david_src_list
     ${TOP_DIR}/src/runtime/core/src/event/ipc_event_starsV2.cc
     ${TOP_DIR}/src/runtime/core/src/engine/logger.cc
     ${TOP_DIR}/src/runtime/core/src/runtime.cc
+    ${TOP_DIR}/src/runtime/core/src/runtime_dfx.cc
     ${TOP_DIR}/src/runtime/core/src/device/ini_parse_utils.cc
     ${TOP_DIR}/src/runtime/core/src/memory/mem_type.cc
     ${TOP_DIR}/src/runtime/core/src/memory/common_memset_d32.cpp
@@ -1548,6 +1552,7 @@ add_executable(runtime_utest_dfx
     stub/hal_stub.cc
     test/main.cc
     test/rt_utest_dfx_api.cc
+    test/rt_utest_runtime_dfx.cc
     test/rt_utest_printf.cc
     test/rt_utest_parse_dfx_info.cc
 )
@@ -1607,6 +1612,7 @@ add_executable(runtime_utest_tiny_stub
     test/main.cc
     test/rt_utest_api_kernel_func_stub.cc
     test/rt_utest_device_topology_stub.cc
+    test/rt_utest_runtime_dfx_stub.cc
     test/rt_utest_stub.cc
     test/npu_driver_stub_test.cc
     ${TOP_DIR}/tests/ut/runtime/runtime/test/rt_utest_arg_loader_utils.cc
@@ -1960,6 +1966,7 @@ set(runtimeut_v201_src_list
     ${TOP_DIR}/src/runtime/core/src/event/ipc_event_starsV2.cc
     ${TOP_DIR}/src/runtime/core/src/engine/logger.cc
     ${TOP_DIR}/src/runtime/core/src/runtime.cc
+    ${TOP_DIR}/src/runtime/core/src/runtime_dfx.cc
     ${TOP_DIR}/src/runtime/core/src/device/ini_parse_utils.cc
     ${TOP_DIR}/src/runtime/core/src/memory/mem_type.cc
     ${TOP_DIR}/src/runtime/core/src/memory/common_memset_d32.cpp
