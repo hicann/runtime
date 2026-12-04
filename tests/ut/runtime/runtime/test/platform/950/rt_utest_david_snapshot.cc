@@ -7,6 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <thread>
+
 #include "driver/ascend_hal.h"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -686,48 +688,41 @@ TEST_F(DavidSnapshotTest, NpuDriverSetMemSharing_NotSupport)
 
 TEST_F(DavidSnapshotTest, CountNotifyReAllocId_Success)
 {
-    CountNotify* cntNotify = new (std::nothrow) CountNotify(0, 0);
-    ASSERT_NE(cntNotify, nullptr);
-
-    cntNotify->driver_ = dev_->Driver_();
+    CountNotify cntNotify(dev_->Id_(), dev_->DevGetTsId());
+    ASSERT_EQ(cntNotify.Setup(), RT_ERROR_NONE);
 
     MOCKER_CPP_VIRTUAL(dev_->Driver_(), &Driver::ReAllocResourceId).stubs().will(returnValue(RT_ERROR_NONE));
 
-    rtError_t error = cntNotify->ReAllocId();
-    EXPECT_EQ(error, RT_ERROR_NONE);
-
-    cntNotify->driver_ = nullptr;
-    delete cntNotify;
+    EXPECT_EQ(cntNotify.ReAllocId(), RT_ERROR_NONE);
 }
 
-TEST_F(DavidSnapshotTest, CountNotifyReAllocId_ContextNull)
+TEST_F(DavidSnapshotTest, CountNotifyReAllocId_WithoutCurrentContext)
 {
-    CountNotify* cntNotify = new (std::nothrow) CountNotify(0, 0);
-    ASSERT_NE(cntNotify, nullptr);
+    CountNotify cntNotify(dev_->Id_(), dev_->DevGetTsId());
+    ASSERT_EQ(cntNotify.Setup(), RT_ERROR_NONE);
+    const uint32_t notifyId = cntNotify.GetCntNotifyId();
+    ASSERT_NE(notifyId, MAX_UINT32_NUM);
 
-    cntNotify->driver_ = dev_->Driver_();
+    MOCKER_CPP_VIRTUAL(dev_->Driver_(), &Driver::ReAllocResourceId)
+        .expects(once())
+        .with(eq(dev_->Id_()), eq(dev_->DevGetTsId()), eq(0U), eq(notifyId), eq(DRV_CNT_NOTIFY_ID), eq(0U))
+        .will(returnValue(RT_ERROR_NONE));
 
-    rtError_t error = cntNotify->ReAllocId();
-    EXPECT_EQ(error, RT_ERROR_NONE);
-
-    cntNotify->driver_ = nullptr;
-    delete cntNotify;
+    std::thread worker([&] {
+        EXPECT_EQ(Runtime::Instance()->CurrentContext(), nullptr);
+        EXPECT_EQ(dev_->CntNotifiesReAllocId(), RT_ERROR_NONE);
+    });
+    worker.join();
 }
 
 TEST_F(DavidSnapshotTest, CountNotifyReAllocId_ReAllocFailed)
 {
-    CountNotify* cntNotify = new (std::nothrow) CountNotify(0, 0);
-    ASSERT_NE(cntNotify, nullptr);
-
-    cntNotify->driver_ = dev_->Driver_();
+    CountNotify cntNotify(dev_->Id_(), dev_->DevGetTsId());
+    ASSERT_EQ(cntNotify.Setup(), RT_ERROR_NONE);
 
     MOCKER_CPP_VIRTUAL(dev_->Driver_(), &Driver::ReAllocResourceId).stubs().will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
 
-    rtError_t error = cntNotify->ReAllocId();
-    EXPECT_EQ(error, RT_ERROR_DRV_NOT_SUPPORT);
-
-    cntNotify->driver_ = nullptr;
-    delete cntNotify;
+    EXPECT_EQ(cntNotify.ReAllocId(), RT_ERROR_DRV_NOT_SUPPORT);
 }
 
 TEST_F(DavidSnapshotTest, DeviceSnapshotUbArgsPoolRestore_NotConnectUb)
