@@ -97,8 +97,8 @@ fn_parse_file()
           continue
         fi
 
-        elf_type_str_exec=$(readelf -h $exe_full_path | grep EXEC)
-        elf_type_str_dyn=$(readelf -h $exe_full_path | grep DYN)
+        elf_type_str_exec=$(readelf -h "$exe_full_path" | grep EXEC)
+        elf_type_str_dyn=$(readelf -h "$exe_full_path" | grep DYN)
         if [ ! -z "$elf_type_str_exec" ]
         then
           # do addr2line command processing with stack_addr
@@ -112,7 +112,7 @@ fn_parse_file()
           continue
         fi
 
-        addr2line_line_output=$(addr2line $addr2line_addr -e $exe_full_path -f -C -s)
+        addr2line_line_output=$(addr2line "$addr2line_addr" -e "$exe_full_path" -f -C -s)
         # the last column is [file_name:line_num], remaining is [function_name]
         function_name=$(echo $addr2line_line_output | awk '{$NF=""; print $0}')
         file_line_num=$(echo $addr2line_line_output | awk '{print $NF}')
@@ -124,7 +124,7 @@ fn_parse_file()
         addr2line_output=${addr2line_output}"\n"${line_num}" "${function_name}" at "${file_line_num}" from "${binary_path##*/}
       fi
     fi
-  done < $corefile
+  done < "$corefile"
   if [ "$find_key" = false ]
   then
     echo "error: failed to find [stack] info in specified stackcore file, please check"\
@@ -145,18 +145,31 @@ fn_print_help()
                -p(--path)       specify executable and according dynamic so file path.
     [optional] -h(--help)       check and process input arguments before -h and print this message.
 EOF
-  exit 0
+  exit "${1:-0}"
+}
+
+fn_require_option_value()
+{
+  local opt="$1"
+  local argc="$2"
+  local val="$3"
+  if [ "$argc" -lt 2 ] || [ -z "$val" ] || [[ "$val" == -* ]]; then
+    echo "error: option $opt requires a non-empty value." >&2
+    fn_print_help 1
+  fi
 }
 
 # get user input and do check work
 while [ -n "$1" ];do
   case "$1" in
   -c|--core)
-    fn_set_corefile $2
+    fn_require_option_value "$1" "$#" "$2"
+    fn_set_corefile "$2"
     shift 2
     ;;
   -p|--path)
-    fn_set_exepath $2
+    fn_require_option_value "$1" "$#" "$2"
+    fn_set_exepath "$2"
     shift 2
     ;;
   -h|--help)
@@ -168,8 +181,7 @@ while [ -n "$1" ];do
     ;;
   -*)
     echo "error: no such option $1."
-    fn_print_help
-    exit 1
+    fn_print_help 1
     ;;
   *)
     break
@@ -183,6 +195,5 @@ then
   fn_parse_file
 else
   echo "error: please specify both corefile path and exe file path:"
-  fn_print_help
-  exit 1
+  fn_print_help 1
 fi
