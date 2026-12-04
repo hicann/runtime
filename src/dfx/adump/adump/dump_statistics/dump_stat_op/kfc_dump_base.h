@@ -163,8 +163,13 @@ __aicore__ inline void CopyInData(
             DataCopy(dstUB, srcGM, floorAlignCnt);
             pipe_barrier(PIPE_ALL);
         }
-        for (int64_t i = floorAlignCnt; i < dataCount; ++i) {
-            dstUB.SetValue(i, srcGM.GetValue(i));
+        // 尾段不再逐元素读：GlobalTensor::GetValue 走标量 load 通路，读 pcie-through 地址会挂死。
+        // 一个 32B 块及以上的 tensor 已按整块取整，到不了本分支。不足一个块的 tensor 只有这一条读取路径，
+        // 保留逐元素读；它若位于 pcie-through 内存上仍会挂死（与修复前相同）。
+        if (floorAlignCnt == 0) {
+            for (int64_t i = 0; i < dataCount; ++i) {
+                dstUB.SetValue(i, srcGM.GetValue(i));
+            }
         }
     } else {
         DataCopy(dstUB, srcGM, dataCount);

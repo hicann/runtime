@@ -395,7 +395,7 @@ bool PumpSymbolizerIo(SymbolizerProc& proc, const std::string& input, std::strin
 }
 
 // 进程级忽略 SIGPIPE：子进程异常早退关闭 stdin 读端时，父进程 write 默认动作是被 SIGPIPE 终止，
-// 忽略后 write 改为返回 EPIPE，从而走 best-effort 降级而非杀死宿主进程（fujun19 检视点）。
+// 忽略后 write 改为返回 EPIPE，从而走 best-effort 降级而非杀死宿主进程。
 // 只需设置一次；用 call_once 保证幂等，且不覆盖用户可能已有的 SIGPIPE 处理时保持 SIG_IGN 语义。
 void IgnoreSigPipeOnce()
 {
@@ -428,7 +428,7 @@ bool WaitChildExit(pid_t pid, int64_t graceMs)
 }
 
 // 统一回收子进程，遵循 G.STD.17-CPP「先通知、限时等待、再强制终止」的顺序，并把回收纳入 deadline
-// 避免无界阻塞的 waitpid（zhangpengpeng8 检视点）：先发 SIGTERM 通知子进程自行退出（无论是否超时，
+// 避免无界阻塞的 waitpid：先发 SIGTERM 通知子进程自行退出（无论是否超时，
 // 正常路径下子进程收到 stdin EOF 本应自退，此处 SIGTERM 仅为兜底通知）；随后在宽限期内 WNOHANG 轮询
 // 回收；到期仍未退出，说明子进程已挂死不响应优雅通知，再 SIGKILL 强制终止并阻塞回收（SIGKILL 后
 // 子进程必然很快退出，不会僵尸/久等）。
@@ -485,7 +485,7 @@ void FillLocation(const std::string& line, size_t colPos, size_t linePos, Source
 
 // 解析单偏移输出：不依赖空行数量或块边界——空行只是输出内容，不承担结果分隔职责；
 // 首条位置行填 innermost（最内层帧），每条位置行覆盖 outermost（末条胜出=最外层帧）。
-// llvm-symbolizer 默认内联帧序为 innermost-first（19.1.7 实测）；双帧保留使版本差异不丢信息，仅可能标签互换。
+// llvm-symbolizer 默认内联帧序为 innermost-first；双帧保留使版本差异不丢信息，仅可能标签互换。
 void ParseSingleResult(const std::string& output, SymbolizeResult& res)
 {
     std::istringstream iss(output);

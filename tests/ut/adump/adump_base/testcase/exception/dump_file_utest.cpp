@@ -45,23 +45,6 @@ std::vector<uint8_t> GetTensorData(T& tensor)
     memcpy(tensorData.data(), &tensor, sizeof(tensor));
     return tensorData;
 }
-
-template <typename TensorInfoT>
-TensorInfo ToTensorInfo(const TensorInfoT& tensorInfo)
-{
-    TensorInfo tensor = {};
-    tensor.type = tensorInfo.type;
-    tensor.tensorSize = tensorInfo.tensorSize;
-    tensor.format = tensorInfo.format;
-    tensor.dataType = tensorInfo.dataType;
-    tensor.tensorAddr = tensorInfo.tensorAddr;
-    tensor.addrType = tensorInfo.addrType;
-    tensor.placement = tensorInfo.placement;
-    tensor.argsOffSet = tensorInfo.argsOffSet;
-    tensor.shape = tensorInfo.shape;
-    tensor.originShape = tensorInfo.originShape;
-    return tensor;
-}
 } // namespace
 static std::vector<std::string> logRecord;
 class DumpFileUtest : public testing::Test {
@@ -76,6 +59,8 @@ protected:
     {
         ResetCcModeCacheForUt();
         SetStubCcMode(NON_CC_MODE, RT_ERROR_NONE);
+        // pcie 判向用例会临时改桩设备号，放 TearDown 才不会因用例中途 ASSERT 失败而残留。
+        SetStubDeviceId(0);
         GlobalMockObject::verify();
     }
 };
@@ -230,15 +215,17 @@ TEST_F(DumpFileUtest, Test_DumpData_WithZeroSizeTensorKept)
     placeholdTensor.tensorSize = 0;
 
     std::vector<TensorInfo> tensors;
-    tensors.emplace_back(ToTensorInfo(realTensor));
-    tensors.emplace_back(ToTensorInfo(placeholdTensor));
+    DumpTensor realDump(realTensor);
+    DumpTensor placeholdDump(placeholdTensor);
+    tensors.emplace_back(realDump.ToTensorInfo());
+    tensors.emplace_back(placeholdDump.ToTensorInfo());
 
-    // 屏蔽真实 device 内存拷贝，直接写 host 数据（WriteDeviceDataToFile 普通分支走 CopyDeviceToHost）
+    // 屏蔽真实 device 内存拷贝，直接写 host 数据（WriteDeviceDataToFile 普通分支走 Direct 变体）
     void* fakeHostData = malloc(sizeof(hostData));
     ASSERT_NE(fakeHostData, nullptr);
     *(static_cast<int64_t*>(fakeHostData)) = hostData;
     MOCKER(rtMemGetInfoByType).stubs().will(returnValue((rtError_t)RT_ERROR_NONE));
-    MOCKER(&DumpMemory::CopyDeviceToHost).stubs().will(returnValue(fakeHostData));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).stubs().will(returnValue(fakeHostData));
     MOCKER(&DumpMemory::FreeHost).stubs();
 
     DumpFile dumpFile(0, dumpFilePath);
@@ -257,6 +244,62 @@ TEST_F(DumpFileUtest, Test_DumpData_WithZeroSizeTensorKept)
     EXPECT_TRUE(checker.CheckInputTensorData(0, GetTensorData(hostData)));
     EXPECT_TRUE(checker.CheckInputTensorSize(1, 0));
     EXPECT_TRUE(checker.CheckInputTensorShape(1, {2, 4}));
+    free(fakeHostData);
+}
+
+TEST_F(DumpFileUtest, Test_DumpData_WithPcieThroughAddr)
+{
+    Tools::CaseWorkspace ws("Test_DumpData_WithPcieThroughAddr");
+    std::string dumpFilePath = ws.Root() + "/dump_file_pcie_through.bin";
+    constexpr uintptr_t PCIE_RANGE_START = 0x50000000000UL;
+    constexpr uintptr_t PCIE_RANGE_END = 0x60000000000UL;
+    constexpr uint32_t PCIE_DEV_ID = 9U; // 独立 devId，避免污染其他用例的进程级区间缓存
+
+    // 建 pcie-through 区间缓存（桩掉驱动区间查询；缓存进程级，首次查询后只读）
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 1U, PCIE_RANGE_START, PCIE_RANGE_END);
+    // 判向查询按当前线程 context 设备执行，与缓存键 PCIE_DEV_ID 对齐才建表
+    SetStubDeviceId(static_cast<int32_t>(PCIE_DEV_ID));
+    const auto* pcieAddr = reinterpret_cast<const void*>(PCIE_RANGE_START + 0x1000UL);
+    ASSERT_TRUE(DumpMemory::IsPcieThroughAddr(pcieAddr, sizeof(int64_t), PCIE_DEV_ID));
+
+    int64_t hostData = 12345;
+    TensorInfoV2 pcieTensor = {};
+    pcieTensor.addrType = AddressType::TRADITIONAL;
+    pcieTensor.type = TensorType::INPUT;
+    pcieTensor.dataType = static_cast<int32_t>(GeDataType::DT_INT64);
+    pcieTensor.argsOffSet = 0;
+    pcieTensor.format = 2; // ND
+    pcieTensor.shape = {1};
+    pcieTensor.originShape = {1};
+    pcieTensor.tensorAddr = reinterpret_cast<int64_t*>(const_cast<void*>(pcieAddr));
+    pcieTensor.tensorSize = sizeof(hostData);
+    pcieTensor.placement = TensorPlacement::kOnDeviceHbm;
+
+    std::vector<DumpTensor> inputTensors;
+    inputTensors.emplace_back(pcieTensor);
+
+    // pcie 路径专属拷贝走桩；直拷与地址校验均不允许被触发（分流断言）
+    void* fakeHostData = malloc(sizeof(hostData));
+    ASSERT_NE(fakeHostData, nullptr);
+    *(static_cast<int64_t*>(fakeHostData)) = hostData;
+    MOCKER(&DumpMemory::CopyPcieThroughToHost).stubs().will(returnValue(fakeHostData));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).expects(never());
+    MOCKER(rtMemGetInfoByType).expects(never());
+    MOCKER(&DumpMemory::FreeHost).stubs();
+
+    DumpFile dumpFile(PCIE_DEV_ID, dumpFilePath);
+    dumpFile.SetHeader("pcie_op");
+    dumpFile.SetInputTensors(inputTensors);
+    std::vector<std::string> dumpLogRecord;
+    int32_t ret = dumpFile.Dump(dumpLogRecord);
+    EXPECT_EQ(ret, ADUMP_SUCCESS);
+
+    // 数据经 pcie-through 拷贝路径完整落盘
+    DumpFileChecker checker;
+    EXPECT_EQ(checker.Load(dumpFilePath), true);
+    EXPECT_TRUE(checker.CheckInputTensorNum(1));
+    EXPECT_TRUE(checker.CheckInputTensorSize(0, sizeof(hostData)));
+    EXPECT_TRUE(checker.CheckInputTensorData(0, GetTensorData(hostData)));
     free(fakeHostData);
 }
 // ============================================================================
@@ -528,7 +571,7 @@ TEST_F(DumpFileMc2Utest, SetMc2spaces_InvalidRank)
     hostParam->ibverbsDataSize = sizeof(ibverbsData);
 
     MOCKER(&DumpMemory::CheckDeviceMemory).expects(once()).will(returnValue(ADUMP_SUCCESS));
-    MOCKER(&DumpMemory::CopyDeviceToHost).expects(once()).will(returnValue(static_cast<void*>(hostParam.get())));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).expects(once()).will(returnValue(static_cast<void*>(hostParam.get())));
     MOCKER(&DumpMemory::FreeHost).expects(once());
 
     uint8_t deviceParam[sizeof(HcclCombinOpParam)] = {};
@@ -559,7 +602,7 @@ TEST_F(DumpFileMc2Utest, WriteMc2Space_CtxWriteFail_AbortsDump)
     // 拷贝桩返回填好的 host 参数结构体，让 HandleMc2CtxV1 能展开出带真实尺寸的 ctx 段
     // （workspace 16B + windowsIn/Out 各 16B + ibverbs 56B，均非零——保证每段都真正写文件）
     MOCKER(&DumpMemory::CheckDeviceMemory).stubs().will(returnValue(ADUMP_SUCCESS));
-    MOCKER(&DumpMemory::CopyDeviceToHost).stubs().will(returnValue(static_cast<void*>(hostParam.get())));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).stubs().will(returnValue(static_cast<void*>(hostParam.get())));
     MOCKER(&DumpMemory::FreeHost).stubs();
 
     Tools::CaseWorkspace ws("WriteMc2Space_CtxWriteFail_AbortsDump");

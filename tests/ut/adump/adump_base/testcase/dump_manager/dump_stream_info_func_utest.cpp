@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 #include <thread>
 #include <chrono>
+#include <algorithm>
 #include "mockcpp/mockcpp.hpp"
 #include "dump_stream_info.h"
 #include "dump_setting.h"
@@ -142,7 +143,7 @@ TEST_F(DumpStreamQueueUtest, Test_CopyTensorDataWithFlush_FullBuffer_FlushSucces
     DumpTensor tensor(info);
 
     // Space = 0 → FlushCurrentChunk called, success → space = DUMP_SLICE_SIZE
-    int32_t ret = CopyTensorDataWithFlush(tensor, ctx, true);
+    int32_t ret = CopyTensorDataWithFlush(tensor, ctx, true, 0U);
     free(fakeHostData);
     EXPECT_EQ(ret, ADUMP_SUCCESS);
 }
@@ -360,13 +361,16 @@ TEST_F(DumpStreamInfoFuncUtest, Test_CopyTensorDataWithFlush_NullAddress)
     info.tensorSize = 16;
     DumpTensor tensor(info);
 
-    EXPECT_EQ(CopyTensorDataWithFlush(tensor, ctx, true), ADUMP_FAILED);
+    EXPECT_EQ(CopyTensorDataWithFlush(tensor, ctx, true, 0U), ADUMP_FAILED);
 }
 
-// CopyTensorDataWithFlush: CopyDeviceToHost returns nullptr (lines 355-356)
+// CopyTensorDataWithFlush: CopyDeviceToHost returns nullptr → 字节守恒降级：
+// 写等长 0 占位返回 SUCCESS（proto 头按原 size 声明，数据段不缺位、文件自描述不破）
 TEST_F(DumpStreamInfoFuncUtest, Test_CopyTensorDataWithFlush_CopyDeviceToHostFails)
 {
-    std::vector<char> buf(DUMP_SLICE_SIZE);
+    // 预填非零哨兵：否则"前 16 字节全零"只是在断言测试自己零初始化的缓冲区，
+    // 实现里不写零占位也照样通过（清错长度/位置都不会报警）。
+    std::vector<char> buf(DUMP_SLICE_SIZE, static_cast<char>(0xA5));
     size_t offset = 0;
     std::string fileName = "/tmp/dump/0/TestCopyDeviceNull";
     ChunkContext ctx{buf, offset, fileName};
@@ -381,7 +385,14 @@ TEST_F(DumpStreamInfoFuncUtest, Test_CopyTensorDataWithFlush_CopyDeviceToHostFai
     info.addrType = AddressType::TRADITIONAL;
     DumpTensor tensor(info);
 
-    EXPECT_EQ(CopyTensorDataWithFlush(tensor, ctx, true), ADUMP_FAILED);
+    // 零占位推进 offset——文件长度仍等于头部声明 size
+    EXPECT_EQ(CopyTensorDataWithFlush(tensor, ctx, true, 0U), ADUMP_SUCCESS);
+    EXPECT_EQ(ctx.offset, 16UL);
+    const bool allZero = std::all_of(buf.begin(), buf.begin() + 16, [](char c) { return c == 0; });
+    EXPECT_TRUE(allZero); // 零占位确实写进了本段
+    const bool tailUntouched =
+        std::all_of(buf.begin() + 16, buf.begin() + 64, [](char c) { return c == static_cast<char>(0xA5); });
+    EXPECT_TRUE(tailUntouched); // 只清了本段，没有多清
 }
 
 // ============================================================================
@@ -395,7 +406,7 @@ TEST_F(DumpStreamInfoFuncUtest, Test_CopyTensorsWithChunking_Empty)
     ChunkContext ctx{buf, offset, fileName};
 
     std::vector<DumpTensor> tensors;
-    EXPECT_EQ(CopyTensorsWithChunking(tensors, ctx, true), ADUMP_SUCCESS);
+    EXPECT_EQ(CopyTensorsWithChunking(tensors, ctx, true, 0U), ADUMP_SUCCESS);
     EXPECT_EQ(ctx.offset, 0UL);
 }
 
@@ -412,7 +423,7 @@ TEST_F(DumpStreamInfoFuncUtest, Test_CopyTensorsWithChunking_NullAddrFail)
     std::vector<DumpTensor> tensors;
     tensors.emplace_back(info);
 
-    EXPECT_EQ(CopyTensorsWithChunking(tensors, ctx, true), ADUMP_FAILED);
+    EXPECT_EQ(CopyTensorsWithChunking(tensors, ctx, true, 0U), ADUMP_FAILED);
 }
 
 // ============================================================================
@@ -768,14 +779,16 @@ TEST_F(DumpStreamInfoFuncUtest, Test_DumpResourceSafeMap_StartCleanupTwice)
 }
 
 // ============================================================================
-// CopyTensorsWithChunking: CopyDeviceToHost returns nullptr covers lines 355-356, 388-390
+// CopyTensorsWithChunking: CopyDeviceToHost returns nullptr → 零占位降级整链成功
 // ============================================================================
 TEST_F(DumpStreamInfoFuncUtest, Test_CopyTensorsWithChunking_DeviceCopyFails)
 {
     void* nullPtr = nullptr;
     MOCKER(&DumpMemory::CopyDeviceToHost).stubs().will(returnValue(nullPtr));
 
-    std::vector<char> buf(DUMP_SLICE_SIZE);
+    // 预填非零哨兵（同 Test_CopyTensorDataWithFlush_CopyDeviceToHostFails）：
+    // 否则"全零"断言只是在断言测试自己的零初始化缓冲区。
+    std::vector<char> buf(DUMP_SLICE_SIZE, static_cast<char>(0xA5));
     size_t offset = 0;
     std::string fileName = "/tmp/dump/0/TestChunkingDeviceFail";
     ChunkContext ctx{buf, offset, fileName};
@@ -788,5 +801,12 @@ TEST_F(DumpStreamInfoFuncUtest, Test_CopyTensorsWithChunking_DeviceCopyFails)
     std::vector<DumpTensor> tensors;
     tensors.emplace_back(info);
 
-    EXPECT_NE(CopyTensorsWithChunking(tensors, ctx, true), ADUMP_SUCCESS);
+    // 字节守恒：拷贝失败不中断整算子，零占位保 offset 推进
+    EXPECT_EQ(CopyTensorsWithChunking(tensors, ctx, true, 0U), ADUMP_SUCCESS);
+    EXPECT_EQ(ctx.offset, 16UL);
+    const bool allZero = std::all_of(buf.begin(), buf.begin() + 16, [](char c) { return c == 0; });
+    EXPECT_TRUE(allZero); // 零占位确实写进了本段
+    const bool tailUntouched =
+        std::all_of(buf.begin() + 16, buf.begin() + 64, [](char c) { return c == static_cast<char>(0xA5); });
+    EXPECT_TRUE(tailUntouched); // 只清了本段，没有多清
 }

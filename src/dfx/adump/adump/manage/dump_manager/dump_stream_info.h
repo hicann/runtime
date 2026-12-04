@@ -95,8 +95,9 @@ size_t CalculateTensorDataSize(const std::vector<DumpTensor>& tensors);
 int32_t DumpTensorPushToDumpQueue(
     void* dataBuf, uint32_t bufLen, const char* fileName, uint64_t offset, uint32_t isLastChunk);
 int32_t FlushCurrentChunk(ChunkContext& ctx, uint32_t isLastChunk);
-int32_t CopyTensorDataWithFlush(const DumpTensor& tensor, ChunkContext& ctx, bool isLastTensorForChunk);
-int32_t CopyTensorsWithChunking(const std::vector<DumpTensor>& tensors, ChunkContext& ctx, bool isLastTensorList);
+int32_t CopyTensorDataWithFlush(const DumpTensor& tensor, ChunkContext& ctx, bool isLastTensorForChunk, uint32_t devId);
+int32_t CopyTensorsWithChunking(
+    const std::vector<DumpTensor>& tensors, ChunkContext& ctx, bool isLastTensorList, uint32_t devId);
 void DumpTensorToQueue(DumpStreamInfo* dumpInfoPtr);
 
 int32_t CollectStreamContextInfo(

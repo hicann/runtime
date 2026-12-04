@@ -83,6 +83,15 @@ uint64_t CloudV2Exception::GetMc2StructSize() const { return GetAscend910Mc2Stru
 
 bool CloudV2Exception::IsArgsDataTypeSizeByByte() const { return true; }
 
+bool CloudV2Exception::IsMemAccessError(const uint32_t (&errReg)[RT_ERR_REG_NUMS]) const
+{
+    constexpr uint32_t AIC_ERR0_MEM_ACCESS_BIT = 23U; // mte_biu_rdwr_resp：读写总线返回 bresp/rresp error
+    constexpr uint32_t AIC_ERR2_MEM_ACCESS_BIT = 15U; // ccu_bus_err（位名表作 reserved_ccu_bus_err，语义同位）
+    const uint32_t aicErr0 = errReg[static_cast<size_t>(RT_V100_AIC_ERR_0)];
+    const uint32_t aicErr2 = errReg[static_cast<size_t>(RT_V100_AIC_ERR_2)];
+    return (((aicErr0 & (1U << AIC_ERR0_MEM_ACCESS_BIT)) != 0U) || ((aicErr2 & (1U << AIC_ERR2_MEM_ACCESS_BIT)) != 0U));
+}
+
 uint64_t CloudV2DataDump::GetKfcStackSize() const
 {
     constexpr uint32_t OP_STACK_910B = 75;

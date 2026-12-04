@@ -508,7 +508,7 @@ void DumpFile::HandleMc2CtxV1(const void* hostData, uint64_t& totalSize, std::ve
         "[Dump][Exception] MC2 ibverbsData addr is not valid device memory, addr=0x%llx, size=%llu.",
         param->ibverbsData, param->ibverbsDataSize);
 
-    void* hostDataPtr = DumpMemory::CopyDeviceToHost(deviceDataPtr, param->ibverbsDataSize);
+    void* hostDataPtr = DumpMemory::CopyDeviceToHostDirect(deviceDataPtr, param->ibverbsDataSize);
     IDE_CTRL_VALUE_WARN(
         hostDataPtr != nullptr, return, "[Dump][Exception] MC2 ibverbsData D2H failed, addr=0x%llx, size=%llu.",
         param->ibverbsData, param->ibverbsDataSize);
@@ -563,7 +563,7 @@ uint64_t DumpFile::GetMc2DataSize(const void* addr, size_t index, uint64_t& opPa
         "The mc2 space address from index %zu is not valid device memory, addr info=%p;%llu.", index, addr,
         opParamSize);
 
-    hostData = DumpMemory::CopyDeviceToHost(addr, opParamSize);
+    hostData = DumpMemory::CopyDeviceToHostDirect(addr, opParamSize);
     IDE_CTRL_VALUE_FAILED(
         hostData != nullptr, return 0, "The address may be invalid, D2H failed, addr info=%p;%llu.", addr, opParamSize);
     HOST_RT_MEMORY_GUARD(hostData);
@@ -609,14 +609,13 @@ int32_t DumpFile::AllocDefaultMemory(void** hostPtr, uint64_t size) const
     return ADUMP_SUCCESS;
 }
 
-int32_t DumpFile::WriteDeviceDataToFile(const DeviceData& devData) const
+bool DumpFile::CheckDeviceDataAddr(const DeviceData& devData, bool& isPcieThrough) const
 {
-    if (devData.bytes == 0) {
-        IDE_LOGW("Skip dump addr %p because size is 0", devData.addr);
-        return ADUMP_SUCCESS;
+    // pcie-through 地址不校验（属于Host地址范畴，校验体系不认它）
+    isPcieThrough = DumpMemory::IsPcieThroughAddr(devData.addr, devData.bytes, deviceId_);
+    if (isPcieThrough) {
+        return true;
     }
-
-    void* hostData = nullptr;
 
     rtMemInfo_t memInfo{};
     uint64_t* deviceAddr[1] = {static_cast<uint64_t*>(const_cast<void*>(devData.addr))};
@@ -624,25 +623,39 @@ int32_t DumpFile::WriteDeviceDataToFile(const DeviceData& devData) const
     memInfo.addrInfo.cnt = 1;
     memInfo.addrInfo.memType = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_RSVD_TYPE;
     memInfo.addrInfo.flag = true;
-    rtError_t err = rtMemGetInfoByType(deviceId_, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
+    const rtError_t err = rtMemGetInfoByType(deviceId_, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
     if ((err != RT_ERROR_NONE) || (memInfo.addrInfo.flag == false)) {
         IDE_LOGE(
-            "[Dump][Exception] the address may be invalid, check addr info failed, error code: %d, check flag: %u, "
-            "addr info: %p;%llu.",
-            static_cast<int32_t>(err), memInfo.addrInfo.flag, devData.addr, devData.bytes);
+            "[Dump][Exception] The address may be invalid, check addr failed, ret=%d, addr info=%p;%llu.",
+            static_cast<int32_t>(err), devData.addr, devData.bytes);
         LogIsOtherDeviceAddress(devData, memInfo);
-        if (AllocDefaultMemory(&hostData, devData.bytes) != ADUMP_SUCCESS) {
-            return ADUMP_FAILED;
-        }
-    } else {
-        hostData = DumpMemory::CopyDeviceToHost(devData.addr, devData.bytes);
+        return false;
+    }
+    return true;
+}
+
+int32_t DumpFile::WriteDeviceDataToFile(const DeviceData& devData) const
+{
+    if (devData.bytes == 0) {
+        IDE_LOGW("Skip dump addr %p because size is 0.", devData.addr);
+        return ADUMP_SUCCESS;
+    }
+
+    void* hostData = nullptr;
+    bool isPcieThrough = false;
+    if (CheckDeviceDataAddr(devData, isPcieThrough)) {
+        hostData = isPcieThrough ? DumpMemory::CopyPcieThroughToHost(devData.addr, devData.bytes) :
+                                   DumpMemory::CopyDeviceToHostDirect(devData.addr, devData.bytes);
         if (hostData == nullptr) {
             IDE_LOGE(
-                "[Dump][Exception] the address may be invalid, D2H failed, addr info: %p;%llu.", devData.addr,
+                "[Dump][Exception] The address may be invalid, D2H failed, addr info=%p;%llu.", devData.addr,
                 devData.bytes);
-            if (AllocDefaultMemory(&hostData, devData.bytes) != ADUMP_SUCCESS) {
-                return ADUMP_FAILED;
-            }
+        }
+    }
+    // 头部 proto 已按原 size 声明，少写一段后面全错位，所以拷贝/校验失败也要写等长 0 占位。
+    if (hostData == nullptr) {
+        if (AllocDefaultMemory(&hostData, devData.bytes) != ADUMP_SUCCESS) {
+            return ADUMP_FAILED;
         }
     }
 

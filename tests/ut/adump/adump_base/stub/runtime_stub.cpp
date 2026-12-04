@@ -42,17 +42,22 @@ static constexpr uint32_t LOCAL_DEV_NUM = 8;
 static std::vector<rtDeviceStateCallback> g_deviceCallBackList;
 std::vector<void*> g_exceptionRegInfoList;
 static rtStreamCaptureStatus g_stubCaptureStatus = RT_STREAM_CAPTURE_STATUS_ACTIVE;
+static rtModel_t g_stubCaptureMdl = nullptr;
 static uint32_t g_stubStreamFlags = 0U;
 static int32_t g_stubCcMode = 0;
 static rtError_t g_stubCcModeResult = RT_ERROR_NONE;
 static int32_t g_stubCcDeviceId = -1;
 static uint32_t g_stubCcModeQueryCount = 0U;
+// 模拟当前线程 context 所属设备号（pcie through 缓存键对齐校验用），默认 0。
+static int32_t g_stubDeviceId = 0;
 
 void SetStubStreamState(rtStreamCaptureStatus captureStatus, uint32_t streamFlags)
 {
     g_stubCaptureStatus = captureStatus;
     g_stubStreamFlags = streamFlags;
 }
+
+void SetStubCaptureModel(rtModel_t mdl) { g_stubCaptureMdl = mdl; }
 
 void GetStubStreamState(rtStreamCaptureStatus& captureStatus, uint32_t& streamFlags)
 {
@@ -93,9 +98,11 @@ rtError_t rtGetDevice(int32_t* devId)
     if (devId == nullptr) {
         return RT_ERROR_STUB_FAILURE;
     }
-    *devId = 0;
+    *devId = g_stubDeviceId;
     return RT_ERROR_NONE;
 }
+
+void SetStubDeviceId(int32_t devId) { g_stubDeviceId = devId; }
 
 rtError_t rtGetTaskIdAndStreamID(uint32_t* taskId, uint32_t* streamId)
 {
@@ -149,6 +156,45 @@ rtError_t rtFreeHost(void* hostPtr)
     return RT_ERROR_NONE;
 }
 
+// ===== pcie through AddrRange 桩（判向/检测 UT 用）：可设区间与返回码 =====
+#include "rt_inner_mem.h"
+namespace {
+thread_local rtError_t g_stubAddrRangeRet = RT_ERROR_NONE;
+thread_local uint32_t g_stubAddrRangeCount = 0U;
+thread_local rtAddrRange g_stubAddrRanges[4] = {};
+} // namespace
+
+void SetStubPcieThroughAddrRange(rtError_t ret, uint32_t count, uintptr_t start, uintptr_t end)
+{
+    g_stubAddrRangeRet = ret;
+    // count 与写入容量同界夹紧（写入循环夹到 4 时 count 须同步），
+    // rtHostGetDevicePointerAddrRange 读循环以 count 为界时越界读 g_stubAddrRanges[4+]。
+    g_stubAddrRangeCount = (count < 4U) ? count : 4U;
+    for (uint32_t i = 0U; i < g_stubAddrRangeCount; i++) {
+        g_stubAddrRanges[i].startAddr = reinterpret_cast<void*>(start);
+        g_stubAddrRanges[i].endAddr = reinterpret_cast<void*>(end);
+    }
+}
+
+rtError_t rtHostGetDevicePointerAddrRange(rtAddrRange* addrRange, uint32_t* count)
+{
+    if (count == nullptr) {
+        return RT_ERROR_STUB_FAILURE;
+    }
+    if (addrRange == nullptr) {
+        *count = g_stubAddrRangeCount; // 两段式第一段：回 count
+        return g_stubAddrRangeRet;
+    }
+    if (*count < g_stubAddrRangeCount) {
+        return RT_ERROR_STUB_FAILURE;
+    }
+    for (uint32_t i = 0U; i < g_stubAddrRangeCount; i++) {
+        addrRange[i] = g_stubAddrRanges[i];
+    }
+    *count = g_stubAddrRangeCount;
+    return g_stubAddrRangeRet;
+}
+
 rtError_t rtMemcpy(void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind)
 {
     (void)destMax;
@@ -160,7 +206,7 @@ rtError_t rtMemcpy(void* dst, uint64_t destMax, const void* src, uint64_t cnt, r
     return RT_ERROR_NONE;
 }
 
-rtError_t rtMemcpyEx(void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind)
+rtError_t rtMemcpyExDefault(void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind)
 {
     (void)destMax;
     (void)kind;
@@ -172,6 +218,11 @@ rtError_t rtMemcpyEx(void* dst, uint64_t destMax, const void* src, uint64_t cnt,
         return RT_ERROR_STUB_FAILURE;
     }
     return RT_ERROR_NONE;
+}
+
+rtError_t rtMemcpyEx(void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind)
+{
+    return rtMemcpyExDefault(dst, destMax, src, cnt, kind);
 }
 
 rtError_t rtGetExceptionRegInfo(
@@ -291,6 +342,52 @@ rtError_t rtRegDeviceStateCallbackEx(
     g_deviceCallBackList.push_back(callback);
     return RT_ERROR_NONE;
 }
+
+// ===== 流状态/图销毁回调桩：记录注册供 UT 断言，默认成功 =====
+namespace {
+rtStreamStateCallback g_stubStreamStateCb = nullptr;
+rtCallback_t g_stubModelDestroyCb = nullptr;
+} // namespace
+
+rtError_t rtRegStreamStateCallback(const char_t* regName, const rtStreamStateCallback callback)
+{
+    (void)regName;
+    g_stubStreamStateCb = callback;
+    return RT_ERROR_NONE;
+}
+
+namespace {
+uint32_t g_stubModelDestroyRegisterCount = 0U;
+rtError_t g_stubModelDestroyRegisterResult = 0;
+void* g_stubModelDestroyRegisterPtr = nullptr;
+rtModel_t g_stubModelDestroyRegisterMdl = nullptr;
+} // namespace
+rtError_t rtModelDestroyRegisterCallback(rtModel_t mdl, rtCallback_t fn, void* ptr)
+{
+    g_stubModelDestroyRegisterCount++;
+    g_stubModelDestroyRegisterMdl = mdl;
+    g_stubModelDestroyRegisterPtr = ptr;
+    g_stubModelDestroyCb = fn;
+    return g_stubModelDestroyRegisterResult;
+}
+void ResetStubModelDestroyRegister()
+{
+    g_stubModelDestroyRegisterCount = 0U;
+    g_stubModelDestroyRegisterResult = 0;
+    g_stubModelDestroyRegisterPtr = nullptr;
+    g_stubModelDestroyRegisterMdl = nullptr;
+}
+uint32_t GetStubModelDestroyRegisterCount() { return g_stubModelDestroyRegisterCount; }
+void SetStubModelDestroyRegisterResult(rtError_t result) { g_stubModelDestroyRegisterResult = result; }
+void InvokeStubModelDestroyCallback()
+{
+    if ((g_stubModelDestroyCb != nullptr) && (g_stubModelDestroyRegisterPtr != nullptr)) {
+        g_stubModelDestroyCb(g_stubModelDestroyRegisterPtr);
+    }
+}
+
+rtStreamStateCallback GetStubStreamStateCallback() { return g_stubStreamStateCb; }
+rtCallback_t GetStubModelDestroyCallback() { return g_stubModelDestroyCb; }
 
 rtError_t rtStreamCreateWithFlags(rtStream_t* stm, int32_t priority, uint32_t flags)
 {
@@ -617,7 +714,7 @@ rtError_t rtStreamGetCaptureInfo(rtStream_t stream, rtStreamCaptureStatus* const
     }
     *status = g_stubCaptureStatus;
     if (captureMdl != nullptr) {
-        *captureMdl = nullptr;
+        *captureMdl = g_stubCaptureMdl;
     }
     return RT_ERROR_NONE;
 }
@@ -876,5 +973,16 @@ rtError_t rtFunctionGetMetaInfo(
     if (data == nullptr) {
         return RT_ERROR_INVALID_VALUE;
     }
+    return RT_ERROR_NONE;
+}
+
+// 会话设备号 → 用户逻辑设备号的换算桩：默认恒等（未设可见设备列时两套编号相同）。
+// 要模拟可见设备列映射，用 MOCKER 覆盖即可。
+rtError_t rtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t* const userDevId)
+{
+    if (userDevId == nullptr) {
+        return RT_ERROR_INVALID_VALUE;
+    }
+    *userDevId = logicDevId;
     return RT_ERROR_NONE;
 }

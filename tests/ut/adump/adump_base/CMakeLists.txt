@@ -48,6 +48,7 @@ set(adumpBaseSrcList
     ${SRC_CODE_ROOT_PATH}/adcore/component/adx_common_component.cpp
     ${SRC_CODE_ROOT_PATH}/adcore/adcore_api.cpp
     ${SRC_CODE_ROOT_PATH}/adump/host/adx_dump_receive.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/host/adx_dump_proto_codec.cpp
     ${SRC_CODE_ROOT_PATH}/adump/host/adx_datadump_callback.cpp
     ${SRC_CODE_ROOT_PATH}/adump/host/adx_datadump_server.cpp
 
@@ -72,10 +73,13 @@ set(adumpBaseSrcList
     ${SRC_CODE_ROOT_PATH}/adump/manage/dump_manager/dump_stream_info.cpp
     ${SRC_CODE_ROOT_PATH}/adump/impl/dump_datatype.cpp
     ${SRC_CODE_ROOT_PATH}/adump/impl/dump_memory.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_op_cache.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_param_pool.cpp
     ${SRC_CODE_ROOT_PATH}/adump/impl/dump_setting.cpp
     ${SRC_CODE_ROOT_PATH}/adump/impl/dump_tensor.cpp
     ${SRC_CODE_ROOT_PATH}/adump/impl/dump_config_converter.cpp
     ${SRC_CODE_ROOT_PATH}/adump/operator/operator_dumper.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/operator/dump_ability_probe.cpp
     ${SRC_CODE_ROOT_PATH}/adump/operator/kernel_dfx_dumper.cpp
     ${SRC_CODE_ROOT_PATH}/adump/operator/dfx_info_parser.cpp
     ${SRC_CODE_ROOT_PATH}/adump/operator/dfx_printf_parser.cpp
@@ -86,6 +90,7 @@ set(adumpBaseSrcList
     ${SRC_CODE_ROOT_PATH}/adump/exception/kernel_symbol_locator.cpp
     ${SRC_CODE_ROOT_PATH}/adump/exception/kernel_source_symbolizer.cpp
     ${SRC_CODE_ROOT_PATH}/adump/exception/kernel_pc_fixer.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/exception/pcie_through_detector.cpp
     ${SRC_CODE_ROOT_PATH}/adump/exception/dump_operator.cpp
     ${SRC_CODE_ROOT_PATH}/adump/exception/dump_args.cpp
     ${SRC_CODE_ROOT_PATH}/adump/exception/dfx_args_parser.cpp
@@ -123,6 +128,10 @@ ${ADUMP_BASE_UT_ROOT_PATH}/testcase/dump_manager/adump_concurrency_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/impl/adump_api_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/impl/dump_datatype_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/impl/dump_memory_utest.cpp
+    ${ADUMP_BASE_UT_ROOT_PATH}/testcase/impl/dump_memory_pcie_through_utest.cpp
+    ${ADUMP_BASE_UT_ROOT_PATH}/testcase/impl/dump_op_cache_utest.cpp
+    ${ADUMP_BASE_UT_ROOT_PATH}/testcase/impl/dump_param_pool_utest.cpp
+    ${ADUMP_BASE_UT_ROOT_PATH}/testcase/exception/pcie_through_detector_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/impl/dump_tensor_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/impl/dump_setting_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/impl/dump_config_converter_utest.cpp
@@ -132,6 +141,7 @@ ${ADUMP_BASE_UT_ROOT_PATH}/testcase/dump_manager/adump_concurrency_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/operator/operator_preliminary_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/operator/operator_preliminary_platform_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/operator/operator_dumper_utest.cpp
+    ${ADUMP_BASE_UT_ROOT_PATH}/testcase/operator/dump_op_dispatcher_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/operator/kernel_dfx_dumper_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/operator/dfx_info_parser_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/operator/dfx_printf_parser_utest.cpp
@@ -170,6 +180,7 @@ set(adumpBaseStubSrcList
 
 set(adumpBaseHeaders
     ${TOP_DIR}/tests/ut/adump/common/
+    ${TOP_DIR}/src/inc
     ${SRC_CODE_ROOT_PATH}/inc/adump
     ${SRC_CODE_ROOT_PATH}/adcore
     ${SRC_CODE_ROOT_PATH}/adcore/common

@@ -35,6 +35,7 @@
 #include "kernel_info_collector.h"
 #include "exception_info_common.h"
 #include "path.h"
+#include "runtime_stub.h"
 
 using namespace Adx;
 
@@ -2195,6 +2196,41 @@ static void L2Shape_CheckResult(
 
     EXPECT_EQ(checker.CheckOutputTensorSize(3, sizeof(shapePtrScalar)), true);
     EXPECT_EQ(checker.CheckOutputTensorData(3, GetTensorData(shapePtrScalar)), true);
+}
+
+// 同一次异常只做一次 args 拷贝：入口的 pcie through 预检已把 args 从 device 拷回，落盘路径复用它。
+// 计数点取 rtMemcpyEx（args 整块拷贝走的接口），只统计与 args 等大的 device->host 拷贝；
+// 统计之后转调桩的默认实现保持默认行为。
+static uint32_t g_argsCopyCount = 0U;
+static uint64_t g_argsCopySize = 0U;
+static rtError_t CountArgsCopy(void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind)
+{
+    if ((kind == RT_MEMCPY_DEVICE_TO_HOST) && (cnt == g_argsCopySize)) {
+        ++g_argsCopyCount;
+    }
+    return rtMemcpyExDefault(dst, destMax, src, cnt, kind);
+}
+
+TEST_F(DumpArgsUtest, Test_Dump_Args_CopiedOncePerException)
+{
+    Tools::CaseWorkspace ws("kernel_meta_Test_Dump_Args_CopiedOncePerException");
+    SetupKernelMetaDir(ws);
+    DumpConfig dumpConf;
+    dumpConf.dumpPath = ws.Root();
+    dumpConf.dumpStatus = "on";
+    dumpConf.dumpSwitch = 1U << 2; // exception dump with shape
+    EXPECT_EQ(AdumpSetDumpConfig(DumpType::ARGS_EXCEPTION, dumpConf), ADUMP_SUCCESS);
+
+    AicoreArgsFixture f;
+    f.Setup();
+
+    g_argsCopyCount = 0U;
+    g_argsCopySize = sizeof(f.args);
+    MOCKER(rtMemcpyEx).stubs().will(invoke(CountArgsCopy));
+    EXPECT_EQ(DumpManager::Instance().DumpExceptionInfo(f.exceptionInfo), ADUMP_SUCCESS);
+    // 修复前为 2：预检拷一次，落盘路径又拷一次。
+    EXPECT_EQ(g_argsCopyCount, 1U);
+    g_argsCopyCount = 0U;
 }
 
 TEST_F(DumpArgsUtest, Test_Dump_Args_For_L2_Shape)

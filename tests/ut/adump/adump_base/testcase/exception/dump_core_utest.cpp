@@ -7,6 +7,11 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <dirent.h>
+#include <elf.h>
+#include <fstream>
+#include <string>
+#include <vector>
 #include <gtest/gtest.h>
 #include "mockcpp/mockcpp.hpp"
 #include "dump_core.h"
@@ -18,6 +23,7 @@
 #include "dump_manager.h"
 #include "coredump_register_interface.h"
 #include "dump_exception_stub.h"
+#include "runtime_stub.h"
 
 using namespace Adx;
 
@@ -37,6 +43,96 @@ protected:
 };
 
 constexpr uint64_t NON_TENSOR_SIZE = 0xFFFFFFFFFFFFFFFF;
+
+namespace {
+// 打开目录下唯一的 .core 文件（该用例目录每次运行前清空，只会有一个）。
+bool OpenCoreFile(const std::string& dir, std::ifstream& ifs)
+{
+    DIR* handle = opendir(dir.c_str());
+    if (handle == nullptr) {
+        return false;
+    }
+    std::string corePath;
+    while (struct dirent* entry = readdir(handle)) {
+        const std::string name(entry->d_name);
+        if ((name.size() > 5U) && (name.compare(name.size() - 5U, 5U, ".core") == 0)) {
+            corePath = dir + "/" + name;
+            break;
+        }
+    }
+    closedir(handle);
+    if (corePath.empty()) {
+        return false;
+    }
+    ifs.open(corePath, std::ios::binary);
+    return ifs.is_open();
+}
+
+// 读 AUXINFO_GLOBAL 段（内容为 GlobalMemInfo 数组，段头带每项长度），取指定类型的那条记录。
+bool FindGlobalMemInfo(const std::string& dir, DfxTensorType type, GlobalMemInfo& out)
+{
+    std::ifstream ifs;
+    if (!OpenCoreFile(dir, ifs)) {
+        return false;
+    }
+    Elf64_Ehdr ehdr{};
+    if (!ifs.read(reinterpret_cast<char*>(&ehdr), sizeof(ehdr))) {
+        return false;
+    }
+    for (uint32_t i = 0; i < ehdr.e_shnum; ++i) {
+        Elf64_Shdr shdr{};
+        ifs.seekg(static_cast<std::streamoff>(ehdr.e_shoff + (static_cast<uint64_t>(i) * sizeof(Elf64_Shdr))));
+        if (!ifs.read(reinterpret_cast<char*>(&shdr), sizeof(shdr))) {
+            return false;
+        }
+        if ((shdr.sh_type != ASCEND_SHTYPE_AUXINFO_GLOABL) || (shdr.sh_entsize != sizeof(GlobalMemInfo))) {
+            continue;
+        }
+        std::vector<GlobalMemInfo> records(shdr.sh_size / shdr.sh_entsize);
+        if (records.empty()) {
+            return false;
+        }
+        ifs.seekg(static_cast<std::streamoff>(shdr.sh_offset));
+        if (!ifs.read(reinterpret_cast<char*>(records.data()), static_cast<std::streamsize>(shdr.sh_size))) {
+            return false;
+        }
+        for (const GlobalMemInfo& record : records) {
+            if (record.type == type) {
+                out = record;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// 按段表下标读回某一段的内容（GlobalMemInfo::sectionIndex 即段表下标）。
+bool ReadCoreSectionByIndex(const std::string& dir, uint32_t index, std::vector<uint8_t>& out)
+{
+    std::ifstream ifs;
+    if (!OpenCoreFile(dir, ifs)) {
+        return false;
+    }
+    Elf64_Ehdr ehdr{};
+    if (!ifs.read(reinterpret_cast<char*>(&ehdr), sizeof(ehdr))) {
+        return false;
+    }
+    if (index >= ehdr.e_shnum) {
+        return false;
+    }
+    Elf64_Shdr shdr{};
+    ifs.seekg(static_cast<std::streamoff>(ehdr.e_shoff + (static_cast<uint64_t>(index) * sizeof(Elf64_Shdr))));
+    if (!ifs.read(reinterpret_cast<char*>(&shdr), sizeof(shdr))) {
+        return false;
+    }
+    out.assign(shdr.sh_size, 0U);
+    if (shdr.sh_size == 0U) {
+        return true;
+    }
+    ifs.seekg(static_cast<std::streamoff>(shdr.sh_offset));
+    return static_cast<bool>(ifs.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(shdr.sh_size)));
+}
+} // namespace
 
 struct ArgInfoHead {
     uint16_t argsDfxType;
@@ -312,7 +408,7 @@ void CoreDumpBaseProcess(uint32_t chipType)
 
     system("mkdir -p /tmp/adump_coredump_utest");
     DumpCore dumpCore("/tmp/adump_coredump_utest", 0);
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{}); // 入口单次取数改造后由调用方传入
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -t"));
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -p .ascend.global"));
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -p .ascend.host_kernel_object"));
@@ -410,7 +506,7 @@ TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_OLD)
 
     system("mkdir -p /tmp/adump_coredump_utest");
     DumpCore dumpCore("/tmp/adump_coredump_utest", 0);
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{}); // 入口单次取数改造后由调用方传入
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -t"));
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -p .ascend.global"));
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -p .ascend.host_kernel_object"));
@@ -574,19 +670,19 @@ TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_RUNTIME_FUNC_FAILED)
     DumpCore dumpCore("/tmp/adump_coredump_utest", 0);
 
     MOCKER(memcpy_s).stubs().will(returnValue(EN_ERROR));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{}); // 入口单次取数改造后由调用方传入
 
     MOCKER(rtDebugReadAICore).stubs().will(returnValue(rtError));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{}); // 入口单次取数改造后由调用方传入
 
     MOCKER(rtGetStackBuffer).stubs().will(returnValue(rtError));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{}); // 入口单次取数改造后由调用方传入
 
     MOCKER(rtMemcpy).stubs().will(returnValue(rtError));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{}); // 入口单次取数改造后由调用方传入
 
     MOCKER(rtMemGetInfoByType).stubs().will(returnValue(rtError));
-    dumpCore.DumpCoreFile(exceptionInfo);
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{}); // 入口单次取数改造后由调用方传入
 
     system("mkdir -p /tmp/adump_coredump_utest");
     ExceptionDumper dumper;
@@ -599,6 +695,96 @@ TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_RUNTIME_FUNC_FAILED)
     EXPECT_EQ(ADUMP_FAILED, dumper.DumpException(exceptionInfo));
     dumper.ExceptionModeDowngrade();
     EXPECT_EQ(ADUMP_FAILED, dumper.DumpException(exceptionInfo));
+    system("rm -r /tmp/adump_coredump_utest");
+}
+
+// pcie-through 先拷后降级（本 PR 主修复）：拷贝失败 → WARN 降级 + INVALID_DATA_FLAG，
+// 不再走"地址非法"报文。桩：rtMemGetInfoByType 成功（预检过）、rtMemcpy 失败、
+// 判向命中（SetStubPcieThroughAddrRange 覆盖 args 地址区间）。
+TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_PcieThrough_DegradeOnCopyFail)
+{
+    system("mkdir -p /tmp/adump_coredump_utest");
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 1U, 0x50000000000UL, 0x60000000000UL);
+    // 判向查询按当前线程 context 设备执行，与本用例 devId 40 对齐才建表
+    SetStubDeviceId(40);
+    MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(5U)).will(returnValue(true));
+    rtExceptionInfo exceptionInfo = {0};
+    exceptionInfo.streamid = 1;
+    exceptionInfo.taskid = 1;
+    exceptionInfo.deviceid = 40U;
+    exceptionInfo.expandInfo.type = RT_EXCEPTION_AICORE;
+    // args 落在 pcie-through 区间内（DumpArgsInfo → ProcessGlobalMemory 判向命中）
+    // 地址取区间内常量：判向按区间相交，拷贝由桩接管
+    // （失败/成功都由 mock 决定，该地址不会真正解引用）。
+    static uint64_t pcieArgs[8] = {0};
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argAddr = reinterpret_cast<uint64_t*>(0x51000000000UL);
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argsize = sizeof(pcieArgs);
+    // nullptr+0 is UB (CI segfault).
+    static char kernelNameBuf[] = "test_pcie_kernel";
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelName = kernelNameBuf;
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelNameSize = sizeof(kernelNameBuf) - 1U;
+
+    DumpCore dumpCore("/tmp/adump_coredump_utest", 40U);
+    // 预检成功、拷贝失败：走 DegradePcieThroughInCore（WARN + FAILED → 上层打 INVALID_DATA_FLAG）
+    MOCKER(rtMemGetInfoByType).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(rtMemcpy).stubs().will(returnValue(static_cast<rtError_t>(-1)));
+    // rtDebugReadAICore 桩对 DCACHE/ICACHE 会 memcpy 参数 srcAddr（即 argsParam_.memAddr = 0x510... 假地址）——不 mock
+    // 则未映射地址解引引发段错误（run#9126/9146 根因）； mock 为失败让 cache dump 早退，本用例不关心 cache 段内容。
+    MOCKER(rtDebugReadAICore).stubs().will(returnValue(static_cast<rtError_t>(-1)));
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{});
+
+    // 降级必须体现在产物上：args 记录的 size 带 INVALID_DATA_FLAG，低位仍是原长度；
+    // 它指向的 GLOBAL 段长度等于 argsize 且全为 0（零填充保段）。
+    GlobalMemInfo argsInfo{};
+    ASSERT_TRUE(FindGlobalMemInfo("/tmp/adump_coredump_utest", DfxTensorType::ARGS, argsInfo));
+    EXPECT_NE((argsInfo.size & INVALID_DATA_FLAG), 0U);
+    EXPECT_EQ((argsInfo.size & ~INVALID_DATA_FLAG), sizeof(pcieArgs));
+    std::vector<uint8_t> argsSection;
+    ASSERT_TRUE(ReadCoreSectionByIndex("/tmp/adump_coredump_utest", argsInfo.sectionIndex, argsSection));
+    EXPECT_EQ(argsSection.size(), sizeof(pcieArgs));
+    size_t nonzeroBytes = 0U;
+    for (const uint8_t byte : argsSection) {
+        nonzeroBytes += (byte == 0U) ? 0U : 1U;
+    }
+    EXPECT_EQ(nonzeroBytes, 0U);
+
+    GlobalMockObject::verify();
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 0U, 0U, 0U);
+    SetStubDeviceId(0); // 还原桩设备号，避免污染同线程后续用例
+    system("rm -r /tmp/adump_coredump_utest");
+}
+
+// pcie-through 拷贝成功：正常数据落 section，不打 INVALID_DATA_FLAG（无"先拷后降级"回归）。
+TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_PcieThrough_CopySuccess)
+{
+    system("mkdir -p /tmp/adump_coredump_utest");
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 1U, 0x50000000000UL, 0x60000000000UL);
+    // 判向查询按当前线程 context 设备执行，与本用例 devId 40 对齐才建表
+    SetStubDeviceId(40);
+    MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(5U)).will(returnValue(true));
+    rtExceptionInfo exceptionInfo = {0};
+    exceptionInfo.streamid = 1;
+    exceptionInfo.taskid = 1;
+    exceptionInfo.deviceid = 40U;
+    exceptionInfo.expandInfo.type = RT_EXCEPTION_AICORE;
+    // 同上：地址取区间内常量，拷贝桩返回成功（数据内容不校验）。
+    static uint64_t pcieArgs[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argAddr = reinterpret_cast<uint64_t*>(0x51000000000UL);
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argsize = sizeof(pcieArgs);
+    static char kernelNameBuf2[] = "test_pcie_kernel";
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelName = kernelNameBuf2;
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelNameSize =
+        sizeof(kernelNameBuf2) - 1U;
+
+    DumpCore dumpCore("/tmp/adump_coredump_utest", 40U);
+    MOCKER(rtMemGetInfoByType).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(rtMemcpy).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(rtDebugReadAICore).stubs().will(returnValue(static_cast<rtError_t>(-1)));
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{});
+    EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -t"));
+    GlobalMockObject::verify();
+    SetStubPcieThroughAddrRange(RT_ERROR_NONE, 0U, 0U, 0U);
+    SetStubDeviceId(0); // 还原桩设备号，避免污染同线程后续用例
     system("rm -r /tmp/adump_coredump_utest");
 }
 

@@ -11,6 +11,10 @@
 include(${ADUMP_CMAKE_DIR}/adump_base/adump_server_base.cmake)
 
 ################### libadump_server.a begin ############################
+# couple 变体（ascend310Brc 等 RC/SOC 形态）沿用 stub：该形态不启动主机侧
+# HDC Data Dump Server（ADUMP_SOC_HOST=0 编译期裁剪 StartDataDumpServer 路径），
+# dump 数据由 device 侧本地落盘（RecordDumpDataToDisk 直写）。与 ascend031 变体
+# 同口径。宏=0 与 stub 源构成双保险：任一被误动，另一仍兜底"不启动 server"。
 set(adumpServerHeaderList
     ${ADUMP_DIR}/external
     ${PROJECT_TOP_DIR}/include/external/acl
@@ -76,7 +80,7 @@ target_link_libraries(adump_server
 
 ################ libadump_server_stub.a begin ########################
 add_library(adump_server_stub STATIC
-    ${adumpServerSrcList}
+    ${adumpServerStubSrcList}
 )
 
 target_include_directories(adump_server_stub PRIVATE

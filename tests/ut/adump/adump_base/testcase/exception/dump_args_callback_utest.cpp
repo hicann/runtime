@@ -200,7 +200,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpDfxArgs_InvalidArgs)
     ExceptionDumpInfo info = {0};
     SetKernelName(info, "test_kernel");
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpDfxArgs(), ADUMP_SUCCESS);
 }
 
@@ -218,7 +218,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpDfxArgs_WithStub)
     info.bin = (rtBinHandle)0x5f;
     SetKernelName(info, "test_kernel");
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpDfxArgs(), ADUMP_FAILED);
 }
 
@@ -247,7 +247,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpExtraTensors_Basic)
     ExceptionDumpInfo info = {0};
     SetKernelName(info, "test_kernel");
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpExtraTensors(), ADUMP_SUCCESS);
 }
 
@@ -260,7 +260,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpExtraTensors_ExceedMax)
     info.extraTensorNum = EXCEPTION_DUMP_MAX_TENSOR_NUM + 1;
     SetKernelName(info, "test_kernel");
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpExtraTensors(), ADUMP_FAILED);
 }
 
@@ -287,7 +287,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpExtraTensors_TensorTypes)
     MOCKER(&DumpFile::SetOutputTensors).stubs();
     MOCKER(&DumpFile::SetWorkspaces).stubs();
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpExtraTensors(), ADUMP_SUCCESS);
 }
 
@@ -302,7 +302,7 @@ TEST_F(DumpArgsCallbackUtest, Test_Dump_Basic)
     MOCKER(&DumpFile::Dump).stubs().will(returnValue(ADUMP_SUCCESS));
     MOCKER(mmChmod).stubs().will(returnValue(0));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.Dump(), ADUMP_SUCCESS);
 }
 
@@ -316,7 +316,7 @@ TEST_F(DumpArgsCallbackUtest, Test_Dump_Failed)
 
     MOCKER(&DumpFile::Dump).stubs().will(returnValue(ADUMP_FAILED));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.Dump(), ADUMP_FAILED);
 }
 
@@ -329,7 +329,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpKernelBin_Basic)
     info.bin = nullptr;
     info.kernelName[0] = '\0';
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpKernelBin(), ADUMP_SUCCESS);
 }
 
@@ -342,7 +342,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpKernelBin_WithBin)
     info.bin = (rtBinHandle)0x5f;
     SetKernelName(info, "test_kernel");
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpKernelBin(), ADUMP_SUCCESS);
 }
 
@@ -353,7 +353,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpKernelErrorSymbols_Basic)
     InitExceptionInfo(exception);
     ExceptionDumpInfo info = {0};
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     ErrorLocation location;
     EXPECT_EQ(callback.DumpKernelErrorSymbols(location), ADUMP_SUCCESS);
 }
@@ -368,7 +368,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpKernelErrorSymbols_InitFailed)
 
     MOCKER(&KernelSymbolLocator::InitFromBinHandle).stubs().will(returnValue(ADUMP_FAILED));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     ErrorLocation location;
     EXPECT_EQ(callback.DumpKernelErrorSymbols(location), ADUMP_FAILED);
 }
@@ -384,7 +384,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpKernelErrorSymbols_GetRegInfoFailed)
     MOCKER(&KernelSymbolLocator::InitFromBinHandle).stubs().will(returnValue(ADUMP_SUCCESS));
     MOCKER_CPP(&ExceptionInfoCommon::GetExceptionRegInfo).stubs().will(returnValue(ADUMP_FAILED));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     ErrorLocation location;
     EXPECT_EQ(callback.DumpKernelErrorSymbols(location), ADUMP_FAILED);
 }
@@ -401,7 +401,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpKernelErrorSymbols_LocateFailed)
     MOCKER_CPP(&ExceptionInfoCommon::GetExceptionRegInfo).stubs().will(returnValue(ADUMP_SUCCESS));
     MOCKER(&KernelSymbolLocator::LocateErrorSymbolsForCore).stubs().will(returnValue(ADUMP_FAILED));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     ErrorLocation location;
     EXPECT_EQ(callback.DumpKernelErrorSymbols(location), ADUMP_FAILED);
 }
@@ -418,7 +418,13 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpKernelErrorSymbols_LocateSuccess)
     MOCKER_CPP(&ExceptionInfoCommon::GetExceptionRegInfo).stubs().will(returnValue(ADUMP_SUCCESS));
     MOCKER(&KernelSymbolLocator::LocateErrorSymbolsForCore).stubs().will(returnValue(ADUMP_SUCCESS));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    // 非空且匹配的 regInfo：定位前置门控要求 errRegInfo 非空且 coreId/coreType 命中，
+    // 空 {0, nullptr} 在进入被 mock 的定位前就返回 FAILED，成功路径走不到。
+    rtExceptionErrRegInfo_t coreRegs[1] = {};
+    coreRegs[0].coreId = 0U;
+    coreRegs[0].coreType = RT_CORE_TYPE_AIC;
+    ExceptionRegInfo regInfo{1U, coreRegs};
+    DumpArgsCallback callback(exception, info, ws.Root(), regInfo);
     ErrorLocation location;
     EXPECT_EQ(callback.DumpKernelErrorSymbols(location), ADUMP_SUCCESS);
 }
@@ -442,7 +448,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpKernelErrorSymbols_LongKernelNameUsesReal
     MOCKER(&KernelSymbolLocator::InitFromBinHandle).stubs().will(returnValue(ADUMP_SUCCESS));
     MOCKER_CPP(&KernelSymbolLocator::ResolveOFilePath).stubs().will(invoke(StubCaptureResolveOFilePath));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     // 真实落盘 260 字节名（StartCollectKernel 慢搜索结果不影响本断言，不断言其返回值）。
     (void)callback.DumpKernelBin();
     ErrorLocation location;
@@ -471,7 +477,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpKernelErrorSymbols_FallbackWhenHostOPathE
     MOCKER(&KernelSymbolLocator::InitFromBinHandle).stubs().will(returnValue(ADUMP_SUCCESS));
     MOCKER_CPP(&KernelSymbolLocator::ResolveOFilePath).stubs().will(invoke(StubCaptureResolveOFilePath));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     ErrorLocation location;
     (void)callback.DumpKernelErrorSymbols(location);
 
@@ -491,7 +497,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpDfxArgs_QueryDfxInfoGetFunctionFailed)
 
     MOCKER(rtBinaryGetFunctionByName).stubs().will(invoke(RtBinaryGetFunctionByNameFailed));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpDfxArgs(), ADUMP_FAILED);
 }
 
@@ -507,7 +513,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpDfxArgs_QueryDfxInfoSizeFailed)
 
     MOCKER(rtFunctionGetMetaInfoSize).stubs().will(invoke(RtFunctionGetDfxMetaInfoSizeFailed));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpDfxArgs(), ADUMP_FAILED);
 }
 
@@ -523,7 +529,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpDfxArgs_QueryDfxInfoSizeTooLarge)
 
     MOCKER(rtFunctionGetMetaInfoSize).stubs().will(invoke(RtFunctionGetDfxMetaInfoSizeTooLarge));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpDfxArgs(), ADUMP_FAILED);
 }
 
@@ -539,7 +545,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpDfxArgs_QueryDfxInfoMetaFailed)
 
     MOCKER(rtFunctionGetMetaInfo).stubs().will(invoke(RtFunctionGetDfxMetaInfoFailed));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpDfxArgs(), ADUMP_FAILED);
 }
 
@@ -555,7 +561,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpDfxArgs_QueryDfxIsTikSizeFailed)
 
     MOCKER(rtFunctionGetMetaInfoSize).stubs().will(invoke(RtFunctionGetIsTikMetaInfoSizeFailed));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpDfxArgs(), ADUMP_FAILED);
 }
 
@@ -571,7 +577,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpDfxArgs_QueryDfxIsTikMetaFailed)
 
     MOCKER(rtFunctionGetMetaInfo).stubs().will(invoke(RtFunctionGetIsTikMetaInfoFailed));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpDfxArgs(), ADUMP_FAILED);
 }
 
@@ -588,7 +594,7 @@ TEST_F(DumpArgsCallbackUtest, Test_Constructor_WithDisplayName)
     SetDisplayName(info, "display");
 
     // 无 dfx args / extra tensor / 日志时，Dump 应跳过并返回成功，且不生成空文件
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.Dump(), ADUMP_SUCCESS);
 }
 
@@ -603,7 +609,7 @@ TEST_F(DumpArgsCallbackUtest, Test_Constructor_EmptyDisplayName)
     info.kernelDisplayName[0] = '\0';
 
     // 无数据无日志的空 dump 跳过，返回成功且不落盘
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.Dump(), ADUMP_SUCCESS);
 }
 
@@ -629,7 +635,7 @@ TEST_F(DumpArgsCallbackUtest, Test_DumpExtraTensors_SkipNull)
 
     MOCKER(&DumpFile::SetInputTensors).stubs();
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpExtraTensors(), ADUMP_SUCCESS);
 }
 
@@ -656,7 +662,7 @@ TEST_F(DumpArgsCallbackUtest, Test_FullWorkflow)
     MOCKER(&DumpFile::SetInputTensors).stubs();
     MOCKER(mmChmod).stubs().will(returnValue(0));
 
-    DumpArgsCallback callback(exception, info, ws.Root());
+    DumpArgsCallback callback(exception, info, ws.Root(), ExceptionRegInfo{});
     EXPECT_EQ(callback.DumpExtraTensors(), ADUMP_SUCCESS);
     EXPECT_EQ(callback.DumpKernelBin(), ADUMP_SUCCESS);
     EXPECT_EQ(callback.Dump(), ADUMP_SUCCESS);

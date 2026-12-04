@@ -385,7 +385,7 @@ TEST_F(KernelSourceSymbolizerUTest, SymbolizeTimesOutAndReapsChild)
 
 // 子进程先关闭 stdout（触发 read EOF），再长时间 sleep 且不退出。
 // 验证：即便 poll 循环因 outEof 提前结束（timedOut=false），回收阶段也在宽限 deadline 内完成，
-// 不会卡在无界阻塞的 waitpid 上（zhangpengpeng8 检视点）。
+// 不会卡在无界阻塞的 waitpid 上。
 TEST_F(KernelSourceSymbolizerUTest, SymbolizeReapsChildThatClosesStdoutButHangs)
 {
     Tools::CaseWorkspace ws("SymbolizeReapsChildThatClosesStdoutButHangs");

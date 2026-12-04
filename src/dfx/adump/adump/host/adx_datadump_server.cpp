@@ -8,7 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "adx_datadump_server.h"
+#include <exception>
 #include <mutex>
+#include <thread>
 #include "component/adx_server_manager.h"
 #include "ascend_hal.h"
 #include "adx_dump_receive.h"
@@ -79,8 +81,6 @@ int32_t AdxDataDumpServerInit()
         return IDE_DAEMON_OK;
     }
     IDE_LOGI("start to do dump init");
-    mmUserBlock_t funcBlock;
-    mmThread tid = 0;
     // non-soc case, no need to pass host pid
     int32_t ret = AdxDumpRecord::Instance().Init("");
     if (ret != IDE_DAEMON_OK) {
@@ -100,15 +100,34 @@ int32_t AdxDataDumpServerInit()
         IDE_LOGI("dump server not start on helper device");
         return IDE_DAEMON_OK;
     }
-    funcBlock.procFunc = AdxDataDumpServerProcess;
-    funcBlock.pulArg = nullptr;
-    ret = Thread::CreateDetachTaskWithDefaultStack(tid, funcBlock);
-    if (ret != EN_OK) {
-        IDE_LOGE("create detach task with default stack failed, ret=%d.", ret);
+    // 服务线程创建：std::thread（系统默认栈 8MB，天然满足大静态 TLS 进程的
+    // pthread_create 栈需求——#1443 的修复意图；替代 Thread::CreateDetachTaskWithDefaultAttr：
+    // 后者固定 128K 栈且失败被吞，调用返回成功但入口函数从未执行）。
+    // std::thread 失败会抛异常，可捕获记录失败原因。
+    bool started = false;
+    try {
+        std::thread serverThread([] {
+            IDE_LOGI("data dump server thread enter.");
+            (void)AdxDataDumpServerProcess(nullptr);
+            IDE_LOGI("data dump server thread exit.");
+        });
+        serverThread.detach();
+        started = true;
+    } catch (const std::exception& e) {
+        IDE_LOGE("create data dump server thread failed: %s", e.what());
+    } catch (...) {
+        IDE_LOGE("create data dump server thread failed: unknown exception");
+    }
+    if (!started) {
         return IDE_DAEMON_ERROR;
     }
     if (!g_manager.WaitServerInitted()) {
-        IDE_LOGE("wait dump server inited timeout.");
+        // 服务器线程未在时限内完成初始化。回滚到未启动态（与 UnInit 收尾同序：先停 manager
+        // 再停 record），否则 dumpInitNum_ 仍为 0、下次 Init 不会走 HasStartedServer 早退，
+        // 会再起一个服务线程并再等一轮 60s，每失败一轮还多留一个服务线程。
+        IDE_LOGE("wait dump server inited timeout, roll back to not-started state.");
+        (void)g_manager.Exit();
+        (void)AdxDumpRecord::Instance().UnInit();
         return IDE_DAEMON_ERROR;
     }
     AdxDumpRecord::Instance().UpdateDumpInitNum(true);

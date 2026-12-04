@@ -129,22 +129,22 @@ TEST_F(ADX_DUMP_HDC_HELPER_TEST, DataProcess_FileNameRobustness)
     EXPECT_EQ(IDE_DAEMON_CHANNEL_ERROR, ret);
 }
 
-// 新回传 flag 的 device 侧真实处理（HDC 发送路径）。两条负向：
-// ① fileName=nullptr 在组包层被拒（新 flag 语义上 fileName 为空串而非空指针，
-//    空指针是组装函数必须自防的入参）；
-// ② 空串（合法语义形态）组包通过，推进到发送层被未连接会话拦截——
-//    UT 环境无 HDC 会话，整链折返"通路"错误码，不触碰组包以外的任何外部资源。
+// 新回传 flag 的 fileName 空指针契约：组包层按路径错误拒绝（INVALID_PATH）——
+// 入口不做空串兜底（IdeDumpData 属 device/ 目录、driver 包，
+// 本 PR 只涉及 npu-runtime 包，兜底从入口撤回）。aicpu 侧对空指针调用方以空串形态
+// 调用（见 NewFlagNotConnected）；nullptr 直调属调用方缺陷，在组装点统一拒绝。
 TEST_F(ADX_DUMP_HDC_HELPER_TEST, IdeDumpData_NewFlagNullName)
 {
     IDE_SESSION session = (IDE_SESSION)0xFFFFF000;
     IdeDumpChunk dumpChunk = {};
     unsigned char ch = 'a';
-    dumpChunk.fileName = nullptr;
+    dumpChunk.fileName = nullptr; // 调用方缺陷形态：路径指针为空
     dumpChunk.dataBuf = &ch;
     dumpChunk.bufLen = 1;
     dumpChunk.isLastChunk = 1;
     dumpChunk.offset = -1;
     dumpChunk.flag = IDE_DUMP_CHECKSUPPORT;
+    // nullptr 在组包层 BuildDumpChunkMsg 统一拒绝（strnlen 解引用防护），不经发送层
     EXPECT_EQ(IDE_DAEMON_INVALID_PATH_ERROR, IdeDumpData(session, &dumpChunk));
 }
 

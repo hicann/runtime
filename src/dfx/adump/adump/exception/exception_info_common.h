@@ -15,9 +15,17 @@
 
 namespace Adx {
 
+class DumpArgs;
+
+// 异常现场的入口单次取数结果，沿 dump 调用链以 const 引用透传。
 struct ExceptionRegInfo {
     uint32_t coreNum;
     rtExceptionErrRegInfo_t* errRegInfo;
+    // 入口（pcie through 预检）已从 device 拷回的异常 args；为空表示没有，消费方自行加载。
+    // 非拥有指针，指向调用链入口的栈对象，仅在单次异常处理内有效。
+    // 不加默认成员初始化器：C++11 下会让本结构体不再是聚合体。构造点统一用 ExceptionRegInfo{}
+    // 值初始化（全部成员置 0），需要显式赋值的用 ExceptionRegInfo{coreNum, errReg, nullptr}。
+    DumpArgs* preloadedArgs;
 };
 
 enum class KernelMixType { NONE, AIC, AIV };

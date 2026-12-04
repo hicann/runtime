@@ -230,7 +230,7 @@ TEST_F(KernelInfoCollectorUTest, AicCoreMatchWithSymbol)
     MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(v2type)).will(returnValue(true));
     // 设置异常寄存器信息
     KernelSymbols kernelSymbols;
-    ExceptionRegInfo exceptionRegInfo;
+    ExceptionRegInfo exceptionRegInfo{};
     rtExceptionInfo exception = {0};
     KernelInfoCollector::GetExceptionRegInfo(exception, exceptionRegInfo);
     exceptionRegInfo.coreNum = 1;
@@ -250,7 +250,7 @@ TEST_F(KernelInfoCollectorUTest, AivCoreMatchWithSymbol)
     MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(v2type)).will(returnValue(true));
     // 设置异常寄存器信息
     KernelSymbols kernelSymbols;
-    ExceptionRegInfo exceptionRegInfo;
+    ExceptionRegInfo exceptionRegInfo{};
     rtExceptionInfo exception = {0};
     KernelInfoCollector::GetExceptionRegInfo(exception, exceptionRegInfo);
     exceptionRegInfo.coreNum = 1;
@@ -271,7 +271,7 @@ TEST_F(KernelInfoCollectorUTest, NoSymbolMatch)
     MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(v2type)).will(returnValue(true));
     // 设置异常寄存器信息
     KernelSymbols kernelSymbols;
-    ExceptionRegInfo exceptionRegInfo;
+    ExceptionRegInfo exceptionRegInfo{};
     rtExceptionInfo exception = {0};
     KernelInfoCollector::GetExceptionRegInfo(exception, exceptionRegInfo);
     exceptionRegInfo.coreNum = 1;

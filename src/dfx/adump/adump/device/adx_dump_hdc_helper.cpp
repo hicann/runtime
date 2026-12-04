@@ -122,7 +122,12 @@ IdeErrorT AdxDumpHdcHelper::DataProcess(const IDE_SESSION& session, const IdeDum
 
     const CommHandle handle = MakeClientHandle(session);
     code = SendPacket(handle, *sendDataMsgPtr);
-    IDE_CTRL_VALUE_FAILED(code == IDE_DAEMON_NONE_ERROR, return code, "send dump data failed");
+    // 首跳失败降为 WARN：aicpu 调用侧内建重试（ReacquireSession 重建会话后重发本分片），
+    // 重试也失败才由 aicpu 层打 ERROR（真丢数据信号）。首跳典型场景是对端接收进程已退出
+    // （NULL-RECV-PID），EP 用例收尾期每轮必发，ERROR 级会成巡检持续误报。
+    IDE_CTRL_VALUE_WARN(
+        code == IDE_DAEMON_NONE_ERROR, return code, "send dump data failed (aicpu will retry), ret: %d",
+        static_cast<int32_t>(code));
 
     // CHECKSUPPORT 需解析能力位图并折叠成"支持与否"，其余走常规应答
     if (dumpChunk.flag == IDE_DUMP_CHECKSUPPORT) {

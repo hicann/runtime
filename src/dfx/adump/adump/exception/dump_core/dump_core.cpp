@@ -11,6 +11,7 @@
 #include "adump_pub.h"
 #include "log/adx_log.h"
 #include "runtime/mem.h"
+#include "dump_memory.h"
 #include "adump_dsmi.h"
 #include "sys_utils.h"
 #include "path.h"
@@ -19,13 +20,15 @@
 #include "dump_core.h"
 
 namespace Adx {
-int32_t DumpCore::DumpCoreFile(const rtExceptionInfo& exception)
+int32_t DumpCore::DumpCoreFile(const rtExceptionInfo& exception, const ExceptionRegInfo& regInfo)
 {
-    if (ExceptionInfoCommon::GetExceptionRegInfo(exception, exceptionRegInfo_) == ADUMP_SUCCESS) {
+    // regInfo 由调用链入口（DumpException）单次取数传入；coreNum>0 才有符号化输入。
+    if (regInfo.coreNum != 0U && regInfo.errRegInfo != nullptr) {
+        exceptionRegInfo_ = regInfo;
         KernelSymbolLocator::DumpErrorSymbols(exception, exceptionRegInfo_, path_);
     }
     DumpCoreInfo(exception.deviceid);
-    DumpGlobalMemory(exception);
+    DumpGlobalMemory(exception, regInfo);
     DumpResourceInit();
 
     for (uint16_t aicId : aiCoreIds_) {
@@ -42,7 +45,7 @@ int32_t DumpCore::DumpCoreFile(const rtExceptionInfo& exception)
     return ADUMP_SUCCESS;
 }
 
-void DumpCore::DumpGlobalMemory(const rtExceptionInfo& exception)
+void DumpCore::DumpGlobalMemory(const rtExceptionInfo& exception, const ExceptionRegInfo& regInfo)
 {
     std::vector<GlobalMemInfo> memInfoList;
 
@@ -53,8 +56,10 @@ void DumpCore::DumpGlobalMemory(const rtExceptionInfo& exception)
     }
     DumpArgsInfo(exceptionArgsInfo, memInfoList);
 
-    DumpArgs args;
-    if (args.LoadArgsExceptionInfo(exception) == ADUMP_SUCCESS) {
+    // 入口已拷回的 args 直接复用；没有时才自行加载（同一异常现场只做一次 args 拷贝）
+    DumpArgs loadedArgs;
+    DumpArgs& args = (regInfo.preloadedArgs != nullptr) ? *regInfo.preloadedArgs : loadedArgs;
+    if ((regInfo.preloadedArgs != nullptr) || (args.LoadArgsExceptionInfo(exception) == ADUMP_SUCCESS)) {
         if (args.DumpArgsDumpWithDfxFlag()) {
             DumpTensorBuffer(args, memInfoList);
             DumpWorkSpace(args, memInfoList);
@@ -261,6 +266,18 @@ void DumpCore::SaveCoreFile(const rtExceptionInfo& exception)
     coreFile_.Save(dumpFilePath.GetString());
 }
 
+// pcie-through 地址 D2H 失败后的降级处置（不在拷贝前拒绝——实测该类地址 D2H
+// 可用）：失败时打 INVALID_DATA_FLAG 零填充保 section，其余地址走原错误报文。
+// 供 WithCheck / WithNoCheck 共用。
+static int32_t DegradePcieThroughInCore(const GlobalMemInfo& memInfo, rtError_t rtRet)
+{
+    IDE_LOGW(
+        "[Dump][Exception] pcie through addr D2H failed in core dump, degrade to zero-filled section. "
+        "addr: 0x%llx, size: %llu, data type: %d, ret: %d",
+        memInfo.devAddr, memInfo.size, static_cast<int32_t>(memInfo.type), static_cast<int32_t>(rtRet));
+    return ADUMP_FAILED;
+}
+
 int32_t DumpCore::D2HMemcpyWithNoCheck(const GlobalMemInfo& memInfo, std::string& data) const
 {
     std::vector<char> buffer(memInfo.size);
@@ -268,6 +285,11 @@ int32_t DumpCore::D2HMemcpyWithNoCheck(const GlobalMemInfo& memInfo, std::string
         static_cast<void*>(buffer.data()), memInfo.size, reinterpret_cast<void*>(memInfo.devAddr), memInfo.size,
         RT_MEMCPY_DEVICE_TO_HOST);
     if (rtRet != RT_ERROR_NONE) {
+        // pcie-through 地址拷贝失败按降级处置（零填充保 section，见上方函数说明）；
+        // 其余地址失败走原错误报文。
+        if (DumpMemory::IsPcieThroughAddr(reinterpret_cast<void*>(memInfo.devAddr), memInfo.size, devId_)) {
+            return DegradePcieThroughInCore(memInfo, rtRet);
+        }
         IDE_LOGE(
             "Call rtMemcpyEx failed, data type: %d, addr: 0x%llx, size: %llu, ret: %d",
             static_cast<int32_t>(memInfo.type), memInfo.devAddr, memInfo.size, rtRet);
@@ -280,23 +302,33 @@ int32_t DumpCore::D2HMemcpyWithNoCheck(const GlobalMemInfo& memInfo, std::string
 
 int32_t DumpCore::D2HMemcpyWithCheck(const GlobalMemInfo& memInfo, std::string& data) const
 {
-    rtMemInfo_t info{};
-    uint64_t* deviceAddr[1] = {reinterpret_cast<uint64_t*>(memInfo.devAddr)};
-    info.addrInfo.addr = static_cast<uint64_t**>(deviceAddr);
-    info.addrInfo.cnt = 1;
-    info.addrInfo.memType = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_RSVD_TYPE;
-    info.addrInfo.flag = true;
-    rtError_t rtRet = rtMemGetInfoByType(static_cast<int32_t>(devId_), RT_MEM_INFO_TYPE_ADDR_CHECK, &info);
-    if ((rtRet != RT_ERROR_NONE) || (info.addrInfo.flag == false)) {
-        IDE_LOGE("Check global memory addr 0x%llx invalid", memInfo.devAddr);
-        return ADUMP_FAILED;
+    // pcie-through 跳过合法性预检（别名检查会拒绝它）直接尝试 D2H，失败再降级。
+    // 未命中原检查 + D2H 原样（零回归）。
+    const bool isPcieThrough =
+        DumpMemory::IsPcieThroughAddr(reinterpret_cast<void*>(memInfo.devAddr), memInfo.size, devId_);
+    if (!isPcieThrough) {
+        rtMemInfo_t info{};
+        uint64_t* deviceAddr[1] = {reinterpret_cast<uint64_t*>(memInfo.devAddr)};
+        info.addrInfo.addr = static_cast<uint64_t**>(deviceAddr);
+        info.addrInfo.cnt = 1;
+        info.addrInfo.memType = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_RSVD_TYPE;
+        info.addrInfo.flag = true;
+        rtError_t rtRet = rtMemGetInfoByType(static_cast<int32_t>(devId_), RT_MEM_INFO_TYPE_ADDR_CHECK, &info);
+        if ((rtRet != RT_ERROR_NONE) || (info.addrInfo.flag == false)) {
+            IDE_LOGE("Check global memory addr 0x%llx invalid", memInfo.devAddr);
+            return ADUMP_FAILED;
+        }
     }
 
     std::vector<char> buffer(memInfo.size);
-    rtRet = rtMemcpy(
+    rtError_t rtRet = rtMemcpy(
         static_cast<void*>(buffer.data()), memInfo.size, reinterpret_cast<void*>(memInfo.devAddr), memInfo.size,
         RT_MEMCPY_DEVICE_TO_HOST);
     if (rtRet != RT_ERROR_NONE) {
+        // pcie-through 拷贝失败按降级处置（零填充保 section）；其余地址原错误报文。
+        if (isPcieThrough) {
+            return DegradePcieThroughInCore(memInfo, rtRet);
+        }
         IDE_LOGE(
             "Call rtMemcpy failed, data type: %d, addr: 0x%llx, size: %llu, ret: %d",
             static_cast<int32_t>(memInfo.type), memInfo.devAddr, memInfo.size, rtRet);

@@ -55,16 +55,22 @@ public:
         // Tiling 计算
         maxProcCount_ = CalculateMaxProcCountMulti(xDtypeSize_, ubSize_);
         perBlockCount_ = BLOCK_SIZE / xDtypeSize_;
-        blockLengthMean_ = (totalCount_ + aiCoreNum_ - 1) / aiCoreNum_; // 向上取整
+        int64_t blockLengthCeil = (totalCount_ + aiCoreNum_ - 1) / aiCoreNum_; // 向上取整
+        if (totalCount_ >= static_cast<uint64_t>(perBlockCount_)) {
+            // 每核分片长度向上取整到 32B 整块：非对齐的分片长度会让各核最后一个 tile 落入逐元素读尾段。
+            // totalCount_ 已是整块数，尾核长度按余数计算后仍是整块，各核分片合计恰好覆盖 totalCount_。
+            blockLengthMean_ = ((blockLengthCeil + perBlockCount_ - 1) / perBlockCount_) * perBlockCount_;
+        } else {
+            // 不足一个 32B 块的 tensor 不取整，分片长度取原值（单个核处理）
+            blockLengthMean_ = blockLengthCeil;
+        }
         // 实际需要参与的核数：元素数不满 aiCoreNum_ 整倍时，高编号核不承担数据，
         // 由最后一个参与核吸收差额，避免尾核长度为负或高编号核整块越界读 GM
         int64_t usedCoreCeil = (blockLengthMean_ == 0) ? 1 : CeilDiv(totalCount_, blockLengthMean_);
         usedCoreNum_ = (usedCoreCeil < aiCoreNum_) ? usedCoreCeil : aiCoreNum_;
-        if (totalCount_ % usedCoreNum_ == 0) {
-            blockLengthEnd_ = blockLengthMean_;
-        } else {
-            blockLengthEnd_ = totalCount_ - (usedCoreNum_ - 1) * blockLengthMean_;
-        }
+        // 尾核长度一律按余数计算：blockLengthMean_ 向上取整后，"元素总数能被参与核数整除"不再蕴含
+        // 参与核数 * blockLengthMean_ 等于元素总数，按整除走快捷分支会让尾核多读到 tensor 之外。
+        blockLengthEnd_ = totalCount_ - (usedCoreNum_ - 1) * blockLengthMean_;
 
         tileLengthMean_ = maxProcCount_ / BUFFER_NUM;
 

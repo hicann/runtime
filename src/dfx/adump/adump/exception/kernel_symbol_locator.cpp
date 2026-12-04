@@ -919,7 +919,7 @@ std::string KernelSymbolLocator::ResolveOFilePath(const std::string& hostOPath)
 }
 
 void KernelSymbolLocator::DumpErrorSymbols(
-    const rtExceptionInfo& exception, ExceptionRegInfo& exceptionRegInfo, const std::string& dumpPath,
+    const rtExceptionInfo& exception, const ExceptionRegInfo& exceptionRegInfo, const std::string& dumpPath,
     const std::string& preDumpedHostOPath)
 {
     rtExceptionArgsInfo_t exceptionArgsInfo{};
@@ -966,14 +966,14 @@ void KernelSymbolLocator::DumpErrorSymbols(
 void KernelSymbolLocator::DumpErrorSymbols(
     const rtExceptionInfo& exception, const std::string& dumpPath, const std::string& preDumpedHostOPath)
 {
-    ExceptionRegInfo exceptionRegInfo{0, nullptr};
+    ExceptionRegInfo exceptionRegInfo{};
     if (ExceptionInfoCommon::GetExceptionRegInfo(exception, exceptionRegInfo) == ADUMP_SUCCESS) {
         DumpErrorSymbols(exception, exceptionRegInfo, dumpPath, preDumpedHostOPath);
     }
 }
 
 void KernelSymbolLocator::DumpErrorSymbols(
-    const rtExceptionInfo& exception, ExceptionRegInfo& exceptionRegInfo, const std::string& dumpPath)
+    const rtExceptionInfo& exception, const ExceptionRegInfo& exceptionRegInfo, const std::string& dumpPath)
 {
     DumpErrorSymbols(exception, exceptionRegInfo, dumpPath, "");
 }

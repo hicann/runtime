@@ -21,6 +21,8 @@ namespace Adx {
 ADUMP_PLATFORM_REGISTER(FeaturesSupportInterface, PlatformType::CHIP_CLOUD_V4, CloudV4Features);
 ADUMP_PLATFORM_REGISTER(CoredumpInterface, PlatformType::CHIP_CLOUD_V4, CloudV4Coredump);
 ADUMP_PLATFORM_REGISTER(ExceptionDumpInterface, PlatformType::CHIP_CLOUD_V4, CloudV4Exception);
+// V3 无独立平台文件：寄存器布局与 V4 同源（V200 系），空派生类承载独立注册。
+ADUMP_PLATFORM_REGISTER(ExceptionDumpInterface, PlatformType::CHIP_CLOUD_V3, CloudV3Exception);
 ADUMP_PLATFORM_REGISTER(DataDumpInterface, PlatformType::CHIP_CLOUD_V4, CloudV4DataDump);
 
 namespace {
@@ -60,6 +62,15 @@ uint16_t CloudV4Coredump::ConvertCoreId(uint8_t coreType, uint16_t coreId) const
 }
 
 bool CloudV4Exception::IsArgsDataTypeSizeByByte() const { return false; }
+
+bool CloudV4Exception::IsMemAccessError(const uint32_t (&errReg)[RT_ERR_REG_NUMS]) const
+{
+    constexpr uint32_t MTE_ERR0_MEM_ACCESS_BIT = 31U; // mte_biu_rdwr_resp_t0
+    constexpr uint32_t VEC_ERR0_MEM_ACCESS_BIT = 14U; // vec_err_biu_resp_err_t0
+    const uint32_t mteErr0 = errReg[static_cast<size_t>(RT_V200_MTE_ERROR_T0_0)];
+    const uint32_t vecErr0 = errReg[static_cast<size_t>(RT_V200_VEC_ERROR_T0_0)];
+    return (((mteErr0 & (1U << MTE_ERR0_MEM_ACCESS_BIT)) != 0U) || ((vecErr0 & (1U << VEC_ERR0_MEM_ACCESS_BIT)) != 0U));
+}
 
 uint64_t CloudV4DataDump::GetKfcStackSize() const
 {

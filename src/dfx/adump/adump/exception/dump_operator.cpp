@@ -92,7 +92,10 @@ void DumpOperator::InitDeviceArgs()
             void* argsAddr = nullptr;
             void* argsMem = nullptr;
             if (isHostArgs_ == "false") {
-                argsMem = DumpMemory::CopyDeviceToHost(deviceInfo.addr, deviceInfo.length);
+                // 判向-分派统一入口：pcie-through 命中走 host 内存语义拷贝
+                // （CopyPcieThroughToHost，底层方向仍按 D2H 执行：register 地址驱动侧是
+                // device 语义，H2H 会 107000），未命中普通 HBM 走 D2H。
+                argsMem = DumpMemory::CopyTensorData(deviceInfo.addr, deviceInfo.length, identity_.deviceId, false);
                 if (argsMem == nullptr) {
                     IDE_LOGE("Copy device args to host failed.");
                     return;
@@ -215,7 +218,10 @@ int32_t DumpOperator::CopyOpKernelFile() const
 
 int32_t DumpOperator::RefreshAddrs(const rtExceptionArgsInfo& argsInfo)
 {
-    void* hostMem = DumpMemory::CopyDeviceToHost(argsInfo.argAddr, argsInfo.argsize);
+    // 判向-分派统一入口：pcie-through 命中走 host 内存语义拷贝（底层方向仍按 D2H 执行：
+    // register 地址驱动侧是 device 语义，H2H 会 107000），未命中普通 HBM 走 D2H；
+    // args 本体多在 HBM，按需命中；失败记日志返回，沿用调用方失败语义。
+    void* hostMem = DumpMemory::CopyTensorData(argsInfo.argAddr, argsInfo.argsize, identity_.deviceId, false);
     if (hostMem == nullptr) {
         IDE_LOGE("Copy device args to host failed, ptr: %p, size: %lu bytes.", argsInfo.argAddr, argsInfo.argsize);
         return ADUMP_FAILED;
@@ -338,7 +344,7 @@ int32_t DumpOperator::LogExceptionArgs(const rtExceptionArgsInfo& argsInfo) cons
         IDE_LOGE("exception callback argAddr is null");
         return ADUMP_SUCCESS;
     }
-    void* hostMem = DumpMemory::CopyDeviceToHost(argsInfo.argAddr, argsInfo.argsize);
+    void* hostMem = DumpMemory::CopyDeviceToHostDirect(argsInfo.argAddr, argsInfo.argsize);
     if (hostMem == nullptr) {
         IDE_LOGE("Copy device args to host failed, addr: %p, size: %u.", argsInfo.argAddr, argsInfo.argsize);
         return ADUMP_FAILED;

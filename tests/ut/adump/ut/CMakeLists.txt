@@ -9,6 +9,7 @@
 # -----------------------------------------------------------------------------------------------------------
 #  cmakelist for adx ut
 set(SRC_CODE_ROOT_PATH ${TOP_DIR}/src/dfx/adump)
+set(ADUMP_BASE_UT_ROOT_PATH ${TOP_DIR}/tests/ut/adump/adump_base)
 
 set(adumpBaseProtoList
     "${TOP_DIR}/src/dfx/adump/proto/op_mapping.proto"
@@ -45,6 +46,11 @@ set(adxSrcList
     ${SRC_CODE_ROOT_PATH}/adcore/component/adx_component_api_c.cpp
     ${SRC_CODE_ROOT_PATH}/adump/device/adx_dump_hdc_helper.cpp
     ${SRC_CODE_ROOT_PATH}/adump/host/adx_dump_receive.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/host/adx_dump_proto_codec.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_memory.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_op_cache.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_param_pool.cpp
+    ${SRC_CODE_ROOT_PATH}/adump/impl/dump_datatype.cpp
     ${SRC_CODE_ROOT_PATH}/adump/device/adx_dump_hdc_api.cpp
     ${SRC_CODE_ROOT_PATH}/adump/device/adx_dump_soc_helper.cpp
     ${SRC_CODE_ROOT_PATH}/adump/host/adx_datadump_callback.cpp
@@ -57,6 +63,7 @@ set(adxSrcList
 
 set(adxHeaders
     ${CMAKE_CURRENT_SOURCE_DIR}/stub
+    ${TOP_DIR}/src/inc
     ${SRC_CODE_ROOT_PATH}/external
     ${SRC_CODE_ROOT_PATH}/adcore
     ${SRC_CODE_ROOT_PATH}/adcore/common
@@ -69,6 +76,7 @@ set(adxHeaders
     ${SRC_CODE_ROOT_PATH}/adump
     ${SRC_CODE_ROOT_PATH}/adump/device
     ${SRC_CODE_ROOT_PATH}/adump/host
+    ${SRC_CODE_ROOT_PATH}/adump/impl
     ${SRC_CODE_ROOT_PATH}/adump/common
     ${TOP_DIR}/inc/driver
     ${TOP_DIR}/abl/libc_sec/include
@@ -83,6 +91,7 @@ set(adxHeaders
 )
 
 set(adxUtSrcList
+    ${ADUMP_BASE_UT_ROOT_PATH}/stub/runtime_stub.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stub/ide_hdc_stub.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/stub/ide_dsmi_stub.c
     ${CMAKE_CURRENT_SOURCE_DIR}/stub/ide_daemon_stub.cc
@@ -137,6 +146,8 @@ target_compile_definitions(adx_utest PRIVATE
     IDE_DAEMON_CFG=\"ide_daemon.cfg\"
     ADX_LIB_DEVICE_DRV
     ADUMP_BASE_DIR=\"${SRC_CODE_ROOT_PATH}\"
+    # pkg_inc/runtime/runtime 下废弃接口调用错误抑制（receive 链拉入 runtime/mem.h）
+    RT_RUNTIME_DISABLE_DEPRECATED_WARNINGS
 )
 
 target_link_libraries(adx_utest PRIVATE

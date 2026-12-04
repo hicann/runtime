@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <chrono>
 #include <gtest/gtest.h>
 #include "mockcpp/mockcpp.hpp"
 #define protected public
@@ -94,10 +95,31 @@ TEST_F(ADX_DATADUMP_SERVER_UTEST, AdxDataDumpServerInit_CreateRecordProcess_Fail
     EXPECT_EQ(Adx::AdxDumpRecord::Instance().GetDumpInitNum(), 0);
 }
 
-TEST_F(ADX_DATADUMP_SERVER_UTEST, AdxDataDumpServerInit_CreateServerProcess_Failed)
+// 线程创建失败负向用例已删除：实现已改用 std::thread（失败在 libstdc++ 内部抛
+// system_error，由实现的 try/catch 捕获记日志），创建点不在本二进制的可 mock
+// 编译单元内，mockcpp 无法注入。线程创建的正向路径由 Init/UnInit 各用例覆盖，
+// 异常防御分支保留在实现内。
+// 超时防回归用例（保留 master 侧意图，适配 std::thread 实现）：服务器线程未在
+// 时限内完成初始化时，Init 不再静默空转等待 60s，直接快速返回错误。
+// 独立 fixture：mockcpp 对同一函数重复 MOCKER 是向既有桩追加序列（先注册的
+// 恒先命中），用例内无法覆盖 SetUp 的 WaitServerInitted=true 默认桩（run#8551
+// 实测：覆盖不生效、Init 走成功分支）。本用例必须走超时分支，故脱离原 fixture，
+// 空桩起步后直接注册 false 桩。
+class ADX_DATADUMP_SERVER_TIMEOUT_UTEST : public testing::Test {
+protected:
+    virtual void SetUp() { MOCKER_CPP(&Adx::AdxServerManager::WaitServerInitted).stubs().will(returnValue(false)); }
+    virtual void TearDown()
+    {
+        GlobalMockObject::verify();
+        while (Adx::AdxDumpRecord::Instance().GetDumpInitNum() > 0) {
+            Adx::AdxDumpRecord::Instance().UpdateDumpInitNum(false);
+        }
+    }
+};
+
+TEST_F(ADX_DATADUMP_SERVER_TIMEOUT_UTEST, AdxDataDumpServerInit_WaitServerInitted_Timeout)
 {
     MOCKER(rtGetRunMode).stubs().will(returnValue(1));
-    MOCKER_CPP(&Thread::CreateDetachTaskWithDefaultStack).stubs().will(returnValue(EN_ERROR));
     const std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
     EXPECT_EQ(IDE_DAEMON_ERROR, AdxDataDumpServerInit());
     const std::chrono::milliseconds cost =
@@ -187,7 +209,6 @@ TEST_F(ADX_DATADUMP_SERVER_UTEST, Helper_AdxDataDumpServerUnInit_Failed)
 
 TEST_F(ADX_DATADUMP_SERVER_UTEST, Helper_AdxDataDumpServerInit_WithoutServer)
 {
-    MOCKER_CPP(&Thread::CreateDetachTaskWithDefaultAttr).stubs().will(returnValue(EN_OK)).then(returnValue(EN_ERROR));
     std::string hostPID = "456";
     (void)setenv(IdeDaemon::Common::Config::HELPER_HOSTPID.c_str(), hostPID.c_str(), 0);
     EXPECT_EQ(IDE_DAEMON_OK, AdxDataDumpServerInit());
