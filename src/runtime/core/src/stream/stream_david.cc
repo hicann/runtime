@@ -41,6 +41,7 @@
 #include "aix_c.hpp"
 #include "capture_func.hpp"
 #include "capture_model_utils.hpp"
+#include "cond_handle.hpp"
 #include "kernel_utils.hpp"
 
 namespace cce {
@@ -355,85 +356,112 @@ static void GetEventIdOrNotifyId(
     }
 }
 
-void DavidStream::DebugDotPrintForModelStm()
+bool DavidStream::StartModelDebugDotStream(ModelDebugTaskCursor& cursor) const
 {
     if (!GetBindFlag()) {
         RT_LOG(RT_LOG_DEBUG, " device_id=%u, stream_id=%d.", device_->Id_(), Id_());
+        return false;
+    }
+    cursor = CreateModelDebugTaskCursor();
+    const uint16_t head = static_cast<uint16_t>(cursor.nextTask);
+    const uint16_t tail = static_cast<uint16_t>(cursor.endTask);
+    if (IsJsonDebugPrintActive()) {
+        RT_LOG(RT_LOG_DEBUG, "stream_id=%d, head=%hu, tail=%hu.", Id_(), head, tail);
+    } else {
+        RT_LOG(RT_LOG_INFO, "stream_id=%d, head=%hu, tail=%hu.", Id_(), head, tail);
+    }
+    return true;
+}
+
+void DavidStream::LogModelDebugDotTask(TaskInfo* const task, const ModelDebugTaskCursor&) const
+{
+    int32_t eventId = INVALID_EVENT_ID;
+    uint32_t notifyId = MAX_UINT32_NUM;
+    uint32_t countValue = MAX_UINT32_NUM;
+    uint32_t isCountNotify = 0U;
+    uint64_t devAddr = MAX_UINT64_NUM;
+    GetEventIdOrNotifyId(task, eventId, isCountNotify, countValue, notifyId, devAddr);
+
+    if (eventId != INVALID_EVENT_ID) {
+        if (isCountNotify == 1U) {
+            RT_LOG_MODEL_DOT(
+                "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, event_id=%d, cnt_value=%u.", device_->Id_(),
+                Id_(), task->id, task->typeName, eventId, countValue);
+        } else {
+            RT_LOG_MODEL_DOT(
+                "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, event_id=%d.", device_->Id_(), Id_(), task->id,
+                task->typeName, eventId);
+        }
         return;
     }
+
+    if (notifyId != MAX_UINT32_NUM) {
+        RT_LOG_MODEL_DOT(
+            "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, notify_id=%u.", device_->Id_(), Id_(), task->id,
+            task->typeName, notifyId);
+        return;
+    }
+
+    if (devAddr != MAX_UINT64_NUM) {
+        RT_LOG_MODEL_DOT(
+            "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, dev_addr=0x%llx.", device_->Id_(), Id_(), task->id,
+            task->typeName, devAddr);
+        return;
+    }
+
+    if ((task->type == TS_TASK_TYPE_KERNEL_AICORE) || (task->type == TS_TASK_TYPE_KERNEL_AIVEC)) {
+        std::string mixTypeName = "NO_MIX";
+        const auto& aicTaskInfo = task->u.aicTaskInfo;
+        const uint8_t mixType = (aicTaskInfo.kernel != nullptr) ? aicTaskInfo.kernel->GetMixType() : 0U;
+        if (mixType == MIX_AIC || mixType == MIX_AIC_AIV_MAIN_AIC) {
+            (void)mixTypeName.assign("MIX_AIC");
+        } else if (mixType == MIX_AIV || mixType == MIX_AIC_AIV_MAIN_AIV) {
+            (void)mixTypeName.assign("MIX_AIV");
+        } else {
+            ;
+        }
+
+        RT_LOG_MODEL_DOT(
+            "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, mix_type=%s.", device_->Id_(), Id_(), task->id,
+            task->typeName, mixTypeName.c_str());
+        return;
+    }
+
+    RT_LOG_MODEL_DOT(
+        "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s.", device_->Id_(), Id_(), task->id, task->typeName);
+}
+
+ModelDebugTaskCursor DavidStream::CreateModelDebugTaskCursor() const
+{
     uint16_t head = 0U;
     uint16_t tail = 0U;
     GetTaskQueueHeadTail(head, tail);
-
-    RT_LOG(RT_LOG_INFO, "stream_id=%d, head=%hu, tail=%hu.", Id_(), head, tail);
-    TaskInfo* nextTask = nullptr;
-    for (uint32_t i = head; i < tail;) {
-        nextTask = GetTaskInfo(this->Device_(), Id_(), i);
-        if (unlikely(nextTask == nullptr)) {
-            i++;
-            continue;
-        }
-        i = (IsSoftwareSqEnable() || IsAutoSplitSq()) ? (static_cast<uint32_t>(nextTask->id) + 1U) :
-                                                        (static_cast<uint32_t>(nextTask->id) + nextTask->sqeNum);
-        int32_t eventId = INVALID_EVENT_ID;
-        uint32_t notifyId = MAX_UINT32_NUM;
-        uint32_t countValue = MAX_UINT32_NUM;
-        uint32_t isCountNotify = 0U;
-        uint64_t devAddr = MAX_UINT64_NUM;
-        GetEventIdOrNotifyId(nextTask, eventId, isCountNotify, countValue, notifyId, devAddr);
-
-        if (eventId != INVALID_EVENT_ID) {
-            if (isCountNotify == 1U) {
-                RT_LOG(
-                    RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, event_id=%d, cnt_value=%u.",
-                    device_->Id_(), Id_(), nextTask->id, nextTask->typeName, eventId, countValue);
-            } else {
-                RT_LOG(
-                    RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, event_id=%d.", device_->Id_(),
-                    Id_(), nextTask->id, nextTask->typeName, eventId);
-            }
-            continue;
-        }
-
-        if (notifyId != MAX_UINT32_NUM) {
-            RT_LOG(
-                RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, notify_id=%u.", device_->Id_(),
-                Id_(), nextTask->id, nextTask->typeName, notifyId);
-            continue;
-        }
-
-        if (devAddr != MAX_UINT64_NUM) {
-            RT_LOG(
-                RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, dev_addr=0x%llx.", device_->Id_(),
-                Id_(), nextTask->id, nextTask->typeName, devAddr);
-            continue;
-        }
-
-        if ((nextTask->type == TS_TASK_TYPE_KERNEL_AICORE) || (nextTask->type == TS_TASK_TYPE_KERNEL_AIVEC)) {
-            std::string mixTypeName = "NO_MIX";
-            const auto& aicTaskInfo = nextTask->u.aicTaskInfo;
-            const uint8_t mixType = (aicTaskInfo.kernel != nullptr) ? aicTaskInfo.kernel->GetMixType() : 0U;
-            if (mixType == MIX_AIC || mixType == MIX_AIC_AIV_MAIN_AIC) {
-                (void)mixTypeName.assign("MIX_AIC");
-            } else if (mixType == MIX_AIV || mixType == MIX_AIC_AIV_MAIN_AIV) {
-                (void)mixTypeName.assign("MIX_AIV");
-            } else {
-                ;
-            }
-
-            RT_LOG(
-                RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, mix_type=%s.", device_->Id_(),
-                Id_(), nextTask->id, nextTask->typeName, mixTypeName.c_str());
-            continue;
-        }
-
-        RT_LOG(
-            RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s.", device_->Id_(), Id_(), nextTask->id,
-            nextTask->typeName);
-    }
+    return {head, tail};
 }
 
-void DavidStream::BuildTraceEventForTask(TaskInfo* const task, const uint32_t flags, TraceEvent& record) const
+TaskInfo* DavidStream::GetNextModelDebugTask(ModelDebugTaskCursor& cursor) const
+{
+    while (cursor.nextTask < cursor.endTask) {
+        TaskInfo* const task = GetTaskInfo(Device_(), Id_(), static_cast<uint32_t>(cursor.nextTask));
+        if (unlikely(task == nullptr)) {
+            ++cursor.nextTask;
+            continue;
+        }
+        const uint32_t taskSize = (IsSoftwareSqEnable() || IsAutoSplitSq()) ? 1U : task->sqeNum;
+        cursor.nextTask = static_cast<uint32_t>(task->id) + taskSize;
+        return task;
+    }
+    return nullptr;
+}
+
+void DavidStream::LogModelDebugJsonStream(const ModelDebugTaskCursor& cursor) const
+{
+    RT_LOG(
+        RT_LOG_DEBUG, "Model debug json print, device_id=%u, stream_id=%d, head=%hu, tail=%hu.", device_->Id_(), Id_(),
+        static_cast<uint16_t>(cursor.nextTask), static_cast<uint16_t>(cursor.endTask));
+}
+
+double DavidStream::BuildModelDebugTraceEvent(TaskInfo* const task, const uint32_t flags, TraceEvent& record) const
 {
     std::string taskName;
     std::string taskType = (task->typeName != nullptr) ? task->typeName : "Unknown";
@@ -471,6 +499,9 @@ void DavidStream::BuildTraceEventForTask(TaskInfo* const task, const uint32_t fl
     uint32_t isCountNotify = 0U;
     uint64_t devAddr = MAX_UINT64_NUM;
     GetEventIdOrNotifyId(task, eventId, isCountNotify, countValue, notifyId, devAddr);
+    if (task->type == TS_TASK_TYPE_CAPTURE_CONDITION) {
+        devAddr = RtPtrToValue(task->u.captureConditionTask.condHandle->GetDevAddr());
+    }
 
     // 构建完整的任务名称
     if (eventId != INVALID_EVENT_ID) {
@@ -490,64 +521,8 @@ void DavidStream::BuildTraceEventForTask(TaskInfo* const task, const uint32_t fl
     record.args.taskId = task->id;
     record.args.taskType = taskType;
     FillTaskExtendInfo(task, record);
-}
-
-void DavidStream::DebugJsonPrintForModelStm(
-    std::ofstream& outputFile, const uint32_t modelId, const bool isLastStm, const uint32_t flags)
-{
-    if (!GetBindFlag()) {
-        RT_LOG(RT_LOG_DEBUG, "non-model stream, device_id=%u, stream_id=%d.", device_->Id_(), Id_());
-        return;
-    }
-
-    // 获取任务队列的头尾指针
-    uint16_t head = 0U;
-    uint16_t tail = 0U;
-    GetTaskQueueHeadTail(head, tail);
-
-    RT_LOG(
-        RT_LOG_DEBUG, "Model debug json print, device_id=%u, stream_id=%d, head=%hu, tail=%hu.", device_->Id_(), Id_(),
-        head, tail);
-
-    // 构建TraceEvent记录数组
-    std::vector<TraceEvent> recordArray;
-    pid_t pid = getpid();
-    uint32_t taskDur = 0;
-
-    for (uint32_t i = head; i < tail;) {
-        TaskInfo* nextTask = GetTaskInfo(this->Device_(), Id_(), i);
-        if (unlikely(nextTask == nullptr)) {
-            i++;
-            continue;
-        }
-        i = (IsSoftwareSqEnable() || IsAutoSplitSq()) ? (static_cast<uint32_t>(nextTask->id) + 1U) :
-                                                        (static_cast<uint32_t>(nextTask->id) + nextTask->sqeNum);
-
-        // 构建并添加TraceEvent记录
-        TraceEvent record = {};
-        BuildTraceEventForTask(nextTask, flags, record);
-        record.pid = std::to_string(pid) + " aclGraph";
-        record.tid = "stream" + std::to_string(streamId_);
-        record.ts = taskDur;
-        taskDur += 10U; // ts表示每个节点的显示位置，表明了流内任务的先后顺序，按照10递增
-        record.dur = 9.5F; // 表示节点的显示宽度，固定为9.5
-        record.ph = "X";
-        record.args.modelId = modelId;
-        record.args.streamId = streamId_;
-        recordArray.emplace_back(record);
-    }
-
-    // 转换为JSON并写入文件
-    std::ostringstream json_array;
-    for (size_t i = 0; i < recordArray.size(); ++i) {
-        json_array << TraceEventToJson(recordArray[i]);
-        if ((i < recordArray.size() - 1) || (isLastStm == false)) {
-            json_array << ",";
-        }
-        json_array << "\n";
-    }
-
-    outputFile << json_array.str();
+    record.dur = DEFAULT_TASK_DURATION;
+    return DEFAULT_TASK_E2E_DURATION;
 }
 
 rtError_t DavidStream::TearDown(const bool terminal, bool flag)

@@ -1077,10 +1077,10 @@ TEST_F(ApiCloudV2DisableThreadTest, ModelDebugJsonPrint_AicpuTask)
     MOCKER_CPP(&TaskFactory::GetTask).stubs().will(returnValue(&task));
     (rt_ut::UnwrapOrNull<Stream>(stream1))->SetBindFlag(true);
     (rt_ut::UnwrapOrNull<Stream>(stream1))->StarsAddTaskToStream(&task, 1);
-    std::ofstream outputFile("graph_dump.json");
-    (rt_ut::UnwrapOrNull<Stream>(stream1))->DebugJsonPrintForModelStm(outputFile, 0, true, 1);
+    std::vector<TraceEvent> records;
+    (void)(rt_ut::UnwrapOrNull<Stream>(stream1))->CollectTraceEventsForModelStm(records, 0U, 0.0, 1U);
+    EXPECT_FALSE(records.empty());
     (rt_ut::UnwrapOrNull<Stream>(stream1))->SetBindFlag(false);
-    outputFile.close();
 
     error = rtStreamSynchronize(stream2);
     EXPECT_EQ(error, ACL_RT_SUCCESS);

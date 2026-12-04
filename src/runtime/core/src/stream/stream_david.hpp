@@ -47,9 +47,10 @@ public:
     rtError_t ApplyCntValue(uint32_t& cntValue) override;
     rtError_t ResClear(uint64_t timeout = 0) override;
     uint32_t StarsGetMaxTryCount() const override;
-    void DebugDotPrintForModelStm() override;
-    void DebugJsonPrintForModelStm(
-        std::ofstream& outputFile, const uint32_t modelId, const bool isLastStm, const uint32_t flags) override;
+    bool StartModelDebugDotStream(ModelDebugTaskCursor& cursor) const override;
+    void LogModelDebugDotTask(TaskInfo* task, const ModelDebugTaskCursor& cursor) const override;
+    ModelDebugTaskCursor CreateModelDebugTaskCursor() const override;
+    TaskInfo* GetNextModelDebugTask(ModelDebugTaskCursor& cursor) const override;
     uint32_t GetDelayRecycleTaskSqeNum(void) const override;
     rtError_t QueryWaitTask(bool& isWaitFlag, const uint32_t taskId) override;
     rtError_t JudgeTaskFinish(uint16_t taskPos, bool& isFinished) override;
@@ -119,7 +120,8 @@ public:
     rtError_t UpdateMemcpyTaskAndSqe(TaskInfo* task, Stream* const stream) const;
 
 private:
-    void BuildTraceEventForTask(TaskInfo* const task, const uint32_t flags, TraceEvent& record) const;
+    double BuildModelDebugTraceEvent(TaskInfo* task, uint32_t flags, TraceEvent& record) const override;
+    void LogModelDebugJsonStream(const ModelDebugTaskCursor& cursor) const override;
     rtError_t HandleTaskUpdate(
         TaskInfo* workTask, Model* model, uint8_t* sqeBufferBackup, uint32_t sendSqeNum) override;
     rtError_t HandleTaskDefault(

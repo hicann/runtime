@@ -384,6 +384,9 @@ private:
     void FinalizeHostStateOnExit() noexcept;
     rtError_t AllocExecutedTimesSvm(void);
     void FreeExecutedTimesSvm(void);
+    void DebugDotPrintStreams(
+        std::list<Stream*>::const_iterator begin, std::list<Stream*>::const_iterator end,
+        bool printRootModelHeaderAndFooter) const;
 
 private:
     std::string name_;

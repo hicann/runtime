@@ -24,6 +24,7 @@
 #include <string>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
+#include "nlohmann/json.hpp"
 #define private public
 #define protected public
 #include "api.hpp"
@@ -4556,17 +4557,10 @@ TEST_F(TaskTestDavid, rtCacheLastTaskExtendInfo_debug_json_success_950)
         .with(mockcpp::any(), eq(static_cast<uint32_t>(stm->Id_())), eq(static_cast<uint32_t>(task.id)), eq(false))
         .will(returnValue(&task));
 
-    const std::string path = "/tmp/rt_cache_last_task_extend_info_950.json";
-    std::ofstream outputFile(path);
-    EXPECT_EQ(outputFile.is_open(), true);
-    stm->DebugJsonPrintForModelStm(outputFile, 0U, true, 0U);
-    outputFile.close();
-
-    std::ifstream inputFile(path);
-    EXPECT_EQ(inputFile.is_open(), true);
-    const std::string content((std::istreambuf_iterator<char>(inputFile)), std::istreambuf_iterator<char>());
-    inputFile.close();
-    (void)std::remove(path.c_str());
+    std::vector<TraceEvent> records;
+    (void)stm->CollectTraceEventsForModelStm(records, 0U, 0.0, 0U);
+    ASSERT_EQ(records.size(), 1U);
+    const std::string content = Stream::TraceEventToJson(records[0]);
 
     const std::string expectedExtendInfo = "\"ExtendInfo\":\"{\\\"taskType\\\":\\\"communication\\\"}\"";
     EXPECT_NE(content.find(expectedExtendInfo), std::string::npos);
@@ -5164,6 +5158,41 @@ TEST_F(DavidCondHandleTest, CondHandleWhileE2E)
     ASSERT_NE(queriedParams.condTaskParams.modelRIArray, subModels);
     EXPECT_EQ(queriedParams.condTaskParams.modelRIArray[0], originalSubModel);
 
+    Model* const debugModel = rt_ut::UnwrapOrNull<Model>(parentModelResult);
+    std::vector<TraceEvent> debugRecords;
+    const float debugDuration =
+        debugModel->StreamList_().front()->CollectTraceEventsForModelStm(debugRecords, debugModel->Id_(), 100.0F, 0U);
+    ASSERT_EQ(debugRecords.size(), 1U + 2U);
+    EXPECT_EQ(debugRecords[0].name, "CONDITIONAL_NODE_" + std::to_string(RtPtrToValue(condDevPtr)));
+    for (const TraceEvent& record : debugRecords) {
+        EXPECT_EQ(
+            record.tid,
+            "model" + std::to_string(record.args.modelId) + "_stream" + std::to_string(record.args.streamId));
+    }
+    EXPECT_EQ(debugRecords[0].args.conditionalNodeType, "WHILE");
+    EXPECT_EQ(debugRecords[0].args.conditionalNodeSize, 1U);
+    const std::string expectedSubGraphs = std::to_string(rt_ut::UnwrapOrNull<Model>(originalSubModel)->Id_());
+    EXPECT_EQ(debugRecords[0].args.subGraphIdList, expectedSubGraphs);
+    EXPECT_EQ(debugRecords[0].args.parentGraphId, MAX_UINT32_NUM);
+    for (uint32_t i = 0U; i < 1U; ++i) {
+        EXPECT_EQ(debugRecords[i + 1U].args.parentGraphId, debugModel->Id_());
+        const nlohmann::json childJson = nlohmann::json::parse(Stream::TraceEventToJson(debugRecords[i + 1U]));
+        EXPECT_EQ(childJson["args"]["Parent model id"].get<uint32_t>(), debugModel->Id_());
+    }
+    EXPECT_FLOAT_EQ(debugRecords[0].ts, 100.0F);
+    EXPECT_FLOAT_EQ(debugRecords[0].dur, 9.5F);
+    EXPECT_FLOAT_EQ(debugDuration, 19.5F);
+    for (uint32_t i = 0U; i < 1U; ++i) {
+        EXPECT_FLOAT_EQ(debugRecords[i + 1U].ts, 100.0F);
+        EXPECT_FLOAT_EQ(debugRecords[i + 1U].dur, 9.5F);
+    }
+    const std::string conditionJson = Stream::TraceEventToJson(debugRecords[0]);
+    const nlohmann::json conditionArgs = nlohmann::json::parse(conditionJson)["args"];
+    EXPECT_EQ(conditionArgs.value("Sub model id", std::string{}), expectedSubGraphs);
+    EXPECT_EQ(conditionArgs.count("Parent model id"), 0U);
+    EXPECT_NE(conditionJson.find("\"Conditional node types\":\"WHILE\""), std::string::npos);
+    EXPECT_NE(conditionJson.find("\"Conditional node size\":1"), std::string::npos);
+
     ret = rtModelDestroy(parentModelResult);
     EXPECT_EQ(ret, RT_ERROR_NONE);
     ret = rtStreamDestroy(stream);
@@ -5311,6 +5340,37 @@ TEST_F(DavidCondHandleTest, CondHandleIfE2E)
     rtModel_t parentModelResult;
     ret = rtStreamEndCapture(stream, &parentModelResult);
     EXPECT_EQ(ret, RT_ERROR_NONE);
+
+    Model* const debugModel = rt_ut::UnwrapOrNull<Model>(parentModelResult);
+    std::vector<TraceEvent> debugRecords;
+    const float debugDuration =
+        debugModel->StreamList_().front()->CollectTraceEventsForModelStm(debugRecords, debugModel->Id_(), 100.0F, 0U);
+    ASSERT_EQ(debugRecords.size(), 2U + 2U);
+    EXPECT_EQ(debugRecords[0].args.conditionalNodeType, "IF");
+    EXPECT_EQ(debugRecords[0].args.conditionalNodeSize, 2U);
+    const std::string expectedSubGraphs = std::to_string(rt_ut::UnwrapOrNull<Model>(subModels[0])->Id_()) + " " +
+                                          std::to_string(rt_ut::UnwrapOrNull<Model>(subModels[1])->Id_());
+    EXPECT_EQ(debugRecords[0].args.subGraphIdList, expectedSubGraphs);
+    EXPECT_EQ(debugRecords[0].args.parentGraphId, MAX_UINT32_NUM);
+    for (uint32_t i = 0U; i < 2U; ++i) {
+        EXPECT_EQ(debugRecords[i + 1U].args.parentGraphId, debugModel->Id_());
+        const nlohmann::json childJson = nlohmann::json::parse(Stream::TraceEventToJson(debugRecords[i + 1U]));
+        EXPECT_EQ(childJson["args"]["Parent model id"].get<uint32_t>(), debugModel->Id_());
+    }
+    EXPECT_FLOAT_EQ(debugRecords[0].ts, 100.0F);
+    EXPECT_FLOAT_EQ(debugRecords[0].dur, 9.5F);
+    EXPECT_FLOAT_EQ(debugDuration, 19.5F);
+    for (uint32_t i = 0U; i < 2U; ++i) {
+        EXPECT_FLOAT_EQ(debugRecords[i + 1U].ts, 100.0F);
+        EXPECT_FLOAT_EQ(debugRecords[i + 1U].dur, 9.5F);
+        EXPECT_EQ(debugRecords[i + 1U].args.modelId, rt_ut::UnwrapOrNull<Model>(subModels[i])->Id_());
+    }
+    const std::string conditionJson = Stream::TraceEventToJson(debugRecords[0]);
+    const nlohmann::json conditionArgs = nlohmann::json::parse(conditionJson)["args"];
+    EXPECT_EQ(conditionArgs.value("Sub model id", std::string{}), expectedSubGraphs);
+    EXPECT_EQ(conditionArgs.count("Parent model id"), 0U);
+    EXPECT_NE(conditionJson.find("\"Conditional node types\":\"IF\""), std::string::npos);
+    EXPECT_NE(conditionJson.find("\"Conditional node size\":2"), std::string::npos);
 
     ret = rtModelDestroy(parentModelResult);
     EXPECT_EQ(ret, RT_ERROR_NONE);
@@ -5494,6 +5554,48 @@ TEST_F(DavidCondHandleTest, CondHandleSwitchE2E)
     ret = rtStreamEndCapture(stream, &parentModelResult);
     EXPECT_EQ(ret, RT_ERROR_NONE);
 
+    Model* const debugModel = rt_ut::UnwrapOrNull<Model>(parentModelResult);
+    std::vector<TraceEvent> debugRecords;
+    const float debugDuration =
+        debugModel->StreamList_().front()->CollectTraceEventsForModelStm(debugRecords, debugModel->Id_(), 100.0F, 0U);
+    ASSERT_EQ(debugRecords.size(), 3U + 2U);
+    EXPECT_EQ(debugRecords[0].name, "CONDITIONAL_NODE_" + std::to_string(RtPtrToValue(condDevPtr)));
+    for (const TraceEvent& record : debugRecords) {
+        EXPECT_EQ(
+            record.tid,
+            "model" + std::to_string(record.args.modelId) + "_stream" + std::to_string(record.args.streamId));
+    }
+    EXPECT_EQ(debugRecords[0].args.conditionalNodeType, "SWITCH");
+    EXPECT_EQ(debugRecords[0].args.conditionalNodeSize, 3U);
+    std::string expectedSubGraphs;
+    for (uint32_t i = 0U; i < 3U; ++i) {
+        if (i != 0U) {
+            expectedSubGraphs += " ";
+        }
+        expectedSubGraphs += std::to_string(rt_ut::UnwrapOrNull<Model>(subModels[i])->Id_());
+    }
+    EXPECT_EQ(debugRecords[0].args.subGraphIdList, expectedSubGraphs);
+    EXPECT_EQ(debugRecords[0].args.parentGraphId, MAX_UINT32_NUM);
+    for (uint32_t i = 0U; i < 3U; ++i) {
+        EXPECT_EQ(debugRecords[i + 1U].args.parentGraphId, debugModel->Id_());
+        const nlohmann::json childJson = nlohmann::json::parse(Stream::TraceEventToJson(debugRecords[i + 1U]));
+        EXPECT_EQ(childJson["args"]["Parent model id"].get<uint32_t>(), debugModel->Id_());
+    }
+    EXPECT_FLOAT_EQ(debugRecords[0].ts, 100.0F);
+    EXPECT_FLOAT_EQ(debugRecords[0].dur, 9.5F);
+    EXPECT_FLOAT_EQ(debugDuration, 19.5F);
+    for (uint32_t i = 0U; i < 3U; ++i) {
+        EXPECT_FLOAT_EQ(debugRecords[i + 1U].ts, 100.0F);
+        EXPECT_FLOAT_EQ(debugRecords[i + 1U].dur, 9.5F);
+        EXPECT_EQ(debugRecords[i + 1U].args.modelId, rt_ut::UnwrapOrNull<Model>(subModels[i])->Id_());
+    }
+    const std::string conditionJson = Stream::TraceEventToJson(debugRecords[0]);
+    const nlohmann::json conditionArgs = nlohmann::json::parse(conditionJson)["args"];
+    EXPECT_EQ(conditionArgs.value("Sub model id", std::string{}), expectedSubGraphs);
+    EXPECT_EQ(conditionArgs.count("Parent model id"), 0U);
+    EXPECT_NE(conditionJson.find("\"Conditional node types\":\"SWITCH\""), std::string::npos);
+    EXPECT_NE(conditionJson.find("\"Conditional node size\":3"), std::string::npos);
+
     ret = rtModelDestroy(parentModelResult);
     EXPECT_EQ(ret, RT_ERROR_NONE);
     ret = rtStreamDestroy(stream);
@@ -5544,6 +5646,8 @@ TEST_F(DavidCondHandleTest, CondHandleIfNestedIfE2E)
     EXPECT_EQ(ret, RT_ERROR_NONE);
     MOCK_CAPTURE_MODEL_LOAD_COMPLETE_BY_MODEL(parentModel);
 
+    EXPECT_EQ(rtNopTask(parentStream), RT_ERROR_NONE);
+
     rtCondHandle_t outerCondHandle = nullptr;
     ret = rtModelCondHandleCreate(parentModel, 0, static_cast<rtCondHandleFlag_t>(0), &outerCondHandle);
     EXPECT_EQ(ret, RT_ERROR_NONE);
@@ -5570,6 +5674,8 @@ TEST_F(DavidCondHandleTest, CondHandleIfNestedIfE2E)
     EXPECT_EQ(ret, RT_ERROR_NONE);
     MOCK_CAPTURE_MODEL_LOAD_COMPLETE_BY_MODEL(ifTrueModel);
 
+    EXPECT_EQ(rtNopTask(ifTrueSubStream), RT_ERROR_NONE);
+
     rtCondHandle_t innerCondHandle = nullptr;
     ret = rtModelCondHandleCreate(ifTrueModel, 0, static_cast<rtCondHandleFlag_t>(0), &innerCondHandle);
     EXPECT_EQ(ret, RT_ERROR_NONE);
@@ -5590,6 +5696,9 @@ TEST_F(DavidCondHandleTest, CondHandleIfNestedIfE2E)
     ret = rtStreamBeginCaptureToModel(innerIfSubStream, innerSubModels[0], RT_STREAM_CAPTURE_MODE_THREAD_LOCAL);
     EXPECT_EQ(ret, RT_ERROR_NONE);
     MOCK_CAPTURE_MODEL_LOAD_COMPLETE_BY_MODEL(innerSubModels[0]);
+    EXPECT_EQ(rtNopTask(innerIfSubStream), RT_ERROR_NONE);
+    EXPECT_EQ(rtNopTask(innerIfSubStream), RT_ERROR_NONE);
+
     rtModel_t innerSubModelResult;
     ret = rtStreamEndCapture(innerIfSubStream, &innerSubModelResult);
     EXPECT_EQ(ret, RT_ERROR_NONE);
@@ -5601,13 +5710,129 @@ TEST_F(DavidCondHandleTest, CondHandleIfNestedIfE2E)
     ret = rtStreamBeginCaptureToModel(ifFalseSubStream, outerSubModels[1], RT_STREAM_CAPTURE_MODE_THREAD_LOCAL);
     EXPECT_EQ(ret, RT_ERROR_NONE);
     MOCK_CAPTURE_MODEL_LOAD_COMPLETE_BY_MODEL(outerSubModels[1]);
+    EXPECT_EQ(rtNopTask(ifFalseSubStream), RT_ERROR_NONE);
+
     rtModel_t ifFalseModelResult;
     ret = rtStreamEndCapture(ifFalseSubStream, &ifFalseModelResult);
     EXPECT_EQ(ret, RT_ERROR_NONE);
 
+    EXPECT_EQ(rtNopTask(parentStream), RT_ERROR_NONE);
+
     rtModel_t parentModelResult;
     ret = rtStreamEndCapture(parentStream, &parentModelResult);
     EXPECT_EQ(ret, RT_ERROR_NONE);
+
+    Model* const root = rt_ut::UnwrapOrNull<Model>(parentModelResult);
+    Stream* const rootStream = root->StreamList_().front();
+    std::vector<TraceEvent> records;
+    const float duration = rootStream->CollectTraceEventsForModelStm(records, root->Id_(), 0.0F, 0U);
+    ASSERT_EQ(records.size(), 12U);
+    EXPECT_FLOAT_EQ(duration, 79.5F);
+    EXPECT_FLOAT_EQ(records[1].ts, 10.0F);
+    EXPECT_FLOAT_EQ(records[1].dur, 49.5F);
+    EXPECT_EQ(records[1].name, "CONDITIONAL_NODE_" + std::to_string(RtPtrToValue(outerCondDevPtr)));
+    EXPECT_EQ(records[3].name, "CONDITIONAL_NODE_" + std::to_string(RtPtrToValue(innerCondDevPtr)));
+    for (const TraceEvent& record : records) {
+        EXPECT_EQ(
+            record.tid,
+            "model" + std::to_string(record.args.modelId) + "_stream" + std::to_string(record.args.streamId));
+    }
+    EXPECT_EQ(records[1].args.conditionalNodeType, "IF");
+    EXPECT_EQ(records[1].args.conditionalNodeSize, 2U);
+    EXPECT_FLOAT_EQ(records[3].ts, 20.0F);
+    EXPECT_FLOAT_EQ(records[3].dur, 29.5F);
+    EXPECT_EQ(records[3].args.conditionalNodeSize, 1U);
+    Model* const trueModel = rt_ut::UnwrapOrNull<Model>(outerSubModels[0]);
+    Model* const nestedModel = rt_ut::UnwrapOrNull<Model>(innerSubModels[0]);
+    EXPECT_EQ(
+        records[1].args.subGraphIdList,
+        std::to_string(trueModel->Id_()) + " " + std::to_string(rt_ut::UnwrapOrNull<Model>(outerSubModels[1])->Id_()));
+    EXPECT_EQ(records[3].args.subGraphIdList, std::to_string(nestedModel->Id_()));
+    for (size_t i = 0U; i < records.size(); ++i) {
+        const uint32_t modelId = records[i].args.modelId;
+        const uint32_t expectedParent = modelId == root->Id_()        ? MAX_UINT32_NUM :
+                                        modelId == nestedModel->Id_() ? trueModel->Id_() :
+                                                                        root->Id_();
+        EXPECT_EQ(records[i].args.parentGraphId, expectedParent);
+    }
+    std::vector<TraceEvent> childRecords;
+    (void)trueModel->StreamList_().front()->CollectTraceEventsForModelStm(childRecords, trueModel->Id_(), 0.0, 0U);
+    ASSERT_FALSE(childRecords.empty());
+    for (const TraceEvent& record : childRecords) {
+        EXPECT_EQ(record.args.parentGraphId, record.args.modelId == trueModel->Id_() ? root->Id_() : trueModel->Id_());
+    }
+
+    EXPECT_EQ(records[2].args.modelId, rt_ut::UnwrapOrNull<Model>(outerSubModels[0])->Id_());
+    EXPECT_EQ(records[4].args.modelId, rt_ut::UnwrapOrNull<Model>(innerSubModels[0])->Id_());
+    EXPECT_EQ(records[8].args.modelId, rt_ut::UnwrapOrNull<Model>(outerSubModels[1])->Id_());
+    EXPECT_FLOAT_EQ(records[2].ts, records[1].ts);
+    EXPECT_FLOAT_EQ(records[4].ts, records[3].ts);
+    EXPECT_FLOAT_EQ(records[8].ts, records[1].ts);
+    EXPECT_FLOAT_EQ(records[10].ts, 60.0F);
+    EXPECT_FLOAT_EQ(records[10].dur, 9.5F);
+    EXPECT_FLOAT_EQ(records[11].ts, 70.0F);
+    EXPECT_EQ(root->ModelDebugDotPrint(), RT_ERROR_NONE);
+
+    // Add a second parent stream from an existing leaf fixture. The first
+    // parent's true/nested tracks must stay ahead of this next parent stream.
+    Model* falseModel = rt_ut::UnwrapOrNull<Model>(outerSubModels[1]);
+    Stream* secondParentStream = falseModel->StreamList_().front();
+    falseModel->ModelRemoveStream(secondParentStream);
+    root->streams_.push_back(secondParentStream);
+    secondParentStream->SetModel(root);
+    std::vector<TraceEvent> groupedRecords;
+    for (Stream* const stm : root->StreamList_()) {
+        (void)stm->CollectTraceEventsForModelStm(groupedRecords, root->Id_(), 0.0, 0U);
+    }
+    const char* path = "/tmp/rt_cond_debug_tracks_950.json";
+    const rtError_t printRet = root->ModelDebugJsonPrint(path, 0U);
+    root->ModelRemoveStream(secondParentStream);
+    falseModel->ModelPushFrontStream(secondParentStream);
+    secondParentStream->SetModel(falseModel);
+    ASSERT_EQ(printRet, RT_ERROR_NONE);
+    ASSERT_EQ(groupedRecords.size(), records.size());
+    std::ifstream inputFile(path);
+    nlohmann::json output;
+    inputFile >> output;
+    inputFile.close();
+    (void)std::remove(path);
+    std::vector<nlohmann::json> sortRecords;
+    std::vector<nlohmann::json> taskRecords;
+    for (const auto& record : output) {
+        if (record["ph"] == "M") {
+            sortRecords.push_back(record);
+        } else {
+            taskRecords.push_back(record);
+        }
+    }
+    ASSERT_EQ(sortRecords.size(), 4U);
+    const size_t streamRecordIndices[] = {0U, 2U, 4U, 10U};
+    for (size_t i = 0U; i < sortRecords.size(); ++i) {
+        EXPECT_EQ(sortRecords[i]["name"].get<std::string>(), "thread_sort_index");
+        EXPECT_EQ(sortRecords[i]["pid"].get<std::string>(), records[streamRecordIndices[i]].pid);
+        EXPECT_EQ(sortRecords[i]["tid"].get<std::string>(), groupedRecords[streamRecordIndices[i]].tid);
+        EXPECT_EQ(sortRecords[i]["args"]["sort_index"].get<uint32_t>(), i);
+    }
+    ASSERT_EQ(taskRecords.size(), groupedRecords.size());
+    for (size_t i = 0U; i < groupedRecords.size(); ++i) {
+        EXPECT_EQ(taskRecords[i]["ph"].get<std::string>(), "X");
+        EXPECT_EQ(taskRecords[i]["pid"].get<std::string>(), groupedRecords[i].pid);
+        EXPECT_EQ(taskRecords[i]["tid"].get<std::string>(), groupedRecords[i].tid);
+        EXPECT_DOUBLE_EQ(taskRecords[i]["ts"].get<double>(), groupedRecords[i].ts);
+        EXPECT_DOUBLE_EQ(taskRecords[i]["dur"].get<double>(), groupedRecords[i].dur);
+        EXPECT_EQ(taskRecords[i]["args"]["Model Id"].get<uint32_t>(), groupedRecords[i].args.modelId);
+        if (groupedRecords[i].args.parentGraphId == MAX_UINT32_NUM) {
+            EXPECT_EQ(taskRecords[i]["args"].count("Parent model id"), 0U);
+        } else {
+            EXPECT_EQ(taskRecords[i]["args"]["Parent model id"].get<uint32_t>(), groupedRecords[i].args.parentGraphId);
+        }
+        if (groupedRecords[i].args.taskType == "CONDITIONAL_NODE") {
+            EXPECT_EQ(
+                taskRecords[i]["args"].value("Sub model id", std::string{}), groupedRecords[i].args.subGraphIdList);
+        } else {
+            EXPECT_EQ(taskRecords[i]["args"].count("Sub model id"), 0U);
+        }
+    }
 
     ret = rtModelDestroy(parentModelResult);
     EXPECT_EQ(ret, RT_ERROR_NONE);

@@ -1916,17 +1916,10 @@ TEST_F(CloudV2TaskTest, rtCacheLastTaskExtendInfo_debug_json_success)
     stm->SetBindFlag(true);
     (void)stm->StarsAddTaskToStream(&task, 1U);
 
-    const std::string path = "/tmp/rt_cache_last_task_extend_info_910b.json";
-    std::ofstream outputFile(path);
-    EXPECT_EQ(outputFile.is_open(), true);
-    stm->DebugJsonPrintForModelStm(outputFile, 0U, true, 0U);
-    outputFile.close();
-
-    std::ifstream inputFile(path);
-    EXPECT_EQ(inputFile.is_open(), true);
-    const std::string content((std::istreambuf_iterator<char>(inputFile)), std::istreambuf_iterator<char>());
-    inputFile.close();
-    (void)std::remove(path.c_str());
+    std::vector<TraceEvent> records;
+    (void)stm->CollectTraceEventsForModelStm(records, 0U, 0.0, 0U);
+    ASSERT_EQ(records.size(), 1U);
+    const std::string content = Stream::TraceEventToJson(records[0]);
 
     const std::string expectedExtendInfo = "\"ExtendInfo\":\"{\\\"taskType\\\":\\\"communication\\\"}\"";
     EXPECT_NE(content.find(expectedExtendInfo), std::string::npos);

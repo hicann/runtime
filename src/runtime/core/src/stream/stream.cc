@@ -12,6 +12,7 @@
 #include "runtime/base.h"
 #include <cinttypes>
 #include <iomanip>
+#include <limits>
 #include "stream.hpp"
 #include "stream_launch_blocking.hpp"
 #include "device_enum_desc.hpp"
@@ -55,6 +56,7 @@
 #include "sq_addr_memory_pool.hpp"
 #include "capture_model_utils.hpp"
 #include "capture_model.hpp"
+#include "cond_handle.hpp"
 #include "davinci_kernel_task.h"
 #include "kernel_fusion_task.h"
 #include "event_task.h"
@@ -5366,71 +5368,68 @@ rtError_t Stream::AllocAutoSplitSqAddr()
     return ret;
 }
 
-void Stream::DebugDotPrintForModelStm()
+bool Stream::StartModelDebugDotStream(ModelDebugTaskCursor& cursor) const
 {
     if (!GetBindFlag()) {
         RT_LOG(RT_LOG_DEBUG, "non-model stream, device_id=%u, stream_id=%d.", device_->Id_(), Id_());
+        return false;
+    }
+    cursor = CreateModelDebugTaskCursor();
+    return true;
+}
+
+void Stream::LogModelDebugDotTask(TaskInfo* const task, const ModelDebugTaskCursor& cursor) const
+{
+    const uint16_t taskId = delayRecycleTaskid_[cursor.nextTask - 1U];
+    int32_t eventId = INVALID_EVENT_ID;
+    uint32_t notifyId = MAX_UINT32_NUM;
+    uint64_t devAddr = MAX_UINT64_NUM;
+    GetTaskEventIdOrNotifyId(task, eventId, notifyId, devAddr);
+
+    if (eventId != INVALID_EVENT_ID) {
+        RT_LOG_MODEL_DOT(
+            "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, event_id=%d.", device_->Id_(), Id_(), taskId,
+            task->typeName, eventId);
         return;
     }
 
-    std::vector<uint16_t>::iterator it;
-    for (it = delayRecycleTaskid_.begin(); it != delayRecycleTaskid_.end(); ++it) {
-        const uint16_t taskId = *it;
-        TaskInfo* task = device_->GetTaskFactory()->GetTask(Id_(), taskId);
-        if (task == nullptr) {
-            continue;
-        }
-
-        int32_t eventId = INVALID_EVENT_ID;
-        uint32_t notifyId = MAX_UINT32_NUM;
-        uint64_t devAddr = MAX_UINT64_NUM;
-        GetTaskEventIdOrNotifyId(task, eventId, notifyId, devAddr);
-
-        if (eventId != INVALID_EVENT_ID) {
-            RT_LOG(
-                RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, event_id=%d.", device_->Id_(),
-                Id_(), taskId, task->typeName, eventId);
-            continue;
-        }
-
-        if (notifyId != MAX_UINT32_NUM) {
-            RT_LOG(
-                RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, notify_id=%u.", device_->Id_(),
-                Id_(), taskId, task->typeName, notifyId);
-            continue;
-        }
-
-        if ((task->type == TS_TASK_TYPE_KERNEL_AICORE) || (task->type == TS_TASK_TYPE_KERNEL_AIVEC)) {
-            std::string mixTypeName = "NO_MIX";
-            const auto& aicTaskInfo = task->u.aicTaskInfo;
-            const uint8_t mixType = (aicTaskInfo.kernel != nullptr) ? aicTaskInfo.kernel->GetMixType() : 0U;
-            if (mixType == MIX_AIC || mixType == MIX_AIC_AIV_MAIN_AIC) {
-                (void)mixTypeName.assign("MIX_AIC");
-            } else if (mixType == MIX_AIV || mixType == MIX_AIC_AIV_MAIN_AIV) {
-                (void)mixTypeName.assign("MIX_AIV");
-            } else {
-                ;
-            }
-
-            RT_LOG(
-                RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, mix_type=%s.", device_->Id_(),
-                Id_(), taskId, task->typeName, mixTypeName.c_str());
-            continue;
-        }
-
-        RT_LOG(
-            RT_LOG_EVENT, "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s.", device_->Id_(), Id_(), taskId,
-            task->typeName);
+    if (notifyId != MAX_UINT32_NUM) {
+        RT_LOG_MODEL_DOT(
+            "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, notify_id=%u.", device_->Id_(), Id_(), taskId,
+            task->typeName, notifyId);
+        return;
     }
+
+    if ((task->type == TS_TASK_TYPE_KERNEL_AICORE) || (task->type == TS_TASK_TYPE_KERNEL_AIVEC)) {
+        std::string mixTypeName = "NO_MIX";
+        const auto& aicTaskInfo = task->u.aicTaskInfo;
+        const uint8_t mixType = (aicTaskInfo.kernel != nullptr) ? aicTaskInfo.kernel->GetMixType() : 0U;
+        if (mixType == MIX_AIC || mixType == MIX_AIC_AIV_MAIN_AIC) {
+            (void)mixTypeName.assign("MIX_AIC");
+        } else if (mixType == MIX_AIV || mixType == MIX_AIC_AIV_MAIN_AIV) {
+            (void)mixTypeName.assign("MIX_AIV");
+        } else {
+            ;
+        }
+
+        RT_LOG_MODEL_DOT(
+            "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s, mix_type=%s.", device_->Id_(), Id_(), taskId,
+            task->typeName, mixTypeName.c_str());
+        return;
+    }
+
+    RT_LOG_MODEL_DOT(
+        "device_id=%u, stream_id=%d, task_id=%hu, task_type=%s.", device_->Id_(), Id_(), taskId, task->typeName);
 }
 
-std::string Stream::TraceEventToJson(const TraceEvent& record) const
+std::string Stream::TraceEventToJson(const TraceEvent& record)
 {
     std::ostringstream oss;
     oss << "{";
     oss << "\"name\":\"" << record.name << "\",";
     oss << "\"pid\":\"" << record.pid << "\",";
     oss << "\"tid\":\"" << record.tid << "\",";
+    oss << std::setprecision(std::numeric_limits<double>::max_digits10);
     oss << "\"ts\":" << record.ts << ",";
     oss << "\"dur\":" << record.dur << ",";
     oss << "\"ph\":\"" << record.ph << "\",";
@@ -5439,6 +5438,14 @@ std::string Stream::TraceEventToJson(const TraceEvent& record) const
     oss << "\"Stream Id\":" << record.args.streamId << ",";
     oss << "\"Task Id\":" << record.args.taskId << ",";
     oss << "\"Task Type\":\"" << record.args.taskType << "\"";
+    if (!record.args.conditionalNodeType.empty()) {
+        oss << ",\"Conditional node types\":\"" << record.args.conditionalNodeType << "\"";
+        oss << ",\"Conditional node size\":" << record.args.conditionalNodeSize;
+        oss << ",\"Sub model id\":\"" << record.args.subGraphIdList << "\"";
+    }
+    if (record.args.parentGraphId != MAX_UINT32_NUM) {
+        oss << ",\"Parent model id\":" << record.args.parentGraphId;
+    }
     if (!record.args.extendInfo.empty()) {
         oss << ",\"ExtendInfo\":\"" << EscapeJsonString(record.args.extendInfo) << "\"";
     }
@@ -5576,6 +5583,9 @@ void Stream::ConstructTraceEventFromTask(TaskInfo* const task, const uint32_t fl
     uint32_t notifyId = MAX_UINT32_NUM;
     uint64_t devAddr = MAX_UINT64_NUM;
     GetTaskEventIdOrNotifyId(task, eventId, notifyId, devAddr);
+    if (task->type == TS_TASK_TYPE_CAPTURE_CONDITION) {
+        devAddr = RtPtrToValue(task->u.captureConditionTask.condHandle->GetDevAddr());
+    }
     if (eventId != INVALID_EVENT_ID) {
         record.name = taskName + "_" + std::to_string(eventId);
     } else if (notifyId != MAX_UINT32_NUM) {
@@ -5589,61 +5599,170 @@ void Stream::ConstructTraceEventFromTask(TaskInfo* const task, const uint32_t fl
     return;
 }
 
-void Stream::DebugJsonPrintForModelStm(
-    std::ofstream& outputFile, const uint32_t modelId, const bool isLastStm, const uint32_t flags)
+ModelDebugTaskCursor Stream::CreateModelDebugTaskCursor() const { return {0U, delayRecycleTaskid_.size()}; }
+
+TaskInfo* Stream::GetNextModelDebugTask(ModelDebugTaskCursor& cursor) const
 {
-    if (!GetBindFlag()) {
-        RT_LOG(RT_LOG_DEBUG, "non-model stream, device_id=%u, stream_id=%d.", device_->Id_(), Id_());
-        return;
+    while (cursor.nextTask < cursor.endTask) {
+        const uint16_t taskId = delayRecycleTaskid_[cursor.nextTask++];
+        TaskInfo* const task = device_->GetTaskFactory()->GetTask(Id_(), taskId);
+        if (task != nullptr) {
+            return task;
+        }
     }
-    std::vector<TraceEvent> recordArray;
-    const pid_t pid = getpid();
-    uint32_t taskDur = 0U;
-    for (auto it = delayRecycleTaskid_.begin(); it != delayRecycleTaskid_.end(); ++it) {
-        TraceEvent record = {};
-        const uint16_t taskId = *it;
-        TaskInfo* task = device_->GetTaskFactory()->GetTask(Id_(), taskId);
+    return nullptr;
+}
+
+double Stream::BuildModelDebugTraceEvent(TaskInfo* const task, const uint32_t flags, TraceEvent& record) const
+{
+    ConstructTraceEventFromTask(task, flags, record);
+    record.args.taskId = task->id;
+    FillTaskExtendInfo(task, record);
+    if (record.args.taskType == "NOP") {
+        record.dur = NOP_TASK_DURATION;
+        return NOP_TASK_E2E_DURATION;
+    }
+    if (record.args.taskType.find("RECORD") != std::string::npos) {
+        record.dur = RECORD_TASK_DURATION;
+        return RECORD_TASK_E2E_DURATION;
+    }
+    if (record.args.taskType.find("WAIT") != std::string::npos) {
+        record.dur = WAIT_TASK_DURATION;
+        return WAIT_TASK_E2E_DURATION;
+    }
+    record.dur = DEFAULT_TASK_DURATION;
+    return DEFAULT_TASK_E2E_DURATION;
+}
+
+static uint32_t GetTraceParentModelId(const Model* const model)
+{
+    if ((model != nullptr) && (model->GetModelType() == RT_MODEL_CAPTURE_MODEL)) {
+        const CaptureModel* const captureModel = static_cast<const CaptureModel*>(model);
+        if (captureModel->IsSubCaptureModel()) {
+            const auto* inner = static_cast<const rtInnerObject*>(captureModel->GetCondHandle());
+            const auto* parentHandle = static_cast<const CondHandle*>(inner->object);
+            return parentHandle->GetParentModel()->Id_();
+        }
+    }
+    return MAX_UINT32_NUM;
+}
+
+static void FillTraceConditionArgs(CondHandle& handle, TraceArgs& args)
+{
+    switch (handle.GetCondType()) {
+        case RT_COND_TASK_TYPE_IF:
+            args.conditionalNodeType = "IF";
+            break;
+        case RT_COND_TASK_TYPE_SWITCH:
+            args.conditionalNodeType = "SWITCH";
+            break;
+        case RT_COND_TASK_TYPE_WHILE:
+            args.conditionalNodeType = "WHILE";
+            break;
+        default:
+            break;
+    }
+    args.conditionalNodeSize = handle.GetCondSize();
+    for (const Model* const subModel : handle.GetSubCaptureModels()) {
+        if (!args.subGraphIdList.empty()) {
+            args.subGraphIdList += " ";
+        }
+        args.subGraphIdList += std::to_string(subModel->Id_());
+    }
+}
+
+struct ModelTraceStreamFrame {
+    ModelTraceStreamFrame(const Stream* const stm, const uint32_t id, const double ts, const size_t parentIndex)
+        : stream(stm), modelId(id), startTs(ts), nextTaskTs(ts), endTs(ts), parentFrameIndex(parentIndex)
+    {}
+
+    const Stream* stream;
+    uint32_t modelId;
+    double startTs;
+    double nextTaskTs;
+    double endTs;
+    size_t parentFrameIndex;
+    size_t conditionRecordIndex = 0U;
+    ModelDebugTaskCursor taskCursor{};
+    bool started = false;
+};
+
+double Stream::CollectTraceEventsForModelStm(
+    std::vector<TraceEvent>& recordArray, const uint32_t modelId, const double startTs, const uint32_t flags)
+{
+    const std::string pid = std::to_string(getpid()) + " ACL Graph";
+    const double conditionGap = DEFAULT_TASK_E2E_DURATION - DEFAULT_TASK_DURATION;
+    std::vector<ModelTraceStreamFrame> streamStack;
+    streamStack.emplace_back(this, modelId, startTs, 0U);
+
+    while (!streamStack.empty()) {
+        ModelTraceStreamFrame& frame = streamStack.back();
+        const Stream* const stream = frame.stream;
+        if (!frame.started) {
+            if (!stream->GetBindFlag()) {
+                RT_LOG(
+                    RT_LOG_DEBUG, "non-model stream, device_id=%u, stream_id=%d.", stream->device_->Id_(),
+                    stream->Id_());
+                streamStack.pop_back();
+                continue;
+            }
+            frame.taskCursor = stream->CreateModelDebugTaskCursor();
+            stream->LogModelDebugJsonStream(frame.taskCursor);
+            frame.started = true;
+        }
+
+        TaskInfo* const task = stream->GetNextModelDebugTask(frame.taskCursor);
         if (task == nullptr) {
+            const double span = frame.endTs - frame.startTs;
+            const size_t parentFrameIndex = frame.parentFrameIndex;
+            streamStack.pop_back();
+            if (streamStack.empty()) {
+                return span;
+            }
+            ModelTraceStreamFrame& parent = streamStack[parentFrameIndex];
+            TraceEvent& condition = recordArray[parent.conditionRecordIndex];
+            condition.dur = std::max(condition.dur, span);
+            parent.endTs = condition.ts + condition.dur;
+            parent.nextTaskTs = parent.endTs + conditionGap;
             continue;
         }
 
-        ConstructTraceEventFromTask(task, flags, record);
-        record.pid = std::to_string(pid) + " aclGraph";
-        record.tid = "stream" + std::to_string(streamId_);
-        record.ts = taskDur;
-        if (record.args.taskType == "NOP") {
-            record.dur = NOP_TASK_DURATION;
-            taskDur += NOP_TASK_E2E_DURATION;
-        } else if (record.args.taskType.find("RECORD") != std::string::npos) {
-            record.dur = RECORD_TASK_DURATION;
-            taskDur += RECORD_TASK_E2E_DURATION;
-        } else if (record.args.taskType.find("WAIT") != std::string::npos) {
-            record.dur = WAIT_TASK_DURATION;
-            taskDur += WAIT_TASK_E2E_DURATION;
-        } else {
-            record.dur = DEFAULT_TASK_DURATION;
-            taskDur += DEFAULT_TASK_E2E_DURATION;
-        }
+        TraceEvent record = {};
+        record.pid = pid;
+        record.tid = "model" + std::to_string(frame.modelId) + "_stream" + std::to_string(stream->Id_());
         record.ph = "X";
-        record.args.modelId = modelId;
-        record.args.streamId = streamId_;
-        record.args.taskId = task->id;
-        FillTaskExtendInfo(task, record);
-
-        (void)recordArray.emplace_back(record);
-    }
-
-    // translate record array to json string;
-    std::ostringstream json_array;
-    for (size_t i = 0; i < recordArray.size(); ++i) {
-        json_array << TraceEventToJson(recordArray[i]);
-        if ((i < recordArray.size() - 1UL) || (isLastStm == false)) {
-            json_array << ",";
+        record.ts = frame.nextTaskTs;
+        record.args.modelId = frame.modelId;
+        record.args.streamId = stream->Id_();
+        record.args.parentGraphId = GetTraceParentModelId(stream->Model_());
+        const double taskStep = stream->BuildModelDebugTraceEvent(task, flags, record);
+        if (task->type != TS_TASK_TYPE_CAPTURE_CONDITION) {
+            frame.endTs = record.ts + record.dur;
+            frame.nextTaskTs += taskStep;
+            recordArray.emplace_back(std::move(record));
+            continue;
         }
-        json_array << "\n";
+
+        CondHandle& handle = *task->u.captureConditionTask.condHandle;
+        FillTraceConditionArgs(handle, record.args);
+        record.dur = 0.0;
+        const double branchStart = record.ts;
+        frame.endTs = branchStart;
+        frame.nextTaskTs = branchStart + conditionGap;
+        frame.conditionRecordIndex = recordArray.size();
+        recordArray.emplace_back(std::move(record));
+
+        // Push in reverse order so the first branch and its first stream are visited first.
+        const size_t parentFrameIndex = streamStack.size() - 1U;
+        const auto& subModels = handle.GetSubCaptureModels();
+        for (auto subModel = subModels.rbegin(); subModel != subModels.rend(); ++subModel) {
+            const auto subStreams = (*subModel)->StreamList_();
+            for (auto subStream = subStreams.rbegin(); subStream != subStreams.rend(); ++subStream) {
+                streamStack.emplace_back(*subStream, (*subModel)->Id_(), branchStart, parentFrameIndex);
+            }
+        }
     }
-    // write to json file;
-    outputFile << json_array.str();
+    return 0.0;
 }
 
 rtError_t Stream::PackingTaskGroup(const TaskInfo* const task, const uint16_t streamId)

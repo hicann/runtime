@@ -24,13 +24,38 @@ static const char* logLevel[] = {
 
 namespace {
 thread_local int logLevelEnabled = 0;
+thread_local int logModuleFilter = -1;
+thread_local int logLevelFilter = -1;
+} // namespace
+
+ut::ScopedLogLevel::ScopedLogLevel(int enabled)
+    : previous_(logLevelEnabled), previousModuleId_(logModuleFilter), previousLevel_(logLevelFilter)
+{
+    logLevelEnabled = enabled;
+    logModuleFilter = -1;
+    logLevelFilter = -1;
 }
 
-ut::ScopedLogLevel::ScopedLogLevel(int enabled) : previous_(logLevelEnabled) { logLevelEnabled = enabled; }
+ut::ScopedLogLevel::ScopedLogLevel(int moduleId, int level) : ScopedLogLevel(1)
+{
+    logModuleFilter = moduleId;
+    logLevelFilter = level;
+}
 
-ut::ScopedLogLevel::~ScopedLogLevel() { logLevelEnabled = previous_; }
+ut::ScopedLogLevel::~ScopedLogLevel()
+{
+    logLevelEnabled = previous_;
+    logModuleFilter = previousModuleId_;
+    logLevelFilter = previousLevel_;
+}
 
-int CheckLogLevel(int moduleId, int logLevel) { return logLevelEnabled; }
+int CheckLogLevel(int moduleId, int logLevel)
+{
+    if (logLevelFilter != -1 && (logModuleFilter != moduleId || logLevelFilter != logLevel)) {
+        return 0;
+    }
+    return logLevelEnabled;
+}
 
 // 全局缓冲区：存储最近一条 DlogRecord 渲染后的完整日志行，供 UT 正则看护使用
 // 多线程并发调用 DlogRecord 时通过 mutex 保护，避免数据竞争

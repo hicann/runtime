@@ -140,16 +140,25 @@ struct TraceArgs {
     std::string extendInfo;
     std::string kernelArgs;
     uint32_t argsSize = 0U;
+    std::string conditionalNodeType;
+    uint32_t conditionalNodeSize = 0U;
+    std::string subGraphIdList;
+    uint32_t parentGraphId = MAX_UINT32_NUM;
 };
 
 struct TraceEvent {
     std::string name;
     std::string pid;
     std::string tid;
-    uint32_t ts;
-    float dur;
+    double ts;
+    double dur;
     std::string ph;
     TraceArgs args;
+};
+
+struct ModelDebugTaskCursor {
+    size_t nextTask;
+    size_t endTask;
 };
 
 enum class StreamTaskGroupStatus : uint8_t { NONE, SAMPLE, UPDATE, BUTT };
@@ -826,12 +835,15 @@ public:
     void AddCaptureSqeNum(uint32_t sqeNum) { captureSqeNum_ += sqeNum; }
 
     void ResetCaptureInfo();
-    virtual void DebugDotPrintForModelStm();
-    std::string TraceEventToJson(const TraceEvent& record) const;
+    virtual bool StartModelDebugDotStream(ModelDebugTaskCursor& cursor) const;
+    virtual void LogModelDebugDotTask(TaskInfo* task, const ModelDebugTaskCursor& cursor) const;
+    static std::string TraceEventToJson(const TraceEvent& record);
     std::string GetTaskTypeForMixKernel(const uint8_t mixType, const std::string& originTaskType) const;
     void FillTaskExtendInfo(const TaskInfo* task, TraceEvent& record) const;
-    virtual void DebugJsonPrintForModelStm(
-        std::ofstream& outputFile, const uint32_t modelId, const bool isLastStm, const uint32_t flags);
+    double CollectTraceEventsForModelStm(
+        std::vector<TraceEvent>& recordArray, const uint32_t modelId, const double startTs, const uint32_t flags);
+    virtual ModelDebugTaskCursor CreateModelDebugTaskCursor() const;
+    virtual TaskInfo* GetNextModelDebugTask(ModelDebugTaskCursor& cursor) const;
 
     uint32_t GetHwPosByPos(const uint32_t pos) const;
     uint8_t* GetHostSqeAddrByPos(const uint32_t pos) const;
@@ -997,6 +1009,8 @@ public:
     bool IsCtrlSQStream(void) const { return isCtrlSQStream_; }
 
 protected:
+    virtual double BuildModelDebugTraceEvent(TaskInfo* task, uint32_t flags, TraceEvent& record) const;
+    virtual void LogModelDebugJsonStream(const ModelDebugTaskCursor&) const {}
     void ClearErrorMessage();
 
 private:

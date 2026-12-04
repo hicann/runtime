@@ -218,7 +218,7 @@ static rtError_t AllocJumpBackFuncCallMemForCaptureCondTask(TaskInfo* taskInfo)
 rtError_t CaptureConditionTaskInit(TaskInfo* taskInfo, CondHandle* condHandle)
 {
     TaskCommonInfoInit(taskInfo);
-    taskInfo->typeName = "CONDITION_OP";
+    taskInfo->typeName = "CONDITIONAL_NODE";
     taskInfo->type = TS_TASK_TYPE_CAPTURE_CONDITION;
     CaptureConditionTaskInfo* condTaskInfo = &(taskInfo->u.captureConditionTask);
     condTaskInfo->condHandle = condHandle;

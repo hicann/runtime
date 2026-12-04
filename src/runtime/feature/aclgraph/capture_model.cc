@@ -1415,7 +1415,7 @@ void CaptureModel::DebugDotPrintTaskGroups(const uint32_t deviceId) const
 
         const auto& taskVec = taskGroup->taskIds;
         if (taskVec.empty()) {
-            RT_LOG(RT_LOG_EVENT, "device_id=%u, model_id=%u, taskGroupId=%u is empty.", deviceId, Id_(), taskGroupId);
+            RT_LOG_MODEL_DOT("device_id=%u, model_id=%u, taskGroupId=%u is empty.", deviceId, Id_(), taskGroupId);
             taskGroupId++;
             continue;
         }
@@ -1424,21 +1424,21 @@ void CaptureModel::DebugDotPrintTaskGroups(const uint32_t deviceId) const
             curStreamId = task.first;
             curTaskId = task.second;
             if ((task == (*(taskVec.cbegin()))) || (task == (*(taskVec.crbegin())))) {
-                RT_LOG(
-                    RT_LOG_EVENT, "device_id=%u, model_id=%u, taskGroupId=%u, stream_id=%hu, task_id=%hu.", deviceId,
-                    Id_(), taskGroupId, curStreamId, curTaskId);
+                RT_LOG_MODEL_DOT(
+                    "device_id=%u, model_id=%u, taskGroupId=%u, stream_id=%hu, task_id=%hu.", deviceId, Id_(),
+                    taskGroupId, curStreamId, curTaskId);
                 preTaskId = curTaskId;
                 preStreamId = curStreamId;
                 continue;
             }
 
             if (curStreamId != preStreamId) {
-                RT_LOG(
-                    RT_LOG_EVENT, "device_id=%u, model_id=%u, taskGroupId=%u, stream_id=%hu, task_id=%hu.", deviceId,
-                    Id_(), taskGroupId, preStreamId, preTaskId);
-                RT_LOG(
-                    RT_LOG_EVENT, "device_id=%u, model_id=%u, taskGroupId=%u, stream_id=%hu, task_id=%hu.", deviceId,
-                    Id_(), taskGroupId, curStreamId, curTaskId);
+                RT_LOG_MODEL_DOT(
+                    "device_id=%u, model_id=%u, taskGroupId=%u, stream_id=%hu, task_id=%hu.", deviceId, Id_(),
+                    taskGroupId, preStreamId, preTaskId);
+                RT_LOG_MODEL_DOT(
+                    "device_id=%u, model_id=%u, taskGroupId=%u, stream_id=%hu, task_id=%hu.", deviceId, Id_(),
+                    taskGroupId, curStreamId, curTaskId);
             }
             preTaskId = curTaskId;
             preStreamId = curStreamId;

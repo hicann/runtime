@@ -20,8 +20,23 @@
 #include <memory>
 #include <vector>
 
+#define RT_LOG_MODEL_DOT(format, ...)                    \
+    do {                                                 \
+        if (cce::runtime::IsJsonDebugPrintActive()) {    \
+            RT_LOG(RT_LOG_DEBUG, format, ##__VA_ARGS__); \
+        } else {                                         \
+            RT_LOG(RT_LOG_EVENT, format, ##__VA_ARGS__); \
+        }                                                \
+    } while (false)
+
 namespace cce {
 namespace runtime {
+inline bool& IsJsonDebugPrintActive()
+{
+    static thread_local bool active = false;
+    return active;
+}
+
 class CaptureModel;
 struct GraphUpdateInfo;
 struct EventResource;
