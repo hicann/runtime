@@ -8,9 +8,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "memory_task.h"
+
 #include "common/api_enum_log.hpp"
 #include "enum_desc.hpp"
-#include "memory_task.h"
 #include "memcpy_c.hpp"
 #include "stream.hpp"
 #include "runtime.hpp"
@@ -25,6 +26,7 @@
 #include "event_task.h"
 #include "kernel_utils.hpp"
 #include "stream_jetty_handler.h"
+#include "capture_model.hpp"
 #include "capture_model_utils.hpp"
 #include "rt_inner_event.h"
 #include "runtime_handle_guard.h"
@@ -1054,7 +1056,7 @@ rtError_t GetCaptureWaitTaskParams(const TaskInfo* const taskInfo, rtTaskParams*
     params->type = RT_TASK_EVENT_WAIT;
     SetCommonTaskParams(params);
 
-    Event* event = taskInfo->u.memWaitValueTask.event;
+    Event* const event = taskInfo->u.memWaitValueTask.event;
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
         event, RT_ERROR_INVALID_VALUE, "Obtaining the Event Wait task parameters in capture mode");
     params->eventWaitTaskParams.event = static_cast<rtEvent_t>(event->GetInnerHandle());
@@ -1115,6 +1117,18 @@ rtError_t GetEventRecordLastestParams(const TaskInfo* const taskInfo, rtTaskPara
     return RT_ERROR_NONE;
 }
 
+rtError_t GetEventWaitLastestParams(const TaskInfo& taskInfo, rtTaskParams& params)
+{
+    const TaskUpdateParams& latestParams = taskInfo.updateInfo->latestParams;
+    params.type = RT_TASK_EVENT_WAIT;
+    SetCommonTaskParams(&params);
+    params.eventWaitTaskParams.event =
+        static_cast<rtEvent_t>(latestParams.u.eventWaitUpdateParams.event->GetInnerHandle());
+    params.eventWaitTaskParams.eventFlag = latestParams.u.eventWaitUpdateParams.eventFlag;
+    params.eventWaitTaskParams.waitFlag = latestParams.u.eventWaitUpdateParams.waitFlag;
+    return RT_ERROR_NONE;
+}
+
 rtError_t GetWriteValueTaskLastestParams(const TaskInfo* const taskInfo, rtTaskParams* const params)
 {
     const TaskUpdateParams& latestParams = taskInfo->updateInfo->latestParams;
@@ -1157,10 +1171,11 @@ static rtError_t CheckUpdatingTaskParams(TaskInfo* const taskInfo, rtTaskParams*
         "Updating value write or value wait task parameters");
 
     COND_RETURN_AND_MSG_OUTER(
-        taskInfo->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-        "Setting task parameters", "task",
+        (taskInfo->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL) ||
+            (taskInfo->type == TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL),
+        RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting task parameters", "task",
         RtFmtMsg(
-            "External event record tasks cannot be changed to TASK_VALUE_WRITE(5) or TASK_VALUE_WAIT(6) "
+            "External event record or wait tasks cannot be changed to TASK_VALUE_WRITE(5) or TASK_VALUE_WAIT(6) "
             "(stream_id=%d, task_id=%hu)",
             taskInfo->stream->Id_(), GetTaskId(taskInfo)));
 
@@ -1183,6 +1198,20 @@ static rtError_t CheckUpdatingTaskParams(TaskInfo* const taskInfo, rtTaskParams*
     return RT_ERROR_NONE;
 }
 
+static rtError_t CheckTaskGroupAndOpInfoParams(const rtTaskParams& params)
+{
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        params.taskGrp != nullptr, RT_ERROR_INVALID_VALUE, "Setting task parameters", params.taskGrp, "params->taskGrp",
+        "NULL pointer");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        params.opInfoPtr != nullptr, RT_ERROR_INVALID_VALUE, "Setting task parameters", params.opInfoPtr,
+        "params->opInfoPtr", "NULL pointer");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        params.opInfoSize != 0U, RT_ERROR_INVALID_VALUE, "Setting task parameters", params.opInfoSize,
+        "params->opInfoSize", "0");
+    return RT_ERROR_NONE;
+}
+
 rtError_t CacheEventRecordTaskParams(TaskInfo* taskInfo, const rtTaskParams* params)
 {
     COND_RETURN_AND_MSG_OUTER(
@@ -1192,15 +1221,9 @@ rtError_t CacheEventRecordTaskParams(TaskInfo* taskInfo, const rtTaskParams* par
             "TASK_EVENT_RECORD(2) updates require an external event record task "
             "(stream_id=%d, task_id=%hu). Select an external event record task",
             taskInfo->stream->Id_(), GetTaskId(taskInfo)));
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        params->taskGrp != nullptr, RT_ERROR_INVALID_VALUE, "Setting task parameters", params->taskGrp,
-        "params->taskGrp", "NULL pointer");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        params->opInfoPtr != nullptr, RT_ERROR_INVALID_VALUE, "Setting task parameters", params->opInfoPtr,
-        "params->opInfoPtr", "NULL pointer");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        params->opInfoSize != 0U, RT_ERROR_INVALID_VALUE, "Setting task parameters", params->opInfoSize,
-        "params->opInfoSize", "0");
+    const rtError_t paramsError = CheckTaskGroupAndOpInfoParams(*params);
+    ERROR_RETURN(
+        paramsError, "Invalid task group or op info parameters, retCode=%#x.", static_cast<uint32_t>(paramsError));
 
     const rtEventRecordTaskParams& recordParams = params->eventRecordTaskParams;
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
@@ -1256,6 +1279,113 @@ rtError_t CacheEventRecordTaskParams(TaskInfo* taskInfo, const rtTaskParams* par
     latestParams.u.eventRecordUpdateParams.eventFlag = static_cast<uint32_t>(newEventFlag);
     latestParams.u.eventRecordUpdateParams.recordFlag = RT_EVENT_RECORD_EXTERNAL;
     newEvent->SetRecordFlag(RT_EVENT_RECORD_EXTERNAL);
+    return RT_ERROR_NONE;
+}
+
+static rtError_t ResolveExternalWaitUpdateEvent(const TaskInfo& taskInfo, const rtTaskParams& params, Event*& newEvent)
+{
+    COND_RETURN_AND_MSG_OUTER(
+        taskInfo.type != TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
+        "Setting task parameters", "task",
+        RtFmtMsg(
+            "TASK_EVENT_WAIT(3) updates require an external event wait task "
+            "(stream_id=%d, task_id=%u). Select an external event wait task",
+            taskInfo.stream->Id_(), GetTaskId(&taskInfo)));
+    const rtError_t paramsError = CheckTaskGroupAndOpInfoParams(params);
+    if (paramsError != RT_ERROR_NONE) {
+        return paramsError;
+    }
+
+    const rtEventWaitTaskParams& waitParams = params.eventWaitTaskParams;
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        waitParams.waitFlag != RT_EVENT_WAIT_EXTERNAL, RT_ERROR_INVALID_VALUE, "Setting task parameters",
+        AclEventWaitFlagToString(waitParams.waitFlag), "params->eventWaitTaskParams.waitFlag",
+        RtFmtMsg("RT_EVENT_WAIT_EXTERNAL(0x%X)", static_cast<uint32_t>(RT_EVENT_WAIT_EXTERNAL)));
+
+    const rtError_t error = GetValidatedObject<Event>(waitParams.event, newEvent);
+    ERROR_RETURN(error, "Failed to validate event handle, retCode=%#x.", static_cast<uint32_t>(error));
+    COND_RETURN_AND_MSG_OUTER(
+        newEvent == nullptr, RT_ERROR_INVALID_VALUE, ErrorCode::EE1004, "Setting task parameters",
+        "params->eventWaitTaskParams.event");
+    return RT_ERROR_NONE;
+}
+
+static rtError_t CheckExternalWaitEventCompatibility(
+    const TaskInfo& taskInfo, const rtEventWaitTaskParams& waitParams, const Event& newEvent, uint64_t oldEventFlag,
+    uint64_t newEventFlag)
+{
+    const uint32_t currentFlag = newEvent.GetWaitFlag();
+    COND_RETURN_AND_MSG_OUTER(
+        (currentFlag != UINT32_MAX) && (currentFlag != RT_EVENT_WAIT_EXTERNAL), RT_ERROR_INVALID_VALUE,
+        ErrorCode::EE1018, "Setting task parameters",
+        "The event wait flag must remain EXTERNAL for external wait task updates");
+    constexpr uint64_t allowedDiff = static_cast<uint64_t>(RT_EVENT_TIME_LINE);
+    const uint64_t eventFlagDiff = oldEventFlag ^ newEventFlag;
+
+    COND_RETURN_AND_MSG_OUTER(
+        (eventFlagDiff & ~allowedDiff) != 0U, RT_ERROR_INVALID_VALUE, ErrorCode::EE1011, "Setting task parameters",
+        waitParams.event, "params->eventWaitTaskParams.event",
+        RtFmtMsg(
+            "Event flags may differ only in RT_EVENT_TIME_LINE(0x08), old_flag=%#llx, new_flag=%#llx",
+            static_cast<unsigned long long>(oldEventFlag), static_cast<unsigned long long>(newEventFlag)));
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        static_cast<uint64_t>(waitParams.eventFlag) != newEventFlag, RT_ERROR_INVALID_VALUE, "Setting task parameters",
+        RtFmtMsg("%#x", waitParams.eventFlag), "params->eventWaitTaskParams.eventFlag",
+        RtFmtMsg(
+            "%#llx, matching the flags of event (event_id=%d)", static_cast<unsigned long long>(newEventFlag),
+            newEvent.EventId_()));
+
+    const Device* const eventDevice = newEvent.Device_();
+    const Device* const streamDevice = taskInfo.stream->Device_();
+    NULL_PTR_RETURN(eventDevice, RT_ERROR_DRV_NULL);
+    NULL_PTR_RETURN(streamDevice, RT_ERROR_DRV_NULL);
+    COND_RETURN_AND_MSG_OUTER(
+        eventDevice->Id_() != streamDevice->Id_(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1022, "Setting task parameters",
+        RtFmtMsg("%u and %u", eventDevice->Id_(), streamDevice->Id_()), "event device ID and stream device ID",
+        "Create the event and stream on the same device");
+    COND_RETURN_AND_MSG_OUTER(
+        newEvent.Context_() != taskInfo.stream->Context_(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1018,
+        "Setting task parameters", "The event and external wait task must belong to the same context");
+    COND_RETURN_AND_MSG_OUTER(
+        !newEvent.IsNewMode() ||
+            ((newEventFlag != RT_EVENT_DDSYNC_NS) && (newEventFlag != (RT_EVENT_DDSYNC_NS | RT_EVENT_TIME_LINE))),
+        RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::WE0001, "Setting task parameters",
+        "External wait updates require events created with RT_EVENT_DDSYNC_NS or RT_EVENT_DDSYNC_NS | "
+        "RT_EVENT_TIME_LINE");
+    return RT_ERROR_NONE;
+}
+
+rtError_t CacheEventWaitTaskParams(TaskInfo& taskInfo, const rtTaskParams& params, CaptureModel& model)
+{
+    Event* newEvent = nullptr;
+    rtError_t error = ResolveExternalWaitUpdateEvent(taskInfo, params, newEvent);
+    if (error != RT_ERROR_NONE) {
+        return error;
+    }
+    Event* oldEvent = nullptr;
+    {
+        const std::lock_guard<std::mutex> taskUpdateLock(taskInfo.updateInfo->updateMutex);
+        oldEvent = taskInfo.u.memWaitValueTask.event;
+    }
+    NULL_PTR_RETURN(oldEvent, RT_ERROR_INVALID_VALUE);
+    const uint64_t oldEventFlag = oldEvent->GetEventFlag();
+    const uint64_t newEventFlag = newEvent->GetEventFlag();
+    error = CheckExternalWaitEventCompatibility(
+        taskInfo, params.eventWaitTaskParams, *newEvent, oldEventFlag, newEventFlag);
+    if (error != RT_ERROR_NONE) {
+        return error;
+    }
+    error = model.CheckExternalEventConstraints(newEvent, false);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    error = newEvent->TrySwitchToSoftwareMode();
+    ERROR_RETURN(error, "Failed to switch event to software mode, retCode=%#x.", static_cast<uint32_t>(error));
+
+    TaskUpdateParams& latestParams = taskInfo.updateInfo->latestParams;
+    latestParams.type = RT_TASK_EVENT_WAIT;
+    latestParams.u.eventWaitUpdateParams.event = newEvent;
+    latestParams.u.eventWaitUpdateParams.eventFlag = static_cast<uint32_t>(newEventFlag);
+    latestParams.u.eventWaitUpdateParams.waitFlag = RT_EVENT_WAIT_EXTERNAL;
+    newEvent->SetWaitFlag(RT_EVENT_WAIT_EXTERNAL);
     return RT_ERROR_NONE;
 }
 

@@ -15,6 +15,7 @@
 #include <limits>
 #include <memory>
 #include "gtest/gtest.h"
+#include "external_wait_capture_handles.hpp"
 #include "mockcpp/mockcpp.hpp"
 #include "securec.h"
 #include <string>
@@ -2175,6 +2176,72 @@ TEST_F(CloudV2CaptureModelUpdateTest, rtModelTaskSetValueParam002)
     EXPECT_EQ(ret, RT_ERROR_NONE);
 
     GlobalMockObject::verify();
+}
+
+namespace {
+void FindExternalWaitTask(rtModel_t model, TaskInfo*& waitTask)
+{
+    uint32_t numStreams = 1U;
+    rtStream_t streams[1] = {};
+    ASSERT_EQ(rtModelGetStreams(model, streams, &numStreams), RT_ERROR_NONE);
+    uint32_t numTasks = 0U;
+    ASSERT_EQ(rtStreamGetTasks(streams[0], nullptr, &numTasks), RT_ERROR_NONE);
+    std::vector<rtTask_t> tasks(numTasks);
+    ASSERT_EQ(rtStreamGetTasks(streams[0], tasks.data(), &numTasks), RT_ERROR_NONE);
+    for (const auto task : tasks) {
+        if (static_cast<TaskInfo*>(task)->type == TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL) {
+            waitTask = static_cast<TaskInfo*>(task);
+        }
+    }
+    ASSERT_NE(waitTask, nullptr);
+}
+} // namespace
+
+TEST_F(CloudV2CaptureModelUpdateTest, ExternalWaitGetReturnsLatestEventAndAllowsTimelineBothWays)
+{
+    constexpr uint32_t plain = RT_EVENT_DDSYNC_NS;
+    constexpr uint32_t timeline = RT_EVENT_DDSYNC_NS | RT_EVENT_TIME_LINE;
+    for (const uint32_t initialFlag : {plain, timeline}) {
+        SCOPED_TRACE(initialFlag);
+        const uint32_t replacementFlag = initialFlag == plain ? timeline : plain;
+        rt_ut::ExternalWaitCaptureHandles<2> capture;
+        ASSERT_EQ(rtStreamCreate(&capture.stream, 0), RT_ERROR_NONE);
+        ASSERT_EQ(rtEventCreateExWithFlag(&capture.events[0], initialFlag), RT_ERROR_NONE);
+        ASSERT_EQ(rtEventCreateExWithFlag(&capture.events[1], replacementFlag), RT_ERROR_NONE);
+        ASSERT_EQ(capture.Begin(), RT_ERROR_NONE);
+        ASSERT_EQ(
+            rtStreamWaitEventWithFlag(capture.stream, capture.events[0], 0U, RT_EVENT_WAIT_EXTERNAL), RT_ERROR_NONE);
+        ASSERT_EQ(capture.End(), RT_ERROR_NONE);
+        TaskInfo* waitTask = nullptr;
+        ASSERT_NO_FATAL_FAILURE(FindExternalWaitTask(capture.model, waitTask));
+        MOCKER_CPP_VIRTUAL(waitTask->stream->Device_(), &Device::CheckFeatureSupport)
+            .stubs()
+            .with(eq(TS_FEATURE_SQ_DYNAMIC_ENABLE_CQE))
+            .will(returnValue(false));
+
+        rtTaskParams params = {};
+        ASSERT_EQ(rtModelTaskGetParams(waitTask, &params), RT_ERROR_NONE);
+        EXPECT_EQ(params.type, RT_TASK_EVENT_WAIT);
+        EXPECT_EQ(params.eventWaitTaskParams.event, capture.events[0]);
+        EXPECT_EQ(params.eventWaitTaskParams.eventFlag, initialFlag);
+        params.eventWaitTaskParams.event = capture.events[1];
+        params.eventWaitTaskParams.eventFlag = replacementFlag;
+        ASSERT_EQ(rtModelTaskSetParams(waitTask, &params), RT_ERROR_NONE);
+        rtTaskParams result = {};
+        ASSERT_EQ(rtModelTaskGetParams(waitTask, &result), RT_ERROR_NONE);
+        EXPECT_EQ(result.type, RT_TASK_EVENT_WAIT);
+        EXPECT_EQ(result.eventWaitTaskParams.event, capture.events[1]);
+        EXPECT_EQ(result.eventWaitTaskParams.eventFlag, params.eventWaitTaskParams.eventFlag);
+        EXPECT_EQ(result.eventWaitTaskParams.waitFlag, RT_EVENT_WAIT_EXTERNAL);
+        EXPECT_EQ(waitTask->u.memWaitValueTask.event, rt_ut::UnwrapOrNull<Event>(capture.events[0]));
+        EXPECT_EQ(rt_ut::UnwrapOrNull<Event>(capture.events[1])->GetWaitFlag(), RT_EVENT_WAIT_EXTERNAL);
+        EXPECT_EQ(result.taskGrp, nullptr);
+        EXPECT_EQ(result.opInfoPtr, nullptr);
+        EXPECT_EQ(result.opInfoSize, 0U);
+        params.eventWaitTaskParams.event = capture.events[0];
+        params.eventWaitTaskParams.eventFlag = initialFlag;
+        EXPECT_EQ(rtModelTaskSetParams(waitTask, &params), ACL_ERROR_RT_PARAM_INVALID);
+    }
 }
 
 namespace {

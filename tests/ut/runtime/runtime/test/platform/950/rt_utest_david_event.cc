@@ -20,6 +20,7 @@
 #define private public
 #define protected public
 #include "api_impl_david.hpp"
+#include "api_error.hpp"
 #include "engine.hpp"
 #include "task_res.hpp"
 #include "stream.hpp"
@@ -34,6 +35,12 @@
 #include "task_info.hpp"
 #include "runtime_task_manager.h"
 #include "memory_task.h"
+#include "capture_model.hpp"
+#include "notify.hpp"
+#include "notify_task.h"
+#include "model_execute_task.h"
+#include "model_c.hpp"
+#include "memcpy_c.hpp"
 #include "event_task.h"
 #include "context.hpp"
 #include "stream_david.hpp"
@@ -62,6 +69,27 @@ static uint32_t g_externalEventQueryTimes = 0U;
 static uint32_t g_externalEventClockTimes = 0U;
 static DavidEvent* g_externalSyncDavidEvent = nullptr;
 constexpr uint32_t EXTERNAL_EVENT_COMPLETE_QUERY_TIMES = 10001U;
+
+namespace {
+enum class SubmitFailureStage { ModelSend, EndGraphSend, EndGraphPostProc };
+
+rtError_t ExternalReplaySend(TaskInfo* task, Stream* stream)
+{
+    stream->SetLastTaskId(task->id);
+    return RT_ERROR_NONE;
+}
+
+rtError_t ExternalReplayRefreshCopy(
+    void* dst, uint64_t destMax, const void* src, uint64_t size, rtMemcpyKind_t kind, Stream*, uint64_t*,
+    const std::shared_ptr<void>& guard, const rtTaskCfgInfo_t*, const rtD2DAddrCfgInfo_t*)
+{
+    EXPECT_EQ(kind, RT_MEMCPY_HOST_TO_DEVICE_EX);
+    EXPECT_EQ(size, sizeof(uint64_t));
+    EXPECT_NE(guard.get(), nullptr);
+    return memcpy_s(dst, destMax, src, size) == EOK ? RT_ERROR_NONE : RT_ERROR_SEC_HANDLE;
+}
+
+} // namespace
 
 static int ExternalEventTimeoutClockStub(clockid_t clockId, struct timespec* timeSpec)
 {
@@ -2286,6 +2314,299 @@ TEST_F(EventTestDavid, TestPrintErrorInfoForDavidEventWaitTaskWithAicpuTimeout)
     taskInfo.id = 1;
     taskInfo.flipNum = 0;
     PrintErrorInfoForDavidEventWaitTask(&taskInfo, 0);
+}
+
+namespace {
+struct ExternalSubmission {
+    SubmitFailureStage stage = SubmitFailureStage::ModelSend;
+    std::vector<tsTaskType_t> types;
+    TaskInfo* endGraph = nullptr;
+    TaskInfo* modelTask = nullptr;
+
+    void MockSubmissions()
+    {
+        auto record = [this](TaskInfo* task) mutable {
+            types.push_back(task->type);
+            if (task->type == TS_TASK_TYPE_MODEL_EXECUTE) {
+                if (stage != SubmitFailureStage::ModelSend) {
+                    modelTask = task;
+                }
+            } else {
+                EXPECT_EQ(task->type, TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT);
+                if (stage != SubmitFailureStage::EndGraphSend) {
+                    endGraph = task;
+                }
+            }
+            return true;
+        };
+        MOCKER(DavidSendTask)
+            .expects(exactly(5))
+            .with(checkWith(record))
+            .will(returnValue(RT_ERROR_DRV_ERR))
+            .then(returnValue(RT_ERROR_NONE))
+            .then(returnValue(RT_ERROR_DRV_ERR))
+            .then(returnValue(RT_ERROR_NONE))
+            .then(returnValue(RT_ERROR_NONE));
+        MOCKER(SubmitTaskPostProc)
+            .expects(exactly(3))
+            .will(returnValue(RT_ERROR_NONE))
+            .then(returnValue(RT_ERROR_NONE))
+            .then(returnValue(RT_ERROR_DRV_ERR));
+    }
+
+    void CheckOwnership(const CaptureModel& model, TaskInfo& wait, const Event& original, const Event& selected) const
+    {
+        ASSERT_EQ(types.size(), stage == SubmitFailureStage::ModelSend ? 1U : 2U);
+        EXPECT_EQ(types[0], TS_TASK_TYPE_MODEL_EXECUTE);
+        EXPECT_EQ(model.isEndGraphNotifyWaitSubmitted_, stage == SubmitFailureStage::EndGraphPostProc);
+        if (stage == SubmitFailureStage::EndGraphPostProc) {
+            ASSERT_NE(endGraph, nullptr);
+            EXPECT_EQ(wait.u.memWaitValueTask.event, &original);
+            EXPECT_EQ(wait.updateInfo->updateQueue.size(), 1U);
+            ASSERT_NE(endGraph->u.endGraphNotifyWaitTask.updateTask, nullptr);
+            EXPECT_EQ(endGraph->u.endGraphNotifyWaitTask.updateTask->count(&wait), 1U);
+            MOCKER_CPP(&Context::ModelIsExistInContext)
+                .stubs()
+                .with(eq(static_cast<const Model*>(&model)))
+                .will(returnValue(true));
+            EndGraphNotifyWaitTaskUnInit(endGraph);
+            EXPECT_TRUE(wait.updateInfo->updateQueue.empty());
+            EXPECT_EQ(wait.u.memWaitValueTask.event, &selected);
+            EndGraphNotifyWaitTaskUnInit(endGraph);
+        }
+    }
+};
+} // namespace
+
+TEST_F(EventTestDavid, ExternalModelSubmitAndEndGraphPostProcHaveDifferentOwnershipBoundaries)
+{
+    MOCKER(CheckTaskCanSend).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(PrepareSqeInfoForModelExecuteTask).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(ModelSerialSchedPreProc).stubs().will(returnValue(RT_ERROR_NONE));
+    ExternalSubmission submission;
+    const ScopeGuard resetSubmissionMocks([]() {
+        GlobalMockObject::reset(reinterpret_cast<const void*>(DavidSendTask));
+        GlobalMockObject::reset(reinterpret_cast<const void*>(SubmitTaskPostProc));
+    });
+    submission.MockSubmissions();
+    constexpr SubmitFailureStage stages[] = {
+        SubmitFailureStage::ModelSend, SubmitFailureStage::EndGraphSend, SubmitFailureStage::EndGraphPostProc};
+    for (const auto stage : stages) {
+        SCOPED_TRACE(::testing::PrintToString(stage));
+        CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+        model.context_ = stream_->Context_();
+        model.SetSoftwareSqEnable();
+        model.SetModelExecutorType(EXECUTOR_TS);
+        model.isModelComplete_ = true;
+        model.endGraphNotify_ = new Notify(0, 0U);
+        model.endGraphNotify_->SetEndGraphModel(&model);
+        submission.stage = stage;
+        submission.types.clear();
+        submission.endGraph = nullptr;
+        submission.modelTask = nullptr;
+        TaskUpdateInfo update = {};
+        TaskInfo wait = {};
+        wait.type = TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL;
+        wait.updateInfo = &update;
+        Event original(nullptr, RT_EVENT_DDSYNC_NS, nullptr);
+        Event selected(nullptr, RT_EVENT_DDSYNC_NS, nullptr);
+        wait.u.memWaitValueTask.event = &original;
+        TaskUpdateItem snapshot = {};
+        snapshot.launchNo = 1U;
+        snapshot.u.eventWaitInfo.event = &selected;
+        update.updateQueue.push(snapshot);
+        model.updateInfo_.launchCnt = 1U;
+        model.updateInfo_.curApplyUpdateTask.insert(&wait);
+        ExternalEventRefreshInfo refresh;
+
+        EXPECT_EQ(model.ExecuteModel(stream_, -1, 1U, &refresh), RT_ERROR_DRV_ERR);
+
+        ASSERT_NO_FATAL_FAILURE(submission.CheckOwnership(model, wait, original, selected));
+        if (submission.modelTask != nullptr) {
+            TaskUnInitProc(submission.modelTask);
+        }
+    }
+    // Fake sends have no device completion to advance the real task ring.
+    static_cast<TaskResManageDavid*>(stream_->taskResMang_)->ResetTaskRes();
+}
+
+namespace {
+struct ExternalWaitReplay {
+    Stream* stream;
+    Device* device;
+    CaptureModel model{RT_MODEL_CAPTURE_MODEL};
+    rtEvent_t handles[3] = {};
+    rtStream_t userStreamHandle = nullptr;
+    Event* original = nullptr;
+    Event* selected[2] = {};
+    TaskInfo* wait = nullptr;
+    TaskInfo* endGraphs[2] = {};
+    rtDavidSqe_t before[3] = {};
+    std::vector<TaskInfo*> tasks = {};
+    std::vector<uint64_t> addresses = {};
+
+    void MockSend()
+    {
+        auto collect = [this](TaskInfo* task) mutable {
+            tasks.push_back(task);
+            return true;
+        };
+        MOCKER(DavidSendTask).stubs().with(checkWith(collect)).will(invoke(ExternalReplaySend));
+    }
+
+    void Cleanup()
+    {
+        for (TaskInfo* task : tasks) {
+            TaskUnInitProc(task);
+        }
+        static_cast<TaskResManageDavid*>(stream->taskResMang_)->ResetTaskRes();
+        tasks.clear();
+        stream->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_NONE);
+        stream->UpdateCaptureStream(nullptr);
+        stream->SetModel(nullptr);
+        if (userStreamHandle != nullptr) {
+            Stream* userStream = rt_ut::UnwrapOrNull<Stream>(userStreamHandle);
+            userStream->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_NONE);
+            userStream->UpdateCaptureStream(nullptr);
+            EXPECT_EQ(rtStreamDestroy(userStreamHandle), RT_ERROR_NONE);
+        }
+        for (rtEvent_t event : handles) {
+            if (event != nullptr) {
+                EXPECT_EQ(rtEventDestroy(event), RT_ERROR_NONE);
+            }
+        }
+    }
+
+    void CreateEvents()
+    {
+        ASSERT_EQ(rtEventCreateExWithFlag(&handles[0], RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+        ASSERT_EQ(rtEventCreateExWithFlag(&handles[1], RT_EVENT_DDSYNC_NS | RT_EVENT_TIME_LINE), RT_ERROR_NONE);
+        ASSERT_EQ(rtEventCreateExWithFlag(&handles[2], RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+        original = rt_ut::UnwrapOrNull<Event>(handles[0]);
+        selected[0] = rt_ut::UnwrapOrNull<Event>(handles[1]);
+        selected[1] = rt_ut::UnwrapOrNull<Event>(handles[2]);
+    }
+
+    void CaptureWait(ApiImplDavid& api)
+    {
+        ASSERT_EQ(rtStreamCreate(&userStreamHandle, 0), RT_ERROR_NONE);
+        Stream* userStream = rt_ut::UnwrapOrNull<Stream>(userStreamHandle);
+        userStream->UpdateCaptureStream(stream);
+        userStream->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_ACTIVE);
+        ASSERT_EQ(api.StreamWaitEvent(userStream, original, 0U, RT_EVENT_WAIT_EXTERNAL), RT_ERROR_NONE);
+        ASSERT_EQ(tasks.size(), 1U);
+        wait = tasks.front();
+        ASSERT_EQ(model.externalWaitEventItems_.size(), 1U);
+        EXPECT_EQ(model.externalWaitEventItems_.cbegin()->second, original);
+        const auto key = model.externalWaitEventItems_.cbegin()->first;
+        ASSERT_EQ(GetTaskInfo(device, std::get<0>(key), std::get<1>(key)), wait);
+        ASSERT_EQ(CalculateExternalEventRefreshLayout(0U, 1U, &model.externalEventRefreshLayout_), RT_ERROR_NONE);
+        ASSERT_EQ(model.AllocateExternalRefreshTable(), RT_ERROR_NONE);
+        ASSERT_EQ(model.BuildActualExternalWaitTasks(), RT_ERROR_NONE);
+        EXPECT_EQ(wait->updateInfo, nullptr);
+        stream->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_NONE);
+        stream->UpdateCaptureStream(nullptr);
+        model.SetSoftwareSqEnable();
+        model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
+        model.SetModelExecutorType(EXECUTOR_TS);
+        model.isModelComplete_ = true;
+        model.endGraphNotify_ = new Notify(0, 0U);
+        model.endGraphNotify_->SetEndGraphModel(&model);
+        MOCKER_CPP(&CaptureModel::BuildSqCq).stubs().will(returnValue(RT_ERROR_NONE));
+        MOCKER(PrepareSqeInfoForModelExecuteTask).stubs().will(returnValue(RT_ERROR_NONE));
+        MOCKER(ModelSerialSchedPreProc).stubs().will(returnValue(RT_ERROR_NONE));
+        MOCKER(ModelSerialSchedPostProc).stubs().will(returnValue(RT_ERROR_NONE));
+        auto collectAddress = [this](const void* src) mutable {
+            addresses.push_back(*static_cast<const uint64_t*>(src));
+            return true;
+        };
+        MOCKER(MemcopyAsync)
+            .stubs()
+            .with(mockcpp::any(), mockcpp::any(), checkWith(collectAddress))
+            .will(invoke(ExternalReplayRefreshCopy));
+        MOCKER(EvtRecord).stubs().will(returnValue(RT_ERROR_NONE));
+    }
+
+    void Launch(size_t index, ApiErrorDecorator& checkedApi)
+    {
+        void* status = nullptr;
+        rtDavidSqe_t after[3] = {};
+        const TaskSqeInfo sqeInfo = {0ULL, 0ULL};
+        SCOPED_TRACE(index);
+        ASSERT_EQ(selected[index]->TrySwitchToSoftwareMode(), RT_ERROR_NONE);
+        int32_t eventId = INVALID_EVENT_ID;
+        ASSERT_EQ(device->AllocExpandingPoolEvent(&status, &eventId), RT_ERROR_NONE);
+        selected[index]->SetEventAddr(status);
+        selected[index]->SetEventId(eventId);
+        selected[index]->SetRecord(true);
+        selected[index]->SetHasReset(false);
+        rtTaskParams params = {};
+        params.type = RT_TASK_EVENT_WAIT;
+        params.eventWaitTaskParams = {
+            handles[index + 1U], static_cast<uint32_t>(selected[index]->GetEventFlag()), RT_EVENT_WAIT_EXTERNAL};
+        ASSERT_EQ(checkedApi.TaskSetParams(wait, &params, nullptr), RT_ERROR_NONE);
+        rtTaskParams queried = {};
+        ASSERT_EQ(checkedApi.TaskGetParams(wait, &queried), RT_ERROR_NONE);
+        EXPECT_EQ(queried.eventWaitTaskParams.event, handles[index + 1U]);
+        EXPECT_EQ(queried.eventWaitTaskParams.eventFlag, params.eventWaitTaskParams.eventFlag);
+        EXPECT_EQ(queried.eventWaitTaskParams.waitFlag, RT_EVENT_WAIT_EXTERNAL);
+        EXPECT_EQ(wait->u.memWaitValueTask.event, original);
+        ASSERT_EQ(model.Execute(stream, 25), RT_ERROR_NONE);
+        ASSERT_EQ(addresses.size(), index + 1U);
+        EXPECT_EQ(addresses[index], RtPtrToValue(status));
+        EXPECT_EQ(wait->u.memWaitValueTask.event, original);
+        EXPECT_EQ(wait->updateInfo->updateQueue.size(), index + 1U);
+        EXPECT_EQ(wait->updateInfo->updateQueue.back().u.eventWaitInfo.event, selected[index]);
+        endGraphs[index] = tasks.back();
+        ASSERT_EQ(endGraphs[index]->type, TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT);
+        EXPECT_EQ(endGraphs[index]->u.endGraphNotifyWaitTask.launchNo, index + 1U);
+        ASSERT_NE(endGraphs[index]->u.endGraphNotifyWaitTask.updateTask, nullptr);
+        EXPECT_EQ(endGraphs[index]->u.endGraphNotifyWaitTask.updateTask->count(wait), 1U);
+        EXPECT_EQ(model.updateInfo_.totalNeedCqeCnt, 0U);
+        ToConstructSqe(wait, after, sqeInfo);
+        EXPECT_EQ(memcmp(before, after, sizeof(before)), 0);
+    }
+};
+} // namespace
+
+TEST_F(EventTestDavid, ExternalWaitV2CaptureSetParamsExecuteFreezesEachLaunchUntilEndGraph)
+{
+    MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(CheckCaptureModelSupportExternalEvent).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(CheckTaskCanSend).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(SubmitTaskPostProc).stubs().will(returnValue(RT_ERROR_NONE));
+    ExternalWaitReplay replay{stream_, device_};
+    const ScopeGuard resetReplayMocks([]() {
+        GlobalMockObject::reset(reinterpret_cast<const void*>(DavidSendTask));
+        GlobalMockObject::reset(reinterpret_cast<const void*>(MemcopyAsync));
+    });
+    replay.MockSend();
+    replay.model.context_ = stream_->Context_();
+    stream_->SetModel(&replay.model);
+    stream_->UpdateCaptureStream(stream_);
+    stream_->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_ACTIVE);
+    ScopeGuard cleanup([&replay]() { replay.Cleanup(); });
+    ASSERT_NO_FATAL_FAILURE(replay.CreateEvents());
+    ApiImplDavid api;
+    ApiErrorDecorator checkedApi(&api);
+    ASSERT_NO_FATAL_FAILURE(replay.CaptureWait(api));
+    const TaskSqeInfo sqeInfo = {0ULL, 0ULL};
+    ToConstructSqe(replay.wait, replay.before, sqeInfo);
+    EXPECT_EQ(replay.wait->sqeNum, 3U);
+    for (size_t index = 0U; index < 2U; ++index) {
+        ASSERT_NO_FATAL_FAILURE(replay.Launch(index, checkedApi));
+    }
+    EXPECT_EQ(replay.wait->updateInfo->updateQueue.front().u.eventWaitInfo.event, replay.selected[0]);
+    DoCompleteSuccessForEndGraphNotifyWaitTask(replay.endGraphs[0], device_->Id_());
+    EXPECT_EQ(replay.wait->u.memWaitValueTask.event, replay.selected[0]);
+    ASSERT_EQ(replay.wait->updateInfo->updateQueue.size(), 1U);
+    EXPECT_EQ(replay.wait->updateInfo->updateQueue.front().u.eventWaitInfo.event, replay.selected[1]);
+    rtTaskParams latest = {};
+    ASSERT_EQ(checkedApi.TaskGetParams(replay.wait, &latest), RT_ERROR_NONE);
+    EXPECT_EQ(latest.eventWaitTaskParams.event, replay.handles[2]);
+    DoCompleteSuccessForEndGraphNotifyWaitTask(replay.endGraphs[1], device_->Id_());
+    EXPECT_EQ(replay.wait->u.memWaitValueTask.event, replay.selected[1]);
+    EXPECT_TRUE(replay.wait->updateInfo->updateQueue.empty());
 }
 
 void ClearLastDlogRecordLine();

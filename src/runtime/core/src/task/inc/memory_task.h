@@ -17,6 +17,7 @@
 namespace cce {
 namespace runtime {
 
+class CaptureModel;
 struct TaskSqeInfo;
 struct TaskUpdateParams;
 struct TaskUpdateItem;
@@ -128,6 +129,8 @@ rtError_t GetWriteValueTaskLastestParams(const TaskInfo* const taskInfo, rtTaskP
 rtError_t GetWaitValueTaskLastestParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
 rtError_t GetMemcpyTaskLastestParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
 rtError_t CacheEventRecordTaskParams(TaskInfo* taskInfo, const rtTaskParams* params);
+rtError_t CacheEventWaitTaskParams(TaskInfo& taskInfo, const rtTaskParams& params, CaptureModel& model);
+rtError_t GetEventWaitLastestParams(const TaskInfo& taskInfo, rtTaskParams& params);
 rtError_t CacheWriteValueTaskParams(TaskInfo* taskInfo, rtTaskParams* params);
 rtError_t CacheWaitValueTaskParams(TaskInfo* taskInfo, rtTaskParams* params);
 void IpcEventDestroy(IpcEvent** eventPtr, int32_t freeId, bool isNeedDestroy);

@@ -73,6 +73,11 @@ void TaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem
                 taskInfo->u.writeValTask.event = updateItem.u.eventRecordInfo.event;
             }
             break;
+        case TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL:
+            if (updateItem.u.eventWaitInfo.event != nullptr) {
+                taskInfo->u.memWaitValueTask.event = updateItem.u.eventWaitInfo.event;
+            }
+            break;
         case TS_TASK_TYPE_HOSTFUNC_CALLBACK:
             taskInfo->u.callbackLaunchTask.callBackFunc = updateItem.u.hostInfo.fn;
             taskInfo->u.callbackLaunchTask.fnData = updateItem.u.hostInfo.userData;

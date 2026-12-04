@@ -125,6 +125,7 @@ rtError_t ConvertTaskType(const TaskInfo* const task, rtTaskType* type)
             taskType = IsPureSimtTask(task->u.aicTaskInfo) ? RT_TASK_SIMT_KERNEL : RT_TASK_KERNEL;
             break;
         case TS_TASK_TYPE_CAPTURE_WAIT:
+        case TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL:
         case TS_TASK_TYPE_STREAM_WAIT_EVENT:
         case TS_TASK_TYPE_DAVID_EVENT_WAIT:
             taskType = RT_TASK_EVENT_WAIT;

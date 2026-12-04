@@ -388,6 +388,7 @@ private:
     rtError_t PrepareGraphUpdateProc(Stream* const exeStm);
     rtError_t PrepareTaskUpdate(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
+    rtError_t PrepareExternalWaitTaskUpdateInfo(TaskInfo* const taskInfo);
     rtError_t PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo);
     rtError_t PrepareKernelTaskUpdateInfo(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes) const;

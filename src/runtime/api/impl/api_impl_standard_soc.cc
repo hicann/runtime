@@ -1311,6 +1311,8 @@ static rtError_t GetTaskParamsWithUpdate(const TaskInfo* const taskInfo, rtTaskP
             return GetSimtKernelTaskParams(taskInfo, params);
         case RT_TASK_EVENT_RECORD:
             return GetEventRecordLastestParams(taskInfo, params);
+        case RT_TASK_EVENT_WAIT:
+            return GetEventWaitLastestParams(*taskInfo, *params);
         case RT_TASK_VALUE_WRITE:
             return GetWriteValueTaskLastestParams(taskInfo, params);
         case RT_TASK_VALUE_WAIT:
@@ -1451,13 +1453,16 @@ rtError_t ApiImpl::TaskSetParams(rtTask_t task, rtTaskParams* const params, Kern
             error = CacheMemcpyTaskParams(taskInfo, params);
             break;
         case RT_TASK_EVENT_WAIT:
+            error = CacheEventWaitTaskParams(*taskInfo, *params, *captureModel);
+            break;
         case RT_TASK_EVENT_RESET:
         default:
             RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
                 ErrorCode::EE1003, "Setting task parameters", TaskTypeToString(params->type), "params->type",
                 "TASK_KERNEL(1), TASK_SIMT_KERNEL(15), TASK_EVENT_RECORD(2) for external event record tasks, "
-                "TASK_VALUE_WRITE(5), TASK_VALUE_WAIT(6), TASK_MEMCPY(7), or TASK_HOST(11) for Runtime-subscribed "
-                "HostFunc tasks");
+                "TASK_EVENT_WAIT(3) for external event wait tasks, TASK_VALUE_WRITE(5), TASK_VALUE_WAIT(6), "
+                "TASK_MEMCPY(7), or TASK_HOST(11) "
+                "for Runtime-subscribed HostFunc tasks");
             error = RT_ERROR_INVALID_VALUE;
             break;
     }

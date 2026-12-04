@@ -472,7 +472,6 @@ rtError_t EndGraphNotifyWaitTaskInit(
 
 void EndGraphNotifyWaitTaskUnInit(TaskInfo* taskInfo)
 {
-    ReleaseExternalEventsRes(taskInfo);
     EndGraphNotifyWaitTaskInfo* const endGraphWaitTask = &(taskInfo->u.endGraphNotifyWaitTask);
     const bool isModelExist = taskInfo->stream->Context_()->ModelIsExistInContext(endGraphWaitTask->endGraphModel);
     if ((endGraphWaitTask->updateTask != nullptr) && isModelExist) {
@@ -481,6 +480,7 @@ void EndGraphNotifyWaitTaskUnInit(TaskInfo* taskInfo)
         }
     }
     DELETE_O(endGraphWaitTask->updateTask);
+    ReleaseExternalEventsRes(taskInfo);
 }
 
 static void MapNotifyErrorCodeForFastRecovery(TaskInfo* taskInfo, const uint32_t devId)

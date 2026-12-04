@@ -1043,6 +1043,7 @@ rtError_t CaptureModel::PrepareExternalEventRefreshInfo(ExternalEventRefreshInfo
         return RT_ERROR_NONE;
     }
 
+    ScopeGuard rollbackGuard([refreshInfo]() { RollbackExternalEventRefreshInfo(refreshInfo); });
     rtError_t error = InitExternalEventHostRefresh(
         refreshInfo, externalEventRefreshHostTemplate_.get(), externalEventRefreshLayout_.totalSize, Id_());
     ERROR_RETURN(error, "Init external refresh host buffer failed, model_id=%u, retCode=%#x.", Id_(), error);
@@ -1050,17 +1051,17 @@ rtError_t CaptureModel::PrepareExternalEventRefreshInfo(ExternalEventRefreshInfo
     ERROR_RETURN(error, "Prepare external refresh records failed, model_id=%u, retCode=%#x.", Id_(), error);
     error = PrepareExternalWaitsForReplay(refreshInfo);
     ERROR_RETURN(error, "Prepare external refresh waits failed, model_id=%u, retCode=%#x.", Id_(), error);
+    rollbackGuard.ReleaseGuard();
     return RT_ERROR_NONE;
 }
 
 rtError_t CaptureModel::CheckUpdateTask()
 {
     for (const auto& taskInfo : updateInfo_.updateTask) {
-        if (taskInfo->type == TS_TASK_TYPE_HOSTFUNC_CALLBACK) {
-            continue;
-        }
-        if ((taskInfo->type == TS_TASK_TYPE_MEMCPY) &&
-            (taskInfo->u.memcpyAsyncTaskInfo.copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY))) {
+        if ((taskInfo->type == TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL) ||
+            (taskInfo->type == TS_TASK_TYPE_HOSTFUNC_CALLBACK) ||
+            ((taskInfo->type == TS_TASK_TYPE_MEMCPY) &&
+             (taskInfo->u.memcpyAsyncTaskInfo.copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY)))) {
             continue;
         }
         if ((taskInfo->type == TS_TASK_TYPE_KERNEL_AICORE) || (taskInfo->type == TS_TASK_TYPE_KERNEL_AIVEC)) {
@@ -1070,11 +1071,10 @@ rtError_t CaptureModel::CheckUpdateTask()
             taskInfo->type != TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL, RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017,
             "Updating task parameters", "modelRI",
             RtFmtMsg(
-                "ModelRI (model_id=%u) contains tasks other than external event records or MemcpyAsync tasks."
-                " Please try calling aclmdlRIUpdate first",
+                "ModelRI (model_id=%u) contains a task that cannot be updated during execution. "
+                "Please try calling aclmdlRIUpdate first",
                 Id_()));
     }
-
     return RT_ERROR_NONE;
 }
 
@@ -1097,6 +1097,8 @@ rtError_t CaptureModel::PrepareTaskUpdate(
         case TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL:
             error = PrepareExternalRecordTaskUpdate(taskInfo, dsts, srcs, sizes);
             break;
+        case TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL:
+            return PrepareExternalWaitTaskUpdateInfo(taskInfo);
         case TS_TASK_TYPE_MEMCPY:
             error = PrepareMemcpyTaskUpdate(taskInfo, dsts, srcs, sizes);
             break;
@@ -1108,6 +1110,22 @@ rtError_t CaptureModel::PrepareTaskUpdate(
             break;
     }
     return error;
+}
+
+rtError_t CaptureModel::PrepareExternalWaitTaskUpdateInfo(TaskInfo* const taskInfo)
+{
+    const auto key = std::make_tuple(static_cast<uint32_t>(taskInfo->stream->Id_()), taskInfo->id);
+    const auto eventItem = externalWaitEventItems_.find(key);
+    COND_RETURN_ERROR(
+        eventItem == externalWaitEventItems_.end(), RT_ERROR_INVALID_VALUE,
+        "External wait task is missing, model_id=%u, stream_id=%d, task_id=%hu.", Id_(), taskInfo->stream->Id_(),
+        taskInfo->id);
+    NULL_PTR_RETURN_MSG(taskInfo->updateInfo, RT_ERROR_INVALID_VALUE);
+    eventItem->second = taskInfo->updateInfo->latestParams.u.eventWaitUpdateParams.event;
+    TaskUpdateItem item = {};
+    item.launchNo = updateInfo_.launchCnt + 1U;
+    item.u.eventWaitInfo.event = eventItem->second;
+    return EnqueueTaskUpdate(taskInfo, item);
 }
 
 rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo)

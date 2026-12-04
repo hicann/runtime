@@ -113,6 +113,12 @@ struct EventRecordTaskUpdateInfo {
     uint32_t recordFlag;
 };
 
+struct EventWaitTaskUpdateInfo {
+    Event* event;
+    uint32_t eventFlag;
+    uint32_t waitFlag;
+};
+
 struct TaskUpdateParams {
     uint8_t isValid;
     uint8_t rsv1[3];
@@ -122,6 +128,7 @@ struct TaskUpdateParams {
         KernelTaskUpdateInfo kernelUpdateParams;
         SimtKernelTaskUpdateInfo simtKernelUpdateParams;
         EventRecordTaskUpdateInfo eventRecordUpdateParams;
+        EventWaitTaskUpdateInfo eventWaitUpdateParams;
         rtMemcpyTaskParams memcpyUpdateParams;
         rtValueWriteTaskParams valueWriteUpdateParams;
         rtValueWaitTaskParams valueWaitUpdateParams;
@@ -132,6 +139,10 @@ struct TaskUpdateParams {
 struct EventRecordUpdateInfo {
     Event* event;
     uint64_t expectCqeNo;
+};
+
+struct EventWaitUpdateInfo {
+    Event* event;
 };
 
 struct MemcpyTaskUpdateInfo {
@@ -163,6 +174,7 @@ struct TaskUpdateItem {
     union {
         KernelTaskUpdateItemInfo kernelInfo;
         EventRecordUpdateInfo eventRecordInfo;
+        EventWaitUpdateInfo eventWaitInfo;
         rtHostTaskParams hostInfo;
         MemcpyTaskUpdateInfo memcpyInfo;
     } u;
