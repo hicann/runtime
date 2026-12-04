@@ -71,7 +71,11 @@ void* profDataRead(void* fd)
         if (dataLen > static_cast<ssize_t>(readbufLen)) {
             dataLen = static_cast<ssize_t>(readbufLen);
         }
-        memset_s(readbuf, readbufLen, 0, readbufLen);
+        errno_t ret = memset_s(readbuf, readbufLen, 0, readbufLen);
+        if (ret != EOK) {
+            ERROR_LOG("Failed to clear the subscribe model buffer, ret = %d", ret);
+            break;
+        }
         dataLen = read(*(int*)fd, readbuf, readbufLen);
     }
     delete[] readbuf;
