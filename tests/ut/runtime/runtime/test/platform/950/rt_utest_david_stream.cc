@@ -780,6 +780,52 @@ TEST_F(DavidStreamTest, npu_driver_sw_fail)
     EXPECT_NE(res, RT_ERROR_NONE);
 }
 
+TEST_F(DavidStreamTest, npu_driver_invalid_ack_size)
+{
+    NpuDriver* driver = (NpuDriver*)device_->Driver_();
+    uint64_t addr = 0ULL;
+    uint32_t version = 0U;
+    size_t wrongAckCount = 0U;
+    MOCKER(halTsdrvCtl)
+        .stubs()
+        .with(
+            mockcpp::any(), mockcpp::any(), mockcpp::any(), mockcpp::any(), mockcpp::any(),
+            outBoundP(&wrongAckCount, sizeof(wrongAckCount)))
+        .will(returnValue(DRV_ERROR_NONE));
+
+    EXPECT_EQ(driver->GetStarsInfo(0U, 0U, addr), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(driver->GetTsfwVersion(0U, 0U, version), RT_ERROR_DRV_ERR);
+}
+
+TEST_F(DavidStreamTest, npu_driver_create_async_dma_wqe_pcie_not_supported)
+{
+    NpuDriver* driver = (NpuDriver*)device_->Driver_();
+    AsyncDmaWqeInputInfo input = {};
+    AsyncDmaWqeOutputInfo output = {};
+
+    EXPECT_EQ(driver->CreateAsyncDmaWqe(0U, input, &output, false, false), RT_ERROR_INVALID_VALUE);
+}
+
+class NpuDriverResCoverageTest : public testing::Test {
+protected:
+    void TearDown() override { GlobalMockObject::reset(); }
+};
+
+TEST_F(NpuDriverResCoverageTest, npu_driver_info_by_buff_error_branches)
+{
+    RtHbmRasInfo rasInfo = {};
+    rtMemUceInfo uceInfo = {};
+    uint64_t value = 0ULL;
+    int32_t size = static_cast<int32_t>(sizeof(value));
+
+    MOCKER(halGetDeviceInfoByBuff).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(NpuDriver::GetRasSyscnt(0U, &rasInfo), RT_ERROR_DRV_INPUT);
+    EXPECT_EQ(NpuDriver::GetMemUceInfo(0U, &uceInfo), RT_ERROR_DRV_INPUT);
+    EXPECT_EQ(
+        NpuDriver::GetDeviceInfoByBuff(0U, MODULE_TYPE_SYSTEM, INFO_TYPE_VERSION, &value, &size), RT_ERROR_DRV_INPUT);
+}
+
 TEST_F(DavidStreamTest, ResClear_01)
 {
     DavidStream* stream = new DavidStream(device_, 0, RT_STREAM_AICPU, nullptr);

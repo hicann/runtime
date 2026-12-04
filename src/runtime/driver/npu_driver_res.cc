@@ -237,7 +237,7 @@ rtError_t NpuDriver::GetRasSyscnt(const uint32_t deviceId, RtHbmRasInfo* hbmRasI
         "[drv api] halGetDeviceInfoByBuff does not support.");
     DRV_PROCESS_ERROR_RETURN(
         drvRet,
-        "Call driver api halGetDeviceInfoByBuff failed, drvRetCode=%d, drvDevId=%u,"
+        "Call driver api halGetDeviceInfoByBuff failed, drvRetCode=%d, drvDevId=%u, "
         "moduleType=MEMORY(%d), infoType=%d.",
         static_cast<int32_t>(drvRet), deviceId, moduleType, infoType);
 
@@ -264,7 +264,7 @@ rtError_t NpuDriver::GetMemUceInfo(const uint32_t deviceId, rtMemUceInfo* memUce
     if (drvRet != DRV_ERROR_NONE) {
         DRV_ERROR_PROCESS(
             drvRet,
-            "Call driver api halGetDeviceInfoByBuff failed, drvRetCode=%d, drvDevId=%u,"
+            "Call driver api halGetDeviceInfoByBuff failed, drvRetCode=%d, drvDevId=%u, "
             "moduleType=MEMORY(%d), infoType=%d.",
             static_cast<int32_t>(drvRet), deviceId, moduleType, infoType);
     }
@@ -307,7 +307,7 @@ rtError_t NpuDriver::GetDeviceInfoByBuff(
     if (drvRet != DRV_ERROR_NONE) {
         DRV_ERROR_PROCESS(
             drvRet,
-            "Call driver api halGetDeviceInfoByBuff failed, drvRetCode=%d, drvDevId=%u,"
+            "Call driver api halGetDeviceInfoByBuff failed, drvRetCode=%d, drvDevId=%u, "
             "moduleType=%s(%d), infoType=%s(%d).",
             static_cast<int32_t>(drvRet), deviceId, DevModuleTypeName(moduleType), moduleType,
             DevInfoTypeName(infoType), infoType);

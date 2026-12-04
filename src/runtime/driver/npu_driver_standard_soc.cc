@@ -85,7 +85,7 @@ rtError_t NpuDriver::CreateAsyncDmaWqe(
             wqeDmaInput.dst = static_cast<uint8_t*>(input.destPtr);
             wqeDmaInput.async_dma_type = DRV_ASYNC_DMA_TYPE_NORMAL;
         } else {
-            RT_LOG(RT_LOG_ERROR, "pcie does not support");
+            RT_LOG(RT_LOG_ERROR, "pcie is not supported");
             return RT_ERROR_INVALID_VALUE;
         }
     }
@@ -285,7 +285,9 @@ rtError_t NpuDriver::GetStarsInfo(const uint32_t deviceId, const uint32_t tsId, 
         static_cast<int32_t>(drvRet));
     COND_RETURN_ERROR_MSG_CALL(
         ERR_MODULE_DRV, (ackCount != sizeof(ts_ctrl_msg_body_t)), RT_GET_DRV_ERRCODE(DRV_ERROR_PARA_ERROR),
-        "[drv api] halTsdrvCtl device_id=%u, ts_id=%u, drvRetCode=%d.", deviceId, tsId, static_cast<int32_t>(drvRet));
+        "[drv api] halTsdrvCtl returned invalid ack size, device_id=%u, ts_id=%u, msg_type=%u, "
+        "expected_ack_size=%zu, actual_ack_size=%zu.",
+        deviceId, tsId, static_cast<uint32_t>(queryIn.type), sizeof(ts_ctrl_msg_body_t), ackCount);
     addr = queryAck.u.query_ack_info.reg_base_addr;
 
     return RT_ERROR_NONE;
@@ -315,7 +317,9 @@ rtError_t NpuDriver::GetTsfwVersion(const uint32_t deviceId, const uint32_t tsId
         static_cast<int32_t>(drvRet));
     COND_RETURN_ERROR_MSG_CALL(
         ERR_MODULE_DRV, (ackCount != sizeof(ts_ctrl_msg_body_t)), RT_GET_DRV_ERRCODE(DRV_ERROR_PARA_ERROR),
-        "[drv api] halTsdrvCtl device_id=%u, ts_id=%u, drvRetCode=%d.", deviceId, tsId, static_cast<int32_t>(drvRet));
+        "[drv api] halTsdrvCtl returned invalid ack size, device_id=%u, ts_id=%u, msg_type=%u, "
+        "expected_ack_size=%zu, actual_ack_size=%zu.",
+        deviceId, tsId, static_cast<uint32_t>(queryIn.type), sizeof(ts_ctrl_msg_body_t), ackCount);
     version = queryAck.u.query_tsfw_info.tsfw_version;
     RT_LOG(RT_LOG_INFO, "tsfw_version=%u.", version);
 

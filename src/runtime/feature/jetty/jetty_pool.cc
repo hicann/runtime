@@ -188,7 +188,7 @@ rtError_t JettyPool::FreeJettyLazy(uint64_t handle)
 rtError_t JettyPool::AllocDirectJetty(JettyType type, uint32_t depth, JettyInfo& jettyInfo)
 {
     if (depth < JETTY_DEPTH_STANDARD) {
-        RT_LOG(RT_LOG_ERROR, "Invalid direct jetty depth=%u.", depth);
+        RT_LOG(RT_LOG_ERROR, "Invalid direct jetty depth=%u, minimum valid depth=%u.", depth, JETTY_DEPTH_STANDARD);
         return RT_ERROR_INVALID_VALUE;
     }
 

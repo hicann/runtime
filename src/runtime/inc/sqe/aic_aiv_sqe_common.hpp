@@ -180,7 +180,7 @@ inline void ConstructCommonAicAivSqeWord(
         sqe->aivTaskParamPtrHigh = (sqe->aivTaskParamPtrHigh & 0x000FFFFFU) | (stackLevel << 20U);
     }
     RT_LOG(
-        RT_LOG_INFO, "sqe dieFriendly=%u, blockdim=%u, groupDim=%u, groupBlockDim=%u, featureFlag=%u,kernelcredit=%u.",
+        RT_LOG_INFO, "sqe dieFriendly=%u, blockdim=%u, groupDim=%u, groupBlockDim=%u, featureFlag=%u, kernelcredit=%u.",
         sqe->dieFriendly, sqe->header.blockDim, sqe->groupDim, sqe->groupBlockdim, sqe->featureFlag, sqe->kernelCredit);
 }
 
@@ -370,7 +370,7 @@ inline void ConstructMixSqeCommonForDavinciTask(TaskInfo* const taskInfo, SqeTyp
         RT_LOG_INFO,
         // clang-format off
         "set cfgInfo schemMode=" RT_ENUM_LOG_FORMAT("%u") ", sqe_schem=" RT_ENUM_LOG_FORMAT("%u")
-        ", taskType=" RT_ENUM_LOG_FORMAT("%u") ", ratio=%u, mix=%u, loose=%u, piMix=%u,"
+        ", taskType=" RT_ENUM_LOG_FORMAT("%u") ", ratio=%u, mix=%u, loose=%u, piMix=%u, "
         "aivSimtDcuSmSize=%u, featureFlag=0x%x.",
         // clang-format on
         RT_ENUM_LOG_VALUE(aicTaskInfo->schemMode, RtSchemModeTypeToString(aicTaskInfo->schemMode)),

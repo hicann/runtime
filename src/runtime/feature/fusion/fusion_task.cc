@@ -267,7 +267,7 @@ static void ConstructAicAivSubSqe(
         }
     }
     RT_LOG(
-        RT_LOG_INFO, "sqeIndex=%u, mixType=" RT_ENUM_LOG_FORMAT("%u") ", aicAivType=%hhu.", sqeIndex,
+        RT_LOG_DEBUG, "sqeIndex=%u, mixType=" RT_ENUM_LOG_FORMAT("%u") ", aicAivType=%hhu.", sqeIndex,
         RT_ENUM_LOG_VALUE(static_cast<uint32_t>(mixType), RtMixTypeToString(static_cast<RtMixType>(mixType))),
         taskInfo->u.fusionKernelTask.aicAivType);
 
