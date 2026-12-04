@@ -87,7 +87,7 @@ protected:
     int32_t HandleDumpReqWithOpInfo(uint32_t deviceId, const DumpChunk& dumpChunk, DumpResponse& resp);
     // flag=4 分支入口：新语义解析失败回落老分片路径（新老协议撞号容错）
     int32_t HandleDumpReqWithOpInfoFallback(
-        const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, DumpResponse& resp);
+        uint32_t deviceId, const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, DumpResponse& resp);
     // ③④共用的拷贝落盘：逐 tensor 判方向（判向）→ 拷贝 → 入落盘队列。
     // protoBuf/fileName 由调用侧备好（③现拼/④对端原产），返回是否全部入队成功。
     bool CopyTensorsAndEnqueue(
@@ -98,6 +98,9 @@ private:
     int32_t Receive(const CommHandle& handle, const SharedPtr<MsgProto>& proto);
     void StoreSession(uint32_t deviceId, AdxCommHandle handle);
     void ReleaseSession(uint32_t deviceId, AdxCommHandle handle);
+    // 按连接查该连接所属的设备号（握手时按设备登记，见 StoreSession）。按连接的 session 匹配，
+    // 不比较指针：调用方传入的句柄是栈上副本。未登记的连接返回 false。
+    bool GetSessionDeviceId(const CommHandle& handle, uint32_t& deviceId);
     std::atomic<bool> init_{false};
     std::mutex mutex_;
     std::map<uint32_t, std::vector<AdxCommHandle>> handles_;

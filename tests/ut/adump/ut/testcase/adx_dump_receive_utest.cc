@@ -624,3 +624,186 @@ TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_FallbackToRecordPath)
     const std::string name = BuildDumpFileName(entry);
     EXPECT_EQ(0U, name.find("/tmp/adx_ut_record/1/Add.add_op."));
 }
+
+// ---------------------------------------------------------------------------
+// dump 数据消息的设备号以连接为准
+// 设备侧组装 dump 数据消息时把包头里的设备号固定填 0；host 在握手时按连接登记了每个连接所属的设备号。
+// 以下用例让一条"消息设备号 = 0"的带 ID 请求经登记在设备 1 上的连接进入分发，看反查是否命中。
+// ---------------------------------------------------------------------------
+// 拷贝桩（CopyTensorData 的入参全按值，mockcpp 的 invoke 可用）：记下调用方要求的尺寸与设备号。
+// 返回值按 HOST_RT_MEMORY_GUARD -> DumpMemory::FreeHost -> rtFreeHost(free) 的释放路径配对，用 malloc 缓冲。
+static size_t g_lastCopySize = 0U;
+static uint32_t g_lastCopyDevId = 0xFFFFFFFFU;
+
+static void* CopyCaptureStub(const void* src, uint64_t size, uint32_t devId, bool byWorker)
+{
+    (void)src;
+    (void)byWorker;
+    g_lastCopySize = static_cast<size_t>(size);
+    g_lastCopyDevId = devId;
+    return std::malloc(static_cast<size_t>(size));
+}
+
+class ADX_DUMP_SESSION_DEVID_TEST : public testing::Test {
+protected:
+    virtual void SetUp()
+    {
+        savedPath_ = DumpOpCache::GetConfiguredDumpPath();
+        DumpOpCache::SetConfiguredDumpPath("/tmp/adx_ut_dump");
+        DumpOpCache::SetConfiguredDumpMode(0U); // 不按 dump_mode 过滤 tensor
+        DumpOpCache::Instance().Clear();
+        DumpOpCache::BumpEpoch();
+        g_lastCopySize = 0U;
+        g_lastCopyDevId = 0xFFFFFFFFU;
+    }
+
+    virtual void TearDown()
+    {
+        GlobalMockObject::verify();
+        GlobalMockObject::reset();
+        DumpOpCache::SetConfiguredDumpPath(savedPath_);
+        DumpOpCache::SetConfiguredDumpMode(0U);
+        DumpOpCache::Instance().Clear();
+    }
+
+    // 登记一条 (deviceId, streamId=61, taskId=85) 的算子。tensorSize=0 表示不含 tensor：
+    // 命中后只把文件头入队；非 0 时附加一个 INPUT tensor，命中后会走一次拷贝。
+    static void RegisterOp(uint32_t deviceId, const std::string& opName, size_t tensorSize = 0U)
+    {
+        DumpOpCache::Entry entry{};
+        entry.deviceId = deviceId;
+        entry.streamId = 61U;
+        entry.taskId = 85U;
+        entry.opType = "Add";
+        entry.opName = opName;
+        if (tensorSize != 0U) {
+            TensorInfo tensor{};
+            tensor.type = TensorType::INPUT;
+            tensor.tensorSize = tensorSize;
+            // 地址只作标识：拷贝走桩，不解引用
+            tensor.tensorAddr = reinterpret_cast<int64_t*>(static_cast<uintptr_t>(0x1000U));
+            entry.tensorInfos.emplace_back(tensor);
+        }
+        DumpOpCache::Instance().Register(entry);
+    }
+
+    static CommHandle MakeHdcHandle(OptHandle session)
+    {
+        CommHandle handle;
+        handle.type = OptType::COMM_HDC;
+        handle.session = session;
+        return handle;
+    }
+
+    // 带 ID 请求的 data 消息：8 字节载荷 = streamId + taskId，包头设备号由调用方指定
+    static SharedPtr<MsgProto> MakeWithIdMsg(uint32_t msgDevId, uint32_t streamId = 61U, uint32_t taskId = 85U)
+    {
+        const uint32_t total = sizeof(MsgProto) + sizeof(DumpChunk) + 8U;
+        MsgProto* msg = (MsgProto*)IdeXmalloc(total);
+        (void)memset_s(msg, total, 0, total);
+        msg->msgType = MsgType::MSG_DATA;
+        msg->devId = static_cast<uint16_t>(msgDevId);
+        msg->sliceLen = sizeof(DumpChunk) + 8U;
+        DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+        (void)strcpy_s(chunk->fileName, MAX_FILE_PATH_LENGTH, "dump_data_with_id");
+        chunk->bufLen = 8U;
+        chunk->isLastChunk = 1U;
+        chunk->flag = IDE_DUMP_REQ_WITH_ID;
+        (void)memcpy_s(chunk->dataBuf, chunk->bufLen, &streamId, sizeof(streamId));
+        (void)memcpy_s(chunk->dataBuf + sizeof(streamId), sizeof(taskId), &taskId, sizeof(taskId));
+        return SharedPtr<MsgProto>(msg, IdeXfree);
+    }
+
+private:
+    std::string savedPath_;
+};
+
+// 多卡：算子登记在设备 1，连接也属于设备 1，消息里的设备号是设备侧填的 0——按连接的设备号反查，命中
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_MsgDevIdZero_UsesDeviceOfConnection)
+{
+    RegisterOp(1U, "add_op_dev1");
+    AdxDumpReceive receiver;
+    CommHandle storedHandle = MakeHdcHandle(0x51);
+    receiver.StoreSession(1U, &storedHandle); // 与下面传入的句柄是不同指针、同一 session
+    CommHandle handle = MakeHdcHandle(0x51);
+    SharedPtr<MsgProto> msg = MakeWithIdMsg(0U);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    AdxDumpReceive::DumpResponse resp;
+
+    // 命中后走 CopyTensorsAndEnqueue：无 tensor，只把文件头入队一次
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+}
+
+// 同一条连接：设备侧已填真实设备号（与连接一致）时结果相同，不多不少
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_MsgDevIdMatchesConnection_SameResult)
+{
+    RegisterOp(1U, "add_op_dev1");
+    AdxDumpReceive receiver;
+    CommHandle storedHandle = MakeHdcHandle(0x52);
+    receiver.StoreSession(1U, &storedHandle);
+    CommHandle handle = MakeHdcHandle(0x52);
+    SharedPtr<MsgProto> msg = MakeWithIdMsg(1U);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+}
+
+// 不串卡：设备 0 与设备 1 各登记一条流号、任务号相同的算子（tensor 尺寸不同）。
+// 连接属于设备 1，消息设备号是 0——被拷贝的必须是设备 1 那条（尺寸 32），且拷贝按设备 1 走。
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_SameKeysOnTwoDevices_TakesDeviceOfConnection)
+{
+    RegisterOp(0U, "add_op_dev0", 16U);
+    RegisterOp(1U, "add_op_dev1", 32U);
+    AdxDumpReceive receiver;
+    CommHandle storedHandle = MakeHdcHandle(0x53);
+    receiver.StoreSession(1U, &storedHandle);
+    CommHandle handle = MakeHdcHandle(0x53);
+    SharedPtr<MsgProto> msg = MakeWithIdMsg(0U);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+    MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).stubs().will(invoke(CopyCaptureStub));
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+    EXPECT_EQ(32U, g_lastCopySize); // 设备 1 的登记条目
+    EXPECT_EQ(1U, g_lastCopyDevId); // 拷贝也按设备 1 走
+}
+
+// 未登记的连接（进程内直调传入的是空连接）：沿用消息里的设备号
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_UnknownConnection_UsesDeviceIdInMessage)
+{
+    RegisterOp(1U, "add_op_dev1");
+    AdxDumpReceive receiver; // 没有任何连接登记
+    CommHandle handle = MakeHdcHandle(0x54);
+    SharedPtr<MsgProto> msg = MakeWithIdMsg(1U);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+}
+
+// 未知连接 + 消息设备号为 0 + 算子只登记在设备 1：没有可用设备号，按未命中应答（修复前的行为）
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_UnknownConnection_MsgDevIdZero_Misses)
+{
+    RegisterOp(1U, "add_op_dev1");
+    AdxDumpReceive receiver;
+    CommHandle handle = MakeHdcHandle(0x55);
+    SharedPtr<MsgProto> msg = MakeWithIdMsg(0U);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    AdxDumpReceive::DumpResponse resp;
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status);
+}

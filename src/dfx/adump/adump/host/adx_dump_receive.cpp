@@ -556,16 +556,35 @@ int32_t AdxDumpReceive::Dispatch(
     IDE_LOGI(
         "dump request dispatched, flag: %d, bufLen: %u, devId: %u, session: %zu.", static_cast<int32_t>(dumpChunk.flag),
         dumpChunk.bufLen, msgPtr->devId, handle.session);
+    // 设备号以连接为准：设备侧组装 dump 数据消息时把包头里的设备号固定填 0，多卡下算子不在 0 号设备时，
+    // 按消息里的设备号反查登记会未命中（算子任务报错），拷贝 worker 也会按 0 号设备恢复 context。
+    // 连接所属的设备号在握手时按连接登记（StoreSession），取到就用它。
+    // 进程内直调（SOC）没有连接可查：其消息由 AdumpHandleDumpRequest 经 BuildDumpChunkMsg 组装，
+    // 包头设备号同样固定为 0，此处沿用该值。即本修复只覆盖 HDC 路径，直调路径在非 0 号设备上
+    // 仍按 0 号处理（单 device 形态下 0 恰好正确；多 device 直调形态尚未启用，届时需在直调入口
+    // 按当前设备号回填 msgPtr->devId）。
+    uint32_t effectiveDevId = msgPtr->devId;
+    uint32_t sessionDevId = 0U;
+    if (!g_inSocDirectCall && GetSessionDeviceId(handle, sessionDevId)) {
+        effectiveDevId = sessionDevId;
+    }
+    if (effectiveDevId != msgPtr->devId) {
+        // 按设计必然出现（设备侧每条数据消息都把包头设备号填 0），不是异常：留 DEBUG 级痕迹即可。
+        // 用 WARN 会被现网采集，且条数与算子请求数、文件分片数同量级，会淹没真正的告警。
+        IDE_LOGD(
+            "dump msg devId(%u) replaced by the device id of its connection(%u). flag: %d, session: %zu.",
+            msgPtr->devId, effectiveDevId, static_cast<int32_t>(dumpChunk.flag), handle.session);
+    }
     // deviceId 提示须对所有 flag 分支生效：拷贝 worker 无 context 时按此恢复设备绑定，
     // 漏设会使 worker 端 rtMallocHost 全部失败（context is null），落盘退化为零填充。
-    DumpMemory::SetDeviceIdHint(static_cast<int32_t>(msgPtr->devId));
+    DumpMemory::SetDeviceIdHint(static_cast<int32_t>(effectiveDevId));
     switch (dumpChunk.flag) {
         case IDE_DUMP_CHECKSUPPORT:
             return HandleCheckSupport(handle, dumpChunk.dataBuf, dumpChunk.bufLen, resp);
         case IDE_DUMP_REQ_WITH_ID:
-            return HandleDumpReqWithId(msgPtr->devId, dumpChunk.dataBuf, dumpChunk.bufLen, resp);
+            return HandleDumpReqWithId(effectiveDevId, dumpChunk.dataBuf, dumpChunk.bufLen, resp);
         case IDE_DUMP_REQ_WITH_OPINFO:
-            return HandleDumpReqWithOpInfoFallback(msgPtr, dumpChunk, resp);
+            return HandleDumpReqWithOpInfoFallback(effectiveDevId, msgPtr, dumpChunk, resp);
         case IDE_DUMP_NONE_FLAG:
         case IDE_DUMP_FILE_CHUNK:
             return HandleLegacyFileChunk(msgPtr, dumpChunk, resp);
@@ -584,9 +603,9 @@ int32_t AdxDumpReceive::Dispatch(
 // 回落原因：flag=4 的载荷可能实为老协议残留（新老协议撞号，SOC 形态老 device lib
 // 的 flag 字段恰为 4）——proto 解析失败即判为老分片，交老路径处理。
 int32_t AdxDumpReceive::HandleDumpReqWithOpInfoFallback(
-    const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, DumpResponse& resp)
+    uint32_t deviceId, const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, DumpResponse& resp)
 {
-    const int32_t newRet = HandleDumpReqWithOpInfo(msgPtr->devId, dumpChunk, resp);
+    const int32_t newRet = HandleDumpReqWithOpInfo(deviceId, dumpChunk, resp);
     if (newRet == IDE_DAEMON_OK) {
         return newRet;
     }
@@ -894,6 +913,23 @@ void AdxDumpReceive::StoreSession(uint32_t deviceId, AdxCommHandle handle)
         std::lock_guard<std::mutex> lock{mutex_};
         handles_[deviceId].push_back(handle);
     }
+}
+
+// handles_ 是"设备号 -> 连接列表"，这里反向查：哪个设备的列表里有同一 session 的连接。
+// 与 StoreSession / ReleaseSession / Terminate 共用 mutex_，遍历期间表不被并发修改。
+bool AdxDumpReceive::GetSessionDeviceId(const CommHandle& handle, uint32_t& deviceId)
+{
+    deviceId = 0U;
+    const std::lock_guard<std::mutex> lock{mutex_};
+    for (const auto& mapIt : handles_) {
+        for (const auto& stored : mapIt.second) {
+            if (stored != nullptr && stored->session == handle.session) {
+                deviceId = mapIt.first;
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 void AdxDumpReceive::ReleaseSession(uint32_t deviceId, AdxCommHandle handle)
