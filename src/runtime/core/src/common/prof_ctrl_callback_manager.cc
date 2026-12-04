@@ -9,7 +9,7 @@
  */
 
 #include "prof_ctrl_callback_manager.hpp"
-#include "common/enum_log.hpp"
+#include "common/api_enum_log.hpp"
 #include "runtime.hpp"
 #include "error_message_manage.hpp"
 #include "profiling_agent.hpp"

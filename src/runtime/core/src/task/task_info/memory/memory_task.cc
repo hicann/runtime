@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "common/enum_log.hpp"
+#include "common/api_enum_log.hpp"
 #include "enum_desc.hpp"
 #include "memory_task.h"
 #include "memcpy_c.hpp"

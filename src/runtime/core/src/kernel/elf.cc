@@ -9,7 +9,7 @@
  */
 #include "enum_desc.hpp"
 #include "elf.hpp"
-#include "common/enum_log.hpp"
+#include "common/api_enum_log.hpp"
 #include <cstdlib>
 #include "securec.h"
 #include "logger.hpp"

@@ -8,7 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <cinttypes>
-#include "common/enum_log.hpp"
+#include "common/api_enum_log.hpp"
 #include "kernel.hpp"
 #include "runtime/base.h"
 #include "task_enum_desc.hpp"

@@ -22,7 +22,7 @@
 #include <unistd.h>
 #include <vector>
 #include "base.hpp"
-#include "common/enum_log.hpp"
+#include "common/api_enum_log.hpp"
 #include "error_message_manage.hpp"
 #include "osal.hpp"
 #include "securec.h"

@@ -9,7 +9,7 @@
  */
 
 #include "base.hpp"
-#include "common/enum_log.hpp"
+#include "common/api_enum_log.hpp"
 #include "base_info.hpp"
 #include "internal_error_define.hpp"
 #include "stars_david.hpp"

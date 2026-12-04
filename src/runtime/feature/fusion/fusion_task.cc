@@ -12,6 +12,7 @@
 #include "david_sqe_adapter.hpp"
 #include <vector>
 #include "fusion_task.h"
+#include "common/api_enum_log.hpp"
 #include "stream.hpp"
 #include "stream_david.hpp"
 #include "runtime.hpp"

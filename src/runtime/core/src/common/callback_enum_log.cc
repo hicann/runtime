@@ -13,7 +13,7 @@
 #if RUNTIME_ENABLE_ENUM_LOG_NAMES
 #include "../../../feature/snapshot/snapshot_socket.hpp"
 #include "../device/device.hpp"
-#include "runtime/base.h"
+#include "../../inc/common/api_enum_log.hpp"
 
 // These converters are also needed by the separately linked runtime_common library.
 #define RT_TASK_FAIL_CALLBACK_TYPE_META(X)                                     \

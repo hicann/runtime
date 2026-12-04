@@ -24,6 +24,24 @@
 #error "RUNTIME_ENABLE_ENUM_LOG_NAMES must be 0 or 1"
 #endif
 
-#include "runtime/base.h"
+#if defined(__cplusplus) && RUNTIME_ENABLE_ENUM_LOG_NAMES
+#define RT_ENUM_LOG_DECLARE(funcName, valueType)    \
+    extern "C++" {                                  \
+    const char* funcName(valueType value) noexcept; \
+    }
+#define RT_ENUM_LOG_DECLARE_IN_NAMESPACE(funcName, valueType) \
+    extern "C++" {                                            \
+    namespace cce {                                           \
+    namespace runtime {                                       \
+    const char* funcName(valueType value) noexcept;           \
+    }                                                         \
+    }                                                         \
+    }
+#define RT_ENUM_LOG_DECLARE_STATIC(funcName, valueType) static const char* funcName(valueType value) noexcept;
+#else
+#define RT_ENUM_LOG_DECLARE(funcName, valueType)
+#define RT_ENUM_LOG_DECLARE_IN_NAMESPACE(funcName, valueType)
+#define RT_ENUM_LOG_DECLARE_STATIC(funcName, valueType)
+#endif
 
 #endif // CCE_RUNTIME_ENUM_LOG_H

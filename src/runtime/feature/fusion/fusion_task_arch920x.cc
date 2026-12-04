@@ -13,6 +13,7 @@
 #include "david_sqe_adapter.hpp"
 #include "error_code.h"
 #include "fusion_task.h"
+#include "common/api_enum_log.hpp"
 #include "runtime_task_manager.h"
 #include "aic_aiv_sqe_common.hpp"
 #include "ccu_sqe.hpp"

@@ -10,7 +10,7 @@
 #ifndef __CCE_RUNTIME_AIC_AIV_SQE_COMMON_HPP__
 #define __CCE_RUNTIME_AIC_AIV_SQE_COMMON_HPP__
 
-#include "common/enum_log.hpp"
+#include "common/api_enum_log.hpp"
 #include "runtime/base.h"
 #include "runtime.hpp"
 #include "stars_david.hpp"
