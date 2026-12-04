@@ -28,6 +28,7 @@
 #include <sys/syscall.h>
 #include <sys/un.h>
 #include <thread>
+#include <tuple>
 #include <unistd.h>
 
 #include "api_impl_snapshot.hpp"
@@ -120,7 +121,7 @@ class ApiSnapshotRouteStub : public ApiImplSnapshot {
 public:
     rtError_t SnapShotProcessGetState(rtProcessState* state) override
     {
-        *state = GlobalStateManager::GetInstance().GetCurrentState();
+        *state = GlobalStateManager::GetInstance().GetSnapshotState();
         return RT_ERROR_NONE;
     }
     rtError_t SnapShotProcessGetRestoreThreadId(int32_t* tid) override
@@ -371,17 +372,29 @@ TEST_F(ApiSnapshotRouteTest, LockInvokesPreCallbackBeforeRejectingLockedState)
     EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_LOCKED);
 }
 
-TEST_F(ApiSnapshotRouteTest, FailedStateRejectsOrdinaryOperations)
+TEST_F(ApiSnapshotRouteTest, FailedQueryPreservesLegacyStateAndAllowsUnlock)
 {
-    GlobalStateManager::GetInstance().SetCurrentState(RT_PROCESS_STATE_FAILED);
+    GlobalStateManager& manager = GlobalStateManager::GetInstance();
     ApiImplSnapshot impl;
-    EXPECT_EQ(impl.SnapShotProcessLock(), RT_ERROR_SNAPSHOT_LOCK_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_SNAPSHOT_UNLOCK_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessBackup(nullptr), RT_ERROR_SNAPSHOT_BACKUP_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessRestore(nullptr), RT_ERROR_SNAPSHOT_RESTORE_FAILED);
-    rtProcessState state = RT_PROCESS_STATE_RUNNING;
-    EXPECT_EQ(rtSnapShotProcessGetState(&state), ACL_RT_SUCCESS);
-    EXPECT_EQ(state, RT_PROCESS_STATE_FAILED);
+    runtime_->apiSnapshot_ = &impl;
+    for (const rtProcessState previous : {RT_PROCESS_STATE_LOCKED, RT_PROCESS_STATE_BACKED_UP}) {
+        SCOPED_TRACE(previous);
+        manager.SetCurrentState(previous);
+        manager.SetSnapshotFailed();
+        rtProcessState state = RT_PROCESS_STATE_RUNNING;
+        EXPECT_EQ(rtSnapShotProcessGetState(&state), ACL_RT_SUCCESS);
+        EXPECT_EQ(state, RT_PROCESS_STATE_FAILED);
+        EXPECT_EQ(manager.GetCurrentState(), previous);
+        EXPECT_EQ(impl.SnapShotProcessLock(), RT_ERROR_SNAPSHOT_LOCK_FAILED);
+        EXPECT_EQ(
+            previous == RT_PROCESS_STATE_LOCKED ? impl.SnapShotProcessRestore(nullptr) :
+                                                  impl.SnapShotProcessBackup(nullptr),
+            previous == RT_PROCESS_STATE_LOCKED ? RT_ERROR_SNAPSHOT_RESTORE_FAILED : RT_ERROR_SNAPSHOT_BACKUP_FAILED);
+        EXPECT_EQ(manager.GetSnapshotState(), RT_PROCESS_STATE_FAILED);
+        EXPECT_EQ(rtSnapShotProcessUnlock(), ACL_RT_SUCCESS);
+        EXPECT_EQ(rtSnapShotProcessGetState(&state), ACL_RT_SUCCESS);
+        EXPECT_EQ(state, RT_PROCESS_STATE_RUNNING);
+    }
 }
 
 TEST_F(ApiSnapshotRouteTest, InvalidMemoryFlagsNeverReachImplementation)
@@ -401,37 +414,68 @@ TEST_F(ApiSnapshotRouteTest, InvalidMemoryFlagsNeverReachImplementation)
     EXPECT_EQ(apiSnapshot_.restoreCount_, 0U);
 }
 
-TEST_F(ApiSnapshotRouteTest, BackupDriverFailureCommitsFailedState)
+TEST_F(ApiSnapshotRouteTest, BackupDriverFailureReportsFailedAndAllowsUnlock)
 {
     GlobalStateManager::GetInstance().SetCurrentState(RT_PROCESS_STATE_LOCKED);
     MOCKER(SnapShotPreProcessBackup).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(NpuDriver::ProcessResBackup).stubs().will(returnValue(RT_ERROR_DRV_ERR));
     ApiImplSnapshot impl;
     EXPECT_EQ(impl.SnapShotProcessBackup(nullptr), RT_ERROR_DRV_ERR);
-    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_SNAPSHOT_UNLOCK_FAILED);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_LOCKED);
+    rtProcessState state = RT_PROCESS_STATE_RUNNING;
+    EXPECT_EQ(impl.SnapShotProcessGetState(&state), RT_ERROR_NONE);
+    EXPECT_EQ(state, RT_PROCESS_STATE_FAILED);
+    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_NONE);
+    EXPECT_EQ(impl.SnapShotProcessGetState(&state), RT_ERROR_NONE);
+    EXPECT_EQ(state, RT_PROCESS_STATE_RUNNING);
 }
 
-TEST_F(ApiSnapshotRouteTest, BackupPreconditionFailureCommitsFailedState)
+TEST_F(ApiSnapshotRouteTest, BackupWithoutDeviceMemorySnapshotSupportCanBeUnlocked)
+{
+    ApiImplSnapshot impl;
+    runtime_->apiSnapshot_ = &impl;
+    GlobalStateManager::GetInstance().SetCurrentState(RT_PROCESS_STATE_LOCKED);
+    MOCKER_CPP(&Runtime::GetDevice).stubs().will(returnValue(static_cast<Device*>(nullptr)));
+    MOCKER_CPP(&SnapshotCallbackManager::InvokeCallbacks)
+        .expects(once())
+        .with(eq(RT_SNAPSHOT_BACKUP_PRE))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&SnapshotCallbackManager::InvokeCallbacks)
+        .expects(once())
+        .with(eq(RT_SNAPSHOT_UNLOCK_POST))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER(SnapShotPreProcessBackup).expects(never());
+    rtSnapShotBackupArgs args = {};
+
+    EXPECT_EQ(rtSnapShotProcessBackupWithArgs(&args), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_LOCKED);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetSnapshotState(), RT_PROCESS_STATE_FAILED);
+    EXPECT_EQ(rtSnapShotProcessUnlock(), ACL_RT_SUCCESS);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_RUNNING);
+}
+
+TEST_F(ApiSnapshotRouteTest, BackupPreparationFailureReportsFailedAndAllowsUnlock)
 {
     GlobalStateManager::GetInstance().SetCurrentState(RT_PROCESS_STATE_LOCKED);
     MOCKER(SnapShotPreProcessBackup).stubs().will(returnValue(RT_ERROR_CONTEXT_NULL));
     MOCKER(NpuDriver::ProcessResBackup).expects(never());
     ApiImplSnapshot impl;
     EXPECT_EQ(impl.SnapShotProcessBackup(nullptr), RT_ERROR_CONTEXT_NULL);
-    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_SNAPSHOT_UNLOCK_FAILED);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_LOCKED);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetSnapshotState(), RT_PROCESS_STATE_FAILED);
+    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_NONE);
 }
 
-TEST_F(ApiSnapshotRouteTest, BackupResourceNotSupportedStillCommitsFailedState)
+TEST_F(ApiSnapshotRouteTest, BackupResourceNotSupportedReportsFailedAndAllowsUnlock)
 {
     GlobalStateManager::GetInstance().SetCurrentState(RT_PROCESS_STATE_LOCKED);
     MOCKER(SnapShotPreProcessBackup).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(NpuDriver::ProcessResBackup).stubs().will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
     ApiImplSnapshot impl;
     EXPECT_EQ(impl.SnapShotProcessBackup(nullptr), RT_ERROR_DRV_NOT_SUPPORT);
-    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_SNAPSHOT_UNLOCK_FAILED);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_LOCKED);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetSnapshotState(), RT_PROCESS_STATE_FAILED);
+    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_NONE);
 }
 
 TEST_F(ApiSnapshotRouteTest, SocketDispatchPreservesNullAndFullMemoryArgs)
@@ -468,41 +512,48 @@ TEST_F(ApiSnapshotRouteTest, SocketDispatchPreservesNullAndFullMemoryArgs)
     EXPECT_EQ(value, static_cast<uint32_t>(RT_PROCESS_STATE_BACKED_UP));
 }
 
-TEST_F(ApiSnapshotRouteTest, RestoreDriverFailureCommitsFailedState)
+TEST_F(ApiSnapshotRouteTest, RestoreDriverFailureReportsFailedAndAllowsUnlock)
 {
     GlobalStateManager::GetInstance().SetCurrentState(RT_PROCESS_STATE_BACKED_UP);
     MOCKER(NpuDriver::ProcessResRestore).stubs().will(returnValue(RT_ERROR_DRV_ERR));
     ApiImplSnapshot impl;
     EXPECT_EQ(impl.SnapShotProcessRestore(nullptr), RT_ERROR_DRV_ERR);
-    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_SNAPSHOT_UNLOCK_FAILED);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_BACKED_UP);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetSnapshotState(), RT_PROCESS_STATE_FAILED);
+    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_NONE);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetSnapshotState(), RT_PROCESS_STATE_RUNNING);
 }
 
-TEST_F(ApiSnapshotRouteTest, RestorePreconditionFailureCommitsFailedState)
+TEST_F(ApiSnapshotRouteTest, RestoreWithoutDeviceMemorySnapshotSupportKeepsBackedUpState)
 {
     GlobalStateManager::GetInstance().SetCurrentState(RT_PROCESS_STATE_BACKED_UP);
     MOCKER_CPP(&Runtime::GetDevice).stubs().will(returnValue(static_cast<Device*>(nullptr)));
+    MOCKER_CPP(&SnapshotCallbackManager::InvokeCallbacks)
+        .expects(once())
+        .with(eq(RT_SNAPSHOT_RESTORE_PRE))
+        .will(returnValue(RT_ERROR_NONE));
     MOCKER(SnapShotDeviceRestore).expects(never());
     rtSnapShotRestoreArgs args = {};
     ApiImplSnapshot impl;
     EXPECT_EQ(impl.SnapShotProcessRestore(&args), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_SNAPSHOT_UNLOCK_FAILED);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_BACKED_UP);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetSnapshotState(), RT_PROCESS_STATE_FAILED);
 }
 
-TEST_F(ApiSnapshotRouteTest, RestoreResourceNotSupportedStillCommitsFailedState)
+TEST_F(ApiSnapshotRouteTest, RestoreResourceNotSupportedReportsFailedAndAllowsUnlock)
 {
     GlobalStateManager::GetInstance().SetCurrentState(RT_PROCESS_STATE_BACKED_UP);
     MOCKER(NpuDriver::ProcessResRestore).stubs().will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
     ApiImplSnapshot impl;
     EXPECT_EQ(impl.SnapShotProcessRestore(nullptr), RT_ERROR_DRV_NOT_SUPPORT);
-    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_SNAPSHOT_UNLOCK_FAILED);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_BACKED_UP);
+    EXPECT_EQ(GlobalStateManager::GetInstance().GetSnapshotState(), RT_PROCESS_STATE_FAILED);
+    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_NONE);
 }
 
 class SnapshotCallbackFailureTest : public ApiSnapshotRouteTest, public WithParamInterface<rtSnapShotStage> {};
 
-TEST_P(SnapshotCallbackFailureTest, FailureCommitsFailedStateAndStopsLaterStages)
+TEST_P(SnapshotCallbackFailureTest, FailureReportsFailedAndStopsLaterStages)
 {
     const rtSnapShotStage failedStage = GetParam();
     const bool restore = (failedStage == RT_SNAPSHOT_RESTORE_PRE) || (failedStage == RT_SNAPSHOT_RESTORE_POST);
@@ -541,16 +592,101 @@ TEST_P(SnapshotCallbackFailureTest, FailureCommitsFailedStateAndStopsLaterStages
     ApiImplSnapshot impl;
     EXPECT_EQ(
         restore ? impl.SnapShotProcessRestore(nullptr) : impl.SnapShotProcessBackup(nullptr), RT_ERROR_INVALID_VALUE);
-    EXPECT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_FAILED);
-    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_SNAPSHOT_UNLOCK_FAILED);
+    EXPECT_EQ(
+        GlobalStateManager::GetInstance().GetCurrentState(),
+        restore ? RT_PROCESS_STATE_BACKED_UP : RT_PROCESS_STATE_LOCKED);
     rtProcessState state = RT_PROCESS_STATE_RUNNING;
     EXPECT_EQ(rtSnapShotProcessGetState(&state), ACL_RT_SUCCESS);
     EXPECT_EQ(state, RT_PROCESS_STATE_FAILED);
+    MOCKER_CPP(&SnapshotCallbackManager::InvokeCallbacks)
+        .expects(once())
+        .with(eq(RT_SNAPSHOT_UNLOCK_POST))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_NONE);
+    EXPECT_EQ(rtSnapShotProcessGetState(&state), ACL_RT_SUCCESS);
+    EXPECT_EQ(state, RT_PROCESS_STATE_RUNNING);
 }
 
 INSTANTIATE_TEST_SUITE_P(
     FourStages, SnapshotCallbackFailureTest,
     Values(RT_SNAPSHOT_BACKUP_PRE, RT_SNAPSHOT_BACKUP_POST, RT_SNAPSHOT_RESTORE_PRE, RT_SNAPSHOT_RESTORE_POST));
+
+class SnapshotRetryTest : public ApiSnapshotRouteTest, public WithParamInterface<std::tuple<bool, bool>> {};
+
+TEST_P(SnapshotRetryTest, FailedOperationCanBeRetriedAndClearsFailedQuery)
+{
+    const bool restore = std::get<0>(GetParam());
+    const bool remote = std::get<1>(GetParam());
+    GlobalStateManager& manager = GlobalStateManager::GetInstance();
+    const rtProcessState previous = restore ? RT_PROCESS_STATE_BACKED_UP : RT_PROCESS_STATE_LOCKED;
+    const rtProcessState expected = restore ? RT_PROCESS_STATE_LOCKED : RT_PROCESS_STATE_BACKED_UP;
+    manager.SetCurrentState(previous);
+    MOCKER_CPP(&SnapshotCallbackManager::InvokeCallbacks).stubs().will(returnValue(RT_ERROR_NONE));
+    if (restore) {
+        MOCKER(cce::runtime::SnapShotProcessRestore)
+            .expects(exactly(2))
+            .will(returnValue(RT_ERROR_DRV_ERR))
+            .then(returnValue(RT_ERROR_NONE));
+    } else {
+        MOCKER(cce::runtime::SnapShotProcessBackup)
+            .expects(exactly(2))
+            .will(returnValue(RT_ERROR_DRV_ERR))
+            .then(returnValue(RT_ERROR_NONE));
+    }
+    ApiImplSnapshot impl;
+    runtime_->apiSnapshot_ = &impl;
+    SnapshotService service;
+    service.handler_ = &impl;
+    uint32_t value = 0U;
+    const auto invoke = [&]() -> rtError_t {
+        if (remote) {
+            return service.DispatchSnapshotRequest(
+                restore ? rtSnapshotOp::RESTORE : rtSnapshotOp::BACKUP, nullptr, value);
+        }
+        return restore ? impl.SnapShotProcessRestore(nullptr) : impl.SnapShotProcessBackup(nullptr);
+    };
+    EXPECT_EQ(invoke(), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(manager.GetCurrentState(), previous);
+    rtProcessState state = RT_PROCESS_STATE_RUNNING;
+    EXPECT_EQ(rtSnapShotProcessGetState(&state), ACL_RT_SUCCESS);
+    EXPECT_EQ(state, RT_PROCESS_STATE_FAILED);
+    EXPECT_EQ(service.DispatchSnapshotRequest(rtSnapshotOp::GET_STATE, nullptr, value), RT_ERROR_NONE);
+    EXPECT_EQ(value, static_cast<uint32_t>(RT_PROCESS_STATE_FAILED));
+    EXPECT_EQ(invoke(), RT_ERROR_NONE);
+    EXPECT_EQ(manager.GetCurrentState(), expected);
+    EXPECT_EQ(rtSnapShotProcessGetState(&state), ACL_RT_SUCCESS);
+    EXPECT_EQ(state, expected);
+    EXPECT_EQ(service.DispatchSnapshotRequest(rtSnapshotOp::GET_STATE, nullptr, value), RT_ERROR_NONE);
+    EXPECT_EQ(value, static_cast<uint32_t>(expected));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    LocalAndSocketBackupAndRestore, SnapshotRetryTest, Combine(Values(false, true), Values(false, true)));
+
+TEST_F(ApiSnapshotRouteTest, UnlockPostCallbackFailureStillReportsRunning)
+{
+    GlobalStateManager& manager = GlobalStateManager::GetInstance();
+    manager.SetCurrentState(RT_PROCESS_STATE_LOCKED);
+    manager.SetSnapshotFailed();
+    MOCKER_CPP(&SnapshotCallbackManager::InvokeCallbacks)
+        .expects(once())
+        .with(eq(RT_SNAPSHOT_UNLOCK_POST))
+        .will(returnValue(RT_ERROR_SNAPSHOT_CALLBACK_FAILED));
+    ApiImplSnapshot impl;
+    EXPECT_EQ(impl.SnapShotProcessUnlock(), RT_ERROR_SNAPSHOT_CALLBACK_FAILED);
+    EXPECT_EQ(manager.GetCurrentState(), RT_PROCESS_STATE_RUNNING);
+    EXPECT_EQ(manager.GetSnapshotState(), RT_PROCESS_STATE_RUNNING);
+}
+
+TEST_F(ApiSnapshotRouteTest, ForceUnlockClearsFailedQuery)
+{
+    GlobalStateManager& manager = GlobalStateManager::GetInstance();
+    manager.SetCurrentState(RT_PROCESS_STATE_BACKED_UP);
+    manager.SetSnapshotFailed();
+    manager.ForceUnlocked();
+    EXPECT_EQ(manager.GetCurrentState(), RT_PROCESS_STATE_RUNNING);
+    EXPECT_EQ(manager.GetSnapshotState(), RT_PROCESS_STATE_RUNNING);
+}
 
 TEST_F(ApiSnapshotRouteTest, SuccessfulBackupAndRestoreCommitExpectedState)
 {

@@ -87,9 +87,9 @@ Lock first runs the LOCK_PRE callback. Then `GlobalStateManager::Locked()` perfo
 | RUNNING | 0 | Allow Lock |
 | LOCKED | 1 | Locked. Allow Backup/Unlock. Return to this state after a successful Restore |
 | BACKED_UP | 2 | Backed up. Allow Restore. Keep the original Unlock semantics |
-| FAILED | 3 | Backup/Restore failed. Further operations are prohibited |
+| FAILED | 3 | Backup/Restore failed |
 
-After the initial state check passes in `ApiImplSnapshot`, if any step of the Backup/Restore PRE callback, the resource helper (including its prerequisite check), or the POST callback fails, impl uses `COND_PROC_RETURN_ERROR` to set FAILED and returns the original error code. The normal four operations are then rejected. Invalid parameters at the RT entry, chip capability checks, and impl initial state check failures return before the execution flow starts. The server also rejects invalid protocol messages before dispatch and does not perform Snapshot operations.
+After `Backup` or `Restore` fails, you can retry the operation or call `Unlock`. After a successful retry or an unlock, `GetState` returns the updated state. Unlocking does not roll back resources.
 
 OpMemoryRestore performs restoration using the control flow of the corresponding Device. Callbacks run synchronously in the service thread and use the TLS of the service thread itself. They follow the contract of not calling Runtime APIs inside a callback.
 

@@ -87,9 +87,9 @@ Lock 先执行 LOCK_PRE 回调，再由 `GlobalStateManager::Locked()` 加锁校
 | RUNNING | 0 | 允许 Lock |
 | LOCKED | 1 | 已锁定，允许 Backup/Unlock；Restore 成功后回到此状态 |
 | BACKED_UP | 2 | 已备份，允许 Restore，保留原 Unlock 语义 |
-| FAILED | 3 | Backup/Restore 执行失败，禁止继续操作 |
+| FAILED | 3 | Backup/Restore 执行失败 |
 
-在 `ApiImplSnapshot` 中通过初始状态检查后，Backup/Restore 的 PRE 回调、资源 helper（包括其前置检查）或 POST 回调任一步失败，均由 impl 使用 `COND_PROC_RETURN_ERROR` 设置 FAILED 并返回原错误码，普通四操作拒绝继续。RT 入口的非法参数、芯片能力检查以及 impl 初始状态检查失败，在执行流程开始前返回。服务端的非法协议报文同样在分发前拒绝，不执行 Snapshot 操作。
+`Backup` 或 `Restore` 执行失败后，可以重试该操作或调用 `Unlock`。重试成功或解锁后，`GetState` 返回更新后的状态。解锁不会回滚资源。
 
 OpMemoryRestore 使用对应 Device 的控制流执行恢复。回调在服务线程同步执行，使用服务线程自身的 TLS，并遵守“不在回调中调用 Runtime API”的契约。
 
