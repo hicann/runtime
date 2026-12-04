@@ -38,6 +38,10 @@ constexpr uint32_t kChipOffset = 8U;
 constexpr size_t kSwitchArgsSize = 4U;
 constexpr size_t kReservedOffset = 2U;
 constexpr uint8_t kInvalidSwitch = 2U;
+constexpr uint8_t kPrivilegeEnabledResult = 0U;
+constexpr uint8_t kDefaultErrorResult = 1U;
+constexpr uint8_t kVerificationNotClosedResult = 2U;
+constexpr uint8_t kUnsupportedChipResult = 3U;
 static_assert(sizeof(CustomOpPrivSwitchArgs) == kSwitchArgsSize, "switch ABI size");
 static_assert(alignof(CustomOpPrivSwitchArgs) == 1U, "switch ABI packed");
 static_assert(offsetof(CustomOpPrivSwitchArgs, switchFlag) == 0U, "switch ABI flag");
@@ -120,7 +124,7 @@ TEST_F(CustomPrivTest, RegisteredControlUsesPackedArguments)
     aicpu::HwtsTsKernel task{};
     task.kernelBase.cceKernel.paramBase = PtrToValue(&args_);
     EXPECT_EQ(registry.RunTsKernelTaskProcess(task, "CustomOpPrivSwitch"), AICPU_SCHEDULE_OK);
-    EXPECT_EQ(args_.retCode, AICPU_SCHEDULE_SUCCESS);
+    EXPECT_EQ(args_.retCode, kPrivilegeEnabledResult);
 }
 
 TEST_F(CustomPrivTest, NullAndInvalidKeepCustomProcess)
@@ -133,29 +137,31 @@ TEST_F(CustomPrivTest, NullAndInvalidKeepCustomProcess)
     ASSERT_EQ(Control(1U), AICPU_SCHEDULE_OK);
     ASSERT_TRUE(FeatureCtrl::IsCustomOpPrivilegeEnabled());
     EXPECT_EQ(Control(kInvalidSwitch), AICPU_SCHEDULE_FAIL);
-    EXPECT_EQ(args_.retCode, AICPU_SCHEDULE_FAIL);
+    EXPECT_EQ(args_.retCode, kDefaultErrorResult);
     EXPECT_FALSE(FeatureCtrl::IsCustomOpPrivilegeEnabled());
 }
 
 TEST_F(CustomPrivTest, SwitchResultTracksCustomProcessStartupRequest)
 {
     ASSERT_EQ(Control(1U), AICPU_SCHEDULE_OK);
-    EXPECT_EQ(args_.retCode, AICPU_SCHEDULE_SUCCESS);
+    EXPECT_EQ(args_.retCode, kPrivilegeEnabledResult);
     EXPECT_TRUE(FeatureCtrl::IsCustomOpPrivilegeEnabled());
     ASSERT_EQ(Control(0U), AICPU_SCHEDULE_OK);
-    EXPECT_EQ(args_.retCode, AICPU_SCHEDULE_FAIL);
+    EXPECT_EQ(args_.retCode, kDefaultErrorResult);
     EXPECT_FALSE(FeatureCtrl::IsCustomOpPrivilegeEnabled());
     ASSERT_EQ(Control(1U), AICPU_SCHEDULE_OK);
-    EXPECT_EQ(args_.retCode, AICPU_SCHEDULE_SUCCESS);
+    EXPECT_EQ(args_.retCode, kPrivilegeEnabledResult);
     EXPECT_TRUE(FeatureCtrl::IsCustomOpPrivilegeEnabled());
 }
 
 TEST_F(CustomPrivTest, ChipBeforeAscend950KeepsCustomProcess)
 {
     FeatureCtrl::chipType_ = static_cast<ChipType>(kChipBeforeAscend950);
-    EXPECT_EQ(Control(1U), AICPU_SCHEDULE_OK);
-    EXPECT_EQ(args_.retCode, AICPU_SCHEDULE_FAIL);
+    ASSERT_EQ(Control(1U), AICPU_SCHEDULE_OK);
+    EXPECT_EQ(args_.retCode, kUnsupportedChipResult);
     EXPECT_FALSE(FeatureCtrl::IsCustomOpPrivilegeEnabled());
+    ASSERT_EQ(Control(0U), AICPU_SCHEDULE_OK);
+    EXPECT_EQ(args_.retCode, kDefaultErrorResult);
 }
 
 TEST_F(CustomPrivTest, ClosedVerificationDisablesCustomProcessStartup)
@@ -206,7 +212,7 @@ TEST_F(CustomPrivTest, DisableClearsEnabledPrivilegeWithoutReadingVerificationFl
     GlobalMockObject::verify();
     MOCKER(CustomOpPrivSwitchTsKernel::IsOpSignatureVerificationDisabled).expects(never());
     ASSERT_EQ(Control(0U), AICPU_SCHEDULE_OK);
-    EXPECT_EQ(args_.retCode, static_cast<uint8_t>(AICPU_SCHEDULE_FAIL));
+    EXPECT_EQ(args_.retCode, kDefaultErrorResult);
     EXPECT_FALSE(FeatureCtrl::IsCustomOpPrivilegeEnabled());
 }
 
@@ -234,7 +240,7 @@ TEST_F(CustomPrivTest, SupportedChipBoundaryUsesRealFeatureInitialization)
         FeatureCtrl::Init(static_cast<int64_t>(chip) << kChipOffset, 0U);
         const bool supported = chip >= kAscend950;
         ASSERT_EQ(Control(1U), AICPU_SCHEDULE_OK);
-        EXPECT_EQ(args_.retCode, static_cast<uint8_t>(supported ? AICPU_SCHEDULE_SUCCESS : AICPU_SCHEDULE_FAIL));
+        EXPECT_EQ(args_.retCode, supported ? kPrivilegeEnabledResult : kUnsupportedChipResult);
         EXPECT_EQ(FeatureCtrl::IsCustomOpPrivilegeEnabled(), supported);
     }
 }
@@ -244,7 +250,17 @@ TEST_F(CustomPrivTest, VerificationOpenKeepsCustomProcess)
     GlobalMockObject::verify();
     MOCKER(CustomOpPrivSwitchTsKernel::IsOpSignatureVerificationDisabled).stubs().will(returnValue(false));
     ASSERT_EQ(Control(1U), AICPU_SCHEDULE_OK);
-    EXPECT_EQ(args_.retCode, AICPU_SCHEDULE_FAIL);
+    EXPECT_EQ(args_.retCode, kVerificationNotClosedResult);
+    EXPECT_FALSE(FeatureCtrl::IsCustomOpPrivilegeEnabled());
+}
+
+TEST_F(CustomPrivTest, VerificationEnabledTakesPriorityOnUnsupportedChip)
+{
+    FeatureCtrl::chipType_ = static_cast<ChipType>(kChipBeforeAscend950);
+    GlobalMockObject::verify();
+    MOCKER(CustomOpPrivSwitchTsKernel::IsOpSignatureVerificationDisabled).expects(once()).will(returnValue(false));
+    ASSERT_EQ(Control(1U), AICPU_SCHEDULE_OK);
+    EXPECT_EQ(args_.retCode, kVerificationNotClosedResult);
     EXPECT_FALSE(FeatureCtrl::IsCustomOpPrivilegeEnabled());
 }
 

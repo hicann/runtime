@@ -21,6 +21,13 @@
 
 namespace AicpuSchedule {
 namespace {
+enum class CustomOpPrivRetCode : uint8_t {
+    PRIVILEGE_ENABLED = 0U,
+    DEFAULT_ERROR = 1U,
+    VERIFY_NOT_CLOSED = 2U,
+    UNSUPPORTED_CHIP = 3U,
+};
+
 const std::string LOADOP_FROM_BUFF = "loadOpFromBuf";
 const std::string BATCH_LOADSO_FROM_BUFF = "batchLoadsoFrombuf";
 const std::string DELETE_CUSTOP = "deleteCustOp";
@@ -86,7 +93,7 @@ int32_t CustomOpPrivSwitchTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelI
         aicpusd_err("CustomOpPrivSwitch parameter is null.");
         return AICPU_SCHEDULE_FAIL;
     }
-    args->retCode = static_cast<uint8_t>(AICPU_SCHEDULE_FAIL);
+    args->retCode = static_cast<uint8_t>(CustomOpPrivRetCode::DEFAULT_ERROR);
     if (args->switchFlag > CUSTOM_OP_PRIV_SWITCH_ENABLE) {
         aicpusd_err("Invalid CustomOpPrivSwitch switchFlag[%u].", static_cast<uint32_t>(args->switchFlag));
         return AICPU_SCHEDULE_FAIL;
@@ -102,7 +109,10 @@ int32_t CustomOpPrivSwitchTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelI
     }
     const bool isVerificationDisabled = IsOpSignatureVerificationDisabled(uniqueVfId);
     const bool customOpPrivSwitchEnabled = FeatureCtrl::SetCustomOpPrivilegeEnabled(isVerificationDisabled);
-    args->retCode = static_cast<uint8_t>(customOpPrivSwitchEnabled ? AICPU_SCHEDULE_SUCCESS : AICPU_SCHEDULE_FAIL);
+    const CustomOpPrivRetCode failureCode =
+        isVerificationDisabled ? CustomOpPrivRetCode::UNSUPPORTED_CHIP : CustomOpPrivRetCode::VERIFY_NOT_CLOSED;
+    const CustomOpPrivRetCode result = customOpPrivSwitchEnabled ? CustomOpPrivRetCode::PRIVILEGE_ENABLED : failureCode;
+    args->retCode = static_cast<uint8_t>(result);
     aicpusd_run_info(
         "Finish to process kernel CustomOpPrivSwitchTsKernel event. uniqueVfId[%u], switchFlag[%u], "
         "signatureVerificationDisabled[%u], customOpPrivSwitchEnabled[%u], retCode[%u].",

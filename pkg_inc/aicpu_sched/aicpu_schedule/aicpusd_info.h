@@ -272,7 +272,9 @@ struct __attribute__((visibility("default"))) CheckKernelSupportedConfig {
 
 struct __attribute__((visibility("default"))) CustomOpPrivSwitchArgs {
     uint8_t switchFlag; // 0: disable custom AICPU system privilege, 1: enable it
-    uint8_t retCode;    // 0 only when the custom AICPU process is not started
+    // 0: custom operator privileged mode enabled, 1: default error,
+    // 2: operator signature verification is not closed, 3: unsupported chip type
+    uint8_t retCode;
     uint8_t rsv[2];
 } __attribute__((packed));
 
