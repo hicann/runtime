@@ -84,11 +84,11 @@ aclError CheckAclProfSetConfigInput(aclprofConfigType configType, const char* co
         return ACL_ERROR_INVALID_PARAM;
     }
     if (strlen(config) != configLength) {
-        MSPROF_LOGE("[aclprofSetConfig]Input value is nullptr or its length does not equal to given length.");
+        MSPROF_LOGE("[aclprofSetConfig]Length of config does not equal given length.");
+        const std::string reason = "configLength does not equal strlen(config)";
         MSPROF_INPUT_ERROR(
             "EK0001", std::vector<std::string>({"value", "param", "reason"}),
-            std::vector<std::string>(
-                {std::to_string(configLength), "configLength", "configLength does not equal to strlen(config)"}));
+            std::vector<std::string>({std::to_string(configLength), "configLength", reason}));
         return ACL_ERROR_INVALID_PARAM;
     }
     return ACL_SUCCESS;
@@ -115,8 +115,8 @@ aclError CheckProfInitPath(CONST_CHAR_PTR profilerResultPath, size_t length)
     }
 
     if (strlen(profilerResultPath) != length) {
-        MSPROF_LOGE("Length of profilerResultPath does not equal to given length");
-        std::string errorReason = "Length of profilerResultPath does not equal to strlen(profilerResultPath)";
+        MSPROF_LOGE("Length of profilerResultPath does not equal given length");
+        std::string errorReason = "Length of profilerResultPath does not equal strlen(profilerResultPath)";
         MSPROF_INPUT_ERROR(
             "EK0001", std::vector<std::string>({"value", "param", "reason"}),
             std::vector<std::string>({std::to_string(length), "profilerResultPath length", errorReason}));
@@ -643,10 +643,10 @@ aclError ProfCheckModelLoaded(const uint32_t modelId, uint32_t& devId)
 {
     aclError ret = Analysis::Dvvp::ProfilerCommon::ProfGetDeviceIdByGeModelIdx(modelId, &devId);
     if (ret != ACL_SUCCESS) {
-        MSPROF_LOGE("Model (Graph) id %u not exists", modelId);
+        MSPROF_LOGE("Model (Graph) id %u does not exist", modelId);
         MSPROF_INPUT_ERROR(
             "EK0001", std::vector<std::string>({"value", "param", "reason"}),
-            std::vector<std::string>({std::to_string(modelId), "modelId", "The model ID does not exists"}));
+            std::vector<std::string>({std::to_string(modelId), "modelId", "The model ID does not exist"}));
         return ACL_ERROR_INVALID_MODEL_ID;
     }
     return ret;

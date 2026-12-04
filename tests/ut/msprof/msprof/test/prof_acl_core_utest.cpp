@@ -4769,7 +4769,7 @@ TEST_F(MSPROF_ACL_CORE_UTEST, aclprofSetConfigInvalidInputsReportInputError)
     MsprofUtestStub::ResetMsprofLastInputErrorCode();
     EXPECT_EQ(ACL_ERROR_INVALID_PARAM, aclprofSetConfig(ACL_PROF_STORAGE_LIMIT, config.c_str(), config.size() + 1));
     EXPECT_EQ("EK0001", MsprofUtestStub::GetMsprofLastInputErrorCode());
-    ExpectLastInputErrorParamAndReasonContains("configLength", "does not equal to strlen(config)");
+    ExpectLastInputErrorParamAndReasonContains("configLength", "does not equal strlen(config)");
 }
 
 TEST_F(MSPROF_ACL_CORE_UTEST, aclprofModelUnSubscribeReturnsUnderlyingError)
