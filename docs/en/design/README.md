@@ -20,6 +20,8 @@ This document set introduces the CANN Runtime architecture design and **targets 
 | [modules/memory/memory.md](modules/memory/memory.md) | Memory management, memory pool, and allocation policy |
 | [modules/kernel/kernel.md](modules/kernel/kernel.md) | Kernel management, binary loading and execution |
 | [modules/event/event.md](modules/event/event.md) | Event management and synchronization mechanism |
+| [modules/model/model.md](modules/model/model.md) | Model management, model creation, stream binding, task loading, and execution |
+| [modules/snapshot/cross_process_snapshot.md](modules/snapshot/cross_process_snapshot.md) | Cross-process Snapshot, invocation methods, identity identification, and concurrency constraints |
 
 ## Feature Documents
 
