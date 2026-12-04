@@ -20,11 +20,11 @@
 
 int32_t main()
 {
-    aclInit(nullptr);
+    CHECK_ERROR(aclInit(nullptr));
     int32_t deviceId = 0;
-    aclrtSetDevice(deviceId);
+    CHECK_ERROR(aclrtSetDevice(deviceId));
     aclrtStream stream = nullptr;
-    aclrtCreateStream(&stream);
+    CHECK_ERROR(aclrtCreateStream(&stream));
 
     // Get Process B's pid
     int32_t pid = 0;

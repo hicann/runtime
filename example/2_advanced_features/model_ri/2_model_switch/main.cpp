@@ -162,7 +162,7 @@ int main()
     CHECK_ERROR(aclmdlRIEndTask(modelRI, endStream));
     CHECK_ERROR(aclmdlRIBuildEnd(modelRI, NULL));
     aclrtStream executeStream;
-    aclrtCreateStream(&executeStream);
+    CHECK_ERROR(aclrtCreateStream(&executeStream));
     // 执行图任务：
     CHECK_ERROR(aclmdlRIExecuteAsync(modelRI, executeStream));
     CHECK_ERROR(aclrtSynchronizeStream(executeStream));

@@ -78,7 +78,7 @@ int32_t main(int argc, char* argv[])
     constexpr uint32_t blockDim = 1;
     int writeValue = 123;
     WriteDo(blockDim, stream, (int*)virPtr, writeValue);
-    aclrtSynchronizeStream(stream);
+    CHECK_ERROR(aclrtSynchronizeStream(stream));
     INFO_LOG("Source data: %d", writeValue);
 
     // Export a shareable handle

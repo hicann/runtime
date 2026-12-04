@@ -46,7 +46,7 @@ int32_t main()
     INFO_LOG("Copy memory from memory %p to memory %p", hostPtrA, devPtrB);
 
     // Read the value at address devPtrB
-    aclrtSynchronizeStream(stream);
+    CHECK_ERROR(aclrtSynchronizeStream(stream));
     constexpr uint32_t blockDim = 1;
     ReadDo(blockDim, stream, devPtrB);
     CHECK_ERROR(aclrtSynchronizeStream(stream));

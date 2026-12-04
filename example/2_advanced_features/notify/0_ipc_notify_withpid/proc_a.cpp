@@ -23,11 +23,11 @@
 
 int32_t main()
 {
-    aclInit(nullptr);
+    CHECK_ERROR(aclInit(nullptr));
     int32_t deviceId = 2;
-    aclrtSetDevice(deviceId);
+    CHECK_ERROR(aclrtSetDevice(deviceId));
     aclrtStream stream = nullptr;
-    aclrtCreateStream(&stream);
+    CHECK_ERROR(aclrtCreateStream(&stream));
 
     int32_t canAccessPeer = 0;
     int32_t peerDeviceId = 3;

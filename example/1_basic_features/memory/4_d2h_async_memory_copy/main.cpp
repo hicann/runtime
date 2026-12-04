@@ -46,7 +46,7 @@ int32_t main()
     INFO_LOG("Copy memory from memory %p to memory %p", devPtrB, hostPtrA);
 
     // Read the value at address hostPtrA
-    aclrtSynchronizeStream(stream);
+    CHECK_ERROR(aclrtSynchronizeStream(stream));
     int readValue = *hostPtrA;
     INFO_LOG("Destination data: %d", readValue);
 
