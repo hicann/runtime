@@ -98,7 +98,7 @@ int32_t MessageQueue::InitCqeBaseAddr()
         aicpusd_err("Failed to get CQE base address: nullptr");
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
-    aicpusd_info("Init cqe base addr success, va=0x%x", cqeBaseAddr_);
+    aicpusd_info("Init cqe base addr success, va=%p", static_cast<void*>(cqeBaseAddr_));
     return AICPU_SCHEDULE_OK;
 }
 
@@ -245,7 +245,9 @@ int32_t MessageQueue::InitCqeAddr(const size_t threadIndex) const
     }
 
     cqeAddr_ = &(cqeBaseAddr_[aicpuPhyIds_[threadIndex] * CQE_SIZE]);
-    aicpusd_info("Init cqe addr success, threadIndex=%zu, base=0x%x, va=0x%x", threadIndex, cqeBaseAddr_, cqeAddr_);
+    aicpusd_info(
+        "Init cqe addr success, threadIndex=%zu, base=%p, va=%p", threadIndex, static_cast<void*>(cqeBaseAddr_),
+        static_cast<void*>(cqeAddr_));
     return AICPU_SCHEDULE_OK;
 }
 
@@ -283,9 +285,12 @@ void MessageQueue::SetCQE(const uint32_t errCode, const uint32_t status)
                                                 static_cast<uint32_t>(CqeStatus::CQE_STATUS_EXCEPTION);
 
     aicpusd_info(
-        "Begin to set cqe, va=0x%x, errCode=%u, status=%u, cqeStatus=%u", cqeAddr_, errCode, status, cqeStatus);
+        "Begin to set cqe, va=%p, errCode=%u, status=%u, cqeStatus=%u", static_cast<void*>(cqeAddr_), errCode, status,
+        cqeStatus);
     *cqeAddr_ = ((errCode << 16U) | (cqeStatus));
-    aicpusd_info("End to set cqe, va=0x%x, errCode=%u, status=%u, cqeStatus=%u", cqeAddr_, errCode, status, cqeStatus);
+    aicpusd_info(
+        "End to set cqe, va=%p, errCode=%u, status=%u, cqeStatus=%u", static_cast<void*>(cqeAddr_), errCode, status,
+        cqeStatus);
 }
 
 bool MessageQueue::WaitMsqInfoOnce(MsqDatas& datas)

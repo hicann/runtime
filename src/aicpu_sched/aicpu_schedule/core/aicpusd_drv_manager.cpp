@@ -263,7 +263,9 @@ void AicpuDrvManager::InitDrvMgrCaluniqueVfId(const std::vector<uint32_t>& devic
             uint32_t maxNumSpDev = 0U;
             const auto vfMaxRet = halGetDeviceVfMax(deviceVec[FIRST_INDEX], &maxNumSpDev);
             if ((vfMaxRet != DRV_ERROR_NONE) || (maxNumSpDev > DEVICE_MAX_SPLIT_NUM)) {
-                aicpusd_err("Failed to get device cat vf number, result[%d], max num[%u].", vfMaxRet, maxNumSpDev);
+                aicpusd_err(
+                    "Failed to get a valid device vf number, deviceId[%u], ret[%d], vfNum[%u], maxAllowed[%u].",
+                    deviceVec[FIRST_INDEX], vfMaxRet, maxNumSpDev, DEVICE_MAX_SPLIT_NUM);
                 return;
             }
             uniqueVfId_ = (maxNumSpDev * deviceVec[FIRST_INDEX]) + vfId;
@@ -620,7 +622,9 @@ int32_t AicpuDrvManager::QueryProcBuffInfo(uint32_t procId, std::map<std::string
         return drvRet;
     }
     if ((static_cast<size_t>(groupInfoLen) % sizeof(groupInfo.grpQueryGroupsOfProcInfo[0])) != 0UL) {
-        aicpusd_err("Output buffer size[%d] in halGrpQuery is invalid", groupInfoLen);
+        aicpusd_err(
+            "Invalid halGrpQuery output size[%u bytes], expected a multiple of elementSize[%zu bytes].", groupInfoLen,
+            sizeof(groupInfo.grpQueryGroupsOfProcInfo[0]));
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     const size_t groupNum = static_cast<size_t>(groupInfoLen) / sizeof(groupInfo.grpQueryGroupsOfProcInfo[0]);

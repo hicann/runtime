@@ -314,7 +314,7 @@ uint32_t AicpuModelErrProc::ReportErrLog(const ErrLogRptInfo& reportInfo, AicpuS
         reportInfo.tsId);
     AicpuSqeAdapter aicpuSqeAdapter(FeatureCtrl::GetTsMsgVersion());
     const int32_t ret = aicpuSqeAdapterPtr.ErrorMsgResponseToTs(errMsgRspInfo);
-    aicpusd_info("Finished to send logmsg report information, ret[%d].", ret);
+    aicpusd_info("Finished sending the log message report, ret[%d].", ret);
     return ret;
 }
 

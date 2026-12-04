@@ -730,9 +730,10 @@ int32_t ProfilingAdp::SendProfDataWithOldChannel(const char_t* const sendData, s
     } else if (mark == "DP") {
         BuildProfData<MsprofDpProfData>(*PtrToPtr<const char_t, const MsprofDpProfData>(sendData), mark, reportData);
     } else {
+        const size_t sendSize = (PtrToPtr<const char_t, const std::string>(sendData))->size();
         AICPU_RCHECK(
-            (PtrToPtr<const char_t, const std::string>(sendData))->size() > 0U,
-            static_cast<int32_t>(ProfStatusCode::PROFILINE_FAILED), "Check send size failed");
+            sendSize > 0U, static_cast<int32_t>(ProfStatusCode::PROFILINE_FAILED),
+            "Invalid profiling send data size[%zu], expected greater than 0.", sendSize);
         char_t buffer[MAX_INNER_SEND_DATA_LEN] = {}; // lint !e813
         const bool ret = BuildSendContent(
             *PtrToPtr<const char_t, const std::string>(sendData), mark, &buffer[0], MAX_INNER_SEND_DATA_LEN,

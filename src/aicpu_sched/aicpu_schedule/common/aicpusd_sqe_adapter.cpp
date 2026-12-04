@@ -23,7 +23,7 @@ AicpuSqeAdapter::AicpuSqeAdapter(const TsAicpuSqe& sqe, const int16_t version)
       invalid_sqe_(false)
 {
     aicpusd_info(
-        "Enter AicpuSqeAdapter constructor, using TsAicpuSqe init, pid[%u], cmd_type[%u], vf id[%u],"
+        "Enter AicpuSqeAdapter constructor, using TsAicpuSqe init, pid[%u], cmd_type[%u], vf id[%u], "
         "tid[%u], ts id[%u], version[%hu]",
         pid_, cmd_type_, vf_id_, tid_, ts_id_, version_);
     InitAdapterFuncMap();
@@ -40,7 +40,7 @@ AicpuSqeAdapter::AicpuSqeAdapter(const TsAicpuMsgInfo& msgInfo, const int16_t ve
       invalid_msg_info_(false)
 {
     aicpusd_info(
-        "Enter AicpuSqeAdapter constructor, using TsAicpuMsgInfo init, pid[%u], cmd_type[%u], vf id[%u],"
+        "Enter AicpuSqeAdapter constructor, using TsAicpuMsgInfo init, pid[%u], cmd_type[%u], vf id[%u], "
         "tid[%u], ts id[%u], version[%hu]",
         pid_, cmd_type_, vf_id_, tid_, ts_id_, version_);
     InitAdapterFuncMap();
@@ -311,7 +311,7 @@ void AicpuSqeAdapter::GetAicpuDataDumpInfoV1(AicpuDataDumpInfo& info)
         case TS_AICPU_DEBUG_DATADUMP_REPORT: {
             TsToAicpuDebugDataDumpMsg tmpInfo = msg_Info_.u.ts_to_aicpu_debug_datadump;
             aicpusd_info(
-                "Debug data dump info : dump_task_id[%u], debug_dump_task_id[%u], dump_stream_id[%u],"
+                "Debug data dump info : dump_task_id[%u], debug_dump_task_id[%u], dump_stream_id[%u], "
                 "is_model[%u], dumptype[%u], reserved[%u].",
                 tmpInfo.dump_task_id, tmpInfo.debug_dump_task_id, tmpInfo.dump_stream_id, tmpInfo.is_model,
                 tmpInfo.dump_type, tmpInfo.rsv);
@@ -326,7 +326,7 @@ void AicpuSqeAdapter::GetAicpuDataDumpInfoV1(AicpuDataDumpInfo& info)
         case TS_AICPU_NORMAL_DATADUMP_REPORT: {
             TsToAicpuNormalDataDumpMsg tmpInfo = msg_Info_.u.ts_to_aicpu_normal_datadump;
             aicpusd_info(
-                "Data dump info : dump_task_id[%u], dump_stream_id[%u],"
+                "Data dump info : dump_task_id[%u], dump_stream_id[%u], "
                 "is_model[%u], dumptype[%u], reserved[%u].",
                 tmpInfo.dump_task_id, tmpInfo.dump_stream_id, tmpInfo.is_model, tmpInfo.dump_type, tmpInfo.rsv);
             info.is_debug = false;
@@ -349,7 +349,7 @@ void AicpuSqeAdapter::GetAicpuDataDumpInfoV0(AicpuDataDumpInfo& info)
 {
     TsToAicpuDataDump tmpInfo = sqe_.u.ts_to_aicpu_datadump;
     aicpusd_info(
-        "Data dump info: model_id[%u], stream_id[%u], task_id[%u], stream_id1[%u], task_id1[%u],"
+        "Data dump info: model_id[%u], stream_id[%u], task_id[%u], stream_id1[%u], task_id1[%u], "
         "ack_stream_id[%u], ack_task_id[%u].",
         tmpInfo.model_id, tmpInfo.stream_id, tmpInfo.task_id, tmpInfo.stream_id1, tmpInfo.task_id1,
         tmpInfo.ack_stream_id, tmpInfo.ack_task_id);
@@ -758,7 +758,7 @@ int32_t AicpuSqeAdapter::AicpuRecordResponseToTsV1(AicpuRecordInfo& info)
     uint32_t handleId = info.ret_code == 0 ? MSG_EVENT_SUB_EVENTID_RECORD : 0U;
     aicpusd_info(
         "Record response to ts : pid[%u], cmd type[%u], vf_id[%u], tid[%u], ts_id[%u], record type[%u], "
-        "record_id[%u], fault_task_id[%u], ret[%u], hand id[%u]",
+        "record_id[%u], fault_task_id[%u], ret[%u], handle id[%u]",
         msgInfo.pid, msgInfo.cmd_type, msgInfo.vf_id, msgInfo.tid, msgInfo.ts_id, msgInfo.u.aicpu_record.record_type,
         msgInfo.u.aicpu_record.record_id, msgInfo.u.aicpu_record.fault_task_id, msgInfo.u.aicpu_record.ret_code,
         handleId);
@@ -865,7 +865,7 @@ int32_t AicpuSqeAdapter::AicpuInfoLoadResponseToTs(const int32_t ret)
 int32_t AicpuSqeAdapter::ResponseToTs(
     TsAicpuSqe& aicpuSqe, unsigned int handleId, unsigned int devId, unsigned int tsId) const
 {
-    aicpusd_info("Begin to response use TsAicpuSqe.");
+    aicpusd_info("Begin sending a response using TsAicpuSqe.");
     const auto ret = tsDevSendMsgAsync(
         devId, static_cast<uint32_t>(tsId), PtrToPtr<TsAicpuSqe, char_t>(&aicpuSqe),
         static_cast<uint32_t>(sizeof(TsAicpuSqe)), handleId);
@@ -877,14 +877,14 @@ int32_t AicpuSqeAdapter::ResponseToTs(
     if (FeatureCtrl::GetAicpuSchedMode() == SCHED_MODE_MSGQ) {
         MessageQueue::SendResponse(0U, 0U);
     }
-    aicpusd_info("Finished to response use TsAicpuSqe.");
+    aicpusd_info("Finished sending a response using TsAicpuSqe.");
     return AICPU_SCHEDULE_OK;
 }
 
 int32_t AicpuSqeAdapter::ResponseToTs(
     TsAicpuMsgInfo& aicpuMsgInfo, unsigned int handleId, unsigned int devId, unsigned int tsId) const
 {
-    aicpusd_info("Begin to response use TsAicpuMsgInfo.");
+    aicpusd_info("Begin sending a response using TsAicpuMsgInfo.");
     const auto ret = tsDevSendMsgAsync(
         devId, static_cast<uint32_t>(tsId), PtrToPtr<TsAicpuMsgInfo, char_t>(&aicpuMsgInfo),
         static_cast<uint32_t>(sizeof(TsAicpuMsgInfo)), handleId);
@@ -896,14 +896,14 @@ int32_t AicpuSqeAdapter::ResponseToTs(
     if (FeatureCtrl::GetAicpuSchedMode() == SCHED_MODE_MSGQ) {
         MessageQueue::SendResponse(0U, 0U);
     }
-    aicpusd_info("Finished to response use TsAicpuMsgInfo.");
+    aicpusd_info("Finished sending a response using TsAicpuMsgInfo.");
     return AICPU_SCHEDULE_OK;
 }
 
 int32_t AicpuSqeAdapter::ResponseToTs(
     hwts_response_t& hwtsResp, uint32_t devId, EVENT_ID eventId, uint32_t subeventId) const
 {
-    aicpusd_info("Begin to response use hwtsResp.");
+    aicpusd_info("Begin sending an HWTS response.");
     if (FeatureCtrl::GetAicpuSchedMode() == SCHED_MODE_MSGQ) {
         MessageQueue::SendResponse(hwtsResp.result, hwtsResp.status);
         aicpusd_info("Finished to response use hwtsResp, result[%u], status[%u].", hwtsResp.result, hwtsResp.status);
@@ -916,7 +916,7 @@ int32_t AicpuSqeAdapter::ResponseToTs(
         "Response to ts use "
         "halEschedAckEvent failed, ret[%d]",
         ret);
-    aicpusd_info("Finished to response use hwtsResp.");
+    aicpusd_info("Finished sending the HWTS response.");
     return AICPU_SCHEDULE_OK;
 }
 } // namespace AicpuSchedule

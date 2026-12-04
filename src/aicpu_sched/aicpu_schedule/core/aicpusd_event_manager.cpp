@@ -202,7 +202,7 @@ int32_t AicpuEventManager::ExecuteProcess(const uint32_t modelId)
         return ret;
     }
 
-    aicpusd_info("Finished to execute the head stream, modelId[%u], ret[%d].", modelId, ret);
+    aicpusd_info("Finished executing the head stream, modelId[%u], ret[%d].", modelId, ret);
     AicpuMsgSend::SendEvent();
     CallModeLoopProcess();
 
@@ -222,11 +222,11 @@ int32_t AicpuEventManager::ExecuteProcessSyc(const event_info* const drvEventInf
     switch (drvEventInfo->comm.event_id) {
         case EVENT_TS_HWTS_KERNEL:
             ret = ProcessHWTSKernelEvent(*drvEventInfo, 0U);
-            aicpusd_info("Finish to process HWTS event, ret[%d].", ret);
+            aicpusd_info("Finished processing the HWTS event, ret[%d].", ret);
             break;
         case EVENT_TS_CTRL_MSG:
             ret = ProcessHWTSControlEvent(*drvEventInfo);
-            aicpusd_info("Finish to process TS CTRL event, ret[%d].", ret);
+            aicpusd_info("Finished processing the TS CTRL event, ret[%d].", ret);
             break;
         default:
             aicpusd_warn("Don't support this event, event_id[%u]", drvEventInfo->comm.event_id);
@@ -413,7 +413,7 @@ int32_t AicpuEventManager::ProcessHWTSControlEventV0(const event_info& drvEventI
                 aicpusd_err("Failed to execute task report from ts.");
                 return ret;
             }
-            aicpusd_info("Finish to execute the task report from ts.");
+            aicpusd_info("Finished processing the task report from TS.");
             CheckAndSetExitFlag();
             break;
         }
@@ -482,7 +482,7 @@ int32_t AicpuEventManager::ProcessHWTSControlEventV1(const event_info& drvEventI
                 aicpusd_err("Failed to execute task report from ts.");
                 return ret;
             }
-            aicpusd_info("Finish to execute the task report from ts.");
+            aicpusd_info("Finished processing the task report from TS.");
             CheckAndSetExitFlag();
             break;
         }
@@ -1133,7 +1133,7 @@ int32_t AicpuEventManager::ResponseMsq(const uint32_t deviceId, const uint32_t s
     (void)deviceId;
     (void)subEventId;
     if (MessageQueue::IsMsqRspComplete()) {
-        aicpusd_info("msq already response complete, skip send response");
+        aicpusd_info("The MSQ response is already complete; skip sending another response.");
         return AICPU_SCHEDULE_OK;
     }
     MessageQueue::SendResponse(resp.result, resp.status);
@@ -1178,7 +1178,7 @@ int32_t AicpuEventManager::FillEventCommInfo(const AicpuTopicMailbox& mb, event_
 int32_t AicpuEventManager::FillEventPrivHwtsInfo(const AicpuTopicMailbox& mb, event_info& eventInfo) const
 {
     if (mb.pid == 0U) {
-        aicpusd_run_info("Receive rescue aicpu op, start send response.");
+        aicpusd_run_info("Received a rescue AICPU op; start sending the response.");
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 

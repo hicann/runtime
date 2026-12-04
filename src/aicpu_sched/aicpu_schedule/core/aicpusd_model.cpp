@@ -212,7 +212,12 @@ int32_t AicpuStream::ConvertToTsKernel(const AicpuTaskInfo& kernelTaskInfo, aicp
         aicpufwKernelInfo.kernelBase.cceKernel.kernelSo = kernelTaskInfo.kernelSo;
         aicpufwKernelInfo.kernelBase.cceKernel.paramBase = kernelTaskInfo.paraBase;
     } else {
-        aicpusd_err("task[%u] kernelType[%u] is invalid.", kernelTaskInfo.taskID, kernelTaskInfo.kernelType);
+        aicpusd_err(
+            "task[%u] kernelType[%u] is invalid, supported: FWK_KERNEL(%u), CCE_KERNEL(%u), "
+            "CCE_KERNEL_HWTS(%u).",
+            kernelTaskInfo.taskID, kernelTaskInfo.kernelType, static_cast<uint32_t>(AicpuKernelType::FWK_KERNEL),
+            static_cast<uint32_t>(AicpuKernelType::CCE_KERNEL),
+            static_cast<uint32_t>(AicpuKernelType::CCE_KERNEL_HWTS));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     return AICPU_SCHEDULE_OK;

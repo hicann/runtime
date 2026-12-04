@@ -184,7 +184,7 @@ public:
 #if (defined __ARM_ARCH) || (defined PLATFORM_AARCH64)
         int64_t regContent;
         __asm volatile("MRS %0, FPSR" : "=r"(regContent) : : "memory");
-        aicpusd_info("Read FPSR:[%d].", regContent);
+        aicpusd_info("Read FPSR:[%lld].", static_cast<long long>(regContent));
         if (regContent & (1UL << 3UL)) { // UFC(3)
             result = AICPU_SCHEDULE_ERROR_UNDERFLOW;
             return true;

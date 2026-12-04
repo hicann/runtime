@@ -97,10 +97,10 @@ int32_t AicpuEventProcess::AICPUEventActiveAicpuStream(const AICPUSubEventInfo& 
 
     const int32_t ret = model->ActiveStream(streamId);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Model[%u] active aicpu stream[%u] failed, ret[%d]", modelId, streamId, ret);
+        aicpusd_err("Failed to activate AICPU stream[%u] for model[%u], ret[%d].", streamId, modelId, ret);
         return ret;
     }
-    aicpusd_info("Model[%u] finish to active aicpu stream[%u]", modelId, streamId);
+    aicpusd_info("Model[%u] finished activating AICPU stream[%u].", modelId, streamId);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -148,7 +148,7 @@ int32_t AicpuEventProcess::AICPUEventRecoveryStream(const AICPUSubEventInfo& sub
 {
     const uint32_t recoverStreamId = subEventInfo.para.streamInfo.streamId;
     const uint32_t modelId = subEventInfo.modelId;
-    aicpusd_info("Begin to recovery aicpu stream, model[%u] streamId[%u]", modelId, recoverStreamId);
+    aicpusd_info("Begin to recover AICPU stream[%u] for model[%u].", recoverStreamId, modelId);
     AicpuModel* const model = AicpuModelManager::GetInstance().GetModel(modelId);
     if (model == nullptr) {
         aicpusd_err("Model[%u] recover event failed, as no model found.", modelId);
@@ -157,7 +157,7 @@ int32_t AicpuEventProcess::AICPUEventRecoveryStream(const AICPUSubEventInfo& sub
 
     const int32_t ret = model->RecoverStream(recoverStreamId);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Model[%u] recovery aicpu stream[%u] failed, ret[%d].", modelId, recoverStreamId, ret);
+        aicpusd_err("Failed to recover AICPU stream[%u] for model[%u], ret[%d].", recoverStreamId, modelId, ret);
         return ret;
     }
     aicpusd_info("Model[%u] finished recovering aicpu stream[%u]", modelId, recoverStreamId);
@@ -291,7 +291,7 @@ int32_t AicpuEventProcess::AICPUEventSupplyEnque(const AICPUSubEventInfo& subEve
     uint32_t waitStreamId = INVALID_NUMBER;
     EventWaitManager::AnyQueNotEmptyWaitManager().Event(static_cast<size_t>(modelId), hasWait, waitStreamId);
     if (!hasWait) {
-        aicpusd_info("AnyQueNotEmpty[%u] event don't need to recover execute stream.", modelId);
+        aicpusd_info("AnyQueNotEmpty event for model[%u] does not require recovery of an execution stream.", modelId);
         return AICPU_SCHEDULE_OK;
     }
 
@@ -373,8 +373,8 @@ int32_t AicpuEventProcess::ProcessSetTimeoutEvent(AicpuSqeAdapter& aicpuSqeAdapt
     const uint32_t waitTimeoutEnable = opTimeoutCfg.i.op_wait_timeout_en;
     const uint32_t waitTimeoutVal = opTimeoutCfg.i.op_wait_timeout;
     aicpusd_run_info(
-        "Get opTimeoutEnable[%u] value[%u] waitTimeoutEnable[%u] value[%u] from ts success.", excTimeoutEnable,
-        excTimeoutVal, waitTimeoutEnable, waitTimeoutVal);
+        "Get opTimeoutEnable[%u] opExecuteTimeout[%u s] waitTimeoutEnable[%u] opWaitTimeout[%u s] from ts success.",
+        excTimeoutEnable, excTimeoutVal, waitTimeoutEnable, waitTimeoutVal);
     uint32_t ret = AICPU_SCHEDULE_OK;
     bool validTimeoutParam = true;
 
@@ -403,9 +403,7 @@ int32_t AicpuEventProcess::ProcessSetTimeoutEvent(AicpuSqeAdapter& aicpuSqeAdapt
     }
 
     if (!validTimeoutParam) {
-        aicpusd_err(
-            "Invalid timeout param: opTimeoutEnable[%u] value[%u] waitTimeoutEnable[%u] value[%u]", excTimeoutEnable,
-            excTimeoutVal, waitTimeoutEnable, waitTimeoutVal);
+        aicpusd_err("Invalid op execute timeout[%u s] when enable[%u].", excTimeoutVal, excTimeoutEnable);
         ret = static_cast<uint32_t>(AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
     }
 
@@ -603,7 +601,9 @@ int32_t AicpuEventProcess::ProcessAICPUEvent(const event_info& drvEventInfo)
     aicpusd_info(
         "Begin to receive the aicpu event, eventId[%d], drvEventId[%d]", drvEventInfo.comm.subevent_id, drvEventId);
     if (drvEventId >= AICPU_SUB_EVENT_MAX_NUM) {
-        aicpusd_err("The subevent id is invalid, id[%u].", drvEventInfo.comm.subevent_id);
+        aicpusd_err(
+            "Invalid AICPU subevent id[%u], valid range is [0, %u).", drvEventInfo.comm.subevent_id,
+            static_cast<uint32_t>(AICPU_SUB_EVENT_MAX_NUM));
         return AICPU_SCHEDULE_ERROR_UNKNOW_AICPU_EVENT;
     }
     const EventProcess taskProcess = eventTaskProcess_[drvEventId];
@@ -862,7 +862,7 @@ int32_t AicpuEventProcess::SendLoadPlatformFromBufMsgRsp(
     // send response information to ts.
     aicpusd_info("Begin send response information using tsDevSendMsgAsync function load ret[%d]", resultCode);
     const int32_t ret = aicpuSqeAdapter.AicpuInfoLoadResponseToTs(resultCode);
-    aicpusd_info("Finished to send platform load info report info, ret[%d].", ret);
+    aicpusd_info("Finished sending the platform-load response, ret[%d].", ret);
     return ret;
 }
 

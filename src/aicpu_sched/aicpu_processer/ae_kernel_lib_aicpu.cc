@@ -270,7 +270,9 @@ aeStatus_t AIKernelsLibAiCpu::AddSoInWhiteList(const std::string& soName)
 {
     const std::lock_guard<std::mutex> lk(soWhiteListMtx_);
     if (soWhiteList_.size() >= MAX_WHITE_LIST_SIZE) {
-        AE_ERR_LOG(AE_MODULE_ID, "white list is full");
+        AE_ERR_LOG(
+            AE_MODULE_ID, "Failed to add so:%s to white list, size[%zu] reached limit[%zu].", soName.c_str(),
+            soWhiteList_.size(), MAX_WHITE_LIST_SIZE);
         return AE_STATUS_INNER_ERROR;
     }
     auto iter = soWhiteList_.find(soName);

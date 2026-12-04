@@ -293,14 +293,16 @@ int32_t AicpuCustSoManager::WriteBufToSoFile(const FileInfo& fileInfo, const std
         (void)soFile.write(fileInfo.data, static_cast<std::streamsize>(fileInfo.size));
         if (!soFile.good()) {
             aicpusd_err(
-                "Fail to write file:%s, length:%u, eof=%d, bad=%d, fail=%d, reason=%s. please check host so size",
+                "Fail to write file:%s, length:%zu bytes, eof=%d, bad=%d, fail=%d, "
+                "reason=%s. please check host so size",
                 soName.c_str(), fileInfo.size, soFile.eof(), soFile.bad(), soFile.fail(), strerror(errno));
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
         soFile.flush();
         if (!soFile.good()) {
             aicpusd_err(
-                "Fail to flush file:%s, length:%u, eof=%d, bad=%d, fail=%d, reason=%s. please check host so size",
+                "Fail to flush file:%s, length:%zu bytes, eof=%d, bad=%d, fail=%d, "
+                "reason=%s. please check host so size",
                 soName.c_str(), fileInfo.size, soFile.eof(), soFile.bad(), soFile.fail(), strerror(errno));
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
@@ -310,12 +312,14 @@ int32_t AicpuCustSoManager::WriteBufToSoFile(const FileInfo& fileInfo, const std
     }
     // change so file permissions to 640
     if (chmod(soName.c_str(), MODE_640) != 0) {
-        aicpusd_err("Change file:%s mode failed.", soName.c_str());
+        const int32_t err = errno;
+        aicpusd_err("Failed to change mode of file:%s, errno[%d], reason[%s].", soName.c_str(), err, strerror(err));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     const uint64_t hashValue = HashCalculator::GetQuickHash(fileInfo.data, fileInfo.size);
     aicpusd_run_info(
-        "Write buffer to so success, path=%s, hash=%llu, fileSize=%zu", soName.c_str(), hashValue, fileInfo.size);
+        "Write buffer to so success, path=%s, hash=%llu, fileSize=%zu bytes", soName.c_str(),
+        static_cast<unsigned long long>(hashValue), fileInfo.size);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -573,7 +577,9 @@ int32_t AicpuCustSoManager::DeleteSoFile(const std::string& dirName, const std::
 int32_t AicpuCustSoManager::RemoveSoFile(const std::string& dirName, const std::string& soFullPath) const
 {
     if (access(soFullPath.c_str(), F_OK) != 0) {
-        aicpusd_info("%s not exists in the current directory, reason:%s.", soFullPath.c_str(), strerror(errno));
+        const int32_t err = errno;
+        aicpusd_info(
+            "Unable to access file[%s], errno[%d], reason[%s]; skip deletion.", soFullPath.c_str(), err, strerror(err));
         return AICPU_SCHEDULE_OK;
     }
     if (chmod(dirName.c_str(), MODE_750) != 0) {

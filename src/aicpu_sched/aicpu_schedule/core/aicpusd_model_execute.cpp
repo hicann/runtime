@@ -259,11 +259,13 @@ StatusCode AicpuModelManager::ProcessExtInfoCfgMsg(const aicpu::AicpuExtendInfo&
         "Begin to ProcessExtInfoCfgMsg, msgType[%u], version[%u], model_id[%u], extend_model_id[%u].", msgType,
         cfgInfo.version, cfgInfo.modelIdMap.modelId, cfgInfo.modelIdMap.extendModelId);
     if (msgType != aicpu::AicpuExtInfoMsgType::EXT_MODEL_ID_MSG_TYPE) {
-        aicpusd_err("Invalid msgType of ProcessExtInfoCfgMsg, msgType[%d].", msgType);
+        aicpusd_err(
+            "Invalid ProcessExtInfoCfgMsg msgType[%u], expected[%u].", static_cast<uint32_t>(msgType),
+            static_cast<uint32_t>(aicpu::AicpuExtInfoMsgType::EXT_MODEL_ID_MSG_TYPE));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     if (cfgInfo.modelIdMap.modelId >= MAX_MODEL_COUNT) {
-        aicpusd_err("Invalid model id of ProcessExtInfoCfgMsg, model id[%d].", cfgInfo.modelIdMap.modelId);
+        aicpusd_err("Invalid modelId[%u], valid range is [0, %u).", cfgInfo.modelIdMap.modelId, MAX_MODEL_COUNT);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     extModelIds_[cfgInfo.modelIdMap.modelId] = cfgInfo.modelIdMap.extendModelId;
@@ -284,7 +286,9 @@ StatusCode AicpuModelManager::CheckModelConfigShape(
     }
 
     if (unparseLen < (static_cast<int32_t>(sizeof(TlvHead)) + static_cast<int32_t>(tlvLen))) {
-        aicpusd_err("aicpu model config tensor length is error in CheckModelConfigShape, please check.");
+        aicpusd_err(
+            "Truncated shape TLV: remaining[%d bytes], header[%zu bytes], payload[%u bytes].", unparseLen,
+            sizeof(TlvHead), tlvLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     unparseLen = unparseLen - (static_cast<int32_t>(sizeof(TlvHead)) + static_cast<int32_t>(tlvLen));
@@ -294,7 +298,8 @@ StatusCode AicpuModelManager::CheckModelConfigShape(
 StatusCode AicpuModelManager::CheckModelConfigDtype(const TlvHead tlvHeadAddr, int32_t& unparseLen) const
 {
     if (unparseLen < static_cast<int32_t>(sizeof(TlvHead))) {
-        aicpusd_err("aicpu model config tensor length is error in CheckModelConfigDtype, please check.");
+        aicpusd_err(
+            "Truncated dtype TLV header: remaining[%d bytes], required[%zu bytes].", unparseLen, sizeof(TlvHead));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -306,7 +311,9 @@ StatusCode AicpuModelManager::CheckModelConfigDtype(const TlvHead tlvHeadAddr, i
     }
     // check unparse length
     if (unparseLen < (static_cast<int32_t>(sizeof(TlvHead)) + static_cast<int32_t>(len))) {
-        aicpusd_err("aicpumodel config tensor length is error, please check.");
+        aicpusd_err(
+            "Truncated dtype TLV: remaining[%d bytes], header[%zu bytes], payload[%u bytes].", unparseLen,
+            sizeof(TlvHead), len);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     unparseLen = unparseLen - (static_cast<int32_t>(sizeof(TlvHead)) + static_cast<int32_t>(len));
@@ -327,7 +334,9 @@ StatusCode AicpuModelManager::ParseModelConfigTensorDesc(const AicpuModelShapeCo
     while (totalLen > 0) {
         ModelConfigTensorDesc tensorDesc;
         if (totalLen < static_cast<int32_t>(sizeof(TlvHead))) {
-            aicpusd_err("aicpu model config tensor length is error in ParseModelConfigTensorDesc, please check.");
+            aicpusd_err(
+                "Truncated model config TLV header: remaining[%d bytes], required[%zu bytes].", totalLen,
+                sizeof(TlvHead));
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
         const uint32_t type = tlvHeadAddr->type;

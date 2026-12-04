@@ -276,7 +276,7 @@ int32_t AicpuScheduleInterface::InitAICPUScheduler(
     // get aicpu run mode
     const int32_t getRet = GetCurrentRunMode(isOnline);
     if (getRet != AICPU_SCHEDULE_OK) {
-        aicpusd_err("getRet is not ok:%u", getRet);
+        aicpusd_err("Failed to get current AICPU run mode, ret[%d].", getRet);
         return getRet;
     }
     if (AicpuDrvManager::GetInstance().InitDrvMgr(deviceVec, hostPid, vfId, true, runMode_, hostProcName) !=
@@ -693,7 +693,9 @@ void AicpuScheduleInterface::SetBatchLoadMode(const uint32_t aicpuProcNum)
 {
     if (aicpuProcNum >= MAX_AICPU_PROC_NUM) {
         isNeedBatchLoadSo_ = false;
-        aicpusd_run_info("Not need batch load so, aicpuProcNum[%u], max num[%u]", aicpuProcNum, MAX_AICPU_PROC_NUM);
+        aicpusd_run_info(
+            "Batch loading shared objects is not required, aicpuProcNum[%u], maxNum[%u].", aicpuProcNum,
+            MAX_AICPU_PROC_NUM);
     }
 }
 

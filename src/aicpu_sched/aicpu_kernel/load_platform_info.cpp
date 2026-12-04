@@ -57,14 +57,18 @@ int32_t PlatformRebuild::ProcessPlatformInfoMsg(const uint64_t info_args, const 
     if ((platform_args->input_data_info == 0UL) || (platform_args->input_data_len == 0UL) ||
         (platform_args->platform_instance == 0UL)) {
         KERNEL_LOG_ERROR(
-            "input args is invalid: input_data_info:0x%x, input_data_len:%llu, platform_instance:0x%x",
-            platform_args->input_data_info, platform_args->input_data_len, platform_args->platform_instance);
+            "input args is invalid: input_data_info:0x%llx, input_data_len:%llu, platform_instance:0x%llx",
+            static_cast<unsigned long long>(platform_args->input_data_info),
+            static_cast<unsigned long long>(platform_args->input_data_len),
+            static_cast<unsigned long long>(platform_args->platform_instance));
         return KERNEL_STATUS_PARAM_INVALID;
     }
 
     KERNEL_LOG_INFO(
-        "input param: input_data_info:0x%x, input_data_len:%llu, platform_instance:0x%x",
-        platform_args->input_data_info, platform_args->input_data_len, platform_args->platform_instance);
+        "input param: input_data_info:0x%llx, input_data_len:%llu, platform_instance:0x%llx",
+        static_cast<unsigned long long>(platform_args->input_data_info),
+        static_cast<unsigned long long>(platform_args->input_data_len),
+        static_cast<unsigned long long>(platform_args->platform_instance));
     fe::PlatFormInfos* platform_infos = PtrToPtr<void, fe::PlatFormInfos>(ValueToPtr(platform_args->platform_instance));
     KERNEL_CHECK_NULLPTR(platform_infos, KERNEL_STATUS_PARAM_INVALID, "platform instance nullptr");
     char* input_data_info = PtrToPtr<void, char>(ValueToPtr(platform_args->input_data_info));

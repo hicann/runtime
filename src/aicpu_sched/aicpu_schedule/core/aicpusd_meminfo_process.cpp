@@ -9,7 +9,9 @@
  */
 
 #include <array>
+#include <cerrno>
 #include <cstdint>
+#include <cstring>
 #include <fstream>
 #include <climits>
 #include <cstdlib>
@@ -366,7 +368,7 @@ bool SkipJsonValue(const std::string& s, size_t& pos)
 
 StatusCode AicpuMemInfoProcess::GetMemZoneInfo(BuffCfg& buffCfg)
 {
-    aicpusd_info("Start get memzone info!");
+    aicpusd_info("Start getting memzone information.");
     buffCfg = {}; // default
     auto ret = CheckRunMode();
     if (ret != AICPU_SCHEDULE_OK) {
@@ -411,7 +413,7 @@ StatusCode AicpuMemInfoProcess::LoadMemCfgFromFile(const std::string& filePath, 
     std::string content((std::istreambuf_iterator<char_t>(ifs)), std::istreambuf_iterator<char_t>());
     ifs.close();
 
-    aicpusd_info("Read [%s] file successfully, size is [%zu].", filePath.c_str(), content.size());
+    aicpusd_info("Read file[%s] successfully, size[%zu bytes].", filePath.c_str(), content.size());
 
     // Locate the outermost '{'
     size_t pos = SkipWhiteSpace(content, 0U);
@@ -436,7 +438,7 @@ StatusCode AicpuMemInfoProcess::LoadMemCfgFromFile(const std::string& filePath, 
             break;
         }
         if (entryCount >= static_cast<size_t>(BUFF_MAX_CFG_NUM)) {
-            aicpusd_run_info("Json entry count exceeds BUFF_MAX_CFG_NUM[%d], truncating.", BUFF_MAX_CFG_NUM);
+            aicpusd_run_info("JSON entry count reached limit[%d]; remaining entries are truncated.", BUFF_MAX_CFG_NUM);
             break;
         }
         // Read top-level key (must be a quoted string, expected numeric like "0","1",...)
@@ -518,7 +520,9 @@ StatusCode AicpuMemInfoProcess::CheckPathValid(const std::string& cfgFullPath)
     }
 
     if (realpath(cfgFullPath.data(), path.get()) == nullptr) {
-        aicpusd_run_info("Check cfg file full path:[%s], path:[%s]", cfgFullPath.c_str(), path.get());
+        const int32_t err = errno;
+        aicpusd_run_info(
+            "Failed to resolve cfg path[%s], errno[%d], reason[%s].", cfgFullPath.c_str(), err, strerror(err));
         return AICPU_SCHEDULE_ERROR_GET_PATH_FAILED;
     }
     const std::string normalPath(path.get());

@@ -213,11 +213,13 @@ int32_t AicpuQueueEventProcess::ProcessBindQueueInit(const event_info& event)
 {
     aicpusd_info("Begin to ProcessBindQueueInit.");
     if (initPipeline_ != BindQueueInitStatus::UNINIT) {
-        aicpusd_err("Already call bind queue init, don't call repeatedly.");
+        aicpusd_err(
+            "Bind queue initialization has already started or completed; repeated initialization is not allowed.");
         return AICPU_SCHEDULE_ERROR_REPEATED_BIND_QUEUE_INIT;
     }
     if ((lockInit_.test_and_set()) || (initPipeline_ != BindQueueInitStatus::UNINIT)) {
-        aicpusd_err("Already call bind queue init, don't call repeatedly.");
+        aicpusd_err(
+            "Bind queue initialization is already in progress or completed; repeated initialization is not allowed.");
         return AICPU_SCHEDULE_ERROR_REPEATED_BIND_QUEUE_INIT;
     }
     const ScopeGuard lockGuard([this]() { lockInit_.clear(); });
@@ -299,7 +301,7 @@ int32_t AicpuQueueEventProcess::ProcessQueryQueueNum(const event_info& event)
 {
     aicpusd_info("Begin to ProcessQueryQueueNum.");
     if (initPipeline_ != BindQueueInitStatus::INITED) {
-        aicpusd_err("Need call bind queue init before bind queue.");
+        aicpusd_err("Bind queue initialization must be completed before querying the queue count.");
         return AICPU_SCHEDULE_ERROR_CP_QS_PIPELINE_NOT_INIT;
     }
     const char_t* msg = nullptr;
@@ -351,7 +353,7 @@ int32_t AicpuQueueEventProcess::CheckAndInitParamWithMbuf(
     const event_info& event, const bqs::QueueRouteList*& msg, bqs::QsRouteHead*& routeHead) const
 {
     if (initPipeline_ != BindQueueInitStatus::INITED) {
-        aicpusd_err("Need call bind queue init first.");
+        aicpusd_err("Bind queue initialization must be completed first.");
         return AICPU_SCHEDULE_ERROR_CP_QS_PIPELINE_NOT_INIT;
     }
     const char_t* routeListMsg = nullptr;
@@ -470,7 +472,8 @@ int32_t AicpuQueueEventProcess::ParseQueueEventMessage(
 
 int32_t AicpuQueueEventProcess::ResponseEvent(const event_info& event, const char_t* const msg, const size_t len) const
 {
-    aicpusd_info("Begin to response event event_id[%u], subevent_id[%u].", event.comm.event_id, event.comm.subevent_id);
+    aicpusd_info(
+        "Begin responding to event, event_id[%u], subevent_id[%u].", event.comm.event_id, event.comm.subevent_id);
     event_summary response = {};
     auto const msgHead = PtrToPtr<const char_t, const event_sync_msg>(event.priv.msg);
     response.dst_engine = msgHead->dst_engine;
@@ -484,8 +487,8 @@ int32_t AicpuQueueEventProcess::ResponseEvent(const event_info& event, const cha
     const int32_t drvRet = halEschedSubmitEvent(AicpuDrvManager::GetInstance().GetDeviceId(), &response);
     if (drvRet != DRV_ERROR_NONE) {
         aicpusd_err(
-            "Failed to response event to acl event_id[%u], subevent_id[%u].", event.comm.event_id,
-            event.comm.subevent_id);
+            "Failed to submit response event, event_id[%u], subevent_id[%u], ret[%d].", event.comm.event_id,
+            event.comm.subevent_id, drvRet);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     aicpusd_info(
@@ -802,10 +805,16 @@ int32_t AicpuQueueEventProcess::ShareGroupWithProcess(const std::string& groupNa
         const std::string queryGroupName(iter.first);
         if (queryGroupName != groupName) {
             if (iter.second.admin != 0U) {
-                aicpusd_warn("Aicpusd already add group[%s] to slave process[%d]", groupName.c_str(), pid);
+                aicpusd_warn(
+                    "Slave process[%d] already belongs to group[%s] with admin permission; skip adding target "
+                    "group[%s].",
+                    pid, queryGroupName.c_str(), groupName.c_str());
                 return AICPU_SCHEDULE_OK;
             } else {
-                aicpusd_err("Slave aicpusd[%d] already in group[%s], but doesn't have admin.", pid, groupName.c_str());
+                aicpusd_err(
+                    "Slave process[%d] already belongs to group[%s] without admin permission; cannot add target "
+                    "group[%s].",
+                    pid, queryGroupName.c_str(), groupName.c_str());
                 return AICPU_SCHEDULE_ERROR_SLAVE_GRP_INVALID;
             }
         }
@@ -979,7 +988,7 @@ int32_t AicpuQueueEventProcess::ProxyAllocMbuf(const event_info& event, Mbuf** m
     Mbuf* mbuf = nullptr;
     ret = halMbufAlloc(mbufLen, &mbuf);
     if ((ret != static_cast<int32_t>(DRV_ERROR_NONE)) || (mbuf == nullptr)) {
-        aicpusd_err("Failed to alloc mbuf, size[%lu], ret=[%d].", mbufLen, ret);
+        aicpusd_err("Failed to alloc mbuf, size[%llu bytes], ret=[%d].", static_cast<unsigned long long>(mbufLen), ret);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
 
@@ -991,7 +1000,7 @@ int32_t AicpuQueueEventProcess::ProxyAllocMbuf(const event_info& event, Mbuf** m
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     *mbufPtr = mbuf;
-    aicpusd_info("Proxy Alloc mbuf success, size[%lu].", mbufLen);
+    aicpusd_info("Proxy Alloc mbuf success, size[%llu bytes].", static_cast<unsigned long long>(mbufLen));
     return AICPU_SCHEDULE_OK;
 }
 
@@ -1123,8 +1132,8 @@ int32_t AicpuQueueEventProcess::ProxyAllocCache(const event_info& event) const
         return allocRet;
     }
     aicpusd_info(
-        "Proxy alloc cache [%llu:%u] in group[%s] success", allocCacheMsg->memSize, allocCacheMsg->allocMaxSize,
-        grpName_.c_str());
+        "Proxy allocated cache in group[%s] successfully, memSize[%llu KB], allocMaxSize[%u KB].", grpName_.c_str(),
+        static_cast<unsigned long long>(allocCacheMsg->memSize), allocCacheMsg->allocMaxSize);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -1137,8 +1146,8 @@ int32_t AicpuQueueEventProcess::DoAllocCache(const char_t* const groupName, GrpC
     const auto allocRet = halGrpCacheAlloc(groupName, AicpuDrvManager::GetInstance().GetDeviceId(), allocPar);
     if (allocRet != DRV_ERROR_NONE) {
         aicpusd_err(
-            "Failed to allocate group [%s], size[%llu]KB, allocMaxSize[%u], ret is %d.", groupName, allocPar->memSize,
-            allocPar->allocMaxSize, static_cast<int32_t>(allocRet));
+            "Failed to allocate cache for group[%s], memSize[%llu KB], allocMaxSize[%u KB], ret[%d].", groupName,
+            static_cast<unsigned long long>(allocPar->memSize), allocPar->allocMaxSize, static_cast<int32_t>(allocRet));
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     return AICPU_SCHEDULE_OK;
