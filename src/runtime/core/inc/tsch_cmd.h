@@ -348,7 +348,7 @@ typedef struct {
     mbuf_list_op_snapshot_info mbuf_list_op_snapshot;
     uint32_t full_free_handle;
     dqs_task_error_code_t task_error_code;
-} stars_dqs_ctrl_space_t;
+} __attribute__((aligned(4096))) stars_dqs_ctrl_space_t;
 
 typedef struct {
     uint8_t op_type : 1; // 0: 申请, 1: 释放
