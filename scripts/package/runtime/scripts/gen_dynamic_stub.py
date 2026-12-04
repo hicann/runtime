@@ -37,7 +37,7 @@ def get_func_infos(func):
         func_name = match.group(2)
         params = match.group(3)
 
-        if params == "void":
+        if params.strip() == "void":
             param_names = []
         else:
             param_pattern = r'\b(\w+)\s*(?:\[[^\]]*?\])*(?:,|$)'
