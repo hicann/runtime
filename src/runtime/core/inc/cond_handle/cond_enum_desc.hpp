@@ -22,6 +22,9 @@
 namespace cce {
 namespace runtime {
 
+// Log name for rtCondTaskType_t from rt_inner_model.h.
+RT_ENUM_LOG_DECLARE(RtCondTaskTypeToString, rtCondTaskType_t)
+
 static inline std::string WriteValueSizeTypeToString(const rtWriteValueSizeType_t type)
 {
     std::string desc;

@@ -26,12 +26,69 @@
 #include "runtime/rt_external_model.h"
 #include "runtime/rt_external_preload.h"
 
+// rtBinBufferType_t from rt_external_kernel.h.
+RT_ENUM_LOG_DECLARE(RtBinBufferTypeToString, rtBinBufferType_t)
+// rtDevCallBackDir_t from runtime/base.h.
+RT_ENUM_LOG_DECLARE(RtDevCallBackDirToString, rtDevCallBackDir_t)
+// rtRunMode from runtime/dev.h.
+RT_ENUM_LOG_DECLARE(RtRunModeToString, rtRunMode)
+// rtEventStatus_t from runtime/event.h.
+RT_ENUM_LOG_DECLARE(RtEventStatusToString, rtEventStatus_t)
+// rtKernelType_t from runtime/kernel.h.
+RT_ENUM_LOG_DECLARE(RtKernelTypeToString, rtKernelType_t)
+// Executable rtKernelType_t values from runtime/kernel.h. KERNEL_TYPE_RESERVED maps to UNKNOWN.
 RT_ENUM_LOG_DECLARE(ExecutableKernelTypeToString, rtKernelType_t)
+// rtAdviseMemType from runtime/mem.h.
+RT_ENUM_LOG_DECLARE(RtAdviseMemTypeToString, rtAdviseMemType)
 
 namespace cce {
 namespace runtime {
 
+// rtschemModeType_t (runtime/base.h, rt_external_base.h): normal or batch mode for fusion tasks.
+RT_ENUM_LOG_DECLARE(RtSchemModeTypeToString, rtschemModeType_t)
+// rtSwitchDataType_t (runtime/base.h, rt_external_base.h): operand type for stream switch tasks.
+RT_ENUM_LOG_DECLARE(RtSwitchDataTypeToString, rtSwitchDataType_t)
+// rtExceptionExpandType_t (runtime/base.h, rt_external_base.h): identifies the type of extended exception data.
+RT_ENUM_LOG_DECLARE(RtExceptionExpandTypeToString, rtExceptionExpandType_t)
+// rtTypeUtil_t from runtime/base.h.
+RT_ENUM_LOG_DECLARE(RtTypeUtilToString, rtTypeUtil_t)
+
+// rtDeviceCapabilityType from runtime/config.h describes device capabilities.
+RT_ENUM_LOG_DECLARE(RtDeviceCapabilityTypeToString, rtDeviceCapabilityType)
+// rtTaskTimeoutType_t from runtime/config.h distinguishes wait and execution timeouts.
+RT_ENUM_LOG_DECLARE(RtTaskTimeoutTypeToString, rtTaskTimeoutType_t)
+// rtHdcServiceType_t from runtime/dev.h.
+RT_ENUM_LOG_DECLARE(RtHdcServiceTypeToString, rtHdcServiceType_t)
+// rtGetDevMsgType_t from rt_external_device.h.
+RT_ENUM_LOG_DECLARE(RtGetDevMsgTypeToString, rtGetDevMsgType_t)
+
+// rtMemoryType_t from runtime/mem.h.
+RT_ENUM_LOG_DECLARE(RtMemoryTypeToString, rtMemoryType_t)
+// rtMemLocationType from runtime/mem_base.h identifies the memory location.
+RT_ENUM_LOG_DECLARE(RtMemLocationTypeToString, rtMemLocationType)
+// rtRecudeKind_t from runtime/mem_base.h selects the SDMA inline reduction operation.
+RT_ENUM_LOG_DECLARE(RtRecudeKindToString, rtRecudeKind_t)
+// rtBuffGetCmdType from rt_external_mem.h selects which buffer information to query.
+RT_ENUM_LOG_DECLARE(RtBuffGetCmdTypeToString, rtBuffGetCmdType)
+// rtMallocAdvise from rt_external_mem.h specifies a memory allocation hint.
+RT_ENUM_LOG_DECLARE(RtMallocAdviseToString, rtMallocAdvise)
+// rtMemQueueQueryCmd_t from rt_external_mem.h selects which queue information to query.
+RT_ENUM_LOG_DECLARE(RtMemQueueQueryCmdToString, rtMemQueueQueryCmd_t)
+// rtMemcpyKind_t from rt_external_mem.h identifies the memory copy kind.
+RT_ENUM_LOG_DECLARE(RtMemcpyKindToString, rtMemcpyKind_t)
+// The raw value can encode rtMemcpyKind_t (rt_external_mem.h) or rtRecudeKind_t (runtime/mem_base.h).
 RT_ENUM_LOG_DECLARE(MemcpyOrReduceKindToString, uint32_t)
+
+// rtDqsZeroCopyType from rt_external_dqs.h.
+RT_ENUM_LOG_DECLARE(RtDqsZeroCopyTypeToString, rtDqsZeroCopyType)
+// rtFusionType_t from rt_external_kernel.h.
+RT_ENUM_LOG_DECLARE(RtFusionTypeToString, rtFusionType_t)
+// rtModelQueueFlag_t from rt_external_model.h.
+RT_ENUM_LOG_DECLARE(RtModelQueueFlagToString, rtModelQueueFlag_t)
+// rtTaskBuffType_t from rt_external_preload.h identifies the descriptor stored in the preload buffer.
+RT_ENUM_LOG_DECLARE(RtTaskBuffTypeToString, rtTaskBuffType_t)
+// rtTaskType_t from rt_external_preload.h identifies the kind of kernel task to preload.
+RT_ENUM_LOG_DECLARE(RtTaskTypeToString, rtTaskType_t)
 
 } // namespace runtime
 } // namespace cce

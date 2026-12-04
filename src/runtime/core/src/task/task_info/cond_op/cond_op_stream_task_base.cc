@@ -9,6 +9,7 @@
  */
 
 #include "../../../common/enum_log_impl.hpp"
+#include "common/api_enum_log.hpp"
 #include "runtime/base.h"
 #include "enum_desc.hpp"
 #include "stream.hpp"

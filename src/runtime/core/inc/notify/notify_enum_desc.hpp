@@ -22,6 +22,9 @@
 namespace cce {
 namespace runtime {
 
+// rtCntNotifyWaitMode_t from runtime/rts/rts_event.h.
+RT_ENUM_LOG_DECLARE(RtCntNotifyWaitModeToString, rtCntNotifyWaitMode_t)
+
 static inline std::string NotifyFlagToString(const uint32_t flag)
 {
     std::string desc;
