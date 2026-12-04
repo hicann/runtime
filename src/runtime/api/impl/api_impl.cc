@@ -4581,7 +4581,7 @@ rtError_t ApiImpl::ProcessReport(const int32_t timeout, const bool noLog)
                 NULL_PTR_RETURN_MSG(hostFunc, RT_ERROR_DRV_REPORT);
 
                 RT_LOG(
-                    RT_LOG_INFO, "report[%u], sqid=%hu, streamId=%hu, taskId=%hu, eventId=%hu, isBlock=%hhu", idx,
+                    RT_LOG_DEBUG, "report[%u], sqid=%hu, streamId=%hu, taskId=%hu, eventId=%hu, isBlock=%hhu", idx,
                     report[idx].sqId, report[idx].streamId, report[idx].taskId, report[idx].eventId,
                     report[idx].isBlock);
 
@@ -5081,7 +5081,7 @@ rtError_t ApiImpl::GetMemUceInfo(const uint32_t deviceId, rtMemUceInfo* memUceIn
     }
     (void)mmGetTimeOfDay(&tv[index++], nullptr);
     for (uint32_t faultIndex = 0; faultIndex < eventCount; faultIndex++) {
-        RT_LOG(RT_LOG_INFO, "eventId=0x%x", faultEventInfo[faultIndex].eventId);
+        RT_LOG(RT_LOG_DEBUG, "eventId=0x%x", faultEventInfo[faultIndex].eventId);
         if (g_mulBitEccEventId.find(faultEventInfo[faultIndex].eventId) != g_mulBitEccEventId.end()) {
             std::ostringstream oss;
             oss << std::hex << faultEventInfo[faultIndex].eventId;
