@@ -894,7 +894,7 @@ bool RuntimeThreadAicpuService::ProcessReports()
     const auto* const reports = static_cast<const CallbackReport*>(getOutput.reportPtr);
     bool success = true;
     for (uint32_t index = 0U; index < getOutput.count; ++index) {
-        aicpusd_info(
+        aicpusd_debug(
             "Callback report[%u], sq_id=%u, stream_id=%u, task_id=%u, event_id=%u, is_block=%u, report_type=%u.", index,
             static_cast<uint32_t>(reports[index].sqId), static_cast<uint32_t>(reports[index].streamId),
             static_cast<uint32_t>(reports[index].taskId), static_cast<uint32_t>(reports[index].eventId),
