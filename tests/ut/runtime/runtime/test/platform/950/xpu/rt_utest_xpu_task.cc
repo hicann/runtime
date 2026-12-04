@@ -29,6 +29,7 @@
 #undef private
 #undef protected
 #include "raw_device.hpp"
+#include "rt_utest_stub.h"
 #include "xpu_stub.h"
 #include "rt_inner_xpu.h"
 #include "../../../common/rt_utest_xpu_helper.hpp"
@@ -246,14 +247,29 @@ TEST_F(XpuTaskTest, xpu_task_test_07)
     delete kernel;
 }
 
-TEST_F(XpuTaskPureTest, xpu_task_test_08)
+TEST_F(XpuTaskTest, AicpuErrorReportsStreamAndTaskPosition)
 {
-    rtError_t ret = RT_ERROR_NONE;
-    TaskInfo task = {};
-    TaskInfo* taskInfo = &task;
-    taskInfo->type = TS_TASK_TYPE_KERNEL_AICPU;
-    MOCKER(XpuPrintAICpuErrorInfoForDavinciTask).stubs();
-    XpuPrintErrorInfo(taskInfo, 1);
+    MOCKER(drvGetPlatformInfo).stubs().will(invoke(drvGetPlatformInfo_online7));
+    MOCKER_CPP(&XpuDevice::ParseXpuConfigInfo).stubs().will(invoke(ParseXpuConfigInfo_mock7));
+    ASSERT_EQ(rtSetXpuDevice(RT_DEV_TYPE_DPU, 0), ACL_RT_SUCCESS);
+    auto* context = static_cast<XpuContext*>(Runtime::Instance()->GetXpuCtxt());
+    Stream* stream = nullptr;
+    EXPECT_EQ(context->StreamCreate(RT_STREAM_PRIORITY_DEFAULT, RT_STREAM_DEFAULT, &stream), RT_ERROR_NONE);
+    if (stream != nullptr) {
+        TaskInfo task = {};
+        task.type = TS_TASK_TYPE_KERNEL_AICPU;
+        task.stream = stream;
+        task.id = 23U;
+        task.errorCode = 0xabU;
+
+        ClearLastDlogRecordLine();
+        XpuPrintErrorInfo(&task, stream->Device_()->Id_());
+        EXPECT_TRUE(DlogRecordContains(
+            "device_id=0, stream_id=" + std::to_string(stream->Id_()) +
+            ", task_pos=23, soName=, funcName=, kernelName=, errorCode=0xab."));
+    }
+    EXPECT_NE(stream, nullptr);
+    EXPECT_EQ(rtResetXpuDevice(RT_DEV_TYPE_DPU, 0), ACL_RT_SUCCESS);
 }
 
 TEST_F(XpuTaskPureTest, xpu_task_test_09)

@@ -129,7 +129,8 @@ rtError_t CheckFftsPlusDsaContext(const void* const descBuf, const uint64_t desc
         descBufLen);
     COND_RETURN_ERROR_MSG_INNER(
         (descBufLen % CONTEXT_LEN) != 0U, RT_ERROR_INVALID_VALUE,
-        "fftsplus desc buffer length is invalid, desc_buf_len=%" PRIu64 ".", descBufLen);
+        "fftsplus desc buffer length is invalid, desc_buf_len=%" PRIu64 ", expected multiple of CONTEXT_LEN(%u).",
+        descBufLen, CONTEXT_LEN);
 
     const uint32_t contextNum = static_cast<uint32_t>(descBufLen / CONTEXT_LEN);
     const auto* const contextBuf = static_cast<const uint8_t*>(descBuf);
@@ -1038,7 +1039,7 @@ void DoCompleteSuccForFftsPlusTask(TaskInfo* taskInfo, const uint32_t devId)
 void PushBackErrInfoForFftsPlusTask(TaskInfo* taskInfo, const void* errInfo, uint32_t len)
 {
     if (errInfo == nullptr) {
-        RT_LOG(RT_LOG_ERROR, "fftsplus pushback errinfo input invalid");
+        RT_LOG(RT_LOG_ERROR, "fftsplus pushback errinfo input invalid, errInfo is null.");
         return;
     }
     rtFftsPlusTaskErrInfo_t taskErrInfo;
@@ -1101,7 +1102,7 @@ rtError_t FftsPlusLaunchHandler(Stream* stm, const void* params)
                 continue;
             }
             RT_LOG(
-                RT_LOG_INFO,
+                RT_LOG_DEBUG,
                 "device_id=%u, stream_id=%d, task_id=%u, hand=%p, kerArgs=%p, "
                 "HandleInfoPtr=%p",
                 device->Id_(), streamId, rtFftsPlusTask->id, argHdl, argHdl->argsAlloc->GetDevAddr(argHdl->kerArgs),

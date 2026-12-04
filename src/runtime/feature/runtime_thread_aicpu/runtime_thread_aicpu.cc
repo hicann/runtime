@@ -225,8 +225,12 @@ void SetStreamError(
     const bool isTimeout = errorType == RuntimeThreadAicpuStreamErrorType::EXECUTION_TIMEOUT;
     if ((errorType != RuntimeThreadAicpuStreamErrorType::EXECUTION_FAILED) && (!isTimeout)) {
         RT_LOG(
-            RT_LOG_ERROR, "Set RuntimeThreadAicpu stream error failed because error type is invalid, error_type=%u.",
-            static_cast<uint32_t>(errorType));
+            RT_LOG_ERROR,
+            "Set RuntimeThreadAicpu stream error failed because error type is invalid, error_type=%u, "
+            "valid types: EXECUTION_FAILED(%u), EXECUTION_TIMEOUT(%u).",
+            static_cast<uint32_t>(errorType),
+            static_cast<uint32_t>(RuntimeThreadAicpuStreamErrorType::EXECUTION_FAILED),
+            static_cast<uint32_t>(RuntimeThreadAicpuStreamErrorType::EXECUTION_TIMEOUT));
         return;
     }
     if (isTimeout && (streamHandle == nullptr)) {

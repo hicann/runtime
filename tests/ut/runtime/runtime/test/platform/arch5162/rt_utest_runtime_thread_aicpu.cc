@@ -35,6 +35,7 @@
 // This white-box translation unit owns the production implementation so that file-local adapter and hook behavior can
 // be verified without adding test-only symbols to libruntime.so.
 #include "runtime_thread_aicpu.cc"
+#include "rt_utest_stub.h"
 
 namespace cce {
 namespace runtime {
@@ -468,6 +469,13 @@ TEST_F(RuntimeThreadAicpuRuntimeTest, RuntimeErrorHookValidatesStreamIdentityAnd
     device.streamSqCqManage_->SetStreamIdToStream(17U, &stream);
     const uint32_t tsId = device.DevGetTsId();
     runtime->devices_[device.Id_()][tsId].SetVal(&device);
+
+    ClearLastDlogRecordLine();
+    SetStreamError(
+        nullptr, device.Id_(), tsId, 17U, stream.GetInnerHandle(), static_cast<RuntimeThreadAicpuStreamErrorType>(42U),
+        0x1234U);
+    EXPECT_EQ(stream.GetErrCode(), static_cast<uint32_t>(RT_ERROR_NONE));
+    EXPECT_TRUE(DlogRecordContains("error_type=42, valid types: EXECUTION_FAILED(0), EXECUTION_TIMEOUT(1)."));
 
     SetStreamError(
         nullptr, device.Id_(), tsId, 17U, reinterpret_cast<void*>(0x1ULL),

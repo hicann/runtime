@@ -22,6 +22,8 @@
 #undef protected
 #undef private
 #include "ffts_task.h"
+#include "rt_utest_stub.h"
+#include "h2d_copy_mgr.hpp"
 #include "task_info_v100.h"
 #include "rdma_task.h"
 #include "stream_task.h"
@@ -1713,6 +1715,98 @@ TEST_F(StarsTaskTest, FftsPlusTaskInitTest)
     error = FftsPlusTaskInit(&task, &fftsPlusTaskInfo, 0);
     EXPECT_EQ(error, RT_ERROR_FEATURE_NOT_SUPPORT);
 }
+
+TEST_F(StarsTaskTest, FftsPlusRejectsTruncatedHostContext)
+{
+    uint8_t descriptor[CONTEXT_LEN - 1U] = {};
+    rtFftsPlusSqe_t sqe = {};
+    rtFftsPlusTaskInfo_t info = {};
+    info.fftsPlusSqe = &sqe;
+    info.descAddrType = RT_FFTS_PLUS_CTX_DESC_ADDR_TYPE_HOST;
+    info.descBuf = descriptor;
+    info.descBufLen = sizeof(descriptor);
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(FftsPlusTaskInit(&task, &info, 0U), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(DlogRecordContains(
+        "desc_buf_len=" + std::to_string(sizeof(descriptor)) + ", expected multiple of CONTEXT_LEN(" +
+        std::to_string(CONTEXT_LEN) + ")."));
+}
+
+TEST_F(StarsTaskTest, FftsPlusIgnoresNullErrorRecord)
+{
+    std::vector<rtFftsPlusTaskErrInfo_t> records;
+    TaskInfo task = {};
+    task.u.fftsPlusTask.errInfo = &records;
+
+    ClearLastDlogRecordLine();
+    PushBackErrInfoForFftsPlusTask(&task, nullptr, sizeof(rtFftsPlusTaskErrInfo_t));
+    EXPECT_TRUE(records.empty());
+    EXPECT_TRUE(DlogRecordContains("errInfo is null."));
+}
+
+class FftsPlusLogTest : public StarsTaskTest, public WithParamInterface<bool> {};
+
+TEST_P(FftsPlusLogTest, LogsHandleOnlyWithDebugEnabled)
+{
+    H2DCopyMgr allocator(dev_, COPY_POLICY_DEFAULT);
+    Handle handle = {};
+    handle.freeArgs = true;
+    handle.argsAlloc = &allocator;
+    std::vector<void*> handles = {&handle};
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    task.u.fftsPlusTask.argsHandleInfoPtr = &handles;
+    MOCKER_CPP(&Stream::AllocTask).stubs().will(returnValue(&task));
+    MOCKER(FftsPlusTaskInit).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(dev_, &Device::SubmitTask).stubs().will(returnValue(RT_ERROR_NONE));
+
+    const rtFftsPlusTaskInfo_t info = {};
+    const FftsPlusLaunchParams params = {&info, 0U};
+    MOCKER(CheckLogLevel).defaults().will(returnValue(1));
+    MOCKER(CheckLogLevel)
+        .stubs()
+        .with(eq(static_cast<int>(RUNTIME)), eq(static_cast<int>(DLOG_DEBUG)))
+        .will(returnValue(static_cast<int>(GetParam())));
+    const auto previousCount = stream_->fftsMemFreeCnt;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(FftsPlusLaunchHandler(stream_, &params), RT_ERROR_NONE);
+    EXPECT_EQ(stream_->fftsMemFreeCnt, previousCount + 1U);
+    EXPECT_EQ(DlogRecordContains("HandleInfoPtr="), GetParam());
+}
+
+TEST_P(FftsPlusLogTest, DumpsHostContextOnlyWithInfoEnabled)
+{
+    uint32_t descriptor[CONTEXT_LEN / sizeof(uint32_t)] = {};
+    descriptor[31] = 0x1234U;
+    rtFftsPlusSqe_t sqe = {};
+    rtFftsPlusTaskInfo_t info = {};
+    info.fftsPlusSqe = &sqe;
+    info.descAddrType = RT_FFTS_PLUS_CTX_DESC_ADDR_TYPE_HOST;
+    info.descBuf = descriptor;
+    info.descBufLen = sizeof(descriptor);
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+
+    MOCKER(CheckLogLevel).defaults().will(returnValue(0));
+    MOCKER(CheckLogLevel)
+        .stubs()
+        .with(eq(static_cast<int>(RUNTIME)), eq(static_cast<int>(DLOG_INFO)))
+        .will(returnValue(static_cast<int>(GetParam())));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(FftsPlusTaskInit(&task, &info, 0U), RT_ERROR_NONE);
+    EXPECT_EQ(DlogRecordContains("descAlignBuf="), GetParam());
+    EXPECT_EQ(
+        DlogRecordContains("FftsPlusTask-begin-context,descBufLen_=" + std::to_string(sizeof(descriptor))), GetParam());
+    EXPECT_EQ(DlogRecordContains("FftsPlusTask-The 0 context:"), GetParam());
+    EXPECT_EQ(DlogRecordContains("FftsPlusTask-The 0 context-buf[31]=0x00001234."), GetParam());
+    EXPECT_EQ(DlogRecordContains("FftsPlusTask-end-context"), GetParam());
+    FftsPlusTaskUnInit(&task);
+}
+
+INSTANTIATE_TEST_SUITE_P(LogEnabled, FftsPlusLogTest, Bool());
 
 TEST_F(StarsTaskTest, FillFftsPlusSqeTest)
 {
