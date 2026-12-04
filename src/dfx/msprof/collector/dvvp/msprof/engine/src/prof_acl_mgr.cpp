@@ -1711,7 +1711,9 @@ int32_t ProfAclMgr::StartDeviceTask(
     // set devId as job_id, set devices, set result_dir
     params->job_id = devIdStr;
     params->devices = devIdStr;
-    params->result_dir = GenerateProfDirName(devIdStr);
+    if (!IsComputeMode()) {
+        params->result_dir = GenerateProfDirName(devIdStr);
+    }
 
     // create params
     auto paramsHandled = ProfManager::instance()->HandleProfilingParams(devId, params->ToString());

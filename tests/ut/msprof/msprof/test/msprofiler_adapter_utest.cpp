@@ -380,6 +380,37 @@ TEST_F(MsprofilerAdapterUtest, COMPUTE_MODE_ENSURE_UPLOADER_DOES_NOT_CREATE_FILE
     aclManager->SetModeToOff();
 }
 
+TEST_F(MsprofilerAdapterUtest, COMPUTE_MODE_START_DEVICE_TASK_KEEP_EMPTY_RESULT_DIR)
+{
+    SHARED_PTR_ALIA<analysis::dvvp::transport::InjectionTransport> transport = nullptr;
+    MSVP_MAKE_SHARED1(transport, analysis::dvvp::transport::InjectionTransport, ComputeRawDataCallback, return);
+    SHARED_PTR_ALIA<analysis::dvvp::transport::Uploader> uploader =
+        std::make_shared<analysis::dvvp::transport::Uploader>(transport);
+    ASSERT_EQ(PROFILING_SUCCESS, uploader->Init());
+    ASSERT_EQ(PROFILING_SUCCESS, uploader->Start());
+    analysis::dvvp::transport::UploaderMgr::instance()->AddUploader("0", uploader);
+
+    auto aclManager = Msprofiler::Api::ProfAclMgr::instance();
+    aclManager->SetModeToCompute();
+    MOCKER_CPP(&analysis::dvvp::host::ProfManager::IdeCloudProfileProcess)
+        .expects(once())
+        .will(returnValue(PROFILING_SUCCESS));
+
+    SHARED_PTR_ALIA<analysis::dvvp::message::ProfileParams> params(new analysis::dvvp::message::ProfileParams());
+    params->result_dir = analysis::dvvp::common::config::MSVP_PROF_EMPTY_STRING;
+    params->profMode = analysis::dvvp::common::config::MSVP_PROF_COMPUTE_MODE;
+
+    EXPECT_EQ(PROFILING_SUCCESS, aclManager->StartDeviceTask(0, params));
+    EXPECT_EQ(analysis::dvvp::common::config::MSVP_PROF_EMPTY_STRING, params->result_dir);
+    EXPECT_EQ("0", params->job_id);
+    EXPECT_EQ("0", params->devices);
+
+    aclManager->SetModeToOff();
+    aclManager->HandleResponse(0);
+    aclManager->UnInit();
+    analysis::dvvp::transport::UploaderMgr::instance()->DelUploader("0");
+}
+
 TEST_F(MsprofilerAdapterUtest, COMPUTE_PARSE_TEN_AICORE_METRICS)
 {
     MsprofConfigAttr attr = {};
