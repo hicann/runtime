@@ -139,10 +139,10 @@ void OpAnalyzerPcSampling::AnalyzeBinaryObject()
 
 void OpAnalyzerPcSampling::ReadObjdumpFile(const std::string& file)
 {
-    std::regex instructionPattern("^\\s*([a-f0-9]+):\\s+");
-    std::regex filePatern("^\\s*;*\\s*(\\/(?:[a-zA-Z0-9\\._\\- ]*\\/)*"
-                          "(?!__davinci|__clang)[a-zA-Z0-9\\._\\- ]*)"
-                          ":([0-9]+)$");
+    static const std::regex instructionPattern("^\\s*([a-f0-9]+):\\s+");
+    static const std::regex filePatern("^\\s*;*\\s*(\\/(?:[a-zA-Z0-9\\._\\- ]*\\/)*"
+                                       "(?!__davinci|__clang)[a-zA-Z0-9\\._\\- ]*)"
+                                       ":([0-9]+)$");
     std::ifstream in(file);
     if (!in.is_open()) {
         MSPROF_LOGE("Open objdump file failed, path: %s", file.c_str());

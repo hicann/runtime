@@ -717,8 +717,8 @@ static std::vector<std::string> Split(const std::string& str, const std::string&
 bool OpDumpTaskManager::MatchAndInsert(const std::string& step, DumpStep& tmpDumpStep) const
 {
     // smatch result
-    const std::regex singleStepPatten("(\\s*)(\\d+)(\\s*)");
-    const std::regex intervalStepPatten("((\\s*)(\\d+)(\\s*)){1}(-(\\s*)(\\d+)(\\s*))");
+    static const std::regex singleStepPatten("(\\s*)(\\d+)(\\s*)");
+    static const std::regex intervalStepPatten("((\\s*)(\\d+)(\\s*)){1}(-(\\s*)(\\d+)(\\s*))");
     if (std::regex_match(step, singleStepPatten)) {
         (void)tmpDumpStep.singleStep.insert(static_cast<uint64_t>(std::stoull(step)));
     } else if (std::regex_match(step, intervalStepPatten)) {
