@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <string>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "securec.h"
@@ -22,8 +23,14 @@
 #undef protected
 #undef private
 #include "runtime/rt.h"
+#include "runtime.hpp"
+#include "runtime_task_manager.h"
+#include "thread_local_container.hpp"
 
 using namespace cce::runtime;
+
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
 
 class Arch5162DeviceTest : public testing::Test {
 protected:
@@ -35,6 +42,53 @@ protected:
 
     void TearDown() override { GlobalMockObject::verify(); }
 };
+
+class Arch5162EventTimestampFreqTest : public Arch5162DeviceTest {
+protected:
+    void SetUp() override
+    {
+        originalChipType_ = GlobalContainer::GetRtChipType();
+        GlobalContainer::SetRtChipType(CHIP_5162A);
+        runtime_ = Runtime::Instance();
+        ASSERT_NE(runtime_, nullptr);
+        originalDisableThread_ = runtime_->GetDisableThread();
+        originalIsAddrFlatDevice_ = g_isAddrFlatDevice;
+        originalHardwareSocVersion_ = GlobalContainer::GetHardwareSocVersion();
+        ClearLastDlogRecordLine();
+    }
+
+    void TearDown() override
+    {
+        GlobalContainer::SetRtChipType(originalChipType_);
+        if (runtime_ != nullptr) {
+            runtime_->SetDisableThread(originalDisableThread_);
+            g_isAddrFlatDevice = originalIsAddrFlatDevice_;
+            GlobalContainer::SetHardwareSocVersion(originalHardwareSocVersion_);
+            RefreshTaskFuncPointer(runtime_->GetChipType());
+        }
+        ClearLastDlogRecordLine();
+        Arch5162DeviceTest::TearDown();
+    }
+
+    static constexpr uint32_t DEVICE_ID = 0U;
+
+private:
+    Runtime* runtime_ = nullptr;
+    rtChipType_t originalChipType_ = CHIP_END;
+    bool originalDisableThread_ = false;
+    bool originalIsAddrFlatDevice_ = false;
+    std::string originalHardwareSocVersion_;
+};
+
+TEST_F(Arch5162EventTimestampFreqTest, InitConvertsDriverFrequencyAndLogsMhz)
+{
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+
+    RawDevice device(DEVICE_ID);
+    ASSERT_EQ(device.Init(), RT_ERROR_NONE);
+    EXPECT_FLOAT_EQ(device.GetDevProperties().eventTimestampFreq, 48000.0F);
+    EXPECT_TRUE(DlogRecordContains("Got Event timestamp frequency, device_id=0, frequency_mhz=48."));
+}
 
 TEST_F(Arch5162DeviceTest, CtrlSQStub_NotSupport)
 {

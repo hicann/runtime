@@ -140,6 +140,9 @@ void halSetDeviceInfoEncap(int32_t moduleType, int32_t infoType, int64_t value)
 
 drvError_t halGetDeviceInfo(uint32_t devId, int32_t moduleType, int32_t infoType, int64_t* value)
 {
+    if ((moduleType == MODULE_TYPE_AICORE) && (infoType == INFO_TYPE_FREQUE) && (value != nullptr)) {
+        *value = 48; // MHz
+    }
     return DRV_ERROR_NONE;
 }
 

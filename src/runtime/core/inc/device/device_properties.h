@@ -56,6 +56,7 @@ constexpr uint8_t ENABLED_TS_NUM_1 = 1U;
 constexpr uint8_t ENABLED_TS_NUM_2 = 2U;
 constexpr size_t MEMCPY_DESC_SIZE_V1 = 32U;
 constexpr int32_t TIMELINE_EVENT_ID_DEFAULT = 1023;
+constexpr float EVENT_TIMESTAMP_FREQ_FROM_DRIVER = -1.0F;
 constexpr uint8_t OVERFLOW_MODE_SATURATION = 0x1U;
 constexpr uint8_t OVERFLOW_MODE_INFNAN = 0x2U;
 constexpr uint32_t RT_ATOMIC_OPERATION_MAX_VAL = static_cast<uint32_t>(RT_ATOMIC_OPERATION_SIMD_SCALAR_EXCH) + 1U;

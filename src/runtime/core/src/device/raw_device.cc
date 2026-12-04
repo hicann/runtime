@@ -652,6 +652,23 @@ rtError_t RawDevice::Init()
         error, "GetDevProperties failed, chipType=%d, device_id=%u, retCode=%#x.", static_cast<int32_t>(chipType),
         deviceId_, static_cast<uint32_t>(error));
 
+    if (GetDevProperties().eventTimestampFreq < 0.0F) {
+        constexpr float32_t KHZ_PER_MHZ = 1000.0F;
+        int64_t freqMHz = 0;
+        error = driver_->GetDevInfo(deviceId_, MODULE_TYPE_AICORE, INFO_TYPE_FREQUE, &freqMHz);
+        ERROR_RETURN(
+            error, "Failed to get Event timestamp frequency, retCode=%#x, device_id=%u, info_type=INFO_TYPE_FREQUE.",
+            static_cast<uint32_t>(error), deviceId_);
+        COND_RETURN_ERROR(
+            (freqMHz <= 0), RT_ERROR_DRV_ERR,
+            "Invalid Event timestamp frequency, device_id=%u, frequency_mhz=%" PRId64 ".", deviceId_, freqMHz);
+        const float32_t freqKHz = static_cast<float32_t>(freqMHz) * KHZ_PER_MHZ;
+        properties_.eventTimestampFreq = freqKHz;
+        RT_LOG(
+            RT_LOG_DEBUG, "Got Event timestamp frequency, device_id=%u, frequency_mhz=%" PRId64 ".", deviceId_,
+            freqMHz);
+    }
+
     if (IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_OVERFLOW_MODE)) {
         SetSatMode(RT_OVERFLOW_MODE_INFNAN);
     }
