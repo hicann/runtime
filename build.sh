@@ -159,6 +159,11 @@ checkopts() {
         ;;
       --)
         shift
+        if [ "$#" -ne 0 ]; then
+          printf 'Error: Unexpected positional argument: %q\n' "$@"
+          usage
+          exit 1
+        fi
         break
         ;;
       *)
