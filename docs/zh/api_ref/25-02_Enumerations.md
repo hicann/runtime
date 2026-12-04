@@ -2406,6 +2406,10 @@ typedef enum {
 
   基于该属性值动态设置/查询stream优先级。
 
+  <!-- npu="950" id112 -->
+  仅Ascend 950PR&950DT系列产品支持动态修改已创建Stream的优先级。
+  <!-- end id112 -->
+
 - **ACL_STREAM_LAUNCH_BLOCKING_MODE**
 
   用于控制以下接口在指定Stream上的执行模式为同步模式或异步模式：
