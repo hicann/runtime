@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <vector>
 #include "soma.hpp"
 #include "stream_mem_pool.hpp"
 #include "npu_driver.hpp"
@@ -197,6 +198,173 @@ rtError_t SomaApi::StreamMemPoolGetAttr(rtMemPool_t memPool, rtMemPoolAttr attr,
         return segMgr->GetAttribute(attr, value);
     }
     return error;
+}
+
+// rsv must be all zero: prevents the driver from reading garbage out of an uninitialized caller struct
+static bool IsRsvAllZero(const uint8_t (&rsv)[12])
+{
+    for (uint8_t v : rsv) {
+        if (v != 0U) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static inline void ConvertMemAccessDescToDrv(
+    const rtMemAccessDesc& in, const uint32_t locationId, struct drv_mem_access_desc& out)
+{
+    out.type = (in.flags == RT_MEM_ACCESS_FLAGS_READWRITE) ?
+                   MEM_ACCESS_TYPE_READWRITE :
+                   ((in.flags == RT_MEM_ACCESS_FLAGS_READ) ? MEM_ACCESS_TYPE_READ : MEM_ACCESS_TYPE_NONE);
+    out.location.id = locationId;
+    out.location.side = MEM_DEV_SIDE;
+    out.rsv[0] = 0;
+    out.rsv[1] = 0;
+}
+
+rtError_t SomaApi::StreamMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count)
+{
+    std::shared_ptr<SegmentManager> segMgr =
+        PoolRegistry::Instance().QueryMemPool(RtPtrToPtr<SegmentManager*>(memPool));
+    COND_RETURN_AND_MSG_OUTER(
+        segMgr == nullptr, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting memory pool access", "memPool",
+        RtFmtMsg(
+            "The specified memory pool %p is not created, please create the memory pool before setting access",
+            memPool));
+    Driver* const driver = Runtime::Instance()->CurrentContext()->Device_()->Driver_();
+    // location.id must be bounded by the actual physical device count
+    int32_t devCnt = 0;
+    const rtError_t cntRet = driver->GetDeviceCount(&devCnt);
+    ERROR_RETURN(cntRet, "Get device count failed, retCode=%#x.", static_cast<uint32_t>(cntRet));
+
+    // Note: unlike SetAttr, SetAccess has no local fallback; visibility is a hardware
+    // capability unknown to SegmentManager
+    COND_RETURN_WARN(
+        &halMemPoolSetAccess == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halMemPoolSetAccess does not exist");
+
+    const uint32_t deviceId = segMgr->DeviceId();
+    std::vector<uint32_t> peerDeviceIds(count);
+    std::vector<struct drv_mem_access_desc> drvDescs(count);
+    // only DEVICE location type is supported
+    for (size_t i = 0; i < count; ++i) {
+        COND_RETURN_AND_MSG_OUTER(
+            descList[i].location.type != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE, ErrorCode::EE1011,
+            "Setting memory pool access",
+            RtFmtMsg("location type=%u", static_cast<uint32_t>(descList[i].location.type)),
+            RtFmtMsg("descList[%zu].location.type", i),
+            "Only DEVICE location type is supported for memory pool access");
+        // location.id from users is a logical device id, convert it to the driver device id
+        const rtError_t convertError =
+            Runtime::Instance()->ChgUserDevIdToDeviceId(descList[i].location.id, &peerDeviceIds[i]);
+        COND_RETURN_ERROR(
+            convertError != RT_ERROR_NONE, convertError, "Failed to convert the user device ID %u to driver device ID.",
+            descList[i].location.id);
+        // The owning device needs no grant: self-grant is redundant and rejected
+        COND_RETURN_AND_MSG_OUTER(
+            peerDeviceIds[i] == deviceId, RT_ERROR_INVALID_VALUE, ErrorCode::EE1011, "Setting memory pool access",
+            RtFmtMsg("pool device id=%u, descList location id=%u", deviceId, descList[i].location.id),
+            RtFmtMsg("descList[%zu].location.id", i), "Setting access for the pool owner device is not allowed");
+        COND_RETURN_AND_MSG_OUTER(
+            (descList[i].flags != RT_MEM_ACCESS_FLAGS_NONE) && (descList[i].flags != RT_MEM_ACCESS_FLAGS_READ) &&
+                (descList[i].flags != RT_MEM_ACCESS_FLAGS_READWRITE),
+            RT_ERROR_INVALID_VALUE, ErrorCode::EE1011, "Setting memory pool access",
+            RtFmtMsg("flags=%u", static_cast<uint32_t>(descList[i].flags)), RtFmtMsg("descList[%zu].flags", i),
+            "Access flags must be NONE, READ or READWRITE");
+        // location.id must be less than the actual physical device count
+        COND_RETURN_AND_MSG_OUTER(
+            peerDeviceIds[i] >= static_cast<uint32_t>(devCnt), RT_ERROR_INVALID_VALUE, ErrorCode::EE1011,
+            "Setting memory pool access", RtFmtMsg("location id=%u, device count=%d", descList[i].location.id, devCnt),
+            RtFmtMsg("descList[%zu].location.id", i), "Location id must be less than the device count");
+        // rsv must be all zero
+        COND_RETURN_AND_MSG_OUTER(
+            !IsRsvAllZero(descList[i].rsv), RT_ERROR_INVALID_VALUE, ErrorCode::EE1011, "Setting memory pool access",
+            RtFmtMsg("rsv[0]=%#x", static_cast<uint32_t>(descList[i].rsv[0])), RtFmtMsg("descList[%zu].rsv", i),
+            "Reserved field must be all zero");
+        ConvertMemAccessDescToDrv(descList[i], peerDeviceIds[i], drvDescs[i]);
+    }
+
+    for (size_t i = 0; i < count; ++i) {
+        // Revoking access (NONE) must not depend on topology: a failed peer query would block revocation
+        if (descList[i].flags == RT_MEM_ACCESS_FLAGS_NONE) {
+            continue;
+        }
+        int32_t canAccessPeer = 0;
+        uint32_t peerPhyId = 0U;
+        const rtError_t phyRet = driver->GetDevicePhyIdByIndex(peerDeviceIds[i], &peerPhyId);
+        COND_RETURN_ERROR(
+            phyRet != RT_ERROR_NONE, phyRet, "Get peer physical id failed, devIndex=%u, ret=%#x.", peerDeviceIds[i],
+            static_cast<uint32_t>(phyRet));
+        const rtError_t peerRet = NpuDriver::DeviceCanAccessPeer(&canAccessPeer, deviceId, peerPhyId);
+        COND_RETURN_ERROR(
+            peerRet != RT_ERROR_NONE, peerRet, "DeviceCanAccessPeer failed, dev=%u, peerPhyId=%u.", deviceId,
+            peerPhyId);
+        if (canAccessPeer == 0) {
+            COND_RETURN_AND_MSG_OUTER(
+                true, RT_ERROR_INVALID_VALUE, ErrorCode::EE1011, "Setting memory pool access",
+                RtFmtMsg("device %u cannot access peer device %u", deviceId, peerDeviceIds[i]),
+                RtFmtMsg("descList[%zu].location.id", i), "Devices are not interconnected, cannot set access");
+        }
+    }
+
+    const soma_mem_pool_t pool = {.poolId = segMgr->MemPoolId(), .devId = deviceId};
+    const drvError_t drvRet = halMemPoolSetAccess(pool, drvDescs.data(), count);
+    COND_RETURN_WARN(
+        drvRet == DRV_ERROR_BUSY, RT_GET_DRV_ERRCODE(drvRet),
+        "[drv api] halMemPoolSetAccess rejected: target card already holds an access grant "
+        "(revoke it with NONE before granting a new one), or lock contention, drvRetCode=%d.",
+        static_cast<int32_t>(drvRet));
+    DRV_PROCESS_ERROR_RETURN(
+        drvRet, "Call driver api halMemPoolSetAccess failed, drvRetCode=%d.", static_cast<int32_t>(drvRet));
+    return RT_ERROR_NONE;
+}
+
+rtError_t SomaApi::StreamMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags)
+{
+    std::shared_ptr<SegmentManager> segMgr =
+        PoolRegistry::Instance().QueryMemPool(RtPtrToPtr<SegmentManager*>(memPool));
+    COND_RETURN_AND_MSG_OUTER(
+        segMgr == nullptr, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Getting memory pool access", "memPool",
+        RtFmtMsg(
+            "The specified memory pool %p is not created, please create the memory pool before getting access",
+            memPool));
+    COND_RETURN_AND_MSG_OUTER(
+        location->type != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE, ErrorCode::EE1011, "Getting memory pool access",
+        RtFmtMsg("location type=%u", static_cast<uint32_t>(location->type)), "location->type",
+        "Only DEVICE location type is supported for memory pool access");
+
+    Driver* const driver = Runtime::Instance()->CurrentContext()->Device_()->Driver_();
+    // location.id must be bounded by the actual physical device count
+    int32_t devCnt = 0;
+    const rtError_t cntRet = driver->GetDeviceCount(&devCnt);
+    ERROR_RETURN(cntRet, "Get device count failed, retCode=%#x.", static_cast<uint32_t>(cntRet));
+    // location->id from users is a logical device id, convert it to the driver device id
+    uint32_t peerDeviceId = 0;
+    const rtError_t convertError = Runtime::Instance()->ChgUserDevIdToDeviceId(location->id, &peerDeviceId);
+    COND_RETURN_ERROR(
+        convertError != RT_ERROR_NONE, convertError, "Failed to convert the user device ID %u to driver device ID.",
+        location->id);
+    COND_RETURN_AND_MSG_OUTER(
+        peerDeviceId >= static_cast<uint32_t>(devCnt), RT_ERROR_INVALID_VALUE, ErrorCode::EE1011,
+        "Getting memory pool access", RtFmtMsg("location id=%u, device count=%d", location->id, devCnt), "location->id",
+        "Location id must be less than the device count");
+
+    COND_RETURN_WARN(
+        &halMemPoolGetAccess == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halMemPoolGetAccess does not exist");
+
+    const soma_mem_pool_t pool = {.poolId = segMgr->MemPoolId(), .devId = segMgr->DeviceId()};
+    struct drv_mem_location drvLoc = {};
+    drvLoc.id = peerDeviceId;
+    drvLoc.side = MEM_DEV_SIDE;
+    const drvError_t drvRet = halMemPoolGetAccess(pool, &drvLoc, flags);
+    DRV_PROCESS_ERROR_RETURN(
+        drvRet, "Call driver api halMemPoolGetAccess failed, drvRetCode=%d.", static_cast<int32_t>(drvRet));
+    COND_RETURN_AND_MSG_OUTER(
+        (*flags != MEM_ACCESS_TYPE_NONE) && (*flags != MEM_ACCESS_TYPE_READ) && (*flags != MEM_ACCESS_TYPE_READWRITE),
+        RT_ERROR_INVALID_VALUE, ErrorCode::EE1011, "Getting memory pool access",
+        RtFmtMsg("flags=%lu", static_cast<unsigned long>(*flags)), "flags",
+        "Driver returned flags that is not a valid access type");
+    return RT_ERROR_NONE;
 }
 
 rtError_t SomaApi::AlignAndValidatePoolSize(rtMemPoolProps& poolProps, size_t totalSize, size_t alignSize)

@@ -306,6 +306,8 @@ public:
         void** devPtr, const uint64_t size, const rtMemPool_t memPoolId, const rtStream_t stm);
     virtual rtError_t rtMemPoolFreeAsync(void* ptr, rtStream_t stm);
     virtual rtError_t rtMemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep);
+    virtual rtError_t rtMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* desc, size_t count);
+    virtual rtError_t rtMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags);
     virtual rtError_t rtReleaseMemAddress(void* devPtr);
     virtual rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags);
     virtual rtError_t rtFreePhysical(rtDrvMemHandle handle);
@@ -927,6 +929,8 @@ public:
     MOCK_METHOD2(rtHostGetDevicePointerAddrRange, rtError_t(rtAddrRange* addrRange, uint32_t* count));
     MOCK_METHOD3(rtMemPrefetchToDevice, rtError_t(void* devPtr, uint64_t len, int32_t devId));
     MOCK_METHOD2(rtMemPoolTrimTo, rtError_t(rtMemPool_t memPool, uint64_t minBytesToKeep));
+    MOCK_METHOD3(rtMemPoolSetAccess, rtError_t(rtMemPool_t memPool, const rtMemAccessDesc* desc, size_t count));
+    MOCK_METHOD3(rtMemPoolGetAccess, rtError_t(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags));
     MOCK_METHOD1(rtReleaseMemAddress, rtError_t(void* devPtr));
     MOCK_METHOD4(
         rtMallocPhysical, rtError_t(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags));

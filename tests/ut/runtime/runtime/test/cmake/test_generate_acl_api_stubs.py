@@ -88,9 +88,9 @@ class GenerateAclApiStubsTest(unittest.TestCase):
             REPO_ROOT / "src/acl/aclrt_impl/acl_rt_wrapper.h"
         )
 
-        self.assertEqual(len(entries), 419)
+        self.assertEqual(len(entries), 421)
         self.assertEqual(
-            sum(entry.return_type == "aclError" for entry in entries.values()), 401
+            sum(entry.return_type == "aclError" for entry in entries.values()), 403
         )
         self.assertEqual(
             sum(entry.return_type != "aclError" for entry in entries.values()), 18
@@ -173,9 +173,9 @@ ACL_API_STUB(aclZero, ZERO)
 
         self.assertEqual(version, 1)
         self.assertEqual(real_provider_count, 117)
-        self.assertEqual(len(entries), 302)
+        self.assertEqual(len(entries), 304)
         self.assertEqual(
-            sum(entry.policy == "RT_FEATURE_NOT_SUPPORT" for entry in entries), 287
+            sum(entry.policy == "RT_FEATURE_NOT_SUPPORT" for entry in entries), 289
         )
         self.assertEqual(sum(entry.policy == "NULLPTR" for entry in entries), 3)
         self.assertEqual(sum(entry.policy == "INVALID_EXCEPTION_INFO" for entry in entries), 5)

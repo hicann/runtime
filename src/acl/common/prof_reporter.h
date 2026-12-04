@@ -354,6 +354,8 @@ enum AclProfType {
     AclrtMemRegisterUbSegment,
     AclrtStreamBatchMemOp,
     AclrtMemGetHandleForAddressRange,
+    AclrtMemPoolSetAccess,
+    AclrtMemPoolGetAccess,
     // this is the end, can not add after AclRtProfTypeEnd
     AclRtProfTypeEnd
 };

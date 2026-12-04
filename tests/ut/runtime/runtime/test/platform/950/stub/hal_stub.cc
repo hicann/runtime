@@ -875,8 +875,11 @@ drvError_t halResAddrMapV2(
 
 drvError_t halResAddrUnmapV2(unsigned int devId, struct res_map_info_in* res_info_in) { return DRV_ERROR_NONE; }
 
-drvError_t halDeviceCanAccessPeer(int32_t* canAccessPeer, uint32_t device, uint32_t peerDevice)
+__attribute__((weak)) drvError_t halDeviceCanAccessPeer(int32_t* canAccessPeer, uint32_t device, uint32_t peerDevice)
 {
+    if (canAccessPeer != nullptr) {
+        *canAccessPeer = 1; // treat devices as mutually accessible so the SetAccess peer check passes
+    }
     return DRV_ERROR_NONE;
 }
 drvError_t drvGetP2PStatus(uint32_t devIdDes, uint32_t phyIdSrc, uint32_t* status) { return DRV_ERROR_NONE; }
@@ -1623,6 +1626,22 @@ drvError_t halMemPoolAsyncConfig(soma_mem_pool_t pool, uint64_t va, uint64_t siz
 drvError_t halMemPoolSetAttr(soma_mem_pool_t pool, soma_mem_pool_attr attr, void* value) { return DRV_ERROR_NONE; }
 
 drvError_t halMemPoolGetAttr(soma_mem_pool_t pool, soma_mem_pool_attr attr, void* value) { return DRV_ERROR_NONE; }
+
+drvError_t halMemPoolSetAccess(soma_mem_pool_t pool, struct drv_mem_access_desc* desc, size_t count)
+{
+    (void)pool;
+    (void)desc;
+    (void)count;
+    return DRV_ERROR_NONE;
+}
+
+drvError_t halMemPoolGetAccess(soma_mem_pool_t pool, struct drv_mem_location* location, uint64_t* flags)
+{
+    (void)pool;
+    (void)location;
+    *flags = RT_MEM_ACCESS_FLAGS_READWRITE;
+    return DRV_ERROR_NONE;
+}
 
 DVresult halShmemOpenHandleV2(DVdevice dev_id, const char* name, DVdeviceptr* vptr, uint64_t flag)
 {

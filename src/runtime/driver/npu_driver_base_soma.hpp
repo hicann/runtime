@@ -24,6 +24,10 @@ drvError_t __attribute__((weak))
 halMemPoolTrim(soma_mem_pool_t pool, uint64_t* size, uint64_t poolUsedSize, uint64_t poolFreeSize);
 drvError_t __attribute__((weak))
 halMemPoolAsyncConfig(soma_mem_pool_t pool, uint64_t va, uint64_t size, halMemPoolConfig_t config);
+drvError_t __attribute__((weak))
+halMemPoolSetAccess(soma_mem_pool_t pool, struct drv_mem_access_desc* desc, size_t count);
+drvError_t __attribute__((weak))
+halMemPoolGetAccess(soma_mem_pool_t pool, struct drv_mem_location* location, uint64_t* flags);
 };
 
 #endif // CCE_RUNTIME_NPU_DRIVER_BASE_SOMA_HPP

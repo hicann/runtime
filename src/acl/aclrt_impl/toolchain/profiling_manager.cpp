@@ -306,6 +306,8 @@ const std::map<AclProfType, std::string> PROF_TYPE_TO_NAMES = {
     {AclProfType::AclrtMemPoolMallocAsync, "aclrtMemPoolMallocAsync"},
     {AclProfType::AclrtMemPoolFreeAsync, "aclrtMemPoolFreeAsync"},
     {AclProfType::AclrtMemPoolTrimTo, "aclrtMemPoolTrimTo"},
+    {AclProfType::AclrtMemPoolSetAccess, "aclrtMemPoolSetAccess"},
+    {AclProfType::AclrtMemPoolGetAccess, "aclrtMemPoolGetAccess"},
     {AclProfType::AclmdlRITaskGetSeqId, "aclmdlRITaskGetSeqId"},
     {AclProfType::AclmdlRIGetStreams, "aclmdlRIGetStreams"},
     {AclProfType::AclmdlRIGetTasksByStream, "aclmdlRIGetTasksByStream"},

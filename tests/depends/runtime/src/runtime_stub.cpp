@@ -778,6 +778,24 @@ rtError_t aclStub::rtMemPoolMallocAsync(
 
 rtError_t aclStub::rtMemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep) { return RT_ERROR_NONE; }
 
+rtError_t aclStub::rtMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* desc, size_t count)
+{
+    (void)memPool;
+    (void)desc;
+    (void)count;
+    return RT_ERROR_NONE;
+}
+
+rtError_t aclStub::rtMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags)
+{
+    (void)memPool;
+    (void)location;
+    if (flags != nullptr) {
+        *flags = RT_MEM_ACCESS_FLAGS_READWRITE;
+    }
+    return RT_ERROR_NONE;
+}
+
 rtError_t aclStub::rtMapMem(void* devPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags)
 {
     return RT_ERROR_NONE;
@@ -3483,6 +3501,16 @@ rtError_t rtMemPoolMallocAsync(void** devPtr, const uint64_t size, const rtMemPo
 rtError_t rtMemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep)
 {
     return MockFunctionTest::aclStubInstance().rtMemPoolTrimTo(memPool, minBytesToKeep);
+}
+
+rtError_t rtMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* desc, size_t count)
+{
+    return MockFunctionTest::aclStubInstance().rtMemPoolSetAccess(memPool, desc, count);
+}
+
+rtError_t rtMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags)
+{
+    return MockFunctionTest::aclStubInstance().rtMemPoolGetAccess(memPool, location, flags);
 }
 
 rtError_t rtMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags)

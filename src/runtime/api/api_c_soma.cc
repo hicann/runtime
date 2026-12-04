@@ -31,6 +31,8 @@ TIMESTAMP_EXTERN(rtMemPoolSetAttr);
 TIMESTAMP_EXTERN(rtMemPoolGetAttr);
 TIMESTAMP_EXTERN(rtMemPoolMallocAsync);
 TIMESTAMP_EXTERN(rtMemPoolFreeAsync);
+TIMESTAMP_EXTERN(rtMemPoolSetAccess);
+TIMESTAMP_EXTERN(rtMemPoolGetAccess);
 } // namespace runtime
 } // namespace cce
 
@@ -136,6 +138,34 @@ rtError_t rtMemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep)
     ApiSoma* const apiInstance = ApiSoma::Instance();
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
     const rtError_t error = apiInstance->MemPoolTrimTo(memPool, minBytesToKeep);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiSoma* const apiInstance = ApiSoma::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtMemPoolSetAccess);
+    const rtError_t error = apiInstance->StreamMemPoolSetAccess(memPool, descList, count);
+    TIMESTAMP_END(rtMemPoolSetAccess);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiSoma* const apiInstance = ApiSoma::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtMemPoolGetAccess);
+    const rtError_t error = apiInstance->StreamMemPoolGetAccess(memPool, location, flags);
+    TIMESTAMP_END(rtMemPoolGetAccess);
     COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;

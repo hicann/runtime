@@ -28,6 +28,8 @@ public:
     rtError_t StreamMemPoolDestroy(rtMemPool_t const memPool) override;
     rtError_t StreamMemPoolSetAttr(rtMemPool_t memPool, rtMemPoolAttr attr, void* value) override;
     rtError_t StreamMemPoolGetAttr(rtMemPool_t memPool, rtMemPoolAttr attr, void* value) override;
+    rtError_t StreamMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count) override;
+    rtError_t StreamMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags) override;
     rtError_t MemPoolMallocAsync(
         void** const ptr, const uint64_t size, const rtMemPool_t memPoolId, Stream* const stm) override;
     rtError_t MemPoolFreeAsync(void* const ptr, Stream* const stm) override;

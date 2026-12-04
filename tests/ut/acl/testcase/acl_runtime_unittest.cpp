@@ -11665,6 +11665,120 @@ TEST_F(UTEST_ACL_Runtime, aclrtMemMapSetLink_other_error)
     EXPECT_EQ(ret, ACL_ERROR_RT_DRV_INTERNAL_ERROR);
 }
 
+// ---- aclrtMemPoolSetAccess / aclrtMemPoolGetAccess: ACL layer duties
+// ---- (null short-circuit, count==0 short-circuit, count upper bound, fallback passthrough, flags narrowing)
+// ----
+static void BuildMemAccessDesc(aclrtMemAccessDesc& desc)
+{
+    desc = {};
+    desc.flags = ACL_RT_MEM_ACCESS_FLAGS_READWRITE;
+    desc.location.type = ACL_MEM_LOCATION_TYPE_DEVICE;
+    desc.location.id = 1U;
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtMemPoolSetAccessSuccess)
+{
+    aclrtMemPool memPool = reinterpret_cast<aclrtMemPool>(0x01);
+    aclrtMemAccessDesc desc;
+    BuildMemAccessDesc(desc);
+
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemPoolSetAccess(_, _, _)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_EQ(aclrtMemPoolSetAccess(memPool, &desc, 1U), ACL_SUCCESS);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtMemPoolSetAccessNullParam)
+{
+    aclrtMemPool memPool = reinterpret_cast<aclrtMemPool>(0x01);
+    aclrtMemAccessDesc desc;
+    BuildMemAccessDesc(desc);
+    aclrtMemAccessFlags flags = ACL_RT_MEM_ACCESS_FLAGS_NONE;
+
+    // Null params are short-circuited at this layer and not passed to rt
+    EXPECT_EQ(aclrtMemPoolSetAccess(nullptr, &desc, 1U), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(aclrtMemPoolSetAccess(memPool, nullptr, 1U), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(aclrtMemPoolGetAccess(nullptr, &desc.location, &flags), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(aclrtMemPoolGetAccess(memPool, nullptr, &flags), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(aclrtMemPoolGetAccess(memPool, &desc.location, nullptr), ACL_ERROR_INVALID_PARAM);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtMemPoolSetAccessCountZero)
+{
+    aclrtMemPool memPool = reinterpret_cast<aclrtMemPool>(0x01);
+    aclrtMemAccessDesc desc;
+    BuildMemAccessDesc(desc);
+
+    // count==0 short-circuits to success at this layer and is not passed to rt
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemPoolSetAccess(_, _, _)).Times(0);
+    EXPECT_EQ(aclrtMemPoolSetAccess(memPool, &desc, 0U), ACL_SUCCESS);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtMemPoolSetAccessCountExceedsLimit)
+{
+    constexpr size_t maxDescNum = 65U; // device hard limit (64) plus one
+    aclrtMemPool memPool = reinterpret_cast<aclrtMemPool>(0x01);
+    std::vector<aclrtMemAccessDesc> descs(maxDescNum + 1U);
+    for (size_t i = 0U; i < descs.size(); ++i) {
+        BuildMemAccessDesc(descs[i]);
+    }
+
+    // The upper bound is enforced at this layer: exactly 65 is passed to rt, 66 is rejected
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemPoolSetAccess(_, _, _)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_EQ(aclrtMemPoolSetAccess(memPool, descs.data(), maxDescNum), ACL_SUCCESS);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemPoolSetAccess(_, _, _)).Times(0);
+    EXPECT_EQ(aclrtMemPoolSetAccess(memPool, descs.data(), maxDescNum + 1U), ACL_ERROR_INVALID_PARAM);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtMemPoolSetAccessNotSupport)
+{
+    aclrtMemPool memPool = reinterpret_cast<aclrtMemPool>(0x01);
+    aclrtMemAccessDesc desc;
+    BuildMemAccessDesc(desc);
+
+    // rt returns FEATURE_NOT_SUPPORT -> the fallback code is passed through (e.g. on a non-SOMA platform)
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemPoolSetAccess(_, _, _))
+        .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+    EXPECT_EQ(aclrtMemPoolSetAccess(memPool, &desc, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtMemPoolSetAccessRtErrorPassthrough)
+{
+    aclrtMemPool memPool = reinterpret_cast<aclrtMemPool>(0x01);
+    aclrtMemAccessDesc desc;
+    BuildMemAccessDesc(desc);
+
+    // rt returns a generic error code (e.g. 107000 after SomaApi validation rejects) -> passed through as is
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemPoolSetAccess(_, _, _))
+        .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
+    EXPECT_EQ(aclrtMemPoolSetAccess(memPool, &desc, 1U), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtMemPoolGetAccessSuccess)
+{
+    aclrtMemPool memPool = reinterpret_cast<aclrtMemPool>(0x01);
+    aclrtMemAccessDesc desc;
+    BuildMemAccessDesc(desc);
+    aclrtMemAccessFlags flags = ACL_RT_MEM_ACCESS_FLAGS_NONE;
+
+    // rt outputs uint64_t and the ACL layer narrows it via a local variable: verify the value read back
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemPoolGetAccess(_, _, _))
+        .WillOnce(
+            DoAll(SetArgPointee<2>(static_cast<uint64_t>(ACL_RT_MEM_ACCESS_FLAGS_READWRITE)), Return(RT_ERROR_NONE)));
+    EXPECT_EQ(aclrtMemPoolGetAccess(memPool, &desc.location, &flags), ACL_SUCCESS);
+    EXPECT_EQ(flags, ACL_RT_MEM_ACCESS_FLAGS_READWRITE);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtMemPoolGetAccessNotSupport)
+{
+    aclrtMemPool memPool = reinterpret_cast<aclrtMemPool>(0x01);
+    aclrtMemAccessDesc desc;
+    BuildMemAccessDesc(desc);
+    aclrtMemAccessFlags flags = ACL_RT_MEM_ACCESS_FLAGS_NONE;
+
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemPoolGetAccess(_, _, _))
+        .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+    EXPECT_EQ(aclrtMemPoolGetAccess(memPool, &desc.location, &flags), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
 TEST_F(UTEST_ACL_Runtime, SnapshotMemoryArgumentsKeepWireLayout)
 {
     EXPECT_EQ(sizeof(aclrtSnapShotBackupArgs), sizeof(cce::runtime::SnapshotMemoryArgs));

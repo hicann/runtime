@@ -9,6 +9,8 @@
 - [`aclError aclrtMemPoolMallocAsync(void **ptr, size_t size, aclrtMemPool memPool, aclrtStream stream)`](#aclrtMemPoolMallocAsync)：从内存池中申请指定大小的内存。异步接口。
 - [`aclError aclrtMemPoolFreeAsync(void *ptr, aclrtStream stream)`](#aclrtMemPoolFreeAsync)：销毁通过[aclrtMemPoolMallocAsync](#aclrtMemPoolMallocAsync)接口申请的内存，仅将内存归还给内存池，而不是实际释放物理内存。异步接口。
 - [`aclError aclrtMemPoolTrimTo(aclrtMemPool memPool, size_t minBytesToKeep)`](#aclrtMemPoolTrimTo)：收缩内存池，保留指定大小的内存。
+- [`aclError aclrtMemPoolSetAccess(aclrtMemPool memPool, const aclrtMemAccessDesc *descList, size_t count)`](#aclrtMemPoolSetAccess)：设置内存池对指定Device的访问权限。
+- [`aclError aclrtMemPoolGetAccess(aclrtMemPool memPool, const aclrtMemLocation *location, aclrtMemAccessFlags *flags)`](#aclrtMemPoolGetAccess)：获取内存池对指定Device的访问权限。
 
 ## Stream有序内存分配使用说明
 
@@ -229,7 +231,7 @@ aclError aclrtMemPoolCreate(aclrtMemPool *memPool, const aclrtMemPoolProps *pool
 ### 产品支持情况
 
 <!-- npu="950" id3039 -->
-- Ascend 950PR&950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id3039 -->
 <!-- npu="A3" id3040 -->
 - Atlas A3系列产品：不支持
@@ -286,7 +288,7 @@ aclError aclrtMemPoolDestroy(const aclrtMemPool memPool)
 ### 产品支持情况
 
 <!-- npu="950" id1555 -->
-- Ascend 950PR&950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id1555 -->
 <!-- npu="A3" id1556 -->
 - Atlas A3系列产品：不支持
@@ -342,7 +344,7 @@ aclError aclrtMemPoolSetAttr(aclrtMemPool memPool, aclrtMemPoolAttr attr, void *
 ### 产品支持情况
 
 <!-- npu="950" id1485 -->
-- Ascend 950PR&950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id1485 -->
 <!-- npu="A3" id1486 -->
 - Atlas A3系列产品：不支持
@@ -402,7 +404,7 @@ aclError aclrtMemPoolGetAttr(aclrtMemPool memPool, aclrtMemPoolAttr attr, void *
 ### 产品支持情况
 
 <!-- npu="950" id1695 -->
-- Ascend 950PR&950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id1695 -->
 <!-- npu="A3" id1696 -->
 - Atlas A3系列产品：不支持
@@ -462,7 +464,7 @@ aclError aclrtMemPoolMallocAsync(void **ptr, size_t size, aclrtMemPool memPool, 
 ### 产品支持情况
 
 <!-- npu="950" id1569 -->
-- Ascend 950PR&950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id1569 -->
 <!-- npu="A3" id1570 -->
 - Atlas A3系列产品：不支持
@@ -521,7 +523,7 @@ aclError aclrtMemPoolFreeAsync(void *ptr, aclrtStream stream)
 ### 产品支持情况
 
 <!-- npu="950" id512 -->
-- Ascend 950PR&950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id512 -->
 <!-- npu="A3" id513 -->
 - Atlas A3系列产品：不支持
@@ -578,7 +580,7 @@ aclError aclrtMemPoolTrimTo(aclrtMemPool memPool, size_t minBytesToKeep)
 ### 产品支持情况
 
 <!-- npu="950" id1030 -->
-- Ascend 950PR&950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id1030 -->
 <!-- npu="A3" id1031 -->
 - Atlas A3系列产品：不支持
@@ -615,6 +617,128 @@ aclError aclrtMemPoolTrimTo(aclrtMemPool memPool, size_t minBytesToKeep)
 | -------------- | :-------: | ------------------------------------------------------------ |
 | memPool        |   输入    | 内存池实例。类型定义请参见[aclrtMemPool](25-05_Typedefs.md#aclrtMemPool)。 |
 | minBytesToKeep |   输入    | 收缩内存池后，内存池中要保留的物理内存大小，单位Byte。       |
+
+### 返回值说明
+
+返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtMemPoolSetAccess"></a>
+
+## aclrtMemPoolSetAccess
+
+```c
+aclError aclrtMemPoolSetAccess(aclrtMemPool memPool, const aclrtMemAccessDesc *descList, size_t count)
+```
+
+**须知：本接口为试验特性，后续版本可能会存在变更，不支持应用于生产环境中。**
+
+### 产品支持情况
+
+<!-- npu="950" id9501 -->
+- Ascend 950PR&950DT系列产品：支持
+<!-- end id9501 -->
+<!-- npu="A3" id9502 -->
+- Atlas A3系列产品：不支持
+<!-- end id9502 -->
+<!-- npu="910b" id9503 -->
+- Atlas A2系列产品：不支持
+<!-- end id9503 -->
+<!-- npu="310b" id9504 -->
+- Atlas 200I/500 A2推理产品：不支持
+<!-- end id9504 -->
+<!-- npu="310p" id9505 -->
+- Atlas推理系列产品：不支持
+<!-- end id9505 -->
+<!-- npu="910" id9506 -->
+- Atlas训练系列产品：不支持
+<!-- end id9506 -->
+<!-- npu="IPV350" id9507 -->
+- IPV350：不支持
+<!-- end id9507 -->
+<!-- npu="5162A" id9508 -->
+- Hisilicon5162A：不支持
+<!-- end id9508 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/11-10_ordered_stream_memory_allocation_res.md#id8 -->
+
+### 功能说明
+
+设置其他Device访问本内存池的权限。
+
+- 可通过 descList 批量设置多个Device的访问权限。调用本接口前，需确保内存池所属Device与descList中指定的Device之间已建立对等访问关系，否则返回失败。调用[aclrtDeviceCanAccessPeer](04_device_management.md#aclrtDeviceCanAccessPeer)查询两个Device之间是否支持数据交互，调用[aclrtDeviceEnablePeerAccess](04_device_management.md#aclrtDeviceEnablePeerAccess)开启两个Device之间的数据交互。
+- 已授予权限的Device不能直接更改授予其他权限：重复设置ACL_RT_MEM_ACCESS_FLAGS_READ或ACL_RT_MEM_ACCESS_FLAGS_READWRITE会返回失败，需先将flags设置为ACL_RT_MEM_ACCESS_FLAGS_NONE撤销权限，再授予新权限（例如READ → NONE → READWRITE）。
+- 撤销访问权限（flags为ACL_RT_MEM_ACCESS_FLAGS_NONE）时，不校验对等访问关系。
+
+### 参数说明
+
+| 参数名   | 输入/输出 | 说明                                                         |
+| -------- | :-------: | ------------------------------------------------------------ |
+| memPool  |   输入    | 内存池实例。类型定义请参见[aclrtMemPool](25-05_Typedefs.md#aclrtMemPool)。<br>必须为[aclrtMemPoolCreate](#aclrtMemPoolCreate)接口创建且未销毁的内存池。 |
+| descList |   输入    | 内存访问配置数组，包含内存访问保护标志、内存所在位置等。类型定义请参见[aclrtMemAccessDesc](25-04_Structs.md#aclrtMemAccessDesc)。<br>数组长度由count指定。<br>descList[i].location.type仅支持设置为ACL_MEM_LOCATION_TYPE_DEVICE。<br>descList[i].location.id为Device ID，可调用[aclrtGetDeviceCount](04_device_management.md#aclrtGetDeviceCount)接口获取可用的Device数量，取值范围为[0, (可用的Device数量-1)]，且不能为内存池所属的Device。<br>descList[i].flags仅支持设置为ACL_RT_MEM_ACCESS_FLAGS_NONE、ACL_RT_MEM_ACCESS_FLAGS_READ或ACL_RT_MEM_ACCESS_FLAGS_READWRITE。<br>descList[i].rsv为预留字段，固定设置为全0。 |
+| count    |   输入    | descList数组长度，取值范围为[0, 65]。<br>取值为0时，本接口不做任何处理，直接返回成功。 |
+
+### 返回值说明
+
+返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtMemPoolGetAccess"></a>
+
+## aclrtMemPoolGetAccess
+
+```c
+aclError aclrtMemPoolGetAccess(aclrtMemPool memPool, const aclrtMemLocation *location, aclrtMemAccessFlags *flags)
+```
+
+**须知：本接口为试验特性，后续版本可能会存在变更，不支持应用于生产环境中。**
+
+### 产品支持情况
+
+<!-- npu="950" id9511 -->
+- Ascend 950PR&950DT系列产品：支持
+<!-- end id9511 -->
+<!-- npu="A3" id9512 -->
+- Atlas A3系列产品：不支持
+<!-- end id9512 -->
+<!-- npu="910b" id9513 -->
+- Atlas A2系列产品：不支持
+<!-- end id9513 -->
+<!-- npu="310b" id9514 -->
+- Atlas 200I/500 A2推理产品：不支持
+<!-- end id9514 -->
+<!-- npu="310p" id9515 -->
+- Atlas推理系列产品：不支持
+<!-- end id9515 -->
+<!-- npu="910" id9516 -->
+- Atlas训练系列产品：不支持
+<!-- end id9516 -->
+<!-- npu="IPV350" id9517 -->
+- IPV350：不支持
+<!-- end id9517 -->
+<!-- npu="5162A" id9518 -->
+- Hisilicon5162A：不支持
+<!-- end id9518 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/11-10_ordered_stream_memory_allocation_res.md#id9 -->
+
+### 功能说明
+
+获取指定Device访问本内存池的权限。
+
+如果未通过[aclrtMemPoolSetAccess](#aclrtMemPoolSetAccess)接口设置该Device的访问权限，则获取到的权限为ACL_RT_MEM_ACCESS_FLAGS_NONE。
+
+### 参数说明
+
+| 参数名   | 输入/输出 | 说明                                                         |
+| -------- | :-------: | ------------------------------------------------------------ |
+| memPool  |   输入    | 内存池实例。类型定义请参见[aclrtMemPool](25-05_Typedefs.md#aclrtMemPool)。<br>必须为[aclrtMemPoolCreate](#aclrtMemPoolCreate)接口创建且未销毁的内存池。 |
+| location |   输入    | 待查询权限的Device位置。类型定义请参见[aclrtMemLocation](25-04_Structs.md#aclrtMemLocation)。<br>location.type仅支持设置为ACL_MEM_LOCATION_TYPE_DEVICE。<br>location.id为Device ID，可调用[aclrtGetDeviceCount](04_device_management.md#aclrtGetDeviceCount)接口获取可用的Device数量，取值范围为[0, (可用的Device数量-1)]。 |
+| flags    |   输出    | 访问权限。类型定义请参见[aclrtMemAccessFlags](25-02_Enumerations.md#aclrtMemAccessFlags)。 |
 
 ### 返回值说明
 

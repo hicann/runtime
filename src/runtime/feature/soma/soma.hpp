@@ -15,6 +15,8 @@
 namespace cce {
 namespace runtime {
 
+constexpr size_t SVM_MAX_DEV_AGENT_NUM = 65U;
+
 class SomaApi {
 public:
     static rtError_t CheckMemPool(SegmentManager* memPool);
@@ -31,6 +33,8 @@ public:
     static rtError_t StreamMemPoolDestroy(rtMemPool_t const memPool);
     static rtError_t StreamMemPoolSetAttr(rtMemPool_t memPool, rtMemPoolAttr attr, void* value);
     static rtError_t StreamMemPoolGetAttr(rtMemPool_t memPool, rtMemPoolAttr attr, void* value);
+    static rtError_t StreamMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count);
+    static rtError_t StreamMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags);
     static void MemPoolAsyncConfig(rtMemPool_t memPool, uint64_t va, uint64_t size, SomaAsyncConfigType cfgType);
     static bool InMemPoolRegion(void* const ptr);
     static uint64_t GetAllocSize(void* const ptr);

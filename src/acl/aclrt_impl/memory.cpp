@@ -40,6 +40,7 @@ constexpr uint32_t FLAG_START_DYNAMIC_ALLOC_MEM = 0x200U;
 constexpr uint32_t DRV_MEM_HOST_NUMA_SIDE = 2U;
 constexpr size_t ALIGNMENT_4BYTE = 4;
 constexpr size_t ALIGNMENT_4BYTE_MASK = ALIGNMENT_4BYTE - 1; // 0x3
+constexpr size_t MEM_POOL_ACCESS_DESC_MAX_NUM = 65UL;        // device hard limit (64) plus one
 
 static const std::map<aclDataType, rtDataType> kMapDataType = {
     {ACL_FLOAT, RT_DATA_TYPE_FP32},    {ACL_FLOAT16, RT_DATA_TYPE_FP16}, {ACL_INT16, RT_DATA_TYPE_INT16},
@@ -2363,6 +2364,45 @@ aclError aclrtMemPoolTrimToImpl(aclrtMemPool memPool, size_t minBytesToKeep)
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(memPool);
 
     ACL_REQUIRES_RTS_OK(rtMemPoolTrimTo(static_cast<rtMemPool_t>(memPool), minBytesToKeep));
+    return ACL_SUCCESS;
+}
+
+aclError aclrtMemPoolSetAccessImpl(aclrtMemPool memPool, const aclrtMemAccessDesc* descList, size_t count)
+{
+    if (count == 0) {
+        ACL_LOG_INFO("count is 0, nothing to set.");
+        return ACL_SUCCESS;
+    }
+    ACL_PROFILING_REG(acl::AclProfType::AclrtMemPoolSetAccess);
+    ACL_LOG_INFO("start to execute aclrtMemPoolSetAccess.");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(memPool);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(descList);
+    ACL_CHECK_INVALID_VALUE_WITH_EXPECT(count <= MEM_POOL_ACCESS_DESC_MAX_NUM, count, "not greater than 65");
+
+    ACL_REQUIRES_CALL_RTS_OK(
+        rtMemPoolSetAccess(
+            static_cast<rtMemPool_t>(memPool), reinterpret_cast<const rtMemAccessDesc*>(descList), count),
+        rtMemPoolSetAccess);
+    ACL_LOG_INFO("successfully execute aclrtMemPoolSetAccess.");
+    return ACL_SUCCESS;
+}
+
+aclError aclrtMemPoolGetAccessImpl(aclrtMemPool memPool, const aclrtMemLocation* location, aclrtMemAccessFlags* flags)
+{
+    ACL_PROFILING_REG(acl::AclProfType::AclrtMemPoolGetAccess);
+    ACL_LOG_INFO("start to execute aclrtMemPoolGetAccess.");
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(memPool);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(location);
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(flags);
+
+    // Spec requires aclrtMemAccessFlags* output while the rt layer provides uint64_t*; convert via a local variable
+    uint64_t rtFlags = RT_MEM_ACCESS_FLAGS_NONE;
+    ACL_REQUIRES_CALL_RTS_OK(
+        rtMemPoolGetAccess(
+            static_cast<rtMemPool_t>(memPool), reinterpret_cast<const rtMemLocation*>(location), &rtFlags),
+        rtMemPoolGetAccess);
+    *flags = static_cast<aclrtMemAccessFlags>(rtFlags);
+    ACL_LOG_INFO("successfully execute aclrtMemPoolGetAccess, flags=%lu.", static_cast<unsigned long>(rtFlags));
     return ACL_SUCCESS;
 }
 

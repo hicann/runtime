@@ -1197,7 +1197,7 @@ aclError aclrtMemSetAccess(void* virPtr, size_t size, aclrtMemAccessDesc* desc, 
 | --- | :---: | --- |
 | virPtr | 输入 | 虚拟内存的起始地址。<br>必须与[aclrtMapMem](#aclrtMapMem)或[aclrtMemMapNoAccess](#aclrtMemMapNoAccess)接口的virPtr地址相同。 |
 | size | 输入 | 虚拟内存的长度。<br>必须与[aclrtMapMem](#aclrtMapMem)或[aclrtMemMapNoAccess](#aclrtMemMapNoAccess)接口的size相同。 |
-| desc | 输入 | 内存访问的配置信息，包含内存访问保护标志、内存所在位置等。类型定义请参见[aclrtMemAccessDesc](25-04_Structs.md#aclrtMemAccessDesc)。 |
+| desc | 输入 | 内存访问的配置信息，包含内存访问保护标志、内存所在位置等。类型定义请参见[aclrtMemAccessDesc](25-04_Structs.md#aclrtMemAccessDesc)。<br>当前仅支持ACL_RT_MEM_ACCESS_FLAGS_READWRITE，表示地址范围可读可写。<br>当前仅支持将aclrtMemLocation.type设置为ACL_MEM_LOCATION_TYPE_HOST或ACL_MEM_LOCATION_TYPE_DEVICE。当aclrtMemLocation.type为ACL_MEM_LOCATION_TYPE_HOST时，aclrtMemLocation.id无效，固定设置为0即可。 |
 | count | 输入 | desc数组长度。 |
 
 ### 返回值说明

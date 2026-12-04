@@ -282,12 +282,12 @@ RUNTIME_API_STUB(rtNoop)
         self.assertIn("rtsProfTrace", names)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
-        self.assertEqual(len(catalog), 809)
-        self.assertEqual(len(names), 637)
+        self.assertEqual(len(catalog), 811)
+        self.assertEqual(len(names), 639)
         self.assertEqual(len(set(catalog) - set(names)), 172)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            633,
+            635,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3

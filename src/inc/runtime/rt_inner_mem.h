@@ -285,6 +285,28 @@ RTS_API rtError_t rtMemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep);
 
 /**
  * @ingroup rt_mem
+ * @brief Set access permissions on a memory pool for the specified devices
+ * @param [in] memPool handle of the memory pool
+ * @param [in] descList array of access descriptors
+ * @param [in] count number of descriptors
+ * @return RT_ERROR_NONE for ok
+ * @return RT_ERROR_XXX for error input
+ */
+RTS_API rtError_t rtMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count);
+
+/**
+ * @ingroup rt_mem
+ * @brief Get access permissions on a memory pool for a specific device
+ * @param [in] memPool handle of the memory pool
+ * @param [in] location device location to query
+ * @param [out] flags access flags of the location
+ * @return RT_ERROR_NONE for ok
+ * @return RT_ERROR_XXX for error input
+ */
+RTS_API rtError_t rtMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags);
+
+/**
+ * @ingroup rt_mem
  * @brief Asynchronous prefetch memory to the specified destination device.
  * @param [in] ptr      UVM(unified virtual memory) address which will be prefetched.
  * @param [in] size     size of memory in bytes.

@@ -12,6 +12,7 @@ repos:
               acl_prof
               | acl_rt
               | acl_rt_allocator
+              | acl_rt_memory_soma
               | acl_tdt
               | acl_tdt_queue
             )\.h$

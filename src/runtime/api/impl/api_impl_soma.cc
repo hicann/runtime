@@ -75,6 +75,33 @@ rtError_t ApiImplSoma::StreamMemPoolGetAttr(rtMemPool_t memPool, rtMemPoolAttr a
     return SomaApi::StreamMemPoolGetAttr(memPool, attr, value);
 }
 
+rtError_t ApiImplSoma::StreamMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        memPool, RT_ERROR_INVALID_VALUE, "Setting access permission of a memory pool");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        descList, RT_ERROR_INVALID_VALUE, "Setting access permission of a memory pool");
+    Context* const curCtx = Runtime::Instance()->CurrentContext();
+    CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
+    RT_LOG(
+        RT_LOG_DEBUG, "Stream memory pool set access, poolId=%#" PRIx64 ", count=%zu.", RtPtrToValue(memPool), count);
+    return SomaApi::StreamMemPoolSetAccess(memPool, descList, count);
+}
+
+rtError_t ApiImplSoma::StreamMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        memPool, RT_ERROR_INVALID_VALUE, "Getting access permission of a memory pool");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        location, RT_ERROR_INVALID_VALUE, "Getting access permission of a memory pool");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        flags, RT_ERROR_INVALID_VALUE, "Getting access permission of a memory pool");
+    Context* const curCtx = Runtime::Instance()->CurrentContext();
+    CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
+    RT_LOG(RT_LOG_DEBUG, "Stream memory pool get access, poolId=%#" PRIx64 ".", RtPtrToValue(memPool));
+    return SomaApi::StreamMemPoolGetAccess(memPool, location, flags);
+}
+
 rtError_t ApiImplSoma::MemPoolMallocAsync(
     void** const ptr, const uint64_t size, const rtMemPool_t memPoolId, Stream* const stm)
 {

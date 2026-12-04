@@ -579,6 +579,11 @@
       (const void* const ptr, uint64_t size, aclrtMemManagedAdviseType advise, aclrtMemManagedLocation location),      \
       (ptr, size, advise, location))                                                                                   \
     _(aclError, aclrtMemPoolTrimTo, (aclrtMemPool memPool, size_t minBytesToKeep), (memPool, minBytesToKeep))          \
+    _(aclError, aclrtMemPoolSetAccess, (aclrtMemPool memPool, const aclrtMemAccessDesc* descList, size_t count),       \
+      (memPool, descList, count))                                                                                      \
+    _(aclError, aclrtMemPoolGetAccess,                                                                                 \
+      (aclrtMemPool memPool, const aclrtMemLocation* location, aclrtMemAccessFlags* flags),                            \
+      (memPool, location, flags))                                                                                      \
     _(aclError, aclrtMemManagedPrefetchAsync,                                                                          \
       (const void* ptr, size_t size, aclrtMemManagedLocation location, uint32_t flags, aclrtStream stream),            \
       (ptr, size, location, flags, stream))                                                                            \
