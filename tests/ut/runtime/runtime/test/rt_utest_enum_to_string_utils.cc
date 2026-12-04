@@ -323,6 +323,11 @@ TEST(EnumToStringUtilsTest, CaptureEventModeToStringKnownValue)
     EXPECT_EQ(CaptureEventModeToString(static_cast<uint8_t>(CaptureEventModeType::HARDWARE_MODE)), "HARDWARE_MODE(1)");
 }
 
+TEST(EnumToStringUtilsTest, CaptureEventModeToStringUnknownValue)
+{
+    EXPECT_EQ(CaptureEventModeToString(static_cast<uint8_t>(255U)), "UNKNOWN(255)");
+}
+
 TEST(EnumToStringUtilsTest, DevFeatureTypeToStringKnownValue)
 {
     EXPECT_EQ(DevFeatureTypeToString(RT_FEATURE_SYSTEM_TASKID_BIT_WIDTH), "FEATURE_SYSTEM_TASKID_BIT_WIDTH(20001)");

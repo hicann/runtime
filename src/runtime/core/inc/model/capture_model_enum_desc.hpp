@@ -87,7 +87,7 @@ static inline std::string CaptureEventModeToString(const uint8_t mode)
             desc = "HARDWARE_MODE(1)";
             break;
         default:
-            desc = RtFmtMsg("UNKNOWN(%u)", static_cast<uint64_t>(mode));
+            desc = RtFmtMsg("UNKNOWN(%u)", static_cast<uint32_t>(mode));
             break;
     }
     return desc;
