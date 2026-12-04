@@ -56,7 +56,7 @@ TSD_StatusT AicpuPackageProcess::CheckPackageName(const std::string& soInstallPa
 TSD_StatusT AicpuPackageProcess::GetSrcPackageName(const std::string& packageName, std::string& srcPkgName)
 {
     std::smatch ret;
-    const std::regex rule("Ascend.*\\.tar\\.gz");
+    static const std::regex rule("Ascend.*\\.tar\\.gz");
     const bool searchRet = std::regex_search(packageName, ret, rule);
     if (!searchRet) {
         TSD_ERROR("Package name is invalid, name=%s", packageName.c_str());
