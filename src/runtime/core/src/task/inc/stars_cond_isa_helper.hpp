@@ -10,6 +10,7 @@
 #ifndef __CCE_RUNTIME_STARS_COND_ISA_HELPER_HPP__
 #define __CCE_RUNTIME_STARS_COND_ISA_HELPER_HPP__
 
+#include <cstddef>
 #include "stars_cond_isa_define.hpp"
 #include "stars_cond_isa_struct.hpp"
 #include "stars.hpp"
@@ -224,21 +225,36 @@ template <typename T>
 void ConstructGetFloatStatusInstr(const uint64_t svmAddr, const uint64_t svmSize, T& sqe)
 {
     (void)svmSize;
+    // TSFW patches llwi.immdLow; preserve the layout on both v100 and David.
+    static_assert(sizeof(T) == 64U, "Float status must use one SQE");
+    static_assert(offsetof(T, ldi) == 16U, "TSFW requires the original LD_I offset");
+    static_assert(offsetof(T, llwi) == 24U, "TSFW requires the original LLWI offset");
+
     constexpr rtStarsCondIsaRegister_t r0 = RT_STARS_COND_ISA_REGISTER_R0;
     constexpr rtStarsCondIsaRegister_t r1 = RT_STARS_COND_ISA_REGISTER_R1;
     constexpr rtStarsCondIsaRegister_t r2 = RT_STARS_COND_ISA_REGISTER_R2;
+    constexpr rtStarsCondIsaRegister_t r3 = RT_STARS_COND_ISA_REGISTER_R3;
+    constexpr size_t instrBegin = offsetof(T, ldi);
+    constexpr uint8_t storeOffset = (offsetof(T, sdOverflowCnt) - instrBegin) / sizeof(uint32_t);
+    constexpr uint8_t loopOffset = (offsetof(T, addNextAddr) - instrBegin) / sizeof(uint32_t);
 
+    // Words 0-3: read the pointer once and leave the status for TSFW to patch.
     ConstructLoadImm(r1, svmAddr, RT_STARS_COND_ISA_LOAD_IMM_FUNC3_LD, sqe.ldi);
-
     ConstructLLWI(r2, 0U, sqe.llwi);
 
-    ConstructStore(r1, r2, 0U, RT_STARS_COND_ISA_STORE_FUNC3_SD, sqe.sdOverflowCnt);
+    // Words 4-5: only a nonzero pointer can reach any SD.
+    ConstructBranch(r1, r0, RT_STARS_COND_ISA_BRANCH_FUNC3_BNE, storeOffset, sqe.bneNonZero);
+    ConstructErrorInstr(sqe.err);
 
-    uint16_t offset = 8U; // SD write by 8byte
-    for (RtStarsCondOpStore& sd : sqe.sdZero) {
-        ConstructStore(r1, r0, offset, RT_STARS_COND_ISA_STORE_FUNC3_SD, sd);
-        offset += 8U; // SD write by 8byte
-    }
+    // Words 6-10: write the status and clear the remaining 56 bytes.
+    ConstructStore(r1, r2, 0U, RT_STARS_COND_ISA_STORE_FUNC3_SD, sqe.sdOverflowCnt);
+    ConstructOpImmAndi(r1, r3, 56U, RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI, sqe.addEndAddr);
+    ConstructOpImmAndi(r1, r1, 8U, RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI, sqe.addNextAddr);
+    ConstructStore(r1, r0, 0U, RT_STARS_COND_ISA_STORE_FUNC3_SD, sqe.sdZero);
+    ConstructBranch(r1, r3, RT_STARS_COND_ISA_BRANCH_FUNC3_BNE, loopOffset, sqe.bneNext);
+
+    // Word 11: pad the instruction area to the full SQE.
+    ConstructNop(sqe.nop);
 }
 
 template <typename T>

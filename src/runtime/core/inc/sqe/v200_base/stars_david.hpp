@@ -426,8 +426,14 @@ struct RtDavidStarsGetFloatStatusSqe {
 
     RtStarsCondOpLoadImm ldi;
     RtStarsCondOpLLWI llwi;
+    RtStarsCondOpBranch bneNonZero;
+    RtStarsCondOpErrorInstr err;
     RtStarsCondOpStore sdOverflowCnt;
-    RtStarsCondOpStore sdZero[7];
+    RtStarsCondOpImm addEndAddr;
+    RtStarsCondOpImm addNextAddr;
+    RtStarsCondOpStore sdZero;
+    RtStarsCondOpBranch bneNext;
+    RtStarsCondOpNop nop;
 };
 
 struct RtDavidStarsDqsSchedEndSqe {
