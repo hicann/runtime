@@ -81,7 +81,7 @@ rtError_t ConvertAsyncDma2D(
 {
     const bool isUbMode = Runtime::Instance()->GetConnectUbFlag() ? true : false;
     if (!isUbMode) {
-        RT_LOG(RT_LOG_ERROR, "pcie does not support");
+        RT_LOG(RT_LOG_ERROR, "Failed to convert 2D UB DMA parameters because UB connection mode is disabled.");
         return RT_ERROR_INVALID_VALUE;
     }
     Stream* const stream = taskInfo2D->stream;
@@ -652,22 +652,27 @@ rtError_t UpdateTaskH2DSubmit(TaskInfo* const updateTask, Stream* const stm, voi
     void* hostAddr = nullptr;
     error = MemcpyAsyncTaskPrepare(updateTask, &hostAddr);
     if (error != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_ERROR, "device_id=%u, stream_id=%d, retCode=%#x.", stm->Device_()->Id_(), stm->Id_(), error);
+        RT_LOG(
+            RT_LOG_ERROR, "Failed to prepare memcpy async task, device_id=%u, stream_id=%d, retCode=%#x.",
+            stm->Device_()->Id_(), stm->Id_(), error);
         return error;
     }
 
     error = SqeUpdateH2DTaskInit(rtMemcpyAsyncTask, hostAddr, sqeDeviceAddr, copySize, nullptr, nullptr);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "device_id=%u, stream_id=%d, allocSize=%llu, retCode=%#x.", stm->Device_()->Id_(), stm->Id_(),
-            copySize, error);
+            RT_LOG_ERROR,
+            "Failed to init SQE update H2D task, device_id=%u, stream_id=%d, allocSize=%" PRIu64 ", retCode=%#x.",
+            stm->Device_()->Id_(), stm->Id_(), copySize, error);
         (void)curDrv->HostMemFree(hostAddr);
         return error;
     }
 
     error = stm->Device_()->SubmitTask(rtMemcpyAsyncTask);
     if (error != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_ERROR, "device_id=%u, stream_id=%d, retCode=%#x.", stm->Device_()->Id_(), stm->Id_(), error);
+        RT_LOG(
+            RT_LOG_ERROR, "Failed to submit memcpy async task, device_id=%u, stream_id=%d, retCode=%#x.",
+            stm->Device_()->Id_(), stm->Id_(), error);
         return error;
     }
     GET_THREAD_TASKID_AND_STREAMID(rtMemcpyAsyncTask, stm->AllocTaskStreamId());

@@ -73,6 +73,9 @@
 #include <fstream>
 #include <cstdio>
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
 using namespace testing;
 using namespace cce::runtime;
 
@@ -2277,4 +2280,65 @@ TEST_F(CloudV2TaskTest, StreamExecutedTimesKeepsOwnSvmWithoutSoftwareSq)
     EXPECT_EQ(stream_->GetExecutedTimesSvm(), streamCounter);
     EXPECT_NE(stream_->GetExecutedTimesSvm(), counters + stream_->GetSqId());
     GlobalMockObject::verify();
+}
+
+TEST_F(CloudV2TaskTest, MemcpyAsyncTaskInitV3_D2DSrcTranslateFailed)
+{
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    void* src = reinterpret_cast<void*>(0x1000UL);
+    void* dst = reinterpret_cast<void*>(0x2000UL);
+    MOCKER(SetTaskTag).stubs();
+    MOCKER_CPP_VIRTUAL(stream_->Device_()->Driver_(), &Driver::MemAddressTranslate)
+        .expects(once())
+        .with(mockcpp::any(), eq(RtPtrToValue(src)), mockcpp::any())
+        .will(returnValue(RT_ERROR_DRV_ERR));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(
+        MemcpyAsyncTaskInitV3(&task, RT_MEMCPY_ADDR_DEVICE_TO_DEVICE, src, dst, 64U, nullptr, nullptr),
+        RT_ERROR_DRV_ERR);
+    EXPECT_TRUE(DlogRecordContains("Convert D2D source memory address from virtual to physical failed"));
+    TaskUnInitProc(&task);
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(CloudV2TaskTest, MemcpyAsyncTaskInitV3_D2DDstTranslateFailed)
+{
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    void* src = reinterpret_cast<void*>(0x1000UL);
+    void* dst = reinterpret_cast<void*>(0x2000UL);
+    uint64_t srcPhy = 0x3000UL;
+    MOCKER(SetTaskTag).stubs();
+    MOCKER_CPP_VIRTUAL(stream_->Device_()->Driver_(), &Driver::MemAddressTranslate)
+        .expects(once())
+        .with(mockcpp::any(), eq(RtPtrToValue(src)), outBoundP(&srcPhy, sizeof(srcPhy)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(stream_->Device_()->Driver_(), &Driver::MemAddressTranslate)
+        .expects(once())
+        .with(mockcpp::any(), eq(RtPtrToValue(dst)), mockcpp::any())
+        .will(returnValue(RT_ERROR_DRV_ERR));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(
+        MemcpyAsyncTaskInitV3(&task, RT_MEMCPY_ADDR_DEVICE_TO_DEVICE, src, dst, 64U, nullptr, nullptr),
+        RT_ERROR_DRV_ERR);
+    EXPECT_TRUE(DlogRecordContains("Convert D2D dest memory address from virtual to DMA physical failed"));
+    TaskUnInitProc(&task);
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(CloudV2TaskTest, ConvertAsyncDma2D_UbConnectionModeDisabled)
+{
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const bool oldUbFlag = Runtime::Instance()->GetConnectUbFlag();
+    Runtime::Instance()->SetConnectUbFlag(false);
+    TaskInfo task = {};
+    task.stream = stream_;
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(ConvertAsyncDma2D(&task, nullptr, 0U, nullptr, 0U, 0U, 0U, 0U), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(DlogRecordContains("Failed to convert 2D UB DMA parameters because UB connection mode is disabled."));
+    Runtime::Instance()->SetConnectUbFlag(oldUbFlag);
+    ClearLastDlogRecordLine();
 }

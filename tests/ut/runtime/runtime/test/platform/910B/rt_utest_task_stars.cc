@@ -59,6 +59,9 @@
 #include "npu_driver.hpp"
 #include "rt_utest_stub.h"
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
 using namespace testing;
 using namespace cce::runtime;
 
@@ -1133,6 +1136,7 @@ TEST_F(StarsTaskTest, OverflowSwitchSetTask)
 
 TEST_F(StarsTaskTest, DataDumpLoadInfoTask)
 {
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
     rtError_t ret;
     Model* model;
     rtModel_t modelHandle = nullptr;
@@ -1144,7 +1148,9 @@ TEST_F(StarsTaskTest, DataDumpLoadInfoTask)
 
     TaskInfo task = {};
     InitByStream(&task, stream);
+    ClearLastDlogRecordLine();
     DataDumpLoadInfoTaskInit(&task, nullptr, 1, 1);
+    EXPECT_TRUE(DlogRecordContains("length=1 bytes"));
 
     uint32_t errorcode = 10;
     SetResult(&task, (const uint32_t*)&errorcode, 1);
@@ -1156,6 +1162,7 @@ TEST_F(StarsTaskTest, DataDumpLoadInfoTask)
 
     ret = rtStreamDestroy(streamHandle);
     EXPECT_EQ(ret, RT_ERROR_NONE);
+    ClearLastDlogRecordLine();
 }
 
 void DvppGrpCallbackFunc(rtDvppGrpRptInfo_t* report) { UNUSED(report); }

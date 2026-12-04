@@ -25,7 +25,7 @@ rtError_t DataDumpLoadInfoTaskInit(
     taskInfo->u.dataDumpLoadInfoTask.length = len;
     taskInfo->u.dataDumpLoadInfoTask.kernelType = kernelType;
     RT_LOG(
-        RT_LOG_DEBUG, "data dump loadinfo, stream_id=%d, task_id=%hu, length=%u, flag=%u, task_type=%d(%s)",
+        RT_LOG_DEBUG, "data dump loadinfo, stream_id=%d, task_id=%hu, length=%u bytes, flag=%u, task_type=%d(%s)",
         taskInfo->stream->Id_(), taskInfo->id, len, kernelType, static_cast<int32_t>(taskInfo->type),
         taskInfo->typeName);
 

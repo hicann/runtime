@@ -660,11 +660,11 @@ rtError_t MemcpyAsyncTaskInitV3(
         error = driver->MemAddressTranslate(devId, RtPtrToValue(srcAddr), &sourceAddr);
         COND_RETURN_ERROR(
             (error != RT_ERROR_NONE), error,
-            "Convert D2D source memory address from virtual to physic failed, retCode=%#x.", error);
+            "Convert D2D source memory address from virtual to physical failed, retCode=%#x.", error);
         error = driver->MemAddressTranslate(devId, RtPtrToValue(desAddr), &destAddr);
         COND_RETURN_ERROR(
             (error != RT_ERROR_NONE), error,
-            "Convert D2D dest memory address from virtual to dma physic failed, retCode=%#x.", error);
+            "Convert D2D dest memory address from virtual to DMA physical failed, retCode=%#x.", error);
 
         memcpyAsyncTaskInfo->src = RtValueToPtr<void*>(sourceAddr);
         memcpyAsyncTaskInfo->destPtr = RtValueToPtr<void*>(destAddr);
