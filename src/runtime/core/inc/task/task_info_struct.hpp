@@ -141,11 +141,27 @@ struct MemcpyTaskUpdateInfo {
     struct DMA_ADDR dmaAddr;
 };
 
+struct KernelTaskUpdateItemInfo {
+    Kernel* kernel;
+    void* args;
+    void* argHandle; // 动态更新时新加载的参数资源句柄，转交前通过 ReleaseArgHandle 释放 TaskInfo 的旧参数资源。
+    void* descBuf; // 动态更新时独立申请的 MIX context 设备内存，转交前按旧 mixOpt 释放 TaskInfo 的旧 context。
+    void* descAlignBuf;
+    uint32_t argsSize;
+    TaskCfg taskCfg;
+    uint32_t dynamicShareMemSize;
+    uint32_t simtDcuSmSize;
+    uint32_t numBlocks;
+    uint8_t isSimt;
+    rtDim3 gridDim;
+    rtDim3 blockDim;
+};
+
 struct TaskUpdateItem {
     uint32_t launchNo;
     std::shared_ptr<void> hostSqeBuffer;
     union {
-        KernelTaskUpdateInfo kernelInfo;
+        KernelTaskUpdateItemInfo kernelInfo;
         EventRecordUpdateInfo eventRecordInfo;
         rtHostTaskParams hostInfo;
         MemcpyTaskUpdateInfo memcpyInfo;

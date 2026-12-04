@@ -95,6 +95,21 @@ struct SimtArgsHost {
     const void* launchFunc; // original func parameter from launch API, for Model RI task caching
 };
 
+inline void InitSimtArgsArray(
+    SimtArgsArray& input, const rtDim3& gridDim, const rtDim3& blockDim, void** argsArray, const size_t dynUbufSize,
+    const void* launchFunc)
+{
+    input = {gridDim, blockDim, argsArray, dynUbufSize, launchFunc};
+}
+
+inline void InitSimtArgsHost(
+    SimtArgsHost& input, const rtDim3& gridDim, const rtDim3& blockDim, void* hostArgs, const uint32_t argsSize,
+    rtPlaceHolderInfo_t* placeHolderArray, const uint32_t placeHolderNum, const size_t dynUbufSize,
+    const void* launchFunc)
+{
+    input = {gridDim, blockDim, hostArgs, argsSize, placeHolderArray, placeHolderNum, dynUbufSize, launchFunc};
+}
+
 enum ArgsType : int32_t {
     RT_ARGS_NON_CPU_EX = 1,
     RT_ARGS_CPU_EX,

@@ -6587,10 +6587,6 @@ rtError_t ApiErrorDecorator::TaskGetParams(rtTask_t task, rtTaskParams* const pa
 // Set-side SIMT validation entry: reuses the launch check cores, so Set matches the two SIMT launch APIs
 static rtError_t CheckSimtTaskParams(const Kernel* const kernel, const rtSimtKernelTaskParams* const sp)
 {
-    // defensive only: func is resolved in api_c_task.cc; guards internal callers passing no kernel
-    COND_RETURN_AND_MSG_OUTER(
-        (kernel == nullptr), RT_ERROR_INVALID_VALUE, ErrorCode::EE1004, "Setting task parameters",
-        "params->simtKernelTaskParams->func");
     rtError_t error = RT_ERROR_NONE;
     // the ABI struct carries the dims as six scalars; rebuild the rtDim3 the shared checks expect
     const rtDim3 gridDim = {sp->gridDimX, sp->gridDimY, sp->gridDimZ};
@@ -6618,13 +6614,48 @@ static rtError_t CheckSimtTaskParams(const Kernel* const kernel, const rtSimtKer
     return error;
 }
 
+static rtError_t CheckKernelTaskForUpdate(
+    const TaskInfo* const taskInfo, const Kernel* const kernel, const rtTaskParams* const params)
+{
+    const bool isSimtTask = (params->type == RT_TASK_SIMT_KERNEL);
+    COND_RETURN_AND_MSG_OUTER(
+        (taskInfo->type != TS_TASK_TYPE_KERNEL_AICORE) && (taskInfo->type != TS_TASK_TYPE_KERNEL_AIVEC),
+        RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting task parameters", "task",
+        "The target task must be an AICORE or AIVEC kernel task");
+    if (isSimtTask) {
+        COND_RETURN_AND_MSG_OUTER(
+            (kernel->GetKernelRegisterType() == RT_KERNEL_REG_TYPE_CPU) || !IsPureSimtTask(taskInfo->u.aicTaskInfo),
+            RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting task parameters", "func and task",
+            "The function must be a non-CPU kernel and the target task must be a SIMT task");
+        return CheckSimtTaskParams(kernel, &(params->simtKernelTaskParams));
+    } else {
+        const uint32_t vfType = kernel->KernelVfType_();
+        const bool isSimtKernel = (vfType == static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMT_VF_ONLY)) ||
+                                  (vfType == static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMD_SIMT_MIX_VF));
+        COND_RETURN_AND_MSG_OUTER(
+            (kernel->GetKernelRegisterType() == RT_KERNEL_REG_TYPE_CPU) || IsPureSimtTask(taskInfo->u.aicTaskInfo) ||
+                isSimtKernel,
+            RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting task parameters", "func and task",
+            "The function must be a non-CPU, non-SIMT kernel and the target task must be a non-SIMT kernel task");
+    }
+    return RT_ERROR_NONE;
+}
+
 rtError_t ApiErrorDecorator::TaskSetParams(rtTask_t task, rtTaskParams* const params, Kernel* const kernel)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(task, RT_ERROR_INVALID_VALUE, "Setting task parameters");
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(params, RT_ERROR_INVALID_VALUE, "Setting task parameters");
-    if (params->type == RT_TASK_SIMT_KERNEL) {
-        rtError_t error = CheckSimtTaskParams(kernel, &(params->simtKernelTaskParams));
-        ERROR_RETURN(error, "check simt task params form failed, retCode=%#x.", static_cast<uint32_t>(error));
+    const TaskInfo* const taskInfo = static_cast<const TaskInfo*>(task);
+    switch (params->type) {
+        case RT_TASK_KERNEL:
+        case RT_TASK_SIMT_KERNEL: {
+            // The API entry resolves and validates func before forwarding the kernel.
+            const rtError_t error = CheckKernelTaskForUpdate(taskInfo, kernel, params);
+            ERROR_RETURN(error, "check kernel task for update failed, retCode=%#x.", static_cast<uint32_t>(error));
+            break;
+        }
+        default:
+            break;
     }
     return impl_->TaskSetParams(task, params, kernel);
 }

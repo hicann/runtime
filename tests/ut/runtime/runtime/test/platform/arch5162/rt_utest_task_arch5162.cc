@@ -216,8 +216,8 @@ TEST_F(Arch5162TaskTest, CaptureModelUpdateStubs)
     model.SwapUpdateTask();
     EXPECT_EQ(model.CheckUpdateTask(), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(model.PrepareTaskUpdate(&taskInfo, dsts, srcs, sizes), RT_ERROR_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(model.PrepareHostFuncTaskUpdateInfo(&taskInfo), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(model.PrepareExternalRecordTaskUpdate(&taskInfo, dsts, srcs, sizes), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(model.PrepareHostFuncTaskUpdateInfo(&taskInfo), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(model.PrepareExternalRecordReplayInfo(), RT_ERROR_FEATURE_NOT_SUPPORT);
     TaskClearForUpdate(&taskInfo);
     PopCompletedUpdateItems(&taskInfo, 1U);

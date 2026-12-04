@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include "kernel_utils.hpp"
 #include "capture_model_utils.hpp"
 #include "capture_session.hpp"
 #include "stream_capture.hpp"
@@ -78,6 +79,10 @@ void TaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem
             break;
         case TS_TASK_TYPE_MEMCPY:
             MemcpyTaskUpdatePostProc(taskInfo, updateItem);
+            break;
+        case TS_TASK_TYPE_KERNEL_AICORE:
+        case TS_TASK_TYPE_KERNEL_AIVEC:
+            KernelTaskUpdatePostProc(taskInfo, updateItem);
             break;
         default:
             break;

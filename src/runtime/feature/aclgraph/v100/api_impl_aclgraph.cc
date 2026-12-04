@@ -304,7 +304,7 @@ static rtError_t UpdateCachedParamsToTask(const std::set<TaskInfo*>& updateTasks
                     taskInfo->stream->Id_(), taskInfo->id);
                 continue;
             case RT_TASK_KERNEL:
-                error = UpdateKernelParams(taskInfo, &(latestParams.u.kernelUpdateParams));
+                error = UpdateKernelParams(taskInfo, latestParams);
                 break;
             case RT_TASK_VALUE_WRITE:
                 error = UpdateWriteValueTaskParams(taskInfo, &latestParams);

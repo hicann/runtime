@@ -1029,6 +1029,20 @@ void Stream::ReleaseStreamArgRes()
 
 uint32_t Stream::GetArgPos() const { return UINT32_MAX; }
 
+void Stream::ReleaseArgHandle(void* const handle) const
+{
+    if (handle == nullptr) {
+        return;
+    }
+    if (argManage_ != nullptr) {
+        argManage_->RecycleDevLoader(handle);
+        return;
+    }
+    if (device_ != nullptr) {
+        (void)device_->ArgLoader_()->Release(handle);
+    }
+}
+
 void Stream::ArgReleaseSingleTask(TaskInfo* const taskInfo, bool freeStmPool)
 {
     UNUSED(taskInfo);

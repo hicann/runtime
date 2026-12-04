@@ -173,8 +173,12 @@ void AicTaskInit(
     }
 
     AicTaskInitCommon(taskInfo, kernel, kernelAttrType, dimNum, flag, isNeedAllocSqeDevBuf);
-    AicTaskInfo* aicTaskInfo = &(taskInfo->u.aicTaskInfo);
+    ApplyAicTaskConfig(taskInfo, taskcfg);
+}
 
+void ApplyAicTaskConfig(TaskInfo* taskInfo, const TaskCfg* taskcfg)
+{
+    AicTaskInfo* aicTaskInfo = &taskInfo->u.aicTaskInfo;
     if (taskcfg == nullptr) {
         return;
     }

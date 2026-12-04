@@ -19,6 +19,9 @@
 #include "securec.h"
 #include <string>
 #include "runtime/base.h"
+#include <array>
+#include <map>
+#include <tuple>
 #define private public
 #define protected public
 #include "runtime.hpp"
@@ -33,6 +36,7 @@
 #include "device/device_error_proc.hpp"
 #include "program.hpp"
 #include "uma_arg_loader.hpp"
+#include "h2d_copy_mgr.hpp"
 #include "npu_driver.hpp"
 #include "ctrl_res_pool.hpp"
 #include "stream_sqcq_manage.hpp"
@@ -42,16 +46,16 @@
 #include "profiler.hpp"
 #include "rdma_task.h"
 #include "capture_model_utils.hpp"
-#include "capture_model.hpp"
 #include "memory_task.h"
 #include "runtime_task_manager.h"
 #include "thread_local_container.hpp"
 #include "rt_unwrap.h"
+#include "notify_task.h"
+#include "task_recycle.hpp"
+#include "memcpy_c.hpp"
 #include "../../data/elf.h"
 #undef private
 #undef protected
-#include "memcpy_c.hpp"
-#include "rt_unwrap.h"
 
 void ClearLastDlogRecordLine();
 bool DlogRecordContains(const std::string& keyword);
@@ -2608,3 +2612,247 @@ TEST_F(SdmaMemcpyUpdate910BTest, OnlineUbMemcpyIsRejectedWithoutGeneratingSqeCop
 #include "../../rt_utest_model_task_args_direct_reclaim.hpp"
 #undef ARGS_RECLAIM_TEST_BASE
 #undef ARGS_RECLAIM_TEST_CLASS
+
+TEST_F(CloudV2CaptureModelUpdateTest, UpdateItemsRetireByLaunchWithoutCqe)
+{
+    TaskInfo task = {};
+    TaskUpdateInfo updates = {};
+    task.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
+    task.updateInfo = &updates;
+    for (uint32_t launch = 1U; launch <= 2U; ++launch) {
+        TaskUpdateItem item = {};
+        item.launchNo = launch;
+        updates.updateQueue.push(item);
+    }
+    PopCompletedUpdateItems(&task, 0U);
+    ASSERT_EQ(updates.updateQueue.size(), 2U);
+    PopCompletedUpdateItems(&task, 1U);
+    ASSERT_EQ(updates.updateQueue.size(), 1U);
+    EXPECT_EQ(updates.updateQueue.front().launchNo, 2U);
+    PopCompletedUpdateItems(&task, 2U);
+    EXPECT_TRUE(updates.updateQueue.empty());
+}
+
+TEST_F(CloudV2CaptureModelUpdateTest, DynamicKernelPrepareAndCompleteDeviceArguments)
+{
+    rtContext_t ctx;
+    rtStream_t stream;
+    rtModel_t model;
+    rtTask_t kernelTask = nullptr;
+    CreateKernelTaskModel(ctx, stream, model, function_, kernelTask);
+    TaskInfo* task = static_cast<TaskInfo*>(kernelTask);
+    task->u.aicTaskInfo.kernel->SetMixType(NO_MIX);
+    const auto original = task->u.aicTaskInfo;
+    uint32_t deviceValue = 22U;
+    TaskUpdateParams params = {};
+    params.type = RT_TASK_KERNEL;
+    params.u.kernelUpdateParams.kernel = original.kernel;
+    params.u.kernelUpdateParams.numBlocks = 1U;
+    params.u.kernelUpdateParams.argsType = RT_KERNEL_ARGS_DEVICE_BUFFER;
+    params.u.kernelUpdateParams.deviceBuffer.deviceArgs = &deviceValue;
+    params.u.kernelUpdateParams.deviceBuffer.deviceArgsSize = sizeof(deviceValue);
+    TaskUpdateItem item = {};
+    item.launchNo = 1U;
+    TaskInfo temporaryTask = {};
+    ASSERT_EQ(PrepareDynamicKernelUpdate(task, params, item, temporaryTask), RT_ERROR_NONE);
+    EXPECT_EQ(item.u.kernelInfo.args, &deviceValue);
+    EXPECT_EQ(item.u.kernelInfo.argsSize, sizeof(deviceValue));
+    EXPECT_EQ(task->u.aicTaskInfo.comm.args, original.comm.args);
+    EXPECT_EQ(task->u.aicTaskInfo.comm.argHandle, original.comm.argHandle);
+    TaskUpdateInfo updates = {};
+    TaskUpdateInfo* savedUpdates = task->updateInfo;
+    task->updateInfo = &updates;
+    updates.updateQueue.push(item);
+    PopCompletedUpdateItems(task, 0U);
+    EXPECT_EQ(updates.updateQueue.size(), 1U);
+    PopCompletedUpdateItems(task, 1U);
+    EXPECT_TRUE(updates.updateQueue.empty());
+    EXPECT_EQ(task->u.aicTaskInfo.comm.args, &deviceValue);
+    EXPECT_EQ(task->u.aicTaskInfo.comm.argsSize, sizeof(deviceValue));
+    PopCompletedUpdateItems(task, 1U);
+    EXPECT_EQ(deviceValue, 22U);
+    task->updateInfo = savedUpdates;
+    ReleaseModelResource(ctx, stream, model);
+}
+
+TEST_F(CloudV2CaptureModelUpdateTest, DynamicKernelFaultReportsUpdatedKernel)
+{
+    rtContext_t ctx;
+    rtStream_t stream;
+    rtModel_t model;
+    rtTask_t kernelTask = nullptr;
+    CreateKernelTaskModel(ctx, stream, model, function_, kernelTask);
+    TaskInfo* task = static_cast<TaskInfo*>(kernelTask);
+    const auto original = task->u.aicTaskInfo;
+    Kernel updatedKernel("updated_fault_kernel", 0ULL, original.kernel->Program_(), RT_KERNEL_ATTR_TYPE_AICORE, 0U);
+    MOCKER_CPP(&Kernel::GetFunctionDevAddr).stubs().will(returnValue(RT_ERROR_NONE));
+    TaskUpdateInfo updates = {};
+    TaskUpdateInfo* savedUpdates = task->updateInfo;
+    task->updateInfo = &updates;
+    TaskUpdateItem item = {};
+    item.launchNo = 1U;
+    item.u.kernelInfo.kernel = &updatedKernel;
+    item.u.kernelInfo.numBlocks = 1U;
+    updates.updateQueue.push(item);
+
+    TaskInfo endGraph = {};
+    endGraph.stream = task->stream;
+    endGraph.u.endGraphNotifyWaitTask.endGraphModel = task->stream->Model_();
+    endGraph.u.endGraphNotifyWaitTask.launchNo = 1U;
+    MOCKER(GetTaskInfo).stubs().will(returnValue(task));
+    rtStarsCqeSwStatus_t status = {};
+    TaskInfo* faultTask = GetRealReportFaultTaskForEndGraphNotifyWaitTask(&endGraph, &status.value);
+    EXPECT_EQ(faultTask, task);
+    EXPECT_TRUE(updates.updateQueue.empty());
+    EXPECT_EQ(task->u.aicTaskInfo.kernel, &updatedKernel);
+    EXPECT_EQ(task->u.aicTaskInfo.kernel->Name_(), "updated_fault_kernel");
+
+    // Observe the real diagnostic message; no kernel error printer is mocked.
+    testing::internal::CaptureStdout();
+    PrintErrorInfoForDavinciTask(task, task->stream->Device_()->Id_());
+    const std::string output = testing::internal::GetCapturedStdout();
+    EXPECT_NE(output.find("fault kernel_name=updated_fault_kernel"), std::string::npos);
+    task->updateInfo = savedUpdates;
+    // The old handle was retired by the real fault lookup; retain only non-resource metadata.
+    task->u.aicTaskInfo.kernel = original.kernel;
+    ReleaseModelResource(ctx, stream, model);
+}
+
+class DynamicKernelCoverageTest : public CloudV2CaptureModelUpdateTest {
+protected:
+    void SetUp() override
+    {
+        CloudV2CaptureModelUpdateTest::SetUp();
+        CreateKernelTaskModel(ctx_, stream_, modelHandle_, function_, taskHandle_);
+        // The capture helper stubs memcpy_s; updates must copy the actual SQE bytes.
+        MOCKER(memcpy_s).reset();
+        task_ = static_cast<TaskInfo*>(taskHandle_);
+        model_ = static_cast<CaptureModel*>(task_->stream->Model_());
+        task_->u.aicTaskInfo.kernel->SetMixType(NO_MIX);
+        savedUpdates_ = task_->updateInfo;
+        task_->updateInfo = &updates_;
+        auto& params = updates_.latestParams;
+        params.type = RT_TASK_KERNEL;
+        params.isValid = 1U;
+        params.u.kernelUpdateParams.kernel = task_->u.aicTaskInfo.kernel;
+        params.u.kernelUpdateParams.numBlocks = 1U;
+        params.u.kernelUpdateParams.argsType = RT_KERNEL_ARGS_DEVICE_BUFFER;
+        params.u.kernelUpdateParams.deviceBuffer.deviceArgs = &value_;
+        params.u.kernelUpdateParams.deviceBuffer.deviceArgsSize = sizeof(value_);
+        MOCKER_CPP(&Stream::GetHostSqeAddrByPos).stubs().will(returnValue(reinterpret_cast<uint8_t*>(&streamSqe_)));
+        MOCKER_CPP(&Stream::GetDeviceSqeAddrByPos).stubs().will(returnValue(static_cast<void*>(&deviceSqe_)));
+    }
+    void TearDown() override
+    {
+        while (!updates_.updateQueue.empty()) {
+            ReleaseKernelUpdateItem(task_, updates_.updateQueue.front());
+            updates_.updateQueue.pop();
+        }
+        task_->updateInfo = savedUpdates_;
+        MOCKER(memcpy_s).reset();
+        ReleaseModelResource(ctx_, stream_, modelHandle_);
+        CloudV2CaptureModelUpdateTest::TearDown();
+    }
+    rtContext_t ctx_ = nullptr;
+    rtStream_t stream_ = nullptr;
+    rtModel_t modelHandle_ = nullptr;
+    rtTask_t taskHandle_ = nullptr;
+    TaskInfo* task_ = nullptr;
+    CaptureModel* model_ = nullptr;
+    TaskUpdateInfo updates_ = {};
+    TaskUpdateInfo* savedUpdates_ = nullptr;
+    uint32_t value_ = 22U;
+    rtStarsSqe_t streamSqe_ = {};
+    rtStarsSqe_t deviceSqe_ = {};
+};
+
+TEST_F(DynamicKernelCoverageTest, ModelPreparationQueuesNewArgumentsAndOwnsSqeBuffer)
+{
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    const auto original = task_->u.aicTaskInfo;
+    EXPECT_EQ(model_->PrepareKernelTaskUpdateInfo(task_, dsts, srcs, sizes), RT_ERROR_NONE);
+    ASSERT_EQ(updates_.updateQueue.size(), 1U);
+    EXPECT_EQ(updates_.updateQueue.front().u.kernelInfo.args, &value_);
+    EXPECT_EQ(updates_.updateQueue.front().launchNo, model_->GetGraphUpdateInfo().launchCnt + 1U);
+    EXPECT_EQ(task_->u.aicTaskInfo.comm.argHandle, original.comm.argHandle);
+    ASSERT_EQ(srcs.size(), 1U);
+    EXPECT_EQ(dsts[0], &deviceSqe_);
+    EXPECT_EQ(sizes[0], task_->sqeNum * sizeof(rtStarsSqe_t));
+    ASSERT_NE(updates_.updateQueue.front().hostSqeBuffer, nullptr);
+    EXPECT_EQ(srcs[0], updates_.updateQueue.front().hostSqeBuffer.get());
+}
+
+TEST_F(DynamicKernelCoverageTest, SqeCopyFailuresReturnError)
+{
+    std::shared_ptr<void> hostBuffer;
+    MOCKER(memcpy_s).reset();
+    MOCKER(memcpy_s).stubs().will(returnValue(EINVAL));
+    EXPECT_EQ(UpdateSqeBufferAndInitCopyBuffer(task_, hostBuffer), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(hostBuffer, nullptr);
+}
+
+TEST_F(DynamicKernelCoverageTest, FailedSqePreparationReleasesLoadedArguments)
+{
+    TaskUpdateItem item = {};
+    // Let the real loader allocate a handle; observe its release after SQE copy fails.
+    MOCKER(memcpy_s).reset();
+    MOCKER(memcpy_s).stubs().will(returnValue(EINVAL));
+    TaskInfo temporaryTask = {};
+    {
+        ScopeGuard taskGuard([&temporaryTask]() { ReleaseKernelUpdateTask(temporaryTask); });
+        EXPECT_EQ(
+            PrepareDynamicKernelUpdate(task_, updates_.latestParams, item, temporaryTask), RT_ERROR_INVALID_VALUE);
+    }
+    EXPECT_EQ(temporaryTask.u.aicTaskInfo.comm.argHandle, nullptr);
+    EXPECT_EQ(temporaryTask.u.aicTaskInfo.descBuf, nullptr);
+    EXPECT_EQ(item.u.kernelInfo.argHandle, nullptr);
+    EXPECT_EQ(item.u.kernelInfo.descBuf, nullptr);
+}
+
+TEST_F(DynamicKernelCoverageTest, MixContextCopyFailureRejectsUpdateWithoutChangingDeviceSqe)
+{
+    Kernel* kernel = task_->u.aicTaskInfo.kernel;
+    const auto oldMixType = kernel->GetMixType();
+    kernel->SetMixType(MIX_AIC);
+    Driver* driver = task_->stream->Device_()->Driver_();
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemCopySync).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
+    const auto original = task_->u.aicTaskInfo;
+    deviceSqe_.fftsPlusSqe.sqeHeader.taskId = 123U;
+    const rtStarsSqe_t originalSqe = deviceSqe_;
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    EXPECT_EQ(model_->PrepareKernelTaskUpdateInfo(task_, dsts, srcs, sizes), RT_ERROR_MODEL_UPDATE_FAILED);
+    EXPECT_TRUE(updates_.updateQueue.empty());
+    EXPECT_TRUE(dsts.empty());
+    EXPECT_TRUE(srcs.empty());
+    EXPECT_TRUE(sizes.empty());
+    EXPECT_EQ(memcmp(&deviceSqe_, &originalSqe, sizeof(deviceSqe_)), 0);
+    EXPECT_EQ(task_->u.aicTaskInfo.descBuf, original.descBuf);
+    EXPECT_EQ(task_->u.aicTaskInfo.comm.argHandle, original.comm.argHandle);
+    kernel->SetMixType(oldMixType);
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemCopySync).reset();
+}
+
+TEST_F(DynamicKernelCoverageTest, MixContextAndSqeUseIndependentDeviceContext)
+{
+    Kernel* kernel = task_->u.aicTaskInfo.kernel;
+    kernel->SetMixType(MIX_AIC);
+    TaskInfo prepared = *task_;
+    prepared.u.aicTaskInfo.descBuf = nullptr;
+    prepared.u.aicTaskInfo.descAlignBuf = nullptr;
+    TaskUpdateItem item = {};
+    const rtError_t error = UpdateSqeBufferAndInitCopyBuffer(&prepared, item.hostSqeBuffer);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    if (error == RT_ERROR_NONE) {
+        EXPECT_NE(prepared.u.aicTaskInfo.descBuf, nullptr);
+        EXPECT_EQ(RtPtrToValue(prepared.u.aicTaskInfo.descAlignBuf) % CONTEXT_ALIGN_LEN, 0U);
+    }
+    item.u.kernelInfo.descBuf = prepared.u.aicTaskInfo.descBuf;
+    item.u.kernelInfo.descAlignBuf = prepared.u.aicTaskInfo.descAlignBuf;
+    ReleaseKernelUpdateItem(task_, item);
+    EXPECT_EQ(item.u.kernelInfo.descBuf, nullptr);
+    kernel->SetMixType(NO_MIX);
+}

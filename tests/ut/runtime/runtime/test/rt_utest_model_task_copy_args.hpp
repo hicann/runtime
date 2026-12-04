@@ -387,7 +387,7 @@ TEST_F(ArgsCopyTest, FailedKernelApplyRetainsNewRelocationMetadata)
     info.kernel = &kernel;
     MOCKER(TaskClearForUpdate).stubs();
     MOCKER(GetPrefetchCntAndMixTypeWithKernel).stubs().will(returnValue(RT_ERROR_KERNEL_NULL));
-    ASSERT_EQ(UpdateKernelParams(&task_, &info), RT_ERROR_KERNEL_NULL);
+    ASSERT_EQ(UpdateKernelParams(&task_, ownedUpdate_->latestParams), RT_ERROR_KERNEL_NULL);
     ASSERT_EQ(ownedUpdate_->loadedParams.placeHolderNum, 1U);
     EXPECT_EQ(ownedUpdate_->loadedParams.placeHolderArray[0].dataOffset, 48U);
 }

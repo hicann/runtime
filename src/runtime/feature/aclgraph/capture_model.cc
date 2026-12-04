@@ -53,6 +53,7 @@
 #include "task.hpp"
 #include "stream_launch_blocking.hpp"
 #include "raw_device.hpp"
+#include "kernel_utils.hpp"
 
 namespace cce {
 namespace runtime {
@@ -1062,6 +1063,9 @@ rtError_t CaptureModel::CheckUpdateTask()
             (taskInfo->u.memcpyAsyncTaskInfo.copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY))) {
             continue;
         }
+        if ((taskInfo->type == TS_TASK_TYPE_KERNEL_AICORE) || (taskInfo->type == TS_TASK_TYPE_KERNEL_AIVEC)) {
+            continue;
+        }
         COND_RETURN_AND_MSG_OUTER(
             taskInfo->type != TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL, RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017,
             "Updating task parameters", "modelRI",
@@ -1096,6 +1100,9 @@ rtError_t CaptureModel::PrepareTaskUpdate(
         case TS_TASK_TYPE_MEMCPY:
             error = PrepareMemcpyTaskUpdate(taskInfo, dsts, srcs, sizes);
             break;
+        case TS_TASK_TYPE_KERNEL_AICORE:
+        case TS_TASK_TYPE_KERNEL_AIVEC:
+            return PrepareKernelTaskUpdateInfo(taskInfo, dsts, srcs, sizes);
         default:
             error = RT_ERROR_MODEL_EXE_FAILED;
             break;
@@ -1112,6 +1119,28 @@ rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo)
     updateItem.u.hostInfo = taskUpdate->latestParams.u.hostUpdateParams;
     const std::lock_guard<std::mutex> queueLock(taskUpdate->updateMutex);
     taskUpdate->updateQueue.push(updateItem);
+    return RT_ERROR_NONE;
+}
+
+rtError_t CaptureModel::PrepareKernelTaskUpdateInfo(
+    TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes) const
+{
+    // The caller holds the model update mutex while reading latestParams.
+    TaskUpdateItem item = {};
+    item.launchNo = updateInfo_.launchCnt + 1U;
+    TaskInfo temporaryTask = {};
+    ScopeGuard taskGuard([&temporaryTask]() { ReleaseKernelUpdateTask(temporaryTask); });
+    rtError_t error = PrepareDynamicKernelUpdate(taskInfo, taskInfo->updateInfo->latestParams, item, temporaryTask);
+    COND_PROC((error != RT_ERROR_NONE), return error;);
+    error = AppendTaskUpdateCopy(taskInfo, item.hostSqeBuffer.get(), dsts, srcs, sizes);
+    COND_PROC((error != RT_ERROR_NONE), return error;);
+    error = EnqueueTaskUpdate(taskInfo, item);
+    COND_PROC((error != RT_ERROR_NONE), return error;);
+    taskGuard.ReleaseGuard();
+    RT_LOG(
+        RT_LOG_DEBUG,
+        "Queue kernel update, model_id=%u, stream_id=%d, task_id=%hu, launch_no=%u, args=%p, args_size=%u.", Id_(),
+        taskInfo->stream->Id_(), taskInfo->id, item.launchNo, item.u.kernelInfo.args, item.u.kernelInfo.argsSize);
     return RT_ERROR_NONE;
 }
 

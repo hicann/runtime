@@ -15,6 +15,9 @@
 #include "runtime_task_manager.h"
 #include "stars.hpp"
 #include "logic_sq.hpp"
+#include "task_info_v100.h"
+#include "ffts_task.h"
+#include "kernel.h"
 #include "logic_sq_manage.hpp"
 
 namespace cce {
@@ -64,6 +67,12 @@ rtError_t UpdateHostSqeBufferByTask(TaskInfo* const task)
     }
     const TaskSqeInfo sqeInfo = {0ULL, 0ULL};
     ToConstructSqe(task, sqeAddr, sqeInfo);
+    if ((task->type == TS_TASK_TYPE_KERNEL_AICORE) || (task->type == TS_TASK_TYPE_KERNEL_AIVEC)) {
+        const auto* const sqe = RtPtrToPtr<const rtStarsSqe_t*>(sqeAddr);
+        COND_RETURN_ERROR(
+            sqe->fftsPlusSqe.sqeHeader.type == RT_STARS_SQE_TYPE_INVALID, RT_ERROR_MODEL_UPDATE_FAILED,
+            "Construct kernel update SQE failed, stream_id=%d, task_id=%hu.", task->stream->Id_(), task->id);
+    }
     SetExpectedTaskReportNum(task, task->sqeNum);
     return RT_ERROR_NONE;
 }

@@ -2617,24 +2617,6 @@ TEST_F(ApiKernelTest, TestRtTaskSetParams_SimtHostPlaceHolderOffsetInvalid)
     delete kernel;
 }
 
-// func resolution moved to the api layer, so what the decorator itself must still reject is a SIMT
-// request that arrives without a resolved kernel; it reports before touching impl_
-TEST_F(ApiKernelTest, TestRtTaskSetParams_SimtNullKernel)
-{
-    ApiImpl impl;
-    ApiErrorDecorator apiError(&impl);
-
-    rtTaskParams params = {};
-    FillSimtTaskParamsDims(&params);
-    uint64_t notAKernel = 0U;
-    params.simtKernelTaskParams.func = &notAKernel;
-    params.simtKernelTaskParams.argsType = RT_KERNEL_ARGS_ARRAY;
-
-    uint64_t taskStorage = 0U;
-    rtError_t error = apiError.TaskSetParams(reinterpret_cast<rtTask_t>(&taskStorage), &params, nullptr);
-    EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
-}
-
 // a well-formed SIMT ARRAY request passes the decorator and is forwarded to impl_ unchanged
 TEST_F(ApiKernelTest, TestRtTaskSetParams_SimtArrayValid)
 {
@@ -2652,7 +2634,9 @@ TEST_F(ApiKernelTest, TestRtTaskSetParams_SimtArrayValid)
     params.simtKernelTaskParams.argsType = RT_KERNEL_ARGS_ARRAY;
     params.simtKernelTaskParams.argsArray = nullptr; // paramCount is 0, so no array is required
 
-    uint64_t taskStorage = 0U;
+    TaskInfo taskStorage = {};
+    taskStorage.type = TS_TASK_TYPE_KERNEL_AICORE;
+    taskStorage.u.aicTaskInfo.simtParamOffset = SIMT_IMPLICIT_PARAM_SIZE;
     rtError_t error = apiError.TaskSetParams(reinterpret_cast<rtTask_t>(&taskStorage), &params, kernel);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
@@ -2738,7 +2722,9 @@ TEST_P(SimtDimensionTest, SetArgumentFormsEnforceDimensions)
     simt.blockDimX = value.block.x;
     simt.blockDimY = value.block.y;
     simt.blockDimZ = value.block.z;
-    uint64_t taskStorage = 0U;
+    TaskInfo taskStorage = {};
+    taskStorage.type = TS_TASK_TYPE_KERNEL_AICORE;
+    taskStorage.u.aicTaskInfo.simtParamOffset = SIMT_IMPLICIT_PARAM_SIZE;
     simt.argsType = RT_KERNEL_ARGS_ARRAY;
     EXPECT_EQ(apiError.TaskSetParams(reinterpret_cast<rtTask_t>(&taskStorage), &params, &kernel), value.expected);
     uint64_t hostArgs = 0U;

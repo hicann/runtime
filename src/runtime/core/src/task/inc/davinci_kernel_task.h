@@ -28,6 +28,7 @@ void GetFirstExtendInfoForAicpuTask(TaskInfo* taskInfo, const uint32_t devId, st
 bool CheckErrPrint(const uint32_t errorCode);
 
 void AicpuTaskInit(TaskInfo* taskInfo, const uint16_t dimNum, const uint32_t flag);
+void ApplyAicTaskConfig(TaskInfo* taskInfo, const TaskCfg* taskcfg);
 void AicTaskInit(
     TaskInfo* taskInfo, const Kernel* kernel, const rtKernelAttrType kernelAttrType, const uint16_t dimNum,
     const TaskCfg* const taskcfg, const bool isNeedAllocSqeDevBuf = false);

@@ -389,6 +389,8 @@ private:
     rtError_t PrepareTaskUpdate(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
     rtError_t PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo);
+    rtError_t PrepareKernelTaskUpdateInfo(
+        TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes) const;
     rtError_t PrepareExternalRecordTaskUpdate(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
     rtError_t PrepareExternalRecordReplayInfo();

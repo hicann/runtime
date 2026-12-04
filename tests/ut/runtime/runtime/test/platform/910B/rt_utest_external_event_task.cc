@@ -1386,7 +1386,7 @@ TEST_F(ExternalEventTaskTest910B, CompletedUpdateItemsStopAtFutureLaunch)
     EXPECT_TRUE(taskUpdate.updateQueue.empty());
 
     TaskInfo commonTask = {};
-    commonTask.type = TS_TASK_TYPE_KERNEL_AICORE;
+    commonTask.type = TS_TASK_TYPE_MEMCPY;
     TaskUpdateItemPostProc(&commonTask, firstItem);
 }
 

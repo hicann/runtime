@@ -440,6 +440,10 @@ static void TaskUpdateItemFree(TaskInfo* const taskInfo, TaskUpdateItem& updateI
         case TS_TASK_TYPE_MEMCPY:
             ReleaseMemcpyUpdateDma(taskInfo, &updateItem.u.memcpyInfo.dmaAddr);
             break;
+        case TS_TASK_TYPE_KERNEL_AICORE:
+        case TS_TASK_TYPE_KERNEL_AIVEC:
+            ReleaseKernelUpdateItem(taskInfo, updateItem);
+            break;
         default:
             break;
     }

@@ -978,6 +978,8 @@ public:
 
     void SetArgHandle(void* argHandle) { argsHandle_ = argHandle; }
 
+    void ReleaseArgHandle(void* const handle) const;
+
     void* GetArgHandle() const { return argsHandle_; }
 
     void SetStreamStatus(StreamStatus status) { streamStatus_ = status; }

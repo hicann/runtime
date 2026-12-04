@@ -33,7 +33,14 @@ void FreeKernelUpdateInfoBuffers(KernelUpdateInfoT& kernelUpdateInfo);
 // Refresh the relocation metadata before loading/applying arguments; failures do not restore the old table.
 rtError_t UpdateKernelLoadedParams(TaskUpdateInfo* updateInfo);
 
-rtError_t UpdateKernelParams(TaskInfo* const taskInfo, KernelTaskUpdateInfo* const kernelUpdateInfo);
+// Dynamic updates prepare a temporary task and defer old-resource cleanup until graph completion.
+rtError_t UpdateKernelParams(TaskInfo* const taskInfo, const TaskUpdateParams& params, bool isDynamicUpdate = false);
+// The caller provides a zero-initialized temporaryTask and owns its resources until item is enqueued.
+rtError_t PrepareDynamicKernelUpdate(
+    const TaskInfo* taskInfo, const TaskUpdateParams& params, TaskUpdateItem& item, TaskInfo& temporaryTask);
+void ReleaseKernelUpdateTask(TaskInfo& taskInfo);
+void ReleaseKernelUpdateItem(const TaskInfo* taskInfo, TaskUpdateItem& item);
+void KernelTaskUpdatePostProc(TaskInfo* taskInfo, const TaskUpdateItem& item);
 rtError_t GetKernelAttribute(
     const TaskInfo* const taskInfo, rtLaunchKernelAttrId attrId, rtLaunchKernelAttrVal_t* attrValue);
 rtError_t GetOpExecuteMsTimeout(uint32_t* const timeout, uint64_t* customTimeout = nullptr);

@@ -1336,7 +1336,7 @@ TEST_F(ArgManagePcieTest, TaskUpdateInfoFree_NullUpdateInfo_NoOp)
 }
 
 // The queue drain runs for every task type; external event record tasks are the ones that actually
-// enqueue (CaptureModel::PrepareExternalRecordTaskUpdateInfo), so use that shape
+// enqueue (CaptureModel::PrepareExternalRecordTaskUpdate), so use that shape
 TEST_F(ArgManagePcieTest, TaskUpdateInfoFree_DrainsPendingUpdateQueue)
 {
     TaskInfo task = {};
@@ -2251,3 +2251,71 @@ TEST_F(ArgManagePcieTest, FusionCopyPrechecksHostAddressFieldsAndKeepsNoCopy)
     EXPECT_EQ(host[2], addressValue);
     EXPECT_EQ(host[3], 0xA5A5A5A5A5A5A5A5ULL);
 }
+class DynamicSimtUpdateTest : public ArgManagePcieTest, public testing::WithParamInterface<rtKernelArgsType> {};
+
+TEST_P(DynamicSimtUpdateTest, PrepareLoadsArgumentsAndPreservesOriginalTask)
+{
+    SetupDriverMockForPcie(true);
+    DavidStream stream(device_, 0, RT_STREAM_DEFAULT, nullptr);
+    ASSERT_EQ(stream.CreateStreamArgRes(), RT_ERROR_NONE);
+    PlainProgram program(RT_KERNEL_ATTR_TYPE_VECTOR);
+    std::unique_ptr<Kernel> kernel(new Kernel("dynamic_simt", 0ULL, &program, RT_KERNEL_ATTR_TYPE_VECTOR, 0));
+    std::shared_ptr<ElfParamInfo[]> infos(new ElfParamInfo[2]{});
+    infos[0].info.size = 16U;
+    infos[1].info.offset = 16U;
+    infos[1].info.size = 32U;
+    kernel->SetParamInfos(infos);
+    kernel->SetParamCount(2U);
+    kernel->SetParamTotalSize(128U);
+    kernel->SetHasParamSummary(true);
+    kernel->SetMixType(NO_MIX);
+    uint64_t pc = 0x30000ULL;
+    MOCKER_CPP(&Kernel::GetFunctionDevAddr).stubs().with(outBound(pc), outBound(pc)).will(returnValue(RT_ERROR_NONE));
+    MOCKER(CheckDynSizeValid).stubs().will(returnValue(RT_ERROR_NONE));
+    TaskInfo task = {};
+    task.stream = &stream;
+    task.type = TS_TASK_TYPE_KERNEL_AIVEC;
+    task.sqeNum = 1U;
+    task.u.aicTaskInfo.simtParamOffset = SIMT_IMPLICIT_PARAM_SIZE;
+    rtTaskType type = RT_TASK_SIMT_KERNEL;
+    TaskUpdateParams params = {};
+    params.type = type;
+    auto& update = params.u.simtKernelUpdateParams;
+    update.kernel = kernel.get();
+    update.numBlocks = 6U;
+    update.gridDim = {2U, 3U, 1U};
+    update.blockDim = {4U, 2U, 1U};
+    update.argsType = GetParam();
+    char first[16] = {1};
+    char second[32] = {2};
+    char host[128] = {3};
+    void* array[] = {first, second};
+    if (GetParam() == RT_KERNEL_ARGS_ARRAY) {
+        update.argsArray = array;
+    } else {
+        update.hostBuffer.hostArgs = host;
+        update.hostBuffer.hostArgsSize = sizeof(host);
+    }
+    rtStarsSqe_t sqe = {};
+    MOCKER_CPP(&Stream::GetHostSqeAddrByPos).stubs().will(returnValue(reinterpret_cast<uint8_t*>(&sqe)));
+    TaskUpdateItem item = {};
+    TaskUpdateInfo updates = {};
+    task.updateInfo = &updates;
+    TaskInfo temporaryTask = {};
+    const rtError_t error = PrepareDynamicKernelUpdate(&task, params, item, temporaryTask);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    if (error == RT_ERROR_NONE) {
+        EXPECT_TRUE(item.u.kernelInfo.isSimt);
+        EXPECT_EQ(item.u.kernelInfo.gridDim.y, 3U);
+        EXPECT_EQ(item.u.kernelInfo.blockDim.x, 4U);
+        EXPECT_EQ(item.u.kernelInfo.argsSize, sizeof(host) + SIMT_IMPLICIT_PARAM_SIZE);
+        EXPECT_NE(item.u.kernelInfo.argHandle, nullptr);
+        EXPECT_EQ(task.u.aicTaskInfo.comm.argHandle, nullptr);
+    }
+    ReleaseKernelUpdateItem(&task, item);
+    EXPECT_EQ(item.u.kernelInfo.argHandle, nullptr);
+    stream.ReleaseStreamArgRes();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ArgumentForms, DynamicSimtUpdateTest, testing::Values(RT_KERNEL_ARGS_ARRAY, RT_KERNEL_ARGS_HOST_BUFFER));

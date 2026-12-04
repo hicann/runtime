@@ -825,41 +825,181 @@ static rtError_t BuildKernelArgsLoadInput(
     }
 }
 
-rtError_t UpdateKernelParams(TaskInfo* const taskInfo, KernelTaskUpdateInfo* const kernelUpdateInfo)
+void ReleaseKernelUpdateTask(TaskInfo& taskInfo)
+{
+    AicTaskInfo& aic = taskInfo.u.aicTaskInfo;
+    if (aic.comm.argHandle != nullptr) {
+        taskInfo.stream->ReleaseArgHandle(aic.comm.argHandle);
+        aic.comm.argHandle = nullptr;
+        if (aic.mixOpt == 1U) {
+            aic.descBuf = nullptr;
+        }
+    }
+    if (aic.descBuf != nullptr) {
+        Device* const dev = taskInfo.stream->Device_();
+        (void)dev->Driver_()->DevMemFree(aic.descBuf, dev->Id_());
+        aic.descBuf = nullptr;
+    }
+    aic.descAlignBuf = nullptr;
+    aic.comm.args = nullptr;
+}
+void ReleaseKernelUpdateItem(const TaskInfo* taskInfo, TaskUpdateItem& item)
+{
+    if (item.u.kernelInfo.descBuf != nullptr) {
+        Device* const dev = taskInfo->stream->Device_();
+        const rtError_t error = dev->Driver_()->DevMemFree(item.u.kernelInfo.descBuf, dev->Id_());
+        COND_LOG_ERROR(
+            error != RT_ERROR_NONE,
+            "Free kernel update descriptor failed, stream_id=%d, task_id=%hu, launch_no=%u, desc_buf=%p, retCode=%#x.",
+            taskInfo->stream->Id_(), taskInfo->id, item.launchNo, item.u.kernelInfo.descBuf,
+            static_cast<uint32_t>(error));
+        item.u.kernelInfo.descBuf = nullptr;
+        item.u.kernelInfo.descAlignBuf = nullptr;
+    }
+    if (item.u.kernelInfo.argHandle != nullptr) {
+        taskInfo->stream->ReleaseArgHandle(item.u.kernelInfo.argHandle);
+        item.u.kernelInfo.argHandle = nullptr;
+    }
+}
+
+static void UpdateKernelTaskFromItemInfo(TaskInfo* taskInfo, const KernelTaskUpdateItemInfo& updateInfo)
+{
+    AicTaskInfo& aic = taskInfo->u.aicTaskInfo;
+    aic.kernel = updateInfo.kernel;
+    aic.comm.args = updateInfo.args;
+    aic.comm.argHandle = updateInfo.argHandle;
+    aic.comm.argsSize = updateInfo.argsSize;
+    aic.comm.dim = static_cast<uint16_t>(updateInfo.numBlocks);
+    aic.descBuf = updateInfo.descBuf;
+    aic.descAlignBuf = updateInfo.descAlignBuf;
+    // Dynamic contexts are independently allocated rather than owned by the args handle.
+    aic.mixOpt = 0U;
+    if (updateInfo.isSimt != 0U) {
+        aic.gridDim = updateInfo.gridDim;
+        aic.blockDim = updateInfo.blockDim;
+    }
+    if (updateInfo.kernel != nullptr) {
+        aic.progHandle = updateInfo.kernel->Program_();
+        aic.schemMode = static_cast<uint8_t>(updateInfo.kernel->GetSchedMode());
+        const rtError_t error = updateInfo.kernel->GetFunctionDevAddr(aic.funcAddr, aic.funcAddr1);
+        COND_LOG_ERROR(error != RT_ERROR_NONE, "Get completed kernel address failed, retCode=%#x.", error);
+    }
+    const TaskCfg& cfg = updateInfo.taskCfg;
+    if (cfg.isBaseValid == 1U) {
+        aic.comm.kernelFlag = static_cast<uint8_t>(
+            (cfg.base.dumpflag == RT_KERNEL_DUMPFLAG || cfg.base.dumpflag == RT_FUSION_KERNEL_DUMPFLAG) ?
+                cfg.base.dumpflag :
+                RT_KERNEL_DEFAULT);
+    }
+    ApplyAicTaskConfig(taskInfo, &cfg);
+    aic.dynamicShareMemSize = updateInfo.dynamicShareMemSize;
+    aic.simtDcuSmSize = updateInfo.simtDcuSmSize;
+}
+void KernelTaskUpdatePostProc(TaskInfo* taskInfo, const TaskUpdateItem& item)
+{
+    void* const oldHandle = taskInfo->u.aicTaskInfo.comm.argHandle;
+    RT_LOG(
+        RT_LOG_DEBUG,
+        "Commit kernel update, stream_id=%d, task_id=%hu, launch_no=%u, old_arg_handle=%p, new_arg_handle=%p.",
+        taskInfo->stream->Id_(), taskInfo->id, item.launchNo, oldHandle, item.u.kernelInfo.argHandle);
+    ReleaseKernelUpdateTask(*taskInfo);
+    UpdateKernelTaskFromItemInfo(taskInfo, item.u.kernelInfo);
+    RT_LOG(
+        RT_LOG_DEBUG, "Kernel update postprocessing completed, stream_id=%d, task_id=%hu, launch_no=%u.",
+        taskInfo->stream->Id_(), taskInfo->id, item.launchNo);
+}
+
+static void InitTemporaryKernelTask(const TaskInfo* const taskInfo, TaskInfo& temporaryTask)
+{
+    // Preserve only the task identity and SQE placement; kernel state is rebuilt from params.
+    temporaryTask.stream = taskInfo->stream;
+    temporaryTask.id = taskInfo->id;
+    temporaryTask.taskSn = taskInfo->taskSn;
+    temporaryTask.pos = taskInfo->pos;
+    temporaryTask.sqeNum = taskInfo->sqeNum;
+    temporaryTask.isUpdateSinkSqe = taskInfo->isUpdateSinkSqe;
+    temporaryTask.stmArgPos = UINT32_MAX;
+}
+
+static void FillKernelTaskUpdateItemInfo(
+    const TaskInfo& temporaryTask, const TaskUpdateParams& params, KernelTaskUpdateItemInfo& updateInfo)
+{
+    const auto& aic = temporaryTask.u.aicTaskInfo;
+    updateInfo.argHandle = aic.comm.argHandle;
+    updateInfo.descBuf = aic.descBuf;
+    updateInfo.descAlignBuf = aic.descAlignBuf;
+    // Store only generated execution state; latestParams continues to own cached inputs.
+    updateInfo.isSimt = (params.type == RT_TASK_SIMT_KERNEL);
+    updateInfo.kernel = aic.kernel;
+    updateInfo.args = aic.comm.args;
+    updateInfo.argsSize = aic.comm.argsSize;
+    if (params.type == RT_TASK_SIMT_KERNEL) {
+        updateInfo.taskCfg = params.u.simtKernelUpdateParams.taskCfg;
+        updateInfo.taskCfg.base.localMemorySize = static_cast<uint32_t>(params.u.simtKernelUpdateParams.dynUbufSize);
+        updateInfo.numBlocks = params.u.simtKernelUpdateParams.numBlocks;
+        updateInfo.gridDim = params.u.simtKernelUpdateParams.gridDim;
+        updateInfo.blockDim = params.u.simtKernelUpdateParams.blockDim;
+    } else {
+        updateInfo.taskCfg = params.u.kernelUpdateParams.taskCfg;
+        updateInfo.numBlocks = params.u.kernelUpdateParams.numBlocks;
+    }
+    updateInfo.dynamicShareMemSize = aic.dynamicShareMemSize;
+    updateInfo.simtDcuSmSize = aic.simtDcuSmSize;
+}
+
+rtError_t PrepareDynamicKernelUpdate(
+    const TaskInfo* taskInfo, const TaskUpdateParams& params, TaskUpdateItem& item, TaskInfo& temporaryTask)
+{
+    InitTemporaryKernelTask(taskInfo, temporaryTask);
+    rtError_t error = UpdateKernelParams(&temporaryTask, params, true);
+    ERROR_RETURN(
+        error, "Apply dynamic kernel parameters failed, stream_id=%d, task_id=%hu, params_type=%s, retCode=%#x.",
+        taskInfo->stream != nullptr ? taskInfo->stream->Id_() : -1, taskInfo->id, TaskTypeToString(params.type).c_str(),
+        static_cast<uint32_t>(error));
+    error = UpdateSqeBufferAndInitCopyBuffer(&temporaryTask, item.hostSqeBuffer);
+    ERROR_RETURN(
+        error, "Prepare dynamic kernel SQE failed, stream_id=%d, task_id=%hu, retCode=%#x.", taskInfo->stream->Id_(),
+        taskInfo->id, static_cast<uint32_t>(error));
+    FillKernelTaskUpdateItemInfo(temporaryTask, params, item.u.kernelInfo);
+    return RT_ERROR_NONE;
+}
+
+static void GetKernelUpdateParams(
+    const TaskUpdateParams& params, Kernel*& kernel, uint32_t& numBlocks, rtKernelArgsType& argsType, TaskCfg& taskCfg)
+{
+    if (params.type == RT_TASK_SIMT_KERNEL) {
+        const auto* const simtInfo = &params.u.simtKernelUpdateParams;
+        kernel = simtInfo->kernel;
+        numBlocks = simtInfo->numBlocks;
+        argsType = simtInfo->argsType;
+        taskCfg = simtInfo->taskCfg;
+        taskCfg.base.localMemorySize = static_cast<uint32_t>(simtInfo->dynUbufSize);
+    } else {
+        const auto* const kernelUpdateInfo = &params.u.kernelUpdateParams;
+        kernel = kernelUpdateInfo->kernel;
+        numBlocks = kernelUpdateInfo->numBlocks;
+        argsType = kernelUpdateInfo->argsType;
+        taskCfg = kernelUpdateInfo->taskCfg;
+    }
+}
+
+static rtError_t InitKernelTaskForUpdate(
+    TaskInfo* const taskInfo, Kernel* const kernel, const uint32_t numBlocks, const TaskCfg& taskCfg, uint8_t& mixType)
 {
     Stream* const stm = taskInfo->stream;
     const Device* const dev = stm->Device_();
-    Kernel* const kernel = kernelUpdateInfo->kernel;
-    COND_RETURN_ERROR(
-        (kernel == nullptr), RT_ERROR_MODEL_UPDATE_FAILED, "cached kernel is null, stream_id=%d, task_id=%hu.",
-        stm->Id_(), taskInfo->id);
 
-    rtArgsEx_t argsInfo = {};
-    void** argsArray = nullptr;
-    rtError_t error = BuildKernelArgsLoadInput(kernelUpdateInfo, kernel, argsInfo, argsArray);
-    ERROR_RETURN(
-        error, "failed to build the args load input, retCode=%#x, device_id=%u, stream_id=%d, task_id=%hu.", error,
-        dev->Id_(), stm->Id_(), taskInfo->id);
-
-    error = UpdateKernelLoadedParams(taskInfo->updateInfo);
-    ERROR_RETURN(error, "Copy loaded kernel placeholder information failed, retCode=%#x.", error);
-
-    TaskClearForUpdate(taskInfo);
-
-    uint8_t mixType = NO_MIX;
     uint32_t prefetchCnt1 = 0U;
     uint32_t prefetchCnt2 = 0U;
-    Program* const prog = kernel->Program_();
-    error = GetPrefetchCntAndMixTypeWithKernel(kernel, prefetchCnt1, prefetchCnt2, mixType);
+
+    rtError_t error = GetPrefetchCntAndMixTypeWithKernel(kernel, prefetchCnt1, prefetchCnt2, mixType);
     ERROR_RETURN(
         error, "failed to get prefetch cnt, retCode=%#x, device_id=%u, stream_id=%d, task_id=%hu.", error, dev->Id_(),
         stm->Id_(), taskInfo->id);
 
     const rtKernelAttrType kernelAttrType = kernel->GetKernelAttrType();
     const bool isNeedAllocSqeDevBuf = false;
-    AicTaskInit(
-        taskInfo, kernel, kernelAttrType, static_cast<uint16_t>(kernelUpdateInfo->numBlocks),
-        &(kernelUpdateInfo->taskCfg), isNeedAllocSqeDevBuf);
+    AicTaskInit(taskInfo, kernel, kernelAttrType, static_cast<uint16_t>(numBlocks), &taskCfg, isNeedAllocSqeDevBuf);
     error = CheckDynSizeValid(taskInfo, kernel);
     ERROR_RETURN(
         error, "Failed to check shared memory size, retCode=%#x, device_id=%u, stream_id=%d, task_id=%hu.", error,
@@ -867,7 +1007,7 @@ rtError_t UpdateKernelParams(TaskInfo* const taskInfo, KernelTaskUpdateInfo* con
 
     AicTaskInfo* const aicTask = &(taskInfo->u.aicTaskInfo);
     aicTask->kernel = kernel;
-    aicTask->progHandle = prog;
+    aicTask->progHandle = kernel->Program_();
 
     uint64_t kernelPc1 = 0ULL;
     uint64_t kernelPc2 = 0ULL;
@@ -878,15 +1018,46 @@ rtError_t UpdateKernelParams(TaskInfo* const taskInfo, KernelTaskUpdateInfo* con
     kernel->SetPrefetchCnt1_(prefetchCnt1);
     kernel->SetPrefetchCnt2_(prefetchCnt2);
 
-    StarsArgLoaderResult argsResult = {};
-    error = LoadKernelArgs(stm, &argsInfo, argsResult, kernel, kernelUpdateInfo->argsType, argsArray);
-    ERROR_RETURN(
-        error, "failed to load cached args, retCode=%#x, device_id=%u, stream_id=%d, task_id=%hu.", error, dev->Id_(),
-        stm->Id_(), taskInfo->id);
-    SetAicoreArgsSuperKernel(taskInfo, &argsInfo, argsResult);
+    return RT_ERROR_NONE;
+}
 
-    error = PostUpdateKernelParams(taskInfo);
-    ERROR_RETURN(error, "PostUpdateKernelParams failed, retCode=%#x.", error);
+static rtError_t LoadSimtKernelUpdateArgs(
+    TaskInfo* const taskInfo, const SimtKernelTaskUpdateInfo& simtInfo, rtArgsEx_t& argsInfo,
+    StarsArgLoaderResult& argsResult)
+{
+    Stream* const stm = taskInfo->stream;
+    AicTaskInfo* const aicTask = &taskInfo->u.aicTaskInfo;
+    rtError_t error = RT_ERROR_NONE;
+    aicTask->simtParamOffset = SIMT_IMPLICIT_PARAM_SIZE;
+    aicTask->gridDim = simtInfo.gridDim;
+    aicTask->blockDim = simtInfo.blockDim;
+    if (simtInfo.argsType == RT_KERNEL_ARGS_ARRAY) {
+        SimtArgsArray input = {};
+        InitSimtArgsArray(
+            input, simtInfo.gridDim, simtInfo.blockDim, simtInfo.argsArray, simtInfo.dynUbufSize, simtInfo.launchFunc);
+        error = static_cast<DavidStream*>(stm)->LoadSimtArgsFromArray(false, simtInfo.kernel, &input, &argsResult);
+        argsInfo.argsSize = static_cast<uint32_t>(simtInfo.kernel->GetParamTotalSize()) + SIMT_IMPLICIT_PARAM_SIZE;
+    } else {
+        SimtArgsHost input = {};
+        InitSimtArgsHost(
+            input, simtInfo.gridDim, simtInfo.blockDim, simtInfo.hostBuffer.hostArgs,
+            static_cast<uint32_t>(simtInfo.hostBuffer.hostArgsSize), simtInfo.hostBuffer.placeHolderArray,
+            static_cast<uint32_t>(simtInfo.hostBuffer.placeHolderNum), simtInfo.dynUbufSize, simtInfo.launchFunc);
+        error = static_cast<DavidStream*>(stm)->LoadSimtHostArgs(false, &input, &argsResult);
+        argsInfo.argsSize = input.argsSize + SIMT_IMPLICIT_PARAM_SIZE;
+    }
+    return error;
+}
+
+static void LogUpdatedKernelTask(
+    const TaskInfo* const taskInfo, const rtKernelArgsType argsType, const uint32_t numBlocks, const uint32_t argsSize,
+    const uint8_t mixType)
+{
+    const auto* const aicTask = &taskInfo->u.aicTaskInfo;
+    const Kernel* const kernel = aicTask->kernel;
+    const Stream* const stm = taskInfo->stream;
+    const Device* const dev = stm->Device_();
+    const rtKernelAttrType kernelAttrType = kernel->GetKernelAttrType();
     RT_LOG(
         RT_LOG_INFO,
         // clang-format off
@@ -897,15 +1068,51 @@ rtError_t UpdateKernelParams(TaskInfo* const taskInfo, KernelTaskUpdateInfo* con
         "dynamicShareMemSize=%u bytes, simtDcuSmSize=%u bytes.",
         // clang-format on
         dev->Id_(), stm->Id_(), taskInfo->id, KernelAttrTypeToString(kernelAttrType).c_str(), kernel->Name_().c_str(),
-        KernelArgsTypeToString(kernelUpdateInfo->argsType).c_str(), argsInfo.argsSize, kernelUpdateInfo->numBlocks,
-        kernel->GetTaskRation(),
-        RT_ENUM_LOG_VALUE(kernel->GetFuncType(), KernelFunctionTypeToString(kernel->GetFuncType())), kernelPc1,
-        kernelPc2,
+        KernelArgsTypeToString(argsType).c_str(), argsSize, numBlocks, kernel->GetTaskRation(),
+        RT_ENUM_LOG_VALUE(kernel->GetFuncType(), KernelFunctionTypeToString(kernel->GetFuncType())), aicTask->funcAddr,
+        aicTask->funcAddr1,
         RT_ENUM_LOG_VALUE(static_cast<uint32_t>(mixType), RtMixTypeToString(static_cast<RtMixType>(mixType))),
         aicTask->comm.kernelFlag, aicTask->qos, aicTask->partId,
         RT_ENUM_LOG_VALUE(aicTask->schemMode, RtSchemModeTypeToString(aicTask->schemMode)),
         aicTask->inputArgsSize.infoAddr, aicTask->inputArgsSize.atomicIndex, kernel->ShareMemSize_(),
         kernel->KernelVfType_(), aicTask->dynamicShareMemSize, aicTask->simtDcuSmSize);
+}
+
+rtError_t UpdateKernelParams(TaskInfo* const taskInfo, const TaskUpdateParams& params, const bool isDynamicUpdate)
+{
+    Kernel* kernel = nullptr;
+    uint32_t numBlocks = 0U;
+    rtKernelArgsType argsType = {};
+    TaskCfg taskCfg = {};
+    uint8_t mixType = NO_MIX;
+    GetKernelUpdateParams(params, kernel, numBlocks, argsType, taskCfg);
+    rtArgsEx_t argsInfo = {};
+    void** argsArray = nullptr;
+    rtError_t error = RT_ERROR_NONE;
+    if (params.type == RT_TASK_KERNEL) {
+        error = BuildKernelArgsLoadInput(&params.u.kernelUpdateParams, kernel, argsInfo, argsArray);
+        ERROR_RETURN(error, "Failed to build the args load input, retCode=%#x.", error);
+    }
+    if (!isDynamicUpdate) {
+        error = UpdateKernelLoadedParams(taskInfo->updateInfo);
+        ERROR_RETURN(error, "Copy loaded kernel placeholder information failed, retCode=%#x.", error);
+        TaskClearForUpdate(taskInfo);
+    }
+    error = InitKernelTaskForUpdate(taskInfo, kernel, numBlocks, taskCfg, mixType);
+    ERROR_RETURN(error, "Initialize kernel task for update failed, retCode=%#x.", error);
+    StarsArgLoaderResult argsResult = {};
+    if (params.type == RT_TASK_SIMT_KERNEL) {
+        error = LoadSimtKernelUpdateArgs(taskInfo, params.u.simtKernelUpdateParams, argsInfo, argsResult);
+    } else {
+        error = LoadKernelArgs(taskInfo->stream, &argsInfo, argsResult, kernel, argsType, argsArray);
+    }
+    ERROR_RETURN(
+        error, "failed to load cached args, retCode=%#x, device_id=%u, stream_id=%d, task_id=%hu.", error,
+        taskInfo->stream->Device_()->Id_(), taskInfo->stream->Id_(), taskInfo->id);
+    SetAicoreArgsSuperKernel(taskInfo, &argsInfo, argsResult);
+    error = PostUpdateKernelParams(taskInfo);
+    ERROR_RETURN(error, "PostUpdateKernelParams failed, retCode=%#x.", error);
+    LogUpdatedKernelTask(taskInfo, argsType, numBlocks, argsInfo.argsSize, mixType);
     return RT_ERROR_NONE;
 }
 

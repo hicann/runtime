@@ -1920,14 +1920,8 @@ rtError_t rtLaunchSIMTKernelWithHostArgs(
     }
 
     SimtArgsHost simtArgsHost = {};
-    simtArgsHost.gridDim = gridDim;
-    simtArgsHost.blockDim = blockDim;
-    simtArgsHost.hostArgs = hostArgs;
-    simtArgsHost.argsSize = argsSize;
-    simtArgsHost.placeHolderArray = placeHolderArray;
-    simtArgsHost.placeHolderNum = placeHolderNum;
-    simtArgsHost.dynUbufSize = dynUbufSize;
-    simtArgsHost.launchFunc = func;
+    InitSimtArgsHost(
+        simtArgsHost, gridDim, blockDim, hostArgs, argsSize, placeHolderArray, placeHolderNum, dynUbufSize, func);
 
     RtArgsWithType argsWithType = {};
     argsWithType.type = RT_SIMT_ARGS_HOST;
@@ -2067,11 +2061,7 @@ rtError_t rtLaunchSIMTKernelWithArgsArray(
     }
 
     SimtArgsArray simtArgsArray = {};
-    simtArgsArray.gridDim = gridDim;
-    simtArgsArray.blockDim = blockDim;
-    simtArgsArray.argsArray = args;
-    simtArgsArray.dynUbufSize = dynUbufSize;
-    simtArgsArray.launchFunc = func;
+    InitSimtArgsArray(simtArgsArray, gridDim, blockDim, args, dynUbufSize, func);
 
     RtArgsWithType argsWithType = {};
     argsWithType.type = RT_SIMT_ARGS_ARRAY;
