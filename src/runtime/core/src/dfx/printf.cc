@@ -354,8 +354,8 @@ void PrintAicpuDump(const DumpInfoHead* dumpHead)
 
     const uint64_t strOffset = *(RtPtrToPtr<const uint64_t*>(dumpHead->infoMsg + RESV_LEN));
     COND_RETURN_VOID(
-        strOffset != PRINT_ARG_LEN, "Aicpu dumpHead strOffset(%llu bytes) is invalid, expected %u bytes.",
-        static_cast<unsigned long long>(strOffset), PRINT_ARG_LEN);
+        strOffset != PRINT_ARG_LEN, "Aicpu dumpHead strOffset(%" PRIu64 " bytes) is invalid, expected %u bytes.",
+        strOffset, PRINT_ARG_LEN);
 
     const uint64_t stringOffset = static_cast<uint64_t>(RESV_LEN) + strOffset;
     const size_t maxStrLen = static_cast<size_t>(static_cast<uint64_t>(dumpHead->infoLen) - stringOffset);

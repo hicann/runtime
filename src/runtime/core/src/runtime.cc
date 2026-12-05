@@ -93,7 +93,7 @@ constexpr uint32_t KERNEL_INFO_EXT_MAX = 4096U;
 constexpr const char_t* CUSTOM_OP_PRIV_SWITCH_ENV = "CANN_RT_ENABLE_CUSTOM_AICPU_KERNEL_SYSTEM_PRIVILEGE";
 constexpr uint64_t CUSTOM_OP_PRIV_SWITCH_ENV_SIZE = 2U;
 
-enum AiCpuProfilingConfig : uint32_t {
+enum class AiCpuProfilingConfig : uint32_t {
     PROFILING_FEATURE_SWITCH = 0U,      // bit0 means profiling start or profiling stop
     PROFILING_FEATURE_KERNEL_MODE = 1U, // bit1 means profiling mode of kernel
     PROFILING_FEATURE_MODEL_MODE = 2U,  // bit2 means profiling mode of model
@@ -2634,25 +2634,25 @@ rtError_t Runtime::HandleAiCpuProfiling(
         return error;
     }
     if (isStart) {
-        profSwitch |= (1U << static_cast<uint32_t>(PROFILING_FEATURE_SWITCH));
+        profSwitch |= (1U << static_cast<uint32_t>(AiCpuProfilingConfig::PROFILING_FEATURE_SWITCH));
     }
     if ((profConfig & PROF_AICPU_TRACE_MASK) != 0UL) {
-        profSwitch |= (1U << static_cast<uint32_t>(PROFILING_FEATURE_KERNEL_MODE));
+        profSwitch |= (1U << static_cast<uint32_t>(AiCpuProfilingConfig::PROFILING_FEATURE_KERNEL_MODE));
     }
     if ((profConfig & PROF_AICPU_MODEL_MASK) != 0UL) {
-        profSwitch |= (1U << static_cast<uint32_t>(PROFILING_FEATURE_MODEL_MODE));
+        profSwitch |= (1U << static_cast<uint32_t>(AiCpuProfilingConfig::PROFILING_FEATURE_MODEL_MODE));
     }
     if ((profConfig & PROF_TASK_TIME_MASK) != 0UL) {
-        profSwitch |= (1U << static_cast<uint32_t>(PROFILING_FEATURE_TIME));
+        profSwitch |= (1U << static_cast<uint32_t>(AiCpuProfilingConfig::PROFILING_FEATURE_TIME));
     }
     if ((profConfig & PROF_TASK_TIME_L1_MASK) != 0UL) {
-        profSwitch |= (1U << static_cast<uint32_t>(PROFILING_FEATURE_TIME_L1));
+        profSwitch |= (1U << static_cast<uint32_t>(AiCpuProfilingConfig::PROFILING_FEATURE_TIME_L1));
     }
     if ((profConfig & PROF_TASK_TIME_L2_MASK) != 0UL) {
-        profSwitch |= (1U << static_cast<uint32_t>(PROFILING_FEATURE_TIME_L2));
+        profSwitch |= (1U << static_cast<uint32_t>(AiCpuProfilingConfig::PROFILING_FEATURE_TIME_L2));
     }
     if ((profConfig & PROF_TASK_TIME_L3_MASK) != 0UL) {
-        profSwitch |= (1U << static_cast<uint32_t>(PROFILING_FEATURE_TIME_L3));
+        profSwitch |= (1U << static_cast<uint32_t>(AiCpuProfilingConfig::PROFILING_FEATURE_TIME_L3));
     }
     profSwitch |= static_cast<uint32_t>(
         (profSwitchHi >> 32ULL) & 0xFFFF0000ULL); // 32是因为profSwitch是uint32，且只需要profSwitchHi的高16位
@@ -4975,7 +4975,7 @@ rtError_t Runtime::SetTimeoutConfig(
     uint64_t opExcTaskTimeout = ConvertTimeoutToUs(timeout, timeUnitType);
     uint32_t taskTimeout;
     DevProperties prop;
-    rtError_t ret = GET_DEV_PROPERTIES(chipType, prop);
+    const rtError_t ret = GET_DEV_PROPERTIES(chipType, prop);
     COND_RETURN_ERROR_MSG_INNER(
         ret != RT_ERROR_NONE, ret, "GetDevProperties failed, retCode=%#x.", static_cast<uint32_t>(ret));
     if ((type == RT_TIMEOUT_TYPE_OP_EXECUTE) && (prop.opExecuteTimeout)) {
