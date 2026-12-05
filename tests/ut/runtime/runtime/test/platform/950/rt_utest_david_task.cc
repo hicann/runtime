@@ -3608,7 +3608,7 @@ TEST_F(TaskTestDavid, CondModelExecuteClearsReusedCounterAddress)
     EXPECT_EQ(modelPara.endInstrDistance, offsetof(RtStarsModelExeFuncCall, endInstr));
 }
 
-TEST_F(TaskTestDavid, RootModelExecuteJumpsToCounterBeforeEndInstruction)
+TEST_F(TaskTestDavid, RootModelExecuteAddsExecTimesBeforeSqScan)
 {
     Model model;
     TaskInfo task = {};
@@ -3622,8 +3622,8 @@ TEST_F(TaskTestDavid, RootModelExecuteJumpsToCounterBeforeEndInstruction)
 
     EXPECT_EQ(ConstructFuncCallParaForModelExecuteTask(&task, para), RT_ERROR_NONE);
     EXPECT_FALSE(para.isCondTaskModelExec);
-    EXPECT_EQ(para.endInstrDistance, offsetof(RtStarsModelExeFuncCall, addModelExecTimes));
-    EXPECT_LT(para.endInstrDistance, offsetof(RtStarsModelExeFuncCall, endInstr));
+    EXPECT_EQ(para.endInstrDistance, offsetof(RtStarsModelExeFuncCall, endInstr));
+    EXPECT_EQ(offsetof(RtStarsModelExeFuncCall, addModelExecTimes), 0U);
     GlobalMockObject::verify();
 }
 

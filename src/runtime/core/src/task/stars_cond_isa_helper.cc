@@ -652,6 +652,7 @@ void ConstrucModelExeEndInstrr(RtStarsModelExeExeEndInstr& endInstr) { Construct
 
 void ConstrucModelExeFuncCall(rtStarsModelExeFuncCallPara_t& funcCallPara, RtStarsModelExeFuncCall& funcCall)
 {
+    ConstrucModelExeAddTimes(funcCallPara, funcCall.addModelExecTimes);
     ConstrucModelExeScanSq(funcCallPara, funcCall.scanSq);
     ConstrucModelExeCheckSqFsm(funcCallPara, funcCall.checkSqFsm);
     ConstrucModelExeCheckSqDisable(funcCallPara, funcCall.checkSqDisable);
@@ -661,7 +662,6 @@ void ConstrucModelExeFuncCall(rtStarsModelExeFuncCallPara_t& funcCallPara, RtSta
     ConstrucModelExeCheckSqDisableErrInstr(funcCallPara, funcCall.checkSqDisableErrInstr);
     ConstrucModelExeCheckSqHeadTailErrInstr(funcCallPara, funcCall.checkSqHeadTailErrInstr);
     ConstrucModelExeErrInstr(funcCall.errInstr);
-    ConstrucModelExeAddTimes(funcCallPara, funcCall.addModelExecTimes);
     ConstrucModelExeEndInstrr(funcCall.endInstr);
 }
 

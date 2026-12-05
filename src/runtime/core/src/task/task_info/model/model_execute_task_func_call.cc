@@ -270,8 +270,7 @@ rtError_t ConstructFuncCallParaForModelExecuteTask(
     funcCallPara.funcCallInstrSize = sizeof(funcCall);
     funcCallPara.checkSqStateInstrSize = sizeof(funcCall.checkSqFsm);
     funcCallPara.checkSqFsmInstrDistance = RtPtrToValue(&(funcCall.checkSqFsm.lhwi0)) - RtPtrToValue(&funcCall);
-    funcCallPara.endInstrDistance =
-        RtPtrToValue(&(funcCall.addModelExecTimes.u.instrs.loadExecTimesAddr)) - RtPtrToValue(&funcCall);
+    funcCallPara.endInstrDistance = RtPtrToValue(&(funcCall.endInstr.nop)) - RtPtrToValue(&funcCall);
     funcCallPara.checkSqDisableErrInstrDistance =
         RtPtrToValue(&(funcCall.checkSqDisableErrInstr.lhwi0)) - RtPtrToValue(&funcCall);
     funcCallPara.checkSqHeadTailErrInstrDistance =

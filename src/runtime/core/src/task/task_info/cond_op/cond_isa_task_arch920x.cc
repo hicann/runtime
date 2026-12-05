@@ -104,6 +104,7 @@ struct RtStarsModelExeCheckSqState {
 };
 
 struct RtStarsModelExeFuncCallArch920x {
+    RtStarsModelExeAddTimes addModelExecTimes;
     RtStarsModelExeScanSq scanSq;
     RtStarsModelExeCheckSqState checkSqState;
     RtStarsModelExeCheckSqDisable checkSqDisable;
@@ -113,7 +114,6 @@ struct RtStarsModelExeFuncCallArch920x {
     RtStarsModelExeCheckSqErrInstr checkSqDisableErrInstr;
     RtStarsModelExeCheckSqErrInstr checkSqHeadTailErrInstr;
     RtStarsModelExeExeErrInstr errInstr;
-    RtStarsModelExeAddTimes addModelExecTimes;
     RtStarsModelExeExeEndInstr endInstr;
 };
 
@@ -158,6 +158,7 @@ static void ConstrucModelExeCheckSqStateArch920x(
 static void ConstrucModelExeFuncCallArch920x(
     rtStarsModelExeFuncCallPara_t& funcCallPara, RtStarsModelExeFuncCallArch920x& funcCall)
 {
+    ConstrucModelExeAddTimes(funcCallPara, funcCall.addModelExecTimes);
     ConstrucModelExeScanSq(funcCallPara, funcCall.scanSq);
     ConstrucModelExeCheckSqStateArch920x(funcCallPara, funcCall.checkSqState);
     ConstrucModelExeCheckSqDisable(funcCallPara, funcCall.checkSqDisable);
@@ -167,7 +168,6 @@ static void ConstrucModelExeFuncCallArch920x(
     ConstrucModelExeCheckSqDisableErrInstr(funcCallPara, funcCall.checkSqDisableErrInstr);
     ConstrucModelExeCheckSqHeadTailErrInstr(funcCallPara, funcCall.checkSqHeadTailErrInstr);
     ConstrucModelExeErrInstr(funcCall.errInstr);
-    ConstrucModelExeAddTimes(funcCallPara, funcCall.addModelExecTimes);
     ConstrucModelExeEndInstrr(funcCall.endInstr);
 }
 
@@ -478,8 +478,7 @@ static rtError_t PrepareModelExecuteFuncCall(TaskInfo* taskInfo)
     funcCallPara.funcCallInstrSize = sizeof(funcCall);
     funcCallPara.checkSqStateInstrSize = sizeof(funcCall.checkSqState);
     funcCallPara.checkSqFsmInstrDistance = RtPtrToValue(&(funcCall.checkSqState.slliSqId)) - RtPtrToValue(&funcCall);
-    funcCallPara.endInstrDistance =
-        RtPtrToValue(&(funcCall.addModelExecTimes.u.instrs.loadExecTimesAddr)) - RtPtrToValue(&funcCall);
+    funcCallPara.endInstrDistance = RtPtrToValue(&(funcCall.endInstr.nop)) - RtPtrToValue(&funcCall);
     funcCallPara.checkSqDisableErrInstrDistance =
         RtPtrToValue(&(funcCall.checkSqDisableErrInstr.lhwi0)) - RtPtrToValue(&funcCall);
     funcCallPara.checkSqHeadTailErrInstrDistance =
