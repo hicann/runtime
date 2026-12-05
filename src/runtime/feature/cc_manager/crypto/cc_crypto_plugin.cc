@@ -95,9 +95,9 @@ void CCCryptoPlugin::OnTaskEnd(const CCMemcpyTask& task, uint32_t deviceId, uint
     UNUSED(pluginTaskCtx);
 }
 
-rtError_t CCCryptoPlugin::EnsureLaunchResource(uint32_t) { return RT_ERROR_NONE; }
+rtError_t CCCryptoPlugin::EnsureLaunchResource(const uint32_t) { return RT_ERROR_NONE; }
 
-void CCCryptoPlugin::ReleaseLaunchResource(uint32_t) {}
+void CCCryptoPlugin::ReleaseLaunchResource(const uint32_t) {}
 
 namespace {
 rtError_t LaunchBuiltinAicpuKernel(

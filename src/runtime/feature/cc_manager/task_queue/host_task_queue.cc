@@ -74,8 +74,8 @@ rtError_t CreateBarTaskQueue(BarTaskQueue** queue, Device* device, uint32_t dept
     BarTaskQueue* const barQueue = static_cast<BarTaskQueue*>(hostAddr);
     // 清零及控制头写入必须先于设备开始读取。
     __sync_synchronize();
-    barQueue->hostStatus = TASK_QUEUE_STATUS_WAITING;
-    barQueue->deviceStatus = TASK_QUEUE_STATUS_WAITING;
+    barQueue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WAITING;
+    barQueue->deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WAITING;
     barQueue->complete = 0U;
     barQueue->head = 0U;
     barQueue->tail = 0U;
@@ -108,8 +108,8 @@ rtError_t ResetBarTaskQueue(BarTaskQueue* queue)
     queue->head = 0U;
     queue->tail = 0U;
 
-    queue->hostStatus = TASK_QUEUE_STATUS_WAITING;
-    queue->deviceStatus = TASK_QUEUE_STATUS_WAITING;
+    queue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WAITING;
+    queue->deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WAITING;
     queue->deviceErrCode = 0U;
     __sync_synchronize();
     return RT_ERROR_NONE;
@@ -117,8 +117,8 @@ rtError_t ResetBarTaskQueue(BarTaskQueue* queue)
 
 bool IsBarTaskQueueTerminated(const BarTaskQueue* queue)
 {
-    return (queue == nullptr) || (queue->hostStatus == TASK_QUEUE_STATUS_TERMINATED) ||
-           (queue->deviceStatus == TASK_QUEUE_STATUS_TERMINATED);
+    return (queue == nullptr) || (queue->hostStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED) ||
+           (queue->deviceStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
 }
 
 rtError_t FreeBarTaskQueue(BarTaskQueue* queue)

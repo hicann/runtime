@@ -20,10 +20,10 @@ class Stream;
 
 // Load the AIV keystream kernel on first CC use and reuse the handle afterwards.
 // The current context and its device are resolved inside, and must belong to devId.
-rtError_t CcInitAivKsKernel(uint32_t devId);
+rtError_t CcInitAivKsKernel(const uint32_t devId);
 
 // Clear the load state of this device; the next CC operation loads it again.
-void CcResetAivKsKernel(uint32_t devId);
+void CcResetAivKsKernel(const uint32_t devId);
 
 rtError_t CcLaunchAivKsXor(Stream* const stm, const AiccKeystreamXorParam& param);
 

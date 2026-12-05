@@ -551,7 +551,7 @@ rtError_t CCManager::SubmitCcMemcpyTask(
     // so the kernel can observe the abort. Read only the low byte of the little-endian status.
     const uint64_t statusAddr = taskQueueAddr + offsetof(BarTaskQueue, hostStatus);
     ret = CondMemWaitValue(
-        RtValueToPtr<void*>(statusAddr), static_cast<uint64_t>(TASK_QUEUE_STATUS_WORKING),
+        RtValueToPtr<void*>(statusAddr), static_cast<uint64_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING),
         static_cast<uint32_t>(MEM_WAIT_VALUE_TYPE_GEQ), stm, RT_STARS_WRITE_VALUE_SIZE_TYPE_8BIT);
     COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "Failed to submit CC worker start wait, ret=%#x.", ret);
 

@@ -16,6 +16,7 @@
 #include <cstdint>
 
 using namespace AscendC;
+using namespace cce::runtime;
 
 namespace {
 constexpr uint32_t kChunkBytes = 24U * 1024U;
@@ -91,7 +92,7 @@ public:
                 StoreGmBypass(&queue_->complete, s + 1U);
                 StoreGmBypass(
                     reinterpret_cast<__gm__ volatile uint32_t*>(&queue_->deviceStatus),
-                    static_cast<uint32_t>(TASK_QUEUE_STATUS_WAITING));
+                    static_cast<uint32_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
                 StoreGmBypass(&queue_->tail, (s + 1U) % depth);
             }
         }

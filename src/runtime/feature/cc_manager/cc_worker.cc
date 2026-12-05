@@ -49,8 +49,10 @@ void DebugDumpRingState(
         "CC ring dump [%s] worker=%u hostStatus=" RT_ENUM_LOG_FORMAT("%d") " deviceStatus=" RT_ENUM_LOG_FORMAT("%d")
         " complete=%u head=%u tail=%u depth=%u descSize=%u expect=%u",
         // clang-format on
-        where, workerId, RT_ENUM_LOG_VALUE(static_cast<int32_t>(hostStatus), TaskQueueStatusToString(hostStatus)),
-        RT_ENUM_LOG_VALUE(static_cast<int32_t>(deviceStatus), TaskQueueStatusToString(deviceStatus)),
+        where, workerId,
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(hostStatus), TaskQueueStatusToString(static_cast<uint32_t>(hostStatus))),
+        RT_ENUM_LOG_VALUE(
+            static_cast<int32_t>(deviceStatus), TaskQueueStatusToString(static_cast<uint32_t>(deviceStatus))),
         barQueue->complete, barQueue->head, barQueue->tail, barQueue->depth, barQueue->taskDescSize, expectSlices);
 }
 
@@ -155,7 +157,7 @@ void CCWorker::Destroy()
 void* CCWorker::DeviceBuffer(const uint32_t sliceIdx) const
 {
     // 分片序号交替映射到 Device Buffer A/B，保证双缓冲不冲突
-    const uint32_t slot = AiccSliceDescBase::PhysicalBufferIndex(sliceIdx);
+    const uint32_t slot = PhysicalBufferIndex(sliceIdx);
     return (slot < CC_BUFFER_SLOT_NUM) ? deviceBuffers_[slot] : nullptr;
 }
 
@@ -206,7 +208,7 @@ bool CCWorker::ShouldWorkerExit(const uint32_t streamId) const
 }
 
 rtError_t CCWorker::SetupTask(
-    CCMemcpyTask& task, std::shared_ptr<Stream>& stream, CCStreamResManage*& resource, uint32_t& sliceNum)
+    const CCMemcpyTask& task, std::shared_ptr<Stream>& stream, CCStreamResManage*& resource, uint32_t& sliceNum)
 {
     rtError_t ret = device_->GetStreamSqCqManage()->GetStreamSharedPtrById(task.streamId, stream);
     if (ret != RT_ERROR_NONE) {
@@ -237,14 +239,14 @@ rtError_t CCWorker::SetupTask(
 
     // 外部中断预检：遇错即停/快恢等场景下静默丢弃任务
     if (ShouldWorkerExit(task.streamId)) {
-        resource->BarQueue()->hostStatus = TASK_QUEUE_STATUS_TERMINATED;
+        resource->BarQueue()->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
         RT_LOG(RT_LOG_WARNING, "CC worker %u: task dropped, stream_id=%u", workerId_, task.streamId);
         return RT_ERROR_NONE;
     }
     return RT_ERROR_NONE;
 }
 
-rtError_t CCWorker::ProcessTask(CCMemcpyTask& task)
+rtError_t CCWorker::ProcessTask(const CCMemcpyTask& task)
 {
     const rtError_t ret = ProcessTaskImpl(task);
     if (ret != RT_ERROR_NONE) {
@@ -270,7 +272,7 @@ void CCWorker::FailTask(const CCMemcpyTask& task, const rtError_t ret) const
     }
     BarTaskQueue* const barQueue = resource->BarQueue();
     if (barQueue != nullptr) {
-        barQueue->hostStatus = TASK_QUEUE_STATUS_TERMINATED; // 通知设备核退出消费与 MEM_WAIT
+        barQueue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED; // 通知设备核退出消费与 MEM_WAIT
     }
     stream->SetErrCode(static_cast<uint32_t>(RT_ERROR_HOST_FUNC_EXE_FAILED));
     stream->SetAbortStatus(RT_ERROR_STREAM_ABORT);
@@ -284,7 +286,7 @@ void CCWorker::FailTask(const CCMemcpyTask& task, const rtError_t ret) const
         (barQueue == nullptr) ? 0U : barQueue->deviceErrCode);
 }
 
-rtError_t CCWorker::ProcessTaskImpl(CCMemcpyTask& task)
+rtError_t CCWorker::ProcessTaskImpl(const CCMemcpyTask& task)
 {
     RT_LOG(RT_LOG_DEBUG, "CC worker %u: ProcessTask enter, stream_id=%u.", workerId_, task.streamId);
     std::shared_ptr<Stream> stream;
@@ -301,7 +303,7 @@ rtError_t CCWorker::ProcessTaskImpl(CCMemcpyTask& task)
     const std::lock_guard<std::mutex> processLock(resource->ProcessMutex());
     BarTaskQueue* const barQueue = resource->BarQueue();
     COND_RETURN_ERROR(
-        barQueue->hostStatus != TASK_QUEUE_STATUS_WAITING, RT_ERROR_CC_INIT_FAILED,
+        barQueue->hostStatus != TaskQueueStatus::TASK_QUEUE_STATUS_WAITING, RT_ERROR_CC_INIT_FAILED,
         "CC worker %u: unexpected bar task queue state at round start, stream_id=%u, hostStatus=%" PRIu32
         ", deviceStatus=%" PRIu32 ", complete=%" PRIu32 ", head=%" PRIu32 ", tail=%" PRIu32 ".",
         workerId_, task.streamId, static_cast<uint32_t>(barQueue->hostStatus),
@@ -311,17 +313,19 @@ rtError_t CCWorker::ProcessTaskImpl(CCMemcpyTask& task)
     void* pluginTaskCtx = nullptr;
     ret = plugin_->OnTaskBegin(task, device_->Id_(), sliceNum, &pluginTaskCtx);
     if (ret != RT_ERROR_NONE) {
-        resource->BarQueue()->hostStatus = TASK_QUEUE_STATUS_TERMINATED;
+        resource->BarQueue()->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
         return ret;
     }
-    if (!__sync_bool_compare_and_swap(&barQueue->hostStatus, TASK_QUEUE_STATUS_WAITING, TASK_QUEUE_STATUS_WORKING)) {
+    const bool casOk = __sync_bool_compare_and_swap(
+        &barQueue->hostStatus, TaskQueueStatus::TASK_QUEUE_STATUS_WAITING, TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
+    if (!casOk) {
         plugin_->OnTaskEnd(task, device_->Id_(), sliceNum, pluginTaskCtx);
         return RT_ERROR_CC_WORKER_FAILED;
     }
     ret = ProcessSlices(task, resource, sliceNum, pluginTaskCtx);
     plugin_->OnTaskEnd(task, device_->Id_(), sliceNum, pluginTaskCtx);
     if (ret != RT_ERROR_NONE) {
-        barQueue->hostStatus = TASK_QUEUE_STATUS_TERMINATED;
+        barQueue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
         RT_LOG(
             RT_LOG_ERROR, "CC worker %u: ProcessSlices failed, stream_id=%u, ret=%#x.", workerId_, task.streamId,
             static_cast<uint32_t>(ret));
@@ -336,7 +340,7 @@ rtError_t CCWorker::WaitD2HSliceDone(
     COND_RETURN_ERROR(barQueue == nullptr, RT_ERROR_CC_WORKER_FAILED, "CC worker bar task queue is null.");
     const auto waitStart = std::chrono::steady_clock::now();
     for (;;) {
-        const bool terminated = barQueue->deviceStatus == TASK_QUEUE_STATUS_TERMINATED;
+        const bool terminated = barQueue->deviceStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
         __sync_synchronize();
         uint32_t completed = 0U;
         const rtError_t ret = GetCompletedBarTaskNum(barQueue, &completed);
@@ -370,7 +374,7 @@ static void FillSliceDescCommon(AiccSliceDescBase* desc, const void* remoteAddr,
 }
 
 rtError_t CCWorker::ProcessSlices(
-    const CCMemcpyTask& task, CCStreamResManage* const resource, uint32_t sliceNum, void* pluginTaskCtx) const
+    const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceNum, void* pluginTaskCtx) const
 {
     size_t totalSize = task.totalSize;
     rtError_t ret = RT_ERROR_NONE;
@@ -414,7 +418,7 @@ rtError_t CCWorker::ProcessSlices(
 }
 
 rtError_t CCWorker::RetireDoneH2DSlices(
-    CCStreamResManage* const resource, uint32_t totalSlices, void* pluginTaskCtx, uint32_t& doneIdx) const
+    const CCStreamResManage* resource, uint32_t totalSlices, void* pluginTaskCtx, uint32_t& doneIdx) const
 {
     BarTaskQueue* const barQueue = resource->BarQueue();
     rtError_t ret = RT_ERROR_NONE;
@@ -438,7 +442,7 @@ rtError_t CCWorker::RetireDoneH2DSlices(
 }
 
 rtError_t CCWorker::ProcessH2DSlice(
-    const CCMemcpyTask& task, CCStreamResManage* const resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
+    const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
     void* pluginTaskCtx) const
 {
     BarTaskQueue* const barQueue = resource->BarQueue();
@@ -494,7 +498,7 @@ rtError_t CCWorker::ProcessH2DSlice(
 }
 
 rtError_t CCWorker::PublishD2HSlice(
-    const CCMemcpyTask& task, CCStreamResManage* const resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
+    const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
     void* pluginTaskCtx) const
 {
     BarTaskQueue* const barQueue = resource->BarQueue();
@@ -541,7 +545,7 @@ rtError_t CCWorker::PublishD2HSlice(
 }
 
 rtError_t CCWorker::ProcessD2HSlice(
-    const CCMemcpyTask& task, CCStreamResManage* const resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
+    const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
     uint32_t totalSlices, void* pluginTaskCtx) const
 {
     BarTaskQueue* const barQueue = resource->BarQueue();
@@ -598,8 +602,8 @@ rtError_t CCWorker::WaitDeviceRoundEnd(
 {
     COND_RETURN_ERROR(barQueue == nullptr, RT_ERROR_CC_WORKER_FAILED, "CC worker bar task queue is null.");
     const auto waitStart = std::chrono::steady_clock::now();
-    while (barQueue->deviceStatus != TASK_QUEUE_STATUS_TERMINATED) {
-        if (barQueue->hostStatus == TASK_QUEUE_STATUS_TERMINATED || ShouldWorkerExit(streamId)) {
+    while (barQueue->deviceStatus != TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED) {
+        if (barQueue->hostStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED || ShouldWorkerExit(streamId)) {
             return RT_ERROR_CC_WORKER_TIMEOUT;
         }
         DebugDumpRingState("WaitDeviceRoundEnd", workerId_, barQueue, totalSlices);
@@ -608,7 +612,7 @@ rtError_t CCWorker::WaitDeviceRoundEnd(
     __sync_synchronize();
     COND_RETURN_ERROR(
         (barQueue->deviceErrCode != AICC_QUEUE_ERR_OK) || (barQueue->complete != totalSlices) ||
-            (barQueue->hostStatus != TASK_QUEUE_STATUS_WORKING),
+            (barQueue->hostStatus != TaskQueueStatus::TASK_QUEUE_STATUS_WORKING),
         RT_ERROR_CC_WORKER_FAILED,
         "CC worker %u: device round ended abnormally, deviceErrCode=%" PRIu32 ", complete=%" PRIu32 "/%" PRIu32
         ", hostStatus=%" PRIu32 ".",

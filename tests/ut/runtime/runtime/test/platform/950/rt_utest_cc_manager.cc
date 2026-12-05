@@ -82,6 +82,12 @@ bool DlogRecordContains(const std::string& keyword);
     ASSERT_NE(dev, (Device*)nullptr)
 
 namespace {
+// gtest 无法直接打印 volatile 枚举（enum class 无隐式整型转换），断言统一按底层值比较。
+template <typename T>
+uint32_t AsU32(const T& status)
+{
+    return static_cast<uint32_t>(status);
+}
 constexpr uint32_t CC_TEST_DEVICE_ID = 1U;
 hal_cc_mode_type gCcMode = HAL_CC_MODE_NORMAL;
 drvError_t gCcQueryResult = DRV_ERROR_NONE;
@@ -453,7 +459,7 @@ public:
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        queue->deviceStatus = TASK_QUEUE_STATUS_TERMINATED;
+        queue->deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
     }
 
     static void RunD2HConsumer(
@@ -485,7 +491,7 @@ public:
             const uint32_t newCount = consumedCount.fetch_add(1U, std::memory_order_relaxed) + 1U;
             queue->complete = newCount;
         }
-        queue->deviceStatus = TASK_QUEUE_STATUS_TERMINATED;
+        queue->deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
     }
 };
 
@@ -1526,8 +1532,8 @@ TEST_F(CCManagerTest, Worker_HookFlow_H2D_And_D2H_RoundTrip)
         EXPECT_EQ(deviceBufA[i], static_cast<uint8_t>(~src[i]));
     }
     EXPECT_EQ(streamRes.BarQueue()->complete, 0U);
-    EXPECT_EQ(streamRes.BarQueue()->deviceStatus, TASK_QUEUE_STATUS_WAITING);
-    EXPECT_EQ(streamRes.BarQueue()->hostStatus, TASK_QUEUE_STATUS_WAITING);
+    EXPECT_EQ(AsU32(streamRes.BarQueue()->deviceStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
+    EXPECT_EQ(AsU32(streamRes.BarQueue()->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
 
     // ② D2H 回调轨：模拟设备按同段密钥流 XOR 加密（mock 全 1 → 写入按位取反的明文）
     task.kind = RT_MEMCPY_DEVICE_TO_HOST;
@@ -1547,7 +1553,7 @@ TEST_F(CCManagerTest, Worker_HookFlow_H2D_And_D2H_RoundTrip)
         }
         streamRes.BarQueue()->tail = (streamRes.BarQueue()->tail + 1U) % streamRes.BarQueue()->depth;
         streamRes.BarQueue()->complete = 1U;
-        streamRes.BarQueue()->deviceStatus = TASK_QUEUE_STATUS_TERMINATED;
+        streamRes.BarQueue()->deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
     });
     const ScopeGuard stopD2h([&stop, &d2hConsumer]() {
         stop.store(true);
@@ -1563,7 +1569,7 @@ TEST_F(CCManagerTest, Worker_HookFlow_H2D_And_D2H_RoundTrip)
     for (uint32_t i = 0U; i < sizeof(src); ++i) {
         EXPECT_EQ(dst[i], src[i]);
     }
-    EXPECT_EQ(streamRes.BarQueue()->hostStatus, TASK_QUEUE_STATUS_WAITING);
+    EXPECT_EQ(AsU32(streamRes.BarQueue()->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
 
     worker.device_ = nullptr;
     (void)stm->TakeCCStreamResource();
@@ -1620,8 +1626,8 @@ TEST_F(CCManagerTest, StreamResManage_Init_Destroy)
     EXPECT_NE(queue, nullptr);
     EXPECT_EQ(queue->depth, CC_SLICE_DESC_SLOT_NUM);
     EXPECT_EQ(queue->taskDescSize, sizeof(AiccCryptoSliceDesc));
-    EXPECT_EQ(queue->hostStatus, TASK_QUEUE_STATUS_WAITING);
-    EXPECT_EQ(queue->deviceStatus, TASK_QUEUE_STATUS_WAITING);
+    EXPECT_EQ(AsU32(queue->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
+    EXPECT_EQ(AsU32(queue->deviceStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
     const AiccCryptoSliceDesc* const sliceDesc = reinterpret_cast<const AiccCryptoSliceDesc*>(queue->taskDescList);
     for (uint32_t i = 0U; i < CC_SLICE_DESC_SLOT_NUM; ++i) {
         EXPECT_EQ(sliceDesc[i].ciphertextAddr, 0U);
@@ -1657,7 +1663,7 @@ TEST_F(CCManagerTest, StreamResManage_Reset)
     queue->head = 2U;
     queue->tail = 1U;
     queue->complete = 5U;
-    queue->hostStatus = TASK_QUEUE_STATUS_TERMINATED;
+    queue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
 
     resource.Reset();
 
@@ -1667,8 +1673,8 @@ TEST_F(CCManagerTest, StreamResManage_Reset)
     EXPECT_EQ(queue->depth, CC_SLICE_DESC_SLOT_NUM);
     // 当前 ABI 语义：Reset 无条件把双侧状态复位为 WAITING，调用方必须在此之前处理完
     // Host/Device 两侧的正常/异常 TERMINATED 信号（见 task_queue_abi.h 状态机说明）。
-    EXPECT_EQ(queue->hostStatus, TASK_QUEUE_STATUS_WAITING);
-    EXPECT_EQ(queue->deviceStatus, TASK_QUEUE_STATUS_WAITING);
+    EXPECT_EQ(AsU32(queue->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
+    EXPECT_EQ(AsU32(queue->deviceStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
     EXPECT_EQ(queue->deviceErrCode, 0U);
 
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
@@ -2407,7 +2413,7 @@ TEST_F(CCManagerTest, Worker_ProcessTask_H2D_MultiSlice)
     EXPECT_EQ(taskQueue->complete, 0U);
     EXPECT_EQ(taskQueue->head, taskQueue->tail);
     // 已确认设备退出，同一环可以直接用于下一轮。
-    EXPECT_EQ(taskQueue->hostStatus, TASK_QUEUE_STATUS_WAITING);
+    EXPECT_EQ(AsU32(taskQueue->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
 
     worker.device_ = nullptr;
     (void)stm->TakeCCStreamResource();
@@ -2418,8 +2424,8 @@ TEST_F(CCManagerTest, Worker_ProcessTask_H2D_MultiSlice)
 TEST_F(CCManagerTest, Worker_RejectsPrematureDeviceTermination)
 {
     BarTaskQueue queue{};
-    queue.hostStatus = TASK_QUEUE_STATUS_WORKING;
-    queue.deviceStatus = TASK_QUEUE_STATUS_TERMINATED;
+    queue.hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WORKING;
+    queue.deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
     CCWorker worker;
     EXPECT_EQ(worker.WaitDeviceRoundEnd(0U, &queue, 1U), RT_ERROR_CC_WORKER_FAILED);
     queue.complete = 1U;
@@ -2472,11 +2478,11 @@ TEST_F(CCManagerTest, Worker_ProcessTask_TerminatedQueueDropsTask)
     task.streamId = streamId;
 
     BarTaskQueue* const queue = streamRes.BarQueue();
-    queue->hostStatus = TASK_QUEUE_STATUS_TERMINATED;
+    queue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
 
     // 队列已终止（外部中断/上一轮失败）：轮首状态校验直接拒绝，不再静默成功；不发布分片，终止标记保留
     EXPECT_EQ(worker.ProcessTask(task), RT_ERROR_CC_INIT_FAILED);
-    EXPECT_EQ(queue->hostStatus, TASK_QUEUE_STATUS_TERMINATED);
+    EXPECT_EQ(AsU32(queue->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED));
     EXPECT_EQ(queue->head, queue->tail);
     EXPECT_EQ(queue->complete, 0U);
     for (const uint8_t value : dst) {
@@ -2534,7 +2540,7 @@ TEST_F(CCManagerTest, Worker_ProcessTask_HostFailureSetsTerminated)
 
     // host 侧异常必须把 hostStatus 置 TERMINATED，让设备侧停止消费
     EXPECT_NE(worker.ProcessTask(task), RT_ERROR_NONE);
-    EXPECT_EQ(streamRes.BarQueue()->hostStatus, TASK_QUEUE_STATUS_TERMINATED);
+    EXPECT_EQ(AsU32(streamRes.BarQueue()->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED));
 
     worker.device_ = nullptr;
     (void)stm->TakeCCStreamResource();
@@ -2647,7 +2653,7 @@ TEST_F(CCManagerTest, Worker_ProcessTask_D2H_ThreeSlicesReusesBuffers)
             const uint32_t newCount = consumedCount.fetch_add(1U, std::memory_order_relaxed) + 1U;
             taskQueue->complete = newCount;
         }
-        taskQueue->deviceStatus = TASK_QUEUE_STATUS_TERMINATED;
+        taskQueue->deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
     });
     const ScopeGuard stopConsumer([&stop, &consumer]() {
         stop.store(true);
@@ -3850,7 +3856,7 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
     Api* const apiImpl = Runtime::Instance()->ApiImpl_();
     ASSERT_NE(apiImpl, nullptr);
     MOCKER_CPP_VIRTUAL(apiImpl, &Api::LaunchHostFunc).expects(once()).will(returnValue(RT_ERROR_NONE));
-    constexpr auto working = static_cast<uint64_t>(TASK_QUEUE_STATUS_WORKING);
+    constexpr auto working = static_cast<uint64_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
     constexpr auto geq = static_cast<uint32_t>(MEM_WAIT_VALUE_TYPE_GEQ);
     MOCKER(CondMemWaitValue)
         .expects(once())

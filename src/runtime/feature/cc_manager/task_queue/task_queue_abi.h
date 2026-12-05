@@ -11,11 +11,14 @@
 #define CC_TASK_QUEUE_ABI_H
 
 // Host/Device 共用的 POD 协议头，禁止引入任一侧运行时依赖或改变字段布局。
-#include <stddef.h>
-#include <stdint.h>
+#include <cstddef>
+#include <cstdint>
+
+namespace cce {
+namespace runtime {
 
 // Host: WAITING -> WORKING -> WAITING, TERMINATED on error; Device sets TERMINATED after consuming the queue.
-enum TaskQueueStatus : uint32_t {
+enum class TaskQueueStatus : uint32_t {
     TASK_QUEUE_STATUS_WAITING = 0, // 当工作线程尚未启动时，算子不应读取控制头其他数据（可能尚未初始化）
     TASK_QUEUE_STATUS_WORKING = 1, // 工作线程初始化以后进入该状态并保持；算子被动收取任务，不应长期处于该状态
     TASK_QUEUE_STATUS_TERMINATED = 2, // 不区分进入终止状态的原因是正常结束还是异常终止
@@ -55,10 +58,11 @@ struct AiccSliceDescBase {
     volatile uint32_t ciphertextLen;  // 密文长度（GCM 为密文头 + plaintextLen，CTR 为 plaintextLen）
     volatile uint32_t plaintextLen;   // 明文长度
     volatile uint32_t sliceIdx;       // 分片序号
-
-    static uint32_t PhysicalBufferIndex(const uint32_t sliceIdx) { return sliceIdx % CC_BUFFER_SLOT_NUM; }
 };
 static_assert(offsetof(AiccSliceDescBase, plaintextLen) == 20U, "AiccSliceDescBase common prefix ABI");
+
+// 分片序号交替映射到 Device Buffer A/B 的物理槽。
+constexpr uint32_t PhysicalBufferIndex(const uint32_t sliceIdx) { return sliceIdx % CC_BUFFER_SLOT_NUM; }
 
 // 描述符采用平铺布局，避免基类尾部 padding 影响跨端 ABI。
 struct AiccKeystreamXorSliceDesc {
@@ -86,5 +90,8 @@ struct AiccKeystreamXorParam {
 static_assert(
     sizeof(AiccKeystreamXorParam) == 24U,
     "AiccKeystreamXorParam must stay 24B (device kernels include this type directly)");
+
+} // namespace runtime
+} // namespace cce
 
 #endif // CC_TASK_QUEUE_ABI_H

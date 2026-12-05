@@ -15,6 +15,9 @@
 #include "kernel_operator_block_sync_intf.h" // SyncAll
 #include "task_queue_abi.h"                  // 跨端 ABI：机密 Task Queue 下发契约
 
+namespace cce {
+namespace runtime {
+
 static constexpr int64_t POP_BAR_TASK_TIMEOUT = 60L * 1024L * 1024L * 1024L;
 static constexpr int64_t POP_BAR_TASK_DELAY = 100L;
 
@@ -104,5 +107,8 @@ static inline __aicore__ __gm__ uint8_t* PeekBarTaskAt(__gm__ BarTaskQueue* cons
     const uint32_t taskDescSize = AscendC::ReadGmByPassDCache((__gm__ uint32_t*)&queue->taskDescSize);
     return queue->taskDescList + ((slot % depth) * taskDescSize);
 }
+
+} // namespace runtime
+} // namespace cce
 
 #endif // CC_AIVEC_TASK_QUEUE_H
