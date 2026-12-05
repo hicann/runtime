@@ -1536,7 +1536,14 @@ void TestRepeatedLifecycleReleasesResources()
         SOCKET_CHECK(access(Path(getpid()).c_str(), F_OK) != 0);
     }
     SOCKET_CHECK(CountEntries("/proc/self/fd") == descriptors);
-    SOCKET_CHECK(CountEntries("/proc/self/task") == threads);
+    // Linux can briefly list an exited thread in /proc/self/task after join returns.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
+    size_t remainingThreads = CountEntries("/proc/self/task");
+    while ((remainingThreads != threads) && (std::chrono::steady_clock::now() < deadline)) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        remainingThreads = CountEntries("/proc/self/task");
+    }
+    ASSERT_EQ(remainingThreads, threads);
     std::cout << "PASS 100 start/query/idle stop/repeated stop cycles without FD/thread/endpoint leaks\n";
 }
 

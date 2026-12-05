@@ -7,6 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <thread>
+
 #include "mockcpp/mockcpp.hpp"
 #include "driver/ascend_hal.h"
 #include "runtime/rt.h"
@@ -520,26 +522,24 @@ TEST_F(NotifyTest, ReAllocId_IdNotAllocated_Skip)
     GlobalMockObject::verify();
 }
 
-TEST_F(NotifyTest, ReAllocId_IdAllocated_Success)
+TEST_F(NotifyTest, ReAllocId_WithoutCurrentContext)
 {
-    int32_t device_id = 0;
-    uint32_t tsId = 0;
-
     MOCKER(halResourceIdAlloc).stubs().will(invoke(testResourceIdAlloc));
-    RefObject<Context*>* refObject = (RefObject<Context*>*)((Runtime*)Runtime::Instance())->PrimaryContextRetain(0);
-    Context* ctx = refObject->GetVal();
-    EXPECT_NE(ctx, (Context*)NULL);
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(ctx, nullptr);
+    Device* const device = ctx->Device_();
+    Notify notify(device->Id_(), device->DevGetTsId());
+    ASSERT_EQ(notify.Setup(), RT_ERROR_NONE);
+    ASSERT_EQ(notify.GetNotifyId(), 0U);
 
-    Notify* notify = new Notify(device_id, tsId);
-    notify->Setup();
-    EXPECT_NE(notify->GetNotifyId(), MAX_UINT32_NUM);
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::ReAllocResourceId)
+        .expects(once())
+        .with(eq(device->Id_()), eq(device->DevGetTsId()), eq(0U), eq(notify.GetNotifyId()), eq(DRV_NOTIFY_ID), eq(0U))
+        .will(returnValue(RT_ERROR_NONE));
 
-    MOCKER_CPP_VIRTUAL(ctx->Device_()->Driver_(), &Driver::ReAllocResourceId).stubs().will(returnValue(RT_ERROR_NONE));
-
-    rtError_t error = notify->ReAllocId();
-    EXPECT_EQ(error, RT_ERROR_NONE);
-
-    delete notify;
-    (void)((Runtime*)Runtime::Instance())->PrimaryContextRelease(0);
-    GlobalMockObject::verify();
+    std::thread worker([&] {
+        EXPECT_EQ(Runtime::Instance()->CurrentContext(), nullptr);
+        EXPECT_EQ(device->NotifiesReAllocId(), RT_ERROR_NONE);
+    });
+    worker.join();
 }
