@@ -930,6 +930,9 @@ bool DirectHwtsEngine::HandleShmTask(const uint32_t streamId, const bool limited
             ReportLastError(streamId, shareMemInfo.taskId1, shareMemInfo.firstErrorCode, shareMemInfo.payLoad);
             reportError = true;
             isProcessTask = true;
+            taskSuccess = false;
+            taskIdInMem = shareMemInfo.taskId1;
+            shareMemInfo.taskId = shareMemInfo.taskId1;
         }
         const bool newErrCode2 = TaskIdIsGT(taskIdInMem2, lastTaskId) && (lastInfo->taskId2 != shareMemInfo.taskId2);
         const bool isNeedHandleLastError =
@@ -953,10 +956,6 @@ bool DirectHwtsEngine::HandleShmTask(const uint32_t streamId, const bool limited
                 taskIdInMem = shareMemInfo.taskId2;
                 shareMemInfo.taskId = shareMemInfo.taskId2;
             }
-        }
-        if (isNeedHandleFirstError && !isNeedHandleLastError) {
-            taskIdInMem = shareMemInfo.taskId1;
-            shareMemInfo.taskId = shareMemInfo.taskId1;
         }
 
         if (TaskIdIsGEQ(lastTaskId, taskIdInMem)) { // no new task.
