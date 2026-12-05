@@ -11,7 +11,6 @@
 #define __CCE_RUNTIME_PROFILER_STRUCT_HPP__
 #include "common/enum_log.hpp"
 #include "runtime/base.h"
-#include "base.hpp"
 #include "profiling/prof_api.h"
 
 #define M_PROF_DIRSTR_LEN (128)
