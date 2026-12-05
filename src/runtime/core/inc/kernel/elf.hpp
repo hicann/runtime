@@ -261,6 +261,30 @@ struct ElfKernelInfo {
     std::vector<ElfParamInfo> cachedParamInfos;
 };
 
+// All integer fields in the fatbin are little-endian.
+#pragma pack(push, 1)
+struct FatBinaryHeader {
+    uint8_t magic[6]; // "fatbin"
+    uint8_t reserved[2];
+    uint64_t size;    // All device ELF headers and payloads, excluding this header.
+};
+
+struct DeviceElfHeader {
+    uint16_t type;              // 0x00
+    uint16_t reserved0;         // 0x02
+    uint32_t size;              // 0x04, entry header size.
+    uint64_t aligned_data_size; // 0x08, ELF payload size including padding.
+    uint32_t compressedSize;    // 0x10, defaults to 0, unused.
+    uint32_t reserved1;         // 0x14
+    uint32_t abiversion;        // 0x18
+    uint32_t sm_arch;           // 0x1C, compiler architecture code.
+    uint32_t reloc_offset;      // 0x20
+    uint32_t reloc_size;        // 0x24
+    uint64_t flags;             // 0x28
+    uint8_t reserved[16];       // 0x30
+};
+#pragma pack(pop)
+
 struct Elf_Internal_Ehdr {
     uint8_t e_ident[EI_NIDENT]; /* ELF "magic number" */
     uint64_t e_entry;           /* Entry point virtual address */
@@ -458,6 +482,8 @@ rtError_t GetFunctionMetaInfo(
 rtError_t GetFunctionMetaInfoSize(
     const rtElfData* const elfData, const std::string& kernelName, const uint16_t type, size_t* size);
 rtError_t CheckAicpuSoPrintfTlv(const void* data, uint64_t size, bool& hasPrintf);
+bool IsFatBinary(const void* const data, const uint64_t length);
+rtError_t GetElfFromFatBinary(const void*& data, uint64_t& length);
 } // namespace runtime
 } // namespace cce
 

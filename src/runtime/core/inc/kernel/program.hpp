@@ -202,6 +202,10 @@ public:
 
     rtKernelAttrType GetDefaultKernelAttrType(void) const { return defaultBinaryType_; }
 
+    // Prepare the input binary, select the target ELF for fatbin, and register it.
+    rtError_t PrepareAndRegister(const void* data, const uint64_t length, const bool isLoadFromFile = false);
+    bool IsFatBinary() const { return isFatBinary_; }
+    // Save and parse the prepared binary, then add this program to the pool.
     rtError_t Register(const void* data, const uint64_t length, const bool isLoadFromFile = false);
     // register only cpu kernel by json
     rtError_t RegisterCpuKernel(const std::vector<CpuKernelInfo>& kernelInfos);
@@ -331,6 +335,8 @@ private:
     SpinLock load2DeviceLock_;
     bool isLazyLoad_ = false;
     bool isUserData_ = true; // if the data not malloc by user, need free the memory when delete program
+    bool isFatBinary_ = false;
+    std::unique_ptr<char_t[]> fileBinaryBuffer_; // Owns the file allocation when binary_ points into its ELF payload.
     bool isSupportInterCoreSync_ = false;
     bool isDcacheLockOp_{false};
     bool isNewBinaryLoadFlow_{false};

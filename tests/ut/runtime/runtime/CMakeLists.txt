@@ -1190,6 +1190,10 @@ add_executable(runtime_utest
     test/platform/others/rt_utest_binary_loader.cc
 )
 
+set_source_files_properties(test/rt_utest_binary_loader.cc PROPERTIES
+    COMPILE_DEFINITIONS "RUNTIME_BINARY_TEST_DATA_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/test/data\""
+)
+
 target_compile_definitions(runtime_utest PUBLIC
     TEMP_PERFORMANCE
     TEMP_PERFORMANCE_NOT_OUTPUT

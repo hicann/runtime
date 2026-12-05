@@ -17,6 +17,7 @@
 #include "runtime.hpp"
 #include "context.hpp"
 #include "driver.hpp"
+#include "fatbin_arch_map.hpp"
 
 namespace {
 constexpr int32_t ELF_SUCCESS = 0;
@@ -77,6 +78,69 @@ namespace cce {
 namespace runtime {
 static int32_t GetFileHeader(rtElfData* const elfData);
 static __THREAD_LOCAL__ uint64_t (*GetByte)(const uint8_t[], const int32_t) = nullptr;
+
+bool IsFatBinary(const void* const data, const uint64_t length)
+{
+    static const uint8_t magic[] = {'f', 'a', 't', 'b', 'i', 'n'};
+    return (length >= sizeof(magic)) && (memcmp(data, magic, sizeof(magic)) == 0);
+}
+
+rtError_t GetElfFromFatBinary(const void*& data, uint64_t& length)
+{
+    COND_RETURN_AND_MSG_OUTER(
+        length < sizeof(FatBinaryHeader), RT_ERROR_INVALID_VALUE, ErrorCode::EE1014,
+        "Fatbin data is shorter than its header");
+    const FatBinaryHeader& fatHeader = *RtPtrToPtr<const FatBinaryHeader*>(data);
+    COND_RETURN_AND_MSG_OUTER(
+        fatHeader.size > length - sizeof(fatHeader), RT_ERROR_INVALID_VALUE, ErrorCode::EE1014,
+        "Fatbin payload size exceeds the input buffer length");
+    DevProperties props{};
+    const rtChipType_t chipType = Runtime::Instance()->GetChipType();
+    const rtError_t error = GET_DEV_PROPERTIES(chipType, props);
+    ERROR_RETURN(error, "Get device properties for fatbin failed, ret=%#x.", error);
+    const uint32_t targetArch = GetFatbinArch(props.npuArch);
+    COND_RETURN_AND_MSG_OUTER(
+        targetArch == 0U, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1006, "Loading an operator binary",
+        RtFmtMsg("NPU architecture %" PRId64, props.npuArch),
+        "The NPU architecture has no fatbin architecture mapping");
+
+    const uint8_t* entry = static_cast<const uint8_t*>(data) + sizeof(fatHeader);
+    uint64_t remaining = fatHeader.size;
+    while (remaining >= sizeof(DeviceElfHeader)) {
+        const DeviceElfHeader& header = *RtPtrToPtr<const DeviceElfHeader*>(entry);
+        COND_RETURN_AND_MSG_OUTER(
+            (header.size != sizeof(header)) || (header.aligned_data_size > remaining - sizeof(header)),
+            RT_ERROR_INVALID_VALUE, ErrorCode::EE1014,
+            RtFmtMsg(
+                "Invalid device ELF header or size in fatbin, offset=%" PRIu64 ", headerSize=%u, "
+                "alignedDataSize=%" PRIu64 ", remaining=%" PRIu64,
+                fatHeader.size - remaining + sizeof(fatHeader), header.size, header.aligned_data_size, remaining));
+        if (header.sm_arch == targetArch) {
+            const uint8_t* const elf = entry + header.size;
+            COND_RETURN_AND_MSG_OUTER(
+                (header.aligned_data_size < sizeof(Elf64_External_Ehdr)) || (elf[0] != 0x7FU) || (elf[1] != 'E') ||
+                    (elf[2] != 'L') || (elf[3] != 'F') || (elf[EI_CLASS] != ELFCLASS64),
+                RT_ERROR_INVALID_VALUE, ErrorCode::EE1014,
+                RtFmtMsg(
+                    "Invalid ELF64 payload size or magic in fatbin, entryOffset=%" PRIu64 ", alignedDataSize=%" PRIu64
+                    ", entryArch=%#x",
+                    fatHeader.size - remaining + sizeof(fatHeader), header.aligned_data_size, header.sm_arch));
+            data = elf;
+            length = header.aligned_data_size;
+            return RT_ERROR_NONE;
+        }
+        const uint64_t entrySize = static_cast<uint64_t>(header.size) + header.aligned_data_size;
+        entry += entrySize;
+        remaining -= entrySize;
+    }
+    RT_LOG_OUTER_MSG_IMPL(
+        ErrorCode::EE1014,
+        RtFmtMsg(
+            "%s, remaining=%" PRIu64 ", npuArch=%" PRId64 ", targetArch=%#x",
+            (remaining == 0ULL) ? "No matching ELF found in fatbin" : "Truncated device ELF header in fatbin",
+            remaining, props.npuArch, targetArch));
+    return RT_ERROR_INVALID_VALUE;
+}
 
 uint64_t ByteGetBigEndian(const uint8_t field[], const int32_t size)
 {

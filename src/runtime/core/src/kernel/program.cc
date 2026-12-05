@@ -138,11 +138,12 @@ void Program::ReleaseKernelsOnDestroy()
 
 void Program::ReleaseBinaryOnDestroy()
 {
-    if ((!isUserData_) && (binary_ != nullptr)) {
+    if ((!isUserData_) && (binary_ != nullptr) && (fileBinaryBuffer_ == nullptr)) {
         char_t* buff = RtPtrToPtr<char_t*>(binary_);
-        binary_ = nullptr;
         DELETE_A(buff);
     }
+    fileBinaryBuffer_.reset();
+    binary_ = nullptr;
 }
 
 void Program::ResetProgramAllocatorOnDestroy() const
@@ -276,12 +277,42 @@ void Program::SaveBinaryData(const void* data, uint64_t length, const bool isLoa
     binary_ = const_cast<void*>(data);
 }
 
+rtError_t Program::PrepareAndRegister(const void* data, const uint64_t length, const bool isLoadFromFile)
+{
+    if (isLoadFromFile) {
+        fileBinaryBuffer_.reset(RtPtrToPtr<char_t*>(const_cast<void*>(data)));
+    }
+    NULL_PTR_RETURN_MSG(data, RT_ERROR_INVALID_VALUE);
+    isFatBinary_ = cce::runtime::IsFatBinary(data, length);
+    const void* binaryData = data;
+    uint64_t binaryLength = length;
+    if (isFatBinary_) {
+        COND_RETURN_AND_MSG_OUTER(
+            (progType_ != ELF_PROGRAM) || (defaultBinaryType_ == RT_KERNEL_ATTR_TYPE_AICPU),
+            RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1006, "Loading an operator binary",
+            "Fatbin for the requested program type", "Fatbin loading supports only non-AI CPU ELF programs");
+        const rtError_t error = GetElfFromFatBinary(binaryData, binaryLength);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    } else if ((progType_ == ELF_PROGRAM) && (!isLoadFromFile)) {
+        COND_RETURN_AND_MSG_OUTER(
+            length < sizeof(Elf64_External_Ehdr), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
+            "Loading the operator binary data", "length", "Binary data is shorter than an ELF64 header");
+        const uint8_t* const ident = static_cast<const uint8_t*>(data);
+        COND_RETURN_AND_MSG_OUTER(
+            (ident[0] != 0x7FU) || (ident[1] != 'E') || (ident[2] != 'L') || (ident[3] != 'F'), RT_ERROR_INVALID_VALUE,
+            ErrorCode::EE1017, "Loading the operator binary data", "data", "invalid ELF magic");
+        COND_RETURN_AND_MSG_OUTER(
+            ident[EI_CLASS] != ELFCLASS64, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
+            "Loading the operator binary data", "data", "Only ELF64 binary data is supported");
+    }
+    return Register(binaryData, binaryLength, isLoadFromFile);
+}
+
 rtError_t Program::Register(const void* data, const uint64_t length, const bool isLoadFromFile)
 {
     NULL_PTR_RETURN_MSG(data, RT_ERROR_INVALID_VALUE);
     COND_RETURN_ERROR_MSG_INNER(
         length == 0ULL, RT_ERROR_INVALID_VALUE, "Register program failed, bin size can not be 0.");
-
     SaveBinaryData(data, length, isLoadFromFile);
     rtError_t error = ParserBinary();
     COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "parse binary failed, retCode=%#x", error);

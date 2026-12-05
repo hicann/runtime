@@ -1968,7 +1968,7 @@ rtError_t Runtime::MallocProgramAndReg(const rtDevBinary_t* const bin, Program**
     }
 
     NULL_PTR_RETURN_MSG(prog, RT_ERROR_PROGRAM_NEW);
-    const rtError_t error = prog->Register(bin->data, bin->length);
+    const rtError_t error = prog->PrepareAndRegister(bin->data, bin->length);
     if (error != RT_ERROR_NONE) {
         RT_LOG_CALL_MSG(ERR_MODULE_GE, "Program register failed, magic=%#x.", bin->magic);
         delete prog;
@@ -2229,7 +2229,7 @@ rtError_t Runtime::MallocProgramAndRegMixKernel(const void* data, const uint64_t
     RT_LOG(RT_LOG_INFO, "New ElfProgram ok, Runtime_alloc_size %zu bytes", sizeof(ElfProgram));
 
     COND_RETURN_AND_MSG_OUTER(prog == nullptr, RT_ERROR_PROGRAM_NEW, ErrorCode::EE1013, sizeof(ElfProgram), "new");
-    const rtError_t error = prog->Register(data, length);
+    const rtError_t error = prog->PrepareAndRegister(data, length);
     if (error != RT_ERROR_NONE) {
         RT_LOG_CALL_MSG(
             ERR_MODULE_GE, "Mix program register failed, retCode=%#x, data=%p, length=%" PRIu64 ".",

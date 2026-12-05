@@ -29,6 +29,10 @@
 #include <unistd.h>
 #include "thread_local_container.hpp"
 #include "rt_unwrap.h"
+#include "elf.hpp"
+#include "program.hpp"
+#include <iterator>
+#include <cstddef>
 
 using namespace testing;
 using namespace cce::runtime;
@@ -36,10 +40,9 @@ using namespace cce::runtime;
 static bool CreateFile(std::string& fileName, std::string content);
 static void DeleteFile(std::string& fileName);
 
-std::string binaryTxtFileName(
-    "tests/ut/runtime/runtime/test/data/GatherV3_9e31943a1a48bf81ddff1fc6379e0be3_high_performance.txt");
-std::string binaryFileName(
-    "tests/ut/runtime/runtime/test/data/GatherV3_9e31943a1a48bf81ddff1fc6379e0be3_high_performance.o");
+std::string binaryTxtFileName(RUNTIME_BINARY_TEST_DATA_DIR
+                              "/GatherV3_9e31943a1a48bf81ddff1fc6379e0be3_high_performance.txt");
+std::string binaryFileName = "/tmp/runtime_binary_loader_" + std::to_string(getpid()) + ".o";
 
 class BinaryLoaderTest : public testing::Test {
 protected:
@@ -51,16 +54,9 @@ protected:
 
         // Create GatherV3.o binary file
         std::ifstream binaryTxtFile(binaryTxtFileName);
-        if (!binaryTxtFile.is_open()) {
-            std::cout << "Failed to open file: " << binaryTxtFileName << std::endl;
-            return;
-        }
-        std::ofstream binaryFile(binaryFileName);
-        if (!binaryFile.is_open()) {
-            std::cout << "Failed to open file: " << binaryTxtFileName << std::endl;
-            binaryTxtFile.close();
-            return;
-        }
+        ASSERT_TRUE(binaryTxtFile.is_open()) << "Failed to open file: " << binaryTxtFileName;
+        std::ofstream binaryFile(binaryFileName, std::ios::binary);
+        ASSERT_TRUE(binaryFile.is_open()) << "Failed to create file: " << binaryFileName;
 
         // read file to buffer
         std::stringstream txtBuffer;
@@ -75,6 +71,7 @@ protected:
             }
             binaryFile << static_cast<char>(std::stoi(temp, nullptr, 16));
         }
+        ASSERT_TRUE(binaryFile.good()) << "Failed to write file: " << binaryFileName;
         binaryFile.close();
         binaryTxtFile.close();
     }
@@ -117,6 +114,218 @@ protected:
 
     static void DeleteFile(std::string& fileName) { std::remove(fileName.c_str()); }
 };
+
+class FatBinaryLoaderTest : public BinaryLoaderTest {
+protected:
+    void SetUp() override
+    {
+        BinaryLoaderTest::SetUp();
+        ASSERT_EQ(GET_DEV_PROPERTIES(Runtime::Instance()->GetChipType(), savedProps_), RT_ERROR_NONE);
+        savedPropsValid_ = true;
+        DevProperties props = savedProps_;
+        props.npuArch = 2201;
+        ASSERT_EQ(DevInfoManage::Instance().SetDevProperties(Runtime::Instance()->GetChipType(), props), RT_ERROR_NONE);
+    }
+
+    void TearDown() override
+    {
+        if (savedPropsValid_) {
+            EXPECT_EQ(
+                DevInfoManage::Instance().SetDevProperties(Runtime::Instance()->GetChipType(), savedProps_),
+                RT_ERROR_NONE);
+        }
+        BinaryLoaderTest::TearDown();
+    }
+
+    std::vector<char_t> MakeFatBinary(const uint32_t arch = 0x00940000U, const uint32_t padding = 0U)
+    {
+        std::ifstream file(binaryFileName, std::ios::binary);
+        std::vector<char_t> elf((std::istreambuf_iterator<char_t>(file)), std::istreambuf_iterator<char_t>());
+        // An unmatched target with an 8-byte payload precedes the real ELF.
+        std::vector<char_t> data(16U + 64U + 8U + 64U + elf.size() + padding);
+        FatBinaryHeader fatHeader = {{'f', 'a', 't', 'b', 'i', 'n'}, {0U, 0U}, data.size() - 16U};
+        DeviceElfHeader header = {};
+        header.type = 2U;
+        header.reserved0 = 0x0101U;
+        header.size = 64U;
+        header.aligned_data_size = 8U;
+        header.abiversion = 0x00010007U;
+        (void)memcpy_s(data.data(), data.size(), &fatHeader, sizeof(fatHeader));
+        (void)memcpy_s(data.data() + 16U, data.size() - 16U, &header, sizeof(header));
+        header.aligned_data_size = static_cast<uint64_t>(elf.size()) + padding;
+        header.sm_arch = arch;
+        (void)memcpy_s(data.data() + 88U, data.size() - 88U, &header, sizeof(header));
+        (void)memcpy_s(data.data() + 152U, elf.size(), elf.data(), elf.size());
+        return data;
+    }
+
+    DevProperties savedProps_{};
+    bool savedPropsValid_ = false;
+};
+
+TEST_F(FatBinaryLoaderTest, HeaderLayoutMatchesProtocol)
+{
+    EXPECT_EQ(sizeof(FatBinaryHeader), 16U);
+    EXPECT_EQ(sizeof(DeviceElfHeader), 64U);
+    EXPECT_EQ(offsetof(FatBinaryHeader, size), 8U);
+    EXPECT_EQ(offsetof(DeviceElfHeader, aligned_data_size), 8U);
+    EXPECT_EQ(offsetof(DeviceElfHeader, compressedSize), 16U);
+    EXPECT_EQ(offsetof(DeviceElfHeader, sm_arch), 28U);
+}
+
+TEST_F(FatBinaryLoaderTest, LegacyBinaryRegistrationSelectsMatchingElf)
+{
+    std::vector<char_t> data = MakeFatBinary();
+    rtDevBinary_t binary = {};
+    binary.magic = RT_DEV_BINARY_MAGIC_ELF;
+    binary.data = data.data();
+    binary.length = data.size();
+    Program* prog = nullptr;
+    ASSERT_EQ(Runtime::Instance()->MallocProgramAndReg(&binary, &prog), RT_ERROR_NONE);
+    ASSERT_NE(prog, nullptr);
+    EXPECT_TRUE(prog->IsFatBinary());
+    EXPECT_EQ(prog->GetBinarySize(), data.size() - 152U);
+    EXPECT_EQ(memcmp(prog->GetBinary(), data.data() + 152U, prog->GetBinarySize()), 0);
+    delete prog;
+}
+
+TEST_F(FatBinaryLoaderTest, RegistrationWithoutTilingKeySelectsMatchingElf)
+{
+    std::vector<char_t> data = MakeFatBinary();
+    Program* prog = nullptr;
+    ASSERT_EQ(Runtime::Instance()->MallocProgramAndRegMixKernel(data.data(), data.size(), &prog), RT_ERROR_NONE);
+    ASSERT_NE(prog, nullptr);
+    EXPECT_TRUE(prog->IsFatBinary());
+    EXPECT_EQ(prog->GetBinarySize(), data.size() - 152U);
+    EXPECT_EQ(memcmp(prog->GetBinary(), data.data() + 152U, prog->GetBinarySize()), 0);
+    delete prog;
+}
+
+TEST_F(FatBinaryLoaderTest, LoadFromDataSelectsMatchingElf)
+{
+    std::vector<char_t> data = MakeFatBinary();
+    ASSERT_GT(data.size(), 152U);
+    BinaryLoader loader(data.data(), data.size(), nullptr);
+    Program* prog = nullptr;
+    ASSERT_EQ(loader.Load(&prog), RT_ERROR_NONE);
+    ASSERT_NE(prog, nullptr);
+    EXPECT_EQ(prog->GetBinarySize(), data.size() - 152U);
+    EXPECT_EQ(memcmp(prog->GetBinary(), data.data() + 152U, prog->GetBinarySize()), 0);
+    EXPECT_FALSE(prog->GetKernelNameMap().empty());
+    EXPECT_TRUE(prog->IsFatBinary());
+    delete prog;
+}
+
+TEST_F(FatBinaryLoaderTest, LoadFromFileKeepsOriginalAllocation)
+{
+    DevProperties props = savedProps_;
+    props.npuArch = 3510;
+    ASSERT_EQ(DevInfoManage::Instance().SetDevProperties(Runtime::Instance()->GetChipType(), props), RT_ERROR_NONE);
+    std::vector<char_t> data = MakeFatBinary(0x009a0000U, 8U);
+    ASSERT_GT(data.size(), 152U);
+    std::string path = "/tmp/runtime_fatbin_" + std::to_string(getpid()) + ".bin";
+    std::ofstream file(path, std::ios::binary);
+    file.write(data.data(), data.size());
+    file.close();
+    BinaryLoader loader(path.c_str(), nullptr);
+    Program* prog = nullptr;
+    const rtError_t ret = loader.Load(&prog);
+    std::remove(path.c_str());
+    ASSERT_EQ(ret, RT_ERROR_NONE);
+    ASSERT_NE(prog, nullptr);
+    EXPECT_EQ(prog->GetBinary(), static_cast<char_t*>(loader.binaryBuffer_) + 152U);
+    EXPECT_EQ(memcmp(loader.binaryBuffer_, data.data(), data.size()), 0);
+    EXPECT_EQ(prog->GetBinarySize(), data.size() - 152U);
+    EXPECT_EQ(memcmp(prog->GetBinary(), data.data() + 152U, prog->GetBinarySize()), 0);
+    delete prog;
+}
+
+TEST_F(FatBinaryLoaderTest, PaddingIsIncludedInPayloadSize)
+{
+    const uint32_t padding = 8U;
+    std::vector<char_t> data = MakeFatBinary(0x00940000U, padding);
+    BinaryLoader loader(data.data(), data.size(), nullptr);
+    Program* prog = nullptr;
+    ASSERT_EQ(loader.Load(&prog), RT_ERROR_NONE);
+    ASSERT_NE(prog, nullptr);
+    EXPECT_EQ(prog->GetBinarySize(), data.size() - 152U);
+    EXPECT_EQ(memcmp(prog->GetBinary(), data.data() + 152U, prog->GetBinarySize()), 0);
+    delete prog;
+}
+
+TEST_F(FatBinaryLoaderTest, NoMatchingArch)
+{
+    std::vector<char_t> data = MakeFatBinary(0x009a0000U);
+    BinaryLoader loader(data.data(), data.size(), nullptr);
+    Program* prog = nullptr;
+    EXPECT_EQ(loader.Load(&prog), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(prog, nullptr);
+}
+
+TEST_F(FatBinaryLoaderTest, TruncatedFatbinHeader)
+{
+    const char_t data[] = {'f', 'a', 't', 'b', 'i', 'n', 0, 0};
+    BinaryLoader loader(data, sizeof(data), nullptr);
+    Program* prog = nullptr;
+    EXPECT_EQ(loader.Load(&prog), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(prog, nullptr);
+}
+
+TEST_F(FatBinaryLoaderTest, DeviceElfSizeExceedsFatbin)
+{
+    std::vector<char_t> data = MakeFatBinary();
+    const uint64_t invalidSize = UINT64_MAX;
+    (void)memcpy_s(data.data() + 96U, sizeof(invalidSize), &invalidSize, sizeof(invalidSize));
+    BinaryLoader loader(data.data(), data.size(), nullptr);
+    Program* prog = nullptr;
+    EXPECT_EQ(loader.Load(&prog), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(prog, nullptr);
+}
+
+TEST_F(FatBinaryLoaderTest, RejectsPayloadShorterThanElfHeader)
+{
+    std::vector<char_t> data = MakeFatBinary();
+    const uint64_t invalidSizes[] = {0ULL, static_cast<uint64_t>(sizeof(Elf64_External_Ehdr) - 1U)};
+    for (const uint64_t size : invalidSizes) {
+        SCOPED_TRACE(size);
+        (void)memcpy_s(data.data() + 96U, sizeof(size), &size, sizeof(size));
+        ElfProgram prog;
+        EXPECT_EQ(prog.PrepareAndRegister(data.data(), data.size()), RT_ERROR_INVALID_VALUE);
+        EXPECT_EQ(prog.GetBinary(), nullptr);
+    }
+}
+
+TEST_F(FatBinaryLoaderTest, RejectsPayloadSizeExceedingEntry)
+{
+    std::vector<char_t> data = MakeFatBinary();
+    const uint64_t size = static_cast<uint64_t>(data.size() - 152U + 1U);
+    // A trailing byte outside the fatbin must not extend the selected entry's payload.
+    data.push_back(0);
+    (void)memcpy_s(data.data() + 96U, sizeof(size), &size, sizeof(size));
+    ElfProgram prog;
+    EXPECT_EQ(prog.PrepareAndRegister(data.data(), data.size()), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(prog.GetBinary(), nullptr);
+}
+
+TEST_F(FatBinaryLoaderTest, RejectsAicpuFatbin)
+{
+    std::vector<char_t> data = MakeFatBinary();
+    ElfProgram prog(RT_KERNEL_ATTR_TYPE_AICPU);
+    EXPECT_EQ(prog.PrepareAndRegister(data.data(), data.size()), RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(FatBinaryLoaderTest, DoesNotTreatMachineAsAicpuWithoutFeature)
+{
+    std::vector<char_t> data = MakeFatBinary();
+    ASSERT_GT(data.size(), 172U);
+    data[152U + 18U] = static_cast<char_t>(183U);
+    data[152U + 19U] = 0;
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(false));
+    ElfProgram prog(RT_KERNEL_ATTR_TYPE_CUBE);
+    EXPECT_EQ(prog.PrepareAndRegister(data.data(), data.size()), RT_ERROR_NONE);
+    EXPECT_EQ(prog.GetDefaultKernelAttrType(), RT_KERNEL_ATTR_TYPE_CUBE);
+    EXPECT_EQ(prog.GetBinarySize(), data.size() - 152U);
+}
 
 TEST_F(BinaryLoaderTest, TestUtilsReadPathEmpty)
 {
@@ -168,7 +377,7 @@ TEST_F(BinaryLoaderTest, TestLoadFromDataWithMetainfoError)
 {
     BinaryLoader binaryLoader(nullptr, 0, nullptr);
 
-    MOCKER_CPP(&Program::Register).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Program::PrepareAndRegister).stubs().will(returnValue(RT_ERROR_NONE));
     Program* prg = binaryLoader.LoadFromData();
     EXPECT_NE(prg, nullptr);
 }
@@ -474,7 +683,7 @@ TEST_F(BinaryLoaderTest, TestRtsBinaryLoad_CpuKernel_ArgsUserByMem)
 TEST_F(BinaryLoaderTest, LoadFromFileStopsWhenBinaryReadFails)
 {
     MOCKER_CPP(&BinaryLoader::ReadBinaryFile).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
-    MOCKER_CPP(&Program::Register).expects(never());
+    MOCKER_CPP(&Program::PrepareAndRegister).expects(never());
     BinaryLoader loader("read_failure.o", nullptr);
     EXPECT_EQ(loader.LoadFromFile(), nullptr);
 }
@@ -488,7 +697,7 @@ TEST_F(BinaryLoaderTest, LoadCpuMode1StopsWhenBinaryReadFails)
 
 TEST_F(BinaryLoaderTest, LoadFromDataRejectsProgramRegistrationFailure)
 {
-    MOCKER_CPP(&Program::Register).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP(&Program::PrepareAndRegister).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
     const uint8_t binary[] = {0U};
     BinaryLoader loader(binary, sizeof(binary), nullptr);
     EXPECT_EQ(loader.LoadFromData(), nullptr);
@@ -497,7 +706,7 @@ TEST_F(BinaryLoaderTest, LoadFromDataRejectsProgramRegistrationFailure)
 TEST_F(BinaryLoaderTest, LoadFromFileRejectsProgramRegistrationFailure)
 {
     MOCKER_CPP(&BinaryLoader::ReadBinaryFile).expects(once()).will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP(&Program::Register).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP(&Program::PrepareAndRegister).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
     MOCKER_CPP(&BinaryLoader::ParseKernelJsonFile).expects(never());
 
     BinaryLoader loader("register_failure.o", nullptr);
@@ -552,7 +761,7 @@ TEST_F(BinaryLoaderTest, TestLoadFromFileWithParseKernelJsonFileError)
 {
     std::string file = "TestFileNotExist";
     MOCKER_CPP(&BinaryLoader::ReadBinaryFile).stubs().will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP(&Program::Register).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Program::PrepareAndRegister).stubs().will(returnValue(RT_ERROR_NONE));
 
     BinaryLoader binaryLoader(file.c_str(), nullptr);
     Program* prog = binaryLoader.LoadFromFile();
@@ -775,7 +984,7 @@ TEST_F(BinaryLoaderTest, TestLoadFromData)
 {
     BinaryLoader binaryLoader(nullptr, 0, nullptr);
 
-    MOCKER_CPP(&Program::Register).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Program::PrepareAndRegister).stubs().will(returnValue(RT_ERROR_NONE));
     binaryLoader.magic_ = RT_DEV_BINARY_MAGIC_ELF;
     Program* prg = binaryLoader.LoadFromData();
     EXPECT_NE(prg, nullptr);
