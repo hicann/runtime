@@ -201,6 +201,7 @@ struct RtStarsModelExeAddTimes {
 
 // model execute func call
 struct RtStarsModelExeFuncCall {
+    RtStarsModelExeAddTimes addModelExecTimes;
     RtStarsModelExeScanSq scanSq;
     RtStarsModelExeCheckSqFsm checkSqFsm;
     RtStarsModelExeCheckSqDisable checkSqDisable;
@@ -210,7 +211,6 @@ struct RtStarsModelExeFuncCall {
     RtStarsModelExeCheckSqErrInstr checkSqDisableErrInstr;
     RtStarsModelExeCheckSqErrInstr checkSqHeadTailErrInstr;
     RtStarsModelExeExeErrInstr errInstr;
-    RtStarsModelExeAddTimes addModelExecTimes;
     RtStarsModelExeExeEndInstr endInstr;
 };
 
