@@ -2314,7 +2314,12 @@ rtError_t ApiErrorDecorator::MemcpyAsync(
         /* In online mode the H2H copy runs synchronously after the implicit stream sync instead of being submitted
          * as an asynchronous copy task */
         error = StreamSynchronize(stm, -1);
-        COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "StreamSynchronize failed, stream_id=%d.", streamId);
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error,
+            "StreamSynchronize failed before synchronous copy, stream_id=%d, kind=%s, "
+            "pageableMemory=%d, h2hCopy=%d, retCode=%#x.",
+            streamId, MemcpyKindToStr(copyKind), isD2HorH2DInvolvePageableMemory, isH2HCopy,
+            static_cast<uint32_t>(error));
 
         error = impl_->MemCopySync(dst, destMax, src, cnt, copyKind);
         error = (error == RT_ERROR_STREAM_CAPTURE_MODE_NOT_SUPPORT) ? RT_ERROR_STREAM_CAPTURE_MODE_BLOCK_ASYNC : error;

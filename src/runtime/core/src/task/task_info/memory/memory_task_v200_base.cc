@@ -69,9 +69,6 @@ void ConstructDavidMemcpySqe(TaskInfo* const taskInfo, rtDavidSqe_t* const david
         return;
     }
 
-    RT_LOG(
-        RT_LOG_INFO, "ConstructDavidMemcpySqe, type=" RT_ENUM_LOG_FORMAT("%d") ".",
-        RT_ENUM_LOG_VALUE(static_cast<int32_t>(taskInfo->type), RT_ENUM_LOG_NAME(taskInfo->typeName)));
     ConstructDavidSqeForHeadCommon(taskInfo, davidSqe);
     RtDavidStarsMemcpySqe* const sqe = &(davidSqe->memcpyAsyncSqe);
     sqe->header.type = RT_DAVID_SQE_TYPE_SDMA;
@@ -90,7 +87,9 @@ void ConstructDavidMemcpySqe(TaskInfo* const taskInfo, rtDavidSqe_t* const david
     sqe->srcSubStreamId = 1U;
     sqe->u.strideMode0.dstSubStreamId = 1U;
     RT_LOG(
-        RT_LOG_INFO, "ConstructDavidSqe, dstSubStreamId=%u", static_cast<uint32_t>(sqe->u.strideMode0.dstSubStreamId));
+        RT_LOG_INFO, "ConstructDavidMemcpySqe, type=" RT_ENUM_LOG_FORMAT("%d") ", dstSubStreamId=%u.",
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(taskInfo->type), RT_ENUM_LOG_NAME(taskInfo->typeName)),
+        static_cast<uint32_t>(sqe->u.strideMode0.dstSubStreamId));
     sqe->u.strideMode0.lengthMove = memcpyAsyncTaskInfo->size;
     sqe->u.strideMode0.srcAddrLow = static_cast<uint32_t>(RtPtrToValue(memcpyAsyncTaskInfo->src) & 0x00000000FFFFFFFFU);
     sqe->u.strideMode0.srcAddrHigh =

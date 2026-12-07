@@ -295,9 +295,10 @@ rtError_t MemcopyAsync(
         rtMemcpyAsyncTask->u.memcpyAsyncTaskInfo.guardMemVec->emplace_back(guardMem);
     }
     rtMemcpyAsyncTask->stmArgPos = static_cast<DavidStream*>(dstStm)->GetArgPos();
+    const uint32_t copyType = rtMemcpyAsyncTask->u.memcpyAsyncTaskInfo.copyType;
     error = DavidSendTask(rtMemcpyAsyncTask, dstStm);
     ERROR_RETURN_MSG_INNER(
-        error, "Failed to submit task (stream_id=%d), pos=%u, retCode=%#x.", stm->Id_(), pos,
+        error, "Failed to submit task (stream_id=%d), pos=%u, copy_type=%u, retCode=%#x.", stm->Id_(), pos, copyType,
         static_cast<uint32_t>(error));
     tskErrRecycle.ReleaseGuard();
     stm->StreamUnLock();

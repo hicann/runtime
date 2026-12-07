@@ -122,8 +122,6 @@ rtError_t MemcpyAsyncTaskInitV3(
         memcpyAsyncTaskInfo->qos = 0U;
         memcpyAsyncTaskInfo->partId = 0U;
     }
-    RT_LOG(RT_LOG_INFO, "Init qos=%u, partId=%u.", memcpyAsyncTaskInfo->qos, memcpyAsyncTaskInfo->partId);
-
     if (addrCfg != nullptr) {
         memcpyAsyncTaskInfo->d2dOffsetFlag = true;
         memcpyAsyncTaskInfo->dstOffset = addrCfg->dstOffset;
@@ -140,7 +138,9 @@ rtError_t MemcpyAsyncTaskInitV3(
 
     memcpyAsyncTaskInfo->dmaKernelConvertFlag = true;
     RT_LOG(
-        RT_LOG_INFO, "CopyType=" RT_ENUM_LOG_FORMAT("%u") ": use virtual address directly.",
+        RT_LOG_INFO,
+        "Memcpy task initialized with virtual addresses, qos=%u, partId=%u, CopyType=" RT_ENUM_LOG_FORMAT("%u") ".",
+        memcpyAsyncTaskInfo->qos, memcpyAsyncTaskInfo->partId,
         RT_ENUM_LOG_VALUE(
             static_cast<uint32_t>(memcpyAsyncTaskInfo->copyType),
             (memcpyAsyncTaskInfo->copyType <= RT_MEMCPY_DIR_SDMA_AUTOMATIC_EQUAL ?

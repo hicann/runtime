@@ -488,7 +488,7 @@ rtError_t ConvertD2DCpyType(
         default:
             cpyType = RT_MEMCPY_DIR_D2D_SDMA;
             RT_LOG(
-                RT_LOG_INFO, "MemcpyAsyncTask::ConvertCpyType MEMCPY_DIR_D2D_SDMA, direct= " RT_ENUM_LOG_FORMAT("%u"),
+                RT_LOG_DEBUG, "MemcpyAsyncTask::ConvertCpyType MEMCPY_DIR_D2D_SDMA, direct= " RT_ENUM_LOG_FORMAT("%u"),
                 RT_ENUM_LOG_VALUE(static_cast<uint32_t>(cpyType), "MEMCPY_DIR_D2D_SDMA"));
             break;
     }
@@ -641,7 +641,16 @@ rtError_t MemcpyAsyncTaskInitV3(
         memcpyAsyncTaskInfo->qos = 0U;
         memcpyAsyncTaskInfo->partId = 0U;
     }
-    RT_LOG(RT_LOG_INFO, "Init qos=%u, partId=%u.", memcpyAsyncTaskInfo->qos, memcpyAsyncTaskInfo->partId);
+    const uint32_t copyType = memcpyAsyncTaskInfo->copyType;
+    const bool isStarsPlatform = stream->Device_()->IsStarsPlatform();
+    RT_LOG(
+        RT_LOG_INFO, "Memcpy task parameters, qos=%u, partId=%u, CopyType=" RT_ENUM_LOG_FORMAT("%u") "%s.",
+        memcpyAsyncTaskInfo->qos, memcpyAsyncTaskInfo->partId,
+        RT_ENUM_LOG_VALUE(
+            copyType, (copyType <= RT_MEMCPY_DIR_SDMA_AUTOMATIC_EQUAL ?
+                           RtMemCopyAsyncDirectToString(static_cast<rtMemCopyAsyncDirect>(copyType)) :
+                           "UNKNOWN")),
+        isStarsPlatform ? ", use virtual address directly" : "");
 
     memcpyAsyncTaskInfo->d2dOffsetFlag = false;
     if (addrCfg != nullptr) {
@@ -653,7 +662,6 @@ rtError_t MemcpyAsyncTaskInitV3(
             memcpyAsyncTaskInfo->srcOffset, memcpyAsyncTaskInfo->dstOffset);
     }
 
-    const uint32_t copyType = memcpyAsyncTaskInfo->copyType;
     if (copyType == RT_MEMCPY_ADDR_D2D_SDMA && !stream->Device_()->IsDavidPlatform()) {
         uint64_t sourceAddr;
         uint64_t destAddr;
@@ -673,29 +681,30 @@ rtError_t MemcpyAsyncTaskInitV3(
         memcpyAsyncTaskInfo->destPtr = desAddr;
     }
 
-    if (stream->Device_()->IsStarsPlatform()) {
+    if (isStarsPlatform) {
         memcpyAsyncTaskInfo->dmaKernelConvertFlag = true;
-        RT_LOG(
-            RT_LOG_INFO, "CopyType=" RT_ENUM_LOG_FORMAT("%u") ": use virtual address directly.",
-            RT_ENUM_LOG_VALUE(
-                static_cast<uint32_t>(copyType),
-                (copyType <= RT_MEMCPY_DIR_SDMA_AUTOMATIC_EQUAL ?
-                     RtMemCopyAsyncDirectToString(static_cast<rtMemCopyAsyncDirect>(copyType)) :
-                     "UNKNOWN")));
         if (!isGraphDynamicUpdate &&
             !stream->Device_()->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_TASK_PCIE_DMA_ASYNC_WITH_USER_VA)) {
             return RT_ERROR_NONE;
         }
         if (IsDavidUbDma(memcpyAsyncTaskInfo->copyType)) {
             error = ConvertAsyncDma(taskInfo);
-            COND_RETURN_ERROR((error != RT_ERROR_NONE), error, "ConvertAsyncDma failed, retCode=%#x.", error);
+            COND_RETURN_ERROR(
+                error != RT_ERROR_NONE, error,
+                "ConvertAsyncDma failed, device_id=%u, stream_id=%d, task_id=%u, copy_type=%u, "
+                "size=%" PRIu64 " bytes, retCode=%#x.",
+                stream->Device_()->Id_(), stream->Id_(), static_cast<uint32_t>(taskInfo->id), copyType, cpySize,
+                static_cast<uint32_t>(error));
             taskInfo->needPostProc = true;
         } else if (IsPcieDma(memcpyAsyncTaskInfo->copyType) && (driver->GetRunMode() == RT_RUN_MODE_ONLINE)) {
             error = driver->MemConvertAddr(
                 RtPtrToValue(srcAddr), RtPtrToValue(desAddr), cpySize, &(memcpyAsyncTaskInfo->dmaAddr));
             COND_RETURN_ERROR(
-                (error != RT_ERROR_NONE), error,
-                "Convert memory address from virtual to dma physical failed, retCode=%#x.", error);
+                error != RT_ERROR_NONE, error,
+                "Convert memory address from virtual to DMA physical failed, device_id=%u, stream_id=%d, "
+                "task_id=%u, copy_type=%u, size=%" PRIu64 " bytes, retCode=%#x.",
+                stream->Device_()->Id_(), stream->Id_(), static_cast<uint32_t>(taskInfo->id), copyType, cpySize,
+                static_cast<uint32_t>(error));
             memcpyAsyncTaskInfo->size = memcpyAsyncTaskInfo->dmaAddr.fixed_size;
             taskInfo->needPostProc = true;
             if (isGraphDynamicUpdate && !stream->Device_()->IsDavidPlatform()) {

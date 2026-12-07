@@ -220,25 +220,19 @@ static void ConstructDavidMemcpySqeForOpCode(
 
     RtDavidStarsMemcpySqe* const sqe = &(davidSqe->memcpyAsyncSqe);
     sqe->opcode = isReduce ? GetOpcodeForReduce(taskInfo) : 0U;
-    RT_LOG(
-        RT_LOG_INFO, "copyKind=" RT_ENUM_LOG_FORMAT("%u") " Opcode=0x%x.",
-        RT_ENUM_LOG_VALUE(
-            static_cast<uint32_t>(static_cast<uint32_t>(copyKind)),
-            MemcpyOrReduceKindToString(static_cast<uint32_t>(copyKind))),
-        static_cast<uint32_t>(sqe->opcode));
 
     PrintDavidSqe(davidSqe, "sdmaTask");
     RT_LOG(
         RT_LOG_INFO,
         "ConstructMemcpySqe, size=%u, qos=%u, partid=%u, copyType=" RT_ENUM_LOG_FORMAT(
-            "%u") ", deviceId=%u, streamId=%d, taskId=%hu",
+            "%u") ", deviceId=%u, streamId=%d, taskId=%hu, copyKind=" RT_ENUM_LOG_FORMAT("%u") ", Opcode=0x%x.",
         static_cast<uint32_t>(memcpyAsyncTaskInfo->size), sqe->qos, sqe->mapamPartId,
         RT_ENUM_LOG_VALUE(
-            static_cast<uint32_t>(memcpyAsyncTaskInfo->copyType),
-            (memcpyAsyncTaskInfo->copyType <= RT_MEMCPY_DIR_SDMA_AUTOMATIC_EQUAL ?
-                 RtMemCopyAsyncDirectToString(static_cast<rtMemCopyAsyncDirect>(memcpyAsyncTaskInfo->copyType)) :
-                 "UNKNOWN")),
-        taskInfo->stream->Device_()->Id_(), stream->Id_(), taskInfo->id);
+            copyType, (copyType <= RT_MEMCPY_DIR_SDMA_AUTOMATIC_EQUAL ?
+                           RtMemCopyAsyncDirectToString(static_cast<rtMemCopyAsyncDirect>(copyType)) :
+                           "UNKNOWN")),
+        taskInfo->stream->Device_()->Id_(), stream->Id_(), taskInfo->id,
+        RT_ENUM_LOG_VALUE(copyKind, MemcpyOrReduceKindToString(copyKind)), static_cast<uint32_t>(sqe->opcode));
     return;
 }
 
