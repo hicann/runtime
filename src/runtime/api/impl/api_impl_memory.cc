@@ -181,7 +181,7 @@ rtError_t ApiImpl::MemGetInfoEx(const rtMemInfoType_t memInfoType, size_t* const
 
 rtError_t ApiImpl::MemPrefetchToDevice(const void* const devPtr, const uint64_t len, const int32_t devId)
 {
-    RT_LOG(RT_LOG_DEBUG, "memory prefetch to device, len=%" PRIu64 ", devId=%d.", len, devId);
+    RT_LOG(RT_LOG_DEBUG, "memory prefetch to device, len=%" PRIu64 " bytes, devId=%d.", len, devId);
     Context* const curCtx = CurrentContext(true, devId);
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
 

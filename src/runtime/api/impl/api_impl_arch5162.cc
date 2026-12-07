@@ -56,7 +56,7 @@ rtError_t ApiImpl::CpuKernelLaunchEx(
 
 rtError_t ApiImpl::DatadumpInfoLoad(const void* const dumpInfo, const uint32_t length, const uint32_t flag)
 {
-    RT_LOG(RT_LOG_DEBUG, "length=%u, flag=%u.", length, flag);
+    RT_LOG(RT_LOG_DEBUG, "length=%u bytes, flag=%u.", length, flag);
     if (flag != RT_KERNEL_DEFAULT) {
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
@@ -114,7 +114,7 @@ rtError_t ApiImpl::FlushCache(const uint64_t base, const size_t len)
 
 rtError_t ApiImpl::InvalidCache(const uint64_t base, const size_t len)
 {
-    RT_LOG(RT_LOG_INFO, "invalid cache base=%" PRIu64 ", len=%zu.", base, len);
+    RT_LOG(RT_LOG_INFO, "invalid cache base=%" PRIu64 ", len=%zu bytes.", base, len);
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
         base == 0U, RT_ERROR_INVALID_VALUE, "Invalidating cache data", base, "not equal to 0");
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
