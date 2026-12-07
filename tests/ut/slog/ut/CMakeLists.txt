@@ -21,6 +21,7 @@ set(SLOG_UT_TARGETS
     log_libalog_utest
     ep_alog_host_utest
     ep_log_daemon_utest
+    file_dump_numa_utest
     ep_slogd_utest
     ep_slogd_milan_utest
     ep_stackcore_utest

@@ -52,6 +52,7 @@ target_compile_definitions(file_dump PRIVATE
     ADX_LIB
     $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:OS_TYPE=0>
     $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:OS_TYPE=1>
+    $<$<OR:$<STREQUAL:${PRODUCT},ascend950>,$<STREQUAL:${PRODUCT},ascend950esl>>:LOG_DAEMON_CHILD_NUMA_BINDING>
 )
 
 target_link_libraries(file_dump PRIVATE
