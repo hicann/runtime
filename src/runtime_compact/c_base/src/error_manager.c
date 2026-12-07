@@ -344,6 +344,7 @@ static int32_t MallocByCase(void)
         }
         g_errorThread->errorMsg = (char*)malloc(g_errorThread->errorMsgLen);
         if (g_errorThread->errorMsg == NULL) {
+            g_errorThread->errorMsgSize = 0;
             return -1;
         }
         g_errorThread->errorMsgSize = g_errorThread->errorMsgLen;
