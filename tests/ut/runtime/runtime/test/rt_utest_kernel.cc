@@ -541,12 +541,7 @@ TEST_F(KernelTest, Kernel_TaskParams_CacheSimtKernelTaskParams_GuardsAndArrayFor
     EXPECT_EQ(CacheSimtKernelTaskParams(&taskInfo, &params, kernel), RT_ERROR_INVALID_VALUE);
     params.taskGrp = nullptr;
 
-    // 守卫三：目标任务必须是纯 SIMT 任务（simtParamOffset != 0）
-    taskInfo.u.aicTaskInfo.simtParamOffset = 0U;
-    EXPECT_EQ(CacheSimtKernelTaskParams(&taskInfo, &params, kernel), RT_ERROR_INVALID_VALUE);
-    taskInfo.u.aicTaskInfo.simtParamOffset = 64U;
-
-    // 守卫四：kernel 为空
+    // 守卫三：kernel 为空；原任务无需为 SIMT 任务
     EXPECT_EQ(CacheSimtKernelTaskParams(&taskInfo, &params, nullptr), RT_ERROR_INVALID_VALUE);
 
     // ARRAY 形态装配：cfg 允许为空（ConvertLaunchCfgToTaskCfg 显式支持），

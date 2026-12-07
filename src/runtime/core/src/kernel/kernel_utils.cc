@@ -594,11 +594,6 @@ rtError_t CacheSimtKernelTaskParams(TaskInfo* const taskInfo, const rtTaskParams
     rtError_t error = CheckCacheKernelTaskCommon(taskInfo, params);
     ERROR_RETURN(error, "check cache kernel task common params failed, retCode=%#x.", static_cast<uint32_t>(error));
     COND_RETURN_AND_MSG_OUTER(
-        !IsPureSimtTask(taskInfo->u.aicTaskInfo), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-        "Setting SIMT task parameters", "task",
-        "The target task is not a SIMT kernel task. Before calling aclmdlRITaskSetParams, use "
-        "aclmdlRITaskGetParams to obtain the task parameters and fill simtKernelTaskParams for a SIMT task");
-    COND_RETURN_AND_MSG_OUTER(
         (kernel == nullptr), RT_ERROR_INVALID_VALUE, ErrorCode::EE1004, "rtModelTaskSetParams",
         "params->simtKernelTaskParams->func");
 
@@ -875,6 +870,7 @@ static void UpdateKernelTaskFromItemInfo(TaskInfo* taskInfo, const KernelTaskUpd
     aic.descAlignBuf = updateInfo.descAlignBuf;
     // Dynamic contexts are independently allocated rather than owned by the args handle.
     aic.mixOpt = 0U;
+    aic.simtParamOffset = updateInfo.isSimt != 0U ? SIMT_IMPLICIT_PARAM_SIZE : 0U;
     if (updateInfo.isSimt != 0U) {
         aic.gridDim = updateInfo.gridDim;
         aic.blockDim = updateInfo.blockDim;

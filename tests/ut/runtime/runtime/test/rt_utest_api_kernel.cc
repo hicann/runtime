@@ -2562,7 +2562,7 @@ void FillSimtTaskParamsDims(rtTaskParams* params)
 } // namespace
 
 // SIMT accepts ARRAY and HOST_BUFFER only; a DEVICE_BUFFER request is rejected by the decorator before
-// impl_ is reached, so the task handle only has to be non-null
+// impl_ is reached.
 TEST_F(ApiKernelTest, TestRtTaskSetParams_SimtUnsupportedArgsType)
 {
     ApiImpl impl;
@@ -2577,7 +2577,8 @@ TEST_F(ApiKernelTest, TestRtTaskSetParams_SimtUnsupportedArgsType)
     params.simtKernelTaskParams.func = rt_ut::InitAndExportHandle<rtFuncHandle>(kernel);
     params.simtKernelTaskParams.argsType = RT_KERNEL_ARGS_DEVICE_BUFFER;
 
-    uint64_t taskStorage = 0U;
+    TaskInfo taskStorage = {};
+    taskStorage.type = TS_TASK_TYPE_KERNEL_AICORE;
     rtError_t error = apiError.TaskSetParams(reinterpret_cast<rtTask_t>(&taskStorage), &params, kernel);
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
 
@@ -2609,7 +2610,8 @@ TEST_F(ApiKernelTest, TestRtTaskSetParams_SimtHostPlaceHolderOffsetInvalid)
     params.simtKernelTaskParams.hostBuffer.placeHolderArray = placeHolder;
     params.simtKernelTaskParams.hostBuffer.placeHolderNum = 1U;
 
-    uint64_t taskStorage = 0U;
+    TaskInfo taskStorage = {};
+    taskStorage.type = TS_TASK_TYPE_KERNEL_AICORE;
     rtError_t error = apiError.TaskSetParams(reinterpret_cast<rtTask_t>(&taskStorage), &params, kernel);
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
 
@@ -2636,7 +2638,8 @@ TEST_F(ApiKernelTest, TestRtTaskSetParams_SimtArrayValid)
 
     TaskInfo taskStorage = {};
     taskStorage.type = TS_TASK_TYPE_KERNEL_AICORE;
-    taskStorage.u.aicTaskInfo.simtParamOffset = SIMT_IMPLICIT_PARAM_SIZE;
+    // 原任务为非 SIMT，允许使用 SIMT 参数更新。
+    taskStorage.u.aicTaskInfo.simtParamOffset = 0U;
     rtError_t error = apiError.TaskSetParams(reinterpret_cast<rtTask_t>(&taskStorage), &params, kernel);
     EXPECT_EQ(error, RT_ERROR_NONE);
 

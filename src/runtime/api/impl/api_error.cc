@@ -6632,21 +6632,11 @@ static rtError_t CheckKernelTaskForUpdate(
         (taskInfo->type != TS_TASK_TYPE_KERNEL_AICORE) && (taskInfo->type != TS_TASK_TYPE_KERNEL_AIVEC),
         RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting task parameters", "task",
         "The target task must be an AICORE or AIVEC kernel task");
+    COND_RETURN_AND_MSG_OUTER(
+        (kernel->GetKernelRegisterType() == RT_KERNEL_REG_TYPE_CPU), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
+        "Setting task parameters", "func", "The function must be a non-CPU kernel");
     if (isSimtTask) {
-        COND_RETURN_AND_MSG_OUTER(
-            (kernel->GetKernelRegisterType() == RT_KERNEL_REG_TYPE_CPU) || !IsPureSimtTask(taskInfo->u.aicTaskInfo),
-            RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting task parameters", "func and task",
-            "The function must be a non-CPU kernel and the target task must be a SIMT task");
         return CheckSimtTaskParams(kernel, &(params->simtKernelTaskParams));
-    } else {
-        const uint32_t vfType = kernel->KernelVfType_();
-        const bool isSimtKernel = (vfType == static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMT_VF_ONLY)) ||
-                                  (vfType == static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMD_SIMT_MIX_VF));
-        COND_RETURN_AND_MSG_OUTER(
-            (kernel->GetKernelRegisterType() == RT_KERNEL_REG_TYPE_CPU) || IsPureSimtTask(taskInfo->u.aicTaskInfo) ||
-                isSimtKernel,
-            RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting task parameters", "func and task",
-            "The function must be a non-CPU, non-SIMT kernel and the target task must be a non-SIMT kernel task");
     }
     return RT_ERROR_NONE;
 }
