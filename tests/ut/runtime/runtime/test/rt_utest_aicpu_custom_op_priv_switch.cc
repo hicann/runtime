@@ -29,6 +29,9 @@
 using namespace cce::runtime;
 using namespace mockcpp;
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
 namespace {
 constexpr const char* PRIV_SWITCH_ENV = "CANN_RT_ENABLE_CUSTOM_AICPU_KERNEL_SYSTEM_PRIVILEGE";
 constexpr uint32_t DEVICE_ID = 3U;
@@ -89,7 +92,7 @@ rtError_t AllocatePrivSwitchArgs(
     EXPECT_EQ(size, 4U);
     EXPECT_EQ(type, RT_MEMORY_DEFAULT);
     EXPECT_EQ(deviceId, DEVICE_ID);
-    EXPECT_EQ(backupType, DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP);
+    EXPECT_EQ(backupType, DevMemBackupType::SNAPSHOT_NO_BACKUP);
     ++g_privSwitchState->allocCount;
     *address = g_privSwitchState->deviceArgs.data();
     return RT_ERROR_NONE;
@@ -237,10 +240,10 @@ TEST_F(AicpuCustomOpPrivSwitchTest, UnsupportedKernelSkipsExecution)
     EXPECT_EQ(state_.allocCount, 0U);
 }
 
-TEST_F(AicpuCustomOpPrivSwitchTest, CapabilityQueryFailureSkipsExecution)
+TEST_F(AicpuCustomOpPrivSwitchTest, CapabilityQueryFailureReturnsError)
 {
     state_.queryResult = RT_ERROR_DRV_ERR;
-    EXPECT_EQ(TrySetCustomOpPrivSwitch(&device_), RT_ERROR_NONE);
+    EXPECT_EQ(TrySetCustomOpPrivSwitch(&device_), RT_ERROR_DRV_ERR);
     EXPECT_EQ(state_.queryCount, 1U);
     EXPECT_EQ(state_.allocCount, 0U);
     EXPECT_EQ(state_.launchCount, 0U);
@@ -303,4 +306,30 @@ TEST_F(AicpuCustomOpPrivSwitchTest, NonzeroKernelResultDoesNotFailInitialization
     EXPECT_EQ(state_.copiedArgs[1U], 1U);
     EXPECT_EQ(state_.d2hCount, 1U);
     EXPECT_EQ(state_.freeCount, 1U);
+}
+
+TEST_F(AicpuCustomOpPrivSwitchTest, LogsKernelFailureDetailForEachReturnCode)
+{
+    const struct {
+        uint8_t code;
+        const char* detail;
+    } cases[] = {
+        {1U, ""},
+        {2U, " because operator signature verification is still enabled"},
+        {3U, " because the chip does not support privileged execution"},
+        {UINT8_MAX, ""},
+    };
+
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    for (const auto& item : cases) {
+        SCOPED_TRACE(std::to_string(item.code));
+        ClearLastDlogRecordLine();
+        state_.kernelResult = item.code;
+        EXPECT_EQ(TrySetCustomOpPrivSwitch(&device_), RT_ERROR_NONE);
+        const std::string expected = std::string("Privileged execution was not enabled for custom AICPU operators") +
+                                     item.detail + ", deviceId=" + std::to_string(DEVICE_ID) +
+                                     ", aicpuRetCode=" + std::to_string(item.code) + ".";
+        EXPECT_TRUE(DlogRecordContains(expected)) << expected;
+    }
+    ClearLastDlogRecordLine();
 }

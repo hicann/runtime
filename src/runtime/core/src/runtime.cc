@@ -1538,7 +1538,7 @@ void Runtime::InitCustomOpPrivSwitch()
         return;
     }
     RT_LOG(
-        RT_LOG_INFO, "Environment variable %s is set to '1'. Custom AICPU kernel system privilege is requested.",
+        RT_LOG_EVENT, "Environment variable %s is set to '1'. Custom AICPU kernel system privilege is requested.",
         CUSTOM_OP_PRIV_SWITCH_ENV);
     customOpPrivSwitch_ = 1U;
 }

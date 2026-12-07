@@ -9,6 +9,7 @@
  */
 #include "aicpu_custom_op_priv_switch.hpp"
 
+#include <string>
 #include "aicpu_c.hpp"
 #include "aicpu_timeout_control.h"
 #include "device.hpp"
@@ -22,13 +23,43 @@ namespace runtime {
 namespace {
 constexpr const char_t* CUSTOM_OP_PRIV_SWITCH_KERNEL_NAME = "CustomOpPrivSwitch";
 constexpr int32_t CUSTOM_OP_PRIV_SWITCH_SYNC_TIMEOUT_MS = 1091 * 1000;
-constexpr uint32_t AICPU_RET_CODE_SUCCESS = 0U;
+enum class CustomOpPrivRetCode : uint8_t {
+    PRIVILEGE_ENABLED = 0U,
+    DEFAULT_ERROR = 1U,
+    VERIFY_NOT_CLOSE = 2U,
+    UNSUPPORTED_CHIP = 3U,
+};
 
 struct CustomOpPrivSwitchArgs {
     uint8_t switchFlag;
     uint8_t retCode;
     uint8_t rsv[2];
 };
+
+void LogCustomOpPrivSwitchResult(const uint32_t devId, const uint8_t aicpuRetCode)
+{
+    if (static_cast<CustomOpPrivRetCode>(aicpuRetCode) == CustomOpPrivRetCode::PRIVILEGE_ENABLED) {
+        RT_LOG(RT_LOG_EVENT, "Privileged execution was enabled for custom AICPU operators, deviceId=%u.", devId);
+        return;
+    }
+    std::string detail = "";
+    switch (static_cast<CustomOpPrivRetCode>(aicpuRetCode)) {
+        case CustomOpPrivRetCode::DEFAULT_ERROR:
+            break;
+        case CustomOpPrivRetCode::VERIFY_NOT_CLOSE:
+            detail = " because operator signature verification is still enabled";
+            break;
+        case CustomOpPrivRetCode::UNSUPPORTED_CHIP:
+            detail = " because the chip does not support privileged execution";
+            break;
+        default:
+            break;
+    }
+    RT_LOG(
+        RT_LOG_EVENT,
+        "Privileged execution was not enabled for custom AICPU operators%s, deviceId=%u, aicpuRetCode=%u.",
+        detail.c_str(), devId, static_cast<uint32_t>(aicpuRetCode));
+}
 
 rtError_t ExecuteCustomOpPrivSwitch(const Device* const dev, const uint8_t switchFlag, uint8_t& aicpuRetCode)
 {
@@ -38,8 +69,7 @@ rtError_t ExecuteCustomOpPrivSwitch(const Device* const dev, const uint8_t switc
     const uint32_t devId = dev->Id_();
     void* devArgsBuf = nullptr;
     rtError_t ret = drv->DevMemAllocWithBackupFlag(
-        &devArgsBuf, sizeof(CustomOpPrivSwitchArgs), RT_MEMORY_DEFAULT, devId,
-        DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP);
+        &devArgsBuf, sizeof(CustomOpPrivSwitchArgs), RT_MEMORY_DEFAULT, devId, DevMemBackupType::SNAPSHOT_NO_BACKUP);
     ERROR_RETURN(ret, "Failed to allocate device memory for kernel arguments, deviceId=%u, ret=%d.", devId, ret);
     const ScopeGuard memGuard([&drv, &devArgsBuf, devId]() {
         if (devArgsBuf != nullptr) {
@@ -48,7 +78,8 @@ rtError_t ExecuteCustomOpPrivSwitch(const Device* const dev, const uint8_t switc
     });
 
     const CustomOpPrivSwitchArgs args = {switchFlag, UINT8_MAX, {0U, 0U}};
-    ret = drv->MemCopySync(devArgsBuf, sizeof(args), &args, sizeof(args), RT_MEMCPY_HOST_TO_DEVICE);
+    ret = drv->MemCopySync(
+        devArgsBuf, sizeof(CustomOpPrivSwitchArgs), &args, sizeof(CustomOpPrivSwitchArgs), RT_MEMCPY_HOST_TO_DEVICE);
     ERROR_RETURN(ret, "Failed to copy kernel arguments from host to device, deviceId=%u, ret=%d.", devId, ret);
 
     Stream* const stm = dev->GetCtrlSQStream(dev->PrimaryStream_());
@@ -71,7 +102,8 @@ rtError_t ExecuteCustomOpPrivSwitch(const Device* const dev, const uint8_t switc
         CUSTOM_OP_PRIV_SWITCH_KERNEL_NAME, devId, stm->Id_(), CUSTOM_OP_PRIV_SWITCH_SYNC_TIMEOUT_MS, ret);
 
     CustomOpPrivSwitchArgs result = {switchFlag, UINT8_MAX, {0U, 0U}};
-    ret = drv->MemCopySync(&result, sizeof(result), devArgsBuf, sizeof(result), RT_MEMCPY_DEVICE_TO_HOST);
+    ret = drv->MemCopySync(
+        &result, sizeof(CustomOpPrivSwitchArgs), devArgsBuf, sizeof(CustomOpPrivSwitchArgs), RT_MEMCPY_DEVICE_TO_HOST);
     ERROR_RETURN(ret, "Failed to copy kernel results from device to host, deviceId=%u, ret=%d.", devId, ret);
     aicpuRetCode = result.retCode;
     return ret;
@@ -94,21 +126,14 @@ rtError_t TrySetCustomOpPrivSwitch(const Device* const dev)
 
     bool isSupported = false;
     rtError_t ret = AicpuTimeoutControl::CheckKernelSupported(dev, "tsKernel:CustomOpPrivSwitch", isSupported);
-    COND_RETURN_WARN(
-        ret != RT_ERROR_NONE, RT_ERROR_NONE,
-        "Skip CustomOpPrivSwitch because the kernel support query failed, deviceId=%u, retCode=%d.", dev->Id_(), ret);
+    ERROR_RETURN(ret, "Query CustomOpPrivSwitch kernel support failed, deviceId=%u, retCode=%d.", dev->Id_(), ret);
     COND_RETURN_WARN(
         !isSupported, RT_ERROR_NONE, "The CustomOpPrivSwitch kernel is not supported. deviceId=%u.", dev->Id_());
 
     uint8_t aicpuRetCode = UINT8_MAX;
     ret = ExecuteCustomOpPrivSwitch(dev, switchFlag, aicpuRetCode);
     ERROR_RETURN(ret, "CustomOpPrivSwitch failed, deviceId=%u, ret=%d", dev->Id_(), ret);
-    COND_LOG_WARN(
-        aicpuRetCode != AICPU_RET_CODE_SUCCESS, "CustomOpPrivSwitch did not take effect, deviceId=%u, aicpuRetCode=%u.",
-        dev->Id_(), static_cast<uint32_t>(aicpuRetCode));
-    RT_LOG(
-        RT_LOG_INFO, "AICPU custom operator privilege kernel result, deviceId=%u, requestedSwitch=%u, aicpuRetCode=%u.",
-        dev->Id_(), static_cast<uint32_t>(switchFlag), static_cast<uint32_t>(aicpuRetCode));
+    LogCustomOpPrivSwitchResult(dev->Id_(), aicpuRetCode);
     return RT_ERROR_NONE;
 }
 
