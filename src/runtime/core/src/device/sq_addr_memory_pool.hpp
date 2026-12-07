@@ -11,7 +11,6 @@
 #define CCE_RUNTIME_SQ_ADDR_MEMORY_POOL_HPP
 
 #include <mutex>
-#include "base.hpp"
 #include "buffer_allocator.hpp"
 
 namespace cce {

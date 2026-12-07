@@ -5095,7 +5095,7 @@ rtMemType_t Runtime::GetTsMemType(rtMemRequestFeature_t featureType, uint64_t me
 {
     UNUSED(featureType);
     DevProperties props;
-    rtError_t error = GET_DEV_PROPERTIES(Runtime::Instance()->GetChipType(), props);
+    const rtError_t error = GET_DEV_PROPERTIES(Runtime::Instance()->GetChipType(), props);
     COND_RETURN_ERROR_MSG_INNER(
         error != RT_ERROR_NONE, error, "GetDevProperties failed, retCode=%#x.", static_cast<uint32_t>(error));
     if (props.getTsMemTypeMethod == GetTsMemTypeMethod::GET_TS_MEM_TYPE_STATIC) {
