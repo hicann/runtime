@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "ai_drv_prof_api.h"
+#include <algorithm>
 #include <cerrno>
 #include <map>
 #include "errno/error_code.h"
@@ -462,16 +463,21 @@ void DrvCopySocPmuParam(const std::vector<std::string>& eventsList, void* config
 {
     SocPmuConfig cfg;
     (void)memset_s(&cfg, sizeof(SocPmuConfig), 0, sizeof(SocPmuConfig));
-    cfg.eventNum = static_cast<uint32_t>(eventsList.size());
-    for (uint32_t i = 0; i < eventsList.size(); i++) {
+    cfg.eventNum = std::min(static_cast<uint32_t>(eventsList.size()), static_cast<uint32_t>(PMU_EVENT_MAX_NUM));
+    if (static_cast<size_t>(cfg.eventNum) < eventsList.size()) {
+        MSPROF_LOGW(
+            "Soc pmu event size exceeds limit, eventNum=%zu, limit=%u, only the first %u events will be packed.",
+            eventsList.size(), static_cast<uint32_t>(PMU_EVENT_MAX_NUM), cfg.eventNum);
+    }
+    for (uint32_t i = 0; i < cfg.eventNum; i++) {
         cfg.event[i] = static_cast<uint16_t>(strtol(eventsList[i].c_str(), nullptr, STRING_TO_LONG_WEIGHT));
         MSPROF_LOGD("Pack soc pmu param, eventNum=%u, event=0x%x.", cfg.eventNum, cfg.event[i]);
     }
     FUNRET_CHECK_EXPR_ACTION_LOGW(
         (configPos + sizeof(SocPmuConfig)) > configSize, return,
-        "Soc pmu param overflow, configSize: %zu, configPos: %zu.");
+        "Soc pmu param overflow, configSize: %zu, configPos: %zu.", configSize, configPos);
     errno_t err =
-        memcpy_s(static_cast<uint8_t*>(configP) + configPos, sizeof(SocPmuConfig), &cfg, sizeof(SocPmuConfig));
+        memcpy_s(static_cast<uint8_t*>(configP) + configPos, configSize - configPos, &cfg, sizeof(SocPmuConfig));
     FUNRET_CHECK_EXPR_ACTION(err != EOK, return, "Failed to copy soc pmu param.");
     configPos += sizeof(SocPmuConfig);
 }
@@ -481,16 +487,21 @@ void DrvCopySocPmuNocParam(
 {
     SocPmuNocConfig cfg;
     (void)memset_s(&cfg, sizeof(SocPmuNocConfig), 0, sizeof(SocPmuNocConfig));
-    cfg.nocNum = static_cast<uint32_t>(eventsList.size());
-    for (uint32_t i = 0; i < eventsList.size(); i++) {
+    cfg.nocNum = std::min(static_cast<uint32_t>(eventsList.size()), static_cast<uint32_t>(PMU_EVENT_NOC_MAX_NUM));
+    if (static_cast<size_t>(cfg.nocNum) < eventsList.size()) {
+        MSPROF_LOGW(
+            "Soc pmu noc event size exceeds limit, nocNum=%zu, limit=%u, only the first %u events will be packed.",
+            eventsList.size(), static_cast<uint32_t>(PMU_EVENT_NOC_MAX_NUM), cfg.nocNum);
+    }
+    for (uint32_t i = 0; i < cfg.nocNum; i++) {
         cfg.nocEvent[i] = static_cast<uint16_t>(strtol(eventsList[i].c_str(), nullptr, STRING_TO_LONG_WEIGHT));
         MSPROF_LOGD("Pack soc pmu param, nocNum=%u, nocEvent=0x%x.", cfg.nocNum, cfg.nocEvent[i]);
     }
     FUNRET_CHECK_EXPR_ACTION_LOGW(
         (configPos + sizeof(SocPmuNocConfig)) > configSize, return,
-        "Soc pmu param overflow, configSize: %zu, configPos: %zu.");
+        "Soc pmu param overflow, configSize: %zu, configPos: %zu.", configSize, configPos);
     errno_t err =
-        memcpy_s(static_cast<uint8_t*>(configP) + configPos, sizeof(SocPmuNocConfig), &cfg, sizeof(SocPmuNocConfig));
+        memcpy_s(static_cast<uint8_t*>(configP) + configPos, configSize - configPos, &cfg, sizeof(SocPmuNocConfig));
     FUNRET_CHECK_EXPR_ACTION(err != EOK, return, "Failed to copy soc pmu noc param.");
     configPos += sizeof(SocPmuNocConfig);
 }
@@ -542,9 +553,9 @@ void DrvCopySocPmuTlv(analysis::dvvp::driver::SocPmuTlvType type, void* configP,
     }
     FUNRET_CHECK_EXPR_ACTION_LOGW(
         (configPos + sizeof(SocPmuTlvCfg)) > configSize, return,
-        "Soc pmu param overflow, configSize: %zu, configPos: %zu.");
+        "Soc pmu param overflow, configSize: %zu, configPos: %zu.", configSize, configPos);
     errno_t err =
-        memcpy_s(static_cast<uint8_t*>(configP) + configPos, sizeof(SocPmuTlvCfg), &tlv, sizeof(SocPmuTlvCfg));
+        memcpy_s(static_cast<uint8_t*>(configP) + configPos, configSize - configPos, &tlv, sizeof(SocPmuTlvCfg));
     FUNRET_CHECK_EXPR_ACTION(err != EOK, return, "Failed to copy soc pmu tlv.");
     configPos += sizeof(SocPmuTlvCfg);
 }

@@ -1403,3 +1403,69 @@ TEST_F(DRIVER_AI_DRV_API_TEST, DrvSocPmuTaskStartWithSmmuDFX)
     EXPECT_EQ(PROFILING_SUCCESS, DrvSocPmuTaskStart(0, PROF_CHANNEL_SOC_PMU, events));
     GlobalMockObject::verify();
 }
+
+namespace {
+void CheckSocPmuHaLimits(const struct prof_start_para* startPara)
+{
+    EXPECT_EQ(2U * sizeof(SocPmuTlvCfg) + sizeof(SocPmuConfig), startPara->user_data_size);
+
+    const auto* tlv =
+        reinterpret_cast<const SocPmuTlvCfg*>(static_cast<const uint8_t*>(startPara->user_data) + sizeof(SocPmuTlvCfg));
+    EXPECT_EQ(static_cast<uint16_t>(SocPmuTlvType::SOC_PMU_HA_CFG), tlv->eventType);
+    EXPECT_EQ(sizeof(SocPmuConfig), tlv->eventLen);
+
+    const auto* config = reinterpret_cast<const SocPmuConfig*>(tlv + 1);
+    EXPECT_EQ(PMU_EVENT_MAX_NUM, config->eventNum);
+    for (uint32_t i = 0; i < PMU_EVENT_MAX_NUM; ++i) {
+        EXPECT_EQ(static_cast<uint16_t>(i + 1), config->event[i]);
+    }
+}
+
+void CheckSocPmuNocLimits(const struct prof_start_para* startPara)
+{
+    EXPECT_EQ(2U * sizeof(SocPmuTlvCfg) + sizeof(SocPmuNocConfig), startPara->user_data_size);
+
+    const auto* tlv =
+        reinterpret_cast<const SocPmuTlvCfg*>(static_cast<const uint8_t*>(startPara->user_data) + sizeof(SocPmuTlvCfg));
+    EXPECT_EQ(static_cast<uint16_t>(SocPmuTlvType::SOC_PMU_NOC_CFG), tlv->eventType);
+    EXPECT_EQ(sizeof(SocPmuNocConfig), tlv->eventLen);
+
+    const auto* config = reinterpret_cast<const SocPmuNocConfig*>(tlv + 1);
+    EXPECT_EQ(PMU_EVENT_NOC_MAX_NUM, config->nocNum);
+    for (uint32_t i = 0; i < PMU_EVENT_NOC_MAX_NUM; ++i) {
+        EXPECT_EQ(static_cast<uint16_t>(i + 1), config->nocEvent[i]);
+    }
+}
+
+int ProfDrvStartSocPmuLimitsStub(unsigned int deviceId, unsigned int channelId, struct prof_start_para* startPara)
+{
+    EXPECT_EQ(0U, deviceId);
+    EXPECT_EQ(static_cast<unsigned int>(PROF_CHANNEL_SOC_PMU), channelId);
+    EXPECT_NE(nullptr, startPara);
+    EXPECT_EQ(PROF_TS_TYPE, startPara->channel_type);
+    if (startPara->user_data_size == 2U * sizeof(SocPmuTlvCfg) + sizeof(SocPmuConfig)) {
+        CheckSocPmuHaLimits(startPara);
+    } else {
+        CheckSocPmuNocLimits(startPara);
+    }
+    return PROF_OK;
+}
+} // namespace
+
+TEST_F(DRIVER_AI_DRV_API_TEST, DrvSocPmuTaskStartLimitsFixedEventArrays)
+{
+    GlobalMockObject::verify();
+    MOCKER_CPP(&Platform::DrvGetApiVersion)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(Analysis::Dvvp::Common::Platform::SMMU_DFX_API_VERSION)));
+
+    // HA/SMMU and NOC configs use fixed arrays. Inputs longer than the arrays are truncated to
+    // PMU_EVENT_MAX_NUM and PMU_EVENT_NOC_MAX_NUM respectively instead of overwriting the stack.
+    std::string events = "HA:0x1,0x2,0x3,0x4,0x5,0x6,0x7,0x8,0x9,0xa";
+    MOCKER(prof_drv_start).stubs().will(invoke(ProfDrvStartSocPmuLimitsStub));
+    EXPECT_EQ(PROFILING_SUCCESS, DrvSocPmuTaskStart(0, PROF_CHANNEL_SOC_PMU, events));
+
+    events = "NOC:0x1,0x2,0x3,0x4,0x5,0x6";
+    EXPECT_EQ(PROFILING_SUCCESS, DrvSocPmuTaskStart(0, PROF_CHANNEL_SOC_PMU, events));
+    GlobalMockObject::verify();
+}
