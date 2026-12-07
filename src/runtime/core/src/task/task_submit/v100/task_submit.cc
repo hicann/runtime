@@ -632,8 +632,11 @@ rtError_t StarsAllocTaskAndSend(TaskInfo* submitTask, Stream* stm, uint32_t* con
     if (sendSqeNum > SQE_NUM_PER_STARS_TASK_MAX) {
         stm->StreamUnLock();
         RT_LOG(
-            RT_LOG_ERROR, "sendSqeNum %u more than max num %d. task_id=%hu, task_type=%d(%s).", sendSqeNum,
-            SQE_NUM_PER_STARS_TASK_MAX, taskInfo->id, static_cast<int32_t>(taskInfo->type), taskInfo->typeName);
+            RT_LOG_ERROR,
+            "sendSqeNum %u more than max num %d. device_id=%u, stream_id=%d, task_id=%hu, "
+            "task_type=" RT_ENUM_LOG_FORMAT("%u") ".",
+            sendSqeNum, static_cast<int32_t>(SQE_NUM_PER_STARS_TASK_MAX), devId, stm->Id_(), taskInfo->id,
+            RT_ENUM_LOG_VALUE(static_cast<uint32_t>(taskInfo->type), RT_ENUM_LOG_NAME(taskInfo->typeName)));
         recycleTaskInfoInTaskRes();
         return RT_ERROR_INVALID_VALUE;
     }
