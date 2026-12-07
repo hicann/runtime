@@ -74,8 +74,8 @@ rtError_t CCWorker::Init(
     rtError_t ret = device_->Driver_()->HostMemAlloc(&rawBuf, maxSliceSize_, device_->Id_());
     if (ret != RT_ERROR_NONE) {
         RT_LOG(
-            RT_LOG_ERROR, "CC worker %u failed to alloc hostCryptoBuf, size=%u, ret=%#x", workerId_, maxSliceSize_,
-            ret);
+            RT_LOG_ERROR, "CC worker %u failed to alloc hostCryptoBuf, size=%u bytes, ret=%#x", workerId_,
+            maxSliceSize_, ret);
         RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1013, maxSliceSize_, "HostMemAlloc");
         return ret;
     }
@@ -100,7 +100,7 @@ rtError_t CCWorker::Init(
             &deviceBuffers_[i], maxSliceSize_, RT_MEMORY_HBM, device_->Id_(), DevMemBackupType::SNAPSHOT_NO_BACKUP);
         if (ret != RT_ERROR_NONE) {
             RT_LOG(
-                RT_LOG_ERROR, "CC worker %u failed to allocate Device buffer %u, size=%u, ret=%#x", workerId_, i,
+                RT_LOG_ERROR, "CC worker %u failed to allocate Device buffer %u, size=%u bytes, ret=%#x", workerId_, i,
                 maxSliceSize_, ret);
             RT_LOG_OUTER_MSG_IMPL(
                 ErrorCode::EE1023, "Alloc device memory for data transfer", "Device memory is insufficient");
@@ -110,7 +110,8 @@ rtError_t CCWorker::Init(
     }
 
     RT_LOG(
-        RT_LOG_INFO, "CC worker %u initialized, sliceSize=%u, deviceId=%u", workerId_, maxSliceSize_, device_->Id_());
+        RT_LOG_INFO, "CC worker %u initialized, sliceSize=%u bytes, deviceId=%u", workerId_, maxSliceSize_,
+        device_->Id_());
     return RT_ERROR_NONE;
 }
 

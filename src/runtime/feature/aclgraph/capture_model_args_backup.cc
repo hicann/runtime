@@ -64,7 +64,7 @@ rtError_t CaptureModel::CopyTaskArgsDeviceBuffer(const TaskInfo* taskInfo, void*
     if (error != RT_ERROR_NONE) {
         RT_LOG(
             RT_LOG_ERROR,
-            "Allocate argument backup failed, model_id=%u, device_id=%u, stream_id=%d, task_id=%hu, size=%zu, "
+            "Allocate argument backup failed, model_id=%u, device_id=%u, stream_id=%d, task_id=%hu, size=%zu bytes, "
             "retCode=%#x.",
             Id_(), dev->Id_(), taskInfo->stream->Id_(), taskInfo->id, argsSize, error);
         // A failed driver allocation may already have freed its output address.
@@ -79,7 +79,7 @@ rtError_t CaptureModel::CopyTaskArgsDeviceBuffer(const TaskInfo* taskInfo, void*
     *devBufferAddr = backup;
     *size = argsSize;
     RT_LOG(
-        RT_LOG_DEBUG, "Backed up loaded arguments, model_id=%u, stream_id=%d, task_id=%hu, size=%zu.", Id_(),
+        RT_LOG_DEBUG, "Backed up loaded arguments, model_id=%u, stream_id=%d, task_id=%hu, size=%zu bytes.", Id_(),
         taskInfo->stream->Id_(), taskInfo->id, argsSize);
     return RT_ERROR_NONE;
 }

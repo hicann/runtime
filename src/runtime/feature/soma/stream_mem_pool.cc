@@ -181,7 +181,7 @@ Segment* SegmentManager::TryToReuse(
 
 rtError_t SegmentManager::SegmentAlloc(Segment*& ret, uint64_t size, int streamId, ReuseFlag& flag)
 {
-    RT_LOG(RT_LOG_DEBUG, "Allocating segment, size=%#" PRIx64 " streamId=%d.", size, streamId);
+    RT_LOG(RT_LOG_DEBUG, "Allocating segment, size=%#" PRIx64 " bytes, streamId=%d.", size, streamId);
     COND_RETURN_ERROR(
         tail_ == nullptr, RT_ERROR_MEM_POOL_ALLOC, "Segment not properly initialized, memPoolID=%#" PRIx64 ".",
         MemPoolId());
@@ -206,8 +206,9 @@ rtError_t SegmentManager::SegmentAlloc(Segment*& ret, uint64_t size, int streamI
     } else {
         RT_LOG(
             RT_LOG_DEBUG,
-            "Allocating new segment from cached segments, size=%#" PRIx64 ", cached block size=%#" PRIx64 ".", size,
-            reuseSegment->segsize);
+            "Allocating new segment from cached segments, size=%#" PRIx64 " bytes, cached block size=%#" PRIx64
+            " bytes.",
+            size, reuseSegment->segsize);
         (void)cachedSegs_.erase(reuseSegment);
         ret = reuseSegment->SplitLeft(size);
         COND_RETURN_ERROR(
@@ -236,7 +237,7 @@ rtError_t SegmentManager::SegmentFree(uint64_t ptr, bool forceFree)
         it == allocedMap_.end(), RT_ERROR_POOL_PTR_NOTFOUND, "Unable to free ptr=%#" PRIx64 " from memPoolId=%#" PRIx64,
         ptr, MemPoolId());
     Segment* seg = it->second;
-    RT_LOG(RT_LOG_DEBUG, "Free segment ptr=%#" PRIx64 " size=%#" PRIx64 ".", seg->basePtr, seg->segsize);
+    RT_LOG(RT_LOG_DEBUG, "Free segment ptr=%#" PRIx64 " size=%#" PRIx64 " bytes.", seg->basePtr, seg->segsize);
     (void)allocedMap_.erase(it);
     busySize_ -= seg->segsize;
     if (forceFree) {

@@ -53,8 +53,8 @@ void ConstructDavidSqeForCcuLaunchTask(TaskInfo* taskInfo, void* const sqe, cons
     if (ret != EOK) {
         ccuSqe->header.type = RT_DAVID_SQE_TYPE_INVALID;
         RT_LOG(
-            RT_LOG_ERROR, "copy to starsSqe failed, ret=%d, src size=%zu, dst size=%zu", ret,
-            sizeof(rtDavidStarsCommonSqe_t), (sizeof(uint32_t) * CCU_2ND_SQE_LEFT_LEN));
+            RT_LOG_ERROR, "copy to starsSqe failed, ret=%d, src size=%zu bytes, dst size=%zu bytes.", ret,
+            (sizeof(uint32_t) * CCU_2ND_SQE_LEFT_LEN), sizeof(rtDavidStarsCommonSqe_t));
         UpdateDavidSqeHeadUpdate(taskInfo, sqe);
         return;
     }

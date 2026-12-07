@@ -132,7 +132,9 @@ rtError_t DeviceSnapshot::OpMemoryBackup(void)
         const size_t size = it->second;
         error = curDrv->MemCopySync(static_cast<void*>(hostAddr + offset), size, addr, size, RT_MEMCPY_DEVICE_TO_HOST);
         ERROR_RETURN(error, "MemCopySync failed, retCode=%#x.", error);
-        RT_LOG(RT_LOG_DEBUG, "hostAddr=%p, devAddr=%p, size=%zu, offset=%zu.", (hostAddr + offset), addr, size, offset);
+        RT_LOG(
+            RT_LOG_DEBUG, "hostAddr=%p, devAddr=%p, size=%zu bytes, offset=%zu bytes.", (hostAddr + offset), addr, size,
+            offset);
         offset += size;
         COND_RETURN_ERROR(
             (offset > opTotalHostMemSize), RT_ERROR_INVALID_VALUE,
@@ -171,7 +173,9 @@ rtError_t DeviceSnapshot::OpMemoryRestore(void)
             MemcopyAsync(addr, size, hostAddr + offset, size, RT_MEMCPY_HOST_TO_DEVICE, stm, &realSize);
 
         ERROR_RETURN(error, "memcpy async failed, retCode=%#x.", error);
-        RT_LOG(RT_LOG_DEBUG, "hostAddr=%p, devAddr=%p, size=%zu, offset=%zu.", (hostAddr + offset), addr, size, offset);
+        RT_LOG(
+            RT_LOG_DEBUG, "hostAddr=%p, devAddr=%p, size=%zu bytes, offset=%zu bytes.", (hostAddr + offset), addr, size,
+            offset);
         offset += size;
         COND_RETURN_ERROR(
             (offset > opTotalHostMemSize), RT_ERROR_INVALID_VALUE,
