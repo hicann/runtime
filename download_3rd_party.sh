@@ -83,20 +83,16 @@ check_sha256() {
 }
 
 ASC_COMM_URL="https://gitcode.com/cann/asc-comm.git"
-ASC_COMM_TAG="cacb3ec39b70552231f534727adf5519eafd732b"
+ASC_COMM_BRANCH="master"
 ASC_COMM_DIR="${WORK_DIR}/asc-comm"
-if [[ ! -d "${ASC_COMM_DIR}/.git" ]]; then
+if [[ ! -e "${ASC_COMM_DIR}/.git" ]]; then
     mkdir -p -- "${WORK_DIR}"
     echo "Clone from ${ASC_COMM_URL} to ${ASC_COMM_DIR}"
     git clone "${ASC_COMM_URL}" "${ASC_COMM_DIR}"
 fi
-git -C "${ASC_COMM_DIR}" checkout --quiet "${ASC_COMM_TAG}"
-ASC_COMM_HEAD="$(git -C "${ASC_COMM_DIR}" rev-parse HEAD)"
-if [[ "${ASC_COMM_HEAD}" != "${ASC_COMM_TAG}" ]]; then
-    echo "Error: asc-comm commit mismatch: expected ${ASC_COMM_TAG}, got ${ASC_COMM_HEAD}" >&2
-    exit 1
-fi
-echo "Verified Git dependency: asc-comm ${ASC_COMM_TAG}"
+git -C "${ASC_COMM_DIR}" fetch "${ASC_COMM_URL}" "refs/heads/${ASC_COMM_BRANCH}"
+git -C "${ASC_COMM_DIR}" checkout --quiet FETCH_HEAD
+echo "Prepared asc-comm ${ASC_COMM_BRANCH} at $(git -C "${ASC_COMM_DIR}" rev-parse HEAD)"
 
 for ITEM in "${DOWNLOAD_LIST[@]}"; do
     read -r URL SHA256 FILE_NAME <<< "${ITEM}"
