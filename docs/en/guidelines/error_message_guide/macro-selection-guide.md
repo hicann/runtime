@@ -257,7 +257,7 @@ Used for reserved parameter validation. `param` is the parameter name, and `reas
 
 ### Common External Error Code Primary Encapsulation Macros
 
-Applicable to external error codes without dedicated macros, such as EE1005 to EE1021 (except the EE1016 capture mode scenario), EE2002, WE0000, and WE0001. The caller passes the `ErrorCode` enum value and the corresponding parameters.
+Applicable to external error codes without dedicated macros, such as EE1005 to EE1021 (except the EE1016 capture mode scenario), EE2002, and WE0001. The caller passes the `ErrorCode` enum value and the corresponding parameters.
 
 | Macro Name | Return Type | Condition Type | PROC | GOTO | Set Global Error Code | Recommendation Level | Alternative Macro |
 |------|---------|---------|------|------|--------------|---------|--------|
@@ -396,7 +396,7 @@ Does the error code I want to report have a dedicated macro?
 │               ├─ Yes → Use a common macro (see "Common External Error Code Primary Encapsulation Macros" in Section 3)
 │               └─ No → Use an underlying macro (see "Common External Error Code Underlying Reporting Macros" in Section 3)
 │
-└─ No (EE1001 is prohibited. EE1005 to EE1023, EE2002, WE0000, and WE0001 have no dedicated macro)
+└─ No (EE1001 is prohibited. EE1005 to EE1023, EE2002, and WE0001 have no dedicated macro)
     └─ Can a common macro meet my scenario?
         ├─ Yes → Use a common macro (see "Common External Error Code Primary Encapsulation Macros" in Section 3)
         └─ No → Use an underlying macro (see "Common External Error Code Underlying Reporting Macros" in Section 3)
