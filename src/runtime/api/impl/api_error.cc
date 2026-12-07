@@ -2284,6 +2284,11 @@ rtError_t ApiErrorDecorator::MemcpyAsync(
         COND_RETURN_AND_MSG_OUTER(
             ((stm != nullptr) && (stm->IsCapturing())), RT_ERROR_INVALID_VALUE, ErrorCode::EE1016,
             "Asynchronous copy task", captureRejectDesc);
+        /* A stream bound to a model only accepts the tasks maintained by the model, so the H2H copy cannot be
+         * degraded to an implicit stream sync plus a synchronous copy on it. */
+        COND_RETURN_AND_MSG_OUTER(
+            isH2HCopy && (stm != nullptr) && stm->IsModelStream(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1016,
+            "Asynchronous memory copy", "The H2H memory copy task does not support the stream bound to a model");
         /* 把异步拷贝转化为隐式流同步 + 同步拷贝，以避免异步访问pageable内存引起的PA异常 */
         /* In online mode the H2H copy runs synchronously after the implicit stream sync instead of being submitted
          * as an asynchronous copy task */

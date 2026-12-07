@@ -4633,6 +4633,40 @@ TEST_F(ApiImplTest, MemcpyAsync_h2h_reject_when_stream_capturing)
     GlobalMockObject::verify();
 }
 
+TEST_F(ApiImplTest, MemcpyAsync_h2h_reject_when_stream_bound_to_model)
+{
+    ApiImpl impl;
+    ApiErrorDecorator apiError(&impl);
+    Context* curCtx = Runtime::Instance()->CurrentContext();
+    RawDevice* device = (RawDevice*)(curCtx->Device_());
+    bool oldSupportUserMem = device->isDrvSupportUserMem_;
+    device->isDrvSupportUserMem_ = true;
+
+    Stream* stm = new Stream(device, 1);
+    Model model;
+    stm->SetModel(&model);
+    SetMemcpyExLocationStub(RT_MEMORY_LOC_HOST, RT_MEMORY_LOC_HOST, RT_MEMORY_LOC_HOST, RT_MEMORY_LOC_HOST);
+    Driver* driver = curCtx->Device_()->Driver_();
+    MOCKER_CPP_VIRTUAL(driver, &Driver::PtrGetRealLocation).stubs().will(invoke(PtrGetRealLocationStub));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetRunMode)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(RT_RUN_MODE_ONLINE)));
+    MOCKER_CPP_VIRTUAL(&impl, &ApiImpl::MemcpyAsync).expects(never());
+    MOCKER_CPP_VIRTUAL(&impl, &ApiImpl::MemCopySync).expects(never());
+    MOCKER_CPP_VIRTUAL(&impl, &ApiImpl::StreamSynchronize).expects(never());
+
+    int src = 0;
+    int dst = 1;
+    rtError_t error = apiError.MemcpyAsync(
+        &dst, sizeof(int), &src, sizeof(int), RT_MEMCPY_HOST_TO_HOST, stm, nullptr, nullptr, true, nullptr);
+    EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
+
+    stm->SetModel(nullptr);
+    delete stm;
+    device->isDrvSupportUserMem_ = oldSupportUserMem;
+    GlobalMockObject::verify();
+}
+
 TEST_F(ApiImplTest, MemcpyAsync_h2h_memcopysync_failed_propagates)
 {
     ApiImpl impl;
