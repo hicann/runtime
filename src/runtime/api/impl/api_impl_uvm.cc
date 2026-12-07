@@ -19,7 +19,7 @@ namespace cce {
 namespace runtime {
 rtError_t ApiImpl::ManagedMemAlloc(void** const ptr, const uint64_t size, const uint32_t flag, const uint16_t moduleId)
 {
-    RT_LOG(RT_LOG_DEBUG, "managed memory alloc, size=%" PRIu64 ", flag=%u", size, flag);
+    RT_LOG(RT_LOG_DEBUG, "managed memory alloc, size=%" PRIu64 "(bytes), flag=%u", size, flag);
     Context* const curCtx = CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
 
@@ -61,7 +61,7 @@ rtError_t ApiImpl::ManagedMemFree(const void* const ptr)
 rtError_t ApiImpl::MemManagedAdvise(
     const void* const ptr, uint64_t size, uint16_t advise, rtMemManagedLocation location)
 {
-    RT_LOG(RT_LOG_DEBUG, "MemManaged advise, size=%" PRIu64 ", advise=%u.", size, advise);
+    RT_LOG(RT_LOG_DEBUG, "MemManaged advise, size=%" PRIu64 "(bytes), advise=%u.", size, advise);
     Context* ctx = CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(ctx, RT_ERROR_CONTEXT_NULL);
 

@@ -163,7 +163,7 @@ rtError_t ApiImplSoma::MemPoolMallocAsync(
         (void)SomaApi::FreeToMemPool(RtValueToPtr<void*>(va));
         COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, RT_ERROR_FEATURE_NOT_SUPPORT);
         RT_LOG(
-            RT_LOG_ERROR, "Soma malloc aicpu kernel launch failed, size=%" PRIu64 ", memPoolId=%#" PRIx64, size,
+            RT_LOG_ERROR, "Soma malloc aicpu kernel launch failed, size=%" PRIu64 "(bytes), memPoolId=%#" PRIx64, size,
             RtPtrToValue<void*>(memPoolId));
     }
     return error;
