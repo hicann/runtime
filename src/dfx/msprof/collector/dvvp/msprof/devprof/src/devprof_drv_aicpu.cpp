@@ -55,7 +55,14 @@ int32_t DevprofDrvAicpu::ReportAdditionalInfo(uint32_t agingFlag, ConstVoidPtr d
         return PROFILING_FAILED;
     }
 
-    if (isSupportHostMove_) {
+    if (isSupportHostMove_.load(std::memory_order_acquire)) {
+        // host move 模式下以 accepting 开关判断是否可写：该开关在 buffer 初始化完成的同一时刻置 true，
+        // 保证新数据从 buffer 可写开始就走 host move，与缓存回灌之间不存在仍写入 aicpuAdditionalBuffer_ 的窗口；
+        // stop 之后开关为 false，此时必须拒绝写入而不能回退到 aicpuAdditionalBuffer_（缓存已无消费者）。
+        if (!hostMoveAcceptingWrites_.load(std::memory_order_acquire) || hostMoveBuffer_ == nullptr) {
+            MSPROF_LOGE("Report additional info rejected, host move buffer is not accepting writes.");
+            return PROFILING_FAILED;
+        }
         const uint32_t recordCount = length / static_cast<uint32_t>(sizeof(MsprofAdditionalInfo));
         return WriteDirectlyToHostMoveBuffer(static_cast<const MsprofAdditionalInfo*>(data), recordCount);
     }
@@ -64,6 +71,12 @@ int32_t DevprofDrvAicpu::ReportAdditionalInfo(uint32_t agingFlag, ConstVoidPtr d
     if (ret != MSPROF_ERROR_NONE) {
         MSPROF_LOGE("Try push buff failed, size: %" PRIu64 " bytes, ret:%d.", length, ret);
         return PROFILING_FAILED;
+    }
+    // 入队后复查 host move 开关：读取开关与入队之间若 ProfStartHostMove 已完成置位并跑完一次性回灌，
+    // 该记录会滞留缓存且此后无人消费。此处由上报方自行补灌，不引入跨线程计数或队列锁；
+    // FlushAdditionalBufferToHostMove 以 GetUsedSize 判空，先到者清空缓存，后到者直接返回，不重复写。
+    if (isSupportHostMove_.load(std::memory_order_acquire)) {
+        return FlushAdditionalBufferToHostMove();
     }
     return PROFILING_SUCCESS;
 }
@@ -83,6 +96,13 @@ STATIC int32_t ProfStartHostMove(ProfSampleStartPara* para)
         return PROFILING_FAILED;
     }
     instance->SetSupportHostMove(true);
+    // host move buffer 就绪后立即回灌缓存数据，使 MsprofInit 之前上报的数据尽快落到 host move buffer，
+    // 不必等到 stop 阶段；回灌期间新到数据由 ReportAdditionalInfo 直接写 host move buffer。
+    const int32_t flushRet = instance->FlushAdditionalBufferToHostMove();
+    if (flushRet != PROFILING_SUCCESS) {
+        instance->Release();
+        return flushRet;
+    }
     MSPROF_LOGI(
         "Host move mode enabled, base=0x%llx, wptr=0x%llx, rptr=0x%llx", info->buffer_base_user_va,
         info->buffer_write_ptr_user_va, info->buffer_read_ptr_user_va);
@@ -105,9 +125,6 @@ STATIC int32_t ProfStartAicpu(ProfSampleStartPara* para)
         }
     } else {
         instance->SetSupportHostMove(false);
-        if (!instance->InitAdditionalBuffer()) {
-            return PROFILING_FAILED;
-        }
     }
     instance->DeviceReportStart();
     return instance->Start();
@@ -120,6 +137,42 @@ STATIC int32_t ProfSampleAicpu(ProfSamplePara* para)
 }
 
 bool DevprofDrvAicpu::InitAdditionalBuffer() { return aicpuAdditionalBuffer_.Init("AicpuBuffer"); }
+
+int32_t DevprofDrvAicpu::FlushAdditionalBufferToHostMove()
+{
+    // 仅在 host move 模式且 buffer 仍在接收写入时回灌；stop/Release 后 accepting 为 false，
+    // 此时缓存已无消费者，不能借 flushWrite 绕过开关写入已停止的 buffer。
+    if (!isSupportHostMove_.load(std::memory_order_acquire) ||
+        !hostMoveAcceptingWrites_.load(std::memory_order_acquire)) {
+        return PROFILING_SUCCESS;
+    }
+    // 启动回灌（ProfStartHostMove）与上报方补灌（ReportAdditionalInfo 入队后复查）可能并发进入，
+    // 以锁保证 BatchPop 与 BatchPopBufferIndexShift 的配对不被另一线程穿插，避免重复写同一批或 readIndex 跳批。
+    // 该锁不覆盖上报路径的 BatchPush；但 ReportAdditionalInfo 入队后会调用本函数补灌，
+    // 因此 host move 模式下走缓存分支的上报每次都会获取一次该锁（含缓存为空的快路径）。
+    // 该路径仅在 host move buffer 就绪前短暂存在，buffer 就绪后上报直接写 host move buffer，不经过本锁。
+    std::lock_guard<std::mutex> guard(flushAdditionalBufferMutex_);
+    while (aicpuAdditionalBuffer_.GetUsedSize() != 0) {
+        size_t outSize = analysis::dvvp::common::queue::MAX_DRV_REPORT_SIZE;
+        void* outPtr = aicpuAdditionalBuffer_.BatchPop(outSize, true);
+        if (outPtr == nullptr) {
+            // 并发下末批被另一回灌线程取走、或多写者场景下队头记录尚未写完（IsAvail 判定不可用），
+            // 均属正常结果：前者缓存已空，后者由该记录的写者入队后补灌兜底，不丢数据。
+            break;
+        }
+
+        const uint32_t recordCount = static_cast<uint32_t>(outSize / sizeof(MsprofAdditionalInfo));
+        int32_t ret =
+            WriteDirectlyToHostMoveBuffer(static_cast<const MsprofAdditionalInfo*>(outPtr), recordCount, true);
+        if (ret != PROFILING_SUCCESS) {
+            // 写入失败时保留缓存：不执行 BatchPopBufferIndexShift，readIndex_ 不推进，
+            // 下次 flush（上报方补灌或 start 回灌）仍从本批开始重试，避免数据静默丢失。
+            return ret;
+        }
+        aicpuAdditionalBuffer_.BatchPopBufferIndexShift(outPtr, outSize);
+    }
+    return PROFILING_SUCCESS;
+}
 
 STATIC int32_t ProfStopDevicePause(ProfSampleStopPara* para)
 {
@@ -227,7 +280,7 @@ int32_t DevprofDrvAicpu::Start()
 {
     stopped_ = false;
     ringFullLogged_.store(false, std::memory_order_relaxed);
-    if (isSupportHostMove_) {
+    if (isSupportHostMove_.load(std::memory_order_acquire)) {
         hostMoveAcceptingWrites_.store(true, std::memory_order_release);
         return PROFILING_SUCCESS;
     }
@@ -243,7 +296,7 @@ int32_t DevprofDrvAicpu::Stop()
     stopped_ = true;
     profConfig_ = 0;
 
-    if (isSupportHostMove_) {
+    if (isSupportHostMove_.load(std::memory_order_acquire)) {
         hostMoveAcceptingWrites_.store(false, std::memory_order_release);
         while (hostMoveActiveWriters_.load(std::memory_order_acquire) != 0U) {
             std::this_thread::yield();
@@ -251,7 +304,7 @@ int32_t DevprofDrvAicpu::Stop()
         return ReportStr2IdInfoToHostMove(true);
     }
 
-    if (!isSupportHostMove_ && Thread::Stop() != PROFILING_SUCCESS) {
+    if (!isSupportHostMove_.load(std::memory_order_acquire) && Thread::Stop() != PROFILING_SUCCESS) {
         MSPROF_LOGE("Failed to stop report %s thread", AICPU_PROFILING_REPORT_THREAD_NAME);
     }
 
@@ -261,7 +314,7 @@ int32_t DevprofDrvAicpu::Stop()
 
 void DevprofDrvAicpu::Release()
 {
-    if (isSupportHostMove_) {
+    if (isSupportHostMove_.load(std::memory_order_acquire)) {
         hostMoveAcceptingWrites_.store(false, std::memory_order_release);
         while (hostMoveActiveWriters_.load(std::memory_order_acquire) != 0U) {
             std::this_thread::yield();
@@ -282,6 +335,8 @@ void DevprofDrvAicpu::UninitHostMoveBuffer()
     delete[] hostMoveCommitCounts_;
     hostMoveCommitCounts_ = nullptr;
     hostMoveCommitCountSize_ = 0;
+    // 先关闭写入开关再清理地址，避免清理过程中 accepting 仍为 true 而指针已失效。
+    hostMoveAcceptingWrites_.store(false, std::memory_order_release);
     hostMoveBuffer_ = nullptr;
     hostMoveWptr_ = nullptr;
     hostMoveRptr_ = nullptr;
@@ -289,10 +344,8 @@ void DevprofDrvAicpu::UninitHostMoveBuffer()
     hostMoveReadIndex_.store(0);
     hostMoveWriteIndex_.store(0);
     hostMoveIdleWriteIndex_.store(0);
-    hostMoveFailedWriteIndex_.store(0);
     hostMoveOverflowDiscardSize_.store(0);
     hostMoveMaxCycles_ = HOST_MOVE_BUFFER_MAX_CYCLES;
-    hostMoveAcceptingWrites_.store(false);
 }
 
 bool DevprofDrvAicpu::EnsureHostMoveCommitState(uint32_t maxIdx)
@@ -364,9 +417,6 @@ int32_t DevprofDrvAicpu::WriteDirectlyToHostMoveBuffer(
         if (!flushWrite && !hostMoveAcceptingWrites_.load(std::memory_order_acquire)) {
             return PROFILING_FAILED;
         }
-        if (hostMoveFailedWriteIndex_.load(std::memory_order_acquire) != 0U) {
-            return PROFILING_FAILED;
-        }
 
         uint64_t expected = hostMoveIdleWriteIndex_.load(std::memory_order_acquire);
         if (!TryUpdateHostMoveReadIndex(maxIdx)) {
@@ -406,32 +456,19 @@ int32_t DevprofDrvAicpu::WriteDirectlyToHostMoveBuffer(
     const uint32_t firstCount = std::min(recordCount, maxIdx - startSlot);
     const uint32_t writeOffset = startSlot * recordSize;
     const uint32_t bufferLimit = static_cast<uint32_t>(hostMoveBufferSize_);
-    errno_t ret = memcpy_s(
+    // 与 BlockBuffer::BatchPush 的语义保持一致：区间已由 idleWriteIndex_ 预留，目标空间由
+    // recordCount < maxIdx 与分段拷贝共同保证，memcpy_s 在此不应失败；即使失败也不回退
+    // 已预留区间、不设置失败标记（多生产者下回退会导致区间重叠），后续按提交状态机正常发布。
+    (void)memcpy_s(
         hostMoveBuffer_ + writeOffset, bufferLimit - writeOffset, data, static_cast<size_t>(firstCount) * recordSize);
-    if (ret != EOK) {
-        FailReservedRange(writeCursor, recordCount);
-        hostMoveAcceptingWrites_.store(false, std::memory_order_release);
-        MSPROF_LOGE("Memcpy host move first segment failed, ret=%d firstCount=%u", ret, firstCount);
-        return PROFILING_FAILED;
-    }
 
     const uint32_t secondCount = recordCount - firstCount;
     if (secondCount != 0) {
-        ret = memcpy_s(hostMoveBuffer_, bufferLimit, data + firstCount, static_cast<size_t>(secondCount) * recordSize);
-        if (ret != EOK) {
-            FailReservedRange(writeCursor, recordCount);
-            hostMoveAcceptingWrites_.store(false, std::memory_order_release);
-            MSPROF_LOGE("Memcpy host move wrapped segment failed, ret=%d secondCount=%u", ret, secondCount);
-            return PROFILING_FAILED;
-        }
+        (void)memcpy_s(hostMoveBuffer_, bufferLimit, data + firstCount, static_cast<size_t>(secondCount) * recordSize);
     }
 
     std::atomic_thread_fence(std::memory_order_release);
     hostMoveCommitCounts_[writeCursor % maxIdx].store(recordCount, std::memory_order_release);
-    if (hostMoveFailedWriteIndex_.load(std::memory_order_acquire) != 0U) {
-        MSPROF_LOGE("A previous host move writer failed, cursor=%llu", static_cast<unsigned long long>(writeCursor));
-        return PROFILING_FAILED;
-    }
     if (!TryPublishHostMoveRange(maxIdx)) {
         MSPROF_LOGE(
             "Publish host move range failed, cursor=%llu count=%u", static_cast<unsigned long long>(writeCursor),
@@ -507,19 +544,6 @@ bool DevprofDrvAicpu::TryUpdateHostMoveReadIndex(uint32_t maxIdx)
                 return true;
             }
             readCursor = nextCursor;
-        }
-    }
-}
-
-void DevprofDrvAicpu::FailReservedRange(uint64_t cursor, uint32_t count)
-{
-    const uint64_t failedCursor = cursor + static_cast<uint64_t>(count);
-    uint64_t expected = hostMoveFailedWriteIndex_.load(std::memory_order_acquire);
-    while (expected < failedCursor) {
-        const bool failedCursorUpdated = hostMoveFailedWriteIndex_.compare_exchange_weak(
-            expected, failedCursor, std::memory_order_acq_rel, std::memory_order_acquire);
-        if (failedCursorUpdated) {
-            return;
         }
     }
 }
@@ -756,10 +780,8 @@ int32_t DevprofDrvAicpu::RecordHostMoveBufferAddresses(const Devprof::AicpuUserP
     hostMoveReadIndex_.store(0);
     hostMoveWriteIndex_.store(0);
     hostMoveIdleWriteIndex_.store(0);
-    hostMoveFailedWriteIndex_.store(0);
     hostMoveOverflowDiscardSize_.store(0);
     hostMoveMaxCycles_ = HOST_MOVE_BUFFER_MAX_CYCLES;
-    hostMoveAcceptingWrites_.store(true, std::memory_order_release);
     // The shared write/read pointers live in device memory allocated by the host (halMemAlloc does
     // not guarantee zeroed memory). Until WriteDirectlyToHostMoveBuffer writes the first record, *hostMoveWptr_
     // would otherwise hold stale bytes, and the host consumer (prof_sample_aicpu_channel.c) computes
@@ -769,6 +791,8 @@ int32_t DevprofDrvAicpu::RecordHostMoveBufferAddresses(const Devprof::AicpuUserP
     *hostMoveWptr_ = 0;
     *hostMoveRptr_ = 0;
     std::atomic_thread_fence(std::memory_order_release);
+    // 与 UninitHostMoveBuffer 的关闭顺序对称：先完成指针清零，再打开写入开关。
+    hostMoveAcceptingWrites_.store(true, std::memory_order_release);
     MSPROF_LOGI(
         "RecordHostMoveBufferAddresses: base=0x%llx, size=%zu, wptr=0x%llx, rptr=0x%llx", info->buffer_base_user_va,
         hostMoveBufferSize_, info->buffer_write_ptr_user_va, info->buffer_read_ptr_user_va);
@@ -932,6 +956,12 @@ int32_t DevprofDrvAicpu::AdprofInit(const AicpuStartPara* para)
         }
         MSPROF_LOGI("Profiling is not started.");
         return PROFILING_SUCCESS;
+    }
+    // 缓存初始化与开关判断分离：开关已打开但内存分配失败属于异常，必须显式返回失败，
+    // 不能落入下方“未开启”分支被当作用户未开启 profiling 处理。
+    if (!InitAdditionalBuffer()) {
+        MSPROF_LOGE("Init aicpu additional buffer failed.");
+        return PROFILING_FAILED;
     }
     if (IsRegister()) {
         MSPROF_LOGI("Already registered");

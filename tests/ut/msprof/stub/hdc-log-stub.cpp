@@ -25,8 +25,13 @@ const std::map<int, std::string> LOG_LEVEL_INFO = {
 static std::atomic<int32_t> g_dlogRecordCount{0};
 static std::atomic<int32_t> g_dlogEventCount{0};
 
-// 设置 UT_DLOG_SILENT=1 时关闭日志格式化与打印，降低外部压测工具复用本二进制时的日志噪声
-static bool DlogSilent() { return getenv("UT_DLOG_SILENT") != nullptr; }
+// 设置 UT_DLOG_SILENT=1 时关闭日志格式化与打印，降低外部压测工具复用本二进制时的日志噪声；
+// 取值为空串或 "0" 时视为不静默，与注释语义保持一致
+static bool DlogSilent()
+{
+    const char* silentValue = getenv("UT_DLOG_SILENT");
+    return (silentValue != nullptr) && (silentValue[0] != '\0') && (silentValue[0] != '0');
+}
 
 namespace {
 constexpr int LOG_MSG_MAX = 4096;
