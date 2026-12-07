@@ -584,7 +584,7 @@ rtError_t ApiImpl::GetNotifyPhyInfo(Notify* const notify, rtNotifyPhyInfo* notif
 
 rtError_t ApiImpl::IpcSetNotifyName(Notify* const notify, char_t* const name, const uint32_t len, const uint64_t flag)
 {
-    RT_LOG(RT_LOG_INFO, "IpcSetNotifyName, name=%s, len=%u, flag=%#" PRIx64 ".", name, len, flag);
+    RT_LOG(RT_LOG_INFO, "IpcSetNotifyName, name=%s, len=%u(bytes), flag=%#" PRIx64 ".", name, len, flag);
     const uint32_t notifyId = notify->GetNotifyId();
     rtError_t error = notify->CreateIpcNotify(name, len);
     ERROR_RETURN(
@@ -1195,7 +1195,7 @@ rtError_t ApiImpl::FlushCache(const uint64_t base, const size_t len)
 
 rtError_t ApiImpl::InvalidCache(const uint64_t base, const size_t len)
 {
-    RT_LOG(RT_LOG_INFO, "invalid cache base=%" PRIu64 ", len=%zu.", base, len);
+    RT_LOG(RT_LOG_INFO, "invalid cache base=%" PRIu64 ", len=%zu(bytes).", base, len);
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
         base == 0U, RT_ERROR_INVALID_VALUE, "Invalidating cache data", base, "not equal to 0");
 

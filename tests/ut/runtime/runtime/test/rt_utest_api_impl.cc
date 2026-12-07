@@ -596,9 +596,9 @@ TEST_F(ApiImplTest, AllocationAdviceLog_PreservesSizeTypeModuleAndFailure)
         numericTail, sizeof(numericTail), ",type=%#x,moduleId=%hu.", RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY,
         static_cast<uint16_t>(APP));
 #if RUNTIME_ENABLE_ENUM_LOG_NAMES
-    EXPECT_TRUE(DlogRecordContains(std::string("size=64, advise=MEM_ADVISE_CACHED(3)") + numericTail));
+    EXPECT_TRUE(DlogRecordContains(std::string("size=64(bytes), advise=MEM_ADVISE_CACHED(3)") + numericTail));
 #else
-    EXPECT_TRUE(DlogRecordContains(std::string("size=64, advise=3") + numericTail));
+    EXPECT_TRUE(DlogRecordContains(std::string("size=64(bytes), advise=3") + numericTail));
 #endif
     EXPECT_EQ(pointer, nullptr);
     ClearLastDlogRecordLine();
