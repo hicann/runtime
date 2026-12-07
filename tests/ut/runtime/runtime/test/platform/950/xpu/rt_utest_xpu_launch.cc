@@ -55,6 +55,23 @@ protected:
 
 uint32_t WorkMock(cce::tprt::TprtSqHandle* sqHandle, const TprtSqe_t* sqe) { return TPRT_SUCCESS; }
 
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
+
+TEST_F(XpuLaunchTest, TprtDavinciTaskUnInit_InvalidTaskTypeLogsTaskPosition)
+{
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    TaskInfo task = {};
+    task.type = TS_TASK_TYPE_KERNEL_AICORE;
+    task.id = 23U;
+    ClearLastDlogRecordLine();
+    TprtDavinciTaskUnInit(&task);
+    EXPECT_TRUE(DlogRecordContains(
+        "Only task type AI CPU supports TprtDavinciTaskUnInit, taskId=23, taskType=" +
+        std::to_string(static_cast<uint32_t>(task.type)) + "."));
+    ClearLastDlogRecordLine();
+}
+
 TEST_F(XpuLaunchTest, XpuCheckTaskCanSend_Success_01)
 {
     MOCKER(drvGetPlatformInfo).stubs().will(invoke(drvGetPlatformInfo_online));
