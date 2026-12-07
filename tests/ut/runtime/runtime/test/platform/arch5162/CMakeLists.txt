@@ -77,13 +77,13 @@ set(libruntime_src_files_include_for_arch5162
     ${TOP_DIR}/src/runtime/driver/npu_driver_stub.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
     ${TOP_DIR}/src/runtime/core/src/engine/engine_factory_stub.cc
-    ${TOP_DIR}/src/runtime/core/src/task/tiny/rdma_task_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/task/stub/rdma_task_stub.cc
     ${TOP_DIR}/src/runtime/feature/ffts/ffts_task_stub.cc
 
-    ${TOP_DIR}/src/runtime/feature/snapshot/tiny/snapshot_callback_manager_stub.cc
-    ${TOP_DIR}/src/runtime/feature/snapshot/tiny/snapshot_process_helper_stub.cc
+    ${TOP_DIR}/src/runtime/feature/snapshot/stub/snapshot_callback_manager_stub.cc
+    ${TOP_DIR}/src/runtime/feature/snapshot/stub/snapshot_process_helper_stub.cc
 
-    ${TOP_DIR}/src/runtime/core/src/task/tiny/task_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/task/stub/task_stub.cc
     ${TOP_DIR}/src/runtime/core/src/profiler/api_profile_decorator_stub.cc
 )
 
@@ -229,10 +229,10 @@ set(runtimeut_src_aclgraph_list
     ${TOP_DIR}/src/runtime/feature/aclgraph/cond_handle.cc
     ${TOP_DIR}/src/runtime/core/src/event/event_software_stub.cc
     ${TOP_DIR}/src/runtime/feature/aclgraph/event_capture_arch5162.cc
-    ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_adapt_stub.cc
-    ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_model_stub.cc
-    ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_model_utils_stub.cc
-    ${TOP_DIR}/src/runtime/feature/model/tiny/model_aclgraph_stub.cc
+    ${TOP_DIR}/src/runtime/feature/aclgraph/stub/capture_adapt_stub.cc
+    ${TOP_DIR}/src/runtime/feature/aclgraph/stub/capture_model_stub.cc
+    ${TOP_DIR}/src/runtime/feature/aclgraph/stub/capture_model_utils_stub.cc
+    ${TOP_DIR}/src/runtime/feature/model/stub/model_aclgraph_stub.cc
     ${TOP_DIR}/src/runtime/feature/jetty/jetty_stub.cc
 )
 

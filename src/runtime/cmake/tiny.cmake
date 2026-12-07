@@ -36,7 +36,7 @@ set(libruntime_v100_task_src_files
     ${RUNTIME_CORE_DIR}/src/task/task_info/memory/memory_memcpy_async_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/memory/memory_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/memory/memory_task_v100.cc
-    ${RUNTIME_CORE_DIR}/src/task/tiny/memory_task_v100_external_event_stub.cc
+    ${RUNTIME_CORE_DIR}/src/task/stub/memory_task_v100_external_event_stub.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/reduce/reduce_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/reduce/reduce_task_v100.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/cond_op_stream_task.cc
@@ -182,7 +182,7 @@ set(libruntime_stream_common_src_files
     ${RUNTIME_CORE_DIR}/src/stream/engine_stream_observer.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream_sync_blocking.cc
-    ${RUNTIME_FEATURE_DIR}/launch_blocking/tiny/stream_launch_blocking_tiny_stub.cc
+    ${RUNTIME_FEATURE_DIR}/launch_blocking/stub/stream_launch_blocking_stub.cc
     ${RUNTIME_CORE_DIR}/src/stream/ctrl_stream.cc
     ${RUNTIME_CORE_DIR}/src/stream/coprocessor_stream.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream_factory.cc
@@ -242,22 +242,22 @@ set(libruntime_src_files_include_for_tiny
     ${RUNTIME_CORE_DIR}/src/kernel/binary_loader.cc
     ${RUNTIME_CORE_DIR}/src/kernel/json_parse.cc
     ${RUNTIME_CORE_DIR}/src/kernel/symbol_table_stub.cc
-    ${RUNTIME_CORE_DIR}/src/task/tiny/rdma_task_stub.cc
+    ${RUNTIME_CORE_DIR}/src/task/stub/rdma_task_stub.cc
     ${RUNTIME_CORE_DIR}/src/kernel/funcsymbol_table_stub.cc
     ${RUNTIME_FEATURE_DIR}/ffts/ffts_task_stub.cc
-    ${RUNTIME_CORE_DIR}/src/task/tiny/task_stub.cc
+    ${RUNTIME_CORE_DIR}/src/task/stub/task_stub.cc
     ${RUNTIME_CORE_DIR}/src/profiler/api_profile_decorator_stub.cc
     ${RUNTIME_CORE_DIR}/src/profiler/api_profile_log_decorator_stub.cc
     ${RUNTIME_CORE_DIR}/src/launch/xpu_aicpu_c_stub.cc
-    ${RUNTIME_FEATURE_DIR}/snapshot/tiny/device_snapshot_stub.cc
-    ${RUNTIME_FEATURE_DIR}/snapshot/tiny/snapshot_process_helper_stub.cc
-    ${RUNTIME_FEATURE_DIR}/snapshot/tiny/snapshot_callback_manager_stub.cc
-    ${RUNTIME_FEATURE_DIR}/aclgraph/tiny/capture_model_utils_stub.cc
-    ${RUNTIME_FEATURE_DIR}/aclgraph/tiny/capture_model_stub.cc
-    ${RUNTIME_FEATURE_DIR}/aclgraph/tiny/event_capture_stub.cc
-    ${RUNTIME_FEATURE_DIR}/aclgraph/tiny/capture_adapt_stub.cc
+    ${RUNTIME_FEATURE_DIR}/snapshot/stub/device_snapshot_stub.cc
+    ${RUNTIME_FEATURE_DIR}/snapshot/stub/snapshot_process_helper_stub.cc
+    ${RUNTIME_FEATURE_DIR}/snapshot/stub/snapshot_callback_manager_stub.cc
+    ${RUNTIME_FEATURE_DIR}/aclgraph/stub/capture_model_utils_stub.cc
+    ${RUNTIME_FEATURE_DIR}/aclgraph/stub/capture_model_stub.cc
+    ${RUNTIME_FEATURE_DIR}/aclgraph/stub/event_capture_stub.cc
+    ${RUNTIME_FEATURE_DIR}/aclgraph/stub/capture_adapt_stub.cc
     ${RUNTIME_API_DIR}/impl/stub/api_decorator_stub.cc
-    ${RUNTIME_FEATURE_DIR}/model/tiny/model_aclgraph_stub.cc
+    ${RUNTIME_FEATURE_DIR}/model/stub/model_aclgraph_stub.cc
     ${RUNTIME_FEATURE_DIR}/jetty/jetty_stub.cc
 )
 

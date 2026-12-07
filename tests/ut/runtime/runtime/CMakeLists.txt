@@ -583,16 +583,16 @@ set(runtimeut_src_tiny_include_list
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx_stub.cc
     ${TOP_DIR}/src/runtime/core/src/device/stub/device_sq_cq_pool_stub.cc
     ${TOP_DIR}/src/runtime/core/src/runtime_dfx_stub.cc
-    ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_adapt_stub.cc
-    ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_model_stub.cc
-    ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/capture_model_utils_stub.cc
+    ${TOP_DIR}/src/runtime/feature/aclgraph/stub/capture_adapt_stub.cc
+    ${TOP_DIR}/src/runtime/feature/aclgraph/stub/capture_model_stub.cc
+    ${TOP_DIR}/src/runtime/feature/aclgraph/stub/capture_model_utils_stub.cc
     ${TOP_DIR}/src/runtime/core/src/event/event_software_stub.cc
-    ${TOP_DIR}/src/runtime/feature/aclgraph/tiny/event_capture_stub.cc
-    ${TOP_DIR}/src/runtime/feature/model/tiny/model_aclgraph_stub.cc
-    ${TOP_DIR}/src/runtime/feature/launch_blocking/tiny/stream_launch_blocking_tiny_stub.cc
-    ${TOP_DIR}/src/runtime/feature/snapshot/tiny/device_snapshot_stub.cc
-    ${TOP_DIR}/src/runtime/feature/snapshot/tiny/snapshot_process_helper_stub.cc
-    ${TOP_DIR}/src/runtime/feature/snapshot/tiny/snapshot_callback_manager_stub.cc
+    ${TOP_DIR}/src/runtime/feature/aclgraph/stub/event_capture_stub.cc
+    ${TOP_DIR}/src/runtime/feature/model/stub/model_aclgraph_stub.cc
+    ${TOP_DIR}/src/runtime/feature/launch_blocking/stub/stream_launch_blocking_stub.cc
+    ${TOP_DIR}/src/runtime/feature/snapshot/stub/device_snapshot_stub.cc
+    ${TOP_DIR}/src/runtime/feature/snapshot/stub/snapshot_process_helper_stub.cc
+    ${TOP_DIR}/src/runtime/feature/snapshot/stub/snapshot_callback_manager_stub.cc
     ${TOP_DIR}/src/runtime/core/src/dfx/printf_stub.cc
     ${TOP_DIR}/src/runtime/core/src/dfx/aicpu_dfx_stub.cc
     ${TOP_DIR}/src/runtime/core/src/dfx/kernel_dfx_info.cc
@@ -605,10 +605,10 @@ set(runtimeut_src_tiny_include_list
     ${TOP_DIR}/src/runtime/core/src/kernel/funcsymbol_table_stub.cc
     ${TOP_DIR}/src/runtime/core/src/profiler/api_profile_log_decorator_stub.cc
     ${TOP_DIR}/src/runtime/core/src/profiler/api_profile_decorator_stub.cc
-    ${TOP_DIR}/src/runtime/core/src/task/tiny/rdma_task_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/task/stub/rdma_task_stub.cc
     ${TOP_DIR}/src/runtime/feature/ffts/ffts_task_stub.cc
-    ${TOP_DIR}/src/runtime/core/src/task/tiny/task_stub.cc
-    ${TOP_DIR}/src/runtime/core/src/task/tiny/memory_task_v100_external_event_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/task/stub/task_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/task/stub/memory_task_v100_external_event_stub.cc
     ${TOP_DIR}/src/runtime/core/src/pool/event_pool_stub.cc
     ${TOP_DIR}/src/runtime/core/src/event/ipc_event_stub.cc
     ${TOP_DIR}/src/runtime/core/src/pool/event_expanding_stub.cc

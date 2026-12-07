@@ -189,7 +189,7 @@ set(libruntime_stream_common_src_files
     ${RUNTIME_CORE_DIR}/src/stream/engine_stream_observer.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream.cc
     ${RUNTIME_CORE_DIR}/src/stream/arch5162/stream_sync_blocking.cc
-    ${RUNTIME_FEATURE_DIR}/launch_blocking/tiny/stream_launch_blocking_tiny_stub.cc
+    ${RUNTIME_FEATURE_DIR}/launch_blocking/stub/stream_launch_blocking_stub.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream_factory.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream_sqcq_manage.cc
 )
@@ -240,10 +240,10 @@ set(runtime_src_aclgraph_list
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/cond_op_task_arch5162.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/cond_handle.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/event_capture_arch5162.cc
-    ${RUNTIME_FEATURE_DIR}/aclgraph/tiny/capture_adapt_stub.cc
-    ${RUNTIME_FEATURE_DIR}/aclgraph/tiny/capture_model_stub.cc
-    ${RUNTIME_FEATURE_DIR}/aclgraph/tiny/capture_model_utils_stub.cc
-    ${RUNTIME_FEATURE_DIR}/model/tiny/model_aclgraph_stub.cc
+    ${RUNTIME_FEATURE_DIR}/aclgraph/stub/capture_adapt_stub.cc
+    ${RUNTIME_FEATURE_DIR}/aclgraph/stub/capture_model_stub.cc
+    ${RUNTIME_FEATURE_DIR}/aclgraph/stub/capture_model_utils_stub.cc
+    ${RUNTIME_FEATURE_DIR}/model/stub/model_aclgraph_stub.cc
     ${RUNTIME_FEATURE_DIR}/jetty/jetty_stub.cc
 )
 
@@ -258,11 +258,11 @@ set(libruntime_src_files_include_for_arch5162
     ${RUNTIME_DIR}/src/runtime/driver/npu_driver_stub.cc
     ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
     ${RUNTIME_CORE_DIR}/src/engine/engine_factory_stub.cc
-    ${RUNTIME_CORE_DIR}/src/task/tiny/rdma_task_stub.cc
+    ${RUNTIME_CORE_DIR}/src/task/stub/rdma_task_stub.cc
     ${RUNTIME_FEATURE_DIR}/ffts/ffts_task_stub.cc
-    ${RUNTIME_FEATURE_DIR}/snapshot/tiny/snapshot_callback_manager_stub.cc
-    ${RUNTIME_FEATURE_DIR}/snapshot/tiny/snapshot_process_helper_stub.cc
-    ${RUNTIME_CORE_DIR}/src/task/tiny/task_stub.cc
+    ${RUNTIME_FEATURE_DIR}/snapshot/stub/snapshot_callback_manager_stub.cc
+    ${RUNTIME_FEATURE_DIR}/snapshot/stub/snapshot_process_helper_stub.cc
+    ${RUNTIME_CORE_DIR}/src/task/stub/task_stub.cc
     ${RUNTIME_CORE_DIR}/src/profiler/api_profile_decorator_stub.cc
 )
 
