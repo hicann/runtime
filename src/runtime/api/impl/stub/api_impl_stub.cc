@@ -18,6 +18,8 @@ bool IsImplSomaSupported() { return false; }
 
 ApiSoma* CreateImplSomaAndGet() { return nullptr; }
 
+void DestroyImplSoma(ApiSoma*& impl) { impl = nullptr; }
+
 rtError_t ApiImpl::AdcProfiler(const uint64_t addr, const uint32_t length)
 {
     UNUSED(addr);

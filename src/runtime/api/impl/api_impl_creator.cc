@@ -15,7 +15,23 @@
 namespace cce {
 namespace runtime {
 
-ApiEvent* CreateImplEventAndGet() { return new (std::nothrow) ApiImplEvent(); }
+ApiEvent* CreateImplEventAndGet()
+{
+    ApiEvent* const impl = new (std::nothrow) ApiImplEvent();
+    if (impl == nullptr) {
+        RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1013, sizeof(ApiImplEvent), "new");
+        RT_LOG(RT_LOG_ERROR, "create ApiImplEvent failed.");
+        return nullptr;
+    }
+    RT_LOG(RT_LOG_INFO, "ApiImplEvent:Runtime_alloc_size %zu bytes", sizeof(ApiImplEvent));
+    return impl;
+}
+
+void DestroyImplEvent(ApiEvent*& apiImplEvent)
+{
+    delete apiImplEvent;
+    apiImplEvent = nullptr;
+}
 
 } // namespace runtime
 } // namespace cce

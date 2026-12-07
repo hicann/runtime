@@ -13,8 +13,6 @@
 #include "driver/ascend_hal.h"
 #include "api_impl.hpp"
 #include "api_snapshot.hpp"
-#include "api_impl_soma.hpp"
-#include "api_event.hpp"
 #include "context.hpp"
 #include "ctrl_stream.hpp"
 #include "engine_stream_observer.hpp"
@@ -96,8 +94,8 @@ Runtime::~Runtime()
 
     DELETE_O(apiImpl_);
     DestroyImplMbuf(apiImplMbuf_);
-    DELETE_O(apiImplSoma_);
-    DELETE_O(apiImplEvent_);
+    DestroyImplSoma(apiImplSoma_);
+    DestroyImplEvent(apiImplEvent_);
     DestroyImplEsched(apiImplEsched_);
     DestroyImplSnapshot(apiImplSnapshot_);
     DestroyImplRtConfig(apiImplRtConfig_);

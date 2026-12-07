@@ -26,7 +26,19 @@ namespace runtime {
 
 bool IsImplSomaSupported() { return true; }
 
-ApiSoma* CreateImplSomaAndGet() { return new (std::nothrow) ApiImplSoma(); }
+ApiSoma* CreateImplSomaAndGet()
+{
+    ApiSoma* const impl = new (std::nothrow) ApiImplSoma();
+    if (impl == nullptr) {
+        RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1013, sizeof(ApiImplSoma), "new");
+        RT_LOG(RT_LOG_ERROR, "create ApiImplSoma failed.");
+        return nullptr;
+    }
+    RT_LOG(RT_LOG_INFO, "ApiImplSoma:Runtime_alloc_size %zu bytes", sizeof(ApiImplSoma));
+    return impl;
+}
+
+void DestroyImplSoma(ApiSoma*& impl) { DELETE_O(impl); }
 
 rtError_t ApiImplSoma::StreamMemPoolCreate(rtMemPool_t* memPool, const rtMemPoolProps* poolProps)
 {

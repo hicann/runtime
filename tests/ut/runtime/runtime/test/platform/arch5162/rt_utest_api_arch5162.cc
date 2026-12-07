@@ -66,7 +66,10 @@ TEST(Arch5162ApiTest, SnapshotApiImplStub_NotSupport)
 TEST(Arch5162ApiTest, SomaFactoryAndTeardownWithoutPool)
 {
     EXPECT_FALSE(IsImplSomaSupported());
-    EXPECT_EQ(CreateImplSomaAndGet(), nullptr);
+    ApiSoma* impl = CreateImplSomaAndGet();
+    EXPECT_EQ(impl, nullptr);
+    DestroyImplSoma(impl);
+    EXPECT_EQ(impl, nullptr);
     PoolRegistry::DestroyPoolRegistry();
     PoolRegistry::DestroyPoolRegistry();
 }

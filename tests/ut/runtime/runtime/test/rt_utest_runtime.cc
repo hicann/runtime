@@ -373,6 +373,38 @@ TEST_F(RuntimeTest, ApiVmmInstanceInitialized)
     EXPECT_EQ(ApiVmm::Instance(), runtime->ApiVmm_());
 }
 
+TEST_F(RuntimeTest, CreateImplEventAndGetFailed)
+{
+    MOCKER(static_cast<NothrowNewFunc>(&operator new)).expects(once()).will(invoke(NothrowNewFailStub));
+
+    EXPECT_EQ(CreateImplEventAndGet(), nullptr);
+}
+
+TEST_F(RuntimeTest, DestroyImplEventClearsPointer)
+{
+    ApiEvent* impl = CreateImplEventAndGet();
+    ASSERT_NE(impl, nullptr);
+
+    DestroyImplEvent(impl);
+    EXPECT_EQ(impl, nullptr);
+}
+
+TEST_F(RuntimeTest, CreateImplSomaAndGetFailed)
+{
+    MOCKER(static_cast<NothrowNewFunc>(&operator new)).expects(once()).will(invoke(NothrowNewFailStub));
+
+    EXPECT_EQ(CreateImplSomaAndGet(), nullptr);
+}
+
+TEST_F(RuntimeTest, DestroyImplSomaClearsPointer)
+{
+    ApiSoma* impl = CreateImplSomaAndGet();
+    ASSERT_NE(impl, nullptr);
+
+    DestroyImplSoma(impl);
+    EXPECT_EQ(impl, nullptr);
+}
+
 TEST_F(RuntimeTest, CreateImplMbufAndGetFailed)
 {
     MOCKER(static_cast<NothrowNewFunc>(&operator new)).expects(once()).will(invoke(NothrowNewFailStub));

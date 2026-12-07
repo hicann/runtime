@@ -15,6 +15,7 @@
 namespace cce {
 namespace runtime {
 class ApiMbuf;
+class ApiSoma;
 class ApiEvent;
 class ApiEsched;
 class ApiSnapshot;
@@ -34,7 +35,9 @@ ApiMbuf* CreateImplMbufAndGet();
 void DestroyImplMbuf(ApiMbuf*& apiImplMbuf);
 bool IsImplSomaSupported();
 ApiSoma* CreateImplSomaAndGet();
+void DestroyImplSoma(ApiSoma*& impl);
 ApiEvent* CreateImplEventAndGet();
+void DestroyImplEvent(ApiEvent*& apiImplEvent);
 bool IsImplKernelFuncSupported();
 ApiKernelFunc* CreateImplKernelFuncAndGet();
 void DestroyImplKernelFunc(ApiKernelFunc*& apiImplKernelFunc);
