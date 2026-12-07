@@ -43,6 +43,7 @@ rtError_t ApiErrorDecorator::MemRegisterUbSegment(void* const addr, const size_t
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(addr, RT_ERROR_INVALID_VALUE, "Registering a UB memory segment");
     ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(size, "Registering a UB memory segment");
     const rtError_t error = impl_->MemRegisterUbSegment(addr, size);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, error);
     ERROR_RETURN(error, "Register UB memory segment failed, addr=%p, size=%zu.", addr, size);
     return error;
 }
