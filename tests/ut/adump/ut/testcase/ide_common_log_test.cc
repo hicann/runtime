@@ -62,7 +62,7 @@ TEST_F(IDE_DAEMON_COMMON_LOG_TEST, BackUpFile_MmOpen)
     GlobalMockObject::reset();
 }
 
-TEST_F(IDE_DAEMON_COMMON_LOG_TEST, BackUpFile_Flock)
+TEST_F(IDE_DAEMON_COMMON_LOG_TEST, BackUpFile_Flock_Failed)
 {
     IdeString logFile = LOG_FILE;
 
