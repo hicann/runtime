@@ -122,7 +122,9 @@ void TprtDavinciTaskUnInit(TaskInfo* taskInfo)
         aicpuTaskInfo->funcName = nullptr;
         DELETE_O(aicpuTaskInfo->kernel);
     } else {
-        RT_LOG(RT_LOG_ERROR, "Only task type AI CPU supports TprtDavinciTaskUnInit.");
+        RT_LOG(
+            RT_LOG_ERROR, "Only task type AI CPU supports TprtDavinciTaskUnInit, taskId=%u, taskType=%u.", taskInfo->id,
+            static_cast<uint32_t>(taskInfo->type));
     }
 }
 
