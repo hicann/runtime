@@ -6147,6 +6147,15 @@ TEST_F(ApiTest, rtMemQueueEnQueueBuff)
     EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
 }
 
+TEST_F(ApiTest, rtMemQueueEnQueueBuff_QueueFull)
+{
+    // queue full
+    rtMemQueueBuff_t buff = {nullptr};
+    MOCKER(halQueueEnQueueBuff).stubs().will(returnValue(DRV_ERROR_QUEUE_FULL));
+    rtError_t error = rtMemQueueEnQueueBuff(0, 0, &buff, 0);
+    EXPECT_EQ(error, ACL_ERROR_RT_QUEUE_FULL);
+}
+
 TEST_F(ApiTest, rtMemQueueEnQueueBuff_128)
 {
     // normal

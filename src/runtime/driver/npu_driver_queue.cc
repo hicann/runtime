@@ -714,7 +714,9 @@ rtError_t NpuDriver::MemQueueEnQueueBuff(
 
     uint32_t buffCnt = inBuf->buffCount;
     if (buffCnt > g_maxBufCnt) {
-        RT_LOG(RT_LOG_WARNING, "buffCount %u larger than %u", inBuf->buffCount, g_maxBufCnt);
+        RT_LOG(
+            RT_LOG_WARNING, "buffCount %u is larger than %u, devId=%d, qid=%u.", inBuf->buffCount, g_maxBufCnt, devId,
+            qid);
         buffCnt = 1U;
     }
 
@@ -730,14 +732,16 @@ rtError_t NpuDriver::MemQueueEnQueueBuff(
     vec->count = buffCnt;
     bool baseNeedFree = false;
     const rtError_t ret = GetBuffIovec(vec, inBuf, baseNeedFree);
-    COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "GetBuffIovec failed");
+    COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "GetBuffIovec failed, devId=%d, qid=%u, retCode=%d.", devId, qid, ret);
 
     const drvError_t drvRet = halQueueEnQueueBuff(static_cast<uint32_t>(devId), qid, vec, timeout);
     if (baseNeedFree) {
         delete[] RtPtrToPtr<char_t*>(vec->ptr[0].iovec_base);
         vec->ptr[0].iovec_base = nullptr;
     }
-    COND_RETURN_WARN(drvRet == DRV_ERROR_QUEUE_FULL, RT_GET_DRV_ERRCODE(drvRet), "queue full"); // special state
+    COND_RETURN_WARN(
+        drvRet == DRV_ERROR_QUEUE_FULL, RT_GET_DRV_ERRCODE(drvRet), "queue full, devId=%d, qid=%u.", devId,
+        qid); // special state
     if (drvRet != DRV_ERROR_NONE) {
         DRV_ERROR_PROCESS(
             drvRet, "Call driver api halQueueEnQueueBuff failed, drvRetCode=%d, drvDevId=%d, qid=%u, timeout=%dms.",
