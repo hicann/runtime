@@ -1044,7 +1044,7 @@ bool ErrorManager::IsUserDefinedErrorCode(const std::string& error_code)
     }
 
     if (EnsureInitialized() != 0) {
-        GELOGI("ErrorManager has not been initialized, can't verify error code.");
+        GELOGI("ErrorManager has not been initialized, can't verify error_code.");
         return false;
     }
 
@@ -1092,7 +1092,7 @@ int32_t RegisterFormatErrorMessage(const char_t* error_msg, size_t error_msg_len
     } catch (const nlohmann::json::parse_error& e) {
         return -1;
     }
-    GELOGI("RegisterFormatErrorMessage, try to register error message");
+    GELOGI("RegisterFormatErrorMessage, try to register error_message");
     // User registration error codes have high priority than those defined in the json file,
     // set priority to 1 here.
     return ErrorManager::GetInstance().ParseJsonFormatString(PtrToPtr<nlohmann::json, void>(&j), 1);
