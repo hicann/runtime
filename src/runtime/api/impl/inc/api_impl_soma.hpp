@@ -42,7 +42,7 @@ public:
         const Stream* const stm, const uint32_t flags) const;
     static void MemPoolFreeAsyncCallback(void* fnData);
     rtError_t MemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep) override;
-    rtError_t MemPoolTrimImplicit(bool includeGraphPool) override;
+    rtError_t MemPoolTrimImplicit(Device* const device, bool includeGraphPool) override;
     bool InMemPoolRegion(void* const ptr) override;
 };
 } // namespace runtime

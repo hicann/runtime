@@ -7,9 +7,12 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <new>
+#include <unordered_set>
 #include <vector>
 #include "soma.hpp"
 #include "stream_mem_pool.hpp"
+#include "soma_driver.hpp"
 #include "npu_driver.hpp"
 #include "driver/ascend_hal_define.h"
 #include "context.hpp"
@@ -455,6 +458,110 @@ void SomaApi::MemPoolAsyncConfig(rtMemPool_t memPool, uint64_t va, uint64_t size
         mempool->DeviceId(), mempool->MemPoolId(), va, size, config);
 }
 
+namespace {
+rtError_t TrimMemPoolLegacy(SegmentManager& memPool, const uint64_t targetReserved)
+{
+    uint64_t busySize = 0;
+    uint64_t reservedSize = 0;
+    // Read both counters under the same lock so that the driver always receives a consistent snapshot.
+    memPool.GetUsage(busySize, reservedSize);
+    if (reservedSize < busySize) {
+        RT_LOG(
+            RT_LOG_ERROR, "Invalid mempool state, reserved size=%lu, busy size=%lu, memPoolId=%#" PRIx64 ".",
+            reservedSize, busySize, memPool.MemPoolId());
+        return RT_ERROR_INVALID_VALUE;
+    }
+    if (targetReserved >= reservedSize) {
+        return RT_ERROR_NONE;
+    }
+
+    uint64_t size = targetReserved;
+    const rtError_t error = soma_driver::StreamMemPoolTrim(
+        memPool.DeviceId(), memPool.MemPoolId(), &size, busySize, reservedSize - busySize);
+    if (error != RT_ERROR_NONE) {
+        RT_LOG(RT_LOG_WARNING, "halMemPoolTrim failed, memPoolId=%#" PRIx64 ", ret=%d.", memPool.MemPoolId(), error);
+        return error;
+    }
+    return memPool.TrimToReserved(size);
+}
+
+rtError_t TrimMemPool(SegmentManager& memPool, const uint64_t targetReserved)
+{
+    // Only A5 (Ascend950) uses the two-parameter trim protocol; A2/A3 keep the legacy four-parameter protocol.
+    if (Runtime::Instance()->GetChipType() != CHIP_DAVID) {
+        return TrimMemPoolLegacy(memPool, targetReserved);
+    }
+
+    std::vector<mem_pool_trim_item_t> items;
+    // Candidates that were submitted but not released are not retried by the later batches of the same trim,
+    // otherwise every batch would resubmit the same busy segments and the retry would never make progress.
+    std::unordered_set<uint64_t> notReleasedVas;
+    // Collect and trim in batches: each batch only covers the remaining gap, so that the cached segments not
+    // submitted to the driver stay reusable during the whole process.
+    while (true) {
+        rtError_t error = memPool.CollectTrimCandidates(targetReserved, items, notReleasedVas);
+        if (error != RT_ERROR_NONE) {
+            return error;
+        }
+        if (items.empty()) {
+            return RT_ERROR_NONE;
+        }
+
+        const size_t itemCount = items.size();
+        std::unique_ptr<uint8_t[]> buf(
+            new (std::nothrow) uint8_t[sizeof(mem_pool_trim_arg_t) + itemCount * sizeof(mem_pool_trim_item_t)]);
+        if (buf == nullptr) {
+            memPool.CancelTrim();
+            RT_LOG(RT_LOG_ERROR, "Allocate trim arg buffer failed, memPoolId=%#" PRIx64 ".", memPool.MemPoolId());
+            return RT_ERROR_MEM_POOL_ALLOC;
+        }
+
+        mem_pool_trim_arg_t* trimArg = reinterpret_cast<mem_pool_trim_arg_t*>(buf.get());
+        trimArg->itemNum = static_cast<uint32_t>(itemCount);
+        trimArg->rsv0 = 0;
+        trimArg->reservedSize = targetReserved;
+        trimArg->actualReserved = 0;
+        for (size_t i = 0; i < itemCount; ++i) {
+            trimArg->items[i] = items[i];
+        }
+
+        error = soma_driver::StreamMemPoolTrimV2(memPool.DeviceId(), memPool.MemPoolId(), trimArg);
+        if (error != RT_ERROR_NONE) {
+            // The driver may have released part of the candidates before failing, so keep the candidates pinned and
+            // continue with reconciliation based on the per-item results written back by the driver.
+            RT_LOG(
+                RT_LOG_WARNING, "StreamMemPoolTrimV2 failed, memPoolId=%#" PRIx64 ", ret=%d, continue reconciliation.",
+                memPool.MemPoolId(), error);
+        }
+
+        // The driver writes back the reserved size actually achieved by the best-effort trim; it may stay above
+        // the target when busy or pending segments cannot be released. If the driver call failed, keep the target
+        // because the achieved value may not have been written back.
+        const uint64_t achievedReserved = (error == RT_ERROR_NONE) ? trimArg->actualReserved : trimArg->reservedSize;
+        if (achievedReserved > trimArg->reservedSize) {
+            RT_LOG(
+                RT_LOG_INFO, "halMemPoolTrimV2 target not fully reached (expect=%lu, actual=%lu).",
+                trimArg->reservedSize, achievedReserved);
+        }
+
+        for (size_t i = 0; i < itemCount; ++i) {
+            items[i].result = trimArg->items[i].result;
+            if (items[i].result != SOMA_TRIM_RESULT_TRIM_SUCCESS) {
+                (void)notReleasedVas.insert(items[i].va);
+            }
+        }
+
+        error = memPool.TrimTo(achievedReserved, items);
+        if (error != RT_ERROR_NONE) {
+            return error;
+        }
+        if (achievedReserved <= targetReserved) {
+            return RT_ERROR_NONE;
+        }
+    }
+}
+} // namespace
+
 rtError_t SomaApi::MemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep)
 {
     COND_RETURN_ERROR(memPool == nullptr, RT_ERROR_INVALID_VALUE, "MemPoolTrimTo invalid memPool: nullptr.");
@@ -465,44 +572,60 @@ rtError_t SomaApi::MemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep)
         curMemPool == nullptr, RT_ERROR_MEM_POOL_NULL, ErrorCode::EE1011, "Trimming a memory pool",
         RtFmtMsg("%p", memPool), "memPool", "Use a valid memory pool handle that has not been destroyed");
 
-    uint64_t poolBusySize = 0;
-    uint64_t poolReservedSize = 0;
-    uint32_t devId = curMemPool->DeviceId();
-    uint64_t poolId = curMemPool->MemPoolId();
-    uint64_t size = minBytesToKeep;
-
-    RT_LOG(RT_LOG_INFO, "Start getting attribute of mempool.");
-    rtError_t error = curMemPool->GetAttribute(rtMemPoolAttrUsedMemCurrent, &poolBusySize);
-    COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Get used mem failed, ret=%d.", error);
-    error = curMemPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &poolReservedSize);
-    COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Get reserved mem failed, ret=%d.", error);
+    // Only an out-of-range target (> pool size) is rejected here as invalid input. All other cases,
+    // including a target smaller than the busy size, are not pre-judged on the host side: every candidate
+    // is decided by the driver, and the host ledger is reconciled with the per-item results written back
+    // by the driver (best-effort).
+    const uint64_t poolSize = curMemPool->PoolSize();
     COND_RETURN_ERROR(
-        poolReservedSize < poolBusySize, RT_ERROR_INVALID_VALUE,
-        "Invalid mempool state, poolReservedSize %lu < poolBusySize %lu.", poolReservedSize, poolBusySize);
+        minBytesToKeep > poolSize, RT_ERROR_POOL_OP_INVALID, "trimSize=%lu bytes exceeds poolSize=%lu bytes.",
+        minBytesToKeep, poolSize);
 
-    uint64_t poolFreeSize = poolReservedSize - poolBusySize;
-    RT_LOG(
-        RT_LOG_DEBUG, "Call halMemPoolTrim, size=%lu, poolBusySize=%lu, poolFreeSize=%lu.", size, poolBusySize,
-        poolFreeSize);
-
-    error = Runtime::Instance()->CurrentContext()->Device_()->Driver_()->StreamMemPoolTrim(
-        devId, poolId, &size, poolBusySize, poolFreeSize);
-    COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "halMemPoolTrim failed, ret=%d.", error);
-
-    if (size != minBytesToKeep) {
-        RT_LOG(RT_LOG_DEBUG, "halMemPoolTrim target not reached (expect=%lu, actual=%lu).", minBytesToKeep, size);
-    }
-    error = curMemPool->TrimTo(size);
-    COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "TrimTo failed, ret=%d.", error);
-
+    const rtError_t error = TrimMemPool(*curMemPool, minBytesToKeep);
+    ERROR_RETURN(error, "Trim mem pool failed, ret=%d.", error);
     return RT_ERROR_NONE;
 }
 
-// Temporary workaround, will be restored later.
-rtError_t SomaApi::MemPoolTrimImplicit(bool includeGraphPool)
+rtError_t SomaApi::MemPoolTrimImplicit(Device* const device, bool includeGraphPool)
 {
-    UNUSED(includeGraphPool);
-    return RT_ERROR_NONE;
+    COND_RETURN_ERROR(device == nullptr, RT_ERROR_DEVICE_NULL, "MemPoolTrimImplicit invalid device: nullptr.");
+
+    auto memPools = PoolRegistry::Instance().EnumerateMemPools(includeGraphPool);
+    rtError_t lastErr = RT_ERROR_NONE;
+    const uint32_t curDevId = device->Id_();
+    for (const auto& memPool : memPools) {
+        // Skip memory pools on other devices: trimming them is unnecessary here and only extends the sync time.
+        if (memPool->DeviceId() != curDevId) {
+            continue;
+        }
+        uint32_t devId = memPool->DeviceId();
+        uint64_t poolId = memPool->MemPoolId();
+
+        uint64_t targetReserved = 0;
+
+        if (!includeGraphPool) {
+            uint64_t waterMark = 0;
+            const rtError_t attrError =
+                device->Driver_()->StreamMemPoolGetAttr(devId, poolId, rtMemPoolAttrReleaseThreshold, &waterMark);
+            if (attrError == RT_ERROR_FEATURE_NOT_SUPPORT) {
+                (void)memPool->GetAttribute(rtMemPoolAttrReleaseThreshold, &waterMark);
+            } else if (attrError != RT_ERROR_NONE) {
+                RT_LOG(
+                    RT_LOG_WARNING, "Get release threshold failed, memPoolId=%#" PRIx64 ", ret=%d.", poolId, attrError);
+                lastErr = attrError;
+                continue;
+            }
+            targetReserved = waterMark;
+        }
+
+        const rtError_t error = TrimMemPool(*memPool, targetReserved);
+        if (error != RT_ERROR_NONE) {
+            RT_LOG(RT_LOG_WARNING, "Trim mem pool failed, memPoolId=%#" PRIx64 ", ret=%d.", poolId, error);
+            lastErr = error;
+            continue;
+        }
+    }
+    return lastErr;
 }
 
 bool SomaApi::InMemPoolRegion(void* const ptr)

@@ -21,8 +21,6 @@ drvError_t __attribute__((weak)) halMemPoolGetAttr(soma_mem_pool_t pool, soma_me
 drvError_t __attribute__((weak)) halMemPoolMalloc(soma_mem_pool_t pool, uint64_t va, uint64_t size, int32_t policy);
 drvError_t __attribute__((weak)) halMemPoolFree(soma_mem_pool_t pool, uint64_t va, uint64_t size, int32_t policy);
 drvError_t __attribute__((weak))
-halMemPoolTrim(soma_mem_pool_t pool, uint64_t* size, uint64_t poolUsedSize, uint64_t poolFreeSize);
-drvError_t __attribute__((weak))
 halMemPoolAsyncConfig(soma_mem_pool_t pool, uint64_t va, uint64_t size, halMemPoolConfig_t config);
 drvError_t __attribute__((weak))
 halMemPoolSetAccess(soma_mem_pool_t pool, struct drv_mem_access_desc* desc, size_t count);

@@ -10,6 +10,13 @@
 #include "../../rt_utest_api.hpp"
 #include "platform_manager_v2.h"
 #include "rt_unwrap.h"
+#include "soma_driver.hpp"
+
+namespace {
+drvError_t (*const g_memPoolTrimLegacy)(soma_mem_pool_t, uint64_t*, uint64_t, uint64_t) =
+    static_cast<drvError_t (*)(soma_mem_pool_t, uint64_t*, uint64_t, uint64_t)>(&halMemPoolTrim);
+drvError_t (*const g_memPoolTrimNew)(soma_mem_pool_t, mem_pool_trim_arg_t*) = &halMemPoolTrimV2;
+} // namespace
 
 class CloudV2ApiTestSOMA : public testing::Test {
 protected:
@@ -25,6 +32,9 @@ protected:
     virtual void SetUp()
     {
         (void)rtSetDevice(0);
+        oldChipType = Runtime::Instance()->GetChipType();
+        Runtime::Instance()->SetChipType(CHIP_DAVID);
+        GlobalContainer::SetRtChipType(CHIP_DAVID);
         RawDevice* rawDevice = new RawDevice(0);
         MOCKER_CPP_VIRTUAL(rawDevice, &RawDevice::SetTschVersionForCmodel).stubs().will(ignoreReturnValue());
         delete rawDevice;
@@ -33,6 +43,8 @@ protected:
     virtual void TearDown()
     {
         (void)rtDeviceReset(0);
+        Runtime::Instance()->SetChipType(oldChipType);
+        GlobalContainer::SetRtChipType(oldChipType);
         GlobalMockObject::verify();
     }
 
@@ -431,7 +443,7 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolSetAttrReadOnlyAttr)
     delete device;
 }
 
-TEST_F(CloudV2ApiTestSOMA, MallocFromPoolAsyncSuccess)
+TEST_F(CloudV2ApiTestSOMA, MallocFromPoolAsyncRejectsCaptureThenSucceeds)
 {
     rtError_t error;
     rtStream_t streamId;
@@ -456,7 +468,16 @@ TEST_F(CloudV2ApiTestSOMA, MallocFromPoolAsyncSuccess)
 
     size_t size = 1;
     void* devPtr = nullptr;
-    rtMemType_t asyncpolicy = RT_MEMORY_DEFAULT;
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(streamId);
+    ASSERT_NE(stream, nullptr);
+    stream->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_ACTIVE);
+    EXPECT_EQ(rtMemPoolMallocAsync(&devPtr, size, memPoolId, streamId), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(devPtr, nullptr);
+    stream->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_INVALIDATED);
+    EXPECT_EQ(rtMemPoolMallocAsync(&devPtr, size, memPoolId, streamId), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(devPtr, nullptr);
+    stream->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_NONE);
+
     rtError_t ret = rtMemPoolMallocAsync(&devPtr, size, memPoolId, streamId);
     EXPECT_EQ(ret, RT_ERROR_NONE);
 
@@ -664,9 +685,87 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimToFailed)
     error = rtMemPoolCreate(&memPool, &poolProps);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    error = rtMemPoolTrimTo(memPool, (10UL * 1024 * 1024 * 1024));
-    EXPECT_NE(error, RT_ERROR_NONE);
+    // Allocate and free to build candidates; the driver may have partially trimmed, so the host reconciles.
+    rtStream_t stream1 = nullptr;
+    error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    void* ptr = nullptr;
+    error = rtMemPoolMallocAsync(&ptr, (2UL * 1024 * 1024 * 1024), memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolFreeAsync(ptr, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtStreamSynchronize(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
 
+    MOCKER_CPP(g_memPoolTrimNew).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
+    error = rtMemPoolTrimTo(memPool, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // The driver wrote no results back: candidates stay cached and reserved is unchanged.
+    uint64_t poolReservedMem = 0;
+    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolReservedMem);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(poolReservedMem, (2UL * 1024 * 1024 * 1024));
+
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolDestroy(memPool);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimToLegacyDriver)
+{
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024);
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPool = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1,
+        .devId = 0,
+        .handleType = RT_MEM_HANDLE_TYPE_POSIX,
+        .maxSize = (5UL * 1024 * 1024 * 1024),
+        .reserve = 0};
+    rtError_t error = rtMemPoolCreate(&memPool, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    rtStream_t stream1 = nullptr;
+    error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    void* ptr = nullptr;
+    error = rtMemPoolMallocAsync(&ptr, (2UL * 1024 * 1024 * 1024), memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolFreeAsync(ptr, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtStreamSynchronize(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // A2/A3 (non-A5) uses the legacy four-parameter trim protocol and writes back reserved=0.
+    Runtime::Instance()->SetChipType(CHIP_910_B_93);
+    GlobalContainer::SetRtChipType(CHIP_910_B_93);
+    uint64_t actualReserved = 0;
+    MOCKER_CPP(g_memPoolTrimLegacy)
+        .stubs()
+        .with(mockcpp::any(), outBoundP(&actualReserved, sizeof(actualReserved)), mockcpp::any(), mockcpp::any())
+        .will(returnValue(DRV_ERROR_NONE));
+
+    error = rtMemPoolTrimTo(memPool, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    uint64_t poolReservedMem = 0;
+    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolReservedMem);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(poolReservedMem, 0U);
+
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
     error = rtMemPoolDestroy(memPool);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
@@ -680,7 +779,7 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_StreamSync_Threshold0G)
     EXPECT_EQ(error, RT_ERROR_NONE);
     RawDevice* device = new RawDevice(0);
     device->Init();
-    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB设备总内存
+    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB total device memory
     MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
         .stubs()
         .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
@@ -693,7 +792,7 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_StreamSync_Threshold0G)
         .side = 1,
         .devId = 0,
         .handleType = RT_MEM_HANDLE_TYPE_POSIX,
-        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB内存池
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
         .reserve = 0};
     error = rtMemPoolCreate(&memPool, &poolProps);
     EXPECT_EQ(error, RT_ERROR_NONE);
@@ -714,19 +813,25 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_StreamSync_Threshold0G)
     error = rtMemPoolFreeAsync(ptr2, stream1);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    uint64_t expectSize = size1;
-    MOCKER_CPP(&halMemPoolTrim)
+    // Driver decision: only the 3GB size2 candidate is released; reserved becomes busy (2GB).
+    uint8_t trimArgBuf[sizeof(mem_pool_trim_arg_t) + sizeof(mem_pool_trim_item_t)] = {0};
+    mem_pool_trim_arg_t* trimArg = reinterpret_cast<mem_pool_trim_arg_t*>(trimArgBuf);
+    trimArg->actualReserved = size1; // actual reserved after trim (= busy size) for host reconciliation
+    trimArg->items[0].result = SOMA_TRIM_RESULT_TRIM_SUCCESS;
+    trimArg->items[0].size = size2;
+    MOCKER_CPP(g_memPoolTrimNew)
         .stubs()
-        .with(mockcpp::any(), outBoundP(&expectSize, sizeof(expectSize)), mockcpp::any(), mockcpp::any())
-        .will(returnValue(RT_ERROR_NONE));
+        .with(mockcpp::any(), outBoundP(trimArg, sizeof(trimArgBuf)))
+        .will(returnValue(DRV_ERROR_NONE));
 
-    rtStreamSynchronize(stream1);
-
-    // TrimImplicit is no-op now, reservedSize = size1 + size2 (cached not trimmed)
-    uint64_t poolUsedMem = 0;
-    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolUsedMem);
+    error = rtStreamSynchronize(stream1);
     EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(poolUsedMem, size1 + size2);
+
+    // Stream sync triggers implicit trim: target watermark 0, reserved shrinks from 5GB to 2GB.
+    uint64_t poolReservedMem = 0;
+    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolReservedMem);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(poolReservedMem, size1);
     error = rtStreamDestroy(stream1);
     EXPECT_EQ(error, RT_ERROR_NONE);
     error = rtMemPoolDestroy(memPool);
@@ -745,7 +850,7 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_EventSync_Threshold1G)
     EXPECT_EQ(error, RT_ERROR_NONE);
     RawDevice* device = new RawDevice(0);
     device->Init();
-    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB设备总内存
+    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB total device memory
     MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
         .stubs()
         .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
@@ -758,7 +863,7 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_EventSync_Threshold1G)
         .side = 1,
         .devId = 0,
         .handleType = RT_MEM_HANDLE_TYPE_POSIX,
-        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB内存池
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
         .reserve = 0};
     error = rtMemPoolCreate(&memPool, &poolProps);
     EXPECT_EQ(error, RT_ERROR_NONE);
@@ -779,19 +884,25 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_EventSync_Threshold1G)
     error = rtMemPoolFreeAsync(ptr2, stream1);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    uint64_t expectSize = (2UL * 1024 * 1024 * 1024);
-    MOCKER_CPP(&halMemPoolTrim)
+    // Driver decision: target 1GB is below busy (2GB); size2 is released and reserved becomes busy.
+    uint8_t trimArgBuf[sizeof(mem_pool_trim_arg_t) + sizeof(mem_pool_trim_item_t)] = {0};
+    mem_pool_trim_arg_t* trimArg = reinterpret_cast<mem_pool_trim_arg_t*>(trimArgBuf);
+    trimArg->actualReserved = size1; // actual reserved after trim (= busy size) for host reconciliation
+    trimArg->items[0].result = SOMA_TRIM_RESULT_TRIM_SUCCESS;
+    trimArg->items[0].size = size2;
+    MOCKER_CPP(g_memPoolTrimNew)
         .stubs()
-        .with(mockcpp::any(), outBoundP(&expectSize, sizeof(expectSize)), mockcpp::any(), mockcpp::any())
-        .will(returnValue(RT_ERROR_NONE));
+        .with(mockcpp::any(), outBoundP(trimArg, sizeof(trimArgBuf)))
+        .will(returnValue(DRV_ERROR_NONE));
 
-    rtEventSynchronize(event);
-
-    // TrimImplicit is no-op now, reservedSize = size1 + size2 (cached not trimmed)
-    uint64_t poolUsedMem = 0;
-    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolUsedMem);
+    error = rtEventSynchronize(event);
     EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(poolUsedMem, size1 + size2);
+
+    // Event sync triggers implicit trim: target watermark 1GB, reserved shrinks from 5GB to 2GB.
+    uint64_t poolReservedMem = 0;
+    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolReservedMem);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(poolReservedMem, size1);
     error = rtStreamDestroy(stream1);
     EXPECT_EQ(error, RT_ERROR_NONE);
     error = rtEventDestroy(event);
@@ -809,7 +920,7 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_DeviceSync_Threshold3G)
     EXPECT_EQ(error, RT_ERROR_NONE);
     RawDevice* device = new RawDevice(0);
     device->Init();
-    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB设备总内存
+    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB total device memory
     MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
         .stubs()
         .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
@@ -822,7 +933,7 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_DeviceSync_Threshold3G)
         .side = 1,
         .devId = 0,
         .handleType = RT_MEM_HANDLE_TYPE_POSIX,
-        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB内存池
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
         .reserve = 0};
     error = rtMemPoolCreate(&memPool, &poolProps);
     EXPECT_EQ(error, RT_ERROR_NONE);
@@ -843,19 +954,25 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_DeviceSync_Threshold3G)
     error = rtMemPoolFreeAsync(ptr2, stream1);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    uint64_t expectSize = (3UL * 1024 * 1024 * 1024);
-    MOCKER_CPP(&halMemPoolTrim)
+    // Driver decision: watermark 3GB, the whole candidate is released; reserved shrinks to busy.
+    uint8_t trimArgBuf[sizeof(mem_pool_trim_arg_t) + sizeof(mem_pool_trim_item_t)] = {0};
+    mem_pool_trim_arg_t* trimArg = reinterpret_cast<mem_pool_trim_arg_t*>(trimArgBuf);
+    trimArg->actualReserved = size1;
+    trimArg->items[0].result = SOMA_TRIM_RESULT_TRIM_SUCCESS;
+    trimArg->items[0].size = size2;
+    MOCKER_CPP(g_memPoolTrimNew)
         .stubs()
-        .with(mockcpp::any(), outBoundP(&expectSize, sizeof(expectSize)), mockcpp::any(), mockcpp::any())
-        .will(returnValue(RT_ERROR_NONE));
+        .with(mockcpp::any(), outBoundP(trimArg, sizeof(trimArgBuf)))
+        .will(returnValue(DRV_ERROR_NONE));
 
-    rtDeviceSynchronize();
-
-    // TrimImplicit is no-op now, reservedSize = size1 + size2 (cached not trimmed)
-    uint64_t poolUsedMem = 0;
-    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolUsedMem);
+    error = rtDeviceSynchronize();
     EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(poolUsedMem, size1 + size2);
+
+    // Device sync triggers implicit trim: target watermark 3GB; reserved shrinks to busy (2GB).
+    uint64_t poolReservedMem = 0;
+    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolReservedMem);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(poolReservedMem, size1);
     error = rtStreamDestroy(stream1);
     EXPECT_EQ(error, RT_ERROR_NONE);
     error = rtMemPoolDestroy(memPool);
@@ -871,7 +988,7 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_Malloc)
     EXPECT_EQ(error, RT_ERROR_NONE);
     RawDevice* device = new RawDevice(0);
     device->Init();
-    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB设备总内存
+    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB total device memory
     MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
         .stubs()
         .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
@@ -889,9 +1006,14 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_Malloc)
         .side = 1,
         .devId = 0,
         .handleType = RT_MEM_HANDLE_TYPE_POSIX,
-        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB内存池
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
         .reserve = 0};
     error = rtMemPoolCreate(&memPool, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Set a non-zero watermark; a failed sync allocation must walk all pools and trim to 0 ignoring it.
+    uint64_t releaseThreshold = (3UL * 1024 * 1024 * 1024);
+    error = rtMemPoolSetAttr(memPool, rtMemPoolAttrReleaseThreshold, &releaseThreshold);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
     size_t size1 = (2UL * 1024 * 1024 * 1024); // 2GB
@@ -907,22 +1029,427 @@ TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_Malloc)
     error = rtMemPoolFreeAsync(ptr2, stream1);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    uint64_t expectSize = (2UL * 1024 * 1024 * 1024);
-    MOCKER_CPP(&halMemPoolTrim)
-        .stubs()
-        .with(mockcpp::any(), outBoundP(&expectSize, sizeof(expectSize)), mockcpp::any(), mockcpp::any())
-        .will(returnValue(RT_ERROR_NONE));
-
+    // This case does not stub the trim driver call: the default stub returns success without writing results,
+    // so all candidates stay SKIP_INVALID and the host skips them; reserved stays 5GB.
     size_t mallocSize = (1024UL * 1024 * 1024 * 1024);
     rtMalloc(&ptr3, mallocSize, RT_MEMORY_DEFAULT, DEFAULT_MODULEID);
 
-    // TrimImplicit is no-op now, reservedSize = size1 + size2 (cached not trimmed)
-    uint64_t poolUsedMem = 0;
-    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolUsedMem);
+    // Failed sync allocation triggers implicit trim ignoring the watermark (target 0); reserved stays 5GB.
+    uint64_t poolReservedMem = 0;
+    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolReservedMem);
     EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(poolUsedMem, size1 + size2);
+    EXPECT_EQ(poolReservedMem, size1 + size2);
 
     rtFree(ptr3);
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolDestroy(memPool);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_MallocRetryOnTrimFailed)
+{
+    rtStream_t stream1;
+    rtError_t error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB total device memory
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPool = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1,
+        .devId = 0,
+        .handleType = RT_MEM_HANDLE_TYPE_POSIX,
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
+        .reserve = 0};
+    error = rtMemPoolCreate(&memPool, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    size_t size1 = (2UL * 1024 * 1024 * 1024); // 2GB
+    size_t size2 = (3UL * 1024 * 1024 * 1024); // 3GB
+    void* ptr1 = nullptr;
+    void* ptr2 = nullptr;
+    error = rtMemPoolMallocAsync(&ptr1, size1, memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolMallocAsync(&ptr2, size2, memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolFreeAsync(ptr2, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtStreamSynchronize(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Simulate a driver trim failure, so implicit trim returns an error.
+    MOCKER_CPP(g_memPoolTrimNew).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    // A trim failure does not block the original retry logic: DevMemAlloc is still called twice.
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::DevMemAllocWithFlag)
+        .expects(mockcpp::exactly(2))
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+
+    size_t mallocSize = (1024UL * 1024 * 1024 * 1024);
+    void* ptr3 = nullptr;
+    error = rtMalloc(&ptr3, mallocSize, RT_MEMORY_DEFAULT, DEFAULT_MODULEID);
+    EXPECT_NE(error, RT_ERROR_NONE);
+
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolDestroy(memPool);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_MallocRetryOnTrimSuccess)
+{
+    rtStream_t stream1;
+    rtError_t error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB total device memory
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPool = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1,
+        .devId = 0,
+        .handleType = RT_MEM_HANDLE_TYPE_POSIX,
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
+        .reserve = 0};
+    error = rtMemPoolCreate(&memPool, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    size_t size1 = (2UL * 1024 * 1024 * 1024); // 2GB
+    size_t size2 = (3UL * 1024 * 1024 * 1024); // 3GB
+    void* ptr1 = nullptr;
+    void* ptr2 = nullptr;
+    error = rtMemPoolMallocAsync(&ptr1, size1, memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolMallocAsync(&ptr2, size2, memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolFreeAsync(ptr2, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtStreamSynchronize(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Driver decision: the size2 candidate is released as a whole and host TrimTo succeeds.
+    uint8_t trimArgBuf[sizeof(mem_pool_trim_arg_t) + sizeof(mem_pool_trim_item_t)] = {0};
+    mem_pool_trim_arg_t* trimArg = reinterpret_cast<mem_pool_trim_arg_t*>(trimArgBuf);
+    trimArg->actualReserved = size1; // actual reserved after trim (= busy size) for host reconciliation
+    trimArg->items[0].result = SOMA_TRIM_RESULT_TRIM_SUCCESS;
+    trimArg->items[0].size = size2;
+    MOCKER_CPP(g_memPoolTrimNew)
+        .stubs()
+        .with(mockcpp::any(), outBoundP(trimArg, sizeof(trimArgBuf)))
+        .will(returnValue(DRV_ERROR_NONE));
+
+    // After a successful implicit trim the allocation is retried, so DevMemAlloc is called twice.
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::DevMemAllocWithFlag)
+        .expects(mockcpp::exactly(2))
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+
+    size_t mallocSize = (1024UL * 1024 * 1024 * 1024);
+    void* ptr3 = nullptr;
+    error = rtMalloc(&ptr3, mallocSize, RT_MEMORY_DEFAULT, DEFAULT_MODULEID);
+    EXPECT_NE(error, RT_ERROR_NONE);
+
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolDestroy(memPool);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_MultiPool)
+{
+    rtStream_t stream1;
+    rtError_t error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (32UL * 1024 * 1024 * 1024); // 32GB total device memory, enough for two 10GB pools
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    // Stub a distinct VA per pool; the default stub returns the same VA for all pools and overlaps.
+    uint64_t poolVaA = 0x1000000000UL;
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::StreamMemPoolCreate)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), mockcpp::any(), outBound(poolVaA))
+        .will(returnValue(RT_ERROR_NONE));
+
+    rtMemPool_t memPoolA = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1,
+        .devId = 0,
+        .handleType = RT_MEM_HANDLE_TYPE_POSIX,
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
+        .reserve = 0};
+    error = rtMemPoolCreate(&memPoolA, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    uint64_t releaseThreshold = 0UL;
+    error = rtMemPoolSetAttr(memPoolA, rtMemPoolAttrReleaseThreshold, &releaseThreshold);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    size_t size1 = (2UL * 1024 * 1024 * 1024); // 2GB
+    size_t size2 = (3UL * 1024 * 1024 * 1024); // 3GB
+    void* ptr1 = nullptr;
+    void* ptr2 = nullptr;
+    error = rtMemPoolMallocAsync(&ptr1, size1, memPoolA, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolMallocAsync(&ptr2, size2, memPoolA, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolFreeAsync(ptr2, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Re-stub the second segment VA so the two pools do not overlap.
+    GlobalMockObject::reset();
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+    uint64_t poolVaB = 0x1400000000UL; // 16GB apart from pool A
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::StreamMemPoolCreate)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), mockcpp::any(), outBound(poolVaB))
+        .will(returnValue(RT_ERROR_NONE));
+
+    rtMemPool_t memPoolB = nullptr;
+    error = rtMemPoolCreate(&memPoolB, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolSetAttr(memPoolB, rtMemPoolAttrReleaseThreshold, &releaseThreshold);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolMallocAsync(&ptr1, size1, memPoolB, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolMallocAsync(&ptr2, size2, memPoolB, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolFreeAsync(ptr2, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Driver decision: both watermarks are 0, each pool's size2 is released, reserved becomes busy.
+    uint8_t trimArgBuf[sizeof(mem_pool_trim_arg_t) + sizeof(mem_pool_trim_item_t)] = {0};
+    mem_pool_trim_arg_t* trimArg = reinterpret_cast<mem_pool_trim_arg_t*>(trimArgBuf);
+    trimArg->actualReserved = size1; // actual reserved after trim (= busy size) for host reconciliation
+    trimArg->items[0].result = SOMA_TRIM_RESULT_TRIM_SUCCESS;
+    trimArg->items[0].size = size2;
+    MOCKER_CPP(g_memPoolTrimNew)
+        .stubs()
+        .with(mockcpp::any(), outBoundP(trimArg, sizeof(trimArgBuf)))
+        .will(returnValue(DRV_ERROR_NONE));
+
+    error = rtDeviceSynchronize();
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Device sync walks both pools: watermarks are 0 and both reservations shrink from 5GB to 2GB.
+    uint64_t reservedA = 0;
+    uint64_t reservedB = 0;
+    error = rtMemPoolGetAttr(memPoolA, rtMemPoolAttrReservedMemCurrent, &reservedA);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolGetAttr(memPoolB, rtMemPoolAttrReservedMemCurrent, &reservedB);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(reservedA, size1);
+    EXPECT_EQ(reservedB, size1);
+
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolDestroy(memPoolA);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolDestroy(memPoolB);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_NoFreeMemory)
+{
+    rtStream_t stream1;
+    rtError_t error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB total device memory
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPool = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1,
+        .devId = 0,
+        .handleType = RT_MEM_HANDLE_TYPE_POSIX,
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
+        .reserve = 0};
+    error = rtMemPoolCreate(&memPool, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Allocate without freeing so busy == reserved (no free memory to trim).
+    size_t size1 = (2UL * 1024 * 1024 * 1024); // 2GB
+    void* ptr1 = nullptr;
+    error = rtMemPoolMallocAsync(&ptr1, size1, memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Allocate without freeing: no cached candidates, so the driver trim is not called.
+    MOCKER_CPP(g_memPoolTrimNew).expects(mockcpp::never());
+
+    error = rtDeviceSynchronize();
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // With reserved == busy there is nothing to trim, so reserved stays 2GB.
+    uint64_t poolReservedMem = 0;
+    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolReservedMem);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(poolReservedMem, size1);
+
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolDestroy(memPool);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_EmptyPoolRegistry)
+{
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    // No pool is created: the registry is empty, the loop runs 0 times and device sync still succeeds.
+    MOCKER_CPP(g_memPoolTrimNew).expects(mockcpp::never());
+
+    rtError_t error = rtDeviceSynchronize();
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_DriverTrimFailed)
+{
+    rtStream_t stream1;
+    rtError_t error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB total device memory
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPool = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1,
+        .devId = 0,
+        .handleType = RT_MEM_HANDLE_TYPE_POSIX,
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
+        .reserve = 0};
+    error = rtMemPoolCreate(&memPool, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    uint64_t releaseThreshold = (3UL * 1024 * 1024 * 1024); // 3GB
+    error = rtMemPoolSetAttr(memPool, rtMemPoolAttrReleaseThreshold, &releaseThreshold);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    size_t size1 = (2UL * 1024 * 1024 * 1024); // 2GB
+    size_t size2 = (3UL * 1024 * 1024 * 1024); // 3GB
+    void* ptr1 = nullptr;
+    void* ptr2 = nullptr;
+    error = rtMemPoolMallocAsync(&ptr1, size1, memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolMallocAsync(&ptr2, size2, memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolFreeAsync(ptr2, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Simulate a driver trim failure: no output is written back and an error is returned.
+    MOCKER_CPP(g_memPoolTrimNew).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    error = rtDeviceSynchronize();
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Driver trim failed and released nothing; the host keeps the reservation, so reserved stays 5GB.
+    uint64_t poolReservedMem = 0;
+    error = rtMemPoolGetAttr(memPool, rtMemPoolAttrReservedMemCurrent, &poolReservedMem);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(poolReservedMem, size1 + size2);
+
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolDestroy(memPool);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rtMemPoolTrimImplicit_WatermarkGetAttrFailed)
+{
+    rtStream_t stream1;
+    rtError_t error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024); // 16GB total device memory
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPool = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1,
+        .devId = 0,
+        .handleType = RT_MEM_HANDLE_TYPE_POSIX,
+        .maxSize = (10UL * 1024 * 1024 * 1024), // 10GB memory pool
+        .reserve = 0};
+    error = rtMemPoolCreate(&memPool, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    uint64_t releaseThreshold = 0UL;
+    error = rtMemPoolSetAttr(memPool, rtMemPoolAttrReleaseThreshold, &releaseThreshold);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    size_t size1 = (2UL * 1024 * 1024 * 1024); // 2GB
+    size_t size2 = (3UL * 1024 * 1024 * 1024); // 3GB
+    void* ptr1 = nullptr;
+    void* ptr2 = nullptr;
+    error = rtMemPoolMallocAsync(&ptr1, size1, memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolMallocAsync(&ptr2, size2, memPool, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtMemPoolFreeAsync(ptr2, stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    // Watermark query returns a real error (not NOT_SUPPORT): this pool is skipped before the driver trim.
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::StreamMemPoolGetAttr)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::eq(rtMemPoolAttrReleaseThreshold), mockcpp::any())
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+
+    // Skipping the pool on watermark failure: no driver trim (TrimTo is also skipped) and sync succeeds.
+    MOCKER_CPP(g_memPoolTrimNew).expects(mockcpp::never());
+
+    error = rtDeviceSynchronize();
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
     error = rtStreamDestroy(stream1);
     EXPECT_EQ(error, RT_ERROR_NONE);
     error = rtMemPoolDestroy(memPool);
@@ -1019,12 +1546,7 @@ TEST_F(CloudV2ApiTestSOMA, rt_async_alloc_and_sync_free)
     ret = rtMemPoolMallocAsync(&ptr, size, memPoolId, streamId);
     ASSERT_EQ(ret, RT_ERROR_NONE);
 
-    uint64_t expectSize = size;
-    MOCKER_CPP(&halMemPoolTrim)
-        .stubs()
-        .with(mockcpp::any(), outBoundP(&expectSize, sizeof(expectSize)), mockcpp::any(), mockcpp::any())
-        .will(returnValue(DRV_ERROR_NONE));
-
+    // Allocate without freeing: no cached candidates, so implicit trim does not call the driver.
     rtStreamSynchronize(streamId);
 
     MOCKER_CPP(&halMemFree).stubs().will(returnValue(DRV_ERROR_NONE)).then(invoke(halMemFreeNormalStub));
@@ -1108,6 +1630,11 @@ TEST_F(CloudV2ApiTestSOMA, rt_malloc_from_mempool_by_single_reuse)
 
 TEST_F(CloudV2ApiTestSOMA, rt_malloc_from_mempool_by_event_reuse)
 {
+    // The fixture forces CHIP_DAVID to cover the A5 two-parameter trim protocol, which also selects the v200 task
+    // function table. The event dependency reuse cases below use plain v100 events whose latest record is updated
+    // by the v100 event task path, so switch back to 910B for them.
+    Runtime::Instance()->SetChipType(CHIP_910_B_93);
+    GlobalContainer::SetRtChipType(CHIP_910_B_93);
     rtError_t error;
     rtStream_t stream1;
     rtStream_t stream2;
@@ -1291,6 +1818,9 @@ TEST_F(CloudV2ApiTestSOMA, rt_malloc_from_mempool_by_internal_reuse)
 
 TEST_F(CloudV2ApiTestSOMA, rt_malloc_from_mempool_by_event_reuse_fail)
 {
+    // See rt_malloc_from_mempool_by_event_reuse: keep the v100 event task path for plain events.
+    Runtime::Instance()->SetChipType(CHIP_910_B_93);
+    GlobalContainer::SetRtChipType(CHIP_910_B_93);
     rtError_t error;
     rtStream_t stream1;
     rtStream_t stream2;

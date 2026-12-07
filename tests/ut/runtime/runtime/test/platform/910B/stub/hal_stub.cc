@@ -1792,6 +1792,8 @@ drvError_t halMemPoolTrim(soma_mem_pool_t pool, uint64_t* size, uint64_t poolUse
     return DRV_ERROR_NONE;
 }
 
+drvError_t halMemPoolTrimV2(soma_mem_pool_t pool, mem_pool_trim_arg_t* trimArg) { return DRV_ERROR_NONE; }
+
 drvError_t halMemPoolAsyncConfig(soma_mem_pool_t pool, uint64_t va, uint64_t size, halMemPoolConfig_t config)
 {
     return DRV_ERROR_NONE;

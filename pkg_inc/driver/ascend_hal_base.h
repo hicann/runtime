@@ -229,7 +229,7 @@ struct HdcSessionNotify {
  * @attention minor version range form 0x00 to 0xff.
  * when add new API, should add minor version.
  */
-#define __HAL_API_VER_MINOR 0x24
+#define __HAL_API_VER_MINOR 0x25
 /**
  * @ingroup driver
  * @brief API patch version,
@@ -5843,6 +5843,30 @@ typedef struct {
 } soma_mem_pool_ptr_export_data;
 
 typedef enum {
+    SOMA_TRIM_RESULT_TRIM_SUCCESS = 0, /* Depopulated by the driver; the host may release the segment. */
+    SOMA_TRIM_RESULT_SKIP_IS_BUSY = 1, /* Not released: still in use on the device (pending free or reallocated). */
+    SOMA_TRIM_RESULT_SKIP_INVALID = 2, /* Not released: invalid va or va does not belong to this pool. */
+} mem_pool_trim_result_e;
+
+/* One trim candidate: va and size are input, result is output. */
+typedef struct tag_mempool_trim_item {
+    uint64_t va;        /* Input: start va of the candidate segment. */
+    uint64_t size;      /* Input: size of the candidate segment in bytes. */
+    uint32_t result;    /* Output: trim result, see mem_pool_trim_result_e. */
+    uint32_t rsv0;      /* Reserved, set to 0. */
+} mem_pool_trim_item_t; /* sizeof = 24B */
+
+/* Trim request and reply, shared by input and output. The driver batches internally and the host submits all
+ * candidates at once. */
+typedef struct tag_mempool_trim_arg {
+    uint32_t itemNum;              /* Input: number of candidates. */
+    uint32_t rsv0;                 /* Reserved, set to 0. */
+    uint64_t reservedSize;         /* Input: target reserved size to trim to. */
+    uint64_t actualReserved;       /* Output: actual reserved size after trimming. */
+    mem_pool_trim_item_t items[0]; /* Candidate array (input and output); header sizeof = 24B. */
+} mem_pool_trim_arg_t;
+
+typedef enum {
     MEM_POOL_ATTR_RELEASE_THRESHOLD = 0x1,
     MEM_POOL_ATTR_RESERVED_MEM_CURRENT = 0x2,
     MEM_POOL_ATTR_RESERVED_MEM_HIGH = 0x3,
@@ -5919,16 +5943,26 @@ DLLEXPORT DV_ONLINE drvError_t halMemPoolFree(soma_mem_pool_t pool, uint64_t va,
 
 /**
  * @ingroup driver
- * @brief trigger the memory pool shrinking
+ * @brief trigger the memory pool shrinking (legacy protocol)
  * @attention null
  * @param [in]  pool: pool info
- * @param [in/out]  size: reserved memory size after shrinking
+ * @param [in,out] size: reserved memory size after shrinking
  * @param [in]  poolUsedSize: busy memory size in memory pool
  * @param [in]  poolFreeSize: free memory size in memory pool
  * @return   0 for success, others for fail
  */
 DLLEXPORT DV_ONLINE drvError_t
 halMemPoolTrim(soma_mem_pool_t pool, uint64_t* size, uint64_t poolUsedSize, uint64_t poolFreeSize);
+
+/**
+ * @ingroup driver
+ * @brief trigger the memory pool shrinking (best-effort, allow partial failure)
+ * @attention null
+ * @param [in]  pool: pool info
+ * @param [in,out]  trimArg: input=candidate list (items/itemNum); output=release result (result/actualReserved)
+ * @return   0 for success, others for fail
+ */
+DLLEXPORT DV_ONLINE drvError_t halMemPoolTrimV2(soma_mem_pool_t pool, mem_pool_trim_arg_t* trimArg);
 
 DLLEXPORT DV_ONLINE drvError_t
 halMemPoolAsyncConfig(soma_mem_pool_t pool, uint64_t va, uint64_t size, halMemPoolConfig_t config);

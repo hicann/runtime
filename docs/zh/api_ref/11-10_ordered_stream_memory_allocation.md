@@ -104,7 +104,7 @@ int main() {
 
 ![](figures/memory_reuse_diagram.png)
 
-默认当内存池中空闲的物理内存超过指定阈值（该阈值可通过aclrtMemPoolSetAttr接口配置，默认值为0）时，在下一次Stream同步（例如调用aclrtSynchronizeStream接口）时，系统将尝试真正释放空闲的物理内存。Runtime还提供了aclrtMemPoolTrimTo接口，用户可以直接调用该接口，主动收缩内存池，释放空闲的物理内存。如果用户既通过aclrtMemPoolSetAttr接口配置了内存池中要保留的内存大小阈值（对应ACL_RT_MEM_POOL_ATTR_RELEASE_THRESHOLD配置项），又通过aclrtMemPoolTrimTo接口中的minBytesToKeep参数配置了要保留的物理内存大小，那么后者具有更高的优先级。
+默认规则：若内存池内空闲的物理内存超出指定阈值（阈值可通过aclrtMemPoolSetAttr配置，默认值为0），则在下一次无超时、执行成功的同步操作（包括aclrtSynchronizeStream、aclrtSynchronizeEvent、aclrtSynchronizeDevice）完成后，系统会尝试释放该同步对应设备上内存池的空闲物理内存；带超时参数的同步接口不会触发该隐式内存收缩。此外，调用aclrtMalloc接口申请Device内存首次失败时，系统会先对当前设备上的内存池触发一次隐式内存收缩，尽量归还空闲物理内存后重试申请；该收缩的目标为0，不受内存池释放阈值影响。
 
 目前支持在一个Stream中复用内存，也支持在两个Stream之间复用内存：
 
@@ -460,7 +460,6 @@ aclError aclrtMemPoolMallocAsync(void **ptr, size_t size, aclrtMemPool memPool, 
 ```
 
 **须知：本接口为试验特性，后续版本可能会存在变更，不支持应用于生产环境中。**
-
 ### 产品支持情况
 
 <!-- npu="950" id1569 -->
@@ -491,7 +490,7 @@ aclError aclrtMemPoolMallocAsync(void **ptr, size_t size, aclrtMemPool memPool, 
 
 ### 功能说明
 
-从内存池中申请指定大小的内存。异步接口。
+从内存池中申请指定大小的内存，异步接口，不支持在图捕获（ACL Graph）场景下使用本接口。
 
 ### 参数说明
 
@@ -610,6 +609,8 @@ aclError aclrtMemPoolTrimTo(aclrtMemPool memPool, size_t minBytesToKeep)
 收缩内存池，保留指定大小的内存。
 
 在调用[aclrtMemPoolFreeAsync](#aclrtMemPoolFreeAsync)接口释放内存时，内存仅归还给内存池，而不会实际释放物理内存，这可能导致内存持续被占用，进而使得[aclrtMemPoolMallocAsync](#aclrtMemPoolMallocAsync)接口无法申请新的内存。此时，可以调用aclrtMemPoolTrimTo接口主动收缩内存池，释放未使用的物理内存，而不影响当前正在使用的物理内存。
+
+该接口只收缩传入内存池所在设备上的目标内存池，不会影响其他设备上的内存池。收缩按优先释放未被任务使用的缓存物理内存，正在被任务使用或暂时无法释放的物理内存会保留，因此返回成功仅表示收缩流程执行完成，不保证内存池保留的物理内存精确等于minBytesToKeep。
 
 ### 参数说明
 

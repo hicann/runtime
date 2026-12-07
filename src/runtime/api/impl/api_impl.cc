@@ -1663,9 +1663,9 @@ rtError_t ApiImpl::StreamSynchronize(Stream* const stm, const int32_t timeout)
     }
 
     ApiSoma* const soma = Runtime::Instance()->ApiSoma_();
-    if (soma != nullptr) {
+    if ((timeout < 0) && (errCode == RT_ERROR_NONE) && (soma != nullptr)) {
         RT_LOG(RT_LOG_INFO, "Trigger implicit mempool trim (exclude graph pool).");
-        const rtError_t trimRet = soma->MemPoolTrimImplicit(false);
+        const rtError_t trimRet = soma->MemPoolTrimImplicit(curStm->Device_(), false);
         if (trimRet != RT_ERROR_NONE) {
             RT_LOG(RT_LOG_WARNING, "Implicit mempool trim with errors, ret=%d.", trimRet);
         }
@@ -2409,9 +2409,9 @@ rtError_t ApiImpl::EventSynchronize(Event* const evt, const int32_t timeout)
             timeout, evt->Device_()->Id_()));
     ERROR_RETURN(error, "Synchronize event failed.");
     ApiSoma* const soma = Runtime::Instance()->ApiSoma_();
-    if (soma != nullptr) {
+    if ((timeout < 0) && (error == RT_ERROR_NONE) && (soma != nullptr)) {
         RT_LOG(RT_LOG_INFO, "Event synchronize success, trigger implicit mempool trim (exclude graph pool).");
-        const rtError_t trimRet = soma->MemPoolTrimImplicit(false);
+        const rtError_t trimRet = soma->MemPoolTrimImplicit(evt->Device_(), false);
         if (trimRet != RT_ERROR_NONE) {
             RT_LOG(RT_LOG_WARNING, "Implicit mempool trim with errors, ret=%d.", trimRet);
         }
@@ -2447,14 +2447,14 @@ rtError_t ApiImpl::DevMalloc(void** const devPtr, const uint64_t size, const rtM
         RT_LOG(RT_LOG_INFO, "DevMemAlloc first try not successful, ret=%d, retry allocation.", ret);
         ApiSoma* const soma = Runtime::Instance()->ApiSoma_();
         if (soma != nullptr) {
-            const rtError_t trimRet = soma->MemPoolTrimImplicit(true);
+            const rtError_t trimRet = soma->MemPoolTrimImplicit(device, true);
             if (trimRet != RT_ERROR_NONE) {
                 RT_LOG(RT_LOG_WARNING, "Implicit mempool trim with errors, ret=%d.", trimRet);
             }
         }
         allocConfig.isLogError = true;
         ret = driver->DevMemAllocWithFlag(devPtr, tmpSize, type, devId, &allocConfig, drvFlag);
-        COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "DevMemAlloc retry failed, ret=%d.", ret);
+        COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "DevMemAlloc retry after trim failed, ret=%d.", ret);
     }
     return ret;
 }
@@ -3299,9 +3299,9 @@ rtError_t ApiImpl::DeviceSynchronize(const int32_t timeout)
     }
 
     ApiSoma* const soma = Runtime::Instance()->ApiSoma_();
-    if (soma != nullptr) {
+    if ((timeout < 0) && (error == RT_ERROR_NONE) && (soma != nullptr)) {
         RT_LOG(RT_LOG_INFO, "Trigger implicit mempool trim (exclude graph pool).");
-        const rtError_t trimRet = soma->MemPoolTrimImplicit(false);
+        const rtError_t trimRet = soma->MemPoolTrimImplicit(curCtx->Device_(), false);
         if (trimRet != RT_ERROR_NONE) {
             RT_LOG(RT_LOG_WARNING, "Implicit mempool trim with errors, ret=%d.", trimRet);
         }

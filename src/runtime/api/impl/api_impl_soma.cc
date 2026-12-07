@@ -126,6 +126,9 @@ rtError_t ApiImplSoma::MemPoolMallocAsync(
     Context* const curCtx = Runtime::Instance()->CurrentContext();
     COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
         stm, curCtx, RT_ERROR_STREAM_CONTEXT, "Allocating memory of a specified size from the memory pool");
+    COND_RETURN_WARN(
+        stm->IsCapturing(), RT_ERROR_FEATURE_NOT_SUPPORT,
+        "Asynchronous memory pool allocation is not supported on a capturing stream, stream_id=%d.", stm->Id_());
 
     const int32_t streamId = stm->Id_();
     RT_LOG(RT_LOG_DEBUG, "Memory allocation stream_id=%d.", streamId);
@@ -331,9 +334,9 @@ rtError_t ApiImplSoma::MemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKee
     return SomaApi::MemPoolTrimTo(memPool, minBytesToKeep);
 }
 
-rtError_t ApiImplSoma::MemPoolTrimImplicit(bool includeGraphPool)
+rtError_t ApiImplSoma::MemPoolTrimImplicit(Device* const device, bool includeGraphPool)
 {
-    return SomaApi::MemPoolTrimImplicit(includeGraphPool);
+    return SomaApi::MemPoolTrimImplicit(device, includeGraphPool);
 }
 
 bool ApiImplSoma::InMemPoolRegion(void* const ptr) { return SomaApi::InMemPoolRegion(ptr); }

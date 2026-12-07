@@ -254,17 +254,6 @@ rtError_t NpuDriver::StreamMemPoolDestroy(const uint32_t deviceId, const uint64_
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
-rtError_t NpuDriver::StreamMemPoolTrim(
-    const uint32_t deviceId, const uint64_t poolId, uint64_t* size, uint64_t poolUsedSize, uint64_t poolFreeSize)
-{
-    UNUSED(deviceId);
-    UNUSED(poolId);
-    UNUSED(size);
-    UNUSED(poolUsedSize);
-    UNUSED(poolFreeSize);
-    return RT_ERROR_FEATURE_NOT_SUPPORT;
-}
-
 rtError_t NpuDriver::AsyncDmaJettyCreate(
     const uint32_t devId, const uint32_t piType, const uint32_t depth, const uint32_t dir, uint64_t* const handle)
 {

@@ -24,6 +24,7 @@
 
 #include "base.hpp"
 #include "device.hpp"
+#include "driver/ascend_hal_base.h"
 #include "runtime/rt_inner_mem.h"
 #include "model.hpp"
 #include "stream.hpp"
@@ -144,12 +145,18 @@ public:
     int32_t GraphId() const { return graphId_; }
     bool CanDelete() const { return canDelete_; }
     rtError_t GetAttribute(rtMemPoolAttr attr, void* value);
+    void GetUsage(uint64_t& usedSize, uint64_t& reservedSize);
     rtError_t SetAttribute(rtMemPoolAttr attr, const void* value);
     Segment* SingleStreamReuse(size_t size, const int32_t streamId, ReuseFlag& flag) const;
     Segment* StreamInternalReuse(size_t size, const int32_t streamId, bool reuseType, ReuseFlag& flag) const;
     Segment* StreamEventReuse(size_t size, const int32_t streamId, ReuseFlag& flag) const;
     Segment* TryToReuse(size_t size, const int32_t streamId, PoolDependencyFea& state, ReuseFlag& flag) const;
-    rtError_t TrimTo(const uint64_t minBytesToKeep);
+    rtError_t TrimTo(const uint64_t achievedReserved, const std::vector<mem_pool_trim_item_t>& items);
+    rtError_t TrimToReserved(const uint64_t reservedTarget);
+    rtError_t CollectTrimCandidates(
+        const uint64_t minBytesToKeep, std::vector<mem_pool_trim_item_t>& items,
+        const std::unordered_set<uint64_t>& excludedVas = std::unordered_set<uint64_t>());
+    void CancelTrim();
     void SetInitialSegment(Segment* seg);
 
 private:
@@ -157,12 +164,14 @@ private:
     bool CheckMergeRules(const Segment* segLeft, const Segment* segRight) const;
     Segment* AllocFromFreeSegs(uint64_t size);
     void MergeIntoFreeSegs(Segment*& seg);
-    rtError_t TrimCachedSegs(const uint64_t minBytesToKeep);
+    void TrimCachedSegs(const std::vector<mem_pool_trim_item_t>& items);
+    rtError_t TrimCachedSegsTo(const uint64_t reservedTarget);
 
     std::mutex mutex_;
     std::unordered_map<uint64_t, Segment*> allocedMap_;
     std::set<Segment*, SegmentComparator> cachedSegs_;
     std::set<Segment*, SegmentComparator> freeSegs_;
+    std::unordered_set<Segment*> trimmingSegs_; // Cached segments submitted to the driver, must not be modified.
 
     PoolDependencyFea state_;
     Segment* tail_;

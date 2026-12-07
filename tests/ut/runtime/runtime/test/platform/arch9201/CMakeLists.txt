@@ -16,6 +16,7 @@ add_executable(runtime_utest_arch9201
     ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_standard_soc.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_soma.cc
+    ${TOP_DIR}/src/runtime/feature/soma/soma_driver.cc
     stub/hal_stub.cc
     main.cc
     rt_utest_arch9201_error_proc.cc

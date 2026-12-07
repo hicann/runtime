@@ -373,6 +373,7 @@ TEST_F(ApiTestSoma950, rt_async_alloc_and_sync_free)
     ret = rtMemPoolMallocAsync(&ptr, size, memPoolId, streamId);
     ASSERT_EQ(ret, RT_ERROR_NONE);
 
+    // Allocate without freeing: no cached candidates, so implicit trim does not call the driver.
     rtStreamSynchronize(streamId);
 
     MOCKER_CPP(&halMemFree).stubs().will(returnValue(DRV_ERROR_NONE)).then(invoke(halMemFreeNormalStub));

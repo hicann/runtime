@@ -61,7 +61,7 @@ protected:
 
 static SegmentManager* CreateTestMemPool(uint64_t size, uint32_t devId = 0U)
 {
-    static uint64_t nextVa = (1ULL << 30); // 从 1GB 起，避免 nullptr 区域
+    static uint64_t nextVa = (1ULL << 30); // Start from 1GB to avoid the nullptr region
     uint64_t va = nextVa;
     nextVa += size;
     Segment* seg = SegmentManager::CreateSegment(va, size, nullptr, nullptr);
@@ -340,7 +340,7 @@ TEST_F(SomaTest, SomaApiMemoryAlignmentTest)
     ASSERT_EQ(error, RT_ERROR_NONE);
 }
 
-TEST_F(SomaTest, MemPoolTest_TrimTo_trim_part)
+TEST_F(SomaTest, MemPoolTest_TrimTo_whole_release)
 {
     SegmentManager* memPool = nullptr;
     const int streamId = 0;
@@ -349,28 +349,45 @@ TEST_F(SomaTest, MemPoolTest_TrimTo_trim_part)
     memPool = CreateTestMemPool(1000U, 0U);
     rtError_t error = RT_ERROR_NONE;
 
-    Segment* ptr = nullptr;
-    error = memPool->SegmentAlloc(ptr, 200U, streamId, flag);
-    ASSERT_EQ(error, RT_ERROR_NONE);
-    {
-        Segment* ptr = nullptr;
-        error = memPool->SegmentAlloc(ptr, 300U, streamId, flag);
-        ASSERT_EQ(error, RT_ERROR_NONE);
-
-        error = memPool->TrimTo(400U);
-        ASSERT_NE(error, RT_ERROR_NONE);
-
-        error = memPool->SegmentFree(ptr->basePtr);
-        ASSERT_EQ(error, RT_ERROR_NONE);
-    }
-    error = memPool->TrimTo(400U);
+    Segment* busyPtr = nullptr;
+    error = memPool->SegmentAlloc(busyPtr, 200U, streamId, flag);
     ASSERT_EQ(error, RT_ERROR_NONE);
 
+    Segment* cachedPtr = nullptr;
+    error = memPool->SegmentAlloc(cachedPtr, 300U, streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    std::vector<mem_pool_trim_item_t> items;
+    // Target below busy: warning only, reconciliation continues; no candidates, reserved stays 500.
+    error = memPool->CollectTrimCandidates(400U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    error = memPool->TrimTo(400U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    error = memPool->SegmentFree(cachedPtr->basePtr);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    // Driver released nothing (SKIP_INVALID): the candidate stays cached, reserved stays 500.
+    error = memPool->CollectTrimCandidates(400U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(items.size(), 1U);
+    error = memPool->TrimTo(400U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
     uint64_t reservedSize = 0;
     memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reservedSize);
-    ASSERT_EQ(reservedSize, 400U);
+    ASSERT_EQ(reservedSize, 500U);
 
-    error = memPool->SegmentFree(ptr->basePtr);
+    // Driver released the whole segment: host frees 300 as a whole, reserved 500 -> 200.
+    error = memPool->CollectTrimCandidates(400U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(items.size(), 1U);
+    items[0].result = SOMA_TRIM_RESULT_TRIM_SUCCESS;
+    error = memPool->TrimTo(400U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reservedSize);
+    ASSERT_EQ(reservedSize, 200U);
+
+    error = memPool->SegmentFree(busyPtr->basePtr);
     ASSERT_EQ(error, RT_ERROR_NONE);
 
     std::shared_ptr<SegmentManager> owned;
@@ -404,13 +421,20 @@ TEST_F(SomaTest, MemPoolTest_TrimTo_not_trim)
         memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reservedSize);
         ASSERT_EQ(reservedSize, (5UL << 20));
 
-        error = memPool->TrimTo((6UL << 20));
+        std::vector<mem_pool_trim_item_t> items;
+        error = memPool->CollectTrimCandidates((6UL << 20), items);
+        ASSERT_EQ(error, RT_ERROR_NONE);
+        error = memPool->TrimTo((6UL << 20), items);
         ASSERT_EQ(error, RT_ERROR_NONE);
 
-        error = memPool->TrimTo((10UL << 20));
+        error = memPool->CollectTrimCandidates((10UL << 20), items);
+        ASSERT_EQ(error, RT_ERROR_NONE);
+        error = memPool->TrimTo((10UL << 20), items);
         ASSERT_EQ(error, RT_ERROR_NONE);
 
-        error = memPool->TrimTo((12UL << 20));
+        error = memPool->CollectTrimCandidates((12UL << 20), items);
+        ASSERT_EQ(error, RT_ERROR_NONE);
+        error = memPool->TrimTo((12UL << 20), items);
         ASSERT_NE(error, RT_ERROR_NONE);
 
         memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reservedSize);
@@ -433,27 +457,37 @@ TEST_F(SomaTest, MemPoolTest_TrimTo_trim_all)
     memPool = CreateTestMemPool((100UL << 10), 0U);
     rtError_t error = RT_ERROR_NONE;
 
-    Segment* ptr = nullptr;
-    error = memPool->SegmentAlloc(ptr, (20UL << 10), streamId, flag);
+    Segment* busyPtr = nullptr;
+    error = memPool->SegmentAlloc(busyPtr, (20UL << 10), streamId, flag);
     ASSERT_EQ(error, RT_ERROR_NONE);
-    {
-        Segment* ptr = nullptr;
-        error = memPool->SegmentAlloc(ptr, (30UL << 10), streamId, flag);
-        ASSERT_EQ(error, RT_ERROR_NONE);
-        error = memPool->SegmentFree(ptr->basePtr);
-        ASSERT_EQ(error, RT_ERROR_NONE);
 
-        error = memPool->TrimTo(0UL);
-        ASSERT_NE(error, RT_ERROR_NONE);
+    Segment* cachedPtr = nullptr;
+    error = memPool->SegmentAlloc(cachedPtr, (30UL << 10), streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    error = memPool->SegmentFree(cachedPtr->basePtr);
+    ASSERT_EQ(error, RT_ERROR_NONE);
 
-        error = memPool->TrimTo((20UL << 10));
-        ASSERT_EQ(error, RT_ERROR_NONE);
+    std::vector<mem_pool_trim_item_t> items;
+    // Target below busy: warning only and reconciliation continues; driver released nothing, reserved 50KB.
+    error = memPool->CollectTrimCandidates(0UL, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(items.size(), 1U);
+    error = memPool->TrimTo(0UL, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
 
-        uint64_t reservedSize = 0;
-        memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reservedSize);
-        ASSERT_EQ(reservedSize, (20UL << 10));
-    }
-    error = memPool->SegmentFree(ptr->basePtr);
+    // Driver released the whole segment: host frees 30KB as a whole, reserved 50KB -> 20KB.
+    error = memPool->CollectTrimCandidates((20UL << 10), items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(items.size(), 1U);
+    items[0].result = SOMA_TRIM_RESULT_TRIM_SUCCESS;
+    error = memPool->TrimTo((20UL << 10), items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    uint64_t reservedSize = 0;
+    memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reservedSize);
+    ASSERT_EQ(reservedSize, (20UL << 10));
+
+    error = memPool->SegmentFree(busyPtr->basePtr);
     ASSERT_EQ(error, RT_ERROR_NONE);
 
     std::shared_ptr<SegmentManager> owned;
@@ -474,8 +508,15 @@ TEST_F(SomaTest, MemPoolTest_TrimTo_mempools)
 
     error = memPool->SegmentAlloc(ptr, 100U, streamId, flag);
     ASSERT_EQ(error, RT_ERROR_NONE);
-    error = memPool->TrimTo(5U);
-    ASSERT_EQ(error, RT_ERROR_POOL_OP_INVALID);
+    std::vector<mem_pool_trim_item_t> items;
+    // Target below busy: warning only, reconciliation continues; no candidates, reserved stays 100.
+    error = memPool->CollectTrimCandidates(5U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    error = memPool->TrimTo(5U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    uint64_t reservedSize = 0;
+    memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reservedSize);
+    ASSERT_EQ(reservedSize, 100U);
 
     {
         SegmentManager* memPool2 = nullptr;
@@ -486,7 +527,11 @@ TEST_F(SomaTest, MemPoolTest_TrimTo_mempools)
         error = memPool2->SegmentFree(ptr2->basePtr);
         ASSERT_EQ(error, RT_ERROR_NONE);
 
-        error = memPool2->TrimTo(0U);
+        std::vector<mem_pool_trim_item_t> items2;
+        error = memPool2->CollectTrimCandidates(0U, items2);
+        ASSERT_EQ(error, RT_ERROR_NONE);
+        ASSERT_EQ(items2.size(), 1U);
+        error = memPool2->TrimTo(0U, items2);
         ASSERT_EQ(error, RT_ERROR_NONE);
 
         std::shared_ptr<SegmentManager> owned;
@@ -495,6 +540,143 @@ TEST_F(SomaTest, MemPoolTest_TrimTo_mempools)
     }
 
     error = memPool->SegmentFree(ptr->basePtr);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    std::shared_ptr<SegmentManager> owned;
+    error = PoolRegistry::Instance().RemoveMemPool(memPool, owned);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+}
+
+// The UT asserts the trim structure size so the binary layout stays consistent with the driver.
+TEST_F(SomaTest, MemPoolTrimStructSize)
+{
+    EXPECT_EQ(sizeof(mem_pool_trim_item_t), 24U);
+    EXPECT_EQ(sizeof(mem_pool_trim_arg_t), 24U);
+}
+
+// Candidates are pinned during trimming so they cannot be reused or merged.
+TEST_F(SomaTest, MemPoolTest_TrimCandidatePinned)
+{
+    SegmentManager* memPool = CreateTestMemPool(1000U, 0U);
+    const int streamId = 0;
+    ReuseFlag flag = ReuseFlag::REUSE_FLAG_NONE;
+    rtError_t error = RT_ERROR_NONE;
+
+    Segment* busyPtr = nullptr;
+    error = memPool->SegmentAlloc(busyPtr, 200U, streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    Segment* cachedPtr = nullptr;
+    error = memPool->SegmentAlloc(cachedPtr, 300U, streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    error = memPool->SegmentFree(cachedPtr->basePtr);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    std::vector<mem_pool_trim_item_t> items;
+    error = memPool->CollectTrimCandidates(400U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    ASSERT_EQ(items.size(), 1U);
+
+    // Trim in progress: the candidate segment cannot be reused.
+    Segment* reusedPtr = nullptr;
+    error = memPool->SegmentAlloc(reusedPtr, 300U, streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    ASSERT_NE(reusedPtr->basePtr, cachedPtr->basePtr);
+
+    // Driver released nothing: the candidate becomes a normal cached segment again.
+    error = memPool->TrimTo(400U, items);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    error = memPool->SegmentFree(reusedPtr->basePtr);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    error = memPool->SegmentFree(busyPtr->basePtr);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    std::shared_ptr<SegmentManager> owned;
+    error = PoolRegistry::Instance().RemoveMemPool(memPool, owned);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+}
+
+// Legacy fallback: free cached segments down to the driver-written reserved size, splitting the last one.
+TEST_F(SomaTest, MemPoolTest_TrimToReserved)
+{
+    SegmentManager* memPool = CreateTestMemPool(1000U, 0U);
+    const int streamId = 0;
+    ReuseFlag flag = ReuseFlag::REUSE_FLAG_NONE;
+    rtError_t error = RT_ERROR_NONE;
+
+    Segment* busyPtr = nullptr;
+    error = memPool->SegmentAlloc(busyPtr, 100U, streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    Segment* cachedPtr = nullptr;
+    error = memPool->SegmentAlloc(cachedPtr, 300U, streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    error = memPool->SegmentFree(cachedPtr->basePtr);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    // Reserved 400 -> 150: split 250 out of the 300-byte cached segment and release it.
+    error = memPool->TrimToReserved(150U);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    uint64_t reservedSize = 0;
+    memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reservedSize);
+    ASSERT_EQ(reservedSize, 150U);
+
+    error = memPool->SegmentFree(busyPtr->basePtr);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    std::shared_ptr<SegmentManager> owned;
+    error = PoolRegistry::Instance().RemoveMemPool(memPool, owned);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+}
+
+// Synchronous free (forceFree=true) returns memory to the driver, so the reserved ledger must be updated.
+TEST_F(SomaTest, MemPoolTest_SegmentFree_ForceFreeReserveLedger)
+{
+    SegmentManager* memPool = nullptr;
+    const int streamId = 0;
+    ReuseFlag flag = ReuseFlag::REUSE_FLAG_NONE;
+
+    memPool = CreateTestMemPool(1000U, 0U);
+    rtError_t error = RT_ERROR_NONE;
+
+    Segment* busyPtr = nullptr;
+    error = memPool->SegmentAlloc(busyPtr, 200U, streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    Segment* keepPtr = nullptr;
+    error = memPool->SegmentAlloc(keepPtr, 300U, streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+
+    uint64_t reserved = 0;
+    uint64_t used = 0;
+    memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reserved);
+    memPool->GetAttribute(rtMemPoolAttrUsedMemCurrent, &used);
+    ASSERT_EQ(reserved, 500U);
+    ASSERT_EQ(used, 500U);
+
+    // Synchronous free: used and reserved must decrease together (reserved used to stay at 500).
+    error = memPool->SegmentFree(busyPtr->basePtr, true);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reserved);
+    memPool->GetAttribute(rtMemPoolAttrUsedMemCurrent, &used);
+    ASSERT_EQ(used, 300U);
+    ASSERT_EQ(reserved, 300U);
+
+    // Re-allocation: reserved must not be accumulated twice because of stale ledger entries.
+    Segment* againPtr = nullptr;
+    error = memPool->SegmentAlloc(againPtr, 200U, streamId, flag);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reserved);
+    ASSERT_EQ(reserved, 500U);
+
+    // Asynchronous free: the block only moves to the cache, so reserved is unchanged.
+    error = memPool->SegmentFree(againPtr->basePtr);
+    ASSERT_EQ(error, RT_ERROR_NONE);
+    memPool->GetAttribute(rtMemPoolAttrReservedMemCurrent, &reserved);
+    memPool->GetAttribute(rtMemPoolAttrUsedMemCurrent, &used);
+    ASSERT_EQ(used, 300U);
+    ASSERT_EQ(reserved, 500U);
+
+    error = memPool->SegmentFree(keepPtr->basePtr);
     ASSERT_EQ(error, RT_ERROR_NONE);
 
     std::shared_ptr<SegmentManager> owned;

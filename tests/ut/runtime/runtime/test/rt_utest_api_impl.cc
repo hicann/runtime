@@ -3871,7 +3871,10 @@ TEST_F(ApiImplTest, DevMallocRetrySuccessOnlyEnablesErrorReportingForFinalAttemp
     ASSERT_NE(driver, nullptr);
 
     ASSERT_NE(Runtime::Instance()->ApiSoma_(), nullptr);
-    MOCKER(&SomaApi::MemPoolTrimImplicit).expects(once()).with(eq(true)).will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER(&SomaApi::MemPoolTrimImplicit)
+        .expects(once())
+        .with(mockcpp::any(), eq(true))
+        .will(returnValue(RT_ERROR_DRV_ERR));
     g_devMemAllocRetryTestData = {};
     g_devMemAllocRetryTestData.retryResult = RT_ERROR_NONE;
     MOCKER_CPP_VIRTUAL(driver, &Driver::DevMemAllocWithFlag).expects(exactly(2)).will(invoke(DevMemAllocRetryStub));
@@ -3960,7 +3963,10 @@ TEST_F(ApiImplTest, ImplicitTrimFailurePreservesSynchronizationResults)
         .expects(once())
         .will(returnValue(RT_ERROR_NONE));
     MOCKER_CPP(&Context::Synchronize).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
-    MOCKER(&SomaApi::MemPoolTrimImplicit).expects(exactly(3)).with(eq(false)).will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER(&SomaApi::MemPoolTrimImplicit)
+        .expects(exactly(2))
+        .with(mockcpp::any(), eq(false))
+        .will(returnValue(RT_ERROR_DRV_ERR));
 
     ApiImpl impl;
     EXPECT_EQ(impl.StreamSynchronize(&stream, -1), RT_ERROR_NONE);

@@ -64,19 +64,6 @@ rtError_t NpuDriver::StreamMemPoolDestroy(const uint32_t deviceId, const uint64_
     return RT_ERROR_NONE;
 }
 
-rtError_t NpuDriver::StreamMemPoolTrim(
-    const uint32_t deviceId, const uint64_t poolId, uint64_t* size, uint64_t poolUsedSize, uint64_t poolFreeSize)
-{
-    COND_RETURN_WARN(
-        &halMemPoolTrim == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halMemPoolTrim does not exist");
-
-    soma_mem_pool_t pool = {.poolId = poolId, .devId = deviceId};
-    const drvError_t drvRet = halMemPoolTrim(pool, size, poolUsedSize, poolFreeSize);
-    DRV_PROCESS_ERROR_RETURN(
-        drvRet, "Call driver api halMemPoolTrim failed, drvRetCode=%d.", static_cast<int32_t>(drvRet));
-    return RT_ERROR_NONE;
-}
-
 rtError_t NpuDriver::StreamMemPoolAsyncConfig(
     const uint32_t deviceId, const uint64_t poolId, const uint64_t va, const uint64_t size,
     const halMemPoolConfig_t config)

@@ -16,6 +16,7 @@ add_executable(runtime_utest_api_david
     ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_standard_soc.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_soma.cc
+    ${TOP_DIR}/src/runtime/feature/soma/soma_driver.cc
     stub/hal_stub.cc
     main.cc
     rt_utest_david.cc
@@ -57,6 +58,7 @@ add_executable(runtime_utest_task_david
     ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_standard_soc.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_soma.cc
+    ${TOP_DIR}/src/runtime/feature/soma/soma_driver.cc
     stub/hal_stub.cc
     main.cc
     rt_utest_david_task_recycle.cc
@@ -111,6 +113,7 @@ add_executable(runtime_utest_sched_gate
     ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_standard_soc.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_soma.cc
+    ${TOP_DIR}/src/runtime/feature/soma/soma_driver.cc
     stub/hal_stub.cc
     main.cc
     rt_utest_sched_gate.cc
@@ -131,6 +134,7 @@ add_executable(runtime_utest_xpu
     ${TOP_DIR}/src/runtime/driver/npu_driver_snapshot.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_standard_soc.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_soma.cc
+    ${TOP_DIR}/src/runtime/feature/soma/soma_driver.cc
     stub/hal_stub.cc
     stub/xpu_stub.cc
     main.cc
