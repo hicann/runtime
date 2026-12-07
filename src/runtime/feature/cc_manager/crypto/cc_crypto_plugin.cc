@@ -170,7 +170,7 @@ CC_CRYPTO_ALG_TYPE GetActiveCryptoAlg()
         return alg;
     }
     std::string encryptMode;
-    const bool ctrMode = ReadCcEncryptMode(encryptMode) && (encryptMode == CC_SYSFS_MEM_ENCRYPT_MODE_CTR);
+    const bool ctrMode = ReadCcEncryptMode(encryptMode) && (encryptMode == CC_SYSFS_DATA_ENCRYPT_MODE_CTR);
     alg = ctrMode ? CC_CRYPTO_ALG_TYPE::CTR : CC_CRYPTO_ALG_TYPE::GCM;
     g_activeCryptoAlg.store(alg, std::memory_order_release);
     return alg;

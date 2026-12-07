@@ -30,10 +30,10 @@ void XorBytesOptimized(const uint8_t* inputA, const uint8_t* inputB, uint8_t* ou
 
 constexpr const char* CC_SYSFS_CVM_ROOT_DEFAULT = "/sys/kernel/security/cvm_guest";
 constexpr const char* CC_SYSFS_CVM_ROOT_ENV = "RT_CC_SYSFS_CVM_ROOT";
-constexpr const char* CC_SYSFS_MEM_ENCRYPT_ENABLE = "mem_encrypt_enable";
-constexpr const char* CC_SYSFS_MEM_ENCRYPT_ALG = "mem_encrypt_alg";
-constexpr const char* CC_SYSFS_MEM_ENCRYPT_MODE_CTR = "AES_CTR";
-constexpr const char* CC_SYSFS_MEM_ENCRYPT_MODE_GCM = "AES_GCM";
+constexpr const char* CC_SYSFS_DATA_ENCRYPT_ENABLE = "data_encrypt_enable";
+constexpr const char* CC_SYSFS_DATA_ENCRYPT_ALG = "data_encrypt_alg";
+constexpr const char* CC_SYSFS_DATA_ENCRYPT_MODE_CTR = "AES_CTR";
+constexpr const char* CC_SYSFS_DATA_ENCRYPT_MODE_GCM = "AES_GCM";
 
 inline bool ReadCcSysfsNode(const char* const name, std::string& value)
 {
@@ -60,8 +60,8 @@ inline bool ReadCcSysfsU32(const char* const name, uint32_t& value)
 
 inline bool ReadCcEncryptMode(std::string& mode)
 {
-    return ReadCcSysfsNode(CC_SYSFS_MEM_ENCRYPT_ALG, mode) &&
-           ((mode == CC_SYSFS_MEM_ENCRYPT_MODE_CTR) || (mode == CC_SYSFS_MEM_ENCRYPT_MODE_GCM));
+    return ReadCcSysfsNode(CC_SYSFS_DATA_ENCRYPT_ALG, mode) &&
+           ((mode == CC_SYSFS_DATA_ENCRYPT_MODE_CTR) || (mode == CC_SYSFS_DATA_ENCRYPT_MODE_GCM));
 }
 
 } // namespace runtime

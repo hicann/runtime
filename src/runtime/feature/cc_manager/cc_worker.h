@@ -62,6 +62,7 @@ private:
         uint32_t totalSlices, void* pluginTaskCtx = nullptr) const;
     rtError_t WaitDeviceRoundEnd(
         const uint32_t streamId, BarTaskQueue* const barQueue, const uint32_t totalSlices) const;
+    rtError_t ProcessUbGcmSlice(const CCMemcpyTask& task, CCStreamResManage* const resource) const;
     bool ShouldWorkerExit(const uint32_t streamId) const;
 
     uint32_t workerId_{0};

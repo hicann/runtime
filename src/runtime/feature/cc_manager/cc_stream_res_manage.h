@@ -35,13 +35,15 @@ public:
     CCStreamResManage() = default;
     ~CCStreamResManage();
 
-    rtError_t Init(Device* device, uint32_t taskDescSize);
+    rtError_t Init(Device* device, uint32_t taskDescSize, bool ubMirror = false);
 
     void Destroy();
 
     void Reset() const;
 
     BarTaskQueue* BarQueue() const;
+
+    bool IsUbMirror() const { return ubMirror_; }
 
     uint64_t DeviceQueueAddr() const;
 
@@ -57,6 +59,7 @@ private:
     void ReleaseSmallD2HBuffers();
     Device* device_{nullptr};
     BarTaskQueue* barQueue_{nullptr}; // Init 创建，Destroy 释放
+    bool ubMirror_{false};            // Init 时确定的传输模式，提交与 Worker 统一读取
     uint64_t queueDevAddr_{0U};       // 环设备侧地址（Init 时缓存，AICPU 参数用）
     std::mutex processMutex_;         // 同流任务处理大锁
     std::mutex memSubmitMutex_; // 在替换的3个Task外加一把大锁，防止三段提交被多线程交叉插入

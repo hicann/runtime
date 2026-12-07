@@ -58,6 +58,7 @@ private:
     CCrypto crypto_;                         // 公共密钥/加解密原语/密钥流接口（各加密模式共用）
     std::unique_ptr<CCCryptoPlugin> plugin_; // per-device 算法插件（路由元数据 + 分片回调钩子）
     bool smallCryptoSupported_{false};
+    bool isUbGcm_{false};
     std::vector<std::unique_ptr<CCWorker>> workers_; // 按需创建，最多 6 个 worker
     std::unique_ptr<CCMemcpyTaskQueue> taskQueue_;   // 1 个共享队列
     ThreadPool threadPool_;                          // 统一持有 worker 线程，执行 CCWorker::Run routine

@@ -110,6 +110,12 @@ uint32_t gHostAllocCount = 0U;
 uint32_t gHostAllocFailAt = 0U;
 uint32_t gFakeDeviceId = 0U;
 bool gDrvMemcpyFail = false;
+bool gUbHeaderFillEnabled = false;
+bool gUbMemCopyFail = false;
+uint32_t gUbHeaderHostStatus = static_cast<uint32_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
+uint32_t gUbHeaderDeviceStatus = static_cast<uint32_t>(TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
+uint32_t gUbHeaderComplete = 1U;
+uint32_t gUbHeaderDeviceErrCode = AICC_QUEUE_ERR_OK;
 struct MemRange {
     DVdeviceptr baseAddr = 0U;
     size_t allocSize = 0U;
@@ -196,6 +202,39 @@ rtError_t SmallCopyStub(
         return gSmallCopyError;
     }
     return (memcpy_s(dst, capacity, src, length) == EOK) ? RT_ERROR_NONE : RT_ERROR_INVALID_VALUE;
+}
+
+rtError_t FillUbHeaderStub(
+    Driver*, void* dst, uint64_t capacity, const void* src, uint64_t length, rtMemcpyKind_t kind, bool, uint32_t)
+{
+    (void)src;
+    (void)length;
+    if ((kind == RT_MEMCPY_DEVICE_TO_HOST) && (dst != nullptr) && (capacity >= sizeof(BarTaskQueue))) {
+        auto* const header = static_cast<volatile uint32_t*>(dst);
+        header[0] = gUbHeaderHostStatus;
+        header[1] = gUbHeaderDeviceStatus;
+        header[2] = gUbHeaderComplete;
+        header[3] = 1U; // head
+        header[4] = 0U; // tail
+        header[5] = CC_SLICE_DESC_SLOT_NUM;
+        header[6] = static_cast<uint32_t>(sizeof(AiccCryptoSliceDesc));
+        header[7] = gUbHeaderDeviceErrCode;
+    }
+    return RT_ERROR_NONE;
+}
+
+rtError_t UbMemCopySyncStub(
+    Driver* driver, void* dst, uint64_t capacity, const void* src, uint64_t length, rtMemcpyKind_t kind, bool errShow,
+    uint32_t devId)
+{
+    if (gUbMemCopyFail) {
+        return RT_ERROR_INVALID_VALUE;
+    }
+    if (gUbHeaderFillEnabled && (kind == RT_MEMCPY_DEVICE_TO_HOST) && (dst != nullptr) &&
+        (capacity >= sizeof(BarTaskQueue))) {
+        return FillUbHeaderStub(driver, dst, capacity, src, length, kind, errShow, devId);
+    }
+    return RT_ERROR_NONE;
 }
 
 drvError_t DrvMemcpyStub(DVdeviceptr dst, size_t destMax, DVdeviceptr src, size_t count)
@@ -312,7 +351,7 @@ int32_t CheckHostCcPathStub(const char_t* const path, const int32_t mode)
 int32_t CheckCcSysfsExistsStub(const char_t* const path, const int32_t mode)
 {
     (void)mode;
-    return (strcmp(path, "/sys/kernel/security/cvm_guest/mem_encrypt_enable") == 0) ? EN_OK : EN_ERROR;
+    return (strcmp(path, "/sys/kernel/security/cvm_guest/data_encrypt_enable") == 0) ? EN_OK : EN_ERROR;
 }
 
 void ReleaseCcResourceStub(const uint32_t deviceId)
@@ -631,6 +670,21 @@ protected:
         MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).stubs().will(returnValue(RT_ERROR_NONE));
     }
 
+    void StubUbMirrorDriver(Driver* const driver, const bool fillHeader)
+    {
+        MOCKER_CPP_VIRTUAL(driver, &Driver::DevMemAllocWithBackupFlag).stubs().will(invoke(DevMemAllocEntryStub));
+        MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemAlloc).stubs().will(invoke(HostMemAllocStub));
+        MOCKER_CPP_VIRTUAL(driver, &Driver::HostDmaMap).stubs().will(invoke(HostDmaMapStub));
+        MOCKER_CPP_VIRTUAL(driver, &Driver::HostDmaUnmap).stubs().will(invoke(HostDmaUnmapStub));
+        MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).stubs().will(invoke(HostMemFreeStub));
+        MOCKER_CPP_VIRTUAL(driver, &Driver::DevMemFree).stubs().will(returnValue(RT_ERROR_NONE));
+        if (fillHeader) {
+            MOCKER_CPP_VIRTUAL(driver, &Driver::MemCopySync).stubs().will(invoke(FillUbHeaderStub));
+        } else {
+            MOCKER_CPP_VIRTUAL(driver, &Driver::MemCopySync).stubs().will(returnValue(RT_ERROR_NONE));
+        }
+    }
+
     static void SetUpTestCase()
     {
         // 类级初始化使用普通 Host 环境创建 Runtime，CC 环境由各用例按需配置。
@@ -649,6 +703,8 @@ protected:
     {
         Runtime* rtInstance = (Runtime*)Runtime::Instance();
         oldChipType = rtInstance->GetChipType();
+        oldConnectUbFlag = rtInstance->GetConnectUbFlag();
+        rtInstance->SetConnectUbFlag(false);
         rtInstance->SetChipType(CHIP_DAVID);
         GlobalContainer::SetRtChipType(CHIP_DAVID);
         int64_t hardwareVersion = CHIP_DAVID << 8;
@@ -695,6 +751,12 @@ protected:
         gSmallLaunches.clear();
         gSmallAuthFail = false;
         gSmallCopyError = RT_ERROR_NONE;
+        gUbHeaderFillEnabled = false;
+        gUbMemCopyFail = false;
+        gUbHeaderHostStatus = static_cast<uint32_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
+        gUbHeaderDeviceStatus = static_cast<uint32_t>(TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
+        gUbHeaderComplete = 1U;
+        gUbHeaderDeviceErrCode = AICC_QUEUE_ERR_OK;
         MOCKER(AicpuTimeoutControl::CheckKernelSupported).stubs().will(returnValue(RT_ERROR_NONE));
         MOCKER(drvMemcpy).stubs().will(invoke(DrvMemcpyStub));
         // 本套件按真实 CVM 口径跑：密钥由驱动桩 halGetSlotKey 提供。
@@ -714,6 +776,7 @@ protected:
         rtDeviceReset(0);
         Runtime* rtInstance = (Runtime*)Runtime::Instance();
         rtInstance->SetChipType(oldChipType);
+        rtInstance->SetConnectUbFlag(oldConnectUbFlag);
         GlobalContainer::SetRtChipType(oldChipType);
         GlobalMockObject::verify();
         std::cout << "ut test end." << std::endl;
@@ -765,6 +828,7 @@ protected:
 
 private:
     rtChipType_t oldChipType;
+    bool oldConnectUbFlag{false};
     Stream* smallResourceStream_{nullptr};
 };
 
@@ -1343,7 +1407,7 @@ TEST_F(CCManagerTest, Plugin_LaunchDeviceKernel_KsXor_NoThreadLocalBypass)
 
 TEST_F(CCManagerTest, Plugin_ActiveAlg)
 {
-    // ① 生效模式由内核节点 mem_encrypt_alg 决定（进程内首次读取后缓存）
+    // ① 生效模式由内核节点 data_encrypt_alg 决定（进程内首次读取后缓存）
     const CC_CRYPTO_ALG_TYPE activeAlg = GetActiveCryptoAlg();
     EXPECT_EQ(GetActiveCryptoAlg(), activeAlg);
 
@@ -1647,6 +1711,70 @@ TEST_F(CCManagerTest, StreamResManage_Init_Destroy)
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
 }
 
+TEST_F(CCManagerTest, StreamResManage_UbMirror_Flow)
+{
+    RETAIN_DEVICE(dev);
+    Driver* const driver = dev->Driver_();
+    StubUbMirrorDriver(driver, true);
+    MOCKER_CPP_VIRTUAL(driver, &Driver::PcieHostRegister).expects(never());
+
+    CCStreamResManage resource;
+    ASSERT_EQ(resource.Init(dev, sizeof(AiccCryptoSliceDesc), true), RT_ERROR_NONE);
+    BarTaskQueue* const queue = resource.BarQueue();
+    ASSERT_NE(queue, nullptr);
+    EXPECT_NE(resource.DeviceQueueAddr(), 0U);
+    EXPECT_EQ(AsU32(queue->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
+
+    ASSERT_EQ(SetBarTaskQueueHostStatus(queue, TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED), RT_ERROR_NONE);
+    EXPECT_EQ(AsU32(queue->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED));
+
+    AiccCryptoSliceDesc desc{};
+    desc.ciphertextAddr = 0x1000U;
+    desc.plaintextAddr = 0x2000U;
+    desc.ciphertextLen = 100U;
+    desc.plaintextLen = 16U;
+    ASSERT_EQ(PublishUbSingleTask(queue, &desc, sizeof(desc)), RT_ERROR_NONE);
+    EXPECT_EQ(queue->head, 1U);
+    EXPECT_EQ(queue->tail, 0U);
+    EXPECT_EQ(queue->complete, 0U);
+    EXPECT_EQ(AsU32(queue->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING));
+    const auto* const published = reinterpret_cast<const AiccCryptoSliceDesc*>(queue->taskDescList);
+    EXPECT_EQ(published->ciphertextAddr, desc.ciphertextAddr);
+    EXPECT_EQ(published->plaintextAddr, desc.plaintextAddr);
+
+    BarTaskQueue header{};
+    ASSERT_EQ(RefreshUbTaskQueueHeader(queue, &header), RT_ERROR_NONE);
+    EXPECT_EQ(AsU32(header.hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING));
+    EXPECT_EQ(AsU32(header.deviceStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED));
+    EXPECT_EQ(header.complete, 1U);
+    EXPECT_EQ(header.deviceErrCode, AICC_QUEUE_ERR_OK);
+
+    resource.Destroy();
+    EXPECT_EQ(resource.BarQueue(), nullptr);
+    ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
+}
+
+TEST_F(CCManagerTest, StreamResManage_UbMirror_HelperErrors)
+{
+    RETAIN_DEVICE(dev);
+    Driver* const driver = dev->Driver_();
+    StubStreamResDriver(driver, false);
+    StubUbMirrorDriver(driver, true);
+
+    CCStreamResManage pcieRes;
+    ASSERT_EQ(pcieRes.Init(dev, sizeof(AiccCryptoSliceDesc), false), RT_ERROR_NONE);
+    AiccCryptoSliceDesc desc{};
+    EXPECT_EQ(PublishUbSingleTask(pcieRes.BarQueue(), &desc, sizeof(desc)), RT_ERROR_FEATURE_NOT_SUPPORT);
+    BarTaskQueue header{};
+    EXPECT_EQ(RefreshUbTaskQueueHeader(pcieRes.BarQueue(), &header), RT_ERROR_FEATURE_NOT_SUPPORT);
+
+    CCStreamResManage ubRes;
+    ASSERT_EQ(ubRes.Init(dev, sizeof(AiccCryptoSliceDesc), true), RT_ERROR_NONE);
+    EXPECT_EQ(PushBarTask(ubRes.BarQueue(), &desc, sizeof(desc)), RT_ERROR_FEATURE_NOT_SUPPORT);
+
+    ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
+}
+
 TEST_F(CCManagerTest, StreamResManage_Reset)
 {
     RETAIN_DEVICE(dev);
@@ -1773,16 +1901,17 @@ TEST_F(CCManagerTest, Worker_Init_Destroy)
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
 }
 
-TEST_F(CCManagerTest, Worker_HostDmaUnavailable_FallbackToHostRegister)
+TEST_F(CCManagerTest, Worker_UsesDriverHostDmaOnly)
 {
     RETAIN_DEVICE(dev);
     Driver* const driver = dev->Driver_();
-    // 老驱动没有 DMA map/unmap：Init 回退到 HostRegister，Destroy 在 unmap 不可用后转 HostUnregister。
+
+    // 兼容回退已下沉到 NpuDriver，Worker 只调用 HostDmaMap/HostDmaUnmap，不应直接触碰 HostRegister。
     MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemAlloc).stubs().will(invoke(HostMemAllocStub));
-    MOCKER_CPP_VIRTUAL(driver, &Driver::HostDmaMap).stubs().will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
-    MOCKER_CPP_VIRTUAL(driver, &Driver::HostDmaUnmap).expects(once()).will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
-    MOCKER_CPP_VIRTUAL(driver, &Driver::HostRegister).expects(once()).will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP_VIRTUAL(driver, &Driver::HostUnregister).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostDmaMap).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostDmaUnmap).expects(once()).will(invoke(HostDmaUnmapStub));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostRegister).expects(never());
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostUnregister).expects(never());
     MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).stubs().will(returnValue(RT_ERROR_NONE));
 
     CCWorker worker;
@@ -2096,6 +2225,144 @@ TEST_F(CCManagerTest, Worker_ProcessH2DSlice_ErrorPaths)
     worker.device_ = nullptr;
     (void)stm->TakeCCStreamResource();
     rtStreamDestroy(stmHandle);
+    ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
+}
+
+TEST_F(CCManagerTest, Worker_ProcessUbGcm_H2D_Success)
+{
+    RETAIN_DEVICE(dev);
+    Driver* const driver = dev->Driver_();
+
+    gUbHeaderFillEnabled = false;
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemCopySync).stubs().will(invoke(UbMemCopySyncStub));
+    const ScopeGuard restoreUbHeader([]() { gUbHeaderFillEnabled = false; });
+
+    rtStream_t stmHandle = 0U;
+    ASSERT_TRUE(CreatePersistentStream(stmHandle));
+    gUbHeaderFillEnabled = true;
+    Stream* stm = rt_ut::UnwrapOrNull<Stream>(stmHandle);
+    ASSERT_NE(stm, (Stream*)nullptr);
+
+    StubUbMirrorDriver(driver, true);
+
+    CCrypto crypto;
+    MOCKER(GetKeyFromKernel).stubs().will(returnValue(0));
+    crypto.InitKey(0);
+
+    CCStreamResManage streamRes;
+    ASSERT_EQ(streamRes.Init(dev, sizeof(AiccCryptoSliceDesc), true), RT_ERROR_NONE);
+    stm->SetCCStreamResource(&streamRes);
+
+    uint8_t deviceBufA[1024] = {};
+    uint8_t deviceBufB[1024] = {};
+    uint8_t hostBuf[1024] = {};
+    uint8_t src[100] = {};
+    uint8_t dst[100] = {};
+    for (uint32_t i = 0U; i < sizeof(src); ++i) {
+        src[i] = static_cast<uint8_t>(i);
+    }
+
+    CCWorker worker;
+    worker.device_ = dev;
+    CCGcmPlugin gcmPlugin(&crypto);
+    worker.plugin_ = &gcmPlugin;
+    worker.maxSliceSize_ = sizeof(hostBuf);
+    worker.workerId_ = 0U;
+    worker.deviceBuffers_[0] = deviceBufA;
+    worker.deviceBuffers_[1] = deviceBufB;
+    worker.hostCryptoBuf_ = hostBuf;
+
+    CCMemcpyTask task = {};
+    task.src = src;
+    task.dst = dst;
+    task.totalSize = sizeof(src);
+    task.kind = RT_MEMCPY_HOST_TO_DEVICE;
+    task.streamId = static_cast<uint32_t>(stm->Id_());
+
+    EXPECT_EQ(worker.ProcessTask(task), RT_ERROR_NONE);
+
+    BarTaskQueue* const queue = streamRes.BarQueue();
+    ASSERT_NE(queue, nullptr);
+    EXPECT_EQ(AsU32(queue->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
+    EXPECT_EQ(queue->head, queue->tail);
+    EXPECT_EQ(queue->complete, 0U);
+
+    worker.device_ = nullptr;
+    (void)stm->TakeCCStreamResource();
+    rtStreamDestroy(stmHandle);
+    ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
+}
+
+TEST_F(CCManagerTest, Worker_ProcessUbGcm_ErrorPaths)
+{
+    RETAIN_DEVICE(dev);
+    Driver* const driver = dev->Driver_();
+
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemCopySync).stubs().will(invoke(UbMemCopySyncStub));
+    StubUbMirrorDriver(driver, true);
+
+    CCrypto crypto;
+    MOCKER(GetKeyFromKernel).stubs().will(returnValue(0));
+    crypto.InitKey(0);
+
+    CCStreamResManage streamRes;
+    ASSERT_EQ(streamRes.Init(dev, sizeof(AiccCryptoSliceDesc), true), RT_ERROR_NONE);
+
+    uint8_t deviceBufA[1024] = {};
+    uint8_t hostBuf[1024] = {};
+    uint8_t src[100] = {};
+    uint8_t dst[100] = {};
+    CCGcmPlugin gcmPlugin(&crypto);
+
+    CCWorker worker;
+    worker.device_ = dev;
+    worker.plugin_ = &gcmPlugin;
+    worker.maxSliceSize_ = sizeof(hostBuf);
+    worker.workerId_ = 0U;
+    worker.deviceBuffers_[0] = deviceBufA;
+    worker.hostCryptoBuf_ = hostBuf;
+
+    CCMemcpyTask task = {};
+    task.src = src;
+    task.dst = dst;
+    task.kind = RT_MEMCPY_HOST_TO_DEVICE;
+
+    // ① 非法片长：0 与超过单片上限
+    task.totalSize = 0U;
+    EXPECT_EQ(worker.ProcessUbGcmSlice(task, &streamRes), RT_ERROR_INVALID_VALUE);
+    task.totalSize = CC_PLAINTEXT_SLICE_SIZE + 1U;
+    EXPECT_EQ(worker.ProcessUbGcmSlice(task, &streamRes), RT_ERROR_INVALID_VALUE);
+
+    // ② Device buffer 为空
+    task.totalSize = sizeof(src);
+    worker.deviceBuffers_[0] = nullptr;
+    EXPECT_EQ(worker.ProcessUbGcmSlice(task, &streamRes), RT_ERROR_CC_WORKER_FAILED);
+    worker.deviceBuffers_[0] = deviceBufA;
+
+    // ③ PrepareH2DSlice 失败：crypto 为空
+    CCGcmPlugin badPlugin(nullptr);
+    worker.plugin_ = &badPlugin;
+    EXPECT_EQ(worker.ProcessUbGcmSlice(task, &streamRes), RT_ERROR_INVALID_VALUE);
+    worker.plugin_ = &gcmPlugin;
+
+    // ④ H2D 数据 DMA 失败
+    gDrvMemcpyFail = true;
+    EXPECT_EQ(worker.ProcessUbGcmSlice(task, &streamRes), RT_ERROR_CC_WORKER_FAILED);
+    gDrvMemcpyFail = false;
+
+    // ⑤ Publish 阶段 MemCopySync 失败
+    gUbMemCopyFail = true;
+    EXPECT_EQ(worker.ProcessUbGcmSlice(task, &streamRes), RT_ERROR_INVALID_VALUE);
+    gUbMemCopyFail = false;
+
+    // ⑥ Device 异常结束：complete 未推进
+    gUbHeaderFillEnabled = true;
+    gUbHeaderComplete = 0U;
+    EXPECT_EQ(worker.ProcessUbGcmSlice(task, &streamRes), RT_ERROR_CC_WORKER_FAILED);
+    gUbHeaderFillEnabled = false;
+    gUbHeaderComplete = 1U;
+
+    worker.device_ = nullptr;
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
 }
 
@@ -2805,7 +3072,7 @@ TEST_F(CCManagerTest, Worker_ProcessD2HSlice_PublishesNextBeforeDmaAndDecrypt)
 
 TEST_F(CCManagerTest, CCResManage_Init_CreatesPluginForActiveAlg)
 {
-    // 整链路按"当前生效模式"起插件（模式由内核节点 mem_encrypt_alg 决定、不可切换）：
+    // 整链路按"当前生效模式"起插件（模式由内核节点 data_encrypt_alg 决定、不可切换）：
     // 校验 CCResManage 建的插件与生效模式一致，算子名随插件（GCM → AiccCrypto，CTR → KeystreamXor）
     const CC_CRYPTO_ALG_TYPE activeAlg = GetActiveCryptoAlg();
 
@@ -3887,9 +4154,72 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
     GlobalMockObject::reset();
 }
 
+TEST_F(CCManagerTest, Manager_SubmitUbGcm_Slices)
+{
+    RETAIN_DEVICE(dev);
+    Driver* const driver = dev->Driver_();
+    Runtime* const runtime = Runtime::Instance();
+    const bool oldUbFlag = runtime->GetConnectUbFlag();
+    runtime->SetConnectUbFlag(true);
+    const ScopeGuard restoreUbFlag([runtime, oldUbFlag]() { runtime->SetConnectUbFlag(oldUbFlag); });
+
+    MOCKER(GetActiveCryptoAlg).stubs().will(returnValue(CC_CRYPTO_ALG_TYPE::GCM));
+    MOCKER(GetKeyFromKernel).stubs().will(returnValue(0));
+    MOCKER_CPP(&Runtime::StartAicpuSd).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(StreamLaunchCpuKernel).stubs().will(returnValue(RT_ERROR_NONE));
+    Stream* const ctrlStm = dev->GetCtrlSQStream(nullptr);
+    ASSERT_NE(ctrlStm, nullptr);
+    MOCKER_CPP_VIRTUAL(ctrlStm, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
+
+    gUbHeaderFillEnabled = false;
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemCopySync).stubs().will(invoke(UbMemCopySyncStub));
+    rtStream_t stmHandle = 0U;
+    ASSERT_TRUE(CreatePersistentStream(stmHandle));
+    Stream* stm = rt_ut::UnwrapOrNull<Stream>(stmHandle);
+    ASSERT_NE(stm, (Stream*)nullptr);
+
+    StubUbMirrorDriver(driver, true);
+
+    auto resource = std::make_unique<CCResManage>(dev);
+    ASSERT_EQ(resource->InitCcResource(), RT_ERROR_NONE);
+    CCManager::Instance().resources_[dev->Id_()] = std::move(resource);
+
+    Api* const apiImpl = Runtime::Instance()->ApiImpl_();
+    ASSERT_NE(apiImpl, nullptr);
+    constexpr auto working = static_cast<uint64_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
+    constexpr auto geq = static_cast<uint32_t>(MEM_WAIT_VALUE_TYPE_GEQ);
+    MOCKER_CPP_VIRTUAL(apiImpl, &Api::LaunchHostFunc).expects(exactly(3)).will(returnValue(RT_ERROR_NONE));
+    MOCKER(CondMemWaitValue)
+        .expects(exactly(3))
+        .with(mockcpp::any(), eq(working), eq(geq), mockcpp::any(), eq(RT_STARS_WRITE_VALUE_SIZE_TYPE_8BIT))
+        .will(returnValue(RT_ERROR_NONE));
+
+    constexpr size_t count = 2U * CC_PLAINTEXT_SLICE_SIZE + 1U;
+    std::vector<uint8_t> src(count, 0x5AU);
+    std::vector<uint8_t> dst(count, 0U);
+
+    // count==0 早返回，先创建 UB 流资源但不提交任务
+    EXPECT_EQ(
+        CCManager::SubmitCcMemcpyTask(dst.data(), src.data(), 0U, RT_MEMCPY_HOST_TO_DEVICE, stm, nullptr),
+        RT_ERROR_NONE);
+
+    // 超过两个完整片 + 1 字节：按静态分片提交 3 次
+    EXPECT_EQ(
+        CCManager::SubmitCcMemcpyTask(dst.data(), src.data(), count, RT_MEMCPY_HOST_TO_DEVICE, stm, nullptr),
+        RT_ERROR_NONE);
+
+    CCStreamResManage* const streamRes = stm->GetCCStreamResource();
+    ASSERT_NE(streamRes, nullptr);
+    EXPECT_TRUE(streamRes->IsUbMirror());
+
+    CCManager::DestroyStreamResource(stm);
+    rtStreamDestroy(stmHandle);
+    ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
+}
+
 TEST_F(CCManagerTest, InitCcFeature_SysfsEnablePath)
 {
-    // 无 /dev/sev-guest 的 guest 环境：cvm_guest/mem_encrypt_enable=1 同样视为 CC 模式，
+    // 无 /dev/sev-guest 的 guest 环境：cvm_guest/data_encrypt_enable=1 同样视为 CC 模式，
     // 且跳过设备 CC 状态查询。数据源经 RT_CC_SYSFS_CVM_ROOT 指向临时目录。
     Runtime* const runtime = Runtime::Instance();
     ASSERT_NE(runtime, nullptr);
@@ -3905,14 +4235,14 @@ TEST_F(CCManagerTest, InitCcFeature_SysfsEnablePath)
 
     char sysfsDir[] = "/tmp/cvm_guest_ut_XXXXXX";
     ASSERT_NE(mkdtemp(sysfsDir), nullptr);
-    FILE* const enableFp = fopen((std::string(sysfsDir) + "/mem_encrypt_enable").c_str(), "w");
+    FILE* const enableFp = fopen((std::string(sysfsDir) + "/data_encrypt_enable").c_str(), "w");
     ASSERT_NE(enableFp, nullptr);
     ASSERT_EQ(fwrite("1\n", 1U, 2U, enableFp), 2U);
     (void)fclose(enableFp);
     ASSERT_EQ(setenv("RT_CC_SYSFS_CVM_ROOT", sysfsDir, 1), 0);
     const ScopeGuard restoreSysfs([sysfsDir]() {
         (void)unsetenv("RT_CC_SYSFS_CVM_ROOT");
-        (void)remove((std::string(sysfsDir) + "/mem_encrypt_enable").c_str());
+        (void)remove((std::string(sysfsDir) + "/data_encrypt_enable").c_str());
         (void)rmdir(sysfsDir);
     });
 
@@ -3924,7 +4254,7 @@ TEST_F(CCManagerTest, InitCcFeature_SysfsEnablePath)
         .will(returnValue(DRV_ERROR_NONE));
     MOCKER(halGetDeviceInfoByBuff).expects(once()).will(invoke(QueryCcInfoStub));
 
-    // mem_encrypt_enable=1：注册成功
+    // data_encrypt_enable=1：注册成功
     ASSERT_EQ(runtime->InitCcFeature(), RT_ERROR_NONE);
     DevDynInfoProcFunc registeredProcFunc{};
     ASSERT_EQ(GET_DEV_INFO_PROC_FUNC(chipType, registeredProcFunc), RT_ERROR_NONE);
@@ -4045,7 +4375,7 @@ TEST_F(CCManagerTest, InitCcFeature_HostCcOffWhenNoCcSignal)
 
 TEST_F(CCManagerTest, InitCcFeature_HostCcSysfsUnreadableIsNotCc)
 {
-    constexpr const char_t* ccSysfsPath = "/sys/kernel/security/cvm_guest/mem_encrypt_enable";
+    constexpr const char_t* ccSysfsPath = "/sys/kernel/security/cvm_guest/data_encrypt_enable";
     if (access(ccSysfsPath, F_OK) == 0) {
         GTEST_SKIP() << "CC sysfs node exists on this host, skip unreadable scenario.";
     }

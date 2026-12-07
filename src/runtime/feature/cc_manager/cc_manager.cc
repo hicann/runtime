@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <algorithm>
 #include <cinttypes>
 #include <cstddef>
 #include <new>
@@ -241,6 +242,7 @@ rtError_t AllocCcCallbackParam(
         const rtError_t ret = ownerModel->ModelDestroyRegisterCallback(&ReleaseCcGraphResources, ownerModel);
         if (ret != RT_ERROR_NONE) {
             (void)g_ccGraphResources.erase(ownerModel);
+            RT_LOG(RT_LOG_ERROR, "Register CC graph destroy callback failed, ret=%#x.", static_cast<uint32_t>(ret));
             return ret;
         }
         resources.isRegistered = true;
@@ -526,52 +528,68 @@ rtError_t CCManager::SubmitCcMemcpyTask(
     ret = manager.resources_[deviceId]->GetOrCreateStreamResource(resourceStm, streamResource);
     COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "Get or create CC stream resource failed, ret=%#x.", ret);
     COND_RETURN_ERROR(streamResource == nullptr, RT_ERROR_CC_INIT_FAILED, "CC stream resource is null.");
+    COND_RETURN_WITH_NOLOG(count == 0U, ret);
+    const bool isUbGcm = streamResource->IsUbMirror();
     const uint64_t taskQueueAddr = streamResource->DeviceQueueAddr();
+    const uint64_t sliceSize = isUbGcm ? static_cast<uint64_t>(CC_PLAINTEXT_SLICE_SIZE) : count;
+    const uint64_t sliceCount = isUbGcm ? ((count + sliceSize - 1U) / sliceSize) : 1U;
+    const uint32_t streamId = static_cast<uint32_t>(resourceStm->Id_());
 
-    // 组装回调参数
-    const CCMemcpyTask task{
-        src, dst, static_cast<size_t>(count), kind, static_cast<uint32_t>(resourceStm->Id_()), std::move(guardMem)};
-    CCHostCallbackParam* cbParam = nullptr;
-    ret = AllocCcCallbackParam(ownerModel, deviceId, task, streamResource, cbParam);
-    COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "Alloc CC callback param failed, ret=%#x.", ret);
-
-    // 流级别的大锁，防止多线程并发下这三个算子
+    // 流级别的大锁覆盖整个原始 memcpy，防止多线程在分片之间插入其他任务。
     std::unique_lock<std::mutex> memSubmitLock(streamResource->MemSubmitMutex());
-    ret = Runtime::Instance()->ApiImpl_()->LaunchHostFunc(stm, &CCManager::SubmitCcTaskCallback, cbParam);
-    if (ret != RT_ERROR_NONE) {
-        if (ownerModel != nullptr) {
-            RemoveCcGraphCallbackParam(ownerModel, cbParam);
-        } else {
-            delete cbParam;
+    for (uint64_t sliceIdx = 0U; sliceIdx < sliceCount; ++sliceIdx) {
+        const uint64_t offset = sliceIdx * sliceSize;
+        const uint64_t curSize = std::min<uint64_t>(sliceSize, count - offset);
+        const CCMemcpyTask task{
+            static_cast<const uint8_t*>(src) + offset,
+            static_cast<uint8_t*>(dst) + offset,
+            static_cast<size_t>(curSize),
+            kind,
+            streamId,
+            guardMem,
+            static_cast<uint32_t>(sliceIdx)};
+
+        CCHostCallbackParam* cbParam = nullptr;
+        ret = AllocCcCallbackParam(ownerModel, deviceId, task, streamResource, cbParam);
+        COND_RETURN_ERROR(
+            ret != RT_ERROR_NONE, ret, "Alloc CC callback param failed, stream_id=%u, slice=%" PRIu64 ", ret=%#x.",
+            streamId, sliceIdx, static_cast<uint32_t>(ret));
+
+        ret = Runtime::Instance()->ApiImpl_()->LaunchHostFunc(stm, &CCManager::SubmitCcTaskCallback, cbParam);
+        if (ret != RT_ERROR_NONE) {
+            if (ownerModel != nullptr) {
+                RemoveCcGraphCallbackParam(ownerModel, cbParam);
+            } else {
+                delete cbParam;
+            }
+            return ret;
         }
-        return ret;
-    }
 
-    // Wait for this worker before occupying a device core. A terminated round must also pass
-    // so the kernel can observe the abort. Read only the low byte of the little-endian status.
-    const uint64_t statusAddr = taskQueueAddr + offsetof(BarTaskQueue, hostStatus);
-    ret = CondMemWaitValue(
-        RtValueToPtr<void*>(statusAddr), static_cast<uint64_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING),
-        static_cast<uint32_t>(MEM_WAIT_VALUE_TYPE_GEQ), stm, RT_STARS_WRITE_VALUE_SIZE_TYPE_8BIT);
-    COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "Failed to submit CC worker start wait, ret=%#x.", ret);
+        // Wait for this worker before occupying a device core. A terminated round must also pass
+        // so the kernel can observe the abort. Read only the low byte of the little-endian status.
+        const uint64_t statusAddr = taskQueueAddr + offsetof(BarTaskQueue, hostStatus);
+        ret = CondMemWaitValue(
+            RtValueToPtr<void*>(statusAddr), static_cast<uint64_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING),
+            static_cast<uint32_t>(MEM_WAIT_VALUE_TYPE_GEQ), stm, RT_STARS_WRITE_VALUE_SIZE_TYPE_8BIT);
+        COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "Failed to submit CC worker start wait, ret=%#x.", ret);
 
-    ret = plugin->LaunchTransfer(stm, taskQueueAddr, task);
-    COND_RETURN_ERROR(
-        ret != RT_ERROR_NONE, ret, "Failed to launch CC crypto transfer, deviceId=%u, ret=%#x.", deviceId,
-        static_cast<uint32_t>(ret));
+        ret = plugin->LaunchTransfer(stm, taskQueueAddr, task);
+        COND_RETURN_ERROR(
+            ret != RT_ERROR_NONE, ret, "Failed to launch CC crypto transfer, deviceId=%u, ret=%#x.", deviceId,
+            static_cast<uint32_t>(ret));
 
-    if (kind == RT_MEMCPY_DEVICE_TO_HOST) {
-        // D2H 在设备核完成后仍需由 worker 搬运、解密到用户缓冲，流完成必须等待 worker 收尾。
-        ret = Runtime::Instance()->ApiImpl_()->LaunchHostFunc(
-            stm,
-            [](void* data) {
-                auto* const resource = static_cast<CCStreamResManage*>(data);
-                if (resource != nullptr) {
-                    const std::lock_guard<std::mutex> lock(resource->ProcessMutex());
-                }
-            },
-            streamResource);
-        COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "CC host completion callback failed, ret=%#x.", ret);
+        if (kind == RT_MEMCPY_DEVICE_TO_HOST) {
+            ret = Runtime::Instance()->ApiImpl_()->LaunchHostFunc(
+                stm,
+                [](void* data) {
+                    auto* const res = static_cast<CCStreamResManage*>(data);
+                    if (res != nullptr) {
+                        const std::lock_guard<std::mutex> lock(res->ProcessMutex());
+                    }
+                },
+                streamResource);
+            COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "CC host completion callback failed, ret=%#x.", ret);
+        }
     }
     return RT_ERROR_NONE;
 }
