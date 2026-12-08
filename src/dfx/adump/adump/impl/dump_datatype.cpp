@@ -15,6 +15,65 @@
 namespace Adx {
 namespace {
 static constexpr uint32_t K_BIT_NUM_OF_ONE_BYTE = 8U;
+// 元素宽度超过它的表示"位数编码"，不是字节数。
+static constexpr int32_t K_DATATYPE_SIZE_BIT_OFFSET = 1000;
+// GeDataType → 名称。
+const std::map<GeDataType, const char*> GE_DT_NAMES = {
+    {GeDataType::DT_FLOAT, "DT_FLOAT"},
+    {GeDataType::DT_FLOAT16, "DT_FLOAT16"},
+    {GeDataType::DT_INT8, "DT_INT8"},
+    {GeDataType::DT_INT32, "DT_INT32"},
+    {GeDataType::DT_UINT8, "DT_UINT8"},
+    {GeDataType::DT_INT16, "DT_INT16"},
+    {GeDataType::DT_UINT16, "DT_UINT16"},
+    {GeDataType::DT_UINT32, "DT_UINT32"},
+    {GeDataType::DT_INT64, "DT_INT64"},
+    {GeDataType::DT_UINT64, "DT_UINT64"},
+    {GeDataType::DT_DOUBLE, "DT_DOUBLE"},
+    {GeDataType::DT_BOOL, "DT_BOOL"},
+    {GeDataType::DT_STRING, "DT_STRING"},
+    {GeDataType::DT_DUAL_SUB_INT8, "DT_DUAL_SUB_INT8"},
+    {GeDataType::DT_DUAL_SUB_UINT8, "DT_DUAL_SUB_UINT8"},
+    {GeDataType::DT_COMPLEX64, "DT_COMPLEX64"},
+    {GeDataType::DT_COMPLEX128, "DT_COMPLEX128"},
+    {GeDataType::DT_QINT8, "DT_QINT8"},
+    {GeDataType::DT_QINT16, "DT_QINT16"},
+    {GeDataType::DT_QINT32, "DT_QINT32"},
+    {GeDataType::DT_QUINT8, "DT_QUINT8"},
+    {GeDataType::DT_QUINT16, "DT_QUINT16"},
+    {GeDataType::DT_RESOURCE, "DT_RESOURCE"},
+    {GeDataType::DT_STRING_REF, "DT_STRING_REF"},
+    {GeDataType::DT_DUAL, "DT_DUAL"},
+    {GeDataType::DT_VARIANT, "DT_VARIANT"},
+    {GeDataType::DT_BF16, "DT_BF16"},
+    {GeDataType::DT_UNDEFINED, "DT_UNDEFINED"},
+    {GeDataType::DT_INT4, "DT_INT4"},
+    {GeDataType::DT_UINT1, "DT_UINT1"},
+    {GeDataType::DT_INT2, "DT_INT2"},
+    {GeDataType::DT_UINT2, "DT_UINT2"},
+    {GeDataType::DT_COMPLEX32, "DT_COMPLEX32"},
+    {GeDataType::DT_HIFLOAT8, "DT_HIFLOAT8"},
+    {GeDataType::DT_FLOAT8_E5M2, "DT_FLOAT8_E5M2"},
+    {GeDataType::DT_FLOAT8_E4M3FN, "DT_FLOAT8_E4M3FN"},
+    {GeDataType::DT_FLOAT8_E8M0, "DT_FLOAT8_E8M0"},
+    {GeDataType::DT_FLOAT6_E3M2, "DT_FLOAT6_E3M2"},
+    {GeDataType::DT_FLOAT6_E2M3, "DT_FLOAT6_E2M3"},
+    {GeDataType::DT_FLOAT4_E2M1, "DT_FLOAT4_E2M1"},
+    {GeDataType::DT_FLOAT4_E1M2, "DT_FLOAT4_E1M2"},
+    {GeDataType::DT_HIFLOAT4, "DT_HIFLOAT4"},
+    {GeDataType::DT_HIFLOAT4_SCALE, "DT_HIFLOAT4_SCALE"},
+};
+
+static std::string GeDataTypeName(GeDataType dataType)
+{
+    const int32_t code = static_cast<int32_t>(dataType);
+    const auto it = GE_DT_NAMES.find(dataType);
+    if (it != GE_DT_NAMES.cend()) {
+        return std::string(it->second) + "(" + std::to_string(code) + ")";
+    }
+    return "UNKNOWN(" + std::to_string(code) + ")";
+}
+
 const std::map<GeDataType, ProtoDataType> GE_DT_TO_PROTO_DT = {
     {GeDataType::DT_FLOAT, ProtoDataType::DT_FLOAT},
     {GeDataType::DT_FLOAT16, ProtoDataType::DT_FLOAT16},
@@ -175,6 +234,94 @@ int32_t DumpDataType::GetIrDataType(GeDataType dataType)
                                                              static_cast<int32_t>(ProtoDataType::DT_UNDEFINED);
     IDE_LOGI("Dump dataType conversion: input=%d, output=%d", static_cast<int32_t>(dataType), protoDataType);
     return protoDataType;
+}
+
+int32_t DumpDataType::GetElementSize(GeDataType dataType)
+{
+    switch (dataType) {
+        case GeDataType::DT_INT8:
+        case GeDataType::DT_UINT8:
+        case GeDataType::DT_BOOL:
+        case GeDataType::DT_QINT8:
+        case GeDataType::DT_QUINT8:
+        case GeDataType::DT_DUAL_SUB_INT8:
+        case GeDataType::DT_DUAL_SUB_UINT8:
+        case GeDataType::DT_HIFLOAT8:
+        case GeDataType::DT_FLOAT8_E5M2:
+        case GeDataType::DT_FLOAT8_E4M3FN:
+        case GeDataType::DT_FLOAT8_E8M0:
+            return 1;
+        case GeDataType::DT_INT16:
+        case GeDataType::DT_UINT16:
+        case GeDataType::DT_QINT16:
+        case GeDataType::DT_QUINT16:
+        case GeDataType::DT_FLOAT16:
+        case GeDataType::DT_BF16:
+            return 2;
+        case GeDataType::DT_INT32:
+        case GeDataType::DT_UINT32:
+        case GeDataType::DT_QINT32:
+        case GeDataType::DT_FLOAT:
+        case GeDataType::DT_COMPLEX32:
+        case GeDataType::DT_HIFLOAT4_SCALE:
+            return 4;
+        case GeDataType::DT_INT64:
+        case GeDataType::DT_UINT64:
+        case GeDataType::DT_DOUBLE:
+        case GeDataType::DT_COMPLEX64:
+        case GeDataType::DT_RESOURCE:
+        case GeDataType::DT_VARIANT:
+            return 8;
+        case GeDataType::DT_COMPLEX128:
+            return 16;
+        case GeDataType::DT_DUAL:
+            return 5;
+        // STRING/STRING_REF：与 GE 侧 口径一致，按"无固定宽度"处理
+        case GeDataType::DT_STRING:
+        case GeDataType::DT_STRING_REF:
+            return -1;
+        // 亚字节类型：值 = 位偏移 + 位数，须由 GetTensorByteSize 按元素个数折算
+        case GeDataType::DT_INT4:
+            return K_DATATYPE_SIZE_BIT_OFFSET + 4;
+        case GeDataType::DT_UINT1:
+            return K_DATATYPE_SIZE_BIT_OFFSET + 1;
+        case GeDataType::DT_INT2:
+        case GeDataType::DT_UINT2:
+            return K_DATATYPE_SIZE_BIT_OFFSET + 2;
+        case GeDataType::DT_FLOAT6_E3M2:
+        case GeDataType::DT_FLOAT6_E2M3:
+            return K_DATATYPE_SIZE_BIT_OFFSET + 6;
+        case GeDataType::DT_FLOAT4_E2M1:
+        case GeDataType::DT_FLOAT4_E1M2:
+        case GeDataType::DT_HIFLOAT4:
+            return K_DATATYPE_SIZE_BIT_OFFSET + 4;
+        default:
+            IDE_LOGW("Dump dataType has no fixed element size: input=%s, return -1.", GeDataTypeName(dataType).c_str());
+            return -1;
+    }
+}
+
+bool DumpDataType::GetTensorByteSize(GeDataType dataType, uint64_t elementNum, uint64_t& byteSize)
+{
+    const int32_t elementSize = GetElementSize(dataType);
+    if (elementSize <= 0) {
+        return false;
+    }
+    if (elementSize > K_DATATYPE_SIZE_BIT_OFFSET) {
+        // 位编码：先算总位数再向上取整到字节，与 ge::GetSizeInBytes 一致
+        const uint64_t bits = static_cast<uint64_t>(elementSize - K_DATATYPE_SIZE_BIT_OFFSET);
+        // 留出向上取整的加数余量，避免 elementNum × bits + 7 溢出
+        if (elementNum > ((UINT64_MAX - (K_BIT_NUM_OF_ONE_BYTE - 1U)) / bits)) {
+            return false;
+        }
+        byteSize = (elementNum * bits + K_BIT_NUM_OF_ONE_BYTE - 1U) / K_BIT_NUM_OF_ONE_BYTE;
+        return true;
+    }
+    if (elementNum > (UINT64_MAX / static_cast<uint64_t>(elementSize))) {
+        return false;
+    }
+    byteSize = elementNum * static_cast<uint64_t>(elementSize);
+    return true;
 }
 
 std::string DumpDataType::FormatToSerialString(const int32_t format)

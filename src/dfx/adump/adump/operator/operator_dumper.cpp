@@ -527,6 +527,9 @@ bool OperatorDumper::TryLaunchDumpKernelWithId(bool synchronize, int32_t& ret) c
     if (opMappingInfo_.has_model_name()) {
         entry.modelName = opMappingInfo_.model_name();
     }
+    // dump_switch_addr 仅 GE WithCfg 线无条件下发，故字段有无即"登记的是否为 args 槽地址"的标记。
+    entry.needResolveAddr = opMappingInfo_.has_dump_switch_addr();
+
     // modelId 层：proto oneof set-ness 直传布尔，去掉值哨兵（0xFFFFFFFF 真值不再误判）。
     entry.hasModelId = opMappingInfo_.has_model_id();
     if (entry.hasModelId) {

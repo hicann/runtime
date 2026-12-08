@@ -63,13 +63,20 @@ enum class GeDataType : int32_t {
 };
 
 enum class ProtoDataType : int32_t {
-    DT_UNDEFINED = 0,       // Used to indicate a DataType field has not been set.
-    DT_FLOAT = 1,           // float type
-    DT_FLOAT16 = 2,         // fp16 type
-    DT_INT8 = 3,            // int8 type
-    DT_UINT8 = 4,           // uint8 type
-    DT_INT16 = 5,           // int16 type
-    DT_UINT16 = 6,          // uint16 type
+    // Used to indicate a DataType field has not been set.
+    DT_UNDEFINED = 0,
+    // float type
+    DT_FLOAT = 1,
+    // fp16 type
+    DT_FLOAT16 = 2,
+    // int8 type
+    DT_INT8 = 3,
+    // uint8 type
+    DT_UINT8 = 4,
+    // int16 type
+    DT_INT16 = 5,
+    // uint16 type
+    DT_UINT16 = 6,
     DT_INT32 = 7,
     DT_INT64 = 8,           // int64 type
     DT_UINT32 = 9,          // unsigned int32
@@ -122,6 +129,10 @@ enum class ImplyType : unsigned int {
 class DumpDataType {
 public:
     static int32_t GetIrDataType(GeDataType dataType);
+    // 元素宽度：正数=字节数；大于 1000 表示位编码（1000+位数），如 INT4=1004；-1=无固定宽度。
+    static int32_t GetElementSize(GeDataType dataType);
+    // 按元素个数算 tensor 字节数：位编码类型按位进 8 取整。返回 false=不支持或溢出（byteSize 不改）。
+    static bool GetTensorByteSize(GeDataType dataType, uint64_t elementNum, uint64_t& byteSize);
     static std::string FormatToSerialString(const int32_t format);
     static std::string DataTypeToSerialString(const int32_t dataType);
     static std::string TensorTypeToSerialString(const TensorType tensorType);
