@@ -74,7 +74,9 @@ int32_t Bitmap::AllocId(uint32_t maxAllocCount)
 
     if ((maxAllocCount > maxAllocIdCountTh) && (freeBitmap_[maxAllocBitmapIdx] == 0)) {
         const uint32_t allocedCnt = allocedCnt_.Value();
-        RT_LOG(RT_LOG_WARNING, "alloced=%u max=%u", allocedCnt, maxAllocCount);
+        RT_LOG(
+            RT_LOG_WARNING, "Last full bitmap block has no free ID, alloced=%u, maxAllocCount=%u, maxIdCount=%u.",
+            allocedCnt, maxAllocCount, maxIdCount_);
         if (((std::max(maxAllocCount, allocedCnt) - std::min(maxAllocCount, allocedCnt) < minAvailableIdCountTh) &&
              (maxAllocCount != maxIdCount_)) ||
             (allocedCnt == maxIdCount_)) {

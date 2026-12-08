@@ -590,15 +590,17 @@ rtError_t H2DCopyMgr::UbArgsPoolConvertAddr(void)
             }
         }
         if (cpyAddrPtr == nullptr) {
-            RT_LOG(RT_LOG_WARNING, "Can't find cpyAddr by pool index=%u.", poolIndex);
+            RT_LOG(
+                RT_LOG_WARNING, "Can't find cpyAddr by pool index, device_id=%u, poolIndex=%u, poolCount=%u.",
+                dev->Id_(), poolIndex, cpyInfoUbMap_.poolIndex);
             continue;
         }
 
         const auto tsegInfo = cpyInfoUbMap_.memTsegInfoMap.find(poolIndex);
         if (tsegInfo == cpyInfoUbMap_.memTsegInfoMap.end()) {
             RT_LOG(
-                RT_LOG_WARNING, "Can't find tseg info by pool index=%u, devAddr=%#lx.", poolIndex,
-                cpyAddrPtr->devBaseAddr);
+                RT_LOG_WARNING, "Can't find tseg info by pool index, device_id=%u, poolIndex=%u, devAddr=%#" PRIx64 ".",
+                dev->Id_(), poolIndex, cpyAddrPtr->devBaseAddr);
             continue;
         }
 
