@@ -176,8 +176,8 @@ rtError_t CaptureSession::UpdateEndGraphTask(
         &realSize);
     COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "update task fail error=0x%x", error);
     RT_LOG(
-        RT_LOG_WARNING, "exec stream_id=%d target stream_id=%u pos=%u", exeStream->Id_(), origCaptureStream->Id_(),
-        rtNotifyRecord->pos);
+        RT_LOG_WARNING, "exec stream_id=%d, target stream_id=%d, pos=%u, device_id=%u.", exeStream->Id_(),
+        origCaptureStream->Id_(), rtNotifyRecord->pos, origCaptureStream->Device_()->Id_());
     return error;
 }
 

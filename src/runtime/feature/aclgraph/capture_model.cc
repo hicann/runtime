@@ -1688,8 +1688,10 @@ rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
     COND_PROC_RETURN_AND_MSG_OUTER(
         (totalSqcqNum > RT_DEVICE_SQCQ_RES_MAX_NUM), RT_ERROR_DRV_NO_RESOURCES, ErrorCode::EE1023,
         RT_LOG(
-            RT_LOG_ERROR, "exestream_id=%d, model_id=%u, totalSqcqNum=%u, sqcqPoolResNum=%u, maxResNum=%u.",
-            exeStream->Id_(), Id_(), totalSqcqNum, sqcqPoolResNum, RT_DEVICE_SQCQ_RES_MAX_NUM),
+            RT_LOG_ERROR,
+            "exec stream_id=%d, model_id=%u, totalSqcqNum=%u, sqcqPoolResNum=%u, maxResNum=%u, device_id=%u.",
+            exeStream->Id_(), Id_(), totalSqcqNum, sqcqPoolResNum, RT_DEVICE_SQCQ_RES_MAX_NUM,
+            Context_()->Device_()->Id_()),
         "Check Stream resource capacity",
         RtFmtMsg(
             "The ACL Graph requires %u SQ/CQ resources, exceeding the maximum of %u. Reduce the number of captured "
@@ -2480,7 +2482,9 @@ rtError_t CaptureModel::StoreCondHandleTaskInfo(const int32_t streamId, const ui
     if (it == condHandleTaskMap_.end()) {
         (void)condHandleTaskMap_.emplace(key, condHandle);
     } else {
-        RT_LOG(RT_LOG_ERROR, "Repeat store stream_id=%d task_Id=%u capture model_id=%u.", streamId, taskId, Id_());
+        RT_LOG(
+            RT_LOG_ERROR, "Repeat store stream_id=%d, task_Id=%u, capture model_id=%u, device_id=%u.", streamId, taskId,
+            Id_(), Context_()->Device_()->Id_());
         return RT_ERROR_INVALID_VALUE;
     }
 

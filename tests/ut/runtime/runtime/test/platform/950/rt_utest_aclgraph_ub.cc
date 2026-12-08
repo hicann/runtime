@@ -36,6 +36,8 @@
 #include "memory_task.h"
 #include "stars_david.hpp"
 #include "stream_c.hpp"
+#include "osal.hpp"
+#include "../../common/scoped_log_level.hpp"
 #include "../../rt_utest_config_define.hpp"
 
 #define private public
@@ -44,6 +46,7 @@
 #include "runtime/feature/aclgraph/capture_session.hpp"
 #include "capture_model_utils.hpp"
 #include "capture_adapt.hpp"
+#include "cond_handle.hpp"
 #include "memcpy_c.hpp"
 #include "stream.hpp"
 #include "context.hpp"
@@ -1453,6 +1456,89 @@ TEST_F(CaptureModelJettyTest, UpdateEndGraphTask_NullTask)
     EXPECT_NE(error, RT_ERROR_NONE);
 
     delete exeStream;
+}
+
+TEST_F(CaptureModelJettyTest, UpdateEndGraphTaskLogsStreamAndDeviceIds)
+{
+    constexpr uint32_t TEST_DEVICE_ID = 1U;
+    Context* const ctx = captureModel_->Context_();
+    CaptureSession* const session = GetCaptureSession(ctx);
+    ASSERT_NE(session, nullptr);
+
+    constexpr int32_t targetStreamId = 7;
+    constexpr int32_t executeStreamId = 9;
+    constexpr uint16_t taskId = 11U;
+    constexpr uint32_t taskPos = 3U;
+    Stream executeStream(device_, 0U);
+    const int32_t originalStreamId = stream_->Id_();
+    const int32_t originalExecuteStreamId = executeStream.Id_();
+    const uint32_t originalLastTaskId = stream_->GetLastTaskId();
+    const ScopeGuard restoreStreamState([&]() {
+        stream_->streamId_ = originalStreamId;
+        stream_->SetLastTaskId(originalLastTaskId);
+        executeStream.streamId_ = originalExecuteStreamId;
+    });
+    stream_->streamId_ = targetStreamId;
+    executeStream.streamId_ = executeStreamId;
+    stream_->SetLastTaskId(taskId);
+
+    TaskInfo record = {};
+    record.type = TS_TASK_TYPE_NOTIFY_RECORD;
+    record.id = taskId;
+    record.pos = taskPos;
+    record.stream = stream_;
+    Notify notify(TEST_DEVICE_ID, 0U);
+    notify.SetNotifyInfo(0U, "", 17U, 0U);
+    uint8_t targetSqe[RT_STARS_SQE_LEN] = {};
+    void* const sqeAddr = targetSqe;
+    constexpr uint64_t SQE_SIZE = sizeof(targetSqe);
+    constexpr rtMemcpyKind_t COPY_KIND = RT_MEMCPY_HOST_TO_DEVICE_EX;
+
+    MOCKER_CPP(&TaskFactory::GetTask).stubs().will(returnValue(&record));
+    MOCKER_CPP(&Stream::GetDeviceSqeAddrByPos).stubs().will(returnValue(sqeAddr));
+    MOCKER_CPP_VIRTUAL(device_, &Device::Id_).stubs().will(returnValue(TEST_DEVICE_ID));
+    MOCKER(MemcopyAsync)
+        .expects(once())
+        .with(eq(sqeAddr), eq(GetTaskSqeBytes(1U)), mockcpp::any(), eq(SQE_SIZE), eq(COPY_KIND), eq(&executeStream))
+        .will(returnValue(RT_ERROR_NONE));
+
+    const std::string expectedLog = RtFmtMsg(
+        "exec stream_id=%d, target stream_id=%d, pos=%u, device_id=%u.", executeStreamId, targetStreamId, taskPos,
+        TEST_DEVICE_ID);
+    const ut::ScopedLogLevel logLevel(1);
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(session->UpdateEndGraphTask(stream_, &executeStream, &notify), RT_ERROR_NONE);
+    EXPECT_EQ(record.u.notifyrecordTask.notifyId, notify.GetNotifyId());
+    EXPECT_TRUE(DlogRecordContains(expectedLog));
+    ClearLastDlogRecordLine();
+    GlobalMockObject::verify();
+}
+
+TEST_F(CaptureModelJettyTest, StoreCondHandleTaskInfoLogsDeviceIdOnDuplicate)
+{
+    constexpr uint32_t TEST_DEVICE_ID = 1U;
+    constexpr int32_t streamId = 7;
+    constexpr uint16_t taskId = 11U;
+    CondHandle original(captureModel_, RT_COND_HANDLE_ASSIGN_DEFAULT);
+    CondHandle duplicate(captureModel_, RT_COND_HANDLE_ASSIGN_DEFAULT);
+    const ScopeGuard clearTaskMap([this]() { captureModel_->condHandleTaskMap_.clear(); });
+    ASSERT_EQ(captureModel_->StoreCondHandleTaskInfo(streamId, taskId, &original), RT_ERROR_NONE);
+
+    const std::string expectedLog = RtFmtMsg(
+        "Repeat store stream_id=%d, task_Id=%u, capture model_id=%u, device_id=%u.", streamId,
+        static_cast<uint32_t>(taskId), captureModel_->Id_(), TEST_DEVICE_ID);
+    MOCKER_CPP_VIRTUAL(device_, &Device::Id_).stubs().will(returnValue(TEST_DEVICE_ID));
+    const ut::ScopedLogLevel logLevel(1);
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(captureModel_->StoreCondHandleTaskInfo(streamId, taskId, &duplicate), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(DlogRecordContains(expectedLog));
+    ClearLastDlogRecordLine();
+    GlobalMockObject::verify();
+
+    const auto& taskMap = captureModel_->GetCondHandleTaskMap();
+    const auto it = taskMap.find(std::make_tuple(streamId, taskId));
+    ASSERT_NE(it, taskMap.end());
+    EXPECT_EQ(it->second, &original);
 }
 
 static void SetupContextWithBuffer(StreamJettyContext& context)

@@ -4264,6 +4264,7 @@ TEST_F(CloudV2CaptureModelTest, CreateNotifySetupNoResource)
 
 TEST_F(CloudV2CaptureModelTest, BuildSqCqStreamResourceCapacityExceeded)
 {
+    constexpr uint32_t TEST_DEVICE_ID = 1U;
     Runtime* rtInstance = Runtime::Instance();
     Context* ctx = rtInstance->CurrentContext();
     ASSERT_NE(ctx, nullptr);
@@ -4281,16 +4282,23 @@ TEST_F(CloudV2CaptureModelTest, BuildSqCqStreamResourceCapacityExceeded)
         model.logicSqs_.push_back(&logicSq);
     }
     MOCKER_CPP(&CaptureModel::BindJettyForUbdma).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device, &Device::Id_).stubs().will(returnValue(TEST_DEVICE_ID));
 
+    const ut::ScopedLogLevel logLevel(1);
+    const uint32_t poolTotal = device->GetDeviceSqCqManage()->GetSqCqPoolTotalResNum();
     ClearLastDlogRecordLine();
     EXPECT_EQ(model.BuildSqCq(&exeStream), RT_ERROR_DRV_NO_RESOURCES);
     EXPECT_EQ(model.sqCqArray_, nullptr);
     EXPECT_EQ(model.sqCqNum_, 0U);
-    EXPECT_TRUE(DlogRecordContains(RtFmtMsg("totalSqcqNum=%u,", RT_DEVICE_SQCQ_RES_MAX_NUM + 1U)));
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+        "exec stream_id=%d, model_id=%u, totalSqcqNum=%u, sqcqPoolResNum=%u, maxResNum=%u, device_id=%u.",
+        exeStream.Id_(), model.Id_(), RT_DEVICE_SQCQ_RES_MAX_NUM + 1U, poolTotal, RT_DEVICE_SQCQ_RES_MAX_NUM,
+        TEST_DEVICE_ID)));
     ClearLastDlogRecordLine();
 
     model.streams_.clear();
     model.logicSqs_.clear();
+    GlobalMockObject::verify();
 }
 
 TEST_F(CloudV2CaptureModelTest, LogicSqHwPosMapping)
