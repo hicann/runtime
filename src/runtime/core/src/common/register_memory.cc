@@ -68,8 +68,8 @@ rtError_t CheckMemoryRangeRegistered(const void* ptr, const uint64_t size)
         RT_LOG(
             RT_LOG_ERROR,
             "the memory range has already been registered, "
-            "base=%#" PRIx64 ", end=%#" PRIx64 ", size=%#" PRIx64 ".",
-            memoryStart, memoryEnd, size);
+            "base=%#" PRIx64 ", end=%#" PRIx64 ", size=%#" PRIx64 ", retCode=%#x.",
+            memoryStart, memoryEnd, size, static_cast<uint32_t>(RT_ERROR_HOST_MEMORY_ALREADY_REGISTERED));
         return RT_ERROR_HOST_MEMORY_ALREADY_REGISTERED;
     }
     return RT_ERROR_NONE;

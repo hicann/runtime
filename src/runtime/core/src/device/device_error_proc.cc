@@ -1188,7 +1188,7 @@ rtError_t DeviceErrorProc::PrintStreamTimeoutSnapshotInfo()
             continue;
         }
         PrintSnapshotInfo(tsk, errStr, countNum);
-        RT_LOG(RT_LOG_ERROR, "%s.", errStr);
+        RT_LOG(RT_LOG_ERROR, "device_id=%u, %s.", device_->Id_(), errStr);
     }
 
     device_->SetSnapshotFlag(false);

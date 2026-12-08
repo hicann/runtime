@@ -250,6 +250,8 @@ DOMAINS = {
     "RT_PRINT_DUMP_TYPE_META": ("src/runtime/core/inc/printf.hpp", "DUMP_DEFAULT", ()),
     "RT_KERNEL_MIX_TYPE_META": ("src/runtime/core/inc/runtime.hpp", "NO_MIX", ()),
     "RT_TASK_TIME_UNIT_META": ("src/runtime/core/inc/runtime.hpp", "RT_TIME_UNIT_TYPE_S", ()),
+    "RT_STARS_SQE_TYPE_META": ("src/runtime/core/inc/sqe/v100/stars_sqe.hpp", "RT_STARS_SQE_TYPE_FFTS", ()),
+    "RT_DAVID_SQE_TYPE_META": ("src/runtime/core/inc/sqe/v200_base/stars_david.hpp", "RT_DAVID_SQE_TYPE_AIC", ()),
     "RT_STARS_INTERRUPT_DIRECTION_META": ("src/runtime/core/inc/stars/stars_base.hpp", "RT_STARS_SQE_INT_DIR_NO", ()),
     "RT_AICPU_TOPIC_TYPE_META": ("src/runtime/core/inc/stars/stars_base.hpp", "TOPIC_TYPE_DEVICE_AICPU_ONLY", ()),
     "RT_MODEL_EXECUTOR_TYPE_META": ("src/runtime/core/inc/stars/stars_base.hpp", "MODEL_EXECUTOR_TS", ()),

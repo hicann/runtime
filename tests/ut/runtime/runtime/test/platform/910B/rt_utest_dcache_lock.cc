@@ -39,6 +39,8 @@
 #include "rt_unwrap.h"
 #undef private
 #undef protected
+#include "rt_utest_stub.h"
+#include "../../common/scoped_log_level.hpp"
 
 using namespace testing;
 using namespace cce::runtime;
@@ -103,6 +105,34 @@ TEST_F(CloudV2DcacheDeviceTest, AllocStackPhyBaseForCloudV2_02)
     dev->FreeStackPhyBase();
     dev->driver_ = nullptr;
     delete dev;
+}
+
+TEST_F(CloudV2DcacheDeviceTest, FallbackReusesAllocated16kStack)
+{
+    RawDevice device(1);
+    device.driver_ = Runtime::Instance()->driverFactory_.GetDriver(NPU_DRIVER);
+    ASSERT_NE(device.Driver_(), nullptr);
+    int32_t stack16k = 0;
+    int32_t stack32k = 0;
+    void* stack32kAddr = &stack32k;
+    device.stackPhyBase16k_ = &stack16k;
+    MOCKER_CPP(&RawDevice::AllocStackPhyAddrForDcache).stubs().will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+    MOCKER_CPP_VIRTUAL(device.Driver_(), &Driver::DevMemAllocWithBackupFlag)
+        .expects(once())
+        .with(outBoundP(&stack32kAddr, sizeof(stack32kAddr)), eq(static_cast<uint64_t>(RT_SCALAR_BUFFER_SIZE_32K_75)))
+        .will(returnValue(RT_ERROR_NONE));
+
+    const ut::ScopedLogLevel warningLogs(RUNTIME, DLOG_WARN);
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(device.AllocStackPhyBaseForCloudV2(), RT_ERROR_NONE);
+    EXPECT_EQ(device.stackPhyBase16k_, &stack16k);
+    EXPECT_EQ(device.stackPhyBase32k_, stack32kAddr);
+    EXPECT_TRUE(DlogRecordContains("16k stack buffer has been allocated, device_id=1."));
+
+    device.stackPhyBase16k_ = nullptr;
+    device.stackPhyBase32k_ = nullptr;
+    device.stackPhyBase32kAlign_ = nullptr;
+    device.driver_ = nullptr;
 }
 
 TEST_F(CloudV2DcacheDeviceTest, Alloc32kStackAddrForDcache)

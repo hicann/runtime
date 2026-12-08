@@ -20,6 +20,9 @@
 #include "../../rt_utest_config_define.hpp"
 #include "task_res.hpp"
 #include "task_recycle.hpp"
+#include "capture_model.hpp"
+#include "rt_utest_stub.h"
+#include "../../common/scoped_log_level.hpp"
 #include "raw_device.hpp"
 #include "device.hpp"
 #include "stars_engine.hpp"
@@ -947,6 +950,44 @@ TEST_F(DavidTaskRecycleTest, AdjustRecycleTaskIdWaitsForTimestampPlaceholder)
         AdjustRecycleTaskID(stream, task->id, static_cast<uint16_t>((pos + 1U) % stream->GetSqDepth())), RT_ERROR_NONE);
     taskRes->ResetTaskRes();
     EXPECT_EQ(rtStreamDestroy(streamHandle), RT_ERROR_NONE);
+}
+
+TEST_F(DavidTaskRecycleTest, ReportsNormalCaptureModelCqe)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    CaptureModel model;
+    ASSERT_EQ(model.Setup(context), RT_ERROR_NONE);
+    rtStream_t handle = nullptr;
+    ASSERT_EQ(rtStreamCreate(&handle, 0), RT_ERROR_NONE);
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(handle);
+    ASSERT_NE(stream, nullptr);
+    stream->SetModel(&model);
+    TaskInfo task = {};
+    task.stream = stream;
+    task.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
+    task.typeName = "CAPTURE_RECORD_EXTERNAL";
+    MOCKER(GetTaskInfo).stubs().will(returnValue(&task));
+    rtCqReport_t report = {};
+    report.sqeType = RT_DAVID_SQE_TYPE_AICPU_H;
+    bool finished = true;
+    bool reportError = true;
+
+    const ut::ScopedLogLevel infoLogs(RUNTIME, DLOG_INFO);
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(
+        ProcReport(stream->Device_(), stream->Id_(), UINT32_MAX, 1U, &report, finished, reportError), RT_ERROR_NONE);
+    EXPECT_FALSE(finished);
+    EXPECT_FALSE(reportError);
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    EXPECT_TRUE(DlogRecordContains(", sq_head=0, sqe_type=AICPU_H(4), err_type=0, err_code=0."));
+#else
+    EXPECT_TRUE(DlogRecordContains(", sq_head=0, sqe_type=4, err_type=0, err_code=0."));
+#endif
+
+    stream->SetModel(nullptr);
+    GlobalMockObject::verify();
+    EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
 }
 
 TEST_F(DavidTaskRecycleTest, ProcReport)

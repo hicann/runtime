@@ -45,6 +45,9 @@
 #include "task_res.hpp"
 #include "task_execute_time.h"
 #include "model.hpp"
+#include "capture_model.hpp"
+#include "rt_utest_stub.h"
+#include "../../common/scoped_log_level.hpp"
 #include "stub_task.hpp"
 #include "task.hpp"
 #include "model_execute_task.h"
@@ -1000,6 +1003,38 @@ TEST_F(CloudV2StarsEngineTest, buffAllocer_t)
             break;
         }
     }
+}
+
+TEST_F(CloudV2StarsEngineTest, ReportsNormalCaptureModelCqe)
+{
+    ASSERT_NE(stream_, nullptr);
+    ASSERT_NE(stream_->Context_(), nullptr);
+    CaptureModel model;
+    ASSERT_EQ(model.Setup(stream_->Context_()), RT_ERROR_NONE);
+    TaskUpdateInfo update = {};
+    TaskInfo task = {};
+    task.stream = stream_;
+    task.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
+    task.typeName = "CAPTURE_RECORD_EXTERNAL";
+    task.updateInfo = &update;
+    task.u.writeValTask.expectCqeCnt = 1U;
+    stream_->SetModel(&model);
+    stream_->AddCqePendingCnt();
+    rtCqReport_t report = {};
+    report.sqeType = RT_STARS_SQE_TYPE_EVENT_RECORD;
+
+    const ut::ScopedLogLevel infoLogs(RUNTIME, DLOG_INFO);
+    ClearLastDlogRecordLine();
+    static_cast<StarsEngine*>(engine_)->ProcLogicCqReport(report, false, &task);
+    stream_->SetModel(nullptr);
+
+    EXPECT_EQ(task.u.writeValTask.recvCqeNo, 1U);
+    EXPECT_EQ(stream_->GetCqePendingCnt(), 0U);
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    EXPECT_TRUE(DlogRecordContains(", sq_head=0, sqe_type=EVENT_RECORD(4), err_type=0, err_code=0."));
+#else
+    EXPECT_TRUE(DlogRecordContains(", sq_head=0, sqe_type=4, err_type=0, err_code=0."));
+#endif
 }
 
 TEST_F(CloudV2StarsEngineTest, ProcLogicCqReport)

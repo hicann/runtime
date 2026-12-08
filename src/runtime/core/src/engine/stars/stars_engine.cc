@@ -1480,13 +1480,19 @@ void StarsEngine::ProcLogicCqReport(const rtCqReport_t& logicCq, const bool isSt
     if (reportTask != nullptr) {
         CaptureModel* const captureModel = dynamic_cast<CaptureModel*>(reportTask->stream->Model_());
         if ((captureModel != nullptr) && !isExceptionFlag) {
+            [[maybe_unused]] const uint8_t sqeType = logicCq.sqeType;
             RT_LOG(
                 RT_LOG_INFO,
                 "Receive capture model CQE, device_id=%u, model_id=%u, stream_id=%d, task_id=%hu, "
-                "task_type=" RT_ENUM_LOG_FORMAT("%u") ", sq_head=%hu, sqe_type=%u, err_type=%#x, err_code=%#x.",
+                "task_type=" RT_ENUM_LOG_FORMAT("%u") ", sq_head=%hu, sqe_type=" RT_ENUM_LOG_FORMAT(
+                    "%u") ", err_type=%#x, err_code=%#x.",
                 GetDevice()->Id_(), captureModel->Id_(), reportTask->stream->Id_(), reportTask->id,
                 RT_ENUM_LOG_VALUE(static_cast<uint32_t>(reportTask->type), ReportTaskTypeName(reportTask)),
-                logicCq.sqHead, static_cast<uint32_t>(logicCq.sqeType), logicCq.errorType, logicCq.errorCode);
+                logicCq.sqHead,
+                RT_ENUM_LOG_VALUE(
+                    static_cast<uint32_t>(sqeType),
+                    GetDevice()->IsDavidPlatform() ? DavidSqeTypeToString(sqeType) : StarsSqeTypeToString(sqeType)),
+                logicCq.errorType, logicCq.errorCode);
             captureModel->ProcessExternalRecordNormalCqe(reportTask, logicCq);
             return;
         }

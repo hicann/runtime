@@ -37,6 +37,7 @@
 #include "stream_mem_pool.hpp"
 #undef private
 #undef protected
+#include "rt_utest_stub.h"
 #include "rdma_task.h"
 #include "platform/platform_info.h"
 #include <vector>
@@ -414,6 +415,45 @@ TEST_F(CloudV2DeviceTest, STARS_FFTSPLUS_ERROR_PROC)
     DeleteFakeStream(stm);
     delete errorProc;
     ((Runtime*)Runtime::Instance())->DeviceRelease(device);
+}
+
+TEST_F(CloudV2DeviceTest, StreamTimeoutSnapshotLogsDeviceAndTask)
+{
+    RawDevice device(2);
+    device.driver_ = Runtime::Instance()->driverFactory_.GetDriver(NPU_DRIVER);
+    ASSERT_NE(device.Driver_(), nullptr);
+    DeviceErrorProc proc(&device);
+    RtsTimeoutStreamSnapshot snapshot = {};
+    void* const snapshotAddr = &snapshot;
+    constexpr uint64_t snapshotSize = sizeof(snapshot);
+    snapshot.stream_num = 1U;
+    snapshot.detailInfo[0].stream_id = 7U;
+    snapshot.detailInfo[0].task_id = 11U;
+    TaskInfo task = {};
+    task.type = TS_TASK_TYPE_EVENT_RECORD;
+    task.typeName = "EVENT_RECORD";
+    task.u.eventRecordTaskInfo.eventid = 23;
+    proc.deviceRingBufferAddr_ = snapshotAddr;
+    device.SetSnapshotFlag(true);
+    MOCKER_CPP(&DeviceErrorProc::IsPrintStreamTimeoutSnapshot).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(&device, &RawDevice::GetSnapshotAddr).stubs().will(returnValue(snapshotAddr));
+    MOCKER_CPP_VIRTUAL(device.Driver_(), &Driver::MemCopySync)
+        .expects(once())
+        .with(outBoundP(snapshotAddr, snapshotSize), eq(snapshotSize), eq(static_cast<const void*>(snapshotAddr)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER(GetTaskInfo)
+        .expects(once())
+        .with(eq(static_cast<const Device*>(&device)), eq(7U), eq(11U), eq(true))
+        .will(returnValue(&task));
+
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(proc.PrintStreamTimeoutSnapshotInfo(), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains(
+        "device_id=2, stream_id=7, task_id=11, taskType=" + std::to_string(TS_TASK_TYPE_EVENT_RECORD) +
+        " (EVENT_RECORD), EventId=23."));
+    EXPECT_FALSE(device.GetSnapshotFlag());
+    proc.deviceRingBufferAddr_ = nullptr;
+    device.driver_ = nullptr;
 }
 
 TEST_F(CloudV2DeviceTest, PrintStreamTimeoutSnapshotInfo_test)

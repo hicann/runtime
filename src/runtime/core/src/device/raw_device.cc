@@ -994,7 +994,7 @@ rtError_t RawDevice::AllocStackPhyAddrForDcache()
 
     // alloc 16k stack for aic/aiv
     if (stackPhyBase16k_ != nullptr) {
-        RT_LOG(RT_LOG_INFO, "16k stack buffer has been allocated");
+        RT_LOG(RT_LOG_INFO, "16k stack buffer has been allocated, device_id=%u.", Id_());
         return RT_ERROR_NONE;
     }
 
@@ -1035,7 +1035,7 @@ rtError_t RawDevice::AllocStackPhyBaseForCloudV2()
     stackPhyBase32kAlign_ = stackPhyBase32k_;
     // alloc 16k stack for aic/aiv
     if (stackPhyBase16k_ != nullptr) {
-        RT_LOG(RT_LOG_WARNING, "16k stack buffer has been allocated");
+        RT_LOG(RT_LOG_WARNING, "16k stack buffer has been allocated, device_id=%u.", Id_());
         return RT_ERROR_NONE;
     }
     stackPhySize = static_cast<uint64_t>(RT_SCALAR_BUFFER_SIZE_16K_75);
@@ -1057,7 +1057,7 @@ rtError_t RawDevice::AllocStackPhyBaseForCloudV2()
 rtError_t RawDevice::AllocStackPhyBase()
 {
     if (stackPhyBase32k_ != nullptr) {
-        RT_LOG(RT_LOG_INFO, "32k stack buffer has been allocated");
+        RT_LOG(RT_LOG_INFO, "32k stack buffer has been allocated, device_id=%u.", Id_());
         return RT_ERROR_NONE;
     }
 
@@ -1990,7 +1990,8 @@ bool RawDevice::ModuleRelease(Module* mdl)
 
 rtError_t RawDevice::DevSetLimit(const rtLimitType_t type, const uint32_t val)
 {
-    RT_LOG(RT_LOG_WARNING, "DevSetLimit,type=%s, value=%u", LimitTypeToString(type).c_str(), val);
+    RT_LOG(
+        RT_LOG_WARNING, "DevSetLimit, device_id=%u, type=%s, value=%u.", Id_(), LimitTypeToString(type).c_str(), val);
     if (type == RT_LIMIT_TYPE_LOW_POWER_TIMEOUT) {
         return RT_ERROR_NONE;
     }

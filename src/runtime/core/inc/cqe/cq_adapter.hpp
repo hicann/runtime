@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include "base.hpp"
+#include "common/enum_log.h"
 #include "driver_types.hpp"
 
 namespace cce {
@@ -85,6 +86,10 @@ struct rtCqReport_t {
         TaskJettyStatus info[UBDMA_CQE_JETTY_INFO_NUM];
     } u;
 };
+
+// rtCqReport_t::sqeType uses rtStarsSqeType on V100 and rtDavidStarsSqeType on David.
+RT_ENUM_LOG_DECLARE(StarsSqeTypeToString, uint8_t)
+RT_ENUM_LOG_DECLARE(DavidSqeTypeToString, uint8_t)
 
 void ConvertLogicCqeToRtCqe(const rtLogicCqReport_t* const logicCqe, rtCqReport_t* const rtCqe);
 

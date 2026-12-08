@@ -196,20 +196,7 @@ public:
 
     uint32_t UserDeviceId() const { return userDeviceId_; }
 
-    void InsertStreamList(Stream* const stm)
-    {
-        std::unique_lock<std::mutex> taskLock(streamLock_);
-        try {
-            for (const Stream* const ownedStream : streams_) {
-                if (ownedStream == stm) {
-                    return;
-                }
-            }
-            streams_.push_back(stm);
-        } catch (std::exception& e) {
-            RT_LOG(RT_LOG_ERROR, "%s", e.what());
-        }
-    }
+    void InsertStreamList(Stream* const stm);
 
     Module* GetModuleWithoutCreate(const Program* const prog);
 

@@ -19,6 +19,7 @@
 #include <thread>
 #include "runtime.hpp"
 #include "coprocessor_stream.hpp"
+#include "stream.hpp"
 #include "event.hpp"
 #include "notify.hpp"
 #include "count_notify.hpp"
@@ -949,6 +950,23 @@ void Context::DeleteModelOnContextTearDown(Model* mdl) const
     // Context teardown keeps the historical best-effort cleanup policy: log TearDown failure but still delete the
     // abandoned model object to avoid leaving an ownerless host object.
     delete mdl;
+}
+
+void Context::InsertStreamList(Stream* const stm)
+{
+    std::unique_lock<std::mutex> taskLock(streamLock_);
+    try {
+        for (const Stream* const ownedStream : streams_) {
+            if (ownedStream == stm) {
+                return;
+            }
+        }
+        streams_.push_back(stm);
+    } catch (const std::exception& e) {
+        RT_LOG(
+            RT_LOG_ERROR, "Failed to insert stream into context, stream_id=%d, reason=%s.",
+            (stm == nullptr) ? -1 : stm->Id_(), e.what());
+    }
 }
 
 void Context::RestoreOwnedStream(Stream* const stm)

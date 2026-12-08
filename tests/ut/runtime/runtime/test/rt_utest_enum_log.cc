@@ -26,6 +26,7 @@
 #include "runtime/mem_base.h"
 #include "args/args_inner.h"
 #include "common/internal_error_define.hpp"
+#include "cqe/cq_adapter.hpp"
 #include "device.hpp"
 #include "kernel/kernel.hpp"
 #include "runtime.hpp"
@@ -61,6 +62,48 @@ TEST(EnumLogNamesTest, RawValuesKeepUnknownValuesAndSentinelRules)
     EXPECT_STREQ(TsAicpuModelCmdToString(TS_AICPU_MODEL_LOAD), "TS_AICPU_MODEL_LOAD");
     EXPECT_STREQ(TsAicpuModelCmdToString(TS_AICPU_MODEL_ABORT), "TS_AICPU_MODEL_ABORT");
     EXPECT_STREQ(TsAicpuModelCmdToString(TS_AICPU_MODEL_RESERVED), "UNKNOWN");
+}
+
+TEST(EnumLogNamesTest, CqeSqeTypesUsePlatformSpecificNames)
+{
+    struct SqeTypeCase {
+        uint8_t value;
+        const char* v100Name;
+        const char* davidName;
+    };
+    // The CQE carries a raw byte. The same value can name different operations on each platform.
+    constexpr SqeTypeCase cases[] = {
+        {0, "FFTS", "AIC"},
+        {1, "AICPU", "AIV"},
+        {2, "UNKNOWN", "FUSION"},
+        {3, "PLACE_HOLDER", "PLACE_HOLDER"},
+        {4, "EVENT_RECORD", "AICPU_H"},
+        {5, "EVENT_WAIT", "AICPU_D"},
+        {6, "NOTIFY_RECORD", "NOTIFY_RECORD"},
+        {7, "NOTIFY_WAIT", "NOTIFY_WAIT"},
+        {8, "WRITE_VALUE", "WRITE_VALUE"},
+        {9, "UNKNOWN", "UBDMA"},
+        {10, "UNKNOWN", "ASYNCDMA"},
+        {11, "SDMA", "SDMA"},
+        {12, "VPC", "VPC"},
+        {13, "JPEGE", "JPEGE"},
+        {14, "JPEGD", "JPEGD"},
+        {15, "DSA", "CMO"},
+        {16, "ROCCE", "CCU"},
+        {17, "PCIE_DMA", "UNKNOWN"},
+        {18, "UNKNOWN", "NSC"},
+        {19, "CDQM", "DSS"},
+        {20, "COND", "COND"},
+        {21, "UNKNOWN", "UNKNOWN"},
+        {63, "UNKNOWN", "UNKNOWN"},
+        {254, "UNKNOWN", "UNKNOWN"},
+        {255, "VIR_TYPE", "UNKNOWN"},
+    };
+    for (const auto& item : cases) {
+        SCOPED_TRACE(static_cast<uint32_t>(item.value));
+        EXPECT_STREQ(item.v100Name, StarsSqeTypeToString(item.value));
+        EXPECT_STREQ(item.davidName, DavidSqeTypeToString(item.value));
+    }
 }
 
 TEST(EnumLogNamesTest, TaskAndPublicKernelTypesKeepTheirOwnNames)
@@ -572,6 +615,21 @@ TEST(EnumLogFormatTest, BorrowedNameAndValueAreReadOnce)
 #else
     EXPECT_STREQ(buffer, "-7");
     EXPECT_EQ(nameReads, 0);
+#endif
+}
+
+TEST(EnumLogFormatTest, CqeSqeTypeKeepsRawValueInBothModes)
+{
+    constexpr uint8_t sqeType = 9U;
+    char buffer[64] = {};
+    std::snprintf(
+        buffer, sizeof(buffer), "v100=" RT_ENUM_LOG_FORMAT("%u") ", david=" RT_ENUM_LOG_FORMAT("%u"),
+        RT_ENUM_LOG_VALUE(static_cast<uint32_t>(sqeType), StarsSqeTypeToString(sqeType)),
+        RT_ENUM_LOG_VALUE(static_cast<uint32_t>(sqeType), DavidSqeTypeToString(sqeType)));
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    EXPECT_STREQ("v100=UNKNOWN(9), david=UBDMA(9)", buffer);
+#else
+    EXPECT_STREQ("v100=9, david=9", buffer);
 #endif
 }
 
