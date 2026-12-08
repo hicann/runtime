@@ -10,6 +10,7 @@
 
 #ifndef IDE_DAEMON_COMMON_CONFIG_H
 #define IDE_DAEMON_COMMON_CONFIG_H
+#include <cstdint>
 #include <string>
 namespace IdeDaemon {
 namespace Common {
@@ -27,7 +28,8 @@ constexpr uint32_t IDE_MAX_HDC_SEGMENT = 524288;               // (512 * 1024) m
 constexpr uint32_t IDE_MIN_HDC_SEGMENT = 1024;                 // min size of hdc segment
 constexpr uint64_t MAX_HDC_MSG_MEM_BUDGET = 256 * 1024 * 1024; // max memory budget of one hdc message
 constexpr uint64_t PER_HDC_PKG_MEM_OVERHEAD = 128;
-constexpr uint32_t DISK_RESERVED_SPACE = 1048576;              // disk reserved space 1Mb
+// disk reserved space 1Mb
+constexpr uint32_t DISK_RESERVED_SPACE = 1048576;
 constexpr int32_t NON_DOCKER = 1;
 constexpr int32_t IS_DOCKER = 2;
 constexpr int32_t VM_NON_DOCKER = 3;

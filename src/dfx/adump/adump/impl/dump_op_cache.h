@@ -69,6 +69,9 @@ public:
         // 旧会话在途回传若命中新会话同键条目会串扰 tensor 映射。Lookup 比对 epoch，
         // 不等判 MISS（aicpu 拿错误码干净回退）。
         uint64_t regEpoch{0U};
+        // 登记地址是否为 args 槽：仅 GE WithCfg 线如此（tensorAddr 指向槽而非数据），回传侧落盘前须解引用；
+        // 单算子线登记裸地址，恒 false。
+        bool needResolveAddr{false};
     };
 
     static DumpOpCache& Instance();

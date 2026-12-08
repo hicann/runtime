@@ -13,6 +13,7 @@
 #include "adx_dump_proto_codec.h"
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <set>
@@ -28,6 +29,7 @@
 #include "adump_cc_mode.h"
 #include "dump_op_cache.h"
 #include "dump_memory.h"
+#include "dump_datatype.h"
 #include "dump_setting.h" // dump_mode 位常量（DUMP_MODE_INPUT/OUTPUT）——branch③落盘前过滤用
 #include "dump/adump_device_pub.h"
 #include "runtime/dev.h"  // ToUserDeviceId: rtGetUserDevIdByLogicDevId
@@ -71,6 +73,30 @@ uint32_t ToUserDeviceId(uint32_t logicDevId)
     }
     return static_cast<uint32_t>(userDevId);
 }
+
+// NOTILING 槽指向的 RuntimeTensorDesc：aicpusd_common.h 同名结构的逐字段镜像（pack(1)、1024B），
+// host 只用 dataAddr/dtype/shape/originalShape 重算 size。
+static constexpr int64_t DUMP_DESC_MAX_DIM_NUM = 32LL;
+static constexpr size_t DUMP_DESC_DIM_ARRAY_LEN = 33U;
+#pragma pack(push, 1)
+struct DumpRuntimeTensorDesc {
+    uint64_t dataAddr;      // 数据地址（解引用终点），0 表示无数据
+    int64_t dataOffsetSize; // 不使用
+    int64_t dtype;          // ge::DataType 取值空间
+    int64_t shape[DUMP_DESC_DIM_ARRAY_LEN];
+    int64_t originalShape[DUMP_DESC_DIM_ARRAY_LEN];
+    int64_t format;    // 不使用
+    int64_t subFormat; // 不使用
+    uint64_t dataSize; // 不使用，见上
+    uint8_t reserved[448U];
+};
+#pragma pack(pop)
+static_assert(sizeof(DumpRuntimeTensorDesc) == 1024U, "DumpRuntimeTensorDesc must keep 1024 bytes");
+static_assert(offsetof(DumpRuntimeTensorDesc, dataAddr) == 0U, "dataAddr offset mismatch");
+static_assert(offsetof(DumpRuntimeTensorDesc, dtype) == 16U, "dtype offset mismatch");
+static_assert(offsetof(DumpRuntimeTensorDesc, shape) == 24U, "shape offset mismatch");
+static_assert(offsetof(DumpRuntimeTensorDesc, originalShape) == 288U, "originalShape offset mismatch");
+
 } // namespace
 
 // 路径分量消毒：opName/opType 文件名段与 modelName/modelId 目录层共用（aicpu ReplaceStringElem
@@ -116,34 +142,207 @@ OperatorInfo CacheEntryToOpInfo(const DumpOpCache::Entry& entry)
     return opInfo;
 }
 
+// 读取 Device 数据：调用方是 HDC 回调线程（无 context），须经投递到拷贝 worker。
+static bool ReadDeviceBytes(uint64_t devAddr, uint32_t devId, void* dst, size_t len)
+{
+    void* hostBuf = DumpMemory::CopyTensorData(
+        reinterpret_cast<const void*>(static_cast<uintptr_t>(devAddr)), static_cast<uint64_t>(len), devId, true);
+    IDE_CTRL_VALUE_FAILED(
+        hostBuf != nullptr, return false, "D2H read failed. dev=%u, addr=0x%llx, size=%zu.", devId,
+        static_cast<unsigned long long>(devAddr), len);
+    HOST_RT_MEMORY_GUARD(hostBuf);
+    const errno_t ret = memcpy_s(dst, len, hostBuf, len);
+    IDE_CTRL_VALUE_FAILED(
+        ret == EOK, return false, "Copy D2H buffer to local failed, ret=%d. dev=%u, addr=0x%llx, size=%zu.",
+        static_cast<int32_t>(ret), devId, static_cast<unsigned long long>(devAddr), len);
+    return true;
+}
+
+static bool ReadDeviceU64(uint64_t devAddr, uint32_t devId, uint64_t& val)
+{
+    return ReadDeviceBytes(devAddr, devId, &val, sizeof(val));
+}
+
+static void LogResolveFail(
+    const DumpOpCache::Entry& entry, const TensorInfo& tensor, size_t idx, const char* addrKind, const int64_t* slotPtr,
+    const uint64_t* descAddr, const std::string& reason)
+{
+    const char* reasonStr = reason.c_str();
+    if (descAddr == nullptr) {
+        IDE_LOGE(
+            "args slot resolve failed (%s): %s. op=%s[%s], dev=%u, stream=%u, task=%u, type=%d[%zu], slot=%p. "
+            "Resolve aborted, this request will not be dumped.",
+            addrKind, reasonStr, entry.opName.c_str(), entry.opType.c_str(), entry.deviceId, entry.streamId,
+            entry.taskId, static_cast<int32_t>(tensor.type), idx, slotPtr);
+        return;
+    }
+    IDE_LOGE(
+        "args slot resolve failed (%s): %s. op=%s[%s], dev=%u, stream=%u, task=%u, type=%d[%zu], slot=%p, desc=0x%llx. "
+        "Resolve aborted, this request will not be dumped.",
+        addrKind, reasonStr, entry.opName.c_str(), entry.opType.c_str(), entry.deviceId, entry.streamId, entry.taskId,
+        static_cast<int32_t>(tensor.type), idx, slotPtr, static_cast<unsigned long long>(*descAddr));
+}
+
+// NOTILING 槽：槽 → 描述符地址 → DumpRuntimeTensorDesc → 数据地址/size/shape。
+// 比 aicpu 多读整份描述符，区别是 host 把整个描述符 D2H 回来，然后重新计算数据大小、补齐 shape。
+static bool ResolveNoTilingSlot(TensorInfo& tensor, size_t idx, const DumpOpCache::Entry& entry, uint32_t devId)
+{
+    const int64_t* const slotPtr = tensor.tensorAddr;
+    const uint64_t slotAddr = reinterpret_cast<uint64_t>(slotPtr);
+    uint64_t descAddr = 0U;
+    if (!ReadDeviceU64(slotAddr, devId, descAddr)) {
+        LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, "D2H read of the slot failed");
+        return false;
+    }
+    if (descAddr == 0U) {
+        LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, "slot holds a null descriptor address");
+        return false;
+    }
+    DumpRuntimeTensorDesc desc{};
+    if (!ReadDeviceBytes(descAddr, devId, &desc, sizeof(desc))) {
+        LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, "D2H read of the tensor descriptor failed");
+        return false;
+    }
+    if (desc.dataAddr == 0U) {
+        LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, "descriptor holds a null data address");
+        return false;
+    }
+    std::ostringstream reason;
+    const GeDataType dtype = static_cast<GeDataType>(desc.dtype);
+    if (DumpDataType::GetElementSize(dtype) < 0) {
+        reason << "descriptor dtype " << desc.dtype << " has no fixed element size";
+        LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, reason.str());
+        return false;
+    }
+    // 负维数转 size_t 后变大数，同样被上界拦截
+    const size_t dimNum = static_cast<size_t>(desc.shape[0U]);
+    if (dimNum > static_cast<size_t>(DUMP_DESC_MAX_DIM_NUM)) {
+        reason << "descriptor dim num " << dimNum << " exceeds " << DUMP_DESC_MAX_DIM_NUM;
+        LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, reason.str());
+        return false;
+    }
+    uint64_t dataNum = 1U;
+    for (size_t i = 0U; i < dimNum; ++i) {
+        const uint64_t dim = static_cast<uint64_t>(desc.shape[i + 1U]);
+        if (desc.shape[i + 1U] < 0) {
+            reason << "descriptor shape dim " << i << " is negative (value " << desc.shape[i + 1U] << ")";
+            LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, reason.str());
+            return false;
+        }
+        if ((dim != 0U) && (dataNum > (UINT64_MAX / dim))) {
+            reason << "descriptor shape product overflows at dim " << i << " (value " << dim << ")";
+            LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, reason.str());
+            return false;
+        }
+        dataNum *= dim;
+    }
+    // 按元素个数折算字节数：亚字节类型按位进 8 取整，与 GE 的 GetSizeInBytes 一致
+    uint64_t totalSize = 0U;
+    if (!DumpDataType::GetTensorByteSize(dtype, dataNum, totalSize)) {
+        reason << "descriptor byte size overflows (dtype " << desc.dtype << ", element num " << dataNum << ")";
+        LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, reason.str());
+        return false;
+    }
+    if ((tensor.tensorSize != 0U) && (totalSize > tensor.tensorSize)) {
+        reason << "descriptor byte size " << totalSize << " exceeds registered size " << tensor.tensorSize;
+        LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, reason.str());
+        return false;
+    }
+    const size_t originDimNum = static_cast<size_t>(desc.originalShape[0U]);
+    if (originDimNum > static_cast<size_t>(DUMP_DESC_MAX_DIM_NUM)) {
+        reason << "descriptor origin dim num " << originDimNum << " exceeds " << DUMP_DESC_MAX_DIM_NUM;
+        LogResolveFail(entry, tensor, idx, "notiling", slotPtr, &descAddr, reason.str());
+        return false;
+    }
+    tensor.tensorAddr = reinterpret_cast<int64_t*>(static_cast<uintptr_t>(desc.dataAddr));
+    tensor.tensorSize = static_cast<size_t>(totalSize);
+    tensor.shape.assign(desc.shape + 1U, desc.shape + 1U + dimNum);
+    tensor.originShape.assign(desc.originalShape + 1U, desc.originalShape + 1U + originDimNum);
+    IDE_LOGD(
+        "args slot resolved (notiling): type=%d[%zu], slot=%p -> desc=0x%llx -> data=0x%llx, dtype=%lld, "
+        "dims=%zu, size=%zu.",
+        static_cast<int32_t>(tensor.type), idx, slotPtr, static_cast<unsigned long long>(descAddr),
+        static_cast<unsigned long long>(desc.dataAddr), static_cast<long long>(desc.dtype), dimNum, tensor.tensorSize);
+    return true;
+}
+
+bool ResolveSlotAddress(OperatorInfo& opInfo, const DumpOpCache::Entry& entry, uint32_t devId)
+{
+    if (!entry.needResolveAddr) {
+        return true;
+    }
+    for (size_t idx = 0U; idx < opInfo.tensorInfos.size(); ++idx) {
+        auto& tensor = opInfo.tensorInfos[idx];
+        if ((tensor.type != TensorType::INPUT) && (tensor.type != TensorType::OUTPUT)) {
+            continue;
+        }
+        if (tensor.tensorAddr == nullptr) {
+            continue;
+        }
+        if (tensor.addrType == AddressType::NOTILING) {
+            // 登记值只作上界：真实 size 由描述符给出，解地址后覆盖；超出上界视为描述符异常
+            if (!ResolveNoTilingSlot(tensor, idx, entry, devId)) {
+                return false;
+            }
+            continue;
+        }
+        if (tensor.tensorSize == 0U) {
+            IDE_LOGD(
+                "args slot resolve: skipped for the tensor size is zero. type=%d[%zu], addr=%p, size=%zu.",
+                static_cast<int32_t>(tensor.type), idx, tensor.tensorAddr, tensor.tensorSize);
+            continue;
+        }
+        if (tensor.addrType == AddressType::RAW) {
+            IDE_LOGD(
+                "args slot resolve: raw address, copied directly. type=%d[%zu], addr=%p, size=%zu.",
+                static_cast<int32_t>(tensor.type), idx, tensor.tensorAddr, tensor.tensorSize);
+            continue;
+        }
+        // 其余按 TRADITIONAL 处理
+        const int64_t* const slotPtr = tensor.tensorAddr;
+        const uint64_t slotAddr = reinterpret_cast<uint64_t>(slotPtr);
+        uint64_t dataAddr = 0U;
+        if (!ReadDeviceU64(slotAddr, devId, dataAddr)) {
+            LogResolveFail(entry, tensor, idx, "traditional", slotPtr, nullptr, "D2H read of the slot failed");
+            return false;
+        }
+        if (dataAddr == 0U) {
+            LogResolveFail(entry, tensor, idx, "traditional", slotPtr, nullptr, "slot holds a null data address");
+            return false;
+        }
+
+        IDE_LOGD(
+            "args slot resolved (traditional): type=%d[%zu], slot=%p -> data=0x%llx, size=%zu.",
+            static_cast<int32_t>(tensor.type), idx, slotPtr, static_cast<unsigned long long>(dataAddr),
+            tensor.tensorSize);
+        tensor.tensorAddr = reinterpret_cast<int64_t*>(static_cast<uintptr_t>(dataAddr));
+    }
+
+    IDE_LOGI(
+        "args slot resolve done. op=%s[%s], model=%s, dev=%u, stream=%u, task=%u, tensors=%zu.", entry.opName.c_str(),
+        entry.opType.c_str(), entry.modelName.c_str(), entry.deviceId, entry.streamId, entry.taskId,
+        opInfo.tensorInfos.size());
+    return true;
+}
+
 // REQ_WITH_OPINFO 载荷 proto → TensorInfo 视图（proto 编解码已收敛至 adx_dump_proto_codec）。
 
 // DumpData proto（文件头）拼装与反序列化见 adx_dump_proto_codec。
 
-// stepId 目录层：读 device 三地址算 dumpNumber = stepId*(iterPerLoop+1)+loopCond
-// （与 aicpu GetDumpNumber 同公式同时机——都在落盘请求到达后取值）。读走拷贝
-// worker（HDC 回调线程无 ctx 不能直调）；失败不加层 + WARN（fail-open）。
+// stepId 目录层：dumpNumber = stepId*(iterPerLoop+1)+loopCond（aicpu GetDumpNumber 同公式）。
+// 读取失败不加层（fail-open）。
 bool TryAppendStepDir(std::string& dirSuffix, uint64_t stepIdAddr, uint64_t iterAddr, uint64_t loopAddr, uint32_t devId)
 {
     if (stepIdAddr == 0U) {
-        return false; // 未下发（proto oneof 未 set），与老链路 hasStepId=false 不加层同款
+        return false;
     }
     uint64_t stepId = 0;
     uint64_t iterPerLoop = 0;
     uint64_t loopCond = 0;
-    auto readDevU64 = [devId](uint64_t addr, uint64_t& out) -> bool {
-        if (addr == 0U) {
-            return true; // 辅助地址未下发按 0 参与公式（aicpu 同款：迭代/循环变量缺省 0）
-        }
-        void* hostVal = DumpMemory::CopyTensorData(reinterpret_cast<const void*>(addr), sizeof(uint64_t), devId, true);
-        if (hostVal == nullptr) {
-            return false;
-        }
-        HOST_RT_MEMORY_GUARD(hostVal);
-        out = *static_cast<const uint64_t*>(hostVal);
-        return true;
-    };
-    if (!readDevU64(stepIdAddr, stepId) || !readDevU64(iterAddr, iterPerLoop) || !readDevU64(loopAddr, loopCond)) {
+    const bool readOk = ReadDeviceU64(stepIdAddr, devId, stepId) &&
+                        ((iterAddr == 0U) || ReadDeviceU64(iterAddr, devId, iterPerLoop)) &&
+                        ((loopAddr == 0U) || ReadDeviceU64(loopAddr, devId, loopCond));
+    if (!readOk) {
         IDE_LOGW(
             "read stepId addrs failed (dev D2H), skip step dir layer. devId: %u, stepIdAddr: 0x%llx.", devId,
             static_cast<unsigned long long>(stepIdAddr));
@@ -983,6 +1182,12 @@ int32_t AdxDumpReceive::HandleDumpReqWithId(
         IDE_LOGW(
             "dump_mode not published yet, skip mode filter for this request. streamId: %u, taskId: %u.", streamId,
             taskId);
+    }
+    // args 槽地址 → 真实地址/size/shape。任一 tensor 解失败即放弃本次落盘并回错误码：
+    // 半份数据/零填充文件对分析侧是误导，不如显式报错（原因已在解地址处 ERROR 留痕）。
+    if (!ResolveSlotAddress(opInfo, entry, deviceId)) {
+        resp.status = MsgStatus::MSG_STATUS_MEMORY_ERROR;
+        return IDE_DAEMON_OK;
     }
     // ③专属：proto 头现拼（登记条目转 proto），文件名 host 自拼（登记缓存 有四元组）
     const toolkit::dump::DumpData dumpData = BuildDumpDataProto(opInfo);

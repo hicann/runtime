@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <gtest/gtest.h>
+#include <climits>
 #include <cstring>
 #include <cstdlib>
 #include <vector>
@@ -29,6 +30,7 @@
 #include "memory_utils.h"
 #include "adx_dump_record.h"
 #include "adx_datadump_callback.h"
+#include "dump_datatype.h"
 
 using namespace Adx;
 
@@ -1143,4 +1145,667 @@ TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_ConvertReturnsNegative_FallsBackToSes
 
     EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
     EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+}
+
+// ---------------------------------------------------------------------------
+// ResolveSlotAddress：分支3 args 槽地址解引用。判定矩阵 = needResolveAddr × addrType
+// （TRADITIONAL/RAW/NOTILING）+ 读失败/槽 0/WORKSPACE 兜底。从 Dispatch 入口驱动分支3 全链，
+// 只桩 CopyTensorData 与 RecordDumpDataToQueue。桩按 size 分流：8=读槽（回填 g_slotContent）、
+// 1024=描述符读取、其余=数据拷贝（只记源与长度）；tensor 尺寸恒用 16 避免与 8 撞型。
+// 返回值契约：可解 tensor 全部解出 → NONE_ERROR；任一解引用失败 → MEMORY_ERROR 且整条请求不落盘
+// （不写半份/零填充文件），故失败用例断言 MEMORY_ERROR + 零数据拷贝。
+// ---------------------------------------------------------------------------
+static constexpr uintptr_t RESOLVE_TEST_SLOT_ADDR = 0x1000U; // 登记的槽地址标识
+static constexpr uintptr_t RESOLVE_TEST_DESC_ADDR = 0x3000U; // 槽内解出的描述符地址
+static constexpr uintptr_t RESOLVE_TEST_DATA_ADDR = 0x2000U; // 描述符/槽内解出的数据地址
+static constexpr size_t RESOLVE_TEST_DESC_SIZE = 1024U;      // RuntimeTensorDesc 总长（aicpu ABI）
+static int g_slotReadCount = 0;                              // 8B 解引用读槽次数
+static int g_descReadCount = 0;                              // 1024B 描述符读取次数
+static int g_dataCopyCount = 0;                              // 数据拷贝次数
+static const void* g_lastSlotReadSrc = nullptr;              // 解引用读的源（应为槽地址）
+static const void* g_lastDataCopySrc = nullptr;              // 数据拷贝的源（应为解出地址）
+static size_t g_lastDataCopySize = 0U;                       // 数据拷贝的长度（NOTILING 重算 size）
+static uintptr_t g_slotContent = RESOLVE_TEST_DESC_ADDR;     // 槽内容（TRADITIONAL 场景改填数据地址）
+static bool g_slotReadFail = false;                          // 读槽桩失败开关
+static bool g_descReadFail = false;                          // 描述符读取桩失败开关
+static uintptr_t g_descDataAddr = RESOLVE_TEST_DATA_ADDR;    // 描述符 dataAddr 字段
+static int64_t g_descDtype = 1LL;                            // 描述符 dtype（默认 DT_FLOAT16）
+static int64_t g_descDimNum = 2LL;                           // 描述符 shape[0]（shape[1]=4、shape[2]=1024）
+static std::vector<int64_t> g_descDims = {4LL, 1024LL};      // 描述符 shape[1..dimNum]（默认 4 × 1024）
+static int64_t g_originDimNum = 0LL;                         // 描述符 originalShape[0]（默认未填）
+static std::vector<int64_t> g_descOriginDims = {};           // 描述符 originalShape[1..originDimNum]
+// >0 时第 N 次读槽失败（多 tensor 部分成功场景）
+static int g_slotFailOnRead = 0;
+
+static void ResetResolveStub()
+{
+    g_slotReadCount = 0;
+    g_descReadCount = 0;
+    g_dataCopyCount = 0;
+    g_lastSlotReadSrc = nullptr;
+    g_lastDataCopySrc = nullptr;
+    g_lastDataCopySize = 0U;
+    g_slotContent = RESOLVE_TEST_DESC_ADDR;
+    g_slotReadFail = false;
+    g_descReadFail = false;
+    g_descDataAddr = RESOLVE_TEST_DATA_ADDR;
+    g_descDtype = 1LL;
+    g_descDimNum = 2LL;
+    g_descDims = {4LL, 1024LL};
+    g_originDimNum = 0LL;
+    g_descOriginDims.clear();
+    g_slotFailOnRead = 0;
+}
+
+static void* CopyResolveStub(const void* src, uint64_t size, uint32_t devId, bool byWorker)
+{
+    (void)devId;
+    (void)byWorker;
+    if (size == sizeof(uint64_t)) { // 解引用读槽：回填槽内容
+        ++g_slotReadCount;
+        g_lastSlotReadSrc = src;
+        if (g_slotReadFail || ((g_slotFailOnRead > 0) && (g_slotReadCount == g_slotFailOnRead))) {
+            return nullptr;
+        }
+        void* buf = std::malloc(sizeof(uint64_t));
+        if (buf != nullptr) {
+            const uint64_t content = static_cast<uint64_t>(g_slotContent);
+            (void)memcpy_s(buf, sizeof(uint64_t), &content, sizeof(content));
+        }
+        return buf;
+    }
+    if (size == RESOLVE_TEST_DESC_SIZE) { // RuntimeTensorDesc 读取：按桩参数拼最小描述符
+        ++g_descReadCount;
+        if (g_descReadFail) {
+            return nullptr;
+        }
+        uint8_t* buf = static_cast<uint8_t*>(std::calloc(RESOLVE_TEST_DESC_SIZE, 1U));
+        if (buf == nullptr) {
+            return nullptr;
+        }
+        const uint64_t dataAddr = static_cast<uint64_t>(g_descDataAddr);
+        (void)memcpy_s(buf, sizeof(uint64_t), &dataAddr, sizeof(dataAddr));            // dataAddr（偏移 0）
+        (void)memcpy_s(buf + 16U, sizeof(int64_t), &g_descDtype, sizeof(g_descDtype)); // dtype（偏移 16）
+        int64_t shape[33] = {0};
+        shape[0] = g_descDimNum;
+        for (size_t i = 0U; (i < g_descDims.size()) && (i + 1U < 33U); ++i) {
+            shape[i + 1U] = g_descDims[i];
+        }
+        (void)memcpy_s(buf + 24U, sizeof(shape), shape, sizeof(shape)); // shape（偏移 24）
+        // originalShape 紧随 shape：24 + 33×8 = 288
+        int64_t originShape[33] = {0};
+        originShape[0] = g_originDimNum;
+        for (size_t i = 0U; (i < g_descOriginDims.size()) && (i + 1U < 33U); ++i) {
+            originShape[i + 1U] = g_descOriginDims[i];
+        }
+        (void)memcpy_s(buf + 288U, sizeof(originShape), originShape, sizeof(originShape));
+        return buf;
+    }
+    ++g_dataCopyCount; // 数据拷贝：只记源与长度，内容随意
+    g_lastDataCopySrc = src;
+    g_lastDataCopySize = static_cast<size_t>(size);
+    return std::malloc(static_cast<size_t>(size));
+}
+
+class ADX_DUMP_RESOLVE_SLOT_TEST : public testing::Test {
+protected:
+    virtual void SetUp()
+    {
+        savedPath_ = DumpOpCache::GetConfiguredDumpPath();
+        DumpOpCache::SetConfiguredDumpPath("/tmp/adx_ut_dump");
+        DumpOpCache::SetConfiguredDumpMode(0U); // 不按 dump_mode 过滤 tensor
+        DumpOpCache::Instance().Clear();
+        DumpOpCache::BumpEpoch();
+        ResetResolveStub();
+    }
+
+    virtual void TearDown()
+    {
+        GlobalMockObject::verify();
+        GlobalMockObject::reset();
+        DumpOpCache::SetConfiguredDumpPath(savedPath_);
+        DumpOpCache::SetConfiguredDumpMode(0U);
+        DumpOpCache::Instance().Clear();
+    }
+
+    // 登记一条 (dev=1, stream=61, task=85)：needResolve 控制是否解地址，addrType 按用例指定，
+    // tensorAddr 统一用 SLOT_ADDR。
+    static void RegisterOp(
+        bool needResolve, const std::string& modelName, AddressType addrType, TensorType type = TensorType::INPUT,
+        size_t tensorSize = 16U, bool nullAddr = false)
+    {
+        TensorInfo tensor{};
+        tensor.type = type;
+        tensor.tensorSize = tensorSize;
+        tensor.tensorAddr =
+            nullAddr ? nullptr : reinterpret_cast<int64_t*>(static_cast<uintptr_t>(RESOLVE_TEST_SLOT_ADDR));
+        tensor.addrType = addrType;
+        RegisterEntry(needResolve, modelName, {tensor});
+    }
+
+    // 多 tensor 登记：用于验证"任一解失败即整条放弃"的原子性契约与跳过规则。
+    static void RegisterEntry(bool needResolve, const std::string& modelName, const std::vector<TensorInfo>& tensors)
+    {
+        DumpOpCache::Entry entry{};
+        entry.deviceId = 1U;
+        entry.streamId = 61U;
+        entry.taskId = 85U;
+        entry.opType = "Add";
+        entry.opName = "add_op";
+        entry.modelName = modelName;
+        entry.needResolveAddr = needResolve;
+        entry.tensorInfos = tensors;
+        DumpOpCache::Instance().Register(entry);
+    }
+
+    // 带 ID 请求（消息设备号 1；不登记连接，走消息设备号反查，命中设备 1 条目）
+    static SharedPtr<MsgProto> MakeResolveWithIdMsg()
+    {
+        const uint32_t streamId = 61U;
+        const uint32_t taskId = 85U;
+        const uint32_t total = sizeof(MsgProto) + sizeof(DumpChunk) + 8U;
+        MsgProto* msg = (MsgProto*)IdeXmalloc(total);
+        (void)memset_s(msg, total, 0, total);
+        msg->msgType = MsgType::MSG_DATA;
+        msg->devId = 1U;
+        msg->sliceLen = sizeof(DumpChunk) + 8U;
+        DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+        (void)strcpy_s(chunk->fileName, MAX_FILE_PATH_LENGTH, "dump_data_with_id");
+        chunk->bufLen = 8U;
+        chunk->isLastChunk = 1U;
+        chunk->flag = IDE_DUMP_REQ_WITH_ID;
+        (void)memcpy_s(chunk->dataBuf, chunk->bufLen, &streamId, sizeof(streamId));
+        (void)memcpy_s(chunk->dataBuf + sizeof(streamId), sizeof(taskId), &taskId, sizeof(taskId));
+        return SharedPtr<MsgProto>(msg, IdeXfree);
+    }
+
+    // 公共动作：桩好 D2H 与落盘队列后 Dispatch 一条带 ID 请求（走分支3 全链）
+    static void DispatchWithId(AdxDumpReceive::DumpResponse& resp)
+    {
+        AdxDumpReceive receiver;
+        SharedPtr<MsgProto> msg = MakeResolveWithIdMsg();
+        DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+        CommHandle handle;
+        handle.type = OptType::COMM_HDC;
+        handle.session = static_cast<OptHandle>(0x61);
+        MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+        MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).stubs().will(invoke(CopyResolveStub));
+        ASSERT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    }
+
+private:
+    std::string savedPath_;
+};
+
+// GE 线 + TRADITIONAL：读槽恰 1 次（源=槽地址），数据拷贝源 = 解出的真实地址（先解后拷）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Traditional_DerefOnce)
+{
+    g_slotContent = RESOLVE_TEST_DATA_ADDR; // TRADITIONAL：槽内直接是数据地址
+    RegisterOp(true, "net", AddressType::TRADITIONAL);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+    EXPECT_EQ(1, g_slotReadCount);
+    EXPECT_EQ(RESOLVE_TEST_SLOT_ADDR, reinterpret_cast<uintptr_t>(g_lastSlotReadSrc));
+    EXPECT_EQ(1, g_dataCopyCount);
+    EXPECT_EQ(16U, g_lastDataCopySize); // 登记 16B 直拷：TRADITIONAL/RAW 不动 size
+    EXPECT_EQ(RESOLVE_TEST_DATA_ADDR, reinterpret_cast<uintptr_t>(g_lastDataCopySrc));
+}
+
+// 场景判据是显式标记而非 modelName 非空：GE WithCfg 允许空 model 名——此类条目同样要解
+// （按值判会漏解，正是 needResolveAddr 标记要堵的洞）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_FlagGoverns_EmptyModelNameStillResolves)
+{
+    g_slotContent = RESOLVE_TEST_DATA_ADDR;
+    RegisterOp(true, "", AddressType::TRADITIONAL);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+    EXPECT_EQ(1, g_slotReadCount);
+    EXPECT_EQ(1, g_dataCopyCount);
+    EXPECT_EQ(16U, g_lastDataCopySize); // 登记 16B 直拷：TRADITIONAL/RAW 不动 size
+    EXPECT_EQ(RESOLVE_TEST_DATA_ADDR, reinterpret_cast<uintptr_t>(g_lastDataCopySrc));
+}
+
+// 反向契约：非 WithCfg 线登记（单算子），即使 modelName 非空也不解——判据只认标记位
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_FlagGoverns_NameWithoutFlagSkips)
+{
+    RegisterOp(false, "net", AddressType::TRADITIONAL);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+    EXPECT_EQ(0, g_slotReadCount);
+    EXPECT_EQ(1, g_dataCopyCount);
+    EXPECT_EQ(16U, g_lastDataCopySize); // 登记 16B 直拷：TRADITIONAL/RAW 不动 size
+    EXPECT_EQ(RESOLVE_TEST_SLOT_ADDR, reinterpret_cast<uintptr_t>(g_lastDataCopySrc));
+}
+
+// 单算子线（无标记 + 历史填值 TRADITIONAL 但实为裸地址）：场景层整体不解，直拷登记地址
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_SingleOpLine_NoDeref)
+{
+    RegisterOp(false, "", AddressType::TRADITIONAL);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+    EXPECT_EQ(0, g_slotReadCount);
+    EXPECT_EQ(1, g_dataCopyCount);
+    EXPECT_EQ(16U, g_lastDataCopySize); // 登记 16B 直拷：TRADITIONAL/RAW 不动 size
+    EXPECT_EQ(RESOLVE_TEST_SLOT_ADDR, reinterpret_cast<uintptr_t>(g_lastDataCopySrc));
+}
+
+// GE 线 + RAW（GE 特殊场景：槽优化的地址登记）：解 0 次，直拷登记地址
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Raw_NoDeref)
+{
+    RegisterOp(true, "net", AddressType::RAW);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+    EXPECT_EQ(0, g_slotReadCount);
+    EXPECT_EQ(1, g_dataCopyCount);
+    EXPECT_EQ(16U, g_lastDataCopySize); // 登记 16B 直拷：TRADITIONAL/RAW 不动 size
+    EXPECT_EQ(RESOLVE_TEST_SLOT_ADDR, reinterpret_cast<uintptr_t>(g_lastDataCopySrc));
+}
+
+// GE 线 + NOTILING：槽 → 描述符 → 真实地址/size 双解。dtype=fp16、shape=[4,1024] →
+// size = 2×4096 = 8192；数据拷贝源 = 描述符 dataAddr，长度用重算后的 8192（非登记的 16）。
+// 登记 size 按 GE 的 max-shape 口径给 8192（运行期 shape 与之相等，不触发上界检查）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_ResolvedViaDesc)
+{
+    RegisterOp(true, "net", AddressType::NOTILING, TensorType::INPUT, 8192U);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+    EXPECT_EQ(1, g_slotReadCount);
+    EXPECT_EQ(RESOLVE_TEST_SLOT_ADDR, reinterpret_cast<uintptr_t>(g_lastSlotReadSrc));
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(1, g_dataCopyCount);
+    EXPECT_EQ(RESOLVE_TEST_DATA_ADDR, reinterpret_cast<uintptr_t>(g_lastDataCopySrc));
+    EXPECT_EQ(8192U, g_lastDataCopySize); // dtypeSize(2) × 4 × 1024，按描述符重算（登记值仅作上界）
+}
+
+// GE 线 + NOTILING + 描述符推导 size 超过登记值：视为描述符异常，整条失败不落盘
+// （防止异常描述符把 size 放大到无界，驱动 128MB 分片循环拷贝/零填充）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_DescSizeExceedsRegistered_ResolveFails_NoDump)
+{
+    RegisterOp(true, "net", AddressType::NOTILING, TensorType::INPUT, 1024U); // 描述符推导 8192 > 登记 1024
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status);
+    EXPECT_EQ(1, g_slotReadCount);
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_NegativeDim_ResolveFails_NoDump)
+{
+    g_descDims = {-1LL, 0LL};
+    RegisterOp(true, "net", AddressType::NOTILING);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status);
+    EXPECT_EQ(1, g_slotReadCount);
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// GE 线 + NOTILING + 描述符读取失败：读槽成功、读描述符 D2H 失败 → 整条失败，不落盘
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_DescReadFail_ResolveFails_NoDump)
+{
+    g_descReadFail = true;
+    RegisterOp(true, "net", AddressType::NOTILING);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status); // 解地址失败：错误码应答
+    EXPECT_EQ(1, g_slotReadCount);
+    // 确实尝试过读描述符
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// GE 线 + NOTILING + 描述符 dataAddr 为 0：整条失败，不把空地址交给拷贝机
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_DescNullDataAddr_ResolveFails_NoDump)
+{
+    g_descDataAddr = 0U;
+    RegisterOp(true, "net", AddressType::NOTILING);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status); // 解地址失败：错误码应答
+    EXPECT_EQ(1, g_slotReadCount);
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// GE 线 + NOTILING + 不支持的 dtype（DT_STRING）：整条失败 + ERROR 留痕
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_UnsupportedDtype_ResolveFails_NoDump)
+{
+    g_descDtype = static_cast<int64_t>(GeDataType::DT_STRING);
+    RegisterOp(true, "net", AddressType::NOTILING);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status); // 解地址失败：错误码应答
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// GE 线 + NOTILING + 畸形维数（shape[0]=33 > 32）：整条失败（负维数值转 size_t 变大数同被拦）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_BadDimNum_ResolveFails_NoDump)
+{
+    g_descDimNum = 33LL;
+    RegisterOp(true, "net", AddressType::NOTILING);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status); // 解地址失败：错误码应答
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// GE 线 + NOTILING + 槽内描述符地址为 0：整条失败
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_NullDescAddr_ResolveFails_NoDump)
+{
+    g_slotContent = 0U; // 槽内容 = 0
+    RegisterOp(true, "net", AddressType::NOTILING);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status); // 解地址失败：错误码应答
+    EXPECT_EQ(1, g_slotReadCount);
+    // 描述符地址为空，不再读
+    EXPECT_EQ(0, g_descReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// GE 线 + TRADITIONAL + 读槽 D2H 失败：整条失败，不再尝试数据拷贝
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_SlotReadFail_ResolveFails_NoDump)
+{
+    g_slotReadFail = true;
+    RegisterOp(true, "net", AddressType::TRADITIONAL);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status); // 解地址失败：错误码应答
+    EXPECT_EQ(1, g_slotReadCount);                              // 确实尝试过读槽
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// GE 线 + TRADITIONAL + 槽内容为 0（异常现场）：整条失败，不把空地址交给拷贝机
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_NullSlotContent_ResolveFails_NoDump)
+{
+    g_slotContent = 0U;
+    RegisterOp(true, "net", AddressType::TRADITIONAL);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status); // 解地址失败：错误码应答
+    EXPECT_EQ(1, g_slotReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// WORKSPACE 不落盘（与拷贝机同款过滤）：连 D2H 都不做，文件头保留该 tensor、数据段无内容
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Workspace_Skipped)
+{
+    RegisterOp(true, "net", AddressType::TRADITIONAL, TensorType::WORKSPACE);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+    EXPECT_EQ(0, g_slotReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// ---------------------------------------------------------------------------
+// ResolveSlotAddress 直调：上面的 Dispatch 全链覆盖"解失败即整条不落盘"的对外契约，
+// 但 shape/originalShape 回填、多 tensor 原子性、按 dtype 折算等后置条件在全链里不可见，
+// 这里逐项断言。ResolveSlotAddress 是 adx_dump_receive.cpp 的导出符号（头文件未声明），
+// 前置声明后直调。
+// ---------------------------------------------------------------------------
+namespace Adx {
+bool ResolveSlotAddress(OperatorInfo& opInfo, const DumpOpCache::Entry& entry, uint32_t devId);
+}
+
+class ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST : public testing::Test {
+protected:
+    void SetUp() override
+    {
+        ResetResolveStub();
+        MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).stubs().will(invoke(CopyResolveStub));
+    }
+
+    void TearDown() override
+    {
+        GlobalMockObject::verify();
+        GlobalMockObject::reset();
+    }
+
+    static DumpOpCache::Entry MakeEntry(AddressType addrType, TensorType type, size_t tensorSize, bool nullAddr = false)
+    {
+        DumpOpCache::Entry entry{};
+        entry.deviceId = 1U;
+        entry.streamId = 61U;
+        entry.taskId = 85U;
+        entry.opName = "add_op";
+        entry.opType = "Add";
+        entry.needResolveAddr = true;
+        TensorInfo tensor{};
+        tensor.type = type;
+        tensor.tensorSize = tensorSize;
+        tensor.tensorAddr =
+            nullAddr ? nullptr : reinterpret_cast<int64_t*>(static_cast<uintptr_t>(RESOLVE_TEST_SLOT_ADDR));
+        tensor.addrType = addrType;
+        entry.tensorInfos.push_back(tensor);
+        return entry;
+    }
+
+    static OperatorInfo MakeOpInfo(const DumpOpCache::Entry& entry)
+    {
+        OperatorInfo opInfo{};
+        opInfo.tensorInfos = entry.tensorInfos;
+        return opInfo;
+    }
+};
+
+// NOTILING：地址/size/shape/originalShape 四件事一起按描述符回填（OUTPUT 侧，INPUT 由全链覆盖）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Notiling_FillsAddrSizeShapeAndOriginShape)
+{
+    g_descDimNum = 2LL;
+    g_descDims = {4LL, 1024LL};
+    g_originDimNum = 3LL;
+    g_descOriginDims = {1LL, 2LL, 4LL};
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::OUTPUT, 8192U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    ASSERT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+
+    const TensorInfo& tensor = opInfo.tensorInfos[0];
+    EXPECT_EQ(RESOLVE_TEST_DATA_ADDR, reinterpret_cast<uintptr_t>(tensor.tensorAddr));
+    EXPECT_EQ(8192U, tensor.tensorSize);
+    EXPECT_EQ((std::vector<int64_t>{4LL, 1024LL}), tensor.shape);
+    EXPECT_EQ((std::vector<int64_t>{1LL, 2LL, 4LL}), tensor.originShape);
+}
+
+// NOTILING + 描述符推导值恰好等于登记值：边界放行（`>` 而非 `>=`，等值是 GE 登记的常见形态）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Notiling_DescSizeEqualsRegistered_Passes)
+{
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::INPUT, 8192U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    ASSERT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+
+    EXPECT_EQ(8192U, opInfo.tensorInfos[0].tensorSize);
+}
+
+// NOTILING + 登记 size 为 0：没有上界可校，描述符推导值照常生效（不因 0 提前跳过）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Notiling_RegisteredSizeZero_UsesDescSize)
+{
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::INPUT, 0U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    ASSERT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+
+    EXPECT_EQ(8192U, opInfo.tensorInfos[0].tensorSize); // 2B × 4 × 1024
+    EXPECT_EQ(1, g_descReadCount);
+}
+
+// NOTILING + 含 0 维：元素个数 0 → size 0（合法空 tensor，不当异常）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Notiling_ZeroDim_SizeIsZero)
+{
+    g_descDims = {4LL, 0LL};
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::INPUT, 8192U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    ASSERT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+
+    EXPECT_EQ(0U, opInfo.tensorInfos[0].tensorSize);
+}
+
+// NOTILING + 亚字节 dtype（INT4）：按位折算并向上取整，不是 width×n
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Notiling_SubByteDtype_BitPackedSize)
+{
+    g_descDtype = static_cast<int64_t>(GeDataType::DT_INT4);
+    g_descDimNum = 1LL;
+    g_descDims = {3LL};
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::INPUT, 8192U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    ASSERT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+
+    EXPECT_EQ(2U, opInfo.tensorInfos[0].tensorSize); // 3 × 4bit = 12bit → 2B（若按 1004×3 会是 3012）
+}
+
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Notiling_NegativeDim_ResolveFails)
+{
+    g_descDims = {-1LL, 0LL};
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::INPUT, 8192U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    EXPECT_FALSE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(RESOLVE_TEST_SLOT_ADDR, reinterpret_cast<uintptr_t>(opInfo.tensorInfos[0].tensorAddr));
+}
+
+// NOTILING + 维数连乘溢出 uint64：判失败，不把回绕后的尺寸当真实大小
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Notiling_ShapeProductOverflow_ResolveFails)
+{
+    g_descDimNum = 32LL;
+    g_descDims.assign(32U, INT64_MAX);
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::INPUT, 8192U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    EXPECT_FALSE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(RESOLVE_TEST_SLOT_ADDR, reinterpret_cast<uintptr_t>(opInfo.tensorInfos[0].tensorAddr)); // 未改写
+}
+
+// NOTILING + originalShape 维数超限：判失败（与 shape[] 同口径校验）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Notiling_BadOriginDimNum_ResolveFails)
+{
+    g_originDimNum = 33LL;
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::INPUT, 8192U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    EXPECT_FALSE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// 多 tensor：第二个解失败 → 整个算子判失败（第一个已解出的地址不用于落盘）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, MultiTensor_SecondResolveFails_WholeResolveFails)
+{
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::INPUT, 8192U);
+    entry.tensorInfos.push_back(entry.tensorInfos[0]); // 两个 NOTILING tensor
+    OperatorInfo opInfo = MakeOpInfo(entry);
+    // 第二个 tensor 的读槽失败
+    g_slotFailOnRead = 2;
+
+    EXPECT_FALSE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+    EXPECT_EQ(2, g_slotReadCount);
+    EXPECT_EQ(1, g_descReadCount); // 第一个 tensor 的描述符已读，第二个没走到
+}
+
+// TRADITIONAL：只换地址，size/shape 原样保留（登记值即真实尺寸，GE 已按 shape 算好）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Traditional_OnlyRewritesAddr)
+{
+    g_slotContent = RESOLVE_TEST_DATA_ADDR;
+    DumpOpCache::Entry entry = MakeEntry(AddressType::TRADITIONAL, TensorType::INPUT, 16U);
+    entry.tensorInfos[0].shape = {2LL, 2LL};
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    ASSERT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+
+    EXPECT_EQ(RESOLVE_TEST_DATA_ADDR, reinterpret_cast<uintptr_t>(opInfo.tensorInfos[0].tensorAddr));
+    EXPECT_EQ(16U, opInfo.tensorInfos[0].tensorSize);
+    EXPECT_EQ((std::vector<int64_t>{2LL, 2LL}), opInfo.tensorInfos[0].shape);
+    EXPECT_EQ(0, g_descReadCount); // 不再读描述符
+}
+
+// 登记地址为空：跳过（不解、不报错），由落盘侧按"addr 空 + size>0"做零占位
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, NullAddr_Skipped)
+{
+    DumpOpCache::Entry entry = MakeEntry(AddressType::TRADITIONAL, TensorType::INPUT, 16U, true);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    EXPECT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+    EXPECT_EQ(0, g_slotReadCount);
+    EXPECT_EQ(nullptr, opInfo.tensorInfos[0].tensorAddr);
+}
+
+// TRADITIONAL + 登记 size 为 0：跳过（无内容可拷），不再读槽
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Traditional_ZeroSize_Skipped)
+{
+    DumpOpCache::Entry entry = MakeEntry(AddressType::TRADITIONAL, TensorType::INPUT, 0U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    EXPECT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+    EXPECT_EQ(0, g_slotReadCount);
+    EXPECT_EQ(RESOLVE_TEST_SLOT_ADDR, reinterpret_cast<uintptr_t>(opInfo.tensorInfos[0].tensorAddr));
+}
+
+// WORKSPACE 即使登记成 NOTILING 也不解（与拷贝机同款过滤）
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, Workspace_NotResolved)
+{
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::WORKSPACE, 8192U);
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    EXPECT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+    EXPECT_EQ(0, g_slotReadCount);
+    EXPECT_EQ(0, g_descReadCount);
+}
+
+// 未标记为 args 槽（单算子线）：整体不解，任何类型都不动
+TEST_F(ADX_DUMP_RESOLVE_SLOT_DIRECT_TEST, NoResolveFlag_Untouched)
+{
+    DumpOpCache::Entry entry = MakeEntry(AddressType::NOTILING, TensorType::INPUT, 8192U);
+    entry.needResolveAddr = false;
+    OperatorInfo opInfo = MakeOpInfo(entry);
+
+    EXPECT_TRUE(ResolveSlotAddress(opInfo, entry, entry.deviceId));
+    EXPECT_EQ(0, g_slotReadCount);
+    EXPECT_EQ(RESOLVE_TEST_SLOT_ADDR, reinterpret_cast<uintptr_t>(opInfo.tensorInfos[0].tensorAddr));
+    EXPECT_EQ(8192U, opInfo.tensorInfos[0].tensorSize);
 }
