@@ -12,6 +12,7 @@ struct 类型数据。
 - [aclmdlRIEventWaitTaskParams](#aclmdlRIEventWaitTaskParams)
 - [aclmdlRIHostTaskParams](#aclmdlRIHostTaskParams)
 - [aclmdlRIKernelTaskParams](#aclmdlRIKernelTaskParams)
+- [aclmdlRISimtKernelTaskParams](#aclmdlRISimtKernelTaskParams)
 - [aclmdlRIMemcpy2DTaskParams](#aclmdlRIMemcpy2DTaskParams)
 - [aclmdlRIMemcpyBatchTaskParams](#aclmdlRIMemcpyBatchTaskParams)
 - [aclmdlRIMemcpyTaskParams](#aclmdlRIMemcpyTaskParams)
@@ -290,10 +291,60 @@ typedef struct aclmdlRIKernelTaskParams {
 | numBlocks | 指定核函数将会在几个核上执行。 |
 | argsType | 参数形态。类型定义请参见[aclrtKernelArgsType](25-02_Enumerations.md#aclrtKernelArgsType)。<br>查询接口（aclmdlRITaskGetParams）返回该任务实际的参数形态。<br>设置接口（aclmdlRITaskSetParams）推荐使用aclrtKernelArgsType中枚举值，并填写union中对应成员。argsType为0时兼容旧形态字段args、isHostArgs、argsSize。 |
 | argsArray | 参数指针数组（ACL_RT_KERNEL_ARGS_ARRAY形态）。查询接口输出，指向Runtime内部只读内存，在下次设置或任务销毁后失效；设置接口输入，各元素指向用户参数数据，参数数组需与核函数参数的顺序与数量一一对应，否则会导致未定义行为。 |
-| hostBuffer.hostArgs / hostBuffer.hostArgsSize | Host参数块及其大小（ACL_RT_KERNEL_ARGS_HOST_BUFFER形态）。查询接口输出指向Runtime内部只读内存，在下次设置或任务销毁后失效。 |
-| hostBuffer.placeHolderArray / hostBuffer.placeHolderNum | placeholder信息数组及其个数，语义与launch接口aclrtLaunchKernelWithHostArgs的入参一致。 |
-| deviceBuffer.deviceArgs / deviceBuffer.deviceArgsSize | Device参数地址及其大小（ACL_RT_KERNEL_ARGS_DEVICE_BUFFER形态），设置时零拷贝。查询接口原样返回设置时提供的Device指针（零拷贝，用户持有其所有权）。 |
+| hostBuffer.hostArgs | 存放核函数所有入参数据的Host内存地址指针（ACL_RT_KERNEL_ARGS_HOST_BUFFER形态）。查询接口输出指向Runtime内部只读内存，在下次设置或任务销毁后失效。 |
+| hostBuffer.hostArgsSize | hostBuffer.hostArgs参数值的大小，单位为Byte。 |
+| hostBuffer.placeHolderArray | placeholder参数数组。类型定义请参见[aclrtPlaceHolderInfo](#aclrtPlaceHolderInfo)。 |
+| hostBuffer.placeHolderNum | placeholder参数数组的大小。 |
+| deviceBuffer.deviceArgs | 存放核函数所有入参数据的Device内存地址指针（ACL_RT_KERNEL_ARGS_DEVICE_BUFFER形态），设置时零拷贝。查询接口原样返回设置时提供的Device指针（零拷贝，用户持有其所有权）。<br>调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新Kernel任务参数时，调用者负责保证deviceBuffer.deviceArgs指向的Device内存在使用期间有效。不得将Runtime管理的原始Device参数地址直接作为deviceBuffer.deviceArgs传入；需要复用其内容时，应先建立独立副本，避免更新过程中旧内存被释放。 |
+| deviceBuffer.deviceArgsSize | deviceBuffer.deviceArgs参数值的大小，单位为Byte。 |
 | rsv | 预留参数。 |
+
+<br>
+
+<a id="aclmdlRISimtKernelTaskParams"></a>
+
+## aclmdlRISimtKernelTaskParams
+
+```c
+typedef struct aclmdlRISimtKernelTaskParams {
+    void* func;
+    uint32_t gridDimX;
+    uint32_t gridDimY;
+    uint32_t gridDimZ;
+    uint32_t blockDimX;
+    uint32_t blockDimY;
+    uint32_t blockDimZ;
+
+    size_t dynUbufSize;
+    aclrtLaunchKernelCfg* cfg;
+    aclrtKernelArgsType argsType;
+    uint8_t rsv0[4];
+    union {
+        void** argsArray;
+        struct {
+            void* hostArgs;
+            size_t hostArgsSize;
+            aclrtPlaceHolderInfo* placeHolderArray;
+            size_t placeHolderNum;
+        } hostBuffer;
+    };
+} aclmdlRISimtKernelTaskParams;
+```
+
+| 成员名称 | 描述 |
+| --- | --- |
+| func | 核函数指针。此处可以是`__global__`声明的核函数名（比如myKernel，仅适用于Ascend C语言开发自定义算子并基于毕昇编译器进行Host和Device代码混合编译的场景），也可以是[aclrtFuncHandle](25-05_Typedefs.md#aclrtFuncHandle)类型的核函数句柄。 |
+| gridDimX / gridDimY / gridDimZ | 线程块网格，由多个线程块（Thread Block）组成。Grid采用三维结构，其维度X、Y和Z分别表示各方向的线程块数量。X的取值范围为[1, 2147483647]，Y和Z的取值范围均为[1, 65535]。 |
+| blockDimX / blockDimY / blockDimZ | 线程块（Thread Block），采用三维结构，其维度X、Y和Z分别表示线程块中三个维度的线程数，各维度取值范围均为[1, 2048]，且X、Y、Z的乘积不得超过2048。 |
+| dynUbufSize | 用于指定SIMT（Single Instruction Multiple Thread）算子执行时需要的UB（Unified Buffer，统一缓冲区）动态内存大小，单位Byte。 |
+| cfg | 任务下发的配置信息。类型定义请参见[aclrtLaunchKernelCfg](#aclrtLaunchKernelCfg)。<br>不指定配置时，此处可传NULL。查询时返回NULL，仅设置时使用。 |
+| argsType | 参数形态，仅支持ACL_RT_KERNEL_ARGS_ARRAY和ACL_RT_KERNEL_ARGS_HOST_BUFFER。类型定义请参见[aclrtKernelArgsType](25-02_Enumerations.md#aclrtKernelArgsType)。 |
+| argsArray | 参数数组指针。<br/>参数数组中的每个元素均指向核函数参数数据在Host侧的内存地址。 |
+| hostBuffer.hostArgs | 存放核函数所有入参数据的Host内存地址指针。 |
+| hostBuffer.hostArgsSize | hostBuffer.hostArgs参数值的大小，单位为Byte。 |
+| hostBuffer.placeHolderArray | placeholder参数数组。类型定义请参见[aclrtPlaceHolderInfo](#aclrtPlaceHolderInfo)。 |
+| hostBuffer.placeHolderNum | placeholder参数数组的大小。 |
+| rsv0 | 预留参数，置零。 |
 
 <br>
 
@@ -455,6 +506,7 @@ typedef struct aclmdlRITaskParams {
     union {
         uint8_t rsv2[128];
         struct aclmdlRIKernelTaskParams kernelTaskParams;
+        struct aclmdlRISimtKernelTaskParams simtKernelTaskParams;
         struct aclmdlRIEventRecordTaskParams eventRecordTaskParams;
         struct aclmdlRIEventWaitTaskParams eventWaitTaskParams;
         struct aclmdlRIEventResetTaskParams eventResetTaskParams;
@@ -480,7 +532,8 @@ typedef struct aclmdlRITaskParams {
 | opInfoPtr | 算子Shape信息的地址指针。 |
 | rsv1 | 预留参数。 |
 | rsv2 | 预留参数。 |
-| kernelTaskParams | 算子任务的参数。类型定义请参见[aclmdlRIKernelTaskParams](#aclmdlRIKernelTaskParams)。 |
+| kernelTaskParams | 算子任务的参数。类型定义请参见[aclmdlRIKernelTaskParams](#aclmdlRIKernelTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_KERNEL`并填写该成员。 |
+| simtKernelTaskParams | SIMT Kernel任务的参数。类型定义请参见[aclmdlRISimtKernelTaskParams](#aclmdlRISimtKernelTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_SIMT_KERNEL`并填写该成员。 |
 | eventRecordTaskParams | Event Record任务（通常对应aclrtRecordEvent接口下发的任务）的参数。类型定义请参见[aclmdlRIEventRecordTaskParams](#aclmdlRIEventRecordTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
 | eventWaitTaskParams | Event Wait任务（通常对应aclrtStreamWaitEvent或aclrtStreamWaitEventWithTimeout接口下发的任务）的参数。类型定义请参见[aclmdlRIEventWaitTaskParams](#aclmdlRIEventWaitTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
 | eventResetTaskParams | Event Reset任务（通常对应aclrtResetEvent接口下发的任务）的参数。类型定义请参见[aclmdlRIEventResetTaskParams](#aclmdlRIEventResetTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
@@ -1316,7 +1369,6 @@ typedef struct aclrtSnapShotBackupArgs {
 - 0（ACL_RT_SNAPSHOT_BACKUP_REQUIRED_ONLY）：不设置包含可选内存的标志。
 - 1（ACL_RT_SNAPSHOT_BACKUP_INCLUDE_OPTIONAL）：设置包含可选内存的标志。
 
-`args` 传入NULL时走旧Runtime备份流程，backupFlags不参与判断。
 
 <br>
 
@@ -1341,7 +1393,6 @@ typedef struct aclrtSnapShotRestoreArgs {
 - 0（ACL_RT_SNAPSHOT_RESTORE_REQUIRED_ONLY）：不设置包含可选内存的标志。
 - 1（ACL_RT_SNAPSHOT_RESTORE_INCLUDE_OPTIONAL）：设置包含可选内存的标志。
 
-`args` 传入NULL时走旧Runtime恢复流程，restoreFlags不参与判断。
 
 <br>
 
