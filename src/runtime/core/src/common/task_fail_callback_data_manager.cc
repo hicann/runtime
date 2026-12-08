@@ -60,7 +60,7 @@ rtError_t TaskFailCallBackManager::RegTaskFailCallback(
     std::string tmpName(regName);
     if (callback == nullptr) {
         (void)callbackMap_.erase(tmpName);
-        RT_LOG(RT_LOG_EVENT, "Unregister task fail callback finish, name:%s.", regName);
+        RT_LOG(RT_LOG_INFO, "Unregister task fail callback finish, name:%s.", regName);
         return RT_ERROR_NONE;
     }
 
@@ -84,7 +84,7 @@ rtError_t TaskFailCallBackManager::RegTaskFailCallback(
 
     callbackMap_[regName].type = type;
     RT_LOG(
-        RT_LOG_DEBUG, "Register task fail callback finish, name:%s, type:" RT_ENUM_LOG_FORMAT("%u") ".", regName,
+        RT_LOG_INFO, "Register task fail callback finish, name:%s, type:" RT_ENUM_LOG_FORMAT("%u") ".", regName,
         RT_ENUM_LOG_VALUE(static_cast<uint32_t>(type), TaskFailCallbackTypeToString(type)));
     return RT_ERROR_NONE;
 }

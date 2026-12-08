@@ -51,7 +51,7 @@ rtError_t SnapshotCallbackManager::RegisterCallback(rtSnapShotStage stage, rtSna
             "cannot be registered again",
             RtPtrToValue(callback), GetStageString(stage), static_cast<int32_t>(stage)));
     callBackList.push_back({callback, args});
-    RT_LOG(RT_LOG_EVENT, "register snapshot callback finish, stage:%s, callback=%p.", GetStageString(stage), callback);
+    RT_LOG(RT_LOG_INFO, "register snapshot callback finish, stage:%s, callback=%p.", GetStageString(stage), callback);
     return RT_ERROR_NONE;
 }
 
@@ -86,7 +86,7 @@ rtError_t SnapshotCallbackManager::UnregisterCallback(rtSnapShotStage stage, rtS
             GetStageString(stage), static_cast<int32_t>(stage)));
     (void)callBackList.erase(callBackIter);
     RT_LOG(
-        RT_LOG_EVENT, "unregister snapshot callback successfully, stage:%s, callback=%p.", GetStageString(stage),
+        RT_LOG_INFO, "unregister snapshot callback successfully, stage:%s, callback=%p.", GetStageString(stage),
         callback);
     return RT_ERROR_NONE;
 }

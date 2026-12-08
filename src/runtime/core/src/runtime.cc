@@ -771,7 +771,7 @@ rtError_t Runtime::GetAicoreNumByLevel(const rtChipType_t chipTypeValue, int64_t
             drvRet = halGetDeviceInfo(i, MODULE_TYPE_AICORE, INFO_TYPE_CORE_NUM_LEVEL, &aicoreNumLevel);
             if (drvRet == DRV_ERROR_NONE) {
                 workingDev_ = i;
-                RT_LOG(RT_LOG_EVENT, "workingDev_=%u", workingDev_);
+                RT_LOG(RT_LOG_INFO, "workingDev_=%u", workingDev_);
                 break;
             }
         }

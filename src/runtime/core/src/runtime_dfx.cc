@@ -210,7 +210,7 @@ static void ProcUBMemNetworkException(const uint32_t devId, const rtDmsFaultEven
             if (ContextManage::DeviceSetFaultTypeIfNoError(devId, DeviceFaultType::L3_PORT_ERROR)) {
                 ContextManage::SetGlobalFailureErr(devId, RT_ERROR_L3_PORT_ERROR);
                 RT_LOG(
-                    RT_LOG_INFO, "set fault type for ub mem, device id=%u, event id=0x%x.", devId,
+                    RT_LOG_ERROR, "set fault type for ub mem, device id=%u, event id=0x%x.", devId,
                     faultEventInfo[faultIndex].eventId);
             }
             break;

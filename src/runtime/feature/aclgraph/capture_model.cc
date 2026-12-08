@@ -2508,12 +2508,12 @@ rtError_t CaptureModel::ModelEndGraph()
         error = apiObj->ModelEndGraph(this, origCaptureStream, 0U);
         COND_PROC(
             error == RT_ERROR_DRV_NO_NOTIFY_RESOURCES && loopCnt == 1U,
-            RT_LOG(RT_LOG_EVENT, "Begin for trying free Notify for model %u", Id_()));
+            RT_LOG(RT_LOG_EVENT, "Begin for trying free Notify, model_id=%u", Id_()));
         COND_PROC(error == RT_ERROR_DRV_NO_NOTIFY_RESOURCES, mmSleep(1U));
         COND_PROC(error == RT_ERROR_DRV_NO_NOTIFY_RESOURCES, Context_()->TryRecycleModelResource(0U, 1U, this));
     } while (error == RT_ERROR_DRV_NO_NOTIFY_RESOURCES && loopCnt < 3000U);
 
-    COND_PROC(loopCnt > 1U, RT_LOG(RT_LOG_EVENT, "End for trying free Notify"));
+    COND_PROC(loopCnt > 1U, RT_LOG(RT_LOG_EVENT, "End for trying free Notify, model_id=%u", Id_()));
     if (error != RT_ERROR_NONE) {
         RT_LOG(
             RT_LOG_ERROR,

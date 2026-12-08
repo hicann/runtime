@@ -131,8 +131,7 @@ static rtError_t PollingSqDisable(const rtCqReport_t* logicCq, Stream* const fai
                 "Failed to get sq enable, device_id=%u, stream_id=%d, retCode=%#x.", dev->Id_(), failStm->Id_(),
                 static_cast<uint32_t>(error));
             if ((cnt % RT_QUERY_CNT_NUM) == 0U) {
-                RT_LOG(
-                    RT_LOG_EVENT, "dev_id=%u, ts_id=%u, stream_id=%d, enable=%u", devId, tsId, logicCq->sqId, enable);
+                RT_LOG(RT_LOG_EVENT, "dev_id=%u, ts_id=%u, sq_id=%d, enable=%u", devId, tsId, logicCq->sqId, enable);
             }
             if (!enable) {
                 RT_LOG(RT_LOG_WARNING, "sq is already disabled, stream_id=%d, queryCnt=%u.", failStm->Id_(), queryCnt);

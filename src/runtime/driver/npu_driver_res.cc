@@ -388,7 +388,7 @@ rtError_t NpuDriver::GetDeviceStatus(uint32_t devId, drvStatus_t* const status)
     DRV_PROCESS_ERROR_RETURN(
         drvRet, "Call driver api drvDeviceStatus failed, drvRetCode=%d, drvDevId=%u.", static_cast<int32_t>(drvRet),
         devId);
-    COND_PROC((drvStatus_ != (*status)), RT_LOG(RT_LOG_EVENT, "GetDeviceStatus status=%d.", *status);
+    COND_PROC((drvStatus_ != (*status)), RT_LOG(RT_LOG_EVENT, "GetDeviceStatus status=%d, devId=%u.", *status, devId);
               drvStatus_ = *status);
 
     return RT_ERROR_NONE;

@@ -181,7 +181,7 @@ rtError_t Model::SinkSqTasksRestore(void)
 
 rtError_t Model::ReBuild(void)
 {
-    RT_LOG(RT_LOG_EVENT, "Begin to rebuild model, id=%d.", id_);
+    RT_LOG(RT_LOG_DEBUG, "Begin to rebuild model, id=%d.", id_);
 
     rtError_t error = ReSetup();
     ERROR_RETURN_MSG_INNER(
@@ -212,7 +212,7 @@ rtError_t Model::ReBuild(void)
     error = UpdateSnapShotSqe();
     ERROR_RETURN_MSG_INNER(error, "Failed to update SQE, retCode=%#x.", static_cast<uint32_t>(error));
 
-    RT_LOG(RT_LOG_EVENT, "Success to rebuild model, id=%d.", id_);
+    RT_LOG(RT_LOG_DEBUG, "Success to rebuild model, id=%d.", id_);
     return RT_ERROR_NONE;
 }
 

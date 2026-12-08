@@ -46,11 +46,11 @@ rtError_t XpuTaskFailCallBackManager::RegXpuTaskFailCallback(const char_t* regNa
     std::string tmpName(regName);
     if (callback == nullptr) {
         (void)callbackMap_.erase(tmpName);
-        RT_LOG(RT_LOG_EVENT, "Unregister XpuTaskFailCallback finish, name:%s.", regName);
+        RT_LOG(RT_LOG_INFO, "Unregister XpuTaskFailCallback finish, name:%s.", regName);
         return RT_ERROR_NONE;
     }
     callbackMap_[regName] = RtPtrToPtr<rtTaskFailCallback>(callback);
-    RT_LOG(RT_LOG_DEBUG, "Register XpuTaskFailCallback finish, name:%s.", regName);
+    RT_LOG(RT_LOG_INFO, "Register XpuTaskFailCallback finish, name:%s.", regName);
     return RT_ERROR_NONE;
 }
 

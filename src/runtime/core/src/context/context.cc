@@ -446,7 +446,7 @@ void Context::TryToRecycleProgPool(uint32_t latestPoolIdx)
         return;
     }
 
-    RT_LOG(RT_LOG_EVENT, "recycle prog pool");
+    RT_LOG(RT_LOG_INFO, "recycle prog pool");
     const uint32_t poolNum = Runtime::maxProgramNum_ / DEFAULT_PROGRAM_NUMBER;
     const uint32_t newStartPoolIdx = latestPoolIdx + RECYCLE_POOL_ISOLATION_WIDTH;
     const uint32_t newEndPoolIdx = newStartPoolIdx + poolNum - 1U;

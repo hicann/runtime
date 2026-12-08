@@ -528,7 +528,7 @@ void ContextManage::DeviceSetFaultType(const uint32_t devId, DeviceFaultType dev
 
 bool ContextManage::DeviceSetFaultTypeIfNoError(const uint32_t devId, DeviceFaultType deviceFaultType)
 {
-    RT_LOG(RT_LOG_EVENT, "DeviceSetFaultTypeIfNoError start, device_id=%u", devId);
+    RT_LOG(RT_LOG_INFO, "DeviceSetFaultTypeIfNoError start, device_id=%u", devId);
     const ReadProtect wp(&g_ctxMan.GetSetRwLock());
     bool setFaultFlag = false;
     for (Context* const ctx : g_ctxMan.GetSetObj()) {

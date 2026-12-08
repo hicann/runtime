@@ -330,7 +330,7 @@ rtError_t DeviceSqCqPool::FreeSqCqImmediately(const rtDeviceSqCqInfo_t* const sq
             const rtError_t error = FreeSqCqToDrv(sqCqList[listId].sqId, sqCqList[listId].cqId);
             if (error != RT_ERROR_NONE) {
                 RT_LOG(
-                    RT_LOG_EVENT, "FreeSqCqToDrv fail deviceId=%u, tsId=%u, sqId=%u, cqId=%u", device_->Id_(),
+                    RT_LOG_ERROR, "FreeSqCqToDrv fail deviceId=%u, tsId=%u, sqId=%u, cqId=%u", device_->Id_(),
                     device_->DevGetTsId(), sqCqList[listId].sqId, sqCqList[listId].cqId);
                 continue;
             }
