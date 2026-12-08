@@ -27,6 +27,8 @@ struct AicpuUserProfileBufferInfo;
 
 class DevprofDrvAicpu : public analysis::dvvp::common::singleton::Singleton<DevprofDrvAicpu>,
                         public analysis::dvvp::common::thread::Thread {
+    static constexpr size_t HOST_MOVE_BUFFER_MAX_CYCLES = 2048;
+
 public:
     DevprofDrvAicpu();
     ~DevprofDrvAicpu() override;
@@ -47,11 +49,14 @@ public:
     void DeviceReportStart();
     void DeviceReportStop();
     int32_t SendAddtionalInfo();
-    void AddStr2IdIntoBuffer(std::string& str);
+    bool AddStr2IdIntoBuffer(std::string& str, bool flushWrite = false);
     int32_t ReportStr2IdInfoToHost(std::string& dataStr);
-    bool IsSupportHostMove() const { return isSupportHostMove_; }
-    void SetSupportHostMove(bool support) { isSupportHostMove_ = support; }
+    bool IsSupportHostMove() const { return isSupportHostMove_.load(std::memory_order_acquire); }
+    void SetSupportHostMove(bool support) { isSupportHostMove_.store(support, std::memory_order_release); }
+    bool InitAdditionalBuffer();
     int32_t RecordHostMoveBufferAddresses(const Devprof::AicpuUserProfileBufferInfo* info);
+    // 供自由函数 ProfStartHostMove 在 host move buffer 初始化完成后调用，回灌缓存数据
+    int32_t FlushAdditionalBufferToHostMove();
     void Release();
 #ifdef __PROF_LLT
 public:
@@ -63,9 +68,14 @@ protected:
 
 private:
     int32_t RegisterDrvChannel(uint32_t devId, uint32_t channelId);
-    void RunHostMoveMode();
+    int32_t WriteDirectlyToHostMoveBuffer(
+        const MsprofAdditionalInfo* data, uint32_t recordCount, bool flushWrite = false);
+    bool TryUpdateHostMoveReadIndex(uint32_t maxIdx);
+    bool TryPublishHostMoveRange(uint32_t maxIdx);
+    bool EnsureHostMoveCommitState(uint32_t maxIdx);
     void RunNormalMode();
-    void FillStr2IdIntoBuffer(std::string& dataStr);
+    bool FillStr2IdIntoBuffer(std::string& dataStr, bool flushWrite = false);
+    int32_t ReportStr2IdInfoToHostMove(bool flushWrite = false);
 
 #ifdef __PROF_LLT
 public:
@@ -73,35 +83,34 @@ public:
 private:
 #endif
     void UninitHostMoveBuffer();
-    int32_t WriteToHostMoveBuffer(const MsprofAdditionalInfo* data, size_t dataSize);
-    int32_t WriteBatchToHostMoveBuffer(const MsprofAdditionalInfo* data, uint32_t recordCount);
-    int32_t DrainBufferToHostMove();
-
-    // One step of the host-move drain loop: keep draining, sleep-and-retry, or stop on a fatal error.
-    enum class HostMoveStep : int32_t {
-        OK = 0,
-        RETRY,
-        FATAL,
-    };
-    HostMoveStep AcquireHostMoveFreeSlots(uint32_t& freeSlots);
-    HostMoveStep MoveOneBatchToHostMove(size_t maxBatchRecords, uint32_t freeSlots, uint64_t& totalWriteLen);
-
-private:
     volatile bool stopped_;
     // Whether the "host move ring buffer full" event has been logged in the current profiling
-    // session, so the log is emitted only once instead of flooding on every retry.
-    bool ringFullLogged_ = false;
+    // session. The relaxed atomic flag prevents data races and unbounded repeated events.
+    std::atomic<bool> ringFullLogged_{false};
     uint32_t devId_;
     uint32_t channelId_;
     volatile uint64_t profConfig_;
     bool isRegister_;
-    bool isSupportHostMove_;
+    // 该开关由 driver start/stop 回调线程写入，由 AICPU 上报线程读取（ReportAdditionalInfo 的
+    // 直写判断与入队后复查），跨线程访问，必须使用 atomic 消除数据竞争
+    std::atomic<bool> isSupportHostMove_;
     uint8_t* hostMoveBuffer_;
     size_t hostMoveBufferSize_;
     volatile uint32_t* hostMoveWptr_;
     volatile uint32_t* hostMoveRptr_;
-    std::atomic<uint32_t> hostMoveWriteIndex_;
+    std::atomic<uint64_t> hostMoveReadIndex_{0};
+    std::atomic<uint64_t> hostMoveWriteIndex_{0};
+    std::atomic<uint64_t> hostMoveIdleWriteIndex_{0};
+    std::atomic<bool> hostMoveAcceptingWrites_{false};
+    std::atomic<uint32_t> hostMoveActiveWriters_{0};
+    std::atomic<uint32_t>* hostMoveCommitCounts_ = nullptr;
+    size_t hostMoveCommitCountSize_ = 0;
+    std::atomic<uint32_t> hostMoveOverflowDiscardSize_{0};
+    size_t hostMoveMaxCycles_{HOST_MOVE_BUFFER_MAX_CYCLES};
     analysis::dvvp::common::queue::BlockBuffer<MsprofAdditionalInfo> aicpuAdditionalBuffer_{};
+    // 启动回灌与上报方补灌可能并发进入 FlushAdditionalBufferToHostMove，
+    // 该锁仅保护回灌循环，不覆盖上报路径的 BatchPush
+    std::mutex flushAdditionalBufferMutex_;
     MsprofCommandHandle command_;
     std::map<uint32_t, std::set<ProfCommandHandle>> moduleCallbacks_;
     std::mutex aicpuRegisterMutex_;
