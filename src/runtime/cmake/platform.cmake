@@ -215,15 +215,15 @@ macro(runtime_platform_others_obj target_name)
 endmacro()
 
 macro(runtime_platform_tiny_obj target_name)
-add_library(runtime_platform_tiny OBJECT
-    ${RUNTIME_DIR}/src/runtime/config/tiny/dev_info_reg.cc
-)
+    add_library(${target_name} OBJECT
+        ${RUNTIME_DIR}/src/runtime/config/tiny/dev_info_reg.cc
+    )
 
-target_include_directories(runtime_platform_tiny PRIVATE
-    ${RUNTIME_INC_DIR_COMMON_PLATFORM}
-)
+    target_include_directories(${target_name} PRIVATE
+        ${RUNTIME_INC_DIR_COMMON_PLATFORM}
+    )
 
-target_compile_options(runtime_platform_tiny PRIVATE
+    target_compile_options(${target_name} PRIVATE
         $<$<CONFIG:Debug>:-O0>
         $<$<NOT:$<CONFIG:Debug>>:-O3>
         -fvisibility=hidden
@@ -233,29 +233,29 @@ target_compile_options(runtime_platform_tiny PRIVATE
         -Werror=missing-field-initializers
         -Wextra
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:-Wfloat-equal>
-)
+    )
 
-target_link_libraries(runtime_platform_tiny PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
-    $<BUILD_INTERFACE:mmpa_headers>
-    $<BUILD_INTERFACE:msprof_headers>
-    $<BUILD_INTERFACE:slog_headers>
-    $<BUILD_INTERFACE:npu_runtime_headers>
-    $<BUILD_INTERFACE:npu_runtime_inner_headers>
-    $<BUILD_INTERFACE:atrace_headers>
-)
+    target_link_libraries(${target_name} PRIVATE
+        $<BUILD_INTERFACE:intf_pub>
+        $<BUILD_INTERFACE:mmpa_headers>
+        $<BUILD_INTERFACE:msprof_headers>
+        $<BUILD_INTERFACE:slog_headers>
+        $<BUILD_INTERFACE:npu_runtime_headers>
+        $<BUILD_INTERFACE:npu_runtime_inner_headers>
+        $<BUILD_INTERFACE:atrace_headers>
+    )
 endmacro()
 
 macro(runtime_platform_arch5162_obj target_name)
-add_library(runtime_platform_arch5162 OBJECT
-    ${RUNTIME_DIR}/src/runtime/config/arch5162/dev_info_reg.cc
-)
+    add_library(${target_name} OBJECT
+        ${RUNTIME_DIR}/src/runtime/config/arch5162/dev_info_reg.cc
+    )
 
-target_include_directories(runtime_platform_arch5162 PRIVATE
-    ${RUNTIME_INC_DIR_COMMON_PLATFORM}
-)
+    target_include_directories(${target_name} PRIVATE
+        ${RUNTIME_INC_DIR_COMMON_PLATFORM}
+    )
 
-target_compile_options(runtime_platform_arch5162 PRIVATE
+    target_compile_options(${target_name} PRIVATE
         $<$<CONFIG:Debug>:-O0>
         $<$<NOT:$<CONFIG:Debug>>:-O3>
         -ffunction-sections
@@ -266,15 +266,15 @@ target_compile_options(runtime_platform_arch5162 PRIVATE
         -Werror=missing-field-initializers
         -Wextra
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:-Wfloat-equal>
-)
+    )
 
-target_link_libraries(runtime_platform_arch5162 PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
-    $<BUILD_INTERFACE:mmpa_headers>
-    $<BUILD_INTERFACE:msprof_headers>
-    $<BUILD_INTERFACE:slog_headers>
-    $<BUILD_INTERFACE:npu_runtime_headers>
-    $<BUILD_INTERFACE:npu_runtime_inner_headers>
-    $<BUILD_INTERFACE:atrace_headers>
-)
+    target_link_libraries(${target_name} PRIVATE
+        $<BUILD_INTERFACE:intf_pub>
+        $<BUILD_INTERFACE:mmpa_headers>
+        $<BUILD_INTERFACE:msprof_headers>
+        $<BUILD_INTERFACE:slog_headers>
+        $<BUILD_INTERFACE:npu_runtime_headers>
+        $<BUILD_INTERFACE:npu_runtime_inner_headers>
+        $<BUILD_INTERFACE:atrace_headers>
+    )
 endmacro()
