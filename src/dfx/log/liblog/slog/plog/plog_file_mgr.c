@@ -405,7 +405,7 @@ PlogWrite(PlogFileList* pstSubInfo, const StLogDataBlock* pstLogData, char* cons
     }
     ulRet = PlogChownPath(fd);
     if (ulRet != LOG_SUCCESS) {
-        SELF_LOG_ERROR(
+        SELF_LOG_WARN(
             "change file owner failed, file=%s, log_err=%d, strerr=%s.", aucFileName, ulRet,
             strerror(ToolGetErrorCode()));
     }

@@ -58,5 +58,5 @@ void SlogdFirmwareLogExit(void)
 {
     // nonexistent device will be ignored since there DeviceRes has been initialised to NULL
     SlogdFirmwareLogResExit();
-    SELF_LOG_ERROR("quit firmware log");
+    SELF_LOG_INFO("quit firmware log module.");
 }

@@ -182,7 +182,9 @@ int32_t LogGetFile::ExportModuleInfo(const std::string& logType, int32_t pid) co
 
 int32_t LogGetFile::Process(const CommHandle& handle, const std::shared_ptr<MsgProto>& proto)
 {
-    ONE_ACT_ERR_LOG(proto->msgType != MsgType::MSG_DATA, return SYS_OK, "receive non data message");
+    ONE_ACT_WARN_LOG(
+        proto->msgType != MsgType::MSG_DATA, return SYS_OK, "receive non-data message, msgType=%u.",
+        static_cast<uint32_t>(proto->msgType));
 
     int32_t runEnv = 0;
     int32_t err = LogIdeGetRunEnvBySession(reinterpret_cast<HDC_SESSION>(handle.session), &runEnv);

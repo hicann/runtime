@@ -79,6 +79,12 @@ void LogPrintSelf(const char* format, ...)
         printf("[ERROR] ");
         printf(msg);
     }
+    if (strncmp(msg, "[WARNING]", 9U) == 0) {
+        g_warnLogNum++;
+    }
+    if (strncmp(msg, "[INFO]", 6U) == 0) {
+        g_infoLogNum++;
+    }
 #ifdef LLT_DEBUG
     printf(msg);
 #endif

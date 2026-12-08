@@ -196,11 +196,15 @@ LogStatus SlogdShmInit(int32_t devId)
     const char* confPath = LogConfGetPath();
     if ((confPath != NULL) && (strlen(confPath) != 0)) {
         ret = LogSetConfigPathToShm(confPath);
-        NO_ACT_ERR_LOG(ret != LOG_SUCCESS, "Set config path to share memory failed.");
+        NO_ACT_WARN_LOG(
+            ret != LOG_SUCCESS, "set config path to shared memory failed, ret=%d, strerr=%s.", ret,
+            strerror(ToolGetErrorCode()));
     }
 
     ret = SlogdShmWriteGlobalAttr();
-    NO_ACT_ERR_LOG(ret != LOG_SUCCESS, "Set global attr to share memory failed.");
+    NO_ACT_WARN_LOG(
+        ret != LOG_SUCCESS, "set global attr to shared memory failed, ret=%d, strerr=%s.", ret,
+        strerror(ToolGetErrorCode()));
     return LOG_SUCCESS;
 }
 

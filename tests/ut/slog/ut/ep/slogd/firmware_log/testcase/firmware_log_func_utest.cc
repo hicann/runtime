@@ -166,3 +166,15 @@ TEST_F(EP_SLOGD_FIRMWARE_LOG_FUNC_UTEST, SlogdFirmwareLogFailed)
     MOCKER(LogMalloc).stubs().will(invoke(malloc_stub)).then(invoke(malloc_stub)).then(returnValue((void*)NULL));
     EXPECT_EQ(LOG_FAILURE, SlogdFirmwareLogInit(-1, false));
 }
+
+TEST_F(EP_SLOGD_FIRMWARE_LOG_FUNC_UTEST, SlogdFirmwareLogExitIsInfoNotError)
+{
+    EXPECT_EQ(LOG_SUCCESS, SlogdFirmwareLogResInit());
+    ResetErrLog();
+    ResetInfoLog();
+    SlogdFirmwareLogExit();
+    EXPECT_EQ(0, GetErrLogNum());
+    EXPECT_EQ(1, GetInfoLogNum());
+    ResetErrLog();
+    ResetInfoLog();
+}
