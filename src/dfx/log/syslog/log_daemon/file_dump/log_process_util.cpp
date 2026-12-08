@@ -10,6 +10,7 @@
 #include "log_process_util.h"
 #include "log_print.h"
 #include "log_platform.h"
+#include <unistd.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <fcntl.h>
@@ -19,6 +20,19 @@ namespace Adx {
 static constexpr int32_t PIPE_FD_BUF_SIZE = 32;    // buffer size for pipe fd number string
 static constexpr int32_t PIPE_FD_BUF_MAX_LEN = 31; // max write length for snprintf_s
 static constexpr int32_t PIPE_READ_TIMEOUT = 3600; // read timeout in seconds for child guard
+#ifdef LOG_DAEMON_CHILD_NUMA_BINDING
+#define CHILD_NUMACTL_PATH "/usr/bin/numactl"
+static constexpr char CHILD_NUMA_NODE_PATH[] = "/sys/devices/system/node/node32";
+static constexpr char CHILD_NUMACTL_PREFIX[] = CHILD_NUMACTL_PATH " --membind=32 ";
+
+// log-daemon runs on the small node31; run child commands on node32 instead.
+// Fall back to the default policy when numactl or node32 is unavailable
+static bool NeedChildNumaBinding()
+{
+    static bool needBind = (access(CHILD_NUMACTL_PATH, X_OK) == 0) && (access(CHILD_NUMA_NODE_PATH, F_OK) == 0);
+    return needBind;
+}
+#endif
 
 STATIC int32_t CreateProcess(const char* fileName, const mmArgvEnv* env, mmProcess* id, int pipefd[2])
 {
@@ -70,12 +84,18 @@ int32_t AdxCreateProcess(IdeString command)
     IdeString exe = "/bin/sh";
     IdeString sh = "sh";
     IdeString shArg = "-c";
+    IdeString childNumaPrefix = "";
+#ifdef LOG_DAEMON_CHILD_NUMA_BINDING
+    if (NeedChildNumaBinding()) {
+        childNumaPrefix = CHILD_NUMACTL_PREFIX;
+    }
+#endif
     char wrappedCmd[IDE_MAX_FILE_PATH] = {0};
     char rdup[PIPE_FD_BUF_SIZE] = {0};
     (void)snprintf_s(rdup, PIPE_FD_BUF_SIZE, PIPE_FD_BUF_MAX_LEN, "%d", pipefd[0]);
     (void)snprintf_s(
-        wrappedCmd, IDE_MAX_FILE_PATH, IDE_MAX_FILE_PATH - 1, "{ read -t %d <&%s || kill -9 0; } & %s",
-        PIPE_READ_TIMEOUT, rdup, command);
+        wrappedCmd, IDE_MAX_FILE_PATH, IDE_MAX_FILE_PATH - 1, "{ read -t %d <&%s || kill -9 0; } & %s%s",
+        PIPE_READ_TIMEOUT, rdup, childNumaPrefix, command);
     IdeStringBuffer argv[] = {const_cast<IdeStringBuffer>(sh), const_cast<IdeStringBuffer>(shArg), wrappedCmd, nullptr};
     IdeString envPath = "PATH=/usr/bin:/usr/sbin:/var";
     IdeStringBuffer envp[] = {const_cast<IdeStringBuffer>(envPath), nullptr};

@@ -184,3 +184,46 @@ install(TARGETS ep_log_daemon_utest OPTIONAL
     LIBRARY OPTIONAL DESTINATION ${INSTALL_LIBRARY_DIR}
     ARCHIVE OPTIONAL DESTINATION ${INSTALL_LIBRARY_DIR}
 )
+
+# log_process_util.cpp compiled with LOG_DAEMON_CHILD_NUMA_BINDING so that the numactl
+# prefix path is covered. Kept separate from ep_log_daemon_utest: in the UT environment
+# numactl exists but node32 does not, so enabling the macro in the main target would
+# make real `cp` in existing cases run under a failing numactl.
+add_executable(file_dump_numa_utest
+    ${LOG_SOURCE_PATH}/syslog/log_daemon/file_dump/log_process_util.cpp
+    ${UT_SOURCE_PATH}/stub/self_log_stub.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/testcase/file_dump/log_process_util_numa_utest.cc
+    ${UT_SOURCE_PATH}/slog/testcase/main.cc
+)
+
+target_include_directories(file_dump_numa_utest PRIVATE
+    ${logDaemonInc}
+)
+
+target_compile_definitions(file_dump_numa_utest PRIVATE
+    __IDE_UT
+    _LOG_UT_
+    LOG_DAEMON_CHILD_NUMA_BINDING
+    PATH_ROOT="/tmp/file_dump_numa_utest"
+)
+
+target_link_libraries(file_dump_numa_utest PRIVATE
+    $<BUILD_INTERFACE:intf_llt_pub>
+    $<BUILD_INTERFACE:slog_headers>
+    $<BUILD_INTERFACE:mmpa_headers>
+    $<BUILD_INTERFACE:adump_headers>
+    mmpa
+    c_sec
+    -ldl
+)
+
+target_compile_options(file_dump_numa_utest PRIVATE
+    -Werror
+    -include ${UT_SOURCE_PATH}/stub/ascend_hal_ut_compat.h
+)
+
+set_target_properties(file_dump_numa_utest
+    PROPERTIES
+    OUTPUT_NAME toolchain_file_dump_numa_utest
+    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/
+)
