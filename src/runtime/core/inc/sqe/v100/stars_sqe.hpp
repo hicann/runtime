@@ -419,6 +419,10 @@ struct rtStarsLabelGotoSqe_t {
     RtStarsCondOpNop nop2[5];
 };
 
+/*
+ * 1910b tiny无法访问条件算子指令中的虚拟地址，需要在内核驱动中将虚拟地址转换为物理地址
+ * 修改此结构体时，需要内核驱动同步适配
+ */
 struct RtStarsGetFloatStatusSqe {
     rtStarsSqeHeader_t sqeHeader;
 

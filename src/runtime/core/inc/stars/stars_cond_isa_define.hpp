@@ -66,6 +66,10 @@ struct RtStarsAddStreamActiveTimes {
 };
 
 // stream active func call
+/*
+ * 1910b tiny无法访问条件算子指令中的虚拟地址，需要在内核驱动中将虚拟地址转换为物理地址
+ * 修改此结构体时，需要内核驱动同步适配
+ */
 struct RtStarsStreamActiveFc {
     RtStarsGetSqFsmStateI getSqFsmState_i;
     RtStarsSetCqeStatus dfxFsm;
@@ -180,6 +184,10 @@ struct RtStarsAddExecTimesFc {
     RtStarsCondOpStore sh;
 };
 
+/*
+ * 1910b tiny无法访问条件算子指令中的虚拟地址，需要在内核驱动中将虚拟地址转换为物理地址
+ * 修改此结构体时，需要内核驱动同步适配
+ */
 struct rtStarsLabelSwitchByIndexFc_t {
     RtStarsLabelSwitchByIdxCheck labelSwitchCheckIndex_i;
     RtStarsCondOpLLWI llwiDfx;
@@ -244,6 +252,10 @@ struct rtStarsLabelSwitchByIndexFcPara_t {
     uint16_t sqTailOffset;
 };
 // stream switch func call
+/*
+ * 1910b tiny无法访问条件算子指令中的虚拟地址，需要在内核驱动中将虚拟地址转换为物理地址
+ * 修改此结构体时，需要内核驱动同步适配
+ */
 struct rtStarsStreamSwitchFc_t {
     RtStarsCondOpLoadImm load_i;
     RtStarsCondOpLHWI lhwi;
