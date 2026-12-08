@@ -1317,7 +1317,7 @@ rtError_t ApiImplDavid::NotifyReset(Notify* const notify)
 
 rtError_t ApiImplDavid::DatadumpInfoLoad(const void* const dumpInfo, const uint32_t length, const uint32_t flag)
 {
-    RT_LOG(RT_LOG_DEBUG, "length=%u, flag=%u.", length, flag);
+    RT_LOG(RT_LOG_DEBUG, "length=%u bytes, flag=%u.", length, flag);
     Context* const curCtx = CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
 
@@ -1584,7 +1584,7 @@ rtError_t ApiImplDavid::NopTask(Stream* const stm)
 
 rtError_t ApiImplDavid::AicpuInfoLoad(const void* const aicpuInfo, const uint32_t length)
 {
-    RT_LOG(RT_LOG_DEBUG, "length=%u.", length);
+    RT_LOG(RT_LOG_DEBUG, "length=%u bytes.", length);
     Context* const curCtx = CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
 
