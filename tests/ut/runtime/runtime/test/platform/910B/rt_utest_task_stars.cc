@@ -2070,15 +2070,42 @@ TEST_F(StarsTaskTest, hcclIndexAlloc)
     EXPECT_EQ(hcclIndex, 7);
     result = device->AllocHcclIndex(hcclIndex, stmid + 8);
     EXPECT_EQ(result, false);
+    const ut::ScopedLogLevel logLevel(static_cast<int>(RUNTIME), DLOG_ERROR);
+    ClearLastDlogRecordLine();
+    device->PrintExceedLimitHcclStream();
+    EXPECT_TRUE(DlogRecordContains("hccl streams greater than 8!, no index stream_id=8"));
+    for (uint16_t index = 0U; index < MAX_HCCL_STREAM_NUM; ++index) {
+        EXPECT_TRUE(DlogRecordContains("index=" + std::to_string(index) + ", Hccl stream_id=" + std::to_string(index)));
+    }
+
+    ClearLastDlogRecordLine();
+    device->PrintExceedLimitHcclStream();
+    EXPECT_FALSE(DlogRecordContains("hccl streams greater than"));
+    EXPECT_FALSE(DlogRecordContains("Hccl stream_id="));
+
+    EXPECT_FALSE(device->AllocHcclIndex(hcclIndex, stmid + 9));
+    device->PrintExceedLimitHcclStream();
+    EXPECT_TRUE(DlogRecordContains("hccl streams greater than 8!, no index stream_id=9"));
+
+    EXPECT_FALSE(device->AllocHcclIndex(hcclIndex, stmid + 8));
     device->FreeHcclIndex(stmid + 8);
     device->FreeHcclIndex(stmid + 7);
+    ClearLastDlogRecordLine();
+    device->PrintExceedLimitHcclStream();
+    EXPECT_TRUE(DlogRecordContains("hccl streams greater than 8!, no index stream_id=8"));
+    EXPECT_TRUE(DlogRecordContains("index=6, Hccl stream_id=6"));
+    EXPECT_FALSE(DlogRecordContains("index=7, Hccl stream_id="));
+
+    ClearLastDlogRecordLine();
+    device->PrintExceedLimitHcclStream();
+    EXPECT_FALSE(DlogRecordContains("hccl streams greater than"));
+    EXPECT_FALSE(DlogRecordContains("Hccl stream_id="));
     device->FreeHcclIndex(stmid + 6);
     device->FreeHcclIndex(stmid + 5);
     device->FreeHcclIndex(stmid + 4);
     device->FreeHcclIndex(stmid + 3);
     device->FreeHcclIndex(stmid + 2);
     device->FreeHcclIndex(stmid + 1);
-    device->PrintExceedLimitHcclStream();
     delete device;
 }
 

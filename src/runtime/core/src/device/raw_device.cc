@@ -2341,10 +2341,16 @@ void RawDevice::TryFreeAllEventPoolId()
 }
 void RawDevice::PrintExceedLimitHcclStream()
 {
+    const std::lock_guard<std::mutex> lk(GetHcclStreamIndexMutex());
     if (noIndexHcclStmId == UINT32_MAX) {
         return;
     }
-    RT_LOG(RT_LOG_ERROR, "hccl streams greater than %u!, no index stream_id=%d", MAX_HCCL_STREAM_NUM, noIndexHcclStmId);
+    const uint32_t streamId = noIndexHcclStmId;
+    noIndexHcclStmId = UINT32_MAX;
+
+    RT_LOG(
+        RT_LOG_ERROR, "hccl streams greater than %u!, no index stream_id=%d", MAX_HCCL_STREAM_NUM,
+        static_cast<int32_t>(streamId));
     for (uint16_t index = 0U; (index < hcclStreamSize_) && (index < MAX_HCCL_STREAM_NUM); index++) {
         RT_LOG(RT_LOG_ERROR, "index=%u, Hccl stream_id=%u", index, this->GetHcclStreamIdWithIndex(index));
     }
