@@ -1629,10 +1629,10 @@ drvError_t halMemPoolSetAttr(soma_mem_pool_t pool, soma_mem_pool_attr attr, void
 
 drvError_t halMemPoolGetAttr(soma_mem_pool_t pool, soma_mem_pool_attr attr, void* value) { return DRV_ERROR_NONE; }
 
-drvError_t halMemPoolSetAccess(soma_mem_pool_t pool, struct drv_mem_access_desc* desc, size_t count)
+drvError_t halMemPoolSetAccess(soma_mem_pool_t memPool, struct drv_mem_access_desc* map, size_t count)
 {
-    (void)pool;
-    (void)desc;
+    (void)memPool;
+    (void)map;
     (void)count;
     return DRV_ERROR_NONE;
 }

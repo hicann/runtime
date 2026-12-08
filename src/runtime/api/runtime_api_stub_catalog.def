@@ -599,11 +599,11 @@ RUNTIME_API(soma, rtError_t, rtMemPoolTrimTo,
     (memPool, minBytesToKeep), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(soma, rtError_t, rtMemPoolSetAccess,
-    (rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count),
+    (rtMemPool_t const memPool, const rtMemAccessDesc* descList, size_t count),
     (memPool, descList, count), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(soma, rtError_t, rtMemPoolGetAccess,
-    (rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags),
+    (rtMemPool_t const memPool, const rtMemLocation* location, uint64_t* flags),
     (memPool, location, flags), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(standard_soc, rtError_t, rtModelGetStreams,

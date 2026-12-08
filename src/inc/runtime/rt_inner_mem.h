@@ -292,7 +292,7 @@ RTS_API rtError_t rtMemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep);
  * @return RT_ERROR_NONE for ok
  * @return RT_ERROR_XXX for error input
  */
-RTS_API rtError_t rtMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count);
+RTS_API rtError_t rtMemPoolSetAccess(rtMemPool_t const memPool, const rtMemAccessDesc* descList, size_t count);
 
 /**
  * @ingroup rt_mem
@@ -303,7 +303,7 @@ RTS_API rtError_t rtMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc*
  * @return RT_ERROR_NONE for ok
  * @return RT_ERROR_XXX for error input
  */
-RTS_API rtError_t rtMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags);
+RTS_API rtError_t rtMemPoolGetAccess(rtMemPool_t const memPool, const rtMemLocation* location, uint64_t* flags);
 
 /**
  * @ingroup rt_mem

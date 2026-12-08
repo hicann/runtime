@@ -55,7 +55,7 @@ rtError_t rtMemPoolCreate(rtMemPool_t* memPool, const rtMemPoolProps* poolProps)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtMemPoolDestroy(const rtMemPool_t memPool)
+rtError_t rtMemPoolDestroy(rtMemPool_t const memPool)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
     ApiSoma* const apiInstance = ApiSoma::Instance();
@@ -97,7 +97,7 @@ rtError_t rtMemPoolGetAttr(rtMemPool_t memPool, rtMemPoolAttr attr, void* value)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtMemPoolMallocAsync(void** ptr, const uint64_t size, const rtMemPool_t memPoolId, const rtStream_t stm)
+rtError_t rtMemPoolMallocAsync(void** ptr, const uint64_t size, rtMemPool_t const memPoolId, const rtStream_t stm)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
     ApiSoma* const apiInstance = ApiSoma::Instance();
@@ -144,7 +144,7 @@ rtError_t rtMemPoolTrimTo(rtMemPool_t memPool, uint64_t minBytesToKeep)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count)
+rtError_t rtMemPoolSetAccess(rtMemPool_t const memPool, const rtMemAccessDesc* descList, size_t count)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
     ApiSoma* const apiInstance = ApiSoma::Instance();
@@ -158,7 +158,7 @@ rtError_t rtMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descLis
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags)
+rtError_t rtMemPoolGetAccess(rtMemPool_t const memPool, const rtMemLocation* location, uint64_t* flags)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
     ApiSoma* const apiInstance = ApiSoma::Instance();

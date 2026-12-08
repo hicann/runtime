@@ -87,7 +87,7 @@ rtError_t ApiImplSoma::StreamMemPoolGetAttr(rtMemPool_t memPool, rtMemPoolAttr a
     return SomaApi::StreamMemPoolGetAttr(memPool, attr, value);
 }
 
-rtError_t ApiImplSoma::StreamMemPoolSetAccess(rtMemPool_t memPool, const rtMemAccessDesc* descList, size_t count)
+rtError_t ApiImplSoma::StreamMemPoolSetAccess(rtMemPool_t const memPool, const rtMemAccessDesc* descList, size_t count)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
         memPool, RT_ERROR_INVALID_VALUE, "Setting access permission of a memory pool");
@@ -100,7 +100,7 @@ rtError_t ApiImplSoma::StreamMemPoolSetAccess(rtMemPool_t memPool, const rtMemAc
     return SomaApi::StreamMemPoolSetAccess(memPool, descList, count);
 }
 
-rtError_t ApiImplSoma::StreamMemPoolGetAccess(rtMemPool_t memPool, const rtMemLocation* location, uint64_t* flags)
+rtError_t ApiImplSoma::StreamMemPoolGetAccess(rtMemPool_t const memPool, const rtMemLocation* location, uint64_t* flags)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
         memPool, RT_ERROR_INVALID_VALUE, "Getting access permission of a memory pool");
@@ -115,7 +115,7 @@ rtError_t ApiImplSoma::StreamMemPoolGetAccess(rtMemPool_t memPool, const rtMemLo
 }
 
 rtError_t ApiImplSoma::MemPoolMallocAsync(
-    void** const ptr, const uint64_t size, const rtMemPool_t memPoolId, Stream* const stm)
+    void** const ptr, const uint64_t size, rtMemPool_t const memPoolId, Stream* const stm)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
         ptr, RT_ERROR_INVALID_VALUE, "Allocating memory of a specified size from the memory pool");
@@ -288,7 +288,7 @@ rtError_t ApiImplSoma::SomaAicpuLaunchValidation(
 }
 
 rtError_t ApiImplSoma::SomaAicpuKernelLaunch(
-    const char* kernelName, const uint64_t size, const uint64_t va, const rtMemPool_t memPool, Stream* const stm,
+    const char* kernelName, const uint64_t size, const uint64_t va, rtMemPool_t const memPool, Stream* const stm,
     const int32_t opType, const int32_t subCmd)
 {
     rtKernelLaunchNames_t launchNames;

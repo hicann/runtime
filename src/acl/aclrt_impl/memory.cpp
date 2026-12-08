@@ -2401,8 +2401,14 @@ aclError aclrtMemPoolGetAccessImpl(aclrtMemPool memPool, const aclrtMemLocation*
         rtMemPoolGetAccess(
             static_cast<rtMemPool_t>(memPool), reinterpret_cast<const rtMemLocation*>(location), &rtFlags),
         rtMemPoolGetAccess);
-    *flags = static_cast<aclrtMemAccessFlags>(rtFlags);
-    ACL_LOG_INFO("successfully execute aclrtMemPoolGetAccess, flags=%lu.", static_cast<unsigned long>(rtFlags));
+    if (rtFlags == RT_MEM_ACCESS_FLAGS_READ) {
+        *flags = ACL_RT_MEM_ACCESS_FLAGS_READ;
+    } else if (rtFlags == RT_MEM_ACCESS_FLAGS_READWRITE) {
+        *flags = ACL_RT_MEM_ACCESS_FLAGS_READWRITE;
+    } else {
+        *flags = ACL_RT_MEM_ACCESS_FLAGS_NONE;
+    }
+    ACL_LOG_INFO("successfully execute aclrtMemPoolGetAccess, flags=%" PRIu64 ".", rtFlags);
     return ACL_SUCCESS;
 }
 

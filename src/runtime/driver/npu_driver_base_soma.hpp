@@ -23,7 +23,7 @@ drvError_t __attribute__((weak)) halMemPoolFree(soma_mem_pool_t pool, uint64_t v
 drvError_t __attribute__((weak))
 halMemPoolAsyncConfig(soma_mem_pool_t pool, uint64_t va, uint64_t size, halMemPoolConfig_t config);
 drvError_t __attribute__((weak))
-halMemPoolSetAccess(soma_mem_pool_t pool, struct drv_mem_access_desc* desc, size_t count);
+halMemPoolSetAccess(soma_mem_pool_t memPool, struct drv_mem_access_desc* map, size_t count);
 drvError_t __attribute__((weak))
 halMemPoolGetAccess(soma_mem_pool_t pool, struct drv_mem_location* location, uint64_t* flags);
 };
