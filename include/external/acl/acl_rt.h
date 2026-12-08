@@ -2800,24 +2800,24 @@ ACL_FUNC_VISIBILITY aclError aclrtMemcpyToSymbolAsync(
 
 /**
  * @ingroup AscendCL
- * @brief Asynchronous initialize memory
- * and set contents of memory to specified value async
+ * @brief Initialize memory with the specified value.
  *
  * @par Function
- *  The memory to be initialized is on the Host or device side,
- *  and the system determines whether
- *  it is host or device according to the address
+ * Device memory is initialized asynchronously on the specified stream.
+ * Host pinned memory allocated by aclrtMallocHost or aclrtMallocHostWithCfg
+ * is initialized synchronously and is complete on successful return. This
+ * operation is not enqueued on the stream and is not ordered after previously submitted tasks.
+ * Using Host memory not allocated through an ACL interface results in
+ * undefined behavior.
  *
- * @param devPtr [IN]      destination address pointer
- * @param maxCount [IN]    Max length of destination address memory
- * @param value [IN]       set value
- * @param count [IN]       the number of byte to set
- * @param stream [IN]      asynchronized task stream
+ * @param devPtr [IN] Destination address pointer.
+ * @param maxCount [IN] Max length of destination address memory.
+ * @param value [IN] Value to set.
+ * @param count [IN] Number of bytes to set.
+ * @param stream [IN] Stream for asynchronous Device memory initialization.
  *
  * @retval ACL_SUCCESS The function is successfully executed.
- * @retval OtherValues Failure
- *
- * @see aclrtSynchronizeStream
+ * @retval OtherValues Failure.
  */
 ACL_FUNC_VISIBILITY aclError aclrtMemsetAsync(
     void* devPtr, size_t maxCount, int32_t value, size_t count, aclrtStream stream);

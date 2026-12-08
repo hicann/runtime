@@ -1048,7 +1048,9 @@ aclError aclrtMemsetAsync(void *devPtr, size_t maxCount, int32_t value, size_t c
 
 ### 功能说明
 
-初始化内存，将内存中的内容设置为指定的值。异步接口。
+初始化内存，将内存中的内容设置为指定的值。对Device内存异步执行。
+
+通过aclrtMallocHost或aclrtMallocHostWithCfg接口申请的Host锁页内存，本接口是同步执行，接口返回成功即初始化完成。该同步过程不依赖Stream。
 
 要初始化的内存支持在Host侧或Device侧，系统根据地址判定是Host还是Device。如果Host内存不是用acl接口（例如aclrtMallocHost）申请的，将会导致未定义的行为。
 
@@ -1060,7 +1062,7 @@ aclError aclrtMemsetAsync(void *devPtr, size_t maxCount, int32_t value, size_t c
 | maxCount | 输入 | 内存的最大长度，单位Byte。 |
 | value | 输入 | 设置的值。 |
 | count | 输入 | 需要设置为指定值的内存长度，单位Byte。 |
-| stream | 输入 | 指定执行内存初始化任务的Stream。类型定义请参见[aclrtStream](25-05_Typedefs.md#aclrtStream)。 |
+| stream | 输入 | 指定执行Device内存初始化任务的Stream。类型定义请参见[aclrtStream](25-05_Typedefs.md#aclrtStream)。 |
 
 ### 返回值说明
 
