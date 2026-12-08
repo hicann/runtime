@@ -1687,7 +1687,7 @@ rtError_t ApiImplDavid::ProcessReport(const int32_t timeout, const bool noLog)
                 NULL_PTR_RETURN_MSG(hostFunc, RT_ERROR_DRV_REPORT);
 
                 RT_LOG(
-                    RT_LOG_INFO, "report[%u], streamId=%hu, taskId=%hu, eventNotifyId=%hu, isBlock=%hhu", idx,
+                    RT_LOG_DEBUG, "report[%u], streamId=%hu, taskId=%hu, eventNotifyId=%hu, isBlock=%hhu", idx,
                     report[idx].streamId, report[idx].taskId, report[idx].eventId, report[idx].isBlock);
 
                 ProcessHostFunc(report[idx], dev, report[idx].isBlock != 0U);

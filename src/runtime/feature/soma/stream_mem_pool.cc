@@ -262,7 +262,7 @@ uint64_t SegmentManager::GetAllocSize(uint64_t ptr)
 void SegmentManager::MergeIntoCachedSegs(Segment*& seg)
 {
     RT_LOG(
-        RT_LOG_DEBUG, "Merging segment into cachedSegs ptr=%#" PRIx64 " size=%#" PRIx64 ".", seg->basePtr,
+        RT_LOG_DEBUG, "Merging segment into cachedSegs ptr=%#" PRIx64 " size=%" PRIu64 " bytes.", seg->basePtr,
         seg->segsize);
     while ((seg->basePtr != base_) && (seg->prev != nullptr) && (seg->prev->state == SegmentState::CACHED) &&
            (trimmingSegs_.count(seg->prev) == 0U) && CheckMergeRules(seg->prev, seg)) {
@@ -276,7 +276,9 @@ void SegmentManager::MergeIntoCachedSegs(Segment*& seg)
         seg = seg->next;
         seg->MergeLeft();
     }
-    RT_LOG(RT_LOG_DEBUG, "After merging segment seg, ptr=%#" PRIx64 " size=%lu.", seg->basePtr, seg->segsize);
+    RT_LOG(
+        RT_LOG_DEBUG, "After merging segment seg, ptr=%#" PRIx64 " size=%" PRIu64 " bytes.", seg->basePtr,
+        seg->segsize);
     (void)cachedSegs_.insert(seg);
 }
 
@@ -391,11 +393,11 @@ bool SegmentManager::CheckMergeRules(const Segment* segLeft, const Segment* segR
 
 Segment* SegmentManager::AllocFromFreeSegs(uint64_t size)
 {
-    RT_LOG(RT_LOG_DEBUG, "Allocating new segment from free segments, size=%#" PRIx64 ".", size);
+    RT_LOG(RT_LOG_DEBUG, "Allocating new segment from free segments, size=%" PRIu64 " bytes.", size);
     Segment reqSegs = Segment(0, size);
     auto fit = freeSegs_.lower_bound(&reqSegs);
     if (fit == freeSegs_.end()) {
-        RT_LOG(RT_LOG_DEBUG, "Unable to alloc segments(size=%#" PRIx64 ") from free segments.", size);
+        RT_LOG(RT_LOG_DEBUG, "Unable to alloc segments(size=%" PRIu64 " bytes) from free segments.", size);
         return nullptr;
     }
 
@@ -415,7 +417,8 @@ Segment* SegmentManager::AllocFromFreeSegs(uint64_t size)
 
 void SegmentManager::MergeIntoFreeSegs(Segment*& seg)
 {
-    RT_LOG(RT_LOG_DEBUG, "Merging free segment basePtr=%#" PRIx64 " size=%lu.", seg->basePtr, seg->segsize);
+    RT_LOG(
+        RT_LOG_DEBUG, "Merging free segment basePtr=%#" PRIx64 " size=%" PRIu64 " bytes.", seg->basePtr, seg->segsize);
 
     while ((seg->basePtr != base_) && (seg->prev != nullptr) && (seg->prev->state == SegmentState::FREE)) {
         (void)freeSegs_.erase(seg->prev);
@@ -426,7 +429,9 @@ void SegmentManager::MergeIntoFreeSegs(Segment*& seg)
         seg = seg->next;
         seg->MergeLeft();
     }
-    RT_LOG(RT_LOG_DEBUG, "After merging segment seg, ptr=%#" PRIx64 " size=%lu.", seg->basePtr, seg->segsize);
+    RT_LOG(
+        RT_LOG_DEBUG, "After merging segment seg, ptr=%#" PRIx64 " size=%" PRIu64 " bytes.", seg->basePtr,
+        seg->segsize);
     seg->state = SegmentState::FREE;
     (void)freeSegs_.insert(seg);
 }
