@@ -989,7 +989,8 @@ bool StarsEngine::CompleteProcMultipleTaskReport(TaskInfo* const workTask, const
 
     if (GetMultipleTaskCqeNum(reportTask) > 0U) {
         RT_LOG(
-            RT_LOG_WARNING, "GetMultipleTaskCqeNum = %u, then incRecvPkg",
+            RT_LOG_WARNING, "device_id=%u, stream_id=%hu, task_id=%hu, GetMultipleTaskCqeNum = %u, then incRecvPkg",
+            GetDevice()->Id_(), report.streamId, report.taskId,
             static_cast<uint32_t>(GetMultipleTaskCqeNum(reportTask)));
         reportTask->pkgStat[RT_PACKAGE_TYPE_TASK_REPORT].receivePackage++;
         return false;
@@ -1281,7 +1282,9 @@ rtError_t StarsEngine::StarsResumeRtsq(
     mmTimespec beginTimeSpec = mmGetTickCount();
     const uint64_t beginCnt = static_cast<uint64_t>(beginTimeSpec.tv_sec) * RT_MS_PER_S +
                               static_cast<uint64_t>(beginTimeSpec.tv_nsec) / RT_MS_TO_NS;
-    RT_LOG(RT_LOG_WARNING, "Begin to query SQ status, stream_id=%hu.", logicCq.streamId);
+    RT_LOG(
+        RT_LOG_WARNING, "Begin to query SQ status, device_id=%u, task_id=%hu, stream_id=%hu.", devId, logicCq.taskId,
+        logicCq.streamId);
     const int32_t getSqTimeout = (failStm->GetSyncRemainTime() == -1) ? (RT_GET_SQ_STATUS_TIMEOUT_TIME * 2) :
                                                                         (failStm->GetSyncRemainTime() * 1000);
     uint32_t pollingCycleCnt = dev->GetDevProperties().sqDisableStatPollingCycleNum;
@@ -1352,9 +1355,9 @@ rtError_t StarsEngine::StarsResumeRtsq(
     if (sqHead == sqTail) {
         RT_LOG(
             RT_LOG_ERROR,
-            "stop scheduling due to SQ is destroyed : stream_id=%hu, sq_id=%hu, logicCq sq_head=%hu"
+            "stop scheduling due to SQ is destroyed : device_id=%u, stream_id=%hu, sq_id=%hu, logicCq sq_head=%hu"
             ", task_id=%hu, taskType=%s(%hu), sq_head=%hu, sq_tail=%hu.",
-            logicCq.streamId, logicCq.sqId, logicCq.sqHead, logicCq.taskId,
+            devId, logicCq.streamId, logicCq.sqId, logicCq.sqHead, logicCq.taskId,
             GetTaskDescByType(static_cast<uint8_t>(taskType)), taskType, sqHead, sqTail);
         return RT_ERROR_NONE;
     }
@@ -1380,8 +1383,11 @@ rtError_t StarsEngine::StarsResumeRtsq(
                            logicCq.streamId, logicCq.sqId, devId, static_cast<uint32_t>(error));
 
     RT_LOG(
-        RT_LOG_WARNING, "Resume stream_id=%hu, sq_id=%hu, sq_head=%hu, task_id=%hu, taskType=%hu, head=%u.",
-        logicCq.streamId, logicCq.sqId, logicCq.sqHead, logicCq.taskId, taskType, head);
+        RT_LOG_WARNING,
+        "Resume device_id=%u, stream_id=%hu, sq_id=%hu, sq_head=%hu, task_id=%hu, taskType=" RT_ENUM_LOG_FORMAT(
+            "%hu") ", head=%u.",
+        devId, logicCq.streamId, logicCq.sqId, logicCq.sqHead, logicCq.taskId,
+        RT_ENUM_LOG_VALUE(taskType, GetTaskDescByType(static_cast<uint8_t>(taskType))), head);
 
     return RT_ERROR_NONE;
 }
