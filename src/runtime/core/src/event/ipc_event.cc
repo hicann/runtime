@@ -14,6 +14,7 @@
 #include "context.hpp"
 #include "error_message_manage.hpp"
 #include "task.hpp"
+#include "stars_cond_isa_define.hpp"
 namespace cce {
 namespace runtime {
 IpcEvent::IpcEvent(Device* device, uint64_t eventFlag, Context* ctx)
@@ -448,7 +449,7 @@ rtError_t IpcEvent::IpcEventWait(Stream* const stm)
     uint8_t* addr = RtPtrToPtr<uint8_t*>(currentDeviceMem_) + curIndex;
     tsk->typeName = "IPC_WAIT";
     tsk->type = TS_TASK_TYPE_IPC_WAIT;
-    error = MemWaitValueTaskInit(tsk, RtPtrToPtr<void*>(addr), 1, 0x0U);
+    error = MemWaitValueTaskInit(tsk, RtPtrToPtr<void*>(addr), 1, MEM_WAIT_VALUE_TYPE_GEQ);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to initialize mem wait value task, stream_id=%d, task_id=%hu, retCode=%#x.", stm->Id_(), tsk->id,
         static_cast<uint32_t>(error));
@@ -557,7 +558,8 @@ bool IpcEvent::TryFreeEventIdAndCheckCanBeDelete(const int32_t id, bool isNeedDe
 
 void IpcEvent::FreeMemForVaUse()
 {
-    if (currentHostMem_ == currentDeviceMem_) { // create proc
+    if (currentHostMem_ == currentDeviceMem_) {
+        // 创建端：Host 和 Device 共用一个 VA，驱动支持 Host 通过该 VA 访问 Device 内存
         if (currentHostMem_ != nullptr) {
             if ((mapFlag_ & DEV_MEM_MAP_FLAG) != 0) {
                 (void)NpuDriver::UnmapMem(currentDeviceMem_);
@@ -567,7 +569,9 @@ void IpcEvent::FreeMemForVaUse()
             currentHostMem_ = nullptr;
         }
     } else {
-        if (currentHostMem_ != nullptr) { // open pro
+        // 使用端：为同一块共享内存分别建立供 Host 和 Device 访问的 VA 映射，
+        // 任务下发用Device VA，Host侧查询/同步等用Host VA
+        if (currentHostMem_ != nullptr) {
             if ((mapFlag_ & HOST_MEM_MAP_FLAG) != 0) {
                 (void)NpuDriver::UnmapMem(currentHostMem_);
             }

@@ -14,6 +14,7 @@
 #include "thread_local_container.hpp"
 #include "common_task.h"
 #include "error_message_manage.hpp"
+#include "stars_cond_isa_define.hpp"
 namespace cce {
 namespace runtime {
 rtError_t IpcEvent::IpcEventRecordStarsV2(Stream* const stm)
@@ -115,7 +116,7 @@ rtError_t IpcEvent::IpcEventWaitStarsV2(Stream* const stm)
     uint8_t* addr = RtPtrToPtr<uint8_t*>(currentDeviceMem_) + curIndex;
     tsk->typeName = "IPC_WAIT";
     tsk->type = TS_TASK_TYPE_IPC_WAIT;
-    error = MemWaitValueTaskInit(tsk, RtPtrToPtr<void*>(addr), 1, 0x0);
+    error = MemWaitValueTaskInit(tsk, RtPtrToPtr<void*>(addr), 1, MEM_WAIT_VALUE_TYPE_GEQ);
     ERROR_PROC_RETURN_MSG_INNER(error, TaskRollBack(dstStm, pos); stm->StreamUnLock(); IpcVaLock();
                                 ipcHandleVa_->deviceMemRef[curIndex]--; IpcEventCountSub(); IpcVaUnLock();
                                 , "Failed to initialize mem wait value task, stream_id=%d, task_id=%hu, retCode=%#x.",

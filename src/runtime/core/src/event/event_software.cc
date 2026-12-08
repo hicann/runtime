@@ -17,6 +17,7 @@
 #include "stream.hpp"
 #include "task.hpp"
 #include "task_info.hpp"
+#include "stars_cond_isa_define.hpp"
 
 namespace cce {
 namespace runtime {
@@ -43,7 +44,7 @@ static rtError_t SubmitMemWaitValueTask(Event* const event, Stream* const stm, c
 
     tsk->typeName = captureWait ? "EVENT_WAIT" : "EXTERNAL_EVENT_WAIT";
     tsk->type = captureWait ? TS_TASK_TYPE_CAPTURE_WAIT : TS_TASK_TYPE_MEM_WAIT_VALUE;
-    error = MemWaitValueTaskInit(tsk, eventAddr, 1UL, 0U);
+    error = MemWaitValueTaskInit(tsk, eventAddr, 1UL, MEM_WAIT_VALUE_TYPE_GEQ);
     ERROR_RETURN_MSG_INNER(error, "Failed to initialize mem wait task, retCode=%#x.", static_cast<uint32_t>(error));
     if (event->EventOwner_() == EventOwner::EVENT_INNER) {
         tsk->taskOwner = static_cast<uint8_t>(TaskOwner::RT_TASK_INNER);

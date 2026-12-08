@@ -19,6 +19,7 @@
 #include "event_resource.hpp"
 #include "common_task.h"
 #include "event_state_callback_manager.hpp"
+#include "stars_cond_isa_define.hpp"
 namespace cce {
 namespace runtime {
 
@@ -439,7 +440,7 @@ rtError_t EvtWaitSoftwareMode(Event* const evt, Stream* const stm)
     dstStm = tsk->stream;
     tsk->typeName = "EVENT_WAIT";
     tsk->type = (!dstStm->GetBindFlag()) ? TS_TASK_TYPE_MEM_WAIT_VALUE : TS_TASK_TYPE_CAPTURE_WAIT;
-    error = MemWaitValueTaskInit(tsk, eventAddr, 1UL, 0U);
+    error = MemWaitValueTaskInit(tsk, eventAddr, 1UL, MEM_WAIT_VALUE_TYPE_GEQ);
     ERROR_PROC_RETURN_MSG_INNER(error, TaskRollBack(dstStm, pos); stm->StreamUnLock();
                                 , "Failed to initialize task, stream_id=%d, retCode=%#x.", stm->Id_(),
                                 static_cast<uint32_t>(error));

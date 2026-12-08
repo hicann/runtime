@@ -28,6 +28,7 @@
 #include "memory_task.h"
 #include "event_task.h"
 #include "event_state_callback_manager.hpp"
+#include "stars_cond_isa_define.hpp"
 #include "context.hpp"
 #include "stream.hpp"
 
@@ -732,7 +733,7 @@ static rtError_t CrossDeviceEventWait(
     ScopeGuard tskErrRecycle(errRecycle);
     tsk->typeName = "MEM_WAIT_VALUE";
     tsk->type = TS_TASK_TYPE_MEM_WAIT_VALUE;
-    error = MemWaitValueTaskInit(tsk, RtPtrToPtr<void*>(addr), 1UL, 0x0U);
+    error = MemWaitValueTaskInit(tsk, RtPtrToPtr<void*>(addr), 1UL, MEM_WAIT_VALUE_TYPE_GEQ);
     COND_RETURN_ERROR(
         error != RT_ERROR_NONE, error, "Failed to init MemWait task, retCode=%#x.", static_cast<uint32_t>(error));
     MemWaitValueTaskInfo* memWaitTask = &tsk->u.memWaitValueTask;
