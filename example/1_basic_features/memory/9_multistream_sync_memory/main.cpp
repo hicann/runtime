@@ -25,7 +25,7 @@
 int ThreadWait(aclrtStream stream, int32_t deviceId, void* devPtr, uint64_t valueCompare, const char* filePath)
 {
     // Wait for the data in the specified memory to meet the condition
-    aclrtSetDevice(deviceId);
+    CHECK_ERROR(aclrtSetDevice(deviceId));
 
     CHECK_ERROR(aclrtValueWait(devPtr, valueCompare, ACL_STREAM_WAIT_VALUE_EQ, stream));
     INFO_LOG("Stream A: wait for data at virtual memory = %p to meet the condition", devPtr);
@@ -50,7 +50,7 @@ int ThreadWrite(aclrtStream stream, int32_t deviceId, void* devPtr, uint64_t val
     INFO_LOG("Flag value after the writing thread starts: %d", writeFlag);
 
     // Write data to the specified memory
-    aclrtSetDevice(deviceId);
+    CHECK_ERROR(aclrtSetDevice(deviceId));
     CHECK_ERROR(aclrtValueWrite(devPtr, valueWrite, 0, stream));
     INFO_LOG("Stream B: write data at virtual memory = %p", devPtr);
 
@@ -62,9 +62,9 @@ int ThreadWrite(aclrtStream stream, int32_t deviceId, void* devPtr, uint64_t val
 
 int32_t main()
 {
-    aclInit(nullptr);
+    CHECK_ERROR(aclInit(nullptr));
     int32_t deviceId = 0;
-    aclrtSetDevice(deviceId);
+    CHECK_ERROR(aclrtSetDevice(deviceId));
 
     // Allocate memory on the device
     uint64_t size = 1 * 1024 * 1024;
