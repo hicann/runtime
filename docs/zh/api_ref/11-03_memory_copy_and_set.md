@@ -151,7 +151,7 @@ aclError aclrtMemcpyAsync(void *dst, size_t destMax, const void *src, size_t cou
 ### 约束说明
 
 <!-- npu="950,A3,910b,910,310p,310b" id6 -->
-- Ascend EP形态下，本接口不支持异步Host内的内存复制功能，若传入的kind为ACL\_MEMCPY\_HOST\_TO\_HOST时，接口返回报错ACL\_ERROR\_RT\_FEATURE\_NOT\_SUPPORT。
+- Ascend EP形态下，kind设为`ACL_MEMCPY_HOST_TO_HOST`时，支持锁页内存（例如通过aclrtMallocHost接口申请的内存）、非锁页内存（通过malloc接口申请的内存）的拷贝。在该形态下执行Host内的内存拷贝时，无论Host内存是否锁页，本接口都会在内存复制任务完成后返回。该复制不支持ACL Graph捕获，也不支持在已绑定模型的Stream上执行。
 <!-- end id6 -->
 <!-- npu="310b" id7 -->
 - Ascend RC形态下，在板端运行应用时，若调用本接口传入的kind为ACL\_MEMCPY\_HOST\_TO\_DEVICE或ACL\_MEMCPY\_DEVICE\_TO\_HOST或ACL\_MEMCPY\_HOST\_TO\_HOST，系统内部将默认使用ACL\_MEMCPY\_DEVICE\_TO\_DEVICE执行Device内的内存复制。
