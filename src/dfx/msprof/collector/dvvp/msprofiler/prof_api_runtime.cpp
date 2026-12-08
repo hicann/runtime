@@ -21,7 +21,9 @@ ExtendPlugin::~ExtendPlugin()
 {
     if (msRuntimeLibHandle_ != nullptr) {
         dlclose(msRuntimeLibHandle_);
+        msRuntimeLibHandle_ = nullptr;
     }
+    rtGetVisibleDeviceIdByLogicDeviceId_ = nullptr;
 }
 
 void ExtendPlugin::RuntimeApiInit()
@@ -42,6 +44,12 @@ void ExtendPlugin::LoadProfApi()
     do {
         rtGetVisibleDeviceIdByLogicDeviceId_ = reinterpret_cast<RtGetVisibleDeviceIdByLogicDeviceIdFunc>(
             dlsym(msRuntimeLibHandle_, "rtGetVisibleDeviceIdByLogicDeviceId"));
+        if (rtGetVisibleDeviceIdByLogicDeviceId_ == nullptr) {
+            const char* error = dlerror();
+            MSPROF_LOGW(
+                "Get runtime API rtGetVisibleDeviceIdByLogicDeviceId failed, dlerror: %s",
+                error == nullptr ? "unknown error" : error);
+        }
     } while (0);
 }
 
