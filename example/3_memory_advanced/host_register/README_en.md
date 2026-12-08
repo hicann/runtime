@@ -5,6 +5,7 @@ This directory focuses on topics related to Host memory registration, page locki
 ## Sample List
 
 - [0_simple_zero_copy](./0_simple_zero_copy/README_en.md): Performs and verifies single-Device vector addition through mapped host memory.
+- [1_registered_batch_add](./1_registered_batch_add/README_en.md): Registers Host buffers once, processes and verifies two batches, and unregisters the buffers.
 
 ## Key Points
 

@@ -5,6 +5,7 @@
 ## 样例列表
 
 - [0_simple_zero_copy](./0_simple_zero_copy/README.md)：使用映射 Host 内存完成单 Device 向量加法并校验结果。
+- [1_registered_batch_add](./1_registered_batch_add/README.md)：一次注册Host缓冲区，连续处理并校验两批数据，再取消注册。
 
 ## 建议关注
 
