@@ -11,6 +11,7 @@ include_guard(GLOBAL)
 include(${RUNTIME_DIR}/pkg_inc/runtime/runtime/runtime_headers.cmake)
 include(${RUNTIME_CMAKE_DIR}/runtime_api_stubs.cmake)
 include(${RUNTIME_CMAKE_DIR}/acl_api_stubs.cmake)
+include(${RUNTIME_CMAKE_DIR}/arch5162_size_options.cmake)
 
 # Keep the arch5162 source boundary explicit. These sources provide real APIs;
 # generated strong stubs override the unsupported APIs in each source.
@@ -560,5 +561,6 @@ macro(add_runtime_library target_name)
 endmacro()
 
 add_runtime_library(runtime)
+configure_arch5162_size_options(runtime)
 
 install(TARGETS runtime DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL)
