@@ -103,7 +103,7 @@ TEST_F(PROF_DEVICE_RPC_UTEST, StopProf)
     EXPECT_EQ(PROFILING_FAILED, jobDeviceRpc->StopProf());
 }
 
-TEST_F(PROF_DEVICE_RPC_UTEST, StopProf)
+TEST_F(PROF_DEVICE_RPC_UTEST, StopProf_WithParams)
 {
     GlobalMockObject::verify();
     auto jobDeviceRpc = std::make_shared<Analysis::Dvvp::JobWrapper::JobDeviceRpc>(0);
