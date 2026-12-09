@@ -239,7 +239,7 @@ static inline std::string DevFeatureTypeToString(const int32_t devFeatureType)
             desc = "FEATURE_SYSTEM_TASKID_BIT_WIDTH(20001)";
             break;
         default:
-            desc = RtFmtMsg("UNKNOWN(%d)", static_cast<int64_t>(devFeatureType));
+            desc = RtFmtMsg("UNKNOWN(%d)", devFeatureType);
             break;
     }
     return desc;

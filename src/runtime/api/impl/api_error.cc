@@ -2238,7 +2238,8 @@ rtError_t ApiErrorDecorator::MemcpyAsync(
         ErrorCode::EE1011, "Asynchronous memory copy", cnt, "cnt",
         RtFmtMsg(
             "If parameter kind equals RT_MEMCPY_ADDR_DEVICE_TO_DEVICE(5),"
-            " the range of parameter cnt should be (0, %u]",
+            " the range of parameter cnt should be (0, %" PRIu64 "]."
+            " For aclrtMemcpyAsyncWithOffset, parameter count cannot exceed this upper limit",
             MAX_MEMCPY_SIZE_OF_D2D));
     rtError_t error = MemcpyAsyncCheckParam(kind, stm);
     ERROR_RETURN(error, "check memcpy async param failure, retCode=%#x.", static_cast<uint32_t>(error));
@@ -2331,8 +2332,8 @@ rtError_t ApiErrorDecorator::MemcpyAsync(
         error = (error == RT_ERROR_STREAM_CAPTURE_MODE_NOT_SUPPORT) ? RT_ERROR_STREAM_CAPTURE_MODE_BLOCK_ASYNC : error;
         COND_RETURN_AND_MSG_OUTER(
             error == RT_ERROR_STREAM_CAPTURE_MODE_BLOCK_ASYNC, error, ErrorCode::EE1016, "Asynchronous memory copy",
-            "the operation has been converted to a synchronous operation. "
-            "operation not permitted when a stream is capturing and the specified capture mode is not relaxed");
+            "This copy requires synchronous execution, which the current capture mode prohibits. "
+            "Retry the copy after capture ends");
     } else {
         error = impl_->MemcpyAsync(
             dst, destMax, src, cnt, copyKind, stm, cfgInfo, addrCfg, checkKind, nullptr, effectiveCaptureArgs);

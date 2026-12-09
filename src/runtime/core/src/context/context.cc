@@ -1874,7 +1874,10 @@ rtError_t Context::CreateNotify(Notify** notify, uint32_t flag)
             static_cast<uint32_t>(error));
         if ((error == RT_ERROR_DRV_NO_NOTIFY_RESOURCES) || (error == RT_ERROR_DRV_NO_RESOURCES)) {
             RT_LOG_OUTER_MSG_IMPL(
-                ErrorCode::EE1023, "Alloc Notify resource", "Too many ACL graphs are executed concurrently");
+                ErrorCode::EE1023, "Notify allocation",
+                RtFmtMsg(
+                    "Device %u has insufficient resources to create a Notify. Release unused Notify objects and retry",
+                    deviceId));
         }
         DELETE_O(*notify);
         return error;

@@ -1224,7 +1224,12 @@ rtError_t Stream::AllocSqCqForAutoSplitWithRetry()
             RT_LOG_ERROR, "[SqCqManage]Alloc sq cq fail, stream_id=%d, retCode=%#x.", streamId_,
             static_cast<uint32_t>(error));
         if ((error == RT_ERROR_DRV_NO_RESOURCES) || (error == RT_ERROR_DEVICE_SQCQ_POOL_RESOURCE_FULL)) {
-            RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1023, "Alloc Stream resource", "Too many streams are created");
+            RT_LOG_OUTER_MSG_IMPL(
+                ErrorCode::EE1023, "SQ/CQ allocation during automatic stream splitting",
+                RtFmtMsg(
+                    "Device %u has insufficient queue resources for the stream (stream_id=%d). "
+                    "Release unused streams and retry",
+                    device_->Id_(), GetExposedStreamId()));
         }
         return error;
     }

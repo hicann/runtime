@@ -385,8 +385,8 @@ rtError_t rtsDeviceGetCapability(int32_t deviceId, int32_t devFeatureType, int32
     } else {
         RT_LOG_OUTER_MSG_WITH_FUNC(
             ErrorCode::EE1003, DevFeatureTypeToString(devFeatureType), "devFeatureType",
-            "[" + std::to_string(RT_FEATURE_TSCPU_TASK_UPDATE_SUPPORT_AIC_AIV) + ", " +
-                std::to_string(RT_DEV_FEATURE_MAX) + ")");
+            "RT_FEATURE_TSCPU_TASK_UPDATE_SUPPORT_AIC_AIV(1), RT_FEATURE_SYSTEM_MEMQ_EVENT_CROSS_DEV(21), "
+            "RT_FEATURE_AICPU_SCHEDULE_TYPE(10001), RT_FEATURE_SYSTEM_TASKID_BIT_WIDTH(20001)");
         return ACL_ERROR_RT_PARAM_INVALID;
     }
     return ACL_RT_SUCCESS;

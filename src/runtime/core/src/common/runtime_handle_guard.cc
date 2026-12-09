@@ -117,7 +117,7 @@ rtError_t GetValidatedObjectImpl(const void* handle, uint64_t expectedMagic, voi
     if ((reinterpret_cast<uintptr_t>(handle) % alignof(rtInnerObject)) != 0U) {
         RT_LOG_OUTER_MSG_IMPL(
             ErrorCode::EE1017, "Object validation", GetResourceNameByMagic(expectedMagic),
-            "handle address is not aligned");
+            RtFmtMsg("Handle address %p is not aligned to %zu bytes", handle, alignof(rtInnerObject)));
         return RT_ERROR_INVALID_HANDLE;
     }
 

@@ -296,7 +296,10 @@ rtError_t Program::PrepareAndRegister(const void* data, const uint64_t length, c
     } else if ((progType_ == ELF_PROGRAM) && (!isLoadFromFile)) {
         COND_RETURN_AND_MSG_OUTER(
             length < sizeof(Elf64_External_Ehdr), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-            "Loading the operator binary data", "length", "Binary data is shorter than an ELF64 header");
+            "Loading the operator binary data", "length",
+            RtFmtMsg(
+                "Binary data length is %" PRIu64 " bytes, but at least %zu bytes are required for an ELF64 header",
+                length, sizeof(Elf64_External_Ehdr)));
         const uint8_t* const ident = static_cast<const uint8_t*>(data);
         COND_RETURN_AND_MSG_OUTER(
             (ident[0] != 0x7FU) || (ident[1] != 'E') || (ident[2] != 'L') || (ident[3] != 'F'), RT_ERROR_INVALID_VALUE,

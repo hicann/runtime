@@ -93,7 +93,9 @@ rtError_t GetElfFromFatBinary(const void*& data, uint64_t& length)
     const FatBinaryHeader& fatHeader = *RtPtrToPtr<const FatBinaryHeader*>(data);
     COND_RETURN_AND_MSG_OUTER(
         fatHeader.size > length - sizeof(fatHeader), RT_ERROR_INVALID_VALUE, ErrorCode::EE1014,
-        "Fatbin payload size exceeds the input buffer length");
+        RtFmtMsg(
+            "Fatbin payload size exceeds the input buffer length, payloadSize=%" PRIu64 ", availableSize=%" PRIu64,
+            fatHeader.size, length - sizeof(fatHeader)));
     DevProperties props{};
     const rtChipType_t chipType = Runtime::Instance()->GetChipType();
     const rtError_t error = GET_DEV_PROPERTIES(chipType, props);

@@ -66,7 +66,10 @@ rtError_t ShmCq::Init(Device* dev)
             RT_LOG_ERROR, "Failed to allocate virtual cq, retCode=%#x, deviceId=%u.", static_cast<uint32_t>(error),
             deviceId_);
         if ((error == RT_ERROR_DRV_NO_RESOURCES) || (error == RT_ERROR_DEVICE_SQCQ_POOL_RESOURCE_FULL)) {
-            RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1023, "Alloc Stream resource", "Too many streams are created");
+            RT_LOG_OUTER_MSG_IMPL(
+                ErrorCode::EE1023, "Virtual completion queue allocation",
+                RtFmtMsg(
+                    "Device %u has insufficient queue resources. Check for unused streams on this device", deviceId_));
         }
         return error;
     }

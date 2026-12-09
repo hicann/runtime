@@ -421,7 +421,7 @@ rtError_t rtsLaunchUpdateTask(rtStream_t destStm, uint32_t destTaskId, rtStream_
                 ErrorCode::EE1003,
                 RtFmtMsg(
                     "%s(%d)", (cfg->id == RT_UPDATE_MAX) ? "UPDATE_MAX" : "UNKNOWN", static_cast<int32_t>(cfg->id)),
-                "cfg->id", "[1, " + std::to_string(RT_UPDATE_MAX) + ")");
+                "cfg->id", "[1, 3) (ACL_RT_UPDATE_RANDOM_TASK(1), ACL_RT_UPDATE_AIC_AIV_TASK(2))");
             break;
     }
 

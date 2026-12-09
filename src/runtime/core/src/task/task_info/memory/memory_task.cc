@@ -1318,7 +1318,10 @@ static rtError_t CheckExternalWaitEventCompatibility(
     COND_RETURN_AND_MSG_OUTER(
         (currentFlag != UINT32_MAX) && (currentFlag != RT_EVENT_WAIT_EXTERNAL), RT_ERROR_INVALID_VALUE,
         ErrorCode::EE1018, "Setting task parameters",
-        "The event wait flag must remain EXTERNAL for external wait task updates");
+        RtFmtMsg(
+            "The event wait flag must remain EXTERNAL for external wait task updates, "
+            "currentFlag=0x%X, expected=RT_EVENT_WAIT_EXTERNAL(0x%X)",
+            currentFlag, static_cast<uint32_t>(RT_EVENT_WAIT_EXTERNAL)));
     constexpr uint64_t allowedDiff = static_cast<uint64_t>(RT_EVENT_TIME_LINE);
     const uint64_t eventFlagDiff = oldEventFlag ^ newEventFlag;
 

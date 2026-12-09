@@ -13,6 +13,7 @@
 #include "xpu_device.hpp"
 #include "arg_manage_xpu.hpp"
 #include "base.hpp"
+#include "dfx_api.hpp"
 #include "error_message_manage.hpp"
 #include "tprt_type.h"
 #include "tprt_api.h"
@@ -434,7 +435,9 @@ rtError_t XpuStream::SynchronizeExecutedTask(
     while (true) {
         COND_RETURN_AND_MSG_OUTER(
             IsProcessTimeout(beginTime, timeout), RT_ERROR_STREAM_SYNC_TIMEOUT, ErrorCode::EE1002,
-            "exceeded the specified timeout.");
+            RtFmtMsg(
+                "Stream (stream_id=%d) waited %" PRIu64 " ms. The configured timeout is %d ms.", Id_(),
+                GetTimeInterval(beginTime), timeout));
         if (IsProcessTimeout(beginTime, reportTime)) {
             reportTime += reportTime;
             RT_LOG(
