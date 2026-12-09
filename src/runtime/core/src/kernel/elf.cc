@@ -326,9 +326,11 @@ int32_t Get64bitSectionHeaders(rtElfData* const elfData)
         const uint64_t objOffset = RtPtrToValue(shdrs + (i + 1)) - RtPtrToValue(elfData->obj_ptr_origin);
         if (objOffset > elfData->obj_size) {
             RT_LOG_OUTER_MSG_IMPL(
-                ErrorCode::EE1014, "The offset " + std::to_string(objOffset) + " of the section ranked " +
-                                       std::to_string(i) + " exceeds the size " + std::to_string(elfData->obj_size) +
-                                       " of the ELF object");
+                ErrorCode::EE1014,
+                RtFmtMsg(
+                    "The end offset of section header %u (%" PRIu64 " bytes) exceeds the ELF object size "
+                    "(%" PRIu64 " bytes)",
+                    i, objOffset, elfData->obj_size));
             return ELF_FAIL;
         }
 
@@ -410,9 +412,11 @@ std::unique_ptr<Elf_Internal_Sym[]> Get64bitElfSymbols(
         const uint64_t objOffset = RtPtrToValue(esyms + (j + 1)) - RtPtrToValue(elfData->obj_ptr_origin);
         if (objOffset > elfData->obj_size) {
             RT_LOG_OUTER_MSG_IMPL(
-                ErrorCode::EE1014, "The offset " + std::to_string(objOffset) + " of the sh_ent ranked " +
-                                       std::to_string(j) + " exceeds the size " + std::to_string(elfData->obj_size) +
-                                       " of the ELF object");
+                ErrorCode::EE1014,
+                RtFmtMsg(
+                    "The end offset of symbol table entry %u (%" PRIu64 " bytes) exceeds the ELF object size "
+                    "(%" PRIu64 " bytes)",
+                    j, objOffset, elfData->obj_size));
             return nullptr;
         }
 

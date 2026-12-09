@@ -1500,6 +1500,32 @@ TEST_F(ELFTest, CheckAicpuSoPrintfTlv_InvalidInput)
     EXPECT_EQ(hasPrintf, false);
 }
 
+TEST_F(ELFTest, RejectsTableEntriesBeyondObjectEnd)
+{
+    const auto elf = BuildElfWithMetaSection({});
+    bool hasPrintf = false;
+    ASSERT_EQ(CheckAicpuSoPrintfTlv(elf.buf.data(), elf.buf.size(), hasPrintf), RT_ERROR_NONE);
+
+    Elf64_External_Shdr header = {};
+    rtElfData elfData = {};
+    elfData.obj_ptr_origin = reinterpret_cast<char_t*>(&header);
+    elfData.obj_size = sizeof(header) - 1U;
+    elfData.elf_header.e_shentsize = sizeof(header);
+    elfData.elf_header.e_shnum = 1U;
+    EXPECT_EQ(Get64bitSectionHeaders(&elfData), 1);
+    delete[] elfData.section_headers;
+
+    Elf64_External_Sym symbol = {};
+    elfData.obj_ptr_origin = reinterpret_cast<char_t*>(&symbol);
+    elfData.obj_size = sizeof(symbol) - 1U;
+    Elf_Internal_Shdr section = {};
+    section.sh_size = sizeof(symbol);
+    section.sh_entsize = sizeof(symbol);
+    uint64_t symbolCount = 1U;
+    EXPECT_EQ(Get64bitElfSymbols(&elfData, &section, &symbolCount), nullptr);
+    EXPECT_EQ(symbolCount, 0U);
+}
+
 TEST_F(ELFTest, BinaryLoadFromData_ValidSectionStringIndexControl)
 {
     auto elf = BuildElfWithMetaSection({});

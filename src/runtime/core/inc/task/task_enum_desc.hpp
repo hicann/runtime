@@ -66,6 +66,8 @@ static inline std::string MultipleTaskTypeToString(const rtMultipleTaskType_t ty
 
 std::string TaskTypeToString(const rtTaskType type);
 
+std::string PreloadTaskTypeToString(rtTaskType_t type);
+
 std::string KernelArgsTypeToString(const rtKernelArgsType type);
 
 } // namespace runtime

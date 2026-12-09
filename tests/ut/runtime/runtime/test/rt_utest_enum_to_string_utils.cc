@@ -190,6 +190,25 @@ TEST(EnumToStringUtilsTest, EschedEventIdToStringKnownValue)
     EXPECT_EQ(EschedEventIdToString(RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG), "RT_MQ_SCHED_EVENT_DRV_CUSTOM_MSG(56)");
 }
 
+TEST(EnumToStringUtilsTest, AivTypeFlagToString)
+{
+    EXPECT_EQ(AivTypeFlagToString(AivTypeFlag::AIV_TYPE_NO_VF), "AIV_TYPE_NO_VF(1)");
+    EXPECT_EQ(AivTypeFlagToString(AivTypeFlag::AIV_TYPE_SIMD_VF_ONLY), "AIV_TYPE_SIMD_VF_ONLY(2)");
+    EXPECT_EQ(AivTypeFlagToString(AivTypeFlag::AIV_TYPE_SIMT_VF_ONLY), "AIV_TYPE_SIMT_VF_ONLY(3)");
+    EXPECT_EQ(AivTypeFlagToString(AivTypeFlag::AIV_TYPE_SIMD_SIMT_MIX_VF), "AIV_TYPE_SIMD_SIMT_MIX_VF(4)");
+    EXPECT_EQ(AivTypeFlagToString(static_cast<AivTypeFlag>(0U)), "UNKNOWN(0)");
+}
+
+TEST(EnumToStringUtilsTest, PreloadTaskTypeToString)
+{
+    EXPECT_EQ(PreloadTaskTypeToString(RT_TASK_TYPE_KERNEL_AICORE), "RT_TASK_TYPE_KERNEL_AICORE(0)");
+    EXPECT_EQ(PreloadTaskTypeToString(RT_TASK_TYPE_KERNEL_AICPU), "RT_TASK_TYPE_KERNEL_AICPU(1)");
+    EXPECT_EQ(PreloadTaskTypeToString(RT_TASK_TYPE_KERNEL_NANO_AICORE), "RT_TASK_TYPE_KERNEL_NANO_AICORE(2)");
+    EXPECT_EQ(
+        PreloadTaskTypeToString(RT_TASK_TYPE_KERNEL_NANO_AICPU_HOSTFUNC), "RT_TASK_TYPE_KERNEL_NANO_AICPU_HOSTFUNC(3)");
+    EXPECT_EQ(PreloadTaskTypeToString(RT_TASK_TYPE_MAX), "UNKNOWN(4)");
+}
+
 TEST(EnumToStringUtilsTest, EschedEventIdToStringUnknownValue)
 {
     EXPECT_EQ(EschedEventIdToString(0), "UNKNOWN(0)");

@@ -11803,6 +11803,20 @@ TEST_F(ApiDavidTest, GetLaunchConfigInfo_GroupDimExceed)
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
 }
 
+TEST_F(ApiDavidTest, GetLaunchConfigInfo_RejectsMismatchedGroupDimensions)
+{
+    rtLaunchAttribute_t attr = {};
+    attr.id = RT_LAUNCH_ATTRIBUTE_GROUP;
+    attr.value.Group.groupDim = 1U;
+
+    rtLaunchConfig_t config = {};
+    config.attrs = &attr;
+    config.numAttrs = 1U;
+    LaunchTaskCfgInfo_t launchTaskCfg = {};
+
+    EXPECT_EQ(GetLaunchConfigInfo(&config, &launchTaskCfg), RT_ERROR_INVALID_VALUE);
+}
+
 // ===== UT for stream_c.cc uncovered lines =====
 
 // UT for stream_c.cc line 213: StreamDatadumpInfoLoad CheckTaskCanSend fail

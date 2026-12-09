@@ -476,7 +476,7 @@ rtError_t ApiImpl::ValidateMemCpyParamsAndAttributes(
         (size > destMax) || (size == 0U), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Checking memory copy params",
         "size",
         RtFmtMsg(
-            "Parameter size %zu should be greater than 0 and less than or equal to parameter destMax %zu", size,
+            "Parameter size (%zu bytes) must be greater than 0 and no greater than destMax (%zu bytes)", size,
             destMax));
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(src, RT_ERROR_INVALID_VALUE, "Checking memory copy params");
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(dst, RT_ERROR_INVALID_VALUE, "Checking memory copy params");

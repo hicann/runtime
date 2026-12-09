@@ -32,10 +32,13 @@ rtError_t ConstructSqeByTaskInput(const rtTaskInput_t* const taskInput, uint32_t
         "HWTS_STATIC_TASK_DESC(0), HWTS_DYNAMIC_TASK_DESC(1) or PARAM_TASK_INFO_DESC(2)");
 
     const rtTaskType_t type = taskInput->compilerInfo.taskType;
-    COND_RETURN_AND_MSG_OUTER(
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         (type != RT_TASK_TYPE_KERNEL_NANO_AICORE) && (type != RT_TASK_TYPE_KERNEL_NANO_AICPU_HOSTFUNC),
-        RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "rtTaskBuild", "taskInput->compilerInfo.taskType",
-        "The current task type does not support this operation");
+        RT_ERROR_INVALID_VALUE, "Constructing task delivery parameters", PreloadTaskTypeToString(type),
+        "taskInput->compilerInfo.taskType",
+        RtFmtMsg(
+            "%s or %s", PreloadTaskTypeToString(RT_TASK_TYPE_KERNEL_NANO_AICORE).c_str(),
+            PreloadTaskTypeToString(RT_TASK_TYPE_KERNEL_NANO_AICPU_HOSTFUNC).c_str()));
 
     if ((taskBufferType == HWTS_STATIC_TASK_DESC) || (taskBufferType == HWTS_DYNAMIC_TASK_DESC)) {
         std::size_t requiredSize = sizeof(rtStaticSqe_t);

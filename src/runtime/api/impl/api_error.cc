@@ -52,6 +52,7 @@ static std::string MemWaitValueFlagToString(const uint32_t flag)
 constexpr int16_t MODEL_SCH_GROUP_ID_MIN = 0;
 constexpr int16_t MODEL_SCH_GROUP_ID_MAX = 4;
 constexpr size_t MAX_SHAPE_INFO_SIZE = 1024U * 64U;
+constexpr int32_t MAX_KERNEL_NAME_LOG_LENGTH = 256;
 
 ApiErrorDecorator::ApiErrorDecorator(Api* const impl) : ApiDecorator(impl) {}
 
@@ -291,7 +292,10 @@ rtError_t ApiErrorDecorator::CheckNonArgsHandle(const RtArgsHandle* const argsHa
     COND_RETURN_AND_MSG_OUTER(
         (argsHandle->isFinalized == 0U) || (argsHandle->isParamUpdating == 1U), RT_ERROR_INVALID_VALUE,
         ErrorCode::EE1017, "Verifying the validity of the kernel parameter handle", "argsHandle",
-        "The argsHandle is not finalized or is currently being updated");
+        RtFmtMsg(
+            "The argsHandle must be finalized after assembling or updating kernel arguments "
+            "(isFinalized=%u, isParamUpdating=%u)",
+            static_cast<uint32_t>(argsHandle->isFinalized), static_cast<uint32_t>(argsHandle->isParamUpdating)));
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
         argsHandle->buffer, RT_ERROR_INVALID_VALUE, "Verifying the validity of the kernel parameter handle");
     ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(
@@ -343,15 +347,21 @@ static rtError_t CheckCpuArgsInfo(const rtCpuKernelArgs_t* const argsInfo)
 // SIMT capability + param metadata, shared by the launch path and aclmdlRITaskSetParams
 static rtError_t CheckSimtKernelCapability(const Kernel* kernel)
 {
-    const uint32_t kernelVfType = kernel->KernelVfType_();
-    const bool isSimtKernel = (kernelVfType == static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMT_VF_ONLY)) ||
-                              (kernelVfType == static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMD_SIMT_MIX_VF));
+    const auto kernelVfType = static_cast<AivTypeFlag>(kernel->KernelVfType_());
+    const bool isSimtKernel = (kernelVfType == AivTypeFlag::AIV_TYPE_SIMT_VF_ONLY) ||
+                              (kernelVfType == AivTypeFlag::AIV_TYPE_SIMD_SIMT_MIX_VF);
     COND_RETURN_AND_MSG_OUTER(
         !isSimtKernel, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Checking SIMT parameters", "kernel",
-        "current API only supports SIMT kernel");
+        RtFmtMsg(
+            "Unsupported kernelVfType=%s. Supported types are %s and %s (kernel_name=%.*s)",
+            AivTypeFlagToString(kernelVfType).c_str(), AivTypeFlagToString(AivTypeFlag::AIV_TYPE_SIMT_VF_ONLY).c_str(),
+            AivTypeFlagToString(AivTypeFlag::AIV_TYPE_SIMD_SIMT_MIX_VF).c_str(), MAX_KERNEL_NAME_LOG_LENGTH,
+            kernel->Name_().c_str()));
     COND_RETURN_AND_MSG_OUTER(
         !kernel->HasParamSummary(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Checking SIMT parameters", "kernel",
-        "Kernel does not have param info, please check whether kernel version is matched");
+        RtFmtMsg(
+            "Parameter metadata required for SIMT is missing (kernel_name=%.*s)", MAX_KERNEL_NAME_LOG_LENGTH,
+            kernel->Name_().c_str()));
     return RT_ERROR_NONE;
 }
 
@@ -452,7 +462,10 @@ rtError_t ApiErrorDecorator::CheckArgsWithType(const Kernel* kernel, const RtArg
                 "AICPU kernel is not supported.");
             COND_RETURN_AND_MSG_OUTER(
                 !kernel->HasParamSummary(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-                "Operator parameter verification", "kernel", "Kernel does not have parameter information");
+                "Operator parameter verification", "kernel",
+                RtFmtMsg(
+                    "Parameter metadata required for RT_ARGS_ARRAY is missing (kernel_name=%.*s)",
+                    MAX_KERNEL_NAME_LOG_LENGTH, kernel->Name_().c_str()));
             NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
                 argsWithType->args.argsArrayInfo, RT_ERROR_INVALID_VALUE, "Operator parameter verification");
             if (kernel->GetParamCount() > 0U) {
@@ -568,17 +581,6 @@ rtError_t ApiErrorDecorator::KernelGetAddrAndPrefCntV2(
     void* const hdl, const uint64_t tilingKey, const void* const stubFunc, const uint32_t flag,
     rtKernelDetailInfo_t* const kernelInfo)
 {
-    bool invalidFlag = false;
-    if (flag == RT_STATIC_SHAPE_KERNEL) {
-        if (stubFunc == nullptr) {
-            invalidFlag = true;
-        }
-    } else {
-        if (hdl == nullptr) {
-            invalidFlag = true;
-        }
-    }
-
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
         kernelInfo, RT_ERROR_INVALID_VALUE,
         "Obtaining the on-device execution address and instruction prefetch count of the kernel function");
@@ -586,12 +588,12 @@ rtError_t ApiErrorDecorator::KernelGetAddrAndPrefCntV2(
         (flag > RT_DYNAMIC_SHAPE_KERNEL), RT_ERROR_INVALID_VALUE,
         "Obtaining the on-device execution address and instruction prefetch count of the kernel function",
         ShapeFlagToString(flag), "flag", "[0, " + std::to_string(RT_DYNAMIC_SHAPE_KERNEL) + "]");
+    const bool isStaticShape = (flag == RT_STATIC_SHAPE_KERNEL);
     COND_RETURN_AND_MSG_OUTER(
-        invalidFlag == true, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
+        (isStaticShape ? (stubFunc == nullptr) : (hdl == nullptr)), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
         "Obtaining the on-device execution address and instruction prefetch count of the kernel function",
-        "stubFunc or hdl",
-        "If parameter flag is RT_STATIC_SHAPE_KERNEL(0x00U), stubFunc cannot be nullptr; "
-        "If parameter flag is not equal to RT_STATIC_SHAPE_KERNEL(0x00U), parameter hdl cannot be nullptr");
+        isStaticShape ? "stubFunc" : "hdl",
+        RtFmtMsg("The required parameter is null for flag=%s", ShapeFlagToString(flag).c_str()));
 
     const rtError_t error = impl_->KernelGetAddrAndPrefCntV2(hdl, tilingKey, stubFunc, flag, kernelInfo);
     ERROR_RETURN(error, "get addr and prefCnt failed, tilingKey=%" PRIu64, tilingKey);
@@ -1043,7 +1045,11 @@ static rtError_t CheckKernelLaunchCfg(const rtKernelLaunchCfg_t* const cfg, cons
     COND_RETURN_AND_MSG_OUTER(
         (!blockDimOffsetExist || !engineTypeExist), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
         "Checking the parameter configuration before kernel delivery", "cfg->attrs",
-        "Insufficient parameters in the vector core enabled scenario");
+        RtFmtMsg(
+            "Missing required attributes when the vector core is enabled: %s%s%s",
+            blockDimOffsetExist ? "" : "RT_LAUNCH_KERNEL_ATTR_BLOCKDIM_OFFSET",
+            (!blockDimOffsetExist && !engineTypeExist) ? ", " : "",
+            engineTypeExist ? "" : "RT_LAUNCH_KERNEL_ATTR_ENGINE_TYPE"));
 
     return RT_ERROR_NONE;
 }
@@ -2527,6 +2533,20 @@ rtError_t ApiErrorDecorator::RtsMemcpy(
     return MemCopySync(dst, destMax, src, cnt, curKind, cfgInfo.checkBitmap);
 }
 
+static rtError_t GetMemcpyDescPointerAttributes(
+    const void* const pointer, rtPtrAttributes_t& attributes, const char_t* const parameterName)
+{
+    const rtError_t error = GetPtrAttributes(pointer, &attributes);
+    COND_RETURN_AND_MSG_OUTER(
+        (error == RT_ERROR_INVALID_VALUE) || (error == RT_ERROR_DRV_INPUT), error, ErrorCode::EE1017,
+        "Setting the memory copy descriptor", parameterName,
+        "The memory location of this pointer could not be determined");
+    ERROR_RETURN_MSG_INNER(
+        error, "Failed to query the memory attributes of %s, retCode=%#x.", parameterName,
+        static_cast<uint32_t>(error));
+    return RT_ERROR_NONE;
+}
+
 rtError_t ApiErrorDecorator::SetMemcpyDesc(
     rtMemcpyDesc_t desc, const void* const srcAddr, const void* const dstAddr, const size_t count,
     const rtMemcpyKind kind, rtMemcpyConfig_t* const config)
@@ -2551,24 +2571,17 @@ rtError_t ApiErrorDecorator::SetMemcpyDesc(
     rtPtrAttributes_t srcAttributes;
     rtPtrAttributes_t destAttributes;
     rtPtrAttributes_t descAttributes;
-    rtError_t error = GetPtrAttributes(desc, &descAttributes);
-    COND_RETURN_AND_MSG_OUTER(
-        error != RT_ERROR_NONE, error, ErrorCode::EE1017, "Setting the memory copy descriptor", "desc",
-        "Failed to get desc pointer memory attributes");
+    rtError_t error = GetMemcpyDescPointerAttributes(desc, descAttributes, "desc");
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    error = GetMemcpyDescPointerAttributes(dstAddr, destAttributes, "dstAddr");
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    error = GetMemcpyDescPointerAttributes(srcAddr, srcAttributes, "srcAddr");
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
 
-    error = GetPtrAttributes(dstAddr, &destAttributes);
-    COND_RETURN_AND_MSG_OUTER(
-        error != RT_ERROR_NONE, error, ErrorCode::EE1017, "Setting the memory copy descriptor", "dstAddr",
-        "Failed to get dstAddr pointer memory attributes");
-
-    error = GetPtrAttributes(srcAddr, &srcAttributes);
-    COND_RETURN_AND_MSG_OUTER(
-        error != RT_ERROR_NONE, error, ErrorCode::EE1017, "Setting the memory copy descriptor", "srcAddr",
-        "Failed to get srcAddr pointer memory attributes");
-
-    COND_RETURN_AND_MSG_OUTER(
-        descAttributes.location.type != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-        "Setting the memory copy descriptor", "desc", "The address must point to device memory");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        descAttributes.location.type != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE,
+        "Setting the memory copy descriptor", MemLocationTypeToString(descAttributes.location.type),
+        "desc memory location", MemLocationTypeToString(RT_MEMORY_LOC_DEVICE));
 
     COND_RETURN_AND_MSG_OUTER(
         ((destAttributes.location.id != srcAttributes.location.id) ||
@@ -2603,16 +2616,17 @@ rtError_t ApiErrorDecorator::MemcpyAsyncWithDesc(
     rtPtrAttributes_t descAttributes;
     const rtError_t error = GetPtrAttributes(desc, &descAttributes);
     COND_RETURN_AND_MSG_OUTER(
-        error == RT_ERROR_INVALID_VALUE, error, ErrorCode::EE1017,
+        (error == RT_ERROR_INVALID_VALUE) || (error == RT_ERROR_DRV_INPUT), error, ErrorCode::EE1017,
         "Performing asynchronous memory copy using the memory copy descriptor", "desc",
         "Ensure that desc points to valid device memory");
     COND_RETURN_ERROR_MSG_INNER(
         error != RT_ERROR_NONE, error, "Get desc pointer attributes failed, retCode=%#x.",
         static_cast<uint32_t>(error));
-    COND_RETURN_AND_MSG_OUTER(
-        descAttributes.location.type != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-        "Performing asynchronous memory copy using the memory copy descriptor", "desc",
-        "The address must point to device memory");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        descAttributes.location.type != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE,
+        "Performing asynchronous memory copy using the memory copy descriptor",
+        MemLocationTypeToString(descAttributes.location.type), "desc memory location",
+        MemLocationTypeToString(RT_MEMORY_LOC_DEVICE));
 
     rtTaskCfgInfo_t cfgInfo = {};
     (void)memset_s(&cfgInfo, sizeof(rtTaskCfgInfo_t), 0, sizeof(rtTaskCfgInfo_t));
@@ -3626,7 +3640,8 @@ rtError_t ApiErrorDecorator::ModelExecute(Model* const mdl, Stream* const stm, c
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(mdl, RT_ERROR_INVALID_VALUE, "Executing the model running instance");
     COND_RETURN_AND_MSG_OUTER(
         (stm != nullptr) && stm->IsModelStream(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-        "Executing the model running instance", "stm", "The current stream cannot be the same as the model stream");
+        "Executing the model running instance", "stream",
+        RtFmtMsg("The execution stream (stream_id=%d) is bound to a model. Use an unbound stream", stm->Id_()));
     COND_RETURN_AND_MSG_OUTER(
         (stm != nullptr) && (stm->IsCapturing()), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016,
         "Executing the model running instance",
@@ -3685,8 +3700,8 @@ rtError_t ApiErrorDecorator::ModelExecuteAsync(Model* const mdl, Stream* const s
         mdl, RT_ERROR_INVALID_VALUE, "Asynchronously executing the model running instance");
     COND_RETURN_AND_MSG_OUTER(
         (stm != nullptr) && stm->IsModelStream(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-        "Asynchronously executing the model running instance", "stm",
-        "The current stream cannot be the same as the model stream");
+        "Asynchronously executing the model running instance", "stream",
+        RtFmtMsg("The execution stream (stream_id=%d) is bound to a model. Use an unbound stream", stm->Id_()));
     COND_RETURN_AND_MSG_OUTER(
         (stm != nullptr) && (stm->IsCapturing()), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016,
         "Asynchronously executing the model running instance",

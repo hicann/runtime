@@ -160,9 +160,8 @@ rtError_t Label::Set(Stream* const stm)
         (mgrType_ == LABEL_MGR_TYPE_MODEL) && (stm->Model_() != model_), RT_ERROR_LABEL_MODEL, ErrorCode::EE1017,
         "Label setting", "stream",
         RtFmtMsg(
-            "Model (model_id=%u) bound to the stream is inconsistent with model (model_id=%u) to which the label "
-            "belongs",
-            stm->Model_()->Id_(), (model_ != nullptr) ? model_->Id_() : UINT32_MAX));
+            "The stream's model (model_id=%u) does not match the label's model (model_id=%s)", stm->Model_()->Id_(),
+            (model_ != nullptr ? std::to_string(model_->Id_()) : "unbound").c_str()));
     COND_RETURN_AND_MSG_OUTER(
         (stream_ != nullptr) && (stream_ != stm), RT_ERROR_LABEL_STREAM, ErrorCode::EE1017, "Label setting", "stream",
         RtFmtMsg(

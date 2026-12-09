@@ -52,6 +52,28 @@ std::string ModelTypeToString(const ModelType type)
     }
 }
 
+std::string AivTypeFlagToString(const AivTypeFlag type)
+{
+    static constexpr std::initializer_list<ErrMsgNamedValue> names = {
+        {static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_NO_VF), "AIV_TYPE_NO_VF"},
+        {static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMD_VF_ONLY), "AIV_TYPE_SIMD_VF_ONLY"},
+        {static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMT_VF_ONLY), "AIV_TYPE_SIMT_VF_ONLY"},
+        {static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMD_SIMT_MIX_VF), "AIV_TYPE_SIMD_SIMT_MIX_VF"},
+    };
+    return EnumValueDescription(static_cast<uint32_t>(type), names);
+}
+
+std::string PreloadTaskTypeToString(const rtTaskType_t type)
+{
+    static constexpr std::initializer_list<ErrMsgNamedValue> names = {
+        {RT_TASK_TYPE_KERNEL_AICORE, "RT_TASK_TYPE_KERNEL_AICORE"},
+        {RT_TASK_TYPE_KERNEL_AICPU, "RT_TASK_TYPE_KERNEL_AICPU"},
+        {RT_TASK_TYPE_KERNEL_NANO_AICORE, "RT_TASK_TYPE_KERNEL_NANO_AICORE"},
+        {RT_TASK_TYPE_KERNEL_NANO_AICPU_HOSTFUNC, "RT_TASK_TYPE_KERNEL_NANO_AICPU_HOSTFUNC"},
+    };
+    return EnumValueDescription(type, names);
+}
+
 std::string DataTypeToString(const rtDataType_t type)
 {
     std::string desc;

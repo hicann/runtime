@@ -1436,7 +1436,9 @@ rtError_t Event::ElapsedTime(float32_t* const timeInterval, Event* const base)
         baseNs = base->TimeStamp();
     }
 
-    if ((curNs == UINT64_MAX) || (baseNs == UINT64_MAX)) {
+    const bool startTimestampInvalid = (baseNs == UINT64_MAX);
+    const bool endTimestampInvalid = (curNs == UINT64_MAX);
+    if (startTimestampInvalid || endTimestampInvalid) {
         const RecordTaskInfo startRecord = base->GetLatestRecord();
         const RecordTaskInfo endRecord = GetLatestRecord();
         RT_LOG(
@@ -1446,6 +1448,12 @@ rtError_t Event::ElapsedTime(float32_t* const timeInterval, Event* const base)
             curNs, baseNs, eventId_, base->EventId_(), EventStateName(endRecord.state),
             static_cast<uint32_t>(endRecord.state), EventStateName(startRecord.state),
             static_cast<uint32_t>(startRecord.state));
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+            ErrorCode::EE1017, "Computing the elapsed time between two events",
+            startTimestampInvalid ? (endTimestampInvalid ? "startEvent and endEvent" : "startEvent") : "endEvent",
+            RtFmtMsg(
+                "Invalid timestamp in the specified Event (start_event_id=%d, end_event_id=%d)", base->EventId_(),
+                EventId_()));
         return RT_ERROR_EVENT_TIMESTAMP_INVALID;
     }
 

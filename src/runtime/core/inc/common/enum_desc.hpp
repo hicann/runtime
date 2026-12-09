@@ -125,6 +125,10 @@ static inline std::string HostMemMapCapabilityToString(const rtHostMemMapCapabil
     }
 }
 
+enum class AivTypeFlag : uint32_t;
+
+std::string AivTypeFlagToString(AivTypeFlag type);
+
 std::string DataTypeToString(const rtDataType_t type);
 
 static inline std::string KernelFlagToString(const uint32_t flag)

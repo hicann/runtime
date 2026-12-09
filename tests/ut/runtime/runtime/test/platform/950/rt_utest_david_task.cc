@@ -4305,6 +4305,19 @@ TEST_F(TaskTestDavid, TestTaskInfoAllocationWithQueueFull2)
     rtStreamDestroy(stream);
 }
 
+TEST_F(TaskTestDavid, PersistentStreamReportsFullTaskResourceQueue)
+{
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreateWithFlags(&stream, 0, RT_STREAM_PERSISTENT), ACL_RT_SUCCESS);
+    Stream* const realStream = rt_ut::UnwrapOrNull<Stream>(stream);
+    rtError_t error = RT_ERROR_NONE;
+    MOCKER_CPP(&TaskResManageDavid::AllocTaskInfoAndPos).expects(once()).will(returnValue(RT_ERROR_TASKRES_QUEUE_FULL));
+
+    EXPECT_EQ(AllocNonCaptureTask(realStream, nullptr, TS_TASK_TYPE_RESERVED, error, 1U), nullptr);
+    EXPECT_EQ(error, RT_ERROR_STREAM_FULL);
+    EXPECT_EQ(rtStreamDestroy(stream), ACL_RT_SUCCESS);
+}
+
 TEST_F(TaskTestDavid, CaptureModeExecute)
 {
     rtStream_t stream1;
@@ -5382,6 +5395,42 @@ TEST_F(DavidCondHandleTest, CondHandleIfE2E)
     EXPECT_EQ(ret, RT_ERROR_NONE);
     ret = rtCtxDestroy(ctx);
     EXPECT_EQ(ret, RT_ERROR_NONE);
+}
+
+TEST_F(DavidCondHandleTest, RejectsConditionalTaskOnStreamAddedToGraph)
+{
+    rtContext_t ctx = nullptr;
+    ASSERT_EQ(rtCtxCreate(&ctx, 0, 0), ACL_RT_SUCCESS);
+    RawDevice* const device = dynamic_cast<RawDevice*>(Runtime::Instance()->CurrentContext()->Device_());
+    ASSERT_NE(device, nullptr);
+    device->InitResourceIdAllocator();
+
+    rtStream_t stream = nullptr;
+    rtStream_t addedStream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), ACL_RT_SUCCESS);
+    ASSERT_EQ(rtStreamCreate(&addedStream, 0), ACL_RT_SUCCESS);
+    ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_GLOBAL), ACL_RT_SUCCESS);
+    rtStreamCaptureStatus status = RT_STREAM_CAPTURE_STATUS_NONE;
+    rtModel_t model = nullptr;
+    ASSERT_EQ(rtStreamGetCaptureInfo(stream, &status, &model), ACL_RT_SUCCESS);
+    ASSERT_EQ(rtStreamAddToModel(addedStream, model), ACL_RT_SUCCESS);
+
+    rtCondHandle_t condHandle = nullptr;
+    ASSERT_EQ(rtModelCondHandleCreate(model, 0, static_cast<rtCondHandleFlag_t>(0), &condHandle), ACL_RT_SUCCESS);
+    rtModel_t subModels[1] = {};
+    rtCondTaskParams params = {};
+    params.handle = condHandle;
+    params.type = RT_COND_TASK_TYPE_WHILE;
+    params.size = 1U;
+    params.modelRIArray = subModels;
+    EXPECT_EQ(rtStreamAddCondTask(params, addedStream, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(subModels[0], nullptr);
+
+    EXPECT_EQ(rtStreamEndCapture(stream, &model), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtModelDestroy(model), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtStreamDestroy(addedStream), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtStreamDestroy(stream), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtCtxDestroy(ctx), ACL_RT_SUCCESS);
 }
 
 TEST_F(DavidCondHandleTest, SubmitCaptureConditionTaskInitFailedWithOriginalCaptureStream)

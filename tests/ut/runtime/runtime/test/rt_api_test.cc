@@ -371,6 +371,94 @@ TEST_F(ApiAbnormalTest, SetMemcpyDescTest)
     EXPECT_NE(error, RT_ERROR_NONE);
 }
 
+TEST_F(ApiAbnormalTest, MemcpyDescAttributeQueryPreservesDriverInputError)
+{
+    ApiImpl impl;
+    ApiErrorDecorator api(&impl);
+    alignas(64) char desc[128] = {};
+    char src[64] = {};
+    char dst[64] = {};
+    MOCKER(drvMemGetAttribute).expects(exactly(2)).will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(
+        api.SetMemcpyDesc(desc, src, dst, sizeof(src), RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr),
+        RT_ERROR_DRV_INPUT);
+    EXPECT_EQ(
+        api.MemcpyAsyncWithDesc(desc, nullptr, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr), RT_ERROR_DRV_INPUT);
+}
+
+TEST_F(ApiAbnormalTest, MemcpyAsyncWithDescRejectsHostMemory)
+{
+    ApiImpl impl;
+    ApiErrorDecorator api(&impl);
+    alignas(64) char desc[128] = {};
+    rtPtrAttributes_t attributes = {};
+    attributes.location.type = RT_MEMORY_LOC_HOST;
+    MOCKER(GetPtrAttributes)
+        .expects(once())
+        .with(eq(static_cast<const void*>(desc)), outBoundP(&attributes))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(
+        api.MemcpyAsyncWithDesc(desc, nullptr, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr), RT_ERROR_INVALID_VALUE);
+}
+
+TEST_F(ApiAbnormalTest, KernelGetAddrAndPrefCntV2RequiresShapeSpecificInput)
+{
+    ApiImpl impl;
+    ApiErrorDecorator api(&impl);
+    rtKernelDetailInfo_t kernelInfo = {};
+    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::KernelGetAddrAndPrefCntV2).expects(never());
+
+    EXPECT_EQ(
+        api.KernelGetAddrAndPrefCntV2(&kernelInfo, 0U, nullptr, RT_STATIC_SHAPE_KERNEL, &kernelInfo),
+        RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(
+        api.KernelGetAddrAndPrefCntV2(nullptr, 0U, &kernelInfo, RT_DYNAMIC_SHAPE_KERNEL, &kernelInfo),
+        RT_ERROR_INVALID_VALUE);
+}
+
+TEST_F(ApiAbnormalTest, EventElapsedTimeRejectsInvalidStartOrEndTimestamp)
+{
+    Event start;
+    Event end;
+    start.SetRecord(true);
+    end.SetRecord(true);
+    float32_t interval = 1.0F;
+    Runtime* const runtime = const_cast<Runtime*>(Runtime::Instance());
+    const bool disableThread = runtime->GetDisableThread();
+    runtime->SetDisableThread(false);
+
+    end.SetTimeStamp(10U);
+    EXPECT_EQ(end.ElapsedTime(&interval, &start), RT_ERROR_EVENT_TIMESTAMP_INVALID);
+
+    start.SetTimeStamp(5U);
+    end.SetTimeStamp(UINT64_MAX);
+    EXPECT_EQ(end.ElapsedTime(&interval, &start), RT_ERROR_EVENT_TIMESTAMP_INVALID);
+    EXPECT_FLOAT_EQ(interval, 1.0F);
+
+    runtime->SetDisableThread(disableThread);
+}
+
+TEST_F(ApiAbnormalTest, BatchMemcpyRejectsOutOfRangeSizeAndReportsIndex)
+{
+    ApiImpl impl;
+    char src[8] = {};
+    char dst[8] = {};
+    void* srcs[] = {src};
+    void* dsts[] = {dst};
+    const size_t destMaxs[] = {sizeof(dst) - 1U};
+    const size_t sizes[] = {sizeof(src)};
+    const rtMemcpyBatchAttr attrs[] = {{}};
+    const size_t attrIdxs[] = {0U};
+    size_t failIdx = SIZE_MAX;
+
+    EXPECT_EQ(
+        impl.LoopMemcpyAsync(dsts, destMaxs, srcs, sizes, 1U, attrs, attrIdxs, 1U, &failIdx, nullptr),
+        RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(failIdx, 0U);
+}
+
 TEST_F(ApiAbnormalTest, rtsGetMemcpyDescSizeTest)
 {
     rtError_t error;

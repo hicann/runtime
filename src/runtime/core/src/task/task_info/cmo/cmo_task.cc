@@ -58,7 +58,10 @@ rtError_t CmoTaskInit(
     } else if (cmoModel == nullptr) {
         RT_LOG_OUTER_MSG_IMPL(
             ErrorCode::EE1017, "Operating the cache memory on the device", "stream",
-            "The stream must be bound to a model by aclmdlRIBindStream before the cache memory operation");
+            RtFmtMsg(
+                "The stream (stream_id=%d) must be bound to a model by aclmdlRIBindStream before the cache memory "
+                "operation",
+                stm->Id_()));
         return RT_ERROR_MODEL_NULL;
     } else {
         // no operation

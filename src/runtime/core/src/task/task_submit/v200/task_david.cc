@@ -368,7 +368,11 @@ static rtError_t AllocTaskInfo(TaskInfo** taskInfo, Stream* const stm, uint32_t&
         if ((stm->Flags() & RT_STREAM_PERSISTENT) != 0U) {
             RT_LOG_OUTER_MSG_IMPL(
                 ErrorCode::EE1019, "Allocating task info",
-                "The number of pending tasks in the stream exceeds the limit");
+                RtFmtMsg(
+                    "The task resource queue for stream (stream_id=%d) on device (device_id=%u) has insufficient "
+                    "SQE slots (occupied=%u, requested=%u, limit=%u)",
+                    stmId, stm->Device_()->Id_(), static_cast<uint32_t>(taskResMang->GetPendingNum()), sqeNum,
+                    static_cast<uint32_t>(taskResMang->GetTaskPoolNum()) - 1U));
             return RT_ERROR_STREAM_FULL;
         }
         error = stm->CheckContextStatus();

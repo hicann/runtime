@@ -488,10 +488,18 @@ rtError_t DavidEvent::ElapsedTime(float32_t* const timeInterval, Event* const ba
             base->EventId_(), static_cast<uint32_t>(startRecorded), EventId_(), static_cast<uint32_t>(endRecorded)));
     const uint64_t curNs = TimeStamp();
     const uint64_t baseNs = baseEvt->TimeStamp();
-    if ((curNs == UINT64_MAX) || (baseNs == UINT64_MAX)) {
+    const bool startTimestampInvalid = (baseNs == UINT64_MAX);
+    const bool endTimestampInvalid = (curNs == UINT64_MAX);
+    if (startTimestampInvalid || endTimestampInvalid) {
         RT_LOG(
             RT_LOG_ERROR, "curNs=%#" PRIx64 ", baseNs=%#" PRIx64 ", curEventId=%d, baseEventId=%d.", curNs, baseNs,
             eventId_, baseEvt->EventId_());
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+            ErrorCode::EE1017, "Computing the elapsed time between two events",
+            startTimestampInvalid ? (endTimestampInvalid ? "startEvent and endEvent" : "startEvent") : "endEvent",
+            RtFmtMsg(
+                "Invalid timestamp in the specified Event (start_event_id=%d, end_event_id=%d)", baseEvt->EventId_(),
+                EventId_()));
         return RT_ERROR_EVENT_TIMESTAMP_INVALID;
     }
 

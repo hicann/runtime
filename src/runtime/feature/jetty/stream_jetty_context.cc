@@ -62,11 +62,11 @@ rtError_t StreamJettyContext::ExpandCapacity(Driver* driver)
     if (capacity + WQE_BUFFER_DEPTH > JETTY_DEPTH_MAX) {
         RT_LOG_OUTER_MSG_IMPL(
             ErrorCode::EE1023, "Expanding the capacity",
-            "There are too many asynchronous copy tasks. "
-            "1. If the value of numBatches for aclrtMemcpyBatchAsync is too large, reduce the value "
-            "of numBatches. "
-            "2. If the value of height for aclrtMemcpy2dAsync is too large, reduce the value of "
-            "height");
+            RtFmtMsg(
+                "The asynchronous copy queue cannot expand from %u to %u WQE slots because the limit is %u slots "
+                "(used=%u). Reduce the number of asynchronous copy tasks on the stream. For batch or 2D copies, "
+                "reduce numBatches for aclrtMemcpyBatchAsync or height for aclrtMemcpy2dAsync",
+                capacity, capacity + WQE_BUFFER_DEPTH, JETTY_DEPTH_MAX, filledWqeCount));
         return RT_ERROR_JETTY_LIMIT;
     }
 

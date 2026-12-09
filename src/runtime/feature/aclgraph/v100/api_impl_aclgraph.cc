@@ -471,7 +471,7 @@ rtError_t ApiImpl::StreamAddCondTaskParasCheck(rtCondTaskParams params, Stream* 
     COND_RETURN_AND_MSG_OUTER(
         (it != addStreamMap.end()), RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016,
         "Verifying the parameters required by a conditional task",
-        "The ACL Graph add stream does not support add condition task");
+        "Adding a conditional task to a stream added to the ACL Graph is not supported");
 
     error = CheckCondTaskParamsSize(params);
     ERROR_RETURN(
