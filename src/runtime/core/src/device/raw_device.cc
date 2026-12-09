@@ -1615,7 +1615,7 @@ rtError_t RawDevice::AllocUserBufAddr(void)
     RT_LOG(RT_LOG_EVENT, "ASCEND_OP_COMPATIBILITY_MODE is enabled.");
 
     void* addr = nullptr;
-    const rtError_t error = Driver_()->DevMemAllocWithBackupFlag(
+    rtError_t error = Driver_()->DevMemAllocWithBackupFlag(
         &addr, static_cast<uint64_t>(userBufferSize), RT_MEMORY_HBM, deviceId_,
         DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP);
     COND_RETURN_ERROR(
@@ -1625,6 +1625,11 @@ rtError_t RawDevice::AllocUserBufAddr(void)
         deviceId_, static_cast<uint32_t>(error));
 
     userBufAddr_ = RtPtrToValue(addr);
+    error = driver_->MemSetSync(addr, userBufferSize, 0U, userBufferSize);
+    ERROR_RETURN(
+        error, "Failed to clear the user buffer, device_id=%u, size=%u(bytes), retCode=%#x.", deviceId_, userBufferSize,
+        static_cast<uint32_t>(error));
+
     return RT_ERROR_NONE;
 }
 

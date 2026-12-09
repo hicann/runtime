@@ -278,6 +278,49 @@ TEST(UserBufDeviceTest, AllocAndFreeUserBufAddr)
     }
 }
 
+TEST(UserBufDeviceTest, RetainUserBufAddrForCleanupWhenMemSetFails)
+{
+    constexpr char_t COMPAT_MODE_ENV[] = "ASCEND_OP_COMPATIBILITY_MODE";
+    const char_t* const previousEnv = getenv(COMPAT_MODE_ENV);
+    const std::string previousValue = previousEnv == nullptr ? "" : previousEnv;
+    const ScopeGuard restoreEnv([&]() {
+        if (previousEnv == nullptr) {
+            unsetenv(COMPAT_MODE_ENV);
+        } else {
+            setenv(COMPAT_MODE_ENV, previousValue.c_str(), 1);
+        }
+    });
+    setenv(COMPAT_MODE_ENV, "1", 1);
+
+    void* allocatedAddr = reinterpret_cast<void*>(0x1234000UL);
+    NpuDriver driver;
+    RawDevice device(0U);
+    device.driver_ = &driver;
+    DevProperties properties{};
+    properties.userBufferSize = 64U;
+    device.RefreshDevProperties(properties);
+    MOCKER_CPP_VIRTUAL(&driver, &NpuDriver::DevMemAllocWithBackupFlag)
+        .expects(once())
+        .with(outBoundP(&allocatedAddr), eq(64U))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(&driver, &NpuDriver::MemSetSync)
+        .expects(once())
+        .with(eq(static_cast<const void*>(allocatedAddr)), eq(64U), eq(0U), eq(64U))
+        .will(returnValue(RT_ERROR_DRV_INPUT));
+    MOCKER_CPP_VIRTUAL(&driver, &NpuDriver::DevMemFree)
+        .expects(once())
+        .with(eq(allocatedAddr), eq(0U))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(device.AllocUserBufAddr(), RT_ERROR_DRV_INPUT);
+    EXPECT_EQ(device.GetUserBufAddr(), RtPtrToValue(allocatedAddr));
+    device.FreeUserBufAddr();
+    EXPECT_EQ(device.GetUserBufAddr(), 0UL);
+    device.driver_ = nullptr;
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+}
+
 TEST_F(DeviceTest, module_alloc_03)
 {
     rtError_t error;
