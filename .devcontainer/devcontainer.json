@@ -19,7 +19,7 @@
     // 2) 软链到 build.sh / build_ut.sh 的默认路径 output/third_party，
     //    以便用户无需显式传 --cann_3rd_lib_path 即可直接编译
     //    （CMake 的 INTERFACE_INCLUDE_DIRECTORIES 拒绝相对路径，因此必须使用绝对路径或默认位置）
-    "postCreateCommand": "bash -c 'cd /workspace && python3 download_3rd_party.py && mkdir -p output && ln -sfn /workspace/third_party /workspace/output/third_party && echo \"Third-party ready: /workspace/third_party (linked at /workspace/output/third_party)\" || echo \"Third-party download failed (offline?). Run manually: python3 download_3rd_party.py && ln -sfn \\$(pwd)/third_party output/third_party\"'",
+    "postCreateCommand": "bash -c 'cd /workspace && bash download_3rd_party.sh && mkdir -p output && ln -sfn /workspace/third_party /workspace/output/third_party && echo \"Third-party ready: /workspace/third_party (linked at /workspace/output/third_party)\" || echo \"Third-party download failed (offline?). Run manually: bash download_3rd_party.sh && mkdir -p output && ln -sfn \\$(pwd)/third_party output/third_party\"'",
 
     // ── VS Code 扩展 ───────────────────────────────────────────────────────────
     "customizations": {
