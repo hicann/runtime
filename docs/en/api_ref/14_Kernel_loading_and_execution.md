@@ -48,7 +48,7 @@ This topic describes the kernel loading and execution APIs of CANN Runtime, incl
 - [`aclError aclrtGetFuncBySymbol(const void *symbol, aclrtFuncHandle *funcHandle)`](#aclrtGetFuncBySymbol): Obtains the kernel function handle based on the kernel function name.
 - [`aclError aclrtLaunchSIMTKernelWithArgsArray(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void **args)`](#aclrtLaunchSIMTKernelWithArgsArray): Launches a SIMT kernel function computation task using an argument array. This is an asynchronous API.
 - [`aclError aclrtLaunchSIMTKernelWithHostArgs(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize, aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum)`](#aclrtLaunchSIMTKernelWithHostArgs): Launches a SIMT kernel function computation task using host arguments. This is an asynchronous API.
-- [`aclError aclrtBinaryEnumerateFunctions(const aclrtBinHandle binHandle, aclrtFuncHandle *funcHandles, uint32_t numFunctions)`](#aclrtBinaryEnumerateFunctions): Obtains a specified number of kernel function handles from the operator binary.
+- [`aclError aclrtBinaryEnumerateFunctions(aclrtBinHandle const binHandle, aclrtFuncHandle* funcHandles, uint32_t numFunctions)`](#aclrtBinaryEnumerateFunctions): Obtains a specified number of kernel function handles from the operator binary.
 
 ## Concept and Usage
 
@@ -2535,7 +2535,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 ## aclrtBinaryEnumerateFunctions
 
 ```c
-aclError aclrtBinaryEnumerateFunctions(const aclrtBinHandle binHandle, aclrtFuncHandle *funcHandles, uint32_t numFunctions)
+aclError aclrtBinaryEnumerateFunctions(aclrtBinHandle const binHandle, aclrtFuncHandle* funcHandles, uint32_t numFunctions)
 ```
 
 ### Applicable Products
