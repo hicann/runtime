@@ -21,8 +21,8 @@ struct FatbinArchMapping {
 
 inline uint32_t GetFatbinArch(const int64_t npuArch)
 {
-    static const FatbinArchMapping archMap[] = {
-        {2002, 0x008a0000U}, {2201, 0x00940000U}, {3510, 0x009a0000U}, {9201, 0x00a60000U}, {9202, 0x00a60000U},
+    static constexpr FatbinArchMapping archMap[] = {
+        {2002, 0x008A0000U}, {2201, 0x00940000U}, {3510, 0x009A0000U}, {9201, 0x00A60000U}, {9202, 0x00A60000U},
     };
     for (const FatbinArchMapping& mapping : archMap) {
         if (mapping.npuArch == npuArch) {

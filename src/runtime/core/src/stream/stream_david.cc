@@ -442,7 +442,8 @@ ModelDebugTaskCursor DavidStream::CreateModelDebugTaskCursor() const
 TaskInfo* DavidStream::GetNextModelDebugTask(ModelDebugTaskCursor& cursor) const
 {
     while (cursor.nextTask < cursor.endTask) {
-        TaskInfo* const task = GetTaskInfo(Device_(), Id_(), static_cast<uint32_t>(cursor.nextTask));
+        TaskInfo* const task =
+            GetTaskInfo(Device_(), static_cast<uint32_t>(Id_()), static_cast<uint32_t>(cursor.nextTask));
         if (unlikely(task == nullptr)) {
             ++cursor.nextTask;
             continue;
@@ -522,7 +523,7 @@ double DavidStream::BuildModelDebugTraceEvent(TaskInfo* const task, const uint32
     record.args.taskType = taskType;
     FillTaskExtendInfo(task, record);
     record.dur = DEFAULT_TASK_DURATION;
-    return DEFAULT_TASK_E2E_DURATION;
+    return static_cast<double>(DEFAULT_TASK_E2E_DURATION);
 }
 
 rtError_t DavidStream::TearDown(const bool terminal, bool flag)

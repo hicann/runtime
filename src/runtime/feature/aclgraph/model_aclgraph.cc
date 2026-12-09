@@ -187,7 +187,7 @@ rtError_t Model::ModelDebugJsonPrint(const char* path, const unsigned int flags)
     }
     std::map<int32_t, const TraceEvent*> streamRecords;
     for (const TraceEvent& record : recordArray) {
-        streamRecords.emplace(record.args.streamId, &record);
+        (void)streamRecords.emplace(record.args.streamId, &record);
     }
     uint32_t sortIndex = 0U;
     PrintModelDebugStreamSortIndices(this, streamRecords, outputFile, sortIndex);
