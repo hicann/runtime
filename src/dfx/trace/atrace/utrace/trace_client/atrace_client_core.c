@@ -166,7 +166,9 @@ TraStatus AtraceClientStart(int32_t devId)
 void AtraceClientStop(int32_t devId)
 {
     if ((devId >= HOST_MAX_DEV_NUM) || (devId < 0)) {
-        ADIAG_ERR("stop report failed, device id is invalid, devId=%d.", devId);
+        ADIAG_ERR(
+            "stop report failed, device id is invalid, devId=%d, valid devId range is [0, %d).", devId,
+            HOST_MAX_DEV_NUM);
         return;
     }
     if (devId == HOST_AI_DEVID) {

@@ -68,7 +68,8 @@ STATIC double g_sysLogRatio[LOG_TYPE_NUM] = {
 STATIC void SlogdSetCollectLogPath(const char* path, uint32_t len)
 {
     ONE_ACT_ERR_LOG(
-        (path == NULL) || (len == 0) || (len > PATH_MAX), return, "collect log path len is invalid, len = %u.", len);
+        (path == NULL) || (len == 0) || (len > PATH_MAX), return,
+        "collect log path len is invalid, len = %u, valid len range is (0, %d].", len, PATH_MAX);
     errno_t ret = memset_s(g_collectInfo.path.collectLogPath[g_collectInfo.path.last], PATH_MAX, 0, PATH_MAX);
     ONE_ACT_ERR_LOG(ret != EOK, return, "memset failed, newest log buffer init failed, ret = %d.", ret);
     ret = memcpy_s(g_collectInfo.path.collectLogPath[g_collectInfo.path.last], PATH_MAX, path, len);
@@ -88,7 +89,9 @@ bool SlogdCollectNotify(const char* path, uint32_t len)
 {
     (void)ToolMutexLock(&g_collectInfo.thread.mutex);
     if (g_collectInfo.collectStatus >= COLLECT_MAX_CONCURRENT_NUM) {
-        SELF_LOG_ERROR("collect concurrent max, path=%s.", path);
+        SELF_LOG_ERROR(
+            "collect concurrent num %u reaches max %u, path=%s.", g_collectInfo.collectStatus,
+            COLLECT_MAX_CONCURRENT_NUM, path);
         (void)ToolMutexUnLock(&g_collectInfo.thread.mutex);
         return false;
     }

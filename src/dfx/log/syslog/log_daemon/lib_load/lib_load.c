@@ -464,7 +464,9 @@ int32_t LibLoadServerProcess(const CommHandle* handle, const void* value, uint32
             break;
         }
         if (len < sizeof(LogDataMsg) + sizeof(LibLoadInfo)) {
-            SELF_LOG_ERROR("invalid input, length of value is %u", len);
+            SELF_LOG_ERROR(
+                "invalid input, length of value is %u, valid length is at least %u", len,
+                (uint32_t)(sizeof(LogDataMsg) + sizeof(LibLoadInfo)));
             break;
         }
         const LogDataMsg* msg = (const LogDataMsg*)value;

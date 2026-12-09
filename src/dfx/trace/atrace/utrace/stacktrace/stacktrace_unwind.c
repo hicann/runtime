@@ -98,7 +98,7 @@ STATIC int32_t TraceFindunwindSegCallback(struct dl_phdr_info* pstInfo, size_t s
     }
     ShareLibInfo* shareLibInfo = (ShareLibInfo*)ptr;
     if (shareLibInfo->shareLibNum == MAX_SHARE_LIB_NUM) {
-        LOGE("share lib num exceeding the size of array %u", MAX_SHARE_LIB_NUM);
+        LOGE("share lib num %u reaches the size of array %u", shareLibInfo->shareLibNum, MAX_SHARE_LIB_NUM);
         return -1;
     }
     TraceUnwindMapInfo* unwindMapInfo = &shareLibInfo->unwindMapInfo[shareLibInfo->shareLibNum];

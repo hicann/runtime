@@ -758,7 +758,9 @@ unsigned int LogAgentInitMaxFileNumHelper(StSubLogFileList* pstSubInfo, const ch
 {
     ONE_ACT_WARN_LOG(pstSubInfo == NULL, return NOK, "[input] log file list info is null.");
     ONE_ACT_WARN_LOG(logPath == NULL, return NOK, "[input] log filepath is null.");
-    ONE_ACT_WARN_LOG(length <= 0, return NOK, "[input] log filepath length is invalid, length=%d.", length);
+    ONE_ACT_WARN_LOG(
+        length <= 0, return NOK, "[input] log filepath length is invalid, length=%d, valid length range is (0, %d].",
+        length, MAX_FILEPATH_LEN);
     (void)memset_s(pstSubInfo->filePath, (MAX_FILEPATH_LEN + 1U), 0, (MAX_FILEPATH_LEN + 1U));
     errno_t err = snprintf_s(pstSubInfo->filePath, MAX_FILEPATH_LEN + 1U, MAX_FILEPATH_LEN, "%s", logPath);
     if (err == -1) {
@@ -812,8 +814,9 @@ uint32_t LogAgentWriteDeviceOsLog(int32_t logType, StSubLogFileList* subLogList,
     stLogData.ulDataLen = len;
     stLogData.paucData = (char*)msg;
     ONE_ACT_WARN_LOG(
-        (logType < (int32_t)DEBUG_LOG) || (logType >= (int32_t)LOG_TYPE_NUM), return NOK, "[input] wrong log type %d",
-        logType);
+        (logType < (int32_t)DEBUG_LOG) || (logType >= (int32_t)LOG_TYPE_NUM), return NOK,
+        "[input] wrong log type %d, valid log type range is [%d, %d).", logType, (int32_t)DEBUG_LOG,
+        (int32_t)LOG_TYPE_NUM);
     unsigned int ret = LogAgentWriteFile(subLogList, &stLogData);
     return ret;
 }
@@ -916,7 +919,8 @@ int32_t LogAgentInitDevice(StLogFileList* logList, uint32_t deviceNum)
 {
     ONE_ACT_WARN_LOG(logList == NULL, return LOG_INVALID_PARAM, "[input] log file list is null.");
     ONE_ACT_WARN_LOG(
-        deviceNum == 0, return LOG_INVALID_PARAM, "device number is invalid, device_number=%u.", deviceNum);
+        deviceNum == 0, return LOG_INVALID_PARAM,
+        "device number is invalid, device_number=%u, device number must be greater than 0.", deviceNum);
     logList->ucDeviceNum = deviceNum;
     size_t len = sizeof(StSubLogFileList) * deviceNum;
 
@@ -954,7 +958,9 @@ uint32_t LogAgentWriteDeviceLog(const StLogFileList* logList, char* msg, const D
     ONE_ACT_WARN_LOG(msg == NULL, return NOK, "[input] log message is null.");
     ONE_ACT_WARN_LOG(info == NULL, return NOK, "[input] info is null.");
     if ((info->logType < DEBUG_LOG) || (info->logType >= LOG_TYPE_NUM)) {
-        SELF_LOG_WARN("[input] wrong logType=%d.", (int32_t)info->logType);
+        SELF_LOG_WARN(
+            "[input] wrong logType=%d, valid logType range is [%d, %d).", (int32_t)info->logType, (int32_t)DEBUG_LOG,
+            (int32_t)LOG_TYPE_NUM);
         return NOK;
     }
     uint32_t deviceId = info->deviceId;
@@ -1207,7 +1213,9 @@ uint32_t LogAgentWriteDeviceApplicationLog(char* msg, unsigned int len, const Lo
         (int)logInfo->processType);
     ONE_ACT_WARN_LOG(logList == NULL, return NOK, "[input] config file info is null.");
     ONE_ACT_WARN_LOG(
-        logInfo->type >= LOG_TYPE_NUM, return NOK, "[input] wrong device app log type=%d.", (int)logInfo->type);
+        logInfo->type >= LOG_TYPE_NUM, return NOK,
+        "[input] wrong device app log type=%d, valid log type range is [0, %d).", (int)logInfo->type,
+        (int)LOG_TYPE_NUM);
     StLogDataBlock stLogData = {0};
     stLogData.ucDeviceID = 0;
     // parameter [msg] is app log string, such as "0[DEBUG] this is a message." or "[DEBUG] this is a message."

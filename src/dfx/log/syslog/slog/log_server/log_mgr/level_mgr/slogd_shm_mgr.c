@@ -24,7 +24,9 @@ LogStatus SlogdShmWriteLevelAttr(const char* levelStr, uint32_t length)
         return LOG_SUCCESS; // vf slogd not write attr
     }
     if (length > LEVEL_ARR_LEN) {
-        SELF_LOG_ERROR("Write level arr to shmem failed, level str length exceed the limit.");
+        SELF_LOG_ERROR(
+            "Write level arr to shmem failed, level str length %u exceeds the limit %u.", length,
+            (uint32_t)LEVEL_ARR_LEN);
         return LOG_FAILURE;
     }
     // write level info to shmem
@@ -50,7 +52,9 @@ LogStatus SlogdShmWriteModuleAttr(const char* moduleStr, uint32_t length)
         return LOG_SUCCESS; // vf slogd not write attr
     }
     if (length > MODULE_ARR_LEN) {
-        SELF_LOG_ERROR("Write module arr to shmem failed, module str length exceed the limit.");
+        SELF_LOG_ERROR(
+            "Write module arr to shmem failed, module str length %u exceeds the limit %u.", length,
+            (uint32_t)MODULE_ARR_LEN);
         return LOG_FAILURE;
     }
     // write module info to shmem
@@ -78,7 +82,9 @@ LogStatus SlogdShmWriteModuleAttr(const char* moduleStr, uint32_t length)
 STATIC LogStatus ConstructGlobalStr(char* str, uint32_t strLen)
 {
     ONE_ACT_ERR_LOG(str == NULL, return LOG_FAILURE, "[input] pointer is null.");
-    ONE_ACT_ERR_LOG(strLen < sizeof(GloablArr), return LOG_FAILURE, "strlen is invalid, strlen=%u.", strLen);
+    ONE_ACT_ERR_LOG(
+        strLen < sizeof(GloablArr), return LOG_FAILURE, "strlen is invalid, strlen=%u, valid strlen is at least %u.",
+        strLen, (uint32_t)sizeof(GloablArr));
 
     GloablArr global;
     (void)memset_s(&global, sizeof(GloablArr), 0, sizeof(GloablArr));

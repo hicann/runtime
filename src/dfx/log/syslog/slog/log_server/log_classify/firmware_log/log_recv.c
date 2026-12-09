@@ -88,7 +88,9 @@ void SlogdFirmwareLogReceive(void* args)
 {
     ONE_ACT_ERR_LOG(args == NULL, return, "firmware log receive args is NULL.");
     int32_t deviceId = *(int32_t*)args;
-    ONE_ACT_ERR_LOG(deviceId < 0, return, "firmware log receive device id[%d] is invalid.", deviceId);
+    ONE_ACT_ERR_LOG(
+        deviceId < 0, return, "firmware log receive device id[%d] is invalid, valid range is [0, %d).", deviceId,
+        MAX_DEV_NUM);
     LogMsgHead* recvBuf = NULL;
     // read by hdc, drv or other
     LogRt ret = LogRecvSafeRead(deviceId, &recvBuf, SlogdBufferGetBufSize(FIRM_LOG_TYPE));
@@ -115,7 +117,9 @@ int32_t SlogdFirmwareLogFlush(void* args, uint32_t len, bool flushFlag)
     (void)flushFlag;
     ONE_ACT_ERR_LOG(args == NULL, return LOG_FAILURE, "firmware log flush args is NULL.");
     int32_t deviceId = *(int32_t*)args;
-    ONE_ACT_ERR_LOG(deviceId < 0, return LOG_FAILURE, "firmware log flush device id[%d] is invalid.", deviceId);
+    ONE_ACT_ERR_LOG(
+        deviceId < 0, return LOG_FAILURE, "firmware log flush device id[%d] is invalid, valid range is [0, %d).",
+        deviceId, MAX_DEV_NUM);
     void* handle = SlogdBufferHandleOpen(FIRM_LOG_TYPE, NULL, LOG_BUFFER_WRITE_MODE, (uint32_t)deviceId);
     if (!SlogdBufferCheckEmpty(handle)) {
         SlogdFirmwareLogWrite(handle, (uint32_t)deviceId);

@@ -306,8 +306,8 @@ LogStatus HardwareCompressBuffer(const char* source, uint32_t sourceLen, char** 
     ONE_ACT_WARN_LOG(dest == NULL, return LOG_INVALID_PTR, "compress dest is invalid.");
     ONE_ACT_WARN_LOG(destLen == NULL, return LOG_INVALID_PTR, "compress destLen is invalid.");
     ONE_ACT_WARN_LOG(
-        (sourceLen == 0) || (sourceLen > INT_MAX), return LOG_INVALID_PARAM, "compress sourceLen[%u] is invalid.",
-        sourceLen);
+        (sourceLen == 0) || (sourceLen > INT_MAX), return LOG_INVALID_PARAM,
+        "compress sourceLen[%u] is invalid, valid sourceLen range is (0, %d].", sourceLen, INT_MAX);
 
     uint32_t destTotalLen = sourceLen << ZIP_RATIO;
     *dest = (char*)LogMalloc(destTotalLen);

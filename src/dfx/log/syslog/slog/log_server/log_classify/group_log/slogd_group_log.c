@@ -94,7 +94,9 @@ STATIC LogStatus InitGroupWriteLimit(StSubLogFileList* logList, int32_t type, ui
  */
 STATIC LogStatus InitGroupLogList(StSubLogFileList* list, GroupInfo* group, const char* groupLogPath, uint32_t pathLen)
 {
-    ONE_ACT_WARN_LOG((pathLen <= 0) || (pathLen >= MAX_FILEPATH_LEN), return LOG_FAILURE, "[input] size is invalid.");
+    ONE_ACT_WARN_LOG(
+        (pathLen <= 0) || (pathLen >= MAX_FILEPATH_LEN), return LOG_FAILURE,
+        "[input] size is invalid, pathLen=%u, valid pathLen range is (0, %d).", pathLen, MAX_FILEPATH_LEN);
     int32_t err = snprintf_s(list->fileHead, MAX_NAME_HEAD_LEN + 1U, MAX_NAME_HEAD_LEN, "%s_", group->groupName);
     ONE_ACT_ERR_LOG(
         err == -1, return LOG_FAILURE, "get group name header failed, result=%d, strerr=%s.", err,
@@ -145,8 +147,11 @@ STATIC GroupInfo* MallocNewGroup(const GroupInfo* groupInfo, const char* groupLo
 {
     ONE_ACT_WARN_LOG(groupInfo == NULL, return NULL, "[input] groupInfo is null.");
     ONE_ACT_WARN_LOG(groupLogPath == NULL, return NULL, "[input] groupLogPath is null.");
-    ONE_ACT_WARN_LOG((groupInfo->bufSize) <= 0, return NULL, "[input] bufSize of group is invalid.");
-    ONE_ACT_WARN_LOG(pathLen >= MAX_FILEPATH_LEN, return NULL, "[input] log dir is too long.");
+    ONE_ACT_WARN_LOG(
+        (groupInfo->bufSize) <= 0, return NULL, "[input] bufSize of group is invalid, bufSize=%u.", groupInfo->bufSize);
+    ONE_ACT_WARN_LOG(
+        pathLen >= MAX_FILEPATH_LEN, return NULL,
+        "[input] log dir is too long, pathLen=%u, valid pathLen range is [0, %d).", pathLen, MAX_FILEPATH_LEN);
     GroupInfo* newGroup = GetGroupInfoByName(groupInfo->groupName, strlen(groupInfo->groupName));
     ONE_ACT_WARN_LOG(newGroup != NULL, return NULL, "[input] Duplicate group Name is not support.");
     newGroup = GetGroupInfoById(groupInfo->groupId);

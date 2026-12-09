@@ -96,7 +96,8 @@ bool AtraceThreadReleaseHdcIfAllowed(int32_t devId, void** handle, ThreadRelease
 STATIC TraceThread AtraceThreadGetTid(int32_t devId)
 {
     ADIAG_CHK_EXPR_ACTION(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return (TraceThread)0, "can not get tid, invalid devId=%d.", devId);
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return (TraceThread)0,
+        "can not get tid, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     TraceThread tid = 0;
     AtraceThreadLock();
     if ((g_traceThread != NULL) && (g_traceThread[devId] != NULL)) {
@@ -114,7 +115,8 @@ STATIC TraceThread AtraceThreadGetTid(int32_t devId)
 STATIC bool AtraceThreadCheckExist(int32_t devId)
 {
     ADIAG_CHK_EXPR_ACTION(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return false, "can not check thread, invalid devId=%d.", devId);
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return false,
+        "can not check thread, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     AtraceThreadLock();
     if ((g_traceThread != NULL) && (g_traceThread[devId] != NULL) && (g_traceThread[devId]->tid != 0)) {
         AtraceThreadUnLock();
@@ -132,8 +134,8 @@ STATIC bool AtraceThreadCheckExist(int32_t devId)
 void AtraceThreadFree(int32_t devId)
 {
     ADIAG_CHK_EXPR_ACTION(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return, "can not free atrace receive thread, invalid devId=%d.",
-        devId);
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return,
+        "can not free atrace receive thread, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     AtraceThreadLock();
     if ((g_traceThread != NULL) && (g_traceThread[devId] != NULL)) {
         AdiagFree(g_traceThread[devId]);
@@ -150,7 +152,8 @@ void AtraceThreadFree(int32_t devId)
 STATIC bool AtraceThreadCheckPid(int32_t devId)
 {
     ADIAG_CHK_EXPR_ACTION(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return false, "can not get tid, invalid devId=%d.", devId);
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return false,
+        "can not get tid, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     bool ret = true;
     AtraceThreadLock();
     if ((g_traceThread != NULL) && (g_traceThread[devId] != NULL)) {
@@ -204,8 +207,8 @@ TraStatus AtraceThreadCreate(int32_t devId, TraceThreadArgs* pArgs, ThreadRunFun
     ADIAG_CHK_EXPR_ACTION(
         g_traceThread == NULL, return TRACE_FAILURE, "create thread failed, thread pool is not initialized.");
     ADIAG_CHK_EXPR_ACTION(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return TRACE_FAILURE, "create thread failed, invalid devId=%d.",
-        devId);
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return TRACE_FAILURE,
+        "create thread failed, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     ADIAG_CHK_EXPR_ACTION(pArgs == NULL, return TRACE_FAILURE, "create thread failed, thread args is null.");
     ADIAG_CHK_EXPR_ACTION(
         AtraceThreadCheckExist(devId), return TRACE_FAILURE, "log receive thread has bean started, devId=%d.", devId);

@@ -401,7 +401,9 @@ int32_t HbmDetectProcess(const CommHandle* handle, const void* value, uint32_t l
         return LOG_FAILURE;
     }
     if (len < sizeof(LogDataMsg) + sizeof(AmlHbmDetectInfo)) {
-        SELF_LOG_ERROR("invalid input, length of value is %u", len);
+        SELF_LOG_ERROR(
+            "invalid input, length of value is %u, valid length is at least %u", len,
+            (uint32_t)(sizeof(LogDataMsg) + sizeof(AmlHbmDetectInfo)));
         HbmDetectReplyMsg(handle, HBM_REPLY_INVLAID_INPUT, strlen(HBM_REPLY_INVLAID_INPUT));
         return LOG_FAILURE;
     }
@@ -432,7 +434,10 @@ int32_t HbmDetectProcess(const CommHandle* handle, const void* value, uint32_t l
     } else if (hbmInfo->operate == OPERATE_RUN || hbmInfo->operate == OPERATE_RUN_FREE) {
         ret = HbmDetectOperateDetect(handle, hbmInfo);
     } else {
-        SELF_LOG_ERROR("invalid input, operate type is %d", (int32_t)hbmInfo->operate);
+        SELF_LOG_ERROR(
+            "invalid input, operate type is %d, valid operate types are "
+            "OPERATE_SET_ADDR(%d)/OPERATE_RUN(%d)/OPERATE_RUN_FREE(%d)",
+            (int32_t)hbmInfo->operate, (int32_t)OPERATE_SET_ADDR, (int32_t)OPERATE_RUN, (int32_t)OPERATE_RUN_FREE);
         HbmDetectReplyMsg(handle, HBM_REPLY_INVLAID_INPUT, strlen(HBM_REPLY_INVLAID_INPUT));
         ret = LOG_FAILURE;
     }

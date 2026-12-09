@@ -339,7 +339,7 @@ bool LogFileUtils::IsFileExist(const std::string& path)
 int32_t LogFileUtils::RemoveDir(std::string& dirName, int32_t depth)
 {
     if (depth > MAX_RECURSION_DEPTH) {
-        SELF_LOG_ERROR("dir levels is greater than %d", MAX_RECURSION_DEPTH);
+        SELF_LOG_ERROR("dir levels %d is greater than max recursion depth %d", depth, MAX_RECURSION_DEPTH);
         return SYS_ERROR;
     }
     DIR* dir = nullptr;

@@ -428,12 +428,13 @@ STATIC LogRt CheckGroupRatio(int groupId)
 {
     ONE_ACT_ERR_LOG(
         (g_groupInfo.map[groupId].fileRatio > FULL_RATIO) || (g_groupInfo.map[groupId].fileRatio <= 0),
-        return ILLEGAL_GROUP_PARA, "illegal group fileRatio = %d or uninitialized, group will be abandon, errno=%d.",
-        g_groupInfo.map[groupId].fileRatio, (int32_t)ILLEGAL_GROUP_PARA);
+        return ILLEGAL_GROUP_PARA,
+        "illegal group fileRatio = %d or uninitialized, valid ratio range is (0, %d], group will be abandon, errno=%d.",
+        g_groupInfo.map[groupId].fileRatio, FULL_RATIO, (int32_t)ILLEGAL_GROUP_PARA);
     ONE_ACT_ERR_LOG(
         (g_groupInfo.allRatio + g_groupInfo.map[groupId].fileRatio) > FULL_RATIO, return GROUP_RATIO_OVER_MAX,
-        "curr ratio is %d, no enough space for ratio %d, parse fail, errno=%d.", g_groupInfo.allRatio,
-        g_groupInfo.map[groupId].fileRatio, (int32_t)GROUP_RATIO_OVER_MAX);
+        "curr ratio is %d, no enough space for ratio %d, total ratio limit is %d, parse fail, errno=%d.",
+        g_groupInfo.allRatio, g_groupInfo.map[groupId].fileRatio, FULL_RATIO, (int32_t)GROUP_RATIO_OVER_MAX);
 
     return SUCCESS;
 }
@@ -597,8 +598,8 @@ STATIC LogRt UpdateGroupRatio(const char* buf)
         int fileRatio = GetConfVal(confValue, CONF_VALUE_MAX_LEN);
         ONE_ACT_ERR_LOG(
             (g_groupInfo.allRatio + fileRatio) > FULL_RATIO, return GROUP_RATIO_OVER_MAX,
-            "curr ratio is %d, no enough space for ratio %d, parse fail, errno=%d.", g_groupInfo.allRatio, fileRatio,
-            (int32_t)GROUP_RATIO_OVER_MAX);
+            "curr ratio is %d, no enough space for ratio %d, total ratio limit is %d, parse fail, errno=%d.",
+            g_groupInfo.allRatio, fileRatio, FULL_RATIO, (int32_t)GROUP_RATIO_OVER_MAX);
         g_groupInfo.allRatio += fileRatio;
     }
 

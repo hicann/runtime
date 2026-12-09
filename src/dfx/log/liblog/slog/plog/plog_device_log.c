@@ -156,7 +156,9 @@ STATIC bool DlogReportCheckArges(ThreadArgs* pArgs)
     ONE_ACT_ERR_LOG(pArgs == NULL, return false, "args is null.");
 
     if ((pArgs->devId < 0) || (pArgs->devId >= HOST_MAX_DEV_NUM)) {
-        SELF_LOG_ERROR("devId is invalid, release session, devId=%d.", pArgs->devId);
+        SELF_LOG_ERROR(
+            "devId is invalid, devId=%d, valid devId range is [0, %d), release session.", pArgs->devId,
+            HOST_MAX_DEV_NUM);
         (void)DrvSessionRelease((HDC_SESSION)pArgs->session);
         return false;
     }
@@ -282,7 +284,9 @@ STATIC void* DlogReportRecvThread(void* pArgs)
 int32_t DlogReportStartInner(int32_t devId, int32_t mode)
 {
     if ((devId >= HOST_MAX_DEV_NUM) || (devId < 0)) {
-        SELF_LOG_ERROR("start report failed, device id is invalid, devId=%d.", devId);
+        SELF_LOG_ERROR(
+            "start report failed, device id is invalid, devId=%d, valid devId range is [0, %d).", devId,
+            HOST_MAX_DEV_NUM);
         return SYS_ERROR;
     }
     if (devId == HOST_AI_DEVID) { // 64 used for host aicpu
@@ -314,7 +318,9 @@ int32_t DlogReportStartInner(int32_t devId, int32_t mode)
 void DlogReportStopInner(int32_t devId)
 {
     if ((devId >= HOST_MAX_DEV_NUM) || (devId < 0)) {
-        SELF_LOG_ERROR("stop report failed, device id is invalid, devId=%d.", devId);
+        SELF_LOG_ERROR(
+            "stop report failed, device id is invalid, devId=%d, valid devId range is [0, %d).", devId,
+            HOST_MAX_DEV_NUM);
         return;
     }
     if (devId == HOST_AI_DEVID) { // 64 used for host aicpu

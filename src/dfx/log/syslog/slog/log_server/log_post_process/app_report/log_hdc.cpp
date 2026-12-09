@@ -33,7 +33,9 @@ int32_t LogHdc::Process(const CommHandle& handle, const SharedPtr<MsgProto>& pro
     // touching msg->timeout / msg->data (a short payload makes both reads run past the buffer)
     if (proto->sliceLen < sizeof(LogNotifyMsg)) {
         AdxDestroyCommHandle(adxHandle);
-        SELF_LOG_ERROR("invalid notify msg, sliceLen %u too short", proto->sliceLen);
+        SELF_LOG_ERROR(
+            "invalid notify msg, sliceLen %u too short, minimum sliceLen is %zu", proto->sliceLen,
+            sizeof(LogNotifyMsg));
         return SYS_ERROR;
     }
     LogNotifyMsg* msg = reinterpret_cast<LogNotifyMsg*>(proto->data);

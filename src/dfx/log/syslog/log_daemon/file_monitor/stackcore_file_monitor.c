@@ -702,7 +702,9 @@ int32_t StackcoreMonitorInit(FileMonitorSyncFunc func)
     // Get the subdirectory information, initialize  the global variable
     int32_t dirNum = InitStackCoreDir();
     if ((dirNum <= 0) || (dirNum > MAX_MONITOR_EVENT)) {
-        SELF_LOG_ERROR("init stackcore directory failed, invalid dirNum(%d).", dirNum);
+        SELF_LOG_ERROR(
+            "init stackcore directory failed, invalid dirNum(%d), valid dirNum range is (0, %d].", dirNum,
+            MAX_MONITOR_EVENT);
 
         g_stackcoreMonitor.eventMonitor.fileSyncFunc = NULL;
         return LOG_FAILURE;

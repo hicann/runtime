@@ -317,7 +317,9 @@ STATIC LogRt ParseBlockSymbol(char* buf, char* symbol, size_t symbolLen)
         sectionTail = (sectionTail < bracketBack) ? (sectionTail + 1) : sectionTail;
         *sectionTail = '\0';
         if ((sectionTail - sectionHead) >= (SYMBOL_NAME_MAX_LEN - 1)) {
-            SELF_LOG_ERROR("The symbol is longer than %d, please check.", SYMBOL_NAME_MAX_LEN);
+            SELF_LOG_ERROR(
+                "The symbol length is %td, valid symbol length is [0, %d), please check.", (sectionTail - sectionHead),
+                SYMBOL_NAME_MAX_LEN - 1);
             return GET_CFG_VALUE_ERR;
         }
         errno_t ret = strcpy_s(symbol, symbolLen, sectionHead);

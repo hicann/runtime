@@ -110,8 +110,10 @@ LogStatus LogGetMonotonicTime(struct timespec* currentTimeval)
 
 LogStatus LogGetTimeStr(char* timeStr, uint32_t len)
 {
+    ONE_ACT_ERR_LOG(timeStr == NULL, return LOG_FAILURE, "get time str failed, timeStr is null.");
     ONE_ACT_ERR_LOG(
-        (timeStr == NULL) || (len < TIME_STR_SIZE), return LOG_FAILURE, "get time str failed, input is invalid.");
+        len < TIME_STR_SIZE, return LOG_FAILURE, "get time str failed, len=%u, valid len is at least %d.", len,
+        TIME_STR_SIZE);
     struct timespec currentTimeval = {0, 0};
     static bool isTimeInit = false;
     static clockid_t clockId = LOG_CLOCK_ID_DEFAULT;

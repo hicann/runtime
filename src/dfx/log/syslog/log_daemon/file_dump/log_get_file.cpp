@@ -214,8 +214,10 @@ int32_t LogGetFile::Process(const CommHandle& handle, const std::shared_ptr<MsgP
 
     int32_t msgSlot = -1;
     bool slotExhausted = false;
+    int32_t inFlightNum = 0; // captured under g_pidMtx: reading g_numToPid outside the lock is a data race
     if (logType == MESSAGE_LOG) {
         std::lock_guard<std::mutex> lck(g_pidMtx);
+        inFlightNum = (int32_t)g_numToPid.size();
         // reuse the existing slot of the same pid (ref-counted): GetMappingPid resolves by
         // pid, a second concurrent request on a second slot would make the lookup flip
         // mid-request when the first one erases its entry
@@ -246,7 +248,9 @@ int32_t LogGetFile::Process(const CommHandle& handle, const std::shared_ptr<MsgP
     if (slotExhausted) {
         // reject OUTSIDE g_pidMtx: SendEndMsg is a blocking HDC send and a slow peer must
         // not stall every other message transfer waiting on the mapping lock
-        SELF_LOG_ERROR("too many concurrent message transfers (limit %d), reject pid=%d.", MAX_PARALLEL_NUM, pid);
+        SELF_LOG_ERROR(
+            "too many concurrent message transfers (current %d, limit %d), reject pid=%d.", inFlightNum,
+            MAX_PARALLEL_NUM, pid);
         (void)SendEndMsg(handle);
         return SYS_ERROR;
     }
@@ -453,7 +457,7 @@ bool LogGetFile::IsValidMessageFile(std::string& messagesFilePath) const
         try {
             int32_t agingNum = std::stoi(agingNumStr);
             if (agingNum > MESSAGES_MAX_NUM) {
-                SELF_LOG_WARN("exceed messages max num, %d, skip", agingNum);
+                SELF_LOG_WARN("messages num %d exceeds max num %d, skip", agingNum, MESSAGES_MAX_NUM);
                 return false;
             }
         } catch (std::exception& e) {

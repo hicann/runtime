@@ -79,7 +79,8 @@ int8_t PlogThreadGetStatus(int32_t devId)
 STATIC ToolThread PlogThreadGetTid(int32_t devId)
 {
     ONE_ACT_ERR_LOG(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return (ToolThread)0, "can not get tid, invalid devId=%d.", devId);
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return (ToolThread)0,
+        "can not get tid, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     ToolThread tid = 0;
     PlogThreadLock();
     if ((g_plogThread != NULL) && (g_plogThread[devId] != NULL)) {
@@ -97,8 +98,8 @@ STATIC ToolThread PlogThreadGetTid(int32_t devId)
 STATIC bool PlogThreadCheckExist(int32_t devId)
 {
     ONE_ACT_ERR_LOG(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return false, "can not check thread exist, invalid devId=%d.",
-        devId);
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return false,
+        "can not check thread exist, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     PlogThreadLock();
     if ((g_plogThread != NULL) && (g_plogThread[devId] != NULL) && (g_plogThread[devId]->tid != 0)) {
         PlogThreadUnLock();
@@ -116,7 +117,8 @@ STATIC bool PlogThreadCheckExist(int32_t devId)
 void PlogThreadFree(int32_t devId)
 {
     ONE_ACT_ERR_LOG(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return, "can not free plog thread, invalid devId=%d.", devId);
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return,
+        "can not free plog thread, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     PlogThreadLock();
     if ((g_plogThread != NULL) && (g_plogThread[devId] != NULL)) {
         LogFree(g_plogThread[devId]);
@@ -133,7 +135,8 @@ void PlogThreadFree(int32_t devId)
 STATIC bool PlogThreadCheckPid(int32_t devId)
 {
     ONE_ACT_ERR_LOG(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return false, "can not get tid, invalid devId=%d.", devId);
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return false,
+        "can not get tid, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     bool ret = true;
     PlogThreadLock();
     if ((g_plogThread != NULL) && (g_plogThread[devId] != NULL)) {

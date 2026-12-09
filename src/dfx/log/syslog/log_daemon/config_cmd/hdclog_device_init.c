@@ -79,7 +79,9 @@ STATIC bool IsContainsStr(const char* str, const char* subStr) { return strstr(s
 STATIC HdclogErr ParseDeviceLogCmd(HDC_SESSION session, const LogDataMsg* msg)
 {
     if ((msg->sliceLen >= MSG_MAX_LEN) || (msg->sliceLen <= 0)) {
-        SELF_LOG_WARN("request length is illegal, request_length=%u.", msg->sliceLen);
+        SELF_LOG_WARN(
+            "request length is illegal, request_length=%u, valid length range is (0, %u).", msg->sliceLen,
+            (uint32_t)MSG_MAX_LEN);
         (void)LogCmdRespSettingResult(session, LEVEL_INFO_ERROR_MSG, strlen(LEVEL_INFO_ERROR_MSG));
         return HDCLOG_INIT_FAILED;
     }

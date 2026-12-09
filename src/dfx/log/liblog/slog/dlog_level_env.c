@@ -105,7 +105,8 @@ STATIC LogStatus DlogCheckItem(const char* token, int32_t* moduleIdPtr, int32_t*
     LogStatus ret = LogStrToInt(valueStr, &value);
     ONE_ACT_ERR_LOG(
         (ret != LOG_SUCCESS) || (value < LOG_MIN_LEVEL) || (value > LOG_MAX_LEVEL), return LOG_FAILURE,
-        "Parse the log value failed, valueStr: %s", valueStr); // check if value is valid
+        "Parse the log value failed, valueStr: %s, valid level range is [%d, %d].", valueStr, LOG_MIN_LEVEL,
+        LOG_MAX_LEVEL); // check if value is valid
     *moduleIdPtr = id;
     *logLevelPtr = (int32_t)value;
     return LOG_SUCCESS;
@@ -122,7 +123,8 @@ STATIC LogStatus DlogInitModuleLogLevelByEnv(void)
     size_t size = strlen(env);
     ONE_ACT_ERR_LOG(
         (size == 0U) || (size > (size_t)MAX_ASCEND_MODULE_LOG_ENV_LEN), return LOG_FAILURE,
-        "env ASCEND_MODULE_LOG_LEVEL lenth is not allowed, not use the ASCEND_MODULE_LOG_LEVEL env.");
+        "env ASCEND_MODULE_LOG_LEVEL lenth is %zu, not allowed, valid length range is (0, %d], not use the env.", size,
+        MAX_ASCEND_MODULE_LOG_ENV_LEN);
     char moduleEnv[MAX_ASCEND_MODULE_LOG_ENV_LEN + 1] = {0};
     ONE_ACT_ERR_LOG(
         strcpy_s(moduleEnv, MAX_ASCEND_MODULE_LOG_ENV_LEN + 1, env) != EOK, return LOG_FAILURE, "strcpy_s failed.");
@@ -140,7 +142,8 @@ STATIC LogStatus DlogInitModuleLogLevelByEnv(void)
     while (token != NULL) {
         // INVALID_MODULE_ID
         ONE_ACT_ERR_LOG(
-            itemNum >= INVALID_MODULE_ID, return LOG_FAILURE, "env ASCEND_MODULE_LOG_LEVEL number exceed the limit");
+            itemNum >= INVALID_MODULE_ID, return LOG_FAILURE,
+            "env ASCEND_MODULE_LOG_LEVEL number %d exceed the limit %d", itemNum, INVALID_MODULE_ID);
         int32_t moduleId = INVALID_NUM;
         int32_t logLevel = INVALID_NUM;
         LogStatus res = DlogCheckItem(token, &moduleId, &logLevel); // check one item

@@ -427,7 +427,7 @@ LogStatus LogFileGets(char* buf, int32_t len, FILE* fp)
 {
     ONE_ACT_ERR_LOG(fp == NULL, return LOG_FAILURE, "fp is null.");
     ONE_ACT_ERR_LOG(buf == NULL, return LOG_FAILURE, "buf is null.");
-    ONE_ACT_ERR_LOG(len <= 0, return LOG_FAILURE, "len is invalid.");
+    ONE_ACT_ERR_LOG(len <= 0, return LOG_FAILURE, "len is invalid, len=%d, len must be greater than 0.", len);
     if (fgets(buf, len, fp) != NULL) {
         return LOG_SUCCESS;
     }

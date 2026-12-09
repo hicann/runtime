@@ -71,7 +71,9 @@ STATIC LogRt ReadFileToBuffer(FILE* fp, const char* cfgFile, FileDataBuf* dataBu
     }
 
     if ((st.st_size <= 0) || (st.st_size > SLOG_CONFIG_FILE_SIZE)) {
-        SELF_LOG_WARN("file size is invalid, file=%s, file_size=%ld.", cfgFile, st.st_size);
+        SELF_LOG_WARN(
+            "file size is invalid, file=%s, file_size=%ld, valid file size range is (0, %d].", cfgFile, st.st_size,
+            SLOG_CONFIG_FILE_SIZE);
         return READ_FILE_ERR;
     }
 
@@ -334,7 +336,7 @@ STATIC LogRt SetGlobalLogLevel(char* data, int32_t devId)
     int32_t level = GetLevelIdByName(levelStr);
     ONE_ACT_WARN_LOG(
         (level < LOG_MIN_LEVEL) || (level > LOG_MAX_LEVEL), return LEVEL_INFO_ILLEGAL,
-        "global level is invalid, str=%s.", levelStr);
+        "global level is invalid, str=%s, valid level range is [%d, %d].", levelStr, LOG_MIN_LEVEL, LOG_MAX_LEVEL);
 
     int result = ThreadLock();
     ONE_ACT_NO_LOG(result != 0, return FAILED);
@@ -426,7 +428,8 @@ STATIC LogRt SetModuleLogLevel(char* data, int32_t devId)
     int32_t level = GetLevelIdByName(pend + 1);
     ONE_ACT_WARN_LOG(
         (level < LOG_MIN_LEVEL) || (level > LOG_MAX_LEVEL), return LEVEL_INFO_ILLEGAL,
-        "module level is invalid, level_string=%s.", levelStr);
+        "module level is invalid, level_string=%s, level=%d, valid level range is [%d, %d].", levelStr, level,
+        LOG_MIN_LEVEL, LOG_MAX_LEVEL);
 
     if (!SlogdSetModuleLevelByDevId(devId, moduleInfo->moduleId, level, SLOGD_GLOBAL_TYPE_MASK)) {
         SELF_LOG_ERROR("set module level failed, devId=%d, moduleId=%d, level=%d.", devId, moduleInfo->moduleId, level);

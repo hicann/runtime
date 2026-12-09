@@ -100,7 +100,8 @@ STATIC int32_t CheckProessBufParm(const char* msg, uint32_t length, char** heapB
 {
     ONE_ACT_WARN_LOG(msg == NULL, return INVALID, "[input] message_buffer is null.");
     ONE_ACT_WARN_LOG(
-        (length == 0) || (length > KLOG_BUFF_SIZE), return INVALID, "[input] length is invalid, length=%u.", length);
+        (length == 0) || (length > KLOG_BUFF_SIZE), return INVALID,
+        "[input] length is invalid, length=%u, valid length range is (0, %u].", length, (uint32_t)KLOG_BUFF_SIZE);
     ONE_ACT_WARN_LOG(heapBuf == NULL, return INVALID, "[input] heap buffer array is null.");
 
     *heapBuf = (char*)malloc(length);

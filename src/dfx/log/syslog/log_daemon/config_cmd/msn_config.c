@@ -238,7 +238,9 @@ int32_t MsnCmdProcess(const CommHandle* command, const void* value, uint32_t len
     do {
         const LogDataMsg* msg = (const LogDataMsg*)value;
         if (msg->sliceLen > MSG_MAX_LEN) {
-            SELF_LOG_WARN("request length is illegal, request_length=%u.", msg->sliceLen);
+            SELF_LOG_WARN(
+                "request length is illegal, request_length=%u, valid length range is (0, %u].", msg->sliceLen,
+                (uint32_t)MSG_MAX_LEN);
             CmdRespSettingResult(command, COMMAND_INFO_ERROR_MSG, strlen(COMMAND_INFO_ERROR_MSG), true);
             ret = CONFIG_INVALID_PARAM;
             break;

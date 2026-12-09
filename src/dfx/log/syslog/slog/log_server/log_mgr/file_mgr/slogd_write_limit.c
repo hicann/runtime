@@ -21,7 +21,9 @@ STATIC const uint32_t FLOW_SETTING_INFO[LOG_TYPE_NUM] = {7735345U, 1546650U, 330
 
 STATIC LogStatus WriteFileLimitGetSpec(int32_t type, uint32_t totalSize, uint32_t currSize, uint32_t* currSpec)
 {
-    ONE_ACT_WARN_LOG(type >= (int32_t)LOG_TYPE_NUM, return LOG_INVALID_PARAM, "[input] invalid log type %d.", type);
+    ONE_ACT_WARN_LOG(
+        type >= (int32_t)LOG_TYPE_NUM, return LOG_INVALID_PARAM,
+        "[input] invalid log type %d, valid log type range is [0, %d).", type, (int32_t)LOG_TYPE_NUM);
     ONE_ACT_WARN_LOG(currSpec == NULL, return LOG_INVALID_PTR, "[input] current specification is null.");
     uint32_t typeSpec = FLOW_SETTING_INFO[type];
     const uint32_t baseBytes = 102400U;
