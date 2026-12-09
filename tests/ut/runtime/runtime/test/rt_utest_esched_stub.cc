@@ -8,22 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "gtest/gtest.h"
-#include "api_impl_creator.hpp"
 #include "rt_error_codes.h"
 #include "runtime/rt_external_mem.h"
-
-using namespace cce::runtime;
-
-TEST(ApiEschedStubTest, EschedImplLifecycleNotSupport)
-{
-    EXPECT_FALSE(IsImplEschedSupported());
-    ApiEsched* apiImplEsched = CreateImplEschedAndGet();
-    EXPECT_EQ(apiImplEsched, nullptr);
-
-    DestroyImplEsched(apiImplEsched);
-
-    EXPECT_EQ(apiImplEsched, nullptr);
-}
 
 TEST(ApiEschedStubTest, EschedApisNotSupport)
 {

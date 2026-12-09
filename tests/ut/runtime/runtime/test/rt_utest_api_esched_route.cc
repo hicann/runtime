@@ -174,16 +174,16 @@ protected:
     {
         runtime_ = Runtime::Instance();
         ASSERT_NE(runtime_, nullptr);
-        oldApiEsched_ = runtime_->apiEsched_;
+        oldApiEsched_ = runtime_->apiImplEsched_;
         oldRuntimeChipType_ = runtime_->chipType_;
         oldGlobalChipType_ = GlobalContainer::GetRtChipType();
-        runtime_->apiEsched_ = &apiEsched_;
+        runtime_->apiImplEsched_ = &apiEsched_;
         SetChipType(kSupportEschedQueryInfoChip);
     }
 
     void TearDown() override
     {
-        runtime_->apiEsched_ = oldApiEsched_;
+        runtime_->apiImplEsched_ = oldApiEsched_;
         runtime_->SetChipType(oldRuntimeChipType_);
         GlobalContainer::SetRtChipType(oldGlobalChipType_);
         GlobalMockObject::verify();
@@ -298,7 +298,7 @@ TEST_F(ApiEschedRouteTest, QueryInfoReturnsNotSupportWhenChipFeatureUnsupported)
 
 TEST_F(ApiEschedRouteTest, ReturnsInternalErrorWhenApiEschedMissing)
 {
-    runtime_->apiEsched_ = nullptr;
+    runtime_->apiImplEsched_ = nullptr;
     EXPECT_EQ(rtEschedAttachDevice(0), ACL_ERROR_RT_INTERNAL_ERROR);
 }
 

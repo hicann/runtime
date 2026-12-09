@@ -14,8 +14,6 @@
 namespace cce {
 namespace runtime {
 
-bool IsImplXpuSupported() { return true; }
-
 ApiXpu* CreateImplXpuAndGet()
 {
     ApiXpu* const apiImplXpu = new (std::nothrow) ApiImplXpu();

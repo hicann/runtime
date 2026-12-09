@@ -26,8 +26,6 @@
 namespace cce {
 namespace runtime {
 
-bool IsImplRtConfigSupported() { return true; }
-
 ApiRtConfig* CreateImplRtConfigAndGet()
 {
     ApiRtConfig* const apiImplRtConfig = new (std::nothrow) ApiImplRtConfig();

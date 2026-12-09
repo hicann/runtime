@@ -12,9 +12,9 @@
 #include "driver/ascend_hal.h"
 #include "npu_driver.hpp"
 #include "runtime/rt.h"
+#include "runtime.hpp"
 #include "rt_external_mem.h"
 #include "api_impl.hpp"
-#include "api_impl_creator.hpp"
 #include "api_host_memory.hpp"
 #include "base_info.hpp"
 #include "rt_error_codes.h"
@@ -141,13 +141,6 @@ TEST_F(Arch5162MemTest, CommonCopySetApiImpls_UseRealImplementations)
 
 TEST_F(Arch5162MemTest, UnsupportedHostMemoryApiImpls_ReturnNotSupport)
 {
-    EXPECT_FALSE(IsImplHostMemorySupported());
-    ApiHostMemory* apiHostMemory = CreateImplHostMemoryAndGet();
-    EXPECT_EQ(apiHostMemory, nullptr);
-
-    DestroyImplHostMemory(apiHostMemory);
-    EXPECT_EQ(apiHostMemory, nullptr);
-
     ApiImpl apiImpl;
     EXPECT_EQ(apiImpl.ManagedMemAlloc(nullptr, 0U, 0U, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
 }
@@ -207,14 +200,23 @@ TEST_F(Arch5162MemTest, DevMallocApiImpl_ReturnNotSupport)
         RT_ERROR_FEATURE_NOT_SUPPORT);
 }
 
-TEST_F(Arch5162MemTest, ApiVmmImplFactory_ReturnNotSupport)
+TEST_F(Arch5162MemTest, OnlyBuiltApiModulesAreRegistered)
 {
-    ApiVmm* apiVmm = CreateImplVmmAndGet();
-
-    EXPECT_FALSE(IsImplVmmSupported());
-    EXPECT_EQ(apiVmm, nullptr);
-    DestroyImplVmm(apiVmm);
-    EXPECT_EQ(apiVmm, nullptr);
+    Runtime rt;
+    ASSERT_EQ(rt.InitApiImplies(), RT_ERROR_NONE);
+    rt.RegisterApiModules();
+    EXPECT_EQ(rt.ApiMbuf_(), nullptr);
+    EXPECT_EQ(rt.ApiKernelFunc_(), nullptr);
+    EXPECT_EQ(rt.ApiEsched_(), nullptr);
+    EXPECT_EQ(rt.ApiSnapshot_(), nullptr);
+    EXPECT_EQ(rt.ApiRtConfig_(), nullptr);
+    EXPECT_EQ(rt.ApiDeviceTopology_(), nullptr);
+    EXPECT_EQ(rt.ApiKernelArgs_(), nullptr);
+    EXPECT_EQ(rt.ApiIpcMemory_(), nullptr);
+    EXPECT_EQ(rt.ApiHostMemory_(), nullptr);
+    EXPECT_EQ(rt.ApiVmm_(), nullptr);
+    EXPECT_EQ(rt.ApiSoma_(), nullptr);
+    EXPECT_NE(rt.ApiEvent_(), nullptr);
 }
 
 TEST_F(Arch5162MemTest, UnsupportedMemoryQueryApiImpls_ReturnNotSupport)

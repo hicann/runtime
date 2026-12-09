@@ -235,8 +235,6 @@ rtError_t SetIpcMemPidImpl(const char_t* const name, int32_t pid[], const int32_
 
 } // namespace
 
-bool IsImplIpcMemorySupported() { return true; }
-
 ApiIpcMemory* CreateImplIpcMemoryAndGet()
 {
     ApiIpcMemory* const apiImplIpcMemory = new (std::nothrow) ApiImplIpcMemory();

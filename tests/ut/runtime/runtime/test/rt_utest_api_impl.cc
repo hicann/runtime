@@ -3894,13 +3894,13 @@ protected:
     void SetUp() override
     {
         ApiImplTest::SetUp();
-        savedSoma_ = Runtime::Instance()->apiSoma_;
-        Runtime::Instance()->apiSoma_ = nullptr;
+        savedSoma_ = Runtime::Instance()->apiImplSoma_;
+        Runtime::Instance()->apiImplSoma_ = nullptr;
     }
 
     void TearDown() override
     {
-        Runtime::Instance()->apiSoma_ = savedSoma_;
+        Runtime::Instance()->apiImplSoma_ = savedSoma_;
         ApiImplTest::TearDown();
     }
 

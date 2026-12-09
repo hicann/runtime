@@ -128,12 +128,12 @@ protected:
         runtime_ = Runtime::Instance();
         ASSERT_NE(runtime_, nullptr);
         oldApi_ = runtime_->api_;
-        oldApiIpcMemory_ = runtime_->apiIpcMemory_;
+        oldApiIpcMemory_ = runtime_->apiImplIpcMemory_;
         oldEnvFlags_ = ThreadLocalContainer::GetEnvFlags();
         oldRuntimeChipType_ = runtime_->chipType_;
         oldGlobalChipType_ = GlobalContainer::GetRtChipType();
         runtime_->api_ = nullptr;
-        runtime_->apiIpcMemory_ = &apiIpcMemory_;
+        runtime_->apiImplIpcMemory_ = &apiIpcMemory_;
         SetChipType(CHIP_910_B_93);
         ThreadLocalContainer::SetEnvFlags(API_ENV_FLAGS_NO_TSD);
     }
@@ -141,7 +141,7 @@ protected:
     void TearDown() override
     {
         runtime_->api_ = oldApi_;
-        runtime_->apiIpcMemory_ = oldApiIpcMemory_;
+        runtime_->apiImplIpcMemory_ = oldApiIpcMemory_;
         runtime_->SetChipType(oldRuntimeChipType_);
         GlobalContainer::SetRtChipType(oldGlobalChipType_);
         ThreadLocalContainer::SetEnvFlags(oldEnvFlags_);
@@ -311,7 +311,7 @@ TEST_F(ApiIpcMemoryRouteTest, ReturnsInternalErrorWhenApiIpcMemoryMissing)
     char_t name[] = "ipc_key";
     void* openedPtr = nullptr;
 
-    runtime_->apiIpcMemory_ = nullptr;
+    runtime_->apiImplIpcMemory_ = nullptr;
 
     EXPECT_EQ(rtIpcOpenMemory(&openedPtr, name), ACL_ERROR_RT_INTERNAL_ERROR);
     EXPECT_EQ(apiIpcMemory_.openCount_, 0U);

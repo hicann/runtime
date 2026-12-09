@@ -43,7 +43,6 @@
 #include "soc_info.h"
 #include "utils.h"
 #include "device.hpp"
-#include "api_impl_creator.hpp"
 #include "api_kernel_args.hpp"
 #include "dev_info_manage.h"
 #include "global_state_manager.hpp"
@@ -78,34 +77,8 @@ Runtime::~Runtime()
     tsdSetProfCallback_ = nullptr;
 
     api_ = nullptr;
-    apiMbuf_ = nullptr;
-    apiSoma_ = nullptr;
-    apiEvent_ = nullptr;
-    apiKernelFunc_ = nullptr;
-    apiEsched_ = nullptr;
-    apiSnapshot_ = nullptr;
-    apiRtConfig_ = nullptr;
-    apiDeviceTopology_ = nullptr;
-    apiKernelArgs_ = nullptr;
-    apiIpcMemory_ = nullptr;
-    apiHostMemory_ = nullptr;
-    apiVmm_ = nullptr;
-    apiXpu_ = nullptr;
-
+    DestroyApiModules();
     DELETE_O(apiImpl_);
-    DestroyImplMbuf(apiImplMbuf_);
-    DestroyImplSoma(apiImplSoma_);
-    DestroyImplEvent(apiImplEvent_);
-    DestroyImplEsched(apiImplEsched_);
-    DestroyImplSnapshot(apiImplSnapshot_);
-    DestroyImplRtConfig(apiImplRtConfig_);
-    DestroyImplDeviceTopology(apiImplDeviceTopology_);
-    DestroyImplIpcMemory(apiImplIpcMemory_);
-    DestroyImplHostMemory(apiImplHostMemory_);
-    DestroyImplVmm(apiImplVmm_);
-    DestroyImplXpu(apiImplXpu_);
-    DestroyImplKernelArgs(apiImplKernelArgs_);
-    DestroyImplKernelFunc(apiImplKernelFunc_);
     DELETE_O(apiError_);
     DELETE_O(logger_);
     DELETE_O(profiler_);

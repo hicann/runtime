@@ -133,13 +133,13 @@ protected:
     {
         runtime_ = Runtime::Instance();
         ASSERT_NE(runtime_, nullptr);
-        oldApiRtConfig_ = runtime_->apiRtConfig_;
-        runtime_->apiRtConfig_ = &apiRtConfig_;
+        oldApiRtConfig_ = runtime_->apiImplRtConfig_;
+        runtime_->apiImplRtConfig_ = &apiRtConfig_;
     }
 
     void TearDown() override
     {
-        runtime_->apiRtConfig_ = oldApiRtConfig_;
+        runtime_->apiImplRtConfig_ = oldApiRtConfig_;
         GlobalMockObject::verify();
     }
 
@@ -210,13 +210,13 @@ TEST_F(ApiRtConfigRouteTest, RejectsNegativeDeviceIdBeforeDispatch)
 
 TEST_F(ApiRtConfigRouteTest, ReturnsInternalErrorWhenApiRtConfigMissing)
 {
-    runtime_->apiRtConfig_ = nullptr;
+    runtime_->apiImplRtConfig_ = nullptr;
     EXPECT_EQ(rtsResetDeviceResLimit(0), ACL_ERROR_RT_INTERNAL_ERROR);
 }
 
 TEST_F(ApiRtConfigRouteTest, ProcessSysParamApisDoNotDependOnApiRtConfig)
 {
-    runtime_->apiRtConfig_ = nullptr;
+    runtime_->apiImplRtConfig_ = nullptr;
     int64_t configValue = 0;
 
     EXPECT_EQ(rtSetSysParamOpt(SYS_OPT_DETERMINISTIC, 2), ACL_RT_SUCCESS);

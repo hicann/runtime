@@ -120,17 +120,8 @@ set(runtimeut_src_api_impl_list
     ${TOP_DIR}/src/runtime/api/impl/stub/api_decorator_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_kernel_args_stub.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_kernel_func_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_creator.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_event.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_mbuf_stub.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_esched_stub.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_rt_config_stub.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_device_topology_stub.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_ipc_memory_stub.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_host_memory_stub.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_vmm_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_arch5162.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_memory_stub.cc
@@ -397,7 +388,6 @@ add_executable(runtime_utest_arch5162
     rt_utest_api_stub_arch5162.cc
     ${RUNTIME_UT_ARCH5162_GENERATED_API_STUB_TEST_SOURCE}
     rt_utest_acl_api_stub_arch5162.cc
-    ../../rt_utest_api_kernel_func_stub.cc
     ../../rt_utest_mbuf_stub.cc
     ../../rt_utest_rt_config_stub.cc
     rt_utest_api_arch5162.cc

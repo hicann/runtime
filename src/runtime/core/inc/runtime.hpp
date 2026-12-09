@@ -218,28 +218,19 @@ public:
     // Get api implement.
     Api* Api_() const { return api_; }
 
-    // Get apiMbuf implement.
-    ApiMbuf* ApiMbuf_() const { return apiMbuf_; }
-
-    ApiSoma* ApiSoma_() const { return apiSoma_; }
-
-    ApiEvent* ApiEvent_() const { return apiEvent_; }
-
-    ApiKernelFunc* ApiKernelFunc_() const { return apiKernelFunc_; }
-
-    ApiEsched* ApiEsched_() const { return apiEsched_; }
-
-    ApiSnapshot* ApiSnapshot_() const { return apiSnapshot_; }
-    ApiRtConfig* ApiRtConfig_() const { return apiRtConfig_; }
-    ApiDeviceTopology* ApiDeviceTopology_() const { return apiDeviceTopology_; }
-    ApiIpcMemory* ApiIpcMemory_() const { return apiIpcMemory_; }
-
-    ApiKernelArgs* ApiKernelArgs_() const { return apiKernelArgs_; }
-    ApiHostMemory* ApiHostMemory_() const { return apiHostMemory_; }
-
-    ApiVmm* ApiVmm_() const { return apiVmm_; }
-
-    ApiXpu* ApiXpu_() const { return apiXpu_; }
+    ApiMbuf* ApiMbuf_() const { return apiModulesRegistered_ ? apiImplMbuf_ : nullptr; }
+    ApiSoma* ApiSoma_() const { return apiModulesRegistered_ ? apiImplSoma_ : nullptr; }
+    ApiEvent* ApiEvent_() const { return apiModulesRegistered_ ? apiImplEvent_ : nullptr; }
+    ApiKernelFunc* ApiKernelFunc_() const { return apiModulesRegistered_ ? apiImplKernelFunc_ : nullptr; }
+    ApiEsched* ApiEsched_() const { return apiModulesRegistered_ ? apiImplEsched_ : nullptr; }
+    ApiSnapshot* ApiSnapshot_() const { return apiModulesRegistered_ ? apiImplSnapshot_ : nullptr; }
+    ApiRtConfig* ApiRtConfig_() const { return apiModulesRegistered_ ? apiImplRtConfig_ : nullptr; }
+    ApiDeviceTopology* ApiDeviceTopology_() const { return apiModulesRegistered_ ? apiImplDeviceTopology_ : nullptr; }
+    ApiKernelArgs* ApiKernelArgs_() const { return apiModulesRegistered_ ? apiImplKernelArgs_ : nullptr; }
+    ApiIpcMemory* ApiIpcMemory_() const { return apiModulesRegistered_ ? apiImplIpcMemory_ : nullptr; }
+    ApiHostMemory* ApiHostMemory_() const { return apiModulesRegistered_ ? apiImplHostMemory_ : nullptr; }
+    ApiVmm* ApiVmm_() const { return apiModulesRegistered_ ? apiImplVmm_ : nullptr; }
+    ApiXpu* ApiXpu_() const { return apiModulesRegistered_ ? apiImplXpu_ : nullptr; }
 
     Api* ApiImpl_() const { return apiImpl_; }
 
@@ -747,6 +738,9 @@ private:
     rtError_t InitCcFeature() const;
     rtError_t InitChipTypeAndSocVersion();
     rtError_t InitApiImplies();
+    static const auto& ApiModuleTable();
+    void RegisterApiModules();
+    void DestroyApiModules();
     rtError_t InitLogger();
     rtError_t InitApiProfiler(Api* const apiObj);
     rtError_t InitApiErrorDecorator(Api* const apiObj);
@@ -862,26 +856,24 @@ private:
     uint32_t workingDev_ = 0U;
 
     Api* api_;
-    ApiMbuf* apiMbuf_;
-    ApiSoma* apiSoma_;
-    ApiEsched* apiEsched_;
-    ApiRtConfig* apiRtConfig_;
-    ApiDeviceTopology* apiDeviceTopology_;
-    ApiIpcMemory* apiIpcMemory_;
-    ApiHostMemory* apiHostMemory_;
-    ApiVmm* apiVmm_;
-    ApiXpu* apiXpu_;
+
+    bool apiModulesRegistered_{false};
+
+    ApiMbuf* apiImplMbuf_{nullptr};
+    ApiSoma* apiImplSoma_{nullptr};
+    ApiEvent* apiImplEvent_{nullptr};
+    ApiKernelFunc* apiImplKernelFunc_{nullptr};
+    ApiEsched* apiImplEsched_{nullptr};
+    ApiSnapshot* apiImplSnapshot_{nullptr};
+    ApiRtConfig* apiImplRtConfig_{nullptr};
+    ApiDeviceTopology* apiImplDeviceTopology_{nullptr};
+    ApiKernelArgs* apiImplKernelArgs_{nullptr};
+    ApiIpcMemory* apiImplIpcMemory_{nullptr};
+    ApiHostMemory* apiImplHostMemory_{nullptr};
+    ApiVmm* apiImplVmm_{nullptr};
+    ApiXpu* apiImplXpu_{nullptr};
 
     Api* apiImpl_;
-    ApiMbuf* apiImplMbuf_;
-    ApiSoma* apiImplSoma_;
-    ApiEsched* apiImplEsched_;
-    ApiRtConfig* apiImplRtConfig_;
-    ApiDeviceTopology* apiImplDeviceTopology_;
-    ApiIpcMemory* apiImplIpcMemory_;
-    ApiHostMemory* apiImplHostMemory_;
-    ApiVmm* apiImplVmm_;
-    ApiXpu* apiImplXpu_;
 
     RefObject<Context*> priCtxs_[RT_MAX_DEV_NUM][RT_MAX_TS_NUM];
     rtDeviceSuspendConfig suspendConfigs_[RT_MAX_DEV_NUM + 1]{};    // protected by devices_[id][RT_TSC_ID]
@@ -998,14 +990,6 @@ private:
     std::mutex memMapSelectedLinkMutex_;
     bool isRuntimeExiting_{false};
     std::atomic<bool> persistingL2CacheSet_[RT_MAX_DEV_NUM]{};
-    ApiEvent* apiEvent_;
-    ApiEvent* apiImplEvent_;
-    ApiSnapshot* apiSnapshot_;
-    ApiSnapshot* apiImplSnapshot_;
-    ApiKernelFunc* apiKernelFunc_;
-    ApiKernelFunc* apiImplKernelFunc_;
-    ApiKernelArgs* apiKernelArgs_;
-    ApiKernelArgs* apiImplKernelArgs_;
 };
 } // namespace runtime
 } // namespace cce

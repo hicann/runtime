@@ -113,13 +113,13 @@ protected:
     {
         runtime_ = Runtime::Instance();
         ASSERT_NE(runtime_, nullptr);
-        oldApiDeviceTopology_ = runtime_->apiDeviceTopology_;
-        runtime_->apiDeviceTopology_ = &apiDeviceTopology_;
+        oldApiDeviceTopology_ = runtime_->apiImplDeviceTopology_;
+        runtime_->apiImplDeviceTopology_ = &apiDeviceTopology_;
     }
 
     void TearDown() override
     {
-        runtime_->apiDeviceTopology_ = oldApiDeviceTopology_;
+        runtime_->apiImplDeviceTopology_ = oldApiDeviceTopology_;
         GlobalMockObject::verify();
     }
 
@@ -196,7 +196,7 @@ TEST_F(ApiDeviceTopologyRouteTest, PreservesCompatibilityValidationAndSpecialErr
 
 TEST_F(ApiDeviceTopologyRouteTest, ReturnsInternalErrorWhenApiDeviceTopologyMissing)
 {
-    runtime_->apiDeviceTopology_ = nullptr;
+    runtime_->apiImplDeviceTopology_ = nullptr;
     int32_t count = 0;
     EXPECT_EQ(rtGetDeviceCount(&count), ACL_ERROR_RT_INTERNAL_ERROR);
 }

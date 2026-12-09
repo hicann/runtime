@@ -25,6 +25,8 @@ configure_runtime_api_weak_real_sources(
     ${TOP_DIR}/src/runtime/api/api_c_rt_config.cc
 )
 
+include(${TOP_DIR}/src/runtime/cmake/runtime_api_modules.cmake)
+
 add_subdirectory(test)
 
 # Platform archives own api_impl.cc; their executable consumers also compile the driver.
@@ -571,11 +573,8 @@ set(runtimeut_src_tiny_include_list
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_tiny.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_event_stub.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_kernel_func_stub.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_ipc_memory_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_esched.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_rt_config.cc
-    ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_device_topology_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_decorator_stub.cc
     ${TOP_DIR}/src/runtime/core/src/dfx/fast_recover.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_xpu_creator.cc
@@ -1625,7 +1624,6 @@ add_executable(runtime_utest_tiny_stub
     ${runtimeut_src_tiny_include_list}
     stub/hal_stub.cc
     test/main.cc
-    test/rt_utest_api_kernel_func_stub.cc
     test/rt_utest_device_topology_stub.cc
     test/rt_utest_runtime_dfx_stub.cc
     test/rt_utest_stub.cc
@@ -2335,3 +2333,5 @@ add_custom_target(runtime_ut DEPENDS ${RUNTIME_TARGET})
 add_dependencies(runtime_ut_common runtime_build_paths_ut)
 add_dependencies(runtime_ut_all runtime_build_paths_ut)
 add_dependencies(runtime_ut runtime_build_paths_ut)
+
+configure_runtime_api_modules("${CMAKE_CURRENT_SOURCE_DIR}")

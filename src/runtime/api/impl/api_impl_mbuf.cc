@@ -14,8 +14,6 @@
 namespace cce {
 namespace runtime {
 
-bool IsImplMbufSupported() { return true; }
-
 ApiMbuf* CreateImplMbufAndGet()
 {
     ApiMbuf* const apiImplMbuf = new (std::nothrow) ApiImplMbuf();

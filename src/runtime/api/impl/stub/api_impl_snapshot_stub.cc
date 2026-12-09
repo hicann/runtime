@@ -7,17 +7,11 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#include "api_impl_creator.hpp"
 #include "snapshot_socket.hpp"
+#include "internal_error_define.hpp"
 
 namespace cce {
 namespace runtime {
-
-bool IsImplSnapshotSupported() { return false; }
-
-ApiSnapshot* CreateImplSnapshotAndGet() { return nullptr; }
-
-void DestroyImplSnapshot(ApiSnapshot*& apiImplSnapshot) { apiImplSnapshot = nullptr; }
 
 rtError_t SnapshotSocketCall(int32_t, rtSnapshotOp, const SnapshotMemoryArgs*, uint32_t&)
 {

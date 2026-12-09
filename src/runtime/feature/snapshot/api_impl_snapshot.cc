@@ -20,8 +20,6 @@
 namespace cce {
 namespace runtime {
 
-bool IsImplSnapshotSupported() { return true; }
-
 ApiSnapshot* CreateImplSnapshotAndGet()
 {
     ApiImplSnapshot* const apiImplSnapshot = new (std::nothrow) ApiImplSnapshot();

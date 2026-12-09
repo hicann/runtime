@@ -15,6 +15,7 @@
 #include "device_enum_desc.hpp"
 #include <array>
 #include <fstream>
+#include <iterator>
 #include <algorithm>
 #include <dlfcn.h>
 #include "mmpa/mmpa_api.h"
@@ -336,33 +337,7 @@ Runtime::Runtime() : RuntimeIntf()
     cbSubscribe_ = nullptr;
     excptCallBack_ = nullptr;
     api_ = nullptr;
-    apiMbuf_ = nullptr;
-    apiSoma_ = nullptr;
-    apiEvent_ = nullptr;
-    apiKernelFunc_ = nullptr;
-    apiEsched_ = nullptr;
-    apiSnapshot_ = nullptr;
-    apiRtConfig_ = nullptr;
-    apiDeviceTopology_ = nullptr;
-    apiKernelArgs_ = nullptr;
-    apiIpcMemory_ = nullptr;
-    apiHostMemory_ = nullptr;
-    apiVmm_ = nullptr;
-    apiXpu_ = nullptr;
     apiImpl_ = nullptr;
-    apiImplMbuf_ = nullptr;
-    apiImplSoma_ = nullptr;
-    apiImplEvent_ = nullptr;
-    apiImplKernelFunc_ = nullptr;
-    apiImplKernelArgs_ = nullptr;
-    apiImplEsched_ = nullptr;
-    apiImplSnapshot_ = nullptr;
-    apiImplRtConfig_ = nullptr;
-    apiImplDeviceTopology_ = nullptr;
-    apiImplIpcMemory_ = nullptr;
-    apiImplHostMemory_ = nullptr;
-    apiImplVmm_ = nullptr;
-    apiImplXpu_ = nullptr;
     logger_ = nullptr;
     apiError_ = nullptr;
     profiler_ = nullptr;
@@ -1197,6 +1172,37 @@ rtError_t Runtime::InitChipTypeAndSocVersion()
     return RT_ERROR_NONE;
 }
 
+namespace {
+struct ApiModuleOps {
+    bool (*create)(Runtime&);
+    void (*destroy)(Runtime&);
+};
+
+template <auto member, auto createImpl, auto destroyImpl>
+constexpr ApiModuleOps MakeApiModule()
+{
+    return {
+        [](Runtime& rt) {
+            auto& impl = rt.*member;
+            impl = createImpl();
+            return impl != nullptr;
+        },
+        [](Runtime& rt) {
+            auto& impl = rt.*member;
+            if (impl != nullptr) {
+                destroyImpl(impl);
+            }
+        }};
+}
+} // namespace
+
+const auto& Runtime::ApiModuleTable()
+{
+    // Create in declaration order and release in reverse order.
+#include "runtime_api_module_table.inc"
+    return modules;
+}
+
 rtError_t Runtime::InitApiImplies()
 {
     apiImpl_ = CreateImplAndGet();
@@ -1207,95 +1213,23 @@ rtError_t Runtime::InitApiImplies()
     }
     RT_LOG(RT_LOG_INFO, "ApiImpl:Runtime_alloc_size %zu bytes", sizeof(ApiImpl));
 
-    if (IsImplMbufSupported()) {
-        apiImplMbuf_ = CreateImplMbufAndGet();
-        if (apiImplMbuf_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplSomaSupported()) {
-        apiImplSoma_ = CreateImplSomaAndGet();
-        if (apiImplSoma_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    apiImplEvent_ = CreateImplEventAndGet();
-    if (apiImplEvent_ == nullptr) {
-        return RT_ERROR_API_NEW;
-    }
-
-    if (IsImplKernelFuncSupported()) {
-        apiImplKernelFunc_ = CreateImplKernelFuncAndGet();
-        if (apiImplKernelFunc_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplEschedSupported()) {
-        apiImplEsched_ = CreateImplEschedAndGet();
-        if (apiImplEsched_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplSnapshotSupported()) {
-        apiImplSnapshot_ = CreateImplSnapshotAndGet();
-        if (apiImplSnapshot_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplRtConfigSupported()) {
-        apiImplRtConfig_ = CreateImplRtConfigAndGet();
-        if (apiImplRtConfig_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplDeviceTopologySupported()) {
-        apiImplDeviceTopology_ = CreateImplDeviceTopologyAndGet();
-        if (apiImplDeviceTopology_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplKernelArgsSupported()) {
-        apiImplKernelArgs_ = CreateImplKernelArgsAndGet();
-        if (apiImplKernelArgs_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplIpcMemorySupported()) {
-        apiImplIpcMemory_ = CreateImplIpcMemoryAndGet();
-        if (apiImplIpcMemory_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplHostMemorySupported()) {
-        apiImplHostMemory_ = CreateImplHostMemoryAndGet();
-        if (apiImplHostMemory_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplVmmSupported()) {
-        apiImplVmm_ = CreateImplVmmAndGet();
-        if (apiImplVmm_ == nullptr) {
-            return RT_ERROR_API_NEW;
-        }
-    }
-
-    if (IsImplXpuSupported()) {
-        apiImplXpu_ = CreateImplXpuAndGet();
-        if (apiImplXpu_ == nullptr) {
+    for (const auto& module : ApiModuleTable()) {
+        if (!module.create(*this)) {
             return RT_ERROR_API_NEW;
         }
     }
     return RT_ERROR_NONE;
+}
+
+void Runtime::RegisterApiModules() { apiModulesRegistered_ = true; }
+
+void Runtime::DestroyApiModules()
+{
+    const auto& modules = ApiModuleTable();
+    apiModulesRegistered_ = false;
+    for (auto it = std::rbegin(modules); it != std::rend(modules); ++it) {
+        it->destroy(*this);
+    }
 }
 
 rtError_t Runtime::InitLogger()
@@ -1777,19 +1711,7 @@ rtError_t Runtime::Init()
     error = InitApiErrorDecorator(api);
     COND_GOTO_ERROR(error != RT_ERROR_NONE, INIT_FAIL, error, error, "Failed to new ApiErrorDecorator.");
     api_ = apiError_;
-    apiMbuf_ = apiImplMbuf_; // apiImplMbuf_ no Profiler and Decorator
-    apiSoma_ = apiImplSoma_; // apiImplSoma_ no Profiler and Decorator
-    apiEvent_ = apiImplEvent_;
-    apiKernelFunc_ = apiImplKernelFunc_;
-    apiEsched_ = apiImplEsched_;
-    apiSnapshot_ = apiImplSnapshot_;
-    apiRtConfig_ = apiImplRtConfig_;
-    apiDeviceTopology_ = apiImplDeviceTopology_;
-    apiKernelArgs_ = apiImplKernelArgs_;
-    apiIpcMemory_ = apiImplIpcMemory_;
-    apiHostMemory_ = apiImplHostMemory_;
-    apiVmm_ = apiImplVmm_;
-    apiXpu_ = apiImplXpu_; // apiImplXpu_ no Profiler and Decorator
+    RegisterApiModules();
 
     error = InitThreadGuard();
     COND_GOTO_ERROR(error != RT_ERROR_NONE, INIT_FAIL, error, error, "Failed to new ThreadGuard.");
@@ -1845,20 +1767,8 @@ INIT_FAIL:
     DELETE_O(apiError_);
     DELETE_O(profiler_);
     DELETE_O(logger_);
-    DestroyImplKernelArgs(apiImplKernelArgs_);
+    DestroyApiModules();
     DELETE_O(apiImpl_);
-    DestroyImplMbuf(apiImplMbuf_);
-    DestroyImplSoma(apiImplSoma_);
-    DestroyImplEvent(apiImplEvent_);
-    DestroyImplKernelFunc(apiImplKernelFunc_);
-    DestroyImplEsched(apiImplEsched_);
-    DestroyImplSnapshot(apiImplSnapshot_);
-    DestroyImplRtConfig(apiImplRtConfig_);
-    DestroyImplDeviceTopology(apiImplDeviceTopology_);
-    DestroyImplIpcMemory(apiImplIpcMemory_);
-    DestroyImplHostMemory(apiImplHostMemory_);
-    DestroyImplVmm(apiImplVmm_);
-    DestroyImplXpu(apiImplXpu_);
     return error;
 }
 

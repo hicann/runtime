@@ -25,8 +25,6 @@
 namespace cce {
 namespace runtime {
 
-bool IsImplDeviceTopologySupported() { return true; }
-
 ApiDeviceTopology* CreateImplDeviceTopologyAndGet()
 {
     ApiDeviceTopology* const apiImplDeviceTopology = new (std::nothrow) ApiImplDeviceTopology();

@@ -9,13 +9,11 @@
  */
 #include "gtest/gtest.h"
 #include "runtime/rt.h"
-#include "api_impl_creator.hpp"
 #include "api_impl.hpp"
 #include "api_error.hpp"
 #include "aicpu_dfx.hpp"
 #include "model.hpp"
 #include "snapshot_socket.hpp"
-#include "stream_mem_pool.hpp"
 
 using namespace cce::runtime;
 
@@ -55,25 +53,6 @@ TEST(Arch5162ApiTest, GetDevMsg_ReturnsSuccessWithoutInvokingCallback)
     }
 }
 
-TEST(Arch5162ApiTest, SnapshotApiImplStub_NotSupport)
-{
-    EXPECT_FALSE(IsImplSnapshotSupported());
-    ApiSnapshot* apiImplSnapshot = CreateImplSnapshotAndGet();
-    EXPECT_EQ(apiImplSnapshot, nullptr);
-    DestroyImplSnapshot(apiImplSnapshot);
-}
-
-TEST(Arch5162ApiTest, SomaFactoryAndTeardownWithoutPool)
-{
-    EXPECT_FALSE(IsImplSomaSupported());
-    ApiSoma* impl = CreateImplSomaAndGet();
-    EXPECT_EQ(impl, nullptr);
-    DestroyImplSoma(impl);
-    EXPECT_EQ(impl, nullptr);
-    PoolRegistry::DestroyPoolRegistry();
-    PoolRegistry::DestroyPoolRegistry();
-}
-
 TEST(Arch5162ApiTest, SnapshotSocketStubDoesNotStartServiceOrChangeQueryOutput)
 {
     SnapshotService service;
@@ -88,17 +67,6 @@ TEST(Arch5162ApiTest, SnapshotSocketStubDoesNotStartServiceOrChangeQueryOutput)
         EXPECT_EQ(SnapshotSocketCall(mmGetPid(), op, nullptr, value), RT_ERROR_FEATURE_NOT_SUPPORT);
         EXPECT_EQ(value, 123U);
     }
-}
-
-TEST(Arch5162ApiTest, KernelArgsImplLifecycleNotSupport)
-{
-    EXPECT_FALSE(IsImplKernelArgsSupported());
-
-    ApiKernelArgs* apiImplKernelArgs = CreateImplKernelArgsAndGet();
-    EXPECT_EQ(apiImplKernelArgs, nullptr);
-
-    DestroyImplKernelArgs(apiImplKernelArgs);
-    EXPECT_EQ(apiImplKernelArgs, nullptr);
 }
 
 TEST(Arch5162ApiTest, AicpuFifoPrintfDfxDisabled) { EXPECT_EQ(SetupAicpuPrintfDfx(nullptr, 0U), RT_ERROR_NONE); }

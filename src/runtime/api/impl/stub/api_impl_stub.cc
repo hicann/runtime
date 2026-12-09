@@ -8,17 +8,10 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "api_impl.hpp"
-#include "api_impl_creator.hpp"
 #include "notify.hpp"
 
 namespace cce {
 namespace runtime {
-
-bool IsImplSomaSupported() { return false; }
-
-ApiSoma* CreateImplSomaAndGet() { return nullptr; }
-
-void DestroyImplSoma(ApiSoma*& impl) { impl = nullptr; }
 
 rtError_t ApiImpl::AdcProfiler(const uint64_t addr, const uint32_t length)
 {

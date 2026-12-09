@@ -26,8 +26,6 @@ inline bool IsHostCpuDevId(const int32_t devId) { return devId == DEFAULT_HOSTCP
 
 } // namespace
 
-bool IsImplEschedSupported() { return true; }
-
 ApiEsched* CreateImplEschedAndGet()
 {
     ApiEsched* const apiImplEsched = new (std::nothrow) ApiImplEsched();

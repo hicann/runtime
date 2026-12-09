@@ -24,8 +24,6 @@
 namespace cce {
 namespace runtime {
 
-bool IsImplSomaSupported() { return true; }
-
 ApiSoma* CreateImplSomaAndGet()
 {
     ApiSoma* const impl = new (std::nothrow) ApiImplSoma();

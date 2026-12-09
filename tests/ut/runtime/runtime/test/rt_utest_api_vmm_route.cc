@@ -375,15 +375,15 @@ protected:
         runtime_ = Runtime::Instance();
         ASSERT_NE(runtime_, nullptr);
         oldApi_ = runtime_->api_;
-        oldApiVmm_ = runtime_->apiVmm_;
+        oldApiVmm_ = runtime_->apiImplVmm_;
         runtime_->api_ = nullptr;
-        runtime_->apiVmm_ = &apiVmm_;
+        runtime_->apiImplVmm_ = &apiVmm_;
     }
 
     void TearDown() override
     {
         runtime_->api_ = oldApi_;
-        runtime_->apiVmm_ = oldApiVmm_;
+        runtime_->apiImplVmm_ = oldApiVmm_;
     }
 
     Runtime* runtime_ = nullptr;

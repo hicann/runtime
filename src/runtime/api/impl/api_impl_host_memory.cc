@@ -81,8 +81,6 @@ rtError_t HostFreeImpl(void* const hostPtr)
 
 } // namespace
 
-bool IsImplHostMemorySupported() { return true; }
-
 ApiHostMemory* CreateImplHostMemoryAndGet()
 {
     ApiHostMemory* const apiImplHostMemory = new (std::nothrow) ApiImplHostMemory();

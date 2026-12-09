@@ -8,33 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "gtest/gtest.h"
-#include "api_impl_creator.hpp"
 #include "rt_error_codes.h"
 #include "runtime/rt.h"
-
-using namespace cce::runtime;
-
-TEST(ApiMbufStubTest, MbufImplLifecycleNotSupport)
-{
-    EXPECT_FALSE(IsImplMbufSupported());
-    ApiMbuf* apiImplMbuf = CreateImplMbufAndGet();
-    EXPECT_EQ(apiImplMbuf, nullptr);
-
-    DestroyImplMbuf(apiImplMbuf);
-
-    EXPECT_EQ(apiImplMbuf, nullptr);
-}
-
-TEST(ApiIpcMemoryStubTest, IpcMemoryImplLifecycleNotSupport)
-{
-    EXPECT_FALSE(IsImplIpcMemorySupported());
-    ApiIpcMemory* apiImplIpcMemory = CreateImplIpcMemoryAndGet();
-    EXPECT_EQ(apiImplIpcMemory, nullptr);
-
-    DestroyImplIpcMemory(apiImplIpcMemory);
-
-    EXPECT_EQ(apiImplIpcMemory, nullptr);
-}
 
 TEST(ApiMbufStubTest, MbufApisNotSupport)
 {

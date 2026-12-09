@@ -7,9 +7,11 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <algorithm>
 #include <new>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -28,8 +30,12 @@
 #include "api_soma.hpp"
 #include "api_ipc_memory.hpp"
 #include "api_vmm.hpp"
+#include "api_host_memory.hpp"
+#include "api_xpu.hpp"
 #include "api_impl.hpp"
 #include "api_impl_creator.hpp"
+#include "api_impl_event.hpp"
+#include "api_impl_soma.hpp"
 #include "api_impl_snapshot.hpp"
 #include "global_state_manager.hpp"
 #include "program.hpp"
@@ -320,7 +326,7 @@ TEST_F(RuntimeProcessExitTest, ApiKernelArgsImplDestroyedWithRuntime)
                 Runtime* const runtime = ConstructRuntimeImpl();
                 ASSERT_NE(runtime, nullptr);
                 ApiKernelArgs* const apiKernelArgs = new ApiKernelArgsDestroyProbe(destroyed);
-                runtime->apiKernelArgs_ = apiKernelArgs;
+                runtime->RegisterApiModules();
                 runtime->apiImplKernelArgs_ = apiKernelArgs;
 
                 DestructorRuntimeImpl(runtime);
@@ -454,6 +460,117 @@ TEST_F(RuntimeTest, CreateImplKernelArgsAndGetFailed)
     EXPECT_EQ(CreateImplKernelArgsAndGet(), nullptr);
 }
 
+namespace {
+std::vector<const void*> RegisteredModules(Runtime& rt)
+{
+    return {rt.ApiMbuf_(),       rt.ApiSoma_(),      rt.ApiEvent_(),      rt.ApiKernelFunc_(),
+            rt.ApiEsched_(),     rt.ApiSnapshot_(),  rt.ApiRtConfig_(),   rt.ApiDeviceTopology_(),
+            rt.ApiKernelArgs_(), rt.ApiIpcMemory_(), rt.ApiHostMemory_(), rt.ApiVmm_(),
+            rt.ApiXpu_()};
+}
+
+std::vector<const void*> ModuleImplementations(Runtime& rt)
+{
+    return {rt.apiImplMbuf_,       rt.apiImplSoma_,      rt.apiImplEvent_,      rt.apiImplKernelFunc_,
+            rt.apiImplEsched_,     rt.apiImplSnapshot_,  rt.apiImplRtConfig_,   rt.apiImplDeviceTopology_,
+            rt.apiImplKernelArgs_, rt.apiImplIpcMemory_, rt.apiImplHostMemory_, rt.apiImplVmm_,
+            rt.apiImplXpu_};
+}
+
+bool AllModulesNull(const std::vector<const void*>& modules)
+{
+    return std::all_of(modules.begin(), modules.end(), [](const void* ptr) { return ptr == nullptr; });
+}
+
+Runtime* destructionRuntime = nullptr;
+std::vector<uintptr_t> destructionOrder;
+
+template <typename T>
+void RecordModuleDestruction(T*& impl)
+{
+    EXPECT_NE(impl, nullptr);
+    EXPECT_TRUE(AllModulesNull(RegisteredModules(*destructionRuntime)));
+    destructionOrder.push_back(reinterpret_cast<uintptr_t>(impl));
+    delete impl;
+    impl = nullptr;
+}
+} // namespace
+
+TEST_F(RuntimeTest, ApiModuleOrderOnPartialCreationFailure)
+{
+    static std::vector<std::string> trace;
+    trace.clear();
+    struct SomaProbe : ApiImplSoma {
+        SomaProbe() { trace.emplace_back("create Soma"); }
+        ~SomaProbe() override { trace.emplace_back("destroy Soma"); }
+    };
+    struct EventProbe : ApiImplEvent {
+        EventProbe() { trace.emplace_back("create Event"); }
+        ~EventProbe() override { trace.emplace_back("destroy Event"); }
+    };
+    MOCKER(CreateImplSomaAndGet).expects(once()).will(invoke(+[]() -> ApiSoma* { return new SomaProbe(); }));
+    MOCKER(CreateImplEventAndGet).expects(once()).will(invoke(+[]() -> ApiEvent* { return new EventProbe(); }));
+    MOCKER(CreateImplKernelFuncAndGet).expects(once()).will(returnValue(static_cast<ApiKernelFunc*>(nullptr)));
+
+    {
+        Runtime rt;
+        EXPECT_EQ(rt.Init(), RT_ERROR_API_NEW);
+        EXPECT_EQ(rt.ApiImpl_(), nullptr);
+        EXPECT_TRUE(AllModulesNull(RegisteredModules(rt)));
+        EXPECT_TRUE(AllModulesNull(ModuleImplementations(rt)));
+    }
+    EXPECT_EQ(trace, (std::vector<std::string>{"create Soma", "create Event", "destroy Event", "destroy Soma"}));
+}
+
+TEST_F(RuntimeTest, RegisterApiModulesAndDestroyTwice)
+{
+    Runtime rt;
+    ASSERT_EQ(rt.InitApiImplies(), RT_ERROR_NONE);
+    EXPECT_TRUE(AllModulesNull(RegisteredModules(rt)));
+    rt.RegisterApiModules();
+    EXPECT_EQ(RegisteredModules(rt), ModuleImplementations(rt));
+
+    rt.DestroyApiModules();
+    EXPECT_TRUE(AllModulesNull(RegisteredModules(rt)));
+    EXPECT_TRUE(AllModulesNull(ModuleImplementations(rt)));
+    // The Runtime destructor performs the second cleanup.
+}
+
+TEST_F(RuntimeTest, ApiModulesNormalDestructionClearsAccessorsAndUsesReverseOrder)
+{
+    destructionOrder.clear();
+    const ScopeGuard resetProbe([]() {
+        destructionRuntime = nullptr;
+        destructionOrder.clear();
+    });
+    std::vector<uintptr_t> expected;
+    {
+        Runtime rt;
+        destructionRuntime = &rt;
+        ASSERT_EQ(rt.InitApiImplies(), RT_ERROR_NONE);
+        rt.RegisterApiModules();
+        const auto registered = RegisteredModules(rt);
+        for (auto it = registered.rbegin(); it != registered.rend(); ++it) {
+            ASSERT_NE(*it, nullptr);
+            expected.push_back(reinterpret_cast<uintptr_t>(*it));
+        }
+        MOCKER(DestroyImplMbuf).expects(once()).will(invoke(RecordModuleDestruction<ApiMbuf>));
+        MOCKER(DestroyImplSoma).expects(once()).will(invoke(RecordModuleDestruction<ApiSoma>));
+        MOCKER(DestroyImplEvent).expects(once()).will(invoke(RecordModuleDestruction<ApiEvent>));
+        MOCKER(DestroyImplKernelFunc).expects(once()).will(invoke(RecordModuleDestruction<ApiKernelFunc>));
+        MOCKER(DestroyImplEsched).expects(once()).will(invoke(RecordModuleDestruction<ApiEsched>));
+        MOCKER(DestroyImplSnapshot).expects(once()).will(invoke(RecordModuleDestruction<ApiSnapshot>));
+        MOCKER(DestroyImplRtConfig).expects(once()).will(invoke(RecordModuleDestruction<ApiRtConfig>));
+        MOCKER(DestroyImplDeviceTopology).expects(once()).will(invoke(RecordModuleDestruction<ApiDeviceTopology>));
+        MOCKER(DestroyImplKernelArgs).expects(once()).will(invoke(RecordModuleDestruction<ApiKernelArgs>));
+        MOCKER(DestroyImplIpcMemory).expects(once()).will(invoke(RecordModuleDestruction<ApiIpcMemory>));
+        MOCKER(DestroyImplHostMemory).expects(once()).will(invoke(RecordModuleDestruction<ApiHostMemory>));
+        MOCKER(DestroyImplVmm).expects(once()).will(invoke(RecordModuleDestruction<ApiVmm>));
+        MOCKER(DestroyImplXpu).expects(once()).will(invoke(RecordModuleDestruction<ApiXpu>));
+    }
+    EXPECT_EQ(destructionOrder, expected);
+}
+
 TEST_F(RuntimeTest, InitApiImpliesCreateKernelArgsFailed)
 {
     Runtime* const rt = static_cast<Runtime*>(Runtime::Instance());
@@ -573,7 +690,6 @@ TEST_F(RuntimeTest, ApiImplSnapshotRejectsInvalidProcessState)
 
 TEST_F(RuntimeTest, DestroyImplRtConfigSuccess)
 {
-    EXPECT_TRUE(IsImplRtConfigSupported());
     ApiRtConfig* apiImplRtConfig = CreateImplRtConfigAndGet();
     ASSERT_NE(apiImplRtConfig, nullptr);
 

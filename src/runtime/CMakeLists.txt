@@ -12,6 +12,8 @@ set(RUNTIME_API_DIR ${CMAKE_CURRENT_SOURCE_DIR}/api)
 set(RUNTIME_FEATURE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/feature)
 set(RUNTIME_CMAKE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 
+include(${RUNTIME_CMAKE_DIR}/runtime_api_modules.cmake)
+
 option(RUNTIME_ENABLE_ENUM_LOG_NAMES "Include enum names in Runtime logs" ON)
 
 include(${RUNTIME_DIR}/pkg_inc/runtime/runtime/runtime_headers.cmake)
@@ -36,3 +38,5 @@ else()
     include(${RUNTIME_CMAKE_DIR}/runtime.cmake)
     include(${RUNTIME_CMAKE_DIR}/cmodel.cmake)
 endif()
+
+configure_runtime_api_modules("${CMAKE_CURRENT_SOURCE_DIR}")

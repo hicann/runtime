@@ -48,8 +48,6 @@ void ReinitKernelArgsEmbeddedHandle(RtArgsHandle* argsHandle, uint32_t paramCoun
 namespace cce {
 namespace runtime {
 
-bool IsImplKernelArgsSupported() { return true; }
-
 ApiKernelArgs* CreateImplKernelArgsAndGet()
 {
     ApiKernelArgs* const apiImplKernelArgs = new (std::nothrow) ApiImplKernelArgs();

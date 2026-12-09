@@ -9,23 +9,10 @@
  */
 #include "gtest/gtest.h"
 
-#include "api_impl_creator.hpp"
 #include "rt_error_codes.h"
 #include "runtime/rt.h"
 #include "runtime/rts/rts.h"
-
-using namespace cce::runtime;
-
-TEST(ApiDeviceTopologyStubTest, DeviceTopologyImplLifecycleNotSupport)
-{
-    EXPECT_FALSE(IsImplDeviceTopologySupported());
-    ApiDeviceTopology* apiImplDeviceTopology = CreateImplDeviceTopologyAndGet();
-    EXPECT_EQ(apiImplDeviceTopology, nullptr);
-
-    DestroyImplDeviceTopology(apiImplDeviceTopology);
-
-    EXPECT_EQ(apiImplDeviceTopology, nullptr);
-}
+#include "runtime/rt_inner_device.h"
 
 TEST(ApiDeviceTopologyStubTest, DeviceTopologyApisNotSupport)
 {

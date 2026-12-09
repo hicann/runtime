@@ -9,25 +9,11 @@
  */
 #include "gtest/gtest.h"
 
-#include "api_impl_creator.hpp"
 #include "rt_error_codes.h"
 #include "runtime/rt.h"
 #include "runtime/rts/rts_context.h"
 #include "runtime/rts/rts_device.h"
 #include "runtime/rts/rts_stream.h"
-
-using namespace cce::runtime;
-
-TEST(ApiRtConfigStubTest, RtConfigImplLifecycleNotSupport)
-{
-    EXPECT_FALSE(IsImplRtConfigSupported());
-    ApiRtConfig* apiImplRtConfig = CreateImplRtConfigAndGet();
-    EXPECT_EQ(apiImplRtConfig, nullptr);
-
-    DestroyImplRtConfig(apiImplRtConfig);
-
-    EXPECT_EQ(apiImplRtConfig, nullptr);
-}
 
 TEST(ApiRtConfigStubTest, RtConfigApisNotSupport)
 {

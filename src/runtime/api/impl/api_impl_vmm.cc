@@ -84,8 +84,6 @@ rtError_t ParseMallocCfg(const rtMallocConfig_t* const cfg, rtConfigValue_t* con
 }
 } // namespace
 
-bool IsImplVmmSupported() { return true; }
-
 ApiVmm* CreateImplVmmAndGet()
 {
     ApiVmm* const apiImplVmm = new (std::nothrow) ApiImplVmm();

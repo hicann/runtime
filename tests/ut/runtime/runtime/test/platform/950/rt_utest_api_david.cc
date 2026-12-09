@@ -13795,8 +13795,8 @@ TEST_F(ApiDavidTest, api_c_success_with_mock)
 
     int32_t pidArr[1] = {0};
     DavidApiIpcMemoryStub apiIpcMemory;
-    ApiIpcMemory* originApiIpcMemory = rtInstance->apiIpcMemory_;
-    rtInstance->apiIpcMemory_ = &apiIpcMemory;
+    ApiIpcMemory* originApiIpcMemory = rtInstance->apiImplIpcMemory_;
+    rtInstance->apiImplIpcMemory_ = &apiIpcMemory;
     error = rtSetIpcMemPid("ipc_key", pidArr, 1);
     EXPECT_EQ(error, ACL_RT_SUCCESS);
     error = rtSetIpcMemorySuperPodPid("ipc_key", 2U, pidArr, 1);
@@ -13810,7 +13810,7 @@ TEST_F(ApiDavidTest, api_c_success_with_mock)
     EXPECT_EQ(apiIpcMemory.shmemSetPidSdid_, 2U);
     EXPECT_EQ(apiIpcMemory.shmemSetPidPid_, pidArr);
     EXPECT_EQ(apiIpcMemory.shmemSetPidNum_, 1);
-    rtInstance->apiIpcMemory_ = originApiIpcMemory;
+    rtInstance->apiImplIpcMemory_ = originApiIpcMemory;
 
     MOCKER_CPP_VIRTUAL(impl, &ApiImpl::DeviceResourceClean).stubs().will(returnValue(RT_ERROR_NONE));
     error = rtDeviceResourceClean(0);

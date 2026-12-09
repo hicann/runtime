@@ -31,8 +31,6 @@
 namespace cce {
 namespace runtime {
 
-bool IsImplKernelFuncSupported() { return true; }
-
 ApiKernelFunc* CreateImplKernelFuncAndGet()
 {
     ApiKernelFunc* const apiImplKernelFunc = new (std::nothrow) ApiImplKernelFunc();

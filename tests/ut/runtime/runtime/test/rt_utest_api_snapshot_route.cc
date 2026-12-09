@@ -213,11 +213,11 @@ protected:
         runtime_ = Runtime::Instance();
         ASSERT_NE(runtime_, nullptr);
         oldApi_ = runtime_->api_;
-        oldApiSnapshot_ = runtime_->apiSnapshot_;
+        oldApiSnapshot_ = runtime_->apiImplSnapshot_;
         oldRuntimeChipType_ = runtime_->chipType_;
         oldGlobalChipType_ = GlobalContainer::GetRtChipType();
         runtime_->api_ = nullptr;
-        runtime_->apiSnapshot_ = &apiSnapshot_;
+        runtime_->apiImplSnapshot_ = &apiSnapshot_;
         SetChipType(kSnapshotSupportedChip);
         oldState_ = GlobalStateManager::GetInstance().GetCurrentState();
         oldGlobalError_ = InnerThreadLocalContainer::PeekGlobalErr();
@@ -226,7 +226,7 @@ protected:
     void TearDown() override
     {
         runtime_->api_ = oldApi_;
-        runtime_->apiSnapshot_ = oldApiSnapshot_;
+        runtime_->apiImplSnapshot_ = oldApiSnapshot_;
         runtime_->SetChipType(oldRuntimeChipType_);
         GlobalContainer::SetRtChipType(oldGlobalChipType_);
         GlobalStateManager::GetInstance().SetCurrentState(oldState_);
@@ -355,7 +355,7 @@ TEST_F(ApiSnapshotRouteTest, ReturnsNotSupportBeforeRoutingOnUnsupportedChip)
 
 TEST_F(ApiSnapshotRouteTest, ReturnsInternalErrorWhenApiSnapshotMissing)
 {
-    runtime_->apiSnapshot_ = nullptr;
+    runtime_->apiImplSnapshot_ = nullptr;
 
     EXPECT_EQ(rtSnapShotProcessLock(), ACL_ERROR_RT_INTERNAL_ERROR);
 }
@@ -376,7 +376,7 @@ TEST_F(ApiSnapshotRouteTest, FailedQueryPreservesLegacyStateAndAllowsUnlock)
 {
     GlobalStateManager& manager = GlobalStateManager::GetInstance();
     ApiImplSnapshot impl;
-    runtime_->apiSnapshot_ = &impl;
+    runtime_->apiImplSnapshot_ = &impl;
     for (const rtProcessState previous : {RT_PROCESS_STATE_LOCKED, RT_PROCESS_STATE_BACKED_UP}) {
         SCOPED_TRACE(previous);
         manager.SetCurrentState(previous);
@@ -455,7 +455,7 @@ TEST_F(ApiSnapshotRouteTest, BackupWithoutDeviceMemorySnapshotSupportCanBeUnlock
 {
     RunSnapshotTestWithoutDevices([&] {
         ApiImplSnapshot impl;
-        runtime_->apiSnapshot_ = &impl;
+        runtime_->apiImplSnapshot_ = &impl;
         GlobalStateManager::GetInstance().SetCurrentState(RT_PROCESS_STATE_LOCKED);
         MOCKER_CPP(&Runtime::GetDevice).stubs().will(returnValue(static_cast<Device*>(nullptr)));
         MOCKER_CPP(&SnapshotCallbackManager::InvokeCallbacks)
@@ -661,7 +661,7 @@ TEST_P(SnapshotRetryTest, FailedOperationCanBeRetriedAndClearsFailedQuery)
             .then(returnValue(RT_ERROR_NONE));
     }
     ApiImplSnapshot impl;
-    runtime_->apiSnapshot_ = &impl;
+    runtime_->apiImplSnapshot_ = &impl;
     SnapshotService service;
     service.handler_ = &impl;
     uint32_t value = 0U;
@@ -880,7 +880,7 @@ TEST_F(ApiSnapshotRouteTest, RuntimeDestructionWaitsBeforeReleasingFeatureCallba
     ApiSnapshot* featureApi = CreateImplSnapshotAndGet();
     ASSERT_NE(featureApi, nullptr);
     owned->apiImplSnapshot_ = featureApi;
-    owned->apiSnapshot_ = featureApi;
+    owned->RegisterApiModules();
     g_featureBackupEntered.store(false);
     g_featureBackupReleased.store(false);
     const ScopeGuard resetBackup([] {
@@ -1642,13 +1642,13 @@ protected:
         g_callbackTimedOut.store(false);
         runtime_ = Runtime::Instance();
         ASSERT_NE(runtime_, nullptr);
-        oldApi_ = runtime_->apiSnapshot_;
-        runtime_->apiSnapshot_ = &api_;
+        oldApi_ = runtime_->apiImplSnapshot_;
+        runtime_->apiImplSnapshot_ = &api_;
     }
 
     void TearDown() override
     {
-        runtime_->apiSnapshot_ = oldApi_;
+        runtime_->apiImplSnapshot_ = oldApi_;
         GlobalMockObject::verify();
         g_state = 0U;
         g_service = nullptr;

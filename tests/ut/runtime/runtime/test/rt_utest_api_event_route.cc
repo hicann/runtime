@@ -118,10 +118,10 @@ protected:
         runtime_ = Runtime::Instance();
         ASSERT_NE(runtime_, nullptr);
         oldApi_ = runtime_->api_;
-        oldApiEvent_ = runtime_->apiEvent_;
+        oldApiEvent_ = runtime_->apiImplEvent_;
         oldEnvFlags_ = ThreadLocalContainer::GetEnvFlags();
         runtime_->api_ = nullptr;
-        runtime_->apiEvent_ = &apiEvent_;
+        runtime_->apiImplEvent_ = &apiEvent_;
         ThreadLocalContainer::SetEnvFlags(API_ENV_FLAGS_NO_TSD);
         MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(true));
     }
@@ -129,7 +129,7 @@ protected:
     void TearDown() override
     {
         runtime_->api_ = oldApi_;
-        runtime_->apiEvent_ = oldApiEvent_;
+        runtime_->apiImplEvent_ = oldApiEvent_;
         ThreadLocalContainer::SetEnvFlags(oldEnvFlags_);
         GlobalMockObject::verify();
     }

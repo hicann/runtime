@@ -221,17 +221,6 @@ TEST_F(TinyStubTest, ConditionalModelExecuteKeepsNopCounterInstructions)
     InnerThreadLocalContainer::SetCurrentChipType(originalChipType);
 }
 
-TEST_F(TinyStubTest, ipc_memory_impl_lifecycle_not_support)
-{
-    EXPECT_FALSE(IsImplIpcMemorySupported());
-    ApiIpcMemory* apiImplIpcMemory = CreateImplIpcMemoryAndGet();
-    EXPECT_EQ(apiImplIpcMemory, nullptr);
-
-    DestroyImplIpcMemory(apiImplIpcMemory);
-
-    EXPECT_EQ(apiImplIpcMemory, nullptr);
-}
-
 TEST_F(TinyStubTest, resource_id_allocator_tiny_stub) { EXPECT_EQ(CreateResourceIdAllocator(), nullptr); }
 
 TEST_F(TinyStubTest, device_error_update_tiny_stub)
@@ -625,7 +614,6 @@ TEST_F(TinyStubTest, api_impl_stub)
 
 TEST_F(TinyStubTest, api_impl_host_memory_supported)
 {
-    EXPECT_TRUE(IsImplHostMemorySupported());
     ApiHostMemory* apiHostMemory = CreateImplHostMemoryAndGet();
     EXPECT_NE(apiHostMemory, nullptr);
 
@@ -929,11 +917,6 @@ TEST_F(TinyStubTest, easy_model_stub)
 
 TEST_F(TinyStubTest, npu_snapshot_stub)
 {
-    EXPECT_FALSE(IsImplSnapshotSupported());
-    ApiSnapshot* apiImplSnapshot = CreateImplSnapshotAndGet();
-    EXPECT_EQ(apiImplSnapshot, nullptr);
-    DestroyImplSnapshot(apiImplSnapshot);
-
     SnapshotService service;
     EXPECT_EQ(service.StartSnapshotService(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(service.GetSnapshotThreadId(), 0);
