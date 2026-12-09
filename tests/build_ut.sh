@@ -53,10 +53,10 @@ ut_name_map["mmpa"]="mmpa_utest"
 # print usage message
 usage() {
   echo "Usage:"
-  echo "  sh build_ut.sh --pkg [-h | --help] [-v | --verbose] [-j<N>]"
-  echo "                 [-t | --target <target1> <target2> ...] [--asan]"
-  echo "                 [-u | --ut] [-c | --cov] [--ut_timeout=<SECONDS>]"
-  echo "                 [--cann_3rd_lib_path=<PATH>]"
+  echo "  bash tests/build_ut.sh [-h | --help] [-v | --verbose] [-j<N>]"
+  echo "                         [-t | --target <target1> <target2> ...] [--asan]"
+  echo "                         [-u | --ut] [-c] [--ut_timeout=<SECONDS>]"
+  echo "                         [--cann_3rd_lib_path=<PATH>]"
   echo ""
   echo "Options:"
   echo "    -h, --help     Print usage"
@@ -64,7 +64,7 @@ usage() {
   echo "    -j<N>          Set the number of threads used for building, default is 8"
   echo "    -u, --ut [specific_ut]"
   echo "                   Build and execute ut, if specific_ut is provided, run only the specified unit test"
-  echo "    -c, --cov      Build ut with coverage tag"
+  echo "    -c             Build ut with coverage tag"
   echo "    --ut_timeout=<SECONDS>"
   echo "                   Set timeout for each UT executable, default is 0, 0 disables timeout"
   echo "    --asan         Enable AddressSanitizer (requires libasan.so, libubsan.so, libtsan.so)"
@@ -362,7 +362,7 @@ build_rts() {
 run_ut() {
   if [[ "X$ENABLE_UT" = "Xon" ]]; then
     if [[ "X$ENABLE_COV" != "Xon" ]]; then
-      echo "Coverage statistics is not enabled, sh build.sh with parameter -c or --cov to enable it"
+      echo "Coverage statistics is not enabled, run bash tests/build_ut.sh -c to enable it"
     fi
 
     ORIGINAL_LD_PRELOAD="$LD_PRELOAD"
@@ -455,7 +455,7 @@ run_ut() {
       genhtml coverage.info
     fi
   else
-    echo "Unit tests is not enabled, sh build.sh with parameter -u or --ut to enable it"
+    echo "Unit tests are not enabled, run bash tests/build_ut.sh with -u or --ut to enable them"
   fi
 }
 
