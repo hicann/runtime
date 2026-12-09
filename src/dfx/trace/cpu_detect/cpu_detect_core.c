@@ -84,7 +84,7 @@ STATIC CpudStatus CpuDetectBindCgroup(int32_t moduleType)
             ADETECT_ERR("bind aicpu cgroup failed, ret[%d].", drvRet);
             return CPUD_FAILURE;
         }
-        ADETECT_INF("bind aicpu cgroup success.");
+        ADETECT_RUN_INF("bind aicpu cgroup success.");
         return CPUD_SUCCESS;
     } else if (moduleType == MODULE_TYPE_DCPU) {
         drvError_t drvRet = halBindCgroup(BIND_DATACPU_CGROUP);
@@ -92,10 +92,10 @@ STATIC CpudStatus CpuDetectBindCgroup(int32_t moduleType)
             ADETECT_ERR("bind datacpu cgroup failed, ret[%d]", drvRet);
             return CPUD_FAILURE;
         }
-        ADETECT_INF("bind datacpu cgroup success.");
+        ADETECT_RUN_INF("bind datacpu cgroup success.");
         return CPUD_SUCCESS;
     } else {
-        ADETECT_INF("use default cgroup: ccpu_cgroup.");
+        ADETECT_RUN_INF("use default cgroup: ccpu_cgroup.");
         return CPUD_SUCCESS;
     }
 }
@@ -117,7 +117,7 @@ STATIC CpudStatus CpuDetectSetAffinity(const CpuInfo* info)
             strerror(errno));
         return CPUD_ERROR_CPU_AFFINITY;
     }
-    ADETECT_INF("thread(%d) set cpu(%d) setaffinity success", CpuDetectGetTid(), info->cpuId);
+    ADETECT_RUN_INF("thread(%d) set cpu(%d) setaffinity success", CpuDetectGetTid(), info->cpuId);
     return CPUD_SUCCESS;
 }
 
@@ -182,14 +182,16 @@ STATIC CpudStatus CpuDetectThreadEntry(CpuInfo* info)
 STATIC INLINE void CpuDetectSetName(const char* name)
 {
     int32_t ret = prctl(PR_SET_NAME, (unsigned long)(uintptr_t)name);
-    ADETECT_CHK_EXPR(ret != EOK, "cpu detect set name(%s) failed with %d.", name, ret);
+    ADETECT_CHK_EXPR_ACTION(ret != EOK, return, "cpu detect set name(%s) failed with %d.", name, ret);
+    ADETECT_RUN_INF("cpu detect set name(%s) success.", name);
 }
 
 STATIC INLINE void CpuDetectSetThreadName(int32_t cpuId)
 {
     char threadName[THREAD_NAME_LENGTH] = {0};
     int32_t ret = snprintf_s(threadName, THREAD_NAME_LENGTH, THREAD_NAME_LENGTH - 1U, "cpu_detect_%d", cpuId);
-    ADETECT_CHK_EXPR(ret == -1, "cpu detect set thread name(%s) failed, snprintf_s err=%d.", threadName, ret);
+    ADETECT_CHK_EXPR_ACTION(
+        ret == -1, return, "cpu detect set thread name(%s) failed, snprintf_s err=%d.", threadName, ret);
 
     CpuDetectSetName((const char*)threadName);
 }
@@ -203,7 +205,7 @@ STATIC void* CpuDetectThread(void* arg)
         thread->cpu.cpuId < 0, return NULL, "cpu detect thread(%d), cpuId(%d) is invalid.", thread->tid,
         thread->cpu.cpuId);
     thread->tid = CpuDetectGetTid();
-    ADETECT_INF("cpu(%d) detect thread(%d) create success.", thread->cpu.cpuId, thread->tid);
+    ADETECT_RUN_INF("cpu(%d) detect thread(%d) create success.", thread->cpu.cpuId, thread->tid);
     CpuDetectSetThreadName(thread->cpu.cpuId);
 
     CpudStatus ret = CpuDetectSetAffinity(&thread->cpu);
