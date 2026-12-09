@@ -557,21 +557,6 @@ static bool Issue1307DirHas(const char* dir, const char* substr)
     return system(cmd) == 0;
 }
 
-// 统计文件中包含指定子串的行数（grep -c），供磁盘满场景的限频断言使用。
-static int Issue1307FileCount(const char* file, const char* substr)
-{
-    char cmd[600] = {0};
-    (void)snprintf_s(cmd, sizeof(cmd), sizeof(cmd) - 1U, "grep -a -c \"%s\" %s", substr, file);
-    FILE* fp = popen(cmd, "r");
-    if (fp == NULL) {
-        return -1;
-    }
-    char line[32] = {0};
-    (void)fgets(line, sizeof(line), fp);
-    (void)pclose(fp);
-    return atoi(line);
-}
-
 // E2E：按 bit0=DEBUG, bit1=INFO, bit2=WARN, bit3=ERROR 校验打屏内容（阈值过滤）
 // 与 PATH_ROOT/debug 落盘内容（级别门）。返回 0 符合预期。
 // 预期语义：打屏级别 = max(ASCEND_GLOBAL_LOG_LEVEL 级别门, 打屏阈值)。
@@ -1040,29 +1025,76 @@ TEST_F(EP_ALOG_HOST_EXCP_UTEST, dlog_e2e_stdout_comb_gate3_level2_security_log)
 // 故按该语义桩化 ToolWrite：stdout 放行、其余写失败（比 RLIMIT_FSIZE 更贴近生产语义）。
 // ---------------------------------------------------------------------------
 
+// issue #2047 问题2：磁盘满用例原先把 stdout 重定向到运行机真实磁盘上的捕获文件再 grep 断言，
+// 流水线机磁盘余量波动时 capture 文件 open/write 返回 ENOSPC、host log 初始化分支漂移，
+// 用例自身先于被测行为偶现失败。方案 B（用户确认）：stdout 内容全部改为内存捕获
+// （打屏 marker 走桩内 AppendLogCapture，维测回显走 LogPrintSys 捕获分支），零真实文件写入；
+// plog 落盘根路径仍需真实目录（init 要建 host log 文件），用 /dev/shm（tmpfs）目录，
+// 不可写时回退 PATH_ROOT（保持旧行为）。
+static const char* Issue1307DiskfullWorkDir(void)
+{
+    static char dir[256] = {0};
+    if (dir[0] != '\0') {
+        return dir;
+    }
+    char cmd[300] = {0};
+    if ((access("/dev/shm", W_OK) == 0) &&
+        (snprintf_s(dir, sizeof(dir), sizeof(dir) - 1U, "/dev/shm/alog_df_ut_%d", (int)getpid()) > 0) &&
+        (snprintf_s(cmd, sizeof(cmd), sizeof(cmd) - 1U, "mkdir -p %s", dir) > 0) && (system(cmd) == 0) &&
+        (access(dir, W_OK) == 0)) {
+        return dir;
+    }
+    (void)snprintf_s(dir, sizeof(dir), sizeof(dir) - 1U, "%s", PATH_ROOT);
+    return dir;
+}
+
 // 磁盘满桩：fd 非 stdout 的写一律失败并计数（计数作为 syslog 限频断言的失败分母）。
 static uint32_t g_issue1307DiskfullFailCnt = 0U;
 static INT32 Issue1307DiskfullToolWrite(INT32 fd, const VOID* buf, UINT32 bufLen)
 {
     if (fd == STDOUT_FILENO) {
-        return (INT32)write(fd, buf, bufLen); // 打屏写放行
+        // 打屏写不落盘：内容进内存捕获缓冲，返回全量写成功（模拟生产语义——stdout 为
+        // 终端/管道，磁盘满只影响 plog 文件写，不影响打屏）。
+        AppendLogCapture((const char*)buf, (size_t)bufLen);
+        return (INT32)bufLen;
     }
     g_issue1307DiskfullFailCnt++;
     return -1;
 }
 
+// 内存缓冲按行计数，语义等价原实现的 grep -c：统计包含指定子串的行数（同行多次出现计 1）。
+static int Issue1307BufCount(const char* buf, const char* substr)
+{
+    if ((buf == nullptr) || (substr == nullptr) || (*substr == '\0')) {
+        return 0;
+    }
+    int cnt = 0;
+    const char* cur = buf;
+    while ((cur = strstr(cur, substr)) != nullptr) {
+        cnt++;
+        const char* nl = strchr(cur, '\n');
+        if (nl == nullptr) {
+            break;
+        }
+        cur = nl + 1; // 跳到下一行行首，同行的后续出现不再计数（grep -c 行语义）
+    }
+    return cnt;
+}
+
 // E2E：磁盘满场景校验。stdoutMask bit0=DEBUG, bit1=INFO, bit2=WARN, bit3=ERROR 为预期上屏级别。
-// 断言：①打屏不受磁盘满影响（各级别条数符合打屏档位预期）；②终端写盘失败告警全进程仅 1 条
-// （LOG_WARN_FPRINTF_ONCE 防刷屏）；③告警信息完整（数据长度/失败原因）；④syslog 层限频
-// （SELF_LOG_ERROR_N 每 50 次失败至多 1 条；生产走 vsyslog 不进终端，UT stub 回显捕获文件以断言上界）；
-// ⑤丢日志有 flush 层提示。返回 0 符合预期。
+// 断言：①打屏不受磁盘满影响（各级别条数符合打屏档位预期）；②syslog 层限频（SELF_LOG_ERROR_N
+// 每 50 次失败至多 1 条）；③丢日志有 flush 层提示。返回 0 符合预期，33 为捕获缓冲溢出
+// （捕获基础设施不完整，断言不可信，非被测行为失败）。
+// 方案 B 取舍（issue #2047，已确认）：原断言"写盘失败告警全进程仅 1 条（LOG_WARN_FPRINTF_ONCE
+// 防刷屏）及告警内容完整性"依赖捕获生产宏 fprintf 直写 stdout 的内容，桩不到该路径；
+// 改内存捕获后移除这两条断言，防刷屏仅保留 syslog 限频上界作间接保护。
 static int Issue1307RunDiskfullScenario(const char* newVal, const char* globalLevel, int repeat, unsigned stdoutMask)
 {
+    const char* workDir = Issue1307DiskfullWorkDir();
     setenv("ASCEND_LOG_PRINT_TO_STDOUT", newVal, 1);
     setenv("ASCEND_GLOBAL_LOG_LEVEL", globalLevel, 1);
-    setenv("ASCEND_PROCESS_LOG_PATH", PATH_ROOT, 1);
-    const char* capture = PATH_ROOT "/stdout_capture.txt";
-    Issue1307RedirectStdout(capture);
+    setenv("ASCEND_PROCESS_LOG_PATH", workDir, 1);
+    EnableLogCapture();
     MOCKER(ToolWrite).stubs().will(invoke(Issue1307DiskfullToolWrite));
     DlogInit();
     (void)ProcessLogInit();
@@ -1078,45 +1110,52 @@ static int Issue1307RunDiskfullScenario(const char* newVal, const char* globalLe
     unsetenv("ASCEND_LOG_PRINT_TO_STDOUT");
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     unsetenv("ASCEND_PROCESS_LOG_PATH");
-    (void)fflush(stdout);
 
+    // 先冻结缓冲再读取（GetLogCaptureBuffer 契约：Disable 之后无并发写，可安全裸读）。
+    DisableLogCapture();
+    int ret = 0;
+    if (IsLogCaptureOverflow()) {
+        ret = 33; // 捕获溢出：内容不完整，跳过后续断言，用例定位到基础设施问题而非被测行为
+    }
+    const char* capture = GetLogCaptureBuffer();
     static const char* markers[4] = {"_DEBUG_MARKER", "_INFO_MARKER", "_WARN_MARKER", "_ERROR_MARKER"};
-    for (int32_t i = 0; i < 4; i++) {
+    for (int32_t i = 0; (ret == 0) && (i < 4); i++) {
         int expect = ((stdoutMask & (1U << i)) != 0U) ? repeat : 0;
-        if (Issue1307FileCount(capture, markers[i]) != expect) {
-            return 10 + i;
+        if (Issue1307BufCount(capture, markers[i]) != expect) {
+            ret = 10 + i;
+            break;
         }
     }
-    if (Issue1307FileCount(capture, "can not write log to file") != 1) {
-        return 20;
+    if (ret == 0) {
+        int sysLogCnt = Issue1307BufCount(capture, "write to file failed");
+        if (sysLogCnt < 1) {
+            ret = 30;
+        } else if ((uint32_t)sysLogCnt > (g_issue1307DiskfullFailCnt / 50U) + 2U) {
+            ret = 31;
+        }
     }
-    if (Issue1307FileCount(capture, "possible reason") != 1) {
-        return 21;
+    if (ret == 0 && Issue1307BufCount(capture, "flush host log wrong") < 1) {
+        ret = 32;
     }
-    if (Issue1307FileCount(capture, "data_length") < 1) {
-        return 22;
+    if (strcmp(workDir, PATH_ROOT) != 0) {
+        char cleanCmd[300] = {0};
+        (void)snprintf_s(cleanCmd, sizeof(cleanCmd), sizeof(cleanCmd) - 1U, "rm -rf %s", workDir);
+        (void)system(cleanCmd); // tmpfs 场景目录即时回收；回退 PATH_ROOT 时由 SetUp/TearDown 清理
     }
-    int sysLogCnt = Issue1307FileCount(capture, "write to file failed");
-    if (sysLogCnt < 1) {
-        return 30;
-    }
-    if ((uint32_t)sysLogCnt > (g_issue1307DiskfullFailCnt / 50U) + 2U) {
-        return 31;
-    }
-    if (Issue1307FileCount(capture, "flush host log wrong") < 1) {
-        return 32;
-    }
-    return 0;
+    return ret;
 }
 
-// TC-1307-110 E2E：磁盘满+新变量=1：全量打屏不受影响、终端告警仅一次（无刷屏）、告警信息完整
-TEST_F(EP_ALOG_HOST_EXCP_UTEST, dlog_e2e_stdout_diskfull_level1_no_flood)
+// TC-1307-110 E2E：磁盘满+新变量=1：全量打屏不受磁盘满影响、syslog 层限频不放大。
+// 原 no_flood 契约（LOG_WARN_FPRINTF_ONCE 终端告警仅一次/告警内容完整性）断言已随内存捕获
+// 方案移除（issue #2047 方案取舍，详见 Issue1307RunDiskfullScenario 注释），用例名同步更新。
+TEST_F(EP_ALOG_HOST_EXCP_UTEST, dlog_e2e_stdout_diskfull_level1_stdout_intact)
 {
     testing::GTEST_FLAG(death_test_style) = "threadsafe";
     EXPECT_EXIT(std::exit(Issue1307RunDiskfullScenario("1", "0", 50, 0xFU)), testing::ExitedWithCode(0), "");
 }
 
-// TC-1307-111 E2E：磁盘满+新变量=2：阈值过滤语义不受磁盘满影响，告警仍仅一次
+// TC-1307-111 E2E：磁盘满+新变量=2：阈值过滤语义不受磁盘满影响（仅 WARN/ERROR 上屏）。
+// 终端告警仅一次/告警完整性断言已移除（同 TC-1307-110 说明）。
 TEST_F(EP_ALOG_HOST_EXCP_UTEST, dlog_e2e_stdout_diskfull_level2_threshold)
 {
     testing::GTEST_FLAG(death_test_style) = "threadsafe";
