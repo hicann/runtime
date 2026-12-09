@@ -28,7 +28,7 @@ class Device;
 constexpr int32_t BAR_TASK_QUEUE_DEFAULT_TIMEOUT_MS = 30000;
 
 rtError_t CreateBarTaskQueue(
-    BarTaskQueue** queue, Device* device, bool ubMirror, uint32_t depth, uint32_t taskDescSize);
+    BarTaskQueue** queue, const Device* device, bool ubMirror, uint32_t depth, uint32_t taskDescSize);
 
 // 调用方须先收尾双侧终止信号。
 rtError_t ResetBarTaskQueue(BarTaskQueue* queue);

@@ -12,11 +12,6 @@
 
 #include "common/enum_log.hpp"
 #include "runtime/base.h"
-#include <cstdint>
-#include <memory>
-#include <vector>
-#include <mutex>
-#include "base.hpp"
 #include "drv/driver.hpp"
 
 namespace cce {

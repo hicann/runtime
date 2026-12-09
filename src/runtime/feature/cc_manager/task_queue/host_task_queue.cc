@@ -100,7 +100,7 @@ void InitQueueHeader(BarTaskQueue* const queue, const uint32_t depth, const uint
 }
 
 rtError_t AcquireQueueStorage(
-    Device* const device, const bool ubMirror, const uint64_t totalSize, QueueStorage& storage)
+    const Device* const device, const bool ubMirror, const uint64_t totalSize, QueueStorage& storage)
 {
     const uint32_t deviceId = device->Id_();
     rtError_t ret = device->Driver_()->DevMemAllocWithBackupFlag(
@@ -131,7 +131,7 @@ rtError_t AcquireQueueStorage(
     return ret;
 }
 
-rtError_t ReleaseQueueStorage(Device* const device, const bool ubMirror, const QueueStorage& storage)
+rtError_t ReleaseQueueStorage(const Device* const device, const bool ubMirror, const QueueStorage& storage)
 {
     Driver* const driver = device->Driver_();
     const uint32_t deviceId = device->Id_();
@@ -155,7 +155,8 @@ rtError_t WriteUbHostStatus(BarTaskQueue* const queue, const UbQueueContext& ctx
 }
 } // namespace
 
-rtError_t CreateBarTaskQueue(BarTaskQueue** queue, Device* device, bool ubMirror, uint32_t depth, uint32_t taskDescSize)
+rtError_t CreateBarTaskQueue(
+    BarTaskQueue** queue, const Device* device, bool ubMirror, uint32_t depth, uint32_t taskDescSize)
 {
     COND_RETURN_ERROR(queue == nullptr, RT_ERROR_INVALID_VALUE, "Bar task queue out ptr is null.");
     *queue = nullptr;
