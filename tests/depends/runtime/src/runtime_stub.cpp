@@ -33,6 +33,7 @@
 #include <string.h>
 #include "securec.h"
 #include "acl_stub.h"
+#include "acl_rt_memory_dispatch.h"
 
 using namespace cce::runtime;
 
@@ -669,6 +670,28 @@ rtError_t aclStub::rtMemcpy2dAsync(
     rtStream_t stream)
 {
     return RT_ERROR_NONE;
+}
+
+aclError aclStub::aclrtMemcpy(
+    void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind, rtMemcpyKind_t executionKind)
+{
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtMemset(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count) { return ACL_SUCCESS; }
+
+aclError aclStub::aclrtMemcpy2d(
+    void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
+    aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind)
+{
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtMemcpy2dAsync(
+    void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
+    aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind, aclrtStream stream)
+{
+    return ACL_SUCCESS;
 }
 
 rtError_t aclStub::rtGetDevMsg(rtGetDevMsgType_t getMsgType, rtGetMsgCallback callback) { return RT_ERROR_NONE; }
@@ -3349,6 +3372,37 @@ rtError_t rtMemcpy2dAsync(
 {
     return MockFunctionTest::aclStubInstance().rtMemcpy2dAsync(dst, dpitch, src, spitch, width, height, kind, stream);
 }
+
+namespace cce {
+namespace runtime {
+aclError AclMemcpy(
+    void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind, rtMemcpyKind_t executionKind)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemcpy(dst, destMax, src, count, kind, executionKind);
+}
+
+aclError AclMemset(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemset(devPtr, maxCount, value, count);
+}
+
+aclError AclMemcpy2d(
+    void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
+    aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemcpy2d(
+        dst, dpitch, src, spitch, width, height, aclKind, executionKind);
+}
+
+aclError AclMemcpy2dAsync(
+    void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
+    aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind, aclrtStream stream)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemcpy2dAsync(
+        dst, dpitch, src, spitch, width, height, aclKind, executionKind, stream);
+}
+} // namespace runtime
+} // namespace cce
 
 rtError_t rtGetDevMsg(rtGetDevMsgType_t getMsgType, rtGetMsgCallback callback)
 {

@@ -20,6 +20,7 @@
 #include "program.hpp"
 #include "module.hpp"
 #include "api_error.hpp"
+#include "acl/acl_api.hpp"
 #include "logger.hpp"
 #include "profiler.hpp"
 #include "api_profile_decorator.hpp"
@@ -78,6 +79,7 @@ Runtime::~Runtime()
 
     api_ = nullptr;
     DestroyApiModules();
+    DELETE_O(aclApi_);
     DELETE_O(apiImpl_);
     DELETE_O(apiError_);
     DELETE_O(logger_);

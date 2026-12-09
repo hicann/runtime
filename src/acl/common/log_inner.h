@@ -221,6 +221,15 @@ public:
         }                              \
     } while (false)
 
+#define ACL_REQUIRES_OK_WARN_NOT_SUPPORT(expr, interface)                       \
+    do {                                                                        \
+        const aclError __aclRet = (expr);                                       \
+        if (__aclRet == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {                     \
+            ACL_LOG_WARN("ACL API %s is not supported currently.", #interface); \
+        }                                                                       \
+        ACL_REQUIRES_OK(__aclRet);                                              \
+    } while (false)
+
 #define ACL_REQUIRES_OK_RETURN_NULL(expr) \
     do {                                  \
         const aclError __ret = (expr);    \

@@ -101,10 +101,12 @@ set(libruntime_v100_task_src_files
 set(libruntime_api_src_files
     ${RUNTIME_CORE_DIR}/src/common/api_enum_desc.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c.cc
+    ${RUNTIME_API_DIR}/acl/acl_api.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_context.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_device.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_kernel.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_memory.cc
+    ${RUNTIME_DIR}/src/runtime/api/api_c_memory_standard_soc.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_host_memory.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_vmm.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_stream.cc
@@ -199,6 +201,7 @@ set(libruntime_callback_files
 
 set(libruntime_src_files_optional
     ${RUNTIME_API_DIR}/impl/api_error_standard_soc.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_error_standard_soc.cc
     ${RUNTIME_API_DIR}/impl/api_impl_standard_soc.cc
     ${RUNTIME_API_DIR}/impl/api_adc_profiler.cc
     ${RUNTIME_FEATURE_DIR}/snapshot/api_impl_snapshot.cc
@@ -259,6 +262,7 @@ set(libruntime_api_aclrt_impl_src_files
  	${RUNTIME_DIR}/src/acl/aclrt_impl/event.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/stream.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/memory.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/context.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/callback.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/group.cpp
@@ -347,6 +351,8 @@ set(libruntime_v100_src_files
     ${RUNTIME_API_DIR}/impl/api_impl_event.cc
     ${RUNTIME_API_DIR}/impl/api_impl_esched.cc
     ${RUNTIME_API_DIR}/impl/api_error.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_enum_log.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_error.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/api_error_aclgraph.cc
     ${RUNTIME_CORE_DIR}/src/uvm/uvm_callback.cc
 
@@ -573,6 +579,7 @@ set(RUNTIME_INC_DIR_OPEN
     ${RUNTIME_DIR}/pkg_inc/driver
     ${RUNTIME_DIR}/include/trace/utrace
     ${RUNTIME_DIR}/pkg_inc
+    ${RUNTIME_DIR}/include/external
     ${RUNTIME_DIR}/include/external/acl
     ${RUNTIME_DIR}/include/trace/awatchdog
     ${RUNTIME_DIR}/include

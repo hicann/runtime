@@ -270,6 +270,7 @@ RUNTIME_API_STUB(rtNoop)
                 "rtMemQueuePeek": "EXPORT",
                 "rtMemQueueQueryInfo": "EXPORT",
                 "rtMemQueueReset": "EXPORT",
+                "rtMemset": "EXPORT",
                 "rtMetadataRegister": "EXPORT",
                 "rtProfilerTraceEx": "EXPORT",
                 "rtQueryDevPid": "EXPORT",
@@ -283,11 +284,11 @@ RUNTIME_API_STUB(rtNoop)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
         self.assertEqual(len(catalog), 811)
-        self.assertEqual(len(names), 639)
-        self.assertEqual(len(set(catalog) - set(names)), 172)
+        self.assertEqual(len(names), 640)
+        self.assertEqual(len(set(catalog) - set(names)), 171)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            635,
+            636,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3

@@ -20,6 +20,9 @@
 #include "rt_error_codes.h"
 #include "context.hpp"
 #include "raw_device.hpp"
+#include "acl/acl_api.hpp"
+#include "acl_rt_memory_dispatch.h"
+#include "thread_local_container.hpp"
 
 using namespace cce::runtime;
 
@@ -37,6 +40,24 @@ protected:
         GlobalMockObject::reset();
     }
 };
+
+TEST_F(Arch5162MemTest, AclSyncMemoryUsesRealFrontend)
+{
+    uint32_t src = 0U;
+    uint32_t dst = 0U;
+    const rtChipType_t originalChipType = GlobalContainer::GetRtChipType();
+    GlobalContainer::SetRtChipType(CHIP_5162A);
+    AclApi* const aclApi = AclApi::Instance();
+    GlobalContainer::SetRtChipType(originalChipType);
+    ASSERT_NE(aclApi, nullptr);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy(&dst, 1U, &src, 2U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclMemcpy(&dst, 1U, &dst, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT), ACL_SUCCESS);
+    EXPECT_EQ(cce::runtime::AclMemset(nullptr, 1U, -1, 1U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        aclApi->MemCopy2DSync(&dst, 1U, &src, 1U, 1U, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+}
 
 TEST_F(Arch5162MemTest, DevMemAllocCached_Success)
 {

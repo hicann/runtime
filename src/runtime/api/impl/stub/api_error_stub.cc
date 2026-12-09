@@ -551,5 +551,46 @@ rtError_t ApiErrorDecorator::StreamBatchMemOp(
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t ApiErrorDecorator::MemSetSync(
+    const void* const devPtr, const uint64_t destMax, const uint32_t val, const uint64_t cnt)
+{
+    UNUSED(devPtr);
+    UNUSED(destMax);
+    UNUSED(val);
+    UNUSED(cnt);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::MemCopy2DSync(
+    void* const dst, const uint64_t dstPitch, const void* const src, const uint64_t srcPitch, const uint64_t width,
+    const uint64_t height, const rtMemcpyKind_t kind, const rtMemcpyKind newKind)
+{
+    UNUSED(dst);
+    UNUSED(dstPitch);
+    UNUSED(src);
+    UNUSED(srcPitch);
+    UNUSED(width);
+    UNUSED(height);
+    UNUSED(kind);
+    UNUSED(newKind);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::MemCopy2DAsync(
+    void* const dst, const uint64_t dstPitch, const void* const src, const uint64_t srcPitch, const uint64_t width,
+    const uint64_t height, Stream* const stm, const rtMemcpyKind_t kind, const rtMemcpyKind newKind)
+{
+    UNUSED(dst);
+    UNUSED(dstPitch);
+    UNUSED(src);
+    UNUSED(srcPitch);
+    UNUSED(width);
+    UNUSED(height);
+    UNUSED(stm);
+    UNUSED(kind);
+    UNUSED(newKind);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce

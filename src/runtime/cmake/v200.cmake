@@ -257,6 +257,7 @@ set(libruntime_v200_callback_files
 #------------------------- exclude these files in tiny(ascend031) ---------------------
 set(libruntime_v200_src_files_exclude_for_tiny
     ${RUNTIME_API_DIR}/impl/api_error_standard_soc.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_error_standard_soc.cc
     ${RUNTIME_API_DIR}/impl/api_impl_standard_soc.cc
     ${RUNTIME_API_DIR}/impl/api_adc_profiler.cc
     ${RUNTIME_FEATURE_DIR}/snapshot/api_impl_snapshot.cc
@@ -310,6 +311,8 @@ set(libruntime_v200_v201_common_src_files
     ${RUNTIME_API_DIR}/impl/api_decorator.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/api_decorator_aclgraph.cc
     ${RUNTIME_API_DIR}/impl/api_error.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_enum_log.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_error.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/api_error_aclgraph.cc
     ${RUNTIME_API_DIR}/impl/api_impl_david.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/v200/api_impl_david_capture_event.cc
@@ -605,6 +608,7 @@ set(RUNTIME_INC_DIR_COMMON_V200
     ${RUNTIME_DIR}/pkg_inc/driver
     ${RUNTIME_DIR}/include/trace/utrace
     ${RUNTIME_DIR}/pkg_inc
+    ${RUNTIME_DIR}/include/external
     ${RUNTIME_DIR}/include/external/acl
     ${RUNTIME_DIR}/include/trace/awatchdog
     ${RUNTIME_DIR}/include

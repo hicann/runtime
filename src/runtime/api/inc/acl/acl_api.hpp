@@ -1,0 +1,56 @@
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+#ifndef CCE_RUNTIME_ACL_API_HPP
+#define CCE_RUNTIME_ACL_API_HPP
+
+#include "acl_rt.h"
+#include "runtime/mem.h"
+
+namespace cce {
+namespace runtime {
+
+class Api;
+class Stream;
+
+class AclApi {
+public:
+    virtual ~AclApi() = default;
+
+    AclApi(const AclApi&) = delete;
+    AclApi& operator=(const AclApi&) = delete;
+    AclApi(AclApi&&) = delete;
+    AclApi& operator=(AclApi&&) = delete;
+
+    virtual rtError_t MemCopySync(
+        void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
+        rtMemcpyKind_t executionKind, uint32_t checkKind) = 0;
+    virtual rtError_t MemSetSync(const void* devPtr, uint64_t maxCount, int32_t value, uint64_t count) = 0;
+    virtual rtError_t MemCopy2DSync(
+        void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
+        aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind) = 0;
+    virtual rtError_t MemCopy2DAsync(
+        void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
+        aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind, Stream* stream) = 0;
+
+    static AclApi* Instance();
+    void SetImpl(Api* const impl) { impl_ = impl; }
+    Api* GetImpl() const { return impl_; }
+
+protected:
+    explicit AclApi(Api* const impl) : impl_(impl) {}
+
+    Api* impl_;
+};
+
+} // namespace runtime
+} // namespace cce
+
+#endif

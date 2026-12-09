@@ -212,6 +212,7 @@ def check_members(table, expected, actual, ignored=()):
 # PROF_TASK_TYPE_BEGIN shares the value of PROF_TASK_TYPE_KERNEL_SIMT.
 # Only these exact aliases are excluded; new aliases still need review.
 DOMAINS = {
+    "ACL_MEMCPY_KIND_LOG_META": ("include/external/acl/acl_rt.h", "ACL_MEMCPY_HOST_TO_HOST", ()),
     "RT_FUSION_SCHEM_MODE_META": ("pkg_inc/runtime/rt_external_base.h", "RT_SCHEM_MODE_NORMAL", ()),
     "RT_EXCEPTION_EXPAND_TYPE_META": ("pkg_inc/runtime/rt_external_base.h", "RT_EXCEPTION_INVALID", ()),
     "RT_DEVICE_MESSAGE_TYPE_META": ("pkg_inc/runtime/rt_external_device.h", "RT_GET_DEV_ERROR_MSG", ()),
@@ -304,6 +305,7 @@ DOMAINS = {
 # Scan the former source-local mapping location to catch accidental reintroduction.
 LOCAL_METADATA_SOURCES = (
     "src/runtime/core/src/task/task_info/cond_op/cond_op_stream_task_base.cc",
+    "src/runtime/api/acl/acl_api_enum_log.cc",
 )
 
 

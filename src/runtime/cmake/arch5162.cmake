@@ -122,6 +122,7 @@ set(libruntime_v100_task_src_files
 
 set(libruntime_api_src_files
     ${RUNTIME_DIR}/src/runtime/api/api.cc
+    ${RUNTIME_API_DIR}/acl/acl_api.cc
     ${RUNTIME_API_WEAK_REAL_SRC_FILES}
     ${RUNTIME_GENERATED_API_STUB_SOURCE}
     ${RUNTIME_DIR}/src/runtime/api/api_c_arch5162.cc
@@ -134,6 +135,8 @@ set(libruntime_api_impl_src_files
     ${RUNTIME_API_DIR}/impl/api_decorator.cc
     ${RUNTIME_API_DIR}/impl/stub/api_decorator_stub.cc
     ${RUNTIME_API_DIR}/impl/api_error.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_error.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_error_stub.cc
     ${RUNTIME_API_DIR}/impl/api_impl.cc
     ${RUNTIME_API_DIR}/impl/api_impl_creator.cc
     ${RUNTIME_API_DIR}/impl/api_impl_event.cc
@@ -428,6 +431,7 @@ set(RUNTIME_INC_DIR_ARCH5162
     ${RUNTIME_DIR}/src/dfx/error_manager
     ${RUNTIME_DIR}/pkg_inc/driver
     ${RUNTIME_DIR}/pkg_inc
+    ${RUNTIME_DIR}/include/external
     ${RUNTIME_DIR}/include/external/acl
     ${RUNTIME_DIR}/include
     ${RUNTIME_DIR}/src/platform
@@ -436,6 +440,7 @@ set(RUNTIME_INC_DIR_ARCH5162
 set(libruntime_aclrt_impl_src_files
     ${ACL_GENERATED_IMPL_STUB_SOURCE}
     ${ACL_IMPL_WEAK_REAL_SRC_FILES}
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/log.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/init_callback_manager.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/types/fp16_impl.cpp

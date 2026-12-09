@@ -160,6 +160,7 @@ class ElfProgram;
 class Stream;
 class LabelAllocator;
 class ApiErrorDecorator;
+class AclApi;
 class Logger;
 class Profiler;
 struct RuntimeProfApiData;
@@ -217,6 +218,7 @@ public:
 
     // Get api implement.
     Api* Api_() const { return api_; }
+    AclApi* AclApi_() const { return aclApi_; }
 
     ApiMbuf* ApiMbuf_() const { return apiModulesRegistered_ ? apiImplMbuf_ : nullptr; }
     ApiSoma* ApiSoma_() const { return apiModulesRegistered_ ? apiImplSoma_ : nullptr; }
@@ -744,6 +746,8 @@ private:
     rtError_t InitLogger();
     rtError_t InitApiProfiler(Api* const apiObj);
     rtError_t InitApiErrorDecorator(Api* const apiObj);
+    rtError_t InitAclApiErrorDecorator(Api* const apiObj);
+    void SetApiDecoratorImpl(Api* const impl);
     rtError_t InitThreadGuard();
     rtError_t InitStreamObserver();
     rtError_t InitAicpuStreamIdBitmap();
@@ -887,6 +891,7 @@ private:
     Context* xpuCtxt_{nullptr};
 
     ApiErrorDecorator* apiError_;
+    AclApi* aclApi_{nullptr};
     Logger* logger_;
     Profiler* profiler_;
     EngineObserver* streamObserver_;

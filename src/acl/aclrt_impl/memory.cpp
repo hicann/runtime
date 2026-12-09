@@ -29,6 +29,7 @@
 #include "common/prof_reporter.h"
 #include "common/resource_statistics.h"
 #include "utils/data_type_utils.h"
+#include "acl_rt_memory_dispatch.h"
 
 namespace {
 constexpr uint32_t MEM_SIZE_MAX = 96U;
@@ -209,11 +210,6 @@ inline aclError MemcpyKindTranslate(const aclrtMemcpyKind kind, rtMemcpyKind_t& 
 
 inline bool IsZeroSizeMemcpy2d(const size_t width, const size_t height) { return (width == 0UL) || (height == 0UL); }
 
-bool IsAllZeroSizeBatch(const size_t* const sizes, const size_t numBatches)
-{
-    return std::all_of(sizes, sizes + numBatches, [](const size_t size) { return size == 0UL; });
-}
-
 aclError CheckMemcpy2dParam(
     const void* const dst, const size_t dpitch, const void* const src, const size_t spitch, const size_t width,
     const size_t height)
@@ -316,6 +312,12 @@ aclError CheckMemcpy2dAsyncKind(const aclrtMemcpyKind kind, rtMemcpyKind_t& rtKi
     }
     return ret;
 }
+
+bool IsAllZeroSizeBatch(const size_t* const sizes, const size_t numBatches)
+{
+    return std::all_of(sizes, sizes + numBatches, [](const size_t size) { return size == 0UL; });
+}
+
 } // namespace
 
 namespace acl {
@@ -724,7 +726,7 @@ aclError aclrtMemcpyImpl(void* dst, size_t destMax, const void* src, size_t coun
         return ret;
     }
 
-    ACL_REQUIRES_RTS_OK(rtMemcpy(dst, destMax, src, count, rtKind));
+    ACL_REQUIRES_OK(cce::runtime::AclMemcpy(dst, destMax, src, count, kind, rtKind));
     return ACL_SUCCESS;
 }
 
@@ -738,7 +740,7 @@ aclError aclrtMemsetImpl(void* devPtr, size_t maxCount, int32_t value, size_t co
     }
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(devPtr);
 
-    ACL_REQUIRES_RTS_OK(rtMemset(devPtr, maxCount, static_cast<uint32_t>(value), count));
+    ACL_REQUIRES_OK(cce::runtime::AclMemset(devPtr, maxCount, value, count));
     return ACL_SUCCESS;
 }
 
@@ -1117,7 +1119,7 @@ aclError aclrtMemcpy2dImpl(
         }
     }
 
-    ACL_REQUIRES_RTS_OK(rtMemcpy2d(dst, dpitch, src, spitch, width, height, rtKind));
+    ACL_REQUIRES_OK(cce::runtime::AclMemcpy2d(dst, dpitch, src, spitch, width, height, kind, rtKind));
 
     ACL_LOG_DEBUG(
         "Successfully execute aclrtMemcpy2d, dpitch = %zu, spitch = %zu, width = %zu, height = %zu, "
@@ -1149,8 +1151,9 @@ aclError aclrtMemcpy2dAsyncImpl(
         }
     }
 
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtMemcpy2dAsync(dst, dpitch, src, spitch, width, height, rtKindVal, stream), rtMemcpy2dAsync);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclMemcpy2dAsync(dst, dpitch, src, spitch, width, height, kind, rtKindVal, stream),
+        aclrtMemcpy2dAsync);
 
     ACL_LOG_DEBUG(
         "Successfully execute aclrtMemcpy2dAsync, dpitch = %zu, spitch = %zu, width = %zu, height = %zu, "

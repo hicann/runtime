@@ -38,8 +38,6 @@ TIMESTAMP_EXTERN(rtsFree);
 } // namespace cce
 
 namespace {
-bool IsZeroSizeMemcpy2d(const uint64_t width, const uint64_t height) { return (width == 0U) || (height == 0U); }
-
 bool IsAllZeroSizeBatch(const size_t* const sizes, const size_t count)
 {
     return std::all_of(sizes, sizes + count, [](const size_t size) { return size == 0UL; });
@@ -64,55 +62,6 @@ rtError_t rtMalloc(void** devPtr, uint64_t size, rtMemType_t type, const uint16_
     if (unlikely(error != RT_ERROR_NONE)) {
         return GetRtExtErrCodeAndSetGlobalErr((error));
     }
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsMemcpy2D(rtMemcpy2DParams_t* params, rtMemcpyConfig_t* config)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    PARAM_NULL_RETURN_ERROR_WITH_EXT_ERRCODE(params, RT_ERROR_INVALID_VALUE);
-    if (IsZeroSizeMemcpy2d(params->width, params->height)) {
-        RT_LOG(RT_LOG_INFO, "width or height is 0, no need to copy memory 2d async, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    if (config != nullptr) {
-        RT_LOG_OUTER_MSG_INVALID_PARAM(config, "nullptr");
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_INVALID_VALUE);
-    }
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->MemCopy2DSync(
-        params->dst, params->dstPitch, params->src, params->srcPitch, params->width, params->height, RT_MEMCPY_RESERVED,
-        params->kind);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsMemcpy2DAsync(rtMemcpy2DParams_t* params, rtMemcpyConfig_t* config, rtStream_t stm)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    PARAM_NULL_RETURN_ERROR_WITH_EXT_ERRCODE(params, RT_ERROR_INVALID_VALUE);
-    if (IsZeroSizeMemcpy2d(params->width, params->height)) {
-        RT_LOG(RT_LOG_INFO, "width or height is 0, no need to copy memory 2d async, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    if (config != nullptr) {
-        RT_LOG_OUTER_MSG_INVALID_PARAM(config, "nullptr");
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_INVALID_VALUE);
-    }
-
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-
-    const rtError_t error = apiInstance->MemCopy2DAsync(
-        params->dst, params->dstPitch, params->src, params->srcPitch, params->width, params->height, exeStream,
-        RT_MEMCPY_RESERVED, params->kind);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }
 
@@ -309,12 +258,6 @@ rtError_t rtsFree(void* devPtr)
     TIMESTAMP_END(rtsFree);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsMemset(void* devPtr, uint64_t destMax, uint32_t val, uint64_t cnt)
-{
-    return rtMemset(devPtr, destMax, val, cnt);
 }
 
 VISIBILITY_DEFAULT

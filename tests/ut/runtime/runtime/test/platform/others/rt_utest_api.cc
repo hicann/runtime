@@ -16,6 +16,9 @@
 #include "npu_driver.hpp"
 #include "memset_common.h"
 #include "memcpy_c.hpp"
+#include "internal_error_define.hpp"
+#include "acl/acl_api_error.hpp"
+#include "acl_rt_memory_dispatch.h"
 #include <atomic>
 #include "task.hpp"
 
@@ -3197,6 +3200,102 @@ TEST_F(ApiTest, memcpy_invalid_kind_nonzero_reaches_runtime_param_check)
         RT_ERROR_NONE);
 }
 
+TEST_F(ApiTest, acl_sync_memory_frontend_validation)
+{
+    uint32_t src = 0U;
+    uint32_t dst = 0U;
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopySync).expects(never());
+    MOCKER_CPP_VIRTUAL(target, &Api::MemSetSync).expects(never());
+
+    EXPECT_EQ(cce::runtime::AclMemcpy(nullptr, 0U, nullptr, 0U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_RESERVED), ACL_SUCCESS);
+    EXPECT_EQ(cce::runtime::AclMemset(nullptr, 0U, -1, 0U), ACL_SUCCESS);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy(nullptr, 1U, &src, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy(&dst, 1U, nullptr, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy(&dst, 0U, &src, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy(&dst, 1U, &dst, 2U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclMemcpy(&dst, 1U, &dst, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT), ACL_SUCCESS);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy(&dst, 1U, &src, 1U, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, RT_MEMCPY_RESERVED),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclMemset(nullptr, 1U, -1, 1U), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_sync_memory_uses_active_execution_target)
+{
+    uint32_t src = 0U;
+    uint32_t dst = 0U;
+    void* const dstPtr = &dst;
+    const void* const srcPtr = &src;
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopySync)
+        .expects(once())
+        .with(eq(dstPtr), eq(uint64_t{1}), eq(srcPtr), eq(uint64_t{1}), eq(RT_MEMCPY_DEFAULT), eq(INVALID_CHECK_KIND))
+        .will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
+    MOCKER_CPP_VIRTUAL(target, &Api::MemSetSync)
+        .expects(once())
+        .with(eq(static_cast<const void*>(&dst)), eq(uint64_t{0}), eq(UINT32_MAX), eq(uint64_t{1}))
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy(&dst, 1U, &src, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclMemset(&dst, 0U, -1, 1U), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_memcpy_forwards_execution_kind_and_backend_result)
+{
+    uint32_t dst = 0U;
+    const uint32_t src = 1U;
+    void* const dstPtr = &dst;
+    const void* const srcPtr = &src;
+    const uint64_t count = sizeof(src);
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopySync)
+        .expects(exactly(2))
+        .with(eq(dstPtr), eq(count), eq(srcPtr), eq(count), eq(RT_MEMCPY_HOST_TO_DEVICE), eq(INVALID_CHECK_KIND))
+        .will(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy(dstPtr, count, srcPtr, count, ACL_MEMCPY_HOST_TO_DEVICE, RT_MEMCPY_HOST_TO_DEVICE),
+        ACL_SUCCESS);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy(dstPtr, count, srcPtr, count, ACL_MEMCPY_HOST_TO_DEVICE, RT_MEMCPY_HOST_TO_DEVICE),
+        ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_memset_forwards_signed_value_to_backend)
+{
+    uint32_t dst = 0U;
+    const uint64_t maxCount = sizeof(dst);
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::MemSetSync)
+        .expects(once())
+        .with(eq(static_cast<const void*>(&dst)), eq(maxCount), eq(UINT32_MAX), eq(uint64_t{1U}))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(cce::runtime::AclMemset(&dst, maxCount, -1, 1U), ACL_SUCCESS);
+}
+
 TEST_F(ApiTest, memcpy_host_to_device_01)
 {
     rtError_t error;
@@ -4598,6 +4697,290 @@ TEST_F(ApiTest, memcpy2d_zero_size_success)
 
     error = rtsMemcpy2DAsync(&para, nullptr, stream_);
     EXPECT_NE(error, RT_ERROR_NONE);
+}
+
+TEST_F(ApiTest, acl_memcpy2d_error_decorator_uses_acl_contract)
+{
+    ApiImpl impl;
+    AclApiErrorDecorator aclApi(&impl);
+    uint32_t src = 0U;
+    uint32_t dst = 0U;
+
+    EXPECT_EQ(
+        aclApi.MemCopy2DSync(
+            nullptr, sizeof(dst), &src, sizeof(src), sizeof(src), 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(
+        aclApi.MemCopy2DSync(
+            &dst, sizeof(dst), &src, sizeof(src), sizeof(src), 1U, ACL_MEMCPY_DEVICE_TO_DEVICE,
+            RT_MEMCPY_DEVICE_TO_DEVICE),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+
+    rtInnerObject invalidStream;
+    InitializeInnerObject(invalidStream, RT_EVENT_MAGIC, nullptr);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(
+            nullptr, 0U, nullptr, 0U, 0U, 1U, static_cast<aclrtMemcpyKind>(INT32_MAX), RT_MEMCPY_RESERVED),
+        ACL_SUCCESS);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2dAsync(
+            nullptr, 0U, nullptr, 0U, 1U, 0U, static_cast<aclrtMemcpyKind>(INT32_MAX), RT_MEMCPY_RESERVED,
+            reinterpret_cast<aclrtStream>(&invalidStream)),
+        ACL_SUCCESS);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2dAsync(
+            &dst, sizeof(dst), &src, sizeof(src), sizeof(src), 1U, ACL_MEMCPY_HOST_TO_DEVICE, RT_MEMCPY_HOST_TO_DEVICE,
+            reinterpret_cast<aclrtStream>(&invalidStream)),
+        ACL_ERROR_RT_INVALID_HANDLE);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2dAsync(
+            &dst, sizeof(dst), &src, sizeof(src), sizeof(src), 1U, ACL_MEMCPY_HOST_TO_HOST, RT_MEMCPY_HOST_TO_HOST,
+            stream_),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(
+            &dst, sizeof(dst), &src, sizeof(src), sizeof(src), 1U, ACL_MEMCPY_DEVICE_TO_DEVICE,
+            RT_MEMCPY_DEVICE_TO_DEVICE),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+static void MockAclMemcpy2dLocations(
+    Driver* const driver, const void* const src, const rtMemLocationType srcLocation, const void* const dst,
+    const rtMemLocationType dstLocation)
+{
+    const rtMemLocationType srcRealLocation =
+        srcLocation == RT_MEMORY_LOC_UNREGISTERED ? RT_MEMORY_LOC_HOST : srcLocation;
+    const rtMemLocationType dstRealLocation =
+        dstLocation == RT_MEMORY_LOC_UNREGISTERED ? RT_MEMORY_LOC_HOST : dstLocation;
+    MOCKER_CPP_VIRTUAL(driver, &Driver::PtrGetRealLocation)
+        .expects(once())
+        .with(eq(src), outBound(srcLocation), outBound(srcRealLocation))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::PtrGetRealLocation)
+        .expects(once())
+        .with(eq(dst), outBound(dstLocation), outBound(dstRealLocation))
+        .will(returnValue(RT_ERROR_NONE));
+}
+
+TEST_F(ApiTest, acl_memcpy2d_sync_forwards_inferred_direction)
+{
+    constexpr uint64_t dstPitch = 8U;
+    constexpr uint64_t srcPitch = 6U;
+    constexpr uint64_t width = 4U;
+    constexpr uint64_t height = 2U;
+    uint8_t dst[dstPitch * height] = {};
+    const uint8_t src[srcPitch * height] = {};
+    void* const dstPtr = dst;
+    const void* const srcPtr = src;
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(stream_);
+    ASSERT_NE(stream, nullptr);
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MockAclMemcpy2dLocations(stream->Device_()->Driver_(), srcPtr, RT_MEMORY_LOC_HOST, dstPtr, RT_MEMORY_LOC_DEVICE);
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DSync)
+        .expects(once())
+        .with(eq(dstPtr), eq(dstPitch), eq(srcPtr), eq(srcPitch), eq(width), eq(height), eq(RT_MEMCPY_HOST_TO_DEVICE))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(
+            dstPtr, dstPitch, srcPtr, srcPitch, width, height, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_memcpy2d_async_pinned_host_uses_async_copy)
+{
+    constexpr uint64_t dstPitch = 8U;
+    constexpr uint64_t srcPitch = 6U;
+    constexpr uint64_t width = 4U;
+    constexpr uint64_t height = 2U;
+    constexpr rtMemcpyKind_t kind = RT_MEMCPY_HOST_TO_DEVICE;
+    uint64_t copySize = width * height;
+    uint8_t dst[dstPitch * height] = {};
+    const uint8_t src[srcPitch * height] = {};
+    void* const dstPtr = dst;
+    const void* const srcPtr = src;
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(stream_);
+    ASSERT_NE(stream, nullptr);
+    Device* const device = stream->Device_();
+    Driver* const driver = device->Driver_();
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportUserMem).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetRunMode)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(RT_RUN_MODE_ONLINE)));
+    MockAclMemcpy2dLocations(driver, srcPtr, RT_MEMORY_LOC_HOST, dstPtr, RT_MEMORY_LOC_DEVICE);
+    MOCKER_CPP_VIRTUAL(target, &Api::StreamSynchronize).expects(never());
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DSync).expects(never());
+    MOCKER(Memcpy2DAsync)
+        .expects(once())
+        .with(eq(dstPtr), eq(dstPitch), eq(srcPtr), eq(srcPitch), eq(width), eq(height), eq(kind), outBoundP(&copySize))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2dAsync(
+            dstPtr, dstPitch, srcPtr, srcPitch, width, height, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT, stream_),
+        ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_memcpy2d_async_pageable_host_synchronizes_before_copy)
+{
+    constexpr uint64_t dstPitch = 8U;
+    constexpr uint64_t srcPitch = 6U;
+    constexpr uint64_t width = 4U;
+    constexpr uint64_t height = 2U;
+    uint8_t dst[dstPitch * height] = {};
+    const uint8_t src[srcPitch * height] = {};
+    void* const dstPtr = dst;
+    const void* const srcPtr = src;
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(stream_);
+    ASSERT_NE(stream, nullptr);
+    Device* const device = stream->Device_();
+    Driver* const driver = device->Driver_();
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportUserMem).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetRunMode)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(RT_RUN_MODE_ONLINE)));
+    MockAclMemcpy2dLocations(driver, srcPtr, RT_MEMORY_LOC_DEVICE, dstPtr, RT_MEMORY_LOC_UNREGISTERED);
+    MOCKER_CPP_VIRTUAL(target, &Api::StreamSynchronize)
+        .expects(once())
+        .with(eq(stream), eq(-1))
+        .will(returnValue(RT_ERROR_NONE))
+        .id("acl_memcpy2d_sync_stream");
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DSync)
+        .expects(once())
+        .with(eq(dstPtr), eq(dstPitch), eq(srcPtr), eq(srcPitch), eq(width), eq(height), eq(RT_MEMCPY_DEVICE_TO_HOST))
+        .after("acl_memcpy2d_sync_stream")
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DAsync).expects(never());
+
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2dAsync(
+            dstPtr, dstPitch, srcPtr, srcPitch, width, height, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT, stream_),
+        ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_memcpy2d_async_pageable_host_skips_copy_on_sync_timeout)
+{
+    uint32_t dst = 0U;
+    const uint32_t src = 1U;
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(stream_);
+    ASSERT_NE(stream, nullptr);
+    Device* const device = stream->Device_();
+    Driver* const driver = device->Driver_();
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportUserMem).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetRunMode)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(RT_RUN_MODE_ONLINE)));
+    MockAclMemcpy2dLocations(driver, &src, RT_MEMORY_LOC_UNREGISTERED, &dst, RT_MEMORY_LOC_DEVICE);
+    MOCKER_CPP_VIRTUAL(target, &Api::StreamSynchronize)
+        .expects(once())
+        .with(eq(stream), eq(-1))
+        .will(returnValue(RT_ERROR_STREAM_SYNC_TIMEOUT));
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DSync).expects(never());
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DAsync).expects(never());
+
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2dAsync(&dst, 1U, &src, 1U, 1U, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT, stream_),
+        ACL_ERROR_RT_STREAM_SYNC_TIMEOUT);
+}
+
+TEST_F(ApiTest, acl_memcpy2d_invalid_dimensions_skip_pointer_lookup)
+{
+    uint32_t dst = 0U;
+    const uint32_t src = 1U;
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(stream_);
+    ASSERT_NE(stream, nullptr);
+    MOCKER_CPP_VIRTUAL(stream->Device_()->Driver_(), &Driver::PtrGetRealLocation).expects(never());
+    constexpr uint64_t tooWide = RT_MAX_MEMCPY2D_WIDTH + 1U;
+
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(&dst, 0U, &src, 1U, 1U, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(&dst, 1U, &src, 0U, 1U, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(&dst, 1U, &src, 2U, 2U, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(&dst, 2U, &src, 1U, 2U, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(
+            &dst, 1U, &src, 1U, 1U, RT_MAX_MEMCPY2D_HEIGHT + 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(&dst, tooWide, &src, tooWide, tooWide, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_memcpy2d_pointer_lookup_failure_skips_copy)
+{
+    uint32_t dst = 0U;
+    const uint32_t src = 1U;
+    const void* const srcPtr = &src;
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(stream_);
+    ASSERT_NE(stream, nullptr);
+    Device* const device = stream->Device_();
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportUserMem).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::PtrGetRealLocation)
+        .expects(exactly(2))
+        .with(eq(srcPtr), mockcpp::any(), mockcpp::any())
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DSync).expects(never());
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DAsync).expects(never());
+
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2d(&dst, 1U, srcPtr, 1U, 1U, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2dAsync(&dst, 1U, srcPtr, 1U, 1U, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT, stream_),
+        ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_memcpy2d_async_rejects_kind_not_allowed_for_pointer_locations)
+{
+    uint32_t dst = 0U;
+    const uint32_t src = 1U;
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(stream_);
+    ASSERT_NE(stream, nullptr);
+    Device* const device = stream->Device_();
+    Driver* const driver = device->Driver_();
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportUserMem).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetRunMode)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(RT_RUN_MODE_ONLINE)));
+    MockAclMemcpy2dLocations(driver, &src, RT_MEMORY_LOC_HOST, &dst, RT_MEMORY_LOC_UNREGISTERED);
+    MOCKER_CPP_VIRTUAL(target, &Api::StreamSynchronize).expects(never());
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DSync).expects(never());
+    MOCKER_CPP_VIRTUAL(target, &Api::MemCopy2DAsync).expects(never());
+
+    EXPECT_EQ(
+        cce::runtime::AclMemcpy2dAsync(
+            &dst, 1U, &src, 1U, 1U, 1U, ACL_MEMCPY_DEVICE_TO_DEVICE, RT_MEMCPY_DEVICE_TO_DEVICE, stream_),
+        ACL_ERROR_RT_PARAM_INVALID);
 }
 
 // changed

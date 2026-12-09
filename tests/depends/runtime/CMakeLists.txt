@@ -33,6 +33,7 @@ include_directories(${BASE_DIR}/include/external/acl/error_codes)
 include_directories(${BASE_DIR}/include/dfx)
 include_directories(${BASE_DIR}/src/runtime/inc/common)
 include_directories(${BASE_DIR}/src/runtime/core/inc/common)
+include_directories(${BASE_DIR}/src/acl/aclrt_impl)
 
 add_library(runtime_stub SHARED ${SRC_FILES})
 

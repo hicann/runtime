@@ -986,5 +986,159 @@ rtError_t ApiErrorDecorator::StreamBatchMemOp(
     return impl_->StreamBatchMemOp(params, count, flags, stm);
 }
 
+rtError_t ApiErrorDecorator::MemCopy2DCheckParam(
+    const void* const dst, const uint64_t dstPitch, const void* const src, const uint64_t srcPitch,
+    const uint64_t width, const uint64_t height, const rtMemcpyKind_t kind) const
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        dst, RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        src, RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        height == 0U, RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters", height,
+        "greater than 0");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        dstPitch == 0U, RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters", dstPitch,
+        "greater than 0");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        srcPitch == 0U, RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters", srcPitch,
+        "greater than 0");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        width == 0U, RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters", width,
+        "greater than 0");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        (width > dstPitch), RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters", width,
+        "less than or equal to dstPitch");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        (width > srcPitch), RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters", width,
+        "less than or equal to srcPitch");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        height > RT_MAX_MEMCPY2D_HEIGHT, RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters",
+        height, "less than or equal to " + std::to_string(RT_MAX_MEMCPY2D_HEIGHT));
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        width > RT_MAX_MEMCPY2D_WIDTH, RT_ERROR_INVALID_VALUE, "Checking the validity of 2D memory copy parameters",
+        width, "less than or equal to " + std::to_string(RT_MAX_MEMCPY2D_WIDTH));
+    COND_RETURN_WARN(
+        ((kind != RT_MEMCPY_DEFAULT) && (kind != RT_MEMCPY_HOST_TO_DEVICE) && (kind != RT_MEMCPY_DEVICE_TO_HOST) &&
+         (kind != RT_MEMCPY_DEVICE_TO_DEVICE)),
+        RT_ERROR_FEATURE_NOT_SUPPORT,
+        "This memcpy2d feature supports only host2device, device2host, or device2device kinds.");
+
+    return RT_ERROR_NONE;
+}
+
+rtError_t ApiErrorDecorator::MemSetSync(
+    const void* const devPtr, const uint64_t destMax, const uint32_t val, const uint64_t cnt)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(devPtr, RT_ERROR_INVALID_VALUE, "Memory setting synchronization");
+    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(cnt, "Memory setting synchronization");
+
+    const rtError_t error = impl_->MemSetSync(devPtr, destMax, val, cnt);
+    ERROR_RETURN(error, "Memset sync failed, destMax=%" PRIu64 ", value=%u, count=%" PRIu64, destMax, val, cnt);
+    return error;
+}
+
+rtError_t ApiErrorDecorator::MemCopy2DSync(
+    void* const dst, const uint64_t dstPitch, const void* const src, const uint64_t srcPitch, const uint64_t width,
+    const uint64_t height, const rtMemcpyKind_t kind, const rtMemcpyKind newKind)
+{
+    const auto curKind = GetMemCpyKind(kind, newKind);
+    rtError_t error = MemCopy2DCheckParam(dst, dstPitch, src, srcPitch, width, height, curKind);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, error);
+    ERROR_RETURN(error, "check memcpy2d param failure, retCode=%#x.", static_cast<uint32_t>(error));
+    COND_RETURN_WARN(
+        ((curKind != RT_MEMCPY_DEFAULT) && (curKind != RT_MEMCPY_HOST_TO_DEVICE) &&
+         (curKind != RT_MEMCPY_DEVICE_TO_HOST)),
+        RT_ERROR_FEATURE_NOT_SUPPORT, "This memcpy2d feature supports only host2device or device2host kinds.");
+    rtMemcpyKind_t copyKind = curKind;
+    rtMemLocationType srcLocationType = RT_MEMORY_LOC_MAX;
+    rtMemLocationType dstLocationType = RT_MEMORY_LOC_MAX;
+    rtMemLocationType srcRealLocation = RT_MEMORY_LOC_MAX;
+    rtMemLocationType dstRealLocation = RT_MEMORY_LOC_MAX;
+    error = GetLocationType(src, dst, srcLocationType, srcRealLocation, dstLocationType, dstRealLocation);
+    COND_RETURN_ERROR_MSG_CALL(
+        ERR_MODULE_DRV, error != RT_ERROR_NONE, error, "GetLocationType Failed, retCode=%#x, src=%p, dst=%p",
+        static_cast<uint32_t>(error), src, dst);
+
+    error = MemcpyKindAutoCorrect(srcLocationType, dstLocationType, &copyKind);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        (copyKind != RT_MEMCPY_HOST_TO_DEVICE) && (copyKind != RT_MEMCPY_DEVICE_TO_HOST), RT_ERROR_INVALID_VALUE,
+        ErrorCode::EE1017,
+        RT_LOG(
+            RT_LOG_ERROR, "srcLocType=%s, srcRealLocType=%s, dstLocType=%s, dstRealLocType=%s.",
+            MemLocationTypeToString(srcLocationType).c_str(), MemLocationTypeToString(srcRealLocation).c_str(),
+            MemLocationTypeToString(dstLocationType).c_str(), MemLocationTypeToString(dstRealLocation).c_str()),
+        "Synchronous 2D memory copy task", "kind or newKind",
+        RtFmtMsg(
+            "Memcpy2dSync supports only H2D or D2H. Parameter kind is %s, and newKind is %s", MemcpyKindToStr(kind),
+            MemcpyNewKindToString(newKind).c_str()));
+    error = impl_->MemCopy2DSync(dst, dstPitch, src, srcPitch, width, height, copyKind);
+    ERROR_RETURN(
+        error,
+        "Memcpy2d sync failed, dstPitch=%" PRIu64 ", srcPitch=%" PRIu64 ", width=%" PRIu64 ", height=%" PRIu64
+        ", kind=%s",
+        dstPitch, srcPitch, width, height, MemcpyKindToStr(copyKind));
+    return error;
+}
+
+rtError_t ApiErrorDecorator::MemCopy2DAsync(
+    void* const dst, const uint64_t dstPitch, const void* const src, const uint64_t srcPitch, const uint64_t width,
+    const uint64_t height, Stream* const stm, const rtMemcpyKind_t kind, const rtMemcpyKind newKind)
+{
+    Stream* curStm = Runtime::Instance()->GetCurStream(stm);
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(curStm, RT_ERROR_INVALID_VALUE, "Asynchronous 2D memory copy");
+    rtMemcpyKind_t copyKind = GetMemCpyKind(kind, newKind);
+    rtError_t error = MemCopy2DCheckParam(dst, dstPitch, src, srcPitch, width, height, copyKind);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, RT_ERROR_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN(error, "check memcpy2d param failure, retCode=%#x.", static_cast<uint32_t>(error));
+
+    bool isD2HorH2DInvolvePageableMemory = false;
+    error =
+        MemcpyAsyncCheckLocation(true, copyKind, src, dst, false, isD2HorH2DInvolvePageableMemory); /* 会更新copykind */
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "MemcpyAsync check src or dst location failed, stream_id=%d.", curStm->Id_());
+    COND_RETURN_AND_MSG_OUTER(
+        (copyKind != RT_MEMCPY_HOST_TO_DEVICE) && (copyKind != RT_MEMCPY_DEVICE_TO_HOST) &&
+            (copyKind != RT_MEMCPY_DEVICE_TO_DEVICE),
+        RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Asynchronous 2D memory copy", "kind or newKind",
+        RtFmtMsg(
+            "Memcpy2dAsync supports only H2D, D2H, or D2D. Parameter kind is %s, and reviseKind is %s",
+            std::string(MemcpyKindToStr(kind)).c_str(), std::string(MemcpyKindToStr(copyKind)).c_str()));
+
+    COND_RETURN_WARN(
+        ((copyKind != RT_MEMCPY_HOST_TO_DEVICE) && (copyKind != RT_MEMCPY_DEVICE_TO_HOST) &&
+         (copyKind != RT_MEMCPY_DEVICE_TO_DEVICE)),
+        RT_ERROR_FEATURE_NOT_SUPPORT, "Only H2D, D2H, or D2D are supported");
+
+    COND_RETURN_WARN(
+        IsUbDmaWithSubModel(stm, kind, src, dst), RT_ERROR_FEATURE_NOT_SUPPORT,
+        "stream belongs to sub ACL Graph, does not support asynchronous memory copy.");
+    if (isD2HorH2DInvolvePageableMemory) {
+        COND_RETURN_AND_MSG_OUTER(
+            curStm->IsCapturing(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1016, "Asynchronous 2D memory copy task",
+            "The pageable memory copy task does not support graph capture");
+        /* 把异步拷贝转化为隐式流同步 + 同步拷贝，以避免异步访问pageable内存引起的PA异常 */
+        error = StreamSynchronize(curStm, -1);
+        COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "StreamSynchronize failed, stream_id=%d.", curStm->Id_());
+
+        error = impl_->MemCopy2DSync(dst, dstPitch, src, srcPitch, width, height, copyKind, newKind);
+        error = (error == RT_ERROR_STREAM_CAPTURE_MODE_NOT_SUPPORT) ? RT_ERROR_STREAM_CAPTURE_MODE_BLOCK_ASYNC : error;
+        COND_RETURN_AND_MSG_OUTER(
+            error == RT_ERROR_STREAM_CAPTURE_MODE_BLOCK_ASYNC, error, ErrorCode::EE1016, "Asynchronous 2D memory copy",
+            "the operation has been converted to a synchronous operation. "
+            "operation not permitted when a stream is capturing and the specified capture mode is not relaxed");
+    } else {
+        error = impl_->MemCopy2DAsync(dst, dstPitch, src, srcPitch, width, height, curStm, copyKind, newKind);
+    }
+
+    ERROR_RETURN(
+        error,
+        "Memcpy2d async failed, dstPitch=%" PRIu64 ", srcPitch=%" PRIu64 ", width=%" PRIu64 ", height=%" PRIu64
+        ", kind=%s, isInvolvePageableMemory=%d",
+        dstPitch, srcPitch, width, height, MemcpyKindToStr(copyKind), isD2HorH2DInvolvePageableMemory);
+    return error;
+}
+
 } // namespace runtime
 } // namespace cce

@@ -33,6 +33,7 @@
 #include "api_host_memory.hpp"
 #include "api_xpu.hpp"
 #include "api_impl.hpp"
+#include "acl/acl_api.hpp"
 #include "api_impl_creator.hpp"
 #include "api_impl_event.hpp"
 #include "api_impl_soma.hpp"
@@ -1009,12 +1010,19 @@ TEST_F(RuntimeTest, ut_GetProfDeviceNum)
 TEST_F(RuntimeTest, ut_OtherProfilerApiStartStopTest)
 {
     Runtime* rtInstance = (Runtime*)Runtime::Instance();
+    const AclApi* const aclApi = rtInstance->AclApi_();
+    ASSERT_NE(aclApi, nullptr);
+    EXPECT_EQ(aclApi->GetImpl(), rtInstance->apiImpl_);
 
     uint64_t profConfig = 0xFFFFFFFFFFFFFFFFULL;
     uint32_t deviceList[2] = {0U, 1U};
     int32_t numsDev = 1;
     rtError_t ret = rtInstance->RuntimeApiProfilerStart(profConfig, numsDev, deviceList);
+    EXPECT_EQ(ret, RT_ERROR_NONE);
+    EXPECT_EQ(aclApi->GetImpl(), rtInstance->profiler_->GetApiProfileDecorator());
     ret = rtInstance->RuntimeApiProfilerStop(profConfig, numsDev, deviceList);
+    EXPECT_EQ(ret, RT_ERROR_NONE);
+    EXPECT_EQ(aclApi->GetImpl(), rtInstance->apiImpl_);
 
     // open all device
     uint32_t devNum = 2;
@@ -1025,7 +1033,11 @@ TEST_F(RuntimeTest, ut_OtherProfilerApiStartStopTest)
     EXPECT_EQ(ret, RT_ERROR_NONE);
 
     ret = rtInstance->RuntimeProfileLogStart(profConfig, numsDev, deviceList);
+    EXPECT_EQ(ret, RT_ERROR_NONE);
+    EXPECT_EQ(aclApi->GetImpl(), rtInstance->profiler_->GetApiProfileLogDecorator_());
     ret = rtInstance->RuntimeProfileLogStop(profConfig, numsDev, deviceList);
+    EXPECT_EQ(ret, RT_ERROR_NONE);
+    EXPECT_EQ(aclApi->GetImpl(), rtInstance->apiImpl_);
 
     uint64_t type = 0ULL;
     RawDevice* dev = new RawDevice(0);

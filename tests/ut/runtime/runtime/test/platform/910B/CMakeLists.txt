@@ -104,6 +104,7 @@ set(runtimeut_src_task_list
 
 set(runtimeut_src_api_list
     ${TOP_DIR}/src/runtime/api/api_c.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api.cc
     ${TOP_DIR}/src/runtime/api/api_c_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_ipc_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_soma.cc
@@ -113,6 +114,7 @@ set(runtimeut_src_api_list
     ${TOP_DIR}/src/runtime/api/api_c_device.cc
     ${TOP_DIR}/src/runtime/api/api_c_kernel.cc
     ${TOP_DIR}/src/runtime/api/api_c_memory.cc
+    ${TOP_DIR}/src/runtime/api/api_c_memory_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_host_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_vmm.cc
     ${TOP_DIR}/src/runtime/api/api_c_stream.cc
@@ -302,6 +304,9 @@ set(runtimeut_910b_src_list
     ${TOP_DIR}/src/runtime/api/impl/api_impl_rt_config.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_device_topology.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_enum_log.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error_uvm.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_uvm.cc
@@ -594,6 +599,7 @@ set(RUNTIME_TEST_INC_DIR_COMMON
     ${TOP_DIR}/src/inc
     ${TOP_DIR}/src/inc/external
     ${TOP_DIR}/src/inc/runtime
+    ${TOP_DIR}/include/external
     ${TOP_DIR}/include/external/acl
     ${TOP_DIR}/include/external/acl/error_codes
     ${TOP_DIR}/pkg_inc/runtime/runtime

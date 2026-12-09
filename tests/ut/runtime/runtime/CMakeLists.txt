@@ -222,6 +222,7 @@ set(runtimeut_david_src_task_list
 
 set(runtimeut_src_api_list
     ${TOP_DIR}/src/runtime/api/api_c.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api.cc
     ${TOP_DIR}/src/runtime/api/api_c_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_ipc_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_soma.cc
@@ -231,6 +232,7 @@ set(runtimeut_src_api_list
     ${TOP_DIR}/src/runtime/api/api_c_device.cc
     ${TOP_DIR}/src/runtime/api/api_c_kernel.cc
     ${TOP_DIR}/src/runtime/api/api_c_memory.cc
+    ${TOP_DIR}/src/runtime/api/api_c_memory_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_host_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_vmm.cc
     ${TOP_DIR}/src/runtime/api/api_c_stream.cc
@@ -456,12 +458,14 @@ set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/feature/soma/stream_mem_pool.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/profiling/adc_profiling_task_v100.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_enum_log.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/snapshot_socket.cc
     ${TOP_DIR}/src/runtime/core/src/runtime_dfx.cc
     ${TOP_DIR}/src/runtime/api/api_c_device_topology.cc
     ${TOP_DIR}/src/runtime/core/src/cqe/v100/stars_cq_adapter.cc
     ${TOP_DIR}/src/runtime/api/api_c_dqs.cc
     ${TOP_DIR}/src/runtime/api/api_c_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_memory_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_soma.cc
     ${TOP_DIR}/src/runtime/api/api_david.cc
     ${TOP_DIR}/src/runtime/api/api_preload_task.cc
@@ -470,6 +474,7 @@ set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/api/api_c_ipc_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_kernel.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_xpu_creator.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_adc_profiler.cc
@@ -570,6 +575,7 @@ set(runtimeut_src_tiny_include_list
     ${RUNTIME_UT_TINY_GENERATED_API_STUB_SOURCE}
     ${TOP_DIR}/src/runtime/api/api_c_tiny.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_error_stub.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_tiny.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_event_stub.cc
@@ -707,6 +713,9 @@ set(runtimeut_src_list
     ${TOP_DIR}/src/runtime/api/impl/api_impl_rt_config.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_device_topology.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_enum_log.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_creator.cc
     ${TOP_DIR}/src/runtime/api/impl/v100/api_impl_creator_c.cc
@@ -871,6 +880,9 @@ set(runtimeut_david_src_list
     ${TOP_DIR}/src/runtime/api/impl/api_impl_soma.cc
     ${TOP_DIR}/src/runtime/config/950/dev_info_proc_func.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_enum_log.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/v200/api_impl_v200.cc
     ${TOP_DIR}/src/runtime/feature/xpu/api_impl_xpu_v200.cc
@@ -1765,6 +1777,7 @@ set(RUNTIME_TEST_INC_DIR_COMMON
     ${TOP_DIR}/src/inc
     ${TOP_DIR}/src/inc/external
     ${TOP_DIR}/src/inc/runtime
+    ${TOP_DIR}/include/external
     ${TOP_DIR}/include/external/acl
     ${TOP_DIR}/include/external/acl/error_codes
     ${TOP_DIR}/pkg_inc/runtime/runtime
@@ -1921,6 +1934,9 @@ set(runtimeut_v201_src_list
     ${TOP_DIR}/src/runtime/feature/snapshot/api_impl_snapshot.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_soma.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_enum_log.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error_uvm.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_uvm.cc
@@ -2214,6 +2230,7 @@ target_link_libraries(runtime_utest_api_normal PRIVATE
 ###################################################################################################
 add_executable(runtime_utest_api_others
     ${runtime_raw_device_adpt_common_list}
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
@@ -2247,6 +2264,10 @@ add_executable(runtime_utest_api_others
 target_compile_definitions(runtime_utest_api_others PUBLIC
     TEMP_PERFORMANCE
     TEMP_PERFORMANCE_NOT_OUTPUT
+)
+
+target_include_directories(runtime_utest_api_others PRIVATE
+    ${TOP_DIR}/src/acl/aclrt_impl
 )
 
 target_link_libraries(runtime_utest_api_others PRIVATE

@@ -94,6 +94,7 @@ set(libruntime_v100_task_src_files
 )
 
 set(libruntime_api_legacy_src_files
+    ${RUNTIME_API_DIR}/acl/acl_api.cc
     ${RUNTIME_CORE_DIR}/src/common/api_enum_desc.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_context.cc
@@ -140,6 +141,7 @@ set(libruntime_api_weak_real_src_files
 configure_runtime_api_weak_real_sources(tiny ${libruntime_api_weak_real_src_files})
 
 set(libruntime_api_src_files
+    ${RUNTIME_API_DIR}/acl/acl_api.cc
     ${RUNTIME_CORE_DIR}/src/common/api_enum_desc.cc
     ${libruntime_api_weak_real_src_files}
     ${RUNTIME_TINY_GENERATED_API_STUB_SOURCE}
@@ -223,6 +225,7 @@ set(libruntime_callback_files
 
 set(libruntime_src_files_include_for_tiny
     ${RUNTIME_API_DIR}/impl/stub/api_error_stub.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_error_stub.cc
     ${RUNTIME_API_DIR}/impl/stub/api_impl_stub.cc
     ${RUNTIME_API_DIR}/impl/api_impl_tiny.cc
     ${RUNTIME_API_DIR}/impl/api_impl_xpu_creator.cc
@@ -275,6 +278,7 @@ set(libruntime_common_src_files
     ${RUNTIME_DIR}/src/runtime/api/api.cc
     ${RUNTIME_API_DIR}/impl/api_decorator.cc
     ${RUNTIME_API_DIR}/impl/api_error.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_error.cc
     ${RUNTIME_API_DIR}/impl/api_impl.cc
     ${RUNTIME_API_DIR}/impl/api_impl_cpu.cc
     ${RUNTIME_API_DIR}/impl/api_impl_kernel_args.cc
@@ -401,6 +405,7 @@ set(libruntime_aclrt_impl_src_files
     ${RUNTIME_DIR}/src/acl/aclrt_impl/event.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/stream.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/memory.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/context.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/callback.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/group.cpp
@@ -451,6 +456,7 @@ set(libruntime_v100_src_files
     ${RUNTIME_API_DIR}/impl/api_impl_host_memory.cc
     ${RUNTIME_API_DIR}/impl/api_impl_vmm.cc
     ${RUNTIME_API_DIR}/impl/api_error.cc
+    ${RUNTIME_API_DIR}/acl/acl_api_error.cc
     ${RUNTIME_API_DIR}/impl/api_impl_creator.cc
     ${RUNTIME_API_DIR}/impl/api_impl_mbuf.cc
     ${RUNTIME_API_DIR}/impl/api_impl_esched.cc
@@ -657,6 +663,7 @@ set(RUNTIME_INC_DIR_TINY
     ${RUNTIME_DIR}/pkg_inc/driver
     ${RUNTIME_DIR}/include/trace/utrace
     ${RUNTIME_DIR}/pkg_inc
+    ${RUNTIME_DIR}/include/external
     ${RUNTIME_DIR}/include/external/acl
     ${RUNTIME_DIR}/include/trace/awatchdog
     ${RUNTIME_DIR}/include

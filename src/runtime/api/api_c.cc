@@ -52,7 +52,6 @@ TIMESTAMP_EXTERN(rtFree_drvMemUnLock_drvMemFreeManaged);
 TIMESTAMP_EXTERN(rtDvppMalloc);
 TIMESTAMP_EXTERN(rtDvppFree);
 TIMESTAMP_EXTERN(rtDvppMallocWithFlag);
-TIMESTAMP_EXTERN(rtMemset);
 TIMESTAMP_EXTERN(rtMemsetAsync);
 TIMESTAMP_EXTERN(rtMemGetInfo);
 TIMESTAMP_EXTERN(rtMemGetInfoByType);
@@ -65,8 +64,6 @@ TIMESTAMP_EXTERN(rtMemcpyAsync);
 TIMESTAMP_EXTERN(rtMemcpyAsyncV2);
 TIMESTAMP_EXTERN(rtMemcpyAsyncWithoutCheckKind);
 TIMESTAMP_EXTERN(rtMemcpyAsyncEx);
-TIMESTAMP_EXTERN(rtMemcpy2D);
-TIMESTAMP_EXTERN(rtMemcpy2DAsync);
 TIMESTAMP_EXTERN(rtStarsTaskLaunch);
 TIMESTAMP_EXTERN(rtStarsTaskLaunchWithFlag);
 TIMESTAMP_EXTERN(rtKernelLaunchWithHandle);
@@ -94,8 +91,6 @@ std::array<std::atomic<int64_t>, SYS_OPT_RESERVED> sysParamOpt_ = {
     SYS_OPT_DISABLE, // SYS_OPT_STRONG_CONSISTENCY
     SYS_OPT_ENABLE   // SYS_OPT_ENABLE_KERNEL_EARLY_START
 };
-
-bool IsZeroSizeMemcpy2d(const uint64_t width, const uint64_t height) { return (width == 0U) || (height == 0U); }
 } // namespace
 
 #ifdef __cplusplus
@@ -927,23 +922,6 @@ rtError_t rtDvppFree(void* devPtr)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtMemset(void* devPtr, uint64_t destMax, uint32_t val, uint64_t cnt)
-{
-    if (cnt == 0U) {
-        RT_LOG(RT_LOG_INFO, "count is 0, no need to set memory, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtMemset);
-    const rtError_t error = apiInstance->MemSetSync(devPtr, destMax, val, cnt);
-    TIMESTAMP_END(rtMemset);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtMemsetAsync(void* ptr, uint64_t destMax, uint32_t val, uint64_t cnt, rtStream_t stm)
 {
     if (cnt == 0U) {
@@ -1229,44 +1207,6 @@ rtError_t rtMemcpyAsyncPtrV2(
             (static_cast<const char_t*>(memcpyAddrInfo) + srcPtrOffset), count, kind, exeStream, cfgInfo);
     }
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMemcpy2d(
-    void* dst, uint64_t dstPitch, const void* src, uint64_t srcPitch, uint64_t width, uint64_t height,
-    rtMemcpyKind_t kind)
-{
-    if (IsZeroSizeMemcpy2d(width, height)) {
-        RT_LOG(RT_LOG_INFO, "width or height is 0, no need to copy memory 2d, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->MemCopy2DSync(dst, dstPitch, src, srcPitch, width, height, kind);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMemcpy2dAsync(
-    void* dst, uint64_t dstPitch, const void* src, uint64_t srcPitch, uint64_t width, uint64_t height,
-    rtMemcpyKind_t kind, rtStream_t stm)
-{
-    if (IsZeroSizeMemcpy2d(width, height)) {
-        return ACL_RT_SUCCESS;
-    }
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-
-    const rtError_t error = apiInstance->MemCopy2DAsync(dst, dstPitch, src, srcPitch, width, height, exeStream, kind);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-
     return ACL_RT_SUCCESS;
 }
 

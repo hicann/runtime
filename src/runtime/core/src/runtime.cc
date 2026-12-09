@@ -28,6 +28,7 @@
 #include "program.hpp"
 #include "module.hpp"
 #include "api_error.hpp"
+#include "acl/acl_api.hpp"
 #include "logger.hpp"
 #include "profiler.hpp"
 #include "api_profile_decorator.hpp"
@@ -1260,6 +1261,14 @@ rtError_t Runtime::InitApiProfiler(Api* const apiObj)
     return RT_ERROR_NONE;
 }
 
+void Runtime::SetApiDecoratorImpl(Api* const impl)
+{
+    apiError_->SetImpl(impl);
+    if (aclApi_ != nullptr) {
+        aclApi_->SetImpl(impl);
+    }
+}
+
 rtError_t Runtime::InitApiErrorDecorator(Api* const apiObj)
 {
     apiError_ = new (std::nothrow) ApiErrorDecorator(apiObj);
@@ -1710,6 +1719,8 @@ rtError_t Runtime::Init()
 
     error = InitApiErrorDecorator(api);
     COND_GOTO_ERROR(error != RT_ERROR_NONE, INIT_FAIL, error, error, "Failed to new ApiErrorDecorator.");
+    error = InitAclApiErrorDecorator(api);
+    COND_GOTO_ERROR(error != RT_ERROR_NONE, INIT_FAIL, error, error, "Failed to init AclApiErrorDecorator.");
     api_ = apiError_;
     RegisterApiModules();
 
@@ -1764,6 +1775,7 @@ INIT_FAIL:
     DELETE_O(aicpuStreamIdBitmap_);
     DELETE_O(threadGuard_);
     DELETE_O(streamObserver_);
+    DELETE_O(aclApi_);
     DELETE_O(apiError_);
     DELETE_O(profiler_);
     DELETE_O(logger_);
@@ -3764,7 +3776,7 @@ rtError_t Runtime::RuntimeProfileLogStart(const uint64_t profConfig, const int32
         "Runtime profiler log start failed, impl is null.");
 
     if ((profileLogType_ & PROF_RUNTIME_PROFILE_LOG_MASK) == 0ULL) { // disabled
-        apiError_->SetImpl(const_cast<Api*>(impl));
+        SetApiDecoratorImpl(const_cast<Api*>(impl));
         profileLogType_ |= PROF_RUNTIME_PROFILE_LOG_MASK;
         profiler_->SetProfLogEnable(true);
         RT_LOG(RT_LOG_INFO, "Start");
@@ -3789,7 +3801,7 @@ rtError_t Runtime::RuntimeProfileLogStop(
     profConfLock_.Lock();
     if (profileLogType_ != 0ULL) { // enabled
         profiler_->SetProfLogEnable(false);
-        apiError_->SetImpl(apiImpl_);
+        SetApiDecoratorImpl(apiImpl_);
         profileLogType_ &= (~(PROF_RUNTIME_PROFILE_LOG_MASK));
         RT_LOG(RT_LOG_INFO, "Stop");
     } else {
@@ -3843,7 +3855,7 @@ rtError_t Runtime::RuntimeApiProfilerStart(const uint64_t profConfig, int32_t nu
         return RT_ERROR_NONE;
     }
     // disabled
-    apiError_->SetImpl(const_cast<Api*>(impl));
+    SetApiDecoratorImpl(const_cast<Api*>(impl));
     apiProfilingType_ |= PROF_RUNTIME_API_MASK;
 
     char_t profilingToStdOut[128] = {};
@@ -4427,7 +4439,7 @@ rtError_t Runtime::RuntimeApiProfilerStop(const uint64_t profConfig, int32_t num
     if (flag) {                          // close all device
         if (apiProfilingType_ != 0ULL) { // enabled
             profiler_->SetApiProfEnable(false);
-            apiError_->SetImpl(apiImpl_);
+            SetApiDecoratorImpl(apiImpl_);
             apiProfilingType_ &= (~(PROF_RUNTIME_API_MASK));
             if (trackProfilingType_ == 0ULL) {
                 profiler_->RuntimeProfilerStop();
@@ -4436,7 +4448,7 @@ rtError_t Runtime::RuntimeApiProfilerStop(const uint64_t profConfig, int32_t num
     } else {
         if (GetProfDeviceNum(PROF_RUNTIME_API_MASK) == 0) {
             profiler_->SetApiProfEnable(false);
-            apiError_->SetImpl(apiImpl_);
+            SetApiDecoratorImpl(apiImpl_);
             apiProfilingType_ &= (~(PROF_RUNTIME_API_MASK));
             if (trackProfilingType_ == 0ULL) {
                 profiler_->RuntimeProfilerStop();

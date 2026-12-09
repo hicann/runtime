@@ -106,9 +106,11 @@ configure_runtime_api_weak_real_sources(arch5162 ${RUNTIME_UT_ARCH5162_API_WEAK_
 
 set(runtimeut_src_api_list
     ${TOP_DIR}/src/runtime/api/api.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api.cc
     ${RUNTIME_UT_ARCH5162_API_WEAK_REAL_SRC_FILES}
     ${RUNTIME_UT_ARCH5162_GENERATED_API_STUB_SOURCE}
     ${RUNTIME_UT_ARCH5162_GENERATED_ACL_STUB_SOURCE}
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
     ${TOP_DIR}/src/runtime/api/api_c_arch5162.cc
     ${TOP_DIR}/src/runtime/api/api_global_err.cc
     ${TOP_DIR}/src/runtime/api/api_handle_guard.cc
@@ -119,6 +121,8 @@ set(runtimeut_src_api_impl_list
     ${TOP_DIR}/src/runtime/api/impl/api_decorator.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_decorator_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error.cc
+    ${TOP_DIR}/src/runtime/api/acl/acl_api_error_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_creator.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_event.cc
@@ -406,6 +410,7 @@ add_executable(runtime_utest_arch5162
 add_dependencies(runtime_utest_arch5162 runtime_api_stub_generator_ut)
 
 target_compile_definitions(runtime_utest_arch5162 PUBLIC
+    RUNTIME_ENABLE_ENUM_LOG_NAMES=0
     TEMP_PERFORMANCE
     TEMP_PERFORMANCE_NOT_OUTPUT
 )
@@ -544,6 +549,7 @@ set(RUNTIME_TEST_INC_DIR_COMMON
     ${TOP_DIR}/src/dfx/msprof/include/external/runtime/rts
     ${TOP_DIR}/src/inc
     ${TOP_DIR}/src/inc/external
+    ${TOP_DIR}/include/external
     ${TOP_DIR}/include/external/acl
     ${TOP_DIR}/include/external/acl/error_codes
     ${TOP_DIR}/pkg_inc/runtime/runtime

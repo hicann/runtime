@@ -38,6 +38,7 @@
 #include "runtime/rt_stars_define.h"
 #include "runtime/rts/rts_stars.h"
 #include "runtime/rt_ras.h"
+#include "acl/acl_rt.h"
 #include "runtime/rts/rts_snapshot.h"
 #include "adx_datadump_server.h"
 #include "adump_pub.h"
@@ -270,6 +271,16 @@ public:
     virtual rtError_t rtMemcpy2dAsync(
         void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
         rtMemcpyKind_t kind, rtStream_t stream);
+    virtual aclError aclrtMemcpy(
+        void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
+        rtMemcpyKind_t executionKind);
+    virtual aclError aclrtMemset(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count);
+    virtual aclError aclrtMemcpy2d(
+        void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
+        aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind);
+    virtual aclError aclrtMemcpy2dAsync(
+        void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
+        aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind, aclrtStream stream);
     virtual rtError_t rtGetDevMsg(rtGetDevMsgType_t getMsgType, rtGetMsgCallback callback);
     virtual rtError_t rtGetFaultEvent(
         const int32_t deviceId, rtDmsEventFilter* filter, rtDmsFaultEvent* dmsEvent, uint32_t len,
@@ -896,6 +907,20 @@ public:
         rtMemcpy2dAsync, rtError_t(
                              void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width,
                              uint64_t height, rtMemcpyKind_t kind, rtStream_t stream));
+    MOCK_METHOD6(
+        aclrtMemcpy, aclError(
+                         void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
+                         rtMemcpyKind_t executionKind));
+    MOCK_METHOD4(aclrtMemset, aclError(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count));
+    MOCK_METHOD8(
+        aclrtMemcpy2d, aclError(
+                           void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width,
+                           uint64_t height, aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind));
+    MOCK_METHOD9(
+        aclrtMemcpy2dAsync,
+        aclError(
+            void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
+            aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind, aclrtStream stream));
     MOCK_METHOD2(rtGetDevMsg, rtError_t(rtGetDevMsgType_t getMsgType, rtGetMsgCallback callback));
     MOCK_METHOD5(
         rtGetFaultEvent, rtError_t(
