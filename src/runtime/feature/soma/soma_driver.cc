@@ -21,7 +21,7 @@ rtError_t StreamMemPoolTrim(
     const uint64_t poolFreeSize)
 {
     COND_RETURN_WARN(
-        static_cast<drvError_t (*)(soma_mem_pool_t, uint64_t*, uint64_t, uint64_t)>(halMemPoolTrim) == nullptr,
+        static_cast<drvError_t (*)(soma_mem_pool_t, uint64_t*, uint64_t, uint64_t)>(&halMemPoolTrim) == nullptr,
         RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halMemPoolTrim does not exist");
     COND_RETURN_ERROR(size == nullptr, RT_ERROR_INVALID_VALUE, "StreamMemPoolTrim: size is null.");
 
@@ -35,7 +35,7 @@ rtError_t StreamMemPoolTrim(
 rtError_t StreamMemPoolTrimV2(const uint32_t deviceId, const uint64_t poolId, mem_pool_trim_arg_t* trimArg)
 {
     COND_RETURN_WARN(
-        static_cast<drvError_t (*)(soma_mem_pool_t, mem_pool_trim_arg_t*)>(halMemPoolTrimV2) == nullptr,
+        static_cast<drvError_t (*)(soma_mem_pool_t, mem_pool_trim_arg_t*)>(&halMemPoolTrimV2) == nullptr,
         RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halMemPoolTrimV2 does not exist");
     COND_RETURN_ERROR(trimArg == nullptr, RT_ERROR_INVALID_VALUE, "StreamMemPoolTrimV2: trimArg is null.");
 

@@ -11,8 +11,7 @@
 #define CCE_RUNTIME_SOMA_DRIVER_HPP
 
 #include <cstdint>
-#include "runtime/mem.h"
-#include "runtime/rt_inner_mem.h"
+#include "runtime/base.h"
 #include "driver/ascend_hal_base.h"
 #include "driver/ascend_hal_error.h"
 

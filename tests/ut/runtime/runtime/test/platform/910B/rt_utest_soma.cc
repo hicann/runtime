@@ -547,6 +547,60 @@ TEST_F(SomaTest, MemPoolTest_TrimTo_mempools)
     ASSERT_EQ(error, RT_ERROR_NONE);
 }
 
+TEST_F(SomaTest, SegmentFreeRejectsInsufficientCounters)
+{
+    constexpr uint64_t size = 64U;
+    for (const bool forceFree : {false, true}) {
+        SCOPED_TRACE(forceFree);
+        SegmentManager pool(SegmentManager::CreateSegment(1024U, size), 0U, true);
+        Segment* seg = nullptr;
+        ReuseFlag flag = ReuseFlag::REUSE_FLAG_NONE;
+        ASSERT_EQ(pool.SegmentAlloc(seg, size, 0, flag), RT_ERROR_NONE);
+        const uint64_t va = seg->basePtr;
+
+        // Inject a one-byte shortfall in the counter checked by this free path.
+        const uint64_t expectedBusy = forceFree ? size : size - 1U;
+        const uint64_t expectedReserved = forceFree ? size - 1U : size;
+        pool.busySize_ = expectedBusy;
+        pool.reserveSize_ = expectedReserved;
+        EXPECT_EQ(pool.SegmentFree(va, forceFree), RT_ERROR_POOL_OP_INVALID);
+        EXPECT_EQ(pool.GetAllocSize(va), size);
+        uint64_t busy = 0U;
+        uint64_t reserved = 0U;
+        pool.GetUsage(busy, reserved);
+        EXPECT_EQ(busy, expectedBusy);
+        EXPECT_EQ(reserved, expectedReserved);
+    }
+}
+
+TEST_F(SomaTest, TrimReleasesSegmentAndPreservesInsufficientReservedSize)
+{
+    constexpr uint64_t size = 64U;
+    SegmentManager pool(SegmentManager::CreateSegment(1024U, size), 0U, true);
+    Segment* seg = nullptr;
+    ReuseFlag flag = ReuseFlag::REUSE_FLAG_NONE;
+    ASSERT_EQ(pool.SegmentAlloc(seg, size, 0, flag), RT_ERROR_NONE);
+    const uint64_t va = seg->basePtr;
+    ASSERT_EQ(pool.SegmentFree(va), RT_ERROR_NONE);
+
+    std::vector<mem_pool_trim_item_t> items;
+    ASSERT_EQ(pool.CollectTrimCandidates(0U, items), RT_ERROR_NONE);
+    ASSERT_EQ(items.size(), 1U);
+    items.front().result = SOMA_TRIM_RESULT_TRIM_SUCCESS;
+    pool.reserveSize_ = size - 1U;
+    ASSERT_EQ(pool.TrimTo(0U, items), RT_ERROR_NONE);
+    uint64_t busy = 0U;
+    uint64_t reserved = 0U;
+    pool.GetUsage(busy, reserved);
+    EXPECT_EQ(busy, 0U);
+    EXPECT_EQ(reserved, size - 1U);
+
+    // A released segment is allocated from free space, without a cache reuse dependency.
+    ASSERT_EQ(pool.SegmentAlloc(seg, size, 0, flag), RT_ERROR_NONE);
+    EXPECT_EQ(seg->basePtr, va);
+    EXPECT_EQ(flag, ReuseFlag::REUSE_FLAG_NONE);
+}
+
 // The UT asserts the trim structure size so the binary layout stays consistent with the driver.
 TEST_F(SomaTest, MemPoolTrimStructSize)
 {

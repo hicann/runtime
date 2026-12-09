@@ -513,35 +513,41 @@ rtError_t TrimMemPool(SegmentManager& memPool, const uint64_t targetReserved)
         }
 
         const size_t itemCount = items.size();
-        std::unique_ptr<uint8_t[]> buf(
-            new (std::nothrow) uint8_t[sizeof(mem_pool_trim_arg_t) + itemCount * sizeof(mem_pool_trim_item_t)]);
-        if (buf == nullptr) {
+        std::vector<uint8_t> buf;
+        const size_t maxBufferItems = (buf.max_size() - sizeof(mem_pool_trim_arg_t)) / sizeof(mem_pool_trim_item_t);
+        if ((itemCount > UINT32_MAX) || (itemCount > maxBufferItems)) {
+            memPool.CancelTrim();
+            RT_LOG(
+                RT_LOG_ERROR,
+                "Trim candidate count exceeds request capacity, memPoolId=%#" PRIx64
+                ", itemCount=%zu, maxItemCount=%zu.",
+                memPool.MemPoolId(), itemCount, std::min<size_t>(UINT32_MAX, maxBufferItems));
+            return RT_ERROR_MEM_POOL_ALLOC;
+        }
+        try {
+            buf.resize(sizeof(mem_pool_trim_arg_t) + itemCount * sizeof(mem_pool_trim_item_t));
+        } catch (const std::bad_alloc&) {
             memPool.CancelTrim();
             RT_LOG(RT_LOG_ERROR, "Allocate trim arg buffer failed, memPoolId=%#" PRIx64 ".", memPool.MemPoolId());
             return RT_ERROR_MEM_POOL_ALLOC;
         }
 
-        mem_pool_trim_arg_t* trimArg = reinterpret_cast<mem_pool_trim_arg_t*>(buf.get());
+        mem_pool_trim_arg_t* trimArg = reinterpret_cast<mem_pool_trim_arg_t*>(buf.data());
         trimArg->itemNum = static_cast<uint32_t>(itemCount);
-        trimArg->rsv0 = 0;
+        trimArg->rsv0 = 0U;
         trimArg->reservedSize = targetReserved;
-        trimArg->actualReserved = 0;
+        trimArg->actualReserved = 0UL;
         for (size_t i = 0; i < itemCount; ++i) {
             trimArg->items[i] = items[i];
         }
 
         error = soma_driver::StreamMemPoolTrimV2(memPool.DeviceId(), memPool.MemPoolId(), trimArg);
         if (error != RT_ERROR_NONE) {
-            // The driver may have released part of the candidates before failing, so keep the candidates pinned and
-            // continue with reconciliation based on the per-item results written back by the driver.
             RT_LOG(
                 RT_LOG_WARNING, "StreamMemPoolTrimV2 failed, memPoolId=%#" PRIx64 ", ret=%d, continue reconciliation.",
                 memPool.MemPoolId(), error);
         }
 
-        // The driver writes back the reserved size actually achieved by the best-effort trim; it may stay above
-        // the target when busy or pending segments cannot be released. If the driver call failed, keep the target
-        // because the achieved value may not have been written back.
         const uint64_t achievedReserved = (error == RT_ERROR_NONE) ? trimArg->actualReserved : trimArg->reservedSize;
         if (achievedReserved > trimArg->reservedSize) {
             RT_LOG(
@@ -603,8 +609,8 @@ rtError_t SomaApi::MemPoolTrimImplicit(Device* const device, bool includeGraphPo
         if (memPool->DeviceId() != curDevId) {
             continue;
         }
-        uint32_t devId = memPool->DeviceId();
-        uint64_t poolId = memPool->MemPoolId();
+        const uint32_t devId = memPool->DeviceId();
+        const uint64_t poolId = memPool->MemPoolId();
 
         uint64_t targetReserved = 0;
 
@@ -612,17 +618,18 @@ rtError_t SomaApi::MemPoolTrimImplicit(Device* const device, bool includeGraphPo
             uint64_t waterMark = 0;
             const rtError_t attrError =
                 device->Driver_()->StreamMemPoolGetAttr(devId, poolId, rtMemPoolAttrReleaseThreshold, &waterMark);
-            if (attrError == RT_ERROR_FEATURE_NOT_SUPPORT) {
+            if (attrError == RT_ERROR_NONE) {
+                targetReserved = waterMark;
+            } else if (attrError == RT_ERROR_FEATURE_NOT_SUPPORT) {
                 (void)memPool->GetAttribute(rtMemPoolAttrReleaseThreshold, &waterMark);
-            } else if (attrError != RT_ERROR_NONE) {
+                targetReserved = waterMark;
+            } else {
                 RT_LOG(
                     RT_LOG_WARNING, "Get release threshold failed, memPoolId=%#" PRIx64 ", ret=%d.", poolId, attrError);
                 lastErr = attrError;
                 continue;
             }
-            targetReserved = waterMark;
         }
-
         const rtError_t error = TrimMemPool(*memPool, targetReserved);
         if (error != RT_ERROR_NONE) {
             RT_LOG(RT_LOG_WARNING, "Trim mem pool failed, memPoolId=%#" PRIx64 ", ret=%d.", poolId, error);

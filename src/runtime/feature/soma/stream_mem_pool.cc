@@ -179,7 +179,7 @@ Segment* SegmentManager::TryToReuse(
     return reuseSeg;
 }
 
-rtError_t SegmentManager::SegmentAlloc(Segment*& ret, uint64_t size, int streamId, ReuseFlag& flag)
+rtError_t SegmentManager::SegmentAlloc(Segment*& ret, uint64_t size, int32_t streamId, ReuseFlag& flag)
 {
     RT_LOG(RT_LOG_DEBUG, "Allocating segment, size=%#" PRIx64 " bytes, streamId=%d.", size, streamId);
     COND_RETURN_ERROR(
@@ -237,6 +237,14 @@ rtError_t SegmentManager::SegmentFree(uint64_t ptr, bool forceFree)
         it == allocedMap_.end(), RT_ERROR_POOL_PTR_NOTFOUND, "Unable to free ptr=%#" PRIx64 " from memPoolId=%#" PRIx64,
         ptr, MemPoolId());
     Segment* seg = it->second;
+    if ((busySize_ < seg->segsize) || (forceFree && (reserveSize_ < seg->segsize))) {
+        RT_LOG(
+            RT_LOG_ERROR,
+            "Invalid pool counters on free, busy=%" PRIu64 ", reserved=%" PRIu64 ", segment=%" PRIu64
+            ", memPoolId=%#" PRIx64 ", ptr=%#" PRIx64 ".",
+            busySize_, reserveSize_, seg->segsize, MemPoolId(), ptr);
+        return RT_ERROR_POOL_OP_INVALID;
+    }
     RT_LOG(RT_LOG_DEBUG, "Free segment ptr=%#" PRIx64 " size=%#" PRIx64 " bytes.", seg->basePtr, seg->segsize);
     (void)allocedMap_.erase(it);
     busySize_ -= seg->segsize;
@@ -489,7 +497,15 @@ void SegmentManager::TrimCachedSegs(const std::vector<mem_pool_trim_item_t>& ite
         }
         // The driver has depopulated the whole segment, so release it as a whole on the host side.
         (void)cachedSegs_.erase(it);
-        reserveSize_ -= seg->segsize;
+        if (reserveSize_ >= seg->segsize) {
+            reserveSize_ -= seg->segsize;
+        } else {
+            RT_LOG(
+                RT_LOG_ERROR,
+                "Reserved size=%" PRIu64 " is smaller than trimmed segment size=%" PRIu64 ", memPoolId=%#" PRIx64
+                ", va=%#" PRIx64 ".",
+                reserveSize_, seg->segsize, MemPoolId(), seg->basePtr);
+        }
         MergeIntoFreeSegs(seg);
     }
     trimmingSegs_.clear();
