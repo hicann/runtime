@@ -295,9 +295,6 @@ rtError_t CheckEventBeforeWait(DavidEvent* const evt, const Stream* const stm, b
     ERROR_RETURN(error, "Failed to check stream, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
 
     COND_RETURN_WARN(
-        stm->GetBindFlag() || stm->IsModelStream(), RT_ERROR_FEATURE_NOT_SUPPORT,
-        "Cross-device event waits require an unbound target stream.");
-    COND_RETURN_WARN(
         !stm->Device_()->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_NOTIFY_USER_VA_MAPPING),
         RT_ERROR_FEATURE_NOT_SUPPORT, "The device does not support mapped notify resources.");
     return RT_ERROR_NONE;
