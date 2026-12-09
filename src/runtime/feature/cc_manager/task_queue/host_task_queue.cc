@@ -74,8 +74,8 @@ rtError_t CreateBarTaskQueue(BarTaskQueue** queue, Device* device, uint32_t dept
     BarTaskQueue* const barQueue = static_cast<BarTaskQueue*>(hostAddr);
     // 清零及控制头写入必须先于设备开始读取。
     __sync_synchronize();
-    barQueue->hostStatus = TASK_QUEUE_STATUS_WAITING;
-    barQueue->deviceStatus = TASK_QUEUE_STATUS_WAITING;
+    barQueue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WAITING;
+    barQueue->deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WAITING;
     barQueue->complete = 0U;
     barQueue->head = 0U;
     barQueue->tail = 0U;
@@ -108,8 +108,8 @@ rtError_t ResetBarTaskQueue(BarTaskQueue* queue)
     queue->head = 0U;
     queue->tail = 0U;
 
-    queue->hostStatus = TASK_QUEUE_STATUS_WAITING;
-    queue->deviceStatus = TASK_QUEUE_STATUS_WAITING;
+    queue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WAITING;
+    queue->deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WAITING;
     queue->deviceErrCode = 0U;
     __sync_synchronize();
     return RT_ERROR_NONE;
@@ -117,27 +117,8 @@ rtError_t ResetBarTaskQueue(BarTaskQueue* queue)
 
 bool IsBarTaskQueueTerminated(const BarTaskQueue* queue)
 {
-    return (queue == nullptr) || (queue->hostStatus == TASK_QUEUE_STATUS_TERMINATED) ||
-           (queue->deviceStatus == TASK_QUEUE_STATUS_TERMINATED);
-}
-
-rtError_t BeginBarTaskRound(BarTaskQueue* queue, bool* proceed)
-{
-    COND_RETURN_ERROR(queue == nullptr, RT_ERROR_INVALID_VALUE, "Bar task queue is null.");
-    COND_RETURN_ERROR(proceed == nullptr, RT_ERROR_INVALID_VALUE, "Bar task queue proceed flag out ptr is null.");
-    *proceed = false;
-
-    // Host 的外部终止信号不能被 Reset 掩盖。
-    if (queue->hostStatus == TASK_QUEUE_STATUS_TERMINATED) {
-        RT_LOG(
-            RT_LOG_WARNING, "Bar task queue host side terminated, round not started, complete=%u.",
-            static_cast<uint32_t>(queue->complete));
-        return RT_ERROR_NONE;
-    }
-
-    const rtError_t ret = ResetBarTaskQueue(queue);
-    *proceed = (ret == RT_ERROR_NONE);
-    return ret;
+    return (queue == nullptr) || (queue->hostStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED) ||
+           (queue->deviceStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
 }
 
 rtError_t FreeBarTaskQueue(BarTaskQueue* queue)
@@ -259,7 +240,7 @@ rtError_t GetBarTaskQueueDevAddr(BarTaskQueue* queue, uint64_t* devAddr)
     std::lock_guard<std::mutex> lock(g_barTaskQueueMetaMutex);
     const auto iter = g_barTaskQueueMetas.find(queue);
     COND_RETURN_ERROR(iter == g_barTaskQueueMetas.end(), RT_ERROR_INVALID_VALUE, "Bar task queue is not created.");
-    *devAddr = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(iter->second.devAddr));
+    *devAddr = RtPtrToValue(iter->second.devAddr);
     return RT_ERROR_NONE;
 }
 

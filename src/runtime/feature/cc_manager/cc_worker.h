@@ -42,27 +42,27 @@ public:
 
 private:
     rtError_t SetupTask(
-        CCMemcpyTask& task, std::shared_ptr<Stream>& stream, CCStreamResManage*& resource, uint32_t& sliceNum);
+        const CCMemcpyTask& task, std::shared_ptr<Stream>& stream, CCStreamResManage*& resource, uint32_t& sliceNum);
     rtError_t ProcessSlices(
-        CCMemcpyTask& task, CCStreamResManage* const resource, uint32_t sliceNum, void* pluginTaskCtx);
+        const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceNum, void* pluginTaskCtx) const;
     rtError_t RetireDoneH2DSlices(
-        CCMemcpyTask& task, CCStreamResManage* const resource, uint32_t totalSlices, void* pluginTaskCtx,
-        uint32_t& doneIdx, bool waitAll);
-    rtError_t ProcessTask(CCMemcpyTask& task);
-    rtError_t ProcessTaskImpl(CCMemcpyTask& task);
-    void FailTask(const CCMemcpyTask& task, rtError_t ret);
+        const CCStreamResManage* resource, uint32_t totalSlices, void* pluginTaskCtx, uint32_t& doneIdx) const;
+    rtError_t ProcessTask(const CCMemcpyTask& task);
+    rtError_t ProcessTaskImpl(const CCMemcpyTask& task);
+    void FailTask(const CCMemcpyTask& task, const rtError_t ret) const;
     rtError_t ProcessH2DSlice(
-        CCMemcpyTask& task, CCStreamResManage* const resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
-        void* pluginTaskCtx = nullptr);
+        const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
+        void* pluginTaskCtx = nullptr) const;
     rtError_t PublishD2HSlice(
-        CCMemcpyTask& task, CCStreamResManage* const resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
-        void* pluginTaskCtx = nullptr);
-    rtError_t WaitD2HSliceDone(const uint32_t streamId, BarTaskQueue* barQueue, const uint32_t sliceIdx);
+        const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
+        void* pluginTaskCtx = nullptr) const;
+    rtError_t WaitD2HSliceDone(const uint32_t streamId, BarTaskQueue* const barQueue, const uint32_t sliceIdx) const;
     rtError_t ProcessD2HSlice(
-        CCMemcpyTask& task, CCStreamResManage* const resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
-        uint32_t totalSlices, void* pluginTaskCtx = nullptr);
-    rtError_t WaitH2DConsumed(const uint32_t streamId, BarTaskQueue* barQueue, uint32_t totalSlices);
-    bool ShouldWorkerExit(const uint32_t streamId);
+        const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
+        uint32_t totalSlices, void* pluginTaskCtx = nullptr) const;
+    rtError_t WaitDeviceRoundEnd(
+        const uint32_t streamId, BarTaskQueue* const barQueue, const uint32_t totalSlices) const;
+    bool ShouldWorkerExit(const uint32_t streamId) const;
 
     uint32_t workerId_{0};
     uint32_t maxSliceSize_{0};
@@ -72,7 +72,7 @@ private:
     CCCryptoPlugin* plugin_{nullptr}; // per-device 算法插件（Init 时绑定，不持有；加解密原语由插件持有）
     void* hostCryptoBuf_{nullptr};     // Host buffer (for HostDmaMap/HostRegister and encrypt/decrypt)
     bool hostCryptoRegistered_{false}; // hostCryptoBuf 已登记（HostDmaMap 或 HostRegister 回退）
-    void* deviceBuffers_[CC_BUFFER_SLOT_NUM]{nullptr, nullptr};
+    void* deviceBuffers_[CC_BUFFER_SLOT_NUM]{};
 
     CCMemcpyTaskQueue* taskQueue_{nullptr};
 };

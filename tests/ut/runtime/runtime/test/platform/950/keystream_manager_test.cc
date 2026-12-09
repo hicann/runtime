@@ -93,16 +93,14 @@ bool FakeInitContext(KeystreamContext& context)
 {
     FakeKeystreamOps& ops = *g_fakeOps;
     // 填充任务要求 stream 非空；伪造指针，不实际解引用（fill 由 fake 实现接管）
-    for (size_t i = 0U; i < context.fillStreams.size(); ++i) {
-        context.fillStreams[i] = reinterpret_cast<Stream*>(static_cast<uintptr_t>(0x1000U + i));
-    }
+    context.fillStream = reinterpret_cast<Stream*>(static_cast<uintptr_t>(0x1000U));
     ops.initCount.fetch_add(1);
     return true;
 }
 
 void FakeReleaseContext(KeystreamContext& /* context */) { g_fakeOps->releaseCount.fetch_add(1); }
 
-rtError_t FakeFillSegment(KeystreamSegment& segment, Stream* /* stream */, const uint8_t* /* iv */)
+rtError_t FakeFillSegment(KeystreamSegment& segment, Stream* /* stream */, const uint8_t* /* iv */, size_t /* ivLen */)
 {
     FakeKeystreamOps& ops = *g_fakeOps;
     if (ops.fillFail.load()) {
@@ -128,6 +126,7 @@ class KeystreamManagerTest : public testing::Test {
 protected:
     void SetUp() override
     {
+        ASSERT_TRUE(OpenSSLLoader::Instance().Init());
         g_fakeOps = &fake_;
         ops_.allocSegment = FakeAllocSegment;
         ops_.freeSegment = FakeFreeSegment;
@@ -221,14 +220,14 @@ TEST_F(KeystreamManagerTest, InitFillWaitPredicateCoversSuccessInFlightAndFailur
     std::atomic<int32_t> fillError{0};
 
     for (auto& segment : segments) {
-        segment->ready.store(true, std::memory_order_release);
+        segment->needFill.store(false, std::memory_order_release);
         segment->fillInFlight.store(false, std::memory_order_release);
     }
     EXPECT_FALSE(KeystreamContext::InitFillFailed(segments, fillError));
     EXPECT_TRUE(KeystreamContext::InitFillDone(segments, fillError));
 
     // 仍有段在填充：既未成功也未失败，继续等
-    segments[1]->ready.store(false, std::memory_order_release);
+    segments[1]->needFill.store(true, std::memory_order_release);
     segments[1]->fillInFlight.store(true, std::memory_order_release);
     EXPECT_FALSE(KeystreamContext::InitFillFailed(segments, fillError));
     EXPECT_FALSE(KeystreamContext::InitFillDone(segments, fillError));
@@ -239,7 +238,7 @@ TEST_F(KeystreamManagerTest, InitFillWaitPredicateCoversSuccessInFlightAndFailur
     EXPECT_TRUE(KeystreamContext::InitFillDone(segments, fillError));
 
     // fillError 单独置位同样判失败
-    segments[1]->ready.store(true, std::memory_order_release);
+    segments[1]->needFill.store(false, std::memory_order_release);
     fillError.store(static_cast<int32_t>(RT_ERROR_CC_CRYPTO_FAILED), std::memory_order_release);
     EXPECT_TRUE(KeystreamContext::InitFillFailed(segments, fillError));
     EXPECT_TRUE(KeystreamContext::InitFillDone(segments, fillError));
@@ -362,6 +361,21 @@ TEST_F(KeystreamManagerTest, GetFailsFastWhenFillFails)
     EXPECT_EQ(manager_->GetKeystreamPair(pair, 16, 5000), RT_ERROR_CC_CRYPTO_FAILED);
 }
 
+TEST_F(KeystreamManagerTest, RejectsFillWhenRandomGenerationFails)
+{
+    auto& randBytes = OpenSSLLoader::Instance().Api.RandBytes;
+    const auto saved = randBytes;
+    ScopeGuard restore([&]() {
+        manager_.reset();
+        randBytes = saved;
+    });
+    randBytes = [](unsigned char*, int) { return 0; };
+    Start({{64, 256, 1}}, false);
+    KeystreamPair pair{};
+    EXPECT_EQ(manager_->GetKeystreamPair(pair, 16, 5000), RT_ERROR_CC_CRYPTO_FAILED);
+    EXPECT_EQ(fake_.fillCount.load(), 0);
+}
+
 TEST_F(KeystreamManagerTest, ReleaseAndReinit)
 {
     Start();
@@ -457,7 +471,7 @@ TEST(KeystreamFillTaskTest, BuildPagesAndCounters)
     constexpr uint32_t segmentSize = (2U * KS_FILL_PAGE_SIZE) + 128U; // 2 整页 + 128B，16B 对齐
     uint8_t baseIv[AICC_CTR_IV_SIZE] = {0};
     std::vector<AiccKeystreamFillTask> tasks;
-    const uint32_t taskLen = BuildKsFillTasks(0x1000U, segmentSize, baseIv, tasks);
+    const uint32_t taskLen = BuildKsFillTasks(0x1000U, segmentSize, baseIv, AICC_CTR_IV_SIZE, tasks);
     ASSERT_EQ(taskLen, 3U);
     ASSERT_EQ(tasks.size(), 3U);
 
@@ -480,9 +494,10 @@ TEST(KeystreamFillTaskTest, BuildRejectsUnalignedSegment)
 {
     uint8_t baseIv[AICC_CTR_IV_SIZE] = {0};
     std::vector<AiccKeystreamFillTask> tasks;
-    EXPECT_EQ(BuildKsFillTasks(0x1000U, 100U, baseIv, tasks), 0U); // 非 16B 对齐
-    EXPECT_EQ(BuildKsFillTasks(0x1000U, 0U, baseIv, tasks), 0U);
-    EXPECT_EQ(BuildKsFillTasks(0x1000U, AICC_BLOCK_SIZE, nullptr, tasks), 0U);
+    EXPECT_EQ(BuildKsFillTasks(0x1000U, 100U, baseIv, AICC_CTR_IV_SIZE, tasks), 0U); // 非 16B 对齐
+    EXPECT_EQ(BuildKsFillTasks(0x1000U, 0U, baseIv, AICC_CTR_IV_SIZE, tasks), 0U);
+    EXPECT_EQ(BuildKsFillTasks(0x1000U, AICC_BLOCK_SIZE, nullptr, AICC_CTR_IV_SIZE, tasks), 0U);
+    EXPECT_EQ(BuildKsFillTasks(0x1000U, AICC_BLOCK_SIZE, baseIv, AICC_CTR_IV_SIZE - 1U, tasks), 0U); // IV 长度不足
 }
 
 TEST_F(KeystreamManagerTest, ReleasedPairIsIdempotentAtCcryptoLayer)

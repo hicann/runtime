@@ -48,14 +48,12 @@ void PublishFillError(KeystreamContext& context, rtError_t result)
 // 发布结果与等待谓词共用 stateMutex_，最后清除 inFlight 并唤醒等待者。
 struct FillTaskCleanup {
     KeystreamContext* context;
-    std::atomic<int>& streamRef;
     std::atomic<bool>& inFlight;
     std::atomic<int32_t>& fillResult;
     rtError_t result = RT_ERROR_NONE;
 
     ~FillTaskCleanup()
     {
-        streamRef.fetch_sub(1, std::memory_order_relaxed);
         if (context == nullptr) {
             inFlight.store(false, std::memory_order_release);
             return;
@@ -69,29 +67,6 @@ struct FillTaskCleanup {
         context->stateCv_.notify_all();
     }
 };
-
-Api* GetApiInstance()
-{
-    Runtime* const runtime = Runtime::Instance();
-    return (runtime == nullptr) ? nullptr : runtime->Api_();
-}
-
-rtError_t SetDeviceByLogicDevId(int devId)
-{
-    if (devId < 0) {
-        return RT_ERROR_INVALID_VALUE;
-    }
-    uint32_t userDevId = 0U;
-    const rtError_t error = Runtime::Instance()->GetUserDevIdByDeviceId(static_cast<uint32_t>(devId), &userDevId);
-    if (error != RT_ERROR_NONE) {
-        return error;
-    }
-    Api* const api = GetApiInstance();
-    if (api == nullptr) {
-        return RT_ERROR_INVALID_VALUE;
-    }
-    return api->SetDevice(static_cast<int32_t>(userDevId));
-}
 
 const KeystreamOps* GetOps(const KeystreamContext* context)
 {
@@ -143,7 +118,7 @@ rtError_t TryPickSegment(std::deque<std::unique_ptr<KeystreamSegment>>& segments
     for (auto& segmentPtr : segments) {
         KeystreamSegment* segment = segmentPtr.get();
         if ((segment == nullptr) || segment->needFill.load(std::memory_order_acquire) ||
-            !segment->ready.load(std::memory_order_acquire) || (length > segment->segmentSize) ||
+            (length > segment->segmentSize) ||
             (segment->availablePos.load(std::memory_order_acquire) > (segment->segmentSize - length))) {
             continue;
         }
@@ -162,15 +137,19 @@ bool AllocSegment(KeystreamSegment& segment)
     }
 
     segment.hostAddr = static_cast<uint8_t*>(malloc(static_cast<size_t>(segment.segmentSize)));
-    if ((segment.hostAddr == nullptr) || (segment.ksContext == nullptr) || (segment.ksContext->rtContext == nullptr)) {
+    if ((segment.hostAddr == nullptr) || (segment.ksContext == nullptr) || (segment.ksContext->fillStream == nullptr)) {
         return false;
     }
 
     // 只要求 VA 连续
-    const rtError_t error = segment.ksContext->rtContext->Device_()->Driver_()->DevMemAllocWithBackupFlag(
-        reinterpret_cast<void**>(&segment.deviceAddr), segment.segmentSize, RT_MEMORY_HBM, segment.devId,
-        DevMemBackupType::SNAPSHOT_NO_BACKUP);
-    return error == RT_ERROR_NONE;
+    void* devAddr = nullptr;
+    const rtError_t error = segment.ksContext->fillStream->Device_()->Driver_()->DevMemAllocWithBackupFlag(
+        &devAddr, segment.segmentSize, RT_MEMORY_HBM, segment.devId, DevMemBackupType::SNAPSHOT_NO_BACKUP);
+    if (error != RT_ERROR_NONE) {
+        return false;
+    }
+    segment.deviceAddr = static_cast<uint8_t*>(devAddr);
+    return true;
 }
 
 void FreeSegment(KeystreamSegment& segment)
@@ -183,8 +162,8 @@ void FreeSegment(KeystreamSegment& segment)
     free(segment.hostAddr);
     segment.hostAddr = nullptr;
     if ((segment.deviceAddr != nullptr) && (segment.ksContext != nullptr) &&
-        (segment.ksContext->rtContext != nullptr)) {
-        (void)segment.ksContext->rtContext->Device_()->Driver_()->DevMemFree(segment.deviceAddr, segment.devId);
+        (segment.ksContext->fillStream != nullptr)) {
+        (void)segment.ksContext->fillStream->Device_()->Driver_()->DevMemFree(segment.deviceAddr, segment.devId);
         segment.deviceAddr = nullptr;
     }
 }
@@ -206,16 +185,11 @@ bool InitContext(KeystreamContext& context)
         return ops->initContext(context);
     }
 
-    const rtError_t error = SetDeviceByLogicDevId(context.devId);
-    if (error != RT_ERROR_NONE) {
+    Device* const device = Runtime::Instance()->GetDevice(static_cast<uint32_t>(context.devId), RT_TSC_ID, false);
+    context.fillStream = device == nullptr ? nullptr : device->GetCtrlSQStream(nullptr);
+    if (context.fillStream == nullptr || !context.fillStream->IsCtrlSQStream()) {
         return false;
     }
-    Runtime* const runtime = Runtime::Instance();
-    context.rtContext = (runtime == nullptr) ? nullptr : runtime->CurrentContext(true, DEFAULT_DEVICE_ID);
-    if (context.rtContext == nullptr) {
-        return false;
-    }
-
     context.fillBlockDim = std::min(KS_FILL_BLOCK_DIM_MAX, std::max(1U, QueryAicpuCoreNum()));
     RT_LOG(RT_LOG_INFO, "CC keystream fill blockDim=%u (AICPU cores), devId=%d", context.fillBlockDim, context.devId);
 
@@ -223,14 +197,6 @@ bool InitContext(KeystreamContext& context)
         return false;
     }
 
-    for (size_t i = 0U; i < context.fillStreams.size(); ++i) {
-        const rtError_t streamError =
-            context.rtContext->StreamCreate(RT_STREAM_PRIORITY_DEFAULT, 0U, &context.fillStreams[i]);
-        if (streamError != RT_ERROR_NONE) {
-            return false;
-        }
-        context.fillStreamRefs[i] = 0;
-    }
     return true;
 }
 
@@ -241,39 +207,27 @@ void ReleaseContext(KeystreamContext& context)
         ops->releaseContext(context);
         return;
     }
-    for (auto& stream : context.fillStreams) {
-        if ((stream != nullptr) && (context.rtContext != nullptr)) {
-            // 必须先同步，才能销毁设备侧仍可能使用的 stream。
-            (void)SetDeviceByLogicDevId(context.devId);
-            Api* const api = GetApiInstance();
-            if (api != nullptr) {
-                (void)api->StreamSynchronize(stream, -1);
-            }
-            (void)context.rtContext->StreamDestroy(stream, false);
-            stream = nullptr;
-        }
-    }
+    context.fillStream = nullptr;
 }
 
-rtError_t FillSegment(KeystreamSegment& segment, Stream* stream, const uint8_t* iv)
+rtError_t FillSegment(KeystreamSegment& segment, Stream* stream, const uint8_t* iv, size_t ivLen)
 {
     const KeystreamOps* const ops = GetOps(segment.ksContext);
     if ((ops != nullptr) && (ops->fillSegment)) {
-        return ops->fillSegment(segment, stream, iv);
+        return ops->fillSegment(segment, stream, iv, ivLen);
     }
 
-    const rtError_t error = SetDeviceByLogicDevId(segment.devId);
-    if (error != RT_ERROR_NONE) {
-        return error;
-    }
     if ((segment.ksContext == nullptr) || (segment.ksContext->key.keyAddr == 0U)) {
         return RT_ERROR_CC_CRYPTO_FAILED;
+    }
+    if ((iv == nullptr) || (ivLen < AICC_CTR_IV_SIZE)) {
+        return RT_ERROR_INVALID_VALUE;
     }
     const KeystreamKey& key = segment.ksContext->key;
 
     std::vector<AiccKeystreamFillTask> tasks;
     const uint32_t taskLen =
-        BuildKsFillTasks(PtrToValue(segment.deviceAddr), static_cast<uint32_t>(segment.segmentSize), iv, tasks);
+        BuildKsFillTasks(PtrToValue(segment.deviceAddr), static_cast<uint32_t>(segment.segmentSize), iv, ivLen, tasks);
     if (taskLen == 0U) {
         return RT_ERROR_CC_CRYPTO_FAILED;
     }
@@ -311,6 +265,12 @@ rtError_t FillSegment(KeystreamSegment& segment, Stream* stream, const uint8_t* 
         genFn();
     }
 
+    const auto waitHostGen = [&hostFutures]() {
+        for (auto& hostFuture : hostFutures) {
+            hostFuture.get();
+        }
+    };
+
     const uint32_t pagesPerLaunch = std::min(taskLen, KS_FILL_PAGES_PER_LAUNCH_MAX);
     const uint32_t blockDim = segment.ksContext->fillBlockDim;
     const size_t headerSize = offsetof(AiccKeystreamFillParam, tasks);
@@ -319,7 +279,7 @@ rtError_t FillSegment(KeystreamSegment& segment, Stream* stream, const uint8_t* 
         const uint32_t batch = std::min(taskLen - launched, pagesPerLaunch);
         const size_t tasksBytes = static_cast<size_t>(batch) * sizeof(AiccKeystreamFillTask);
         std::vector<uint8_t> argsBlob(headerSize + tasksBytes, 0U);
-        auto* const param = reinterpret_cast<AiccKeystreamFillParam*>(argsBlob.data());
+        auto* const param = RtPtrToPtr<AiccKeystreamFillParam*>(argsBlob.data());
         param->keyAddr = key.keyAddr;
         param->keyLen = key.keyLen;
         param->algType = static_cast<uint32_t>(AICC_ALG_AES128_KEYSTREAM);
@@ -333,8 +293,9 @@ rtError_t FillSegment(KeystreamSegment& segment, Stream* stream, const uint8_t* 
             segment.segmentId, static_cast<void*>(stream), segment.segmentSize, taskLen, batch, blockDim,
             argsBlob.size());
         const rtError_t launchRet = CCCryptoPlugin::LaunchDeviceKernel(
-            stream, CC_KERNEL_KEYSTREAM_FILL, argsBlob.data(), static_cast<uint32_t>(argsBlob.size()));
+            stream, CC_KERNEL_KEYSTREAM_FILL, argsBlob.data(), static_cast<uint32_t>(argsBlob.size()), blockDim);
         if (launchRet != RT_ERROR_NONE) {
+            waitHostGen();
             RT_LOG(
                 RT_LOG_ERROR,
                 "KeystreamFillParallel launch failed, seg=%d taskLen=%u batch=%u blockDim=%u blob=%zu ret=%#x",
@@ -344,17 +305,7 @@ rtError_t FillSegment(KeystreamSegment& segment, Stream* stream, const uint8_t* 
         launched += batch;
     }
 
-    const auto waitHostGen = [&hostFutures]() {
-        for (auto& hostFuture : hostFutures) {
-            hostFuture.get();
-        }
-    };
-    Api* const api = GetApiInstance();
-    if (api == nullptr) {
-        waitHostGen();
-        return RT_ERROR_INVALID_VALUE;
-    }
-    const rtError_t syncRet = api->StreamSynchronize(stream, -1);
+    const rtError_t syncRet = stream->Synchronize();
     if (syncRet != RT_ERROR_NONE) {
         waitHostGen();
         RT_LOG(
@@ -427,11 +378,12 @@ void AddIvCounter(uint8_t iv[AICC_CTR_IV_SIZE], uint64_t blocks)
 }
 
 uint32_t BuildKsFillTasks(
-    uint64_t keystreamAddr, uint32_t segmentSize, const uint8_t baseIv[AICC_CTR_IV_SIZE],
+    uint64_t keystreamAddr, uint32_t segmentSize, const uint8_t baseIv[AICC_CTR_IV_SIZE], size_t ivLen,
     std::vector<AiccKeystreamFillTask>& tasks)
 {
     tasks.clear();
-    if ((segmentSize == 0U) || ((segmentSize % AICC_BLOCK_SIZE) != 0U) || (baseIv == nullptr)) {
+    if ((segmentSize == 0U) || ((segmentSize % AICC_BLOCK_SIZE) != 0U) || (baseIv == nullptr) ||
+        (ivLen < AICC_CTR_IV_SIZE)) {
         return 0U;
     }
 
@@ -450,35 +402,38 @@ uint32_t BuildKsFillTasks(
     return static_cast<uint32_t>(tasks.size());
 }
 
-static rtError_t FillKeystreamTask(KeystreamSegment* segment, Stream* stream, std::atomic<int>& fillStreamRef)
+static rtError_t FillKeystreamTask(KeystreamSegment* segment, Stream* stream)
 {
-    fillStreamRef.fetch_add(1, std::memory_order_relaxed);
     if ((segment == nullptr) || (stream == nullptr)) {
-        fillStreamRef.fetch_sub(1, std::memory_order_relaxed);
         return RT_ERROR_INVALID_VALUE;
     }
 
-    FillTaskCleanup cleanup{segment->ksContext, fillStreamRef, segment->fillInFlight, segment->fillResult};
+    FillTaskCleanup cleanup{segment->ksContext, segment->fillInFlight, segment->fillResult};
 
-    static thread_local std::random_device rd;
-    std::uniform_int_distribution<uint32_t> distU32(0, UINT32_MAX);
-    std::uniform_int_distribution<uint64_t> distU64(0, UINT64_MAX);
+    uint8_t iv[AICC_CTR_IV_SIZE] = {0};
+    constexpr int nonceSize = AICC_CTR_IV_SIZE - AICC_IV_COUNTER_SIZE;
+    auto& ssl = OpenSSLLoader::Instance();
+    if (!ssl.Ready() || ssl.Api.RandBytes == nullptr) {
+        cleanup.result = RT_ERROR_CC_CRYPTO_FAILED;
+        RT_LOG(RT_LOG_ERROR, "Cannot generate CTR IV, OpenSSL library is not ready, seg=%d.", segment->segmentId);
+        return cleanup.result;
+    }
+    const int randRet = ssl.Api.RandBytes(iv, nonceSize);
+    if (randRet != 1) {
+        cleanup.result = RT_ERROR_CC_CRYPTO_FAILED;
+        RT_LOG(RT_LOG_ERROR, "Cannot generate CTR IV, seg=%d, RAND_bytes returned %d.", segment->segmentId, randRet);
+        return cleanup.result;
+    }
 
-    uint8_t iv[AICC_CTR_IV_SIZE];
-    *reinterpret_cast<uint64_t*>(iv) = distU64(rd);
-    *reinterpret_cast<uint32_t*>(iv + 8) = distU32(rd);
-    *reinterpret_cast<uint32_t*>(iv + 12) = 0;
-
-    const rtError_t error = FillSegment(*segment, stream, iv);
+    const rtError_t error = FillSegment(*segment, stream, iv, sizeof(iv));
     cleanup.result = error;
     if (error != RT_ERROR_NONE) {
         RT_LOG(
             RT_LOG_ERROR, "Keystream fill task failed, seg=%d size=%d ret=%#x", segment->segmentId,
             segment->segmentSize, static_cast<uint32_t>(error));
         RT_LOG(
-            RT_LOG_DEBUG, "fill failed snapshot, seg=%d ret=%#x needFill=%d ready=%d avail=%d", segment->segmentId,
+            RT_LOG_DEBUG, "fill failed snapshot, seg=%d ret=%#x needFill=%d avail=%d", segment->segmentId,
             static_cast<uint32_t>(error), static_cast<int>(segment->needFill.load(std::memory_order_relaxed)),
-            static_cast<int>(segment->ready.load(std::memory_order_relaxed)),
             segment->availablePos.load(std::memory_order_relaxed));
         return error;
     }
@@ -487,7 +442,6 @@ static rtError_t FillKeystreamTask(KeystreamSegment* segment, Stream* stream, st
     segment->availablePos.store(0, std::memory_order_release);
     segment->currentConsumers.store(0, std::memory_order_release);
     segment->needFill.store(false, std::memory_order_release);
-    segment->ready.store(true, std::memory_order_release);
 
     if (segment->ksContext != nullptr) {
         segment->ksContext->fillError.store(0, std::memory_order_release);
@@ -522,9 +476,9 @@ void KeystreamSegment::Release()
     this->threshold = 0;
 }
 
-rtError_t KeystreamSegment::GetKeystreamPair(KeystreamPair& ksPair, int length)
+rtError_t KeystreamSegment::GetKeystreamPair(KeystreamPair& pair, int length)
 {
-    if ((length <= 0) || (length > this->segmentSize) || !this->ready.load(std::memory_order_acquire)) {
+    if ((length <= 0) || (length > this->segmentSize) || this->needFill.load(std::memory_order_acquire)) {
         return RT_ERROR_INVALID_VALUE;
     }
 
@@ -553,16 +507,16 @@ rtError_t KeystreamSegment::GetKeystreamPair(KeystreamPair& ksPair, int length)
         this->needFill = true;
     }
 
-    ksPair.keystreamId = this->segmentId;
-    ksPair.length = static_cast<size_t>(length);
-    ksPair.keystreamHost = this->hostAddr + curPos;
-    ksPair.keystreamDevice = this->deviceAddr + curPos;
+    pair.keystreamId = this->segmentId;
+    pair.length = static_cast<size_t>(length);
+    pair.keystreamHost = this->hostAddr + curPos;
+    pair.keystreamDevice = this->deviceAddr + curPos;
     return RT_ERROR_NONE;
 }
 
-rtError_t KeystreamSegment::FreeKeystreamPair(KeystreamPair& ksPair)
+rtError_t KeystreamSegment::FreeKeystreamPair(KeystreamPair& pair)
 {
-    if (ksPair.keystreamId != this->segmentId) {
+    if (pair.keystreamId != this->segmentId) {
         return RT_ERROR_INVALID_VALUE;
     }
 
@@ -572,7 +526,7 @@ rtError_t KeystreamSegment::FreeKeystreamPair(KeystreamPair& ksPair)
         return RT_ERROR_INVALID_VALUE;
     }
 
-    ksPair = {-1, 0U, nullptr, nullptr};
+    pair = {-1, 0U, nullptr, nullptr};
 
     if ((this->needFill.load(std::memory_order_acquire) == true) &&
         (this->currentConsumers.load(std::memory_order_acquire) == 0)) {
@@ -591,7 +545,7 @@ bool KeystreamContext::InitFillFailed(
         if (segment == nullptr) {
             return false;
         }
-        const bool notReady = !segment->ready.load(std::memory_order_acquire);
+        const bool notReady = segment->needFill.load(std::memory_order_acquire);
         const bool notInFlight = !segment->fillInFlight.load(std::memory_order_acquire);
         return notReady && notInFlight;
     });
@@ -604,17 +558,13 @@ bool KeystreamContext::InitFillDone(
         return true;
     }
     return std::all_of(segments.begin(), segments.end(), [](const auto& segment) {
-        return (segment == nullptr) || segment->ready.load(std::memory_order_acquire);
+        return (segment == nullptr) || !segment->needFill.load(std::memory_order_acquire);
     });
 }
 
 KeystreamContext::KeystreamContext(
     KeystreamManager* manager, int devId, const std::vector<KeystreamConfig>& config, const KeystreamKey& key)
-    : manager(manager),
-      devId(devId),
-      key(key),
-      fillStreams(static_cast<size_t>(KS_FILL_THREAD_POOL_SIZE)),
-      fillStreamRefs(static_cast<size_t>(KS_FILL_THREAD_POOL_SIZE))
+    : manager(manager), devId(devId), key(key)
 {
     // 失败时由 Manager 先 Shutdown 填充任务，再释放 stream 和段缓冲。
     if (!InitContext(*this)) {
@@ -654,9 +604,8 @@ KeystreamContext::KeystreamContext(
 
 void KeystreamContext::Release()
 {
-    ReleaseContext(*this);
-
     this->segments.clear();
+    ReleaseContext(*this);
 
     this->isInit = false;
 }
@@ -670,26 +619,13 @@ bool KeystreamContext::FillKeystreamAsync(KeystreamSegment* segment)
         return false;
     }
     // CAS 去重后仍需检查消费者，避免覆盖已分配的密钥流。
-    if ((segment->currentConsumers.load(std::memory_order_acquire) != 0) || this->fillStreams.empty()) {
+    if ((segment->currentConsumers.load(std::memory_order_acquire) != 0) || this->fillStream == nullptr) {
         segment->fillInFlight.store(false, std::memory_order_release);
         return false;
     }
 
-    int minPos = 0;
-    int minVal = INT32_MAX;
-    const int streamNum = static_cast<int>(this->fillStreams.size());
-    for (int i = 0; i < streamNum; i++) {
-        const int refCount = this->fillStreamRefs[static_cast<size_t>(i)].load(std::memory_order_relaxed);
-        if (refCount < minVal) {
-            minVal = refCount;
-            minPos = i;
-        }
-    }
-    Stream* stream = this->fillStreams[static_cast<size_t>(minPos)];
-    std::atomic<int>* streamRef = &this->fillStreamRefs[static_cast<size_t>(minPos)];
-
-    const std::future<void> fillFuture = this->manager->FillThreads().Submit(
-        [segment, stream, streamRef]() { (void)FillKeystreamTask(segment, stream, *streamRef); });
+    const std::future<void> fillFuture =
+        this->manager->FillThreads().Submit([segment, this]() { (void)FillKeystreamTask(segment, fillStream); });
     const bool ret = fillFuture.valid();
     if (ret == false) {
         {
@@ -778,7 +714,7 @@ void KeystreamManager::Release()
     context.reset();
 }
 
-rtError_t KeystreamManager::GetKeystreamPair(KeystreamPair& pair, int length, int timeoutMs)
+rtError_t KeystreamManager::GetKeystreamPair(KeystreamPair& ksPair, int length, int timeoutMs)
 {
     if ((this->isInit_.load(std::memory_order_acquire) == false) || (length <= 0)) {
         return RT_ERROR_INVALID_VALUE;
@@ -797,7 +733,7 @@ rtError_t KeystreamManager::GetKeystreamPair(KeystreamPair& pair, int length, in
 
     const auto getStart = std::chrono::steady_clock::now();
     bool waited = false;
-    auto finishGet = [&](rtError_t result) {
+    auto finishGet = [&waited, getStart, length](rtError_t result) {
         const auto spendUs =
             std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - getStart);
         RT_LOG(
@@ -813,7 +749,7 @@ rtError_t KeystreamManager::GetKeystreamPair(KeystreamPair& pair, int length, in
         return finishGet(fillErr);
     }
 
-    if (TryPickSegment(segments, pair, length) == RT_ERROR_NONE) {
+    if (TryPickSegment(segments, ksPair, length) == RT_ERROR_NONE) {
         return finishGet(RT_ERROR_NONE);
     }
 
@@ -828,7 +764,7 @@ rtError_t KeystreamManager::GetKeystreamPair(KeystreamPair& pair, int length, in
         }
 
         std::unique_lock<std::mutex> lock(context->stateMutex_);
-        if (TryPickSegment(segments, pair, length) == RT_ERROR_NONE) {
+        if (TryPickSegment(segments, ksPair, length) == RT_ERROR_NONE) {
             return finishGet(RT_ERROR_NONE);
         }
         if (std::chrono::steady_clock::now() >= timeEnd) {
@@ -847,10 +783,9 @@ rtError_t KeystreamManager::GetKeystreamPair(KeystreamPair& pair, int length, in
             continue;
         }
         RT_LOG(
-            RT_LOG_DEBUG, "pool snapshot, seg=%d size=%d needFill=%d ready=%d avail=%d consumers=%d inflight=%d",
+            RT_LOG_DEBUG, "pool snapshot, seg=%d size=%d needFill=%d avail=%d consumers=%d inflight=%d",
             segment->segmentId, segment->segmentSize,
             static_cast<int>(segment->needFill.load(std::memory_order_relaxed)),
-            static_cast<int>(segment->ready.load(std::memory_order_relaxed)),
             segment->availablePos.load(std::memory_order_relaxed),
             segment->currentConsumers.load(std::memory_order_relaxed),
             static_cast<int>(segment->fillInFlight.load(std::memory_order_relaxed)));

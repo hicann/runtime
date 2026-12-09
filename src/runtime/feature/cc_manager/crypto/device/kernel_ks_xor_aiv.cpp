@@ -8,14 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "kernel_tensor.h"
-#include "kernel_tpipe.h"
-#include "kernel_operator_scalar_intf.h"
-#include "kernel_operator_sys_var_intf.h"
-#include "kernel_operator_data_copy_intf.h"
-#include "kernel_operator_vec_binary_intf.h"
-#include "kernel_operator_block_sync_intf.h"
-#include "kernel_operator_utils_intf.h"
+#include "kernel_operator.h"
 
 #include "../../task_queue/aivec_task_queue.h"
 
@@ -23,6 +16,7 @@
 #include <cstdint>
 
 using namespace AscendC;
+using namespace cce::runtime;
 
 namespace {
 constexpr uint32_t kChunkBytes = 24U * 1024U;
@@ -31,7 +25,6 @@ constexpr uint32_t kBufBytes = kChunkBytes;
 constexpr uint32_t kBufNum = 2U;
 constexpr uint32_t kModeEncrypt = 0U;
 constexpr uint32_t kAivPerSyncGroup = 8U;
-constexpr uint32_t kDescRetryLimit = 2000U;
 
 template <typename T>
 __aicore__ inline T LoadGmBypass(const __gm__ volatile T* addr)
@@ -69,23 +62,18 @@ public:
             FailAndTerminate(blockIdx, AICC_QUEUE_ERR_PARAM_INVALID);
             return;
         }
-        if (IsBarTaskQueueTerminated(queue_)) {
-            FailAndTerminate(blockIdx, AICC_QUEUE_ERR_TERMINATED);
-            return;
-        }
-
+        const uint32_t depth = LoadGmBypass(&queue_->depth);
+        const uint32_t stride = LoadGmBypass(&queue_->taskDescSize);
         for (uint32_t s = 0U; s < totalSlices; ++s) {
-            __gm__ uint8_t* const taskDesc = (blockIdx == 0U) ? PopBarTaskAt(queue_, s) : PeekBarTaskAt(queue_, s);
-            if (taskDesc == nullptr) {
-                FailAndTerminate(blockIdx, AICC_QUEUE_ERR_TERMINATED);
-                return;
+            // Only the leader samples asynchronous host state. The slot remains owned until complete.
+            if (blockIdx == 0U) {
+                StoreGmBypass(&queue_->deviceErrCode, PrepareSlice(s, depth, stride, mode));
             }
-            AiccKeystreamXorSliceDesc desc;
-            if (!LoadDescReady(taskDesc, desc)) {
-                FailAndTerminate(blockIdx, AICC_QUEUE_ERR_PARAM_INVALID);
-                return;
+            SyncAll<true>();
+            if (LoadGmBypass(&queue_->deviceErrCode) != AICC_QUEUE_ERR_OK) {
+                break;
             }
-
+            const auto desc = LoadDesc(queue_->taskDescList + static_cast<uint64_t>(s % depth) * stride);
             const uint32_t len = desc.plaintextLen;
             const uint32_t chunks = (len + kChunkBytes - 1U) / kChunkBytes;
             const uint32_t perChunk = chunks / blockNum;
@@ -100,13 +88,21 @@ public:
 
             AscendC::SyncAll<true>();
             if (blockIdx == 0U) {
-                PipeBarrier<PIPE_ALL>();
-                (void)UpdateBarTaskComplete(queue_);
+                // An accepted slice completes even if the host cancelled while it ran.
+                StoreGmBypass(&queue_->complete, s + 1U);
+                StoreGmBypass(
+                    reinterpret_cast<__gm__ volatile uint32_t*>(&queue_->deviceStatus),
+                    static_cast<uint32_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
+                StoreGmBypass(&queue_->tail, (s + 1U) % depth);
             }
         }
 
+        // All cores have consumed the final decision before Host can recycle the queue.
+        SyncAll<true>();
         if (blockIdx == 0U) {
-            StoreGmBypass(&queue_->deviceErrCode, static_cast<uint32_t>(AICC_QUEUE_ERR_OK));
+            if (IsBarTaskQueueTerminated(queue_) && LoadGmBypass(&queue_->deviceErrCode) == AICC_QUEUE_ERR_OK) {
+                StoreGmBypass(&queue_->deviceErrCode, AICC_QUEUE_ERR_TERMINATED);
+            }
             TerminateBarTaskQueue(queue_);
         }
     }
@@ -121,17 +117,23 @@ private:
         TerminateBarTaskQueue(queue_);
     }
 
-    __aicore__ inline bool LoadDescReady(__gm__ const uint8_t* const descAddr, AiccKeystreamXorSliceDesc& out)
+    __aicore__ inline uint32_t PrepareSlice(uint32_t slice, uint32_t depth, uint32_t stride, uint32_t mode)
     {
-        for (uint32_t retry = 0U; retry <= kDescRetryLimit; ++retry) {
-            out = LoadDesc(descAddr);
-            if ((out.plaintextLen != 0U) && (out.ciphertextLen == out.plaintextLen)) {
-                return true;
-            }
-            for (volatile uint32_t spin = 0U; spin < 100U; ++spin) {
-            }
+        if (depth < BAR_TASK_QUEUE_MIN_DEPTH || stride != sizeof(AiccKeystreamXorSliceDesc) || mode > 1U) {
+            return AICC_QUEUE_ERR_PARAM_INVALID;
         }
-        return false;
+        auto* slot = PopBarTaskAt(queue_, slice);
+        if (slot == nullptr) {
+            return AICC_QUEUE_ERR_TERMINATED;
+        }
+        do {
+            const auto d = LoadDesc(slot);
+            const uint32_t len = d.plaintextLen;
+            if (d.sliceIdx == slice && len != 0U && d.ciphertextLen == len) {
+                return AICC_QUEUE_ERR_OK;
+            }
+        } while (!IsBarTaskQueueTerminated(queue_));
+        return AICC_QUEUE_ERR_TERMINATED;
     }
 
     __aicore__ inline AiccKeystreamXorSliceDesc LoadDesc(__gm__ const uint8_t* const desc) const
@@ -143,6 +145,7 @@ private:
         d.plaintextAddr = LoadGmBypass(&p->plaintextAddr);
         d.ciphertextLen = LoadGmBypass(&p->ciphertextLen);
         d.plaintextLen = LoadGmBypass(&p->plaintextLen);
+        d.sliceIdx = LoadGmBypass(&p->sliceIdx);
         d.keystreamAddr = LoadGmBypass(&p->keystreamAddr);
         return d;
     }

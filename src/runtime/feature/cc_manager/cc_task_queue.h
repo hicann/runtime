@@ -23,7 +23,7 @@
 namespace cce {
 namespace runtime {
 
-constexpr uint32_t CC_SLICE_DESC_SLOT_NUM = 3U;
+constexpr uint32_t CC_SLICE_DESC_SLOT_NUM = CC_BUFFER_SLOT_NUM + 1U; // 环保留一个空槽以区分满和空。
 // 密文 buffer 大小（header + plaintext）
 constexpr uint32_t CC_SLICE_SIZE = 2U * 1024U * 1024U;
 // 单分片密文头大小
@@ -59,7 +59,7 @@ struct CCMemcpyTaskQueue {
     bool Pop(CCMemcpyTask& task)
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        cv_.wait(lock, [&]() { return !queue_.empty() || closed_; });
+        cv_.wait(lock, [this]() { return !queue_.empty() || closed_; });
         if (queue_.empty()) {
             return false;
         }

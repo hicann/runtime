@@ -40,7 +40,7 @@ struct CCCryptoSliceCtx {
 // 每设备一个插件；Begin 创建任务状态，End 在成功/失败路径均须调用。
 class CCCryptoPlugin : public NoCopy {
 public:
-    virtual ~CCCryptoPlugin();
+    ~CCCryptoPlugin() override;
 
     CC_CRYPTO_ALG_TYPE AlgType() const;
     CC_CRYPTO_CIPHER Cipher() const;
@@ -49,13 +49,20 @@ public:
     virtual rtError_t OnTaskBegin(
         const CCMemcpyTask& task, uint32_t deviceId, uint32_t totalSlices, void** pluginTaskCtx);
     virtual rtError_t PrepareH2DSlice(CCCryptoSliceCtx& ctx, size_t& dmaLen);
-    virtual rtError_t OnH2DSliceDone(CCCryptoSliceCtx& ctx);
+    virtual rtError_t FinishH2DSlice(CCCryptoSliceCtx& ctx);
     virtual rtError_t PrepareD2HSlice(CCCryptoSliceCtx& ctx);
     virtual rtError_t FinishD2HSlice(CCCryptoSliceCtx& ctx);
     virtual void OnTaskEnd(const CCMemcpyTask& task, uint32_t deviceId, uint32_t totalSlices, void* pluginTaskCtx);
-    virtual rtError_t LaunchTransfer(Stream* stm, uint64_t taskQueueAddr, const CCMemcpyTask& task) = 0;
+    // Algorithm-private resource that must be ready before the first device kernel launch of a device.
+    // The default is a no-op, so algorithms that need none (for example GCM) keep the base behavior.
+    virtual rtError_t EnsureLaunchResource(const uint32_t deviceId);
+    // Release the resource acquired above; called while the plugin and the device runtime are still alive.
+    virtual void ReleaseLaunchResource(const uint32_t deviceId);
+    virtual rtError_t LaunchTransfer(Stream* const stm, const uint64_t taskQueueAddr, const CCMemcpyTask& task) = 0;
 
-    static rtError_t LaunchDeviceKernel(Stream* stm, const char_t* kernelName, void* args, uint32_t argsSize);
+    static rtError_t LaunchDeviceKernel(
+        Stream* const stm, const char_t* const kernelName, void* const args, const uint32_t argsSize,
+        const uint32_t coreDim = 1U);
 
 protected:
     CCCryptoPlugin(

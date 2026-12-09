@@ -14,7 +14,6 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
-#include <mutex>
 #include <string>
 #include <vector>
 
@@ -29,9 +28,8 @@ namespace runtime {
 namespace {
 CCCryptoPluginFactory g_cryptoPluginFactories[static_cast<uint32_t>(CC_CRYPTO_ALG_TYPE::MAX)] = {nullptr};
 
-std::mutex g_activeAlgMutex;                                    // 保护模式缓存
-CC_CRYPTO_ALG_TYPE g_activeCryptoAlg = CC_CRYPTO_ALG_TYPE::GCM; // 静态初值；节点不可读时 GetActiveCryptoAlg 回落 GCM
-bool g_activeCryptoAlgResolved = false;                         // 模式是否已解析（true 后不再读节点）
+// MAX is the unresolved sentinel; fall back to GCM when the node cannot be read.
+std::atomic<CC_CRYPTO_ALG_TYPE> g_activeCryptoAlg{CC_CRYPTO_ALG_TYPE::MAX};
 
 std::atomic<CC_CRYPTO_CIPHER> g_activeCryptoCipher{CC_CRYPTO_CIPHER::AES_128}; // 生效加密算法（缺省 AES_128）
 
@@ -52,27 +50,59 @@ const char_t* CCCryptoPlugin::KernelName() const { return kernelName_; }
 
 uint32_t CCCryptoPlugin::SliceDescSize() const { return sliceDescSize_; }
 
-rtError_t CCCryptoPlugin::OnTaskBegin(const CCMemcpyTask&, uint32_t, uint32_t, void** pluginTaskCtx)
+rtError_t CCCryptoPlugin::OnTaskBegin(
+    const CCMemcpyTask& task, uint32_t deviceId, uint32_t totalSlices, void** pluginTaskCtx)
 {
+    UNUSED(task);
+    UNUSED(deviceId);
+    UNUSED(totalSlices);
     if (pluginTaskCtx != nullptr) {
         *pluginTaskCtx = nullptr; // 原语轨默认无 per-task 状态
     }
     return RT_ERROR_NONE;
 }
 
-rtError_t CCCryptoPlugin::PrepareH2DSlice(CCCryptoSliceCtx&, size_t&) { return RT_ERROR_NONE; }
+rtError_t CCCryptoPlugin::PrepareH2DSlice(CCCryptoSliceCtx& ctx, size_t& dmaLen)
+{
+    UNUSED(ctx);
+    UNUSED(dmaLen);
+    return RT_ERROR_NONE;
+}
 
-rtError_t CCCryptoPlugin::OnH2DSliceDone(CCCryptoSliceCtx&) { return RT_ERROR_NONE; }
+rtError_t CCCryptoPlugin::FinishH2DSlice(CCCryptoSliceCtx& ctx)
+{
+    UNUSED(ctx);
+    return RT_ERROR_NONE;
+}
 
-rtError_t CCCryptoPlugin::PrepareD2HSlice(CCCryptoSliceCtx&) { return RT_ERROR_NONE; }
+rtError_t CCCryptoPlugin::PrepareD2HSlice(CCCryptoSliceCtx& ctx)
+{
+    UNUSED(ctx);
+    return RT_ERROR_NONE;
+}
 
-rtError_t CCCryptoPlugin::FinishD2HSlice(CCCryptoSliceCtx&) { return RT_ERROR_NONE; }
+rtError_t CCCryptoPlugin::FinishD2HSlice(CCCryptoSliceCtx& ctx)
+{
+    UNUSED(ctx);
+    return RT_ERROR_NONE;
+}
 
-void CCCryptoPlugin::OnTaskEnd(const CCMemcpyTask&, uint32_t, uint32_t, void*) {}
+void CCCryptoPlugin::OnTaskEnd(const CCMemcpyTask& task, uint32_t deviceId, uint32_t totalSlices, void* pluginTaskCtx)
+{
+    UNUSED(task);
+    UNUSED(deviceId);
+    UNUSED(totalSlices);
+    UNUSED(pluginTaskCtx);
+}
+
+rtError_t CCCryptoPlugin::EnsureLaunchResource(const uint32_t) { return RT_ERROR_NONE; }
+
+void CCCryptoPlugin::ReleaseLaunchResource(const uint32_t) {}
 
 namespace {
 rtError_t LaunchBuiltinAicpuKernel(
-    Stream* const stm, const char_t* const kernelName, void* const args, const uint32_t argsSize)
+    Stream* const stm, const char_t* const kernelName, void* const args, const uint32_t argsSize,
+    const uint32_t coreDim)
 {
     rtKernelLaunchNames_t launchNames{};
     launchNames.soName = nullptr;
@@ -84,12 +114,13 @@ rtError_t LaunchBuiltinAicpuKernel(
     argsInfo.argsSize = argsSize;
     argsInfo.isNoNeedH2DCopy = 0U; // 参数多是 host 栈变量，让 Runtime 拷到 device
 
-    return StreamLaunchCpuKernel(&launchNames, 1U, &argsInfo, stm, RT_KERNEL_DEFAULT);
+    return StreamLaunchCpuKernel(&launchNames, coreDim, &argsInfo, stm, RT_KERNEL_DEFAULT);
 }
 } // namespace
 
 rtError_t CCCryptoPlugin::LaunchDeviceKernel(
-    Stream* const stm, const char_t* const kernelName, void* const args, const uint32_t argsSize)
+    Stream* const stm, const char_t* const kernelName, void* const args, const uint32_t argsSize,
+    const uint32_t coreDim)
 {
     COND_RETURN_ERROR(stm == nullptr, RT_ERROR_STREAM_NULL, "CC device kernel launch stream is null.");
     COND_RETURN_ERROR(kernelName == nullptr, RT_ERROR_CC_INIT_FAILED, "CC device kernel name is null.");
@@ -99,9 +130,9 @@ rtError_t CCCryptoPlugin::LaunchDeviceKernel(
         COND_RETURN_ERROR(
             argsSize != sizeof(AiccKeystreamXorParam), RT_ERROR_INVALID_VALUE,
             "CC KeystreamXor args size %u is invalid.", argsSize);
-        return CcLaunchAivKsXor(stm, *reinterpret_cast<const AiccKeystreamXorParam*>(args));
+        return CcLaunchAivKsXor(stm, *RtPtrToPtr<const AiccKeystreamXorParam*>(args));
     }
-    return LaunchBuiltinAicpuKernel(stm, kernelName, args, argsSize);
+    return LaunchBuiltinAicpuKernel(stm, kernelName, args, argsSize, coreDim);
 }
 
 rtError_t RegisterCryptoPlugin(CC_CRYPTO_ALG_TYPE algType, CCCryptoPluginFactory factory)
@@ -134,16 +165,15 @@ rtError_t CreateCryptoPlugin(CC_CRYPTO_ALG_TYPE algType, CCrypto* crypto, CCCryp
 
 CC_CRYPTO_ALG_TYPE GetActiveCryptoAlg()
 {
-    std::lock_guard<std::mutex> lock(g_activeAlgMutex);
-    if (g_activeCryptoAlgResolved) {
-        return g_activeCryptoAlg;
+    CC_CRYPTO_ALG_TYPE alg = g_activeCryptoAlg.load(std::memory_order_acquire);
+    if (alg != CC_CRYPTO_ALG_TYPE::MAX) {
+        return alg;
     }
     std::string encryptMode;
-    g_activeCryptoAlg = (ReadCcEncryptMode(encryptMode) && (encryptMode == CC_SYSFS_MEM_ENCRYPT_MODE_CTR)) ?
-                            CC_CRYPTO_ALG_TYPE::CTR :
-                            CC_CRYPTO_ALG_TYPE::GCM;
-    g_activeCryptoAlgResolved = true;
-    return g_activeCryptoAlg;
+    const bool ctrMode = ReadCcEncryptMode(encryptMode) && (encryptMode == CC_SYSFS_MEM_ENCRYPT_MODE_CTR);
+    alg = ctrMode ? CC_CRYPTO_ALG_TYPE::CTR : CC_CRYPTO_ALG_TYPE::GCM;
+    g_activeCryptoAlg.store(alg, std::memory_order_release);
+    return alg;
 }
 
 std::atomic<CC_CRYPTO_CIPHER>& ActiveCryptoCipherRef() { return g_activeCryptoCipher; }

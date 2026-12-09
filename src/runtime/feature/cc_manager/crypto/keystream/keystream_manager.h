@@ -22,8 +22,6 @@
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <random>
-#include <utility>
 #include <vector>
 
 #include "base.hpp"
@@ -47,7 +45,7 @@ constexpr int KS_GET_KEYSTREAM_TIMEOUT_MS = 5000;    // 请求密钥流资源超
 constexpr int KS_FILL_THREAD_POOL_SIZE = 1;
 constexpr uint32_t KS_FILL_PAGE_SIZE = 128U * 1024U; // 并行填充的单页大小（16B 对齐）
 constexpr uint32_t KS_FILL_BLOCK_DIM_DEFAULT = 6U;   // 查不到 AICPU 核数时的缺省并行度
-constexpr uint32_t KS_FILL_BLOCK_DIM_MAX = 8U;       // AICPU 并行度上限
+constexpr uint32_t KS_FILL_BLOCK_DIM_MAX = 6U;       // Fixed core count for the fill launch.
 constexpr uint32_t KS_FILL_PAGES_PER_LAUNCH_MAX = 128U;
 constexpr int KS_INIT_FILL_TIMEOUT_SEC = 120;        // Init 等待全部段首次填充的超时（秒）
 
@@ -82,7 +80,7 @@ static_assert(offsetof(AiccKeystreamFillParam, tasks) == 24U, "AiccKeystreamFill
 void AddIvCounter(uint8_t iv[AICC_CTR_IV_SIZE], uint64_t blocks);
 
 uint32_t BuildKsFillTasks(
-    uint64_t keystreamAddr, uint32_t segmentSize, const uint8_t baseIv[AICC_CTR_IV_SIZE],
+    uint64_t keystreamAddr, uint32_t segmentSize, const uint8_t baseIv[AICC_CTR_IV_SIZE], size_t ivLen,
     std::vector<AiccKeystreamFillTask>& tasks);
 
 class KeystreamManager;
@@ -100,7 +98,8 @@ struct KeystreamOps {
     std::function<void(KeystreamSegment& segment)> freeSegment;    // 释放段缓冲
     std::function<bool(KeystreamContext& context)> initContext;    // 初始化上下文（设备、密钥、stream）
     std::function<void(KeystreamContext& context)> releaseContext; // 释放上下文资源
-    std::function<rtError_t(KeystreamSegment& segment, Stream* stream, const uint8_t* iv)> fillSegment; // 填充一段
+    std::function<rtError_t(KeystreamSegment& segment, Stream* stream, const uint8_t* iv, size_t ivLen)>
+        fillSegment;                                               // 填充一段
 };
 
 int32_t GenerateKeystream(const uint8_t* key, const uint8_t* iv, uint8_t* keystream, int32_t length);
@@ -129,7 +128,6 @@ struct KeystreamSegment {
     KeystreamContext* ksContext = nullptr; // 所属 KeystreamContext
     std::atomic<bool> needFill = true;     // 是否需要填充密钥流
     std::atomic<bool> fillInFlight = false; // 是否已有填充任务在途，保证同段同时只有一个填充任务
-    std::atomic<bool> ready = false;        // 段内容有效（首次填充完成）；Get 以此为门控
     std::atomic<int> currentConsumers = 0; // 当前正在使用该段的消费者数量
     std::atomic<int> availablePos = -1;    // 指向可用缓冲的字节偏移，对齐到 AICC_BLOCK_SIZE 字节
     std::atomic<int32_t> fillResult = 0;   // 最近一次填充任务返回码（0 成功），供 Get 侧感知失败
@@ -154,10 +152,8 @@ public:
     int devId = -1;                                         // 所属设备 ID
     KeystreamKey key;                                       // 填充使用的密钥材料（CTR 单密钥）
     std::deque<std::unique_ptr<KeystreamSegment>> segments; // 按配置创建的密钥流段
-    std::vector<Stream*> fillStreams;                       // 用于执行密钥流填充任务的 stream 数组
-    std::vector<std::atomic<int>> fillStreamRefs;           // 每个 stream 的引用计数，避免过载
+    Stream* fillStream = nullptr;                           // CtrlSQ owned by the device
     uint32_t fillBlockDim = KS_FILL_BLOCK_DIM_DEFAULT;
-    Context* rtContext = nullptr;                           // 所属设备的运行时上下文
     bool isInit = false;
     std::mutex stateMutex_;
     std::condition_variable stateCv_;
