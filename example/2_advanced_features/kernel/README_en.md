@@ -16,3 +16,4 @@ This directory focuses on Kernel loading, parameter organization, execution, and
 - [9_device_symbol_io](./9_device_symbol_io/README_en.md): Demonstrates asynchronously initializing a Device variable, updating its state in a Kernel, and verifying synchronous and asynchronous readback.
 - [10_simd_stack_budget](./10_simd_stack_budget/README_en.md): Demonstrates configuring and confirming a SIMD stack budget before binding a Device, then running a validation Kernel that uses a large amount of local stack data.
 - [11_device_argument_vector_add](./11_device_argument_vector_add/README_en.md): Demonstrates uploading an argument package to Device memory, performing vector addition through an asynchronous Kernel task, and verifying every result element.
+- [12_simt_sensor_calibration](./12_simt_sensor_calibration/README_en.md) launches the same SIMT kernel with an argument array and a contiguous Host argument buffer and verifies both sets of calibrated sensor readings.
