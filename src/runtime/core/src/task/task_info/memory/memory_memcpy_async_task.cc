@@ -644,13 +644,12 @@ rtError_t MemcpyAsyncTaskInitV3(
     const uint32_t copyType = memcpyAsyncTaskInfo->copyType;
     const bool isStarsPlatform = stream->Device_()->IsStarsPlatform();
     RT_LOG(
-        RT_LOG_INFO, "Memcpy task parameters, qos=%u, partId=%u, CopyType=" RT_ENUM_LOG_FORMAT("%u") "%s.",
+        RT_LOG_INFO, "Memcpy task parameters, qos=%u, partId=%u, CopyType=" RT_ENUM_LOG_FORMAT("%u") ".",
         memcpyAsyncTaskInfo->qos, memcpyAsyncTaskInfo->partId,
         RT_ENUM_LOG_VALUE(
             copyType, (copyType <= RT_MEMCPY_DIR_SDMA_AUTOMATIC_EQUAL ?
                            RtMemCopyAsyncDirectToString(static_cast<rtMemCopyAsyncDirect>(copyType)) :
-                           "UNKNOWN")),
-        isStarsPlatform ? ", use virtual address directly" : "");
+                           "UNKNOWN")));
 
     memcpyAsyncTaskInfo->d2dOffsetFlag = false;
     if (addrCfg != nullptr) {

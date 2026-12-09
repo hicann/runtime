@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <cinttypes>
 #include "common/api_enum_log.hpp"
 #include "runtime/mem_base.h"
 #include "task/task_base.hpp"
@@ -55,9 +56,9 @@ void ConstructDavidSqeForMemcpyAsyncTask(TaskInfo* const taskInfo, void* const s
     PrintDavidSqe(davidSqe, "sdmaTask");
     RT_LOG(
         RT_LOG_INFO,
-        "ConstructMemcpySqe, size=%u bytes, qos=%u, partid=%u, copyType=" RT_ENUM_LOG_FORMAT(
+        "ConstructMemcpySqe, size=%" PRIu64 " bytes, qos=%u, partid=%u, copyType=" RT_ENUM_LOG_FORMAT(
             "%u") ", deviceId=%u, streamId=%d, taskId=%hu, copyKind=" RT_ENUM_LOG_FORMAT("%u") ", Opcode=0x%x.",
-        static_cast<uint32_t>(memcpyAsyncTaskInfo->size), memcpyAsyncSqe->qos, memcpyAsyncSqe->mapamPartId,
+        memcpyAsyncTaskInfo->size, memcpyAsyncSqe->qos, memcpyAsyncSqe->mapamPartId,
         RT_ENUM_LOG_VALUE(
             copyType, (copyType <= RT_MEMCPY_DIR_SDMA_AUTOMATIC_EQUAL ?
                            RtMemCopyAsyncDirectToString(static_cast<rtMemCopyAsyncDirect>(copyType)) :
