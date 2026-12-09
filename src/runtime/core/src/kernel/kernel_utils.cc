@@ -871,10 +871,8 @@ static void UpdateKernelTaskFromItemInfo(TaskInfo* taskInfo, const KernelTaskUpd
     // Dynamic contexts are independently allocated rather than owned by the args handle.
     aic.mixOpt = 0U;
     aic.simtParamOffset = updateInfo.isSimt != 0U ? SIMT_IMPLICIT_PARAM_SIZE : 0U;
-    if (updateInfo.isSimt != 0U) {
-        aic.gridDim = updateInfo.gridDim;
-        aic.blockDim = updateInfo.blockDim;
-    }
+    aic.gridDim = updateInfo.isSimt != 0U ? updateInfo.gridDim : rtDim3{};
+    aic.blockDim = updateInfo.isSimt != 0U ? updateInfo.blockDim : rtDim3{};
     if (updateInfo.kernel != nullptr) {
         aic.progHandle = updateInfo.kernel->Program_();
         aic.schemMode = static_cast<uint8_t>(updateInfo.kernel->GetSchedMode());

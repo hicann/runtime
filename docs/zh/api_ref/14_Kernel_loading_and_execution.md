@@ -46,7 +46,7 @@
 - [`aclError aclrtGetFuncBySymbol(const void *symbol, aclrtFuncHandle *funcHandle)`](#aclrtGetFuncBySymbol)：根据核函数名获取核函数句柄。
 - [`aclError aclrtLaunchSIMTKernelWithArgsArray(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void **args)`](#aclrtLaunchSIMTKernelWithArgsArray)：使用参数数组启动SIMT核函数计算任务，异步接口。
 - [`aclError aclrtLaunchSIMTKernelWithHostArgs(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize, aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum)`](#aclrtLaunchSIMTKernelWithHostArgs)：使用Host参数启动SIMT核函数计算任务，异步接口。
-- [`aclError aclrtBinaryEnumerateFunctions(const aclrtBinHandle binHandle, aclrtFuncHandle *funcHandles, uint32_t numFunctions)`](#aclrtBinaryEnumerateFunctions)：获取算子二进制中指定数量的核函数句柄。
+- [`aclError aclrtBinaryEnumerateFunctions(aclrtBinHandle const binHandle, aclrtFuncHandle* funcHandles, uint32_t numFunctions)`](#aclrtBinaryEnumerateFunctions)：获取算子二进制中指定数量的核函数句柄。
 
 ## 概念及使用说明
 
@@ -2537,7 +2537,7 @@ aclError aclrtBinaryGetFunctionCount(const aclrtBinHandle binHandle, uint32_t *c
 ## aclrtBinaryEnumerateFunctions
 
 ```c
-aclError aclrtBinaryEnumerateFunctions(const aclrtBinHandle binHandle, aclrtFuncHandle *funcHandles, uint32_t numFunctions)
+aclError aclrtBinaryEnumerateFunctions(aclrtBinHandle const binHandle, aclrtFuncHandle* funcHandles, uint32_t numFunctions)
 ```
 
 ### 产品支持情况
