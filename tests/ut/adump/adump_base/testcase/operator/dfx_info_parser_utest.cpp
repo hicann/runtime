@@ -18,6 +18,7 @@
 #include "mockcpp/mockcpp.hpp"
 #include "securec.h"
 #include "case_workspace.h"
+#include "dlog_pub.h"
 #include "mmpa_api.h"
 #include "path.h"
 #include "utils.h"
@@ -79,6 +80,12 @@ static size_t CountOccurrences(const std::string& str, const std::string& sub)
     }
     return cnt;
 }
+
+class EnableInfoLog {
+public:
+    EnableInfoLog() { dlog_setlevel(Adx::ADX_MODULE_NAME, DLOG_INFO, 0); }
+    ~EnableInfoLog() { dlog_setlevel(Adx::ADX_MODULE_NAME, DLOG_WARN, 0); }
+};
 
 class DfxInfoParserUtest : public testing::Test {
 protected:
@@ -1489,6 +1496,7 @@ TEST_F(DfxInfoParserUtest, Test_ParseDfxInfo_TensorLargeContent)
 
 TEST_F(DfxInfoParserUtest, Test_ParseDfxInfo_TensorLargeContentWithShapeUsesChunkNumbers)
 {
+    EnableInfoLog enableInfoLog;
     BlockBuffer block(4096);
     uint32_t off = 0U;
     const uint32_t shape[] = {30U, 30U};
@@ -2480,6 +2488,7 @@ TEST_F(DfxInfoParserUtest, Test_ParseDfxInfo_SuperTensorTwoTensorsSequential)
 // 超大元素数 length（>4G 字节）：uint64 长度不截断，dump_size 元素数正确
 TEST_F(DfxInfoParserUtest, Test_ParseDfxInfo_SuperTensorLargeTensorLength)
 {
+    EnableInfoLog enableInfoLog;
     BlockBuffer block(512);
     const uint8_t data[] = {1, 2, 3, 4};
     constexpr uint64_t hugeLength = 8ULL * 1024ULL * 1024ULL * 1024ULL; // 8G 字节

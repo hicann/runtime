@@ -45,11 +45,22 @@ protected:
     {
         MOCKER(Thread::CreateDetachTaskWithDefaultStack).stubs().will(returnValue(EN_OK));
         MOCKER_CPP(&Adx::AdxServerManager::WaitServerInitted).stubs().will(returnValue(true));
+        ClearCallbacks();
     }
     virtual void TearDown()
     {
         DumpManager::Instance().Reset();
+        ClearCallbacks();
         GlobalMockObject::verify();
+    }
+
+    // 回调表是进程级单例、Reset() 不清：Test_Invalid_Callback_* 会用未注册的 module 100 触发
+    // HandleDumpEvent，回调表里因此留下一条空回调；后续用例调 StopDumpArgs 遍历回调表时会把它
+    // 取出来解引用，直接段错误。用例间必须复位。
+    static void ClearCallbacks()
+    {
+        DumpManager::Instance().enableCallbackFunc_.clear();
+        DumpManager::Instance().disableCallbackFunc_.clear();
     }
 
     void EnableOperatorDump();
@@ -466,6 +477,14 @@ TEST_F(AdumpApiUtest, Test_ArgsException_AdumpGetDFXInfoAddr)
     constexpr uint64_t STATIC_BUFFER_ID = 0x080000000;
     std::atomic<uint64_t> dynamicWriteIdx{0};
     std::atomic<uint64_t> staticWriteIdx{0};
+    // 环形写游标是进程级静态量（g_dynamicWriteIdx / g_staticWriteIdx），前面用例可能已经消费
+    // 过若干格——原来直接假设从 0 起步，单独跑与全量跑结论不同。atomicIndex 的高位翻圈号 +
+    // 低位偏移可反解出当前游标，这里以它作为本用例的基线。
+    auto CursorFromIndex = [](uint64_t index, uint64_t chunkSize) {
+        const uint64_t flipNum = (index >> FLIP_NUM_SHIFT_BITS) & FLIP_NUM_MASK;
+        const uint64_t offset = index & 0xFFFFFFULL; // 偏移量 < 2^19，低 24 位足够且不含 MAGIC 高位
+        return flipNum * chunkSize + offset;
+    };
 
     uint64_t dynamicIndex = 0;
     uint64_t staticIndex = 0;
@@ -474,6 +493,13 @@ TEST_F(AdumpApiUtest, Test_ArgsException_AdumpGetDFXInfoAddr)
     DumpConf.dumpStatus = "on";
     EXPECT_EQ(AdumpSetDumpConfig(DumpType::ARGS_EXCEPTION, DumpConf), ADUMP_SUCCESS);
     EXPECT_EQ(AdumpIsDumpEnable(DumpType::ARGS_EXCEPTION), true);
+
+    // 探测一次（space=1）反解出当前游标起点；探测本身已消费 1+RESERVE_SPACE 格，需补回。
+    uint64_t probeIndex = 0;
+    (void)AdumpGetDFXInfoAddrForDynamic(1, probeIndex);
+    dynamicWriteIdx.store(CursorFromIndex(probeIndex, DYNAMIC_RING_CHUNK_SIZE) + 1 + RESERVE_SPACE);
+    (void)AdumpGetDFXInfoAddrForStatic(1, probeIndex);
+    staticWriteIdx.store(CursorFromIndex(probeIndex, STATIC_RING_CHUNK_SIZE) + 1 + RESERVE_SPACE);
 
     for (int32_t i = 0; i < 6000; i++) {
         uint32_t needSpace = (i % DFX_MAX_TENSOR_NUM) + 1;
@@ -569,10 +595,15 @@ TEST_F(AdumpApiUtest, Test_ArgsException_GetSizeInfoAddr_With_Right_Addr)
     EXPECT_EQ(AdumpSetDumpConfig(DumpType::ARGS_EXCEPTION, DumpConf), ADUMP_SUCCESS);
     EXPECT_EQ(AdumpIsDumpEnable(DumpType::ARGS_EXCEPTION), true);
 
+    // 计数基址是进程级静态量（g_atomicIndex 初值 0x2000），原来硬编码 0x2000+10000 等于
+    // 依赖"前面恰好有 Test_ArgsException_GetSizeInfoAddr 跑过 10000 次"——单独跑必挂。
+    // 这里以本用例第一次取到的下标为基线，只校验单调自增语义。
+    uint32_t baseIndex = 0;
+    AdumpGetSizeInfoAddr(1000, index);
+    baseIndex = index;
     for (int16_t i = 0; i < 5000; i++) {
         AdumpGetSizeInfoAddr(1000, index);
-        uint32_t atomicIndex = 0x2000;
-        EXPECT_EQ(index, atomicIndex + 10000 + i);
+        EXPECT_EQ(index, baseIndex + 1 + static_cast<uint32_t>(i));
     }
 
     auto addr1 = AdumpGetSizeInfoAddr(1000, index);

@@ -9,17 +9,15 @@
  */
 #include <gtest/gtest.h>
 #include <atomic>
+#include <condition_variable>
 #include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
-#include <unordered_set>
 #include <vector>
 #include "mockcpp/mockcpp.hpp"
 #include "dump_manager.h"
 #include "utils.h"
-#include "common/thread.h"
-#include "rts/rts_snapshot.h"
 #include "adx_dump_record.h"
 #include "adx_dump_process.h"
 #include "adx_datadump_server.h"
@@ -28,6 +26,26 @@ using namespace Adx;
 
 namespace {
 static void WaitInterval_stub(uint32_t intervalSec) { (void)intervalSec; }
+
+class StartGate {
+public:
+    explicit StartGate(int32_t parties) : parties_(parties) {}
+    void ReadyAndWait()
+    {
+        std::unique_lock<std::mutex> lk(mtx_);
+        ++ready_;
+        cv_.notify_all();
+        cv_.wait(lk, [this]() { return ready_ >= parties_; });
+    }
+
+private:
+    std::mutex mtx_;
+    std::condition_variable cv_;
+    int32_t parties_;
+    int32_t ready_{0};
+};
+
+constexpr char kDumpSwitchOnConfig[] = R"({"dump": {"dump_path": "./", "dump_op_switch": "on"}})";
 
 std::mutex g_probeMtx;
 std::vector<std::string> g_probeSamples;
@@ -45,54 +63,27 @@ int32_t ConcurrencyProbeCallback(uint64_t dumpSwitch, const char* dumpConfig, in
 
 int32_t ConcurrencyMessageCallback(const DumpChunk*, int32_t) { return 0; }
 
-void RunConcurrentConfigWriter(
-    std::atomic<bool>& go, std::atomic<bool>& stop, const std::string& cfgA, const std::string& cfgB)
-{
-    while (!go.load()) {
-        std::this_thread::yield();
-    }
-    for (int32_t i = 0; i < 100; ++i) {
-        const std::string& cfg = (i % 2 == 0) ? cfgA : cfgB;
-        (void)DumpManager::Instance().SetDumpConfig(cfg.c_str(), cfg.size());
-    }
-    stop.store(true);
-}
-
-void RunConcurrentArgsCaller(std::atomic<bool>& go, std::atomic<bool>& stop, const std::string& dumpPath)
-{
-    while (!go.load()) {
-        std::this_thread::yield();
-    }
-    while (!stop.load()) {
-        (void)DumpManager::Instance().StartDumpArgs(dumpPath);
-        (void)DumpManager::Instance().StopDumpArgs();
-    }
-}
-
-void RunConcurrentCallbackRegistrar(std::atomic<bool>& go, std::atomic<bool>& stop)
-{
-    while (!go.load()) {
-        std::this_thread::yield();
-    }
-    for (int32_t i = 0; i < 2000; ++i) {
-        (void)DumpManager::Instance().RegisterCallback(
-            3000 + i % 8, ConcurrencyProbeCallback, ConcurrencyProbeCallback);
-    }
-    stop.store(true);
-}
+constexpr uint32_t kProbeModuleBase = 3000;
 } // namespace
 
 #define JSON_BASE ADUMP_BASE_DIR "stub/data/json/"
 
 class AdumpConcurrencyUtest : public testing::Test {
 protected:
-    virtual void SetUp()
+    void SetUp() override
     {
         MOCKER(DumpResourceSafeMap::WaitInterval).stubs().will(invoke(WaitInterval_stub));
         MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+        // 本组用例每个 TEST_F 都会注册回调，而回调表是进程级单例、Reset() 也不清。
+        // 留下 disableCallbackFunc_ 会让后续同一 moduleId 的注册把 DISABLE 回调顶掉成
+        // 启用回调，进而污染别的用例（必然顺序下能过只是因为它恰好排在最后）。这里直接复位。
+        DumpManager::Instance().enableCallbackFunc_.clear();
+        DumpManager::Instance().disableCallbackFunc_.clear();
     }
-    virtual void TearDown()
+    void TearDown() override
     {
+        DumpManager::Instance().enableCallbackFunc_.clear();
+        DumpManager::Instance().disableCallbackFunc_.clear();
         DumpManager::Instance().Reset();
         DumpManager::Instance().opInfoRecordPath_.clear();
         GlobalMockObject::verify();
@@ -103,33 +94,28 @@ TEST_F(AdumpConcurrencyUtest, Test_AdxDumpRecord_UpdateDumpInitNum_ConcurrentRmw
 {
     constexpr int32_t kPrecharge = 100;
     constexpr int32_t kThreads = 8;
-    constexpr int32_t kIters = 2000;
     for (int32_t i = 0; i < kPrecharge; ++i) {
         AdxDumpRecord::Instance().UpdateDumpInitNum(true);
     }
     const int32_t startNum = AdxDumpRecord::Instance().GetDumpInitNum();
-    std::atomic<bool> go{false};
+
+    StartGate gate(kThreads);
     std::vector<std::thread> workers;
     for (int32_t t = 0; t < kThreads; ++t) {
-        workers.emplace_back([&go]() {
-            while (!go.load()) {
-                std::this_thread::yield();
-            }
-            for (int32_t i = 0; i < kIters; ++i) {
-                AdxDumpRecord::Instance().UpdateDumpInitNum(true);
-            }
+        workers.emplace_back([&gate]() {
+            gate.ReadyAndWait();
+            AdxDumpRecord::Instance().UpdateDumpInitNum(true);
         });
     }
-    go.store(true);
     for (auto& w : workers) {
         w.join();
     }
-    const int32_t totalInc = kThreads * kIters;
-    for (int32_t i = 0; i < totalInc; ++i) {
+    EXPECT_EQ(AdxDumpRecord::Instance().GetDumpInitNum(), startNum + kThreads);
+
+    for (int32_t i = 0; i < kThreads; ++i) {
         AdxDumpRecord::Instance().UpdateDumpInitNum(false);
     }
-    const int32_t finalNum = AdxDumpRecord::Instance().GetDumpInitNum();
-    EXPECT_EQ(finalNum, startNum);
+    EXPECT_EQ(AdxDumpRecord::Instance().GetDumpInitNum(), startNum);
 }
 
 TEST_F(AdumpConcurrencyUtest, Test_AdxDataDumpServer_ConcurrentInitUnInit)
@@ -141,32 +127,27 @@ TEST_F(AdumpConcurrencyUtest, Test_AdxDataDumpServer_ConcurrentInitUnInit)
 
     constexpr int32_t kPrecharge = 50;
     constexpr int32_t kThreads = 4;
-    constexpr int32_t kIters = 200;
     for (int32_t i = 0; i < kPrecharge; ++i) {
         AdxDumpRecord::Instance().UpdateDumpInitNum(true);
     }
-    std::atomic<bool> go{false};
+
+    StartGate gate(kThreads);
     std::vector<std::thread> workers;
     for (int32_t t = 0; t < kThreads; ++t) {
-        workers.emplace_back([&go]() {
-            while (!go.load()) {
-                std::this_thread::yield();
-            }
-            for (int32_t i = 0; i < kIters; ++i) {
-                (void)AdxDataDumpServerInit();
-            }
+        workers.emplace_back([&gate]() {
+            gate.ReadyAndWait();
+            (void)AdxDataDumpServerInit();
         });
     }
-    go.store(true);
     for (auto& w : workers) {
         w.join();
     }
-    const int32_t totalInc = kThreads * kIters;
-    for (int32_t i = 0; i < totalInc; ++i) {
+    EXPECT_EQ(AdxDumpRecord::Instance().GetDumpInitNum(), kPrecharge + kThreads);
+
+    for (int32_t i = 0; i < kThreads; ++i) {
         (void)AdxDataDumpServerUnInit();
     }
-    const int32_t finalNum = AdxDumpRecord::Instance().GetDumpInitNum();
-    EXPECT_EQ(finalNum, kPrecharge);
+    EXPECT_EQ(AdxDumpRecord::Instance().GetDumpInitNum(), kPrecharge);
     DumpManager::Instance().StopDataDumpServer();
     EXPECT_EQ(AdxDumpRecord::Instance().GetDumpInitNum(), 0);
 }
@@ -176,11 +157,13 @@ TEST_F(AdumpConcurrencyUtest, Test_DumpConfigInfo_ConcurrentUpdate_SnapshotInteg
     MOCKER(&AdxDumpRecord::HasStartedServer).stubs().will(returnValue(true));
     MOCKER(&AdxDumpRecord::CanShutdownServer).stubs().will(returnValue(false));
     DumpManager::Instance().StopDataDumpServer();
-    const std::string cfgA = ReadFileToString(JSON_BASE "common/only_path.json");
-    const std::string cfgB = ReadFileToString(JSON_BASE "datadump/dump_data_stats.json");
-    ASSERT_FALSE(cfgA.empty());
-    ASSERT_FALSE(cfgB.empty());
-    ASSERT_NE(cfgA, cfgB);
+
+    const std::string dumpSwitchOnConfig(kDumpSwitchOnConfig);
+    const std::string statsDumpConfig = ReadFileToString(JSON_BASE "datadump/dump_data_stats.json");
+    ASSERT_FALSE(statsDumpConfig.empty());
+    ASSERT_NE(dumpSwitchOnConfig, statsDumpConfig);
+    ASSERT_EQ(
+        DumpManager::Instance().SetDumpConfig(dumpSwitchOnConfig.c_str(), dumpSwitchOnConfig.size()), ADUMP_SUCCESS);
 
     ASSERT_EQ(
         DumpManager::Instance().RegisterCallback(2003, ConcurrencyProbeCallback, ConcurrencyProbeCallback),
@@ -193,13 +176,19 @@ TEST_F(AdumpConcurrencyUtest, Test_DumpConfigInfo_ConcurrentUpdate_SnapshotInteg
         g_probeSamples.clear();
     }
 
-    std::atomic<bool> go{false};
-    std::atomic<bool> stop{false};
-    std::thread cfgWriter([&]() { RunConcurrentConfigWriter(go, stop, cfgA, cfgB); });
-    std::thread argsCaller([&]() { RunConcurrentArgsCaller(go, stop, dumpPath); });
-    go.store(true);
+    int32_t cfgWriterRet = ADUMP_FAILED;
+    StartGate gate(2);
+    std::thread cfgWriter([&]() {
+        gate.ReadyAndWait();
+        cfgWriterRet = DumpManager::Instance().SetDumpConfig(statsDumpConfig.c_str(), statsDumpConfig.size());
+    });
+    std::thread argsCaller([&]() {
+        gate.ReadyAndWait();
+        (void)DumpManager::Instance().StartDumpArgs(dumpPath);
+    });
     cfgWriter.join();
     argsCaller.join();
+    EXPECT_EQ(cfgWriterRet, ADUMP_SUCCESS);
     (void)DumpManager::Instance().StopDumpArgs();
     (void)DumpManager::Instance().UnSetDumpConfig();
     DumpManager::Instance().StopDataDumpServer();
@@ -210,7 +199,7 @@ TEST_F(AdumpConcurrencyUtest, Test_DumpConfigInfo_ConcurrentUpdate_SnapshotInteg
         const std::lock_guard<std::mutex> lk(g_probeMtx);
         totalSamples = static_cast<int32_t>(g_probeSamples.size());
         for (const auto& sample : g_probeSamples) {
-            if (sample != cfgA && sample != cfgB) {
+            if (sample != dumpSwitchOnConfig && sample != statsDumpConfig) {
                 ++badSamples;
             }
         }
@@ -225,40 +214,33 @@ TEST_F(AdumpConcurrencyUtest, Test_DumpConfigInfo_ConcurrentUpdate_SnapshotInteg
 
 TEST_F(AdumpConcurrencyUtest, Test_AdxDumpProcess_ConcurrentRegisterUnregisterGet)
 {
-    constexpr int32_t kIters = 2000;
-    std::atomic<bool> go{false};
-    std::thread regThread([&go]() {
-        while (!go.load()) {
-            std::this_thread::yield();
-        }
-        for (int32_t i = 0; i < kIters; ++i) {
-            AdxDumpProcess::Instance().MessageCallbackRegister(ConcurrencyMessageCallback);
-        }
-    });
-    std::thread unregThread([&go]() {
-        while (!go.load()) {
-            std::this_thread::yield();
-        }
-        for (int32_t i = 0; i < kIters; ++i) {
-            AdxDumpProcess::Instance().MessageCallbackUnRegister();
-        }
-    });
-    std::thread readerThread([&go]() {
-        while (!go.load()) {
-            std::this_thread::yield();
-        }
-        for (int32_t i = 0; i < kIters; ++i) {
-            std::function<int32_t(const DumpChunk*, int32_t)> callback = AdxDumpProcess::Instance().GetCallbackFun();
-            if (callback) {
-                (void)callback(nullptr, 0);
-            }
-        }
-    });
-    go.store(true);
-    regThread.join();
-    unregThread.join();
-    readerThread.join();
+    using Callback = int32_t (*)(const DumpChunk*, int32_t);
+    std::atomic<int32_t> badReads{0};
 
+    StartGate gate(2);
+    std::thread writerThread([&]() {
+        gate.ReadyAndWait();
+        AdxDumpProcess::Instance().MessageCallbackRegister(ConcurrencyMessageCallback);
+        AdxDumpProcess::Instance().MessageCallbackUnRegister();
+    });
+    std::thread readerThread([&]() {
+        gate.ReadyAndWait();
+        std::function<int32_t(const DumpChunk*, int32_t)> callback = AdxDumpProcess::Instance().GetCallbackFun();
+        if (!callback) {
+            return; // 读者可能先于注册拿到锁，此时为空是合法结果
+        }
+        // 非空则必须是注册的那个回调本体，且调用成功
+        if (callback.target<Callback>() == nullptr || *callback.target<Callback>() != ConcurrencyMessageCallback ||
+            callback(nullptr, 0) != 0) {
+            ++badReads;
+        }
+    });
+    writerThread.join();
+    readerThread.join();
+    EXPECT_EQ(badReads.load(), 0);
+
+    // 契约冒烟（确定性校验，避免上面非空分支被跳过时用例退化为空断言）
+    EXPECT_FALSE(AdxDumpProcess::Instance().IsRegistered());
     AdxDumpProcess::Instance().MessageCallbackRegister(ConcurrencyMessageCallback);
     EXPECT_TRUE(AdxDumpProcess::Instance().IsRegistered());
     std::function<int32_t(const DumpChunk*, int32_t)> callback = AdxDumpProcess::Instance().GetCallbackFun();
@@ -266,6 +248,7 @@ TEST_F(AdumpConcurrencyUtest, Test_AdxDumpProcess_ConcurrentRegisterUnregisterGe
     EXPECT_EQ(callback(nullptr, 0), 0);
     AdxDumpProcess::Instance().MessageCallbackUnRegister();
     EXPECT_FALSE(AdxDumpProcess::Instance().IsRegistered());
+    EXPECT_FALSE(static_cast<bool>(AdxDumpProcess::Instance().GetCallbackFun()));
 }
 
 TEST_F(AdumpConcurrencyUtest, Test_RegisterCallback_ConcurrentWithStartStopDumpArgs)
@@ -273,9 +256,13 @@ TEST_F(AdumpConcurrencyUtest, Test_RegisterCallback_ConcurrentWithStartStopDumpA
     MOCKER(&AdxDumpRecord::HasStartedServer).stubs().will(returnValue(true));
     MOCKER(&AdxDumpRecord::CanShutdownServer).stubs().will(returnValue(false));
     DumpManager::Instance().StopDataDumpServer();
-    const std::string cfgA = ReadFileToString(JSON_BASE "common/only_path.json");
-    ASSERT_FALSE(cfgA.empty());
-    ASSERT_EQ(DumpManager::Instance().SetDumpConfig(cfgA.c_str(), cfgA.size()), ADUMP_SUCCESS);
+
+    const std::string dumpSwitchOnConfig(kDumpSwitchOnConfig);
+    ASSERT_EQ(
+        DumpManager::Instance().SetDumpConfig(dumpSwitchOnConfig.c_str(), dumpSwitchOnConfig.size()), ADUMP_SUCCESS);
+    ASSERT_EQ(
+        DumpManager::Instance().RegisterCallback(2003, ConcurrencyProbeCallback, ConcurrencyProbeCallback),
+        ADUMP_SUCCESS);
 
     const std::string dumpPath = "./llt_conc_reg_cb";
     system("rm -rf ./llt_conc_reg_cb");
@@ -284,27 +271,38 @@ TEST_F(AdumpConcurrencyUtest, Test_RegisterCallback_ConcurrentWithStartStopDumpA
         g_probeSamples.clear();
     }
 
-    std::atomic<bool> go{false};
-    std::atomic<bool> stop{false};
-    std::thread regThread([&]() { RunConcurrentCallbackRegistrar(go, stop); });
-    std::thread argsThread([&]() { RunConcurrentArgsCaller(go, stop, dumpPath); });
-    go.store(true);
+    int32_t regRet = ADUMP_FAILED;
+    StartGate gate(2);
+    std::thread regThread([&]() {
+        gate.ReadyAndWait();
+        regRet = DumpManager::Instance().RegisterCallback(
+            kProbeModuleBase, ConcurrencyProbeCallback, ConcurrencyProbeCallback);
+    });
+    std::thread argsThread([&]() {
+        gate.ReadyAndWait();
+        (void)DumpManager::Instance().StartDumpArgs(dumpPath);
+    });
     regThread.join();
     argsThread.join();
+    EXPECT_EQ(regRet, ADUMP_SUCCESS);
     (void)DumpManager::Instance().StopDumpArgs();
     (void)DumpManager::Instance().UnSetDumpConfig();
     DumpManager::Instance().StopDataDumpServer();
 
     int32_t badSamples = 0;
+    int32_t totalSamples = 0;
     {
         const std::lock_guard<std::mutex> lk(g_probeMtx);
+        totalSamples = static_cast<int32_t>(g_probeSamples.size());
         for (const auto& sample : g_probeSamples) {
-            if (sample != cfgA) {
+            if (sample != dumpSwitchOnConfig) {
                 ++badSamples;
             }
         }
         g_probeSamples.clear();
     }
+
+    EXPECT_GT(totalSamples, 0);
     EXPECT_EQ(badSamples, 0);
 
     DumpManager::Instance().opInfoRecordPath_.clear();

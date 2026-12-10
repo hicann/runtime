@@ -25,6 +25,7 @@
 #include "runtime_stub.h"
 #include "dump_op_cache.h"
 #include "dump_param_pool.h"
+#include "dump_ability_probe.h"
 
 using namespace Adx;
 
@@ -46,6 +47,7 @@ protected:
         MOCKER(Thread::CreateDetachTaskWithDefaultStack).stubs().will(returnValue(EN_OK));
         MOCKER_CPP(&Adx::AdxServerManager::WaitServerInitted).stubs().will(returnValue(true));
         MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+        MOCKER_CPP(&DumpAbilityProbe::IsNewDumpPathSupported).stubs().will(returnValue(false));
     }
     virtual void TearDown()
     {
@@ -546,13 +548,16 @@ static int32_t CallbackWithLockAccess(uint64_t dumpSwitch, const char* dumpConfi
 TEST_F(DumpManagerUtest, Test_StartDumpArgs_CallbackNoDeadlock)
 {
     g_callbackInvoked = 0;
+    DumpManager::Instance().dumpConfigInfo_.clear();
 
     int32_t ret = DumpManager::Instance().RegisterCallback(1001, CallbackWithLockAccess, CallbackWithLockAccess);
     EXPECT_EQ(ret, ADUMP_SUCCESS);
+    EXPECT_EQ(g_callbackInvoked, 0);
 
     std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_stats.json");
     ret = DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size());
     EXPECT_EQ(ret, ADUMP_SUCCESS);
+    EXPECT_EQ(g_callbackInvoked, 1);
 
     std::string dumpPath = "./llt_test_dump_args";
     system("rm -rf ./llt_test_dump_args");
@@ -560,10 +565,11 @@ TEST_F(DumpManagerUtest, Test_StartDumpArgs_CallbackNoDeadlock)
     ret = DumpManager::Instance().StartDumpArgs(dumpPath);
     EXPECT_EQ(ret, ADUMP_SUCCESS);
 
-    EXPECT_EQ(g_callbackInvoked, 3);
+    EXPECT_EQ(g_callbackInvoked, 2);
 
     ret = DumpManager::Instance().StopDumpArgs();
     EXPECT_EQ(ret, ADUMP_SUCCESS);
+    EXPECT_EQ(g_callbackInvoked, 3);
 
     DumpManager::Instance().StopDataDumpServer();
     DumpManager::Instance().opInfoRecordPath_.clear();

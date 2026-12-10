@@ -18,6 +18,7 @@
 #include "rts/rts_kernel.h"
 #include "dump_manager.h"
 #include "runtime_stub.h"
+#include "dump_ability_probe.h"
 
 using namespace Adx;
 
@@ -29,6 +30,7 @@ protected:
         SetStubStreamState(RT_STREAM_CAPTURE_STATUS_NONE, 0U);
         // 设备开关是文件级全局：用例之间互不影响
         OperatorDumper::FreeDevMemCache();
+        MOCKER_CPP(&DumpAbilityProbe::IsNewDumpPathSupported).stubs().will(returnValue(false));
     }
 
     virtual void TearDown()

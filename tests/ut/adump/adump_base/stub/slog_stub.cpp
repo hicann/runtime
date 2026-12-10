@@ -18,7 +18,7 @@ const std::map<int, std::string> LOG_LEVEL_INFO = {
     {DLOG_DEBUG, "DEBUG"}, {DLOG_INFO, "INFO"}, {DLOG_WARN, "WARING"}, {DLOG_ERROR, "ERROR"}, {DLOG_EVENT, "EVENT"},
 };
 
-static int g_logLevelStub = DLOG_INFO;
+static int g_logLevelStub = DLOG_WARN;
 
 extern "C" int dlog_setlevel(int moduleId, int level, int enableEvent)
 {
@@ -46,6 +46,9 @@ std::string FormatWithEndline(const char* fmt)
 
 extern "C" void DlogDebugInner(int moduleId, const char* fmt, ...)
 {
+    if (DLOG_DEBUG < g_logLevelStub) {
+        return;
+    }
     CHECK_LOG_FMT(fmt);
     printf("[DEBUG] ");
 
@@ -59,6 +62,9 @@ extern "C" void DlogDebugInner(int moduleId, const char* fmt, ...)
 
 extern "C" void DlogInfoInner(int moduleId, const char* fmt, ...)
 {
+    if (DLOG_INFO < g_logLevelStub) {
+        return;
+    }
     CHECK_LOG_FMT(fmt);
     printf("[INFO] ");
 
@@ -72,6 +78,9 @@ extern "C" void DlogInfoInner(int moduleId, const char* fmt, ...)
 
 extern "C" void DlogWarnInner(int moduleId, const char* fmt, ...)
 {
+    if (DLOG_WARN < g_logLevelStub) {
+        return;
+    }
     CHECK_LOG_FMT(fmt);
     printf("[WARN] ");
 
@@ -85,6 +94,9 @@ extern "C" void DlogWarnInner(int moduleId, const char* fmt, ...)
 
 extern "C" void DlogErrorInner(int moduleId, const char* fmt, ...)
 {
+    if (DLOG_ERROR < g_logLevelStub) {
+        return;
+    }
     CHECK_LOG_FMT(fmt);
     printf("[ERROR] ");
 
@@ -98,6 +110,9 @@ extern "C" void DlogErrorInner(int moduleId, const char* fmt, ...)
 
 extern "C" void DlogEventInner(int moduleId, const char* fmt, ...)
 {
+    if (DLOG_EVENT < g_logLevelStub) {
+        return;
+    }
     CHECK_LOG_FMT(fmt);
     printf("[EVENT] ");
 
