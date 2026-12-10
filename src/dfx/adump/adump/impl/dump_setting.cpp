@@ -50,6 +50,8 @@ int32_t DumpSetting::DumpOperatorInit(const DumpConfig& dumpConfig)
 
     // if disable dump, just return.
     if (!dumpStatus) {
+        dumpPath_ = std::string();
+        dumpSwitch_ = 0;
         dumpStatus_ = dumpStatus;
         return ADUMP_SUCCESS;
     }
@@ -70,10 +72,16 @@ int32_t DumpSetting::DumpOperatorInit(const DumpConfig& dumpConfig)
 
     if (!InitDumpStatsItem(dumpConfig.dumpStatsItem)) {
         IDE_LOGE("Dump stats config check failed.");
+        dumpPath_ = std::string();
+        dumpSwitch_ = 0;
+        dumpStatus_ = false;
         return ADUMP_FAILED;
     }
     if (!AdumpDsmi::DrvGetPlatformType(platformType_)) {
         IDE_LOGE("Get platform type failed.");
+        dumpPath_ = std::string();
+        dumpSwitch_ = 0;
+        dumpStatus_ = false;
         return ADUMP_FAILED;
     }
     dumpStatus_ = dumpStatus;
@@ -91,6 +99,8 @@ int32_t DumpSetting::DumpOverflowInit(const DumpConfig& dumpConfig)
 
     // if disable dump, just return.
     if (!dumpDebugStatus) {
+        dumpPath_ = std::string();
+        dumpSwitch_ = 0;
         dumpDebugStatus_ = dumpDebugStatus;
         return ADUMP_SUCCESS;
     }
@@ -103,6 +113,9 @@ int32_t DumpSetting::DumpOverflowInit(const DumpConfig& dumpConfig)
 
     if (!InitDumpPath(dumpConfig.dumpPath)) {
         IDE_LOGE("Dump path(%s) is not valid.", dumpConfig.dumpPath.c_str());
+        dumpPath_ = std::string();
+        dumpSwitch_ = 0;
+        dumpDebugStatus_ = false;
         return ADUMP_FAILED;
     }
 

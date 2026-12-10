@@ -837,9 +837,18 @@ TEST_F(AdumpApiUtest, Test_acldumpGetPath)
     path = acldumpGetPath(acldumpType::AIC_ERR_BRIEF_DUMP);
     EXPECT_NE(path, nullptr);
     EXPECT_EQ(path, DumpManager::Instance().exceptionDumper_.extraDumpPath_.c_str());
+    // DATA_DUMP：用例内自行开启算子级 dump 使 dumpPath_ 就位（off/Init 失败分支会清空路径，
+    // 不依赖前序用例残留），断言后关闭恢复
+    DumpConfig dumpConfig;
+    dumpConfig.dumpPath = "/tmp";
+    dumpConfig.dumpStatus = "on";
+    dumpConfig.dumpMode = "all";
+    ASSERT_EQ(DumpManager::Instance().SetDumpConfig(DumpType::OPERATOR, dumpConfig), ADUMP_SUCCESS);
     path = acldumpGetPath(acldumpType::DATA_DUMP);
     EXPECT_NE(path, nullptr);
     EXPECT_EQ(path, DumpManager::Instance().dumpSetting_.dumpPath_.path_.c_str());
+    dumpConfig.dumpStatus = "off";
+    ASSERT_EQ(DumpManager::Instance().SetDumpConfig(DumpType::OPERATOR, dumpConfig), ADUMP_SUCCESS);
 }
 
 namespace {

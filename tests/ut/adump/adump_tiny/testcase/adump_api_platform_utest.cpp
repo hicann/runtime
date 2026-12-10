@@ -15,6 +15,7 @@
 #include "acl_dump.h"
 #include "adump_api.h"
 #include "adump_concurrent_test_util.h"
+#include "dump_manager.h"
 
 using namespace Adx;
 
@@ -62,7 +63,26 @@ TEST_F(TinyAdumpApiPlatformUtest, Test_AdumpRegisterCallback_Success)
     EXPECT_EQ(AdumpRegisterCallback(1, DumpCallbackStub, DumpCallbackStub), ADUMP_SUCCESS);
 }
 
-TEST_F(TinyAdumpApiPlatformUtest, Test_acldumpGetPath) { EXPECT_EQ(acldumpGetPath(DATA_DUMP), nullptr); }
+TEST_F(TinyAdumpApiPlatformUtest, Test_acldumpGetPath)
+{
+    // 开启 dump 后，DATA_DUMP/OVERFLOW_DUMP 返回配置路径（InitDumpPath 会追加时间戳子目录）
+    const std::string json = R"({"dump": {"dump_path": "/tmp", "dump_mode": "all", "dump_op_switch": "on"}})";
+    ASSERT_EQ(DumpManager::Instance().SetDumpConfig(json.c_str(), json.size(), "/tmp"), ADUMP_SUCCESS);
+    const char* dataPath = acldumpGetPath(DATA_DUMP);
+    ASSERT_NE(dataPath, nullptr);
+    EXPECT_EQ(std::string(dataPath).rfind("/tmp/", 0), 0U) << "dataPath=" << dataPath;
+    // 两类型共享同一落盘路径（按内容比较，不比较内部缓冲指针）
+    EXPECT_STREQ(dataPath, acldumpGetPath(OVERFLOW_DUMP));
+    // 031 不支持 exception dump：异常类型与非法类型（default 分支）在路径可返回时仍为空
+    EXPECT_EQ(acldumpGetPath(AIC_ERR_BRIEF_DUMP), nullptr);
+    EXPECT_EQ(acldumpGetPath(AIC_ERR_NORM_DUMP), nullptr);
+    EXPECT_EQ(acldumpGetPath(AIC_ERR_DETAIL_DUMP), nullptr);
+    EXPECT_EQ(acldumpGetPath(static_cast<acldumpType>(0)), nullptr);
+    // 关闭后 off 分支源头清空路径（DumpSetting::Init disable 分支），不返回残留路径
+    ASSERT_EQ(DumpManager::Instance().UnSetDumpConfig(), ADUMP_SUCCESS);
+    EXPECT_EQ(acldumpGetPath(DATA_DUMP), nullptr);
+    EXPECT_EQ(acldumpGetPath(OVERFLOW_DUMP), nullptr);
+}
 
 TEST_F(TinyAdumpApiPlatformUtest, Test_acldumpSaveExceptionInfo_NotSupport)
 {

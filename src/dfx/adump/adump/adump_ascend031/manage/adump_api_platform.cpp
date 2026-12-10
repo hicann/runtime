@@ -39,15 +39,22 @@ int32_t AdumpRegisterCallback(uint32_t moduleId, AdumpCallback enableFunc, Adump
 
 /**
  * @ingroup AscendCL
- * @brief Get Exception Dump path.
+ * @brief Get dump path by dump type. DATA_DUMP/OVERFLOW_DUMP return the configured
+ *        data dump path; exception dump types are not supported on this platform
+ *        and return NULL.
  *
  * @retval path for success
  * @retval NULL for failed
  */
 const char* acldumpGetPath(acldumpType dumpType)
 {
-    UNUSED(dumpType);
-    return nullptr;
+    switch (dumpType) {
+        case acldumpType::DATA_DUMP:
+        case acldumpType::OVERFLOW_DUMP:
+            return Adx::DumpManager::Instance().GetDataDumpPath();
+        default:
+            return nullptr;
+    }
 }
 
 /**

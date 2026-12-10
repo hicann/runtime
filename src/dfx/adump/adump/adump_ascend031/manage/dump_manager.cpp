@@ -47,9 +47,10 @@ void DumpManager::KFCResourceInit() { isKFCInit_ = true; }
 
 int32_t DumpManager::SetDumpConfig(DumpType dumpType, const DumpConfig& dumpConfig)
 {
-    UNUSED(dumpType);
-    UNUSED(dumpConfig);
     std::lock_guard<std::mutex> lk(resourceMtx_);
+    if (dumpType == DumpType::OPERATOR || dumpType == DumpType::OP_OVERFLOW) {
+        return dumpSetting_.Init(dumpType, dumpConfig);
+    }
     return ADUMP_SUCCESS;
 }
 
@@ -66,10 +67,7 @@ int32_t DumpManager::SetDumpConfig(const char* dumpConfigData, size_t dumpConfig
     bool needDump = true;
     DumpConfigConverter converter{dumpConfigData, dumpConfigSize, dumpConfigPath};
     int32_t ret = converter.Convert(dumpType, dumpConfig, needDump, dumpDfxConfig);
-    if (ret != ADUMP_SUCCESS) {
-        IDE_LOGE("Parse dump config from memory[%s] failed.", dumpConfigData);
-        return ADUMP_INPUT_FAILED;
-    }
+    IDE_CTRL_VALUE_FAILED(ret == ADUMP_SUCCESS, return ADUMP_INPUT_FAILED, "Parse dump config failed.");
     if (!needDump) {
         return ADUMP_SUCCESS;
     }
@@ -77,12 +75,16 @@ int32_t DumpManager::SetDumpConfig(const char* dumpConfigData, size_t dumpConfig
     (void)dumpConfigInfo_.assign(dumpConfigData, dumpConfigSize);
     IDE_LOGI("Dump config info set: addr=%p, size=%zu", dumpConfigInfo_.data(), dumpConfigInfo_.size());
     ret = SetDumpConfig(dumpType, dumpConfig);
+    if (ret != ADUMP_SUCCESS) {
+        IDE_LOGE("Enable dump config failed, config=%s", dumpConfigInfo_.c_str());
+        dumpConfigInfo_.clear();
+        return ret;
+    }
+    IDE_LOGI("Enable dump config success, dumpType=%s", DumpConfigConverter::DumpTypeToStr(dumpType).c_str());
     for (auto& item : enableCallbackFunc_) {
-        IDE_LOGI("SetDumpConfig HandleDumpEvent start for module [%zu]", item.first);
+        IDE_LOGI("Start to enable dump config for module[%u].", item.first);
         HandleDumpEvent(item.first, DumpEnableAction::ENABLE);
     }
-    IDE_CTRL_VALUE_FAILED(ret == ADUMP_SUCCESS, return ret, "Set dump config failed.");
-    (void)openedDump_.insert(dumpType);
     return ADUMP_SUCCESS;
 }
 
@@ -91,25 +93,20 @@ int32_t DumpManager::UnSetDumpConfig()
     std::lock_guard<std::mutex> lk(resourceMtx2_);
     DumpConfig config;
     config.dumpStatus = ADUMP_DUMP_STATUS_SWITCH_OFF;
-    for (const auto dumpType : openedDump_) {
+    for (const auto dumpType : {DumpType::OPERATOR, DumpType::OP_OVERFLOW}) {
         if (IsEnableDump(dumpType)) {
             const auto ret = SetDumpConfig(dumpType, config);
-            if (ret != ADUMP_SUCCESS) {
-                IDE_LOGE(
-                    "[Set][Dump]set dump off failed, dumpType:[%d], errorCode = %d", static_cast<int32_t>(dumpType),
-                    ret);
-                return ADUMP_FAILED;
-            }
-            IDE_LOGI("set dump off successfully, dumpType:[%d].", static_cast<int32_t>(dumpType));
+            IDE_CTRL_VALUE_FAILED(
+                ret == ADUMP_SUCCESS, return ADUMP_FAILED, "Disable dump config failed, dumpType=%s",
+                DumpConfigConverter::DumpTypeToStr(dumpType).c_str());
+            IDE_LOGI("Disable dump config success, dumpType=%s", DumpConfigConverter::DumpTypeToStr(dumpType).c_str());
         }
     }
-    openedDump_.clear();
     for (auto& item : disableCallbackFunc_) {
-        IDE_LOGI("UnSetDumpConfig start for module [%zu]", item.first);
+        IDE_LOGI("Start to disable dump config for module[%u].", item.first);
         HandleDumpEvent(item.first, DumpEnableAction::DISABLE);
     }
     dumpConfigInfo_.clear();
-    IDE_LOGI("Dump config info cleared.");
     return ADUMP_SUCCESS;
 }
 
@@ -125,7 +122,7 @@ bool DumpManager::IsEnableDump(DumpType dumpType)
     } else if (dumpType == DumpType::OP_OVERFLOW) {
         return dumpSetting_.GetDumpDebugStatus();
     } else {
-        IDE_LOGW("Dump type is not support.");
+        IDE_LOGW("Dump type is not support, dumpType=%s", DumpConfigConverter::DumpTypeToStr(dumpType).c_str());
     }
     return false;
 }
@@ -239,6 +236,12 @@ uint64_t DumpManager::AdumpGetDumpSwitch()
 
 DumpSetting DumpManager::GetDumpSetting() const { return dumpSetting_; }
 
+const char* DumpManager::GetDataDumpPath()
+{
+    std::lock_guard<std::mutex> lk(resourceMtx_);
+    return dumpSetting_.GetDumpCPath();
+}
+
 int32_t DumpManager::RegisterCallback(uint32_t moduleId, AdumpCallback enableFunc, AdumpCallback disableFunc)
 {
     if (enableFunc == nullptr) {
@@ -260,7 +263,11 @@ int32_t DumpManager::RegisterCallback(uint32_t moduleId, AdumpCallback enableFun
 int32_t DumpManager::HandleDumpEvent(uint32_t moduleId, DumpEnableAction action)
 {
     IDE_LOGI("RegisterCallback HandleDumpEvent start for module %u", moduleId);
-    const uint64_t dumpSwitch = dumpSetting_.GetDumpSwitch();
+    uint64_t dumpSwitch = 0;
+    {
+        std::lock_guard<std::mutex> lk(resourceMtx_);
+        dumpSwitch = dumpSetting_.GetDumpSwitch();
+    }
     auto callbackFunc = disableCallbackFunc_[moduleId];
     if (action == DumpEnableAction::ENABLE) {
         callbackFunc = enableCallbackFunc_[moduleId];
@@ -280,7 +287,7 @@ int32_t DumpManager::HandleDumpEvent(uint32_t moduleId, DumpEnableAction action)
         return ADUMP_FAILED;
     }
 
-    IDE_LOGI("HandleDumpEvent callbackFunc start for module [%zu]", moduleId);
+    IDE_LOGI("HandleDumpEvent callbackFunc start for module [%u]", moduleId);
     IDE_LOGI("HandleDumpEvent callbackFunc switch [%" PRIu64 "]", dumpSwitch);
     IDE_LOGI(
         "HandleDumpEvent callbackFunc Dump config info: addr=%p, size=%zu", dumpConfigInfo_.data(),

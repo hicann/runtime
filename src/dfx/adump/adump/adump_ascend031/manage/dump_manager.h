@@ -11,11 +11,11 @@
 #define DUMP_MANAGER_H
 
 #include <mutex>
+#include <map>
 #include "adump_pub.h"
 #include "adump_api.h"
 #include "dump_setting.h"
 #include "runtime/rt.h"
-#include <set>
 
 namespace Adx {
 enum class DumpEnableAction : int32_t { ENABLE, DISABLE, AUTO };
@@ -41,6 +41,7 @@ public:
     std::vector<TensorInfoV2> ConvertTensorInfoToDumpTensorV2(const std::vector<TensorInfo>& TensorInfos) const;
     uint64_t AdumpGetDumpSwitch();
     DumpSetting GetDumpSetting() const;
+    const char* GetDataDumpPath();
     void KFCResourceInit();
     void AddExceptionOp(const OperatorInfo& opInfo);
     void AddExceptionOpV2(const OperatorInfoV2& opInfo);
@@ -59,7 +60,6 @@ private:
     DumpSetting dumpSetting_;
     std::mutex resourceMtx_;
     std::mutex resourceMtx2_;
-    std::set<DumpType> openedDump_;
     std::map<uint32_t, AdumpCallback> enableCallbackFunc_;
     std::map<uint32_t, AdumpCallback> disableCallbackFunc_;
     std::string dumpConfigInfo_;
