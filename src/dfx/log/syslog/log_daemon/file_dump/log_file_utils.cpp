@@ -207,7 +207,7 @@ IdeErrorT LogFileUtils::GetFileName(const std::string& path, std::string& name)
 bool LogFileUtils::IsDirectory(const std::string& path)
 {
     if (path.empty()) {
-        SELF_LOG_ERROR("invalid parameter");
+        SELF_LOG_ERROR("invalid parameter, path is empty");
         return false;
     }
 

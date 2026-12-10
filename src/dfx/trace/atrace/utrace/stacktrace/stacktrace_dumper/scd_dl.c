@@ -35,7 +35,7 @@ STATIC TraStatus ScdDlMmap(ScdDl* dl, const char* dlName)
         (void)close(fd);
         return TRACE_FAILURE;
     }
-    SCD_DLOG_INF("map so %s to %p, size %zu", dlName, dl->memory.data, st.st_size);
+    SCD_DLOG_INF("map so %s to %p, size %zu bytes", dlName, dl->memory.data, st.st_size);
     dl->fd = fd;
     dl->memory.data = (uintptr_t)mapAddr;
     dl->memory.size = (size_t)st.st_size;

@@ -152,13 +152,18 @@ STATIC TraStatus DumperSignalHandler(const TraceSignalInfo* arg)
     if ((info->signo != SIG_ATRACE) && (g_dumperMgr.args.pid != 0) && (g_dumperMgr.args.pid != getpid())) {
         (void)ptrace(
             PTRACE_DETACH, g_dumperMgr.args.pid, NULL, NULL); // if sub process receive signal, detach crash pid
-        LOGW("current_pid[%d], crash_pid[%d].", getpid(), g_dumperMgr.args.pid);
+        LOGW(
+            "sub process receive signal, try to detach crash process, current_pid[%d], crash_pid[%d].", getpid(),
+            g_dumperMgr.args.pid);
         return TRACE_FAILURE;
     }
 
     // if crash thread receive signal(B) again when handler signal(A), return and continue to handle signal(A)
     if ((g_dumperMgr.args.tid != 0) && (g_dumperMgr.args.tid == syscall(__NR_gettid))) {
-        LOGW("current_tid[%ld], crash_tid[%d].", syscall(__NR_gettid), g_dumperMgr.args.tid);
+        LOGW(
+            "crash thread receive signal again, continue to handle previous signal, current_tid[%ld], "
+            "crash_tid[%d].",
+            syscall(__NR_gettid), g_dumperMgr.args.tid);
         return TRACE_FAILURE;
     }
 

@@ -184,7 +184,9 @@ STATIC int32_t DlogReportGetFlushTimeout(void)
             SELF_LOG_INFO("get env ASCEND_LOG_DEVICE_FLUSH_TIMEOUT(%" PRId64 ").", tmpL);
             return flushTimeout;
         } else {
-            SELF_LOG_WARN("env ASCEND_LOG_DEVICE_FLUSH_TIMEOUT(%" PRId64 ") invalid.", tmpL);
+            SELF_LOG_WARN(
+                "env ASCEND_LOG_DEVICE_FLUSH_TIMEOUT(%s) invalid, valid range is [0, %d]ms, use default %dms.", env,
+                MAX_DEVICE_LOG_FLUSH_TIMEOUT, DEFALUT_DEVICE_LOG_FLUSH_TIMEOUT);
         }
     }
 

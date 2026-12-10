@@ -299,7 +299,7 @@ TraStatus TRACE_API(EventReport)(TraEventHandle eventHandle)
 TraStatus TRACE_API(EventReportSync)(TraEventHandle eventHandle)
 {
     if (!AtraceCheckSupported()) {
-        ADIAG_WAR("AtraceEventReport is not supported on device side");
+        ADIAG_WAR("EventReportSync is not supported on device side, eventHandle=%lld.", (long long)eventHandle);
         return TRACE_UNSUPPORTED;
     }
     return TraceEventReport(eventHandle);

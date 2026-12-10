@@ -354,7 +354,9 @@ STATIC int32_t ServerCheckContainer(const CommHandle* handle, ComponentType type
         return LOG_SUCCESS;
     }
 
-    SELF_LOG_ERROR("not support run env setting: %d, type: %d", g_serverMgr[type].runEnv, (int32_t)type);
+    SELF_LOG_ERROR(
+        "not support run env setting: %d, type: %d, supported run env are [0, %d)", g_serverMgr[type].runEnv,
+        (int32_t)type, (int32_t)ENV_TYPE_MAX);
     return LOG_FAILURE;
 }
 
@@ -489,18 +491,24 @@ STATIC int32_t ServerCheckCreateParam(ServerStart start, ServerStop stop, Server
         return LOG_FAILURE;
     }
 
-    if (attr->num > SESSION_THREAD_PARALLEL_NUM) {
-        SELF_LOG_ERROR("server create param error, invalid parallel num: %u", attr->num);
+    if ((attr->num == 0) || (attr->num > SESSION_THREAD_PARALLEL_NUM)) {
+        SELF_LOG_ERROR(
+            "server create param error, invalid parallel num: %u, valid range is (0, %d]", attr->num,
+            SESSION_THREAD_PARALLEL_NUM);
         return LOG_FAILURE;
     }
 
     if (attr->linkType >= SERVER_LINK_TYPE_MAX) {
-        SELF_LOG_ERROR("server create param error, invalid link type: %u", attr->linkType);
+        SELF_LOG_ERROR(
+            "server create param error, invalid link type: %u, valid range is [0, %d)", attr->linkType,
+            (int32_t)SERVER_LINK_TYPE_MAX);
         return LOG_FAILURE;
     }
 
     if (attr->runEnv >= ENV_TYPE_MAX) {
-        SELF_LOG_ERROR("server create param error, invalid run env: %d", attr->runEnv);
+        SELF_LOG_ERROR(
+            "server create param error, invalid run env: %d, valid range is [0, %d)", attr->runEnv,
+            (int32_t)ENV_TYPE_MAX);
         return LOG_FAILURE;
     }
     return LOG_SUCCESS;

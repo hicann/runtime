@@ -87,7 +87,7 @@ STATIC int32_t CpuDetectServerProcess(const ServerHandle handle, const CpuDetect
     // bounded drain of the component (aligned with the upgrade drain timeout)
     if (msg->timeout > CPU_DETECT_TIMEOUT_MAX_MS) {
         SELF_LOG_ERROR(
-            "cpu detect timeout %u exceeds the maximum %u, reject.", msg->timeout, CPU_DETECT_TIMEOUT_MAX_MS);
+            "cpu detect timeout %ums exceeds the maximum %ums, reject.", msg->timeout, CPU_DETECT_TIMEOUT_MAX_MS);
         CpuDetectServerReplyMsg(handle, DETECT_FAILURE, CPU_DETECT_REPLY_MSG_FW_FAIL);
         return DETECT_FAILURE;
     }

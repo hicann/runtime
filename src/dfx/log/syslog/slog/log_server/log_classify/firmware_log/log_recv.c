@@ -146,7 +146,9 @@ void SlogdFirmwareLogGet(SessionItem* handle, void* buffer, uint32_t bufferLen, 
         ret = snprintf_s(
             fileName, MAX_FILENAME_LEN, MAX_FILENAME_LEN - 1, "debug/device-%u/device-%u_%s.log",
             GetHostDeviceID(devId), GetHostDeviceID(devId), msgData->timeStr);
-        ONE_ACT_ERR_LOG(ret == -1, continue, "snprintf_s for event log, timestamp:%s", msgData->timeStr);
+        ONE_ACT_ERR_LOG(
+            ret == -1, continue, "snprintf_s for firmware log file name failed, devId=%u, timestamp:%s, strerr=%s.",
+            (uint32_t)devId, msgData->timeStr, strerror(ToolGetErrorCode()));
 
         // rate-limit the per-block info (no INFO_N macro exists): a full buffer drain
         // otherwise prints thousands of these lines per collection

@@ -50,7 +50,9 @@ TraHandle TracerObjCreate(TracerType tracerType, const char* objName, const Trac
         TraObjHandle hdl = g_tracers[tracerType].mgr->op.tracerCreateFunc(&g_tracers[tracerType], objName, attr);
         return hdl;
     }
-    ADIAG_ERR("%d, g_tracers[tracerType].mgr %p", tracerType, g_tracers[tracerType].mgr);
+    ADIAG_ERR(
+        "tracer manager is not available, tracerType=%d, mgr=%p, objName=%s.", tracerType, g_tracers[tracerType].mgr,
+        objName);
     return TRACE_INVALID_HANDLE;
 }
 

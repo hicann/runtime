@@ -120,7 +120,9 @@ STATIC bool TraceSignalCheckEnv(void)
             "get env %s = %s, close the signal capture function", TRACE_STACK_SIGNAL_ENV, TRACE_STACK_SIGNAL_NONE);
         return false;
     } else {
-        ADIAG_WAR("env %s is invalid, use default signal capture function.", TRACE_STACK_SIGNAL_ENV);
+        ADIAG_WAR(
+            "env %s is invalid, value=%s, expect a signal number or %s, use default signal capture function.",
+            TRACE_STACK_SIGNAL_ENV, envSignal, TRACE_STACK_SIGNAL_NONE);
     }
     return true;
 }

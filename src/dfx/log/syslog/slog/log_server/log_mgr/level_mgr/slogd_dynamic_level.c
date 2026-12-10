@@ -820,19 +820,26 @@ STATIC void ReceiveAndProcessLogLevel(void)
     toolMsgid queueId = INVALID;
     LogCmdMsg data = {0, -1, ""};
     LogRt res = LEVEL_INFO_ILLEGAL;
+    uint32_t mqRetryLogNum = 0; // limit the per-retry log noise: only the first 3 failures are logged
     while (LogGetSigNo() == 0) {
         if (queueId == INVALID) {
             result = MsgQueueOpen(&queueId);
-            TWO_ACT_WARN_LOG(
-                result != LOG_SUCCESS, (void)ToolSleep(ONE_SECOND), continue,
+            ONE_ACT_WARN_LOG(
+                (result != LOG_SUCCESS) && (mqRetryLogNum < 3U), (void)(mqRetryLogNum = mqRetryLogNum + 1U),
                 "can not create message queue, then try to create again, strerr=%s.", strerror(ToolGetErrorCode()));
+            if (result != LOG_SUCCESS) {
+                (void)ToolSleep(ONE_SECOND);
+                continue;
+            }
         }
 
         result = MsgQueueRecv(queueId, (void*)(&data), MSG_MAX_LEN, true, FORWARD_MSG_TYPE);
         if (result != LOG_SUCCESS) {
             // Interrupted system call
             ONE_ACT_NO_LOG(ToolGetErrorCode() == EINTR, continue);
-            SELF_LOG_WARN("can not receive message, result=%d, strerr=%s.", result, strerror(ToolGetErrorCode()));
+            SELF_LOG_WARN(
+                "can not receive message, result=%d, retry after 10ms, strerr=%s.", result,
+                strerror(ToolGetErrorCode()));
             queueId = INVALID;
             (void)ToolSleep(10); // sleep 10ms
             continue;

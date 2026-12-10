@@ -127,8 +127,8 @@ STATIC void TraceAttrEnvInit(void)
         g_traceAttr.systemAttr.envTimeout = value;
     } else {
         ADIAG_WAR(
-            "env ASCEND_LOG_DEVICE_FLUSH_TIMEOUT is invalid, use default timeout=%dms.",
-            g_traceAttr.systemAttr.envTimeout);
+            "env ASCEND_LOG_DEVICE_FLUSH_TIMEOUT(%s) is invalid, valid range is [0, %d], use default timeout=%dms.",
+            env, MAX_ENV_TIMEOUT, g_traceAttr.systemAttr.envTimeout);
     }
 }
 

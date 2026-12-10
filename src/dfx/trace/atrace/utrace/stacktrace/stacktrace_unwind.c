@@ -251,7 +251,9 @@ void TraceStackUnwindInit(void) { TraceGetAllModuleBaseInfo(); }
 TraStatus TraceStackUnwind(const ThreadArgument* arg, uintptr_t* regsAddr, uint32_t regNum, TraceStackInfo* stackInfo)
 {
     if ((arg == NULL) || (stackInfo == NULL) || (regsAddr == NULL) || (regNum < MAX_USE_REG_NUM)) {
-        LOGE("invalid argument arg or stackInfo");
+        LOGE(
+            "invalid argument, arg=%p, stackInfo=%p, regsAddr=%p, regNum=%u, expect regNum>=%u.", (const void*)arg,
+            (void*)stackInfo, (void*)regsAddr, regNum, (uint32_t)MAX_USE_REG_NUM);
         return TRACE_FAILURE;
     }
 
