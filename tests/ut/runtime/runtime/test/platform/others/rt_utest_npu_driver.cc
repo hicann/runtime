@@ -297,6 +297,88 @@ protected:
     virtual void TearDown() { GlobalMockObject::verify(); }
 };
 
+class NpuDriverMemLogTest : public NpuDriverTest, public testing::WithParamInterface<bool> {
+protected:
+    void SetUp() override
+    {
+        NpuDriverTest::SetUp();
+        ClearLastDlogRecordLine();
+    }
+
+    void TearDown() override
+    {
+        NpuDriverTest::TearDown();
+        ClearLastDlogRecordLine();
+    }
+};
+
+TEST_F(NpuDriverMemLogTest, DevMemAllocWithFlag_UnsupportedMode_DoesNotAllocate)
+{
+    NpuDriver driver;
+    void* ptr = nullptr;
+    const DevMemAllocConfig config = {};
+    MOCKER_CPP_VIRTUAL(&driver, &NpuDriver::GetRunMode).stubs().will(returnValue(UINT32_MAX));
+    MOCKER(halMemAlloc).expects(never());
+
+    EXPECT_EQ(driver.DevMemAllocWithFlag(&ptr, 4096U, RT_MEMORY_HBM, 0U, &config, 0U), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(ptr, nullptr);
+}
+
+TEST_F(NpuDriverMemLogTest, MemGetInfoByType_UbToken_ForwardsByteRangeAndReturnsToken)
+{
+    NpuDriver driver;
+    rtMemInfo_t info = {};
+    info.ubTokenInfo.va = 0x100000U;
+    info.ubTokenInfo.size = 4096U;
+    MOCKER(halMemGetInfo).expects(once()).will(invoke(+[](DVdevice device, unsigned int type, MemInfo* drvInfo) {
+        EXPECT_EQ(device, 0U);
+        EXPECT_EQ(type, RT_MEM_INFO_TYPE_UB_TOKEN_INFO);
+        EXPECT_EQ(drvInfo->ub_token_info.va, 0x100000U);
+        EXPECT_EQ(drvInfo->ub_token_info.size, 4096U);
+        drvInfo->ub_token_info.token_id = 17U;
+        drvInfo->ub_token_info.token_value = 29U;
+        return DRV_ERROR_NONE;
+    }));
+
+    EXPECT_EQ(driver.MemGetInfoByType(0U, RT_MEM_INFO_TYPE_UB_TOKEN_INFO, &info), RT_ERROR_NONE);
+    EXPECT_EQ(info.ubTokenInfo.va, 0x100000U);
+    EXPECT_EQ(info.ubTokenInfo.size, 4096U);
+    EXPECT_EQ(info.ubTokenInfo.tokenId, 17U);
+    EXPECT_EQ(info.ubTokenInfo.tokenValue, 29U);
+}
+
+TEST_P(NpuDriverMemLogTest, MemGetInfoByType_PhysicalMemory_ReturnsByteSizesForHugePageCapability)
+{
+    const bool supportsGiantPage = GetParam();
+    NpuDriver driver;
+    rtMemInfo_t info = {};
+    MOCKER(NpuDriver::CheckIfSupport1GHugePage)
+        .expects(once())
+        .with(eq(false))
+        .will(returnValue(supportsGiantPage ? RT_ERROR_NONE : RT_ERROR_FEATURE_NOT_SUPPORT));
+    MOCKER(halMemGetInfo).expects(once()).will(invoke(+[](DVdevice device, unsigned int type, MemInfo* drvInfo) {
+        EXPECT_EQ(device, 0U);
+        EXPECT_EQ(type, RT_MEM_INFO_TYPE_HBM_SIZE);
+        drvInfo->phy_info.free = 1024U;
+        drvInfo->phy_info.total = 2048U;
+        drvInfo->phy_info.huge_free = 4096U;
+        drvInfo->phy_info.huge_total = 8192U;
+        drvInfo->phy_info.giant_free = 16384U;
+        drvInfo->phy_info.giant_total = 32768U;
+        return DRV_ERROR_NONE;
+    }));
+
+    EXPECT_EQ(driver.MemGetInfoByType(0U, RT_MEM_INFO_TYPE_HBM_SIZE, &info), RT_ERROR_NONE);
+    EXPECT_EQ(info.phyInfo.free, 1024U);
+    EXPECT_EQ(info.phyInfo.total, 2048U);
+    EXPECT_EQ(info.phyInfo.hugeFree, 4096U);
+    EXPECT_EQ(info.phyInfo.hugeTotal, 8192U);
+    EXPECT_EQ(info.phyInfo.giantHugeFree, supportsGiantPage ? 16384U : 0U);
+    EXPECT_EQ(info.phyInfo.giantHugeTotal, supportsGiantPage ? 32768U : 0U);
+}
+
+INSTANTIATE_TEST_SUITE_P(HugePageCapability, NpuDriverMemLogTest, testing::Bool());
+
 class NpuDriverTest2 : public testing::Test {
 protected:
     static void SetUpTestCase()

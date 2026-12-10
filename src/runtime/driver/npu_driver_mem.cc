@@ -1177,8 +1177,9 @@ rtError_t NpuDriver::DevMemAllocOnline(
                 return RT_ERROR_NONE;
             }
             RT_LOG(
-                RT_LOG_WARNING, "Malloc hugePage failed, type=%u, size=%" PRIu64 ", ret=%d, try malloc normalPage",
-                type, size, ret);
+                RT_LOG_WARNING,
+                "Malloc hugePage failed, type=%u, size=%" PRIu64 "(bytes), ret=%d, try malloc normalPage", type, size,
+                ret);
         }
         ret = DevMemAllocNormalPage(dptr, size, type, flag, config);
         if (ret != RT_ERROR_NONE) {
@@ -1308,7 +1309,7 @@ rtError_t NpuDriver::DevMemAllocOffline(
     const uint64_t nodeId = flag & static_cast<uint64_t>(MEM_DEVID_MASK);
     const uint32_t deviceId = static_cast<uint32_t>(DEVICE_TO_NODE(nodeId));
     RT_LOG(
-        RT_LOG_DEBUG, "device offline alloc size=%" PRIu64 ", type=%u, device_id=%u, chipType=%d.", size, type,
+        RT_LOG_DEBUG, "device offline alloc size=%" PRIu64 "(bytes), type=%u, device_id=%u, chipType=%d.", size, type,
         deviceId, chipType_);
 
     if (IsOfflineNotSupportMemType(type)) {
@@ -1321,8 +1322,9 @@ rtError_t NpuDriver::DevMemAllocOffline(
         ret = CheckIfSupport1GHugePage();
         if (ret != RT_ERROR_NONE) {
             RT_LOG(
-                RT_LOG_ERROR, "this feature is not supported, size=%" PRIu64 ", type=%u, policy=%u, flag=%#" PRIx64 ".",
-                size, type, memPolicy, flag);
+                RT_LOG_ERROR,
+                "this feature is not supported, size=%" PRIu64 "(bytes), type=%u, policy=%u, flag=%#" PRIx64 ".", size,
+                type, memPolicy, flag);
             return ret;
         }
     }
@@ -1369,8 +1371,8 @@ rtError_t NpuDriver::DevMemAllocWithFlag(
     const uint32_t devRunMode = GetRunMode();
 
     RT_LOG(
-        RT_LOG_DEBUG, "device_id=%d, type=%u, size=%" PRIu64 ", mode=" RT_ENUM_LOG_FORMAT("%u") ".", deviceId, type,
-        size, RT_ENUM_LOG_VALUE(devRunMode, RtRunModeToString(devRunMode)));
+        RT_LOG_DEBUG, "device_id=%d, type=%u, size=%" PRIu64 "(bytes), mode=" RT_ENUM_LOG_FORMAT("%u") ".", deviceId,
+        type, size, RT_ENUM_LOG_VALUE(devRunMode, RtRunModeToString(devRunMode)));
     if (devRunMode == static_cast<uint32_t>(RT_RUN_MODE_ONLINE)) {
         return DevMemAllocOnline(dptr, size, type, curFlag, config);
     }
@@ -1382,8 +1384,8 @@ rtError_t NpuDriver::DevMemAllocWithFlag(
     }
 
     RT_LOG(
-        RT_LOG_ERROR, "Unsupported run mode=%u, device_id=%u, type=%u, size=%" PRIu64 ".", devRunMode, deviceId, type,
-        size);
+        RT_LOG_ERROR, "Unsupported run mode=%u, device_id=%u, type=%u, size=%" PRIu64 "(bytes).", devRunMode, deviceId,
+        type, size);
     return RT_ERROR_DRV_ERR;
 }
 
@@ -1591,7 +1593,7 @@ rtError_t NpuDriver::DvppCmdListMemAlloc(void** const dptr, const uint64_t size,
     }
 
     RT_LOG(
-        RT_LOG_WARNING, "[drv api] halMemAlloc huge page failed, device_id=%u, size=%" PRIu64 ", drvRetCode=%d",
+        RT_LOG_WARNING, "[drv api] halMemAlloc huge page failed, device_id=%u, size=%" PRIu64 "(bytes), drvRetCode=%d",
         deviceId, size, static_cast<int32_t>(drvRet));
 
     drvRet = halMemAlloc(
@@ -1883,13 +1885,16 @@ static void ExtractDrvMemGetInfo(
                 info->phyInfo.giantHugeTotal = drvMemInfo->phy_info.giant_total;
                 RT_LOG(
                     RT_LOG_DEBUG,
-                    "[%s] total=%" PRIu64 ", hugeTotal=%" PRIu64 ", giantHugeTotal=%" PRIu64 ", free=%" PRIu64
-                    ", hugeFree=%" PRIu64 ", giantHugeFree=%" PRIu64 "",
+                    "[%s] total=%" PRIu64 "(bytes), hugeTotal=%" PRIu64 "(bytes), giantHugeTotal=%" PRIu64
+                    "(bytes), free=%" PRIu64 "(bytes)"
+                    ", hugeFree=%" PRIu64 "(bytes), giantHugeFree=%" PRIu64 "(bytes)",
                     typeDesc[type - 1U], info->phyInfo.total, info->phyInfo.hugeTotal, info->phyInfo.giantHugeTotal,
                     info->phyInfo.free, info->phyInfo.hugeFree, info->phyInfo.giantHugeFree);
             } else {
                 RT_LOG(
-                    RT_LOG_DEBUG, "[%s] total=%" PRIu64 ", hugeTotal=%" PRIu64 ", free=%" PRIu64 ", hugeFree=%" PRIu64,
+                    RT_LOG_DEBUG,
+                    "[%s] total=%" PRIu64 "(bytes), hugeTotal=%" PRIu64 "(bytes), free=%" PRIu64
+                    "(bytes), hugeFree=%" PRIu64 "(bytes)",
                     typeDesc[type - 1U], info->phyInfo.total, info->phyInfo.hugeTotal, info->phyInfo.free,
                     info->phyInfo.hugeFree);
             }
@@ -1983,7 +1988,9 @@ static void ConvertAddrCheckMemType(const rtMemType_t type, rtMemInfo_t* const i
 static void ConvertUbTokenMemType(const rtMemType_t type, rtMemInfo_t* const info, struct MemInfo* const drvInfo)
 {
     if (type == RT_MEM_INFO_TYPE_UB_TOKEN_INFO) {
-        RT_LOG(RT_LOG_DEBUG, "ub token info: va=%lu, size=%lu.", info->ubTokenInfo.va, info->ubTokenInfo.size);
+        RT_LOG(
+            RT_LOG_DEBUG, "ub token info: va=%" PRIu64 ", size=%" PRIu64 " (bytes).", info->ubTokenInfo.va,
+            info->ubTokenInfo.size);
         drvInfo->ub_token_info.va = info->ubTokenInfo.va;
         drvInfo->ub_token_info.size = info->ubTokenInfo.size;
     }
@@ -2108,7 +2115,7 @@ rtError_t NpuDriver::MemGetInfoEx(
     }
 
     RT_LOG(
-        RT_LOG_INFO, "curMemInfoType=%s, drvMemType=%u, free=%" PRIu64 ", huge_free=%" PRIu64,
+        RT_LOG_INFO, "curMemInfoType=%s, drvMemType=%u, free=%" PRIu64 "(bytes), huge_free=%" PRIu64 "(bytes).",
         MemInfoTypeToString(curMemInfoType).c_str(), type, static_cast<uint64_t>(info.phy_info.free),
         static_cast<uint64_t>(info.phy_info.huge_free));
 
