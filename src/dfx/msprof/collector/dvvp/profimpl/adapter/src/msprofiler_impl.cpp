@@ -325,6 +325,10 @@ int32_t ProfSetConfig(uint32_t configType, const char* config, size_t configLeng
 
 int32_t ProfNotifySetDeviceForDynProf(uint32_t chipId, uint32_t devId, bool isOpenDevice)
 {
+    // 单例已析构时直接返回，避免访问已析构对象。
+    if (analysis::dvvp::common::singleton::Singleton<DynProfMgr>::destroyed()) {
+        return MSPROF_ERROR_NONE;
+    }
     DynProfMgr::instance()->SaveDevicesInfoSecurity(chipId, devId, isOpenDevice);
 
     if (Msprof::Engine::MsprofReporter::reporters_.empty()) {
@@ -366,6 +370,11 @@ int32_t ProfInitIfCommandLine()
 
 int32_t ProfNotifySetDevice(uint32_t chipId, uint32_t devId, bool isOpenDevice)
 {
+    // 单例已析构时直接返回，避免访问已析构对象。
+    if (analysis::dvvp::common::singleton::Singleton<ProfAclMgr>::destroyed()) {
+        MSPROF_LOGI("ProfNotifySetDevice skipped because singleton has been destroyed, devId=%u.", devId);
+        return MSPROF_ERROR_NONE;
+    }
     // 通用服务器场景约定：devId 最高位为 1 时直接返回，不启动 device 侧采集 task。
     constexpr uint32_t kGeneralServerScenarioMask = 0x80000000U;
     if ((devId & kGeneralServerScenarioMask) != 0) {

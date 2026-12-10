@@ -16,6 +16,7 @@
 #include "json_parser.h"
 #include "msprof_dlog.h"
 #include "dyn_prof_mgr.h"
+#include "singleton/singleton.h"
 #include "prof_reporter_mgr.h"
 #include "receive_data.h"
 #include "prof_acl_mgr.h"
@@ -74,6 +75,10 @@ extern "C" MSVP_PROF_API int32_t MsprofRegisterDataCallback(uint32_t type, void*
 
 extern "C" MSVP_PROF_API int32_t MsprofInit(uint32_t dataType, VOID_PTR data, uint32_t dataLen)
 {
+    // 单例已析构时直接返回，避免访问已析构对象。
+    if (analysis::dvvp::common::singleton::Singleton<JsonParser>::destroyed()) {
+        return MSPROF_ERROR_NONE;
+    }
     JsonParser::instance()->Init(PROF_JSON_PATH);
     if (Platform::instance()->Init() != PROFILING_SUCCESS) {
         return MSPROF_ERROR;
@@ -102,13 +107,25 @@ extern "C" MSVP_PROF_API int32_t MsprofStop(uint32_t dataType, const void* data,
 
 extern "C" MSVP_PROF_API int32_t MsprofNotifySetDevice(uint32_t chipId, uint32_t deviceId, bool isOpen)
 {
+    // 单例已析构时直接返回，避免访问已析构对象。
+    if (analysis::dvvp::common::singleton::Singleton<DynProfMgr>::destroyed()) {
+        MSPROF_LOGI("MsprofNotifySetDevice skipped because singleton has been destroyed, devId=%u.", deviceId);
+        return MSPROF_ERROR_NONE;
+    }
     if (Utils::IsDynProfMode() && !DynProfMgr::instance()->IsProfStarted()) {
         return Analysis::Dvvp::ProfilerCommon::ProfNotifySetDeviceForDynProf(chipId, deviceId, isOpen);
     }
     return Analysis::Dvvp::ProfilerCommon::ProfNotifySetDevice(chipId, deviceId, isOpen);
 }
 
-extern "C" MSVP_PROF_API int32_t MsprofFinalize() { return Analysis::Dvvp::ProfilerCommon::ProfFinalize(); }
+extern "C" MSVP_PROF_API int32_t MsprofFinalize()
+{
+    // 单例已析构时直接返回，避免访问已析构对象。
+    if (analysis::dvvp::common::singleton::Singleton<Msprofiler::Api::ProfAclMgr>::destroyed()) {
+        return MSPROF_ERROR_NONE;
+    }
+    return Analysis::Dvvp::ProfilerCommon::ProfFinalize();
+}
 
 extern "C" MSVP_PROF_API int32_t MsprofSetDeviceIdByGeModelIdx(const uint32_t geModelIdx, const uint32_t deviceId)
 {

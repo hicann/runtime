@@ -10,14 +10,18 @@
 
 #include <gtest/gtest.h>
 #include <csignal>
+#include <algorithm>
 #include <atomic>
+#include <vector>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <sys/wait.h>
 #include <unistd.h>
 #include <mockcpp/mockcpp.hpp>
 #include "prof_acl_mgr.h"
+#include "singleton/singleton.h"
 #include "msprofiler_impl.h"
 #include "msprof_reporter.h"
 #include "osal.h"
@@ -475,4 +479,83 @@ TEST_F(SigintHandlerUtest, MsprofFinalizeHandleRunsDrainBranchUnderSigintShutdow
     mgr->UnInit();
 
     signal(SIGINT, SIG_DFL);
+}
+
+namespace {
+// 本用例使用的通知设备号。
+constexpr uint32_t kNotifyTestDevId = 5U;
+
+// notify open/close 的重复轮数。
+constexpr int32_t kNotifyCycleCount = 2;
+
+bool IsActiveNotifyDevice(uint32_t devId)
+{
+    std::vector<uint32_t> activeDevices;
+    (void)ProfAclMgr::instance()->GetAllActiveDevices(activeDevices);
+    return std::find(activeDevices.begin(), activeDevices.end(), devId) != activeDevices.end();
+}
+} // namespace
+
+// 标志未置位时，notify 的 open/close 照常生效。
+TEST_F(SigintHandlerUtest, ProfNotifySetDeviceWorksAcrossRepeatedNotifyCycles)
+{
+    EXPECT_FALSE(analysis::dvvp::common::singleton::Singleton<ProfAclMgr>::destroyed());
+    for (int32_t cycle = 0; cycle < kNotifyCycleCount; ++cycle) {
+        EXPECT_EQ(MSPROF_ERROR_NONE, Analysis::Dvvp::ProfilerCommon::ProfNotifySetDevice(0, kNotifyTestDevId, true));
+        EXPECT_FALSE(analysis::dvvp::common::singleton::Singleton<ProfAclMgr>::destroyed());
+        EXPECT_TRUE(IsActiveNotifyDevice(kNotifyTestDevId));
+
+        EXPECT_EQ(MSPROF_ERROR_NONE, Analysis::Dvvp::ProfilerCommon::ProfNotifySetDevice(0, kNotifyTestDevId, false));
+        EXPECT_FALSE(analysis::dvvp::common::singleton::Singleton<ProfAclMgr>::destroyed());
+        EXPECT_FALSE(IsActiveNotifyDevice(kNotifyTestDevId));
+    }
+}
+
+namespace {
+// 子进程退出码：0 表示全部导出接口均按预期短路。
+#ifdef MSPROF_UT_GCOV_ENABLED
+extern "C" void __gcov_dump(void);
+#endif
+
+constexpr int32_t kGuardChildExitSuccess = 0;
+constexpr int32_t kGuardChildExitInterfaceReturnedError = 42;
+constexpr int32_t kGuardChildExitUnexpected = 43;
+
+// 子进程内析构 ProfAclMgr 单例后依次调用各导出接口。
+void DestroyProfAclMgrThenCallGuardedInterfaces()
+{
+    ProfAclMgr* mgr = ProfAclMgr::instance();
+    mgr->~ProfAclMgr();
+    const bool destroyed = analysis::dvvp::common::singleton::Singleton<ProfAclMgr>::destroyed();
+    const bool allSkipped =
+        Analysis::Dvvp::ProfilerCommon::ProfNotifySetDevice(0, kNotifyTestDevId, true) == MSPROF_ERROR_NONE &&
+        Analysis::Dvvp::ProfilerCommon::ProfNotifySetDevice(0, kNotifyTestDevId, false) == MSPROF_ERROR_NONE &&
+        Analysis::Dvvp::ProfilerCommon::ProfNotifySetDeviceForDynProf(0, kNotifyTestDevId, true) == MSPROF_ERROR_NONE &&
+        MsprofNotifySetDevice(0, kNotifyTestDevId, true) == MSPROF_ERROR_NONE &&
+        MsprofInit(MSPROF_CTRL_INIT_ACL_JSON, nullptr, 0) == MSPROF_ERROR_NONE && MsprofFinalize() == MSPROF_ERROR_NONE;
+#ifdef MSPROF_UT_GCOV_ENABLED
+    __gcov_dump(); // 子进程 _exit 前落盘 gcov 计数
+#endif
+    // 用 _exit 退出，避免已手动析构的单例被静态析构再次销毁。
+    _exit(destroyed && allSkipped ? kGuardChildExitSuccess : kGuardChildExitInterfaceReturnedError);
+}
+} // namespace
+
+// 单例析构后，notify / init / finalize 导出接口直接返回，不访问已析构对象。
+TEST_F(SigintHandlerUtest, GuardedInterfacesSkipWhenSingletonDestroyed)
+{
+    EXPECT_FALSE(analysis::dvvp::common::singleton::Singleton<ProfAclMgr>::destroyed());
+    EXPECT_EQ(MSPROF_ERROR_NONE, MsprofFinalize());
+    pid_t pid = fork();
+    if (pid == 0) {
+        DestroyProfAclMgrThenCallGuardedInterfaces();
+        _exit(kGuardChildExitUnexpected);
+    }
+    ASSERT_GT(pid, 0);
+    int32_t status = 0;
+    ASSERT_EQ(pid, waitpid(pid, &status, 0));
+    ASSERT_TRUE(WIFEXITED(status));
+    EXPECT_EQ(kGuardChildExitSuccess, WEXITSTATUS(status));
+    EXPECT_FALSE(analysis::dvvp::common::singleton::Singleton<ProfAclMgr>::destroyed());
+    EXPECT_FALSE(IsActiveNotifyDevice(kNotifyTestDevId));
 }
