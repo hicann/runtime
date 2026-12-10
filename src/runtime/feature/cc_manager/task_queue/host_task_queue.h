@@ -20,8 +20,8 @@
 namespace cce {
 namespace runtime {
 
-// Host-side log names for enum TaskQueueStatus from task_queue_abi.h.
-RT_ENUM_LOG_DECLARE(TaskQueueStatusToString, uint32_t)
+// Host-side log names for enum class TaskQueueStatus from task_queue_abi.h.
+RT_ENUM_LOG_DECLARE(TaskQueueStatusToString, TaskQueueStatus)
 
 class Device;
 
@@ -40,7 +40,7 @@ rtError_t RefreshUbTaskQueueHeader(BarTaskQueue* queue, BarTaskQueue* header);
 
 bool IsBarTaskQueueTerminated(const BarTaskQueue* queue);
 
-rtError_t FreeBarTaskQueue(BarTaskQueue* queue);
+rtError_t FreeBarTaskQueue(BarTaskQueue* queue, Device* device);
 
 rtError_t IsBarTaskQueueFull(BarTaskQueue* queue, bool* isFull);
 

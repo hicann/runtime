@@ -2423,6 +2423,17 @@ rtError_t Context::ModelGetName(const Model* const mdl, const uint32_t maxLen, c
     return mdl->GetModelName(maxLen, mdlName);
 }
 
+rtError_t Context::EnsureCallbackThread()
+{
+    const std::lock_guard<std::mutex> lock(callbackTheadMutex_);
+    if (!GetCallBackThreadExistFlag()) {
+        const rtError_t ret = CreateContextCallBackThread();
+        COND_RETURN_ERROR(ret != RT_ERROR_NONE, RT_ERROR_MEMORY_ALLOCATION, "Failed to create callback thread.");
+        SetCallBackThreadExistFlag();
+    }
+    return RT_ERROR_NONE;
+}
+
 rtError_t Context::CreateContextCallBackThread()
 {
     void* const callback = ValueToPtr(THREAD_CALLBACK);

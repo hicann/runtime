@@ -48,7 +48,7 @@ private:
     rtError_t RetireDoneH2DSlices(
         const CCStreamResManage* resource, uint32_t totalSlices, void* pluginTaskCtx, uint32_t& doneIdx) const;
     rtError_t ProcessTask(const CCMemcpyTask& task);
-    rtError_t ProcessTaskImpl(const CCMemcpyTask& task);
+    rtError_t ProcessTaskImpl(const CCMemcpyTask& task, CCStreamResManage* resource, uint32_t sliceNum);
     void FailTask(const CCMemcpyTask& task, const rtError_t ret) const;
     rtError_t ProcessH2DSlice(
         const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,

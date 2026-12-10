@@ -56,7 +56,7 @@
 #include "crypto/aiv/cc_aiv_launch.h"
 #include "crypto/ctr/cc_ctr_plugin.h"
 #include "crypto/gcm/cc_gcm_plugin.h"
-#include "cond_c.hpp"
+#include "notify.hpp"
 #include "context.hpp"
 #include "device.hpp"
 #include "stream.hpp"
@@ -1566,6 +1566,12 @@ TEST_F(CCManagerTest, Worker_HookFlow_H2D_And_D2H_RoundTrip)
     task.totalSize = sizeof(src);
     task.streamId = streamId;
 
+    task.notifyId = 73U;
+    MOCKER_CPP_VIRTUAL(realDriver, &Driver::WriteNotifyRecord)
+        .expects(exactly(3))
+        .with(mockcpp::any(), mockcpp::any(), eq(task.notifyId))
+        .will(returnValue(RT_ERROR_NONE));
+
     // ① H2D 回调轨：mock 全 1 密钥流 → 设备 buffer 中为明文按位取反
     task.kind = RT_MEMCPY_HOST_TO_DEVICE;
     std::atomic<bool> stop{false};
@@ -1680,7 +1686,11 @@ TEST_F(CCManagerTest, StreamResManage_Init_Destroy)
     RETAIN_DEVICE(dev);
 
     CCStreamResManage resource;
-    StubStreamResDriver(dev->Driver_(), true);
+    Driver* const driver = dev->Driver_();
+    MOCKER_CPP_VIRTUAL(driver, &Driver::DevMemAllocWithBackupFlag).stubs().will(invoke(DevMemAllocEntryStub));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::PcieHostRegister).stubs().will(invoke(PcieHostRegisterStub));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::PcieHostUnRegister).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::DevMemFree).stubs().will(invoke(DevMemFreeStub));
 
     rtError_t ret = resource.Init(dev, sizeof(AiccCryptoSliceDesc));
     EXPECT_EQ(ret, RT_ERROR_NONE);
@@ -1700,6 +1710,8 @@ TEST_F(CCManagerTest, StreamResManage_Init_Destroy)
     EXPECT_NE(resource.DeviceQueueAddr(), 0U);
     EXPECT_EQ(resource.DeviceQueueAddr(), PtrToValue(resource.BarQueue()));
 
+    // Device reset detaches the runtime slot before releasing the remaining CC stream resources.
+    MOCKER_CPP(&Runtime::GetDevice).stubs().will(returnValue(static_cast<Device*>(nullptr)));
     // Destroy 幂等：两次调用设备内存只释放一次，随后查询返回空
     gDevMemFreeCount = 0U;
     resource.Destroy();
@@ -1791,7 +1803,7 @@ TEST_F(CCManagerTest, StreamResManage_Reset)
     queue->head = 2U;
     queue->tail = 1U;
     queue->complete = 5U;
-    queue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
+    SetBarTaskQueueHostStatus(queue, TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
 
     resource.Reset();
 
@@ -2065,6 +2077,7 @@ TEST_F(CCManagerTest, Worker_SetupTask_Basics)
     // ② 流存在但未挂 CC 资源
     task.streamId = streamId;
     EXPECT_EQ(worker.SetupTask(task, stream, resource, sliceNum), RT_ERROR_CC_WORKER_FAILED);
+    EXPECT_EQ(worker.ProcessTask(task), RT_ERROR_CC_WORKER_FAILED);
 
     // ③ 挂 CC 资源成功路径：sliceNum/deadline（环状态写入已移交 PushBarTask/Reset 协议）
     CCStreamResManage streamRes;
@@ -2078,6 +2091,10 @@ TEST_F(CCManagerTest, Worker_SetupTask_Basics)
     EXPECT_EQ(sliceNum, 3U);
     EXPECT_NE(resource->BarQueue(), nullptr);
     EXPECT_NE(worker.deadlineMs_, 0U);
+
+    worker.cancelled_.store(true);
+    EXPECT_EQ(worker.ProcessTask(task), RT_ERROR_NONE);
+    EXPECT_EQ(TaskQueueStatus(resource->BarQueue()->hostStatus), TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
 
     // 清理：先取回 CC 资源防止 Stream 析构产生泄漏
     (void)stm->TakeCCStreamResource();
@@ -2228,7 +2245,7 @@ TEST_F(CCManagerTest, Worker_ProcessH2DSlice_ErrorPaths)
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
 }
 
-TEST_F(CCManagerTest, Worker_ProcessUbGcm_H2D_Success)
+TEST_F(CCManagerTest, Worker_ProcessUbGcm_SliceNotify)
 {
     RETAIN_DEVICE(dev);
     Driver* const driver = dev->Driver_();
@@ -2279,6 +2296,11 @@ TEST_F(CCManagerTest, Worker_ProcessUbGcm_H2D_Success)
     task.kind = RT_MEMCPY_HOST_TO_DEVICE;
     task.streamId = static_cast<uint32_t>(stm->Id_());
 
+    task.notifyId = 73U;
+    MOCKER_CPP_VIRTUAL(driver, &Driver::WriteNotifyRecord)
+        .expects(once())
+        .with(eq(dev->Id_()), eq(dev->DevGetTsId()), eq(task.notifyId))
+        .will(returnValue(RT_ERROR_NONE));
     EXPECT_EQ(worker.ProcessTask(task), RT_ERROR_NONE);
 
     BarTaskQueue* const queue = streamRes.BarQueue();
@@ -2286,6 +2308,19 @@ TEST_F(CCManagerTest, Worker_ProcessUbGcm_H2D_Success)
     EXPECT_EQ(AsU32(queue->hostStatus), AsU32(TaskQueueStatus::TASK_QUEUE_STATUS_WAITING));
     EXPECT_EQ(queue->head, queue->tail);
     EXPECT_EQ(queue->complete, 0U);
+
+    // Read the encrypted slice back using the same device-side plaintext address (part of GCM AAD).
+    uint8_t recovered[sizeof(src)] = {};
+    task.kind = RT_MEMCPY_DEVICE_TO_HOST;
+    task.src = dst;
+    task.dst = recovered;
+    task.notifyId = 74U;
+    MOCKER_CPP_VIRTUAL(driver, &Driver::WriteNotifyRecord)
+        .expects(exactly(2))
+        .with(eq(dev->Id_()), eq(dev->DevGetTsId()), eq(task.notifyId))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(worker.ProcessTask(task), RT_ERROR_NONE);
+    EXPECT_EQ(memcmp(src, recovered, sizeof(src)), 0);
 
     worker.device_ = nullptr;
     (void)stm->TakeCCStreamResource();
@@ -2691,7 +2726,7 @@ TEST_F(CCManagerTest, Worker_ProcessTask_H2D_MultiSlice)
 TEST_F(CCManagerTest, Worker_RejectsPrematureDeviceTermination)
 {
     BarTaskQueue queue{};
-    queue.hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_WORKING;
+    SetBarTaskQueueHostStatus(&queue, TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
     queue.deviceStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
     CCWorker worker;
     EXPECT_EQ(worker.WaitDeviceRoundEnd(0U, &queue, 1U), RT_ERROR_CC_WORKER_FAILED);
@@ -2745,7 +2780,7 @@ TEST_F(CCManagerTest, Worker_ProcessTask_TerminatedQueueDropsTask)
     task.streamId = streamId;
 
     BarTaskQueue* const queue = streamRes.BarQueue();
-    queue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
+    SetBarTaskQueueHostStatus(queue, TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
 
     // 队列已终止（外部中断/上一轮失败）：轮首状态校验直接拒绝，不再静默成功；不发布分片，终止标记保留
     EXPECT_EQ(worker.ProcessTask(task), RT_ERROR_CC_INIT_FAILED);
@@ -4117,17 +4152,22 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
     StubWorkerHostDriverSimple(dev->Driver_());
     ASSERT_EQ(registeredProcFunc.ccProcFunc.devResourceInit(dev), RT_ERROR_NONE);
 
-    // 测试点6：H2D MemcpyAsync 命中 CC 回调并完整走通提交链路；
+    // 测试点6：H2D 和 D2H 都等待 Worker 启动，D2H 还等待 Worker 收尾。
     // 验证 Host 回调和 crypto kernel 的提交顺序，
     // 不产生真实流任务，避免 TearDown 复位时挂起。
-    Api* const apiImpl = Runtime::Instance()->ApiImpl_();
-    ASSERT_NE(apiImpl, nullptr);
-    MOCKER_CPP_VIRTUAL(apiImpl, &Api::LaunchHostFunc).expects(once()).will(returnValue(RT_ERROR_NONE));
-    constexpr auto working = static_cast<uint64_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
-    constexpr auto geq = static_cast<uint32_t>(MEM_WAIT_VALUE_TYPE_GEQ);
-    MOCKER(CondMemWaitValue)
-        .expects(once())
-        .with(mockcpp::any(), eq(working), eq(geq), mockcpp::any(), eq(RT_STARS_WRITE_VALUE_SIZE_TYPE_8BIT))
+    Api* const api = runtime->ApiImpl_();
+    Stream* const copyStm = runtime->CurrentContext(true, DEFAULT_DEVICE_ID)->DefaultStream_();
+    Notify* notifyPtr = nullptr;
+    ASSERT_EQ(api->EnsureCallbackNotify(copyStm, notifyPtr), RT_ERROR_NONE);
+    ASSERT_NE(notifyPtr, nullptr);
+    ASSERT_NE(notifyPtr->GetNotifyId(), MAX_UINT32_NUM);
+    MOCKER_CPP_VIRTUAL(api, &Api::LaunchHostFunc)
+        .expects(exactly(2))
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), eq(false))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(api, &Api::NotifyWait)
+        .expects(exactly(3))
+        .with(eq(notifyPtr), mockcpp::any(), eq(1800000U))
         .will(returnValue(RT_ERROR_NONE));
     ApiImplDavid apiImplDavid;
     EXPECT_EQ(
@@ -4135,6 +4175,14 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
             nullptr, CC_SMALL_PLAINTEXT_CAPACITY + 1U, nullptr, CC_SMALL_PLAINTEXT_CAPACITY + 1U,
             RT_MEMCPY_HOST_TO_DEVICE, nullptr, nullptr, nullptr, true, nullptr),
         RT_ERROR_NONE);
+
+    EXPECT_EQ(
+        apiImplDavid.MemcpyAsync(
+            nullptr, CC_SMALL_PLAINTEXT_CAPACITY + 1U, nullptr, CC_SMALL_PLAINTEXT_CAPACITY + 1U,
+            RT_MEMCPY_DEVICE_TO_HOST, nullptr, nullptr, nullptr, true, nullptr),
+        RT_ERROR_NONE);
+
+    EXPECT_EQ(runtime->UnSubscribeReport(copyStm), RT_ERROR_NONE);
 
     // 测试点7：释放 default 流上挂载的 CC 流资源（此时 resources_[0] 仍有效，走正常释放路径）。
     Context* const curCtx = Runtime::Instance()->CurrentContext(true, DEFAULT_DEVICE_ID);
@@ -4186,12 +4234,16 @@ TEST_F(CCManagerTest, Manager_SubmitUbGcm_Slices)
 
     Api* const apiImpl = Runtime::Instance()->ApiImpl_();
     ASSERT_NE(apiImpl, nullptr);
-    constexpr auto working = static_cast<uint64_t>(TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
-    constexpr auto geq = static_cast<uint32_t>(MEM_WAIT_VALUE_TYPE_GEQ);
-    MOCKER_CPP_VIRTUAL(apiImpl, &Api::LaunchHostFunc).expects(exactly(3)).will(returnValue(RT_ERROR_NONE));
-    MOCKER(CondMemWaitValue)
+    Notify* notify = nullptr;
+    ASSERT_EQ(apiImpl->EnsureCallbackNotify(stm, notify), RT_ERROR_NONE);
+    ASSERT_NE(notify, nullptr);
+    MOCKER_CPP_VIRTUAL(apiImpl, &Api::LaunchHostFunc)
         .expects(exactly(3))
-        .with(mockcpp::any(), eq(working), eq(geq), mockcpp::any(), eq(RT_STARS_WRITE_VALUE_SIZE_TYPE_8BIT))
+        .with(eq(stm), mockcpp::any(), mockcpp::any(), eq(false))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(apiImpl, &Api::NotifyWait)
+        .expects(exactly(3))
+        .with(eq(notify), eq(stm), eq(1800000U))
         .will(returnValue(RT_ERROR_NONE));
 
     constexpr size_t count = 2U * CC_PLAINTEXT_SLICE_SIZE + 1U;
@@ -4212,6 +4264,7 @@ TEST_F(CCManagerTest, Manager_SubmitUbGcm_Slices)
     ASSERT_NE(streamRes, nullptr);
     EXPECT_TRUE(streamRes->IsUbMirror());
 
+    EXPECT_EQ(runtime->UnSubscribeReport(stm), RT_ERROR_NONE);
     CCManager::DestroyStreamResource(stm);
     rtStreamDestroy(stmHandle);
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);

@@ -537,7 +537,7 @@ RT_ENUM_STRING_FROM_VALUE(TaskWrCqeFlagToString, TaskWrCqeFlag, RT_TASK_WR_CQE_F
 
 RT_ENUM_STRING_FROM_VALUE(OperationTypeToString, OPERATION_TYPE, RT_OPERATION_TYPE_META, uint32_t)
 
-RT_ENUM_STRING_FROM_VALUE(TaskQueueStatusToString, TaskQueueStatus, RT_CC_TASK_QUEUE_STATUS_META, uint32_t)
+RT_ENUM_STRING_TO_STRING_SCOPED(TaskQueueStatusToString, TaskQueueStatus, RT_CC_TASK_QUEUE_STATUS_META)
 
 } // namespace runtime
 } // namespace cce

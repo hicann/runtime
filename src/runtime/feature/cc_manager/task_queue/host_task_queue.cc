@@ -227,25 +227,28 @@ bool IsBarTaskQueueTerminated(const BarTaskQueue* queue)
            (queue->deviceStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
 }
 
-rtError_t FreeBarTaskQueue(BarTaskQueue* queue)
+rtError_t FreeBarTaskQueue(BarTaskQueue* queue, Device* device)
 {
-    COND_RETURN_ERROR(queue == nullptr, RT_ERROR_INVALID_VALUE, "Bar task queue is null.");
+    COND_RETURN_ERROR(
+        queue == nullptr, RT_ERROR_INVALID_VALUE, "Cannot free BAR task queue because the queue pointer is null.");
+    COND_RETURN_ERROR(
+        device == nullptr, RT_ERROR_DEVICE_NULL, "Cannot free BAR task queue because the device pointer is null.");
+    Driver* const driver = device->Driver_();
+    COND_RETURN_ERROR(
+        driver == nullptr, RT_ERROR_DRV_NULL, "Cannot free BAR task queue because the device driver is null.");
     BarTaskQueueMeta meta{};
     {
         std::lock_guard<std::mutex> lock(g_barTaskQueueMetaMutex);
         const auto iter = g_barTaskQueueMetas.find(queue);
-        COND_RETURN_ERROR(iter == g_barTaskQueueMetas.end(), RT_ERROR_INVALID_VALUE, "Bar task queue is not created.");
+        COND_RETURN_ERROR(
+            iter == g_barTaskQueueMetas.end(), RT_ERROR_INVALID_VALUE,
+            "Cannot free BAR task queue because its registration was not found.");
         meta = iter->second;
         (void)g_barTaskQueueMetas.erase(iter);
     }
 
     // Reset 流程内不能等待 REF_UPDATING，否则会自等待。
-    Device* const dev = Runtime::Instance()->GetDevice(meta.deviceId, 0U, false);
-    COND_RETURN_ERROR(
-        (dev == nullptr) || (dev->Driver_() == nullptr), RT_ERROR_DEVICE_NULL,
-        "Bar task queue device is null, deviceId=%u.", meta.deviceId);
-
-    const rtError_t ret = ReleaseQueueStorage(dev, meta.ubMirror, QueueStorage{meta.devAddr, meta.hostAddr});
+    const rtError_t ret = ReleaseQueueStorage(device, meta.ubMirror, QueueStorage{meta.devAddr, meta.hostAddr});
     if (ret != RT_ERROR_NONE) {
         RT_LOG(RT_LOG_ERROR, "Bar task queue release failed, deviceId=%u, ret=%#x.", meta.deviceId, ret);
     } else {
@@ -343,6 +346,7 @@ rtError_t SetBarTaskQueueHostStatus(BarTaskQueue* queue, TaskQueueStatus status)
     UbQueueContext ctx{};
     const rtError_t ret = GetUbQueueContext(queue, ctx);
     if (ret == RT_ERROR_CONTINUE_EXECUTE) {
+        __sync_synchronize();
         queue->hostStatus = status;
         __sync_synchronize();
         return RT_ERROR_NONE;
