@@ -2628,7 +2628,7 @@ TEST_F(EventTestDavid, EventStateLog_PreservesQueryResultAndRecordedStatus)
         event->SetRecordStatus(states[i]);
         ClearLastDlogRecordLine();
         const rtError_t expected =
-            (states[i] == DavidEventState_t::EVT_NOT_RECORDED) ? RT_ERROR_EVENT_NOT_COMPLETE : RT_ERROR_NONE;
+            (states[i] == DavidEventState_t::EVT_RECORDED) ? RT_ERROR_NONE : RT_ERROR_EVENT_NOT_COMPLETE;
         EXPECT_EQ(event->Query(), expected);
 #if RUNTIME_ENABLE_ENUM_LOG_NAMES
         EXPECT_TRUE(DlogRecordContains(
