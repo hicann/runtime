@@ -2,7 +2,7 @@
 
 ## 问题现象描述
 
-当Runtime向Driver申请Stream、Event、Notify所涉及的硬件调度资源失败时触发EE1023的报错，表示Device上硬件资源不足。
+当Runtime向Driver申请Stream、Event、Notify等所涉及的硬件调度资源失败，或进程内Runtime没有可分配的回调订阅、AI CPU Stream ID等资源时，触发EE1023的报错。
 
 EE1023报错示例如下：
 
@@ -16,7 +16,7 @@ Solution: For details about the troubleshooting method, search for the keyword "
 
 1. **确认资源类型**。
 
-    根据EE1023报错Reason的提示及同一时段的plog日志中的retCode，判断硬件资源不足的类型或场景。plog日志是指Host应用类日志，默认路径"$HOME/ascend/log/\[run|debug\]/plog/plog-pid\_\*.log"。
+    根据EE1023报错Reason的提示及同一时段的plog日志中的retCode，判断资源不足的类型或场景。plog日志是指Host应用类日志，默认路径"$HOME/ascend/log/\[run|debug\]/plog/plog-pid\_\*.log"。
 
     | plog日志中的retCode | 典型日志关键词 | 资源类型 |
     | --- | --- | --- |
@@ -24,20 +24,18 @@ Solution: For details about the troubleshooting method, search for the keyword "
     | 0x702001b | Alloc Notify resource failed或no notify resource | Notify资源 |
     | 0x7020019 | Alloc Event resource failed | Event资源 |
     | 0x7110019 | The number of async copy tasks reaches the maximum limit | 异步拷贝任务队列资源 |
+    | 0x7160005 | Allocating a callback subscription group ID failed或No additional callback processing threads | 回调订阅资源 |
+    | 0x703001e | No AI CPU stream ID is available或Failed to alloc aicpu stream id | AI CPU Stream ID资源 |
 
 2. **进一步排查各类资源不足的原因。**
 
-    各类资源不足的排查方法请参见[Stream资源不足现象及解决方法](#section18622174521211)、[Notify资源不足现象及解决方法](#section10318152845313)、[Event资源不足现象及解决方法](#section4510153665411)、[异步拷贝任务队列资源不足现象及解决方法](#section66681856115411)。
+    各类资源不足的排查方法请参见[Stream资源不足现象及解决方法](#section18622174521211)、[Notify资源不足现象及解决方法](#section10318152845313)、[Event资源不足现象及解决方法](#section4510153665411)、[异步拷贝任务队列资源不足现象及解决方法](#section66681856115411)、[回调订阅资源不足现象及解决方法](#section11682417394551)、[AI CPU Stream ID资源不足现象及解决方法](#aicpu-stream-id-exhaustion)。
 
     不同类型的资源，涉及排查的接口不同，整体思路如下：
 
-    1. **检查相关资源的创建和销毁是否配对**。对不再使用的资源需及时调用对应的Destroy接口释放，例如aclrtDestroyStream、aclrtDestroyEvent、aclrtDestroyNotify、aclmdlRIDestroy。
-    2. **查看设备资源占用**。使用npu-smi info命令查看Device资源占用状态，确认是否有其他进程占用资源。
-    3. **排查多进程**。若多进程共用同一Device，需减少并发进程数量。
-
-3. **联系技术支持**。
-
-    若以上步骤无法解决，您可以获取日志后单击[Link](https://www.hiascend.com/support)联系技术支持。
+    1. **检查相关资源的创建和销毁是否配对**。对不再使用的资源需及时调用对应的Destroy接口释放，例如aclrtDestroyStream、aclrtDestroyEvent、aclrtDestroyNotify、aclmdlRIDestroy、aclrtUnSubscribeReport。
+    2. **查看设备资源占用**。对于Device硬件资源不足的场景，使用npu-smi info命令查看Device资源占用状态，确认是否有其他进程占用资源。
+    3. **排查并发资源占用**。对于Device硬件资源不足的场景，若多进程共用同一Device，需减少并发进程数量。对于回调订阅资源不足的场景，需减少进程内同时保有订阅的回调处理线程数量。对于AI CPU Stream ID资源不足的场景，需减少进程内同时存活的AI CPU Stream数量。
 
 <a id="section18622174521211"></a>
 
@@ -237,3 +235,69 @@ ACL Graph中提交大量异步拷贝任务会持续占用硬件资源，任务�
 
 - 在ACL Graph中，如果调用aclrtMemcpyBatchAsync批量复制接口时传入的numBatches值过大，则需要减小numBatches的值。
 - 在ACL Graph中，如果调用aclrtMemcpy2dAsync矩阵数据复制接口时传入的height值过大，则需要减小height的值。
+
+<a id="section11682417394551"></a>
+
+## 回调订阅资源不足现象及解决方法
+
+### 问题现象
+
+EE1023打屏报错：
+
+```text
+Resource_Error(EE1023): Allocating a callback subscription group ID failed. Reason: No additional callback processing threads can currently be registered for streams in this process (thread_id=1025, stream_id=1023, device_id=0, ts_id=0). At most 1024 callback processing threads can be registered per process.
+        Solution: For details about the troubleshooting method, search for the keyword "EE1023" on https://www.hiascend.com/document/.
+TraceBack (most recent call last):
+        rtSubscribeReport execution failed, reason=subscribe group error[FUNC:FuncErrorReason][FILE:error_message_manage.cc][LINE:76]
+```
+
+plog日志中的报错：
+
+```text
+[ERROR] RUNTIME(1268376,rtstest_host):2026-12-09-16:21:30.103.461 [subscribe.cc:66]1268376 AssignGroupId:Allocating a callback subscription group ID failed. Reason: No additional callback processing threads can currently be registered for streams in this process (thread_id=1025, stream_id=1023, device_id=0, ts_id=0). At most 1024 callback processing threads can be registered per process. ErrorCode=EE1023.
+[ERROR] RUNTIME(1268376,rtstest_host):2026-12-09-16:21:30.103.649 [runtime.cc:4718]1268376 SubscribeReport:Subscribe report failed, streamId=1023, threadId=1025, retCode=0x7160005.
+[ERROR] RUNTIME(1268376,rtstest_host):2026-12-09-16:21:30.103.759 [api_c.cc:2148]1268376 rtSubscribeReport:ErrCode=507000, desc=[subscribe group error], InnerCode=0x7160005
+[ERROR] RUNTIME(1268376,rtstest_host):2026-12-09-16:21:30.103.766 [error_message_manage.cc:76]1268376 FuncErrorReason:rtSubscribeReport execution failed, reason=subscribe group error
+```
+
+### 原因分析
+
+通过aclrtSubscribeReport接口建立订阅时，若指定的回调处理线程尚无订阅，Runtime会为其分配一个Group ID，该Group用于在进程内标识回调处理线程的资源，按进程独立分配。每个进程可分配的Group ID数量有限，Runtime初始化时向Driver查询容量，无法获取时使用默认值128。具体上限以实际EE1023报错信息中"At most N callback processing threads can be registered per process"的提示为准，其中N表示上限值。
+
+已订阅过的线程后续订阅其他Stream时复用已有Group ID。同一线程只能订阅同一Device上的Stream。
+
+只有当该线程的所有Stream订阅均解除后，其Group ID才会释放。如果不再使用的订阅未及时取消，或同时保有订阅的回调处理线程过多，可用Group ID会不足，导致新线程订阅失败。
+
+### 解决方法
+
+1. 检查aclrtSubscribeReport和aclrtUnSubscribeReport是否成对调用。对于不再处理回调的线程，需使用订阅时的threadId，对其不再使用的Stream逐一调用aclrtUnSubscribeReport取消订阅。该线程的所有Stream订阅均解除后，其Group ID才会释放。
+2. 复用回调处理线程，由同一线程订阅同一Device上的多条Stream，以减少Group ID占用。若同时保有订阅的回调处理线程数量较多，应减少并发订阅线程数量。
+3. 及时销毁不再使用的Stream。Stream销毁时会清理该Stream的订阅；只有当该线程的最后一条Stream订阅被清理后，才会释放其Group ID。
+
+<a id="aicpu-stream-id-exhaustion"></a>
+
+## AI CPU Stream ID资源不足现象及解决方法
+
+### 问题现象
+
+使用aclrtCreateStreamWithConfig创建的Stream，若flag包含ACL_STREAM_CPU_SCHEDULE，则该Stream为AI CPU Stream，其ID由Runtime在进程内通过位图管理。当无可用AI CPU Stream ID可分配时，接口返回 207005（`ACL_ERROR_RT_RESOURCE_ALLOC_FAIL`），同时上报EE1023（`Resource_Error`）。
+
+以下报错内容根据当前源码中的模板和上报参数整理，省略时间、PID及TraceBack：
+
+```text
+Resource_Error(EE1023): Allocating AI CPU stream resources failed. Reason: No AI CPU stream ID is available. The maximum number of IDs is 1024.
+        Solution: For details about the troubleshooting method, search for the keyword "EE1023" on https://www.hiascend.com/document/.
+```
+
+plog日志中可检索到关键词`No AI CPU stream ID is available`或`Failed to alloc aicpu stream id`。当前版本对应的内部返回码为`0x703001e`。
+
+### 原因分析
+
+同一进程内，不同Device上的此类Stream共用该ID池，当前版本最多分配1024个ID。该上限为进程内逻辑ID池容量，不代表单Device硬件Stream数量，也不是普通Stream的创建上限。
+
+位图初始化完成后，若无空闲ID可用，Runtime上报EE1023（`Resource_Error`）。对应的Stream销毁成功后，其占用的ID会被回收。
+
+### 解决方法
+
+1. 检查aclrtCreateStreamWithConfig和aclrtDestroyStream是否成对调用。及时销毁不再使用的AI CPU Stream，并检查aclrtDestroyStream的返回结果，确认销毁成功。
+2. 复用已有AI CPU Stream，减少进程内同时存活的数量。统计时应包含该进程在不同Device上创建的这类Stream，具体上限以报错中的`The maximum number of IDs is N`为准。
