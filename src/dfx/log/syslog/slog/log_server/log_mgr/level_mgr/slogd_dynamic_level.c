@@ -212,7 +212,7 @@ STATIC LogRt SetSlogCfgLevel(const char* cfgFile, const char* cfgName, int level
     do {
         size_t cfgNameLen = strlen(cfgName);
         if ((cfgNameLen <= 0) || (cfgNameLen > CONFIG_NAME_MAX_LENGTH)) {
-            SELF_LOG_WARN("config name is empty or to long. length=%zu.", cfgNameLen);
+            SELF_LOG_WARN("config name is empty or too long. length=%zu.", cfgNameLen);
             res = INPUT_INVALID;
             break;
         }

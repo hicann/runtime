@@ -285,7 +285,7 @@ static int32_t BboxMonitorAdd(void)
 STATIC void BboxRmNotifyMonitor(void)
 {
     if (g_bboxMonitor.eventMonitor.notifyMonitor.eventHandle == NULL) {
-        SELF_LOG_WARN("no notify monitor is need to stop.");
+        SELF_LOG_WARN("no notify monitor needs to stop.");
         return;
     }
     int32_t ret = EventDelete(g_bboxMonitor.eventMonitor.notifyMonitor.eventHandle);

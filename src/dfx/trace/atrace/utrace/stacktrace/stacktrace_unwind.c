@@ -68,7 +68,7 @@ static void TraceGetElfUnwindInfo(struct dl_phdr_info* pstInfo, TraceUnwindMapIn
             unwindMapInfo->count = psthdr->p_memsz / FDE_ENTRY_SIZE;
             unwindMapInfo->size = psthdr->p_memsz;
             LOGI(
-                "[LLT] unwindSegStart : %lx, unwindMapInfo->count : %zu", unwindMapInfo->unwindSegStart,
+                "unwindSegStart : %lx, unwindMapInfo->count : %zu", unwindMapInfo->unwindSegStart,
                 unwindMapInfo->count);
         } else {
             ;
@@ -172,7 +172,7 @@ TraStatus TraceGetEhFrameHdrAddr(uintptr_t pc, ScdDwarf* dwarf)
                     baseSegInfo->loadProgSegAddr + baseSegInfo->segSize, unwindMapInfo->unwindSegStart);
                 LOGI("unwindMapInfo->unwindSegStart %lx ", unwindMapInfo->unwindSegStart);
                 LOGI(
-                    "[LLT] PC offset %lx, unwindSegStart offset %lx", pc - baseSegInfo->loadProgSegAddr,
+                    "PC offset %lx, unwindSegStart offset %lx", pc - baseSegInfo->loadProgSegAddr,
                     unwindMapInfo->unwindSegStart - baseSegInfo->loadProgSegAddr);
                 dwarf->loadBias = 0;
                 dwarf->memory->data = unwindMapInfo->unwindSegStart;

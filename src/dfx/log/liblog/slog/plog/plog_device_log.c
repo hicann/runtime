@@ -404,7 +404,7 @@ LogStatus PlogDeviceMgrInit(void)
     // init mutex to lock hdc client
     DlogReportMutexInit();
     int32_t ret = DlogReportInitializeInner();
-    ONE_ACT_ERR_LOG(ret != LOG_SUCCESS, return LOG_FAILURE, "dlog report ininialize failed, ret=%d.", ret);
+    ONE_ACT_ERR_LOG(ret != LOG_SUCCESS, return LOG_FAILURE, "dlog report initialize failed, ret=%d.", ret);
 
     return LOG_SUCCESS;
 }

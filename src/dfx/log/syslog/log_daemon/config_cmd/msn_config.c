@@ -96,7 +96,7 @@ STATIC int32_t CheckEnvSupport(const CommHandle* handle, const struct MsnReq* re
 
     if ((req->cmdType == CONFIG_GET) || (req->cmdType == CONFIG_SET)) {
         if (runEnv == RUN_ENV_VIRTUAL_CONTAINER) {
-            SELF_LOG_ERROR("Not support in virtual env docker.");
+            SELF_LOG_ERROR("Not supported in virtual env docker.");
             (void)CmdRespSettingResult(handle, VIRTUAL_ENV_NOT_SUPPORT_MSG, strlen(VIRTUAL_ENV_NOT_SUPPORT_MSG), true);
             return CONFIG_ERROR;
         }

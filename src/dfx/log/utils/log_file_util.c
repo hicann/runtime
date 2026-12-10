@@ -259,7 +259,7 @@ int32_t LogRenameDir(const char* srcDir, const char* dstDir, ToolFilter filterFu
     ONE_ACT_NO_LOG(dstDir == NULL, return LOG_FAILURE);
 
     if (LogMkdirRecur(dstDir) != SUCCESS) {
-        SELF_LOG_ERROR("dir %s is not exist, strerr=%s", dstDir, strerror(ToolGetErrorCode()));
+        SELF_LOG_ERROR("mkdir %s failed, strerr=%s.", dstDir, strerror(ToolGetErrorCode()));
         return LOG_FAILURE;
     }
 

@@ -29,7 +29,7 @@ ScdFrame* ScdFrameCreate(ScdMap* map, uintptr_t pc, uintptr_t sp, uintptr_t fp)
         frame->funcOffset = 0;
         errno_t err = strcpy_s(frame->soName, SCD_DL_NAME_LENGTH, map->name);
         if (err != EOK) {
-            SCD_DLOG_ERR("strcpy_s failed! err=%d\n", (int32_t)err);
+            SCD_DLOG_ERR("strcpy_s failed! err=%d", (int32_t)err);
         }
     }
     return frame;

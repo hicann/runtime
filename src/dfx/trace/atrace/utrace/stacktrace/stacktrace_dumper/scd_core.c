@@ -23,7 +23,7 @@ STATIC TraStatus ScdWaitDirCreate(const char* dirPath)
 {
     int32_t count = 0;
     while (access(dirPath, F_OK) != 0) {
-        SCD_DLOG_DBG("directory path \"%s\" has not create, retry time=%d.", dirPath, count);
+        SCD_DLOG_DBG("directory path \"%s\" has not been created, retry time=%d.", dirPath, count);
         count++;
         if (count > SCD_MAX_RETRY_TIME) {
             SCD_DLOG_ERR("directory path \"%s\" does not exist.", dirPath);

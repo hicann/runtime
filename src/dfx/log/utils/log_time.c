@@ -30,7 +30,7 @@ STATIC LogStatus LogGetDpClock(clockid_t* clockId)
 {
     int32_t fd = ToolOpen(BOOTARGS_FILE_PATH, O_RDONLY);
     ONE_ACT_WARN_LOG(
-        fd < 0, return LOG_SUCCESS, "bootargs file is not exist, use default clock id, file=%s.", BOOTARGS_FILE_PATH);
+        fd < 0, return LOG_SUCCESS, "bootargs file does not exist, use default clock id, file=%s.", BOOTARGS_FILE_PATH);
     char bootargs[BOOTARGS_MAX_SIZE + 1U] = {0};
     int32_t len = ToolRead(fd, bootargs, BOOTARGS_MAX_SIZE);
     LOG_CLOSE_FD(fd);

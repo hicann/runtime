@@ -66,7 +66,7 @@ ShmErr ShMemCreat(int32_t* shmId, toolMode perm)
     uint32_t shmFlag = IPC_CREAT | IPC_EXCL | (uint32_t)perm;
     int32_t memId = ToolShmGet(MSG_MEMORY_KEY, SHM_SIZE, (int32_t)shmFlag);
     if (memId == -1) {
-        SYSLOG_WARN("CreatShMem error, strerr=%s.try \"ipcs -m\" to check.\n", strerror(ToolGetErrorCode()));
+        SYSLOG_WARN("ShMemCreat failed, strerr=%s. Try \"ipcs -m\" to check.", strerror(ToolGetErrorCode()));
         return SHM_ERROR;
     }
     *shmId = memId;
@@ -101,12 +101,12 @@ ShmErr ShMemOpen(int32_t* shmId)
 ShmErr ShMemWrite(int32_t shmId, const char* value, uint32_t len, uint32_t offset)
 {
     if ((shmId == -1) || (value == NULL) || (len == 0)) {
-        SYSLOG_WARN("[input]shmId or value is error, shmId = %d\n ", shmId);
+        SYSLOG_WARN("[input]shmId or value is error, shmId = %d.", shmId);
         return SHM_ERROR;
     }
     char* shmvalue = (char*)ToolShmAt(shmId, NULL, 0);
     if ((intptr_t)shmvalue == -1) {
-        SYSLOG_WARN("WriteToShMem shmat failed ,strerr=%s.\n", strerror(ToolGetErrorCode()));
+        SYSLOG_WARN("WriteToShMem shmat failed ,strerr=%s.", strerror(ToolGetErrorCode()));
         return SHM_ERROR;
     }
     if (shmvalue == NULL) {
@@ -118,7 +118,7 @@ ShmErr ShMemWrite(int32_t shmId, const char* value, uint32_t len, uint32_t offse
         return SHM_ERROR;
     }
     if (ToolShmDt(shmvalue) != (int)SHM_SUCCEED) {
-        SYSLOG_WARN("shmdt failed, strerr=%s.\n", strerror(ToolGetErrorCode()));
+        SYSLOG_WARN("shmdt failed, strerr=%s.", strerror(ToolGetErrorCode()));
         return SHM_ERROR;
     }
     return SHM_SUCCEED;
@@ -180,12 +180,12 @@ ShmErr ShMemRead(int32_t shmId, char* value, size_t len, size_t offset)
 ShmErr ShMemWriteBin(int32_t shmId, const char* value, uint32_t len, uint32_t offset)
 {
     if ((shmId == -1) || (value == NULL) || (len == 0)) {
-        SYSLOG_WARN("[input]shmId or value is error, shmId = %d\n ", shmId);
+        SYSLOG_WARN("[input]shmId or value is error, shmId = %d.", shmId);
         return SHM_ERROR;
     }
     char* shmvalue = (char*)ToolShmAt(shmId, NULL, 0);
     if ((intptr_t)shmvalue == -1) {
-        SYSLOG_WARN("WriteToShMem shmat failed ,strerr=%s.\n", strerror(ToolGetErrorCode()));
+        SYSLOG_WARN("WriteToShMem shmat failed ,strerr=%s.", strerror(ToolGetErrorCode()));
         return SHM_ERROR;
     }
     if (shmvalue == NULL) {
@@ -196,7 +196,7 @@ ShmErr ShMemWriteBin(int32_t shmId, const char* value, uint32_t len, uint32_t of
         return SHM_ERROR;
     }
     if (ToolShmDt(shmvalue) != (int)SHM_SUCCEED) {
-        SYSLOG_WARN("shmdt failed, strerr=%s.\n", strerror(ToolGetErrorCode()));
+        SYSLOG_WARN("shmdt failed, strerr=%s.", strerror(ToolGetErrorCode()));
         return SHM_ERROR;
     }
     return SHM_SUCCEED;
@@ -243,7 +243,7 @@ void ShMemRemove(void)
         return;
     }
     if (ToolShmCtl(shmId, IPC_RMID, NULL) != 0) {
-        SYSLOG_WARN("ToolShmCtl failed, strerr=%s.\n", strerror(ToolGetErrorCode()));
+        SYSLOG_WARN("ToolShmCtl failed, strerr=%s.", strerror(ToolGetErrorCode()));
         return;
     }
     return;

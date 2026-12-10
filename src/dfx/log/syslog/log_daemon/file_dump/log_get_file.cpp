@@ -156,7 +156,7 @@ int32_t LogGetFile::ExportModuleInfo(const std::string& logType, int32_t pid) co
         }
         err = SYS_OK;
         if (!LogFileUtils::IsFileExist(info.deviceScriptPath)) {
-            SELF_LOG_INFO("Executable %s script %s is not exist", info.label, info.deviceScriptPath);
+            SELF_LOG_INFO("Executable %s script %s does not exist", info.label, info.deviceScriptPath);
             return SYS_INVALID_PARAM;
         }
         SELF_LOG_INFO("Popen %s script: %s", info.label, info.deviceScriptPath);

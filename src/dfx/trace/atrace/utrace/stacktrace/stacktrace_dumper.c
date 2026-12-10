@@ -125,7 +125,7 @@ STATIC TraStatus DumperRunAndFallback(const TraceSignalInfo* info)
     }
     // fp process
     if (ret != TRACE_SUCCESS) {
-        LOGW("dumper process can not handle signal, directly derivation stack.");
+        LOGW("dumper process can not handle signal, directly derive stack.");
         ret = TraceStackSigHandler(&g_dumperMgr.args);
     }
     return ret;

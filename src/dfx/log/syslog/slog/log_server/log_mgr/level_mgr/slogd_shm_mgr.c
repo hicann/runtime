@@ -131,24 +131,24 @@ STATIC LogStatus LogSetConfigPathToShm(const char* configPath)
 {
     // only call by slogd when init
     if (configPath == NULL) {
-        SYSLOG_WARN("[input] config path is null.\n");
+        SYSLOG_WARN("[input] config path is null.");
         return LOG_FAILURE;
     }
     size_t len = strlen(configPath);
     // the shm segment below only takes CONFIG_PATH_LEN bytes: anything longer is silently
     // truncated by the %s write while still returning success - reject at the boundary
     if ((len == 0) || (len >= CONFIG_PATH_LEN)) {
-        SYSLOG_WARN("[input] config Path length is invalid, length=%zu, max_length=%u.\n", len, CONFIG_PATH_LEN);
+        SYSLOG_WARN("[input] config Path length is invalid, length=%zu, max_length=%u.", len, CONFIG_PATH_LEN);
         return LOG_FAILURE;
     }
     int32_t shmId = 0;
     if (ShMemOpen(&shmId) == SHM_ERROR) {
-        SYSLOG_WARN("can not open share memory, slogd maybe is not runing, please check!\n");
+        SYSLOG_WARN("can not open share memory, slogd maybe is not running, please check!");
         return LOG_FAILURE;
     }
     if (ShMemWrite(shmId, configPath, CONFIG_PATH_LEN, 0) != SHM_SUCCEED) {
         // if write failed, should remove the share memory
-        SYSLOG_WARN("can not write to share memory.\n");
+        SYSLOG_WARN("can not write to share memory.");
         return LOG_FAILURE;
     }
     return LOG_SUCCESS;

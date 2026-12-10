@@ -112,7 +112,7 @@ STATIC void LogDaemonConfigInit(void)
     }
 
     if (LogPathMgrInit() != LOG_SUCCESS) {
-        SYSLOG_WARN("can not init file path for self log and continue....\n");
+        SYSLOG_WARN("can not init file path for self log and continue....");
     }
 }
 

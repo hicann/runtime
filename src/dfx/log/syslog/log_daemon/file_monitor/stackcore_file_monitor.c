@@ -397,7 +397,7 @@ static void StackcoreMonitorScanStop(void)
     int32_t ret = 0;
 
     if (g_stackcoreMonitor.eventMonitor.scanMonitor.eventHandle == NULL) {
-        SELF_LOG_WARN("no scan monitor is need to stop.");
+        SELF_LOG_WARN("no scan monitor needs to stop.");
         return;
     }
     ret = EventDelete(g_stackcoreMonitor.eventMonitor.scanMonitor.eventHandle);
@@ -776,7 +776,7 @@ int32_t StackcoreMonitorStart(void)
 
         // Check whether the monitored directory exists.
         if (ToolAccess(g_stackcoreMonitor.eventMonitor.notifyMonitor.event[i].fileName) != LOG_SUCCESS) {
-            SELF_LOG_ERROR("dir is not exist, add watch %d failed, filePath = %s.", i, g_stackcorePath[i]);
+            SELF_LOG_ERROR("dir does not exist, add watch %d failed, filePath = %s.", i, g_stackcorePath[i]);
             StackcoreStopNotifyMonitor(i);
             return LOG_FAILURE;
         }
@@ -826,7 +826,7 @@ int32_t StackcoreMonitorStop(void)
     int32_t ret = 0;
 
     if (g_stackcoreMonitor.eventMonitor.notifyMonitor.eventHandle == NULL) {
-        SELF_LOG_WARN("no notify monitor is need to stop.");
+        SELF_LOG_WARN("no notify monitor needs to stop.");
         return LOG_FAILURE;
     }
     ret = EventDelete(g_stackcoreMonitor.eventMonitor.notifyMonitor.eventHandle);

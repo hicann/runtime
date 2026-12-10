@@ -169,7 +169,7 @@ int32_t LogFileUtils::FileNameIsReal(const std::string& file, std::string& resul
         std::string path = file.substr(0, pos + 1);
         ret = FilePathIsReal(path, resultPath);
         if (ret != SYS_OK) {
-            SELF_LOG_ERROR("path %s is not exist", file.c_str());
+            SELF_LOG_ERROR("path %s does not exist", file.c_str());
             return SYS_ERROR;
         }
     }

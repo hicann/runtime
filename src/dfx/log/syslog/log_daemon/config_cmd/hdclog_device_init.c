@@ -134,7 +134,7 @@ STATIC HdclogErr PreProcessBeforeParseCmd(HDC_SESSION session)
     }
 
     if (runEnv == DRV_SESSION_RUN_ENV_VIRTUAL_CONTAINER) {
-        SELF_LOG_ERROR("not support in virtual env docker.");
+        SELF_LOG_ERROR("not supported in virtual env docker.");
         (void)LogCmdRespSettingResult(session, VIRTUAL_ENV_NOT_SUPPORT_MSG, strlen(VIRTUAL_ENV_NOT_SUPPORT_MSG));
         return HDCLOG_SETTING_LEVEL_FAILED;
     }

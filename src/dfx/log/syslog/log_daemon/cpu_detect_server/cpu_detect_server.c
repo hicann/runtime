@@ -109,7 +109,7 @@ STATIC int32_t CpuDetectServerProcess(const ServerHandle handle, const CpuDetect
 
 STATIC int32_t CpuDetectServerStart(const ServerHandle handle)
 {
-    SELF_LOG_INFO("the cpu detect process start");
+    SELF_LOG_INFO("the cpu detect process starts");
     if (handle == NULL) {
         SELF_LOG_ERROR("invalid input, handle is null");
         return DETECT_FAILURE;

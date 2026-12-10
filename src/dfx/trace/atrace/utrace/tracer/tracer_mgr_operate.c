@@ -44,7 +44,7 @@ TraObjHandle TracerScheduleObjCreate(Tracer* tracer, const char* name, const Tra
             }
             size_t len = strlen(name);
             if (len >= MAX_OBJECT_NAME_LENGTH) {
-                ADIAG_ERR("name len(%zu bytes) is invalid, must less then %u bytes", len, MAX_OBJECT_NAME_LENGTH);
+                ADIAG_ERR("name len(%zu bytes) is invalid, must be less than %u bytes", len, MAX_OBJECT_NAME_LENGTH);
                 (void)AdiagLockRelease(&tracer->mgr->lock);
                 TraceRbLogDestroy(data);
                 return TRACE_INVALID_HANDLE;

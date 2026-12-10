@@ -56,7 +56,7 @@ STATIC CpudStatus CpuDetectReleaseProcess(pid_t pid)
             ADETECT_INF("cpu detect process[%d] exit success, status: %d", pid, WEXITSTATUS(wstatus));
             return WEXITSTATUS(wstatus);
         } else if (WIFSIGNALED(wstatus)) {
-            ADETECT_INF("cpu detect process[%d] be killed by signal: %d", pid, WTERMSIG(wstatus));
+            ADETECT_INF("cpu detect process[%d] killed by signal: %d", pid, WTERMSIG(wstatus));
             return CPUD_ERROR_STOP;
         }
     } else if (ret == -1) {

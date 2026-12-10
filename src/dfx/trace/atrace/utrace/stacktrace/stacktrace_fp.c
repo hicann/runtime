@@ -253,7 +253,7 @@ TraStatus TraceStackSigHandler(const ThreadArgument* arg)
         return TRACE_FAILURE;
     }
 
-    LOGI("get signal number:%d, start to analysis stack info.", arg->signo);
+    LOGI("get signal number:%d, start to analyze stack info.", arg->signo);
     TraceStackInfo* stackInfo = TraceSafeGetStackBuffer();
     stackInfo->threadIdx = 0;
     stackInfo->threadTid = arg->tid;
@@ -263,7 +263,7 @@ TraStatus TraceStackSigHandler(const ThreadArgument* arg)
     GET_REGISTER_FROM_CONTEXT(regs, mcontext);
     TraStatus ret = TraceStackFp(arg, regs, TRACE_CORE_REG_NUM, stackInfo);
     if (ret != TRACE_SUCCESS) {
-        LOGW("can not derivation stack by fp, ret=%d.", ret);
+        LOGW("can not derive stack by fp, ret=%d.", ret);
     }
 
     int32_t fd = -1;

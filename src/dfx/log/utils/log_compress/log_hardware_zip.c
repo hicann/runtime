@@ -235,7 +235,7 @@ STATIC LogStatus HardwareCompressProc(int32_t in, uint32_t fileSize, int32_t out
         int32_t bytes = ToolWrite(out, zippedBuf, dataLen); // write log data
         if (bytes != dataLen) {
             SELF_LOG_ERROR(
-                "write log data failed, dataLen=%d, writen=%d, strerr=%s.", dataLen, bytes,
+                "write log data failed, dataLen=%d, written=%d, strerr=%s.", dataLen, bytes,
                 strerror(ToolGetErrorCode()));
             ret = LOG_FAILURE;
             break;

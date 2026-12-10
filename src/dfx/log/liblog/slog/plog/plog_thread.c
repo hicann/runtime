@@ -187,11 +187,11 @@ bool PlogThreadSingleTask(int32_t devId)
 LogStatus PlogThreadCreate(int32_t devId, ThreadArgs* pArgs, ThreadRunFunc func)
 {
     ONE_ACT_ERR_LOG(
-        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return LOG_FAILURE, "create thread failed, invaild devId=%d.",
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return LOG_FAILURE, "create thread failed, invalid devId=%d.",
         devId);
     ONE_ACT_ERR_LOG(pArgs == NULL, return LOG_FAILURE, "create thread failed, thread args is null.");
     ONE_ACT_ERR_LOG(
-        PlogThreadCheckExist(devId), return LOG_FAILURE, "log recv thread has bean started, devId=%d.", devId);
+        PlogThreadCheckExist(devId), return LOG_FAILURE, "log recv thread has been started, devId=%d.", devId);
 
     ThreadInfo* pThread = (ThreadInfo*)LogMalloc(sizeof(ThreadInfo));
     ONE_ACT_ERR_LOG(pThread == NULL, return LOG_FAILURE, "malloc failed, can not create plog thread");

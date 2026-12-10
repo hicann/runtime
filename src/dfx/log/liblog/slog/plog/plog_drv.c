@@ -123,7 +123,7 @@ int DrvGetPlatformInfo(unsigned int* info)
     ONE_ACT_ERR_LOG(drvErr != DRV_ERROR_NONE, return -1, "get platform info failed, drvErr=%d.", (int32_t)drvErr);
     if (platform != PLATFORM_INVALID_VALUE) {
         ONE_ACT_WARN_LOG(
-            (platform != DEVICE_SIDE) && (platform != HOST_SIDE), return -1, "platform info %u is invaild.", platform);
+            (platform != DEVICE_SIDE) && (platform != HOST_SIDE), return -1, "platform info %u is invalid.", platform);
     }
     *info = platform;
     g_platform = platform;
@@ -134,7 +134,7 @@ int DrvGetDevNum(unsigned int* num)
 {
     unsigned int devNum = 0;
     drvError_t drvErr = LogdrvGetDevNum(&devNum);
-    ONE_ACT_ERR_LOG(drvErr != DRV_ERROR_NONE, return -1, "can not get deivce number, drvErr=%d.", (int32_t)drvErr);
+    ONE_ACT_ERR_LOG(drvErr != DRV_ERROR_NONE, return -1, "can not get device number, drvErr=%d.", (int32_t)drvErr);
 
     *num = devNum;
     return 0;

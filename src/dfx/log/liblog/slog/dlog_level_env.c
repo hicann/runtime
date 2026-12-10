@@ -123,7 +123,7 @@ STATIC LogStatus DlogInitModuleLogLevelByEnv(void)
     size_t size = strlen(env);
     ONE_ACT_ERR_LOG(
         (size == 0U) || (size > (size_t)MAX_ASCEND_MODULE_LOG_ENV_LEN), return LOG_FAILURE,
-        "env ASCEND_MODULE_LOG_LEVEL lenth is %zu, not allowed, valid length range is (0, %d], not use the env.", size,
+        "env ASCEND_MODULE_LOG_LEVEL length is %zu, not allowed, valid length range is (0, %d], not use the env.", size,
         MAX_ASCEND_MODULE_LOG_ENV_LEN);
     char moduleEnv[MAX_ASCEND_MODULE_LOG_ENV_LEN + 1] = {0};
     ONE_ACT_ERR_LOG(

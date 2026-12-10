@@ -282,7 +282,7 @@ void SlogdConfigMgrInit(void)
     }
 
     if (LogPathMgrInit() != SYS_OK) {
-        SYSLOG_WARN("can not init file path for self log and continue....\n");
+        SYSLOG_WARN("can not init file path for self log and continue....");
     }
 
 #ifdef GROUP_LOG

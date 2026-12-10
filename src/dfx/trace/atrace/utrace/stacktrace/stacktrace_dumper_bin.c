@@ -18,7 +18,7 @@ int32_t StacktraceDumperMain(int32_t argc, const char* argv[]);
 int32_t StacktraceDumperMain(int32_t argc, const char* argv[])
 {
     if (argc != ASC_DUMPER_ARGC) {
-        ADIAG_WAR("input args is invalid, argc=%d", argc);
+        ADIAG_WAR("input args are invalid, argc=%d", argc);
         return 1;
     }
 

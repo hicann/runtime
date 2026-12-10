@@ -20,7 +20,7 @@ STATIC TraStatus ScdThreadWaitTidStopped(int32_t tid)
     do {
         ret = SCD_UTIL_RETRY(waitpid(tid, &status, __WALL));
         if (ret == -1) {
-            SCD_DLOG_WAR("can not watipid, tid=%d, errno=%d", tid, errno);
+            SCD_DLOG_WAR("can not waitpid, tid=%d, errno=%d", tid, errno);
             return TRACE_FAILURE;
         }
         if (!WIFSTOPPED(status)) {

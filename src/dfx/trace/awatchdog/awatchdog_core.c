@@ -114,7 +114,7 @@ STATIC CONSTRUCTOR void AwatchdogInit(void)
 {
     g_awdWatchdogMgr.enable = AwdCheckFeatureEnable();
     if (!g_awdWatchdogMgr.enable) {
-        ADIAG_WAR("watchdog is not enable on current platform");
+        ADIAG_WAR("watchdog is not enabled on current platform");
         return;
     }
     for (int32_t i = 0; i < (int32_t)AWD_WATCHDOG_TYPE_MAX; i++) {

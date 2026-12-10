@@ -70,7 +70,7 @@ STATIC TraStatus TraceServerPfProcess(void)
     }
     ret = KtraceTsCreateThread(devNum, deviceIdArray);
     if (ret != TRACE_SUCCESS) {
-        ADIAG_ERR("create trace ts thread failed.");
+        ADIAG_ERR("create ktrace-ts thread failed.");
         return TRACE_FAILURE;
     }
     ret = TraceServerCreateSocketRecv(-1);
@@ -87,7 +87,7 @@ STATIC TraStatus TraceServerVfProcess(uint32_t devId)
     uint32_t deviceIdArray[1] = {devId};
     TraStatus ret = KtraceTsCreateThread(1U, deviceIdArray);
     if (ret != TRACE_SUCCESS) {
-        ADIAG_ERR("create trace ts thread failed.");
+        ADIAG_ERR("create ktrace-ts thread failed.");
         return TRACE_FAILURE;
     }
     ret = TraceServerCreateSocketRecv((int32_t)devId);

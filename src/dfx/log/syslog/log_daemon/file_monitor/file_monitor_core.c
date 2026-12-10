@@ -65,7 +65,7 @@ STATIC int32_t FileMonitorStart(ServerHandle handle)
         return LOG_FAILURE;
     }
     if (g_monitorHandle != NULL) {
-        SELF_LOG_ERROR("monitor handle is exist, no more handle is needed.");
+        SELF_LOG_ERROR("monitor handle already exists, no more handle is needed.");
         return LOG_FAILURE;
     }
 

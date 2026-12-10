@@ -185,7 +185,7 @@ bool LogCompressCheckActiveFile(const char* fileName)
     ONE_ACT_WARN_LOG((fileName == NULL) || (strlen(fileName) == 0), return false, "fileName is null.");
     ONE_ACT_WARN_LOG(
         strlen(fileName) <= strlen(LOG_ACTIVE_FILE_GZ_SUFFIX), return false,
-        "file name length is invaild, cannot check whether the file %s is a active file.", fileName);
+        "file name length is invalid, cannot check whether the file %s is an active file.", fileName);
     const char* suffix = fileName + strlen(fileName) - strlen(LOG_ACTIVE_FILE_GZ_SUFFIX);
     if (strcmp(suffix, LOG_ACTIVE_FILE_GZ_SUFFIX) == 0) {
         return true;

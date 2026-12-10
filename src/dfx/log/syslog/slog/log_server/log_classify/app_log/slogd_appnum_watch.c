@@ -379,7 +379,7 @@ STATIC void* AppLogWatcher(const ArgPtr arg)
             if (strlen((input + i)->appLogPath) != 0) {
                 const char* path = (input + i)->appLogPath;
                 int32_t logType = (input + i)->logType;
-                ONE_ACT_ERR_LOG(CheckAppDirIfExist(path) != SUCCESS, continue, "path %s is not exist.", path);
+                ONE_ACT_ERR_LOG(CheckAppDirIfExist(path) != SUCCESS, continue, "path %s does not exist.", path);
                 LogRt ret = ScanAppLog(path, logType);
                 NO_ACT_WARN_LOG(ret != SUCCESS, "can not scan directory but continue, result=%d.", (int32_t)ret);
             }

@@ -369,7 +369,7 @@ TraStatus TraceSafeWriteStackInfo(int32_t fd, const TraceStackInfo* info)
         return TRACE_FAILURE;
     }
     if (layer >= MAX_STACK_LAYER) {
-        LOGE("layer %d exceed the upper limit: %d", layer, MAX_STACK_LAYER);
+        LOGE("layer %d exceeds the upper limit: %d", layer, MAX_STACK_LAYER);
         return TRACE_FAILURE;
     }
     for (int32_t i = 0; i <= layer; i++) {
@@ -497,7 +497,7 @@ TraStatus TraceSaveStackInfo(const TraceStackInfo* info)
         return TRACE_FAILURE;
     }
     if (layer >= MAX_STACK_LAYER) {
-        LOGE("layer %d exceed the upper limit: %d", layer, MAX_STACK_LAYER);
+        LOGE("layer %d exceeds the upper limit: %d", layer, MAX_STACK_LAYER);
         return TRACE_FAILURE;
     }
 

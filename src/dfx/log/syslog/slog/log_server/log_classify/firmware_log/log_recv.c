@@ -300,7 +300,7 @@ FullAddBuffQueueS(LogQueue* queue, LogMsgHead* recvMsg, unsigned int* nodeCnt, L
         ret = FullAddBuffQueue(queue, recvMsg, nodeCnt, buff);
         if (ret == QUEUE_IS_FULL) {
             UNLOCK_WARN_LOG(threadLock);
-            SELF_LOG_INFO("queue is full while enqueue.");
+            SELF_LOG_INFO("queue is full while enqueuing.");
             (void)ToolSleep(ONE_HUNDRED_MILLISECOND);
             if (++fullRetry >= FULL_QUEUE_MAX_RETRY) {
                 SELF_LOG_ERROR("queue stays full after %u retries, drop the block.", fullRetry);

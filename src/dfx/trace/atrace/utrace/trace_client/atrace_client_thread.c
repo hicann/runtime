@@ -211,7 +211,7 @@ TraStatus AtraceThreadCreate(int32_t devId, TraceThreadArgs* pArgs, ThreadRunFun
         "create thread failed, invalid devId=%d, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
     ADIAG_CHK_EXPR_ACTION(pArgs == NULL, return TRACE_FAILURE, "create thread failed, thread args is null.");
     ADIAG_CHK_EXPR_ACTION(
-        AtraceThreadCheckExist(devId), return TRACE_FAILURE, "log receive thread has bean started, devId=%d.", devId);
+        AtraceThreadCheckExist(devId), return TRACE_FAILURE, "log receive thread has been started, devId=%d.", devId);
 
     ThreadInfo* pThread = (ThreadInfo*)AdiagMalloc(sizeof(ThreadInfo));
     ADIAG_CHK_EXPR_ACTION(pThread == NULL, return TRACE_FAILURE, "malloc failed, can not create atrace receive thread");

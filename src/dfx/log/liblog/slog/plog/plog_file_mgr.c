@@ -86,7 +86,7 @@ STATIC LogStatus PlogCreateNewFileName(PlogFileList* pstSubInfo)
 
     if (pstSubInfo->currIndex >= pstSubInfo->maxFileNum) {
         SELF_LOG_WARN(
-            "current file number is illegal, file_bumber=%d, upper_limit=%d.", pstSubInfo->currIndex,
+            "current file number is illegal, file_number=%d, upper_limit=%d.", pstSubInfo->currIndex,
             pstSubInfo->maxFileNum);
         return LOG_FAILURE;
     }
@@ -110,7 +110,7 @@ STATIC LogStatus PlogCreateNewFileName(PlogFileList* pstSubInfo)
 
         char* currName = pstSubInfo->aucFileName[pstSubInfo->currIndex];
         if ((strncmp(frontName, currName, strlen(currName)) == 0) && (pstSubInfo->maxFileNum > 1)) {
-            SELF_LOG_WARN("new log filename is repeat, filename=%s.", currName);
+            SELF_LOG_WARN("new log filename is repeated, filename=%s.", currName);
             (void)ToolSleep(1); // sleep 1ms
             continue;
         }
@@ -215,7 +215,7 @@ STATIC void PlogFsyncLogToDisk(const char* logPath)
 
     int32_t ret = ToolFsync(fd);
     if (ret != SYS_OK) {
-        SELF_LOG_ERROR("fsync fail, ret=%d, strerr=%s.", ret, strerror(ToolGetErrorCode()));
+        SELF_LOG_ERROR("fsync failed, ret=%d, strerr=%s.", ret, strerror(ToolGetErrorCode()));
     }
 
     (void)ToolClose(fd);

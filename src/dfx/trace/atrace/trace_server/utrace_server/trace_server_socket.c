@@ -150,7 +150,7 @@ STATIC void TraceServerDataProcess(char* recvBuf, uint32_t len)
 {
     if (len < sizeof(UtraceMsg)) {
         ADIAG_ERR(
-            "parse data received from utrace failed, data length(%u bytes) less then min length(%zu bytes).", len,
+            "parse data received from utrace failed, data length(%u bytes) less than min length(%zu bytes).", len,
             sizeof(UtraceMsg));
         return;
     }

@@ -204,10 +204,10 @@ STATIC TraStatus TraceSignalRegister(void)
                 strerror(AdiagGetErrorCode()));
             return TRACE_FAILURE;
         }
-        ADIAG_INF("register signal handler for signal %d succeed.", g_sigMgr.sigAct[i].signo);
+        ADIAG_INF("register signal handler for signal %d succeeded.", g_sigMgr.sigAct[i].signo);
         g_sigMgr.sigAct[i].registerFlag = true;
     }
-    ADIAG_INF("trace signal init succeed.");
+    ADIAG_INF("trace signal init succeeded.");
     return TRACE_SUCCESS;
 }
 

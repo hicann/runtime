@@ -665,7 +665,7 @@ STATIC bool LogAgentWriteLimitCheck(StSubLogFileList* subList, uint32_t dataLen)
     char* lastSlash = strrchr(buffer, '/');
     if (lastSlash == NULL) {
         XFREE(buffer);
-        SELF_LOG_ERROR("strrchr last slash fail, discard current log data.");
+        SELF_LOG_ERROR("strrchr last slash failed, discard current log data.");
         return false;
     }
 
@@ -674,7 +674,7 @@ STATIC bool LogAgentWriteLimitCheck(StSubLogFileList* subList, uint32_t dataLen)
     if (strcmp(lastValue, DEBUG_DIR_NAME) == 0) {
         if (sprintf_s(label, WRITE_FILE_LABEL_MAX_SIZE, "%s/%s", lastValue, subList->fileHead) == -1) {
             XFREE(buffer);
-            SELF_LOG_ERROR("sprintf_s label fail, discard current log data.");
+            SELF_LOG_ERROR("sprintf_s label failed, discard current log data.");
             return false;
         }
         len = strlen(label);
@@ -684,13 +684,13 @@ STATIC bool LogAgentWriteLimitCheck(StSubLogFileList* subList, uint32_t dataLen)
         char* penultimateSlash = strrchr(buffer, '/');
         if (penultimateSlash == NULL) {
             XFREE(buffer);
-            SELF_LOG_ERROR("strrchr penultimate slash fail, discard current log data.");
+            SELF_LOG_ERROR("strrchr penultimate slash failed, discard current log data.");
             return false;
         }
         *lastSlash = '/';
         if (sprintf_s(label, WRITE_FILE_LABEL_MAX_SIZE, "%s", penultimateSlash + 1) == -1) {
             XFREE(buffer);
-            SELF_LOG_ERROR("sprintf_s label fail, discard current log data.");
+            SELF_LOG_ERROR("sprintf_s label failed, discard current log data.");
             return false;
         }
     }
@@ -1290,7 +1290,7 @@ void LogFileMgrStorage(StSubLogFileList* subLogList)
     }
     char logFileName[TOOL_MAX_PATH] = {0};
     uint32_t ret = FilePathSplice(subLogList, logFileName, (size_t)TOOL_MAX_PATH - 1U);
-    ONE_ACT_ERR_LOG(ret != OK, return, "get file name failed, stroage period failed.");
+    ONE_ACT_ERR_LOG(ret != OK, return, "get file name failed, storage period failed.");
     if (LogCompressSwitch() && LogCompressCheckActiveFile(logFileName)) {
         (void)LogCompressFileRotate(logFileName);
     } else {

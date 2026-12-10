@@ -220,7 +220,7 @@ static void SlogdlogMonitorNotifyStop(void)
 static void SlogdlogMonitorScanStop(void)
 {
     if (g_slogdLogMonitor.scanMonitor.eventHandle == NULL) {
-        SELF_LOG_WARN("no scan monitor is need to stop.");
+        SELF_LOG_WARN("no scan monitor needs to stop.");
         return;
     }
     int32_t ret = EventDelete(g_slogdLogMonitor.scanMonitor.eventHandle);
