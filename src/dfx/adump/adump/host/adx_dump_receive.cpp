@@ -1022,6 +1022,24 @@ int32_t AdxDumpReceive::HandleDumpReqWithOpInfo(uint32_t deviceId, const DumpChu
 //  85% 上限保护（队列满即 RecordDumpDataToQueue false）。
 //  产物布局与老 aicpu 文件逐字节同构：[8B protoSize][DumpData proto][input 数据…][output 数据…]，
 //  数据段保持 input→output 原序（方向分组只影响拷贝调用，不重排文件内容），下游解析零改动。
+// 只分配本条请求真正需要的字节数（8B protoSize + proto + 各 tensor），封顶 128MB：
+// 整块 resize 到 128MB 会对每条请求做 128MB 清零（实测 30.9ms/条）；封顶则保持原
+// 分片滚动与"恰填满带 isLast"的收尾不变式（超过一片时仍按 128MB 逐片冲刷）。
+// 累加在触及上限即停：tensorSize 来自设备侧 proto、未校验，不必算到精确总量，也就不会溢出。
+size_t AdxDumpReceive::CalcChunkBufferSize(const std::string& protoBuf, const std::vector<TensorInfo>& tensorInfos)
+{
+    const uint64_t sliceCap = static_cast<uint64_t>(DUMP_FILE_SLICE_SIZE);
+    uint64_t needBytes = sizeof(uint64_t) + static_cast<uint64_t>(protoBuf.size());
+    for (const auto& t : tensorInfos) {
+        if ((needBytes >= sliceCap) || (t.type != TensorType::INPUT && t.type != TensorType::OUTPUT)) {
+            continue;
+        }
+        const uint64_t addBytes = static_cast<uint64_t>(t.tensorSize);
+        needBytes = (addBytes > (sliceCap - needBytes)) ? sliceCap : (needBytes + addBytes);
+    }
+    return static_cast<size_t>((needBytes > sliceCap) ? sliceCap : needBytes);
+}
+
 bool AdxDumpReceive::CopyTensorsAndEnqueue(
     const std::string& protoBuf, const std::string& fileName, const std::vector<TensorInfo>& tensorInfos,
     uint32_t devId)
@@ -1034,7 +1052,7 @@ bool AdxDumpReceive::CopyTensorsAndEnqueue(
         protoBuf.size());
 
     FileChunkContext ctx;
-    ctx.buffer.resize(DUMP_FILE_SLICE_SIZE);
+    ctx.buffer.resize(CalcChunkBufferSize(protoBuf, tensorInfos));
     ctx.offset = 0U;
     ctx.fileName = fileName;
 

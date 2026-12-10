@@ -782,6 +782,39 @@ TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_SameKeysOnTwoDevices_TakesDeviceOfCon
     EXPECT_EQ(1U, g_lastCopyDevId); // 拷贝也按设备 1 走
 }
 
+// 分片缓冲容量按本条请求实际需要计算，并封顶一片：整块预留会让每条请求都付一次
+// 128MB 清零（实测 30.9ms/条），而本用例每条只有 99B。
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, CalcChunkBufferSize_ExactAndCapped)
+{
+    const std::string protoBuf("protoBuf-16Bytes"); // 恰 16 字节，与下方注释一致
+    TensorInfo input{};
+    input.type = TensorType::INPUT;
+    input.tensorSize = 16U;
+    TensorInfo skipped{};
+    skipped.type = TensorType::WORKSPACE; // 非 INPUT/OUTPUT 不计入
+    skipped.tensorSize = 4096U;
+    std::vector<TensorInfo> tensors{input, skipped};
+
+    // 精确值：8B protoSize + proto.size() + 16B tensor（WORKSPACE 条目不计入）
+    EXPECT_EQ(
+        static_cast<size_t>(sizeof(uint64_t) + protoBuf.size() + 16U),
+        AdxDumpReceive::CalcChunkBufferSize(protoBuf, tensors));
+
+    // 无 tensor：只有文件头
+    EXPECT_EQ(
+        static_cast<size_t>(sizeof(uint64_t) + protoBuf.size()), AdxDumpReceive::CalcChunkBufferSize(protoBuf, {}));
+
+    // 封顶：单个超大 tensor 不超过一片
+    TensorInfo huge{};
+    huge.type = TensorType::OUTPUT;
+    huge.tensorSize = static_cast<size_t>(128U) * 1024U * 1024U;
+    EXPECT_EQ(static_cast<size_t>(128U) * 1024U * 1024U, AdxDumpReceive::CalcChunkBufferSize(protoBuf, {huge}));
+
+    // 不溢出：多个镜界尺寸只加到上限即停
+    huge.tensorSize = static_cast<size_t>(-1);
+    EXPECT_EQ(static_cast<size_t>(128U) * 1024U * 1024U, AdxDumpReceive::CalcChunkBufferSize(protoBuf, {huge, huge}));
+}
+
 // 未登记的连接（进程内直调传入的是空连接）：沿用消息里的设备号
 TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_UnknownConnection_UsesDeviceIdInMessage)
 {

@@ -90,9 +90,13 @@ protected:
         uint32_t deviceId, const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, DumpResponse& resp);
     // ③④共用的拷贝落盘：逐 tensor 判方向（判向）→ 拷贝 → 入落盘队列。
     // protoBuf/fileName 由调用侧备好（③现拼/④对端原产），返回是否全部入队成功。
+    // 内部按"本条请求实际需要的字节数"分配分片缓冲（≤128MB），不必整块预留。
     bool CopyTensorsAndEnqueue(
         const std::string& protoBuf, const std::string& fileName, const std::vector<TensorInfo>& tensorInfos,
         uint32_t devId);
+    // 本条请求的分片缓冲容量：8B protoSize + proto + 各 tensor，封顶一片（DUMP_FILE_SLICE_SIZE）。
+    // 整块预留会把每条请求都付一次满片清零的代价；独立暴露便于单测直接验证上限与精确值。
+    static size_t CalcChunkBufferSize(const std::string& protoBuf, const std::vector<TensorInfo>& tensorInfos);
 
 private:
     int32_t Receive(const CommHandle& handle, const SharedPtr<MsgProto>& proto);
