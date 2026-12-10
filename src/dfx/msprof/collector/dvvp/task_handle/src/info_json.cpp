@@ -327,6 +327,8 @@ int32_t InfoJson::GetRankId() const
     MSPROF_GET_ENV(MM_ENV_RANK_ID, rankIdStr);
     MSPROF_LOGI("Environment variable RANK_ID = %s", rankIdStr.c_str());
     if (!Utils::IsAllDigit(rankIdStr)) {
+        MSPROF_LOGW(
+            "RANK_ID %s is not a valid digit string, return invalid rank id %d.", rankIdStr.c_str(), invalidRankId);
         return invalidRankId;
     }
     try {

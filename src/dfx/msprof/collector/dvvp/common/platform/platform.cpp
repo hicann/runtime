@@ -306,6 +306,7 @@ uint32_t Platform::DrvGetApiVersion() const
         MSPROF_EVENT("Succeeded to DrvGetApiVersion version: 0x%x", version);
         return static_cast<uint32_t>(version);
     }
+    MSPROF_LOGW("DrvGetApiVersion failed, ret: %d.", ret);
     return 0;
 }
 

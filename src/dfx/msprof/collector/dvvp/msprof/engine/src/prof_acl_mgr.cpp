@@ -2710,6 +2710,9 @@ int32_t ProfAclMgr::DoHostHandle()
         MstxDataHandler::instance()->Start(params_->mstxDomainInclude, params_->mstxDomainExclude);
     }
     ret = MsprofSetDeviceImpl(DEFAULT_HOST_ID);
+    if (ret != PROFILING_SUCCESS) {
+        MSPROF_LOGW("MsprofSetDeviceImpl failed in DoHostHandle, ret: %d.", ret);
+    }
     if (params_->host_osrt_profiling.compare("on") == 0) {
         OsalSleep(1000); // sleep 1000ms, wait for perf start
     }

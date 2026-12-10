@@ -232,7 +232,7 @@ void StatsAnalyzerApi::HandleApiInfo(CONST_CHAR_PTR data)
     uint32_t tag = (klData->type >> 16);
     uint32_t hashName = klData->type;
     statsMap_[key][klData->beginTime] = {type, tag, hashName, 0, klData->beginTime, klData->endTime};
-    MSPROF_LOGI(
+    MSPROF_LOGD(
         "Insert to api stats map, thread: %u, type: %u, tag: %u, hash name: %u, beginTime: %llu, "
         "endTime: %llu",
         key, type, tag, hashName, klData->beginTime, klData->endTime);
@@ -247,7 +247,7 @@ void StatsAnalyzerApi::HandleEventInfo(CONST_CHAR_PTR data)
     uint32_t hashName = mlData->type;
     if (statsMap_.count(key) == 0) {
         statsMap_[key][mlData->timeStamp] = {type, tag, hashName, mlData->itemId, mlData->timeStamp, 0};
-        MSPROF_LOGI(
+        MSPROF_LOGD(
             "Insert to api event map, thread: %u, type: %u, tag: %u, hash name: %u, model id: %llu, "
             "beginTime: %llu",
             key, type, tag, hashName, mlData->itemId, mlData->timeStamp);
@@ -273,7 +273,7 @@ void StatsAnalyzerApi::HandleEventInfo(CONST_CHAR_PTR data)
             return;
         }
         iter->second.endTime = mlData->timeStamp;
-        MSPROF_LOGI(
+        MSPROF_LOGD(
             "Insert to api event map, thread: %u, type: %u, tag: %u, hash name: %u, model id: %llu, "
             "beginTime: %llu, endTime: %llu",
             key, type, tag, hashName, mlData->itemId, iter->second.beginTime, iter->second.endTime);
@@ -282,7 +282,7 @@ void StatsAnalyzerApi::HandleEventInfo(CONST_CHAR_PTR data)
 
     if (!modelIdExist) { // same threadId different modelid
         statsMap_[key][mlData->timeStamp] = {type, tag, hashName, mlData->itemId, mlData->timeStamp, 0};
-        MSPROF_LOGI(
+        MSPROF_LOGD(
             "Insert to api event map, thread: %u, type: %u, tag: %u, hash name: %u, model id: %llu, "
             "beginTime: %llu",
             key, type, tag, hashName, mlData->itemId, mlData->timeStamp);
@@ -345,7 +345,7 @@ void StatsAnalyzerApi::WriteTotalTimeData(std::ofstream& file, const std::map<ui
         file << ",";
         file << (static_cast<float>(iter->second.totalTime) / hostFreq); // syscnt * (1 / ghz) = ns
         file << std::endl;
-        MSPROF_LOGI(
+        MSPROF_LOGD(
             "Write thread: %u, total time: %llu, to acl_api_total_time.csv.", iter->first, iter->second.totalTime);
     }
 }
@@ -437,7 +437,7 @@ void StatsAnalyzerApi::WriteStatisticsData(
             file << ",";
             file << innerIt->second.apiCount;
             file << std::endl;
-            MSPROF_LOGI(
+            MSPROF_LOGD(
                 "Write thread: %u, name: %s, type: %s, max cnt: %llu, min cnt: %llu, all cnt: %llu, "
                 "count: %u, cpu freq: %f to acl_api_statistics.csv.",
                 iter->first, name.c_str(), type.c_str(), innerIt->second.apiMaxTime, innerIt->second.apiMinTime,

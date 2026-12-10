@@ -322,10 +322,10 @@ int32_t MsprofTxManager::MarkExPoint(aclrtStream stream, MsprofTxInfo& info)
     uint64_t markId = GetTxEventId();
     const int32_t ret = rtProfilerTraceExFunc_(markId, MARKEX_MODEL_ID, MARKEX_TAG_ID, static_cast<void*>(stream));
     FUNRET_CHECK_EXPR_ACTION(
-        ret != PROFILING_SUCCESS, return PROFILING_FAILED, "[MarkEx]Failed to call rtProfilerTraceEx, mark index: %u.",
-        markId);
+        ret != PROFILING_SUCCESS, return PROFILING_FAILED,
+        "[MarkEx]Failed to call rtProfilerTraceEx, mark index: %" PRIu64 ".", markId);
     info.value.stampInfo.markId = markId;
-    MSPROF_LOGI("[MarkEx]Success to mark ex point in device, index: %u.", markId);
+    MSPROF_LOGI("[MarkEx]Success to mark ex point in device, index: %" PRIu64 ".", markId);
     return PROFILING_SUCCESS;
 }
 
