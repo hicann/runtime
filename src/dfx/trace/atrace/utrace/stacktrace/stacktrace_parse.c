@@ -84,7 +84,9 @@ static TraStatus TraceCheckBinHead(const struct ScHead* head)
         LOGR("check head successfully, magic=%x, version=%x.", head->magic, head->version);
         return TRACE_SUCCESS;
     }
-    LOGE("check head failed, magic=%x, version=%x.", head->magic, head->version);
+    LOGE(
+        "check head failed, magic=%x, version=%x, expect magic=%x, version=%x.", head->magic, head->version,
+        STACK_HEAD_MAGIC, STACK_HEAD_VERSION);
     return TRACE_FAILURE;
 }
 
@@ -175,7 +177,7 @@ STATIC void TraceWriteKernelVersion(int32_t fd)
 
     FILE* fp = popen("uname -a", "r");
     if (fp == NULL) {
-        LOGE("get kernel version failed, errno=%d.", errno);
+        LOGE("popen for kernel version failed, errno=%d.", errno);
         (void)TraceWrite(fd, tmpBuf, strlen(tmpBuf));
         return;
     }

@@ -44,7 +44,9 @@ STATIC void AtraceClientWriteEventLog(char* data, uint32_t len)
     }
     TraStatus ret = TraceRecorderWrite(fd, info.buf, info.bufLen);
     if (ret != TRACE_SUCCESS) {
-        ADIAG_ERR("write to file failed, ret = %d, strerr = %s.", ret, strerror(AdiagGetErrorCode()));
+        ADIAG_ERR(
+            "write event data to file failed, event name=%s, ret = %d, strerr = %s.", info.eventName, ret,
+            strerror(AdiagGetErrorCode()));
     }
     TraceClose(&fd);
 }

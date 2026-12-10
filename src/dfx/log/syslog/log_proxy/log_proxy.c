@@ -66,7 +66,9 @@ STATIC bool LogProxyIamResStatusIsChange(struct IAMVirtualResourceStatus* resLis
 STATIC void LogProxyIamResStatusCb(struct IAMVirtualResourceStatus* resList, const int32_t listNum)
 {
     ONE_ACT_ERR_LOG(
-        (resList == NULL) || (listNum <= 0), return, "iam resource status cb input null, pid = %d.", (int32_t)getpid());
+        (resList == NULL) || (listNum <= 0), return,
+        "iam resource status cb input null, resList=%p, listNum=%d, pid = %d.", (void*)resList, listNum,
+        (int32_t)getpid());
     if (LogProxyIamResStatusIsChange(resList, listNum)) {
         if (g_iamResStatus == IAM_RESOURCE_READY) {
             if (LogProxyIamOpenServiceFd(&g_iamFd) == LOG_SUCCESS) {
@@ -149,7 +151,7 @@ STATIC void FlushIamLog(int32_t himemFd)
     } while ((n != (int32_t)(g_logProxBuf->logBufSize)) && (retryTime < IAM_RETRY_TIMES));
     int ret = memset_s(g_logProxBuf->ringBufferCtrl, sizeof(RingBufferCtrl), 0, sizeof(RingBufferCtrl));
     if (ret != 0) {
-        SELF_LOG_ERROR("memset_s g_logProxBuf err. errno :%d", errno);
+        SELF_LOG_ERROR("memset_s g_logProxBuf err, ret: %d", ret);
     }
 }
 
@@ -165,7 +167,7 @@ STATIC int32_t HimemRead(int32_t himemFd)
     }
     int32_t ret = LogBufInitHead(g_logProxBuf->ringBufferCtrl, g_logProxBuf->logBufSize, 0);
     if (ret != 0) {
-        SELF_LOG_ERROR("memset_s g_logProxBuf err. errno :%d", errno);
+        SELF_LOG_ERROR("init ring buffer head err, ret: %d", ret);
         XFREE(g_logProxBuf->ringBufferCtrl);
         XFREE(g_logProxBuf);
         return SYS_ERROR;

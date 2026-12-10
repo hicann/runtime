@@ -393,7 +393,7 @@ int32_t SlogdFlushRegister(const LogFlushNode* flushNode)
         g_flushMgr.devThreadMgr.devNode[(int32_t)flushNode->priority].flush = flushNode->flush;
         g_flushMgr.devThreadMgr.devNode[(int32_t)flushNode->priority].get = flushNode->get;
     } else {
-        SELF_LOG_ERROR("threadType is invalid.");
+        SELF_LOG_ERROR("threadType is invalid, threadType=%d.", (int32_t)flushNode->type);
         return LOG_FAILURE;
     }
 

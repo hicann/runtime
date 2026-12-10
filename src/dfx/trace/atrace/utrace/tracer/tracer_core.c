@@ -88,7 +88,9 @@ void TracerObjDestroy(TraHandle handle)
     obj->relatedEventNum = 0;
 
     int32_t tracerType = obj->tracerType;
-    ADIAG_CHK_EXPR_ACTION(tracerType >= (int32_t)TRACER_TYPE_MAX, return, "handle %ld is invalid.", (long)handle);
+    ADIAG_CHK_EXPR_ACTION(
+        tracerType >= (int32_t)TRACER_TYPE_MAX, return, "tracer type %d is invalid, valid range is [0, %d).",
+        tracerType, (int32_t)TRACER_TYPE_MAX);
     ADIAG_DBG("AtraceDestroy [%s].", obj->name);
     if ((g_tracers[tracerType].mgr != NULL) && (g_tracers[tracerType].mgr->op.tracerDestroyFunc != NULL)) {
         (void)g_tracers[tracerType].mgr->op.tracerDestroyFunc(&g_tracers[tracerType], handle);

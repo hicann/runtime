@@ -240,7 +240,7 @@ IdeErrorT LogFileUtils::CreateDir(const std::string& path)
         return IDE_DAEMON_NONE_ERROR;
     } else {
         std::string dir = GetFileDir(curr);
-        ONE_ACT_ERR_LOG(dir.empty(), return ret, "Get file dir failed, ret: %d", ret);
+        ONE_ACT_ERR_LOG(dir.empty(), return ret, "Get file dir failed, dir of path(%s) is empty", curr.c_str());
 
         ret = CreateDir(dir);
         ONE_ACT_ERR_LOG(ret != IDE_DAEMON_NONE_ERROR, return ret, "Create dir failed, ret: %d", ret);

@@ -139,11 +139,13 @@ static int32_t SortByCreatetime(const ToolDirent** a, const ToolDirent** b)
 
     ret = ToolStatGet(aSrcFileName, &aStatbuff);
     ONE_ACT_ERR_LOG(
-        ret != LOG_SUCCESS, return 1, "get status of A file failed, strerr=%s", strerror(ToolGetErrorCode()));
+        ret != LOG_SUCCESS, return 1, "get status of A file(%s) failed, strerr=%s", aSrcFileName,
+        strerror(ToolGetErrorCode()));
 
     ret = ToolStatGet(bSrcFileName, &bStatbuff);
     ONE_ACT_ERR_LOG(
-        ret != LOG_SUCCESS, return 1, "get status of B file failed, strerr=%s", strerror(ToolGetErrorCode()));
+        ret != LOG_SUCCESS, return 1, "get status of B file(%s) failed, strerr=%s", bSrcFileName,
+        strerror(ToolGetErrorCode()));
 
     // file create time compare
     if (aStatbuff.st_ctime > bStatbuff.st_ctime) {

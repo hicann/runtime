@@ -165,7 +165,7 @@ HbmDetectPopenCommand(const CommHandle* handle, const char* cmd, HbmDetectFgetsP
     }
 
     if ((ret == LOG_SUCCESS) && (resultNum >= 0) && (rowNum != resultNum)) {
-        SELF_LOG_ERROR("command [%s] execution result error, resultNum=%d", cmd, rowNum);
+        SELF_LOG_ERROR("command [%s] execution result error, rowNum=%d, expect resultNum=%d", cmd, rowNum, resultNum);
         HbmDetectReplyMsg(handle, HBM_REPLY_SHELL_ERROR, strlen(HBM_REPLY_SHELL_ERROR));
         ret = LOG_FAILURE;
     }

@@ -153,14 +153,14 @@ STATIC TraStatus TraceSafeWriteMemoryInfo(int32_t fd)
     // write title [system memory]
     TraStatus ret = TraceSafeWrite(fd, MEMORY_SECTION, strlen(MEMORY_SECTION));
     if (ret != TRACE_SUCCESS) {
-        LOGE("write memory title failed, ret=%d, errno=%d", ret, errno);
+        LOGE("write memory title to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
         return ret;
     }
 
     // write memory info
     int32_t memFd = open(PROC_MEMINFO_PATH, O_RDONLY);
     if (memFd < 0) {
-        LOGE("memory info file open failed, errno=%d", errno);
+        LOGE("open %s failed, errno=%d", PROC_MEMINFO_PATH, errno);
         return TRACE_FAILURE;
     }
 
@@ -168,7 +168,7 @@ STATIC TraStatus TraceSafeWriteMemoryInfo(int32_t fd)
     while (TraceSafeReadLine(memFd, info, CORE_BUFFER_LEN) > 0) {
         ret = TraceSafeWrite(fd, info, strlen(info));
         if (ret != TRACE_SUCCESS) {
-            LOGE("write memory info to file failed, ret=%d, errno=%d", ret, errno);
+            LOGE("write memory info to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
             TraceClose(&memFd);
             return ret;
         }
@@ -189,7 +189,7 @@ STATIC TraStatus TraceSafeWriteStatusInfo(int32_t fd, int32_t pid)
     // write title [process status]
     TraStatus ret = TraceSafeWrite(fd, STATUS_SECTION, strlen(STATUS_SECTION));
     if (ret != TRACE_SUCCESS) {
-        LOGE("write status title failed, ret=%d, errno=%d", ret, errno);
+        LOGE("write status title to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
         return ret;
     }
     char path[CORE_BUFFER_LEN] = {0};
@@ -201,7 +201,7 @@ STATIC TraStatus TraceSafeWriteStatusInfo(int32_t fd, int32_t pid)
     // write status info
     int32_t statFd = open(path, O_RDONLY);
     if (statFd < 0) {
-        LOGE("status file open failed, errno=%d", errno);
+        LOGE("open %s failed, errno=%d", path, errno);
         return TRACE_FAILURE;
     }
 
@@ -209,7 +209,7 @@ STATIC TraStatus TraceSafeWriteStatusInfo(int32_t fd, int32_t pid)
     while (TraceSafeReadLine(statFd, info, CORE_BUFFER_LEN) > 0) {
         ret = TraceSafeWrite(fd, info, strlen(info));
         if (ret != TRACE_SUCCESS) {
-            LOGE("write status info to file failed, ret=%d, errno=%d", ret, errno);
+            LOGE("write status info to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
             TraceClose(&statFd);
             return ret;
         }
@@ -230,7 +230,7 @@ STATIC TraStatus TraceSafeWriteLimitsInfo(int32_t fd, int32_t pid)
     // write title [process limits]
     TraStatus ret = TraceSafeWrite(fd, LIMITS_SECTION, strlen(LIMITS_SECTION));
     if (ret != TRACE_SUCCESS) {
-        LOGE("write limits title failed, ret=%d, errno=%d", ret, errno);
+        LOGE("write limits title to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
         return ret;
     }
     char path[CORE_BUFFER_LEN] = {0};
@@ -242,7 +242,7 @@ STATIC TraStatus TraceSafeWriteLimitsInfo(int32_t fd, int32_t pid)
     // write limits info
     int32_t limitsFd = open(path, O_RDONLY);
     if (limitsFd < 0) {
-        LOGE("limits file open failed, errno=%d", errno);
+        LOGE("open %s failed, errno=%d", path, errno);
         return TRACE_FAILURE;
     }
 
@@ -250,7 +250,7 @@ STATIC TraStatus TraceSafeWriteLimitsInfo(int32_t fd, int32_t pid)
     while (TraceSafeReadLine(limitsFd, info, CORE_BUFFER_LEN) > 0) {
         ret = TraceSafeWrite(fd, info, strlen(info));
         if (ret != TRACE_SUCCESS) {
-            LOGE("write limits info to file failed, ret=%d, errno=%d", ret, errno);
+            LOGE("write limits info to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
             TraceClose(&limitsFd);
             return ret;
         }
@@ -271,7 +271,7 @@ STATIC TraStatus TraceSafeWriteMapsInfo(int32_t fd, int32_t pid)
     // write title [maps]
     TraStatus ret = TraceSafeWrite(fd, MAPS_SECTION, strlen(MAPS_SECTION));
     if (ret != TRACE_SUCCESS) {
-        LOGE("write maps title failed, ret=%d, errno=%d", ret, errno);
+        LOGE("write maps title to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
         return ret;
     }
 
@@ -284,7 +284,7 @@ STATIC TraStatus TraceSafeWriteMapsInfo(int32_t fd, int32_t pid)
     // write maps info
     int32_t mapFd = open(path, O_RDONLY);
     if (mapFd < 0) {
-        LOGE("self map open failed, errno=%d", errno);
+        LOGE("open %s failed, errno=%d", path, errno);
         return TRACE_FAILURE;
     }
 
@@ -292,7 +292,7 @@ STATIC TraStatus TraceSafeWriteMapsInfo(int32_t fd, int32_t pid)
     while (TraceSafeReadLine(mapFd, info, CORE_BUFFER_LEN) > 0) {
         ret = TraceSafeWrite(fd, info, strlen(info));
         if (ret != TRACE_SUCCESS) {
-            LOGE("write maps info to file failed, ret=%d, errno=%d", ret, errno);
+            LOGE("write maps info to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
             TraceClose(&mapFd);
             return ret;
         }
@@ -350,7 +350,7 @@ TraStatus TraceSafeWriteStackInfo(int32_t fd, const TraceStackInfo* info)
     if (info->threadIdx == 0) {
         ret = TraceSafeWrite(fd, STACK_SECTION, strlen(STACK_SECTION));
         if (ret != TRACE_SUCCESS) {
-            LOGE("write stack title failed, errno=%d", errno);
+            LOGE("write stack title to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
             return ret;
         }
     }
@@ -375,7 +375,7 @@ TraStatus TraceSafeWriteStackInfo(int32_t fd, const TraceStackInfo* info)
     for (int32_t i = 0; i <= layer; i++) {
         ret = TraceSafeWrite(fd, info->frame[i].info, strlen(info->frame[i].info));
         if (ret != TRACE_SUCCESS) {
-            LOGE("write stack layer %d failed, ret=%d", i, ret);
+            LOGE("write stack layer %d to stack core txt file failed, fd=%d, ret=%d", i, fd, ret);
             return ret;
         }
     }
@@ -397,7 +397,7 @@ TraStatus TraceSafeWriteProcessInfo(int32_t fd, const TraceStackProcessInfo* inf
     // write title [process]
     TraStatus ret = TraceSafeWrite(fd, PROCESS_SECTION, strlen(PROCESS_SECTION));
     if (ret != TRACE_SUCCESS) {
-        LOGE("write process title failed, errno=%d", errno);
+        LOGE("write process title to stack core txt file failed, fd=%d, ret=%d, errno=%d", fd, ret, errno);
         return ret;
     }
 
@@ -413,7 +413,7 @@ TraStatus TraceSafeWriteProcessInfo(int32_t fd, const TraceStackProcessInfo* inf
     }
     ret = TraceSafeWrite(fd, data, strlen(data));
     if (ret != TRACE_SUCCESS) {
-        LOGE("write process info failed, info : %s", strerror(AdiagGetErrorCode()));
+        LOGE("write process info to stack core txt file failed, fd=%d, info : %s", fd, strerror(AdiagGetErrorCode()));
         return ret;
     }
     return TRACE_SUCCESS;
@@ -440,12 +440,12 @@ STATIC TraStatus TraceSaveProcessTask(int32_t pid)
 
     int32_t cmdFd = open(path, O_RDONLY);
     if (cmdFd < 0) {
-        LOGE("cmdline file open failed, errno=%d", errno);
+        LOGE("open %s failed, errno=%d", path, errno);
         return TRACE_FAILURE;
     }
 
     if (TraceSafeReadLine(cmdFd, g_stackBuff.process.task, (uint32_t)sizeof(g_stackBuff.process.task)) <= 0) {
-        LOGE("read task info failed, errno=%d", errno);
+        LOGE("read task info from %s failed, errno=%d", path, errno);
         TraceClose(&cmdFd);
         return TRACE_FAILURE;
     }
@@ -517,7 +517,7 @@ TraStatus TraceSafeWriteBuff(int32_t fd)
     TraStatus ret = TraceSafeWrite(fd, (const char*)&g_stackBuff, sizeof(g_stackBuff));
     (void)memset_s(&g_stackBuff, sizeof(struct StackcoreBuffer), 0, sizeof(struct StackcoreBuffer));
     if (ret != TRACE_SUCCESS) {
-        LOGE("write buffer to file failed, info : %s", strerror(AdiagGetErrorCode()));
+        LOGE("write buffer to stack core txt file failed, fd=%d, info : %s", fd, strerror(AdiagGetErrorCode()));
         return ret;
     }
     return TRACE_SUCCESS;

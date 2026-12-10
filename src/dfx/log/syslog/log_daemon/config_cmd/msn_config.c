@@ -247,7 +247,8 @@ int32_t MsnCmdProcess(const CommHandle* command, const void* value, uint32_t len
         }
         const struct MsnReq* req = (const struct MsnReq*)msg->data;
         if (len - (uint32_t)minSize != req->valueLen) {
-            SELF_LOG_ERROR("get length:%u not meet the expected value.", len);
+            SELF_LOG_ERROR(
+                "get value length:%u not meet the expected valueLen:%u.", len - (uint32_t)minSize, req->valueLen);
             CmdRespSettingResult(command, COMMAND_INFO_ERROR_MSG, strlen(COMMAND_INFO_ERROR_MSG), true);
             ret = CONFIG_INVALID_PARAM;
             break;

@@ -315,8 +315,8 @@ static hdcError_t DrvPackageRead(
         int pBufLen = 0;   // get buffer data length from msg
         drvErr = LogdrvHdcGetMsgBuffer(msg, 0, &pBuf, &pBufLen);
         ONE_ACT_ERR_LOG(
-            (drvErr != DRV_ERROR_NONE) || (pBuf == NULL), goto READ_ERROR, "get HDC msg buffer failed, drvErr=%d.",
-            (int32_t)drvErr);
+            (drvErr != DRV_ERROR_NONE) || (pBuf == NULL), goto READ_ERROR,
+            "get HDC msg buffer failed, drvErr=%d, pBuf=%p.", (int32_t)drvErr, (void*)pBuf);
 
         if (pBufLen < (int)sizeof(DataPacket)) {
             SELF_LOG_ERROR(

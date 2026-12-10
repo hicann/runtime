@@ -385,7 +385,7 @@ STATIC ssize_t CreateStackCore(const uintptr_t nfp, uintptr_t pc, int signo)
     }
     ret = StackWriteData(fd, STACK_SECTION, strlen(STACK_SECTION));
     if (ret == -1) {
-        LOGE("write core file failed, info : %s", strerror(ToolGetErrorCode()));
+        LOGE("write core file %s failed, info : %s", name, strerror(ToolGetErrorCode()));
         goto ERROR;
     }
 
@@ -394,7 +394,7 @@ STATIC ssize_t CreateStackCore(const uintptr_t nfp, uintptr_t pc, int signo)
     StackPcFrame(layer, pc, info, sizeof(info));
     ret = StackWriteData(fd, info, LogStrlen(info));
     if (ret == -1) {
-        LOGE("write core file failed, info : %s", strerror(ToolGetErrorCode()));
+        LOGE("write pc frame to core file %s failed, info : %s", name, strerror(ToolGetErrorCode()));
         goto ERROR;
     }
 
@@ -404,7 +404,7 @@ STATIC ssize_t CreateStackCore(const uintptr_t nfp, uintptr_t pc, int signo)
         fp = StackFrame(layer, fp, info, sizeof(info));
         ret = StackWriteData(fd, info, strlen(info));
         if (ret < 0) {
-            LOGE("write core file failed, info : %s", strerror(ToolGetErrorCode()));
+            LOGE("write stack frame to core file %s failed, info : %s", name, strerror(ToolGetErrorCode()));
             goto ERROR;
         }
     }

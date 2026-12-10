@@ -1209,7 +1209,8 @@ uint32_t LogAgentWriteDeviceApplicationLog(char* msg, unsigned int len, const Lo
     ONE_ACT_WARN_LOG((msg == NULL) || (len == 0), return NOK, "[input] device app log buff is null or len=%u.", len);
     ONE_ACT_WARN_LOG(logInfo == NULL, return NOK, "[input] device app log info is null.");
     ONE_ACT_WARN_LOG(
-        logInfo->processType != APPLICATION, return NOK, "[input] wrong device app log type=%d.",
+        logInfo->processType != APPLICATION, return NOK,
+        "[input] wrong device app log type=%d, process type is %d, expect APPLICATION.", (int)logInfo->type,
         (int)logInfo->processType);
     ONE_ACT_WARN_LOG(logList == NULL, return NOK, "[input] config file info is null.");
     ONE_ACT_WARN_LOG(

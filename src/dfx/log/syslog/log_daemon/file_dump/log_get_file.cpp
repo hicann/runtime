@@ -170,7 +170,9 @@ int32_t LogGetFile::ExportModuleInfo(const std::string& logType, int32_t pid) co
             shellCommand += ONE_SPACE + std::string(info.scriptArgs);
         }
         int32_t ret = AdxCreateProcess(shellCommand.c_str());
-        ONE_ACT_ERR_LOG(ret != SYS_OK, return SYS_ERROR, "AdxCreateProcess script failed");
+        ONE_ACT_ERR_LOG(
+            ret != SYS_OK, return SYS_ERROR, "AdxCreateProcess script failed, ret=%d, script=%s", ret,
+            info.deviceScriptPath);
         SELF_LOG_INFO("Script %s executed successfully", info.deviceScriptPath);
     }
     if (err != SYS_OK) {
@@ -381,7 +383,7 @@ int32_t LogGetFile::GetFileList(const std::string& logType, std::vector<std::str
     }
 
     if (LogFileUtils::GetDirFileList(basePath, list, nullptr, fileNamePrefix, recursiveDepth) == false) {
-        SELF_LOG_ERROR("get file list failed.");
+        SELF_LOG_ERROR("get file list failed, dir=%s, prefix=%s.", basePath.c_str(), fileNamePrefix.c_str());
         return SYS_ERROR;
     }
     return SYS_OK;
@@ -473,7 +475,7 @@ int32_t LogGetFile::CopyFileToUserDir(std::string& messagesFilePath, int32_t pid
     std::string messagesFileName;
     ONE_ACT_ERR_LOG(
         LogFileUtils::GetFileName(messagesFilePath, messagesFileName) != SYS_OK, return SYS_ERROR,
-        "get file name failed");
+        "get file name failed, file=%s.", messagesFilePath.c_str());
     std::string messagesNewPath = DEVICE_MESSAGE_USER_PATH + "message/" + std::to_string(GetMappingPid(pid)) + "/";
     std::string messagesNewFile = messagesNewPath + messagesFileName;
 

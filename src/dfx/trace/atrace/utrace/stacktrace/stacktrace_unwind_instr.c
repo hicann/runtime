@@ -1058,7 +1058,7 @@ TraStatus TraceUnwindParseFn(
     uint8_t ucCurInsn;
     uint8_t ucLowCurIns;
     if (instr == NULL) {
-        SCD_DLOG_ERR("invalid addr start");
+        SCD_DLOG_ERR("invalid addr start, addr=%p.", (const void*)instr);
         return TRACE_FAILURE;
     }
     TraceFrameStateInfo stStoreFrameRegState = {0};
@@ -1074,7 +1074,7 @@ TraStatus TraceUnwindParseFn(
         if (TRACE_HIBIT2_OPCODE(ucCurInsn) != 0) {
             instr = TraceUnwindOpcodeParse(dwarf, ucCurInsn, instr, frameRegState);
             if (instr == NULL) {
-                SCD_DLOG_ERR("invalid instr");
+                SCD_DLOG_ERR("parse unwind opcode failed, opcode=0x%x.", ucCurInsn);
                 return TRACE_FAILURE;
             }
             continue;
@@ -1094,11 +1094,11 @@ TraStatus TraceUnwindParseFn(
         } else if (VOS_INS_OTHER_DEF(ucLowCurIns)) {     /* 其他unwind指令解析过程 */
             instr = TraceUnwindOtherCodeParse(dwarf, ucLowCurIns, instr, &stStoreFrameRegState, frameRegState);
         } else {
-            SCD_DLOG_ERR("invalid opcode");
+            SCD_DLOG_ERR("invalid opcode, opcode=0x%x, instr=%p.", ucCurInsn, (const void*)instr);
             return TRACE_FAILURE;
         }
         if (instr == NULL) {
-            SCD_DLOG_ERR("invalid instr");
+            SCD_DLOG_ERR("parse unwind instruction failed, opcode=0x%x.", ucCurInsn);
             return TRACE_FAILURE;
         }
     }

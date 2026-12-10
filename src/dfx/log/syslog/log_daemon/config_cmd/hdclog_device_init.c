@@ -168,9 +168,9 @@ int32_t IdeDeviceLogProcess(const CommHandle* command, const void* value, uint32
     }
     HDC_SESSION session = (HDC_SESSION)command->session;
     LogDataMsg* msg = (LogDataMsg*)LogMalloc(len + 1);
-    ONE_ACT_ERR_LOG(msg == NULL, return HDCLOG_MALLOC_FAILED, "malloc failed.")
+    ONE_ACT_ERR_LOG(msg == NULL, return HDCLOG_MALLOC_FAILED, "malloc failed, size=%u.", len + 1U)
     int32_t ret = memcpy_s(msg, len + 1, value, len);
-    TWO_ACT_ERR_LOG(ret != EOK, XFREE(msg), return HDCLOG_CREATE_SHARE_MEMORY_FAILED, "memcpy_s failed.");
+    TWO_ACT_ERR_LOG(ret != EOK, XFREE(msg), return HDCLOG_CREATE_SHARE_MEMORY_FAILED, "memcpy_s failed, ret=%d.", ret);
     HdclogErr preRes = PreProcessBeforeParseCmd(session);
     TWO_ACT_NO_LOG(preRes != HDCLOG_SUCCESSED, XFREE(msg), return preRes);
 

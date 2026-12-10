@@ -108,7 +108,7 @@ TraStatus ScdMapsLoad(ScdMaps* maps)
 
     FILE* fp = fopen(buf, "r");
     if (fp == NULL) {
-        SCD_DLOG_ERR("open maps file failed.");
+        SCD_DLOG_ERR("open maps file failed, file=%s.", buf);
         return TRACE_FAILURE;
     }
 

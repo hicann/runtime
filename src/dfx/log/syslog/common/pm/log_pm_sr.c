@@ -49,11 +49,23 @@ void SlogdSubscribeToWakeUpState(void)
     SELF_LOG_INFO("subscribe to wake up event start.");
     int32_t efd = -1;
     efd = eventfd(0U, EFD_NONBLOCK);
-    TWO_ACT_ERR_LOG((efd < 0), ((void)__sync_lock_test_and_set(&isSubscribed, false)), return, "eventfd failed.");
+    TWO_ACT_ERR_LOG(
+        (efd < 0), ((void)__sync_lock_test_and_set(&isSubscribed, false)), return, "eventfd failed, efd=%d.", efd);
 
     int32_t eventControl = ToolOpen(AOS_PM_STATUS_FILE, O_RDONLY);
-    if ((eventControl < 0) || (ioctl(eventControl, LPM_IOCTL_PASS_FD, &efd) != 0)) {
-        SELF_LOG_ERROR("pass the efd failed.");
+    if (eventControl < 0) {
+        SELF_LOG_ERROR("open %s failed, fd=%d, errno=%d.", AOS_PM_STATUS_FILE, eventControl, errno);
+        (void)ToolClose(efd);
+        (void)ToolClose(eventControl);
+        (void)ToolSleep(TWO_HUNDRED_MILLISECOND);
+        (void)__sync_lock_test_and_set(&isSubscribed, false);
+        return;
+    }
+    int32_t ioctlRet = ioctl(eventControl, LPM_IOCTL_PASS_FD, &efd);
+    if (ioctlRet != 0) {
+        SELF_LOG_ERROR(
+            "pass the efd to pm driver failed, efd=%d, eventControl=%d, ioctl ret=%d, errno=%d.", efd, eventControl,
+            ioctlRet, errno);
         (void)ToolClose(efd);
         (void)ToolClose(eventControl);
         (void)ToolSleep(TWO_HUNDRED_MILLISECOND);

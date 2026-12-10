@@ -21,7 +21,7 @@ LogStatus LogPmStart(uint32_t flagLog, bool isDocker)
 {
     int32_t ret = RegisterSRNotifyCallback();
     if (ret != 0) {
-        SELF_LOG_ERROR("RegisterSRNotifyCallback failed");
+        SELF_LOG_ERROR("RegisterSRNotifyCallback failed, ret=%d.", ret);
         return LOG_FAILURE;
     }
     if ((isDocker == false) && (LogMonitorStart(flagLog) != LOG_SUCCESS)) {
