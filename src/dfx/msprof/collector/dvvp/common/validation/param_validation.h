@@ -79,7 +79,6 @@ public:
     bool CheckArgRange(const std::string& switchName, const std::string& value, uint32_t min, uint32_t max) const;
     bool CheckLlcConfigValid(const std::string& config) const;
     bool CheckFreqIsValid(const std::string& switchName, uint32_t freq) const;
-    bool CheckMemServiceflowValid(const std::string& switchName, const std::string& config) const;
     bool CheckDuplicateSocPmu(const std::string& oriStr) const;
     ProfSocPmuType GetSocPmuInfo(std::string& socPmuStr, std::string& eventStr) const;
     bool CheckSocPmuEventsValid(ProfSocPmuType type, const std::vector<std::string>& events) const;
@@ -91,7 +90,6 @@ public:
     bool CheckNtsMetricsIsValid(SHARED_PTR_ALIA<analysis::dvvp::message::ProfileParams> params) const;
 
 private:
-    bool CheckControlSwitchProfiling(SHARED_PTR_ALIA<analysis::dvvp::message::ProfileParams> params);
     bool CheckTsSwitchProfiling(SHARED_PTR_ALIA<analysis::dvvp::message::ProfileParams> params);
     bool CheckPmuSwitchProfiling(SHARED_PTR_ALIA<analysis::dvvp::message::ProfileParams> params);
     bool IsValidInterval(const int32_t interval, const std::string& logKey) const;

@@ -45,6 +45,7 @@ TEST_F(INPUT_PARSER_UTEST, ProcessOptions)
     struct MsprofCmdInfo cmdInfo = {{nullptr}};
     // invalid options
     EXPECT_EQ(PROFILING_FAILED, parser.ProcessOptions(-1, cmdInfo));
+    EXPECT_EQ(PROFILING_FAILED, parser.ProcessOptions(ARGS_INVALID, cmdInfo));
 
     char* resArgs = "on";
     MOCKER(mmGetOptArg).stubs().will(returnValue(resArgs));
@@ -561,18 +562,6 @@ TEST_F(INPUT_PARSER_UTEST, CheckBaseInfo)
     EXPECT_EQ(PROFILING_FAILED, parser.CheckAiCoreMetricsValid(cmdInfo, ARGS_AIV_METRICS));
 #endif
 
-    cmdInfo.args[ARGS_NPU_EVENTS] = nullptr;
-    EXPECT_EQ(PROFILING_FAILED, parser.CheckNpuEventsValid(cmdInfo, ARGS_NPU_EVENTS));
-    cmdInfo.args[ARGS_NPU_EVENTS] = "0x1,0x2,0x3";
-#ifdef BUILD_PROFILING_OPEN_PROJECT
-    EXPECT_EQ(PROFILING_SUCCESS, parser.CheckNpuEventsValid(cmdInfo, ARGS_NPU_EVENTS));
-#else
-    cmdInfo.args[ARGS_NPU_EVENTS] = "0x1,0x2,0x3,0x4,0x5,0x6,0x7,0x8,0x9";
-    EXPECT_EQ(PROFILING_FAILED, parser.CheckNpuEventsValid(cmdInfo, ARGS_NPU_EVENTS));
-    cmdInfo.args[ARGS_NPU_EVENTS] = "0x1,0x2,0x3";
-    EXPECT_EQ(PROFILING_SUCCESS, parser.CheckNpuEventsValid(cmdInfo, ARGS_NPU_EVENTS));
-#endif
-
     GlobalMockObject::verify();
 #ifndef BUILD_PROFILING_OPEN_PROJECT
     MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetPlatformType)
@@ -709,7 +698,6 @@ TEST_F(INPUT_PARSER_UTEST, CheckBaseInfo)
     cmdInfo.args[ARGS_IO_PROFILING] = "1";
     cmdInfo.args[ARGS_MODEL_EXECUTION] = "1";
     cmdInfo.args[ARGS_RUNTIME_API] = "1";
-    cmdInfo.args[ARGS_TASK_TSFW] = "1";
     cmdInfo.args[ARGS_AI_CORE] = "1";
     cmdInfo.args[ARGS_AIV] = "1";
     cmdInfo.args[ARGS_CPU_PROFILING] = "1";
@@ -740,7 +728,6 @@ TEST_F(INPUT_PARSER_UTEST, CheckBaseInfo)
     parser.ParamsSwitchValid(cmdInfo, ARGS_IO_PROFILING);
     parser.ParamsSwitchValid(cmdInfo, ARGS_MODEL_EXECUTION);
     parser.ParamsSwitchValid(cmdInfo, ARGS_RUNTIME_API);
-    parser.ParamsSwitchValid(cmdInfo, ARGS_TASK_TSFW);
     parser.ParamsSwitchValid(cmdInfo, ARGS_AI_CORE);
     parser.ParamsSwitchValid(cmdInfo, ARGS_AIV);
     parser.ParamsSwitchValid(cmdInfo, ARGS_CPU_PROFILING);
@@ -836,8 +823,6 @@ TEST_F(INPUT_PARSER_UTEST, MsprofCmdCheckValid)
     cmdInfo.args[ARGS_DYNAMIC_PROF_PID] = "123";
     cmdInfo.args[ARGS_DELAY_PROF] = "1";
     cmdInfo.args[ARGS_DURATION_PROF] = "1";
-    EXPECT_EQ(MSPROF_DAEMON_ERROR, parser.MsprofCmdCheckValid(cmdInfo, ARGS_NPU_EVENTS));
-    cmdInfo.args[ARGS_NPU_EVENTS] = "";
     MOCKER(mmGetOptInd).stubs().will(returnValue(1));
     parser.MsprofCmdCheckValid(cmdInfo, ARGS_AIV_MODE);
     parser.MsprofCmdCheckValid(cmdInfo, ARGS_AIC_METRICS);
@@ -849,14 +834,6 @@ TEST_F(INPUT_PARSER_UTEST, MsprofCmdCheckValid)
     EXPECT_EQ(MSPROF_DAEMON_OK, parser.MsprofCmdCheckValid(cmdInfo, ARGS_DYNAMIC_PROF_PID));
     EXPECT_EQ(MSPROF_DAEMON_OK, parser.MsprofCmdCheckValid(cmdInfo, ARGS_DELAY_PROF));
     EXPECT_EQ(MSPROF_DAEMON_OK, parser.MsprofCmdCheckValid(cmdInfo, ARGS_DURATION_PROF));
-    EXPECT_EQ(MSPROF_DAEMON_OK, parser.MsprofCmdCheckValid(cmdInfo, ARGS_NPU_EVENTS));
-    cmdInfo.args[ARGS_NPU_EVENTS] = "abcdefghijklmn";
-    EXPECT_EQ(MSPROF_DAEMON_ERROR, parser.MsprofCmdCheckValid(cmdInfo, ARGS_NPU_EVENTS));
-    EXPECT_EQ(MSPROF_DAEMON_ERROR, parser.MsprofCmdCheckValid(cmdInfo, ARGS_MEM_SERVICEFLOW));
-    cmdInfo.args[ARGS_MEM_SERVICEFLOW] = "";
-    EXPECT_EQ(MSPROF_DAEMON_ERROR, parser.MsprofCmdCheckValid(cmdInfo, ARGS_MEM_SERVICEFLOW));
-    cmdInfo.args[ARGS_MEM_SERVICEFLOW] = "aaa,bbb";
-    EXPECT_EQ(MSPROF_DAEMON_OK, parser.MsprofCmdCheckValid(cmdInfo, ARGS_MEM_SERVICEFLOW));
 }
 
 TEST_F(INPUT_PARSER_UTEST, MsprofFreqCheckValid)
@@ -1062,7 +1039,7 @@ TEST_F(INPUT_PARSER_UTEST, AddStarsArgsRcLiteV2)
     argsManager.AddStarsArgs();
     ASSERT_EQ(1, argsManager.argsList_.size());
     EXPECT_EQ("task-block", argsManager.argsList_[0].name_);
-    EXPECT_NE(std::string::npos, argsManager.argsList_[0].detail_.find("'all', 'on', 'off'."));
+    EXPECT_NE(std::string::npos, argsManager.argsList_[0].detail_.find("'on', 'off'."));
 }
 #endif // BUILD_PROFILING_OPEN_PROJECT
 
@@ -1096,21 +1073,36 @@ TEST_F(INPUT_PARSER_UTEST, PreCheckSwitch310P)
     EXPECT_EQ(nullptr, parser.MsprofGetOpts(3, (const char**)argv));
 }
 
+TEST_F(INPUT_PARSER_UTEST, MsprofGetOptsRejectsRemovedOptions)
+{
+    const int32_t longOptionsSize = static_cast<int32_t>(sizeof(LONG_OPTIONS) / sizeof(LONG_OPTIONS[0]));
+    for (int32_t i = 0; i < longOptionsSize; i++) {
+        if (LONG_OPTIONS[i].name == nullptr) {
+            break;
+        }
+        EXPECT_STRNE("npu-events", LONG_OPTIONS[i].name);
+        EXPECT_STRNE("task-tsfw", LONG_OPTIONS[i].name);
+        EXPECT_STRNE("sys-mem-serviceflow", LONG_OPTIONS[i].name);
+    }
+}
+
 /*
  * 函数原型	MsprofArgsType, LONG_OPTIONS[]
  * 函数功能	检测参数配置是否发生错位
- * 注意事项 谨慎修改，确保67位是invalid，并且67之前参数填充满，保证67的前后参数与input_parser.h顺序一致
+ * 注意事项 谨慎修改，确保63位是invalid，并且63之前参数填充满，保证63的前后参数与input_parser.h顺序一致
  */
 TEST_F(INPUT_PARSER_UTEST, PreCheckParamOffset)
 {
-    EXPECT_EQ(67, ARGS_INVALID);
-    EXPECT_EQ(68, ARGS_SYS_LOW_POWER_FREQ);
-    EXPECT_EQ(69, ARGS_EXPORT_ITERATION_ID);
-    EXPECT_EQ(70, ARGS_EXPORT_MODEL_ID);
+    EXPECT_EQ(63, ARGS_INVALID);
+    EXPECT_EQ(64, ARGS_SYS_LOW_POWER_FREQ);
+    EXPECT_EQ(65, ARGS_EXPORT_ITERATION_ID);
+    EXPECT_EQ(66, ARGS_EXPORT_MODEL_ID);
+    EXPECT_EQ(67, ARGS_HOST_SYS_USAGE_FREQ);
     EXPECT_STREQ("invalid", LONG_OPTIONS[ARGS_INVALID].name);
     EXPECT_STREQ("sys-lp-freq", LONG_OPTIONS[ARGS_SYS_LOW_POWER_FREQ].name);
     EXPECT_STREQ("iteration-id", LONG_OPTIONS[ARGS_EXPORT_ITERATION_ID].name);
     EXPECT_STREQ("model-id", LONG_OPTIONS[ARGS_EXPORT_MODEL_ID].name);
+    EXPECT_STREQ("host-sys-usage-freq", LONG_OPTIONS[ARGS_HOST_SYS_USAGE_FREQ].name);
     EXPECT_STREQ("aicore-shape", LONG_OPTIONS[ARGS_AICORE_SHAPE].name);
 }
 
@@ -1200,10 +1192,6 @@ TEST_F(INPUT_PARSER_UTEST, CheckExportTypeAndReports)
 TEST_F(INPUT_PARSER_UTEST, SetTaskBlockParamAndSwitches)
 {
     InputParser parser = InputParser();
-
-    parser.SetTaskBlockParam("all");
-    EXPECT_EQ("on", parser.params_->taskBlock);
-    EXPECT_EQ("off", parser.params_->taskBlockShink);
 
     parser.SetTaskBlockParam("on");
     EXPECT_EQ("on", parser.params_->taskBlock);
@@ -1339,7 +1327,7 @@ TEST_F(INPUT_PARSER_UTEST, InputParserDeepSwitchTransferProfiles)
     InputParser parser;
     struct MsprofCmdInfo cmdInfo = {{nullptr}};
 
-    cmdInfo.args[ARGS_TASK_BLOCK] = const_cast<char*>("all");
+    cmdInfo.args[ARGS_TASK_BLOCK] = const_cast<char*>("on");
     parser.ParamsSwitchValid(cmdInfo, ARGS_TASK_BLOCK);
     EXPECT_EQ("on", parser.params_->taskBlock);
     EXPECT_EQ("off", parser.params_->taskBlockShink);

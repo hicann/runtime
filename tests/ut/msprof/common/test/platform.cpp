@@ -342,7 +342,6 @@ TEST_F(COMMON_PLATFORM_TEST, CloudV2PlatformTest)
     EXPECT_EQ(true, platform.FeatureIsSupport(PlatformFeature::PLATFORM_TASK_HCCL));
     EXPECT_EQ(true, platform.FeatureIsSupport(PlatformFeature::PLATFORM_TASK_MSPROFTX));
     EXPECT_EQ(true, platform.FeatureIsSupport(PlatformFeature::PLATFORM_SYS_DEVICE_INSTR_PROFILING));
-    EXPECT_EQ(true, platform.FeatureIsSupport(PlatformFeature::PLATFORM_TASK_TSFW));
     EXPECT_EQ(true, platform.FeatureIsSupport(PlatformFeature::PLATFORM_TASK_RUNTIME_API));
     EXPECT_EQ(true, platform.FeatureIsSupport(PlatformFeature::PLATFORM_TASK_ASCENDCL));
     EXPECT_EQ(true, platform.FeatureIsSupport(PlatformFeature::PLATFORM_TASK_BLOCK));
@@ -497,7 +496,6 @@ TEST_F(COMMON_PLATFORM_TEST, RcPlatformTest)
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_RUNTIME_API));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_SWITCH));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_TRACE));
-    EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_TSFW));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_TS_MEMCPY));
     EXPECT_EQ(false, platform.FeatureIsSupport(PLATFORM_TASK_BLOCK));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_TS_KEYPOINT));
@@ -566,7 +564,6 @@ TEST_F(COMMON_PLATFORM_TEST, TinyV1PlatformTest)
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_GE_API));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_TRACE));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_MSPROFTX));
-    EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_TSFW));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_RUNTIME_API));
     EXPECT_EQ(false, platform.FeatureIsSupport(PLATFORM_TASK_BLOCK));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_METRICS));
