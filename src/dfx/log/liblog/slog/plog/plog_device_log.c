@@ -157,15 +157,8 @@ STATIC bool DlogReportCheckArges(ThreadArgs* pArgs)
 
     if ((pArgs->devId < 0) || (pArgs->devId >= HOST_MAX_DEV_NUM)) {
         SELF_LOG_ERROR(
-            "devId is invalid, devId=%d, valid devId range is [0, %d), release session.", pArgs->devId,
+            "devId is invalid, recv thread exit, devId=%d, valid devId range is [0, %d).", pArgs->devId,
             HOST_MAX_DEV_NUM);
-        (void)DrvSessionRelease((HDC_SESSION)pArgs->session);
-        return false;
-    }
-
-    if (pArgs->session == (uintptr_t)0) {
-        SELF_LOG_ERROR("session is null, free plog thread, devId=%d.", pArgs->devId);
-        PlogThreadFree(pArgs->devId);
         return false;
     }
 
@@ -243,7 +236,25 @@ STATIC void* DlogReportRecvThread(void* pArgs)
     ONE_ACT_WARN_LOG(
         DlogReportCheckArges((ThreadArgs*)pArgs) == false, return NULL, "invalid thread args, log recv thread exited.");
     const int32_t devId = ((ThreadArgs*)pArgs)->devId;
-    uintptr_t session = ((ThreadArgs*)pArgs)->session;
+    uintptr_t session = 0;
+
+    if (!PlogThreadBeginLinkSetup(devId)) {
+        SELF_LOG_INFO("thread is waiting exit, skip build log report link, devId=%d.", devId);
+        PlogThreadMarkSelfExit(devId);
+        return NULL;
+    }
+    if (DlogReportSendStartMsg(devId, &session) != LOG_SUCCESS) {
+        PlogThreadEndLinkSetup(devId);
+        SELF_LOG_WARN("can not build log report link, recv thread exit, devId=%d.", devId);
+        PlogThreadMarkSelfExit(devId);
+        return NULL;
+    }
+    PlogThreadEndLinkSetup(devId);
+    if (PlogThreadGetStatus(devId) == THREAD_STATUS_WAIT_EXIT) {
+        (void)DrvSessionRelease((HDC_SESSION)session);
+        PlogThreadMarkSelfExit(devId);
+        return NULL;
+    }
 
     char* buf = NULL;
     uint32_t bufLen = 0;
@@ -253,10 +264,18 @@ STATIC void* DlogReportRecvThread(void* pArgs)
         // compute timeout for every retry time, max retry time is <MAX_RETRY_TIME>
         int32_t recvTimeout = g_isExit ? (flushTimeout / MAX_RETRY_TIME) : MAX_TIMEOUT;
         // if session is invalid, restart it
-        if ((session == 0) && (DlogReportSendStartMsg(devId, &session) != LOG_SUCCESS)) {
-            ONE_ACT_NO_LOG(PlogThreadGetStatus(devId) == THREAD_STATUS_WAIT_EXIT, retryTime = MAX_RETRY_TIME);
-            (void)ToolSleep(TEN_MILLISECOND); // sleep 10ms
-            continue;
+        if (session == 0) {
+            if (!PlogThreadBeginLinkSetup(devId)) {
+                retryTime = MAX_RETRY_TIME;
+                continue;
+            }
+            LogStatus linkRet = DlogReportSendStartMsg(devId, &session);
+            PlogThreadEndLinkSetup(devId);
+            if (linkRet != LOG_SUCCESS) {
+                ONE_ACT_NO_LOG(PlogThreadGetStatus(devId) == THREAD_STATUS_WAIT_EXIT, retryTime = MAX_RETRY_TIME);
+                (void)ToolSleep(TEN_MILLISECOND); // sleep 10ms
+                continue;
+            }
         }
         LogStatus ret = DrvBufRead((HDC_SESSION)session, devId, (char**)&buf, &bufLen, (uint32_t)recvTimeout);
         if (ret != LOG_SUCCESS) {
@@ -278,6 +297,7 @@ STATIC void* DlogReportRecvThread(void* pArgs)
     }
 
     (void)DrvSessionRelease((HDC_SESSION)session);
+    PlogThreadMarkSelfExit(devId);
     SELF_LOG_INFO("Log recv thread exited, devId=%d.", devId);
 
     return NULL;
@@ -300,16 +320,11 @@ int32_t DlogReportStartInner(int32_t devId, int32_t mode)
         SELF_LOG_WARN("thread has been started, devId=%d.", devId);
         return SYS_OK;
     }
-    // send START message by session
-    uintptr_t session;
-    ONE_ACT_NO_LOG(DlogReportSendStartMsg(devId, &session) != LOG_SUCCESS, return SYS_ERROR);
 
-    // create thread to recv device plog
-    ThreadArgs args = {devId, session};
+    ThreadArgs args = {devId, 0};
     LogStatus ret = PlogThreadCreate(devId, &args, DlogReportRecvThread);
     if (ret != LOG_SUCCESS) {
         SELF_LOG_ERROR("create task(DlogReportRecvThread) failed, devId=%d.", devId);
-        (void)DrvSessionRelease((HDC_SESSION)session);
         return SYS_ERROR;
     }
 

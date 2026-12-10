@@ -23,6 +23,7 @@ using namespace testing;
 #include "alog_pub.h"
 #include "slog_api.h"
 #include "plog_drv.h"
+#include "plog_thread.h"
 #include "plog_file_mgr.h"
 #include "self_log_stub.h"
 #include "dlog_drv.h"
@@ -39,6 +40,9 @@ void DlogInit(void);
 int32_t ProcessLogInit(void);
 int32_t ProcessLogFree(void);
 int32_t IsSocketConnected(void);
+// external linkage under _LOG_UT_ (STATIC is empty): only called by the recv
+// thread, which makes it a thread-safe mock target
+LogStatus DlogReportSendStartMsg(int32_t devId, uintptr_t* session);
 
 extern bool g_dlogLevelChanged;
 extern int32_t g_plogSyncMode;
@@ -565,6 +569,28 @@ TEST_F(EP_ALOG_HOST_FUNC_UTEST, DlogPrint_HostLog_ProcessLogPath_WorkPath)
 }
 
 // device日志回传落盘
+static std::atomic<int> g_drvBufReadCnt = 0;
+
+static int readEndMsgCounted(void* session, int devId, char** buf, unsigned int* bufLen, unsigned int timeout)
+{
+    g_drvBufReadCnt++;
+    return readEndMsg(session, devId, buf, bufLen, timeout);
+}
+
+static int readDeviceMsgCounted(void* session, int devId, char** buf, unsigned int* bufLen, unsigned int timeout)
+{
+    g_drvBufReadCnt++;
+    return readDeviceMsg(session, devId, buf, bufLen, timeout);
+}
+
+// 确定性等待：轮询接收线程完成第 target 次 DrvBufRead（上限 2s），替代固定 sleep
+static void WaitDeviceLogRead(int target)
+{
+    for (int i = 0; (i < 2000) && (g_drvBufReadCnt.load() < target); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
 TEST_F(EP_ALOG_HOST_FUNC_UTEST, DlogPrint_DeviceLog)
 {
     // 初始化
@@ -574,11 +600,14 @@ TEST_F(EP_ALOG_HOST_FUNC_UTEST, DlogPrint_DeviceLog)
     DlogConstructor();
 
     int32_t devId = 0;
-    MOCKER(DrvBufRead).expects(exactly(2)).will(invoke(readEndMsg));
+    g_drvBufReadCnt = 0;
+    MOCKER(DrvBufRead).expects(exactly(2)).will(invoke(readEndMsgCounted));
     EXPECT_EQ(SYS_OK, DlogReportStart(devId, 0));
+    WaitDeviceLogRead(1);
     DlogReportStop(devId);
 
     EXPECT_EQ(SYS_OK, DlogReportStart(devId, 0));
+    WaitDeviceLogRead(2);
     DlogReportStop(devId);
 
     DlogDestructor();
@@ -587,6 +616,146 @@ TEST_F(EP_ALOG_HOST_FUNC_UTEST, DlogPrint_DeviceLog)
     unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
     unsetenv("ASCEND_PROCESS_LOG_PATH");
     unsetenv("ASCEND_LOG_DEVICE_FLUSH_TIMEOUT");
+}
+
+// issue 1371: hdc建链(session connect + send START)移入接收线程后，
+// 建链失败不允许阻塞 DlogReportStart，DlogReportStop 仍同步退出。
+TEST_F(EP_ALOG_HOST_FUNC_UTEST, DlogPrint_DeviceLog_ConnectFailNotBlockStart)
+{
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+    setenv("ASCEND_PROCESS_LOG_PATH", PATH_ROOT, 1);
+    DlogConstructor();
+
+    // mock DlogReportSendStartMsg (external linkage under _LOG_UT_): it is only
+    // called by the recv thread, so mockcpp's not-thread-safe dispatcher stays
+    // out of the concurrent region (Stop's SendEndMsg path stays unmocked)
+    MOCKER(DlogReportSendStartMsg).stubs().will(returnValue((int)LOG_FAILURE));
+    EXPECT_EQ(SYS_OK, DlogReportStart(0, 0));
+    DlogReportStop(0);
+
+    DlogDestructor();
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+    unsetenv("ASCEND_PROCESS_LOG_PATH");
+}
+
+// issue 1371 检视回归：首次建链失败线程退出并自标记，后续 Start 能重建线程
+static std::atomic<int> g_sendStartMsgCnt = 0;
+
+static LogStatus SendStartMsgFailCounted(int32_t devId, uintptr_t* session)
+{
+    (void)devId;
+    (void)session;
+    g_sendStartMsgCnt++;
+    return LOG_FAILURE;
+}
+
+TEST_F(EP_ALOG_HOST_FUNC_UTEST, DlogPrint_DeviceLog_LinkFailThenRestart)
+{
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+    setenv("ASCEND_PROCESS_LOG_PATH", PATH_ROOT, 1);
+    DlogConstructor();
+
+    g_sendStartMsgCnt = 0;
+    MOCKER(DlogReportSendStartMsg).stubs().will(invoke(SendStartMsgFailCounted));
+    EXPECT_EQ(SYS_OK, DlogReportStart(0, 0));
+    for (int i = 0; (i < 5000) && (PlogThreadGetStatus(0) != (int8_t)THREAD_STATUS_WAIT_EXIT); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    EXPECT_EQ((int8_t)THREAD_STATUS_WAIT_EXIT, PlogThreadGetStatus(0));
+    EXPECT_EQ(1, g_sendStartMsgCnt.load());
+
+    // 死线程被显式识别并回收（否则第二次 Start 命中"已启动"分支不重建）
+    EXPECT_FALSE(PlogThreadSingleTask(0));
+
+    EXPECT_EQ(SYS_OK, DlogReportStart(0, 0));
+    for (int i = 0; (i < 5000) && (g_sendStartMsgCnt.load() < 2); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    // 重建线程再次尝试建链（调用数递增证明线程被重建而非复用旧状态）
+    EXPECT_EQ(2, g_sendStartMsgCnt.load());
+    DlogReportStop(0);
+
+    DlogDestructor();
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+    unsetenv("ASCEND_PROCESS_LOG_PATH");
+}
+
+// issue 1371 检视回归：worker 退出但建链在途标记残留时，Stop 有界返回不死循环
+static std::atomic<bool> g_plogStuckMarkDone = false;
+
+static void* PlogStuckMarkThread(void* args)
+{
+    (void)args;
+    (void)PlogThreadBeginLinkSetup(0); // 模拟未来缺陷：取许可后未清标记即退出
+    g_plogStuckMarkDone = true;
+    return NULL;
+}
+
+TEST_F(EP_ALOG_HOST_FUNC_UTEST, PlogThreadMarkWaitExitStuckMark)
+{
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+    setenv("ASCEND_PROCESS_LOG_PATH", PATH_ROOT, 1);
+    DlogConstructor();
+
+    g_plogStuckMarkDone = false;
+    ThreadArgs args = {0, 0};
+    EXPECT_EQ(LOG_SUCCESS, PlogThreadCreate(0, &args, PlogStuckMarkThread));
+    for (int i = 0; (i < 5000) && !g_plogStuckMarkDone.load(); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    // 标记残留 + worker 已退出：Stop 须从等待中恢复并返回，而不是永久自旋
+    DlogReportStop(0);
+
+    ResetErrLog();
+    DlogDestructor();
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+    unsetenv("ASCEND_PROCESS_LOG_PATH");
+}
+
+// issue 1371 检视回归：plog 建链门控——运行中许可通过，release 后许可关闭
+static void* PlogNoopThread(void*) { return NULL; }
+
+static void PlogNoopStop(int32_t) { return; }
+
+TEST_F(EP_ALOG_HOST_FUNC_UTEST, PlogThreadLinkSetupGate)
+{
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+    setenv("ASCEND_PROCESS_LOG_PATH", PATH_ROOT, 1);
+    DlogConstructor();
+
+    ThreadArgs args = {0, 0};
+    EXPECT_EQ(LOG_SUCCESS, PlogThreadCreate(0, &args, PlogNoopThread));
+
+    EXPECT_TRUE(PlogThreadBeginLinkSetup(0));
+    PlogThreadEndLinkSetup(0);
+
+    PlogThreadRelease(0, PlogNoopStop, true);
+    EXPECT_FALSE(PlogThreadBeginLinkSetup(0));
+
+    DlogDestructor();
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+    unsetenv("ASCEND_PROCESS_LOG_PATH");
+}
+
+// issue 1371 环境验证 coredump 回归：plog 初始化失败（线程池未分配）时，
+// DlogReportStart 必须与旧代码一致返回 SYS_ERROR 且不崩溃，Stop 安全空跑
+TEST_F(EP_ALOG_HOST_FUNC_UTEST, DlogPrint_DeviceLog_PoolNotInited)
+{
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+    setenv("ASCEND_PROCESS_LOG_PATH", PATH_ROOT, 1);
+
+    MOCKER(DrvGetPlatformInfo).stubs().will(returnValue(-1));
+    DlogConstructor(); // platform 获取失败 -> PlogDeviceMgrInit 不执行，线程池为 NULL
+
+    EXPECT_EQ(SYS_ERROR, DlogReportStart(0, 0));
+    DlogReportStop(0);
+
+    DlogDestructor();
+    // 平台获取失败注入路径按预期产生 ERROR 日志，重置计数避免 TearDown 误报
+    ResetErrLog();
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+    unsetenv("ASCEND_PROCESS_LOG_PATH");
 }
 
 // 老化阈值 DEFAULT_MAX_HOST_FILE_SIZE 为 20MB 且无环境变量可调，
@@ -962,10 +1131,17 @@ TEST_F(EP_ALOG_HOST_FUNC_UTEST, UbLogNotWrittenWhenLevelIsNull)
 
 TEST_F(EP_ALOG_HOST_FUNC_UTEST, DlogWriteDeviceLog)
 {
-    MOCKER(DrvBufRead).expects(atLeast(1)).will(invoke(readDeviceMsg));
     setenv("ASCEND_PROCESS_LOG_PATH", PATH_ROOT, 1);
     DlogConstructor();
+
+    // 确定性等待读取完成（10 条日志 + 1 条 END）后再析构，避免 DlogDestructor
+    // 的 WAIT_EXIT 标记早于接收线程建链，导致门控拒绝后 0 次读取
+    g_drvBufReadCnt = 0;
+    MOCKER(DrvBufRead).expects(atLeast(1)).will(invoke(readDeviceMsgCounted));
     EXPECT_EQ(SYS_OK, DlogReportStart(0, 0));
+    for (int i = 0; (i < 15000) && (g_drvBufReadCnt.load() < 11); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     DlogDestructor();
     EXPECT_TRUE(DlogCheckDevicePrintNum(PATH_ROOT, 0, "debug", 10));
     EXPECT_TRUE(DlogCheckDevicePrintNum(PATH_ROOT, 0, "run", 0));

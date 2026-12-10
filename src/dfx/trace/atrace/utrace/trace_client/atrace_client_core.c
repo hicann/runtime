@@ -67,10 +67,11 @@ STATIC void AtraceClientRecvAndWrite(int32_t devId, int32_t timeout, void** hand
             if (!AtraceThreadReleaseHdcIfAllowed(devId, handle, AtraceClientReleaseHandle)) {
                 break;
             }
-            if (AtraceThreadGetStatus(devId) == THREAD_STATUS_WAIT_EXIT) {
+            if (!AtraceThreadBeginLinkSetup(devId)) {
                 break;
             }
             ret = AtraceClientCreateLongLink(devId, timeout, handle);
+            AtraceThreadEndLinkSetup(devId);
             if (ret == TRACE_SUCCESS) {
                 continue;
             }
@@ -118,16 +119,38 @@ STATIC void* AtraceClientRecvThread(void* pArgs)
     }
     const int32_t devId = ((TraceThreadArgs*)pArgs)->devId;
 
+    if (!AtraceThreadBeginLinkSetup(devId)) {
+        ADIAG_INF("thread is waiting exit, skip trace link setup, devId=%d.", devId);
+        AtraceThreadMarkSelfExit(devId);
+        return NULL;
+    }
+    TraStatus helloRet = AtraceClientSendHello(devId);
+    AtraceThreadEndLinkSetup(devId);
+    if (helloRet != TRACE_SUCCESS) {
+        ADIAG_WAR("can not build trace link, recv thread exit, devId=%d.", devId);
+        AtraceThreadMarkSelfExit(devId);
+        return NULL;
+    }
+
+    if (!AtraceThreadBeginLinkSetup(devId)) {
+        ADIAG_INF("thread is waiting exit, skip long link setup, devId=%d.", devId);
+        AtraceThreadMarkSelfExit(devId);
+        return NULL;
+    }
+
     int32_t timeout = TraceGetTimeout();
     void* handle = NULL;
     TraStatus ret = AtraceClientCreateLongLink(devId, timeout, &handle);
+    AtraceThreadEndLinkSetup(devId);
     if (ret != TRACE_SUCCESS) {
-        ADIAG_WAR("create long link failed, devId=%d.", devId);
+        ADIAG_WAR("can not create long link, devId=%d.", devId);
+        AtraceThreadMarkSelfExit(devId);
         return NULL;
     }
     const int32_t timeReserve = 2000; // 2s for receive thread waiting device timeout exit
     AtraceClientRecvAndWrite(devId, timeout + timeReserve, &handle);
     (void)AtraceThreadReleaseHdcIfAllowed(devId, &handle, AtraceClientReleaseHandle);
+    AtraceThreadMarkSelfExit(devId);
     ADIAG_RUN_INF("atrace receive thread exited, devId=%d.", devId);
     return NULL;
 }
@@ -148,14 +171,8 @@ TraStatus AtraceClientStart(int32_t devId)
         return TRACE_SUCCESS;
     }
 
-    TraStatus ret = AtraceClientSendHello(devId);
-    if (ret != TRACE_SUCCESS) {
-        ADIAG_WAR("can not send hello, devId=%d.", devId);
-        return TRACE_UNSUPPORTED;
-    }
-    // create thread to receive device trace log
     TraceThreadArgs args = {devId};
-    ret = AtraceThreadCreate(devId, &args, AtraceClientRecvThread);
+    TraStatus ret = AtraceThreadCreate(devId, &args, AtraceClientRecvThread);
     if (ret != TRACE_SUCCESS) {
         ADIAG_ERR("create thread failed, devId=%d, ret=%d.", devId, ret);
         return TRACE_FAILURE;

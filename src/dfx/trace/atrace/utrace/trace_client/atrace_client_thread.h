@@ -42,6 +42,9 @@ void AtraceThreadFree(int32_t devId);
 int8_t AtraceThreadGetStatus(int32_t devId);
 bool AtraceThreadReleaseHdcIfAllowed(int32_t devId, void** handle, ThreadReleaseHdcFunc releaseFunc);
 bool AtraceThreadSingleTask(int32_t devId);
+bool AtraceThreadBeginLinkSetup(int32_t devId);
+void AtraceThreadEndLinkSetup(int32_t devId);
+void AtraceThreadMarkSelfExit(int32_t devId);
 
 #ifdef __cplusplus
 }

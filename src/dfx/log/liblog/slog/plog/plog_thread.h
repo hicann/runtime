@@ -39,6 +39,9 @@ void PlogThreadRelease(int32_t devId, ThreadStopFunc func, bool sync);
 LogStatus PlogThreadPoolInit(void);
 void PlogThreadPoolExit(ThreadStopFunc func);
 bool PlogThreadSingleTask(int32_t devId);
+bool PlogThreadBeginLinkSetup(int32_t devId);
+void PlogThreadEndLinkSetup(int32_t devId);
+void PlogThreadMarkSelfExit(int32_t devId);
 
 #ifdef __cplusplus
 }

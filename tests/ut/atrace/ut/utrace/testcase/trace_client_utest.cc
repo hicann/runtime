@@ -29,8 +29,17 @@ std::atomic<bool> g_releaseEntered(false);
 std::atomic<bool> g_allowRelease(false);
 std::atomic<bool> g_releaseExecuted(false);
 std::atomic<bool> g_poolExitDone(false);
+std::atomic<bool> g_atraceStuckMarkDone(false);
 
 void* AtraceNoopThread(void*) { return nullptr; }
+
+// simulate a future defect: take the setup permission and exit without End
+void* AtraceStuckMarkThread(void*)
+{
+    (void)AtraceThreadBeginLinkSetup(0);
+    g_atraceStuckMarkDone = true;
+    return nullptr;
+}
 
 void BlockingRelease(void** handle)
 {
@@ -210,11 +219,16 @@ TEST_F(TraceClientUtest, TraceClient_SendEndFailed)
 
 TEST_F(TraceClientUtest, TraceClient_SendHelloFailed)
 {
+    // hello is sent by the recv thread (issue 1371): start must return success
+    // immediately even when the hdc link is broken; one hello failure exits the
+    // thread and stop still joins it synchronously.
     GlobalMockObject::verify();
     MOCKER(AdxSendMsgAndGetResultByType).stubs().will(returnValue(-1));
     int32_t devId = 0;
     auto ret = AtraceClientStart(devId);
-    EXPECT_EQ(TRACE_UNSUPPORTED, ret);
+    EXPECT_EQ(TRACE_SUCCESS, ret);
+
+    AtraceClientStop(devId);
 }
 
 /* ----------------------------------------------------------------------------
@@ -297,6 +311,66 @@ TEST_F(TraceClientUtest, AtraceClientExit_DoesNotSendEnd)
     // Re-init the pool so the suite-level TearDownTestCase Exit still has a
     // valid pool to tear down; AdiagMalloc zero-initialises, so this is safe.
     EXPECT_EQ(TRACE_SUCCESS, AtraceClientInit());
+}
+
+TEST_F(TraceClientUtest, TraceClient_LinkFailThenRestart)
+{
+    // hello fails -> the thread exits and marks itself; SingleTask detects the
+    // dead thread, so a later Start rebuilds it instead of "already started"
+    GlobalMockObject::verify();
+    MOCKER(AdxSendMsgAndGetResultByType).stubs().will(returnValue(-1));
+    int32_t devId = 0;
+    EXPECT_EQ(TRACE_SUCCESS, AtraceClientStart(devId));
+    for (int i = 0; (i < 5000) && (AtraceThreadGetStatus(devId) != (int8_t)THREAD_STATUS_WAIT_EXIT); ++i) {
+        (void)usleep(1000);
+    }
+    EXPECT_EQ((int8_t)THREAD_STATUS_WAIT_EXIT, AtraceThreadGetStatus(devId));
+    EXPECT_FALSE(AtraceThreadSingleTask(devId));
+
+    EXPECT_EQ(TRACE_SUCCESS, AtraceClientStart(devId));
+    for (int i = 0; (i < 5000) && (AtraceThreadGetStatus(devId) != (int8_t)THREAD_STATUS_WAIT_EXIT); ++i) {
+        (void)usleep(1000);
+    }
+    EXPECT_EQ((int8_t)THREAD_STATUS_WAIT_EXIT, AtraceThreadGetStatus(devId));
+    AtraceClientStop(devId);
+}
+
+TEST_F(TraceClientUtest, AtraceThreadMarkWaitExitStuckMark)
+{
+    // worker exited with the in-flight mark uncleared: stop must recover and
+    // return instead of spinning forever
+    g_atraceStuckMarkDone = false;
+    TraceThreadArgs args = {0};
+    EXPECT_EQ(TRACE_SUCCESS, AtraceThreadCreate(0, &args, AtraceStuckMarkThread));
+    for (int i = 0; (i < 5000) && !g_atraceStuckMarkDone.load(); ++i) {
+        (void)usleep(1000);
+    }
+
+    AtraceClientStop(0);
+}
+
+TEST_F(TraceClientUtest, TraceClient_PoolNotInited)
+{
+    // thread pool freed (init failed/exited): Start must fail safely through
+    // the create guard instead of dereferencing a null pool
+    AtraceClientExit();
+    EXPECT_EQ(TRACE_FAILURE, AtraceClientStart(0));
+    EXPECT_EQ(TRACE_SUCCESS, AtraceClientInit()); // restore the pool for the suite
+}
+
+TEST_F(TraceClientUtest, AtraceThreadLinkSetupGate)
+{
+    // Regression guard for the link-setup gate (review of issue 1371): setup is
+    // allowed while the thread runs, and stays closed once the thread has been
+    // released (WAIT_EXIT), so no long link ([start]) can follow [end].
+    TraceThreadArgs args = {0};
+    EXPECT_EQ(TRACE_SUCCESS, AtraceThreadCreate(0, &args, AtraceNoopThread));
+
+    EXPECT_TRUE(AtraceThreadBeginLinkSetup(0));
+    AtraceThreadEndLinkSetup(0);
+
+    AtraceThreadRelease(0, AtraceClientExitNoSend, true);
+    EXPECT_FALSE(AtraceThreadBeginLinkSetup(0));
 }
 
 TEST_F(TraceClientUtest, AtraceClientStop_StillSendsEnd)

@@ -3350,6 +3350,9 @@ Device* Runtime::DeviceRetain(const uint32_t devId, const uint32_t tsId)
             COND_GOTO_MSG_OUTER(
                 dev == nullptr, DEV_ROLLBACK, error, RT_ERROR_DEVICE_NEW, ErrorCode::EE1013, sizeof(RawDevice), "new");
             if (errorTrace == RT_ERROR_NONE) {
+                // AtraceReportStart 仅代表 trace 采集线程创建成功（hello/长链建链
+                // 在线程内异步进行，一次失败即退出线程，下次 Start 重建），本标志
+                // 不代表链路可用性确认（issue 1371 检视确认维持该语义）
                 dev->SetTsLogToHostFlag(RUNTIME_BUILD_VERSION);
             }
 

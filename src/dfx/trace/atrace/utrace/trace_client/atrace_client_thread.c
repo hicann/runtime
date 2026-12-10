@@ -13,12 +13,18 @@
 #include "trace_system_api.h"
 #include "adiag_lock.h"
 #include "adiag_utils.h"
+#include <unistd.h>
+
+#define LINK_SETUP_WAIT_INTERVAL_US 1000
 
 typedef struct {
     TraceThread tid;
     int32_t pid;
     int8_t threadStatus;
     bool releaseHdcStatus;
+    bool linkSetupActive;
+    bool threadDone;
+    ThreadRunFunc userFunc;
     TraceThreadArgs args;
     TraceUserBlock block;
 } ThreadInfo;
@@ -50,15 +56,6 @@ STATIC INLINE void AtraceThreadLock(void) { (void)AdiagLockGet(&g_traceThreadMut
  */
 STATIC INLINE void AtraceThreadUnLock(void) { (void)AdiagLockRelease(&g_traceThreadMutex); }
 
-STATIC void AtraceThreadSetStatus(int32_t devId, int8_t value)
-{
-    AtraceThreadLock();
-    if ((g_traceThread != NULL) && (g_traceThread[devId] != NULL)) {
-        g_traceThread[devId]->threadStatus = value;
-    }
-    AtraceThreadUnLock();
-}
-
 int8_t AtraceThreadGetStatus(int32_t devId)
 {
     int8_t status = THREAD_STATUS_INIT;
@@ -86,6 +83,100 @@ bool AtraceThreadReleaseHdcIfAllowed(int32_t devId, void** handle, ThreadRelease
     }
     AtraceThreadUnLock();
     return released;
+}
+
+/**
+ * @brief       : take the permission to build the hdc long link
+ * @param [in]  : devId         device id
+ * @return      : true  setup allowed (and marked in-flight)
+ *                false stop/pool exit already flipped the state under the lock
+ */
+bool AtraceThreadBeginLinkSetup(int32_t devId)
+{
+    if ((devId < 0) || (devId >= HOST_MAX_DEV_NUM)) {
+        return false;
+    }
+
+    bool allowed = false;
+    AtraceThreadLock();
+    if ((g_traceThread != NULL) && (g_traceThread[devId] != NULL)) {
+        allowed = (g_traceThread[devId]->threadStatus == THREAD_STATUS_RUN) && g_traceThread[devId]->releaseHdcStatus;
+        if (allowed) {
+            g_traceThread[devId]->linkSetupActive = true;
+        }
+    }
+    AtraceThreadUnLock();
+    return allowed;
+}
+
+/**
+ * @brief       : clear the in-flight mark of long link setup
+ * @param [in]  : devId         device id
+ * @return      : NA
+ */
+void AtraceThreadEndLinkSetup(int32_t devId)
+{
+    if ((devId < 0) || (devId >= HOST_MAX_DEV_NUM)) {
+        return;
+    }
+
+    AtraceThreadLock();
+    if ((g_traceThread != NULL) && (g_traceThread[devId] != NULL)) {
+        g_traceThread[devId]->linkSetupActive = false;
+    }
+    AtraceThreadUnLock();
+}
+
+void AtraceThreadMarkSelfExit(int32_t devId)
+{
+    if ((devId < 0) || (devId >= HOST_MAX_DEV_NUM)) {
+        return;
+    }
+
+    AtraceThreadLock();
+    if ((g_traceThread != NULL) && (g_traceThread[devId] != NULL)) {
+        g_traceThread[devId]->threadStatus = THREAD_STATUS_WAIT_EXIT;
+    }
+    AtraceThreadUnLock();
+}
+
+/**
+ * @brief       : mark WAIT_EXIT before the stop callback sends [end], and wait
+ *                for an in-flight link setup, so no [start] can follow [end]
+ * @param [in]  : devId         device id
+ * @return      : NA
+ */
+STATIC void AtraceThreadMarkWaitExit(int32_t devId)
+{
+    AtraceThreadLock();
+    if ((g_traceThread == NULL) || (g_traceThread[devId] == NULL)) {
+        AtraceThreadUnLock();
+        return;
+    }
+    g_traceThread[devId]->threadStatus = THREAD_STATUS_WAIT_EXIT;
+    while (g_traceThread[devId]->linkSetupActive && !g_traceThread[devId]->threadDone) {
+        AtraceThreadUnLock();
+        (void)usleep(LINK_SETUP_WAIT_INTERVAL_US);
+        AtraceThreadLock();
+        if ((g_traceThread == NULL) || (g_traceThread[devId] == NULL)) {
+            AtraceThreadUnLock();
+            return;
+        }
+    }
+    if (g_traceThread[devId]->linkSetupActive) {
+        ADIAG_ERR("link setup mark not cleared after worker exit, devId=%d.", devId);
+    }
+    AtraceThreadUnLock();
+}
+
+STATIC void* AtraceThreadTrampoline(void* pArgs)
+{
+    ThreadInfo* pThread = (ThreadInfo*)pArgs;
+    void* ret = pThread->userFunc((void*)&pThread->args);
+    AtraceThreadLock();
+    pThread->threadDone = true;
+    AtraceThreadUnLock();
+    return ret;
 }
 
 /**
@@ -218,15 +309,19 @@ TraStatus AtraceThreadCreate(int32_t devId, TraceThreadArgs* pArgs, ThreadRunFun
 
     AtraceThreadLock();
     g_traceThread[devId] = pThread;
+    g_traceThread[devId]->threadStatus = THREAD_STATUS_RUN;
+    g_traceThread[devId]->threadDone = false;
+    g_traceThread[devId]->pid = TraceGetPid();
+    g_traceThread[devId]->releaseHdcStatus = true;
+    g_traceThread[devId]->linkSetupActive = false;
     int32_t ret = memcpy_s(&g_traceThread[devId]->args, sizeof(TraceThreadArgs), pArgs, sizeof(TraceThreadArgs));
     if (ret != EOK) {
         ADIAG_ERR("copy data failed, strerr=%s.", strerror(AdiagGetErrorCode()));
     }
 
-    g_traceThread[devId]->pid = TraceGetPid();
-    g_traceThread[devId]->releaseHdcStatus = true;
-    g_traceThread[devId]->block.procFunc = func;
-    g_traceThread[devId]->block.pulArg = (void*)(&g_traceThread[devId]->args);
+    g_traceThread[devId]->userFunc = func;
+    g_traceThread[devId]->block.procFunc = AtraceThreadTrampoline;
+    g_traceThread[devId]->block.pulArg = (void*)g_traceThread[devId];
     TraceThreadAttr threadAttr = {0, 0, 0, 0, 0, 0, 128 * 1024}; // joinable
     ret = TraceCreateTaskWithThreadAttr(&g_traceThread[devId]->tid, &g_traceThread[devId]->block, &threadAttr);
     AtraceThreadUnLock();
@@ -234,7 +329,6 @@ TraStatus AtraceThreadCreate(int32_t devId, TraceThreadArgs* pArgs, ThreadRunFun
         AtraceThreadFree(devId);
         return TRACE_FAILURE;
     }
-    AtraceThreadSetStatus(devId, THREAD_STATUS_RUN);
     return TRACE_SUCCESS;
 }
 
@@ -249,8 +343,8 @@ void AtraceThreadRelease(int32_t devId, ThreadStopFunc func, bool sync)
 {
     if (AtraceThreadCheckExist(devId) == true) {
         if ((func != NULL) && (AtraceThreadGetStatus(devId) != THREAD_STATUS_WAIT_EXIT)) {
+            AtraceThreadMarkWaitExit(devId);
             func(devId);
-            AtraceThreadSetStatus(devId, THREAD_STATUS_WAIT_EXIT);
         }
         if (sync == true) {
             AtraceThreadJoinTask(devId);
