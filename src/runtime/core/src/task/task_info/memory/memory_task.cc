@@ -1237,6 +1237,12 @@ rtError_t CacheEventRecordTaskParams(TaskInfo* taskInfo, const rtTaskParams* par
     COND_RETURN_AND_MSG_OUTER(
         newEvent == nullptr, RT_ERROR_INVALID_VALUE, ErrorCode::EE1004, "Setting task parameters",
         "params->eventRecordTaskParams.event");
+    COND_RETURN_AND_MSG_OUTER(
+        newEvent->Context_() != taskInfo->stream->Context_(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1010,
+        "Setting task parameters", RtFmtMsg("event (event_id=%d)", newEvent->EventId_()),
+        RtFmtMsg(
+            "The specified event belongs to context %p, but the task being updated belongs to context %p",
+            newEvent->Context_(), taskInfo->stream->Context_()));
 
     Event* const oldEvent = taskInfo->u.writeValTask.event;
     NULL_PTR_RETURN(oldEvent, RT_ERROR_INVALID_VALUE);
@@ -1250,12 +1256,12 @@ rtError_t CacheEventRecordTaskParams(TaskInfo* taskInfo, const rtTaskParams* par
         recordParams.event, "params->eventRecordTaskParams.event",
         RtFmtMsg(
             "Event flags may differ only in RT_EVENT_TIME_LINE(0x08), old_flag=%#llx, new_flag=%#llx",
-            static_cast<unsigned long long>(oldEventFlag), static_cast<unsigned long long>(newEventFlag)));
+            static_cast<uint64_t>(oldEventFlag), static_cast<uint64_t>(newEventFlag)));
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         static_cast<uint64_t>(recordParams.eventFlag) != newEventFlag, RT_ERROR_INVALID_VALUE,
         "Setting task parameters", RtFmtMsg("%#x", recordParams.eventFlag), "params->eventRecordTaskParams.eventFlag",
         RtFmtMsg(
-            "%#llx, matching the flags of event (event_id=%d)", static_cast<unsigned long long>(newEventFlag),
+            "%#llx, matching the flags of event (event_id=%d)", static_cast<uint64_t>(newEventFlag),
             newEvent->EventId_()));
 
     if (newEvent->IsEventWithTimeline()) {
@@ -1330,25 +1336,20 @@ static rtError_t CheckExternalWaitEventCompatibility(
         waitParams.event, "params->eventWaitTaskParams.event",
         RtFmtMsg(
             "Event flags may differ only in RT_EVENT_TIME_LINE(0x08), old_flag=%#llx, new_flag=%#llx",
-            static_cast<unsigned long long>(oldEventFlag), static_cast<unsigned long long>(newEventFlag)));
+            static_cast<uint64_t>(oldEventFlag), static_cast<uint64_t>(newEventFlag)));
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         static_cast<uint64_t>(waitParams.eventFlag) != newEventFlag, RT_ERROR_INVALID_VALUE, "Setting task parameters",
         RtFmtMsg("%#x", waitParams.eventFlag), "params->eventWaitTaskParams.eventFlag",
         RtFmtMsg(
-            "%#llx, matching the flags of event (event_id=%d)", static_cast<unsigned long long>(newEventFlag),
+            "%#llx, matching the flags of event (event_id=%d)", static_cast<uint64_t>(newEventFlag),
             newEvent.EventId_()));
 
-    const Device* const eventDevice = newEvent.Device_();
-    const Device* const streamDevice = taskInfo.stream->Device_();
-    NULL_PTR_RETURN(eventDevice, RT_ERROR_DRV_NULL);
-    NULL_PTR_RETURN(streamDevice, RT_ERROR_DRV_NULL);
     COND_RETURN_AND_MSG_OUTER(
-        eventDevice->Id_() != streamDevice->Id_(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1022, "Setting task parameters",
-        RtFmtMsg("%u and %u", eventDevice->Id_(), streamDevice->Id_()), "event device ID and stream device ID",
-        "Create the event and stream on the same device");
-    COND_RETURN_AND_MSG_OUTER(
-        newEvent.Context_() != taskInfo.stream->Context_(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1018,
-        "Setting task parameters", "The event and external wait task must belong to the same context");
+        newEvent.Context_() != taskInfo.stream->Context_(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1010,
+        "Setting task parameters", RtFmtMsg("event (event_id=%d)", newEvent.EventId_()),
+        RtFmtMsg(
+            "The specified event belongs to context %p, but the task being updated belongs to context %p",
+            newEvent.Context_(), taskInfo.stream->Context_()));
     COND_RETURN_AND_MSG_OUTER(
         !newEvent.IsNewMode() ||
             ((newEventFlag != RT_EVENT_DDSYNC_NS) && (newEventFlag != (RT_EVENT_DDSYNC_NS | RT_EVENT_TIME_LINE))),

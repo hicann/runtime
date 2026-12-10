@@ -593,6 +593,60 @@ TEST_F(ExternalEventTaskTest910B, SetParamsChecksRegisteredEventsForBothUpdateOr
     }
 }
 
+TEST_F(ExternalEventTaskTest910B, ExternalRecordSetRejectsForeignContextWithoutChangingParams)
+{
+    MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
+    rtContext_t originalContext = nullptr;
+    ASSERT_EQ(rtCtxGetCurrent(&originalContext), RT_ERROR_NONE);
+    for (const int32_t deviceId : {0, 1}) {
+        SCOPED_TRACE(deviceId);
+        rt_ut::ExternalWaitCaptureHandles<2> capture;
+        ASSERT_NO_FATAL_FAILURE(capture.Create());
+        ASSERT_EQ(capture.Begin(), RT_ERROR_NONE);
+        ASSERT_EQ(rtEventRecordWithFlag(capture.events[0], capture.stream, RT_EVENT_RECORD_EXTERNAL), RT_ERROR_NONE);
+        ASSERT_EQ(capture.End(), RT_ERROR_NONE);
+        CaptureModel* const model = UnwrapCaptureModel(capture.model);
+        ASSERT_NE(model, nullptr);
+        ASSERT_EQ(model->externalRecordEventItems_.size(), 1U);
+        const auto key = model->externalRecordEventItems_.begin()->first;
+        TaskInfo* const task = GetTaskInfo(model->Context_()->Device_(), std::get<0>(key), std::get<1>(key));
+        ASSERT_NE(task, nullptr);
+
+        rtTaskParams params = {};
+        ASSERT_EQ(rtModelTaskGetParams(task, &params), RT_ERROR_NONE);
+        params.eventRecordTaskParams.event = capture.events[1];
+        ASSERT_EQ(rtModelTaskSetParams(task, &params), RT_ERROR_NONE);
+
+        rtContext_t otherContext = nullptr;
+        ASSERT_EQ(rtCtxCreate(&otherContext, 0U, deviceId), RT_ERROR_NONE);
+        const ScopeGuard restoreContext([&]() {
+            EXPECT_EQ(rtCtxSetCurrent(originalContext), RT_ERROR_NONE);
+            EXPECT_EQ(rtCtxDestroy(otherContext), RT_ERROR_NONE);
+        });
+        rtEvent_t otherEvent = nullptr;
+        ASSERT_EQ(rtEventCreateExWithFlag(&otherEvent, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+        const ScopeGuard destroyEvent([&]() {
+            EXPECT_EQ(rtCtxSetCurrent(otherContext), RT_ERROR_NONE);
+            EXPECT_EQ(rtEventDestroy(otherEvent), RT_ERROR_NONE);
+        });
+        Event* const candidate = rt_ut::UnwrapOrNull<Event>(otherEvent);
+        ASSERT_NE(candidate, nullptr);
+        const uint32_t previousRecordFlag = candidate->GetRecordFlag();
+        ASSERT_EQ(rtCtxSetCurrent(originalContext), RT_ERROR_NONE);
+
+        params.eventRecordTaskParams.event = otherEvent;
+        EXPECT_EQ(rtModelTaskSetParams(task, &params), ACL_ERROR_RT_PARAM_INVALID);
+        EXPECT_EQ(candidate->GetRecordFlag(), previousRecordFlag);
+        EXPECT_EQ(task->u.writeValTask.event, rt_ut::UnwrapOrNull<Event>(capture.events[0]));
+        rtTaskParams result = {};
+        EXPECT_EQ(rtModelTaskGetParams(task, &result), RT_ERROR_NONE);
+        EXPECT_EQ(result.type, RT_TASK_EVENT_RECORD);
+        EXPECT_EQ(result.eventRecordTaskParams.event, capture.events[1]);
+        EXPECT_EQ(result.eventRecordTaskParams.eventFlag, RT_EVENT_DDSYNC_NS);
+        EXPECT_EQ(result.eventRecordTaskParams.recordFlag, RT_EVENT_RECORD_EXTERNAL);
+    }
+}
+
 TEST_F(ExternalEventTaskTest910B, ExternalWaitTimelineUpdateDoesNotScheduleCqeOrSqe)
 {
     rtStream_t stream = nullptr;

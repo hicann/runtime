@@ -1,30 +1,252 @@
 # 任务更新
 
-当Stream上的任务已经被捕获，并暂存到模型中之后，若要更新任务（包含任务本身以及任务的参数信息），当前支持两种方式：
+Stream上的任务经捕获后生成模型运行实例，该实例通常需要多次执行。当模型中的部分任务或任务参数发生变化时，若重新捕获全部任务并生成新实例，会产生较大的重建开销。此时，可通过任务更新直接修改已有实例中的任务或任务参数，避免重新捕获任务和重建实例。
 
-1. **方式一**：以需要更新的任务为分界点，在aclmdlRICaptureBegin和aclmdlRICaptureEnd接口之间分别捕获该任务前后的任务、并暂存到不同的模型中，分开执行。
+任务更新包括以下三种方式：
 
-    **该方式适用于大量任务需要更新的场景**（例如一个模型有两种不同Shape的input输入场景）**，接口调用逻辑比较简单，但导致暂存捕获任务的模型数量增多，若模型数量超出硬件资源限制，则会触发报错。**
+- **静态更新**：通过aclmdlRITaskSetParams设置任务参数后，在模型实例未处于执行状态时，调用aclmdlRIUpdate提交更新。
+- **动态更新**：通过aclmdlRITaskSetParams设置任务参数后，无需调用aclmdlRIUpdate接口，在下一次调用aclmdlRIExecuteAsync接口时更新模型实例。适用于任务参数随执行批次变化的场景。
+- **任务组更新**：在任务捕获阶段将待更新的任务标记为任务组，更新时在aclmdlRICaptureTaskUpdateBegin和aclmdlRICaptureTaskUpdateEnd接口之间重新下发更新后的任务。支持先完成更新再执行模型，也支持更新任务与模型中的其他任务并发执行。
 
-    **该方式的基本使用流程如下图所示：**
+对于同一个模型运行实例，多种更新方式混用会产生未定义行为。
 
-    ![](figures/ACL_Graph_task_update_1.png)
+各类任务可更新的参数及其取值约束，请参见[aclmdlRITaskParams](../api_ref/25-04_Structs.md#aclmdlRITaskParams)。跨类型更新时，还需满足更新后任务类型的参数约束。
 
-2. **方式二**：在aclmdlRICaptureBegin、aclmdlRICaptureEnd接口之间下发主流上需捕获的任务，通过aclmdlRICaptureTaskGrpBegin、aclmdlRICaptureTaskGrpEnd接口将待更新的任务标记为在一个任务组中，并返回任务组的handle，在aclmdlRICaptureTaskUpdateBegin、aclmdlRICaptureTaskUpdateEnd接口之间更新任务。
+## 静态更新
 
-    **该方式适用于少量单算子调用任务需要更新的场景，支持先更新任务再依次执行模型实例中的任务，也支持更新任务与模型实例中其他任务的并发执行。但更新任务比单独下发任务更耗时，另外，还存在一些使用限制**：aclmdlRICaptureTaskGrpBegin、aclmdlRICaptureTaskGrpEnd接口之间的任务数量、任务类型，要与aclmdlRICaptureTaskUpdateBegin、aclmdlRICaptureTaskUpdateEnd接口之间的任务数量、任务类型一致；跨Stream捕获任务的场景下，在aclmdlRICaptureTaskGrpBegin、aclmdlRICaptureTaskGrpEnd接口之间，其它捕获状态的Stream上不允许同时下发任务；任务组类似一个临界资源，不支持多线程多Stream并发更新，否则会导致更新结果非预期。
+静态更新通过aclmdlRIUpdate将aclmdlRITaskSetParams缓存的任务参数提交到模型。
+除参数更新外，可调用aclmdlRITaskDisable将支持的任务设置为disable状态，再调用aclmdlRIUpdate提交更新。被禁用的任务不再参与调度。任务在模型更新过程中被销毁后，原任务句柄失效，不能继续用于查询或设置。
 
-    - **对于“先更新任务，再依次执行aclmdlRI实例中的任务”的场景，使用流程如下图所示：**
+静态更新支持以下源任务及类型转换：
 
-        ![](figures/ACL_Graph_task_update_2.png)
+- Kernel任务（ACL_MODEL_RI_TASK_KERNEL）：仅支持被更新为Kernel（ACL_MODEL_RI_TASK_KERNEL）、Value Write（ACL_MODEL_RI_TASK_VALUE_WRITE）或Value Wait（ACL_MODEL_RI_TASK_VALUE_WAIT）任务。
+- Event Record任务（ACL_MODEL_RI_TASK_EVENT_RECORD）：仅支持将recordFlag为ACL_EVENT_RECORD_DEFAULT的任务更新为Value Write（ACL_MODEL_RI_TASK_VALUE_WRITE）或Value Wait（ACL_MODEL_RI_TASK_VALUE_WAIT）任务。
+- Event Wait任务（ACL_MODEL_RI_TASK_EVENT_WAIT）：仅支持将waitFlag为ACL_EVENT_WAIT_DEFAULT的任务更新为Value Write（ACL_MODEL_RI_TASK_VALUE_WRITE）或Value Wait（ACL_MODEL_RI_TASK_VALUE_WAIT）任务。
+- Event Reset任务（ACL_MODEL_RI_TASK_EVENT_RESET）：仅支持被更新为Value Write（ACL_MODEL_RI_TASK_VALUE_WRITE）或Value Wait（ACL_MODEL_RI_TASK_VALUE_WAIT）任务。
+- Value Write任务（ACL_MODEL_RI_TASK_VALUE_WRITE）：仅支持被更新为Value Write（ACL_MODEL_RI_TASK_VALUE_WRITE）或Value Wait（ACL_MODEL_RI_TASK_VALUE_WAIT）任务。
+- Value Wait任务（ACL_MODEL_RI_TASK_VALUE_WAIT）：仅支持被更新为Value Write（ACL_MODEL_RI_TASK_VALUE_WRITE）或Value Wait（ACL_MODEL_RI_TASK_VALUE_WAIT）任务。
 
-    - **对于“更新任务与其他任务的并发执行”的场景，使用流程如下图所示：**
 
-        若模型的运行实例中存在大量任务，为了提升性能，可使用可复用的同步Event实现更新任务与其他任务的并发执行，并且需再单独创建一个用于更新任务的Stream（下文称之为UpdateStream）。首先调用aclrtCreateEventExWithFlag接口并设置flag为ACL\_EVENT\_SYNC，创建可复用的同步Event。然后，在UpdateStream上下发更新任务，并调用aclrtRecordEvent接口下发一个Event Record任务。在主流的任务捕获阶段，在待更新任务之前调用aclrtStreamWaitEventWithFlag接口并设置flag为ACL\_EVENT\_WAIT\_EXTERNAL下发一个Event Wait任务，用于等待UpdateStream上的任务更新完成。使用aclrtCreateEventExWithFlag接口创建的Event可自然复用，无需调用aclrtResetEvent接口。
+静态更新流程如下：
 
-        ![](figures/ACL_Graph_task_update_3.png)
+1. 调用aclmdlRIGetTasks获取模型运行实例中的所有任务，也可依次调用aclmdlRIGetStreams和aclmdlRIGetTasksByStream获取指定Stream中的任务。
+2. 调用aclmdlRITaskGetType查询任务类型，结合aclmdlRITaskGetSeqId或任务参数识别目标任务。
+3. 调用aclmdlRITaskGetParams获取任务当前的参数，并根据更新后的任务类型填写aclmdlRITaskParams中的type及对应参数成员。
+4. 调用aclmdlRITaskSetParams设置任务参数。
+5. 确保模型实例未处于执行状态后，调用aclmdlRIUpdate提交更新。
+6. 调用aclmdlRIExecuteAsync执行更新后的模型实例。
 
-        以任务并发执行的场景为例，以下是更新aclnnAdd算子输入参数的关键代码示例。
+以下以修改Value Write任务的写入值为例，展示获取目标任务、设置参数及提交静态更新的流程。
+
+```cpp
+#include <cstdint>
+#include <vector>
+#include "acl/acl.h"
+
+// modelRI：调用者已捕获的模型运行实例，其中仅有一个Value Write任务写入valueAddr。
+// executeStream：该实例的执行Stream，此前的执行也应下发到此Stream。
+// valueAddr：捕获时传入aclrtValueWrite的目标Device地址。
+// values：各执行批次的写入值。
+// 模型、Stream和Device内存由调用者创建、持有并释放，本函数不转移其所有权。
+// 调用期间，调用者不得在其他线程或Stream上执行、更新或销毁该模型实例。
+aclError UpdateValueWrite(aclmdlRI modelRI, aclrtStream executeStream,
+                         void *valueAddr, const std::vector<uint64_t> &values)
+{
+    if (modelRI == nullptr || executeStream == nullptr || valueAddr == nullptr) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    aclError ret = aclrtSynchronizeStream(executeStream);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    // 先查询任务数量，再获取任务列表；vector在函数退出时自动释放。
+    uint32_t numTasks = 0;  // 模型运行实例中的任务数量。
+    ret = aclmdlRIGetTasks(modelRI, nullptr, &numTasks);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+    if (numTasks == 0) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    std::vector<aclmdlRITask> tasks(numTasks);  // 句柄归模型所有，无需单独销毁。
+    ret = aclmdlRIGetTasks(modelRI, tasks.data(), &numTasks);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    aclmdlRITask task = nullptr;  // 待更新的目标任务。
+    aclmdlRITaskParams updated = {};  // 待设置的参数，预留字段初始化为0。
+    updated.type = ACL_MODEL_RI_TASK_VALUE_WRITE;
+    for (uint32_t index = 0; index < numTasks; ++index) {
+        aclmdlRITaskType type = {};  // 当前遍历任务的类型。
+        ret = aclmdlRITaskGetType(tasks[index], &type);
+        if (ret != ACL_SUCCESS) {
+            return ret;
+        }
+        if (type != ACL_MODEL_RI_TASK_VALUE_WRITE) {
+            continue;
+        }
+        aclmdlRITaskParams params = {};  // 当前遍历任务的参数。
+        ret = aclmdlRITaskGetParams(tasks[index], &params);
+        if (ret != ACL_SUCCESS) {
+            return ret;
+        }
+        if (params.valueWriteTaskParams.devAddr == valueAddr) {
+            task = tasks[index];
+            updated.valueWriteTaskParams = params.valueWriteTaskParams;
+            break;
+        }
+    }
+    if (task == nullptr) {
+        return ACL_ERROR_INVALID_PARAM;  // 未找到目标任务。
+    }
+
+    for (uint64_t value : values) {
+        updated.valueWriteTaskParams.value = value;
+        ret = aclmdlRITaskSetParams(task, &updated);
+        if (ret != ACL_SUCCESS) {
+            return ret;
+        }
+        ret = aclmdlRIUpdate(modelRI);
+        if (ret != ACL_SUCCESS) {
+            return ret;
+        }
+        ret = aclmdlRIExecuteAsync(modelRI, executeStream);
+        // 即使下发失败，也尝试等待Stream，避免遗留已下发的异步任务。
+        aclError syncRet = aclrtSynchronizeStream(executeStream);
+        if (ret != ACL_SUCCESS || syncRet != ACL_SUCCESS) {
+            return ret != ACL_SUCCESS ? ret : syncRet;
+        }
+    }
+    return ACL_SUCCESS;
+}
+```
+
+## 动态更新
+
+动态更新的任务查询和参数设置流程与静态更新相同。每个执行批次依次调用aclmdlRITaskSetParams和aclmdlRIExecuteAsync，无需调用aclmdlRIUpdate。更新仅影响后续下发的模型执行，不影响已经下发的执行。
+
+动态更新支持以下源任务及类型转换：
+
+- Kernel任务（ACL_MODEL_RI_TASK_KERNEL）：仅支持被更新为Kernel（ACL_MODEL_RI_TASK_KERNEL）或SIMT Kernel（ACL_MODEL_RI_TASK_SIMT_KERNEL）任务。
+- SIMT Kernel任务（ACL_MODEL_RI_TASK_SIMT_KERNEL）：仅支持被更新为SIMT Kernel（ACL_MODEL_RI_TASK_SIMT_KERNEL）或Kernel（ACL_MODEL_RI_TASK_KERNEL）任务。
+- Event Record任务（ACL_MODEL_RI_TASK_EVENT_RECORD）：仅支持被更新为Event Record（ACL_MODEL_RI_TASK_EVENT_RECORD）任务，更新前后的recordFlag均须为ACL_EVENT_RECORD_EXTERNAL。
+- Event Wait任务（ACL_MODEL_RI_TASK_EVENT_WAIT）：仅支持被更新为Event Wait（ACL_MODEL_RI_TASK_EVENT_WAIT）任务，更新前后的waitFlag均须为ACL_EVENT_WAIT_EXTERNAL。
+- Memcpy任务（ACL_MODEL_RI_TASK_MEMCPY）：仅支持将通过aclrtMemcpyAsync下发的任务更新为Memcpy（ACL_MODEL_RI_TASK_MEMCPY）任务。
+- Host回调任务（ACL_MODEL_RI_TASK_HOST）：仅支持将通过aclrtLaunchHostFunc下发且不采用用户线程执行回调的任务更新为Host回调（ACL_MODEL_RI_TASK_HOST）任务。
+
+以下以修改Memcpy任务的目标地址为例，展示获取目标任务、设置参数及执行动态更新的流程。源内存及各批次目标缓冲区须保持有效，直至对应的模型执行结束。
+
+```cpp
+#include <cstdint>
+#include <vector>
+#include "acl/acl.h"
+
+// modelRI：调用者已捕获的模型运行实例，其中仅有一个Memcpy任务使用originalSrc和originalDst。
+// executeStream：模型运行实例的执行Stream。
+// originalSrc、originalDst：捕获时传入aclrtMemcpyAsync的源地址和目标地址。
+// outputBuffers：各执行批次的目标地址，每块缓冲区的容量至少为原任务的count，
+//                内存属性及所属Device与originalDst一致。
+// 模型、Stream及所有缓冲区均由调用者管理，须保持有效直至模型执行结束。
+// 调用期间，调用者不得在其他线程中操作该模型实例。
+aclError UpdateMemcpy(aclmdlRI modelRI, aclrtStream executeStream,
+                      const void *originalSrc, void *originalDst,
+                      const std::vector<void *> &outputBuffers)
+{
+    if (modelRI == nullptr || executeStream == nullptr ||
+        originalSrc == nullptr || originalDst == nullptr) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    for (void *dst : outputBuffers) {
+        if (dst == nullptr) {
+            return ACL_ERROR_INVALID_PARAM;
+        }
+    }
+
+    // 先查询任务数量，再获取任务列表；vector在函数退出时自动释放。
+    uint32_t numTasks = 0;  // 模型运行实例中的任务数量。
+    aclError ret = aclmdlRIGetTasks(modelRI, nullptr, &numTasks);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+    if (numTasks == 0) {
+        return ACL_ERROR_INVALID_PARAM;
+    }
+    std::vector<aclmdlRITask> tasks(numTasks);  // 句柄归模型所有，无需单独销毁。
+    ret = aclmdlRIGetTasks(modelRI, tasks.data(), &numTasks);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+
+    aclmdlRITask task = nullptr;  // 待更新的目标任务。
+    aclmdlRITaskParams updated = {};  // 待设置的参数，预留字段初始化为0。
+    updated.type = ACL_MODEL_RI_TASK_MEMCPY;
+    for (uint32_t index = 0; index < numTasks; ++index) {
+        aclmdlRITaskType type = {};  // 当前遍历任务的类型。
+        ret = aclmdlRITaskGetType(tasks[index], &type);
+        if (ret != ACL_SUCCESS) {
+            return ret;
+        }
+        if (type != ACL_MODEL_RI_TASK_MEMCPY) {
+            continue;
+        }
+        aclmdlRITaskParams params = {};  // 当前遍历任务的参数。
+        ret = aclmdlRITaskGetParams(tasks[index], &params);
+        if (ret != ACL_SUCCESS) {
+            return ret;
+        }
+        if (params.memcpyTaskParams.src == originalSrc &&
+            params.memcpyTaskParams.dst == originalDst) {
+            task = tasks[index];
+            updated.memcpyTaskParams = params.memcpyTaskParams;
+            break;
+        }
+    }
+    if (task == nullptr) {
+        return ACL_ERROR_INVALID_PARAM;  // 未找到目标任务。
+    }
+
+    for (void *dst : outputBuffers) {
+        updated.memcpyTaskParams.dst = dst;
+        ret = aclmdlRITaskSetParams(task, &updated);
+        if (ret != ACL_SUCCESS) {
+            break;
+        }
+        ret = aclmdlRIExecuteAsync(modelRI, executeStream);
+        if (ret != ACL_SUCCESS) {
+            break;
+        }
+    }
+    // 正常完成或中途失败时，均等待此前下发的模型执行结束。
+    aclError syncRet = aclrtSynchronizeStream(executeStream);
+    return ret != ACL_SUCCESS ? ret : syncRet;
+}
+```
+
+## 任务组更新
+
+在aclmdlRICaptureBegin、aclmdlRICaptureEnd接口之间下发主流上需捕获的任务，通过aclmdlRICaptureTaskGrpBegin、aclmdlRICaptureTaskGrpEnd接口将待更新的任务标记为一个任务组并返回任务组handle，再在aclmdlRICaptureTaskUpdateBegin、aclmdlRICaptureTaskUpdateEnd接口之间重新下发更新后的任务。
+
+该方式适用于少量单算子调用任务需要更新的场景，但更新任务比单独下发任务更耗时，并存在以下限制：
+
+- aclmdlRICaptureTaskGrpBegin、aclmdlRICaptureTaskGrpEnd之间的任务数量和任务类型，必须与aclmdlRICaptureTaskUpdateBegin、aclmdlRICaptureTaskUpdateEnd之间的任务数量和任务类型一致。
+- 跨Stream捕获任务时，在aclmdlRICaptureTaskGrpBegin、aclmdlRICaptureTaskGrpEnd之间，其他处于捕获状态的Stream上不能同时下发任务。
+- 任务组类似临界资源，不支持多线程、多Stream并发更新，否则可能导致更新结果不符合预期。
+
+**任务组更新支持以下执行方式：**
+
+- **对于“先更新任务，再依次执行aclmdlRI实例中的任务”的场景，使用流程如下图所示：**
+
+    ![](figures/ACL_Graph_task_update_2.png)
+
+- **对于“更新任务与其他任务并发执行”的场景，使用流程如下图所示：**
+
+    若模型运行实例中存在大量任务，为了提升性能，可使用可复用的同步Event实现更新任务与其他任务并发执行，并单独创建一个用于更新任务的Stream（下文称为UpdateStream）。首先调用aclrtCreateEventExWithFlag接口并设置flag为ACL\_EVENT\_SYNC，创建可复用的同步Event。然后，在UpdateStream上下发更新任务，并调用aclrtRecordEvent接口下发一个Event Record任务。在主流的任务捕获阶段，在待更新任务之前调用aclrtStreamWaitEventWithFlag接口并设置flag为ACL\_EVENT\_WAIT\_EXTERNAL，下发一个Event Wait任务，用于等待UpdateStream上的任务更新完成。使用aclrtCreateEventExWithFlag接口创建的Event可自然复用，无需调用aclrtResetEvent接口。
+
+    ![](figures/ACL_Graph_task_update_3.png)
+
+    - 以任务并发执行场景为例，以下是更新aclnnAdd算子输入参数的关键代码示例。
 
         ```c
         #include <stdio.h>

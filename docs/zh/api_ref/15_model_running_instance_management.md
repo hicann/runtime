@@ -1834,6 +1834,7 @@ aclError aclmdlRITaskSetParams(aclmdlRITask task, aclmdlRITaskParams* params)
 ### 约束说明
 
 - 对于同一个模型运行实例，本接口不支持并发调用。
+- 不支持更新aclmdlRIAddCondTask所引用的子图模型运行实例中的任务。
 - 在更新任务参数信息时，用户需确保修改后的模型运行实例中各任务的依赖关系正确，否则可能会导致后续业务异常，例如模型执行异常。
 
 <br>
