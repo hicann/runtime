@@ -95,7 +95,7 @@ aclError aclrtSynchronizeDevice(int32_t timeout)
 aclError aclrtSynchronizeStream(aclrtStream stream, int32_t timeout)
 ```
 
-## 产品支持情况
+### 产品支持情况
 
 <!-- npu="950" id2220 -->
 - Ascend 950PR&950DT系列产品：支持
@@ -170,7 +170,7 @@ aclError aclrtSynchronizeEvent(aclrtEvent event, int32_t timeout)
 
 ### 功能说明
 
-阻塞当前线程运行直到Event捕获的所有任务都执行完成。同时，本接口支持用户设置永久等待、或配置具体的超时时间，若配置具体的超时时间，则当应用程序异常时可根据所设置的超时时间自行退出。
+阻塞当前线程运行直到Event捕获的所有任务都执行完成。
 
 本接口为封装接口，仅适用于C++程序，接口内部调用C接口[aclrtSynchronizeEventWithTimeout](07_event_management.md#aclrtSynchronizeEventWithTimeout)。
 
@@ -179,7 +179,7 @@ aclError aclrtSynchronizeEvent(aclrtEvent event, int32_t timeout)
 | 参数名 | 输入/输出 | 说明 |
 | --- | --- | --- |
 | event | 输入 | 需等待的Event。类型定义请参见[aclrtEvent](25-05_Typedefs.md#aclrtEvent)。 |
-| timeout | 输入 | 接口的超时时间。<br>取值说明如下：<br>  - -1：表示永久等待。<br>  - >0：配置具体的超时时间，单位是毫秒。 |
+| timeout | 输入 | 接口的超时时间。<br>取值说明如下：<br>  - -1：表示永久等待。<br>  - >0：配置具体的超时时间，单位是毫秒。当应用程序异常时可根据所设置的超时时间自行退出。 |
 
 ### 返回值说明
 
