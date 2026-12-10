@@ -8,6 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 include_guard(GLOBAL)
+
 include(${RUNTIME_DIR}/pkg_inc/runtime/runtime/runtime_headers.cmake)
 include(${RUNTIME_CMAKE_DIR}/runtime_api_stubs.cmake)
 
@@ -693,7 +694,7 @@ macro(add_runtime_common_library target_name)
         -Werror
         -Werror=missing-field-initializers
         -Wextra
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:-Wfloat-equal>
+        -Wfloat-equal
     )
 
     target_include_directories(${target_name} PRIVATE
@@ -713,17 +714,14 @@ macro(add_runtime_common_library target_name)
             $<BUILD_INTERFACE:awatchdog_headers>
             $<BUILD_INTERFACE:platform_headers>
             $<BUILD_INTERFACE:atrace_headers>
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:dl>
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:rt>
+            dl
+            rt
             -Wl,--no-as-needed
             mmpa
             c_sec
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:profapi_share>
-            # error_manager仅在windows形态暂不需要
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:error_manager>
-            # ascend_hal仅在windows形态需要,小海思形态不需要链接ascend_hal，其他形态均链接ascend_hal_stub
-            $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:ascend_hal>
-            $<$<AND:$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>,$<NOT:$<STREQUAL:${ENABLE_TSD},true>>>:ascend_hal_stub>
+            profapi_share
+            error_manager
+            ascend_hal_stub
             awatchdog_share
             unified_dlog
             json
@@ -733,18 +731,6 @@ macro(add_runtime_common_library target_name)
         PUBLIC
             npu_runtime_headers
     )
-    if("${ENABLE_TSD}" STREQUAL "true")
-        if("${TARGET_LINUX_DISTRIBUTOR_ID}" STREQUAL lhisilinux)
-            if("${TARGET_LINUX_DISTRIBUTOR_RELEASE}" STREQUAL 100)
-                target_link_libraries(${target_name} PRIVATE -L${RUNTIME_DIR}/vendor/sdk/hi3796/drv)
-            elseif("${TARGET_LINUX_DISTRIBUTOR_RELEASE}" STREQUAL 200)
-                target_link_libraries(${target_name} PRIVATE -L${RUNTIME_DIR}/vendor/sdk/hi3559dv100/drv)
-            endif()
-        endif()
-
-        target_link_libraries(${target_name} PRIVATE drvdevdrv aicpu_scheduler_so)
-    endif()
-
     if(ENABLE_ASAN)
         target_compile_definitions(${target_name} PRIVATE
                 __RT_ENABLE_ASAN__)
@@ -753,37 +739,18 @@ endmacro()
 
 #------------------------- runtime only api -------------------------
 macro(add_runtime_api_library target_name)
-    if(${TARGET_SYSTEM_NAME} STREQUAL "Windows")
-        add_library(${target_name} SHARED
-            ${libruntime_api_legacy_src_files}
-            ${libruntime_api_src_files_include_for_tiny}
-            ${RUNTIME_DIR}/src/runtime/api/api.cc
-            ${RUNTIME_CORE_DIR}/src/profiler/prof_map_ge_model_device.cc
-            ${RUNTIME_CORE_DIR}/src/plugin_manage/runtime_keeper.cc
-            ${libruntime_aclrt_impl_src_files}
-            $<TARGET_OBJECTS:profapi_stub>
-            $<TARGET_OBJECTS:runtime_platform_tiny>
-        )
-    else()
-        add_library(${target_name} SHARED
-            ${libruntime_api_src_files}
-            ${RUNTIME_DIR}/src/runtime/api/api.cc
-            ${RUNTIME_CORE_DIR}/src/profiler/prof_map_ge_model_device.cc
-            ${RUNTIME_CORE_DIR}/src/plugin_manage/runtime_keeper.cc
-            ${libruntime_aclrt_impl_src_files}
-            $<TARGET_OBJECTS:runtime_platform_tiny>
-        )
-    endif()
+    add_library(${target_name} SHARED
+        ${libruntime_api_src_files}
+        ${RUNTIME_DIR}/src/runtime/api/api.cc
+        ${RUNTIME_CORE_DIR}/src/profiler/prof_map_ge_model_device.cc
+        ${RUNTIME_CORE_DIR}/src/plugin_manage/runtime_keeper.cc
+        ${libruntime_aclrt_impl_src_files}
+        $<TARGET_OBJECTS:runtime_platform_tiny>
+    )
 
     target_compile_definitions(${target_name} PRIVATE
         -DSTATIC_RT_LIB=0  # set 1 when not split so
         -DRUNTIME_API=1  # set 1 when split so and in libruntime.so
-    )
-
-    set_target_properties(${target_name}
-        PROPERTIES
-        WINDOWS_EXPORT_ALL_SYMBOLS TRUE
-        OUTPUT_NAME $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,lib${target_name},${target_name}>
     )
 
     target_compile_options(${target_name} PRIVATE
@@ -794,7 +761,7 @@ macro(add_runtime_api_library target_name)
         -Werror
         -Werror=missing-field-initializers
         -Wextra
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:-Wfloat-equal>
+        -Wfloat-equal
     )
     enable_runtime_api_weak_override(${target_name})
 
@@ -827,17 +794,14 @@ macro(add_runtime_api_library target_name)
             $<BUILD_INTERFACE:npu_runtime_headers>
             $<BUILD_INTERFACE:npu_runtime_inner_headers>
             $<BUILD_INTERFACE:atrace_headers>
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:dl>
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:rt>
+            dl
+            rt
             -Wl,--no-as-needed
             mmpa
             c_sec
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:profapi_share>
-            # error_manager仅在windows形态暂不需要
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:error_manager>
-            # ascend_hal仅在windows形态需要,小海思形态不需要链接ascend_hal，其他形态均链接ascend_hal_stub
-            $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:ascend_hal>
-            $<$<AND:$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>,$<NOT:$<STREQUAL:${ENABLE_TSD},true>>>:ascend_hal_stub>
+            profapi_share
+            error_manager
+            ascend_hal_stub
             awatchdog_share
             unified_dlog
             json
@@ -848,23 +812,6 @@ macro(add_runtime_api_library target_name)
         PUBLIC
             npu_runtime_headers
     )
-    if("${ENABLE_TSD}" STREQUAL "true")
-        if("${TARGET_LINUX_DISTRIBUTOR_ID}" STREQUAL lhisilinux)
-            if("${TARGET_LINUX_DISTRIBUTOR_RELEASE}" STREQUAL 100)
-                target_link_libraries(${target_name} PRIVATE -L${RUNTIME_DIR}/vendor/sdk/hi3796/drv)
-            elseif("${TARGET_LINUX_DISTRIBUTOR_RELEASE}" STREQUAL 200)
-                target_link_libraries(${target_name} PRIVATE -L${RUNTIME_DIR}/vendor/sdk/hi3559dv100/drv)
-            endif()
-        endif()
-
-        target_link_libraries(${target_name} PRIVATE drvdevdrv aicpu_scheduler_so)
-    endif()
-
-    if("${hostchip}" STREQUAL "hi3559a")
-        target_compile_definitions(${target_name} PRIVATE
-                __RT_CFG_HOST_CHIP_HI3559A__)
-    endif()
-
     if(ENABLE_ASAN)
         target_compile_definitions(${target_name} PRIVATE
                 __RT_ENABLE_ASAN__)
@@ -904,8 +851,8 @@ macro(add_runtime_v100_library target_name)
         -fdata-sections
         $<$<STREQUAL:${CMAKE_CXX_COMPILER_VERSION},7.3.0>:-Werror>
         -Werror=missing-field-initializers
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:-Wextra>
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:-Wfloat-equal>
+        -Wextra
+        -Wfloat-equal
     )
 
     target_include_directories(${target_name} PRIVATE
@@ -915,7 +862,7 @@ macro(add_runtime_v100_library target_name)
 
     # tiny 裁剪：按函数/数据分段并回收未引用段，剔除未使用的功能代码，控制 so 体积
     target_link_options(${target_name} PRIVATE
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:-Wl,--gc-sections>
+        -Wl,--gc-sections
     )
 
     target_link_libraries(${target_name}
@@ -930,17 +877,14 @@ macro(add_runtime_v100_library target_name)
             $<BUILD_INTERFACE:atrace_headers>
             $<BUILD_INTERFACE:awatchdog_headers>
             $<BUILD_INTERFACE:platform_headers>
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:dl>
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:rt>
+            dl
+            rt
             -Wl,--no-as-needed
             mmpa
             c_sec
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:profapi_share>
-            # error_manager仅在windows形态暂不需要
-            $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:error_manager>
-            # ascend_hal仅在windows形态需要,小海思形态不需要链接ascend_hal，其他形态均链接ascend_hal_stub
-            $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:ascend_hal>
-            $<$<AND:$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>,$<NOT:$<STREQUAL:${ENABLE_TSD},true>>>:ascend_hal_stub>
+            profapi_share
+            error_manager
+            ascend_hal_stub
             awatchdog_share
             unified_dlog
             json
@@ -951,18 +895,6 @@ macro(add_runtime_v100_library target_name)
         PUBLIC
             npu_runtime_headers
     )
-    if("${ENABLE_TSD}" STREQUAL "true")
-        if("${TARGET_LINUX_DISTRIBUTOR_ID}" STREQUAL lhisilinux)
-            if("${TARGET_LINUX_DISTRIBUTOR_RELEASE}" STREQUAL 100)
-                target_link_libraries(${target_name} PRIVATE -L${RUNTIME_DIR}/vendor/sdk/hi3796/drv)
-            elseif("${TARGET_LINUX_DISTRIBUTOR_RELEASE}" STREQUAL 200)
-                target_link_libraries(${target_name} PRIVATE -L${RUNTIME_DIR}/vendor/sdk/hi3559dv100/drv)
-            endif()
-        endif()
-
-        target_link_libraries(${target_name} PRIVATE drvdevdrv aicpu_scheduler_so)
-    endif()
-
     if(ENABLE_ASAN)
         target_compile_definitions(${target_name} PRIVATE
                 __RT_ENABLE_ASAN__)
@@ -975,32 +907,19 @@ add_runtime_v100_library(runtime_v100)
 add_dependencies(runtime runtime_v100)
 
 
-if(${TARGET_SYSTEM_NAME} STREQUAL "Windows")
-    add_library(static_runtime STATIC
-        ${libruntime_common_src_files}
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_win.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_common.cpp
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_opb.cpp
-        $<TARGET_OBJECTS:profapi_stub>
-        $<TARGET_OBJECTS:runtime_platform_tiny>
-    )
-else()
-    add_library(static_runtime STATIC
-        ${libruntime_common_src_files}
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mbuf.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_res.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_common.cpp
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_opb.cpp
-        $<TARGET_OBJECTS:runtime_platform_tiny>
-    )
-endif()
+add_library(static_runtime STATIC
+    ${libruntime_common_src_files}
+    ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
+    ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
+    ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
+    ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
+    ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mbuf.cc
+    ${RUNTIME_DIR}/src/runtime/driver/npu_driver_res.cc
+    ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
+    ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_common.cpp
+    ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_opb.cpp
+    $<TARGET_OBJECTS:runtime_platform_tiny>
+)
 
 target_compile_definitions(static_runtime PRIVATE
     RUNTIME_ENABLE_ENUM_LOG_NAMES=$<BOOL:OFF>
@@ -1011,11 +930,7 @@ target_compile_definitions(static_runtime PRIVATE
     -DRUNTIME_API=0
 )
 
-set_target_properties(static_runtime
-    PROPERTIES
-    WINDOWS_EXPORT_ALL_SYMBOLS TRUE
-    OUTPUT_NAME $<IF:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>,libruntime,runtime>
-)
+set_target_properties(static_runtime PROPERTIES OUTPUT_NAME runtime)
 
 target_compile_options(static_runtime PRIVATE
         -O3
@@ -1026,30 +941,13 @@ target_compile_options(static_runtime PRIVATE
         -fdata-sections
         $<$<STREQUAL:${CMAKE_CXX_COMPILER_VERSION},7.3.0>:-Werror>
         -Werror=missing-field-initializers
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:-Wextra>
+        -Wextra
     )
 
 target_include_directories(static_runtime PRIVATE
     ${RUNTIME_INC_DIR_TINY}
     ${RUNTIME_DIR}/include
 )
-
-if("${ENABLE_TSD}" STREQUAL "true")
-    if("${TARGET_LINUX_DISTRIBUTOR_ID}" STREQUAL lhisilinux)
-        if("${TARGET_LINUX_DISTRIBUTOR_RELEASE}" STREQUAL 100)
-            target_link_libraries(static_runtime PRIVATE -L${RUNTIME_DIR}/vendor/sdk/hi3796/drv)
-        elseif("${TARGET_LINUX_DISTRIBUTOR_RELEASE}" STREQUAL 200)
-            target_link_libraries(static_runtime PRIVATE -L${RUNTIME_DIR}/vendor/sdk/hi3559dv100/drv)
-        endif()
-    endif()
-
-    target_link_libraries(static_runtime PRIVATE drvdevdrv aicpu_scheduler_so)
-endif()
-
-if("${hostchip}" STREQUAL "hi3559a")
-    target_compile_definitions(static_runtime PRIVATE
-            __RT_CFG_HOST_CHIP_HI3559A__)
-endif()
 
 target_link_libraries(static_runtime
     PRIVATE
@@ -1064,17 +962,14 @@ target_link_libraries(static_runtime
         $<BUILD_INTERFACE:atrace_headers>
         $<BUILD_INTERFACE:awatchdog_headers>
         $<BUILD_INTERFACE:platform_headers>
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:dl>
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:rt>
+        dl
+        rt
         -Wl,--no-as-needed
         mmpa
         c_sec
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:profapi_share>
-        # error_manager仅在windows形态暂不需要
-        $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>:error_manager>
-        # ascend_hal仅在windows形态需要,小海思形态不需要链接ascend_hal，其他形态均链接ascend_hal_stub
-        $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:ascend_hal>
-        $<$<AND:$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>>,$<NOT:$<STREQUAL:${ENABLE_TSD},true>>>:ascend_hal_stub>
+        profapi_share
+        error_manager
+        ascend_hal_stub
         unified_dlog
         json
         -Wl,--as-needed
