@@ -1523,6 +1523,22 @@ TEST_F(EP_ALOG_HOST_FUNC_UTEST, AcllogPrintUserModuleIdToRunLogWithMask)
     unsetenv("ASCEND_PROCESS_LOG_PATH");
 }
 
+TEST_F(EP_ALOG_HOST_FUNC_UTEST, AcllogPrintInternalModuleIdToRunLogWithMask)
+{
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+    setenv("ASCEND_PROCESS_LOG_PATH", PATH_ROOT, 1);
+    DlogConstructor();
+
+    const int32_t runLogModuleId = GE | RUN_LOG_MASK;
+    acllogRecord(runLogModuleId, DLOG_INFO, "internal module run log %d", 1);
+
+    DlogDestructor();
+    EXPECT_EQ(0, DlogCheckHostPrintNum(PATH_ROOT, "debug"));
+    EXPECT_EQ(1, DlogCheckHostPrintNum(PATH_ROOT, "run"));
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+    unsetenv("ASCEND_PROCESS_LOG_PATH");
+}
+
 TEST_F(EP_ALOG_HOST_FUNC_UTEST, AcllogInvalidModuleId_NegativeOne)
 {
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
