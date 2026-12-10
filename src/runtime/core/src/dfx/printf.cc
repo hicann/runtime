@@ -266,7 +266,7 @@ void PrintStringToLog(const std::string& printInfo, const bool isAssert)
         if (isAssert) {
             RT_LOG(RT_LOG_ERROR, "%s", printInfo.substr(curIdx, curLen).c_str());
         } else {
-            RT_LOG(RT_LOG_INFO, "PrintInfo: %s", printInfo.substr(curIdx, curLen).c_str());
+            RT_LOG(RT_LOG_DEBUG, "PrintInfo: %s", printInfo.substr(curIdx, curLen).c_str());
         }
     }
 }
@@ -481,7 +481,7 @@ void PrintTensor(const void* data, const size_t dataNum)
             tensorData += ", ";
             if ((i != 0U) && (i % ONE_LINE_NUM == 0U)) {
                 std::cout << std::endl;
-                RT_LOG(RT_LOG_INFO, "DumpTensor: %s", tensorData.c_str());
+                RT_LOG(RT_LOG_DEBUG, "DumpTensor: %s", tensorData.c_str());
                 tensorData.clear();
             }
         }
@@ -746,7 +746,7 @@ void PrintTensorContent(const std::string& tensorContent)
         const size_t pos = i * maxLogLength;
         const size_t length = std::min(maxLogLength, contentLength - pos);
         const std::string chunk = tensorContent.substr(pos, length);
-        RT_LOG(RT_LOG_INFO, "DumpTensor (Part%u):%s", i + 1U, chunk.c_str());
+        RT_LOG(RT_LOG_DEBUG, "DumpTensor (Part%u):%s", i + 1U, chunk.c_str());
     }
 }
 
