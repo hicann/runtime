@@ -34,6 +34,25 @@ static int32_t OsalSleepFastStub(uint32_t /*ms*/)
     return 0;
 }
 
+static std::atomic<uint32_t> g_flushAllModuleCount{0};
+
+static void CountFlushAllModule() { g_flushAllModuleCount.fetch_add(1, std::memory_order_release); }
+
+static std::atomic<uint32_t> g_setModeToOffCount{0};
+
+static void CountSetModeToOff() { g_setModeToOffCount.fetch_add(1, std::memory_order_release); }
+
+static bool WaitForSetModeToOff()
+{
+    constexpr uint32_t WAIT_TIMEOUT_MS = 2000;
+    constexpr uint32_t POLL_INTERVAL_US = 1000;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(WAIT_TIMEOUT_MS);
+    while (g_setModeToOffCount.load(std::memory_order_acquire) == 0 && std::chrono::steady_clock::now() < deadline) {
+        usleep(POLL_INTERVAL_US);
+    }
+    return g_setModeToOffCount.load(std::memory_order_acquire) > 0;
+}
+
 class SigintHandlerUtest : public testing::Test {
 protected:
     void SetUp() override
@@ -416,33 +435,44 @@ TEST_F(SigintHandlerUtest, WatcherFallbackInvokesMsprofFinalizeWhenAppDoesNotTea
 
 // 覆盖修改 3：MsprofFinalizeHandle 中 drain body（line 2194-2196）的
 // OsalSleep + Msprof::Engine::FlushAllModule 两条语句被实际执行。
-// 关键：直接调用 MsprofFinalizeHandle，绕开 watcher 线程，避免节奏不稳。
+// watcher 的 fallback finalize 会真实走一遍 drain；等它执行完最后一条语句
+// SetModeToOff 后再由主线程调用，两次 finalize 串行，不并发释放资源。
 TEST_F(SigintHandlerUtest, MsprofFinalizeHandleRunsDrainBranchUnderSigintShutdown)
 {
     signal(SIGINT, SIG_IGN);
+    g_flushAllModuleCount = 0;
+    g_setModeToOffCount = 0;
 
     // 防止 drain 分支真睡 1s，同时也让 watcher 线程不真睡
     MOCKER(OsalSleep).stubs().will(invoke(OsalSleepFastStub));
-    // FlushAllModule 在 DoFinalizeHandle 末尾调 1 次（line 2178），
-    // drain body 再调 1 次（line 2196），加上 watcher 触发的 fallback finalize
-    // 也会再走一遍 finalize（再 +2），所以这里用 atLeast(2)
-    MOCKER_CPP(&Msprof::Engine::FlushAllModule).expects(atLeast(2));
+    // watcher fallback finalize 走真实实现：DoFinalizeHandle 末尾 1 次 +
+    // drain body 1 次，共 2 次；主线程再调一次，总数 4。
+    MOCKER_CPP(&Msprof::Engine::FlushAllModule).stubs().will(invoke(CountFlushAllModule));
+    // SetModeToOff 是 finalize 的最后一条语句（:2890），计数桩用于确认
+    // watcher 已走到函数末尾，之后只剩 return。
+    MOCKER_CPP(&ProfAclMgr::SetModeToOff).stubs().will(invoke(CountSetModeToOff));
 
     auto* mgr = ProfAclMgr::instance();
     mgr->isReady_ = true;
     mgr->Init();
 
-    // raise(SIGINT) 让 IsSigintShutdownInProgress() 返回 true
+    // 先置 CMD 再 raise，避免 watcher 在 raise 后读到 OFF 而提前 return，
+    // SIG_IGN 保证进程不会被信号终止。
+    mgr->SetModeToCmd();
     raise(SIGINT);
     ASSERT_TRUE(mgr->IsSigintShutdownInProgress());
 
-    // 让 IsModeOff() 返回 false、IsSubscribeMode() 也返回 false，
-    // MsprofFinalizeHandle 才会进入 drain 守门
-    mgr->mode_ = WORK_MODE_CMD;
+    // 等 watcher 执行完 finalize 最后一条语句，避免与资源释放尾码并发
+    ASSERT_TRUE(WaitForSetModeToOff()) << "watcher fallback finalize did not reach the end";
 
+    // watcher 的 finalize 已结束，主线程调用覆盖 drain 分支
+    mgr->SetModeToCmd();
     EXPECT_EQ(MSPROF_ERROR_NONE, mgr->MsprofFinalizeHandle());
+    EXPECT_EQ(4, g_flushAllModuleCount.load());
 
+    // SetModeToOff 已被计数桩替换，这里直接复位，避免 WORK_MODE_CMD 泄漏给后续用例
     mgr->mode_ = WORK_MODE_OFF;
     mgr->UnInit();
+
     signal(SIGINT, SIG_DFL);
 }
