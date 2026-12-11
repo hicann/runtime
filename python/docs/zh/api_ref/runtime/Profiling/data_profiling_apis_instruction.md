@@ -22,6 +22,7 @@
   - 在用户APP的进程生命周期内，[acl.prof.init](function-init-Profiling.md)接口与[acl.prof.finalize](function-finalize-Profiling.md)接口配对使用，建议只调用一次，如该组合多次调用可以改变保存性能数据的文件的路径。
   - [acl.prof.start](function-start.md)接口与[acl.prof.stop](function-stop.md)接口需配对使用。
   - Profiling msproftx采集功能相关接口须在[acl.prof.start](function-start.md)接口与[acl.prof.stop](function-stop.md)接口之间调用。其中配对使用的接口有：[acl.prof.create\_stamp](function-create_stamp.md)/[acl.prof.destroy\_stamp](function-destroy_stamp.md)、[acl.prof.push](function-push.md)/[acl.prof.pop](function-pop.md)、[acl.prof.range\_start](function-range_start.md)/[acl.prof.range\_stop](function-range_stop.md)。
+  - 调用[acl.prof.str2id](function-str2id.md)获取算子名和类型的ID，在算子提交前调用[acl.prof.range\_push\_ex](function-range_push_ex.md)，提交后在同一线程调用[acl.prof.range\_pop](function-range_pop.md)上报张量信息。
   - 调用[acl.finalize](../init/function-finalize.md)并接收到正常退出码后为执行完毕，其他情况为非正常。由于性能数据采集不支持多进程并发执行，为确保驱动关闭正常，需要在前一个性能数据采集用例完全执行完毕之后再执行下一轮采集。建议在[acl.finalize](../init/function-finalize.md)接口返回值上加入异常处理操作，方便展示执行状态与问题定位。
 
 - **接口调用顺序**：

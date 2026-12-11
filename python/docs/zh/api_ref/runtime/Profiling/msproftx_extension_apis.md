@@ -18,4 +18,10 @@
 
 - [函数：range\_stop](function-range_stop.md)
 
+- [函数：str2id](function-str2id.md)
+
+- [函数：range\_push\_ex](function-range_push_ex.md)
+
+- [函数：range\_pop](function-range_pop.md)
+
 - [函数：destroy\_stamp](function-destroy_stamp.md)

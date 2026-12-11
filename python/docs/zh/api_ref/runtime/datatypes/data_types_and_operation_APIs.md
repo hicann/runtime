@@ -22,6 +22,8 @@
 
 - [aclprofAicoreMetrics](aclprofAicoreMetrics.md)
 
+- [aclprofEventAttributes](aclprofEventAttributes.md)
+
 - [aclprofStepTag](aclprofStepTag.md)
 
 - [aclproftype](aclproftype.md)

@@ -263,6 +263,9 @@
     - [函数：pop](Profiling/function-pop.md)
     - [函数：range\_start](Profiling/function-range_start.md)
     - [函数：range\_stop](Profiling/function-range_stop.md)
+    - [函数：str2id](Profiling/function-str2id.md)
+    - [函数：range\_push\_ex](Profiling/function-range_push_ex.md)
+    - [函数：range\_pop](Profiling/function-range_pop.md)
     - [函数：destroy\_stamp](Profiling/function-destroy_stamp.md)
 
   - [订阅算子信息](Profiling/subscription_to_operator_information.md)
@@ -320,6 +323,7 @@
   - [aclFormat](datatypes/aclFormat.md)
   - [aclMemType](datatypes/aclMemType.md)
   - [aclprofAicoreMetrics](datatypes/aclprofAicoreMetrics.md)
+  - [aclprofEventAttributes](datatypes/aclprofEventAttributes.md)
   - [aclprofStepTag](datatypes/aclprofStepTag.md)
   - [aclproftype](datatypes/aclproftype.md)
   - [aclrtAllocatorDesc](datatypes/aclrtAllocatorDesc.md)
