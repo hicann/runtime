@@ -34,6 +34,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <dlfcn.h>
+#include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include <errno.h>
@@ -46,6 +47,7 @@ using namespace testing;
 extern "C" {
 extern uint32_t g_platform;
 bool CheckPathValid(const char* ppath);
+bool DlogIsGroupMember(uint32_t gid);
 }
 
 /* ──────────────────────────────────────────────────────────────────────── *
@@ -109,6 +111,16 @@ static int CountFilesInDir(const char* dir)
     (void)fread(buf, 1, sizeof(buf) - 1U, fp);
     (void)fclose(fp);
     return atoi(buf);
+}
+
+static int CountMsg(const char* text, const char* sub)
+{
+    int count = 0;
+    while ((text = strstr(text, sub)) != NULL) {
+        count++;
+        text++;
+    }
+    return count;
 }
 
 /* TC: write host logs of every type; exercises PlogWriteFile -> PlogMkdir
@@ -427,6 +439,52 @@ TEST_F(PlogFileMgrCovUtest, DlogGetGid_EnvOverride)
     unsetenv("ASCEND_LOG_GID");
     DlogInitGlobalAttr();
     EXPECT_EQ((uint32_t)getgid(), DlogGetGid()); /* restored */
+}
+
+/* TC: issue #2056 — an invalid ASCEND_LOG_GID is warned once at attr init;
+ * the per-call chown re-parse stays silent (issue observed 9 prints). */
+TEST_F(PlogFileMgrCovUtest, EnvGidInvalidWarnOnlyAtAttrInit)
+{
+    char path[300] = {0};
+    (void)snprintf_s(path, sizeof(path), sizeof(path) - 1U, "%s/issue2056_chown", PATH_ROOT);
+    auto chownNineTimes = [&path]() {
+        for (int i = 0; i < 9; i++) {
+            int fd = open(path, O_CREAT | O_WRONLY, 0644);
+            ASSERT_GE(fd, 0) << "iter=" << i;
+            (void)close(fd);
+            EXPECT_EQ(SYS_OK, ToolChownPath(path)) << "iter=" << i;
+            (void)unlink(path);
+        }
+    };
+
+    setenv("ASCEND_LOG_GID", "abc", 1);
+    EnableLogCapture();
+    DlogInitGlobalAttr();
+    DisableLogCapture();
+    EXPECT_EQ(1, CountMsg(GetLogCaptureBuffer(), "invalid ASCEND_LOG_GID")); /* attr init warns exactly once */
+    EXPECT_EQ((uint32_t)getgid(), DlogGetGid());                             /* invalid value falls back */
+    uint32_t warnBefore = GetWarnLogNum();
+    chownNineTimes();
+    EXPECT_EQ(warnBefore, GetWarnLogNum()); /* the chown path adds no new warn */
+
+    /* non-member gid: scenario-specific message, still exactly one init warn */
+    setenv("ASCEND_LOG_GID", "4294967294", 1);
+    if (geteuid() == 0) { /* root bypasses the membership check, force the non-member path */
+        MOCKER(DlogIsGroupMember).stubs().will(returnValue(false));
+    }
+    EnableLogCapture();
+    DlogInitGlobalAttr();
+    GlobalMockObject::reset();
+    DisableLogCapture();
+    EXPECT_EQ(1, CountMsg(GetLogCaptureBuffer(), "is not a group of current user"));
+    EXPECT_EQ(0, CountMsg(GetLogCaptureBuffer(), "invalid ASCEND_LOG_GID"));
+    EXPECT_EQ((uint32_t)getgid(), DlogGetGid()); /* non-member value falls back */
+    warnBefore = GetWarnLogNum();
+    chownNineTimes();
+    EXPECT_EQ(warnBefore, GetWarnLogNum()); /* the chown path adds no new warn */
+
+    unsetenv("ASCEND_LOG_GID");
+    DlogInitGlobalAttr(); /* restored for later cases */
 }
 
 /* TC: issue #1112 ASCEND_LOG_GID end-to-end. A valid env gid (a group the

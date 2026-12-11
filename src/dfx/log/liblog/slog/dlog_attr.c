@@ -145,9 +145,14 @@ STATIC void DlogInitUserGroupId(void)
         return;
     }
     int64_t envVal = -1;
-    if ((LogStrToInt(envGid, &envVal) != LOG_SUCCESS) || (envVal < 0) || (envVal >= (int64_t)UINT_MAX) ||
-        (!DlogIsGroupMember((uint32_t)envVal))) {
+    if ((LogStrToInt(envGid, &envVal) != LOG_SUCCESS) || (envVal < 0) || (envVal >= (int64_t)UINT_MAX)) {
         SELF_LOG_WARN("invalid %s(%s), use process primary group.", LOG_ENV_ASCEND_LOG_GID, envGid);
+        return;
+    }
+    if (!DlogIsGroupMember((uint32_t)envVal)) {
+        SELF_LOG_WARN(
+            "%s(%u) is not a group of current user, use process primary group.", LOG_ENV_ASCEND_LOG_GID,
+            (uint32_t)envVal);
         return;
     }
     g_dlogAttr.systemAttr.gid = (uint32_t)envVal;
