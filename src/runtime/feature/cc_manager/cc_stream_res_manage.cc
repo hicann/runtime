@@ -21,18 +21,19 @@ namespace runtime {
 
 CCStreamResManage::~CCStreamResManage() { Destroy(); }
 
-rtError_t CCStreamResManage::Init(Device* device, uint32_t taskDescSize)
+rtError_t CCStreamResManage::Init(Device* device, uint32_t taskDescSize, bool ubMirror)
 {
     COND_RETURN_ERROR(device == nullptr, RT_ERROR_DEVICE_NULL, "CC stream resource device is null.");
     device_ = device;
+    ubMirror_ = ubMirror;
 
-    rtError_t ret = CreateBarTaskQueue(&barQueue_, device_, CC_SLICE_DESC_SLOT_NUM, taskDescSize);
+    rtError_t ret = CreateBarTaskQueue(&barQueue_, device_, ubMirror, CC_SLICE_DESC_SLOT_NUM, taskDescSize);
     COND_RETURN_ERROR_MSG_INNER(
         ret != RT_ERROR_NONE, ret, "CC stream resource create bar task queue failed, ret=%#x.", ret);
 
     ret = GetBarTaskQueueDevAddr(barQueue_, &queueDevAddr_);
     if (ret != RT_ERROR_NONE) {
-        (void)FreeBarTaskQueue(barQueue_);
+        (void)FreeBarTaskQueue(barQueue_, device_);
         barQueue_ = nullptr;
         return ret;
     }
@@ -42,7 +43,7 @@ rtError_t CCStreamResManage::Init(Device* device, uint32_t taskDescSize)
 void CCStreamResManage::Destroy()
 {
     if (barQueue_ != nullptr) {
-        (void)FreeBarTaskQueue(barQueue_);
+        (void)FreeBarTaskQueue(barQueue_, device_);
         barQueue_ = nullptr;
     }
     queueDevAddr_ = 0U;
@@ -138,8 +139,6 @@ BarTaskQueue* CCStreamResManage::BarQueue() const { return barQueue_; }
 uint64_t CCStreamResManage::DeviceQueueAddr() const { return queueDevAddr_; }
 
 std::mutex& CCStreamResManage::ProcessMutex() { return processMutex_; }
-
-std::mutex& CCStreamResManage::MemSubmitMutex() { return memSubmitMutex_; }
 
 } // namespace runtime
 } // namespace cce

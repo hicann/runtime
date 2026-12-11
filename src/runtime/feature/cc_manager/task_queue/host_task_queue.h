@@ -23,14 +23,20 @@ class Device;
 
 constexpr int32_t BAR_TASK_QUEUE_DEFAULT_TIMEOUT_MS = 30000;
 
-rtError_t CreateBarTaskQueue(BarTaskQueue** queue, Device* device, uint32_t depth, uint32_t taskDescSize);
+rtError_t CreateBarTaskQueue(
+    BarTaskQueue** queue, const Device* device, bool ubMirror, uint32_t depth, uint32_t taskDescSize);
 
 // 调用方须先收尾双侧终止信号。
 rtError_t ResetBarTaskQueue(BarTaskQueue* queue);
 
+// UB mirror queue helpers.
+rtError_t SetBarTaskQueueHostStatus(BarTaskQueue* queue, TaskQueueStatus status);
+rtError_t PublishUbSingleTask(BarTaskQueue* queue, const void* taskDesc, size_t taskDescSize);
+rtError_t RefreshUbTaskQueueHeader(BarTaskQueue* queue, BarTaskQueue* header);
+
 bool IsBarTaskQueueTerminated(const BarTaskQueue* queue);
 
-rtError_t FreeBarTaskQueue(BarTaskQueue* queue);
+rtError_t FreeBarTaskQueue(BarTaskQueue* queue, Device* device);
 
 rtError_t IsBarTaskQueueFull(BarTaskQueue* queue, bool* isFull);
 

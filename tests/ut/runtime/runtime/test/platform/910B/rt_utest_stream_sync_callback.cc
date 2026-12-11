@@ -84,8 +84,10 @@ rtError_t CaptureNonBlockingCallback(ApiImpl*, rtCallback_t callback, void* data
     return RT_ERROR_NONE;
 }
 
-rtError_t CaptureFailedLaunch(Api*, Stream*, rtCallback_t callback, void* data, bool isBlock)
+rtError_t CaptureFailedLaunch(Api* api, Stream* stream, rtCallback_t callback, void* data, bool isBlock)
 {
+    EXPECT_NE(api, nullptr);
+    EXPECT_NE(stream, nullptr);
     EXPECT_FALSE(isBlock);
     EXPECT_NE(callback, nullptr);
     pendingArgs = static_cast<SyncFuncArgs*>(data);

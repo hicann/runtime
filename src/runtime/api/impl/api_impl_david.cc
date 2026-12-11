@@ -2505,15 +2505,13 @@ rtError_t ApiImplDavid::LaunchHostFunc(
     Runtime* const rtInstance = Runtime::Instance();
     Device* const dev = curCtx->Device_();
     NULL_PTR_RETURN_MSG(dev, RT_ERROR_INVALID_VALUE);
-    // lock first Check whether the thread exists. If the thread does not exist, create a thread in context level.
-    curCtx->callbackTheadMutex_.lock();
-    if (!curCtx->GetCallBackThreadExistFlag()) {
-        COND_PROC_RETURN_ERROR_MSG_INNER(
-            curCtx->CreateContextCallBackThread() != RT_ERROR_NONE, RT_ERROR_MEMORY_ALLOCATION,
-            curCtx->callbackTheadMutex_.unlock(), "Failed to create callback thread.");
-        curCtx->SetCallBackThreadExistFlag();
+    // The CC copy already holds this lock when submitting its nonblocking callback.
+    std::unique_lock<std::mutex> notifyLock(curStm->GetHostFuncSubmitMutex(), std::defer_lock);
+    if (isBlock) {
+        notifyLock.lock();
     }
-    curCtx->callbackTheadMutex_.unlock();
+    const rtError_t threadRet = curCtx->EnsureCallbackThread();
+    COND_RETURN_WITH_NOLOG(threadRet != RT_ERROR_NONE, threadRet);
     // if new stream should subscribe in map first; else launchcallback Directly
     const bool isNeedSubscribe = rtInstance->JudgeNeedSubscribe(curCtx->GetCallBackThreadId(), curStm, dev->Id_());
 

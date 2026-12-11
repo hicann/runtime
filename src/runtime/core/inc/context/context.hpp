@@ -351,6 +351,7 @@ public:
     rtError_t GetCaptureModelEndGraphNotify(Model* const mdl, Stream* const stm, Notify*& ntf) const;
     uint64_t GetCallBackThreadId() const { return callBackThreadId_; }
     rtError_t CreateContextCallBackThread();
+    rtError_t EnsureCallbackThread();
     void DestroyContextCallBackThread();
     std::mutex callbackTheadMutex_;
     virtual rtError_t CheckStatus(const Stream* const stm = nullptr, const bool isBlockDefault = true);

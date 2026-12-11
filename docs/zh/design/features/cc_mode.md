@@ -25,7 +25,7 @@ CC 功能由 `src/runtime/feature/cc_manager/` 实现，编译进 `libruntime_v2
 
 ### 1.4 两种加密模式对比
 
-加密模式由部署形态决定：A+X（x86 服务器 + 昇腾 NPU）的 SEV 机密虚机仅支持 GCM；A+K（鲲鹏服务器 + 昇腾 NPU）的机密虚机支持 GCM/CTR 切换，由内核节点 `/sys/kernel/security/cvm_guest/mem_encrypt_alg` 决定（节点值为 `AES_CTR` 时为 CTR，其余情况或读取失败为 GCM）。模式在进程内首次读取后缓存，不支持运行期切换。
+加密模式由部署形态决定：A+X（x86 服务器 + 昇腾 NPU）的 SEV 机密虚机仅支持 GCM；A+K（鲲鹏服务器 + 昇腾 NPU）的机密虚机支持 GCM/CTR 切换，由内核节点 `/sys/kernel/security/cvm_guest/data_encrypt_alg` 决定（节点值为 `AES_CTR` 时为 CTR，其余情况或读取失败为 GCM）。模式在进程内首次读取后缓存，不支持运行期切换。
 
 | 维度 | GCM（AES-128-GCM） | CTR（AES-128-CTR） |
 |------|--------------------|--------------------|
@@ -121,14 +121,14 @@ flowchart TD
     E -->|否| F[返回具体错误码, 初始化失败]
     E -->|是| G[regCCFeatureProcFunc 注册 CC 回调]
     G --> H[aclrtSetDevice 时创建 per-device CC 资源]
-    H --> I{mem_encrypt_alg 节点}
+    H --> I{data_encrypt_alg 节点}
     I -->|AES_CTR| J[CTR 插件]
     I -->|其他/读失败| K[GCM 插件]
 ```
 
 关键点：
 
-- Host 机密环境判定同时支持两种形态（`runtime_adapt.cc:59`）：存在 `/dev/sev-guest`，或 `/sys/kernel/security/cvm_guest/mem_encrypt_enable` 值为 1。
+- Host 机密环境判定同时支持两种形态（`runtime_adapt.cc:59`）：存在 `/dev/sev-guest`，或 `/sys/kernel/security/cvm_guest/data_encrypt_enable` 值为 1。
 - Device 状态查询走 `NpuDriver::QueryDeviceCcStatus`（`npu_driver_mem.cc:2319`），`HAL_CC_MODE_NORMAL` 与 `HAL_CC_MODE_ADDITIONAL` 均视为 CC ON。
 - 只有配置表静态填写了 `regCCFeatureProcFunc` 的芯片才进入探测（当前为 950，`config/950/dev_info_proc_func.cc:24`），其余芯片直接返回，v100 为空实现（`runtime_v100/runtime_adapt.cc:134`）。
 
@@ -631,7 +631,7 @@ classDiagram
 
 Worker 池由 `ThreadPool` 承载（`threadPool_.Init("CC_WORKER", 1, 6)`），初始只创建 1 个 Worker，`SubmitTask` 每次尝试扩容 1 个，直到上限 6（`cc_res_manage.cc:213-308`）。每个 Worker 持有：
 
-- 1 个 pinned Host 中转 buffer（`HostDmaMap`，不支持时回退 `HostRegister`）；
+- 1 个 pinned Host 中转 buffer（`HostDmaMap`；HAL 符号缺失或驱动不支持 DMA 映射时，由 `NpuDriver` 内部回退 `HostRegister`，上层无感知，`HostDmaUnmap` 按同样规则回退 `HostUnregister`）；
 - 2 个 2MB Device 中转 buffer（A/B，`SNAPSHOT_NO_BACKUP`）。
 
 #### 4.2.3 CCWorker 分片编排
@@ -717,7 +717,7 @@ Stream 级资源（`cc_stream_res_manage.cc:24`）包括：
 - `algType`、`kernelName`、`sliceDescSize`；
 - 指向全局生效 cipher 的原子引用，切换 cipher 后已建插件立即读到新值。
 
-**模式选择**（`cc_crypto_plugin.cc:135`）：首次调用读取 `/sys/kernel/security/cvm_guest/mem_encrypt_alg`，`AES_CTR` 映射为 CTR，其余与读失败映射为 GCM；结果缓存在 `g_activeCryptoAlg`。
+**模式选择**（`cc_crypto_plugin.cc:135`）：首次调用读取 `/sys/kernel/security/cvm_guest/data_encrypt_alg`，`AES_CTR` 映射为 CTR，其余与读失败映射为 GCM；结果缓存在 `g_activeCryptoAlg`。
 
 **CCrypto**（`cc_crypto.cc`）负责密钥与 Host 原语：
 

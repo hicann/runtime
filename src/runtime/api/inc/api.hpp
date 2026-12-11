@@ -786,6 +786,7 @@ public:
 
     virtual rtError_t CacheLastTaskExtendInfo(const char* const extendInfoPtr, const size_t infoSize) = 0;
 
+    rtError_t EnsureCallbackNotify(Stream* stm, Notify*& notify);
     virtual rtError_t LaunchHostFunc(
         Stream* const stm, rtCallback_t const callBackFunc, void* const fnData, bool isBlock = true) = 0;
     virtual rtError_t LaunchHostFuncV2(Stream* const stm, rtHostCpuFunc const callBackFunc, void* const fnData) = 0;

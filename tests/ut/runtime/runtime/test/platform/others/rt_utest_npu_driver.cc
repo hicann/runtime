@@ -4524,21 +4524,43 @@ TEST_F(NpuDriverTest, host_dma_map_special_error)
 
     MOCKER(halHostDmaMap).expects(once()).will(returnValue(DRV_ERROR_BUSY));
     EXPECT_EQ(driver.HostDmaMap(&ptr, 100U, 0U), RT_ERROR_HOST_MEMORY_ALREADY_REGISTERED);
-
-    MOCKER(halHostDmaUnmap).expects(once()).will(returnValue(DRV_ERROR_NOT_EXIST));
-    EXPECT_EQ(driver.HostDmaUnmap(&ptr, 0U), RT_ERROR_HOST_MEMORY_NOT_REGISTERED);
 }
 
-TEST_F(NpuDriverTest, host_dma_map_driver_not_support)
+TEST_F(NpuDriverTest, host_dma_map_driver_not_support_fallback_register)
 {
     int32_t ptr = 0;
     NpuDriver driver;
+    driver.featureSet_[static_cast<uint32_t>(RtOptionalFeatureType::RT_FEATURE_MEM_HOST_REGISTER)] = true;
 
     MOCKER(halHostDmaMap).expects(once()).will(returnValue(DRV_ERROR_NOT_SUPPORT));
-    EXPECT_EQ(driver.HostDmaMap(&ptr, 100U, 0U), RT_GET_DRV_ERRCODE(DRV_ERROR_NOT_SUPPORT));
+    MOCKER(halHostRegister).expects(once()).will(returnValue(DRV_ERROR_NONE));
+    EXPECT_EQ(driver.HostDmaMap(&ptr, 100U, 0U), RT_ERROR_NONE);
+
+    MOCKER(halHostDmaUnmap).expects(once()).will(returnValue(DRV_ERROR_NOT_EXIST));
+    MOCKER(halHostUnregisterEx).expects(once()).will(returnValue(DRV_ERROR_NONE));
+    EXPECT_EQ(driver.HostDmaUnmap(&ptr, 0U), RT_ERROR_NONE);
+}
+
+TEST_F(NpuDriverTest, host_dma_map_fallback_register_failed)
+{
+    int32_t ptr = 0;
+    NpuDriver driver;
+    driver.featureSet_[static_cast<uint32_t>(RtOptionalFeatureType::RT_FEATURE_MEM_HOST_REGISTER)] = true;
+
+    MOCKER(halHostDmaMap).expects(once()).will(returnValue(DRV_ERROR_NOT_SUPPORT));
+    MOCKER(halHostRegister).expects(once()).will(returnValue(DRV_ERROR_INVALID_VALUE));
+    EXPECT_EQ(driver.HostDmaMap(&ptr, 100U, 0U), RT_GET_DRV_ERRCODE(DRV_ERROR_INVALID_VALUE));
+}
+
+TEST_F(NpuDriverTest, host_dma_unmap_not_support_fallback_unregister)
+{
+    int32_t ptr = 0;
+    NpuDriver driver;
+    driver.featureSet_[static_cast<uint32_t>(RtOptionalFeatureType::RT_FEATURE_MEM_HOST_REGISTER)] = true;
 
     MOCKER(halHostDmaUnmap).expects(once()).will(returnValue(DRV_ERROR_NOT_SUPPORT));
-    EXPECT_EQ(driver.HostDmaUnmap(&ptr, 0U), RT_GET_DRV_ERRCODE(DRV_ERROR_NOT_SUPPORT));
+    MOCKER(halHostUnregisterEx).expects(once()).will(returnValue(DRV_ERROR_NONE));
+    EXPECT_EQ(driver.HostDmaUnmap(&ptr, 0U), RT_ERROR_NONE);
 }
 
 TEST_F(NpuDriverTest, host_register_03)

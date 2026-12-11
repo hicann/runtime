@@ -894,8 +894,12 @@ static rtError_t EnsureCallbackSubscribed(Stream* const stm, const uint64_t thre
     ret = rtInstance->SubscribeCallback(threadId, stm, static_cast<void*>(curNotify));
     if (ret != RT_ERROR_NONE) {
         (void)rtInstance->ApiImpl_()->NotifyDestroy(curNotify);
+        if (ret == RT_ERROR_SUBSCRIBE_STREAM) {
+            uint64_t subscribedThreadId = 0U;
+            return rtInstance->GetThreadIdByStreamId(stm->Device_()->Id_(), stm->Id_(), &subscribedThreadId);
+        }
     }
-    return RT_ERROR_NONE;
+    return ret;
 }
 
 static rtError_t CallbackLaunchForDavid(
@@ -928,7 +932,7 @@ static rtError_t CallbackLaunchForDavid(
         error, "Failed to proc capture stream subscribe info, stream_id=%d, capture stream_id=%d, error=%#x.", streamId,
         dstStm->Id_(), static_cast<uint32_t>(error));
     const bool needTaskStreamSubscribe =
-        isBlock && (threadId != MAX_UINT64_NUM) && !stm->IsCapturing() && (dstStm != stm);
+        (threadId != MAX_UINT64_NUM) && !stm->IsCapturing() && (dstStm != stm) && (isBlock || stm->IsAutoSplitSq());
     if (needTaskStreamSubscribe) {
         // auto-split 下任务可能落在 slave 流，按实际承载任务的 dstStm 订阅，保证 SQE 中 Cq/Group/StreamId 能查到。
         error = EnsureCallbackSubscribed(dstStm, threadId);

@@ -43,6 +43,7 @@
 #include "context.hpp"
 #include "stream_david.hpp"
 #include "stars_david.hpp"
+#include "stars_david_task.hpp"
 #include "stream_jetty_handler.h"
 #include "task_david.hpp"
 #include "notify.hpp"
@@ -2676,6 +2677,92 @@ TEST_F(TaskTestDavid, TestAllocAutoSplitTaskInfo)
     realStream->SetAutoSplitCtx(nullptr);
     realStream->SetAutoSplitSq(false);
     delete autoSplitCtx;
+}
+
+TEST_F(TaskTestDavid, NonblockingHostFuncSubscribesAutoSplitTaskStream)
+{
+    Runtime* const runtime = Runtime::Instance();
+    Stream* const master = runtime->CurrentContext()->DefaultStream_();
+    Stream* const slave = stream_;
+    ASSERT_NE(master, slave);
+    AutoSplitSqContext masterCtx{};
+    AutoSplitSqContext slaveCtx{};
+    masterCtx.curStreamSqeCount = HOST_SQ_MAX_COUNT - 1U;
+    master->SetAutoSplitCtx(&masterCtx);
+    slave->SetAutoSplitCtx(&slaveCtx);
+    master->SetAutoSplitSq(true);
+    const ScopeGuard restoreSplit([master, slave]() {
+        master->SetAutoSplitSq(false);
+        master->SetAutoSplitCtx(nullptr);
+        slave->SetAutoSplitCtx(nullptr);
+    });
+
+    Stream* createdSlave = slave;
+    MOCKER_CPP(&Context::CreateAutoSplitSlaveStream)
+        .expects(once())
+        .with(eq(master), outBoundP(&createdSlave))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER(CondStreamActive)
+        .expects(once())
+        .with(eq(static_cast<const Stream*>(slave)), eq(master), mockcpp::any(), eq(true))
+        .will(returnValue(RT_ERROR_NONE));
+    TaskInfo task{};
+    MOCKER_CPP(&TaskFactory::Alloc)
+        .expects(once())
+        .with(eq(slave), eq(TS_TASK_TYPE_RESERVED), mockcpp::any())
+        .will(returnValue(&task));
+    MOCKER(DavidSendTask).expects(once()).with(eq(&task), eq(slave)).will(returnValue(RT_ERROR_NONE));
+    MOCKER(SubmitTaskPostProc).stubs().will(returnValue(RT_ERROR_NONE));
+    constexpr uint64_t threadId = 42U;
+    ASSERT_EQ(CallbackLaunchForDavidNoBlock([](void*) {}, nullptr, master, threadId), RT_ERROR_NONE);
+    const ScopeGuard unsubscribe([runtime, slave]() { (void)runtime->UnSubscribeReport(slave); });
+    ASSERT_EQ(masterCtx.slaveStreams.size(), 1U);
+    EXPECT_EQ(masterCtx.slaveStreams.front(), slave);
+    EXPECT_EQ(slaveCtx.curStreamSqeCount, 1U);
+    EXPECT_EQ(task.stream, slave);
+    uint32_t cqId = 0U;
+    uint32_t groupId = 0U;
+    ASSERT_EQ(runtime->GetCqIdByStreamId(device_->Id_(), slave->Id_(), &cqId), RT_ERROR_NONE);
+    ASSERT_EQ(runtime->GetGroupIdByStreamId(device_->Id_(), slave->Id_(), &groupId), RT_ERROR_NONE);
+    rtDavidSqe_t sqe{};
+    ConstructDavidSqeForCallbackLaunchTask(&task, &sqe, TaskSqeInfo{});
+    EXPECT_EQ(static_cast<uint32_t>(sqe.phSqe.u.callBackInfo.cbCqId), cqId);
+    EXPECT_EQ(static_cast<uint32_t>(sqe.phSqe.u.callBackInfo.cbGroupId), groupId);
+    EXPECT_EQ(static_cast<int32_t>(sqe.phSqe.u.callBackInfo.streamId), slave->Id_());
+    EXPECT_FALSE(sqe.phSqe.u.callBackInfo.isBlock);
+}
+
+TEST_F(TaskTestDavid, NonblockingAutoSplitCallbackReusesConcurrentSubscription)
+{
+    Runtime* const runtime = Runtime::Instance();
+    Stream* const master = runtime->CurrentContext()->DefaultStream_();
+    Stream* const slave = stream_;
+    constexpr uint64_t threadId = 42U;
+    Notify* existing = nullptr;
+    ASSERT_EQ(runtime->ApiImpl_()->NotifyCreate(static_cast<int32_t>(device_->Id_()), &existing), RT_ERROR_NONE);
+    ASSERT_EQ(runtime->SubscribeCallback(threadId, slave, existing), RT_ERROR_NONE);
+    const ScopeGuard unsubscribe([runtime, slave]() { (void)runtime->UnSubscribeReport(slave); });
+
+    master->SetAutoSplitSq(true);
+    const ScopeGuard restoreSplit([master]() { master->SetAutoSplitSq(false); });
+    TaskInfo task{};
+    task.stream = slave;
+    TaskInfo* allocated = &task;
+    MOCKER(AllocAutoSplitTaskInfo)
+        .stubs()
+        .with(outBoundP(&allocated), eq(master), mockcpp::any())
+        .will(returnValue(RT_ERROR_NONE));
+    // Model a stale check: another caller registered the slave before the insert.
+    MOCKER_CPP(&Runtime::JudgeNeedSubscribe)
+        .expects(once())
+        .with(eq(threadId), eq(slave), eq(device_->Id_()))
+        .will(returnValue(true));
+    MOCKER(DavidSendTask).expects(once()).with(eq(&task), eq(slave)).will(returnValue(RT_ERROR_NONE));
+    MOCKER(SubmitTaskPostProc).stubs().will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(CallbackLaunchForDavidNoBlock([](void*) {}, nullptr, master, threadId), RT_ERROR_NONE);
+    Notify* reused = nullptr;
+    ASSERT_EQ(runtime->GetNotifyByStreamId(device_->Id_(), slave->Id_(), &reused), RT_ERROR_NONE);
+    EXPECT_EQ(reused, existing);
 }
 
 TEST_F(TaskTestDavid, TestAllocAutoSplitTaskInfo2)

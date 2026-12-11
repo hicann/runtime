@@ -75,6 +75,11 @@ rtError_t CCResManage::InitCcResource()
     }
     plugin_.reset(plugin);
 
+    isUbGcm_ = Runtime::Instance()->GetConnectUbFlag() && (plugin_->AlgType() == CC_CRYPTO_ALG_TYPE::GCM);
+    RT_LOG(
+        RT_LOG_INFO, "CC queue transport for device %u is %s.", deviceId_,
+        isUbGcm_ ? "UB_DMA_MIRROR" : "PCIE_BAR_DIRECT");
+
     ret = LoadKeyToAicpu();
     if (ret != RT_ERROR_NONE) {
         rollback();
@@ -169,7 +174,7 @@ rtError_t CCResManage::GetOrCreateStreamResource(Stream* stm, CCStreamResManage*
 
     std::unique_ptr<CCStreamResManage> newResource = std::make_unique<CCStreamResManage>();
     const uint32_t descSize = (plugin_ != nullptr) ? plugin_->SliceDescSize() : sizeof(AiccSliceDescBase);
-    rtError_t ret = newResource->Init(stm->Device_(), descSize);
+    rtError_t ret = newResource->Init(stm->Device_(), descSize, isUbGcm_);
     if (ret != RT_ERROR_NONE) {
         return ret;
     }

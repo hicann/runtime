@@ -959,6 +959,11 @@ public:
 
     bool IsTaskGrouping(void) const;
 
+    std::mutex& GetHostFuncSubmitMutex()
+    {
+        return (captureStream_ == nullptr) ? hostFuncSubmitMutex_ : captureStream_->hostFuncSubmitMutex_;
+    }
+
     std::mutex& GetCaptureLock() { return captureLock_; }
 
     void SetTaskGroupErrCode(const rtError_t errorCode) const;
@@ -1118,6 +1123,7 @@ private:
 
     std::mutex timelineMutex_;
     std::timed_mutex streamSyncMutex_;
+    std::mutex hostFuncSubmitMutex_;
     std::mutex hostTaskMutex_;
     std::set<uint32_t> timelineOffset_;
     uint64_t* timelineAddr_{nullptr};

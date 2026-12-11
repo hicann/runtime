@@ -6673,6 +6673,47 @@ rtError_t ApiImpl::StarsLaunchSubscribeProc(
     return StarsLaunchEventProc(stm, callBackFunc, fnData, threadId);
 }
 
+rtError_t Api::EnsureCallbackNotify(Stream* stm, Notify*& notify)
+{
+    NULL_PTR_RETURN_MSG(stm, RT_ERROR_STREAM_NULL);
+    Stream* const target = stm->IsCapturing() ? stm->GetCaptureStream() : stm;
+    NULL_PTR_RETURN_MSG(target, RT_ERROR_STREAM_CAPTURE_INVALIDATED);
+    const uint32_t devId = target->Device_()->Id_();
+    const int32_t streamId = target->Id_();
+    COND_RETURN_WARN(
+        !target->Device_()->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_NOTIFY_ONLY),
+        RT_ERROR_FEATURE_NOT_SUPPORT, "Callback notify is not supported, device_id=%u, stream_id=%d.", devId, streamId);
+    Runtime* const runtime = Runtime::Instance();
+    if (target->GetSubscribeFlag() != StreamSubscribeFlag::SUBSCRIBE_NONE) {
+        const rtError_t ret = runtime->GetNotifyByStreamId(devId, streamId, &notify);
+        ERROR_RETURN(ret, "Get callback notify failed, stream_id=%d, ret=%#x.", streamId, ret);
+        if (notify != nullptr) {
+            return RT_ERROR_NONE;
+        }
+    }
+    Context* const ctx = stm->Context_();
+    CHECK_CONTEXT_VALID_WITH_RETURN(ctx, RT_ERROR_CONTEXT_NULL);
+    rtError_t ret = ctx->EnsureCallbackThread();
+    ERROR_RETURN(ret, "Prepare callback thread failed, stream_id=%d, ret=%#x.", streamId, ret);
+    Notify* createdNotify = nullptr;
+    ret = NotifyCreate(static_cast<int32_t>(devId), &createdNotify);
+    ERROR_RETURN(ret, "Create callback notify failed, device_id=%u, ret=%#x.", devId, ret);
+    ret = runtime->SubscribeCallback(ctx->GetCallBackThreadId(), target, createdNotify);
+    if (ret != RT_ERROR_NONE) {
+        const rtError_t destroyRet = NotifyDestroy(createdNotify);
+        COND_LOG_ERROR(
+            destroyRet != RT_ERROR_NONE, "Destroy callback notify failed, device_id=%u, ret=%#x.", devId, destroyRet);
+        COND_RETURN_ERROR(
+            ret != RT_ERROR_SUBSCRIBE_STREAM, ret, "Subscribe callback failed, stream_id=%d, ret=%#x.", streamId, ret);
+        ret = runtime->GetNotifyByStreamId(devId, streamId, &notify);
+        ERROR_RETURN(ret, "Get existing callback notify failed, stream_id=%d, ret=%#x.", streamId, ret);
+        NULL_PTR_RETURN_MSG(notify, RT_ERROR_NOTIFY_NULL);
+        return RT_ERROR_NONE;
+    }
+    notify = createdNotify;
+    return RT_ERROR_NONE;
+}
+
 rtError_t ApiImpl::LaunchHostFunc(Stream* const stm, const rtCallback_t callBackFunc, void* const fnData, bool isBlock)
 {
     rtError_t ret = RT_ERROR_NONE;
@@ -6688,15 +6729,8 @@ rtError_t ApiImpl::LaunchHostFunc(Stream* const stm, const rtCallback_t callBack
     Runtime* const rtInstance = Runtime::Instance();
     Device* const dev = curCtx->Device_();
     NULL_PTR_RETURN_MSG(dev, RT_ERROR_INVALID_VALUE);
-    // lock first Check whether the thread exists. If the thread does not exist, create a thread in context level.
-    curCtx->callbackTheadMutex_.lock();
-    if (!curCtx->GetCallBackThreadExistFlag()) {
-        COND_PROC_RETURN_ERROR_MSG_INNER(
-            (curCtx->CreateContextCallBackThread() != RT_ERROR_NONE), RT_ERROR_MEMORY_ALLOCATION,
-            curCtx->callbackTheadMutex_.unlock(), "Create callback thread failed.");
-        curCtx->SetCallBackThreadExistFlag();
-    }
-    curCtx->callbackTheadMutex_.unlock();
+    const rtError_t threadRet = curCtx->EnsureCallbackThread();
+    ERROR_RETURN(threadRet, "Prepare callback thread failed, stream_id=%d, ret=%#x.", curStm->Id_(), threadRet);
     // if new stream should subscribe in map first; else launchcallback Directly
     const bool isNeedSubscribe = rtInstance->JudgeNeedSubscribe(curCtx->GetCallBackThreadId(), curStm, dev->Id_());
     if (rtInstance->ChipIsHaveStars()) {

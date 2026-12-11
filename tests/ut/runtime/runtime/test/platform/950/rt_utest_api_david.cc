@@ -13894,6 +13894,71 @@ TEST_F(ApiDavidTest, HcclNormalModelRegistrationAndQueries)
     EXPECT_EQ(rtModelDestroy(model), ACL_RT_SUCCESS);
 }
 
+static void CheckPrepareCaptureNotify(Stream* stream_, rtStream_t streamHandle_, bool subscribeFirst)
+{
+    MOCKER(IsUseHardwareEvent).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(OsalFactory::CreateThread).stubs().will(invoke(CreateDavidCallbackThread));
+    ASSERT_EQ(rtStreamBeginCapture(streamHandle_, RT_STREAM_CAPTURE_MODE_GLOBAL), ACL_RT_SUCCESS);
+    ApiImplDavid api;
+    Device* const dev = stream_->Device_();
+    uint32_t callbackCount = 0U;
+    if (subscribeFirst) {
+        ASSERT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, false), RT_ERROR_NONE);
+    }
+    Stream* sink = stream_->GetCaptureStream();
+    ASSERT_NE(sink, nullptr);
+    Notify* subscribed = nullptr;
+    if (subscribeFirst) {
+        ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &subscribed), RT_ERROR_NONE);
+        ASSERT_EQ(subscribed, nullptr);
+    }
+    Notify* prepared = nullptr;
+    if (subscribeFirst) {
+        EXPECT_EQ(api.EnsureCallbackNotify(stream_, prepared), RT_ERROR_NOTIFY_NULL);
+        EXPECT_EQ(prepared, nullptr);
+    } else {
+        ASSERT_EQ(api.EnsureCallbackNotify(stream_, prepared), RT_ERROR_NONE);
+        ASSERT_NE(prepared, nullptr);
+        ASSERT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, false), RT_ERROR_NONE);
+        ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &subscribed), RT_ERROR_NONE);
+        ASSERT_EQ(subscribed, prepared);
+        EXPECT_NE(subscribed->GetNotifyId(), MAX_UINT32_NUM);
+        std::vector<uint16_t> ids;
+        sink->GetDelayRecycleTaskIdWithLock(ids);
+        bool foundCallback = false;
+        for (uint16_t id : ids) {
+            const TaskInfo* task = dev->GetTaskFactory()->GetTask(sink->Id_(), id);
+            ASSERT_NE(task, nullptr);
+            if (task->type == TS_TASK_TYPE_HOSTFUNC_CALLBACK) {
+                foundCallback = true;
+                EXPECT_FALSE(task->u.callbackLaunchTask.isBlock);
+            }
+        }
+        EXPECT_TRUE(foundCallback);
+        ASSERT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, true), RT_ERROR_NONE);
+        Notify* reused = nullptr;
+        ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &reused), RT_ERROR_NONE);
+        EXPECT_EQ(reused, subscribed);
+    }
+    rtModel_t model = nullptr;
+    MOCK_CAPTURE_MODEL_LOAD_COMPLETE(streamHandle_);
+    ASSERT_EQ(rtStreamEndCapture(streamHandle_, &model), ACL_RT_SUCCESS);
+    MOCKER_CPP(&Model::UnBindSqPerStream).stubs().will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(rtModelDestroy(model), ACL_RT_SUCCESS);
+    stream_->Context_()->DestroyContextCallBackThread();
+}
+
+TEST_F(ApiDavidTest, CcPreparesNotifyBeforeFirstCaptureCallback)
+{
+    CheckPrepareCaptureNotify(stream_, streamHandle_, false);
+}
+
+TEST_F(ApiDavidTest, CcRejectsPreviouslySubscribedCaptureStreamWithNullNotify)
+{
+    CheckPrepareCaptureNotify(stream_, streamHandle_, true);
+}
+
 TEST_F(ApiDavidTest, HcclCaptureModelRegistrationAndQueries)
 {
     // Keep task-enumeration expectations independent of available hardware resources.

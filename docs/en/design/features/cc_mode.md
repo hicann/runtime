@@ -25,7 +25,7 @@ The CC feature is implemented in `src/runtime/feature/cc_manager/` and compiled 
 
 ### 1.4 Comparison of the Two Encryption Modes
 
-The encryption mode is determined by the deployment form. SEV confidential VMs on A+X (x86 server + Ascend NPU) support only GCM. Confidential VMs on A+K (Kunpeng server + Ascend NPU) support switching between GCM and CTR, which is controlled by the kernel node `/sys/kernel/security/cvm_guest/mem_encrypt_alg` (CTR when the node value is `AES_CTR`; GCM in all other cases or when reading fails). The mode is cached after the first read in the process, and runtime switching is not supported.
+The encryption mode is determined by the deployment form. SEV confidential VMs on A+X (x86 server + Ascend NPU) support only GCM. Confidential VMs on A+K (Kunpeng server + Ascend NPU) support switching between GCM and CTR, which is controlled by the kernel node `/sys/kernel/security/cvm_guest/data_encrypt_alg` (CTR when the node value is `AES_CTR`; GCM in all other cases or when reading fails). The mode is cached after the first read in the process, and runtime switching is not supported.
 
 | Dimension | GCM (AES-128-GCM) | CTR (AES-128-CTR) |
 |------|--------------------|--------------------|
@@ -121,14 +121,14 @@ flowchart TD
     E -->|No| F["Return a specific error code; initialization fails"]
     E -->|Yes| G["regCCFeatureProcFunc registers CC callbacks"]
     G --> H["Create per-device CC resources in aclrtSetDevice"]
-    H --> I{"mem_encrypt_alg node"}
+    H --> I{"data_encrypt_alg node"}
     I -->|AES_CTR| J["CTR plug-in"]
     I -->|Other or read failure| K["GCM plug-in"]
 ```
 
 Key points:
 
-- The Host confidential environment check supports two forms (`runtime_adapt.cc:59`): the existence of `/dev/sev-guest`, or a value of 1 in `/sys/kernel/security/cvm_guest/mem_encrypt_enable`.
+- The Host confidential environment check supports two forms (`runtime_adapt.cc:59`): the existence of `/dev/sev-guest`, or a value of 1 in `/sys/kernel/security/cvm_guest/data_encrypt_enable`.
 - The Device status query uses `NpuDriver::QueryDeviceCcStatus` (`npu_driver_mem.cc:2319`). Both `HAL_CC_MODE_NORMAL` and `HAL_CC_MODE_ADDITIONAL` are treated as CC ON.
 - Only chips whose configuration table statically sets `regCCFeatureProcFunc` enter detection (currently 950, `config/950/dev_info_proc_func.cc:24`). Other chips return directly, and v100 uses an empty implementation (`runtime_v100/runtime_adapt.cc:134`).
 
@@ -632,7 +632,7 @@ Initialization order (`cc_res_manage.cc:56-112`): `InitKey` -> create the plug-i
 
 The Worker pool is managed by `ThreadPool` (`threadPool_.Init("CC_WORKER", 1, 6)`). Initially, only 1 Worker is created, and each `SubmitTask` call attempts to add 1 Worker until the upper limit of 6 is reached (`cc_res_manage.cc:213-308`). Each Worker holds:
 
-- 1 pinned Host staging buffer (`HostDmaMap`, falling back to `HostRegister` when not supported);
+- 1 pinned Host staging buffer (`HostDmaMap`; when the HAL symbol is missing or the driver does not support DMA mapping, `NpuDriver` falls back to `HostRegister` internally, and `HostDmaUnmap` symmetrically falls back to `HostUnregister`, so upper layers are unaware);
 - 2 Device staging buffers of 2MB each (A/B, `SNAPSHOT_NO_BACKUP`).
 
 #### 4.2.3 CCWorker Slice Orchestration
@@ -718,7 +718,7 @@ Resources are created lazily on the first CC copy and registered in `CCResManage
 - `algType`, `kernelName`, and `sliceDescSize`;
 - an atomic reference to the globally effective cipher; existing plug-ins immediately read the new value after the cipher is switched.
 
-**Mode selection** (`cc_crypto_plugin.cc:135`): the first call reads `/sys/kernel/security/cvm_guest/mem_encrypt_alg`. `AES_CTR` maps to CTR, and all other values and read failures map to GCM. The result is cached in `g_activeCryptoAlg`.
+**Mode selection** (`cc_crypto_plugin.cc:135`): the first call reads `/sys/kernel/security/cvm_guest/data_encrypt_alg`. `AES_CTR` maps to CTR, and all other values and read failures map to GCM. The result is cached in `g_activeCryptoAlg`.
 
 **CCrypto** (`cc_crypto.cc`) handles keys and Host primitives:
 

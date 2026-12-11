@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <cstddef>
+#include <memory>
 #include <queue>
 #include <mutex>
 #include <condition_variable>
@@ -39,6 +40,8 @@ struct CCMemcpyTask {
     rtMemcpyKind_t kind;            // H2D 或 D2H
     uint32_t streamId;              // Worker 通过 StreamSqCqManage 获取 Stream shared_ptr
     std::shared_ptr<void> guardMem; // Memset场景下保活Host侧的临时Buffer
+    uint32_t sliceIdx{0U};
+    uint32_t notifyId{MAX_UINT32_NUM};
 };
 
 // Host 侧任务队列（per-device，1 个共享队列，结构为纯数据 + 内联方法）。

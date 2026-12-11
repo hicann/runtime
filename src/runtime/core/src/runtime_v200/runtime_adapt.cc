@@ -63,9 +63,9 @@ static bool IsHostCcMode()
     if (mmAccess2(hostCcDevicePath, M_F_OK) == EN_OK) {
         return true;
     }
-    // sev-guest 不存在时，读到 <cvm_guest>/mem_encrypt_enable=1 同样视为 CC 模式
+    // sev-guest 不存在时，读到 <cvm_guest>/data_encrypt_enable=1 同样视为 CC 模式
     uint32_t encryptEnable = 0U;
-    return ReadCcSysfsU32("mem_encrypt_enable", encryptEnable) && (encryptEnable == 1U);
+    return ReadCcSysfsU32(CC_SYSFS_DATA_ENCRYPT_ENABLE, encryptEnable) && (encryptEnable == 1U);
 }
 
 static rtError_t CheckDeviceCcStatus(const uint32_t deviceId)
@@ -156,7 +156,7 @@ rtError_t Runtime::InitCcFeature() const
         (GET_DEV_INFO_PROC_FUNC(chipType_, func) != RT_ERROR_NONE) || (func.regCCFeatureProcFunc == nullptr),
         RT_ERROR_NONE, "CC feature is not registered for chip_type=%d.", static_cast<int32_t>(chipType_));
 
-    // 再判定 Host 侧是否处于 CC 模式（/dev/sev-guest 存在，或 <cvm_guest>/mem_encrypt_enable=1）
+    // 再判定 Host 侧是否处于 CC 模式（/dev/sev-guest 存在，或 <cvm_guest>/data_encrypt_enable=1）
     COND_RETURN_INFO(!IsHostCcMode(), RT_ERROR_NONE, "CC mode is disabled because host CC is off.");
     RT_LOG(RT_LOG_INFO, "Host CC mode is enabled.");
 

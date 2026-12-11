@@ -22,6 +22,8 @@
 #include "context.hpp"
 #include "device.hpp"
 #include "driver.hpp"
+#include "osal.hpp"
+#include "runtime.hpp"
 #include "stream.hpp"
 #include "stream_sqcq_manage.hpp"
 #include "type_def.h"
@@ -75,12 +77,6 @@ rtError_t CCWorker::Init(
     hostCryptoBuf_ = rawBuf;
 
     ret = device_->Driver_()->HostDmaMap(hostCryptoBuf_, maxSliceSize_, device_->Id_());
-    if ((ret == RT_ERROR_FEATURE_NOT_SUPPORT) || (ret == RT_ERROR_DRV_NOT_SUPPORT)) {
-        RT_LOG(RT_LOG_INFO, "CC worker %u: host DMA map unavailable, fallback to HostRegister.", workerId_);
-        void* devPtr = nullptr;
-        ret = device_->Driver_()->HostRegister(
-            hostCryptoBuf_, maxSliceSize_, RT_MEM_HOST_REGISTER_PINNED, &devPtr, device_->Id_());
-    }
     if (ret != RT_ERROR_NONE) {
         RT_LOG(RT_LOG_ERROR, "CC worker %u failed to map/register hostCryptoBuf, ret=%#x", workerId_, ret);
         Destroy();
@@ -114,9 +110,6 @@ void CCWorker::Destroy()
 
     if (hostCryptoRegistered_ && (device_ != nullptr) && (device_->Driver_() != nullptr)) {
         rtError_t ret = device_->Driver_()->HostDmaUnmap(hostCryptoBuf_, device_->Id_());
-        if (ret == RT_ERROR_FEATURE_NOT_SUPPORT) {
-            ret = device_->Driver_()->HostUnregister(hostCryptoBuf_, device_->Id_());
-        }
         if (ret != RT_ERROR_NONE) {
             RT_LOG(RT_LOG_ERROR, "CC worker %u: HostDmaUnmap/HostUnregister failed, ret=%#x", workerId_, ret);
         }
@@ -204,10 +197,12 @@ rtError_t CCWorker::SetupTask(
     const CCMemcpyTask& task, std::shared_ptr<Stream>& stream, CCStreamResManage*& resource, uint32_t& sliceNum)
 {
     rtError_t ret = device_->GetStreamSqCqManage()->GetStreamSharedPtrById(task.streamId, stream);
-    if (ret != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_INFO, "CC worker %u: stream has been destroyed, stream_id=%u", workerId_, task.streamId);
+    if (ret == RT_ERROR_STREAM_NULL) {
+        RT_LOG(RT_LOG_DEBUG, "CC worker %u: stream has been destroyed, stream_id=%u", workerId_, task.streamId);
         return RT_ERROR_NONE;
     }
+    ERROR_RETURN(ret, "CC worker %u: stream lookup failed, stream_id=%u.", workerId_, task.streamId);
+    NULL_PTR_RETURN_MSG(stream.get(), RT_ERROR_CC_WORKER_FAILED);
 
     // 先设定本次任务 deadline，保证 ShouldWorkerExit 的超时判断基于本任务而非上一任务的残留值。
     mmTimespec startTime = mmGetTickCount();
@@ -230,22 +225,7 @@ rtError_t CCWorker::SetupTask(
     const uint64_t sliceNum64 = (totalSize + CC_PLAINTEXT_SLICE_SIZE - 1U) / CC_PLAINTEXT_SLICE_SIZE;
     sliceNum = static_cast<uint32_t>(sliceNum64);
 
-    // 外部中断预检：遇错即停/快恢等场景下静默丢弃任务
-    if (ShouldWorkerExit(task.streamId)) {
-        resource->BarQueue()->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
-        RT_LOG(RT_LOG_WARNING, "CC worker %u: task dropped, stream_id=%u", workerId_, task.streamId);
-        return RT_ERROR_NONE;
-    }
     return RT_ERROR_NONE;
-}
-
-rtError_t CCWorker::ProcessTask(const CCMemcpyTask& task)
-{
-    const rtError_t ret = ProcessTaskImpl(task);
-    if (ret != RT_ERROR_NONE) {
-        FailTask(task, ret);
-    }
-    return ret;
 }
 
 void CCWorker::FailTask(const CCMemcpyTask& task, const rtError_t ret) const
@@ -265,7 +245,7 @@ void CCWorker::FailTask(const CCMemcpyTask& task, const rtError_t ret) const
     }
     BarTaskQueue* const barQueue = resource->BarQueue();
     if (barQueue != nullptr) {
-        barQueue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED; // 通知设备核退出消费与 MEM_WAIT
+        (void)SetBarTaskQueueHostStatus(barQueue, TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
     }
     stream->SetErrCode(static_cast<uint32_t>(RT_ERROR_HOST_FUNC_EXE_FAILED));
     stream->SetAbortStatus(RT_ERROR_STREAM_ABORT);
@@ -279,21 +259,48 @@ void CCWorker::FailTask(const CCMemcpyTask& task, const rtError_t ret) const
         (barQueue == nullptr) ? 0U : barQueue->deviceErrCode);
 }
 
-rtError_t CCWorker::ProcessTaskImpl(const CCMemcpyTask& task)
+static rtError_t RecordWorkerNotify(Device* device, const CCMemcpyTask& task)
 {
-    RT_LOG(RT_LOG_DEBUG, "CC worker %u: ProcessTask enter, stream_id=%u.", workerId_, task.streamId);
+    if (task.notifyId == MAX_UINT32_NUM) {
+        return RT_ERROR_NONE;
+    }
+    const rtError_t ret = device->Driver_()->WriteNotifyRecord(device->Id_(), device->DevGetTsId(), task.notifyId);
+    ERROR_RETURN(
+        ret, "CC worker record failed, stream_id=%u, notify_id=%u, ret=%#x.", task.streamId, task.notifyId, ret);
+    return RT_ERROR_NONE;
+}
+
+rtError_t CCWorker::ProcessTask(const CCMemcpyTask& task)
+{
     std::shared_ptr<Stream> stream;
     CCStreamResManage* resource = nullptr;
     uint32_t sliceNum = 0U;
-
     rtError_t ret = SetupTask(task, stream, resource, sliceNum);
-    if (ret != RT_ERROR_NONE || stream == nullptr || resource == nullptr) {
-        // resource 为 nullptr 表示任务在 SetupTask 中被静默丢弃（流销毁/外部中断），无需设置错误码。
+    if ((ret != RT_ERROR_NONE) || (stream == nullptr)) {
         return ret;
     }
-
-    COND_RETURN_ERROR(plugin_ == nullptr, RT_ERROR_CC_INIT_FAILED, "CC worker crypto plugin is null.");
+    // 外部中断预检：遇错即停/快恢等场景下静默丢弃任务
+    if (ShouldWorkerExit(task.streamId)) {
+        SetBarTaskQueueHostStatus(resource->BarQueue(), TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
+        stream.reset();
+        resource = nullptr;
+        RT_LOG(RT_LOG_INFO, "CC worker %u: task dropped, stream_id=%u", workerId_, task.streamId);
+        return RT_ERROR_NONE;
+    }
     const std::lock_guard<std::mutex> processLock(resource->ProcessMutex());
+    ret = ProcessTaskImpl(task, resource, sliceNum);
+    if (ret != RT_ERROR_NONE) {
+        FailTask(task, ret);
+    }
+    return ret;
+}
+
+rtError_t CCWorker::ProcessTaskImpl(const CCMemcpyTask& task, CCStreamResManage* resource, uint32_t sliceNum)
+{
+    COND_RETURN_ERROR(plugin_ == nullptr, RT_ERROR_CC_INIT_FAILED, "CC worker crypto plugin is null.");
+    if (resource->IsUbMirror() && (plugin_->AlgType() == CC_CRYPTO_ALG_TYPE::GCM)) {
+        return ProcessUbGcmSlice(task, resource);
+    }
     BarTaskQueue* const barQueue = resource->BarQueue();
     COND_RETURN_ERROR(
         barQueue->hostStatus != TaskQueueStatus::TASK_QUEUE_STATUS_WAITING, RT_ERROR_CC_INIT_FAILED,
@@ -304,27 +311,30 @@ rtError_t CCWorker::ProcessTaskImpl(const CCMemcpyTask& task)
         static_cast<uint32_t>(barQueue->head), static_cast<uint32_t>(barQueue->tail));
 
     void* pluginTaskCtx = nullptr;
-    ret = plugin_->OnTaskBegin(task, device_->Id_(), sliceNum, &pluginTaskCtx);
+    rtError_t ret = plugin_->OnTaskBegin(task, device_->Id_(), sliceNum, &pluginTaskCtx);
     if (ret != RT_ERROR_NONE) {
-        resource->BarQueue()->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
+        SetBarTaskQueueHostStatus(barQueue, TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
         return ret;
     }
-    const bool casOk = __sync_bool_compare_and_swap(
-        &barQueue->hostStatus, TaskQueueStatus::TASK_QUEUE_STATUS_WAITING, TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
-    if (!casOk) {
-        plugin_->OnTaskEnd(task, device_->Id_(), sliceNum, pluginTaskCtx);
-        return RT_ERROR_CC_WORKER_FAILED;
+    SetBarTaskQueueHostStatus(barQueue, TaskQueueStatus::TASK_QUEUE_STATUS_WORKING);
+    ret = RecordWorkerNotify(device_, task);
+    if (ret == RT_ERROR_NONE) {
+        ret = ProcessSlices(task, resource, sliceNum, pluginTaskCtx);
     }
-    ret = ProcessSlices(task, resource, sliceNum, pluginTaskCtx);
     plugin_->OnTaskEnd(task, device_->Id_(), sliceNum, pluginTaskCtx);
     if (ret != RT_ERROR_NONE) {
-        barQueue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
+        SetBarTaskQueueHostStatus(barQueue, TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
         RT_LOG(
             RT_LOG_ERROR, "CC worker %u: ProcessSlices failed, stream_id=%u, ret=%#x.", workerId_, task.streamId,
             static_cast<uint32_t>(ret));
         return ret;
     }
-    return ResetBarTaskQueue(barQueue);
+    ret = ResetBarTaskQueue(barQueue);
+    COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+    if (task.kind != RT_MEMCPY_DEVICE_TO_HOST) {
+        return RT_ERROR_NONE;
+    }
+    return RecordWorkerNotify(device_, task);
 }
 
 rtError_t CCWorker::WaitD2HSliceDone(
@@ -612,6 +622,104 @@ rtError_t CCWorker::WaitDeviceRoundEnd(
         workerId_, static_cast<uint32_t>(barQueue->deviceErrCode), static_cast<uint32_t>(barQueue->complete),
         totalSlices, static_cast<uint32_t>(barQueue->hostStatus));
     return RT_ERROR_NONE;
+}
+
+rtError_t CCWorker::ProcessUbGcmSlice(const CCMemcpyTask& task, CCStreamResManage* const resource) const
+{
+    COND_RETURN_ERROR(resource == nullptr, RT_ERROR_CC_INIT_FAILED, "CC UB worker resource is null.");
+    COND_RETURN_ERROR(
+        !resource->IsUbMirror(), RT_ERROR_FEATURE_NOT_SUPPORT, "CC UB worker: resource is not a UB mirror queue.");
+    BarTaskQueue* const barQueue = resource->BarQueue();
+    COND_RETURN_ERROR(barQueue == nullptr, RT_ERROR_CC_WORKER_FAILED, "CC UB worker queue is null.");
+
+    const size_t sliceSize = task.totalSize;
+    COND_RETURN_ERROR(
+        (sliceSize == 0U) || (sliceSize > CC_PLAINTEXT_SLICE_SIZE), RT_ERROR_INVALID_VALUE,
+        "CC UB worker invalid slice size=%zu.", sliceSize);
+
+    alignas(CC_SLICE_DESC_ALIGN_BYTES) uint8_t descBuf[CC_SLICE_DESC_MAX_SIZE] = {0};
+    auto* desc = RtPtrToPtr<AiccSliceDescBase*>(descBuf);
+    void* const deviceBuffer = DeviceBuffer(0U);
+    COND_RETURN_ERROR(deviceBuffer == nullptr, RT_ERROR_CC_WORKER_FAILED, "CC UB worker device buffer is null.");
+
+    COND_RETURN_ERROR(plugin_ == nullptr, RT_ERROR_CC_INIT_FAILED, "CC UB worker crypto plugin is null.");
+    rtError_t ret = RT_ERROR_NONE;
+    void* pluginTaskCtx = nullptr;
+    ret = plugin_->OnTaskBegin(task, device_->Id_(), 1U, &pluginTaskCtx);
+    if (ret != RT_ERROR_NONE) {
+        barQueue->hostStatus = TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED;
+        return ret;
+    }
+    ScopeGuard endGuard(
+        [this, &task, pluginTaskCtx]() { plugin_->OnTaskEnd(task, device_->Id_(), 1U, pluginTaskCtx); });
+
+    const bool h2d = (task.kind == RT_MEMCPY_HOST_TO_DEVICE);
+    // UB 每轮只有单元素队列，descriptor/totalSlices/DeviceBuffer 都按局部片 0 对齐。
+    const uint32_t localSliceIdx = 0U;
+    FillSliceDescCommon(desc, h2d ? task.dst : task.src, sliceSize, localSliceIdx);
+    desc->ciphertextAddr = PtrToValue(deviceBuffer);
+    RT_LOG(
+        RT_LOG_INFO, "CC worker %u: ProcessTask ub gcm, stream_id=%u, globalSlice=%u.", workerId_, task.streamId,
+        task.sliceIdx);
+
+    CCCryptoSliceCtx ctx{desc,      hostCryptoBuf_, task.src,       task.dst,
+                         sliceSize, localSliceIdx,  device_->Id_(), pluginTaskCtx};
+    if (h2d) {
+        size_t dmaLen = 0U;
+        ret = plugin_->PrepareH2DSlice(ctx, dmaLen);
+        COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+        const drvError_t drvRet =
+            drvMemcpy(RtPtrToPtr<UINT64>(deviceBuffer), maxSliceSize_, RtPtrToPtr<UINT64>(hostCryptoBuf_), dmaLen);
+        COND_RETURN_WITH_NOLOG(drvRet != 0, RT_ERROR_CC_WORKER_FAILED);
+    } else {
+        ret = plugin_->PrepareD2HSlice(ctx);
+        COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+    }
+
+    ret = PublishUbSingleTask(barQueue, descBuf, plugin_->SliceDescSize());
+    COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+
+    ret = RecordWorkerNotify(device_, task);
+    COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+
+    const auto waitStart = std::chrono::steady_clock::now();
+    for (;;) {
+        BarTaskQueue header{};
+        ret = RefreshUbTaskQueueHeader(barQueue, &header);
+        COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+        if (header.deviceStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED) {
+            COND_RETURN_ERROR(
+                (header.deviceErrCode != AICC_QUEUE_ERR_OK) || (header.complete != 1U) ||
+                    (header.hostStatus != TaskQueueStatus::TASK_QUEUE_STATUS_WORKING),
+                RT_ERROR_CC_WORKER_FAILED,
+                "CC UB worker %u: device round ended abnormally, deviceErrCode=%u, complete=%u, hostStatus=%u.",
+                workerId_, static_cast<uint32_t>(header.deviceErrCode), static_cast<uint32_t>(header.complete),
+                static_cast<uint32_t>(header.hostStatus));
+            break;
+        }
+        if ((header.hostStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED) || ShouldWorkerExit(task.streamId)) {
+            return RT_ERROR_CC_WORKER_TIMEOUT;
+        }
+        CCSpinWait(waitStart);
+    }
+
+    if (!h2d) {
+        const uint32_t ciphertextLen = desc->ciphertextLen;
+        const drvError_t drvRet = drvMemcpy(
+            RtPtrToPtr<UINT64>(hostCryptoBuf_), maxSliceSize_, RtPtrToPtr<UINT64>(deviceBuffer), ciphertextLen);
+        COND_RETURN_WITH_NOLOG(drvRet != 0, RT_ERROR_CC_WORKER_FAILED);
+        ret = plugin_->FinishD2HSlice(ctx);
+        COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+    }
+
+    plugin_->OnTaskEnd(task, device_->Id_(), 1U, pluginTaskCtx);
+    endGuard.ReleaseGuard();
+
+    // 与 PCIe 路径一致，在 Worker 尾部复位 queue；UB 还需把 hostStatus 同步到 Device。
+    (void)ResetBarTaskQueue(barQueue);
+    ret = SetBarTaskQueueHostStatus(barQueue, TaskQueueStatus::TASK_QUEUE_STATUS_WAITING);
+    COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+    return h2d ? RT_ERROR_NONE : RecordWorkerNotify(device_, task);
 }
 
 } // namespace runtime

@@ -272,27 +272,46 @@ rtError_t NpuDriver::HostRegister(void* ptr, uint64_t size, uint32_t type, void*
     return RT_ERROR_NONE;
 }
 
-// HostDmaMap/HostDmaUnmap 必须成对使用：任一 HAL 符号缺失时不走 DMA 路径，由上层回退到 HostRegister/HostUnregister。
+// HostDmaMap/HostDmaUnmap 必须成对使用：任一 HAL 符号缺失或驱动不支持 DMA 映射时，统一回退到
+// HostRegister/HostUnregister，由驱动层内聚兼容，上层调用方无需感知实际使用的接口。
 static bool IsHostDmaApiAvailable() { return (&halHostDmaMap != nullptr) && (&halHostDmaUnmap != nullptr); }
 
 rtError_t NpuDriver::HostDmaMap(void* ptr, uint64_t size, const uint32_t deviceId)
 {
-    COND_RETURN_WARN(
-        !IsHostDmaApiAvailable(), RT_ERROR_FEATURE_NOT_SUPPORT,
-        "[drv api] halHostDmaMap or halHostDmaUnmap does not exist.");
-
-    constexpr uint32_t flag = 0U;
-    const drvError_t drvRet = halHostDmaMap(ptr, static_cast<UINT64>(size), flag, deviceId);
-    RT_LOG(
-        RT_LOG_DEBUG, "halHostDmaMap: drvRetCode=%d, device_id=%u, MemSize=%" PRIu64 "!", static_cast<int32_t>(drvRet),
-        deviceId, size);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "Call driver api halHostDmaMap failed, drvRetCode=%d, drvDevId=%u.", static_cast<int32_t>(drvRet),
-            deviceId);
-        return (drvRet == DRV_ERROR_BUSY) ? RT_ERROR_HOST_MEMORY_ALREADY_REGISTERED : RT_GET_DRV_ERRCODE(drvRet);
+    if (Runtime::Instance()->GetConnectUbFlag()) {
+        return RT_ERROR_NONE;
     }
-    return RT_ERROR_NONE;
+    if (IsHostDmaApiAvailable()) {
+        constexpr uint32_t flag = 0U;
+        const drvError_t drvRet = halHostDmaMap(ptr, static_cast<UINT64>(size), flag, deviceId);
+        RT_LOG(
+            RT_LOG_DEBUG, "halHostDmaMap: drvRetCode=%d, device_id=%u, MemSize=%" PRIu64 "!",
+            static_cast<int32_t>(drvRet), deviceId, size);
+        if (drvRet == DRV_ERROR_NONE) {
+            return RT_ERROR_NONE;
+        }
+        if (drvRet != DRV_ERROR_NOT_SUPPORT) {
+            DRV_ERROR_PROCESS(
+                drvRet, "Call driver api halHostDmaMap failed, drvRetCode=%d, drvDevId=%u.",
+                static_cast<int32_t>(drvRet), deviceId);
+            return (drvRet == DRV_ERROR_BUSY) ? RT_ERROR_HOST_MEMORY_ALREADY_REGISTERED : RT_GET_DRV_ERRCODE(drvRet);
+        }
+        RT_LOG(RT_LOG_WARNING, "halHostDmaMap is not supported, fallback to HostRegister, device_id=%u.", deviceId);
+    } else {
+        RT_LOG(
+            RT_LOG_WARNING,
+            "[drv api] halHostDmaMap or halHostDmaUnmap does not exist, fallback to HostRegister, device_id=%u.",
+            deviceId);
+    }
+
+    void* devPtr = nullptr;
+    const rtError_t regRet = HostRegister(ptr, size, RT_MEM_HOST_REGISTER_PINNED, &devPtr, deviceId);
+    if (regRet != RT_ERROR_NONE) {
+        RT_LOG(
+            RT_LOG_ERROR, "Fallback HostRegister failed, device_id=%u, size=%" PRIu64 ", ret=%#x.", deviceId, size,
+            regRet);
+    }
+    return regRet;
 }
 
 rtError_t NpuDriver::HostUnregister(void* ptr, const uint32_t deviceId, const bool supportDrvPinReg)
@@ -334,20 +353,29 @@ rtError_t NpuDriver::HostUnregister(void* ptr, const uint32_t deviceId, const bo
 
 rtError_t NpuDriver::HostDmaUnmap(void* ptr, const uint32_t deviceId)
 {
-    COND_RETURN_WARN(
-        !IsHostDmaApiAvailable(), RT_ERROR_FEATURE_NOT_SUPPORT,
-        "[drv api] halHostDmaMap or halHostDmaUnmap does not exist.");
-
-    const drvError_t drvRet = halHostDmaUnmap(ptr, deviceId);
-    if (drvRet != DRV_ERROR_NONE) {
-        DRV_ERROR_PROCESS(
-            drvRet, "Call driver api halHostDmaUnmap failed, drvRetCode=%d, drvDevId=%u.", static_cast<int32_t>(drvRet),
-            deviceId);
-        return (drvRet == DRV_ERROR_NOT_EXIST) ? RT_ERROR_HOST_MEMORY_NOT_REGISTERED : RT_GET_DRV_ERRCODE(drvRet);
+    if (Runtime::Instance()->GetConnectUbFlag()) {
+        return RT_ERROR_NONE;
+    }
+    if (IsHostDmaApiAvailable()) {
+        const drvError_t drvRet = halHostDmaUnmap(ptr, deviceId);
+        if (drvRet == DRV_ERROR_NONE) {
+            RT_LOG(RT_LOG_DEBUG, "HostDmaUnmap: device_id=%u, drvRetCode=%d!", deviceId, static_cast<int32_t>(drvRet));
+            return RT_ERROR_NONE;
+        }
+        if ((drvRet != DRV_ERROR_NOT_SUPPORT) && (drvRet != DRV_ERROR_NOT_EXIST)) {
+            DRV_ERROR_PROCESS(
+                drvRet, "Call driver api halHostDmaUnmap failed, drvRetCode=%d, drvDevId=%u.",
+                static_cast<int32_t>(drvRet), deviceId);
+            return RT_GET_DRV_ERRCODE(drvRet);
+        }
+        RT_LOG(
+            RT_LOG_WARNING,
+            "halHostDmaUnmap is not supported or address is not DMA mapped, fallback to HostUnregister, "
+            "device_id=%u, drvRetCode=%d.",
+            deviceId, static_cast<int32_t>(drvRet));
     }
 
-    RT_LOG(RT_LOG_DEBUG, "HostDmaUnmap: device_id=%u, drvRetCode=%d!", deviceId, static_cast<int32_t>(drvRet));
-    return RT_ERROR_NONE;
+    return HostUnregister(ptr, deviceId);
 }
 
 rtError_t NpuDriver::HostGetDevPointer(void* srcPtr, uint32_t deviceId, void** dstPtr, const bool isLogError)
@@ -1351,7 +1379,8 @@ rtError_t NpuDriver::DevMemAllocWithFlag(
 uint64_t NpuDriver::BuildDevMemAllocFlag(const uint32_t deviceId, const DevMemAllocConfig* const config)
 {
     uint64_t drvFlag = static_cast<uint64_t>(NODE_TO_DEVICE(deviceId));
-    if (config->privateFlag) {
+    // ub下不支持private
+    if (config->privateFlag && !Runtime::Instance()->GetConnectUbFlag()) {
         drvFlag |= MEM_DEV_PRIVATE;
     }
     if (config->readOnlyFlag) {
