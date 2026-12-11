@@ -747,7 +747,7 @@ private:
     rtError_t InitApiProfiler(Api* const apiObj);
     rtError_t InitApiErrorDecorator(Api* const apiObj);
     rtError_t InitAclApiErrorDecorator(Api* const apiObj);
-    void SetApiDecoratorImpl(Api* const impl);
+    void SetApiDecoratorImpl(Api* const impl) const;
     rtError_t InitThreadGuard();
     rtError_t InitStreamObserver();
     rtError_t InitAicpuStreamIdBitmap();

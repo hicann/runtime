@@ -23,9 +23,9 @@
 namespace cce {
 namespace runtime {
 
-rtError_t Runtime::InitAclApiErrorDecorator(Api* const impl)
+rtError_t Runtime::InitAclApiErrorDecorator(Api* const apiObj)
 {
-    aclApi_ = new (std::nothrow) AclApiErrorDecorator(impl);
+    aclApi_ = new (std::nothrow) AclApiErrorDecorator(apiObj);
     if (aclApi_ == nullptr) {
         RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1013, sizeof(AclApiErrorDecorator), "new");
         return RT_ERROR_API_NEW;

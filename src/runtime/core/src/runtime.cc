@@ -1261,7 +1261,7 @@ rtError_t Runtime::InitApiProfiler(Api* const apiObj)
     return RT_ERROR_NONE;
 }
 
-void Runtime::SetApiDecoratorImpl(Api* const impl)
+void Runtime::SetApiDecoratorImpl(Api* const impl) const
 {
     apiError_->SetImpl(impl);
     if (aclApi_ != nullptr) {
