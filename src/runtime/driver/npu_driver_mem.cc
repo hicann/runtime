@@ -1521,7 +1521,8 @@ rtError_t NpuDriver::DevMemConPhyFree(void* const dptr, const uint32_t deviceId)
 }
 
 rtError_t NpuDriver::DevDvppMemAlloc(
-    void** const dptr, const uint64_t size, const uint32_t deviceId, const uint32_t flag, const uint16_t moduleId)
+    void** const dptr, const uint64_t size, const uint32_t deviceId, const uint32_t flag, const uint16_t moduleId,
+    const bool isCcMode)
 {
     const uint64_t virtMemType =
         (((static_cast<uint64_t>(flag) & static_cast<uint64_t>(RT_MEM_DEV)) != 0) ? static_cast<uint64_t>(MEM_DEV) :
@@ -1557,6 +1558,10 @@ rtError_t NpuDriver::DevDvppMemAlloc(
     NpuDriverRecord record(static_cast<uint16_t>(RT_PROF_DRV_API_DevDvppMalloc));
     uint64_t drvFlag = virtMemType | memType | memAttr | static_cast<uint64_t>(MEM_SET_ALIGN_SIZE(alignSize)) |
                        static_cast<uint64_t>(NODE_TO_DEVICE(deviceId));
+    // UB下不支持private，与普通设备内存分配保持一致。
+    if (isCcMode && !Runtime::Instance()->GetConnectUbFlag()) {
+        drvFlag |= static_cast<uint64_t>(MEM_DEV_PRIVATE);
+    }
     drvFlag = FlagAddModuleId(drvFlag, moduleId);
     RT_LOG(RT_LOG_DEBUG, "flag=%#x, drvFlag=%#" PRIx64 " , size=%#" PRIx64, flag, drvFlag, size);
     RT_LOG(

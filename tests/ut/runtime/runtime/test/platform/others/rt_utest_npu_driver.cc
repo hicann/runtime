@@ -45,6 +45,15 @@ bool DlogRecordContains(const std::string& keyword);
 namespace {
 memcpy_info g_memcpyInfo = {};
 bool g_halMemcpyInfoIsNull = false;
+uint64_t g_dvppMemAllocFlag = 0U;
+
+drvError_t CaptureDvppMemAllocFlag(void** const dptr, const UINT64 size, const UINT64 flag)
+{
+    (void)dptr;
+    (void)size;
+    g_dvppMemAllocFlag = flag;
+    return DRV_ERROR_NONE;
+}
 
 drvError_t CaptureHalMemcpyInfo(void* dst, size_t dstSize, void* src, size_t count, memcpy_info* info)
 {
@@ -3014,6 +3023,28 @@ TEST_F(NpuDriverTest2, TestDevDvppMemAlloc_01)
     EXPECT_EQ(error, RT_ERROR_NONE);
 
     delete rawDrv;
+}
+
+TEST_F(NpuDriverTest2, TestDevDvppMemAlloc_CcModePrivateFlag)
+{
+    MOCKER(halMemAlloc).stubs().will(invoke(CaptureDvppMemAllocFlag));
+    Runtime* const runtime = Runtime::Instance();
+    const bool oldConnectUbFlag = runtime->GetConnectUbFlag();
+    const ScopeGuard restoreConnectUbFlag(
+        [runtime, oldConnectUbFlag]() { runtime->SetConnectUbFlag(oldConnectUbFlag); });
+    NpuDriver driver;
+    void* dptr = nullptr;
+
+    runtime->SetConnectUbFlag(false);
+    ASSERT_EQ(driver.DevDvppMemAlloc(&dptr, 100U, 0U, 0U, MODULEID_RUNTIME, false), RT_ERROR_NONE);
+    EXPECT_EQ(g_dvppMemAllocFlag & static_cast<uint64_t>(MEM_DEV_PRIVATE), 0U);
+
+    ASSERT_EQ(driver.DevDvppMemAlloc(&dptr, 100U, 0U, 0U, MODULEID_RUNTIME, true), RT_ERROR_NONE);
+    EXPECT_NE(g_dvppMemAllocFlag & static_cast<uint64_t>(MEM_DEV_PRIVATE), 0U);
+
+    runtime->SetConnectUbFlag(true);
+    ASSERT_EQ(driver.DevDvppMemAlloc(&dptr, 100U, 0U, 0U, MODULEID_RUNTIME, true), RT_ERROR_NONE);
+    EXPECT_EQ(g_dvppMemAllocFlag & static_cast<uint64_t>(MEM_DEV_PRIVATE), 0U);
 }
 
 TEST_F(NpuDriverTest2, DvppCmdListMemAlloc)

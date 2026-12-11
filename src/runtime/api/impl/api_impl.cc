@@ -2498,10 +2498,12 @@ rtError_t ApiImpl::DevDvppMalloc(void** const devPtr, const uint64_t size, const
 {
     Context* const curCtx = CurrentContext();
     CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
+    Device* const device = curCtx->Device_();
 
     const uint64_t curSize = (((size + 0x1FU) >> 5U) << 5U); // 32 byte align
+    const bool isCcMode = device->GetCachedDevInfoProcFunc().memProcFunc.devMalloc != nullptr;
 
-    return curCtx->Device_()->Driver_()->DevDvppMemAlloc(devPtr, curSize, curCtx->Device_()->Id_(), flag, moduleId);
+    return device->Driver_()->DevDvppMemAlloc(devPtr, curSize, device->Id_(), flag, moduleId, isCcMode);
 }
 
 rtError_t ApiImpl::DevDvppFree(void* const devPtr)

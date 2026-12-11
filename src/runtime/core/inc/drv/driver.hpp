@@ -385,7 +385,7 @@ public:
     // Alloc device global memory for dvpp.
     virtual rtError_t DevDvppMemAlloc(
         void** const dptr, const uint64_t size, const uint32_t deviceId, const uint32_t flag,
-        const uint16_t moduleId = MODULEID_RUNTIME) = 0;
+        const uint16_t moduleId = MODULEID_RUNTIME, const bool isCcMode = false) = 0;
 
     virtual rtError_t DvppCmdListMemAlloc(void** const dptr, const uint64_t size, const uint32_t deviceId) = 0;
 

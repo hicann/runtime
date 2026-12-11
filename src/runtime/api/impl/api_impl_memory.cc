@@ -396,6 +396,7 @@ rtError_t ApiImpl::DevMalloc(
     }
 
     cfgVal.moduleId = cfgVal.moduleId > DEFAULT_MODULEID ? static_cast<uint16_t>(APP) : cfgVal.moduleId;
+    Device* const device = curCtx->Device_();
     RT_LOG(
         RT_LOG_INFO, "size=%" PRIu64 "(bytes), advise=" RT_ENUM_LOG_FORMAT("%u") ",type=%#x,moduleId=%hu.", size,
         RT_ENUM_LOG_VALUE(static_cast<uint32_t>(advise), RtMallocAdviseToString(advise)), type, cfgVal.moduleId);
@@ -403,13 +404,13 @@ rtError_t ApiImpl::DevMalloc(
     if (advise == RT_MEM_ADVISE_TS) {
         type |= RT_MEMORY_TS;                                // 申请TS内存 4G内;
     } else if (advise == RT_MEM_ADVISE_DVPP) {
-        return curCtx->Device_()->Driver_()->DevDvppMemAlloc(devPtr, tmpSize, realDeviceId, type, cfgVal.moduleId);
+        const bool isCcMode = device->GetCachedDevInfoProcFunc().memProcFunc.devMalloc != nullptr;
+        return device->Driver_()->DevDvppMemAlloc(devPtr, tmpSize, realDeviceId, type, cfgVal.moduleId, isCcMode);
     } else {
         // no operation
     }
     RT_LOG(RT_LOG_INFO, "type=%#x.", type);
 
-    Device* const device = curCtx->Device_();
     const auto devMallocWithCfg = device->GetCachedDevInfoProcFunc().memProcFunc.devMallocWithCfg;
     if (devMallocWithCfg != nullptr) {
         return devMallocWithCfg(devPtr, tmpSize, type, realDeviceId, cfgVal.moduleId);

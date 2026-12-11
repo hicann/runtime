@@ -1787,13 +1787,15 @@ rtError_t NpuDriver::DevMemConPhyFree(void* const dptr, const uint32_t deviceId)
 }
 
 rtError_t NpuDriver::DevDvppMemAlloc(
-    void** const dptr, const uint64_t size, const uint32_t deviceId, const uint32_t flag, const uint16_t moduleId)
+    void** const dptr, const uint64_t size, const uint32_t deviceId, const uint32_t flag, const uint16_t moduleId,
+    const bool isCcMode)
 {
     UNUSED(dptr);
     UNUSED(size);
     UNUSED(deviceId);
     UNUSED(flag);
     UNUSED(moduleId);
+    UNUSED(isCcMode);
     return RT_ERROR_NONE;
 }
 
