@@ -65,17 +65,9 @@ public:
     ~ProfStarsSocProfileJob() override;
     int32_t SetPeripheralConfig() override;
     int32_t Init(const SHARED_PTR_ALIA<CollectionJobCfg> cfg) override;
-    int32_t Process() override;
-    int32_t Uninit() override;
 
 private:
-    enum class SharedChannelLockStatus { OWNER, BUSY, FAILED };
-
-    SharedChannelLockStatus AcquireSharedChannelLock();
-    void ReleaseSharedChannelLock();
     void SetConfigP(int32_t& period, StarsSocProfileConfigT* configP) const;
-
-    int32_t sharedChannelLockFd_ = -1;
 };
 } // namespace JobWrapper
 } // namespace Dvvp

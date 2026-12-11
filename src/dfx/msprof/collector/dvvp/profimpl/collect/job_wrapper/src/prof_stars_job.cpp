@@ -9,66 +9,19 @@
  */
 
 #include "prof_stars_job.h"
-#include <cerrno>
-#include <fcntl.h>
-#include <chrono>
-#include <sys/file.h>
-#include <thread>
-#include <unistd.h>
 #include "ai_drv_prof_api.h"
 #include "errno/error_code.h"
 #include "config/config.h"
-#include "config_manager.h"
 #include "json_parser.h"
 #include "platform/platform.h"
-#include "utils/utils.h"
 
 namespace Analysis {
 namespace Dvvp {
 namespace JobWrapper {
 using namespace analysis::dvvp::common::config;
 using namespace analysis::dvvp::common::error;
-using namespace analysis::dvvp::common::utils;
 using namespace Msprofiler::Parser;
 using namespace Analysis::Dvvp::Common::Platform;
-using namespace Analysis::Dvvp::Common::Config;
-
-namespace {
-constexpr char STARS_SOC_PROFILE_LOCK_PREFIX[] = "stars_soc_profile";
-constexpr char STARS_SOC_PROFILE_LOCK_SUFFIX[] = ".lock";
-constexpr int32_t CHANNEL_OWNER_PID_RETRY_COUNT = 3;
-constexpr int32_t CHANNEL_OWNER_PID_RETRY_INTERVAL_MS = 10;
-constexpr int32_t INVALID_CHANNEL_OWNER_PID = -1;
-
-std::string GetSharedChannelLockPath(const int32_t devId)
-{
-    const std::string lockDir = ConfigManager::instance()->GetDefaultWorkDir();
-    return lockDir + MSVP_SLASH + STARS_SOC_PROFILE_LOCK_PREFIX + "." + std::to_string(devId) +
-           STARS_SOC_PROFILE_LOCK_SUFFIX;
-}
-
-void WriteChannelOwnerPid(int32_t fd)
-{
-    const std::string ownerPid = std::to_string(Utils::GetPid());
-    const ssize_t writeLen = write(fd, ownerPid.c_str(), ownerPid.length());
-    if (writeLen != static_cast<ssize_t>(ownerPid.length())) {
-        MSPROF_LOGW("Failed to record channel owner pid, pid:%s", ownerPid.c_str());
-    }
-}
-
-int32_t ReadChannelOwnerPid(const std::string& lockPath)
-{
-    for (int32_t retry = 0; retry < CHANNEL_OWNER_PID_RETRY_COUNT; retry++) {
-        std::ifstream lockFile(lockPath);
-        int32_t ownerPid = INVALID_CHANNEL_OWNER_PID;
-        if ((lockFile >> ownerPid) && (ownerPid > 0)) {
-            return ownerPid;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(CHANNEL_OWNER_PID_RETRY_INTERVAL_MS));
-    }
-    return INVALID_CHANNEL_OWNER_PID;
-}
-} // namespace
 
 ProfStarsSocLogJob::ProfStarsSocLogJob() : channelId_(PROF_CHANNEL_STARS_SOC_LOG) {}
 ProfStarsSocLogJob::~ProfStarsSocLogJob() {}
@@ -290,12 +243,7 @@ int32_t ProfFftsProfileJob::Uninit()
 
 ProfStarsSocProfileJob::ProfStarsSocProfileJob() { channelId_ = PROF_CHANNEL_STARS_SOC_PROFILE; }
 
-ProfStarsSocProfileJob::~ProfStarsSocProfileJob()
-{
-    // The job owns the lock fd. If DrvStop fails, the job can be destroyed after unregistering;
-    // release the fd here to avoid keeping the flock and leaking the fd for the whole process.
-    ReleaseSharedChannelLock();
-}
+ProfStarsSocProfileJob::~ProfStarsSocProfileJob() {}
 
 int32_t ProfStarsSocProfileJob::Init(const SHARED_PTR_ALIA<CollectionJobCfg> cfg)
 {
@@ -313,66 +261,6 @@ int32_t ProfStarsSocProfileJob::Init(const SHARED_PTR_ALIA<CollectionJobCfg> cfg
 
     collectionJobCfg_ = cfg;
     return PROFILING_SUCCESS;
-}
-
-ProfStarsSocProfileJob::SharedChannelLockStatus ProfStarsSocProfileJob::AcquireSharedChannelLock()
-{
-    const std::string lockDir = ConfigManager::instance()->GetDefaultWorkDir();
-    const int32_t ret = Utils::CreateDir(lockDir);
-    if (ret != PROFILING_SUCCESS) {
-        MSPROF_LOGE("Failed to create device dir for channel lock, devId:%d", collectionJobCfg_->comParams->devId);
-        return SharedChannelLockStatus::FAILED;
-    }
-
-    const std::string lockPath = GetSharedChannelLockPath(collectionJobCfg_->comParams->devId);
-    sharedChannelLockFd_ = open(lockPath.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0640);
-    if (sharedChannelLockFd_ < 0) {
-        const int32_t errorNo = errno;
-        MSPROF_EVENT(
-            "Continue to start channel %d and collect data because opening lock file %s failed, devId:%d, errno:%d, "
-            "error message:%s.",
-            static_cast<int32_t>(channelId_), Utils::BaseName(lockPath).c_str(), collectionJobCfg_->comParams->devId,
-            errorNo, strerror(errorNo));
-        return SharedChannelLockStatus::FAILED;
-    }
-
-    const int32_t lockRet = flock(sharedChannelLockFd_, LOCK_EX | LOCK_NB);
-    if (lockRet != 0) {
-        const int32_t errorNo = errno;
-        if (errno == EWOULDBLOCK) {
-            const int32_t ownerPid = ReadChannelOwnerPid(lockPath);
-            const std::string ownerPidText = (ownerPid > 0) ? std::to_string(ownerPid) : std::string("unknown");
-            MSPROF_EVENT(
-                "Channel %d has been started by another process, ownerPid:%s, devId:%d. This process skips starting "
-                "the channel and has no stars soc profile data.",
-                static_cast<int32_t>(channelId_), ownerPidText.c_str(), collectionJobCfg_->comParams->devIdOnHost);
-            (void)close(sharedChannelLockFd_);
-            sharedChannelLockFd_ = -1;
-            return SharedChannelLockStatus::BUSY;
-        }
-        MSPROF_EVENT(
-            "Continue to start channel %d and collect data because locking the channel failed, devId:%d, errno:%d, "
-            "error message:%s.",
-            static_cast<int32_t>(channelId_), collectionJobCfg_->comParams->devId, errorNo, strerror(errorNo));
-        (void)close(sharedChannelLockFd_);
-        sharedChannelLockFd_ = -1;
-        return SharedChannelLockStatus::FAILED;
-    }
-
-    (void)ftruncate(sharedChannelLockFd_, 0);
-    WriteChannelOwnerPid(sharedChannelLockFd_);
-    return SharedChannelLockStatus::OWNER;
-}
-
-void ProfStarsSocProfileJob::ReleaseSharedChannelLock()
-{
-    if (sharedChannelLockFd_ < 0) {
-        return;
-    }
-    // Never unlink the lock file: flock is bound to the inode, and unlinking the path lets a
-    // concurrent open() create a second inode, so two processes could both hold the channel lock.
-    (void)close(sharedChannelLockFd_);
-    sharedChannelLockFd_ = -1;
 }
 
 void ProfStarsSocProfileJob::SetConfigP(int32_t& period, StarsSocProfileConfigT* configP) const
@@ -459,39 +347,6 @@ int32_t ProfStarsSocProfileJob::SetPeripheralConfig()
     }
     samplePeriod_ = 0;
     return PROFILING_SUCCESS;
-}
-
-int32_t ProfStarsSocProfileJob::Process()
-{
-    CHECK_JOB_COMMON_PARAM_RET(collectionJobCfg_, return PROFILING_FAILED);
-    if (!DrvChannelsMgr::instance()->ChannelIsValid(collectionJobCfg_->comParams->devId, channelId_)) {
-        MSPROF_LOGW(
-            "Channel is invalid, devId:%d, channelId:%d", collectionJobCfg_->comParams->devId,
-            static_cast<int32_t>(channelId_));
-        return PROFILING_SUCCESS;
-    }
-
-    const SharedChannelLockStatus lockStatus = AcquireSharedChannelLock();
-    if (lockStatus == SharedChannelLockStatus::BUSY) {
-        return PROFILING_SUCCESS;
-    }
-
-    const int32_t ret = ProfPeripheralJob::Process();
-    if (ret != PROFILING_SUCCESS) {
-        ReleaseSharedChannelLock();
-    }
-    return ret;
-}
-
-int32_t ProfStarsSocProfileJob::Uninit()
-{
-    const int32_t ret = ProfPeripheralJob::Uninit();
-    if (ret != PROFILING_SUCCESS) {
-        MSPROF_LOGE("Failed to stop channel %d, keep channel lock", static_cast<int32_t>(channelId_));
-        return ret;
-    }
-    ReleaseSharedChannelLock();
-    return ret;
 }
 } // namespace JobWrapper
 } // namespace Dvvp
