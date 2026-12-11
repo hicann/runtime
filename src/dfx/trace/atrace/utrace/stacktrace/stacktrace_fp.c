@@ -253,7 +253,7 @@ TraStatus TraceStackSigHandler(const ThreadArgument* arg)
         return TRACE_FAILURE;
     }
 
-    LOGI("get signal number:%d, start to analysis stack info.", arg->signo);
+    LOGI("get signal number:%d, start to analyze stack info.", arg->signo);
     TraceStackInfo* stackInfo = TraceSafeGetStackBuffer();
     stackInfo->threadIdx = 0;
     stackInfo->threadTid = arg->tid;
@@ -263,30 +263,30 @@ TraStatus TraceStackSigHandler(const ThreadArgument* arg)
     GET_REGISTER_FROM_CONTEXT(regs, mcontext);
     TraStatus ret = TraceStackFp(arg, regs, TRACE_CORE_REG_NUM, stackInfo);
     if (ret != TRACE_SUCCESS) {
-        LOGW("can not derivation stack by fp, ret=%d.", ret);
+        LOGW("can not derive stack by fp, ret=%d.", ret);
     }
 
     int32_t fd = -1;
     TraceStackRecorderInfo info = {arg->crashTime, arg->signo, arg->pid, arg->tid};
     ret = TraceSafeGetFd(&info, TRACE_FILE_TXT_SUFFIX, &fd);
     if (ret != TRACE_SUCCESS) {
-        LOGE("get fd failed.");
+        LOGE("get fd for stack core txt file failed.");
         return TRACE_FAILURE;
     }
 
     ret = TraceWriteProcessInfo(fd, arg);
     if (ret != TRACE_SUCCESS) {
-        LOGE("write process info to file failed, ret=%d.", ret);
+        LOGE("write process info to stack core txt file failed, fd=%d, ret=%d.", fd, ret);
     }
 
     ret = TraceSafeWriteStackInfo(fd, stackInfo);
     if (ret != TRACE_SUCCESS) {
-        LOGE("write stack info to file failed, ret=%d.", ret);
+        LOGE("write stack info to stack core txt file failed, fd=%d, ret=%d.", fd, ret);
     }
 
     ret = TraceSafeWriteSystemInfo(fd, arg->pid);
     if (ret != TRACE_SUCCESS) {
-        LOGE("write process info to file failed, ret=%d.", ret);
+        LOGE("write system info to stack core txt file failed, fd=%d, ret=%d.", fd, ret);
     }
 
     TraceClose(&fd);

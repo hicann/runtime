@@ -70,8 +70,8 @@ LogStatus LogCompressAddSuffix(char* file, uint32_t length)
 #if defined(SOFTWARE_ZIP) || defined(HARDWARE_ZIP)
     ONE_ACT_ERR_LOG(file == NULL, return LOG_FAILURE, "[input] file is invalid.");
     ONE_ACT_ERR_LOG(
-        (length == 0) || (length > TOOL_MAX_PATH), return LOG_FAILURE, "[input] file(%s) length(%u) is invalid.", file,
-        length);
+        (length == 0) || (length > TOOL_MAX_PATH), return LOG_FAILURE,
+        "[input] file(%s) length(%u) is invalid, valid length range is (0, %d].", file, length, TOOL_MAX_PATH);
 
     int32_t ret = snprintf_s(file, length, (size_t)length - 1U, "%s%s", file, GZIP_SUFFIX);
     if (ret == -1) {
@@ -97,8 +97,8 @@ LogStatus LogCompressGetRotatePath(char* file, uint32_t length)
 #if defined(SOFTWARE_ZIP) || defined(HARDWARE_ZIP)
     ONE_ACT_ERR_LOG(file == NULL, return LOG_FAILURE, "[input] file is invalid.");
     ONE_ACT_ERR_LOG(
-        (length == 0) || (length > TOOL_MAX_PATH), return LOG_FAILURE, "[input] file(%s) length(%u) is invalid.", file,
-        length);
+        (length == 0) || (length > TOOL_MAX_PATH), return LOG_FAILURE,
+        "[input] file(%s) length(%u) is invalid, valid length range is (0, %d].", file, length, TOOL_MAX_PATH);
     char oriFileName[TOOL_MAX_PATH] = {0};
     errno_t err = EOK;
     err = strcpy_s(oriFileName, TOOL_MAX_PATH, file);
@@ -185,7 +185,7 @@ bool LogCompressCheckActiveFile(const char* fileName)
     ONE_ACT_WARN_LOG((fileName == NULL) || (strlen(fileName) == 0), return false, "fileName is null.");
     ONE_ACT_WARN_LOG(
         strlen(fileName) <= strlen(LOG_ACTIVE_FILE_GZ_SUFFIX), return false,
-        "file name length is invaild, cannot check whether the file %s is a active file.", fileName);
+        "file name length is invalid, cannot check whether the file %s is an active file.", fileName);
     const char* suffix = fileName + strlen(fileName) - strlen(LOG_ACTIVE_FILE_GZ_SUFFIX);
     if (strcmp(suffix, LOG_ACTIVE_FILE_GZ_SUFFIX) == 0) {
         return true;

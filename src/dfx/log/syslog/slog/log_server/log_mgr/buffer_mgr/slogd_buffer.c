@@ -357,7 +357,9 @@ static LogStatus SlogdDynamicBufWrite(LogBufferMgr* bufMgr, const char* msg, uin
         curBlkSpace = bufMgr->bufferSize - blockHead->writePtr;
     }
     if (curBlkSpace <= msgLen) {
-        SELF_LOG_WARN("remaining space is insufficient, can not write log to ring buffer, msgLen = %u.", msgLen);
+        SELF_LOG_WARN(
+            "remaining space is insufficient, can not write log to ring buffer, msgLen = %u, remaining = %u.", msgLen,
+            curBlkSpace);
         return LOG_FAILURE; // current block has no space left
     }
     errno_t ret = memcpy_s(BUF_START_ATTR(blockHead) + blockHead->writePtr, curBlkSpace, msg, msgLen);

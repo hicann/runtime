@@ -209,7 +209,7 @@ static bool LogConfCheckBlockClass(const char* symbol)
 {
     for (uint32_t num = 0; num < LOG_CONF_BLOCK_NUM; num++) {
         if (strcmp(symbol, LOG_CONF_BLOCK_CLASS[num]) == 0) {
-            SELF_LOG_INFO("class block %s is find.", symbol);
+            SELF_LOG_INFO("class block %s is found.", symbol);
             return true;
         }
     }

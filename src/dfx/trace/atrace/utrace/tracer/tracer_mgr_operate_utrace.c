@@ -108,7 +108,7 @@ void TracerScheduleSaveObjData(struct RbLog* newRb, const char* timeStr, const c
     }
     if (pos == 0) {
         ADIAG_SAFE_FREE(buffer);
-        ADIAG_INF("no date need to save, objName = %s.", objName);
+        ADIAG_INF("no data need to save, objName = %s.", objName);
         return;
     }
     buffer->dataLength = pos;
@@ -301,7 +301,7 @@ void TracerScheduleSaveObjBinData(struct RbLog* newRb, const char* timeStr, cons
     }
     if (pos == 0) {
         ADIAG_SAFE_FREE(buffer);
-        ADIAG_INF("no date need to save, objName = %s.", objName);
+        ADIAG_INF("no data need to save, objName = %s.", objName);
         return;
     }
     buffer->dataLength = pos;

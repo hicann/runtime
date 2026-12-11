@@ -99,7 +99,7 @@ struct RbLog* TraceRbLogCreate(const char* name, const TraceAttr* attr)
 
     if ((bufferSize & (bufferSize - 1U)) != 0) { // bufSize if not power of 2
         bufferSize = GetNearestPowerOfTwo(bufferSize);
-        ADIAG_WAR("[%s] buffer size if not power of 2, resize to %u bytes", name, bufferSize);
+        ADIAG_WAR("[%s] buffer size is not power of 2, resize to %u bytes", name, bufferSize);
     }
     uint32_t msgSize = msgTxtSize + (uint32_t)sizeof(RbMsgHead);
     size_t totalSize = (size_t)msgSize * bufferSize;

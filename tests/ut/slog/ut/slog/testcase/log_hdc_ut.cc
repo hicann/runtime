@@ -16,6 +16,7 @@
 #include "log_session_manage.h"
 #include "log_common.h"
 #include "hdc_api.h"
+#include "adcore_api.h"
 #undef private
 #undef protected
 
@@ -113,5 +114,38 @@ TEST_F(ADX_LOG_HDC_TEST, Process)
     strcpy(msg->data, "TEST FAILED");
     EXPECT_EQ(IDE_DAEMON_ERROR, LogHdc.Process(handle, protoPtrs));
 
+    EXPECT_EQ(IDE_DAEMON_OK, LogHdc.UnInit());
+}
+
+namespace {
+int32_t g_destroyCommHandleCount = 0;
+
+void UtCountDestroyCommHandle(AdxCommHandle handle)
+{
+    EXPECT_EQ(OptType::COMM_HDC, handle->type);
+    EXPECT_EQ(0x123456789ULL, handle->session);
+    ++g_destroyCommHandleCount;
+}
+} // namespace
+
+TEST_F(ADX_LOG_HDC_TEST, ProcessNonDataMessageDestroysHandleAndReturnsOk)
+{
+    LogHdc LogHdc;
+    CommHandle handle = ADX_COMMOPT_INVALID_HANDLE(OptType::COMM_HDC);
+    handle.type = OptType::COMM_HDC;
+    handle.session = 0x123456789;
+
+    MsgProto* proto = (MsgProto*)calloc(1, sizeof(MsgProto) + 100);
+    ASSERT_NE(nullptr, proto);
+    proto->msgType = MsgType::MSG_CTRL;
+    proto->sliceLen = 100;
+    SharedPtr<MsgProto> protoPtrs(proto, free);
+
+    EXPECT_EQ(IDE_DAEMON_OK, LogHdc.Init());
+    g_destroyCommHandleCount = 0;
+    MOCKER(AdxDestroyCommHandle).stubs().will(invoke(UtCountDestroyCommHandle));
+    EXPECT_EQ(IDE_DAEMON_OK, LogHdc.Process(handle, protoPtrs));
+    EXPECT_EQ(1, g_destroyCommHandleCount);
+    GlobalMockObject::verify();
     EXPECT_EQ(IDE_DAEMON_OK, LogHdc.UnInit());
 }

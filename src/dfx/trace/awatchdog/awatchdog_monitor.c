@@ -134,7 +134,7 @@ STATIC INLINE bool CheckThreadExist(AwdThreadWatchdog* node)
     char dir[MAX_THREAD_TASK_PATH_LENGTH] = {0};
     int ret = sprintf_s(dir, MAX_THREAD_TASK_PATH_LENGTH, "/proc/%d/task/%d", node->pid, node->tid);
     if (ret == -1) {
-        ADIAG_ERR("sprintf thread dir failed", strerror(errno));
+        ADIAG_ERR("sprintf thread dir failed, strerr=%s.", strerror(errno));
         return true;
     }
     if (access(dir, F_OK) != 0) {

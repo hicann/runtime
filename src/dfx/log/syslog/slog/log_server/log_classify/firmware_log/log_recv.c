@@ -88,7 +88,9 @@ void SlogdFirmwareLogReceive(void* args)
 {
     ONE_ACT_ERR_LOG(args == NULL, return, "firmware log receive args is NULL.");
     int32_t deviceId = *(int32_t*)args;
-    ONE_ACT_ERR_LOG(deviceId < 0, return, "firmware log receive device id[%d] is invalid.", deviceId);
+    ONE_ACT_ERR_LOG(
+        deviceId < 0, return, "firmware log receive device id[%d] is invalid, device id must be non-negative.",
+        deviceId);
     LogMsgHead* recvBuf = NULL;
     // read by hdc, drv or other
     LogRt ret = LogRecvSafeRead(deviceId, &recvBuf, SlogdBufferGetBufSize(FIRM_LOG_TYPE));
@@ -115,7 +117,9 @@ int32_t SlogdFirmwareLogFlush(void* args, uint32_t len, bool flushFlag)
     (void)flushFlag;
     ONE_ACT_ERR_LOG(args == NULL, return LOG_FAILURE, "firmware log flush args is NULL.");
     int32_t deviceId = *(int32_t*)args;
-    ONE_ACT_ERR_LOG(deviceId < 0, return LOG_FAILURE, "firmware log flush device id[%d] is invalid.", deviceId);
+    ONE_ACT_ERR_LOG(
+        deviceId < 0, return LOG_FAILURE,
+        "firmware log flush device id[%d] is invalid, device id must be non-negative.", deviceId);
     void* handle = SlogdBufferHandleOpen(FIRM_LOG_TYPE, NULL, LOG_BUFFER_WRITE_MODE, (uint32_t)deviceId);
     if (!SlogdBufferCheckEmpty(handle)) {
         SlogdFirmwareLogWrite(handle, (uint32_t)deviceId);
@@ -142,7 +146,9 @@ void SlogdFirmwareLogGet(SessionItem* handle, void* buffer, uint32_t bufferLen, 
         ret = snprintf_s(
             fileName, MAX_FILENAME_LEN, MAX_FILENAME_LEN - 1, "debug/device-%u/device-%u_%s.log",
             GetHostDeviceID(devId), GetHostDeviceID(devId), msgData->timeStr);
-        ONE_ACT_ERR_LOG(ret == -1, continue, "snprintf_s for event log, timestamp:%s", msgData->timeStr);
+        ONE_ACT_ERR_LOG(
+            ret == -1, continue, "snprintf_s for firmware log file name failed, devId=%u, timestamp:%s, strerr=%s.",
+            (uint32_t)devId, msgData->timeStr, strerror(ToolGetErrorCode()));
 
         // rate-limit the per-block info (no INFO_N macro exists): a full buffer drain
         // otherwise prints thousands of these lines per collection
@@ -294,7 +300,7 @@ FullAddBuffQueueS(LogQueue* queue, LogMsgHead* recvMsg, unsigned int* nodeCnt, L
         ret = FullAddBuffQueue(queue, recvMsg, nodeCnt, buff);
         if (ret == QUEUE_IS_FULL) {
             UNLOCK_WARN_LOG(threadLock);
-            SELF_LOG_INFO("queue is full while enqueue.");
+            SELF_LOG_INFO("queue is full while enqueuing.");
             (void)ToolSleep(ONE_HUNDRED_MILLISECOND);
             if (++fullRetry >= FULL_QUEUE_MAX_RETRY) {
                 SELF_LOG_ERROR("queue stays full after %u retries, drop the block.", fullRetry);

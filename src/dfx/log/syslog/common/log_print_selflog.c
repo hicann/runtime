@@ -176,7 +176,7 @@ STATIC int GetRingFd(const char* slogdFile, const char* msg)
 
         // get file slog.log Size
         if (fstat(fd, &buf) != 0) {
-            SYSLOG_WARN("can not get file size, strerr=%s.\n", strerror(ToolGetErrorCode()));
+            SYSLOG_WARN("can not get file size, strerr=%s.", strerror(ToolGetErrorCode()));
             getRenameFileFlag = 0;
             LOG_CLOSE_FD(fd);
             continue;
@@ -221,7 +221,7 @@ STATIC int32_t LogSetMessage(char* msg, uint32_t msgLen, const char* format, va_
     GetLocalTimeForSelfLog(LOG_PRINT_LOG_TIME_STR_SIZE, timer);
     int32_t ret = strncpy_s(msg, msgLen, timer, strlen(timer));
     if (ret != EOK) {
-        SYSLOG_ERR("strncpy_s time failed, result=%d, strerr=%s.\n", ret, strerror(ToolGetErrorCode()));
+        SYSLOG_ERR("strncpy_s time failed, result=%d, strerr=%s.", ret, strerror(ToolGetErrorCode()));
         return -1;
     }
 

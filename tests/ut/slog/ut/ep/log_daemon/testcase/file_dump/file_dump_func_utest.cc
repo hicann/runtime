@@ -236,6 +236,30 @@ TEST_F(EP_FILE_DUMP_FUNC_UTEST, FileUtilitiesAndComponent)
     EXPECT_EQ(SYS_OK, getFile.UnInit());
 }
 
+TEST_F(EP_FILE_DUMP_FUNC_UTEST, LogGetFileProcessNonDataMessageIsWarningNotError)
+{
+    LogGetFile getFile;
+    EXPECT_EQ(SYS_OK, getFile.Init());
+
+    CommHandle handle = {};
+    handle.type = COMM_HDC;
+    handle.session = 1U;
+    MsgProto* proto = static_cast<MsgProto*>(calloc(1, sizeof(MsgProto) + 16U));
+    ASSERT_NE(nullptr, proto);
+    proto->msgType = MsgType::MSG_CTRL;
+    proto->sliceLen = 16U;
+    std::shared_ptr<MsgProto> protoPtr(proto, free);
+
+    ResetErrLog();
+    ResetWarnLog();
+    EXPECT_EQ(SYS_OK, getFile.Process(handle, protoPtr));
+    EXPECT_EQ(0, GetErrLogNum());
+    EXPECT_EQ(1, GetWarnLogNum());
+    ResetErrLog();
+    ResetWarnLog();
+    EXPECT_EQ(SYS_OK, getFile.UnInit());
+}
+
 TEST_F(EP_FILE_DUMP_FUNC_UTEST, FileDumpTableIncludesCcuInfo)
 {
     size_t foundCount = 0;

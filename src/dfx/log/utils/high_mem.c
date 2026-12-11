@@ -25,7 +25,7 @@
  */
 STATIC LogStatus HiMemWrite(int32_t fd, const char* buffer, size_t len)
 {
-    ONE_ACT_ERR_LOG(fd <= 0, return LOG_FAILURE, "write failed. invalied fd.");
+    ONE_ACT_ERR_LOG(fd <= 0, return LOG_FAILURE, "write failed. invalid fd.");
     int32_t ret = (int32_t)write(fd, buffer, len);
     ONE_ACT_ERR_LOG(
         (ret < 0) || (ret != (int32_t)len), return LOG_FAILURE, "write failed. ret = %d, errno :%d", ret, errno);
@@ -41,7 +41,7 @@ STATIC LogStatus HiMemWrite(int32_t fd, const char* buffer, size_t len)
  */
 STATIC int32_t HiMemRead(int32_t fd, char* buffer, size_t len)
 {
-    ONE_ACT_ERR_LOG(fd <= 0, return LOG_FAILURE, "read failed, invalied fd.");
+    ONE_ACT_ERR_LOG(fd <= 0, return LOG_FAILURE, "read failed, invalid fd.");
     int32_t ret = (int32_t)read(fd, buffer, len);
     if (ret < 0) {
         return LOG_FAILURE;
@@ -122,7 +122,7 @@ STATIC int32_t HiMemReadLog(int32_t fd, char* buffer, size_t len, LogHead* head)
     ONE_ACT_INFO_LOG(ret == 0, return 0, "read log length equal 0. ret = %d, errno :%d", ret, errno);
     ONE_ACT_ERR_LOG(
         (ret < 0) || (ret < (int32_t)LOGHEAD_LEN), return SYS_ERROR,
-        "read log length less then log size. ret = %d, errno :%d", ret, errno);
+        "read log length less than log size. ret = %d, errno :%d", ret, errno);
     errno_t err = memset_s(buffer, len, 0, len);
     ONE_ACT_ERR_LOG(err != EOK, return SYS_ERROR, "memset failed. err = %d, errno :%d", err, errno);
     err = memcpy_s(buffer, len, logMsg.msg, (size_t)(long)ret - LOGHEAD_LEN);

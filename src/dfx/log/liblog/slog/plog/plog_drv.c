@@ -72,7 +72,9 @@ int DrvSessionInit(HDC_CLIENT client, HDC_SESSION* session, int devId)
 {
     ONE_ACT_WARN_LOG(client == NULL, return -1, "[in] hdc client is null.");
     ONE_ACT_WARN_LOG(session == NULL, return -1, "[out] hdc session is null.");
-    ONE_ACT_WARN_LOG((devId < 0) || (devId >= HOST_MAX_DEV_NUM), return -1, "[in] device id[%d] is invalid.", devId);
+    ONE_ACT_WARN_LOG(
+        (devId < 0) || (devId >= HOST_MAX_DEV_NUM), return -1,
+        "[in] device id[%d] is invalid, valid devId range is [0, %d).", devId, HOST_MAX_DEV_NUM);
 
     int peerNode = 0;
     hdcError_t drvErr;
@@ -121,7 +123,7 @@ int DrvGetPlatformInfo(unsigned int* info)
     ONE_ACT_ERR_LOG(drvErr != DRV_ERROR_NONE, return -1, "get platform info failed, drvErr=%d.", (int32_t)drvErr);
     if (platform != PLATFORM_INVALID_VALUE) {
         ONE_ACT_WARN_LOG(
-            (platform != DEVICE_SIDE) && (platform != HOST_SIDE), return -1, "platform info %u is invaild.", platform);
+            (platform != DEVICE_SIDE) && (platform != HOST_SIDE), return -1, "platform info %u is invalid.", platform);
     }
     *info = platform;
     g_platform = platform;
@@ -132,7 +134,7 @@ int DrvGetDevNum(unsigned int* num)
 {
     unsigned int devNum = 0;
     drvError_t drvErr = LogdrvGetDevNum(&devNum);
-    ONE_ACT_ERR_LOG(drvErr != DRV_ERROR_NONE, return -1, "can not get deivce number, drvErr=%d.", (int32_t)drvErr);
+    ONE_ACT_ERR_LOG(drvErr != DRV_ERROR_NONE, return -1, "can not get device number, drvErr=%d.", (int32_t)drvErr);
 
     *num = devNum;
     return 0;
@@ -153,7 +155,7 @@ static int DrvCapacityInit(size_t* segment)
     ONE_ACT_ERR_LOG(drvErr != DRV_ERROR_NONE, return -1, "alloc HDC capacity failed, drvErr=%d", (int32_t)drvErr);
     ONE_ACT_WARN_LOG(
         (capacity.maxSegment == 0) || (capacity.maxSegment > HDC_RECV_MAX_LEN), return -1,
-        "HDC capacity invalid, size=%u.", capacity.maxSegment);
+        "HDC capacity invalid, size=%u, valid range is (0, %u].", capacity.maxSegment, (unsigned int)HDC_RECV_MAX_LEN);
 
     *segment = capacity.maxSegment;
     return 0;
@@ -313,18 +315,21 @@ static hdcError_t DrvPackageRead(
         int pBufLen = 0;   // get buffer data length from msg
         drvErr = LogdrvHdcGetMsgBuffer(msg, 0, &pBuf, &pBufLen);
         ONE_ACT_ERR_LOG(
-            (drvErr != DRV_ERROR_NONE) || (pBuf == NULL), goto READ_ERROR, "get HDC msg buffer failed, drvErr=%d.",
-            (int32_t)drvErr);
+            (drvErr != DRV_ERROR_NONE) || (pBuf == NULL), goto READ_ERROR,
+            "get HDC msg buffer failed, drvErr=%d, pBuf=%p.", (int32_t)drvErr, (void*)pBuf);
 
         if (pBufLen < (int)sizeof(DataPacket)) {
-            SELF_LOG_ERROR("HDC packet header incomplete, recvLen=%d.", pBufLen);
+            SELF_LOG_ERROR(
+                "HDC packet header incomplete, recvLen=%d, minimum header size is %zu.", pBufLen, sizeof(DataPacket));
             drvErr = DRV_ERROR_INNER_ERR;
             goto READ_ERROR;
         }
 
         DataPacket* packet = (DataPacket*)pBuf;
         if ((unsigned int)(pBufLen - (int)offsetof(DataPacket, data)) < packet->dataLen) {
-            SELF_LOG_ERROR("HDC packet data length invalid, recvLen=%d, dataLen=%u.", pBufLen, packet->dataLen);
+            SELF_LOG_ERROR(
+                "HDC packet data length invalid, recvLen=%d, dataLen=%u, available data length=%u.", pBufLen,
+                packet->dataLen, (unsigned int)(pBufLen - (int)offsetof(DataPacket, data)));
             drvErr = DRV_ERROR_INNER_ERR;
             goto READ_ERROR;
         }

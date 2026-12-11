@@ -131,7 +131,7 @@ STATIC void* SysmonitorResProcessThread(void* arg)
         if ((uint32_t)duration >= sleepTime) {
             sleepTime = 0;
             MONITOR_LOGD(
-                "time record, start_sec:%ld, start_nsec:%ld, end_sec:%ld, end_nsec:%ld, duration:%ld", start.tv_sec,
+                "time record, start_sec:%ld, start_nsec:%ld, end_sec:%ld, end_nsec:%ld, duration:%ldms", start.tv_sec,
                 start.tv_nsec, end.tv_sec, end.tv_nsec, duration);
         } else {
             sleepTime = sysmonitorResPeriod - (uint32_t)duration;

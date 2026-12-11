@@ -106,7 +106,9 @@ STATIC TraStatus KtracePushDataToNode(TraceInfoHead* head, TraceEventMsg* eventM
 STATIC void KtraceDataProcess(char* traceInfo, uint32_t len, uint32_t localDevId, uint32_t devId)
 {
     ADIAG_CHK_EXPR_ACTION(
-        (len > DRV_RECV_MAX_LEN) || (len < sizeof(TraceInfoHead)), return, "invalid length[%u] from driver", len);
+        (len > DRV_RECV_MAX_LEN) || (len < sizeof(TraceInfoHead)), return,
+        "invalid length[%u] from driver, valid length range is [%zu, %u]", len, sizeof(TraceInfoHead),
+        (uint32_t)DRV_RECV_MAX_LEN);
     TraceInfoHead* head = (TraceInfoHead*)traceInfo;
     ADIAG_CHK_EXPR_ACTION(
         head->logSize >= len, return, "data len[%u] is over max len[%u] from ts.", head->logSize, len);

@@ -235,7 +235,7 @@ STATIC int32_t CheckProcessExist(void)
 {
     LogStatus ret = JustStartAProcess(g_logMonitorPidFile);
     if (ret == LOG_PROCESS_REPEAT) {
-        SELF_LOG_ERROR("maybe the process has bean started and quit current process.");
+        SELF_LOG_ERROR("maybe the process has been started and quit current process.");
         return LOG_PROCESS_REPEAT;
     }
     if (ret != LOG_SUCCESS) {

@@ -79,7 +79,9 @@ STATIC bool IsContainsStr(const char* str, const char* subStr) { return strstr(s
 STATIC HdclogErr ParseDeviceLogCmd(HDC_SESSION session, const LogDataMsg* msg)
 {
     if ((msg->sliceLen >= MSG_MAX_LEN) || (msg->sliceLen <= 0)) {
-        SELF_LOG_WARN("request length is illegal, request_length=%u.", msg->sliceLen);
+        SELF_LOG_WARN(
+            "request length is illegal, request_length=%u, valid length range is (0, %u).", msg->sliceLen,
+            (uint32_t)MSG_MAX_LEN);
         (void)LogCmdRespSettingResult(session, LEVEL_INFO_ERROR_MSG, strlen(LEVEL_INFO_ERROR_MSG));
         return HDCLOG_INIT_FAILED;
     }
@@ -132,7 +134,7 @@ STATIC HdclogErr PreProcessBeforeParseCmd(HDC_SESSION session)
     }
 
     if (runEnv == DRV_SESSION_RUN_ENV_VIRTUAL_CONTAINER) {
-        SELF_LOG_ERROR("not support in virtual env docker.");
+        SELF_LOG_ERROR("not supported in virtual env docker.");
         (void)LogCmdRespSettingResult(session, VIRTUAL_ENV_NOT_SUPPORT_MSG, strlen(VIRTUAL_ENV_NOT_SUPPORT_MSG));
         return HDCLOG_SETTING_LEVEL_FAILED;
     }
@@ -166,9 +168,9 @@ int32_t IdeDeviceLogProcess(const CommHandle* command, const void* value, uint32
     }
     HDC_SESSION session = (HDC_SESSION)command->session;
     LogDataMsg* msg = (LogDataMsg*)LogMalloc(len + 1);
-    ONE_ACT_ERR_LOG(msg == NULL, return HDCLOG_MALLOC_FAILED, "malloc failed.")
+    ONE_ACT_ERR_LOG(msg == NULL, return HDCLOG_MALLOC_FAILED, "malloc failed, size=%u.", len + 1U)
     int32_t ret = memcpy_s(msg, len + 1, value, len);
-    TWO_ACT_ERR_LOG(ret != EOK, XFREE(msg), return HDCLOG_CREATE_SHARE_MEMORY_FAILED, "memcpy_s failed.");
+    TWO_ACT_ERR_LOG(ret != EOK, XFREE(msg), return HDCLOG_CREATE_SHARE_MEMORY_FAILED, "memcpy_s failed, ret=%d.", ret);
     HdclogErr preRes = PreProcessBeforeParseCmd(session);
     TWO_ACT_NO_LOG(preRes != HDCLOG_SUCCESSED, XFREE(msg), return preRes);
 

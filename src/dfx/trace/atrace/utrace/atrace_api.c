@@ -38,7 +38,9 @@ TraHandle TRACE_API(Create)(TracerType tracerType, const char* objName)
         return TRACE_UNSUPPORTED_HANDLE;
     }
     ADIAG_CHK_EXPR_ACTION(
-        tracerType >= TRACER_TYPE_MAX, return TRACE_INVALID_HANDLE, "tracer type %d is invalid.", (int32_t)tracerType);
+        tracerType >= TRACER_TYPE_MAX, return TRACE_INVALID_HANDLE,
+        "tracer type %d is invalid, valid tracer type range is [0, %d).", (int32_t)tracerType,
+        (int32_t)TRACER_TYPE_MAX);
     ADIAG_CHK_NULL_PTR(objName, return TRACE_INVALID_HANDLE);
 
     TraceAttr attr = {0};
@@ -62,7 +64,9 @@ TraHandle TRACE_API(CreateWithAttr)(TracerType tracerType, const char* objName, 
         return TRACE_UNSUPPORTED_HANDLE;
     }
     ADIAG_CHK_EXPR_ACTION(
-        tracerType >= TRACER_TYPE_MAX, return TRACE_INVALID_HANDLE, "tracer type %d is invalid.", (int32_t)tracerType);
+        tracerType >= TRACER_TYPE_MAX, return TRACE_INVALID_HANDLE,
+        "tracer type %d is invalid, valid tracer type range is [0, %d).", (int32_t)tracerType,
+        (int32_t)TRACER_TYPE_MAX);
     ADIAG_CHK_NULL_PTR(objName, return TRACE_INVALID_HANDLE);
 
     TraHandle ret = TracerObjCreate(tracerType, objName, attr);
@@ -295,7 +299,7 @@ TraStatus TRACE_API(EventReport)(TraEventHandle eventHandle)
 TraStatus TRACE_API(EventReportSync)(TraEventHandle eventHandle)
 {
     if (!AtraceCheckSupported()) {
-        ADIAG_WAR("AtraceEventReport is not supported on device side");
+        ADIAG_WAR("EventReportSync is not supported on device side, eventHandle=%lld.", (long long)eventHandle);
         return TRACE_UNSUPPORTED;
     }
     return TraceEventReport(eventHandle);

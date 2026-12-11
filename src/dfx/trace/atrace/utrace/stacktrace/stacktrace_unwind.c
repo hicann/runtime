@@ -68,7 +68,7 @@ static void TraceGetElfUnwindInfo(struct dl_phdr_info* pstInfo, TraceUnwindMapIn
             unwindMapInfo->count = psthdr->p_memsz / FDE_ENTRY_SIZE;
             unwindMapInfo->size = psthdr->p_memsz;
             LOGI(
-                "[LLT] unwindSegStart : %lx, unwindMapInfo->count : %zu", unwindMapInfo->unwindSegStart,
+                "unwindSegStart : %lx, unwindMapInfo->count : %zu", unwindMapInfo->unwindSegStart,
                 unwindMapInfo->count);
         } else {
             ;
@@ -98,7 +98,7 @@ STATIC int32_t TraceFindunwindSegCallback(struct dl_phdr_info* pstInfo, size_t s
     }
     ShareLibInfo* shareLibInfo = (ShareLibInfo*)ptr;
     if (shareLibInfo->shareLibNum == MAX_SHARE_LIB_NUM) {
-        LOGE("share lib num exceeding the size of array %u", MAX_SHARE_LIB_NUM);
+        LOGE("share lib num %u reaches the size of array %u", shareLibInfo->shareLibNum, MAX_SHARE_LIB_NUM);
         return -1;
     }
     TraceUnwindMapInfo* unwindMapInfo = &shareLibInfo->unwindMapInfo[shareLibInfo->shareLibNum];
@@ -172,7 +172,7 @@ TraStatus TraceGetEhFrameHdrAddr(uintptr_t pc, ScdDwarf* dwarf)
                     baseSegInfo->loadProgSegAddr + baseSegInfo->segSize, unwindMapInfo->unwindSegStart);
                 LOGI("unwindMapInfo->unwindSegStart %lx ", unwindMapInfo->unwindSegStart);
                 LOGI(
-                    "[LLT] PC offset %lx, unwindSegStart offset %lx", pc - baseSegInfo->loadProgSegAddr,
+                    "PC offset %lx, unwindSegStart offset %lx", pc - baseSegInfo->loadProgSegAddr,
                     unwindMapInfo->unwindSegStart - baseSegInfo->loadProgSegAddr);
                 dwarf->loadBias = 0;
                 dwarf->memory->data = unwindMapInfo->unwindSegStart;
@@ -251,7 +251,9 @@ void TraceStackUnwindInit(void) { TraceGetAllModuleBaseInfo(); }
 TraStatus TraceStackUnwind(const ThreadArgument* arg, uintptr_t* regsAddr, uint32_t regNum, TraceStackInfo* stackInfo)
 {
     if ((arg == NULL) || (stackInfo == NULL) || (regsAddr == NULL) || (regNum < MAX_USE_REG_NUM)) {
-        LOGE("invalid argument arg or stackInfo");
+        LOGE(
+            "invalid argument, arg=%p, stackInfo=%p, regsAddr=%p, regNum=%u, expect regNum>=%u.", (const void*)arg,
+            (void*)stackInfo, (void*)regsAddr, regNum, (uint32_t)MAX_USE_REG_NUM);
         return TRACE_FAILURE;
     }
 

@@ -89,7 +89,7 @@ class AscendLog:
         except OSError:
             ld_path = os.getenv('LD_LIBRARY_PATH')
             if ld_path is None:
-                print('[Warning]Can not find libascendalog.so')
+                print('[LOG_WARNING] can not find libascendalog.so, LD_LIBRARY_PATH is not set')
                 return
             path_list = ld_path.split(':')
             for path in path_list:
@@ -98,7 +98,7 @@ class AscendLog:
                     self.log = ctypes.cdll.LoadLibrary(target_path)
                     break
             if self.log is None:
-                print('[Warning]Can not find libascendalog.so')
+                print('[LOG_WARNING] can not find libascendalog.so in LD_LIBRARY_PATH')
         finally:
             pass
         if self.log is not None:

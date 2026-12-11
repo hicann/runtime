@@ -24,7 +24,9 @@ LogStatus SlogdShmWriteLevelAttr(const char* levelStr, uint32_t length)
         return LOG_SUCCESS; // vf slogd not write attr
     }
     if (length > LEVEL_ARR_LEN) {
-        SELF_LOG_ERROR("Write level arr to shmem failed, level str length exceed the limit.");
+        SELF_LOG_ERROR(
+            "Write level arr to shmem failed, level str length %u exceeds the limit %u.", length,
+            (uint32_t)LEVEL_ARR_LEN);
         return LOG_FAILURE;
     }
     // write level info to shmem
@@ -50,7 +52,9 @@ LogStatus SlogdShmWriteModuleAttr(const char* moduleStr, uint32_t length)
         return LOG_SUCCESS; // vf slogd not write attr
     }
     if (length > MODULE_ARR_LEN) {
-        SELF_LOG_ERROR("Write module arr to shmem failed, module str length exceed the limit.");
+        SELF_LOG_ERROR(
+            "Write module arr to shmem failed, module str length %u exceeds the limit %u.", length,
+            (uint32_t)MODULE_ARR_LEN);
         return LOG_FAILURE;
     }
     // write module info to shmem
@@ -78,7 +82,9 @@ LogStatus SlogdShmWriteModuleAttr(const char* moduleStr, uint32_t length)
 STATIC LogStatus ConstructGlobalStr(char* str, uint32_t strLen)
 {
     ONE_ACT_ERR_LOG(str == NULL, return LOG_FAILURE, "[input] pointer is null.");
-    ONE_ACT_ERR_LOG(strLen < sizeof(GloablArr), return LOG_FAILURE, "strlen is invalid, strlen=%u.", strLen);
+    ONE_ACT_ERR_LOG(
+        strLen < sizeof(GloablArr), return LOG_FAILURE, "strlen is invalid, strlen=%u, valid strlen is at least %u.",
+        strLen, (uint32_t)sizeof(GloablArr));
 
     GloablArr global;
     (void)memset_s(&global, sizeof(GloablArr), 0, sizeof(GloablArr));
@@ -125,24 +131,24 @@ STATIC LogStatus LogSetConfigPathToShm(const char* configPath)
 {
     // only call by slogd when init
     if (configPath == NULL) {
-        SYSLOG_WARN("[input] config path is null.\n");
+        SYSLOG_WARN("[input] config path is null.");
         return LOG_FAILURE;
     }
     size_t len = strlen(configPath);
     // the shm segment below only takes CONFIG_PATH_LEN bytes: anything longer is silently
     // truncated by the %s write while still returning success - reject at the boundary
     if ((len == 0) || (len >= CONFIG_PATH_LEN)) {
-        SYSLOG_WARN("[input] config Path length is invalid, length=%zu, max_length=%u.\n", len, CONFIG_PATH_LEN);
+        SYSLOG_WARN("[input] config Path length is invalid, length=%zu, max_length=%u.", len, CONFIG_PATH_LEN);
         return LOG_FAILURE;
     }
     int32_t shmId = 0;
     if (ShMemOpen(&shmId) == SHM_ERROR) {
-        SYSLOG_WARN("can not open share memory, slogd maybe is not runing, please check!\n");
+        SYSLOG_WARN("can not open share memory, slogd maybe is not running, please check!");
         return LOG_FAILURE;
     }
     if (ShMemWrite(shmId, configPath, CONFIG_PATH_LEN, 0) != SHM_SUCCEED) {
         // if write failed, should remove the share memory
-        SYSLOG_WARN("can not write to share memory.\n");
+        SYSLOG_WARN("can not write to share memory.");
         return LOG_FAILURE;
     }
     return LOG_SUCCESS;
@@ -196,11 +202,15 @@ LogStatus SlogdShmInit(int32_t devId)
     const char* confPath = LogConfGetPath();
     if ((confPath != NULL) && (strlen(confPath) != 0)) {
         ret = LogSetConfigPathToShm(confPath);
-        NO_ACT_ERR_LOG(ret != LOG_SUCCESS, "Set config path to share memory failed.");
+        NO_ACT_WARN_LOG(
+            ret != LOG_SUCCESS, "set config path to shared memory failed, ret=%d, strerr=%s.", ret,
+            strerror(ToolGetErrorCode()));
     }
 
     ret = SlogdShmWriteGlobalAttr();
-    NO_ACT_ERR_LOG(ret != LOG_SUCCESS, "Set global attr to share memory failed.");
+    NO_ACT_WARN_LOG(
+        ret != LOG_SUCCESS, "set global attr to shared memory failed, ret=%d, strerr=%s.", ret,
+        strerror(ToolGetErrorCode()));
     return LOG_SUCCESS;
 }
 

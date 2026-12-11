@@ -50,14 +50,18 @@ TraHandle TracerObjCreate(TracerType tracerType, const char* objName, const Trac
         TraObjHandle hdl = g_tracers[tracerType].mgr->op.tracerCreateFunc(&g_tracers[tracerType], objName, attr);
         return hdl;
     }
-    ADIAG_ERR("%d, g_tracers[tracerType].mgr %p", tracerType, g_tracers[tracerType].mgr);
+    ADIAG_ERR(
+        "tracer manager is not available, tracerType=%d, mgr=%p, objName=%s.", tracerType, g_tracers[tracerType].mgr,
+        objName);
     return TRACE_INVALID_HANDLE;
 }
 
 TraHandle TracerObjGet(TracerType tracerType, const char* objName)
 {
     ADIAG_CHK_EXPR_ACTION(
-        tracerType >= TRACER_TYPE_MAX, return TRACE_INVALID_HANDLE, "tracer type %d is invalid.", (int32_t)tracerType);
+        tracerType >= TRACER_TYPE_MAX, return TRACE_INVALID_HANDLE,
+        "tracer type %d is invalid, valid tracer type range is [0, %d).", (int32_t)tracerType,
+        (int32_t)TRACER_TYPE_MAX);
     ADIAG_CHK_NULL_PTR(objName, return TRACE_INVALID_HANDLE);
 
     if ((g_tracers[tracerType].mgr != NULL) && (g_tracers[tracerType].mgr->op.tracerGetFunc != NULL)) {
@@ -86,7 +90,9 @@ void TracerObjDestroy(TraHandle handle)
     obj->relatedEventNum = 0;
 
     int32_t tracerType = obj->tracerType;
-    ADIAG_CHK_EXPR_ACTION(tracerType >= (int32_t)TRACER_TYPE_MAX, return, "handle %ld is invalid.", (long)handle);
+    ADIAG_CHK_EXPR_ACTION(
+        tracerType >= (int32_t)TRACER_TYPE_MAX, return, "tracer type %d is invalid, valid range is [0, %d).",
+        tracerType, (int32_t)TRACER_TYPE_MAX);
     ADIAG_DBG("AtraceDestroy [%s].", obj->name);
     if ((g_tracers[tracerType].mgr != NULL) && (g_tracers[tracerType].mgr->op.tracerDestroyFunc != NULL)) {
         (void)g_tracers[tracerType].mgr->op.tracerDestroyFunc(&g_tracers[tracerType], handle);
@@ -96,7 +102,9 @@ void TracerObjDestroy(TraHandle handle)
 TraStatus TracerSave(TracerType tracerType, bool syncFlag)
 {
     ADIAG_CHK_EXPR_ACTION(
-        tracerType >= TRACER_TYPE_MAX, return TRACE_INVALID_PARAM, "tracer type %d is invalid.", (int32_t)tracerType);
+        tracerType >= TRACER_TYPE_MAX, return TRACE_INVALID_PARAM,
+        "tracer type %d is invalid, valid tracer type range is [0, %d).", (int32_t)tracerType,
+        (int32_t)TRACER_TYPE_MAX);
     TracerMgr* mgr = g_tracers[tracerType].mgr;
     if ((mgr == NULL) || mgr->op.tracerSaveFunc == NULL || mgr->op.tracerReportFunc == NULL) {
         ADIAG_ERR("tracer manager has not been initialized or has been finalized");

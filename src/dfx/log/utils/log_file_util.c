@@ -259,7 +259,7 @@ int32_t LogRenameDir(const char* srcDir, const char* dstDir, ToolFilter filterFu
     ONE_ACT_NO_LOG(dstDir == NULL, return LOG_FAILURE);
 
     if (LogMkdirRecur(dstDir) != SUCCESS) {
-        SELF_LOG_ERROR("dir %s is not exist, strerr=%s", dstDir, strerror(ToolGetErrorCode()));
+        SELF_LOG_ERROR("mkdir %s failed, strerr=%s.", dstDir, strerror(ToolGetErrorCode()));
         return LOG_FAILURE;
     }
 
@@ -427,7 +427,7 @@ LogStatus LogFileGets(char* buf, int32_t len, FILE* fp)
 {
     ONE_ACT_ERR_LOG(fp == NULL, return LOG_FAILURE, "fp is null.");
     ONE_ACT_ERR_LOG(buf == NULL, return LOG_FAILURE, "buf is null.");
-    ONE_ACT_ERR_LOG(len <= 0, return LOG_FAILURE, "len is invalid.");
+    ONE_ACT_ERR_LOG(len <= 0, return LOG_FAILURE, "len is invalid, len=%d, len must be greater than 0.", len);
     if (fgets(buf, len, fp) != NULL) {
         return LOG_SUCCESS;
     }

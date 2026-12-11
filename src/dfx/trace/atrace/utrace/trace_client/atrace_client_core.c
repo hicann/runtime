@@ -44,7 +44,9 @@ STATIC void AtraceClientWriteEventLog(char* data, uint32_t len)
     }
     TraStatus ret = TraceRecorderWrite(fd, info.buf, info.bufLen);
     if (ret != TRACE_SUCCESS) {
-        ADIAG_ERR("write to file failed, ret = %d, strerr = %s.", ret, strerror(AdiagGetErrorCode()));
+        ADIAG_ERR(
+            "write event data to file failed, event name=%s, ret = %d, strerr = %s.", info.eventName, ret,
+            strerror(AdiagGetErrorCode()));
     }
     TraceClose(&fd);
 }
@@ -166,7 +168,9 @@ TraStatus AtraceClientStart(int32_t devId)
 void AtraceClientStop(int32_t devId)
 {
     if ((devId >= HOST_MAX_DEV_NUM) || (devId < 0)) {
-        ADIAG_ERR("stop report failed, device id is invalid, devId=%d.", devId);
+        ADIAG_ERR(
+            "stop report failed, device id is invalid, devId=%d, valid devId range is [0, %d).", devId,
+            HOST_MAX_DEV_NUM);
         return;
     }
     if (devId == HOST_AI_DEVID) {

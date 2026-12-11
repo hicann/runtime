@@ -212,14 +212,14 @@ STATIC int DlogStrcatDir(char* path, const char* filename, const char* dir, unsi
         ret = strcpy_s(path, maxlen, dir);
         if (ret != EOK) {
             SYSLOG_WARN(
-                "strcpy_s failed, path=%s, dir=%s, result=%d, strerr=%s.\n", path, dir, ret,
+                "strcpy_s failed, path=%s, dir=%s, result=%d, strerr=%s.", path, dir, ret,
                 strerror(ToolGetErrorCode()));
             break;
         }
         ret = strcat_s(path, maxlen, filename);
         if (ret != EOK) {
             SYSLOG_WARN(
-                "strcat_s failed, path=%s, filename=%s, result=%d, strerr=%s.\n", path, filename, ret,
+                "strcat_s failed, path=%s, filename=%s, result=%d, strerr=%s.", path, filename, ret,
                 strerror(ToolGetErrorCode()));
             break;
         }
@@ -231,7 +231,7 @@ STATIC int DlogStrcatDir(char* path, const char* filename, const char* dir, unsi
     ret = memset_s(path, (size_t)maxlen, 0, (size_t)maxlen);
     if (ret != EOK) {
         SYSLOG_WARN(
-            "memset_s failed, path=%s, filename=%s, result=%d, strerr=%s.\n", path, filename, ret,
+            "memset_s failed, path=%s, filename=%s, result=%d, strerr=%s.", path, filename, ret,
             strerror(ToolGetErrorCode()));
     }
     return SYS_ERROR;

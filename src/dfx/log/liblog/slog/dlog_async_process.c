@@ -158,7 +158,7 @@ STATIC void LogCtrlDecLogic(void)
             if (g_dlogAsyncMgr.levelCtrl.ctrlLevel != DLOG_WARN) {
                 g_dlogAsyncMgr.levelCtrl.ctrlLevel = DLOG_WARN;
                 SELF_LOG_WARN(
-                    "log control down to level=WARNING, pid=%d, pid_name=%s,"
+                    "log control down to level=WARNING, pid=%d, pid_name=%s, "
                     "log level control loss num is %lu",
                     DlogGetCurrPid(), DlogGetPidName(), g_dlogAsyncMgr.levelCtrl.lossCount);
             }
@@ -575,7 +575,7 @@ void DlogWriteToBuf(const LogMsg* logMsg)
         return;
     }
     if ((logMsg == NULL) || (logMsg->msgLength == 0)) {
-        SELF_LOG_ERROR("log messaegs is null, pid = %d", ToolGetPid());
+        SELF_LOG_ERROR("log message is null or message length is 0, pid=%d", ToolGetPid());
         return;
     }
     DlogLock();
@@ -595,7 +595,7 @@ void DlogWriteToBuf(const LogMsg* logMsg)
     uint64_t coverCount = 0;
     int32_t res = LogBufWrite(bufMgr->ringBufferCtrl, logMsg->msg, &head, &coverCount);
     if (res < 0) {
-        SELF_LOG_ERROR("DlogWriteToBuf fail res %d", res);
+        SELF_LOG_ERROR("DlogWriteToBuf failed, res %d", res);
     } else {
         if (coverCount > 0) {
             g_dlogAsyncMgr.bufMgr.lossCount += coverCount;

@@ -20,7 +20,7 @@ STATIC TraStatus
 AtraceClientCreatePacket(int32_t devId, const char* value, uint32_t valueLen, void** buf, uint32_t* bufLen)
 {
     if (value == NULL || buf == NULL || bufLen == NULL) {
-        ADIAG_ERR("input invalid parameter");
+        ADIAG_ERR("input invalid parameter, value=%p, buf=%p, bufLen=%p.", value, buf, bufLen);
         return TRACE_FAILURE;
     }
 

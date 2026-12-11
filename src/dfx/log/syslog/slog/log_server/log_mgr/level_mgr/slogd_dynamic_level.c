@@ -71,7 +71,9 @@ STATIC LogRt ReadFileToBuffer(FILE* fp, const char* cfgFile, FileDataBuf* dataBu
     }
 
     if ((st.st_size <= 0) || (st.st_size > SLOG_CONFIG_FILE_SIZE)) {
-        SELF_LOG_WARN("file size is invalid, file=%s, file_size=%ld.", cfgFile, st.st_size);
+        SELF_LOG_WARN(
+            "file size is invalid, file=%s, file_size=%ld, valid file size range is (0, %d].", cfgFile, st.st_size,
+            SLOG_CONFIG_FILE_SIZE);
         return READ_FILE_ERR;
     }
 
@@ -210,7 +212,7 @@ STATIC LogRt SetSlogCfgLevel(const char* cfgFile, const char* cfgName, int level
     do {
         size_t cfgNameLen = strlen(cfgName);
         if ((cfgNameLen <= 0) || (cfgNameLen > CONFIG_NAME_MAX_LENGTH)) {
-            SELF_LOG_WARN("config name is empty or to long. length=%zu.", cfgNameLen);
+            SELF_LOG_WARN("config name is empty or too long. length=%zu.", cfgNameLen);
             res = INPUT_INVALID;
             break;
         }
@@ -334,7 +336,7 @@ STATIC LogRt SetGlobalLogLevel(char* data, int32_t devId)
     int32_t level = GetLevelIdByName(levelStr);
     ONE_ACT_WARN_LOG(
         (level < LOG_MIN_LEVEL) || (level > LOG_MAX_LEVEL), return LEVEL_INFO_ILLEGAL,
-        "global level is invalid, str=%s.", levelStr);
+        "global level is invalid, str=%s, valid level range is [%d, %d].", levelStr, LOG_MIN_LEVEL, LOG_MAX_LEVEL);
 
     int result = ThreadLock();
     ONE_ACT_NO_LOG(result != 0, return FAILED);
@@ -426,7 +428,8 @@ STATIC LogRt SetModuleLogLevel(char* data, int32_t devId)
     int32_t level = GetLevelIdByName(pend + 1);
     ONE_ACT_WARN_LOG(
         (level < LOG_MIN_LEVEL) || (level > LOG_MAX_LEVEL), return LEVEL_INFO_ILLEGAL,
-        "module level is invalid, level_string=%s.", levelStr);
+        "module level is invalid, level_string=%s, level=%d, valid level range is [%d, %d].", levelStr, level,
+        LOG_MIN_LEVEL, LOG_MAX_LEVEL);
 
     if (!SlogdSetModuleLevelByDevId(devId, moduleInfo->moduleId, level, SLOGD_GLOBAL_TYPE_MASK)) {
         SELF_LOG_ERROR("set module level failed, devId=%d, moduleId=%d, level=%d.", devId, moduleInfo->moduleId, level);
@@ -817,19 +820,26 @@ STATIC void ReceiveAndProcessLogLevel(void)
     toolMsgid queueId = INVALID;
     LogCmdMsg data = {0, -1, ""};
     LogRt res = LEVEL_INFO_ILLEGAL;
+    uint32_t mqRetryLogNum = 0; // limit the per-retry log noise: only the first 3 failures are logged
     while (LogGetSigNo() == 0) {
         if (queueId == INVALID) {
             result = MsgQueueOpen(&queueId);
-            TWO_ACT_WARN_LOG(
-                result != LOG_SUCCESS, (void)ToolSleep(ONE_SECOND), continue,
+            ONE_ACT_WARN_LOG(
+                (result != LOG_SUCCESS) && (mqRetryLogNum < 3U), (void)(mqRetryLogNum = mqRetryLogNum + 1U),
                 "can not create message queue, then try to create again, strerr=%s.", strerror(ToolGetErrorCode()));
+            if (result != LOG_SUCCESS) {
+                (void)ToolSleep(ONE_SECOND);
+                continue;
+            }
         }
 
         result = MsgQueueRecv(queueId, (void*)(&data), MSG_MAX_LEN, true, FORWARD_MSG_TYPE);
         if (result != LOG_SUCCESS) {
             // Interrupted system call
             ONE_ACT_NO_LOG(ToolGetErrorCode() == EINTR, continue);
-            SELF_LOG_WARN("can not receive message, result=%d, strerr=%s.", result, strerror(ToolGetErrorCode()));
+            SELF_LOG_WARN(
+                "can not receive message, result=%d, retry after 10ms, strerr=%s.", result,
+                strerror(ToolGetErrorCode()));
             queueId = INVALID;
             (void)ToolSleep(10); // sleep 10ms
             continue;

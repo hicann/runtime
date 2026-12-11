@@ -51,7 +51,9 @@ size_t ScdMemoryRead(ScdMemory* memory, uintptr_t addr, void* dst, size_t size)
 void* ScdMemoryGetAddr(ScdMemory* memory, uintptr_t offset, size_t size)
 {
     if (offset + size > memory->size) {
-        SCD_DLOG_ERR("read memory failed, read size is out of memory range.");
+        SCD_DLOG_ERR(
+            "read memory failed, read size is out of memory range, offset=%lu, size=%zu, memory size=%zu.",
+            (unsigned long)offset, size, memory->size);
         return NULL;
     }
     return (void*)(memory->data + offset);

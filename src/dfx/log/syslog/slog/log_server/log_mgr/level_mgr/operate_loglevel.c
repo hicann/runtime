@@ -360,8 +360,9 @@ ConvertLevelStrToNum(const char* confName, const char* valStr, int* val, const i
     LogStatus ret = LogStrToInt(valStr, &res);
     ONE_ACT_ERR_LOG(ret != LOG_SUCCESS, return FAILED, "config value of %s is not a numeric string", confName);
     ONE_ACT_ERR_LOG(
-        (res > INT_MAX) || (res < minBound) || (res > maxBound), return FAILED, "config value of %s is out of range",
-        confName);
+        (res > INT_MAX) || (res < minBound) || (res > maxBound), return FAILED,
+        "config value of %s is out of range, value=%" PRId64 ", valid range is [%d, %d]", confName, res, minBound,
+        maxBound);
     *val = (int32_t)res;
     return SUCCESS;
 }
@@ -384,7 +385,8 @@ ConvertEnableStrToNum(const char* confName, const char* valStr, int* val, const 
     ONE_ACT_ERR_LOG(ret != LOG_SUCCESS, return FAILED, "config value of %s is not a numeric string", confName);
     ONE_ACT_ERR_LOG(
         (res > INT_MAX) || ((res != disableValue) && (res != enableValue)), return FAILED,
-        "config value of %s is out of range", confName);
+        "config value of %s is out of range, value=%" PRId64 ", valid values are %d or %d", confName, res, disableValue,
+        enableValue);
     *val = (int32_t)res;
     return SUCCESS;
 }
@@ -409,8 +411,9 @@ STATIC void SlogdUpdateGlobalLogLevel(const char* confName, uint32_t nameLen)
         (int32_t)ret, level);
     ret = ConvertLevelStrToNum(confName, val, &level, LOG_MIN_LEVEL, LOG_MAX_LEVEL);
     ONE_ACT_WARN_LOG(
-        ret != SUCCESS, return, "can not get allowed value, config_name=%s, ret=%d, use default=%d.", confName,
-        (int32_t)ret, SlogdGetGlobalLevel(SLOGD_GLOBAL_TYPE_MASK));
+        ret != SUCCESS, return,
+        "can not get allowed value, config_name=%s, value=%s, ret=%d, valid range is [%d, %d], use default=%d.",
+        confName, val, (int32_t)ret, LOG_MIN_LEVEL, LOG_MAX_LEVEL, SlogdGetGlobalLevel(SLOGD_GLOBAL_TYPE_MASK));
     SELF_LOG_INFO("%s = %s.", confName, GetBasicLevelNameById(level));
     SlogdSetGlobalLevel(level, SLOGD_GLOBAL_TYPE_MASK);
 }

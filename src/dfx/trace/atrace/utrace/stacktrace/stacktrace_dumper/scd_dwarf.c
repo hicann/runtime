@@ -402,7 +402,7 @@ TraceUnwinRegUpdate(ScdDwarf* dwarf, TraceFrameRegStateInfo* frameRegState, ScdR
     uintptr_t cfaAddr = 0;
     TraceGetCFAAddr(dwarf, frameRegState, regs, args, &cfaAddr);
     if (!TraceCheckStackAddrValid((uintptr_t)cfaAddr, args)) {
-        SCD_DLOG_ERR("[CFA Addr] : %lx", cfaAddr);
+        SCD_DLOG_ERR("CFA addr is invalid, [CFA Addr] : %lx", cfaAddr);
         return TRACE_FAILURE;
     }
     SCD_DLOG_INF("[CFA Addr] : %lx", cfaAddr);
@@ -510,7 +510,7 @@ TraStatus ScdDwarfStep(ScdDwarf* dwarf, ScdRegs* regs, const ScdDwarfStepArgs* a
     FDECtrlBlock ctrlBlock;
     TraceFrameRegStateInfo frameRegState = {0};
     SCD_DLOG_INF("scd dwarf step with pc 0x%llx", pc);
-    SCD_DLOG_INF("[eh_frame_hdr addr] : %llx, size %zu", dwarf->memory->data, dwarf->memory->size);
+    SCD_DLOG_INF("[eh_frame_hdr addr] : %llx, size %zu bytes", dwarf->memory->data, dwarf->memory->size);
     TraceUnwindEhFrameHdrInfo ehFrameHdrInfo;
     if (TraceParseFrameHdrAddr(dwarf, &ehFrameHdrInfo) != TRACE_SUCCESS) {
         return TRACE_FAILURE;

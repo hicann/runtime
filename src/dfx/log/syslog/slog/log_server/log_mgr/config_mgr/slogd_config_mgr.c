@@ -282,7 +282,7 @@ void SlogdConfigMgrInit(void)
     }
 
     if (LogPathMgrInit() != SYS_OK) {
-        SYSLOG_WARN("can not init file path for self log and continue....\n");
+        SYSLOG_WARN("can not init file path for self log and continue....");
     }
 
 #ifdef GROUP_LOG
@@ -335,7 +335,7 @@ static uint32_t NormalizeBuffSize(uint32_t buffSize)
 uint32_t SlogdConfigMgrGetBufSize(int32_t buffType)
 {
     if (buffType >= LOG_TYPE_MAX_NUM) {
-        SELF_LOG_ERROR("invalid buffType:%d", buffType);
+        SELF_LOG_ERROR("invalid buffType:%d, valid buffType range is [0, %d).", buffType, LOG_TYPE_MAX_NUM);
         return 0;
     }
     if ((buffType == DEBUG_APP_LOG_TYPE) || (buffType == SEC_APP_LOG_TYPE) || (buffType == RUN_APP_LOG_TYPE)) {
@@ -387,7 +387,9 @@ void SlogdConfigMgrExit(void)
 
 int32_t SlogdConfigMgrGetStorageMode(int32_t buffType)
 {
-    ONE_ACT_ERR_LOG(buffType >= LOG_TYPE_MAX_NUM, return 0, "invalid buffType:%d", buffType);
+    ONE_ACT_ERR_LOG(
+        buffType >= LOG_TYPE_MAX_NUM, return 0, "invalid buffType:%d, valid buffType range is [0, %d).", buffType,
+        LOG_TYPE_MAX_NUM);
     return g_configMgr.logConfig[buffType].storageMode;
 }
 
@@ -395,6 +397,8 @@ bool SlogdConfigMgrGetWriteFileLimit(void) { return g_configMgr.writeLimitSwitch
 
 uint32_t SlogdConfigMgrGetTypeSpace(int32_t type)
 {
-    ONE_ACT_ERR_LOG(type >= (int32_t)LOG_TYPE_NUM, return 0, "[input] invalid log type: %d", type);
+    ONE_ACT_ERR_LOG(
+        type >= (int32_t)LOG_TYPE_NUM, return 0, "[input] invalid log type: %d, valid log type range is [0, %d).", type,
+        (int32_t)LOG_TYPE_NUM);
     return g_configMgr.spaceRecordList[type];
 }

@@ -113,7 +113,7 @@ STATIC LogRt IsParseTarget(const char* buf, bool* res)
     for (uint32_t num = 0; num < symbolNum; num++) {
         for (int32_t symbolIdx = 0; symbolIdx < g_symbolInfo[num].tNum; symbolIdx++) {
             if (strcmp(symbol, g_symbolInfo[num].target[symbolIdx]) == 0) {
-                SELF_LOG_INFO("slog module %s is find.", g_symbolInfo[num].target[symbolIdx]);
+                SELF_LOG_INFO("slog module %s is found.", g_symbolInfo[num].target[symbolIdx]);
                 *res = true;
                 return SUCCESS;
             }
@@ -172,7 +172,7 @@ STATIC LogRt MoveToTargetSymbol(FILE* fp, const char* groupTypeStr)
         bool res = IsTargetSymbol(symbol, groupTypeStr);
         ONE_ACT_INFO_LOG(res == TRUE, return SUCCESS, "get target symbol %s.", groupTypeStr);
     }
-    SELF_LOG_INFO("not find target symbol %s, errno=%d.", groupTypeStr, (int)NO_MATCH_TARGET_SYMBOL);
+    SELF_LOG_INFO("target symbol not found %s, errno=%d.", groupTypeStr, (int)NO_MATCH_TARGET_SYMBOL);
     return NO_MATCH_TARGET_SYMBOL;
 }
 
@@ -186,14 +186,14 @@ STATIC void OptimizeGroupCfg(int32_t groupId)
             "group %s fileSize(%dKB) is illegal, scope is [%d, %d)", g_groupInfo.map[groupId].name,
             g_groupInfo.map[groupId].fileSize, minSize, maxSize);
         g_groupInfo.map[groupId].fileSize = minSize;
-        SELF_LOG_WARN("critical value will be configed: fileSize %d KB.", g_groupInfo.map[groupId].fileSize);
+        SELF_LOG_WARN("critical value will be configured: fileSize %d KB.", g_groupInfo.map[groupId].fileSize);
     } else if (g_groupInfo.map[groupId].fileSize >= maxSize) {
         SELF_LOG_WARN(
             "group %s fileSize(%dKB) is illegal, scope is [%d, %d)", g_groupInfo.map[groupId].name,
             g_groupInfo.map[groupId].fileSize, minSize, maxSize);
         // if config fileSize > group maxSize, set fileSize minSize because of no fileNum for reference now
         g_groupInfo.map[groupId].fileSize = minSize;
-        SELF_LOG_WARN("critical value will be configed: fileSize %d KB.", g_groupInfo.map[groupId].fileSize);
+        SELF_LOG_WARN("critical value will be configured: fileSize %d KB.", g_groupInfo.map[groupId].fileSize);
     }
     int32_t size = maxSize - g_groupInfo.map[groupId].fileSize;
     g_groupInfo.map[groupId].totalMaxFileSize = (size < 0) ? 0U : (uint32_t)size;
@@ -249,7 +249,7 @@ STATIC LogRt CheckGernelConfig(void)
     }
     size_t dirLen = strnlen(g_groupInfo.agentFileDir, SLOG_AGENT_FILE_DIR + 1);
     if (dirLen == 0) {
-        SELF_LOG_ERROR("agentFileDir isn't config, default %s will be used.", DEFAULT_FILE_DIR);
+        SELF_LOG_ERROR("agentFileDir is not configured, default %s will be used.", DEFAULT_FILE_DIR);
         int ret = strcpy_s(g_groupInfo.agentFileDir, SLOG_AGENT_FILE_DIR + 1, DEFAULT_FILE_DIR);
         if (ret != EOK) {
             SELF_LOG_ERROR(
@@ -274,7 +274,7 @@ STATIC LogRt CheckGernelConfig(void)
         }
     }
 
-    SELF_LOG_INFO("parse gernel config done.");
+    SELF_LOG_INFO("parse general config done.");
     return SUCCESS;
 }
 
@@ -312,7 +312,7 @@ STATIC LogRt ParseGernelGroupMsg(FILE* fp, char** buf)
     }
 
     if (CheckGernelConfig() != SUCCESS) {
-        SELF_LOG_ERROR("fail to check gernel config.");
+        SELF_LOG_ERROR("fail to check general config.");
     }
 
     return SUCCESS;
@@ -333,7 +333,7 @@ STATIC LogRt ParseConfigModule(char* modStr, int groupId)
         modInfo = GetModuleInfoByName(nameStr);
         TWO_ACT_ERR_LOG(
             modInfo == NULL, nameStr = strtok_s(NULL, delim, &nextToken), continue,
-            "group %s, module name for %s is invaild.", g_groupInfo.map[groupId].name, nameStr);
+            "group %s, module name for %s is invalid.", g_groupInfo.map[groupId].name, nameStr);
         if ((modInfo->groupId != INVAILD_GROUP_ID) && (modInfo->groupId != g_groupInfo.defGroupId)) {
             SELF_LOG_ERROR(
                 "group %s, repeat grouping module %s, please check.", g_groupInfo.map[groupId].name, nameStr);
@@ -428,12 +428,13 @@ STATIC LogRt CheckGroupRatio(int groupId)
 {
     ONE_ACT_ERR_LOG(
         (g_groupInfo.map[groupId].fileRatio > FULL_RATIO) || (g_groupInfo.map[groupId].fileRatio <= 0),
-        return ILLEGAL_GROUP_PARA, "illegal group fileRatio = %d or uninitialized, group will be abandon, errno=%d.",
-        g_groupInfo.map[groupId].fileRatio, (int32_t)ILLEGAL_GROUP_PARA);
+        return ILLEGAL_GROUP_PARA,
+        "illegal group fileRatio = %d or uninitialized, valid ratio range is (0, %d], group will be abandon, errno=%d.",
+        g_groupInfo.map[groupId].fileRatio, FULL_RATIO, (int32_t)ILLEGAL_GROUP_PARA);
     ONE_ACT_ERR_LOG(
         (g_groupInfo.allRatio + g_groupInfo.map[groupId].fileRatio) > FULL_RATIO, return GROUP_RATIO_OVER_MAX,
-        "curr ratio is %d, no enough space for ratio %d, parse fail, errno=%d.", g_groupInfo.allRatio,
-        g_groupInfo.map[groupId].fileRatio, (int32_t)GROUP_RATIO_OVER_MAX);
+        "curr ratio is %d, no enough space for ratio %d, total ratio limit is %d, parse fail, errno=%d.",
+        g_groupInfo.allRatio, g_groupInfo.map[groupId].fileRatio, FULL_RATIO, (int32_t)GROUP_RATIO_OVER_MAX);
 
     return SUCCESS;
 }
@@ -597,8 +598,8 @@ STATIC LogRt UpdateGroupRatio(const char* buf)
         int fileRatio = GetConfVal(confValue, CONF_VALUE_MAX_LEN);
         ONE_ACT_ERR_LOG(
             (g_groupInfo.allRatio + fileRatio) > FULL_RATIO, return GROUP_RATIO_OVER_MAX,
-            "curr ratio is %d, no enough space for ratio %d, parse fail, errno=%d.", g_groupInfo.allRatio, fileRatio,
-            (int32_t)GROUP_RATIO_OVER_MAX);
+            "curr ratio is %d, no enough space for ratio %d, total ratio limit is %d, parse fail, errno=%d.",
+            g_groupInfo.allRatio, fileRatio, FULL_RATIO, (int32_t)GROUP_RATIO_OVER_MAX);
         g_groupInfo.allRatio += fileRatio;
     }
 
@@ -763,7 +764,7 @@ void LogConfGroupInit(const char* file)
         return;
     }
     LogConfGroupSetSwitch(true);
-    SELF_LOG_INFO("parse gernel grouping config success, group mode will be used.");
+    SELF_LOG_INFO("parse general grouping config success, group mode will be used.");
     // Accumulate the value of ratio and find the configuration module of the target.
     ParseCommonGroupMsg(fp, &buf);
     UpdateFileGroupCfg();

@@ -445,7 +445,7 @@ STATIC int32_t LibLoadCheckPeerEnv(const CommHandle* handle, LibLoadResult* resu
 
 int32_t LibLoadServerProcess(const CommHandle* handle, const void* value, uint32_t len)
 {
-    SELF_LOG_INFO("the lib_load process start");
+    SELF_LOG_INFO("the lib_load process starts");
     if (handle == NULL) {
         // no communication handle: the host cannot be reached at all
         SELF_LOG_ERROR("invalid input, handle is null");
@@ -464,7 +464,9 @@ int32_t LibLoadServerProcess(const CommHandle* handle, const void* value, uint32
             break;
         }
         if (len < sizeof(LogDataMsg) + sizeof(LibLoadInfo)) {
-            SELF_LOG_ERROR("invalid input, length of value is %u", len);
+            SELF_LOG_ERROR(
+                "invalid input, length of value is %u, valid length is at least %u", len,
+                (uint32_t)(sizeof(LogDataMsg) + sizeof(LibLoadInfo)));
             break;
         }
         const LogDataMsg* msg = (const LogDataMsg*)value;

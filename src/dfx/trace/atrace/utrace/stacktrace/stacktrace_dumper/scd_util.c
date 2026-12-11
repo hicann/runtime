@@ -138,7 +138,7 @@ STATIC void ScdUtilSetUnknown(char* buf, size_t len)
 {
     errno_t ret = strncpy_s(buf, len, "unknown", strlen("unknown"));
     if (ret != 0) {
-        SCD_DLOG_ERR("strncpy_s failed. (ret=%d)\n", (int32_t)ret);
+        SCD_DLOG_ERR("strncpy_s failed. (ret=%d)", (int32_t)ret);
     }
 }
 

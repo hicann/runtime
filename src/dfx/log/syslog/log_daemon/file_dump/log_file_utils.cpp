@@ -169,7 +169,7 @@ int32_t LogFileUtils::FileNameIsReal(const std::string& file, std::string& resul
         std::string path = file.substr(0, pos + 1);
         ret = FilePathIsReal(path, resultPath);
         if (ret != SYS_OK) {
-            SELF_LOG_ERROR("path %s is not exist", file.c_str());
+            SELF_LOG_ERROR("path %s does not exist", file.c_str());
             return SYS_ERROR;
         }
     }
@@ -207,7 +207,7 @@ IdeErrorT LogFileUtils::GetFileName(const std::string& path, std::string& name)
 bool LogFileUtils::IsDirectory(const std::string& path)
 {
     if (path.empty()) {
-        SELF_LOG_ERROR("invalid parameter");
+        SELF_LOG_ERROR("invalid parameter, path is empty");
         return false;
     }
 
@@ -240,7 +240,7 @@ IdeErrorT LogFileUtils::CreateDir(const std::string& path)
         return IDE_DAEMON_NONE_ERROR;
     } else {
         std::string dir = GetFileDir(curr);
-        ONE_ACT_ERR_LOG(dir.empty(), return ret, "Get file dir failed, ret: %d", ret);
+        ONE_ACT_ERR_LOG(dir.empty(), return ret, "Get file dir failed, dir of path(%s) is empty", curr.c_str());
 
         ret = CreateDir(dir);
         ONE_ACT_ERR_LOG(ret != IDE_DAEMON_NONE_ERROR, return ret, "Create dir failed, ret: %d", ret);
@@ -339,7 +339,7 @@ bool LogFileUtils::IsFileExist(const std::string& path)
 int32_t LogFileUtils::RemoveDir(std::string& dirName, int32_t depth)
 {
     if (depth > MAX_RECURSION_DEPTH) {
-        SELF_LOG_ERROR("dir levels is greater than %d", MAX_RECURSION_DEPTH);
+        SELF_LOG_ERROR("dir levels %d is greater than max recursion depth %d", depth, MAX_RECURSION_DEPTH);
         return SYS_ERROR;
     }
     DIR* dir = nullptr;

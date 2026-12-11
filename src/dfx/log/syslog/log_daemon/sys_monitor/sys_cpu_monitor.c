@@ -109,7 +109,7 @@ STATIC int32_t SysmonitorCpuGetInfo(void)
         }
         g_cpuNum++;
         if (g_cpuNum > MONITOR_CPU_RECORD_NUM_MAX) {
-            MONITOR_LOGW("cpu num exceeds the set maximum value %d", MONITOR_CPU_RECORD_NUM_MAX);
+            MONITOR_LOGW("cpu num %d exceeds the set maximum value %d", g_cpuNum, MONITOR_CPU_RECORD_NUM_MAX);
             break;
         }
         line = strtok_s(NULL, "\n", &ptr);

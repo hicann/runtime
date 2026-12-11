@@ -56,7 +56,7 @@ STATIC CpudStatus CpuDetectReleaseProcess(pid_t pid)
             ADETECT_INF("cpu detect process[%d] exit success, status: %d", pid, WEXITSTATUS(wstatus));
             return WEXITSTATUS(wstatus);
         } else if (WIFSIGNALED(wstatus)) {
-            ADETECT_INF("cpu detect process[%d] be killed by signal: %d", pid, WTERMSIG(wstatus));
+            ADETECT_INF("cpu detect process[%d] killed by signal: %d", pid, WTERMSIG(wstatus));
             return CPUD_ERROR_STOP;
         }
     } else if (ret == -1) {
@@ -70,8 +70,8 @@ STATIC CpudStatus CpuDetectReleaseProcess(pid_t pid)
 CpudStatus CpuDetectStart(uint32_t timeout)
 {
     ADETECT_CHK_EXPR_ACTION(
-        ((timeout == 0) || (timeout > CPUD_DETECT_MAX_TIME)), return CPUD_ERROR_PARAM, "invalid param timeout: %d",
-        timeout);
+        ((timeout == 0) || (timeout > CPUD_DETECT_MAX_TIME)), return CPUD_ERROR_PARAM,
+        "invalid param timeout: %u, valid timeout range is (0, %d]", timeout, CPUD_DETECT_MAX_TIME);
     ADETECT_CHK_EXPR_ACTION(g_pid != 0, return CPUD_ERROR_BUSY, "cpu detect is running on process[%d].", g_pid);
 
     CpuDetectMutexLock();

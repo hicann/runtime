@@ -111,7 +111,7 @@ int32_t SysReportProcess(const CommHandle* handle, const void* value, uint32_t l
         return LOG_FAILURE;
     }
     if (len < sizeof(LogDataMsg)) {
-        SELF_LOG_ERROR("invalid input, length of value is %u", len);
+        SELF_LOG_ERROR("invalid input, length of value is %u, valid length is at least %zu", len, sizeof(LogDataMsg));
         SysDestroyCommHandle(handle);
         return LOG_FAILURE;
     }

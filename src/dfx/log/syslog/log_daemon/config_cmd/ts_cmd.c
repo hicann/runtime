@@ -294,7 +294,7 @@ void TsCmdGetConfig(char* resultBuf, uint32_t bufLen, uint16_t devId)
     for (uint32_t i = LOG_CMD_SET_ICACHE_OFFSET; i < LOG_CMD_SET_RESERVED; ++i) {
         cmdInfo.key = i;
         ret = LogGetDfxParam(devId, TS_CHANNEL, (void*)&cmdInfo, sizeof(cmdInfo));
-        ONE_ACT_ERR_LOG(ret != LOG_OK, continue, "get failed of key %u failed, driver return:%d", i, ret);
+        ONE_ACT_ERR_LOG(ret != LOG_OK, continue, "get of key %u failed, driver return:%d", i, ret);
 
         char value[CONFIG_INFO_BUF_LEN] = {0};
         ret = HandleGetValue(value, CONFIG_INFO_BUF_LEN, &cmdInfo);

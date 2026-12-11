@@ -66,43 +66,43 @@ STATIC int LogConfGetProcessPath(char* processDir, uint32_t len)
 STATIC int LogConfGetProcessFile(char* configPath, uint32_t len)
 {
     if (configPath == NULL) {
-        SYSLOG_WARN("[input] config path is null.\n");
+        SYSLOG_WARN("[input] config path is null.");
         return SYS_ERROR;
     }
     char* tmp = (char*)LogMalloc(TOOL_MAX_PATH + 1);
     if (tmp == NULL) {
-        SYSLOG_WARN("can not malloc for tmp, strerr=%s.\n", strerror(ToolGetErrorCode()));
+        SYSLOG_WARN("can not malloc for tmp, strerr=%s.", strerror(ToolGetErrorCode()));
         return SYS_ERROR;
     }
 
     int32_t ret = LogConfGetProcessPath(tmp, TOOL_MAX_PATH);
     if (ret != SYS_OK) {
-        SYSLOG_WARN("can not get process path.\n");
+        SYSLOG_WARN("can not get process path.");
         XFREE(tmp);
         return SYS_ERROR;
     }
     const char* pend = strrchr(tmp, OS_SPLIT);
     if (pend == NULL) {
-        SYSLOG_WARN("Config path has no \"\\\".\n");
+        SYSLOG_WARN("Config path has no \"\\\".");
         XFREE(tmp);
         return SYS_ERROR;
     }
     off_t endLen = (pend - tmp) + 1;
     ret = strncpy_s(configPath, len, tmp, (size_t)endLen);
     if (ret != EOK) {
-        SYSLOG_WARN("can not strcpy_s, result=%d, strerr=%s.\n", ret, strerror(ToolGetErrorCode()));
+        SYSLOG_WARN("can not strncpy_s, result=%d, strerr=%s.", ret, strerror(ToolGetErrorCode()));
         XFREE(tmp);
         return SYS_ERROR;
     }
     XFREE(tmp);
     if (len < (LogStrlen(configPath) + LogStrlen(LOG_CONFIG_FILE) + 1U)) {
-        SYSLOG_WARN("Path length more than upper limit, upper_limit=%u, configPath=%s.\n", len, configPath);
+        SYSLOG_WARN("Path length more than upper limit, upper_limit=%u, configPath=%s.", len, configPath);
         return SYS_ERROR;
     }
     ret = strcat_s(configPath, len, LOG_CONFIG_FILE);
     if (ret != EOK) {
         SYSLOG_WARN(
-            "can not strcat_s, configPath=%s, result=%d, strerr=%s.\n", configPath, ret, strerror(ToolGetErrorCode()));
+            "can not strcat_s, configPath=%s, result=%d, strerr=%s.", configPath, ret, strerror(ToolGetErrorCode()));
         return SYS_ERROR;
     }
     return SYS_OK;

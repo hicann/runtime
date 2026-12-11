@@ -30,7 +30,7 @@ STATIC LogStatus LogGetDpClock(clockid_t* clockId)
 {
     int32_t fd = ToolOpen(BOOTARGS_FILE_PATH, O_RDONLY);
     ONE_ACT_WARN_LOG(
-        fd < 0, return LOG_SUCCESS, "bootargs file is not exist, use default clock id, file=%s.", BOOTARGS_FILE_PATH);
+        fd < 0, return LOG_SUCCESS, "bootargs file does not exist, use default clock id, file=%s.", BOOTARGS_FILE_PATH);
     char bootargs[BOOTARGS_MAX_SIZE + 1U] = {0};
     int32_t len = ToolRead(fd, bootargs, BOOTARGS_MAX_SIZE);
     LOG_CLOSE_FD(fd);
@@ -110,8 +110,10 @@ LogStatus LogGetMonotonicTime(struct timespec* currentTimeval)
 
 LogStatus LogGetTimeStr(char* timeStr, uint32_t len)
 {
+    ONE_ACT_ERR_LOG(timeStr == NULL, return LOG_FAILURE, "get time str failed, timeStr is null.");
     ONE_ACT_ERR_LOG(
-        (timeStr == NULL) || (len < TIME_STR_SIZE), return LOG_FAILURE, "get time str failed, input is invalid.");
+        len < TIME_STR_SIZE, return LOG_FAILURE, "get time str failed, len=%u, valid len is at least %d.", len,
+        TIME_STR_SIZE);
     struct timespec currentTimeval = {0, 0};
     static bool isTimeInit = false;
     static clockid_t clockId = LOG_CLOCK_ID_DEFAULT;

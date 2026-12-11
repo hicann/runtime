@@ -62,6 +62,6 @@ void DumpMemory(uintptr_t addr, size_t size)
         return;
     }
     DumpToFile(filePath, addr, size);
-    LOGI("[LLT] write elf to %s , size : %zu", filePath, size);
+    LOGI("write elf to %s , size : %zu", filePath, size);
 #endif
 }

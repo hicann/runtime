@@ -156,7 +156,7 @@ int32_t LogGetFile::ExportModuleInfo(const std::string& logType, int32_t pid) co
         }
         err = SYS_OK;
         if (!LogFileUtils::IsFileExist(info.deviceScriptPath)) {
-            SELF_LOG_INFO("Executable %s script %s is not exist", info.label, info.deviceScriptPath);
+            SELF_LOG_INFO("Executable %s script %s does not exist", info.label, info.deviceScriptPath);
             return SYS_INVALID_PARAM;
         }
         SELF_LOG_INFO("Popen %s script: %s", info.label, info.deviceScriptPath);
@@ -170,7 +170,9 @@ int32_t LogGetFile::ExportModuleInfo(const std::string& logType, int32_t pid) co
             shellCommand += ONE_SPACE + std::string(info.scriptArgs);
         }
         int32_t ret = AdxCreateProcess(shellCommand.c_str());
-        ONE_ACT_ERR_LOG(ret != SYS_OK, return SYS_ERROR, "AdxCreateProcess script failed");
+        ONE_ACT_ERR_LOG(
+            ret != SYS_OK, return SYS_ERROR, "AdxCreateProcess script failed, ret=%d, script=%s", ret,
+            info.deviceScriptPath);
         SELF_LOG_INFO("Script %s executed successfully", info.deviceScriptPath);
     }
     if (err != SYS_OK) {
@@ -182,7 +184,9 @@ int32_t LogGetFile::ExportModuleInfo(const std::string& logType, int32_t pid) co
 
 int32_t LogGetFile::Process(const CommHandle& handle, const std::shared_ptr<MsgProto>& proto)
 {
-    ONE_ACT_ERR_LOG(proto->msgType != MsgType::MSG_DATA, return SYS_OK, "receive non data message");
+    ONE_ACT_WARN_LOG(
+        proto->msgType != MsgType::MSG_DATA, return SYS_OK, "receive non-data message, msgType=%u.",
+        static_cast<uint32_t>(proto->msgType));
 
     int32_t runEnv = 0;
     int32_t err = LogIdeGetRunEnvBySession(reinterpret_cast<HDC_SESSION>(handle.session), &runEnv);
@@ -212,8 +216,10 @@ int32_t LogGetFile::Process(const CommHandle& handle, const std::shared_ptr<MsgP
 
     int32_t msgSlot = -1;
     bool slotExhausted = false;
+    int32_t inFlightNum = 0; // captured under g_pidMtx: reading g_numToPid outside the lock is a data race
     if (logType == MESSAGE_LOG) {
         std::lock_guard<std::mutex> lck(g_pidMtx);
+        inFlightNum = (int32_t)g_numToPid.size();
         // reuse the existing slot of the same pid (ref-counted): GetMappingPid resolves by
         // pid, a second concurrent request on a second slot would make the lookup flip
         // mid-request when the first one erases its entry
@@ -244,7 +250,9 @@ int32_t LogGetFile::Process(const CommHandle& handle, const std::shared_ptr<MsgP
     if (slotExhausted) {
         // reject OUTSIDE g_pidMtx: SendEndMsg is a blocking HDC send and a slow peer must
         // not stall every other message transfer waiting on the mapping lock
-        SELF_LOG_ERROR("too many concurrent message transfers (limit %d), reject pid=%d.", MAX_PARALLEL_NUM, pid);
+        SELF_LOG_ERROR(
+            "too many concurrent message transfers (current %d, limit %d), reject pid=%d.", inFlightNum,
+            MAX_PARALLEL_NUM, pid);
         (void)SendEndMsg(handle);
         return SYS_ERROR;
     }
@@ -375,7 +383,7 @@ int32_t LogGetFile::GetFileList(const std::string& logType, std::vector<std::str
     }
 
     if (LogFileUtils::GetDirFileList(basePath, list, nullptr, fileNamePrefix, recursiveDepth) == false) {
-        SELF_LOG_ERROR("get file list failed.");
+        SELF_LOG_ERROR("get file list failed, dir=%s, prefix=%s.", basePath.c_str(), fileNamePrefix.c_str());
         return SYS_ERROR;
     }
     return SYS_OK;
@@ -451,7 +459,7 @@ bool LogGetFile::IsValidMessageFile(std::string& messagesFilePath) const
         try {
             int32_t agingNum = std::stoi(agingNumStr);
             if (agingNum > MESSAGES_MAX_NUM) {
-                SELF_LOG_WARN("exceed messages max num, %d, skip", agingNum);
+                SELF_LOG_WARN("messages num %d exceeds max num %d, skip", agingNum, MESSAGES_MAX_NUM);
                 return false;
             }
         } catch (std::exception& e) {
@@ -467,7 +475,7 @@ int32_t LogGetFile::CopyFileToUserDir(std::string& messagesFilePath, int32_t pid
     std::string messagesFileName;
     ONE_ACT_ERR_LOG(
         LogFileUtils::GetFileName(messagesFilePath, messagesFileName) != SYS_OK, return SYS_ERROR,
-        "get file name failed");
+        "get file name failed, file=%s.", messagesFilePath.c_str());
     std::string messagesNewPath = DEVICE_MESSAGE_USER_PATH + "message/" + std::to_string(GetMappingPid(pid)) + "/";
     std::string messagesNewFile = messagesNewPath + messagesFileName;
 

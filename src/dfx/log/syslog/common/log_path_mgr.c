@@ -107,7 +107,7 @@ int CheckSelfLogPath(void)
 STATIC int LogInitWorkspacePath(void)
 {
     if (ToolAccessWithMode(g_workSpacePath, (uint32_t)F_OK | (uint32_t)R_OK | (uint32_t)X_OK) != SYS_OK) {
-        SELF_LOG_WARN("Not access workspace path, g_workSpacePath=%s.", g_workSpacePath);
+        SELF_LOG_WARN("Can not access workspace path, g_workSpacePath=%s.", g_workSpacePath);
         return SYS_ERROR;
     }
     SELF_LOG_INFO("logWorkspace = %s.", g_workSpacePath);
@@ -126,13 +126,13 @@ STATIC void LogCheckPathPermission(const char* dirPath)
     if (ToolAccess(dirPath) == SYS_OK) {
         // check log path permission
         if (ToolAccessWithMode(dirPath, F_OK | W_OK | R_OK | X_OK) != SYS_OK) {
-            SYSLOG_WARN("log path permission denied, strerr=%s.\n", strerror(ToolGetErrorCode()));
+            SYSLOG_WARN("log path permission denied, strerr=%s.", strerror(ToolGetErrorCode()));
         }
     } else {
         // check log path create permission
         LogRt ret = LogMkdir(dirPath);
         if (ret != SUCCESS) {
-            SYSLOG_WARN("can not create log path, ret=%d, strerr=%s.\n", (int32_t)ret, strerror(ToolGetErrorCode()));
+            SYSLOG_WARN("can not create log path, ret=%d, strerr=%s.", (int32_t)ret, strerror(ToolGetErrorCode()));
         }
     }
 }
@@ -150,7 +150,7 @@ STATIC int LogInitRootPath(void)
         ret = snprintf_s(
             g_rootLogPath, CFG_LOGAGENT_PATH_MAX_LENGTH + 1U, CFG_LOGAGENT_PATH_MAX_LENGTH, "%s", LOG_FILE_PATH);
         if (ret == -1) {
-            SYSLOG_WARN("can not snprintf_s, log_path=%s, strerr=%s.\n", LOG_FILE_PATH, strerror(ToolGetErrorCode()));
+            SYSLOG_WARN("can not snprintf_s, log_path=%s, strerr=%s.", LOG_FILE_PATH, strerror(ToolGetErrorCode()));
             return SYS_ERROR;
         }
     } else {
@@ -167,7 +167,7 @@ STATIC int LogInitRootPath(void)
         }
         ret = strncpy_s(g_rootLogPath, CFG_LOGAGENT_PATH_MAX_LENGTH + 1U, path, CFG_LOGAGENT_PATH_MAX_LENGTH);
         if (ret != EOK) {
-            SYSLOG_WARN("can not get log dir realpath, ret=%d, strerr=%s.\n", ret, strerror(ToolGetErrorCode()));
+            SYSLOG_WARN("can not get log dir realpath, ret=%d, strerr=%s.", ret, strerror(ToolGetErrorCode()));
             XFREE(path);
             return SYS_ERROR;
         }
@@ -184,7 +184,7 @@ STATIC int LogInitSelfPath(void)
         g_selfLogPath, LOG_DIR_FOR_SELF_LENGTH + 1U, LOG_DIR_FOR_SELF_LENGTH, "%s%s", g_rootLogPath,
         LOG_DIR_FOR_SELF_LOG);
     if (ret == -1) {
-        SYSLOG_WARN("can not snprintf_s, slogd_log_path=%s, strerr=%s.\n", g_rootLogPath, strerror(ToolGetErrorCode()));
+        SYSLOG_WARN("can not snprintf_s, slogd_log_path=%s, strerr=%s.", g_rootLogPath, strerror(ToolGetErrorCode()));
         return SYS_ERROR;
     }
     return (int32_t)LogMkdir(g_selfLogPath);

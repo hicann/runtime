@@ -94,7 +94,9 @@ STATIC LogStatus InitGroupWriteLimit(StSubLogFileList* logList, int32_t type, ui
  */
 STATIC LogStatus InitGroupLogList(StSubLogFileList* list, GroupInfo* group, const char* groupLogPath, uint32_t pathLen)
 {
-    ONE_ACT_WARN_LOG((pathLen <= 0) || (pathLen >= MAX_FILEPATH_LEN), return LOG_FAILURE, "[input] size is invalid.");
+    ONE_ACT_WARN_LOG(
+        (pathLen <= 0) || (pathLen >= MAX_FILEPATH_LEN), return LOG_FAILURE,
+        "[input] size is invalid, pathLen=%u, valid pathLen range is (0, %d).", pathLen, MAX_FILEPATH_LEN);
     int32_t err = snprintf_s(list->fileHead, MAX_NAME_HEAD_LEN + 1U, MAX_NAME_HEAD_LEN, "%s_", group->groupName);
     ONE_ACT_ERR_LOG(
         err == -1, return LOG_FAILURE, "get group name header failed, result=%d, strerr=%s.", err,
@@ -145,12 +147,15 @@ STATIC GroupInfo* MallocNewGroup(const GroupInfo* groupInfo, const char* groupLo
 {
     ONE_ACT_WARN_LOG(groupInfo == NULL, return NULL, "[input] groupInfo is null.");
     ONE_ACT_WARN_LOG(groupLogPath == NULL, return NULL, "[input] groupLogPath is null.");
-    ONE_ACT_WARN_LOG((groupInfo->bufSize) <= 0, return NULL, "[input] bufSize of group is invalid.");
-    ONE_ACT_WARN_LOG(pathLen >= MAX_FILEPATH_LEN, return NULL, "[input] log dir is too long.");
+    ONE_ACT_WARN_LOG(
+        (groupInfo->bufSize) <= 0, return NULL, "[input] bufSize of group is invalid, bufSize=%u.", groupInfo->bufSize);
+    ONE_ACT_WARN_LOG(
+        pathLen >= MAX_FILEPATH_LEN, return NULL,
+        "[input] log dir is too long, pathLen=%u, valid pathLen range is [0, %d).", pathLen, MAX_FILEPATH_LEN);
     GroupInfo* newGroup = GetGroupInfoByName(groupInfo->groupName, strlen(groupInfo->groupName));
-    ONE_ACT_WARN_LOG(newGroup != NULL, return NULL, "[input] Duplicate group Name is not support.");
+    ONE_ACT_WARN_LOG(newGroup != NULL, return NULL, "[input] Duplicate group Name is not supported.");
     newGroup = GetGroupInfoById(groupInfo->groupId);
-    ONE_ACT_WARN_LOG(newGroup != NULL, return NULL, "[input] Duplicate group Id is not support.");
+    ONE_ACT_WARN_LOG(newGroup != NULL, return NULL, "[input] Duplicate group Id is not supported.");
 
     newGroup = (GroupInfo*)LogMalloc(sizeof(GroupInfo));
     ONE_ACT_WARN_LOG(
@@ -281,7 +286,7 @@ STATIC LogStatus LoadGroupInfo(void)
                 ret = AddNewGroup(&group, groupLogPath, (unsigned int)strlen(groupLogPath));
             }
             NO_ACT_ERR_LOG(
-                ret != LOG_SUCCESS, "Add now group failed. Group Id is %d, Group Name is %s", group.groupId,
+                ret != LOG_SUCCESS, "Add new group failed. Group Id is %d, Group Name is %s", group.groupId,
                 group.groupName);
             if (ret != LOG_SUCCESS) {
                 failedGroups++;
@@ -336,7 +341,7 @@ GroupInfo* GetGroupListHead(void) { return g_groupInfoListHead; }
  */
 STATIC void SlogdWriteDeviceGroupLog(void* handle, LogType type, StSubLogFileList* fileList)
 {
-    ONE_ACT_ERR_LOG((handle == NULL) || (fileList == NULL), return, "input args is null, write buffer log failed.");
+    ONE_ACT_ERR_LOG((handle == NULL) || (fileList == NULL), return, "input args are null, write buffer log failed.");
     uint32_t bufSize = SlogdBufferGetBufSize(GROUP_LOG_TYPE);
     char* data = (char*)LogMalloc((size_t)bufSize + 1U);
     if (data == NULL) {
@@ -372,7 +377,7 @@ STATIC int32_t SlogdGroupLogWrite(const char* msg, uint32_t msgLen, const LogInf
     ONE_ACT_WARN_LOG(moduleInfo == NULL, return LOG_FAILURE, "invalid module, moduleId=%d", info->moduleId);
 
     GroupInfo* group = GetGroupInfoById(moduleInfo->groupId);
-    ONE_ACT_WARN_LOG(group == NULL, return LOG_FAILURE, "module[%d] belong to no group. Log loss...", info->moduleId);
+    ONE_ACT_WARN_LOG(group == NULL, return LOG_FAILURE, "module[%d] belongs to no group. Log loss...", info->moduleId);
 
     void* handle = SlogdBufferHandleOpen(GROUP_LOG_TYPE, (void*)group, LOG_BUFFER_WRITE_MODE, 0);
     if (handle == NULL) {

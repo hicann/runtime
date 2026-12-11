@@ -429,7 +429,7 @@ TraStatus ScdLayoutRead(ScdProcess** pro, const char* filePath)
     // open bin
     int32_t fd = ScdUtilOpen(filePath);
     if (fd < 0) {
-        SCD_DLOG_ERR("open bin file failed.");
+        SCD_DLOG_ERR("open bin file failed, file=%s.", filePath);
         return TRACE_FAILURE;
     }
 

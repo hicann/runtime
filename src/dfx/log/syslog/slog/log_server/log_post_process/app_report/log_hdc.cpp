@@ -23,9 +23,9 @@ int32_t LogHdc::Init() { return SYS_OK; }
 int32_t LogHdc::Process(const CommHandle& handle, const SharedPtr<MsgProto>& proto)
 {
     AdxCommHandle adxHandle = const_cast<AdxCommHandle>(&handle);
-    TWO_ACT_ERR_LOG(
+    TWO_ACT_WARN_LOG(
         proto->msgType != MsgType::MSG_DATA, AdxDestroyCommHandle(adxHandle), return SYS_OK,
-        "receive non data message");
+        "receive non-data message, msgType=%u.", static_cast<uint32_t>(proto->msgType));
     TWO_ACT_ERR_LOG(
         handle.session == ADX_OPT_INVALID_HANDLE, AdxDestroyCommHandle(adxHandle), return SYS_ERROR,
         "handle or handle.session invalid");
@@ -33,7 +33,9 @@ int32_t LogHdc::Process(const CommHandle& handle, const SharedPtr<MsgProto>& pro
     // touching msg->timeout / msg->data (a short payload makes both reads run past the buffer)
     if (proto->sliceLen < sizeof(LogNotifyMsg)) {
         AdxDestroyCommHandle(adxHandle);
-        SELF_LOG_ERROR("invalid notify msg, sliceLen %u too short", proto->sliceLen);
+        SELF_LOG_ERROR(
+            "invalid notify msg, sliceLen %u too short, minimum sliceLen is %zu", proto->sliceLen,
+            sizeof(LogNotifyMsg));
         return SYS_ERROR;
     }
     LogNotifyMsg* msg = reinterpret_cast<LogNotifyMsg*>(proto->data);

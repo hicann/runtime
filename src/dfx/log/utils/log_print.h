@@ -27,12 +27,12 @@ extern "C" {
         LogPrintSys(LOG_WARNING, "(%d)%s:%d: " format "\n", getpid(), __FILE__, __LINE__, ##__VA_ARGS__); \
     } while (0)
 
-#define LOG_WARN_FPRINTF_ONCE(format, ...)                                 \
-    do {                                                                   \
-        static bool isFprintf = true;                                      \
-        if (__sync_lock_test_and_set(&isFprintf, false)) {                 \
-            (void)fprintf(stdout, "[LOG_WARNING] " format, ##__VA_ARGS__); \
-        }                                                                  \
+#define LOG_WARN_FPRINTF_ONCE(format, ...)                                      \
+    do {                                                                        \
+        static bool isFprintf = true;                                           \
+        if (__sync_lock_test_and_set(&isFprintf, false)) {                      \
+            (void)fprintf(stdout, "[LOG_WARNING] " format "\n", ##__VA_ARGS__); \
+        }                                                                       \
     } while (0)
 
 #ifdef WRITE_TO_SYSLOG

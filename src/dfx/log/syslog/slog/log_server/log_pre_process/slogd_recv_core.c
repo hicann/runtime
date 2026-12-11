@@ -42,8 +42,9 @@ void SlogdWriteToBuffer(const char* msg, uint32_t msgLen, const LogInfo* info)
 {
     ONE_ACT_WARN_LOG((msg == NULL) || (info == NULL), return, "[input] null message or null info");
     ONE_ACT_WARN_LOG(
-        (info->type < DEBUG_LOG) || (info->type >= LOG_TYPE_NUM), return, "[input] wrong log type=%d",
-        (int32_t)info->type);
+        (info->type < DEBUG_LOG) || (info->type >= LOG_TYPE_NUM), return,
+        "[input] wrong log type=%d, valid log type range is [%d, %d).", (int32_t)info->type, (int32_t)DEBUG_LOG,
+        (int32_t)LOG_TYPE_NUM);
 
     for (int32_t i = 0; i < (int32_t)LOG_PRIORITY_TYPE_NUM; i++) {
         if (g_receiveMgr.distributeMgr.distributeNode[i].checkLogType == NULL) {
@@ -89,8 +90,8 @@ static void* SlogdComReceiveProc(void* args)
     ONE_ACT_ERR_LOG(args == NULL, return NULL, "args is NULL.");
     int32_t priority = *(int32_t*)args;
     ONE_ACT_ERR_LOG(
-        (priority < 0) || (priority >= (int32_t)LOG_PRIORITY_TYPE_NUM), return NULL, "priority %d is invalid.",
-        priority);
+        (priority < 0) || (priority >= (int32_t)LOG_PRIORITY_TYPE_NUM), return NULL,
+        "priority %d is invalid, valid priority range is [0, %d).", priority, (int32_t)LOG_PRIORITY_TYPE_NUM);
     char threadName[THREAD_NAME_MAX_LEN] = {0};
     int32_t ret = sprintf_s(threadName, THREAD_NAME_MAX_LEN, "LogRecvCom%d", priority);
     if (ret == -1) {

@@ -83,7 +83,7 @@ static int DrvCapacityInit(size_t* segment)
     ONE_ACT_ERR_LOG(drvErr != DRV_ERROR_NONE, return -1, "alloc HDC capacity failed, drvErr=%d", (int32_t)drvErr);
     ONE_ACT_WARN_LOG(
         (capacity.maxSegment == 0) || (capacity.maxSegment > HDC_RECV_MAX_LEN), return -1,
-        "HDC capacity invalid, size=%u.", capacity.maxSegment);
+        "HDC capacity invalid, size=%u, valid range is (0, %u].", capacity.maxSegment, (unsigned int)HDC_RECV_MAX_LEN);
 
     *segment = capacity.maxSegment;
     return 0;

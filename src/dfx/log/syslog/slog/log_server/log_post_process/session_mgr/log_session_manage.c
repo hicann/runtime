@@ -159,7 +159,8 @@ SessionNode* PopDeletedSessionNode(void)
 LogRt DeleteSessionNode(uintptr_t session, int32_t pid, int32_t devId)
 {
     ONE_ACT_ERR_LOG(
-        (devId < 0) || (devId >= GLOBAL_MAX_DEV_NUM), return ARGV_NULL, "invalid device id for deletion: %d", devId);
+        (devId < 0) || (devId >= GLOBAL_MAX_DEV_NUM), return ARGV_NULL,
+        "invalid device id for deletion: %d, valid devId range is [0, %d)", devId, GLOBAL_MAX_DEV_NUM);
     LOCK_WARN_LOG(&g_sessionMutex);
     if (g_sessionPidDevIdList == NULL) {
         UNLOCK_WARN_LOG(&g_sessionMutex);
@@ -315,7 +316,8 @@ void HandleDeletedSessionNode(LogSeverSendDataFunc func)
 LogRt InsertSessionNode(uintptr_t session, int32_t pid, int32_t devId)
 {
     ONE_ACT_ERR_LOG(
-        (devId < 0) || (devId >= GLOBAL_MAX_DEV_NUM), return ARGV_NULL, "invalid device id for insertion: %d", devId);
+        (devId < 0) || (devId >= GLOBAL_MAX_DEV_NUM), return ARGV_NULL,
+        "invalid device id for insertion: %d, valid devId range is [0, %d)", devId, GLOBAL_MAX_DEV_NUM);
     SessionNode* sessionNode = (SessionNode*)malloc(sizeof(SessionNode));
     if (sessionNode == NULL) {
         SELF_LOG_ERROR("malloc failed, strerr=%s.", strerror(ToolGetErrorCode()));
@@ -358,7 +360,9 @@ STATIC SessionNode* GetDeletedSessionNodeUnlocked(uint32_t pid, uint32_t devId)
 
 SessionNode* GetSessionNode(uint32_t pid, uint32_t devId)
 {
-    ONE_ACT_ERR_LOG(devId >= GLOBAL_MAX_DEV_NUM, return NULL, "invalid device id for node searching: %u", devId);
+    ONE_ACT_ERR_LOG(
+        devId >= GLOBAL_MAX_DEV_NUM, return NULL,
+        "invalid device id for node searching: %u, valid devId range is [0, %d)", devId, GLOBAL_MAX_DEV_NUM);
 
     LOCK_WARN_LOG(&g_sessionMutex);
     SessionNode* tmp = GetSessionNodeByList(pid, devId, g_sessionPidDevIdList);
@@ -374,7 +378,9 @@ SessionNode* GetSessionNode(uint32_t pid, uint32_t devId)
 // lock leaves a window where SendDataToSessionNode finds it in neither list
 LogRt DeleteSessionNodeByPidDevId(uint32_t pid, uint32_t devId, int32_t timeout)
 {
-    ONE_ACT_ERR_LOG(devId >= GLOBAL_MAX_DEV_NUM, return ARGV_NULL, "invalid device id for deletion: %u", devId);
+    ONE_ACT_ERR_LOG(
+        devId >= GLOBAL_MAX_DEV_NUM, return ARGV_NULL,
+        "invalid device id for deletion: %u, valid devId range is [0, %d)", devId, GLOBAL_MAX_DEV_NUM);
     SessionNode* deletedNode = NULL;
     LOCK_WARN_LOG(&g_sessionMutex);
     SessionNode* tmp = g_sessionPidDevIdList;
@@ -404,7 +410,9 @@ LogRt DeleteSessionNodeByPidDevId(uint32_t pid, uint32_t devId, int32_t timeout)
 
 SessionNode* GetDeletedSessionNode(uint32_t pid, uint32_t devId)
 {
-    ONE_ACT_ERR_LOG(devId >= GLOBAL_MAX_DEV_NUM, return NULL, "invalid device id for node searching: %u", devId);
+    ONE_ACT_ERR_LOG(
+        devId >= GLOBAL_MAX_DEV_NUM, return NULL,
+        "invalid device id for node searching: %u, valid devId range is [0, %d)", devId, GLOBAL_MAX_DEV_NUM);
 
     LOCK_WARN_LOG(&g_sessionMutex);
     SessionNode* tmp = GetDeletedSessionNodeUnlocked(pid, devId);

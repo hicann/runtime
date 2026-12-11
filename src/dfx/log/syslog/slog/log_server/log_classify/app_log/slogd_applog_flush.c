@@ -245,7 +245,8 @@ static int32_t SlogdFlushToAppAll(const char* msg, uint32_t msgLen, const LogInf
 LogStatus SlogdFlushToAppBuf(const char* msg, uint32_t msgLen, const LogInfo* info)
 {
     ONE_ACT_ERR_LOG(
-        (msg == NULL) || (info == NULL), return LOG_FAILURE, "flush app log to buffer failed, input msg is null.")
+        (msg == NULL) || (info == NULL), return LOG_FAILURE,
+        "flush app log to buffer failed, input msg or info is null, msg=%p, info=%p.", msg, (const void*)info);
     int32_t ret = 0;
     if (SlogdConfigMgrGetStorageMode(DEBUG_APP_LOG_TYPE + (int32_t)info->type) == STORAGE_RULE_COMMON) {
         ret = SlogdFlushToAppAll(msg, msgLen, info);

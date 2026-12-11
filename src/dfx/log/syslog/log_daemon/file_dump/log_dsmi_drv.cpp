@@ -47,7 +47,7 @@ int32_t LogIdeGetPidBySession(HDC_SESSION session, IdeI32Pt pid)
 
     hdcError_t err = halHdcGetSessionAttr(session, HDC_SESSION_ATTR_PEER_CREATE_PID, pid);
     if (err != DRV_ERROR_NONE) {
-        SELF_LOG_ERROR("Hdc Get Session runEnv Failed, err: %d", err);
+        SELF_LOG_ERROR("Hdc Get Session peer create pid Failed, err: %d", err);
         return SYS_ERROR;
     }
 

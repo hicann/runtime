@@ -165,7 +165,7 @@ HbmDetectPopenCommand(const CommHandle* handle, const char* cmd, HbmDetectFgetsP
     }
 
     if ((ret == LOG_SUCCESS) && (resultNum >= 0) && (rowNum != resultNum)) {
-        SELF_LOG_ERROR("command [%s] execution result error, resultNum=%d", cmd, rowNum);
+        SELF_LOG_ERROR("command [%s] execution result error, rowNum=%d, expect resultNum=%d", cmd, rowNum, resultNum);
         HbmDetectReplyMsg(handle, HBM_REPLY_SHELL_ERROR, strlen(HBM_REPLY_SHELL_ERROR));
         ret = LOG_FAILURE;
     }
@@ -277,7 +277,7 @@ STATIC int32_t HbmDetectOperateSetAddr(const CommHandle* handle, const AmlHbmDet
         ret = sprintf_s(
             hbmCommand, HBM_COMMAND_LENGTH_MAX - 1, "%s %s %s 0x%llx-0x%llx", HBM_COMMAND_SUDO, HBM_COMMAND_HEAD,
             HBM_COMMAND_ADDR, hbmInfo->info[i].startAddr, hbmInfo->info[i].endAddr);
-        ONE_ACT_ERR_LOG(ret == LOG_FAILURE, continue, "sprintf_s hdm addr info[%u] command error", i);
+        ONE_ACT_ERR_LOG(ret == LOG_FAILURE, continue, "sprintf_s hbm addr info[%u] command error", i);
         SELF_LOG_INFO("hbm_detect set addr command, %s", hbmCommand);
         ret = HbmDetectPopenCommand(handle, hbmCommand, NULL, -1);
         ONE_ACT_NO_LOG(ret == LOG_FAILURE, continue);
@@ -330,14 +330,14 @@ STATIC int32_t HbmDetectOperateDetect(const CommHandle* handle, const AmlHbmDete
     int32_t ret = sprintf_s(
         hbmCommand, HBM_COMMAND_LENGTH_MAX - 1, "%s %s %s", HBM_COMMAND_SUDO, HBM_COMMAND_HEAD, HBM_COMMAND_RUN);
     if (ret == -1) {
-        SELF_LOG_ERROR("sprintf_s hdm run command error");
+        SELF_LOG_ERROR("sprintf_s hbm run command error");
         HbmDetectReplyMsg(handle, HBM_REPLY_SYSTEM_FUNCTION, strlen(HBM_REPLY_SYSTEM_FUNCTION));
         return LOG_FAILURE;
     }
     if (hbmInfo->operate == OPERATE_RUN_FREE) {
         ret = sprintf_s(hbmCommand, HBM_COMMAND_LENGTH_MAX - 1, "%s %s", hbmCommand, HBM_COMMAND_FREE);
         if (ret == -1) {
-            SELF_LOG_ERROR("sprintf_s hdm run free command error");
+            SELF_LOG_ERROR("sprintf_s hbm run free command error");
             HbmDetectReplyMsg(handle, HBM_REPLY_SYSTEM_FUNCTION, strlen(HBM_REPLY_SYSTEM_FUNCTION));
             return LOG_FAILURE;
         }
@@ -390,7 +390,7 @@ int32_t HbmDetectDestroy(void)
 
 int32_t HbmDetectProcess(const CommHandle* handle, const void* value, uint32_t len)
 {
-    SELF_LOG_INFO("the hbm_detect process start");
+    SELF_LOG_INFO("the hbm_detect process starts");
     if (handle == NULL) {
         SELF_LOG_ERROR("invalid input, handle is null");
         return LOG_FAILURE;
@@ -401,7 +401,9 @@ int32_t HbmDetectProcess(const CommHandle* handle, const void* value, uint32_t l
         return LOG_FAILURE;
     }
     if (len < sizeof(LogDataMsg) + sizeof(AmlHbmDetectInfo)) {
-        SELF_LOG_ERROR("invalid input, length of value is %u", len);
+        SELF_LOG_ERROR(
+            "invalid input, length of value is %u, valid length is at least %u", len,
+            (uint32_t)(sizeof(LogDataMsg) + sizeof(AmlHbmDetectInfo)));
         HbmDetectReplyMsg(handle, HBM_REPLY_INVLAID_INPUT, strlen(HBM_REPLY_INVLAID_INPUT));
         return LOG_FAILURE;
     }
@@ -432,7 +434,10 @@ int32_t HbmDetectProcess(const CommHandle* handle, const void* value, uint32_t l
     } else if (hbmInfo->operate == OPERATE_RUN || hbmInfo->operate == OPERATE_RUN_FREE) {
         ret = HbmDetectOperateDetect(handle, hbmInfo);
     } else {
-        SELF_LOG_ERROR("invalid input, operate type is %d", (int32_t)hbmInfo->operate);
+        SELF_LOG_ERROR(
+            "invalid input, operate type is %d, valid operate types are "
+            "OPERATE_SET_ADDR(%d)/OPERATE_RUN(%d)/OPERATE_RUN_FREE(%d)",
+            (int32_t)hbmInfo->operate, (int32_t)OPERATE_SET_ADDR, (int32_t)OPERATE_RUN, (int32_t)OPERATE_RUN_FREE);
         HbmDetectReplyMsg(handle, HBM_REPLY_INVLAID_INPUT, strlen(HBM_REPLY_INVLAID_INPUT));
         ret = LOG_FAILURE;
     }

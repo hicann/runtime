@@ -86,7 +86,7 @@ STATIC LogStatus PlogCreateNewFileName(PlogFileList* pstSubInfo)
 
     if (pstSubInfo->currIndex >= pstSubInfo->maxFileNum) {
         SELF_LOG_WARN(
-            "current file number is illegal, file_bumber=%d, upper_limit=%d.", pstSubInfo->currIndex,
+            "current file number is illegal, file_number=%d, upper_limit=%d.", pstSubInfo->currIndex,
             pstSubInfo->maxFileNum);
         return LOG_FAILURE;
     }
@@ -110,7 +110,7 @@ STATIC LogStatus PlogCreateNewFileName(PlogFileList* pstSubInfo)
 
         char* currName = pstSubInfo->aucFileName[pstSubInfo->currIndex];
         if ((strncmp(frontName, currName, strlen(currName)) == 0) && (pstSubInfo->maxFileNum > 1)) {
-            SELF_LOG_WARN("new log filename is repeat, filename=%s.", currName);
+            SELF_LOG_WARN("new log filename is repeated, filename=%s.", currName);
             (void)ToolSleep(1); // sleep 1ms
             continue;
         }
@@ -215,7 +215,7 @@ STATIC void PlogFsyncLogToDisk(const char* logPath)
 
     int32_t ret = ToolFsync(fd);
     if (ret != SYS_OK) {
-        SELF_LOG_ERROR("fsync fail, ret=%d, strerr=%s.", ret, strerror(ToolGetErrorCode()));
+        SELF_LOG_ERROR("fsync failed, ret=%d, strerr=%s.", ret, strerror(ToolGetErrorCode()));
     }
 
     (void)ToolClose(fd);
@@ -405,7 +405,7 @@ PlogWrite(PlogFileList* pstSubInfo, const StLogDataBlock* pstLogData, char* cons
     }
     ulRet = PlogChownPath(fd);
     if (ulRet != LOG_SUCCESS) {
-        SELF_LOG_ERROR(
+        SELF_LOG_WARN(
             "change file owner failed, file=%s, log_err=%d, strerr=%s.", aucFileName, ulRet,
             strerror(ToolGetErrorCode()));
     }
@@ -551,7 +551,8 @@ LogStatus PlogWriteHostLog(int32_t logType, char* msg, uint32_t len)
     ONE_ACT_WARN_LOG(len == 0, return LOG_FAILURE, "[input] device log buff size is 0.");
     ONE_ACT_WARN_LOG(
         (logType < (int32_t)DEBUG_LOG) || (logType >= (int32_t)LOG_TYPE_NUM), return LOG_FAILURE,
-        "[input] wrong log type %d", logType);
+        "[input] wrong log type %d, valid log type range is [%d, %d).", logType, (int32_t)DEBUG_LOG,
+        (int32_t)LOG_TYPE_NUM);
     ONE_ACT_WARN_LOG(g_plogFileList == NULL, return LOG_FAILURE, "[input] plog file list is null.");
 
     StLogDataBlock stLogData = {0};
@@ -880,11 +881,13 @@ STATIC LogStatus PlogGetEnvPath(char* path)
         err = strncat_s(envPath, TOOL_MAX_PATH, subPath, strlen(subPath));
         TWO_ACT_NO_LOG(err != EOK, XFREE(envPath), return LOG_FAILURE);
     }
+    size_t envPathLen = strlen(envPath);
     int32_t ret = snprintf_s(path, MAX_FILEDIR_LEN + 1U, MAX_FILEDIR_LEN, "%s", envPath);
     XFREE(envPath);
     ONE_ACT_ERR_LOG(
         ret == -1, return LOG_FAILURE,
-        "env log path exceeds max dir length %u, refuse to truncate it, use default path instead.", MAX_FILEDIR_LEN);
+        "env log path length is %zu, exceeds max dir length %u, refuse to truncate it, use default path instead.",
+        envPathLen, MAX_FILEDIR_LEN);
     SELF_LOG_INFO("get env success, host log file path: %s", path);
     return LOG_SUCCESS;
 }

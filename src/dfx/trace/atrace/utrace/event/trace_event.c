@@ -36,7 +36,9 @@ STATIC bool CheckEventNameValid(const char* name)
         return false;
     }
     if ((strlen(name) + 1U) > MAX_EVENT_NAME_LENGTH) {
-        ADIAG_ERR("size of event name exceeds the upper limit of %u", MAX_EVENT_NAME_LENGTH);
+        ADIAG_ERR(
+            "size of event name is %u, exceeds the upper limit of %u", (uint32_t)(strlen(name) + 1U),
+            MAX_EVENT_NAME_LENGTH);
         return false;
     }
     return true;
@@ -309,7 +311,9 @@ TraStatus TraceEventBindTrace(TraEventHandle eventHandle, TraHandle handle)
     TraceEventNode* node = (TraceEventNode*)eventHandle;
     ADIAG_CHK_EXPR_ACTION(node == NULL, return TRACE_INVALID_PARAM, "invalid param eventHandle %lld", eventHandle);
     if (node->relatedTraceObjNum >= MAX_RELATED_TRACER_NUM) {
-        ADIAG_ERR("trace bound to event exceeds the upper limit %u", MAX_RELATED_TRACER_NUM);
+        ADIAG_ERR(
+            "trace bound to event is %u, reaches the upper limit %u", (uint32_t)node->relatedTraceObjNum,
+            MAX_RELATED_TRACER_NUM);
         return TRACE_FAILURE;
     }
     TraStatus ret = TraceBindEvent(handle, eventHandle);

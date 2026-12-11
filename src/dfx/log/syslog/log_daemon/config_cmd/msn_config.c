@@ -96,7 +96,7 @@ STATIC int32_t CheckEnvSupport(const CommHandle* handle, const struct MsnReq* re
 
     if ((req->cmdType == CONFIG_GET) || (req->cmdType == CONFIG_SET)) {
         if (runEnv == RUN_ENV_VIRTUAL_CONTAINER) {
-            SELF_LOG_ERROR("Not support in virtual env docker.");
+            SELF_LOG_ERROR("Not supported in virtual env docker.");
             (void)CmdRespSettingResult(handle, VIRTUAL_ENV_NOT_SUPPORT_MSG, strlen(VIRTUAL_ENV_NOT_SUPPORT_MSG), true);
             return CONFIG_ERROR;
         }
@@ -238,14 +238,17 @@ int32_t MsnCmdProcess(const CommHandle* command, const void* value, uint32_t len
     do {
         const LogDataMsg* msg = (const LogDataMsg*)value;
         if (msg->sliceLen > MSG_MAX_LEN) {
-            SELF_LOG_WARN("request length is illegal, request_length=%u.", msg->sliceLen);
+            SELF_LOG_WARN(
+                "request length is illegal, request_length=%u, valid length range is [0, %u].", msg->sliceLen,
+                (uint32_t)MSG_MAX_LEN);
             CmdRespSettingResult(command, COMMAND_INFO_ERROR_MSG, strlen(COMMAND_INFO_ERROR_MSG), true);
             ret = CONFIG_INVALID_PARAM;
             break;
         }
         const struct MsnReq* req = (const struct MsnReq*)msg->data;
         if (len - (uint32_t)minSize != req->valueLen) {
-            SELF_LOG_ERROR("get length:%u not meet the expected value.", len);
+            SELF_LOG_ERROR(
+                "get value length:%u not meet the expected valueLen:%u.", len - (uint32_t)minSize, req->valueLen);
             CmdRespSettingResult(command, COMMAND_INFO_ERROR_MSG, strlen(COMMAND_INFO_ERROR_MSG), true);
             ret = CONFIG_INVALID_PARAM;
             break;
