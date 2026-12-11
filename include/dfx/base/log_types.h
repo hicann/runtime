@@ -58,7 +58,6 @@ enum {
     DQS = 13,        /* DQSFW */
     ASCTOOL = 14,    /* AscTool: npu-compute, npu-check, npu-sim */
     UNIFIEDBUS = 15, /* UnifiedBus, full name avoids the UB enum conflict with acl_platform.h */
-    ASCCOMM = 16,    /* asc-comm */
     DEVMM = 22,      /* Dlog memory managent */
     KERNEL = 23,     /* Kernel */
     LIBMEDIA = 24,   /* Libmedia */
