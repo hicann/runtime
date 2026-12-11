@@ -7,8 +7,11 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <cstdlib>
+#include <cstring>
 #include "dump_operator.h"
 #include "dump_manager.h"
+#include "dump_memory.h"
 #include "common/thread.h"
 #include "adx_dump_record.h"
 #include <gtest/gtest.h>
@@ -630,7 +633,119 @@ TEST_F(DumpOperatorExtraUtest, RefreshAddrs_WithOutputTensors)
     rtExceptionArgsInfo argsInfo = {};
     argsInfo.argAddr = hostArgPtrs;
     argsInfo.argsize = sizeof(hostArgPtrs);
-    // RefreshAddrs should update output tensor address
+    // 刷新值与登记地址不一致 → 保留登记地址，函数本身仍返回成功
     int32_t ret = op.RefreshAddrs(argsInfo);
     EXPECT_EQ(ret, ADUMP_SUCCESS);
+}
+
+// ============================================================================
+// RefreshAddrs：刷新值不可用时保留登记地址
+// 现场形态：args[argsOffSet] 取到的不是该 tensor 的地址——可能是空，也可能是相邻参数的地址。
+// 沿用刷新值则整条 tensor 被 setter 丢弃（下游按 arg_index 找不到），或落盘内容错位且无提示。
+// CopyTensorData 用 expects(once())：既证明刷新路径确实执行到，"未刷新"也不再是空转的假阳性。
+// ============================================================================
+namespace {
+// CopyTensorData 桩的返回缓冲：malloc 分配，由 HOST_RT_MEMORY_GUARD → rtFreeHost(free) 释放。
+void* MakeStubArgsBuffer(void* const* values, size_t count)
+{
+    void* buf = malloc(count * sizeof(void*));
+    if (buf != nullptr) {
+        (void)memcpy(buf, values, count * sizeof(void*));
+    }
+    return buf;
+}
+} // namespace
+
+TEST_F(DumpOperatorExtraUtest, RefreshAddrs_RefreshNull_KeepsRegisteredAddr)
+{
+    OperatorInfoV2 info = MakeBasicOpInfo();
+    static int64_t regBuf[4] = {1, 2, 3, 4};
+    TensorInfoV2 inputTensor = {};
+    inputTensor.type = TensorType::INPUT;
+    inputTensor.tensorSize = sizeof(regBuf);
+    inputTensor.tensorAddr = regBuf;
+    inputTensor.placement = TensorPlacement::kOnDeviceHbm;
+    inputTensor.argsOffSet = 1U;
+    inputTensor.shape = {2, 2};
+    info.tensorInfos.push_back(inputTensor);
+    DumpOperator op(info);
+
+    void* stubArgs[2] = {(void*)0x1111, nullptr};
+    void* hostBuf = MakeStubArgsBuffer(stubArgs, 2U);
+    ASSERT_NE(hostBuf, nullptr);
+    MOCKER(&DumpMemory::CopyTensorData).expects(once()).will(returnValue(hostBuf));
+
+    rtExceptionArgsInfo argsInfo = {};
+    argsInfo.argAddr = (void*)0x40000000000ULL;
+    argsInfo.argsize = sizeof(stubArgs);
+    EXPECT_EQ(op.RefreshAddrs(argsInfo), ADUMP_SUCCESS);
+    ASSERT_EQ(op.GetInputTensors().size(), 1U);
+    EXPECT_EQ(op.GetInputTensors()[0].GetAddress(), static_cast<const void*>(regBuf));
+}
+
+TEST_F(DumpOperatorExtraUtest, RefreshAddrs_RefreshDiffersFromRegistered_KeepsRegisteredAddr)
+{
+    OperatorInfoV2 info = MakeBasicOpInfo();
+    static int64_t regInput[4] = {1, 2, 3, 4};
+    static int64_t regOutput[4] = {5, 6, 7, 8};
+    TensorInfoV2 inputTensor = {};
+    inputTensor.type = TensorType::INPUT;
+    inputTensor.tensorSize = sizeof(regInput);
+    inputTensor.tensorAddr = regInput;
+    inputTensor.placement = TensorPlacement::kOnDeviceHbm;
+    inputTensor.argsOffSet = 0U;
+    inputTensor.shape = {2, 2};
+    info.tensorInfos.push_back(inputTensor);
+
+    TensorInfoV2 outputTensor = {};
+    outputTensor.type = TensorType::OUTPUT;
+    outputTensor.tensorSize = sizeof(regOutput);
+    outputTensor.tensorAddr = regOutput;
+    outputTensor.placement = TensorPlacement::kOnDeviceHbm;
+    outputTensor.argsOffSet = 1U;
+    outputTensor.shape = {2, 2};
+    info.tensorInfos.push_back(outputTensor);
+    DumpOperator op(info);
+
+    // args[0]/args[1] 都不是对应 tensor 的登记地址（即现场"取到相邻参数"的形态）
+    void* stubArgs[2] = {(void*)0x2000, (void*)0x120000038000ULL};
+    void* hostBuf = MakeStubArgsBuffer(stubArgs, 2U);
+    ASSERT_NE(hostBuf, nullptr);
+    MOCKER(&DumpMemory::CopyTensorData).expects(once()).will(returnValue(hostBuf));
+
+    rtExceptionArgsInfo argsInfo = {};
+    argsInfo.argAddr = (void*)0x40000000000ULL;
+    argsInfo.argsize = sizeof(stubArgs);
+    EXPECT_EQ(op.RefreshAddrs(argsInfo), ADUMP_SUCCESS);
+    ASSERT_EQ(op.GetInputTensors().size(), 1U);
+    ASSERT_EQ(op.GetOutputTensors().size(), 1U);
+    EXPECT_EQ(op.GetInputTensors()[0].GetAddress(), static_cast<const void*>(regInput));
+    EXPECT_EQ(op.GetOutputTensors()[0].GetAddress(), static_cast<const void*>(regOutput));
+}
+
+TEST_F(DumpOperatorExtraUtest, RefreshAddrs_RefreshEqualsRegistered_KeepsSameAddr)
+{
+    OperatorInfoV2 info = MakeBasicOpInfo();
+    static int64_t regBuf[4] = {1, 2, 3, 4};
+    TensorInfoV2 inputTensor = {};
+    inputTensor.type = TensorType::INPUT;
+    inputTensor.tensorSize = sizeof(regBuf);
+    inputTensor.tensorAddr = regBuf;
+    inputTensor.placement = TensorPlacement::kOnDeviceHbm;
+    inputTensor.argsOffSet = 1U;
+    inputTensor.shape = {2, 2};
+    info.tensorInfos.push_back(inputTensor);
+    DumpOperator op(info);
+
+    void* stubArgs[2] = {(void*)0x1111, static_cast<void*>(regBuf)};
+    void* hostBuf = MakeStubArgsBuffer(stubArgs, 2U);
+    ASSERT_NE(hostBuf, nullptr);
+    MOCKER(&DumpMemory::CopyTensorData).expects(once()).will(returnValue(hostBuf));
+
+    rtExceptionArgsInfo argsInfo = {};
+    argsInfo.argAddr = (void*)0x40000000000ULL;
+    argsInfo.argsize = sizeof(stubArgs);
+    EXPECT_EQ(op.RefreshAddrs(argsInfo), ADUMP_SUCCESS);
+    ASSERT_EQ(op.GetInputTensors().size(), 1U);
+    EXPECT_EQ(op.GetInputTensors()[0].GetAddress(), static_cast<const void*>(regBuf));
 }
