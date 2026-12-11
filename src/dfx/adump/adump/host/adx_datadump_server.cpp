@@ -20,7 +20,6 @@
 #include "sys_utils.h"
 #include "adump_dsmi.h"
 #include "config.h"
-#include "dump_memory.h"
 using namespace Adx;
 namespace {
 AdxServerManager g_manager;
@@ -101,10 +100,6 @@ int32_t AdxDataDumpServerInit()
         IDE_LOGI("dump server not start on helper device");
         return IDE_DAEMON_OK;
     }
-    // RTS datadump 使能不经过 SetDumpConfig/算子下发路径，是 worker 的第四个拉起点：
-    // 不拉起来，收包线程每个 tensor 都退化为零占位（设备侧任务等不到进度直至超时）。
-    // 本处可能早于 rtSetDevice（ctx 为空），worker 仍按请求 devId 走 rtSetDevice 兜底。
-    DumpMemory::SaveCurrentContext();
     // 服务线程创建：std::thread（系统默认栈 8MB，天然满足大静态 TLS 进程的
     // pthread_create 栈需求——#1443 的修复意图；替代 Thread::CreateDetachTaskWithDefaultAttr：
     // 后者固定 128K 栈且失败被吞，调用返回成功但入口函数从未执行）。
