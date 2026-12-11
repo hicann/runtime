@@ -30,11 +30,11 @@
 - [`aclError aclrtKernelArgsGetPlaceHolderBuffer(aclrtArgsHandle argsHandle, aclrtParamHandle paramHandle, size_t dataSize, void **bufferAddr)`](#aclrtKernelArgsGetPlaceHolderBuffer)：根据用户指定的内存大小，获取paramHandle占位符指向的内存地址。
 - [`aclError aclrtKernelArgsParaUpdate(aclrtArgsHandle argsHandle, aclrtParamHandle paramHandle, void *param, size_t paramSize)`](#aclrtKernelArgsParaUpdate)：通过aclrtKernelArgsAppend接口追加的参数，可调用本接口更新参数值。
 - [`aclError aclrtKernelArgsFinalize(aclrtArgsHandle argsHandle)`](#aclrtKernelArgsFinalize)：在所有参数追加完成后，调用本接口以标识参数组装完毕。
-- [`aclError aclrtLaunchKernel(aclrtFuncHandle funcHandle, uint32_t numBlocks, const void *argsData, size_t argsSize, aclrtStream stream)`](#aclrtLaunchKernel)：启动对应算子的计算任务，异步接口。此处的算子为使用Ascend C语言开发的自定义算子。
-- [`aclError aclrtLaunchKernelV2(aclrtFuncHandle funcHandle, uint32_t numBlocks, const void *argsData, size_t argsSize, aclrtLaunchKernelCfg *cfg, aclrtStream stream)`](#aclrtLaunchKernelV2)：指定任务下发的配置信息，并启动对应算子的计算任务。异步接口。
-- [`aclError aclrtLaunchKernelWithConfig(aclrtFuncHandle funcHandle, uint32_t numBlocks, aclrtStream stream, aclrtLaunchKernelCfg *cfg, aclrtArgsHandle argsHandle, void *reserve)`](#aclrtLaunchKernelWithConfig)：指定任务下发的配置信息，并启动对应算子的计算任务。异步接口。
-- [`aclError aclrtLaunchKernelWithHostArgs(aclrtFuncHandle funcHandle, uint32_t numBlocks, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize, aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum)`](#aclrtLaunchKernelWithHostArgs)：指定任务下发的配置信息，并启动对应算子的计算任务。异步接口。
-- [`aclError aclrtLaunchKernelWithArgsArray(void *func, uint32_t numBlocks, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void **args)`](#aclrtLaunchKernelWithArgsArray)：使用参数数组启动核函数计算任务，异步接口。
+- [`aclError aclrtLaunchKernel(aclrtFuncHandle funcHandle, uint32_t numBlocks, const void *argsData, size_t argsSize, aclrtStream stream)`](#aclrtLaunchKernel)：启动对应算子的计算任务。此处的算子为使用Ascend C语言开发的自定义算子。
+- [`aclError aclrtLaunchKernelV2(aclrtFuncHandle funcHandle, uint32_t numBlocks, const void *argsData, size_t argsSize, aclrtLaunchKernelCfg *cfg, aclrtStream stream)`](#aclrtLaunchKernelV2)：指定任务下发的配置信息，并启动对应算子的计算任务。
+- [`aclError aclrtLaunchKernelWithConfig(aclrtFuncHandle funcHandle, uint32_t numBlocks, aclrtStream stream, aclrtLaunchKernelCfg *cfg, aclrtArgsHandle argsHandle, void *reserve)`](#aclrtLaunchKernelWithConfig)：指定任务下发的配置信息，并启动对应算子的计算任务。
+- [`aclError aclrtLaunchKernelWithHostArgs(aclrtFuncHandle funcHandle, uint32_t numBlocks, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize, aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum)`](#aclrtLaunchKernelWithHostArgs)：指定任务下发的配置信息，并启动对应算子的计算任务。
+- [`aclError aclrtLaunchKernelWithArgsArray(void *func, uint32_t numBlocks, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void **args)`](#aclrtLaunchKernelWithArgsArray)：使用参数数组启动核函数计算任务。
 - [`aclrtBinary aclrtCreateBinary(const void *data, size_t dataLen)`](#aclrtCreateBinary)：创建aclrtBinary类型的数据，该数据类型用于描述算子二进制信息。此处的算子为使用Ascend C语言开发的自定义算子。
 - [`aclError aclrtDestroyBinary(aclrtBinary binary)`](#aclrtDestroyBinary)：销毁通过[aclrtCreateBinary](#aclrtCreateBinary)接口创建的aclrtBinary类型的数据。
 - [`aclError aclrtBinaryLoad(const aclrtBinary binary, aclrtBinHandle *binHandle)`](#aclrtBinaryLoad)：解析、加载算子二进制文件，输出指向算子二进制的binHandle，同时将算子二进制文件数据拷贝至当前Context对应的Device上。
@@ -44,8 +44,8 @@
 - [`aclError aclrtFunctionGetParamInfo(const void *func, size_t paramIndex, size_t *paramOffset, size_t *paramSize)`](#aclrtFunctionGetParamInfo)：获取核函数参数信息。
 - [`aclError aclrtFunctionGetAvailDynUbufPerBlock(const void *func, uint32_t flags, size_t *dynamicUbufSize)`](#aclrtFunctionGetAvailDynUbufPerBlock)：获取每个Block可用的动态UB buffer大小。
 - [`aclError aclrtGetFuncBySymbol(const void *symbol, aclrtFuncHandle *funcHandle)`](#aclrtGetFuncBySymbol)：根据核函数名获取核函数句柄。
-- [`aclError aclrtLaunchSIMTKernelWithArgsArray(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void **args)`](#aclrtLaunchSIMTKernelWithArgsArray)：使用参数数组启动SIMT核函数计算任务，异步接口。
-- [`aclError aclrtLaunchSIMTKernelWithHostArgs(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize, aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum)`](#aclrtLaunchSIMTKernelWithHostArgs)：使用Host参数启动SIMT核函数计算任务，异步接口。
+- [`aclError aclrtLaunchSIMTKernelWithArgsArray(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void **args)`](#aclrtLaunchSIMTKernelWithArgsArray)：使用参数数组启动SIMT核函数计算任务。
+- [`aclError aclrtLaunchSIMTKernelWithHostArgs(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize, aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum)`](#aclrtLaunchSIMTKernelWithHostArgs)：使用Host参数启动SIMT核函数计算任务。
 - [`aclError aclrtBinaryEnumerateFunctions(aclrtBinHandle const binHandle, aclrtFuncHandle* funcHandles, uint32_t numFunctions)`](#aclrtBinaryEnumerateFunctions)：获取算子二进制中指定数量的核函数句柄。
 
 ## 概念及使用说明
@@ -1507,7 +1507,7 @@ aclError aclrtLaunchKernel(aclrtFuncHandle funcHandle, uint32_t numBlocks, const
 
 ### 功能说明
 
-启动对应算子的计算任务，异步接口。此处的算子为使用Ascend C语言开发的自定义算子。
+启动对应算子的计算任务。此处的算子为使用Ascend C语言开发的自定义算子。异步接口，默认异步执行；该接口的执行模式（同步模式/异步模式），可通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置；在Stream上设置blocking是为了开发调测场景。
 
 ### 参数说明
 
@@ -1581,7 +1581,7 @@ aclError aclrtLaunchKernelV2(aclrtFuncHandle funcHandle, uint32_t numBlocks, con
 
 ### 功能说明
 
-指定任务下发的配置信息，并启动对应算子的计算任务。异步接口。
+指定任务下发的配置信息，并启动对应算子的计算任务。异步接口，默认异步执行；该接口的执行模式（同步模式/异步模式），可通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置；在Stream上设置blocking是为了开发调测场景。
 
 ### 参数说明
 
@@ -1644,7 +1644,7 @@ aclError aclrtLaunchKernelWithConfig(aclrtFuncHandle funcHandle, uint32_t numBlo
 
 ### 功能说明
 
-指定任务下发的配置信息，并启动对应算子的计算任务。异步接口。
+指定任务下发的配置信息，并启动对应算子的计算任务。异步接口，默认异步执行；该接口的执行模式（同步模式/异步模式），可通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置；在Stream上设置blocking是为了开发调测场景。
 
 若使用本接口下发AI Core算子的计算任务，需配套使用[aclrtBinaryLoadFromFile](#aclrtBinaryLoadFromFile)接口加载并解析算子二进制文件。
 
@@ -1709,7 +1709,7 @@ aclError aclrtLaunchKernelWithHostArgs(aclrtFuncHandle funcHandle, uint32_t numB
 
 ### 功能说明
 
-指定任务下发的配置信息，并启动对应算子的计算任务。异步接口。
+指定任务下发的配置信息，并启动对应算子的计算任务。异步接口，默认异步执行；该接口的执行模式（同步模式/异步模式），可通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置；在Stream上设置blocking是为了开发调测场景。
 
 ### 参数说明
 
@@ -1774,7 +1774,7 @@ aclError aclrtLaunchKernelWithArgsArray(void *func, uint32_t numBlocks, aclrtStr
 
 ### 功能说明
 
-基于参数数组的方式传递核函数入参，并启动对应算子的计算任务。异步接口。
+基于参数数组的方式传递核函数入参，并启动对应算子的计算任务。异步接口，默认异步执行；该接口的执行模式（同步模式/异步模式），可通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置；在Stream上设置blocking是为了开发调测场景。
 
 ### 参数说明
 
@@ -2374,7 +2374,7 @@ aclError aclrtLaunchSIMTKernelWithArgsArray(void *func, dim3 gridDim, dim3 block
 
 ### 功能说明
 
-基于参数数组的方式传递SIMT（Single Instruction Multiple Thread）核函数入参，并启动对应算子的计算任务。异步接口。
+基于参数数组的方式传递SIMT（Single Instruction Multiple Thread）核函数入参，并启动对应算子的计算任务。异步接口，默认异步执行；该接口的执行模式（同步模式/异步模式），可通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置；在Stream上设置blocking是为了开发调测场景。
 
 ### 参数说明
 
@@ -2442,7 +2442,7 @@ aclError aclrtLaunchSIMTKernelWithHostArgs(void *func, dim3 gridDim, dim3 blockD
 
 ### 功能说明
 
-基于Host内存参数的方式传递SIMT（Single Instruction Multiple Thread）核函数入参，并启动对应算子的计算任务。异步接口。
+基于Host内存参数的方式传递SIMT（Single Instruction Multiple Thread）核函数入参，并启动对应算子的计算任务。异步接口，默认异步执行；该接口的执行模式（同步模式/异步模式），可通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置；在Stream上设置blocking是为了开发调测场景。
 
 ### 参数说明
 
