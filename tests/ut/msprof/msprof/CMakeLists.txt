@@ -328,6 +328,11 @@ target_compile_definitions(msprofiler_utest PRIVATE
     MSPROF_ENABLE_INPUT_ERROR_STUB
     google=ascend_private
 )
+# 覆盖率构建下允许 UT 在 fork 子进程退出前显式 dump gcov 计数，否则子进程内执行的分支不计入覆盖率。
+# 不依赖 ENABLE_COV 变量：CI 可能通过 CXXFLAGS 直接开启覆盖率，按编译选项判断更可靠。
+if(CMAKE_CXX_FLAGS MATCHES "coverage" OR ENABLE_COV)
+    target_compile_definitions(msprofiler_utest PRIVATE MSPROF_UT_GCOV_ENABLED)
+endif()
 if(BUILD_PROFILING_OPEN_PROJECT)
     target_compile_definitions(msprofiler_utest PRIVATE BUILD_PROFILING_OPEN_PROJECT)
 endif()

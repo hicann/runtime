@@ -475,7 +475,19 @@ ProfAclMgr::ProfAclMgr()
       subscribeType_(0)
 {}
 
-ProfAclMgr::~ProfAclMgr() { (void)UnInit(); }
+ProfAclMgr::~ProfAclMgr()
+{
+    (void)UnInit();
+    // 析构阶段显式清空容器，使成员析构顺序不影响行为。
+    devSet_.clear();
+    aclApiDevSet_.clear();
+    statsDevSet_.clear();
+    devTasks_.clear();
+    devResponses_.clear();
+    devUuid_.clear();
+    subscribeInfos_.clear();
+    fdCloseInfos_.clear();
+}
 
 ProfAclMgr::DeviceResponseHandler::DeviceResponseHandler(const uint32_t devId) : devId_(devId) {}
 
