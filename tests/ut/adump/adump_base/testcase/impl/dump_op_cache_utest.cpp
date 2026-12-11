@@ -244,7 +244,7 @@ TEST_F(DumpOpCacheUtest, Test_EpochRejectsStaleEntries)
     ASSERT_TRUE(DumpOpCache::Instance().Lookup(0U, 5U, 7U, found)); // 同会话命中
     ASSERT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 7U, found));
 
-    DumpOpCache::BumpEpoch(); // 模拟重新开 dump（SetDumpConfig 内部同款动作）
+    DumpOpCache::BumpEpoch(); // 显式切会话：旧条目整体失效（生产路径已不由此触发）
 
     EXPECT_FALSE(DumpOpCache::Instance().Lookup(0U, 5U, 7U, found)); // 旧会话条目：epoch 不符 MISS
     EXPECT_FALSE(DumpOpCache::Instance().LookupByTaskId(0U, 7U, found));

@@ -696,9 +696,10 @@ TEST_F(DumpManagerUtest, Test_M4_UnSetDumpConfig_ClearsCacheAndPool)
     EXPECT_EQ(DumpOpCache::Instance().Size(), 0U); // 兜底全清
 }
 
-// 跨会话串扰防线回归锚点：persistent 流跨 dump 会话复用时，旧会话
-// 登记条目在重新开 dump 后按会话代号判 MISS——不串扰新会话同键条目的 tensor 映射。
-TEST_F(DumpManagerUtest, Test_M4_EpochRejectsStaleEntriesAfterReopen)
+// 开 dump 不失效已登记条目：重复 aclmdlSetDump 是支持的场景（换 tensor/stats/overflow），
+// 若在 SetDumpConfig 里递增会话代号，本会话已登记、尚待回传的条目会被判 MISS。
+// 跨会话残留由 UnSetDumpConfig 的 Clear() 兜底（Test_M4_UnSetDumpConfig_ClearsCacheAndPool）。
+TEST_F(DumpManagerUtest, Test_M4_SetDumpConfigKeepsRegisteredEntries)
 {
     DumpOpCache::Entry entry{};
     entry.deviceId = 0U;
@@ -710,13 +711,13 @@ TEST_F(DumpManagerUtest, Test_M4_EpochRejectsStaleEntriesAfterReopen)
 
     std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_tensor.json");
     ASSERT_EQ(DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size()), ADUMP_SUCCESS);
-    EXPECT_FALSE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 旧会话条目：epoch 不符判 MISS
-    EXPECT_FALSE(DumpOpCache::Instance().LookupByTaskId(0U, 99U, out));
+    EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 重开 dump 不失效既有条目
+    EXPECT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 99U, out));
 
     DumpOpCache::Entry fresh{};
     fresh.deviceId = 0U;
     fresh.streamId = 7U;
     fresh.taskId = 99U;                                            // 同键：模拟 persistent 流复用
     DumpOpCache::Instance().Register(fresh);
-    EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 新会话登记正常命中
+    EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 新登记同样命中
 }

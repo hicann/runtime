@@ -58,8 +58,8 @@ DumpOpCache& DumpOpCache::Instance()
     return instance;
 }
 
-// dump 会话代号：SetDumpConfig 开 dump 时递增。0 起步——未经 SetDumpConfig 的
-// UT 直登场景 epoch 恒 0，同代号命中。
+// dump 会话代号：0 起步，仅显式调用 BumpEpoch 才递增（生产路径无调用点——跨会话
+// 残留由 UnSetDumpConfig 的 Clear() 清表兜底）。代号恒 0 时所有条目同代号命中。
 std::atomic<uint64_t> g_dumpEpoch{0};
 
 void DumpOpCache::BumpEpoch() { g_dumpEpoch.fetch_add(1U, std::memory_order_release); }
@@ -226,6 +226,13 @@ void DumpOpCache::Clear()
     entries_.clear();
     taskIndex_.clear();
 }
+
+// 先构造参数池单例：保证静态析构时池晚于本类销毁，析构里的 Clear()（内部会
+// DumpParamPool::Instance().Release）才安全。构造顺序 -> 销毁逆序，此处先摸一下池即可。
+DumpOpCache::DumpOpCache() { (void)DumpParamPool::Instance(); }
+
+// 析构直接复用 Clear()：归还参数池格子 + 清表。
+DumpOpCache::~DumpOpCache() { Clear(); }
 
 size_t DumpOpCache::Size() const
 {

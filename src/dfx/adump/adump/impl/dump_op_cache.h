@@ -82,8 +82,10 @@ public:
     static void SetConfiguredDumpMode(uint32_t mode);
     static uint32_t GetConfiguredDumpMode();
 
-    // dump 会话代号递增（SetDumpConfig 开 dump 时调用）：此后登记的条目携带新代号，
-    // 旧代号条目一律判 MISS——关 dump 再开（persistent 流复用场景）的跨会话串扰防线。
+    // dump 会话代号递增：此后登记的条目携带新代号，旧代号条目一律判 MISS。
+    // 生产路径已无调用点（SetDumpConfig 不再递增——重复 aclmdlSetDump 是支持的场景，
+    // 递增会把本会话在途条目判 MISS；跨会话残留由 UnSetDumpConfig 的 Clear() 兜底）。
+    // 保留本函数供确实需要显式切会话的调用方，以及直接覆盖比对逻辑的用例。
     static void BumpEpoch();
 
     // 下发侧登记（下发 新算子前调用）。同键重复登记按"后者覆盖"（重执行场景下取最新描述）。
@@ -114,8 +116,10 @@ public:
     size_t Size() const;
 
 private:
-    DumpOpCache() = default;
-    ~DumpOpCache() = default;
+    // 析构直接复用 Clear()（归还参数池格子 + 清表），故构造时先确保参数池单例已构造：
+    // 静态对象按构造逆序析构，池先构造才能后析构，否则析构期会操作已销毁的池容器。
+    DumpOpCache();
+    ~DumpOpCache();
     DumpOpCache(const DumpOpCache&) = delete;
     DumpOpCache& operator=(const DumpOpCache&) = delete;
 

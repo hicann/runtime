@@ -431,9 +431,8 @@ int32_t DumpManager::SetDumpConfig(DumpType dumpType, const DumpConfig& dumpConf
 
     // 启动Data Dump Server
     if (dumpConfig.dumpStatus != ADUMP_DUMP_STATUS_SWITCH_OFF) {
-        // 会话代号递增：此后新登记携带新代号——persistent 流跨 dump 会话复用时，
-        // 旧会话在途回传按旧代号判 MISS 干净回退，不串扰新会话条目。
-        DumpOpCache::BumpEpoch();
+        // 会话代号不在此递增：重复 aclmdlSetDump 是支持的场景（换 tensor/stats/overflow），
+        // 递增会让本会话已登记、尚待回传的条目判 MISS。跨会话残留由 UnSetDumpConfig 的 Clear() 兜底。
         IDE_CTRL_VALUE_FAILED(
             StartDataDumpServer(), return ADUMP_FAILED, "Start data dump server failed! dumpType=%s[%d]",
             DumpConfigConverter::DumpTypeToStr(dumpType).c_str(), dumpType);
