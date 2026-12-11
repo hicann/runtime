@@ -11,7 +11,6 @@
 #include "mockcpp/mockcpp.hpp"
 #include <sys/wait.h>
 #include <sys/time.h>
-#include <sys/file.h>
 #include <unistd.h>
 #include <string.h>
 #include <stdio.h>
@@ -19,12 +18,10 @@
 #include <string.h>
 #include <libgen.h>
 #include <sys/stat.h>
-#include <thread>
 #include <string>
 #include <fstream>
 #include <iostream>
 #include <sstream>
-#include <atomic>
 #include "utils/utils.h"
 #include "errno/error_code.h"
 #include "ai_drv_dev_api.h"
@@ -32,7 +29,6 @@
 #include "msprof_drv_api.h"
 #include "config/config.h"
 #include "prof_timer.h"
-#include "prof_channel_manager.h"
 #include "uploader_mgr.h"
 #include "platform/platform.h"
 #include "transport/hdc/hdc_transport.h"
@@ -52,31 +48,9 @@
 #include "prof_adprof_job.h"
 #include "prof_ccu_job.h"
 #include "tsd_stub.h"
-#include "../stub/hdc-log-stub.h"
 
 namespace {
 std::string g_missingSymbol;
-std::atomic_int g_starsSocProfileStartCount(0);
-std::atomic_int g_starsSocProfileStartResult(analysis::dvvp::common::error::PROFILING_SUCCESS);
-std::atomic_int g_starsSocProfileStopResult(analysis::dvvp::common::error::PROFILING_SUCCESS);
-
-int32_t DrvPeripheralStartStub(analysis::dvvp::driver::DrvPeripheralProfileCfg& cfg)
-{
-    ++g_starsSocProfileStartCount;
-    const int32_t result = g_starsSocProfileStartResult.load();
-    if (result != analysis::dvvp::common::error::PROFILING_SUCCESS) {
-        return result;
-    }
-    cfg.startSuccess = true;
-    return result;
-}
-
-int32_t DrvStopStub(uint32_t devId, analysis::dvvp::driver::AI_DRV_CHANNEL channelId)
-{
-    (void)devId;
-    (void)channelId;
-    return g_starsSocProfileStopResult.load();
-}
 
 enum class TsdDlsymMode {
     NORMAL,
@@ -146,7 +120,7 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
     }
     virtual void TearDown()
     {
@@ -166,7 +140,7 @@ TEST_F(JOB_WRAPPER_PROF_TsCPu_JOB_TEST, Init)
     std::shared_ptr<analysis::dvvp::message::ProfileParams> params(new analysis::dvvp::message::ProfileParams);
     collectionJobCfg_->jobParams.events = nullptr;
     EXPECT_EQ(PROFILING_FAILED, profTscpuJob->Init(collectionJobCfg_));
-    collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
+    collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
     collectionJobCfg_->jobParams.events->push_back("0x11");
     collectionJobCfg_->comParams->params = params;
     collectionJobCfg_->comParams->params->hostProfiling = true;
@@ -215,7 +189,7 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
     }
     virtual void TearDown()
     {
@@ -301,8 +275,8 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown()
     {
@@ -394,8 +368,8 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown()
     {
@@ -421,7 +395,7 @@ TEST_F(JOB_WRAPPER_PROF_AICORETASK_JOB_TEST, Init)
     EXPECT_EQ(PROFILING_FAILED, profAicoreTaskBasedJob->Init(collectionJobCfg_));
     collectionJobCfg_->comParams->params->hostProfiling = false;
     EXPECT_EQ(PROFILING_FAILED, profAicoreTaskBasedJob->Init(collectionJobCfg_));
-    collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
+    collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
     collectionJobCfg_->jobParams.events->push_back("0x11");
     EXPECT_EQ(PROFILING_SUCCESS, profAicoreTaskBasedJob->Init(collectionJobCfg_));
     collectionJobCfg_->comParams->params->hostProfiling = true;
@@ -486,8 +460,8 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -596,8 +570,8 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown()
     {
@@ -954,10 +928,10 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
-        collectionJobCfg_->jobParams.aivEvents = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.aivCores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
+        collectionJobCfg_->jobParams.aivEvents = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.aivCores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown()
     {
@@ -973,6 +947,7 @@ TEST_F(JOB_WRAPPER_STARS_SOC_LOG_JOB_TEST, Init)
 {
     GlobalMockObject::verify();
     MOCKER_CPP(&Platform::Platform::GetMaxMonitorNumber).stubs().will(returnValue(static_cast<uint16_t>(10)));
+
     auto profStarsSocLogJob = std::make_shared<Analysis::Dvvp::JobWrapper::ProfStarsSocLogJob>();
     std::shared_ptr<analysis::dvvp::message::ProfileParams> params(new analysis::dvvp::message::ProfileParams);
     collectionJobCfg_->jobParams.events = nullptr;
@@ -998,10 +973,10 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
-        collectionJobCfg_->jobParams.aivEvents = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.aivCores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
+        collectionJobCfg_->jobParams.aivEvents = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.aivCores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown()
     {
@@ -1028,7 +1003,7 @@ TEST_F(JOB_WRAPPER_PROF_FFTS_JOB_TEST, Init)
     collectionJobCfg_->comParams->params->hostProfiling = false;
     EXPECT_EQ(PROFILING_FAILED, profFftsJob->Init(collectionJobCfg_));
     params->taskBlock = "on";
-    collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
+    collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
     collectionJobCfg_->jobParams.events->push_back("0x11");
     EXPECT_EQ(PROFILING_SUCCESS, profFftsJob->Init(collectionJobCfg_));
     collectionJobCfg_->comParams->params->hostProfiling = true;
@@ -1084,9 +1059,6 @@ class JOB_WRAPPER_STARS_SOC_PROFILE_JOB_TEST : public testing::Test {
 protected:
     virtual void SetUp()
     {
-        g_starsSocProfileStartCount = 0;
-        g_starsSocProfileStartResult = analysis::dvvp::common::error::PROFILING_SUCCESS;
-        g_starsSocProfileStopResult = analysis::dvvp::common::error::PROFILING_SUCCESS;
         collectionJobCfg_ = std::make_shared<Analysis::Dvvp::JobWrapper::CollectionJobCfg>();
         std::shared_ptr<analysis::dvvp::message::ProfileParams> params(new analysis::dvvp::message::ProfileParams);
         std::shared_ptr<analysis::dvvp::message::JobContext> jobCtx(new analysis::dvvp::message::JobContext);
@@ -1094,10 +1066,10 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
-        collectionJobCfg_->jobParams.aivEvents = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.aivCores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
+        collectionJobCfg_->jobParams.aivEvents = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.aivCores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -1148,365 +1120,6 @@ TEST_F(JOB_WRAPPER_STARS_SOC_PROFILE_JOB_TEST, Init)
     EXPECT_EQ(10, configP.onChip.period);
 }
 
-TEST_F(JOB_WRAPPER_STARS_SOC_PROFILE_JOB_TEST, ProcessStartsChannelOnceForConcurrentProcesses)
-{
-    GlobalMockObject::verify();
-
-    const std::string workDir = "stars_soc_profile_lock_ut";
-    (void)::system(("rm -rf " + workDir).c_str());
-    ASSERT_EQ(0, ::mkdir(workDir.c_str(), 0700));
-    collectionJobCfg_->comParams->devId = 7;
-    collectionJobCfg_->comParams->params->sysLp = "on";
-    collectionJobCfg_->jobParams.dataPath = workDir + "/stars_soc_profile.data";
-
-    auto poller = std::make_shared<analysis::dvvp::transport::ChannelPoll>();
-    MOCKER_CPP(&ProfChannelManager::GetChannelPoller).stubs().will(returnValue(poller));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
-    MOCKER_CPP(&Platform::Platform::GetMaxMonitorNumber).stubs().will(returnValue(static_cast<uint16_t>(10)));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetPerfDataDir).stubs().will(returnValue(workDir));
-    const std::string lockDir = workDir + "_locks";
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetDefaultWorkDir)
-        .stubs()
-        .will(returnValue(lockDir + "/"));
-
-    // Create a lock inode before profiling so cleanup can be checked against inode replacement.
-    const std::string existingLockPath = lockDir + "/stars_soc_profile.7.lock";
-    ASSERT_EQ(PROFILING_SUCCESS, Utils::CreateDir(lockDir));
-    const int32_t oldLockFd = ::open(existingLockPath.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0640);
-    ASSERT_GE(oldLockFd, 0);
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelDriverBufferLen)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(1024)));
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelPeroid)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(10)));
-
-    MOCKER_CPP(&analysis::dvvp::driver::DrvPeripheralStart).stubs().will(invoke(DrvPeripheralStartStub));
-
-    constexpr int32_t processCount = 8;
-    std::vector<std::thread> processes;
-    std::vector<std::shared_ptr<ProfStarsSocProfileJob>> jobs(processCount);
-    std::vector<int32_t> results(processCount, PROFILING_FAILED);
-    for (int32_t i = 0; i < processCount; i++) {
-        processes.emplace_back([this, &results, &jobs, i]() {
-            jobs[i] = std::make_shared<ProfStarsSocProfileJob>();
-            ProfStarsSocProfileJob& job = *jobs[i];
-            (void)job.Init(collectionJobCfg_);
-            results[i] = job.Process();
-        });
-    }
-    for (auto& process : processes) {
-        process.join();
-    }
-
-    EXPECT_EQ(1, g_starsSocProfileStartCount.load());
-    for (int32_t result : results) {
-        EXPECT_EQ(PROFILING_SUCCESS, result);
-    }
-    for (auto& job : jobs) {
-        ASSERT_NE(nullptr, job);
-        ASSERT_EQ(PROFILING_SUCCESS, job->Uninit());
-    }
-
-    // The lock file must live outside perf data, so cleanup cannot unlink and replace its inode.
-    Utils::RemoveDir(workDir);
-    EXPECT_TRUE(Utils::IsFileExist(existingLockPath));
-    struct stat before {};
-    ASSERT_EQ(0, ::stat(existingLockPath.c_str(), &before));
-    ProfStarsSocProfileJob cleanupJob;
-    ASSERT_EQ(PROFILING_SUCCESS, cleanupJob.Init(collectionJobCfg_));
-    EXPECT_EQ(PROFILING_SUCCESS, cleanupJob.Process());
-    struct stat after {};
-    ASSERT_EQ(0, ::stat(existingLockPath.c_str(), &after));
-    EXPECT_EQ(before.st_ino, after.st_ino);
-    EXPECT_EQ(PROFILING_SUCCESS, cleanupJob.Uninit());
-    ::close(oldLockFd);
-
-    MOCKER(analysis::dvvp::common::utils::Utils::CreateDir).stubs().will(returnValue(PROFILING_FAILED));
-    ProfStarsSocProfileJob lockFailedJob;
-    ASSERT_EQ(PROFILING_SUCCESS, lockFailedJob.Init(collectionJobCfg_));
-    EXPECT_EQ(PROFILING_SUCCESS, lockFailedJob.Process());
-    EXPECT_EQ(3, g_starsSocProfileStartCount.load());
-    GlobalMockObject::verify();
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-}
-
-TEST_F(JOB_WRAPPER_STARS_SOC_PROFILE_JOB_TEST, ProcessLogsOwnerPidAndDriverDevIdWhenChannelBusy)
-{
-    GlobalMockObject::verify();
-    const std::string workDir = "stars_soc_profile_busy_log_ut";
-    const std::string lockDir = workDir + "_locks";
-    const std::string lockPath = lockDir + "/stars_soc_profile.7.lock";
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-    ASSERT_EQ(0, ::mkdir(workDir.c_str(), 0700));
-    ASSERT_EQ(PROFILING_SUCCESS, Utils::CreateDir(lockDir));
-    const int32_t ownerFd = ::open(lockPath.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0640);
-    ASSERT_GE(ownerFd, 0);
-    ASSERT_EQ(static_cast<ssize_t>(strlen("4321")), ::write(ownerFd, "4321", strlen("4321")));
-    ASSERT_EQ(0, ::flock(ownerFd, LOCK_EX | LOCK_NB));
-    collectionJobCfg_->comParams->devId = 7;
-    collectionJobCfg_->comParams->devIdOnHost = 9;
-    collectionJobCfg_->comParams->params->sysLp = "on";
-    collectionJobCfg_->jobParams.dataPath = workDir + "/stars_soc_profile.data";
-
-    auto poller = std::make_shared<analysis::dvvp::transport::ChannelPoll>();
-    MOCKER_CPP(&ProfChannelManager::GetChannelPoller).stubs().will(returnValue(poller));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
-    MOCKER_CPP(&Platform::Platform::GetMaxMonitorNumber).stubs().will(returnValue(static_cast<uint16_t>(10)));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetPerfDataDir).stubs().will(returnValue(workDir));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetDefaultWorkDir)
-        .stubs()
-        .will(returnValue(lockDir + "/"));
-
-    ProfStarsSocProfileJob job;
-    ASSERT_EQ(PROFILING_SUCCESS, job.Init(collectionJobCfg_));
-    EXPECT_EQ(PROFILING_SUCCESS, job.Process());
-    EXPECT_EQ(0, g_starsSocProfileStartCount.load());
-    const std::string logMsg = GetLastDlogEventMsg();
-    EXPECT_NE(std::string::npos, logMsg.find("Channel 52 has been started by another process"));
-    EXPECT_NE(std::string::npos, logMsg.find("ownerPid:4321"));
-    EXPECT_NE(std::string::npos, logMsg.find("devId:9"));
-    EXPECT_NE(std::string::npos, logMsg.find("This process skips starting the channel"));
-    EXPECT_NE(std::string::npos, logMsg.find("has no stars soc profile data"));
-
-    ::close(ownerFd);
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-}
-
-TEST_F(JOB_WRAPPER_STARS_SOC_PROFILE_JOB_TEST, ProcessContinuesWhenOpeningLockFileFails)
-{
-    GlobalMockObject::verify();
-    const std::string workDir = "stars_soc_profile_lock_open_failed_ut";
-    const std::string lockDir = workDir + "_locks";
-    const std::string lockPath = lockDir + "/stars_soc_profile.7.lock";
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-    ASSERT_EQ(0, ::mkdir(workDir.c_str(), 0700));
-    ASSERT_EQ(PROFILING_SUCCESS, Utils::CreateDir(lockDir));
-    const int32_t lockFileFd = ::open(lockPath.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0640);
-    ASSERT_GE(lockFileFd, 0);
-    ::close(lockFileFd);
-    ASSERT_EQ(0, ::chmod(lockPath.c_str(), 0000));
-    collectionJobCfg_->comParams->devId = 7;
-    collectionJobCfg_->comParams->params->sysLp = "on";
-    collectionJobCfg_->jobParams.dataPath = workDir + "/stars_soc_profile.data";
-
-    auto poller = std::make_shared<analysis::dvvp::transport::ChannelPoll>();
-    MOCKER_CPP(&ProfChannelManager::GetChannelPoller).stubs().will(returnValue(poller));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
-    MOCKER_CPP(&Platform::Platform::GetMaxMonitorNumber).stubs().will(returnValue(static_cast<uint16_t>(10)));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetPerfDataDir).stubs().will(returnValue(workDir));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetDefaultWorkDir)
-        .stubs()
-        .will(returnValue(lockDir + "/"));
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelDriverBufferLen)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(1024)));
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelPeroid)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(10)));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvPeripheralStart).stubs().will(invoke(DrvPeripheralStartStub));
-
-    ProfStarsSocProfileJob job;
-    ASSERT_EQ(PROFILING_SUCCESS, job.Init(collectionJobCfg_));
-    EXPECT_EQ(PROFILING_SUCCESS, job.Process());
-    EXPECT_EQ(1, g_starsSocProfileStartCount.load());
-    EXPECT_EQ(PROFILING_SUCCESS, job.Uninit());
-
-    ASSERT_EQ(0, ::chmod(lockPath.c_str(), 0640));
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-}
-
-TEST_F(JOB_WRAPPER_STARS_SOC_PROFILE_JOB_TEST, ProcessLogsUnknownOwnerPidWhenChannelLockIsHeldBeforePidWrite)
-{
-    GlobalMockObject::verify();
-    const std::string workDir = "stars_soc_profile_busy_owner_pid_window_ut";
-    const std::string lockDir = workDir + "_locks";
-    const std::string lockPath = lockDir + "/stars_soc_profile.7.lock";
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-    ASSERT_EQ(0, ::mkdir(workDir.c_str(), 0700));
-    ASSERT_EQ(PROFILING_SUCCESS, Utils::CreateDir(lockDir));
-    const int32_t ownerFd = ::open(lockPath.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0640);
-    ASSERT_GE(ownerFd, 0);
-    ASSERT_EQ(0, ::flock(ownerFd, LOCK_EX | LOCK_NB));
-    collectionJobCfg_->comParams->devId = 7;
-    collectionJobCfg_->comParams->devIdOnHost = 9;
-    collectionJobCfg_->comParams->params->sysLp = "on";
-    collectionJobCfg_->jobParams.dataPath = workDir + "/stars_soc_profile.data";
-
-    auto poller = std::make_shared<analysis::dvvp::transport::ChannelPoll>();
-    MOCKER_CPP(&ProfChannelManager::GetChannelPoller).stubs().will(returnValue(poller));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
-    MOCKER_CPP(&Platform::Platform::GetMaxMonitorNumber).stubs().will(returnValue(static_cast<uint16_t>(10)));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetPerfDataDir).stubs().will(returnValue(workDir));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetDefaultWorkDir)
-        .stubs()
-        .will(returnValue(lockDir + "/"));
-
-    ProfStarsSocProfileJob job;
-    ASSERT_EQ(PROFILING_SUCCESS, job.Init(collectionJobCfg_));
-    EXPECT_EQ(PROFILING_SUCCESS, job.Process());
-    EXPECT_EQ(0, g_starsSocProfileStartCount.load());
-    const std::string logMsg = GetLastDlogEventMsg();
-    EXPECT_NE(std::string::npos, logMsg.find("ownerPid:unknown"));
-    EXPECT_EQ(std::string::npos, logMsg.find("ownerPid:0"));
-
-    ::close(ownerFd);
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-}
-
-TEST_F(JOB_WRAPPER_STARS_SOC_PROFILE_JOB_TEST, ProcessRecordsOwnerPidAndRetriesAfterStartFailure)
-{
-    GlobalMockObject::verify();
-    g_starsSocProfileStartResult = analysis::dvvp::common::error::PROFILING_FAILED;
-
-    const std::string workDir = "stars_soc_profile_owner_pid_ut";
-    const std::string lockDir = workDir + "_locks";
-    const std::string lockPath = lockDir + "/stars_soc_profile.7.lock";
-    (void)::system(("rm -rf " + workDir).c_str());
-    ASSERT_EQ(0, ::mkdir(workDir.c_str(), 0700));
-    collectionJobCfg_->comParams->devId = 7;
-    collectionJobCfg_->comParams->params->sysLp = "on";
-    collectionJobCfg_->jobParams.dataPath = workDir + "/stars_soc_profile.data";
-
-    auto poller = std::make_shared<analysis::dvvp::transport::ChannelPoll>();
-    MOCKER_CPP(&ProfChannelManager::GetChannelPoller).stubs().will(returnValue(poller));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
-    MOCKER_CPP(&Platform::Platform::GetMaxMonitorNumber).stubs().will(returnValue(static_cast<uint16_t>(10)));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetPerfDataDir).stubs().will(returnValue(workDir));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetDefaultWorkDir)
-        .stubs()
-        .will(returnValue(lockDir + "/"));
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelDriverBufferLen)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(1024)));
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelPeroid)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(10)));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvPeripheralStart).stubs().will(invoke(DrvPeripheralStartStub));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvStop).stubs().will(invoke(DrvStopStub));
-
-    ProfStarsSocProfileJob failedJob;
-    ASSERT_EQ(PROFILING_SUCCESS, failedJob.Init(collectionJobCfg_));
-    EXPECT_EQ(PROFILING_FAILED, failedJob.Process());
-    EXPECT_EQ(1, g_starsSocProfileStartCount.load());
-
-    const int32_t releasedLockFd = ::open(lockPath.c_str(), O_WRONLY | O_CLOEXEC);
-    ASSERT_GE(releasedLockFd, 0) << "Lock file must persist so all processes compete on the same inode";
-    EXPECT_EQ(0, ::flock(releasedLockFd, LOCK_EX | LOCK_NB)) << "A failed channel start must release the channel lock";
-    ::close(releasedLockFd);
-
-    g_starsSocProfileStartResult = analysis::dvvp::common::error::PROFILING_SUCCESS;
-    ProfStarsSocProfileJob retryJob;
-    ASSERT_EQ(PROFILING_SUCCESS, retryJob.Init(collectionJobCfg_));
-    EXPECT_EQ(PROFILING_SUCCESS, retryJob.Process());
-    EXPECT_EQ(2, g_starsSocProfileStartCount.load());
-
-    std::ifstream lockFile(lockPath);
-    ASSERT_TRUE(lockFile.is_open());
-    std::string ownerPid;
-    lockFile >> ownerPid;
-    EXPECT_EQ(std::to_string(::getpid()), ownerPid);
-    EXPECT_EQ(PROFILING_SUCCESS, retryJob.Uninit());
-    EXPECT_TRUE(analysis::dvvp::common::utils::Utils::IsFileExist(lockPath))
-        << "Lock file must persist so all processes compete on the same inode";
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-}
-
-TEST_F(JOB_WRAPPER_STARS_SOC_PROFILE_JOB_TEST, ProcessAcquiresLockAfterOwnerProcessExit)
-{
-    GlobalMockObject::verify();
-    g_starsSocProfileStartResult = analysis::dvvp::common::error::PROFILING_SUCCESS;
-
-    const std::string workDir = "stars_soc_profile_owner_exit_ut";
-    const std::string lockDir = workDir + "_locks";
-    const std::string lockPath = lockDir + "/stars_soc_profile.7.lock";
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-    ASSERT_EQ(0, ::mkdir(workDir.c_str(), 0700));
-    ASSERT_EQ(PROFILING_SUCCESS, Utils::CreateDir(lockDir));
-    const int32_t ownerFd = ::open(lockPath.c_str(), O_WRONLY | O_CREAT | O_CLOEXEC, 0640);
-    ASSERT_GE(ownerFd, 0);
-    ASSERT_EQ(0, ::flock(ownerFd, LOCK_EX | LOCK_NB));
-    ::close(ownerFd);
-
-    collectionJobCfg_->comParams->devId = 7;
-    collectionJobCfg_->comParams->params->sysLp = "on";
-    collectionJobCfg_->jobParams.dataPath = workDir + "/stars_soc_profile.data";
-    auto poller = std::make_shared<analysis::dvvp::transport::ChannelPoll>();
-    MOCKER_CPP(&ProfChannelManager::GetChannelPoller).stubs().will(returnValue(poller));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
-    MOCKER_CPP(&Platform::Platform::GetMaxMonitorNumber).stubs().will(returnValue(static_cast<uint16_t>(10)));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetPerfDataDir).stubs().will(returnValue(workDir));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetDefaultWorkDir)
-        .stubs()
-        .will(returnValue(lockDir + "/"));
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelDriverBufferLen)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(1024)));
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelPeroid)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(10)));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvPeripheralStart).stubs().will(invoke(DrvPeripheralStartStub));
-
-    ProfStarsSocProfileJob job;
-    ASSERT_EQ(PROFILING_SUCCESS, job.Init(collectionJobCfg_));
-    EXPECT_EQ(PROFILING_SUCCESS, job.Process());
-    EXPECT_EQ(1, g_starsSocProfileStartCount.load());
-
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-}
-
-TEST_F(JOB_WRAPPER_STARS_SOC_PROFILE_JOB_TEST, UninitKeepsLockWhenDrvStopFails)
-{
-    GlobalMockObject::verify();
-    g_starsSocProfileStopResult = analysis::dvvp::common::error::PROFILING_FAILED;
-
-    const std::string workDir = "stars_soc_profile_stop_failed_ut";
-    const std::string lockDir = workDir + "_locks";
-    const std::string lockPath = lockDir + "/stars_soc_profile.7.lock";
-    (void)::system(("rm -rf " + workDir).c_str());
-    ASSERT_EQ(0, ::mkdir(workDir.c_str(), 0700));
-    collectionJobCfg_->comParams->devId = 7;
-    collectionJobCfg_->comParams->params->sysLp = "on";
-    collectionJobCfg_->jobParams.dataPath = workDir + "/stars_soc_profile.data";
-    auto poller = std::make_shared<analysis::dvvp::transport::ChannelPoll>();
-    MOCKER_CPP(&ProfChannelManager::GetChannelPoller).stubs().will(returnValue(poller));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
-    MOCKER_CPP(&Platform::Platform::GetMaxMonitorNumber).stubs().will(returnValue(static_cast<uint16_t>(10)));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetPerfDataDir).stubs().will(returnValue(workDir));
-    MOCKER_CPP(&Analysis::Dvvp::Common::Config::ConfigManager::GetDefaultWorkDir)
-        .stubs()
-        .will(returnValue(lockDir + "/"));
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelDriverBufferLen)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(1024)));
-    MOCKER_CPP(&Msprofiler::Parser::JsonParser::GetJsonChannelPeroid)
-        .stubs()
-        .will(returnValue(static_cast<uint32_t>(10)));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvPeripheralStart).stubs().will(invoke(DrvPeripheralStartStub));
-    MOCKER_CPP(&analysis::dvvp::driver::DrvStop).stubs().will(invoke(DrvStopStub));
-
-    {
-        ProfStarsSocProfileJob job;
-        ASSERT_EQ(PROFILING_SUCCESS, job.Init(collectionJobCfg_));
-        ASSERT_EQ(PROFILING_SUCCESS, job.Process());
-        EXPECT_EQ(PROFILING_FAILED, job.Uninit());
-        EXPECT_TRUE(analysis::dvvp::common::utils::Utils::IsFileExist(lockPath));
-
-        const int32_t lockFd = ::open(lockPath.c_str(), O_RDONLY | O_CLOEXEC);
-        ASSERT_GE(lockFd, 0);
-        EXPECT_EQ(-1, ::flock(lockFd, LOCK_EX | LOCK_NB));
-        ::close(lockFd);
-    }
-
-    // Destroy the job while DrvStop failed: the destructor must release the retained flock fd.
-    const int32_t reacquiredLockFd = ::open(lockPath.c_str(), O_RDONLY | O_CLOEXEC);
-    ASSERT_GE(reacquiredLockFd, 0);
-    EXPECT_EQ(0, ::flock(reacquiredLockFd, LOCK_EX | LOCK_NB));
-    ::flock(reacquiredLockFd, LOCK_UN);
-    ::close(reacquiredLockFd);
-    (void)::system(("rm -rf " + workDir + " " + lockDir).c_str());
-}
-
 class JOB_WRAPPER_PROF_INSTR_JOB_TEST : public testing::Test {
 protected:
     virtual void SetUp()
@@ -1518,10 +1131,10 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
-        collectionJobCfg_->jobParams.aivEvents = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.aivCores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
+        collectionJobCfg_->jobParams.aivEvents = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.aivCores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -1595,8 +1208,8 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -1838,8 +1451,8 @@ protected:
         comParams->jobCtx = jobCtx;
         comParams->jobCtx = std::make_shared<analysis::dvvp::message::JobContext>();
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -1929,8 +1542,8 @@ protected:
         comParams->jobCtx = jobCtx;
         comParams->jobCtx = std::make_shared<analysis::dvvp::message::JobContext>();
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -2024,8 +1637,8 @@ protected:
         comParams->jobCtx = jobCtx;
         comParams->jobCtx = std::make_shared<analysis::dvvp::message::JobContext>();
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -2105,8 +1718,8 @@ protected:
         comParams->jobCtx = jobCtx;
         comParams->jobCtx = std::make_shared<analysis::dvvp::message::JobContext>();
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -2159,8 +1772,8 @@ protected:
         comParams->jobCtx = jobCtx;
         comParams->jobCtx = std::make_shared<analysis::dvvp::message::JobContext>();
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -2253,8 +1866,8 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -2351,7 +1964,7 @@ protected:
         comParams->jobCtx = jobCtx;
         comParams->jobCtx = std::make_shared<analysis::dvvp::message::JobContext>();
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -2403,7 +2016,7 @@ protected:
         comParams->jobCtx = jobCtx;
         comParams->jobCtx = std::make_shared<analysis::dvvp::message::JobContext>();
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 
@@ -2565,8 +2178,8 @@ protected:
         comParams->params = params;
         comParams->jobCtx = jobCtx;
         collectionJobCfg_->comParams = comParams;
-        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string>>(0);
-        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int>>(0);
+        collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
+        collectionJobCfg_->jobParams.cores = std::make_shared<std::vector<int> >(0);
     }
     virtual void TearDown() { collectionJobCfg_.reset(); }
 

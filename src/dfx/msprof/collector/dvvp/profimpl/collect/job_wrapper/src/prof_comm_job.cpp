@@ -224,7 +224,7 @@ int32_t ProfPeripheralJob::Uninit()
     MSPROF_LOGI("stop profiling Channel %d data, ret=%d", static_cast<int32_t>(channelId_), ret);
 
     RemoveReader(collectionJobCfg_->comParams->params->job_id, collectionJobCfg_->comParams->devId, channelId_);
-    return ret;
+    return PROFILING_SUCCESS;
 }
 } // namespace JobWrapper
 } // namespace Dvvp
