@@ -873,8 +873,7 @@ int32_t AdxDumpReceive::HandleCheckSupport(
 }
 
 // 回传分支3：REQ_WITH_ID（8B = streamId + taskId）反查 登记缓存 → 拷贝 → 入队 → 应答。
-// MISS（未登记/已回收）记日志回成功应答后继续收包（会话上还有后续算子），不崩溃——
-// 理由见分支内注释（回错误码会把 dump 缺失升级成整网失败，且救不回任何数据）。
+// MISS（未登记/已回收）记日志回错误码应答后继续收包（会话上还有后续算子），不崩溃。
 int32_t AdxDumpReceive::HandleDumpReqWithId(
     uint32_t deviceId, const uint8_t* dataBuf, uint32_t bufLen, DumpResponse& resp)
 {
@@ -899,15 +898,9 @@ int32_t AdxDumpReceive::HandleDumpReqWithId(
     // deviceId 提示由 Dispatch 入口统一设置（对所有 flag 分支生效），此处不再重复。
     if (!hitByStream) {
         if (streamId != NORMALIZED_STREAM_ID || !DumpOpCache::Instance().LookupByTaskId(deviceId, taskId, entry)) {
-            // 双 MISS 回成功而非错误码：本条请求拿不到算子描述与 tensor 地址，无论如何都落不出数据，
-            // 回错误码救不回任何数据，只会让设备侧 IdeDumpData 失败 → dump kernel 返回 21002 →
-            // aicpu 把整个任务置 FAIL → 整网 0x91，把"一份 dump 缺失"放大成"业务失败"。
-            // 关 dump 的收尾必然踩到这条路径（清表早于设备由 dump-off 触发的那次发送），且改关停
-            // 顺序或加等待都留不住它（0s/1s/5s 三档等待实测失败签名不变）。WARN 保留为可检索痕迹。
-            IDE_LOGW(
-                "Not find dump operator, reply success. device(id:%u), streamId: %u, taskId: %u.", deviceId, streamId,
-                taskId);
-            resp.status = MsgStatus::MSG_STATUS_NONE_ERROR;
+            IDE_LOGW("Not find dump operator, streamId: %u, taskId: %u.", streamId, taskId);
+            // 已应答错误码：aicpu 侧跳过该算子，会话继续接后续算子（应答由主流程统一发）
+            resp.status = MsgStatus::MSG_STATUS_MEMORY_ERROR;
             return IDE_DAEMON_OK;
         }
     }
