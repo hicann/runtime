@@ -206,8 +206,8 @@ uint16_t TaskResManageDavid::GetResTail() const { return taskResATail_.Value(); 
 
 void TaskResManageDavid::GetHeadTail(uint16_t& head, uint16_t& tail) const
 {
-    head = taskResAHead_.Value();
     tail = taskResATail_.Value();
+    head = taskResAHead_.Value();
 }
 
 bool TaskResManageDavid::IsEmpty() const { return taskResAHead_.Value() == taskResATail_.Value(); }

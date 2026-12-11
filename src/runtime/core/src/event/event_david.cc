@@ -380,9 +380,18 @@ rtError_t DavidEvent::WaitTask(const int32_t timeout)
     COND_RETURN_ERROR_MSG_INNER(
         ((error != RT_ERROR_NONE) || (stm == nullptr)), error, "Failed to get stream by id, stream_id=%d, retCode=%#x.",
         streamId, static_cast<uint32_t>(error));
-    // if set stream fail mode, need to reclaim task to update error info
-    bool isReclaim = (stm->Context_()->GetCtxMode() == STOP_ON_FAILURE);
-    error = stm->WaitTask(isReclaim, taskId, timeout);
+    if (stm->IsSeparateSendAndRecycle()) {
+        // Events without timeline need no recycle wait when the stream has no concerned task.
+        const bool noTimeLineEvent = ((eventFlag_ & RT_EVENT_TIME_LINE) == 0U);
+        const bool stmNotConcerned = (stm->latestConcernedTaskId.Value() == MAX_UINT16_NUM);
+        const uint16_t concernedTaskId =
+            (noTimeLineEvent && stmNotConcerned) ? MAX_UINT16_NUM : static_cast<uint16_t>(taskId);
+        error = stm->SynchronizeImpl(taskId, concernedTaskId, timeout);
+    } else {
+        // if set stream fail mode, need to reclaim task to update error info
+        const bool isReclaim = (stm->Context_()->GetCtxMode() == STOP_ON_FAILURE);
+        error = stm->WaitTask(isReclaim, taskId, timeout);
+    }
     stm.reset();
     return error;
 }

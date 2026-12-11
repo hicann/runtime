@@ -385,6 +385,7 @@ TEST_F(EventTestDavid, TestWaitTask)
         .stubs()
         .with(mockcpp::any(), outBound(stmSharedPtr))
         .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Stream::IsSeparateSendAndRecycle).stubs().will(returnValue(false));
     MOCKER_CPP(&Stream::WaitTask).stubs().will(returnValue(RT_ERROR_NONE));
     stm->failureMode_.Set(STOP_ON_FAILURE);
     error = evt->WaitTask(false);
@@ -403,6 +404,55 @@ TEST_F(EventTestDavid, TestWaitTask)
     GlobalMockObject::verify();
     EXPECT_EQ(error, ACL_RT_SUCCESS);
     rtStreamDestroy(stream);
+}
+
+TEST_F(EventTestDavid, WaitTaskSelectsRecycleWaitForTimelineAndConcernedTasks)
+{
+    rtEvent_t event = nullptr;
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtEventCreate(&event), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    DavidEvent* evt = static_cast<DavidEvent*>(rt_ut::UnwrapOrNull<Event>(event));
+    Stream* stm = rt_ut::UnwrapOrNull<Stream>(stream);
+    std::shared_ptr<Stream> stmSharedPtr = stm->GetSharedPtr();
+    constexpr uint16_t taskId = 7U;
+    constexpr int32_t timeout = 100;
+    const uint64_t originalFlag = evt->eventFlag_;
+    const uint16_t originalConcernedTaskId = stm->latestConcernedTaskId.Value();
+    evt->SetLatestRecordInfo(taskId, stm->Id_(), 0U);
+    MOCKER_CPP(&StreamSqCqManage::GetStreamSharedPtrById)
+        .stubs()
+        .with(mockcpp::any(), outBound(stmSharedPtr))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Stream::IsSeparateSendAndRecycle).stubs().will(returnValue(true));
+    MOCKER_CPP(&Stream::WaitTask).expects(never());
+    MOCKER_CPP(&Stream::SynchronizeImpl)
+        .expects(once())
+        .with(eq(static_cast<uint32_t>(taskId)), eq(static_cast<uint16_t>(MAX_UINT16_NUM)), eq(timeout), mockcpp::any())
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Stream::SynchronizeImpl)
+        .expects(exactly(3))
+        .with(eq(static_cast<uint32_t>(taskId)), eq(taskId), eq(timeout), mockcpp::any())
+        .will(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_STREAM_SYNC_TIMEOUT));
+
+    evt->eventFlag_ = 0U;
+    stm->latestConcernedTaskId.Set(MAX_UINT16_NUM);
+    EXPECT_EQ(evt->WaitTask(timeout), RT_ERROR_NONE);
+    evt->eventFlag_ = RT_EVENT_TIME_LINE;
+    EXPECT_EQ(evt->WaitTask(timeout), RT_ERROR_NONE);
+    evt->eventFlag_ = 0U;
+    stm->latestConcernedTaskId.Set(3U);
+    EXPECT_EQ(evt->WaitTask(timeout), RT_ERROR_NONE);
+    evt->eventFlag_ = RT_EVENT_TIME_LINE;
+    EXPECT_EQ(evt->WaitTask(timeout), RT_ERROR_STREAM_SYNC_TIMEOUT);
+
+    evt->eventFlag_ = originalFlag;
+    stm->latestConcernedTaskId.Set(originalConcernedTaskId);
+    GlobalMockObject::verify();
+    EXPECT_EQ(rtEventDestroy(event), RT_ERROR_NONE);
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
 TEST_F(EventTestDavid, TestClearRecordStatus)

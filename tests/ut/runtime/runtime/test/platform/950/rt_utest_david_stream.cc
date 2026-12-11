@@ -20,6 +20,8 @@
 #include <chrono>
 #include <future>
 #include <thread>
+#include <atomic>
+#include <vector>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #define private public
@@ -1314,6 +1316,61 @@ TEST_F(DavidStreamTest, QueryUsesHardwareTailForPersistentStream)
     destroyStream.ReleaseGuard();
     EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
     GlobalMockObject::verify();
+}
+
+TEST_F(DavidStreamTest, WaitFinishDoesNotCompletePendingTargetWhileTailWraps)
+{
+    auto* stream = static_cast<DavidStream*>(stream_);
+    TaskResManage* const originalResources = stream->taskResMang_;
+    TaskResManageDavid resources;
+    std::vector<TaskRes> storage(8U);
+    resources.taskPoolNum_ = 8U;
+    resources.taskRes_ = storage.data();
+    resources.taskResAHead_.Set(3U);
+    resources.taskResATail_.Set(7U);
+    stream->taskResMang_ = &resources;
+    ScopeGuard restoreResources([&]() { stream->taskResMang_ = originalResources; });
+
+    EXPECT_FALSE(stream->IsWaitFinish(MAX_UINT16_NUM, 6U));
+    std::atomic<bool> start{false};
+    std::atomic<bool> done{false};
+    bool recycled = false;
+    rtError_t allocationError = RT_ERROR_NONE;
+    uint32_t allocatedPos = MAX_UINT32_NUM;
+    std::thread sender([&]() {
+        while (!start.load()) {
+            std::this_thread::yield();
+        }
+        // Complete only the prefix; target 6 must remain pending throughout.
+        recycled = resources.RecycleTaskInfo(5U, 1U);
+        TaskInfo* task = nullptr;
+        allocationError = resources.AllocTaskInfoAndPos(4U, allocatedPos, &task);
+        done.store(true);
+    });
+    start.store(true);
+    bool prematurelyFinished = false;
+    do {
+        prematurelyFinished = stream->IsWaitFinish(MAX_UINT16_NUM, 6U) || prematurelyFinished;
+    } while (!done.load());
+    sender.join();
+
+    EXPECT_FALSE(prematurelyFinished);
+    EXPECT_TRUE(recycled);
+    ASSERT_EQ(allocationError, RT_ERROR_NONE);
+    EXPECT_EQ(allocatedPos, 7U);
+    uint16_t head = 0U;
+    uint16_t tail = 0U;
+    resources.GetHeadTail(head, tail);
+    EXPECT_EQ(head, 6U);
+    EXPECT_EQ(tail, 3U);
+    EXPECT_FALSE(stream->IsWaitFinish(MAX_UINT16_NUM, 6U));
+    EXPECT_TRUE(stream->IsWaitFinish(MAX_UINT16_NUM, 4U));
+    ASSERT_TRUE(resources.RecycleTaskInfo(6U, 1U));
+    EXPECT_TRUE(stream->IsWaitFinish(MAX_UINT16_NUM, 6U));
+    EXPECT_FALSE(stream->IsWaitFinish(MAX_UINT16_NUM, 0U));
+    ASSERT_TRUE(resources.RecycleTaskInfo(7U, 4U));
+    EXPECT_TRUE(resources.IsEmpty());
+    EXPECT_TRUE(stream->IsWaitFinish(MAX_UINT16_NUM, 0U));
 }
 
 TEST_F(DavidStreamTest, SeparateSendAndRecycleError2)
