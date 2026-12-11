@@ -831,18 +831,23 @@ TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_UnknownConnection_UsesDeviceIdInMessa
     EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
 }
 
-// 未知连接 + 消息设备号为 0 + 算子只登记在设备 1：没有可用设备号，按未命中应答（修复前的行为）
-TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_UnknownConnection_MsgDevIdZero_Misses)
+// 登记缓存反查未命中（未登记/已回收）：回成功应答，不落任何数据。
+// 回错误码会让设备 dump kernel 返回 21002，aicpu 据此把整个任务置 FAIL，整网 0x91——
+// 救不回任何数据，只把"一份 dump 缺失"放大成"业务失败"。WARN 日志保留为可检索痕迹。
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_CacheMiss_RepliesSuccessWithoutDump)
 {
-    RegisterOp(1U, "add_op_dev1");
+    RegisterOp(1U, "add_op_dev1");           // 表非空，但只有设备 1 的条目
     AdxDumpReceive receiver;
-    CommHandle handle = MakeHdcHandle(0x55);
+    CommHandle handle = MakeHdcHandle(0x55); // 无会话登记 → 设备号退消息里的 0 → 查不到
     SharedPtr<MsgProto> msg = MakeWithIdMsg(0U);
     DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
     AdxDumpReceive::DumpResponse resp;
 
+    // 未命中拿不到任何 tensor 描述，不应走到入队
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).expects(never());
+
     EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
-    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status);
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
 }
 
 // ---------------------------------------------------------------------------
