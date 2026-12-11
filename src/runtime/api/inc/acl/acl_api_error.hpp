@@ -11,7 +11,10 @@
 #ifndef CCE_RUNTIME_ACL_API_ERROR_HPP
 #define CCE_RUNTIME_ACL_API_ERROR_HPP
 
+#include <cstdint>
+
 #include "acl_api.hpp"
+#include "runtime/mem_base.h"
 
 namespace cce {
 namespace runtime {

@@ -11,8 +11,11 @@
 #ifndef CCE_RUNTIME_ACL_API_HPP
 #define CCE_RUNTIME_ACL_API_HPP
 
+#include <cstdint>
+
 #include "acl_rt.h"
-#include "runtime/mem.h"
+#include "runtime/rt_external_base.h"
+#include "runtime/rt_external_mem.h"
 
 namespace cce {
 namespace runtime {

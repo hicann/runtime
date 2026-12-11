@@ -34,12 +34,6 @@ namespace runtime {
 
 namespace {
 
-std::string FormatAclMemcpyKind(const aclrtMemcpyKind kind)
-{
-    return RtFmtMsg(
-        RT_ENUM_LOG_FORMAT("%d"), RT_ENUM_LOG_VALUE(static_cast<int32_t>(kind), AclApiMemcpyKindToString(kind)));
-}
-
 static inline bool contains(const std::vector<rtMemcpyKind_t>& kinds, rtMemcpyKind_t kind)
 {
     return std::find(kinds.begin(), kinds.end(), kind) != kinds.end();
@@ -53,7 +47,11 @@ static std::string allowed_list_to_string(const std::vector<rtMemcpyKind_t>& kin
     std::ostringstream oss;
     for (size_t index = 0; index < kinds.size(); ++index) {
         if (index > 0U) {
-            oss << ((index + 1U == kinds.size()) ? " or " : ", ");
+            if (index + 1U == kinds.size()) {
+                oss << " or ";
+            } else {
+                oss << ", ";
+            }
         }
         const rtMemcpyKind_t kind = kinds[index];
         oss << RtFmtMsg(
@@ -244,7 +242,11 @@ rtError_t AclApiErrorDecorator::MemcpyKindAutoCorrect(
 
     std::string expected = allowed_list_to_string(rule.allowedKinds);
     RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
-        ErrorCode::EE1003, "Checking the memory copy kind", FormatAclMemcpyKind(aclKind), "kind",
+        ErrorCode::EE1003, "Checking the memory copy kind",
+        RtFmtMsg(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(aclKind), AclApiMemcpyKindToString(aclKind))),
+        "kind",
         RtFmtMsg(
             "%s when the source location is %s and the destination location is %s", expected.c_str(),
             MemLocationTypeToString(srcLocationType).c_str(), MemLocationTypeToString(dstLocationType).c_str()));
