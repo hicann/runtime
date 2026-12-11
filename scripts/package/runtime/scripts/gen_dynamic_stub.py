@@ -197,9 +197,12 @@ def extract_wrapper_macro_body(content, macro_name):
     for line in lines:
         stripped = line.strip()
         if not collecting:
-            if stripped.startswith(define_prefix):
-                collecting = True
-            continue
+            if not stripped.startswith(define_prefix):
+                continue
+            collecting = True
+            _, closing_paren, line = stripped.partition(")")
+            if not closing_paren:
+                continue
         body_lines.append(line)
         if not line.rstrip().endswith("\\"):
             break

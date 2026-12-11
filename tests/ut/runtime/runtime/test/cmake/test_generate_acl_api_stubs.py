@@ -83,6 +83,26 @@ class GenerateAclApiStubsTest(unittest.TestCase):
             text=True,
         )
 
+    def test_inline_wrapper_entry_is_available_to_generator(self):
+        self.wrapper_path.write_text(
+            WRAPPER.replace(
+                "#define ACL_RT_FUNC_MAP(_)",
+                "#define ACL_RT_FUNC_MAP(_) _(aclError, aclInline, (int value), (value))",
+            ),
+            encoding="utf-8",
+        )
+        product = self.write_product(
+            "ACL_API_CATALOG_VERSION(1)\n"
+            "ACL_API_REAL_PROVIDER_COUNT(5)\n"
+            "ACL_API_STUB(aclInline, ACL_FEATURE_UNSUPPORTED)\n"
+        )
+
+        result = self.run_generator(product)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        generated = (self.root / "generated.cc").read_text(encoding="utf-8")
+        self.assertIn("aclInlineImpl(int value)", generated)
+
     def test_parses_repository_wrapper(self):
         entries = GENERATOR.parse_wrapper(
             REPO_ROOT / "src/acl/aclrt_impl/acl_rt_wrapper.h"
