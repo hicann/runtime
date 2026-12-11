@@ -4,11 +4,11 @@
       "errClass": "FE Errors",
       "errTitle": "Compilation_Error",
       "ErrCode": "E20001",
-      "ErrMessage": "Operator %s compilation failed. Optype is %s.",
+      "ErrMessage": "Operator %s compilation failed. Optype is %s. Check the stack information near the error location in the log to identify the direct cause, then determine whether the issue lies in the operator implementation or the input arguments.",
       "Arglist": "opname,optype",
       "suggestion": {
         "Possible Cause": "1. The operator has an invalid argument.  2. The operator implementation logic is abnormal.",
-        "Solution": "For a custom operator, check the operator implementation and arguments based on the error log. For a Huawei built-in operator, obtain the host log and contact technical support at https://www.hiascend.com/support."
+        "Solution": "Check the stack information near the error location in the log to identify the direct cause, and then troubleshoot based on the direct cause: 1. If the operator input arguments are invalid, check whether the inputs passed to the operator (such as shape, dtype, format, and attributes) meet the operator constraints. 2. If the operator implementation is abnormal, check the operator implementation code and tiling logic. If the issue cannot be resolved, report it at https://www.hiascend.com/support."
       }
     },
     {
@@ -37,11 +37,11 @@
       "errClass": "FE Errors",
       "errTitle": "Compilation_Error_Execute_Fusion_Pass",
       "ErrCode": "E20007",
-      "ErrMessage": "Graph fusion pass %s failed. The pass type is %s.",
+      "ErrMessage": "Graph fusion pass %s failed. The pass type is %s. Check the error log to locate the fusion pass code and review its implementation logic to identify the root cause.",
       "Arglist": "pass_name,pass_type",
       "suggestion": {
         "Possible Cause": "The current scenario is beyond the processing scope of the pass.",
-        "Solution": "1. If the pass code is custom, check the implementation logic of the pass.  2. If the pass code is not custom, obtain the host log and contact technical support at https://www.hiascend.com/support."
+        "Solution": "Based on the error log, locate the specific fusion pass code by the fusion pass name and type, review the pass implementation logic, and determine whether the failed scenario is beyond the processing scope of the pass to identify the root cause. If it is a custom fusion pass, check whether its implementation logic is correct. If the issue cannot be resolved, report it at https://www.hiascend.com/support."
       }
     },
     {
