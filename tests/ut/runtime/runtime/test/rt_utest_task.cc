@@ -7,6 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include "dvpp_c.hpp"
+#include "davinci_multiple_task.h"
 #include "common/api_enum_log.hpp"
 #include "common/scoped_log_level.hpp"
 #include "runtime/base.h"
@@ -4958,4 +4960,24 @@ TEST_F(TaskTest, ToCommandBodyForKernelFusionTask_Success)
 TEST_F(TaskTest, CheckKernelMemoryCorruption_AllNull)
 {
     EXPECT_NO_THROW(CheckKernelMemoryCorruption(nullptr, nullptr, 0, nullptr));
+}
+
+TEST_F(TaskTest, MultipleTaskInitFailureRecyclesTaskWithoutSubmission)
+{
+    const ut::ScopedLogLevel logLevel(1);
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    rtTaskDesc_t desc = {};
+    rtMultipleTaskInfo_t info = {1U, &desc};
+    MOCKER_CPP(&Stream::AllocTask).expects(once()).will(returnValue(&task));
+    MOCKER(DavinciMultipleTaskInit)
+        .expects(once())
+        .with(eq(&task), eq(static_cast<const void*>(&info)), eq(RT_KERNEL_DEFAULT))
+        .will(returnValue(RT_ERROR_MEMORY_ALLOCATION));
+    MOCKER_CPP(&TaskFactory::Recycle).expects(once()).with(eq(&task)).will(returnValue(0));
+    MOCKER_CPP_VIRTUAL(stream_->Device_(), &Device::SubmitTask).expects(never());
+    ClearLastDlogRecordLine();
+
+    EXPECT_EQ(LaunchMultipleTaskInfo(&info, stream_, RT_KERNEL_DEFAULT), RT_ERROR_MEMORY_ALLOCATION);
+    EXPECT_TRUE(DlogRecordContains("Multiple task init failed"));
 }

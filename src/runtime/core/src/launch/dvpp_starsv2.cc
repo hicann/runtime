@@ -150,7 +150,7 @@ rtError_t LaunchMultipleTaskInfo(
     dstStm = multipleTask->stream;
     ScopeGuard tskErrRecycle(errRecycle);
     error = DavinciMultipleTaskInit(multipleTask, multipleTaskInfo, flag);
-    ERROR_RETURN_MSG_INNER(
+    ERROR_RETURN(
         error, "Failed to initialize task, stream_id=%d, retCode=%#x.", streamId, static_cast<uint32_t>(error));
     multipleTask->stmArgPos = static_cast<DavidStream*>(dstStm)->GetArgPos();
     error = DavidSendTask(multipleTask, dstStm);

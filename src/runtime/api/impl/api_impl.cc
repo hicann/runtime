@@ -5207,8 +5207,7 @@ rtError_t ApiImpl::NpuClearFloatDebugStatus(const uint32_t checkMode, Stream* co
         COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
             stm, curCtx, RT_ERROR_STREAM_CONTEXT, "Clearing the Float debugging status flag of the NPU");
         Device* device = stm->Device_();
-        NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-            device, RT_ERROR_INVALID_VALUE, "Clearing the Float debugging status flag of the NPU");
+        COND_RETURN_ERROR(device == nullptr, RT_ERROR_INVALID_VALUE, "The device associated with the stream is null.");
         RT_LOG(RT_LOG_INFO, "device_id=%u, tschversion=%u", device->Id_(), device->GetTschVersion());
         if (!(device->CheckFeatureSupport(TS_FEATURE_OVER_FLOW_DEBUG))) {
             RT_LOG(RT_LOG_WARNING, "The current ts version does not support NpuClearFloatDebugStatus");
@@ -5246,8 +5245,7 @@ rtError_t ApiImpl::NpuGetFloatDebugStatus(
         COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
             stm, curCtx, RT_ERROR_STREAM_CONTEXT, "Obtaining the Float exception debugging status of the NPU");
         Device* device = stm->Device_();
-        NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-            device, RT_ERROR_INVALID_VALUE, "Obtaining the Float exception debugging status of the NPU");
+        COND_RETURN_ERROR(device == nullptr, RT_ERROR_INVALID_VALUE, "The device associated with the stream is null.");
         RT_LOG(RT_LOG_INFO, "device_id=%u, tschversion=%u", device->Id_(), device->GetTschVersion());
         if (!device->CheckFeatureSupport(TS_FEATURE_OVER_FLOW_DEBUG)) {
             RT_LOG(RT_LOG_WARNING, "The current ts version does not support NpuGetFloatDebugStatus");
@@ -6213,7 +6211,8 @@ rtError_t ApiImpl::DevVA2PA(uint64_t devAddr, uint64_t len, Stream* stm, bool is
     if (isAsync) {
         Context* const curCtx = CurrentContext();
         CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
-        NULL_STREAM_PTR_RETURN_MSG(stm); // need stream
+        NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+            stm, RT_ERROR_STREAM_NULL, "Updating the mapping between virtual and physical addresses");
         COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
             stm, curCtx, RT_ERROR_STREAM_CONTEXT, "Updating the mapping between virtual and physical addresses");
         return cce::runtime::SetUpdateAddrTask(devAddr, len, stm);

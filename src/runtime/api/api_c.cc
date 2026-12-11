@@ -3509,6 +3509,7 @@ rtError_t rtDevVA2PA(uint64_t devAddr, uint64_t len, rtStream_t stm, bool isAsyn
         RT_LOG(
             RT_LOG_ERROR, "Chip type(%d) does not support device virtual-to-physical address translation.",
             static_cast<int32_t>(chipType));
+        RT_LOG_OUTER_MSG_WITH_FUNC(ErrorCode::EE1005);
         return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
     }
 

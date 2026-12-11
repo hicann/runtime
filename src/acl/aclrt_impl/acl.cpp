@@ -917,6 +917,11 @@ aclError GetVersionStringInternal(
         if (isSilent) {
             ACL_LOG_WARN("Version file not found at [%s] (Silent check, will retry alternative).", fullPath.c_str());
         } else {
+            const std::string reason = acl::AclErrorLogManager::FormatStr(
+                "Failed to open version file for package %s, errno=%d: %s", pkgName, errno, strerror(errno));
+            acl::AclErrorLogManager::ReportInputError(
+                acl::INVALID_PATH_MSG, std::vector<const char*>({"path", "reason"}),
+                std::vector<const char*>({fullPath.c_str(), reason.c_str()}));
             ACL_LOG_ERROR(
                 "Version file not found at [%s]. Please check if the package name [%s] is correct and the package is "
                 "installed.",
@@ -1119,14 +1124,14 @@ static aclError ParseBaseVersion(const std::string& verStr, int32_t& baseVal, si
         // Find first point
         const size_t dot1 = verStr.find('.');
         if (dot1 == std::string::npos || dot1 == 0) {
-            ACL_LOG_ERROR("Invalid format [%s]. Missing major version.", verStr.c_str());
+            ACL_LOG_INNER_ERROR("Failed to parse version %s: missing major version.", verStr.c_str());
             return ACL_ERROR_INTERNAL_ERROR;
         }
 
         // Find second point
         const size_t dot2 = verStr.find('.', dot1 + 1UL);
         if (dot2 == std::string::npos || dot2 == dot1 + 1UL) {
-            ACL_LOG_ERROR("Invalid format [%s]. Missing minor version.", verStr.c_str());
+            ACL_LOG_INNER_ERROR("Failed to parse version %s: missing minor version.", verStr.c_str());
             return ACL_ERROR_INTERNAL_ERROR;
         }
 
@@ -1138,7 +1143,7 @@ static aclError ParseBaseVersion(const std::string& verStr, int32_t& baseVal, si
         }
 
         if (numEnd == numStart) {
-            ACL_LOG_ERROR("Invalid format [%s]. Missing patch version.", verStr.c_str());
+            ACL_LOG_INNER_ERROR("Failed to parse version %s: missing patch version.", verStr.c_str());
             return ACL_ERROR_INTERNAL_ERROR;
         }
 
@@ -1148,7 +1153,8 @@ static aclError ParseBaseVersion(const std::string& verStr, int32_t& baseVal, si
 
         endPos = numEnd;
     } catch (...) {
-        ACL_LOG_ERROR("Parse base version failed. Contains non-numeric chars?");
+        ACL_LOG_INNER_ERROR(
+            "Failed to parse base version %s: numeric conversion is invalid or out of range.", verStr.c_str());
         return ACL_ERROR_INTERNAL_ERROR;
     }
 
@@ -1156,7 +1162,7 @@ static aclError ParseBaseVersion(const std::string& verStr, int32_t& baseVal, si
     return ACL_SUCCESS;
 }
 
-static aclError ParsePrereleasePart(const std::string& rawSuffix, int32_t& adjustment)
+static aclError ParsePrereleasePart(const std::string& verStr, const std::string& rawSuffix, int32_t& adjustment)
 {
     std::string suffix = rawSuffix;
     (void)std::transform(suffix.begin(), suffix.end(), suffix.begin(), [](unsigned char c) { return std::tolower(c); });
@@ -1176,13 +1182,16 @@ static aclError ParsePrereleasePart(const std::string& rawSuffix, int32_t& adjus
         weight = kWeightRC;
         keywordLen = strlen(kPreRC);
     } else {
-        ACL_LOG_ERROR("Unknown version suffix in [%s].", rawSuffix.c_str());
+        ACL_LOG_INNER_ERROR(
+            "Failed to parse version %s: unknown prerelease suffix %s.", verStr.c_str(), rawSuffix.c_str());
         return ACL_ERROR_INTERNAL_ERROR;
     }
 
     // Verify the separator before the keyword(zero or one separator allowed).
     if (keywordIndex > 1) {
-        ACL_LOG_ERROR("Invalid separator format in [%s]. Too many separators before keyword.", rawSuffix.c_str());
+        ACL_LOG_INNER_ERROR(
+            "Failed to parse version %s: too many separators before the keyword in suffix %s.", verStr.c_str(),
+            rawSuffix.c_str());
         return ACL_ERROR_INTERNAL_ERROR;
     }
 
@@ -1192,7 +1201,8 @@ static aclError ParsePrereleasePart(const std::string& rawSuffix, int32_t& adjus
 
     // Strictly verify the format of the numeric part.
     if (!ParsePreNumStrict(numPart, preNum)) {
-        ACL_LOG_ERROR("Invalid prerelease number format in [%s].", rawSuffix.c_str());
+        ACL_LOG_INNER_ERROR(
+            "Failed to parse version %s: invalid prerelease number in suffix %s.", verStr.c_str(), rawSuffix.c_str());
         return ACL_ERROR_INTERNAL_ERROR;
     }
 
@@ -1221,7 +1231,7 @@ aclError CalculateVersionNum(const std::string& verStr, int32_t* verNum)
     std::string suffixStr = verStr.substr(endPos);
     int32_t adjustment = 0;
 
-    ret = ParsePrereleasePart(suffixStr, adjustment);
+    ret = ParsePrereleasePart(verStr, suffixStr, adjustment);
     if (ret != ACL_SUCCESS) {
         return ret;
     }

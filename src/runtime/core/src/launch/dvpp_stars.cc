@@ -115,8 +115,11 @@ rtError_t LaunchMultipleTaskInfo(
     NULL_PTR_RETURN_MSG(multipleTask, errorReason);
 
     error = DavinciMultipleTaskInit(multipleTask, multipleTaskInfo, flag);
-    ERROR_PROC_RETURN_MSG_INNER(error, (void)dev->GetTaskFactory()->Recycle(multipleTask);
-                                , "Multiple task init failed, stream_id=%d, retCode=0x%x.", streamId, error);
+    if (error != RT_ERROR_NONE) {
+        RT_LOG(RT_LOG_ERROR, "Multiple task init failed, stream_id=%d, retCode=0x%x.", streamId, error);
+        (void)dev->GetTaskFactory()->Recycle(multipleTask);
+        return error;
+    }
 
     error = dev->SubmitTask(multipleTask, &taskId);
     if (error != RT_ERROR_NONE) {

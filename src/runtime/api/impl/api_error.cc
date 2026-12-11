@@ -1193,30 +1193,33 @@ rtError_t ApiErrorDecorator::MultipleTaskInfoLaunch(
                 taskInfo->taskDesc[idx].u.aicpuTaskDesc.kernelLaunchNames.kernelName, RT_ERROR_INVALID_VALUE,
                 "Delivering a DVPP Multiple task");
             const uint32_t coreDim = taskInfo->taskDesc[idx].u.aicpuTaskDesc.blockDim;
-            ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(coreDim, "Delivering a DVPP Multiple task");
-            COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+            COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+                coreDim == 0U, RT_ERROR_INVALID_VALUE, "Delivering a DVPP Multiple task", coreDim,
+                RtFmtMsg("taskInfo->taskDesc[%zu].u.aicpuTaskDesc.blockDim", idx), "greater than 0");
+            COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
                 coreDim > static_cast<uint32_t>(UINT16_MAX), RT_ERROR_INVALID_VALUE, "Delivering a DVPP Multiple task",
-                coreDim, "less than or equal to " + std::to_string(UINT16_MAX));
+                coreDim, RtFmtMsg("taskInfo->taskDesc[%zu].u.aicpuTaskDesc.blockDim", idx),
+                RtFmtMsg("less than or equal to %u", static_cast<uint32_t>(UINT16_MAX)));
             const rtError_t error = CheckArgs(&(taskInfo->taskDesc[idx].u.aicpuTaskDesc.argsInfo));
-            ERROR_RETURN_MSG_CALL(
-                ERR_MODULE_GE, error, "check argsInfo failed, retCode=%#x.", static_cast<uint32_t>(error));
+            ERROR_RETURN(error, "check argsInfo failed, retCode=%#x.", static_cast<uint32_t>(error));
         } else if (taskInfo->taskDesc[idx].type == RT_MULTIPLE_TASK_TYPE_AICPU_BY_HANDLE) {
             Kernel* realKernel = nullptr;
             const rtError_t handleRet =
                 GetValidatedObject<Kernel>(taskInfo->taskDesc[idx].u.aicpuTaskDescByHandle.funcHdl, realKernel);
-            ERROR_RETURN_MSG_CALL(
-                ERR_MODULE_GE, handleRet, "check funcHdl failed, retCode=%#x.", static_cast<uint32_t>(handleRet));
+            ERROR_RETURN(handleRet, "check funcHdl failed, retCode=%#x.", static_cast<uint32_t>(handleRet));
             taskInfo->taskDesc[idx].u.aicpuTaskDescByHandle.funcHdl = realKernel;
             Kernel* hdl = RtPtrToPtr<Kernel*>(taskInfo->taskDesc[idx].u.aicpuTaskDescByHandle.funcHdl);
             NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(hdl, RT_ERROR_INVALID_VALUE, "Delivering a DVPP Multiple task");
             const uint32_t coreDim = taskInfo->taskDesc[idx].u.aicpuTaskDescByHandle.blockDim;
-            ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(coreDim, "Delivering a DVPP Multiple task");
-            COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+            COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+                coreDim == 0U, RT_ERROR_INVALID_VALUE, "Delivering a DVPP Multiple task", coreDim,
+                RtFmtMsg("taskInfo->taskDesc[%zu].u.aicpuTaskDescByHandle.blockDim", idx), "greater than 0");
+            COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
                 coreDim > static_cast<uint32_t>(UINT16_MAX), RT_ERROR_INVALID_VALUE, "Delivering a DVPP Multiple task",
-                coreDim, "less than or equal to " + std::to_string(UINT16_MAX));
+                coreDim, RtFmtMsg("taskInfo->taskDesc[%zu].u.aicpuTaskDescByHandle.blockDim", idx),
+                RtFmtMsg("less than or equal to %u", static_cast<uint32_t>(UINT16_MAX)));
             const rtError_t error = CheckArgs(&(taskInfo->taskDesc[idx].u.aicpuTaskDescByHandle.argsInfo));
-            ERROR_RETURN_MSG_CALL(
-                ERR_MODULE_GE, error, "check argsInfo failed, retCode=%#x.", static_cast<uint32_t>(error));
+            ERROR_RETURN(error, "check argsInfo failed, retCode=%#x.", static_cast<uint32_t>(error));
         } else {
             RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
                 ErrorCode::EE1003, "Delivering a DVPP Multiple task",
@@ -5529,6 +5532,7 @@ rtError_t ApiErrorDecorator::DvppGroupCreate(DvppGrp** grp, const uint32_t flags
     Runtime* const rtInstance = Runtime::Instance();
     const rtChipType_t chipType = rtInstance->GetChipType();
     if (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_STREAM_DVPP_GROUP)) {
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(ErrorCode::EE1005, "DVPP group creation");
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(grp, RT_ERROR_INVALID_VALUE, "DVPP group creation");

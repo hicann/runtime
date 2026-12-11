@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include "kernel.hpp"
 #include "../../rt_utest_api.hpp"
 #include "acl_base_rt.h"
 #include "profiling_task.h"
@@ -8731,4 +8732,82 @@ TEST_F(ApiTest, rtMallocCached_alloc_failed)
     void* devMem = nullptr;
     rtError_t error = rtMallocCached((void**)&devMem, 100 * sizeof(uint32_t), RT_MEMORY_HBM, DEFAULT_MODULEID);
     EXPECT_NE(error, RT_ERROR_NONE);
+}
+
+TEST_F(ApiTest, MultipleTaskByHandlePreservesValidatedArgumentsAndDownstreamError)
+{
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(stream_);
+    ASSERT_NE(stream, nullptr);
+    Kernel kernel("libtest.so", "testKernel", "testOp");
+    InitEmbeddedInnerHandle<Kernel>(&kernel);
+    uint64_t args = 0U;
+    rtTaskDesc_t desc = {};
+    desc.type = RT_MULTIPLE_TASK_TYPE_AICPU_BY_HANDLE;
+    desc.u.aicpuTaskDescByHandle.funcHdl = kernel.GetInnerHandle();
+    desc.u.aicpuTaskDescByHandle.blockDim = 1U;
+    desc.u.aicpuTaskDescByHandle.argsInfo.args = &args;
+    desc.u.aicpuTaskDescByHandle.argsInfo.argsSize = sizeof(args);
+    rtMultipleTaskInfo_t info = {1U, &desc};
+    ApiImpl impl;
+    ApiErrorDecorator decorator(&impl);
+    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MultipleTaskInfoLaunch)
+        .expects(once())
+        .with(eq(static_cast<const rtMultipleTaskInfo_t*>(&info)), eq(stream), eq(RT_KERNEL_DEFAULT))
+        .will(returnValue(RT_ERROR_DRV_INPUT));
+
+    EXPECT_EQ(decorator.MultipleTaskInfoLaunch(&info, stream, RT_KERNEL_DEFAULT), RT_ERROR_DRV_INPUT);
+    EXPECT_EQ(desc.u.aicpuTaskDescByHandle.funcHdl, &kernel);
+    EXPECT_EQ(desc.u.aicpuTaskDescByHandle.blockDim, 1U);
+    EXPECT_EQ(desc.u.aicpuTaskDescByHandle.argsInfo.args, &args);
+    EXPECT_EQ(desc.u.aicpuTaskDescByHandle.argsInfo.argsSize, sizeof(args));
+}
+
+TEST_F(ApiTest, MultipleTaskByHandleRejectsInvalidInputBeforeLaunch)
+{
+    Kernel kernel("libtest.so", "testKernel", "testOp");
+    InitEmbeddedInnerHandle<Kernel>(&kernel);
+    uint64_t args = 0U;
+    ApiImpl impl;
+    ApiErrorDecorator decorator(&impl);
+    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MultipleTaskInfoLaunch).expects(never());
+    for (const bool zeroBlockDim : {true, false}) {
+        SCOPED_TRACE(zeroBlockDim);
+        rtTaskDesc_t desc = {};
+        desc.type = RT_MULTIPLE_TASK_TYPE_AICPU_BY_HANDLE;
+        desc.u.aicpuTaskDescByHandle.funcHdl = kernel.GetInnerHandle();
+        desc.u.aicpuTaskDescByHandle.blockDim = zeroBlockDim ? 0U : 1U;
+        desc.u.aicpuTaskDescByHandle.argsInfo.args = zeroBlockDim ? &args : nullptr;
+        desc.u.aicpuTaskDescByHandle.argsInfo.argsSize = sizeof(args);
+        rtMultipleTaskInfo_t info = {1U, &desc};
+
+        EXPECT_EQ(
+            decorator.MultipleTaskInfoLaunch(&info, rt_ut::UnwrapOrNull<Stream>(stream_), RT_KERNEL_DEFAULT),
+            RT_ERROR_INVALID_VALUE);
+        EXPECT_EQ(desc.u.aicpuTaskDescByHandle.funcHdl, &kernel);
+        EXPECT_EQ(desc.u.aicpuTaskDescByHandle.blockDim, zeroBlockDim ? 0U : 1U);
+        EXPECT_EQ(desc.u.aicpuTaskDescByHandle.argsInfo.args, zeroBlockDim ? &args : nullptr);
+    }
+}
+
+TEST_F(ApiTest, MultipleTaskByHandleRejectsInvalidHandleBeforeLaunch)
+{
+    rtInnerObject invalidHandle;
+    InitializeInnerObject(invalidHandle, 0U, nullptr);
+    ApiImpl impl;
+    ApiErrorDecorator decorator(&impl);
+    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MultipleTaskInfoLaunch).expects(never());
+    for (const bool nullHandle : {true, false}) {
+        SCOPED_TRACE(nullHandle);
+        rtTaskDesc_t desc = {};
+        desc.type = RT_MULTIPLE_TASK_TYPE_AICPU_BY_HANDLE;
+        void* const handle = nullHandle ? nullptr : static_cast<void*>(&invalidHandle);
+        desc.u.aicpuTaskDescByHandle.funcHdl = handle;
+        desc.u.aicpuTaskDescByHandle.blockDim = 1U;
+        rtMultipleTaskInfo_t info = {1U, &desc};
+
+        EXPECT_EQ(
+            decorator.MultipleTaskInfoLaunch(&info, rt_ut::UnwrapOrNull<Stream>(stream_), RT_KERNEL_DEFAULT),
+            nullHandle ? RT_ERROR_INVALID_VALUE : RT_ERROR_INVALID_HANDLE);
+        EXPECT_EQ(desc.u.aicpuTaskDescByHandle.funcHdl, handle);
+    }
 }

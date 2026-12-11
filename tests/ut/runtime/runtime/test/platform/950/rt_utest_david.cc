@@ -1687,7 +1687,7 @@ TEST_F(DavidTaskTest, StarsCommonTaskInit_CopyFailure)
     EXPECT_EQ(error, RT_ERROR_SEC_HANDLE);
     EXPECT_EQ(task.u.starsCommTask.cmdList, nullptr);
     EXPECT_FALSE(task.needPostProc);
-    EXPECT_TRUE(DlogRecordContains("copy to starsSqe failed"));
+    EXPECT_TRUE(DlogRecordContains("Failed to copy the SQE into the task object"));
 }
 
 class DavidDvppConfigTest : public DavidTaskTest, public testing::WithParamInterface<rtDvppAttrId> {};

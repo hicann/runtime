@@ -45,8 +45,8 @@ rtError_t StarsCommonTaskInit(TaskInfo* taskInfo, const T& sqe, const uint32_t f
         &starsCommTask->commonStarsSqe.commonSqe, sizeof(starsCommTask->commonStarsSqe.commonSqe), &sqe, sizeof(sqe));
     if (error != EOK) {
         RT_LOG_INNER_MSG(
-            RT_LOG_ERROR, "copy to starsSqe failed,ret=%d,src size=%zu,dst size=%zu", error, sizeof(sqe),
-            sizeof(starsCommTask->commonStarsSqe.commonSqe));
+            RT_LOG_ERROR, "Failed to copy the SQE into the task object, ret=%d, srcSize=%zu bytes, dstSize=%zu bytes.",
+            error, sizeof(sqe), sizeof(starsCommTask->commonStarsSqe.commonSqe));
         return RT_ERROR_SEC_HANDLE;
     }
 

@@ -643,7 +643,7 @@ rtError_t ApiImpl::NotifyGetAddrOffset(Notify* const notify, uint64_t* const dev
 
     const uint32_t notifyId = notify->GetNotifyId();
     const rtError_t error = notify->GetAddrOffset(devAddrOffset);
-    ERROR_RETURN_MSG_INNER(
+    ERROR_RETURN(
         error, "Notify get addr offset failed, notify_id=%u, retCode=%#x", notifyId, static_cast<uint32_t>(error));
 
     return RT_ERROR_NONE;
