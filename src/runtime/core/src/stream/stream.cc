@@ -776,6 +776,7 @@ rtError_t Stream::AllocStreamId()
     }
 
     if (id < 0) {
+        RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1023, "Alloc Stream resource", "Too many streams are captured");
         RT_LOG(RT_LOG_ERROR, "Failed to alloc stream id, device_id=%u.", device_->Id_());
         return RT_ERROR_STREAM_NO_RESOURCES;
     }
