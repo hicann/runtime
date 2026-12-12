@@ -84,12 +84,12 @@ int32_t AdxDataDumpServerInit()
     // non-soc case, no need to pass host pid
     int32_t ret = AdxDumpRecord::Instance().Init("");
     if (ret != IDE_DAEMON_OK) {
-        IDE_LOGE("AdxDumpRecord init failed.");
+        IDE_LOGE("AdxDumpRecord init failed, ret=%d.", ret);
         return IDE_DAEMON_ERROR;
     }
     ret = AdxDumpRecord::Instance().StartRecord();
     if (ret != IDE_DAEMON_OK) {
-        IDE_LOGE("start dump record thread failed.");
+        IDE_LOGE("start dump record thread failed, ret=%d.", ret);
         return IDE_DAEMON_ERROR;
     }
 
@@ -148,16 +148,20 @@ int32_t AdxDataDumpServerUnInit()
     ADX_GET_ENV(MM_ENV_ASCEND_HOSTPID, hostPid);
     int32_t ret = IDE_DAEMON_OK;
     bool isHelper = IsOnDeviceSide() && !hostPid.empty();
-    if (!isHelper && g_manager.Exit() != IDE_DAEMON_OK) {
-        IDE_LOGE("AdxServerManager Exit failed");
-        ret = IDE_DAEMON_ERROR;
+    if (!isHelper) {
+        const int32_t exitRet = g_manager.Exit();
+        if (exitRet != IDE_DAEMON_OK) {
+            IDE_LOGE("AdxServerManager Exit failed, ret=%d.", exitRet);
+            ret = IDE_DAEMON_ERROR;
+        }
     }
     if (isHelper) {
         IDE_LOGI("dump server not start on helper device");
     }
 
-    if (AdxDumpRecord::Instance().UnInit() != IDE_DAEMON_OK) {
-        IDE_LOGE("dump record uninit failed");
+    const int32_t unInitRet = AdxDumpRecord::Instance().UnInit();
+    if (unInitRet != IDE_DAEMON_OK) {
+        IDE_LOGE("dump record uninit failed, ret=%d.", unInitRet);
         ret = IDE_DAEMON_ERROR;
     }
 

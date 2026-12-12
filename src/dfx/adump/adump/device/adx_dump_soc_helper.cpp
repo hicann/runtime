@@ -175,9 +175,10 @@ IdeErrorT AdxDumpSocHelper::DataProcess(const IDE_SESSION& session, const IdeDum
     DumpChunk* data = reinterpret_cast<DumpChunk*>(IdeXmalloc(dataLen));
     IDE_CTRL_VALUE_FAILED(data != nullptr, return IDE_DAEMON_MALLOC_ERROR, "malloc failed");
     std::unique_ptr<DumpChunk, decltype(&IdeXfree)> dataPtr(data, IdeXfree);
+    const size_t fileNameLen = strnlen(dumpChunk.fileName, MAX_FILE_PATH_LENGTH);
     IDE_CTRL_VALUE_FAILED(
-        strnlen(dumpChunk.fileName, MAX_FILE_PATH_LENGTH) < MAX_FILE_PATH_LENGTH, return IDE_DAEMON_INVALID_PATH_ERROR,
-        "fileName is too long or not null-terminated, max=%u", MAX_FILE_PATH_LENGTH);
+        fileNameLen < MAX_FILE_PATH_LENGTH, return IDE_DAEMON_INVALID_PATH_ERROR,
+        "fileName is too long or not null-terminated, len=%zu, max=%u", fileNameLen, MAX_FILE_PATH_LENGTH);
     int32_t err = strcpy_s(data->fileName, MAX_FILE_PATH_LENGTH, dumpChunk.fileName);
     IDE_CTRL_VALUE_FAILED(err == EOK, return IDE_DAEMON_INVALID_PATH_ERROR, "copy file name failed, err=%d", err);
     data->bufLen = dumpChunk.bufLen;
@@ -185,10 +186,12 @@ IdeErrorT AdxDumpSocHelper::DataProcess(const IDE_SESSION& session, const IdeDum
     data->isLastChunk = dumpChunk.isLastChunk;
     data->offset = dumpChunk.offset;
     IDE_LOGI(
-        "dataLen: %u, bufLen: %u, flag: %d, isLastChunk: %u, offset: %ld, fileName: %s", dataLen, data->bufLen,
-        data->flag, data->isLastChunk, data->offset, data->fileName);
+        "dataLen: %u bytes, bufLen: %u bytes, flag: %d, isLastChunk: %u, offset: %ld bytes, fileName: %s", dataLen,
+        data->bufLen, data->flag, data->isLastChunk, data->offset, data->fileName);
     err = memcpy_s(data->dataBuf, data->bufLen, dumpChunk.dataBuf, dumpChunk.bufLen);
-    IDE_CTRL_VALUE_FAILED(err == EOK, return IDE_DAEMON_UNKNOW_ERROR, "memcpy_s data buffer failed");
+    IDE_CTRL_VALUE_FAILED(
+        err == EOK, return IDE_DAEMON_UNKNOW_ERROR, "memcpy_s data buffer failed, err=%d, bufLen=%u bytes", err,
+        dumpChunk.bufLen);
     bool ret = AdxDumpRecord::Instance().RecordDumpDataToDisk(*data);
     IDE_CTRL_VALUE_FAILED(ret, return IDE_DAEMON_WRITE_ERROR, "record dump data to disk failed");
     IDE_LOGD("dump data process normal");

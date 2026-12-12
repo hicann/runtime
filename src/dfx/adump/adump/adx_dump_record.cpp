@@ -333,7 +333,7 @@ bool AdxDumpRecord::RecordDumpDataToDisk(const DumpChunk& dumpChunk) const
     }
 
     if (FileUtils::IsDiskFull(saveDirName, dumpChunk.bufLen)) {
-        IDE_LOGE("don't have enough free disk %u bytes", dumpChunk.bufLen);
+        IDE_LOGE("don't have enough free disk, required: %u bytes, path: %s", dumpChunk.bufLen, saveDirName.c_str());
         return false;
     }
 
@@ -543,7 +543,7 @@ bool AdxDumpRecord::GenerateFileData(
     }
 
     for (int32_t idx = 0; idx < statsResult->tensorNum; ++idx) {
-        IDE_LOGI("Process the data in file %s for the %d times.", filename.c_str(), idx);
+        IDE_LOGD("Process the data in file %s for the %d times.", filename.c_str(), idx);
         int64_t count = 1; // 默认count值为1
         std::string ioString = statsResult->stat[idx].io == 0 ? "Input" : "Output";
         strStream << ioString;
@@ -633,7 +633,7 @@ bool AdxDumpRecord::StatsDataParsing(const DumpChunk& dumpChunk)
         return false;
     }
     auto err = memcpy_s(statsResult.get(), dumpChunk.bufLen, dumpChunk.dataBuf, dumpChunk.bufLen);
-    IDE_CTRL_VALUE_FAILED(err == EOK, return false, "Filename string copy failed, err: %d", err);
+    IDE_CTRL_VALUE_FAILED(err == EOK, return false, "Copy stats result data failed, err: %d", err);
 
     std::stringstream strStream;
     IDE_CTRL_VALUE_FAILED(GenerateFileData(strStream, filename, statsResult), return false, "Failed to export data.");
@@ -745,7 +745,7 @@ void AdxDumpRecord::RecordDumpInfo()
                 IDE_LOGE("failed to transmit dump data to mindspore. err = %d", ret);
             }
         } else if (!RecordDumpDataToDisk(*dumpChunk)) {
-            IDE_LOGE("failed to record dump data to disk.");
+            IDE_LOGE("failed to record dump data to disk, fileName: %s", dumpChunk->fileName);
         }
     }
     IDE_LOGI("exit record file thread");

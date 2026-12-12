@@ -87,8 +87,8 @@ void DumpCore::DumpResourceInit()
         AdumpPlatformApi::GetAicoreSizeInfo(socVersion, bufferSize_), return,
         "Failed to read platform info from fe api.");
     IDE_LOGI(
-        "Get local buffer size: L0A: %llu, L0B: %llu, L0C: %llu, L1: %llu, UB: %llu", bufferSize_.l0aSize,
-        bufferSize_.l0bSize, bufferSize_.l0cSize, bufferSize_.l1Size, bufferSize_.ubSize);
+        "Get local buffer size: L0A: %llu bytes, L0B: %llu bytes, L0C: %llu bytes, L1: %llu bytes, UB: %llu bytes",
+        bufferSize_.l0aSize, bufferSize_.l0bSize, bufferSize_.l0cSize, bufferSize_.l1Size, bufferSize_.ubSize);
 }
 
 void DumpCore::DumpCoreInfo(uint32_t devId)
@@ -175,8 +175,8 @@ void DumpCore::DumpCache(
     localSec->SetInfo(localMemInfoList.size() - 1);
 
     IDE_LOGI(
-        "Dump cache data success, core type: %hhu, core id: %hu, cache type: %d, addr: %llx, size: %llu", coreType,
-        coreId, cacheParam.cacheType, cacheParam.memAddr, cacheParam.memSize);
+        "Dump cache data success, core type: %hhu, core id: %hu, cache type: %d, addr: %llx, size: %llu bytes",
+        coreType, coreId, cacheParam.cacheType, cacheParam.memAddr, cacheParam.memSize);
 }
 
 void DumpCore::DumpBuffer(
@@ -417,8 +417,9 @@ void DumpCore::DumpTensorBuffer(const DumpArgs& args, std::vector<GlobalMemInfo>
         }
         IDE_CTRL_VALUE_FAILED_NODO(
             tensor.dimension < MAX_DIM_SIZE, continue,
-            "Invalid dimension %llu, addr: %p, arg index: %u, tensor type %hu, pointer type: %hu", tensor.dimension,
-            tensor.addr, tensor.argIndex, tensor.tensorType, tensor.pointerType);
+            "Invalid dimension %llu, exceeds max dimension %u, addr: %p, arg index: %u, tensor type %hu, pointer type: "
+            "%hu",
+            tensor.dimension, MAX_DIM_SIZE, tensor.addr, tensor.argIndex, tensor.tensorType, tensor.pointerType);
 
         GlobalMemInfo memInfo = {
             .devAddr = reinterpret_cast<uint64_t>(tensor.addr),
@@ -546,8 +547,8 @@ void DumpCore::DumpDeviceKernelBin(const rtExceptionKernelInfo_t& kernelInfo, st
 
     int32_t ret = ProcessGlobalMemory(memInfo, memInfoList);
     IDE_CTRL_VALUE_FAILED(
-        ret == ADUMP_SUCCESS, return, "Save device kernel object section failed, addr: %p, size: %u", deviceBinAddr,
-        binSize);
+        ret == ADUMP_SUCCESS, return, "Save device kernel object section failed, addr: %p, size: %u bytes",
+        deviceBinAddr, binSize);
 
     binParam_ = {0, 0, binSize, memInfo.devAddr, memInfo.sectionIndex, RT_MEM_TYPE_ICACHE};
 }

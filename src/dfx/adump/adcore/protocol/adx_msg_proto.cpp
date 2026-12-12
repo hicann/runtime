@@ -45,7 +45,9 @@ MsgProto* AdxMsgProto::CreateMsgByType(MsgType type, IdeSendBuffT data, uint32_t
         if (data != nullptr) { // send buffer(data) not nullptr copy data to message
             int32_t ret = memcpy_s(msg->data, length, data, length);
             if (ret != EOK) {
-                IDE_LOGE("create msg mem copy failed");
+                IDE_LOGE(
+                    "create msg mem copy failed, type: %d, length: %u bytes, ret: %d", static_cast<int32_t>(type),
+                    length, ret);
                 IDE_XFREE_AND_SET_NULL(msg);
                 return nullptr;
             }
@@ -129,7 +131,9 @@ MsgCode AdxMsgProto::GetStringMsgData(const CommHandle& handle, std::string& val
     }
     req = nullptr;
     if (msgPtr->status == MsgStatus::MSG_STATUS_FILE_LOAD) {
-        IDE_LOGE("receive request status(%d) exception", static_cast<int32_t>(MsgStatus::MSG_STATUS_FILE_LOAD));
+        IDE_LOGE(
+            "receive request status(%d) exception, expected NONE_ERROR(%d)", static_cast<int32_t>(msgPtr->status),
+            static_cast<int32_t>(MsgStatus::MSG_STATUS_NONE_ERROR));
         return IDE_DAEMON_UNKNOW_ERROR;
     }
     if (msgPtr->sliceLen + sizeof(MsgProto) != (uint32_t)length) {
@@ -291,14 +295,16 @@ MsgCode AdxMsgProto::RecvFile(const CommHandle& handle, int32_t fd)
                 if (len < 0) {
                     char errBuf[MAX_ERRSTR_LEN + 1] = {0};
                     IDE_LOGE(
-                        "write file failed : info [%s]",
+                        "write file(fd: %d) failed : info [%s]", fd,
                         mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN));
                     IDE_XFREE_AND_SET_NULL(msg);
                     return IDE_DAEMON_UNKNOW_ERROR;
                 }
                 // ret == 0 means no progress can be made (e.g. disk full), retrying would loop forever
                 if (len == 0) {
-                    IDE_LOGE("write file made no progress, writtenLen(%u) of sliceLen(%u)", writtenLen, msg->sliceLen);
+                    IDE_LOGE(
+                        "write file(fd: %d) made no progress, writtenLen(%u bytes) of sliceLen(%u bytes)", fd,
+                        writtenLen, msg->sliceLen);
                     IDE_XFREE_AND_SET_NULL(msg);
                     return IDE_DAEMON_UNKNOW_ERROR;
                 }

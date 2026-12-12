@@ -76,7 +76,7 @@ static int32_t AdxCommonGetFile(const CommHandle& handle, const std::string& src
     int32_t fd = mmOpen2(srcFile.c_str(), M_RDWR | M_CREAT | M_BINARY | M_TRUNC, M_IRUSR | M_IWRITE);
     char errBuf[MAX_ERRSTR_LEN + 1] = {0};
     IDE_CTRL_VALUE_FAILED(
-        fd >= 0, return IDE_DAEMON_ERROR, "open file exception, info : %s",
+        fd >= 0, return IDE_DAEMON_ERROR, "open file %s exception, info : %s", srcFile.c_str(),
         mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN));
 
     int32_t err = AdxMsgProto::RecvFile(handle, fd);
@@ -227,7 +227,7 @@ static int32_t AdxRecvFile(const CommHandle& handle, int32_t fd)
                 if (len < 0) {
                     char errBuf[MAX_ERRSTR_LEN + 1] = {0};
                     IDE_LOGE(
-                        "write file failed, error info: [%s]",
+                        "write file(fd: %d) failed, error info: [%s]", fd,
                         mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN));
                     IDE_XFREE_AND_SET_NULL(msg);
                     return IDE_DAEMON_ERROR;
@@ -293,7 +293,7 @@ static int32_t AdxCreateFileAndRecvValue(const CommHandle& handle, std::string& 
     int32_t fd = mmOpen2(file.c_str(), M_RDWR | M_CREAT | M_BINARY | M_TRUNC, M_IRUSR | M_IWRITE);
     char errBuf[MAX_ERRSTR_LEN + 1] = {0};
     IDE_CTRL_VALUE_FAILED(
-        fd >= 0, return IDE_DAEMON_ERROR, "open file exception, info : %s",
+        fd >= 0, return IDE_DAEMON_ERROR, "open file %s exception, info : %s", file.c_str(),
         mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN));
 
     int32_t err = AdxRecvFile(handle, fd);

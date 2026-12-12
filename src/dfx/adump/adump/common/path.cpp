@@ -141,8 +141,12 @@ Path Path::ParentPath() const
 
 bool Path::CreateDirectory(bool recursion) const
 {
-    if (path_.empty() || path_.length() > MMPA_MAX_PATH) {
-        IDE_LOGW("Directory path is empty or overlength, path: %s", path_.c_str());
+    if (path_.empty()) {
+        IDE_LOGW("Directory path is empty.");
+        return false;
+    }
+    if (path_.length() > MMPA_MAX_PATH) {
+        IDE_LOGW("Directory path is too long, len: %zu, max length: %d", path_.length(), MMPA_MAX_PATH);
         return false;
     }
 

@@ -19,13 +19,13 @@ void KfcDumpPrintf::PrintKfcDumpInitParam(KfcDumpOpInitParam* kfcInitParam)
         "[KfcDumpOpInitParam][KfcDumpStreamInfo] streamId[%u] sqId[%u] cqId[%u] logicCqid[%u] deviceId[%u]",
         streamInfo->streamIds, streamInfo->sqIds, streamInfo->cqIds, streamInfo->logicCqIds, streamInfo->deviceId);
     IDE_LOGI(
-        "[KfcDumpOpInitParam][KfcDumpWorkSpace] msgQ[0x%lx] msgQSize[%lu] output[0x%lx] outputSize[%lu] "
-        "workspace[0x%lx] workspaceSize[%lu] stackPhyBase32K[0x%lx] stackPhyBase32KSize[%lu]",
+        "[KfcDumpOpInitParam][KfcDumpWorkSpace] msgQ[0x%lx] msgQSize[%lu bytes] output[0x%lx] outputSize[%lu bytes] "
+        "workspace[0x%lx] workspaceSize[%lu bytes] stackPhyBase32K[0x%lx] stackPhyBase32KSize[%lu bytes]",
         workSpace->msgQ, workSpace->msgQSize, workSpace->output, workSpace->outputSize, workSpace->workspace,
         workSpace->workspaceSize, workSpace->stackPhyBase32k, workSpace->stackPhyBase32kSize);
     IDE_LOGI(
         "[KfcDumpOpInitParam][KfcDumpOpConfig] aiCoreNum[%lu] vectorCoreNum[%lu] "
-        "ubSize[%lu] dumpStatPcAddr[0x%lx] statsType[%lu] chipType[%lu]",
+        "ubSize[%lu bytes] dumpStatPcAddr[0x%lx] statsType[%lu] chipType[%lu]",
         opConfig->aiCoreNum, opConfig->vectorCoreNum, opConfig->ubSize, opConfig->dumpStatPcAddr, opConfig->statsType,
         opConfig->chipType);
 }

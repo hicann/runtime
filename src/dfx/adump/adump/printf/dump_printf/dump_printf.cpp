@@ -788,7 +788,9 @@ static void AdxPrintBlockInfo(
         offset += sizeof(AdxDumpInfoHead);
         offset += static_cast<size_t>(dumpHead->infoLen); // uint32转为size_t的，大小范围一定不会发生反转
         if (offset > dataLen) {
-            IDE_LOGW("Dump data info length %u bytes illegal.", dumpHead->infoLen);
+            IDE_LOGW(
+                "Dump data info length %u bytes is illegal, offset %zu exceeds dataLen %zu bytes.", dumpHead->infoLen,
+                offset, dataLen);
             return;
         }
 
@@ -830,7 +832,9 @@ static void AdxPrintSimtBlockInfo(const uint8_t* blockData, size_t blockDataLen,
         offset += sizeof(AdxDumpInfoHead);
         offset += static_cast<size_t>(dumpHead->infoLen);
         if (offset > dataLen) {
-            IDE_LOGW("Dump data info len(%u) is illegal.", dumpHead->infoLen);
+            IDE_LOGW(
+                "Dump data info len(%u bytes) is illegal, offset %zu exceeds dataLen %zu bytes.", dumpHead->infoLen,
+                offset, dataLen);
             return;
         }
 
@@ -865,7 +869,9 @@ static void AdxPrintDumpdata(
     IDE_LOGD("printType is %d, 1 is assert, 0 is printf, blockDataLen is %zu.", isAssert, blockDataLen);
 
     if ((blockDataLen != ADX_MAX_STR_LEN) && (blockDataLen != ADX_ASSERT_LEN)) {
-        IDE_LOGE("blockDataLen %zu bytes is illegal.", blockDataLen);
+        IDE_LOGE(
+            "blockDataLen %zu bytes is illegal, it must be %zu or %zu bytes.", blockDataLen, ADX_MAX_STR_LEN,
+            ADX_ASSERT_LEN);
         return;
     }
 
@@ -873,7 +879,8 @@ static void AdxPrintDumpdata(
     for (size_t i = 0U; i < blockNum; i++) {
         const AdxBlockInfo* info = (const AdxBlockInfo*)(addr + blockDataLen * i);
         if (info->magic != ADX_DUMP_AND_PRINT_MAGIC_NUM) {
-            IDE_LOGW("Block info[%zu] is illegal, magic is %u.", i, info->magic);
+            IDE_LOGW(
+                "Block info[%zu] is illegal, magic is %u, expected %u.", i, info->magic, ADX_DUMP_AND_PRINT_MAGIC_NUM);
             continue;
         }
         AdxPrintBlockInfo(addr + blockDataLen * i, blockDataLen, opType, isAssert, timeStampInfo);
@@ -887,7 +894,8 @@ static void AdxPrintDumpdata(
     const AdxBlockInfo* simtBlockInfo = Adx::SysUtils::ReinterpretCast<const AdxBlockInfo, const uint8_t>(simtAddr);
     size_t simtBlockDataLen = simtBlockInfo->len;
     if (simtBlockDataLen != ADX_SIMT_PRINT_LEN) {
-        IDE_LOGW("Simt block info length %zu is illegal.", simtBlockDataLen);
+        IDE_LOGW(
+            "Simt block info length %zu bytes is illegal, it must be %zu bytes.", simtBlockDataLen, ADX_SIMT_PRINT_LEN);
         return;
     }
 

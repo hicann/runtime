@@ -34,7 +34,7 @@ uint64_t GetAscend910Mc2StructSize()
     char version[socVersionLength] = {0};
     rtError_t ret = rtGetSocVersion(version, socVersionLength);
     if (ret != RT_ERROR_NONE) {
-        IDE_LOGE("[AdumpPlatform] Get soc version failed for mc2 struct size.");
+        IDE_LOGE("[AdumpPlatform] Get soc version failed for mc2 struct size, ret: %d.", static_cast<int32_t>(ret));
         return 0;
     }
     if (std::string(version).find("Ascend910_93") != std::string::npos) {

@@ -374,7 +374,7 @@ void OperatorDumper::DumpInput(toolkitV2::aicpu::dump::Task& task)
         const void* dumpAddr = dumpTensor.GetAddress();
         input.set_size(static_cast<uint64_t>(dumpSize));
         input.set_address(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(dumpAddr)));
-        IDE_LOGI("Dump op(%s) input addr(%p), size(%zu).", opName_.c_str(), dumpAddr, dumpSize);
+        IDE_LOGI("Dump op(%s) input addr(%p), size(%zu bytes).", opName_.c_str(), dumpAddr, dumpSize);
         input.set_addr_type(ConvertAddressType(dumpTensor));
         task.mutable_input()->Add(std::move(input));
     }
@@ -400,7 +400,7 @@ void OperatorDumper::DumpOutput(toolkitV2::aicpu::dump::Task& task)
         const void* dumpAddr = dumpTensor.GetAddress();
         output.set_size(static_cast<uint64_t>(dumpSize));
         output.set_address(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(dumpAddr)));
-        IDE_LOGI("Dump op(%s) output addr(%p), size(%zu).", opName_.c_str(), dumpAddr, dumpSize);
+        IDE_LOGI("Dump op(%s) output addr(%p), size(%zu bytes).", opName_.c_str(), dumpAddr, dumpSize);
         output.set_addr_type(ConvertAddressType(dumpTensor));
         task.mutable_output()->Add(std::move(output));
     }

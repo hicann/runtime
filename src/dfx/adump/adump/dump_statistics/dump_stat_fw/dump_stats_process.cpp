@@ -108,8 +108,8 @@ static KfcDumpResult QueryStreamResource()
         g_kfcDumpStreamInfo.devId, g_kfcDumpStreamInfo.sqId, DRV_SQCQ_PROP_SQ_DEPTH, g_kfcDumpStreamInfo.sqDepth));
     IDE_CTRL_VALUE_FAILED(
         g_kfcDumpStreamInfo.sqDepth != 0U, return KFC_DUMP_E_DRIVE,
-        "Invalid sq depth[0] queried from driver, devId[%u] sqId[%u]", g_kfcDumpStreamInfo.devId,
-        g_kfcDumpStreamInfo.sqId);
+        "Invalid sq depth[0] queried from driver, expect non-zero sq depth, devId[%u] sqId[%u]",
+        g_kfcDumpStreamInfo.devId, g_kfcDumpStreamInfo.sqId);
     DUMP_STATS_CHK_RET(KfcDumpTaskDispatcher::QuerySqStatusByType(
         g_kfcDumpStreamInfo.devId, g_kfcDumpStreamInfo.sqId, DRV_SQCQ_PROP_SQ_HEAD, g_kfcDumpStreamInfo.sqHead));
     DUMP_STATS_CHK_RET(KfcDumpTaskDispatcher::QuerySqStatusByType(
@@ -329,7 +329,7 @@ KfcDumpResult KfcDumpProcess::UpdateDumpResult(
     const InputOutputKfcDumpInfo& dumpTensor, TensorStatsResult& statsResult, KfcDumpStatsMsg* gMsg,
     TensorType tensorType)
 {
-    IDE_LOGI("Update statistics result of one tensor");
+    IDE_LOGD("Update statistics result of one tensor");
     if (dumpTensor.shape.size() > SHAPE_SIZE) {
         IDE_LOGE(
             "Tensor shape size[%zu] exceeds the upper limit[%u], index[%d]", dumpTensor.shape.size(), SHAPE_SIZE,

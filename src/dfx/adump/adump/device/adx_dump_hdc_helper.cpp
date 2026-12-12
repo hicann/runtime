@@ -94,16 +94,16 @@ IdeErrorT AdxDumpHdcHelper::HandShake(const std::string& info, IDE_SESSION& sess
     uint16_t devId = 0;
     std::map<std::string, std::string> proto;
     IdeErrorT err = ParseConnectInfo(info, proto);
-    IDE_CTRL_VALUE_FAILED(err == IDE_DAEMON_NONE_ERROR, return err, "parse connect info failed");
+    IDE_CTRL_VALUE_FAILED(err == IDE_DAEMON_NONE_ERROR, return err, "parse connect info failed, err=%d", err);
     IDE_LOGI("proto: hostId: %s, hostPid: %s", proto[OPT_DEVICE_KEY].c_str(), proto[OPT_PID_KEY].c_str());
     CommHandle handle = AdxCommOptManager::Instance().Connect(client_, proto);
     IDE_CTRL_VALUE_FAILED(
         handle.session != ADX_OPT_INVALID_HANDLE, return IDE_DAEMON_INVALID_PARAM_ERROR, "dump data connect failed");
     err = AdxMsgProto::SendResponse(handle, IDE_DUMP_REQ, devId, MsgStatus::MSG_STATUS_HAND_SHAKE);
-    IDE_CTRL_VALUE_FAILED(err == IDE_DAEMON_NONE_ERROR, return err, "dump data handshake failed");
+    IDE_CTRL_VALUE_FAILED(err == IDE_DAEMON_NONE_ERROR, return err, "dump data handshake failed, err=%d", err);
 
     err = AdxMsgProto::RecvResponse(handle);
-    IDE_CTRL_VALUE_FAILED(err == IDE_DAEMON_NONE_ERROR, return err, "dump data handshake response failed");
+    IDE_CTRL_VALUE_FAILED(err == IDE_DAEMON_NONE_ERROR, return err, "dump data handshake response failed, err=%d", err);
 
     session = reinterpret_cast<HDC_SESSION>(handle.session);
     IDE_LOGD("handshake success");

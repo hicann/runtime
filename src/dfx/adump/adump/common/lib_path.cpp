@@ -79,7 +79,7 @@ Path LibPath::GetSelfPath() const
     char curPath[MMPA_MAX_PATH + 1] = {0};
     const auto len = readlink("/proc/self/exe", curPath, MMPA_MAX_PATH);
     if (len <= 0 || len > MMPA_MAX_PATH) {
-        IDE_LOGE("Get self path failed.");
+        IDE_LOGE("Get self path failed, len: %zd, errno: %d.", static_cast<ssize_t>(len), errno);
         return selfPath;
     }
     curPath[len] = '\0';

@@ -51,7 +51,7 @@ void DumpResourceSafeMap::CleanupThreadLoop()
         }
 
         if (!key.empty()) {
-            IDE_LOGI("Cleanup thread removing key: %s", key.c_str());
+            IDE_LOGD("Cleanup thread removing key: %s", key.c_str());
             remove(key);
         }
     }
@@ -309,8 +309,8 @@ int32_t DumpTensorPushToDumpQueue(
     data->isLastChunk = isLastChunk;
     data->offset = static_cast<int64_t>(offset);
     IDE_LOGI(
-        "dataLen: %u, bufLen: %u, flag: %d, isLastChunk: %u, offset: %ld, fileName: %s", dataLen, data->bufLen,
-        data->flag, data->isLastChunk, data->offset, data->fileName);
+        "dataLen: %u bytes, bufLen: %u bytes, flag: %d, isLastChunk: %u, offset: %ld bytes, fileName: %s", dataLen,
+        data->bufLen, data->flag, data->isLastChunk, data->offset, data->fileName);
     err = memcpy_s(data->dataBuf, data->bufLen, dataBuf, bufLen);
     IDE_CTRL_VALUE_FAILED(err == EOK, return IDE_DAEMON_UNKNOW_ERROR, "memcpy_s data buffer failed");
     HostDumpDataInfo dataInfo = {sendDataMsgPtr, dataLen};
@@ -430,7 +430,9 @@ void DumpTensorToQueue(DumpStreamInfo* dumpInfoPtr)
 
     uint64_t protoSize = dumpData.ByteSizeLong();
     if (protoSize == 0 || protoSize > DUMP_SLICE_SIZE) {
-        IDE_LOGW("%s protobuf size invalid: %lu", fileName.c_str(), protoSize);
+        IDE_LOGW(
+            "%s protobuf size invalid: %lu bytes, expected range (0, %u bytes]", fileName.c_str(), protoSize,
+            DUMP_SLICE_SIZE);
         return;
     }
 
@@ -474,7 +476,7 @@ void DumpTensorToQueue(DumpStreamInfo* dumpInfoPtr)
     }
 
     IDE_LOGI(
-        "%s dump success, total size: %zu", fileName.c_str(),
+        "%s dump success, total size: %zu bytes", fileName.c_str(),
         (sizeof(uint64_t) + protoSize + inputTensorSize + outputTensorSize));
 }
 

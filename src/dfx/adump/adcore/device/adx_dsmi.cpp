@@ -47,7 +47,8 @@ bool CheckVfId(uint32_t devId)
 int32_t IdeGetDevList(IdeU32Pt devNum, std::vector<uint32_t>& devs, uint32_t len)
 {
     IDE_CTRL_VALUE_FAILED(devNum != nullptr, return IDE_DAEMON_ERROR, "devNum is nullptr");
-    IDE_CTRL_VALUE_FAILED(len == DEVICE_NUM_MAX, return IDE_DAEMON_ERROR, "len is invalid");
+    IDE_CTRL_VALUE_FAILED(
+        len == DEVICE_NUM_MAX, return IDE_DAEMON_ERROR, "len(%u) is invalid, expect %u", len, DEVICE_NUM_MAX);
     drvError_t err = drvGetDevNum(devNum);
     if (err != DRV_ERROR_NONE) {
         IDE_LOGE("Get physical device number failed, err: %d", err);
@@ -81,7 +82,8 @@ int32_t IdeGetDevList(IdeU32Pt devNum, std::vector<uint32_t>& devs, uint32_t len
 int32_t IdeGetPhyDevList(IdeU32Pt devNum, std::vector<uint32_t>& devs, uint32_t len)
 {
     IDE_CTRL_VALUE_FAILED(devNum != nullptr, return IDE_DAEMON_ERROR, "devNum is nullptr");
-    IDE_CTRL_VALUE_FAILED(len == DEVICE_NUM_MAX, return IDE_DAEMON_ERROR, "len is invalid");
+    IDE_CTRL_VALUE_FAILED(
+        len == DEVICE_NUM_MAX, return IDE_DAEMON_ERROR, "len(%u) is invalid, expect %u", len, DEVICE_NUM_MAX);
 
     std::vector<uint32_t> devLogIds(DEVICE_NUM_MAX, 0);
     int32_t ret = IdeGetDevList(devNum, devLogIds, DEVICE_NUM_MAX);

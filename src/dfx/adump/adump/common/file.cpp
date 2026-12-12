@@ -281,7 +281,8 @@ int32_t File::AddMapping(const std::string& filePath, const std::string& fileNam
     Path parentPath(filePath);
     std::string mappingFile = parentPath.Concat('/' + MAPPING_FILE_NAME).GetString();
     fd_ = mmOpen2(mappingFile.c_str(), O_APPEND | M_RDWR | M_CREAT, M_IRUSR | M_IWRITE);
-    IDE_CTRL_VALUE_FAILED(fd_ >= 0, return ADUMP_FAILED, "Open mapping file failed, fd: %d", fd_);
+    IDE_CTRL_VALUE_FAILED(
+        fd_ >= 0, return ADUMP_FAILED, "Open mapping file failed, file: %s, fd: %d", mappingFile.c_str(), fd_);
 
     std::string mapping = hashName + ',' + fileName + '\n';
     uint32_t mappingLen = mapping.length();
@@ -293,15 +294,17 @@ int32_t File::AddMapping(const std::string& filePath, const std::string& fileNam
         // writeLen 为 0 时 residLen -= 0 恒不变，循环无法推进会死循环，故并入失败分支
         if (writeLen <= 0) {
             IDE_LOGE(
-                "Write failed, info: %s, write length: %zd bytes, errno: %d", strerror(errno), writeLen,
-                mmGetErrorCode());
+                "Write mapping file %s failed, info: %s, write length: %zd bytes, errno: %d", mappingFile.c_str(),
+                strerror(errno), writeLen, mmGetErrorCode());
             (void)Close();
             return ADUMP_FAILED;
         }
         if (residLen >= static_cast<uint32_t>(writeLen)) {
             residLen -= static_cast<uint32_t>(writeLen);
         } else {
-            IDE_LOGE("Write failed, info: %s, write length larger than remaining length", strerror(errno));
+            IDE_LOGE(
+                "Write mapping file %s failed, info: %s, write length: %zd bytes, remaining length: %u bytes",
+                mappingFile.c_str(), strerror(errno), writeLen, residLen);
             (void)Close();
             return ADUMP_FAILED;
         }

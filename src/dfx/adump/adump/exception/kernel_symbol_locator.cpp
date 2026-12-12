@@ -924,17 +924,20 @@ void KernelSymbolLocator::DumpErrorSymbols(
 {
     rtExceptionArgsInfo_t exceptionArgsInfo{};
     int32_t ret = ExceptionInfoCommon::GetExceptionInfo(exception, exceptionArgsInfo);
-    IDE_CTRL_VALUE_FAILED(ret == ADUMP_SUCCESS, return, "Get exception args info failed, skip dump error symbols.");
+    IDE_CTRL_VALUE_FAILED(
+        ret == ADUMP_SUCCESS, return, "Get exception args info failed, ret=%d, skip dump error symbols.", ret);
 
     std::string binData;
     uint32_t binSize = 0;
     const rtExceptionKernelInfo_t& kernelInfo = exceptionArgsInfo.exceptionKernelInfo;
     ret = ExceptionInfoCommon::GetBinDataFromHandle(kernelInfo.bin, binData, binSize);
-    IDE_CTRL_VALUE_FAILED(ret == ADUMP_SUCCESS, return, "Get kernel bin data failed, skip dump error symbols.");
+    IDE_CTRL_VALUE_FAILED(
+        ret == ADUMP_SUCCESS, return, "Get kernel bin data failed, ret=%d, skip dump error symbols.", ret);
 
     KernelSymbolLocator locator;
     ret = locator.InitFromBinBuffer(binData);
-    IDE_CTRL_VALUE_FAILED(ret == ADUMP_SUCCESS, return, "Parse kernel symbols failed, skip dump error symbols.");
+    IDE_CTRL_VALUE_FAILED(
+        ret == ADUMP_SUCCESS, return, "Parse kernel symbols failed, ret=%d, skip dump error symbols.", ret);
     locator.UpdateStartPCFromDeviceAddr(kernelInfo.bin);
 
     // _host.o 已由调用方（DumpHostKernelBinBeforeSymbolize / 回调路径）提前无条件落盘，
