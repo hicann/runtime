@@ -244,7 +244,11 @@ bool DavidEvent::WaitSendCheck(const Stream* const stm, int32_t& eventId)
     return false;
 }
 
-bool DavidEvent::IsRecordCompleted() const { return status_ == DavidEventState_t::EVT_RECORDED; }
+bool DavidEvent::IsRecordCompleted() const
+{
+    const std::lock_guard<std::mutex> lock(recordStateMutex_);
+    return status_ == DavidEventState_t::EVT_RECORDED;
+}
 
 void DavidEvent::UpdateLatestRecord(
     const DavidRecordTaskInfo& recordInfo, const DavidEventState_t latestStatus, const uint64_t timeStamp,
@@ -368,7 +372,7 @@ rtError_t DavidEvent::WaitTask(const int32_t timeout)
     DavidRecordTaskInfo latestState = GetLatestRecordInfo();
     const int32_t streamId = latestState.streamId;
     const uint32_t taskId = latestState.taskId;
-    if (status_ == DavidEventState_t::EVT_RECORDED) {
+    if (IsRecordCompleted()) {
         return RT_ERROR_NONE;
     }
     std::shared_ptr<Stream> stm = nullptr;
@@ -411,8 +415,7 @@ rtError_t DavidEvent::Query(void) // not support query after reset
     rtError_t error = ReclaimTask(false);
     COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "context is abort, status=%#x.", static_cast<int32_t>(error));
     // record(recording) , return RT_ERROR_NONE. record(recorded) return Not complete
-    const rtError_t queryResult =
-        ((status_ == DavidEventState_t::EVT_NOT_RECORDED) && HasRecord()) ? RT_ERROR_EVENT_NOT_COMPLETE : RT_ERROR_NONE;
+    const rtError_t queryResult = (!IsRecordCompleted() && HasRecord()) ? RT_ERROR_EVENT_NOT_COMPLETE : RT_ERROR_NONE;
     RT_LOG(
         RT_LOG_INFO, "device_id=%u, event_id=%d, lateststate=" RT_ENUM_LOG_FORMAT("%d") ", result=%d", device_->Id_(),
         eventId_, RT_ENUM_LOG_VALUE(static_cast<int32_t>(status_), DavidEventStateToString(status_)), queryResult);
@@ -431,7 +434,7 @@ rtError_t DavidEvent::QueryEventStatus(rtEventStatus_t* const status)
         return error;
     }
 
-    if (GetRecordStatus() != DavidEventState_t::EVT_RECORDED) {
+    if (!IsRecordCompleted()) {
         error = QueryEventTask(status);
     } else {
         *status = RT_EVENT_RECORDED;
