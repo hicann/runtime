@@ -171,7 +171,7 @@ TEST_F(DumpOpCacheUtest, Test_RemoveByModel_TargetedByModelTag)
     ASSERT_TRUE(DumpOpCache::Instance().Lookup(0U, 1U, 10U, found));  // 普通流条目不受影响
 }
 
-// 兜底：Clear 全清（UnSetDumpConfig 路径）。
+// Clear 全清：进程退出（析构）与 UT 复位用。
 TEST_F(DumpOpCacheUtest, Test_Clear_All)
 {
     DumpOpCache::Instance().Register(MakeEntry(0U, 1U, 10U));

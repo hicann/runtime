@@ -553,11 +553,6 @@ int32_t DumpManager::UnSetDumpConfig()
 
     // 等待所有 dump 操作完成并清理资源
     DumpResourceSafeMap::Instance().waitAndClear();
-    // 兜底：关 dump 清登记缓存（流回调可能残留登记——persistent 条目流未销毁、
-    // capture 条目图未销毁）。Clear 内会按 segRef 把格子归还参数池空闲表。
-    // 参数池不整池释放：Acquire → launch 内 H2D 拷贝存在在用窗口，关 dump 时立即
-    // free 构成 host 侧 UAF；池块进程级常驻（上限有界），最终释放见 ~DumpParamPool。
-    DumpOpCache::Instance().Clear();
     // 释放device资源
     OperatorDumper::FreeDevMemCache();
     // 停止data dump server

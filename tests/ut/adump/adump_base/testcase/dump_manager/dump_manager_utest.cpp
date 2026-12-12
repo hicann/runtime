@@ -52,6 +52,9 @@ protected:
     virtual void TearDown()
     {
         DumpManager::Instance().Reset();
+        // 关 dump 不再清登记缓存（见 Test_M4_UnSetDumpConfig_KeepsRegisteredEntries），
+        // 用例间自行复位，避免条目残留污染后续断言。
+        DumpOpCache::Instance().Clear();
         // 恢复默认算子超时时间，避免污染其他用例
         (void)rtSetOpExecuteTimeOutWithMs(18U * 60U * 1000U);
         // Reset() 不清理超时调整状态，这里手动复位，避免泄漏到其他用例
@@ -678,9 +681,9 @@ TEST_F(DumpManagerUtest, Test_M4_StreamStateCallback_DestroyRecyclesEntry)
     EXPECT_EQ(DumpOpCache::Instance().Size(), 0U);
 }
 
-// UnSetDumpConfig 兜底全清：登记缓存 Clear（回调丢失时的最终防线）；参数池改为进程级常驻
-// （launch 在用窗口内 free = host UAF，块归宿移至 ~DumpParamPool）。
-TEST_F(DumpManagerUtest, Test_M4_UnSetDumpConfig_ClearsCacheAndPool)
+// 关 dump 不清登记缓存：关 dump 时设备侧仍可能有在途/重发的回传包，清表会让它们反查
+// MISS、本轮数据丢失。条目跟流/图销毁回调回收，残留由容量护栏淘汰。
+TEST_F(DumpManagerUtest, Test_M4_UnSetDumpConfig_KeepsRegisteredEntries)
 {
     std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_tensor.json");
     ASSERT_EQ(DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size()), ADUMP_SUCCESS);
@@ -693,12 +696,13 @@ TEST_F(DumpManagerUtest, Test_M4_UnSetDumpConfig_ClearsCacheAndPool)
     ASSERT_EQ(DumpOpCache::Instance().Size(), 1U);
 
     EXPECT_EQ(DumpManager::Instance().UnSetDumpConfig(), ADUMP_SUCCESS);
-    EXPECT_EQ(DumpOpCache::Instance().Size(), 0U); // 兜底全清
+    EXPECT_EQ(DumpOpCache::Instance().Size(), 1U);                 // 关 dump 不清表
+    DumpOpCache::Entry out{};
+    EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 残留回传仍可反查
 }
 
 // 开 dump 不失效已登记条目：重复 aclmdlSetDump 是支持的场景（换 tensor/stats/overflow），
 // 若在 SetDumpConfig 里递增会话代号，本会话已登记、尚待回传的条目会被判 MISS。
-// 跨会话残留由 UnSetDumpConfig 的 Clear() 兜底（Test_M4_UnSetDumpConfig_ClearsCacheAndPool）。
 TEST_F(DumpManagerUtest, Test_M4_SetDumpConfigKeepsRegisteredEntries)
 {
     DumpOpCache::Entry entry{};
