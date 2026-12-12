@@ -185,6 +185,11 @@ int32_t OperatorDumper::Launch()
 
 int32_t OperatorDumper::LaunchWithCfg(const DumpCfg& dumpCfg)
 {
+    // 与 Launch() 同口径：本线程持有 device context，先快照下来供落盘/回调线程复用
+    // （worker 的 context 快路径来自这份分槽快照；缺失时每个任务只能走 rtSetDevice 兜底）。
+    // 本函数不建立 context，只快照本线程已有的——放在 InitDevMemDumpSwitch 之前是为了与
+    // Launch() 的位置一致、并让首次 rtMalloc 之前就把快照落下，不是那次 rtMalloc 的前置条件。
+    DumpMemory::SaveCurrentContext();
     IDE_LOGI(
         "Start to launch dump with cfg for op %s[%s], inputSize(%zu), outputSize(%zu).", opName_.c_str(),
         opType_.c_str(), inputTensors_.size(), outputTensors_.size());
