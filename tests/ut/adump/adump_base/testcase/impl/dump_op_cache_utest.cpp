@@ -204,7 +204,7 @@ TEST_F(DumpOpCacheUtest, Test_RemoveByModel_TargetedByModelTag)
     ASSERT_TRUE(DumpOpCache::Instance().Lookup(0U, 1U, 10U, found));  // 普通流条目不受影响
 }
 
-// 兜底：Clear 全清（UnSetDumpConfig 路径）。
+// Clear 全清：仅供 UT 复位（生产无调用点）；进程退出由 ~DumpOpCache 直接销毁容器，不经本函数。
 TEST_F(DumpOpCacheUtest, Test_Clear_All)
 {
     DumpOpCache::Instance().Register(MakeEntry(0U, 1U, 10U));
@@ -263,8 +263,8 @@ TEST_F(DumpOpCacheUtest, Test_RemoveByStream_TaskIdCollisionKeepsSibling)
     ASSERT_TRUE(DumpOpCache::Instance().Lookup(0U, 2U, 42U, found));
 }
 
-// 跨会话串扰防线：BumpEpoch 后旧条目判 MISS、新登记正常命中。
-// 场景：persistent 流跨 dump 会话复用——旧会话在途回传不得命中新会话同键条目。
+// 代号比对机制本身：显式 BumpEpoch 后旧条目判 MISS、新登记正常命中。
+// 生产路径不再递增代号（见 DumpOpCache::BumpEpoch 注释），本用例只覆盖比对逻辑。
 TEST_F(DumpOpCacheUtest, Test_EpochRejectsStaleEntries)
 {
     DumpOpCache::Entry entry{};
@@ -277,7 +277,7 @@ TEST_F(DumpOpCacheUtest, Test_EpochRejectsStaleEntries)
     ASSERT_TRUE(DumpOpCache::Instance().Lookup(0U, 5U, 7U, found)); // 同会话命中
     ASSERT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 7U, found));
 
-    DumpOpCache::BumpEpoch(); // 模拟重新开 dump（SetDumpConfig 内部同款动作）
+    DumpOpCache::BumpEpoch(); // 显式切会话：旧条目整体失效（生产路径已不由此触发）
 
     EXPECT_FALSE(DumpOpCache::Instance().Lookup(0U, 5U, 7U, found)); // 旧会话条目：epoch 不符 MISS
     EXPECT_FALSE(DumpOpCache::Instance().LookupByTaskId(0U, 7U, found));

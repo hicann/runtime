@@ -583,9 +583,9 @@ bool OperatorDumper::TryLaunchDumpKernelWithId(bool synchronize, int32_t& ret) c
     }
     DumpOpCache::Entry regEntry{};
     if (!DumpOpCache::Instance().Lookup(entry.deviceId, streamId, taskId, regEntry)) {
-        // 反查未命中：并发 SetDumpConfig 的 BumpEpoch 会把 epoch 不等的条目判 MISS
-        // （见 DumpOpCache::Lookup）。此时格子无处挂账——登记条目要么已被后续同名登记覆盖、
-        // 要么已随会话代号失效，不归还就永不回收；回传侧同样会 MISS，本条下发等价于白做。
+        // 反查未命中：登记条目在反查前被删（流/图销毁回调、容量淘汰，或显式 BumpEpoch
+        // 让 epoch 不等，见 DumpOpCache::Lookup）。此时格子无处挂账——不归还就永不回收；
+        // 回传侧同样会 MISS，本条下发等价于白做。
         // 故按失败处理：还格 + 回滚本条登记 + 留带键告警，然后降级走老算子（老路径回传不依赖登记表）。
         DumpParamPool::Instance().Release(segRef);
         (void)DumpOpCache::Instance().RemoveEntry(entry.deviceId, streamId, taskId);

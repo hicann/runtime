@@ -29,7 +29,7 @@ namespace Adx {
 //   kNormal    —— 普通流：算子下发即登记，dump 完成回调（流状态回调）删条目
 //   kPersistent —— 下沉流（RT_STREAM_PERSISTENT）：任务在 host 返回后才执行，条目跟流销毁回调回收
 //   kCapture   —— 图捕获流：条目跟图销毁（model 销毁回调）回收
-// 兜底：UnSetDumpConfig 全清（关 dump 时）。
+// 兜底：容量护栏淘汰；进程退出随 ~DumpOpCache 一并销毁。
 // 65535 归一：A2A3 上 aicpu 统一填 streamId=65535（无效流 id），查询退化为
 //   "单 taskId 在指定设备的条目里找"——按 taskId 建辅键索引，不感知形态。
 class DumpOpCache {
@@ -65,9 +65,9 @@ public:
         // 老链路由 aicpu NeedDump 消费该值，新链路不随 proto 下发，只能登记时留存、回传时自行过滤。
         std::string dumpStep;
         DumpParamPool::SegRef segRef; // 参数池格子引用（下发侧领格时记入；数据回传完成后按此归还，裸地址无操作）
-        // 登记时的 dump 会话代号：persistent 流跨 dump 会话存活，键可能跨会话复用——
-        // 旧会话在途回传若命中新会话同键条目会串扰 tensor 映射。Lookup 比对 epoch，
-        // 不等判 MISS（aicpu 拿错误码干净回退）。
+        // 登记时的 dump 会话代号：epoch 递增后旧条目判 MISS（aicpu 拿错误码干净回退）。
+        // 生产路径当前不递增（见 BumpEpoch 注释），本比对恒等；保留字段与比对逻辑，
+        // 供确需显式切会话的调用方复用。
         uint64_t regEpoch{0U};
         // 登记地址是否为 args 槽：仅 GE WithCfg 线如此（tensorAddr 指向槽而非数据），回传侧落盘前须解引用；
         // 单算子线登记裸地址，恒 false。
@@ -86,8 +86,10 @@ public:
     static void SetConfiguredDumpMode(uint32_t mode);
     static uint32_t GetConfiguredDumpMode();
 
-    // dump 会话代号递增（SetDumpConfig 开 dump 时调用）：此后登记的条目携带新代号，
-    // 旧代号条目一律判 MISS——关 dump 再开（persistent 流复用场景）的跨会话串扰防线。
+    // dump 会话代号递增：此后登记的条目携带新代号，旧代号条目一律判 MISS。
+    // 生产路径已无调用点（SetDumpConfig 不再递增——重复 aclmdlSetDump 是支持的场景，
+    // 递增会把本会话在途条目判 MISS）。保留本函数供确实需要显式切会话的调用方，
+    // 以及直接覆盖比对逻辑的用例。
     static void BumpEpoch();
 
     // 下发侧登记（下发 新算子前调用）。同键重复登记按"后者覆盖"（重执行场景下取最新描述）。
@@ -116,7 +118,7 @@ public:
     // 回收（回收回调）：按图定点删——capture 条目按登记时记录的 model 句柄值匹配，
     // 只删该图的条目（多 capture 图共存不误删）。
     void RemoveByModel(uint32_t deviceId, uintptr_t modelTag);
-    // 兜底：UnSetDumpConfig 全清。
+    // 全清：仅供 UT 复位（生产无调用点）；关 dump 不清表。
     void Clear();
 
     // 供 UT/统计：当前条目数。

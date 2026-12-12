@@ -689,7 +689,7 @@ TEST_F(OperatorDumperRollbackUtest, Test_NewPath_LaunchFail_RollsBackOwnEntryOnl
     EXPECT_EQ(DumpParamPool::Instance().freeSegs_.size(), DumpParamPool::SEGS_PER_BLOCK); // 格子已归还
 }
 
-// 领格后反查未命中（并发重开 dump 时 BumpEpoch 会让按新代号登记的条目判 MISS）：
+// 领格后反查未命中（条目在反查前被回收回调/容量淘汰删除，或显式 BumpEpoch 让代号不等）：
 // 格子必须归还、本条登记必须回滚、并降级走老算子——修复前格子无处挂账、池只增不减，
 // 且新算子照常下发（回传侧同样 MISS，这份下发是白做的）。
 // 用"Lookup 恒 MISS"直接复现反查未命中，不依赖并发时序。

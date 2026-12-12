@@ -62,8 +62,8 @@ DumpOpCache& DumpOpCache::Instance()
     return instance;
 }
 
-// dump 会话代号：SetDumpConfig 开 dump 时递增。0 起步——未经 SetDumpConfig 的
-// UT 直登场景 epoch 恒 0，同代号命中。
+// dump 会话代号：0 起步，仅显式调用 BumpEpoch 才递增（生产路径无调用点——重复
+// aclmdlSetDump 不切会话）。代号恒 0 时所有条目同代号命中。
 std::atomic<uint64_t> g_dumpEpoch{0};
 
 void DumpOpCache::BumpEpoch() { g_dumpEpoch.fetch_add(1U, std::memory_order_release); }
@@ -276,11 +276,11 @@ void DumpOpCache::RemoveByModel(uint32_t deviceId, uintptr_t modelTag)
 
 void DumpOpCache::Clear()
 {
-    // 清理时机：本处是 UnSetDumpConfig 的兜底而非析构——dump 生命周期以 Set/UnSet
-    // 配置为界（非进程界），且静态析构期与常驻回调线程存在竞争。流/persistent 条目的
-    // 常态清理由流销毁回调承担、capture 条目由图销毁回调承担——本处仅回收回调链
-    // 覆盖不到的残留（流未销毁/图未销毁即关 dump）。格子归还后池块常驻，最终释放
-    // 见 ~DumpParamPool。
+    // 清理时机：本处只供 UT 复位，生产路径无调用点——关 dump 不清表（dump 生命周期以
+    // Set/UnSet 配置为界而非进程界，关 dump 时设备侧仍可能有在途/重发的回传包，清表会
+    // 让它们反查 MISS）。流/persistent 条目的常态清理由流销毁回调承担、capture 条目由
+    // 图销毁回调承担，覆盖不到的残留由容量护栏淘汰。格子归还后池块常驻，最终释放见
+    // ~DumpParamPool。
     const std::lock_guard<std::mutex> lock(mtx_);
     for (const Entry& cur : entries_) {
         DumpParamPool::Instance().Release(cur.segRef); // 归还参数池格子

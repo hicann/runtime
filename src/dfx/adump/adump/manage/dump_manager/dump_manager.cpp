@@ -130,7 +130,7 @@ static void DumpStreamStateCallback(rtStream_t stm, const bool isCreate)
     rtError_t devRet = rtGetDevice(&deviceId);
     if (devRet != RT_ERROR_NONE) {
         // 查不到当前设备号就不能猜：按 0 兜底会误删设备 0 上同 streamId 的在途条目
-        // （非 0 卡上的流销毁时必然走到这里）。跳过回收，条目由容量兜底或关 dump 全清。
+        // （非 0 卡上的流销毁时必然走到这里）。跳过回收，条目留给容量兜底淘汰。
         IDE_LOGW(
             "Dump stream state callback: get device id failed, ret: %d, skip recycle of stream %d.", devRet, streamId);
         return;
@@ -437,9 +437,8 @@ int32_t DumpManager::SetDumpConfig(DumpType dumpType, const DumpConfig& dumpConf
 
     // 启动Data Dump Server
     if (dumpConfig.dumpStatus != ADUMP_DUMP_STATUS_SWITCH_OFF) {
-        // 会话代号递增：此后新登记携带新代号——persistent 流跨 dump 会话复用时，
-        // 旧会话在途回传按旧代号判 MISS 干净回退，不串扰新会话条目。
-        DumpOpCache::BumpEpoch();
+        // 会话代号不在此递增：重复 aclmdlSetDump 是支持的场景（换 tensor/stats/overflow），
+        // 递增会让本会话已登记、尚待回传的条目判 MISS。
         IDE_CTRL_VALUE_FAILED(
             StartDataDumpServer(), return ADUMP_FAILED, "Start data dump server failed! dumpType=%s[%d]",
             DumpConfigConverter::DumpTypeToStr(dumpType).c_str(), dumpType);
@@ -560,11 +559,6 @@ int32_t DumpManager::UnSetDumpConfig()
 
     // 等待所有 dump 操作完成并清理资源
     DumpResourceSafeMap::Instance().waitAndClear();
-    // 兜底：关 dump 清登记缓存（流回调可能残留登记——persistent 条目流未销毁、
-    // capture 条目图未销毁）。Clear 内会按 segRef 把格子归还参数池空闲表。
-    // 参数池不整池释放：Acquire → launch 内 H2D 拷贝存在在用窗口，关 dump 时立即
-    // free 构成 host 侧 UAF；池块进程级常驻（上限有界），最终释放见 ~DumpParamPool。
-    DumpOpCache::Instance().Clear();
     // 释放device资源
     OperatorDumper::FreeDevMemCache();
     // 停止data dump server

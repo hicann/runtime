@@ -51,6 +51,9 @@ protected:
     virtual void TearDown()
     {
         DumpManager::Instance().Reset();
+        // 关 dump 不再清登记缓存（见 Test_M4_UnSetDumpConfig_KeepsRegisteredEntries），
+        // 用例间自行复位，避免条目残留污染后续断言。
+        DumpOpCache::Instance().Clear();
         // 恢复默认算子超时时间，避免污染其他用例
         (void)rtSetOpExecuteTimeOutWithMs(18U * 60U * 1000U);
         // Reset() 不清理超时调整状态，这里手动复位，避免泄漏到其他用例
@@ -708,7 +711,7 @@ TEST_F(DumpManagerUtest, Test_M4_StreamStateCallback_DestroyRecyclesEntry)
 }
 
 // 回收回调查不到当前设备号：不能猜 0 兜底删（非 0 卡上的流销毁必然走到这里，
-// 猜 0 会误删设备 0 上同 streamId 的在途条目）。跳过回收，条目留给容量兜底 / 关 dump 全清。
+// 猜 0 会误删设备 0 上同 streamId 的在途条目）。跳过回收，条目留给容量兜底淘汰。
 TEST_F(DumpManagerUtest, Test_M4_StreamStateCallback_UnknownDeviceKeepsEntries)
 {
     DumpOpCache::Instance().Clear(); // 独立起点：本用例只关心自己的条目
@@ -728,9 +731,9 @@ TEST_F(DumpManagerUtest, Test_M4_StreamStateCallback_UnknownDeviceKeepsEntries)
     DumpOpCache::Instance().Clear();               // 不把条目留给后续用例
 }
 
-// UnSetDumpConfig 兜底全清：登记缓存 Clear（回调丢失时的最终防线）；参数池改为进程级常驻
-// （launch 在用窗口内 free = host UAF，块归宿移至 ~DumpParamPool）。
-TEST_F(DumpManagerUtest, Test_M4_UnSetDumpConfig_ClearsCacheAndPool)
+// 关 dump 不清登记缓存：关 dump 时设备侧仍可能有在途/重发的回传包，清表会让它们反查
+// MISS、本轮数据丢失。条目跟流/图销毁回调回收，残留由容量护栏淘汰。
+TEST_F(DumpManagerUtest, Test_M4_UnSetDumpConfig_KeepsRegisteredEntries)
 {
     std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_tensor.json");
     ASSERT_EQ(DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size()), ADUMP_SUCCESS);
@@ -743,12 +746,14 @@ TEST_F(DumpManagerUtest, Test_M4_UnSetDumpConfig_ClearsCacheAndPool)
     ASSERT_EQ(DumpOpCache::Instance().Size(), 1U);
 
     EXPECT_EQ(DumpManager::Instance().UnSetDumpConfig(), ADUMP_SUCCESS);
-    EXPECT_EQ(DumpOpCache::Instance().Size(), 0U); // 兜底全清
+    EXPECT_EQ(DumpOpCache::Instance().Size(), 1U);                 // 关 dump 不清表
+    DumpOpCache::Entry out{};
+    EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 残留回传仍可反查
 }
 
-// 跨会话串扰防线回归锚点：persistent 流跨 dump 会话复用时，旧会话
-// 登记条目在重新开 dump 后按会话代号判 MISS——不串扰新会话同键条目的 tensor 映射。
-TEST_F(DumpManagerUtest, Test_M4_EpochRejectsStaleEntriesAfterReopen)
+// 开 dump 不失效已登记条目：重复 aclmdlSetDump 是支持的场景（换 tensor/stats/overflow），
+// 若在 SetDumpConfig 里递增会话代号，本会话已登记、尚待回传的条目会被判 MISS。
+TEST_F(DumpManagerUtest, Test_M4_SetDumpConfigKeepsRegisteredEntries)
 {
     DumpOpCache::Entry entry{};
     entry.deviceId = 0U;
@@ -760,13 +765,13 @@ TEST_F(DumpManagerUtest, Test_M4_EpochRejectsStaleEntriesAfterReopen)
 
     std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_tensor.json");
     ASSERT_EQ(DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size()), ADUMP_SUCCESS);
-    EXPECT_FALSE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 旧会话条目：epoch 不符判 MISS
-    EXPECT_FALSE(DumpOpCache::Instance().LookupByTaskId(0U, 99U, out));
+    EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 重开 dump 不失效既有条目
+    EXPECT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 99U, out));
 
     DumpOpCache::Entry fresh{};
     fresh.deviceId = 0U;
     fresh.streamId = 7U;
     fresh.taskId = 99U;                                            // 同键：模拟 persistent 流复用
     DumpOpCache::Instance().Register(fresh);
-    EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 新会话登记正常命中
+    EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 新登记同样命中
 }
