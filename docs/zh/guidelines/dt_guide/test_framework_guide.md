@@ -88,7 +88,7 @@ Runtime 仓测试主要基于 gtest，结合 gmock、mockcpp、公共桩和模�
 * 将新目录加入 `add_subdirectory(...)`
 * 为新可执行目标补充依赖的 stub、头文件和链接库
 
-如果新增了可通过 `bash tests/build_ut.sh -u <target>` 直接执行的模块，还需要同步更新 `tests/build_ut.sh` 中的 target 映射。
+如果新增了可通过 `bash tests/build_ut.sh --ut=<target>` 直接执行的模块，还需要同步更新 `tests/build_ut.sh` 中的 target 映射。
 
 ## 覆盖率与 Sanitizer
 
@@ -99,7 +99,7 @@ Runtime 仓测试主要基于 gtest，结合 gmock、mockcpp、公共桩和模�
 bash tests/build_ut.sh -c
 
 # AddressSanitizer
-bash tests/build_ut.sh --asan -u runtime
+bash tests/build_ut.sh --asan --ut=runtime
 ```
 
 如果新增测试会创建大量临时文件或目录，建议在本地同时跑一遍覆盖率或 sanitizer，尽早暴露泄漏和残留状态问题。

@@ -59,16 +59,18 @@ Runtime 仓没有单独的 `tests/st` 目录，ST 往往与对应模块放在同
 bash tests/build_ut.sh -u
 
 # 构建并执行指定模块
-bash tests/build_ut.sh -u runtime
-bash tests/build_ut.sh -u acl
-bash tests/build_ut.sh -u msprof
+bash tests/build_ut.sh --ut=runtime
+bash tests/build_ut.sh --ut=acl
+bash tests/build_ut.sh --ut=msprof
 
 # 使能覆盖率
 bash tests/build_ut.sh -c
 
 # 使能 AddressSanitizer
-bash tests/build_ut.sh --asan -u runtime
+bash tests/build_ut.sh --asan --ut=runtime
 ```
+
+指定模块时使用 `--ut=<模块名>`。空格分隔的 `-u runtime` 会运行默认的全量测试。
 
 `tests/build_ut.sh` 当前支持的常用 target 包括：`full`、`acl`、`runtime`、`runtime_c`、`platform`、`queue_schedule`、`aicpu_sched`、`slog`、`atrace`、`msprof`、`adump`、`tsd`、`error_manager`、`mmpa`。如需新增顶层测试 target，需要同步更新 `tests/build_ut.sh` 中的 `ut_path_map`。
 
@@ -78,7 +80,7 @@ Runtime 测试工程使用 CMake 构建。新增用例后，至少需要检查�
 
 1. 将新文件加入对应模块的 `CMakeLists.txt`，例如 `UT_FILES` 或 `add_executable(...)` 的源文件列表。
 2. 如果新增了测试子目录，需要在父级 `CMakeLists.txt` 中补充 `add_subdirectory(...)`。
-3. 如果希望通过 `bash tests/build_ut.sh -u <target>` 直接执行新的模块或子模块，需要同步更新 `tests/build_ut.sh` 中的 `ut_path_map`。
+3. 如果希望通过 `bash tests/build_ut.sh --ut=<target>` 直接执行新的模块或子模块，需要同步更新 `tests/build_ut.sh` 中的 `ut_path_map`。
 
 示例：
 
