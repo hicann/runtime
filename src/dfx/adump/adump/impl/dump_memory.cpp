@@ -104,7 +104,7 @@ void CopyWorkerLoop()
                 hostMem = DoRtCopyToHost(task->devMem, task->memSize);
                 if (hostMem != nullptr) {
                     IDE_LOGI(
-                        "D2H copy retry after rebinding context succeeded, size=%llu.",
+                        "D2H copy retry after rebinding context succeeded, size=%llu bytes.",
                         static_cast<unsigned long long>(task->memSize));
                 }
             }
@@ -141,7 +141,7 @@ void* DoRtCopyToHost(const void* mem, uint64_t memSize)
     void* hostMem = nullptr;
     rtError_t rtRet = rtMallocHost(&hostMem, memSize, ADUMP_MODULE_NAME_U16);
     if (rtRet != RT_ERROR_NONE) {
-        IDE_LOGE("Call rtMallocHost failed, size: %lu, ret: 0x%X", memSize, rtRet);
+        IDE_LOGE("Call rtMallocHost failed, size: %lu bytes, ret: 0x%X", memSize, rtRet);
         return nullptr;
     }
     // 方向固定 D2H：普通 HBM 地址是 device 语义；pcie-through 的 register 地址在驱动侧
@@ -178,7 +178,7 @@ int32_t DumpMemory::CheckDeviceMemory(int32_t deviceId, const void* addr)
 void* DumpMemory::CopyHostToHost(const void* hostMem, uint64_t memSize)
 {
     if (hostMem == nullptr || memSize == 0UL) {
-        IDE_LOGW("Input host mem is nullptr or size equal 0, ptr: %p, size: %lu", hostMem, memSize);
+        IDE_LOGW("Input host mem is nullptr or size is 0, ptr: %p, size: %lu bytes", hostMem, memSize);
         return nullptr;
     }
 
@@ -201,7 +201,7 @@ void* DumpMemory::CopyHostToHost(const void* hostMem, uint64_t memSize)
 void* DumpMemory::CopyPcieThroughToHost(const void* hostMem, uint64_t memSize)
 {
     if (hostMem == nullptr || memSize == 0UL) {
-        IDE_LOGW("Input host mem is nullptr or size equal 0, ptr: %p, size: %lu", hostMem, memSize);
+        IDE_LOGW("Input host mem is nullptr or size is 0, ptr: %p, size: %lu bytes", hostMem, memSize);
         return nullptr;
     }
     // register 地址驱动侧是 device 语义，按 D2H 拷（H2H 会 107000）。
@@ -211,7 +211,7 @@ void* DumpMemory::CopyPcieThroughToHost(const void* hostMem, uint64_t memSize)
 void* DumpMemory::CopyHostToDevice(const void* hostMem, uint64_t memSize)
 {
     if (hostMem == nullptr || memSize == 0) {
-        IDE_LOGW("Input host mem is nullptr or size equal 0, ptr: %p, size: %lu", hostMem, memSize);
+        IDE_LOGW("Input host mem is nullptr or size is 0, ptr: %p, size: %lu bytes", hostMem, memSize);
         return nullptr;
     }
 
@@ -358,7 +358,7 @@ void DumpMemory::SetDeviceIdHint(int32_t devId) { g_deviceIdHint.store(devId); }
 void* DumpMemory::CopyDeviceToHost(const void* devMem, uint64_t memSize, int32_t devId)
 {
     if (devMem == nullptr || memSize == 0) {
-        IDE_LOGW("Input device mem is nullptr or size equal 0, ptr: %p, size: %lu", devMem, memSize);
+        IDE_LOGW("Input device mem is nullptr or size is 0, ptr: %p, size: %lu bytes", devMem, memSize);
         return nullptr;
     }
     // worker 未就绪：此时调用线程是 HDC 回调线程，直拷（rtMallocHost/rtMemcpy）会在驱动侧
@@ -388,14 +388,14 @@ void* DumpMemory::CopyDeviceToHost(const void* devMem, uint64_t memSize, int32_t
 void* DumpMemory::CopyDeviceToHostEx(const void* devMem, uint64_t memSize)
 {
     if (devMem == nullptr || memSize == 0UL) {
-        IDE_LOGW("Input device mem is nullptr or size equal 0, ptr: %p, size: %lu", devMem, memSize);
+        IDE_LOGW("Input device mem is nullptr or size is 0, ptr: %p, size: %lu bytes", devMem, memSize);
         return nullptr;
     }
 
     void* hostMem = nullptr;
     rtError_t rtRet = rtMallocHost(&hostMem, memSize, ADUMP_MODULE_NAME_U16);
     if (rtRet != RT_ERROR_NONE) {
-        IDE_LOGE("rtMallocHost failed, size: %lu, ret: 0x%X", memSize, rtRet);
+        IDE_LOGE("rtMallocHost failed, size: %lu bytes, ret: 0x%X", memSize, rtRet);
         return nullptr;
     }
 

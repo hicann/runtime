@@ -15,9 +15,8 @@
 namespace Adx {
 inline bool GetPlatformInfo(const std::string socVersion, fe::PlatformInfo& platInfo, fe::OptionalInfo& optionalInfo)
 {
-    IDE_CTRL_VALUE_FAILED(
-        fe::PlatformInfoManager::GeInstance().InitializePlatformInfo() == 0U, return false,
-        "Init platform info failed.");
+    const uint32_t initRet = fe::PlatformInfoManager::GeInstance().InitializePlatformInfo();
+    IDE_CTRL_VALUE_FAILED(initRet == 0U, return false, "Init platform info failed, ret is %u", initRet);
     uint32_t ret = fe::PlatformInfoManager::GeInstance().GetPlatformInfo(socVersion, platInfo, optionalInfo);
     IDE_CTRL_VALUE_FAILED(ret == 0U, return false, "Failed to get platform info, ret is %u", ret);
     return true;

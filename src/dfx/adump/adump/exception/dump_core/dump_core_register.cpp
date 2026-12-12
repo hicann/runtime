@@ -50,7 +50,11 @@ bool DumpCore::DumpReadDebugAICoreRegister(
     } else if (regType == RegisterType::AIC_DBG || regType == RegisterType::AIV_DBG) {
         memType = RT_MEM_TYPE_REGISTER;
     } else {
-        IDE_LOGE("Wrong regType. regType: %d", static_cast<int32_t>(regType));
+        IDE_LOGE(
+            "Wrong regType. regType: %d, valid types: AIC(%d)/AIV(%d)/AIC_DBG(%d)/AIV_DBG(%d)",
+            static_cast<int32_t>(regType), static_cast<int32_t>(RegisterType::AIC),
+            static_cast<int32_t>(RegisterType::AIV), static_cast<int32_t>(RegisterType::AIC_DBG),
+            static_cast<int32_t>(RegisterType::AIV_DBG));
         return false;
     }
     rtDebugMemoryParam_t param = {coreType, 0, coreId, memType, 0, 0, 0, 0, 0};
@@ -146,7 +150,9 @@ void DumpCore::DumpRegisterImpl(uint8_t coreType, uint16_t coreId)
 {
     if (register_ == nullptr) {
         auto* plat = CoredumpManager::Get();
-        IDE_CTRL_VALUE_FAILED(plat != nullptr, return, "Get register failed, platform unavailable.");
+        IDE_CTRL_VALUE_FAILED(
+            plat != nullptr, return, "Get register failed, platform unavailable, coreType=%u, coreId=%u", coreType,
+            coreId);
         register_ = plat->CreateRegister();
         IDE_CTRL_VALUE_FAILED(register_ != nullptr, return, "Get register failed, null register.");
     }

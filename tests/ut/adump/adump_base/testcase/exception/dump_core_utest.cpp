@@ -325,6 +325,15 @@ void CoreDumpBaseProcess(uint32_t chipType)
     system("rm -r /tmp/adump_coredump_utest");
 }
 
+TEST_F(DUMP_CORE_UTEST, Test_DumpReadDebugAICoreRegister_InvalidRegType)
+{
+    DumpCore dumpCore("/tmp/adump_coredump_utest", 0);
+    RegisterTable table(0U, 1U, 4U);
+    std::vector<uint8_t> data;
+    const auto invalidType = static_cast<RegisterType>(-1);
+    EXPECT_FALSE(dumpCore.DumpReadDebugAICoreRegister(0U, 0U, invalidType, table, data));
+}
+
 TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_A2A3)
 {
     // CHIP_CLOUD_V2

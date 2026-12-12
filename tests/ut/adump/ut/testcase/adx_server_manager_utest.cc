@@ -42,6 +42,53 @@ TEST_F(ADX_SERVER_MANAGER_UTEST, RegisterEpoll)
     EXPECT_EQ(true, ret);
 }
 
+class FakeEpollForWaitEvent : public Adx::AdxEpoll {
+public:
+    Adx::AdxServerManager* server = nullptr;
+
+    int32_t EpollCreate(const int32_t size) override { return 0; }
+    int32_t EpollDestroy() override { return 0; }
+    int32_t EpollCtl(EpollHandle target, EpollEvent& event, int32_t op) override { return 0; }
+    int32_t EpollAdd(EpollHandle target, EpollEvent& event) override { return 0; }
+    int32_t EpollDel(EpollHandle target, EpollEvent& event) override { return 0; }
+    int32_t EpollErrorHandle() override { return 0; }
+    int32_t EpollGetSize() override { return 1; }
+    int32_t EpollWait(std::vector<EpollEvent>& events, int32_t size, int32_t timeout) override
+    {
+        events[0].data = waitCount_ + 1;
+        if (waitCount_ == 0) {
+            events[0].events = ADX_EPOLL_CONN_IN;
+        } else if (waitCount_ == 1) {
+            events[0].events = ADX_EPOLL_DATA_IN;
+        } else if (waitCount_ == 2) {
+            // 已登记请求的可读事件：命中 waitingRequest && DATA_IN 分支
+            events[0].data = 7;
+            events[0].events = ADX_EPOLL_DATA_IN;
+        } else {
+            server->quit_ = true;
+            return 0;
+        }
+        waitCount_++;
+        return 1;
+    }
+
+private:
+    int32_t waitCount_ = 0;
+};
+
+TEST_F(ADX_SERVER_MANAGER_UTEST, ComponentWaitEvent_WithConnAndDataEvents)
+{
+    Adx::AdxServerManager server;
+    FakeEpollForWaitEvent* fakeEpoll = new FakeEpollForWaitEvent();
+    fakeEpoll->server = &server;
+    std::unique_ptr<Adx::AdxEpoll> epoll(fakeEpoll);
+    ASSERT_TRUE(server.RegisterEpoll(epoll));
+    // 预置一个等待请求，使第三个事件命中 waitingRequest 分支
+    Adx::AdxServerManager::PendingRequest pending{7, std::chrono::steady_clock::now() + std::chrono::seconds(1)};
+    server.waitingRequests_.emplace(7, pending);
+    EXPECT_TRUE(server.ComponentWaitEvent());
+}
+
 TEST_F(ADX_SERVER_MANAGER_UTEST, RegisterCommOpt)
 {
     Adx::AdxCommOptManager::Instance().commOptMap_.clear();
@@ -352,6 +399,28 @@ int HdcReadFailStub(HDC_SESSION session, IdeRecvBuffT recvBuf, IdeI32Pt recvLen)
     std::cout << "HdcReadLenFailStub" << *recvLen << std::endl;
     *recvBuf = msg;
     return IDE_DAEMON_ERROR;
+}
+
+TEST_F(ADX_SERVER_MANAGER_UTEST, WaitRequest_ExceedsMaxWaitingRequests)
+{
+    Adx::AdxServerManager server;
+    for (uint32_t i = 0; i < MAX_WAITING_REQUESTS; ++i) {
+        server.waitingRequests_.emplace(
+            i,
+            Adx::AdxServerManager::PendingRequest{i, std::chrono::steady_clock::now() + std::chrono::milliseconds(1)});
+    }
+    const Adx::AdxServerManager::PendingRequest request{0, std::chrono::steady_clock::now()};
+    EXPECT_FALSE(server.WaitRequest(request));
+}
+
+TEST_F(ADX_SERVER_MANAGER_UTEST, WaitComponentDrained_InvalidComponentType)
+{
+    Adx::AdxServerManager server;
+    // below the valid range
+    EXPECT_FALSE(server.WaitComponentDrained(
+        static_cast<ComponentType>(static_cast<int32_t>(ComponentType::COMPONENT_GETD_FILE) - 1), 0));
+    // above the valid range
+    EXPECT_FALSE(server.WaitComponentDrained(ComponentType::NR_COMPONENTS, 0));
 }
 
 extern int g_ide_create_task_time;

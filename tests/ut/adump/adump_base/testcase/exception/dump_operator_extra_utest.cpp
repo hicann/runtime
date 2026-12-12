@@ -251,6 +251,23 @@ TEST_F(DumpOperatorExtraUtest, Init_WithIsHostArgs_True)
     (void)op;
 }
 
+// isHostArgs="false" 且 DEVICE_INFO_NAME_ARGS 地址非空：走 D2H 拷贝，
+// CopyTensorData 桩返回 nullptr 覆盖 "Copy device args to host failed" 日志分支。
+TEST_F(DumpOperatorExtraUtest, Init_WithIsHostArgs_False_CopyFailed)
+{
+    OperatorInfoV2 info = MakeBasicOpInfo();
+    static uint64_t argsData[4] = {1U, 2U, 3U, 4U};
+    DeviceInfo devInfo;
+    devInfo.name = DEVICE_INFO_NAME_ARGS;
+    devInfo.addr = argsData;
+    devInfo.length = sizeof(argsData);
+    info.deviceInfos.push_back(devInfo);
+    info.additionalInfo[DUMP_ADDITIONAL_IS_HOST_ARGS] = "false";
+    MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).stubs().will(returnValue(static_cast<void*>(nullptr)));
+    DumpOperator op(info);
+    (void)op;
+}
+
 // ============================================================================
 // CopyOpKernelFile -- tests failure paths without filesystem
 // ============================================================================

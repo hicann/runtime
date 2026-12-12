@@ -232,7 +232,7 @@ int32_t HdcStorePackage(const IdeHdcPacket& packet, struct IoVec& ioVec)
     // little package packet type
     if (packet.type == IdeDaemonPackageType::IDE_DAEMON_LITTLE_PACKAGE) {
         if ((static_cast<uint64_t>(ioVec.len) + packet.len) > UINT32_MAX) {
-            IDE_LOGE("buffer length: %u bytes, packet length: %u bytes", ioVec.len, packet.len);
+            IDE_LOGE("buffer length(%u bytes) plus packet length(%u bytes) exceeds UINT32_MAX", ioVec.len, packet.len);
             return IDE_DAEMON_ERROR;
         }
 
@@ -276,7 +276,8 @@ static int32_t HdcReadPackage(struct drvHdcMsg& pmsg, IdeLastPacket& isLast, int
         IDE_CTRL_VALUE_FAILED(error == DRV_ERROR_NONE, return IDE_DAEMON_ERROR, "Hdc Get Msg Buffer, error %d", error);
         IDE_CTRL_VALUE_FAILED(
             pBuf != nullptr && pBufLen >= static_cast<int32_t>(sizeof(IdeHdcPacket)), return IDE_DAEMON_ERROR,
-            "Hdc package buffer invalid, pBuf is %s, pBufLen is %d", (pBuf == nullptr) ? "null" : "not null", pBufLen);
+            "Hdc package buffer invalid, pBuf is %s, pBufLen is %d, expect pBufLen >= %zu",
+            (pBuf == nullptr) ? "null" : "not null", pBufLen, sizeof(IdeHdcPacket));
         struct IdeHdcPacket* packet = reinterpret_cast<struct IdeHdcPacket*>(pBuf);
         IDE_CTRL_VALUE_FAILED(
             packet->len <= static_cast<uint32_t>(pBufLen - static_cast<int32_t>(sizeof(IdeHdcPacket))),
@@ -546,7 +547,9 @@ static hdcError_t HdcWritePackage(
         const errno_t ret = memcpy_s(
             packet->value, dataSendMsg.maxSendLen,
             static_cast<IdeU8Pt>(const_cast<IdeBuffT>(buf)) + (totalLen - reservedLen), sendLen);
-        IDE_CTRL_VALUE_FAILED(ret == EOK, return DRV_ERROR_INVALID_VALUE, "memory copy failed");
+        IDE_CTRL_VALUE_FAILED(
+            ret == EOK, return DRV_ERROR_INVALID_VALUE,
+            "memory copy failed, ret: %d, dest size: %u bytes, count: %u bytes", ret, dataSendMsg.maxSendLen, sendLen);
 
         // add buffer to hdc message
         hdcError = drvHdcAddMsgBuffer(
@@ -588,7 +591,9 @@ int32_t HdcSessionWrite(HDC_SESSION session, IdeSendBuffT buf, int32_t len, int3
     struct IdeHdcPacket* packet = nullptr;
 
     IDE_CTRL_VALUE_FAILED(
-        (session != nullptr && buf != nullptr && len > 0), return IDE_DAEMON_ERROR, "Invalid Parameter");
+        (session != nullptr && buf != nullptr && len > 0), return IDE_DAEMON_ERROR,
+        "Invalid Parameter, session is %s, buf is %s, len is %d bytes, expect len > 0",
+        (session == nullptr) ? "null" : "not null", (buf == nullptr) ? "null" : "not null", len);
 
     const int32_t err = HdcCapacity(&capacity);
     IDE_CTRL_VALUE_FAILED(err == IDE_DAEMON_OK, return IDE_DAEMON_ERROR, "Hdc Capacity Failed, err: %d", err);
@@ -793,7 +798,9 @@ int32_t HdcCapacity(IdeU32Pt segment)
     }
     uint32_t maxSegment = capacity.maxSegment;
     if (maxSegment > IDE_MAX_HDC_SEGMENT || maxSegment < IDE_MIN_HDC_SEGMENT) {
-        IDE_LOGE("Get Hdc Capacity Segment Invalid: %u", capacity.maxSegment);
+        IDE_LOGE(
+            "Get Hdc Capacity Segment Invalid: %u, valid range: [%u, %u]", capacity.maxSegment, IDE_MIN_HDC_SEGMENT,
+            IDE_MAX_HDC_SEGMENT);
         return IDE_DAEMON_ERROR;
     }
 

@@ -560,12 +560,13 @@ uint64_t DumpFile::GetMc2DataSize(const void* addr, size_t index, uint64_t& opPa
 
     IDE_CTRL_VALUE_FAILED(
         DumpMemory::CheckDeviceMemory(deviceId_, addr) == ADUMP_SUCCESS, return 0,
-        "The mc2 space address from index %zu is not valid device memory, addr info=%p;%llu.", index, addr,
+        "The mc2 space address from index %zu is not valid device memory, addr=%p, size=%llu bytes.", index, addr,
         opParamSize);
 
     hostData = DumpMemory::CopyDeviceToHostDirect(addr, opParamSize);
     IDE_CTRL_VALUE_FAILED(
-        hostData != nullptr, return 0, "The address may be invalid, D2H failed, addr info=%p;%llu.", addr, opParamSize);
+        hostData != nullptr, return 0, "The address may be invalid, D2H failed, addr=%p, size=%llu bytes.", addr,
+        opParamSize);
     HOST_RT_MEMORY_GUARD(hostData);
 
     uint64_t totalSize = HandleMc2Ctx(hostData, opParamSize, index);

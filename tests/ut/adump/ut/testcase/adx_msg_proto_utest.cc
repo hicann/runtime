@@ -52,6 +52,78 @@ protected:
     }
 };
 
+static hdcError_t ReadHdrOnlyAllocMsgStub(HDC_SESSION session, struct drvHdcMsg** ppMsg, int count)
+{
+    static char dummyMsg[16] = {0};
+    *ppMsg = reinterpret_cast<struct drvHdcMsg*>(dummyMsg);
+    return DRV_ERROR_NONE;
+}
+
+static hdcError_t ReadHdrOnlyRecvStub(
+    HDC_SESSION session, struct drvHdcMsg* msg, int bufLen, unsigned long long flag, int* recvBufCount,
+    unsigned int timeout)
+{
+    *recvBufCount = 1;
+    return DRV_ERROR_NONE;
+}
+
+static hdcError_t ReadHdrOnlyGetMsgBufferStub(struct drvHdcMsg* msg, int index, char** pBuf, int* pLen)
+{
+    static char packetBuf[sizeof(IdeHdcPacket) + sizeof(MsgProto)] = {0};
+    struct IdeHdcPacket* packet = reinterpret_cast<struct IdeHdcPacket*>(packetBuf);
+    packet->type = IdeDaemonPackageType::IDE_DAEMON_LITTLE_PACKAGE;
+    packet->len = sizeof(MsgProto);
+    packet->isLast = IdeLastPacket::IDE_LAST_PACK;
+    MsgProto* proto = reinterpret_cast<MsgProto*>(packet->value);
+    proto->msgType = MsgType::MSG_DATA;
+    proto->status = MsgStatus::MSG_STATUS_NONE_ERROR;
+    proto->sliceLen = 0;
+    *pBuf = packetBuf;
+    *pLen = sizeof(packetBuf);
+    return DRV_ERROR_NONE;
+}
+
+TEST_F(ADX_MSG_PROTO_UTEST, GetStringMsgData_LengthInvalid)
+{
+    CommHandle handle = CreateHdcHandle();
+    handle.timeout = 1;
+    MOCKER(drvHdcAllocMsg).stubs().will(invoke(ReadHdrOnlyAllocMsgStub));
+    MOCKER(halHdcRecv).stubs().will(invoke(ReadHdrOnlyRecvStub));
+    MOCKER(drvHdcGetMsgBuffer).stubs().will(invoke(ReadHdrOnlyGetMsgBufferStub));
+    MOCKER(drvHdcFreeMsg).stubs().will(returnValue(DRV_ERROR_NONE));
+    std::string value;
+    EXPECT_EQ(IDE_DAEMON_INVALID_PARAM_ERROR, AdxMsgProto::GetStringMsgData(handle, value));
+}
+
+static hdcError_t ReadHdrOnlyStatusErrorGetMsgBufferStub(struct drvHdcMsg* msg, int index, char** pBuf, int* pLen)
+{
+    constexpr int32_t extraLen = 4;
+    static char packetBuf[sizeof(IdeHdcPacket) + sizeof(MsgProto) + extraLen] = {0};
+    struct IdeHdcPacket* packet = reinterpret_cast<struct IdeHdcPacket*>(packetBuf);
+    packet->type = IdeDaemonPackageType::IDE_DAEMON_LITTLE_PACKAGE;
+    packet->len = sizeof(MsgProto) + extraLen;
+    packet->isLast = IdeLastPacket::IDE_LAST_PACK;
+    MsgProto* proto = reinterpret_cast<MsgProto*>(packet->value);
+    proto->msgType = MsgType::MSG_DATA;
+    proto->status = MsgStatus::MSG_STATUS_FILE_LOAD;
+    proto->sliceLen = extraLen;
+    *pBuf = packetBuf;
+    *pLen = sizeof(packetBuf);
+    return DRV_ERROR_NONE;
+}
+
+TEST_F(ADX_MSG_PROTO_UTEST, GetStringMsgData_StatusError)
+{
+    CommHandle handle = CreateHdcHandle();
+    handle.timeout = 1;
+    MOCKER(drvHdcAllocMsg).stubs().will(invoke(ReadHdrOnlyAllocMsgStub));
+    MOCKER(halHdcRecv).stubs().will(invoke(ReadHdrOnlyRecvStub));
+    MOCKER(drvHdcGetMsgBuffer).stubs().will(invoke(ReadHdrOnlyStatusErrorGetMsgBufferStub));
+    MOCKER(drvHdcFreeMsg).stubs().will(returnValue(DRV_ERROR_NONE));
+    std::string value;
+    EXPECT_EQ(IDE_DAEMON_UNKNOW_ERROR, AdxMsgProto::GetStringMsgData(handle, value));
+}
+
 TEST_F(ADX_MSG_PROTO_UTEST, SendEventFile)
 {
     CommHandle handle = ADX_COMMOPT_INVALID_HANDLE(OptType::COMM_LOCAL);
@@ -376,4 +448,22 @@ TEST_F(ADX_MSG_PROTO_UTEST, SendFile)
     MOCKER(mmRead).stubs().will(returnValue((long)1000));
 
     EXPECT_EQ(IDE_DAEMON_CHANNEL_ERROR, AdxMsgProto::SendFile(handle, IDE_FILE_GETD_REQ, 0, 1));
+}
+
+TEST_F(ADX_MSG_PROTO_UTEST, RecvFileWriteNoProgress)
+{
+    CommHandle handle = CreateHdcHandle();
+
+    MOCKER(HdcReadTimeout).stubs().will(invoke(HdcReadFirstSliceOfTwoStub));
+    // mmWrite returns 0: no progress can be made, must fail instead of looping forever
+    MOCKER(mmWrite).expects(exactly(1)).will(returnValue((mmSsize_t)0));
+
+    EXPECT_EQ(IDE_DAEMON_UNKNOW_ERROR, AdxMsgProto::RecvFile(handle, 1));
+}
+
+TEST_F(ADX_MSG_PROTO_UTEST, CreateMsgByType_MemcpyFailed)
+{
+    MOCKER(memcpy_s).stubs().will(returnValue(EOK + 1));
+
+    EXPECT_EQ(nullptr, AdxMsgProto::CreateMsgByType(MsgType::MSG_DATA, "data", 4));
 }

@@ -69,7 +69,7 @@ IdeErrorT FileUtils::WriteFile(const std::string& fileName, IdeSendBuffT data, u
         if (writeLen < 0) {
             char errBuf[MAX_ERRSTR_LEN + 1] = {0};
             IDE_LOGE(
-                "Write failed, info: %s, write ratio: %u/%u",
+                "Write file %s failed, info: %s, write ratio: %u/%u", wrFile.c_str(),
                 mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN), len - reserve, len);
             FILE_MMCLOSE_AND_SET_INVALID(fd);
             return IDE_DAEMON_NO_SPACE_ERROR;
@@ -123,7 +123,7 @@ IdeErrorT FileUtils::AddMappingFileItem(const std::string& filePath, const std::
         if (writeLen < 0) {
             char errBuf[MAX_ERRSTR_LEN + 1] = {0};
             IDE_LOGE(
-                "Write failed, info: %s, write ratio: %u/%u",
+                "Write mapping file %s failed, info: %s, write ratio: %u/%u", mappingFile.c_str(),
                 mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN), mapItemDataLen - residLen,
                 mapItemDataLen);
             FILE_MMCLOSE_AND_SET_INVALID(fd);
@@ -134,8 +134,9 @@ IdeErrorT FileUtils::AddMappingFileItem(const std::string& filePath, const std::
         } else {
             char errBuf[MAX_ERRSTR_LEN + 1] = {0};
             IDE_LOGE(
-                "Write failed, info : %s, writeLen larger than residLen",
-                mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN));
+                "Write mapping file %s failed, info : %s, write length: %zd bytes, remaining length: %u bytes",
+                mappingFile.c_str(), mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN), writeLen,
+                residLen);
             FILE_MMCLOSE_AND_SET_INVALID(fd);
             return IDE_DAEMON_UNKNOW_ERROR;
         }
@@ -246,9 +247,12 @@ bool FileUtils::IsDiskFull(const std::string& path, uint64_t size)
     int32_t ret = mmGetDiskFreeSpace(path.c_str(), &diskSize);
     IDE_CTRL_VALUE_FAILED(ret == EN_OK, return true, "get disk free space fail");
     IDE_CTRL_VALUE_FAILED(
-        diskSize.freeSize > DISK_RESERVED_SPACE, return true, "the %s more than disk reserved space(1Mb)",
-        path.c_str());
-    IDE_CTRL_VALUE_FAILED(size < diskSize.freeSize, return true, "the %s is full", path.c_str());
+        diskSize.freeSize > DISK_RESERVED_SPACE, return true,
+        "the %s free space %llu bytes is less than or equal to disk reserved space(%u bytes), disk is full",
+        path.c_str(), static_cast<unsigned long long>(diskSize.freeSize), DISK_RESERVED_SPACE);
+    IDE_CTRL_VALUE_FAILED(
+        size < diskSize.freeSize, return true, "the %s is full, free space %llu bytes is less than required %llu bytes",
+        path.c_str(), static_cast<unsigned long long>(diskSize.freeSize), static_cast<unsigned long long>(size));
     return false;
 }
 
@@ -364,7 +368,7 @@ int32_t FileUtils::FileNameIsReal(const std::string& file, std::string& resultPa
 bool FileUtils::IsValidDirChar(const std::string& path)
 {
     if (path.empty()) {
-        IDE_LOGE("invalid parameter");
+        IDE_LOGE("path is empty");
         return false;
     }
 

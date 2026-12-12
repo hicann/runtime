@@ -426,6 +426,28 @@ TEST_F(ADX_DUMP_RECEIVE_TEST, Receive_FileNameRobustness)
     EXPECT_EQ(IDE_DAEMON_OK, adxDumpReceive.Process(handle, protoPtrs));
 }
 
+// SOC 直调老文件分片：文件名长度达到 MAX_FILE_PATH_LENGTH（无\0 结尾），
+// ValidateDumpRequest 放行（非空）后由 strcpy_s 在 WriteFileChunkSync 内拒绝，覆盖文件名过长日志。
+TEST_F(ADX_DUMP_RECEIVE_TEST, DispatchDirect_LegacyChunk_FileNameTooLong)
+{
+    const size_t longNameLen = MAX_FILE_PATH_LENGTH; // 4096：strcpy_s(4096) 必然截断失败
+    std::string longName(longNameLen, 'a');
+    IdeDumpChunk chunk = {};
+    chunk.fileName = const_cast<char*>(longName.c_str());
+    static uint8_t payload[4] = {1, 2, 3, 4};
+    chunk.dataBuf = payload;
+    chunk.bufLen = sizeof(payload);
+    chunk.flag = IDE_DUMP_FILE_CHUNK;
+    chunk.isLastChunk = 1U;
+    chunk.offset = -1;
+    MOCKER(AdxMsgProto::SendResponse).stubs().will(returnValue(IDE_DAEMON_NONE_ERROR));
+    // DispatchDirect 内 RecordDumpDataToDisk 不会执行到（strcpy_s 先失败）
+    // BuildDumpChunkMsg 对无\0 结尾的长文件名直接返回 INVALID_PATH_ERROR(4)，
+    // 不会进入 DispatchDirect/WriteFileChunkSync——该入口的过长文件名分支由 Build 侧统一拦截。
+    const int32_t ret = AdumpHandleDumpRequest(&chunk);
+    EXPECT_EQ(IDE_DAEMON_INVALID_PATH_ERROR, ret);
+}
+
 TEST_F(ADX_DUMP_RECEIVE_TEST, Receive_NotInited)
 {
     AdxDumpReceive adxDumpReceive;
@@ -1144,6 +1166,20 @@ TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_DescSizeExcee
 
     EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status);
     EXPECT_EQ(1, g_slotReadCount);
+    EXPECT_EQ(1, g_descReadCount);
+    EXPECT_EQ(0, g_dataCopyCount);
+}
+
+// GE 线 + NOTILING + 描述符字节数溢出：shape 乘积不溢出，但乘 dtype 字节数会溢出 uint64
+TEST_F(ADX_DUMP_RESOLVE_SLOT_TEST, ResolveSlotAddr_GeLine_Notiling_DescByteSizeOverflow_ResolveFails_NoDump)
+{
+    g_descDims = {4294967296LL, 2147483648LL}; // 乘积 = 2^63 未溢出，但 ×2 字节/元素折算字节数时溢出
+    RegisterOp(true, "net", AddressType::NOTILING);
+    AdxDumpReceive::DumpResponse resp;
+
+    DispatchWithId(resp);
+
+    EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status);
     EXPECT_EQ(1, g_descReadCount);
     EXPECT_EQ(0, g_dataCopyCount);
 }

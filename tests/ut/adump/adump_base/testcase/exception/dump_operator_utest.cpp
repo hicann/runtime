@@ -9,6 +9,8 @@
  */
 #include <gtest/gtest.h>
 #include "mockcpp/mockcpp.hpp"
+#define private public
+#define protected public
 #include "case_workspace.h"
 #include "gert_tensor_builder.h"
 #include "dump_param_builder.h"
@@ -165,6 +167,26 @@ TEST_F(DumpOperatorUtest, Test_Log_ExceptionArgs)
     MOCKER_CPP(&DumpMemory::CopyDeviceToHost).stubs().will(returnValue(hostMem));
     DumpManager::Instance().ConvertOperatorInfo(builder.Build(), opInfoV2);
     EXPECT_EQ(DumpOperator(opInfoV2).LogExceptionInfo(exceptionArgs), ADUMP_FAILED);
+}
+
+TEST_F(DumpOperatorUtest, Test_InitDeviceArgs_CopyTensorDataFailed)
+{
+    auto input = gert::TensorBuilder().Placement(gert::kOnDeviceHbm).DataType(ge::DT_INT32).Shape({4, 2}).Build();
+    std::vector<uintptr_t> args = {1, 2, 3, 4};
+
+    OperatorInfoBuilder builder("CONV2D", "TestName");
+    builder.Task(1, 2, 3, 4);
+    builder.TensorInfo(input.GetTensor(), TensorType::INPUT);
+    builder.DeviceInfo(DEVICE_INFO_NAME_ARGS, args.data(), args.size() * sizeof(uintptr_t));
+    OperatorInfoV2 opInfoV2 = {};
+    DumpManager::Instance().ConvertOperatorInfo(builder.Build(), opInfoV2);
+
+    MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).stubs().will(returnValue(static_cast<void*>(nullptr)));
+    DumpOperator dumpOp(opInfoV2);
+    // isHostArgs 默认空串（!= "false"），走 host args 分支：addr 直接透传，不触发拷贝；
+    // 显式置 "false" 后走 D2H 拷贝，CopyTensorData 桩失败即覆盖错误日志
+    dumpOp.isHostArgs_ = "false";
+    dumpOp.InitDeviceArgs();
 }
 
 TEST_F(DumpOperatorUtest, Test_RefreshAddr)

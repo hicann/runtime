@@ -354,7 +354,9 @@ std::string BuildDumpFileName(const DumpOpCache::Entry& entry)
     if (!entry.modelName.empty()) {
         const std::string safeModelName = SanitizeName(entry.modelName);
         if (safeModelName.size() > MAX_DIR_COMPONENT_LEN) {
-            IDE_LOGW("model_name exceeds dir component limit, drop model layer. len=%zu.", safeModelName.size());
+            IDE_LOGW(
+                "model_name exceeds dir component limit, drop model layer. len=%zu, max=%zu.", safeModelName.size(),
+                MAX_DIR_COMPONENT_LEN);
         } else {
             modelDir = safeModelName + "/";
         }
@@ -389,7 +391,8 @@ struct SocDirectCallGuard {
 bool WriteFileChunkSync(const std::string& fileName, const uint8_t* data, uint32_t len)
 {
     IDE_CTRL_VALUE_FAILED(
-        fileName.size() < MAX_FILE_PATH_LENGTH, return false, "fileName too long: %zu", fileName.size());
+        fileName.size() < MAX_FILE_PATH_LENGTH, return false, "fileName too long: %zu, must be less than %u",
+        fileName.size(), MAX_FILE_PATH_LENGTH);
     // DumpChunk 为变长尾部结构（fileName[4096] + 标量字段 + 柔性 dataBuf），按实长栈上构造
     const uint32_t chunkLen = static_cast<uint32_t>(sizeof(DumpChunk) + len);
     std::vector<uint8_t> chunkBuf(chunkLen, 0U);
@@ -701,10 +704,10 @@ int32_t AdxDumpReceive::Receive(const CommHandle& handle, const SharedPtr<MsgPro
         IDE_CTRL_VALUE_WARN(
             dumpChunk->bufLen <= chunkDataLen, return IDE_DAEMON_ERROR,
             "chunk bufLen(%u) exceeds actual chunk data buffer size(%u)", dumpChunk->bufLen, chunkDataLen);
+        const size_t fileNameLen = strnlen(dumpChunk->fileName, MAX_FILE_PATH_LENGTH);
         IDE_CTRL_VALUE_WARN(
-            strnlen(dumpChunk->fileName, MAX_FILE_PATH_LENGTH) < MAX_FILE_PATH_LENGTH,
-            return IDE_DAEMON_INVALID_PATH_ERROR, "fileName is too long, no longer than %u length",
-            MAX_FILE_PATH_LENGTH);
+            fileNameLen < MAX_FILE_PATH_LENGTH, return IDE_DAEMON_INVALID_PATH_ERROR,
+            "fileName is too long, len=%zu, no longer than %u length", fileNameLen, MAX_FILE_PATH_LENGTH);
 
         // 四分支分发（判别器=DumpChunk.flag，外层 reqType 恒 IDE_DUMP_REQ 不参与判定）。
         // 返回契约：OK=已应答（含错误码应答），继续收包；ERROR=通断类失败（发送失败/未知 flag），结束本轮。
@@ -809,8 +812,8 @@ int32_t AdxDumpReceive::HandleDumpReqWithOpInfoFallback(
         return newRet;
     }
     IDE_LOGE(
-        "req_with_opinfo parse failed, fall back to legacy file-chunk. bufLen: %u, fileName: %s.", dumpChunk.bufLen,
-        dumpChunk.fileName);
+        "req_with_opinfo parse failed, fall back to legacy file-chunk. bufLen: %u bytes, fileName: %s.",
+        dumpChunk.bufLen, dumpChunk.fileName);
     resp.status = MsgStatus::MSG_STATUS_NONE_ERROR; // 回落老路径：状态复位，由老分片重新判定
     return HandleLegacyFileChunk(msgPtr, dumpChunk, resp);
 }
@@ -1048,8 +1051,9 @@ bool AdxDumpReceive::CopyTensorsAndEnqueue(
     // （rtSetDevice / rtCtxSetCurrent / rtMallocHost 都会在驱动侧重入死锁）。
     // D2H 拷贝统一由 DumpMemory::CopyDeviceToHost 投递到自有 worker 线程执行。
     IDE_CTRL_VALUE_FAILED(
-        !protoBuf.empty() && protoBuf.size() < DUMP_FILE_SLICE_SIZE, return false, "dump data proto size invalid: %zu.",
-        protoBuf.size());
+        !protoBuf.empty() && protoBuf.size() < DUMP_FILE_SLICE_SIZE, return false,
+        "dump data proto size invalid: %zu, expect non-empty and less than %u bytes.", protoBuf.size(),
+        DUMP_FILE_SLICE_SIZE);
 
     FileChunkContext ctx;
     ctx.buffer.resize(CalcChunkBufferSize(protoBuf, tensorInfos));

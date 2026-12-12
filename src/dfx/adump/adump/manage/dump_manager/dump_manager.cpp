@@ -605,7 +605,12 @@ bool DumpManager::IsEnableDump(DumpType dumpType)
     } else if (dumpType == DumpType::AIC_ERR_DETAIL_DUMP) {
         return exceptionDumper_.GetCoredumpStatus();
     } else {
-        IDE_LOGW("Dump type is not support.");
+        IDE_LOGW(
+            "Dump type %d is not supported, dumpType should be one of: ARGS_EXCEPTION(%d), "
+            "OPERATOR(%d), OP_OVERFLOW(%d), EXCEPTION(%d), AIC_ERR_DETAIL_DUMP(%d).",
+            static_cast<int32_t>(dumpType), static_cast<int32_t>(DumpType::ARGS_EXCEPTION),
+            static_cast<int32_t>(DumpType::OPERATOR), static_cast<int32_t>(DumpType::OP_OVERFLOW),
+            static_cast<int32_t>(DumpType::EXCEPTION), static_cast<int32_t>(DumpType::AIC_ERR_DETAIL_DUMP));
     }
 
     return false;

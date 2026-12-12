@@ -12,6 +12,8 @@
 #include "mockcpp/mockcpp.hpp"
 #include "adump_pub.h"
 #include "dump_printf.h"
+#include "adump_dsmi.h"
+#include "adump_platform_manager.h"
 #include "fp16_t.h"
 #include "bfloat16.h"
 #include "runtime/mem.h"
@@ -1104,6 +1106,36 @@ void AddSimtBlockInfo(uint8_t* data)
     data = DumpInfoAppend8Byte(data, 0);
     std::string fmtStr = "hello";
     data = DumpInfoAppendString(data, fmtStr);
+}
+
+// simt blockInfo.len != ADX_SIMT_PRINT_LEN(2048)：覆盖 Simt 非法长度日志分支
+TEST_F(ADX_SIMT_PRINTF_UTEST, AdxSimtPrintf_IllegalBlockLen)
+{
+    uint32_t v4Type = static_cast<uint32_t>(PlatformType::CHIP_CLOUD_V4);
+    MOCKER_CPP(&AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(v4Type)).will(returnValue(true));
+    DataDumpManager::Reset();
+    uint8_t* addr = new uint8_t[1024 * 1024 * 109 + 2048 * 4];
+    void* workSpaceAddr = (void*)addr;
+    EXPECT_NE(workSpaceAddr, nullptr);
+
+    // 普通打印块：blockDataLen = 1MB（合法），保证流程走到 Simt 解析
+    AdxBlockInfo blockInfo{};
+    blockInfo.len = 1024U * 1024U;
+    DumpInfoAppendByte(addr, blockInfo);
+
+    // simt blockInfo.len = 100（非法，应为 2048）
+    AdxBlockInfo simtBlockInfo{};
+    simtBlockInfo.len = 100U;
+    DumpInfoAppendByte(addr + 1024U * 1024U * 109U, simtBlockInfo);
+
+    size_t debugBufSize = 1024 * 1024 * 109 + 2048 * 4;
+    aclrtStream stream;
+    const char* opType = "test";
+    AdumpPrintConfig config = {false};
+    AdumpPrintSetConfig(config);
+    AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, true);
+    delete[] addr;
+    DataDumpManager::Reset();
 }
 
 TEST_F(ADX_SIMT_PRINTF_UTEST, AdxSimtPrintf)

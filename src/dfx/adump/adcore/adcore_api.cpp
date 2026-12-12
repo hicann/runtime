@@ -408,7 +408,7 @@ static int32_t AdxServerCommProcess(
         ret = AdxSendMsgAndNoResultByType(type, ide);
     } else {
         IDE_LOGI(
-            "AdxDevCommShortLink, result wait timeout:%u, cmpt=%d, cmd=%d, devId=%d", timeout,
+            "AdxDevCommShortLink, result wait timeout:%u ms, cmpt=%d, cmd=%d, devId=%d", timeout,
             static_cast<int32_t>(req->type), static_cast<int32_t>(ide->type), ide->dev_id);
         (void)memset_s(result, length, 0, length);
         ret = AdxSendMsgToServerByType(type, ide, result, length, static_cast<int32_t>(timeout));

@@ -134,7 +134,9 @@ void DumpOperator::InitDeviceArgs()
                 // device 语义，H2H 会 107000），未命中普通 HBM 走 D2H。
                 argsMem = DumpMemory::CopyTensorData(deviceInfo.addr, deviceInfo.length, identity_.deviceId, false);
                 if (argsMem == nullptr) {
-                    IDE_LOGE("Copy device args to host failed.");
+                    IDE_LOGE(
+                        "Copy device args to host failed, addr: %p, size: %llu bytes.", deviceInfo.addr,
+                        static_cast<unsigned long long>(deviceInfo.length));
                     return;
                 }
                 argsAddr = argsMem;

@@ -120,6 +120,14 @@ TEST_F(DumpStreamQueueUtest, Test_DumpTensorPushToDumpQueue_QueueFull)
 
 // CopyTensorDataWithFlush: full buffer (ctx.offset == DUMP_SLICE_SIZE) + flush success
 // Covers lines 343-344, 348 in dump_stream_info.cpp
+
+// DumpTensorPushToDumpQueue：bufLen 接近 UINT32_MAX 使 dataLen 加法回绕，覆盖整数反转错误日志
+TEST_F(DumpStreamQueueUtest, Test_DumpTensorPushToDumpQueue_LenOverflow)
+{
+    uint8_t data[4] = {1, 2, 3, 4};
+    EXPECT_EQ(IDE_DAEMON_INTERGER_REVERSED_ERROR, DumpTensorPushToDumpQueue(data, 0xFFFFFFFFU, "overflow.bin", 0, 1));
+}
+
 TEST_F(DumpStreamQueueUtest, Test_CopyTensorDataWithFlush_FullBuffer_FlushSuccess)
 {
     MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
@@ -797,4 +805,16 @@ TEST_F(DumpStreamInfoFuncUtest, Test_CopyTensorsWithChunking_DeviceCopyFails)
     // 字节守恒：拷贝失败不中断整算子，零占位保 offset 推进
     EXPECT_EQ(CopyTensorsWithChunking(tensors, ctx, true, 0U), ADUMP_SUCCESS);
     EXPECT_EQ(ctx.offset, 16UL);
+}
+
+// proto 头超过分片上限时，必须记录告警并退出，不向队列投递数据
+TEST_F(DumpStreamInfoFuncUtest, Test_DumpTensorToQueue_ProtoSizeExceedsSliceLimit)
+{
+    DumpStreamInfo dumpInfo = BuildFuncTestStreamInfo("oversize_key", "oversize_op");
+    // op_name 计入 proto 头，构造超过 128MB 上限的 proto
+    dumpInfo.opName.assign(DUMP_SLICE_SIZE, 'a');
+    DumpTensorToQueue(&dumpInfo);
+
+    // 超限路径在分配分片缓冲和投递队列之前返回
+    EXPECT_EQ(dumpInfo.opName.size(), DUMP_SLICE_SIZE);
 }

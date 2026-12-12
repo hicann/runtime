@@ -725,3 +725,11 @@ TEST_F(DumpManagerUtest, Test_M4_SetDumpConfigKeepsRegisteredEntries)
     DumpOpCache::Instance().Register(fresh);
     EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 新登记同样命中
 }
+
+TEST_F(DumpManagerUtest, Test_SetDumpConfig_InvalidDumpType)
+{
+    DumpConfig config;
+    const auto invalidType = static_cast<DumpType>(999);
+    const int32_t ret = DumpManager::Instance().SetDumpConfig(invalidType, config);
+    EXPECT_EQ(ret, ADUMP_FAILED);
+}

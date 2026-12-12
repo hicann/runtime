@@ -111,7 +111,7 @@ int32_t OperatorPreliminary::GetUBSizeAndCoreNum()
     opData_.aiCoreCnt = platformData.aiCoreCnt;
     opData_.vectCoreCnt = platformData.vectCoreCnt;
     IDE_LOGI(
-        "Get ub size:%" PRIu64 ", ai core count:%" PRIu64 ", vector core count:%" PRIu64 " on device %u.",
+        "Get ub size:%" PRIu64 " bytes, ai core count:%" PRIu64 ", vector core count:%" PRIu64 " on device %u.",
         opData_.ubSize, opData_.aiCoreCnt, opData_.vectCoreCnt, deviceId_);
     return ADUMP_SUCCESS;
 }
@@ -231,8 +231,8 @@ int32_t OperatorPreliminary::CreateMemory()
     rtError_t ret = rtMalloc(&opData_.memoryAddr, memSize, RT_MEMORY_DEFAULT, AICPU);
     IDE_CTRL_VALUE_FAILED(ret == RT_ERROR_NONE, return ADUMP_FAILED, "rtMalloc failed. ret=%d", ret);
     IDE_LOGI(
-        "rtMalloc success for the KFC (Kernel Fusion Custom) operator. memAddr=%p, memSize=%llu", opData_.memoryAddr,
-        memSize);
+        "rtMalloc success for the KFC (Kernel Fusion Custom) operator. memAddr=%p, memSize=%llu bytes",
+        opData_.memoryAddr, memSize);
     return ADUMP_SUCCESS;
 }
 

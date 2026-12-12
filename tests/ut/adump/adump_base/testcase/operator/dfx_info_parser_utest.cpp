@@ -2913,3 +2913,28 @@ TEST_F(DfxInfoParserUtest, Test_ParseDfxInfo_SuperTensorPrintLimitResetByNewHead
     EXPECT_NE(output.find("..."), std::string::npos) << output;     // 旧 tensor 的省略仍可见
     EXPECT_EQ(DfxInfoParser::Instance().superTensorCtxMap_[std::make_tuple(0U, 0U, 0U)].valid, false);
 }
+
+TEST_F(DfxInfoParserUtest, Test_ParseDfxInfo_AicpuInfoLenTooSmall)
+{
+    BlockBuffer block(256U);
+    // infoLen 小于 RESV_LEN + PRINT_ARG_LEN + 1，触发 PrintAicpuDump 的 infoLen 过小分支
+    const uint32_t tlvLen = BuildAicpuTlv(block.dumpStartAddr, "");
+    DumpInfoHead* head = reinterpret_cast<DumpInfoHead*>(block.dumpStartAddr);
+    head->infoLen = 1U;
+    uint64_t consumedLen = 0U;
+    rtDfxParseParam param = MakeParam(block.blockAddr, block.data.size(), 0U, tlvLen, 3U, 0U);
+    DfxInfoParser::Instance().ParseDfxInfo(&param, &consumedLen);
+}
+
+TEST_F(DfxInfoParserUtest, Test_ParseDfxInfo_AicpuStrOffsetInvalid)
+{
+    BlockBuffer block(256U);
+    // infoLen 足够但 strOffset != PRINT_ARG_LEN，触发 strOffset 非法分支
+    const uint32_t tlvLen = BuildAicpuTlv(block.dumpStartAddr, "aicpu printf");
+    DumpInfoHead* head = reinterpret_cast<DumpInfoHead*>(block.dumpStartAddr);
+    uint64_t badOffset = 0U;
+    (void)memcpy_s(head->infoMsg + RESV_LEN, sizeof(uint64_t), &badOffset, sizeof(uint64_t));
+    uint64_t consumedLen = 0U;
+    rtDfxParseParam param = MakeParam(block.blockAddr, block.data.size(), 0U, tlvLen, 3U, 0U);
+    DfxInfoParser::Instance().ParseDfxInfo(&param, &consumedLen);
+}

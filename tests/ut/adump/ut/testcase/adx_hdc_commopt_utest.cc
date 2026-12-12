@@ -22,6 +22,20 @@ protected:
     virtual void SetUp() {}
     virtual void TearDown() { GlobalMockObject::verify(); }
 };
+TEST_F(ADX_HDC_COMMOPT_UTEST, HdcStorePackage_LengthOverflow)
+{
+    IdeHdcPacket packet{};
+    packet.type = IdeDaemonPackageType::IDE_DAEMON_LITTLE_PACKAGE;
+    packet.len = 10U;
+
+    std::vector<char> buf(16, 'a');
+    IoVec ioVec{};
+    ioVec.base = buf.data();
+    ioVec.len = UINT32_MAX - 5U; // ioVec.len + packet.len wraps UINT32_MAX
+
+    EXPECT_EQ(HdcStorePackage(packet, ioVec), IDE_DAEMON_ERROR);
+}
+
 /*
 TEST_F(ADX_HDC_COMMOPT_UTEST, CommOptName)
 {

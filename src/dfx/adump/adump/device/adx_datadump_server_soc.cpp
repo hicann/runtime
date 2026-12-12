@@ -20,12 +20,12 @@ int32_t AdxSocDataDumpInit(const std::string& hostPid)
     // soc case, pass host pid to record instance
     int ret = AdxDumpRecord::Instance().Init(hostPid);
     if (ret != IDE_DAEMON_OK) {
-        IDE_LOGE("AdxDumpRecord init failed.");
+        IDE_LOGE("AdxDumpRecord init failed, ret=%d", ret);
         return IDE_DAEMON_ERROR;
     }
     ret = AdxDumpRecord::Instance().StartRecord();
     if (ret != IDE_DAEMON_OK) {
-        IDE_LOGE("start dump record thread failed.");
+        IDE_LOGE("start dump record thread failed, ret=%d", ret);
         return IDE_DAEMON_ERROR;
     }
     IDE_LOGI("Adx soc dump thread has been started.");

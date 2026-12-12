@@ -12,6 +12,7 @@
 #define protected public
 #define private public
 
+#include "adx_dsmi.h"
 #include "adx_dump_soc_helper.h"
 #include "mmpa_api.h"
 #include "adx_datadump_server_soc.h"
@@ -57,6 +58,23 @@ TEST_F(ADX_DUMP_SOC_HELPER_TEST, ParseConnectInfo)
     const std::string privInfo3 = "127.0.0.1:22118;0;abc";
     ret = Adx::AdxDumpSocHelper::Instance().ParseConnectInfo(privInfo3);
     EXPECT_EQ(IDE_DAEMON_INVALID_PARAM_ERROR, ret);
+}
+
+TEST_F(ADX_DUMP_SOC_HELPER_TEST, IdeGetDevList_LenInvalid)
+{
+    uint32_t devNum = 0;
+    std::vector<uint32_t> devs(DEVICE_NUM_MAX, 0);
+    EXPECT_EQ(Adx::IdeGetDevList(&devNum, devs, DEVICE_NUM_MAX - 1), IDE_DAEMON_ERROR);
+    EXPECT_EQ(Adx::IdeGetPhyDevList(&devNum, devs, DEVICE_NUM_MAX + 1), IDE_DAEMON_ERROR);
+}
+
+TEST_F(ADX_DUMP_SOC_HELPER_TEST, IdeDumpStart_GetSelfPathFailed)
+{
+    const char* privInfo = "127.0.0.1:22118;0;123";
+    MOCKER(mmGetPid).stubs().will(returnValue(123));
+    MOCKER(readlink).stubs().will(returnValue(-1));
+    IDE_SESSION session = IdeDumpStart(privInfo);
+    EXPECT_EQ(session, nullptr);
 }
 
 TEST_F(ADX_DUMP_SOC_HELPER_TEST, IdeDumpStart)
@@ -137,3 +155,16 @@ TEST_F(ADX_DUMP_SOC_HELPER_TEST, IdeDumpData_MallocFailed)
 }
 
 TEST_F(ADX_DUMP_SOC_HELPER_TEST, IdeDumpEnd) { EXPECT_EQ(0, IdeDumpEnd(TEST_SESSION)); }
+
+TEST_F(ADX_DUMP_SOC_HELPER_TEST, AdxSocDataDumpInit_RecordInitFailed)
+{
+    MOCKER(&Adx::AdxDumpRecord::Init).stubs().will(returnValue(IDE_DAEMON_ERROR));
+    EXPECT_EQ(Adx::AdxSocDataDumpInit("123"), IDE_DAEMON_ERROR);
+}
+
+TEST_F(ADX_DUMP_SOC_HELPER_TEST, AdxSocDataDumpInit_StartRecordFailed)
+{
+    MOCKER(&Adx::AdxDumpRecord::Init).stubs().will(returnValue(IDE_DAEMON_OK));
+    MOCKER(&Adx::AdxDumpRecord::StartRecord).stubs().will(returnValue(IDE_DAEMON_ERROR));
+    EXPECT_EQ(Adx::AdxSocDataDumpInit("123"), IDE_DAEMON_ERROR);
+}

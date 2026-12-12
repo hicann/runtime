@@ -27,7 +27,7 @@ bool DumpParamPool::AppendBlock()
     void* block = std::calloc(SEGS_PER_BLOCK, SEGMENT_SIZE);
     if (block == nullptr) {
         IDE_LOGE(
-            "Dump param pool append block failed, size: %zu, keep free count(%zu), caller degrades to old path.",
+            "Dump param pool append block failed, size: %zu bytes, keep free count(%zu), caller degrades to old path.",
             SEGS_PER_BLOCK * SEGMENT_SIZE, freeSegs_.size());
         return false;
     }

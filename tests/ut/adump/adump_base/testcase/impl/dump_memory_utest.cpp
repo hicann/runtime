@@ -95,6 +95,31 @@ TEST_F(DumpMemoryUtest, Test_CopyHostToDevice_MemcpyFail_ReleaseWithRtFree)
     // TearDown() 中的 GlobalMockObject::verify() 校验上述 expects 是否满足
 }
 
+TEST_F(DumpMemoryUtest, Test_CopyFunctions_NullOrZeroInput)
+{
+    char stubData[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', '\0'};
+
+    // null pointer input
+    EXPECT_TRUE(DumpMemory::CopyHostToHost(nullptr, sizeof(stubData)) == nullptr);
+    EXPECT_TRUE(DumpMemory::CopyPcieThroughToHost(nullptr, sizeof(stubData)) == nullptr);
+    EXPECT_TRUE(DumpMemory::CopyDeviceToHostEx(nullptr, sizeof(stubData)) == nullptr);
+    EXPECT_TRUE(DumpMemory::CopyHostToDevice(nullptr, sizeof(stubData)) == nullptr);
+
+    // zero size input
+    EXPECT_TRUE(DumpMemory::CopyHostToHost(stubData, 0UL) == nullptr);
+    EXPECT_TRUE(DumpMemory::CopyPcieThroughToHost(stubData, 0UL) == nullptr);
+    EXPECT_TRUE(DumpMemory::CopyDeviceToHostEx(stubData, 0UL) == nullptr);
+    EXPECT_TRUE(DumpMemory::CopyHostToDevice(stubData, 0UL) == nullptr);
+}
+
+TEST_F(DumpMemoryUtest, Test_CopyDeviceToHostEx_RtMallocHostFailed)
+{
+    char stubData[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', '\0'};
+    rtError_t retError = -1;
+    MOCKER(rtMallocHost).stubs().will(returnValue(retError));
+    EXPECT_TRUE(DumpMemory::CopyDeviceToHostEx(stubData, sizeof(stubData)) == nullptr);
+}
+
 TEST_F(DumpMemoryUtest, Test_HostMemoryGuardMacro)
 {
     char stubData[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', '\0'};
@@ -119,4 +144,26 @@ TEST_F(DumpMemoryUtest, Test_DeviceMemoryGuardMacro)
         DEVICE_RT_MEMORY_GUARD(devMem);
     }
     EXPECT_TRUE(devMem == nullptr);
+}
+
+static rtError_t RtMallocHostOkStub(void** hostPtr, uint64_t size, const uint16_t moduleId)
+{
+    (void)moduleId;
+    *hostPtr = std::malloc(static_cast<size_t>(size));
+    return *hostPtr != nullptr ? RT_ERROR_NONE : static_cast<rtError_t>(-1);
+}
+
+// worker 内首次拷贝失败后重绑 context 重试成功：覆盖 retry 成功日志分支
+TEST_F(DumpMemoryUtest, Test_CopyDeviceToHost_RetryAfterRebindSuccess)
+{
+    char stubData[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', '\0'};
+    DumpMemory::SaveCurrentContext();
+    DumpMemory::SetDeviceIdHint(0);
+    const rtError_t retError = static_cast<rtError_t>(-1);
+    // 首次 rtMallocHost 失败，重试时真实分配内存
+    MOCKER(rtMallocHost).stubs().will(returnValue(retError)).then(invoke(RtMallocHostOkStub));
+    MOCKER(rtMemcpy).stubs().will(returnValue(RT_ERROR_NONE));
+    void* hostMem = DumpMemory::CopyDeviceToHost(stubData, sizeof(stubData), 0);
+    EXPECT_TRUE(hostMem != nullptr);
+    DumpMemory::FreeHost(hostMem);
 }

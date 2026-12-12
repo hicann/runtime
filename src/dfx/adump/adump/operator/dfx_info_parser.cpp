@@ -171,7 +171,9 @@ void PrintDumpBase(const DumpInfoHead* dumpHead, uint32_t flag)
     IDE_LOGD("Get dump print dataLen[%u bytes].", dumpHead->infoLen);
     // 预留8字节, strOffset占位8字节
     if (dumpHead->infoLen < (PRINT_ARG_LEN + resvOffset)) {
-        IDE_LOGW("dumpHead infoLen(%u) is too small", dumpHead->infoLen);
+        IDE_LOGW(
+            "dumpHead infoLen(%u bytes) is too small, expected at least %u bytes", dumpHead->infoLen,
+            PRINT_ARG_LEN + resvOffset);
         return;
     }
 
@@ -208,13 +210,17 @@ void PrintAicpuDump(const DumpInfoHead* dumpHead)
     constexpr uint64_t minInfoLen = static_cast<uint64_t>(RESV_LEN) + PRINT_ARG_LEN + 1U;
     IDE_LOGD("Get aicpu dump print dataLen[%u bytes].", dumpHead->infoLen);
     if (static_cast<uint64_t>(dumpHead->infoLen) < minInfoLen) {
-        IDE_LOGW("Aicpu dumpHead infoLen(%u) is too small", dumpHead->infoLen);
+        IDE_LOGW(
+            "Aicpu dumpHead infoLen(%u bytes) is too small, expected at least %llu bytes", dumpHead->infoLen,
+            static_cast<unsigned long long>(minInfoLen));
         return;
     }
 
     const uint64_t strOffset = *(reinterpret_cast<const uint64_t*>(dumpHead->infoMsg + RESV_LEN));
     if (strOffset != PRINT_ARG_LEN) {
-        IDE_LOGW("Aicpu dumpHead strOffset(%llu) is invalid", static_cast<unsigned long long>(strOffset));
+        IDE_LOGW(
+            "Aicpu dumpHead strOffset(%llu bytes) is invalid, expected %u bytes",
+            static_cast<unsigned long long>(strOffset), PRINT_ARG_LEN);
         return;
     }
 
@@ -1056,7 +1062,7 @@ void ReportTimeStampInfo(const std::vector<MsprofAicTimeStampInfo>& timeStampInf
                 i, &timeStampInfo[i], additionInfo.data, MSPROF_ADDTIONAL_INFO_DATA_LENGTH, additionInfo.dataLen, err);
             return;
         }
-        IDE_LOGI("Report dataLen is %u.", additionInfo.dataLen);
+        IDE_LOGI("Report dataLen is %u bytes.", additionInfo.dataLen);
         (void)MsprofReportAdditionalInfo(
             static_cast<uint32_t>(true), &additionInfo, static_cast<uint32_t>(sizeof(MsprofAdditionalInfo)));
     }
@@ -1093,7 +1099,17 @@ void PrintDumpInfo(
             IDE_LOGI("Skip this dump info for the type.");
             break;
         default:
-            IDE_LOGW("Invalid dump type %u.", static_cast<uint32_t>(dumpHead->type));
+            IDE_LOGW(
+                "Invalid dump type %#x, valid types: "
+                "SCALAR(%u)/ASSERT(%u)/AICPU(%u)/SHAPE(%u)/TENSOR(%u)/TIMESTAMP(%u)/SUPER_TENSOR(%u)/"
+                "SUPER_TENSOR_BODY(%u)/SKIP(%u).",
+                static_cast<uint32_t>(dumpHead->type), static_cast<uint32_t>(DfxDumpType::DUMP_SCALAR),
+                static_cast<uint32_t>(DfxDumpType::DUMP_ASSERT), static_cast<uint32_t>(DfxDumpType::DUMP_AICPU),
+                static_cast<uint32_t>(DfxDumpType::DUMP_SHAPE), static_cast<uint32_t>(DfxDumpType::DUMP_TENSOR),
+                static_cast<uint32_t>(DfxDumpType::DUMP_TIMESTAMP),
+                static_cast<uint32_t>(DfxDumpType::DUMP_SUPER_TENSOR),
+                static_cast<uint32_t>(DfxDumpType::DUMP_SUPER_TENSOR_BODY),
+                static_cast<uint32_t>(DfxDumpType::DUMP_SKIP));
             break;
     }
 }
@@ -1109,7 +1125,10 @@ bool PrintSimtDumpInfo(const DumpInfoHead* dumpHead)
             IDE_LOGI("Wait this dump info for the type.");
             return false;
         default:
-            IDE_LOGW("Invalid dump type %u.", static_cast<uint32_t>(dumpHead->type));
+            IDE_LOGW(
+                "Invalid dump type %#x, valid types: SIMT_ASSERT(%#x)/SIMT_PRINTF(%#x)/WAIT(%#x).",
+                static_cast<uint32_t>(dumpHead->type), static_cast<uint32_t>(DfxDumpType::DUMP_SIMT_ASSERT),
+                static_cast<uint32_t>(DfxDumpType::DUMP_SIMT_PRINTF), static_cast<uint32_t>(DfxDumpType::DUMP_WAIT));
             return true;
     }
 }

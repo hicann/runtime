@@ -140,7 +140,9 @@ OptHandle HdcCommOpt::Connect(const OptHandle handle, const std::map<std::string
         IDE_LOGE("Value of device id is not a number");
         return ADX_OPT_INVALID_HANDLE;
     }
-    IDE_CTRL_VALUE_FAILED(devId >= 0 && devId < DEVICE_NUM_MAX, return ADX_OPT_INVALID_HANDLE, "devId invalid");
+    IDE_CTRL_VALUE_FAILED(
+        devId >= 0 && devId < DEVICE_NUM_MAX, return ADX_OPT_INVALID_HANDLE, "devId %d invalid, valid range [0, %d)",
+        devId, DEVICE_NUM_MAX);
     HDC_SESSION session = nullptr;
     int32_t err;
     try {

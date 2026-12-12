@@ -213,7 +213,8 @@ void AdxServerManager::HandleConnectEvent(CommHandle handle)
 bool AdxServerManager::WaitRequest(const PendingRequest& request)
 {
     if (waitingRequests_.size() >= MAX_WAITING_REQUESTS) {
-        IDE_LOGW("too many connections waiting for a request");
+        IDE_LOGW(
+            "too many connections(%zu) waiting for a request, max=%u", waitingRequests_.size(), MAX_WAITING_REQUESTS);
         return false;
     }
 
@@ -321,20 +322,20 @@ bool AdxServerManager::ComponentWaitEvent()
         TimerProcess();
         int32_t handles = epoll_->EpollWait(events, epollSize, DEFAULT_EPOLL_TIMEOUT);
         for (int32_t i = 0; i < handles && i < epollSize; i++) {
-            IDE_LOGI("sock EpollWait accept event %d", handles);
+            IDE_LOGD("sock EpollWait accept event %d", handles);
             const bool waitingRequest = waitingRequests_.find(events[i].data) != waitingRequests_.end();
             if (waitingRequest && ((events[i].events & ADX_EPOLL_DATA_IN) != 0)) {
-                IDE_LOGI("data in");
+                IDE_LOGD("data in");
                 HandleDataEvent(events[i].data);
             } else if (waitingRequest && ((events[i].events & ADX_EPOLL_HANG_UP) != 0)) {
                 IDE_LOGW("hang up state");
                 HandleHangUpEvent(events[i].data);
             } else if ((events[i].events & ADX_EPOLL_CONN_IN) != 0) {
-                IDE_LOGI("sock connect EpollWait event %d", handles);
+                IDE_LOGD("sock connect EpollWait event %d", handles);
                 CommHandle handle = {type_, events[i].data, NR_COMPONENTS, -1, nullptr};
                 HandleConnectEvent(handle);
             } else if ((events[i].events & ADX_EPOLL_DATA_IN) != 0) {
-                IDE_LOGI("data in");
+                IDE_LOGD("data in");
                 HandleDataEvent(events[i].data);
             } else if ((events[i].events & ADX_EPOLL_HANG_UP) != 0) {
                 IDE_LOGW("hang up state");
@@ -718,7 +719,10 @@ void AdxServerManager::DecCompProcessing(ComponentType comp)
 bool AdxServerManager::WaitComponentDrained(ComponentType comp, uint32_t timeoutMs)
 {
     if ((comp < ComponentType::COMPONENT_GETD_FILE) || (comp >= ComponentType::NR_COMPONENTS)) {
-        IDE_LOGE("invalid component type(%d) to drain", static_cast<int32_t>(comp));
+        IDE_LOGE(
+            "invalid component type(%d) to drain, valid range [%d, %d)", static_cast<int32_t>(comp),
+            static_cast<int32_t>(ComponentType::COMPONENT_GETD_FILE),
+            static_cast<int32_t>(ComponentType::NR_COMPONENTS));
         return false;
     }
     std::unique_lock<std::mutex> lck(processMtx_);

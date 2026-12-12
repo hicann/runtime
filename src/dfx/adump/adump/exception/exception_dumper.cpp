@@ -585,7 +585,12 @@ int32_t ExceptionDumper::InvokeCallbacks(
             continue;
         }
         if (!IsValidExceptionDumpMode(cbDumpMode)) {
-            IDE_LOGW("Callback dumpMode invalid. dumpMode=%u", static_cast<uint32_t>(cbDumpMode));
+            IDE_LOGW(
+                "Callback dumpMode invalid. dumpMode=%u, valid modes: "
+                "DUMP_MODE_NONE(%d)/DUMP_MODE_OVERWRITE(%d)/DUMP_MODE_ADDITIONAL(%d).",
+                static_cast<uint32_t>(cbDumpMode), static_cast<int32_t>(ExceptionDumpMode::DUMP_MODE_NONE),
+                static_cast<int32_t>(ExceptionDumpMode::DUMP_MODE_OVERWRITE),
+                static_cast<int32_t>(ExceptionDumpMode::DUMP_MODE_ADDITIONAL));
             continue;
         }
         if (cbDumpRealSize == 0 || cbDumpRealSize > maxDumpSize) {

@@ -19,6 +19,14 @@ protected:
     virtual void TearDown() { GlobalMockObject::verify(); }
 };
 
+TEST_F(DUMP_ELF_UTEST, TEST_ELF_SAVE_HEADER_WRITE_FAILED)
+{
+    ELF::DumpELF coreFile;
+    coreFile.AddSection(ASCEND_SHTYPE_GLOBAL, std::string("test"));
+    // /dev/full accepts open but always fails on write: SaveHeader returns false
+    coreFile.Save("/dev/full");
+}
+
 TEST_F(DUMP_ELF_UTEST, TEST_ELF_CREATE_AND_SAVE)
 {
     ELF::DumpELF coreFile;

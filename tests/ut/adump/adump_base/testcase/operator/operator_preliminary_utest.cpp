@@ -122,6 +122,15 @@ TEST_F(OperatorPreliminaryUtest, Test_Operator_Init_Success)
     } while (0);
 }
 
+TEST_F(OperatorPreliminaryUtest, Test_LibPath_GetSelfPath_ReadlinkFailed)
+{
+    // mmDladdr 桩返回的 /tmp/dl_addr_stub 无 .so 后缀，GetSelfLibraryDir 回退到 GetSelfPath；
+    // 再让 readlink 失败，覆盖 GetSelfPath 的错误日志分支。
+    MOCKER(readlink).stubs().will(returnValue(-1));
+    const Path installPath = LibPath::Instance().GetInstallPath();
+    EXPECT_TRUE(installPath.Empty());
+}
+
 TEST_F(OperatorPreliminaryUtest, Test_Operator_Failed_BinLoad)
 {
     struct DumpConfig dumpConf;

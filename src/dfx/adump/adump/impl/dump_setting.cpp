@@ -34,7 +34,9 @@ int32_t DumpSetting::Init(const DumpType type, const DumpConfig& dumpConfig)
     } else if (type == DumpType::OP_OVERFLOW) {
         return DumpOverflowInit(dumpConfig);
     } else {
-        IDE_LOGE("Dump type(%d) is not valid.", static_cast<int32_t>(type));
+        IDE_LOGE(
+            "Dump type(%d) is not valid, valid types are OPERATOR(%d)/OP_OVERFLOW(%d).", static_cast<int32_t>(type),
+            static_cast<int32_t>(DumpType::OPERATOR), static_cast<int32_t>(DumpType::OP_OVERFLOW));
     }
 
     return ADUMP_FAILED;
