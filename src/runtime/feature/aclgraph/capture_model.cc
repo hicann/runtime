@@ -136,6 +136,7 @@ rtError_t CaptureModel::ModelIdAlloc()
     }
 
     if (id_ < 0) {
+        RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1023, "Alloc Model resource", "Too many capture models are created");
         RT_LOG(RT_LOG_ERROR, "Alloc capture model id failed, device_id=%u.", dev->Id_());
         return RT_ERROR_MODEL_NO_RESOURCES;
     }

@@ -180,11 +180,11 @@ rtError_t Model::ModelIdAlloc()
         }
     }
 
-    if ((allocId < 0) || (error != RT_ERROR_NONE)) {
+    if (error != RT_ERROR_NONE) {
         RT_LOG(
             RT_LOG_ERROR, "Alloc model id failed, device_id=%u, retCode=%#x.", dev->Id_(),
             static_cast<uint32_t>(error));
-        return RT_ERROR_DRV_NO_RESOURCES;
+        return error;
     }
 
     id_ = allocId;

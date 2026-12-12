@@ -819,6 +819,76 @@ TEST_F(ModelTest, CaptureModelFreeInvalidatesIdWithoutRuntimeAllocator)
     runtime->DeviceRelease(device);
 }
 
+namespace {
+rtError_t ModelIdAllocByDriverStub(Driver* const drv, int32_t* const id, const uint32_t deviceId, const uint32_t tsId)
+{
+    (void)drv;
+    (void)deviceId;
+    (void)tsId;
+    *id = 32;
+    return RT_ERROR_NONE;
+}
+} // namespace
+
+TEST_F(ModelTest, ModelIdAllocPropagatesDriverErrorWhenAllocByRuntime)
+{
+    Runtime* const runtime = static_cast<Runtime*>(Runtime::Instance());
+    Device* const device = runtime->DeviceRetain(0U, 0U);
+    ASSERT_NE(device, nullptr);
+    Context* const context = runtime->CurrentContext();
+    ASSERT_NE(context, nullptr);
+
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportFeature)
+        .stubs()
+        .with(eq(RtOptionalFeatureType::RT_FEATURE_SUPPORT_RUNTIME_ALLOC_STREAMID_AND_MODELID))
+        .will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport)
+        .expects(once())
+        .with(eq(TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING))
+        .will(returnValue(false));
+    constexpr rtError_t drvError = RT_ERROR_DRV_ERR;
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::ModelIdAlloc).expects(once()).will(returnValue(drvError));
+
+    Model model;
+    model.context_ = context;
+    EXPECT_EQ(model.ModelIdAlloc(), drvError);
+    EXPECT_EQ(model.id_, MODEL_ID_INVALID);
+
+    model.context_ = nullptr;
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+    runtime->DeviceRelease(device);
+}
+
+TEST_F(ModelTest, ModelIdAllocSucceedsWhenAllocByRuntime)
+{
+    Runtime* const runtime = static_cast<Runtime*>(Runtime::Instance());
+    Device* const device = runtime->DeviceRetain(0U, 0U);
+    ASSERT_NE(device, nullptr);
+    Context* const context = runtime->CurrentContext();
+    ASSERT_NE(context, nullptr);
+
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportFeature)
+        .stubs()
+        .with(eq(RtOptionalFeatureType::RT_FEATURE_SUPPORT_RUNTIME_ALLOC_STREAMID_AND_MODELID))
+        .will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport)
+        .expects(once())
+        .with(eq(TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING))
+        .will(returnValue(false));
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::ModelIdAlloc).expects(once()).will(invoke(ModelIdAllocByDriverStub));
+
+    Model model;
+    model.context_ = context;
+    EXPECT_EQ(model.ModelIdAlloc(), RT_ERROR_NONE);
+    EXPECT_EQ(model.id_, 32);
+
+    model.context_ = nullptr;
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+    runtime->DeviceRelease(device);
+}
+
 TEST_F(ModelTest, TestModelSetupWithDevMemAllocFailed)
 {
     rtError_t error;
