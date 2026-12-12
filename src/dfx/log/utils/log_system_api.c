@@ -916,18 +916,14 @@ STATIC INT32 LocalGetEnvLogGid(UINT32* gid)
     CHAR* endPtr = NULL;
     LONG value = strtol(env, &endPtr, 10);
     if ((env == endPtr) || (*endPtr != '\0')) {
-        SELF_LOG_WARN("invalid %s(%s), use process primary group.", LOG_ENV_ASCEND_LOG_GID, env);
         return SYS_ERROR;
     }
     if ((value < 0) || ((UINT64)value >= (UINT64)UINT_MAX)) {
-        SELF_LOG_WARN("invalid %s(%s), use process primary group.", LOG_ENV_ASCEND_LOG_GID, env);
         return SYS_ERROR;
     }
 
     UINT32 envGid = (UINT32)value;
     if (!LocalIsGroupMember(envGid)) {
-        SELF_LOG_WARN(
-            "%s(%u) is not a group of current user, use process primary group.", LOG_ENV_ASCEND_LOG_GID, envGid);
         return SYS_ERROR;
     }
     *gid = envGid;
