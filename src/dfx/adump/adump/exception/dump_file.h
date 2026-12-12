@@ -51,9 +51,15 @@ private:
     int32_t WriteInputBuffer();
 
     struct DeviceData {
-        DeviceData(const void* data, uint64_t size) : addr(data), bytes(size) {}
+        // kind/index 只用于失败日志定位：proto 头已按原 size 声明，失败只能写等长 0 占位，
+        // 现场拿到一行 D2H 失败时能直接说出是第几段，不用再靠文件大小反推。
+        DeviceData(const void* data, uint64_t size, const char* dataKind = "DeviceData", size_t dataIndex = 0U)
+            : addr(data), bytes(size), kind(dataKind), index(dataIndex)
+        {}
         const void* addr;
         uint64_t bytes;
+        const char* kind;
+        size_t index;
     };
     int32_t WriteDeviceDataToFile(const DeviceData& devData) const;
     bool CheckDeviceDataAddr(const DeviceData& devData, bool& isPcieThrough) const;

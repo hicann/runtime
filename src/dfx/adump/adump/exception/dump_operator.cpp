@@ -24,6 +24,43 @@ namespace Adx {
 namespace {
 const std::set<char> INVALID_FILE_NAME_CHAR = {' ', '.', '/', '\\'};
 constexpr char REPLACE_FILE_NAME_CHAR = '_';
+
+// 刷新值采纳判定：只有非空且与登记地址一致时才可用，其余情况保留登记地址并告警。
+// 登记地址是按 tensor 登记的（所属桶已确定），刷新值是按 argsOffSet 从现场 args 数组
+// 取出的，两者语义不对齐时按刷新值取数会读到相邻参数（落盘内容错位且无提示），刷新值
+// 为空则整条 tensor 会被 setter 丢弃。两者都比保留登记地址差，故此处只判定与告警。
+void CheckRefreshAddr(
+    const DumpTensor& tensor, void* const* argsOnHost, size_t maxArgNum, const char* kind, size_t index)
+{
+    const uint32_t argsOffSet = tensor.GetArgsOffSet();
+    if (maxArgNum <= argsOffSet) {
+        IDE_LOGW("Tensor args offset[%u] is larger than max arg num[%zu].", argsOffSet, maxArgNum);
+        return;
+    }
+    const void* oriAddr = tensor.GetAddress();
+    const void* refreshAddr = *(argsOnHost + argsOffSet);
+    if (refreshAddr == nullptr) {
+        IDE_LOGW("%s.%zu addr refresh[%u] is null, keep registered addr %p.", kind, index, argsOffSet, oriAddr);
+        return;
+    }
+    if (refreshAddr == oriAddr) {
+        return;
+    }
+    // args[argsOffSet-1] 等于登记地址即说明登记偏移与现场下标差一位。argsOffSet 为 0 时
+    // 没有前一个参数，不能拿 args[0]（就是刷新值本身）冒充。
+    if (argsOffSet > 0U) {
+        const size_t probeIndex = static_cast<size_t>(argsOffSet - 1U);
+        IDE_LOGW(
+            "%s.%zu addr refresh[%u] to %p differs from registered addr %p, keep registered. "
+            "args[%zu]=%p, max arg num=%zu.",
+            kind, index, argsOffSet, refreshAddr, oriAddr, probeIndex, argsOnHost[probeIndex], maxArgNum);
+        return;
+    }
+    IDE_LOGW(
+        "%s.%zu addr refresh[0] to %p differs from registered addr %p, keep registered. "
+        "no preceding arg, max arg num=%zu.",
+        kind, index, refreshAddr, oriAddr, maxArgNum);
+}
 } // namespace
 
 bool OpIdentity::operator==(const OpIdentity& rhs) const
@@ -232,29 +269,11 @@ int32_t DumpOperator::RefreshAddrs(const rtExceptionArgsInfo& argsInfo)
     void** argsOnHost = static_cast<void**>(hostMem);
     size_t maxArgNum = argsInfo.argsize / sizeof(uint64_t);
     for (size_t i = 0U; i < inputTensors_.size(); i++) {
-        const void* oriAddr = inputTensors_[i].GetAddress();
-        if (maxArgNum <= inputTensors_[i].GetArgsOffSet()) {
-            IDE_LOGW(
-                "Tensor args offset[%u] is larger than max arg num[%llu].", inputTensors_[i].GetArgsOffSet(),
-                maxArgNum);
-            continue;
-        }
-        const void* refreshAddr = *(argsOnHost + inputTensors_[i].GetArgsOffSet());
-        IDE_LOGI("Input.%zu addr refresh from %p to %p.", i, oriAddr, refreshAddr);
-        inputTensors_[i].SetAddress(refreshAddr);
+        CheckRefreshAddr(inputTensors_[i], argsOnHost, maxArgNum, "Input", i);
     }
 
     for (size_t i = 0U; i < outputTensors_.size(); i++) {
-        const void* oriAddr = outputTensors_[i].GetAddress();
-        if (maxArgNum <= outputTensors_[i].GetArgsOffSet()) {
-            IDE_LOGW(
-                "Tensor args offset[%u] is larger than max arg num[%llu].", outputTensors_[i].GetArgsOffSet(),
-                maxArgNum);
-            continue;
-        }
-        const void* refreshAddr = *(argsOnHost + outputTensors_[i].GetArgsOffSet());
-        IDE_LOGI("Output.%zu addr refresh from %p to %p.", i, oriAddr, refreshAddr);
-        outputTensors_[i].SetAddress(refreshAddr);
+        CheckRefreshAddr(outputTensors_[i], argsOnHost, maxArgNum, "Output", i);
     }
     return ADUMP_SUCCESS;
 }

@@ -69,7 +69,7 @@ void DumpFile::SetInputTensors(const std::vector<DumpTensor>& inputTensors)
             StrUtils::ToString(shape).c_str(), i, tensor.GetArgsOffSet());
         header_.mutable_input()->Add(std::move(input));
 
-        inputs_.emplace_back(tensor.GetAddress(), size);
+        inputs_.emplace_back(tensor.GetAddress(), size, "Input", i);
     }
 }
 
@@ -96,7 +96,7 @@ void DumpFile::SetOutputTensors(const std::vector<DumpTensor>& outputTensors)
             StrUtils::ToString(shape).c_str(), i, tensor.GetArgsOffSet());
         header_.mutable_output()->Add(std::move(output));
 
-        outputs_.emplace_back(tensor.GetAddress(), size);
+        outputs_.emplace_back(tensor.GetAddress(), size, "Output", i);
     }
 }
 
@@ -117,7 +117,7 @@ void DumpFile::SetWorkspaces(const std::vector<DumpWorkspace>& workspaces)
         ws.set_type(toolkit::dump::Workspace::LOG);
         header_.mutable_space()->Add(std::move(ws));
 
-        workspaces_.emplace_back(workspace.addr, workspace.bytes);
+        workspaces_.emplace_back(workspace.addr, workspace.bytes, "Workspace", i);
     }
 }
 
@@ -589,8 +589,9 @@ void DumpFile::LogIsOtherDeviceAddress(const DeviceData& devData, rtMemInfo_t& m
         rtError_t ret = rtMemGetInfoByType(devId, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
         if ((ret == RT_ERROR_NONE) && (memInfo.addrInfo.flag == true)) {
             IDE_LOGE(
-                "[Dump][Exception] The address[%p] is the valid address of device[%u], not current device[%u].",
-                devData.addr, devId, deviceId_);
+                "[Dump][Exception] The address[%p] of %s[%zu] is the valid address of device[%u], "
+                "not current device[%u].",
+                devData.addr, devData.kind, devData.index, devId, deviceId_);
             return;
         }
     }
@@ -626,8 +627,9 @@ bool DumpFile::CheckDeviceDataAddr(const DeviceData& devData, bool& isPcieThroug
     const rtError_t err = rtMemGetInfoByType(deviceId_, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
     if ((err != RT_ERROR_NONE) || (memInfo.addrInfo.flag == false)) {
         IDE_LOGE(
-            "[Dump][Exception] The address may be invalid, check addr failed, ret=%d, addr info=%p;%llu.",
-            static_cast<int32_t>(err), devData.addr, devData.bytes);
+            "[Dump][Exception] The address may be invalid, check addr failed, %s[%zu], ret=%d, "
+            "addr info=%p;%llu.",
+            devData.kind, devData.index, static_cast<int32_t>(err), devData.addr, devData.bytes);
         LogIsOtherDeviceAddress(devData, memInfo);
         return false;
     }
@@ -648,8 +650,8 @@ int32_t DumpFile::WriteDeviceDataToFile(const DeviceData& devData) const
                                    DumpMemory::CopyDeviceToHostDirect(devData.addr, devData.bytes);
         if (hostData == nullptr) {
             IDE_LOGE(
-                "[Dump][Exception] The address may be invalid, D2H failed, addr info=%p;%llu.", devData.addr,
-                devData.bytes);
+                "[Dump][Exception] The address may be invalid, D2H failed, %s[%zu] addr info=%p;%llu.", devData.kind,
+                devData.index, devData.addr, devData.bytes);
         }
     }
     // 头部 proto 已按原 size 声明，少写一段后面全错位，所以拷贝/校验失败也要写等长 0 占位。
