@@ -72,15 +72,12 @@ CopyWorkerCtx& Ctx()
     return *ctx;
 }
 
-thread_local bool g_inCopyWorker = false;
-
 // D2H 拷贝唯一原语（所有调用方共用，避免多份同构实现漂移）——
 // 分配 host 缓冲 + rtMemcpy(D2H) + 失败释放返回 nullptr。
 void* DoRtCopyToHost(const void* mem, uint64_t memSize);
 
 void CopyWorkerLoop()
 {
-    g_inCopyWorker = true;
     DumpMemory::BindCurrentThreadDevice(); // 自有线程内设置 context 是安全的
     {
         const std::lock_guard<std::mutex> lock(Ctx().mtx);
@@ -363,9 +360,6 @@ void* DumpMemory::CopyDeviceToHost(const void* devMem, uint64_t memSize, int32_t
     if (devMem == nullptr || memSize == 0) {
         IDE_LOGW("Input device mem is nullptr or size equal 0, ptr: %p, size: %lu", devMem, memSize);
         return nullptr;
-    }
-    if (g_inCopyWorker) {
-        return DoRtCopyToHost(devMem, memSize); // 在 worker 内：本线程已绑定 context，直拷正确
     }
     // worker 未就绪：此时调用线程是 HDC 回调线程，直拷（rtMallocHost/rtMemcpy）会在驱动侧
     // 重入挂死——宁可本条拷贝失败，由调用方按字节守恒写等长零占位降级（数据丢但进程活着）。
