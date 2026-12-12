@@ -124,15 +124,12 @@ CopyWorkerCtx& Ctx()
     return *ctx;
 }
 
-thread_local bool g_inCopyWorker = false;
-
 // D2H 拷贝唯一原语（所有调用方共用，避免多份同构实现漂移）——
 // 分配 host 缓冲 + rtMemcpy(D2H) + 失败释放返回 nullptr。
 void* DoRtCopyToHost(const void* mem, uint64_t memSize);
 
 void CopyWorkerLoop()
 {
-    g_inCopyWorker = true;
     // 不在启动时抢绑 context：启动那一刻没有任何请求的设备号，只能拿"最后观测"的兜底槽，
     // 多卡并发下反而会绑到别的卡。绑定一律按任务自带的 devId 快照在任务前置检查里完成
     // （见 loop 内的 EnsureDeviceBound(task->devId)）。
@@ -424,9 +421,6 @@ void* DumpMemory::CopyDeviceToHost(const void* devMem, uint64_t memSize, int32_t
     if (devMem == nullptr || memSize == 0) {
         IDE_LOGW("Input device mem is nullptr or size equal 0, ptr: %p, size: %lu", devMem, memSize);
         return nullptr;
-    }
-    if (g_inCopyWorker) {
-        return DoRtCopyToHost(devMem, memSize); // 在 worker 内：本线程已绑定 context，直拷正确
     }
     // 调用线程不能直拷：它是 HDC 回调线程，rtMallocHost/rtMemcpy 会在驱动侧重入挂死。
     // 所以先把 worker 确保起来（幂等；fork 出的子进程里父进程的线程并不存在，atfork 已把
