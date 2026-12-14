@@ -59,8 +59,9 @@ ERROR_RECYCLE:
 
 rtError_t DevMemSetAsyncByMemset(
     Stream* const stm, void* const ptr, const uint64_t destMax, const uint32_t fillVal, const uint64_t fillCount,
-    const uint32_t elementSize)
+    const uint32_t elementSize, MemsetCaptureArgs* const captureArgs)
 {
+    UNUSED(captureArgs);
     UNUSED(stm);
     UNUSED(ptr);
     UNUSED(destMax);

@@ -757,7 +757,8 @@ bool NeedUpdateMemcpyTaskInfoForSnapshot(const TaskInfo* const taskInfo)
         return NeedUpdateMemcpy2DDmaForSnapshot(copyType);
     }
     if (memcpyAsyncTaskInfo->copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY)) {
-        return NeedUpdateMemcpy1DDmaForSnapshot(taskInfo->stream->Device_()->Driver_(), copyType);
+        return (memcpyAsyncTaskInfo->copySize != 0U) &&
+               NeedUpdateMemcpy1DDmaForSnapshot(taskInfo->stream->Device_()->Driver_(), copyType);
     }
 
     RT_LOG(

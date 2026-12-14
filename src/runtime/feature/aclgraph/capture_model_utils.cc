@@ -82,6 +82,9 @@ void TaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem
             taskInfo->u.callbackLaunchTask.callBackFunc = updateItem.u.hostInfo.fn;
             taskInfo->u.callbackLaunchTask.fnData = updateItem.u.hostInfo.userData;
             break;
+        case TS_TASK_TYPE_MEMSET:
+            MemsetTaskUpdatePostProc(taskInfo, updateItem);
+            break;
         case TS_TASK_TYPE_MEMCPY:
             MemcpyTaskUpdatePostProc(taskInfo, updateItem);
             break;

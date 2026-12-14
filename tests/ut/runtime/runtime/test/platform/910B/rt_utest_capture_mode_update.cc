@@ -48,6 +48,7 @@
 #include "rdma_task.h"
 #include "capture_model_utils.hpp"
 #include "memory_task.h"
+#include "memset_common.h"
 #include "runtime_task_manager.h"
 #include "thread_local_container.hpp"
 #include "rt_unwrap.h"
@@ -175,6 +176,63 @@ TEST_F(CloudV2CaptureModelUpdateTest, rtModelTaskGetParamsActualMemcpyParams)
     EXPECT_EQ(rtFree(src), RT_ERROR_NONE);
     EXPECT_EQ(rtFree(dst), RT_ERROR_NONE);
     EXPECT_EQ(rtCtxDestroy(context), RT_ERROR_NONE);
+}
+
+TEST_F(CloudV2CaptureModelUpdateTest, MemsetCaptureReportsOneUserTaskForH2DAndD2D)
+{
+    rtContext_t context = nullptr;
+    ASSERT_EQ(rtCtxCreate(&context, 0, 0), RT_ERROR_NONE);
+    ScopeGuard releaseContext([context]() { EXPECT_EQ(rtCtxDestroy(context), RT_ERROR_NONE); });
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ScopeGuard releaseStream([stream]() { EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE); });
+    constexpr size_t count = MEM_BLOCK_SIZE + 1U;
+    void* dst = nullptr;
+    ASSERT_EQ(rtMalloc(&dst, count, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_NONE);
+    ScopeGuard releaseDst([dst]() { EXPECT_EQ(rtFree(dst), RT_ERROR_NONE); });
+    Stream* const streamImpl = rt_ut::UnwrapOrNull<Stream>(stream);
+    auto queryDevice = +[](Driver*, const void*, rtPtrAttributes_t* attr) -> rtError_t {
+        *attr = {};
+        attr->location.type = RT_MEMORY_LOC_DEVICE;
+        return RT_ERROR_NONE;
+    };
+    MOCKER_CPP_VIRTUAL(streamImpl->Device_()->Driver_(), &Driver::PtrGetAttributes).stubs().will(invoke(queryDevice));
+
+    ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+    ASSERT_EQ(rtMemsetAsync(dst, count, 0xA5U, count, stream), RT_ERROR_NONE);
+    rtModel_t model = nullptr;
+    ASSERT_EQ(rtStreamEndCapture(stream, &model), RT_ERROR_NONE);
+    ScopeGuard releaseModel([model]() { EXPECT_EQ(rtModelDestroy(model), RT_ERROR_NONE); });
+    uint32_t numTasks = 0U;
+    ASSERT_EQ(rtModelGetTasks(model, nullptr, &numTasks), RT_ERROR_NONE);
+    std::vector<rtTask_t> tasks(numTasks);
+    ASSERT_EQ(rtModelGetTasks(model, tasks.data(), &numTasks), RT_ERROR_NONE);
+    uint32_t copies = 0U;
+    for (const auto task : tasks) {
+        auto* const taskInfo = static_cast<TaskInfo*>(task);
+        if (taskInfo->type == TS_TASK_TYPE_MEMCPY) {
+            const auto* capture = taskInfo->u.memcpyAsyncTaskInfo.memcpyCaptureInfo;
+            ASSERT_NE(capture, nullptr);
+            EXPECT_EQ(capture->singleMaxSize, MEM_BLOCK_SIZE);
+            EXPECT_EQ(capture->type, RT_TASK_MEMSET);
+            ASSERT_GT(capture->splitTasks.size(), 1U);
+            for (size_t i = 0U; i < capture->splitTasks.size(); ++i) {
+                const auto expected = i == 0U ? RT_MEMCPY_HOST_TO_DEVICE : RT_MEMCPY_DEVICE_TO_DEVICE;
+                EXPECT_EQ(capture->splitTasks[i]->u.memcpyAsyncTaskInfo.copyKind, expected);
+            }
+            rtTaskParams params = {};
+            EXPECT_EQ(rtModelTaskGetParams(task, &params), RT_ERROR_NONE);
+            EXPECT_EQ(params.type, RT_TASK_MEMSET);
+            EXPECT_EQ(params.memsetTaskParams.devPtr, dst);
+            EXPECT_EQ(params.memsetTaskParams.count, count);
+            EXPECT_EQ(params.memsetTaskParams.value, 0xA5);
+            params.type = RT_TASK_MEMCPY;
+            params.memcpyTaskParams = {dst, dst, count, RT_MEMCPY_KIND_DEVICE_TO_DEVICE};
+            EXPECT_EQ(CacheMemcpyTaskParams(taskInfo, &params), RT_ERROR_INVALID_VALUE);
+            ++copies;
+        }
+    }
+    EXPECT_EQ(copies, 1U);
 }
 
 TEST_F(CloudV2CaptureModelUpdateTest, SplitMemcpyUsesPersistentTaskHandlesAndFullParams)
@@ -2351,11 +2409,11 @@ protected:
     void TearDown() override
     {
         while (!update_.updateQueue.empty()) {
-            ReleaseMemcpyUpdateDma(&task_, &update_.updateQueue.front().u.memcpyInfo.dmaAddr);
+            ReleaseMemcpyUpdateDma(&task_, &update_.updateQueue.front().memcpyInfo.dmaAddr);
             update_.updateQueue.pop();
         }
         while (!childUpdate_.updateQueue.empty()) {
-            ReleaseMemcpyUpdateDma(&child_, &childUpdate_.updateQueue.front().u.memcpyInfo.dmaAddr);
+            ReleaseMemcpyUpdateDma(&child_, &childUpdate_.updateQueue.front().memcpyInfo.dmaAddr);
             childUpdate_.updateQueue.pop();
         }
         ReleaseMemcpyUpdateDma(&task_, &task_.u.memcpyAsyncTaskInfo.dmaAddr);
@@ -2366,6 +2424,26 @@ protected:
         model_.reset();
         EXPECT_EQ(rtStreamDestroy(streamHandle_), RT_ERROR_NONE);
         CloudV2CaptureModelUpdateTest::TearDown();
+    }
+
+    void EnableMemsetCapture()
+    {
+        capture_.type = RT_TASK_MEMSET;
+        task_.u.memcpyAsyncTaskInfo.copyKind = RT_MEMCPY_HOST_TO_DEVICE;
+        auto queryDevice = +[](Driver*, const void*, rtPtrAttributes_t* attr) -> rtError_t {
+            *attr = {};
+            attr->location.type = RT_MEMORY_LOC_DEVICE;
+            return RT_ERROR_NONE;
+        };
+        MOCKER_CPP_VIRTUAL(stream_->Device_()->Driver_(), &Driver::PtrGetAttributes).stubs().will(invoke(queryDevice));
+    }
+
+    rtError_t SetMemsetParams(int32_t value, size_t count)
+    {
+        rtTaskParams params = {};
+        params.type = RT_TASK_MEMSET;
+        params.memsetTaskParams = {newDst_, value, count, 1U};
+        return CacheMemsetTaskParams(task_, params);
     }
 
     void AddChildSlot()
@@ -2414,6 +2492,244 @@ protected:
     char newSrc_[100] = {};
     char newDst_[100] = {};
 };
+
+TEST_F(SdmaMemcpyUpdate910BTest, MemsetPrepareCopiesFromNewHostSeedThenNewDeviceDestination)
+{
+    AddChildSlot();
+    TaskInfo last = child_;
+    TaskUpdateInfo lastUpdate = {};
+    last.id = 3U;
+    last.pos = 2U;
+    last.updateInfo = &lastUpdate;
+    capture_.splitTasks.push_back(&last);
+    rtStarsSqe_t lastHostSqe = {};
+    rtStarsSqe_t lastDeviceSqe = {};
+    MOCKER_CPP(&Stream::GetHostSqeAddrByPos)
+        .stubs()
+        .with(eq(2U))
+        .will(returnValue(reinterpret_cast<uint8_t*>(&lastHostSqe)));
+    MOCKER_CPP(&Stream::GetDeviceSqeAddrByPos)
+        .stubs()
+        .with(eq(2U))
+        .will(returnValue(static_cast<void*>(&lastDeviceSqe)));
+    ScopeGuard releaseLast([&]() { ReleaseMemcpyUpdateDma(&last, &last.u.memcpyAsyncTaskInfo.dmaAddr); });
+    Driver* const driver = stream_->Device_()->Driver_();
+    static uint64_t shortCopyDst;
+    shortCopyDst = 0U;
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemConvertAddr)
+        .stubs()
+        .will(invoke(+[](Driver*, uint64_t src, uint64_t dst, uint64_t size, DMA_ADDR* dma) {
+            dma->phyAddr.src = RtValueToPtr<void*>(src);
+            dma->fixed_size = dst == shortCopyDst ? std::min(size, 32UL) : size;
+            return RT_ERROR_NONE;
+        }));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemDestroyAddr).stubs().will(returnValue(RT_ERROR_NONE));
+    EnableMemsetCapture();
+    std::vector<std::shared_ptr<void>> guards = {std::make_shared<int>(0)};
+    task_.u.memcpyAsyncTaskInfo.guardMemVec = &guards;
+    ScopeGuard restoreGuard([this]() { task_.u.memcpyAsyncTaskInfo.guardMemVec = nullptr; });
+    const size_t block = capture_.singleMaxSize;
+    for (const size_t count : {block + 2U, size_t{1}, size_t{0}, 2U * block + 3U}) {
+        ASSERT_EQ(SetMemsetParams(0x1ab, count), RT_ERROR_NONE);
+        EXPECT_TRUE(update_.updateQueue.empty());
+        std::vector<void*> dsts;
+        std::vector<void*> srcs;
+        std::vector<size_t> sizes;
+        ASSERT_EQ(model_->PrepareTaskUpdate(&task_, dsts, srcs, sizes), RT_ERROR_NONE);
+        ASSERT_EQ(srcs.size(), 3U);
+        rtTaskParams queried = {};
+        ASSERT_EQ(GetMemsetTaskParams(&task_, &queried), RT_ERROR_NONE);
+        EXPECT_EQ(queried.memsetTaskParams.devPtr, newDst_);
+        EXPECT_EQ(queried.memsetTaskParams.value, 0x1ab);
+        EXPECT_EQ(queried.memsetTaskParams.count, count);
+        EXPECT_EQ(queried.memsetTaskParams.elementSize, 1U);
+        const auto& head = update_.updateQueue.front().memcpyInfo;
+        EXPECT_EQ(head.count, std::min(count, block));
+        EXPECT_EQ(head.dst, newDst_);
+        if (count != 0U) {
+            ASSERT_NE(head.memsetSource, nullptr);
+            EXPECT_EQ(head.memsetSource.get(), head.src);
+            ASSERT_NE(head.src, nullptr);
+            EXPECT_EQ(static_cast<uint8_t*>(head.src)[head.count - 1U], 0xabU);
+        } else {
+            EXPECT_EQ(head.memsetSource, nullptr);
+            EXPECT_EQ(head.src, nullptr);
+            EXPECT_FALSE(head.copyType.has_value());
+            EXPECT_EQ(head.dmaAddr.phyAddr.src, nullptr);
+        }
+        const auto& tail = childUpdate_.updateQueue.front().memcpyInfo;
+        EXPECT_EQ(tail.memsetSource, nullptr);
+        EXPECT_EQ(tail.src, newDst_);
+        EXPECT_EQ(tail.dst, newDst_ + head.count);
+        if (count > block) {
+            EXPECT_EQ(tail.count, std::min(count - block, block));
+        } else {
+            EXPECT_EQ(tail.count, 0U);
+            EXPECT_FALSE(tail.copyType.has_value());
+            EXPECT_EQ(tail.dmaAddr.phyAddr.src, nullptr);
+        }
+        const auto& lastCopy = lastUpdate.updateQueue.front().memcpyInfo;
+        EXPECT_EQ(lastCopy.memsetSource, nullptr);
+        if (count > 2U * block) {
+            EXPECT_EQ(lastCopy.src, newDst_);
+            EXPECT_EQ(lastCopy.dst, newDst_ + 2U * block);
+            EXPECT_EQ(lastCopy.count, count - 2U * block);
+        } else {
+            EXPECT_EQ(lastCopy.count, 0U);
+        }
+        PopCompletedUpdateItems(&task_, 1U);
+        EXPECT_TRUE(childUpdate_.updateQueue.empty());
+        if (count != 0U) {
+            EXPECT_EQ(task_.u.memcpyAsyncTaskInfo.copyKind, RT_MEMCPY_HOST_TO_DEVICE);
+            EXPECT_EQ(task_.u.memcpyAsyncTaskInfo.copyType, RT_MEMCPY_DIR_H2D);
+            EXPECT_TRUE(NeedUpdateMemcpyTaskInfoForSnapshot(&task_));
+        } else {
+            EXPECT_FALSE(NeedUpdateMemcpyTaskInfoForSnapshot(&task_));
+            EXPECT_EQ(task_.u.memcpyAsyncTaskInfo.copyKind, RT_MEMCPY_HOST_TO_DEVICE);
+            EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.copyKind, RT_MEMCPY_DEVICE_TO_DEVICE);
+        }
+        if (count > block) {
+            EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.copyKind, RT_MEMCPY_DEVICE_TO_DEVICE);
+            EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.copyType, RT_MEMCPY_DIR_D2D_SDMA);
+        }
+    }
+
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetRunMode)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(RT_RUN_MODE_ONLINE)));
+    // A short first D2D transfer advances only the destination of the next fragment.
+    memcpyUpdateChannel910B = RT_MEMCPY_CHANNEL_TYPE_PCIe;
+    shortCopyDst = RtPtrToValue(newDst_ + block);
+    ASSERT_EQ(SetMemsetParams(0x5a, 2U * block), RT_ERROR_NONE);
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    ASSERT_EQ(model_->PrepareTaskUpdate(&task_, dsts, srcs, sizes), RT_ERROR_NONE);
+    ASSERT_EQ(childUpdate_.updateQueue.front().memcpyInfo.count, 32U);
+    const auto& lastCopy = lastUpdate.updateQueue.front().memcpyInfo;
+    EXPECT_EQ(lastCopy.src, newDst_);
+    EXPECT_EQ(lastCopy.dst, newDst_ + block + 32U);
+    EXPECT_EQ(lastCopy.count, block - 32U);
+    PopCompletedUpdateItems(&task_, 1U);
+}
+
+TEST_F(SdmaMemcpyUpdate910BTest, MemsetPrepareRetainsEachSourceUntilItsLaunchIsReplaced)
+{
+    EnableMemsetCapture();
+    std::vector<std::shared_ptr<void>> guards = {std::make_shared<int>(0)};
+    task_.u.memcpyAsyncTaskInfo.guardMemVec = &guards;
+    ScopeGuard restore([this]() { task_.u.memcpyAsyncTaskInfo.guardMemVec = nullptr; });
+    Driver* const driver = stream_->Device_()->Driver_();
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemConvertAddr).stubs().will(invoke(ConvertPcieUpdate910B));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemDestroyAddr).stubs().will(returnValue(RT_ERROR_NONE));
+
+    std::weak_ptr<void> owners[2];
+    std::weak_ptr<void> sqes[2];
+    for (uint32_t i = 0U; i < 3U; ++i) {
+        model_->GetGraphUpdateInfo().launchCnt = i;
+        ASSERT_EQ(SetMemsetParams(static_cast<int32_t>(i + 1U), i == 2U ? 0U : 1U), RT_ERROR_NONE);
+        std::vector<void*> dsts;
+        std::vector<void*> srcs;
+        std::vector<size_t> sizes;
+        ASSERT_EQ(model_->PrepareTaskUpdate(&task_, dsts, srcs, sizes), RT_ERROR_NONE);
+        ASSERT_EQ(srcs.size(), 1U);
+        const auto& item = update_.updateQueue.back();
+        EXPECT_EQ(srcs.front(), item.hostSqeBuffer.get());
+        if (i < 2U) {
+            ASSERT_NE(item.memcpyInfo.memsetSource, nullptr);
+            owners[i] = item.memcpyInfo.memsetSource;
+            sqes[i] = item.hostSqeBuffer;
+        }
+    }
+    for (uint32_t i = 0U; i < 2U; ++i) {
+        PopCompletedUpdateItems(&task_, i + 1U);
+        EXPECT_TRUE(sqes[i].expired());
+        ASSERT_FALSE(owners[i].expired());
+        ASSERT_EQ(guards.size(), 1U);
+        ASSERT_NE(guards.front(), nullptr);
+        EXPECT_EQ(guards.front().get(), task_.u.memcpyAsyncTaskInfo.src);
+        EXPECT_EQ(*static_cast<uint8_t*>(guards.front().get()), i + 1U);
+    }
+    EXPECT_TRUE(owners[0].expired());
+    PopCompletedUpdateItems(&task_, 3U);
+    EXPECT_TRUE(owners[1].expired());
+    EXPECT_EQ(guards.front(), nullptr);
+}
+
+TEST_F(SdmaMemcpyUpdate910BTest, MemsetSetParamsReplacesPendingSourceBeforeLaunch)
+{
+    EnableMemsetCapture();
+    ASSERT_EQ(SetMemsetParams(0x1ab, sizeof(newDst_)), RT_ERROR_NONE);
+    std::weak_ptr<void> first = capture_.pendingMemsetSource;
+    ASSERT_FALSE(first.expired());
+    EXPECT_EQ(static_cast<uint8_t*>(capture_.pendingMemsetSource.get())[sizeof(newDst_) - 1U], 0xabU);
+    ASSERT_EQ(SetMemsetParams(0xcd, 1U), RT_ERROR_NONE);
+    EXPECT_TRUE(first.expired());
+    std::weak_ptr<void> second = capture_.pendingMemsetSource;
+    ASSERT_FALSE(second.expired());
+    EXPECT_EQ(*static_cast<uint8_t*>(capture_.pendingMemsetSource.get()), 0xcdU);
+    MOCKER(CreateMemsetHostBuffer).expects(once()).will(returnValue(RT_ERROR_MEMORY_ALLOCATION));
+    EXPECT_EQ(SetMemsetParams(0xee, 2U), RT_ERROR_MEMORY_ALLOCATION);
+    EXPECT_EQ(second.lock(), capture_.pendingMemsetSource);
+    const auto& cached = update_.latestParams.u.memsetUpdateParams;
+    EXPECT_EQ(cached.devPtr, newDst_);
+    EXPECT_EQ(cached.count, 1U);
+    EXPECT_EQ(cached.value, 0xcd);
+    ASSERT_EQ(SetMemsetParams(0, 0U), RT_ERROR_NONE);
+    EXPECT_TRUE(second.expired());
+    EXPECT_EQ(capture_.pendingMemsetSource, nullptr);
+}
+
+TEST_F(SdmaMemcpyUpdate910BTest, MemsetPrepareRejectsCountBeyondCapturedSlots)
+{
+    AddChildSlot();
+    EnableMemsetCapture();
+    ASSERT_EQ(SetMemsetParams(0x5A, 2U * capture_.singleMaxSize + 1U), RT_ERROR_NONE);
+    Driver* const driver = stream_->Device_()->Driver_();
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemConvertAddr)
+        .expects(once())
+        .will(invoke(+[](Driver*, uint64_t src, uint64_t, uint64_t size, DMA_ADDR* dma) {
+            dma->phyAddr.src = RtValueToPtr<void*>(src);
+            dma->fixed_size = size;
+            return RT_ERROR_NONE;
+        }));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemDestroyAddr).stubs().will(returnValue(RT_ERROR_NONE));
+
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    std::weak_ptr<void> source = capture_.pendingMemsetSource;
+    EXPECT_EQ(model_->PrepareTaskUpdate(&task_, dsts, srcs, sizes), RT_ERROR_INVALID_VALUE);
+    ASSERT_EQ(update_.updateQueue.size(), 1U);
+    ASSERT_EQ(childUpdate_.updateQueue.size(), 1U);
+    EXPECT_FALSE(source.expired());
+    EXPECT_EQ(update_.updateQueue.front().memcpyInfo.memsetSource, source.lock());
+    EXPECT_EQ(childUpdate_.updateQueue.front().memcpyInfo.memsetSource, nullptr);
+    EXPECT_EQ(dsts.size(), 2U);
+    EXPECT_EQ(srcs.size(), 2U);
+    EXPECT_EQ(sizes.size(), 2U);
+    TaskInfo pending = task_;
+    pending.updateInfo = new TaskUpdateInfo{};
+    pending.updateInfo->updateQueue.swap(update_.updateQueue);
+    TaskUpdateInfoFree(&pending);
+    EXPECT_TRUE(source.expired());
+}
+
+TEST_F(SdmaMemcpyUpdate910BTest, MemsetPrepareStopsWhenHeadH2DFails)
+{
+    AddChildSlot();
+    EnableMemsetCapture();
+    ASSERT_EQ(SetMemsetParams(0x5A, 64U), RT_ERROR_NONE);
+    Driver* const driver = stream_->Device_()->Driver_();
+    MOCKER_CPP_VIRTUAL(driver, &Driver::MemConvertAddr).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    EXPECT_EQ(model_->PrepareTaskUpdate(&task_, dsts, srcs, sizes), RT_ERROR_DRV_ERR);
+    EXPECT_TRUE(update_.updateQueue.empty());
+    EXPECT_TRUE(childUpdate_.updateQueue.empty());
+}
 
 TEST_F(SdmaMemcpyUpdate910BTest, SplitFragmentsUseTheirOwnStreamsWhenConstructingUpdateSqes)
 {
@@ -2524,7 +2840,7 @@ TEST_F(SdmaMemcpyUpdate910BTest, CountExceedingSlotCapacityFailsAfterFillingTheA
     EXPECT_EQ(PrepareMemcpyTaskUpdate(&task_, dsts, srcs, sizes), RT_ERROR_INVALID_VALUE);
     ASSERT_EQ(srcs.size(), 1U);
     ASSERT_EQ(update_.updateQueue.size(), 1U);
-    EXPECT_EQ(update_.updateQueue.front().u.memcpyInfo.count, capture_.singleMaxSize);
+    EXPECT_EQ(update_.updateQueue.front().memcpyInfo.count, capture_.singleMaxSize);
     EXPECT_EQ(task_.u.memcpyAsyncTaskInfo.size, sizeof(oldSrc_));
 }
 
@@ -2566,10 +2882,10 @@ TEST_F(SdmaMemcpyUpdate910BTest, PcieUpdateConvertsDescriptorsWithoutUserVaCapab
     ASSERT_EQ(PrepareMemcpyTaskUpdate(&task_, dsts, srcs, sizes), RT_ERROR_NONE);
     ASSERT_EQ(srcs.size(), 2U);
     EXPECT_EQ(static_cast<rtStarsSqe_t*>(srcs[0])->pcieDmaSqe.header.type, RT_STARS_SQE_TYPE_PCIE_DMA);
-    EXPECT_EQ(update_.updateQueue.front().u.memcpyInfo.count, 32U);
-    EXPECT_EQ(childUpdate_.updateQueue.front().u.memcpyInfo.count, 28U);
-    EXPECT_EQ(childUpdate_.updateQueue.front().u.memcpyInfo.src, newSrc_ + 32U);
-    EXPECT_EQ(childUpdate_.updateQueue.front().u.memcpyInfo.dst, newDst_ + 32U);
+    EXPECT_EQ(update_.updateQueue.front().memcpyInfo.count, 32U);
+    EXPECT_EQ(childUpdate_.updateQueue.front().memcpyInfo.count, 28U);
+    EXPECT_EQ(childUpdate_.updateQueue.front().memcpyInfo.src, newSrc_ + 32U);
+    EXPECT_EQ(childUpdate_.updateQueue.front().memcpyInfo.dst, newDst_ + 32U);
     EXPECT_EQ(task_.u.memcpyAsyncTaskInfo.src, oldSrc_);
     PopCompletedUpdateItems(&task_, 1U);
     EXPECT_EQ(task_.u.memcpyAsyncTaskInfo.size, 32U);
@@ -2598,8 +2914,8 @@ TEST_F(SdmaMemcpyUpdate910BTest, DriverConversionCapacityCanExhaustCapturedSlots
     std::vector<size_t> sizes;
     EXPECT_EQ(PrepareMemcpyTaskUpdate(&task_, dsts, srcs, sizes), RT_ERROR_INVALID_VALUE);
     ASSERT_EQ(srcs.size(), 2U);
-    EXPECT_EQ(update_.updateQueue.front().u.memcpyInfo.count, 32U);
-    EXPECT_EQ(childUpdate_.updateQueue.front().u.memcpyInfo.count, 32U);
+    EXPECT_EQ(update_.updateQueue.front().memcpyInfo.count, 32U);
+    EXPECT_EQ(childUpdate_.updateQueue.front().memcpyInfo.count, 32U);
     EXPECT_EQ(task_.u.memcpyAsyncTaskInfo.src, oldSrc_);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.src, oldSrc_ + 40U);
 }
@@ -2644,12 +2960,12 @@ TEST_F(SdmaMemcpyUpdate910BTest, PendingUpdateCleanupReleasesDmaAfterAnEarlierDe
     pendingTask.updateInfo->latestParams.type = RT_TASK_MEMCPY;
     ScopeGuard releaseUpdate([&pendingTask]() { TaskUpdateInfoFree(&pendingTask); });
     TaskUpdateItem item = {};
-    item.u.memcpyInfo.dmaAddr = descriptor;
+    item.memcpyInfo.dmaAddr = descriptor;
     descriptor = {};
     item.hostSqeBuffer = std::make_shared<rtStarsSqe_t>();
     std::weak_ptr<void> buffer = item.hostSqeBuffer;
     ASSERT_EQ(EnqueueTaskUpdate(&pendingTask, item), RT_ERROR_NONE);
-    item.u.memcpyInfo.dmaAddr = {};
+    item.memcpyInfo.dmaAddr = {};
     item.hostSqeBuffer.reset();
     TaskUpdateInfoFree(&pendingTask);
     EXPECT_EQ(pendingTask.updateInfo, nullptr);

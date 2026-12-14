@@ -169,6 +169,14 @@ typedef struct tagTaskInfoStru {
     rtPkgDesc pkgStat[RT_PACKAGE_TYPE_BUTT];
 } TaskInfo;
 
+inline MemcpyCaptureInfo* GetMemoryCaptureInfo(const TaskInfo& task)
+{
+    if (task.type == TS_TASK_TYPE_MEMCPY) {
+        return task.u.memcpyAsyncTaskInfo.memcpyCaptureInfo;
+    }
+    return task.type == TS_TASK_TYPE_MEMSET ? task.u.memsetAsyncTaskInfo.memsetCaptureInfo : nullptr;
+}
+
 void Complete(TaskInfo* const taskInfo, const uint32_t devId);
 struct TaskTypeRegisterInfo {
     uint32_t type;

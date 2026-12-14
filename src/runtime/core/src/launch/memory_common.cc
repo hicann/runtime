@@ -273,52 +273,66 @@ rtError_t MemSetAsync(
             "fillCount=%" PRIu64 "(bytes) must be less than or equal to destMax=%" PRIu64 "(bytes).", fillCount,
             destMax);
 
+        MemsetCaptureArgs args = {{ptr, static_cast<int32_t>(fillVal), fillCount, 1U}, attributes, nullptr};
+        MemsetCaptureArgs* const captureArgs = stm->IsCapturing() ? &args : nullptr;
         const DevProperties& props = stm->Device_()->GetDevProperties();
         if (IsSupportMemsetTask(attributes.location.id, stm->Device_()->Id_(), props)) {
-            return DevMemSetAsyncByMemset(stm, ptr, destMax, fillVal, fillCount);
+            return DevMemSetAsyncByMemset(stm, ptr, destMax, fillVal, fillCount, 1U, captureArgs);
         } else {
-            return DevMemSetAsyncByMemcpy(stm, ptr, destMax, fillVal, fillCount);
+            return DevMemSetAsyncByMemcpy(stm, ptr, destMax, fillVal, fillCount, captureArgs);
         }
     }
 
     return RT_ERROR_NONE;
 }
 
+rtError_t CreateMemsetHostBuffer(
+    const Device& device, const uint64_t size, const uint32_t fillVal, std::shared_ptr<void>& buffer)
+{
+    Driver* const driver = device.Driver_();
+    void* hostPtr = nullptr;
+    const uint32_t deviceId = device.Id_();
+    const rtError_t error = driver->HostMemAlloc(&hostPtr, size, deviceId);
+    ERROR_RETURN(error, "Host alloc failed, size=%" PRIu64 "B, retCode=%#x.", size, static_cast<uint32_t>(error));
+    NULL_PTR_RETURN_MSG(hostPtr, RT_ERROR_MEMORY_ALLOCATION);
+    buffer.reset(hostPtr, [driver, deviceId](void* ptr) {
+        const rtError_t freeError = driver->HostMemFree(ptr);
+        if (freeError != RT_ERROR_NONE) {
+            RT_LOG(
+                RT_LOG_ERROR, "Failed to free memset host buffer, device_id=%u, retCode=%#x.", deviceId,
+                static_cast<uint32_t>(freeError));
+        }
+    });
+    const errno_t ret = memset_s(hostPtr, size, static_cast<int32_t>(fillVal), size);
+    COND_RETURN_ERROR(ret != EOK, RT_ERROR_SEC_HANDLE, "memset_s failed, retCode=%d, size=%" PRIu64 "B", ret, size);
+    return RT_ERROR_NONE;
+}
+
 rtError_t DevMemSetAsyncByMemcpy(
-    Stream* const stm, void* const ptr, const uint64_t destMax, const uint32_t fillVal, const uint64_t fillCount)
+    Stream* const stm, void* const ptr, const uint64_t destMax, const uint32_t fillVal, const uint64_t fillCount,
+    MemsetCaptureArgs* const captureArgs)
 {
     const auto devMemsetAsync = stm->Device_()->GetCachedDevInfoProcFunc().memProcFunc.devMemsetAsync;
     if (devMemsetAsync != nullptr) {
         const rtError_t callbackError = devMemsetAsync(stm, ptr, destMax, fillVal, fillCount);
         COND_RETURN_WITH_NOLOG(callbackError != RT_ERROR_CONTINUE_EXECUTE, callbackError);
     }
-    void* hostPtr = nullptr;
+    const uint64_t setSize = std::min(fillCount, MEM_BLOCK_SIZE);
     std::shared_ptr<void> hostPtrGuard;
-    const uint64_t setSize = (fillCount < MEM_BLOCK_SIZE) ? fillCount : MEM_BLOCK_SIZE;
-    // Allocate host memory via driver interface instead of glibc malloc.
-    // Driver-allocated host memory may be pre-pinned, reducing page fault latency on memset.
-    Driver* const driver = stm->Device_()->Driver_();
-    // driver->HostMemAlloc接口内已经默认做了512字节对齐
-    rtError_t error = driver->HostMemAlloc(&hostPtr, setSize, stm->Device_()->Id_());
-    ERROR_RETURN(error, "Host alloc failed, size=%" PRIu64 "B, retCode=%#x.", setSize, static_cast<uint32_t>(error));
-    NULL_PTR_RETURN_MSG(hostPtr, RT_ERROR_MEMORY_ALLOCATION);
-    // hostPtrGuard takes ownership: deleter calls HostMemFree on last reference.
-    // Do NOT manually call HostMemFree after this point — shared_ptr handles it.
-    hostPtrGuard.reset(hostPtr, [driver](void* p) { (void)driver->HostMemFree(p); });
-    const errno_t ret = memset_s(hostPtr, setSize, static_cast<int32_t>(fillVal), setSize);
-    if (ret != EOK) {
-        RT_LOG(RT_LOG_ERROR, "memset_s failed, retCode=%d, size=%" PRIu64 "B", ret, setSize);
-        return RT_ERROR_SEC_HANDLE;
-    }
-
-    uint64_t remainSize = (fillCount < MEM_BLOCK_SIZE) ? fillCount : MEM_BLOCK_SIZE;
+    rtError_t error = CreateMemsetHostBuffer(*stm->Device_(), setSize, fillVal, hostPtrGuard);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    void* const hostPtr = hostPtrGuard.get();
+    uint64_t remainSize = setSize;
+    MemcpyCaptureArgs args = {};
+    args.memsetArgs = captureArgs;
+    MemcpyCaptureArgs* const copyCaptureArgs = captureArgs != nullptr ? &args : nullptr;
     uint64_t realSize = 0UL;
     uint64_t doneSize = 0UL;
     while (remainSize > 0ULL) {
         error = MemcopyAsync(
             (RtPtrToPtr<char_t*, void*>(ptr)) + doneSize, destMax - doneSize,
             RtPtrToPtr<char_t*, void*>(hostPtr) + doneSize, remainSize, RT_MEMCPY_HOST_TO_DEVICE, stm, &realSize,
-            hostPtrGuard);
+            hostPtrGuard, nullptr, nullptr, copyCaptureArgs);
 
         ERROR_RETURN_MSG_INNER(
             error,
@@ -334,7 +348,8 @@ rtError_t DevMemSetAsyncByMemcpy(
         for (uint64_t idx = 1UL; idx < memBlockNum; idx++) {
             error = MemcopyAsync(
                 RtPtrToPtr<char_t*, void*>(ptr) + (idx * MEM_BLOCK_SIZE), destMax - (idx * MEM_BLOCK_SIZE),
-                RtPtrToPtr<char_t*, void*>(ptr), MEM_BLOCK_SIZE, RT_MEMCPY_DEVICE_TO_DEVICE, stm, &realSize);
+                RtPtrToPtr<char_t*, void*>(ptr), MEM_BLOCK_SIZE, RT_MEMCPY_DEVICE_TO_DEVICE, stm, &realSize, nullptr,
+                nullptr, nullptr, copyCaptureArgs);
             ERROR_RETURN_MSG_INNER(
                 error,
                 "Memcpy async step2 failed, retCode=%#x,"
@@ -347,7 +362,7 @@ rtError_t DevMemSetAsyncByMemcpy(
             char_t* const dstAddr = (RtPtrToPtr<char_t*, void*>(ptr)) + (memBlockNum * MEM_BLOCK_SIZE);
             error = MemcopyAsync(
                 dstAddr, destMax - (memBlockNum * MEM_BLOCK_SIZE), static_cast<char_t*>(ptr), memRemain,
-                RT_MEMCPY_DEVICE_TO_DEVICE, stm, &realSize);
+                RT_MEMCPY_DEVICE_TO_DEVICE, stm, &realSize, nullptr, nullptr, nullptr, copyCaptureArgs);
             ERROR_RETURN_MSG_INNER(
                 error,
                 "Memcpy async step3 failed, retCode=%#x,"

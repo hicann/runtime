@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <queue>
 #include <set>
 #include <vector>
@@ -44,17 +45,31 @@ class Kernel;
 typedef struct tagTaskInfoStru TaskInfo;
 
 struct MemcpyCaptureInfo {
-    rtMemcpyTaskParams originalParams;
-    rtPtrAttributes_t originalSrcAttributes;
+    // The public task type can be memset even when its captured fragments are DMA copies.
+    rtTaskType type = RT_TASK_MEMCPY;
+    union {
+        rtMemcpyTaskParams originalParams;
+        rtMemsetTaskParams originalMemsetParams;
+    };
     rtPtrAttributes_t originalDstAttributes;
-    uint64_t singleMaxSize;
     std::vector<TaskInfo*> splitTasks;
+    rtPtrAttributes_t originalSrcAttributes;
+    uint64_t singleMaxSize;
+    bool capturedUb = false;
+    std::shared_ptr<void> pendingMemsetSource;
+};
+
+struct MemsetCaptureArgs {
+    rtMemsetTaskParams originalParams;
+    rtPtrAttributes_t originalDstAttributes;
+    TaskInfo* firstTask;
 };
 
 struct MemcpyCaptureArgs {
     rtMemcpyTaskParams originalParams;
     TaskInfo* firstTask;
     uint64_t singleMaxSize;
+    MemsetCaptureArgs* memsetArgs = nullptr;
 };
 
 struct KernelTaskUpdateInfo {
@@ -130,6 +145,7 @@ struct TaskUpdateParams {
         EventRecordTaskUpdateInfo eventRecordUpdateParams;
         EventWaitTaskUpdateInfo eventWaitUpdateParams;
         rtMemcpyTaskParams memcpyUpdateParams;
+        rtMemsetTaskParams memsetUpdateParams;
         rtValueWriteTaskParams valueWriteUpdateParams;
         rtValueWaitTaskParams valueWaitUpdateParams;
         rtHostTaskParams hostUpdateParams;
@@ -150,6 +166,8 @@ struct MemcpyTaskUpdateInfo {
     void* dst;
     uint64_t count;
     struct DMA_ADDR dmaAddr;
+    std::optional<uint32_t> copyType;
+    std::shared_ptr<void> memsetSource;
 };
 
 struct KernelTaskUpdateItemInfo {
@@ -171,12 +189,13 @@ struct KernelTaskUpdateItemInfo {
 struct TaskUpdateItem {
     uint32_t launchNo;
     std::shared_ptr<void> hostSqeBuffer;
+    MemcpyTaskUpdateInfo memcpyInfo;
     union {
         KernelTaskUpdateItemInfo kernelInfo;
         EventRecordUpdateInfo eventRecordInfo;
         EventWaitUpdateInfo eventWaitInfo;
         rtHostTaskParams hostInfo;
-        MemcpyTaskUpdateInfo memcpyInfo;
+        rtMemsetTaskParams memsetParams;
     } u;
 };
 

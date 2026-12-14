@@ -147,7 +147,10 @@ rtError_t ConvertTaskType(const TaskInfo* const task, rtTaskType* type)
             taskType = strcmp(task->typeName, "EVENT_RESET") != 0 ? RT_TASK_VALUE_WRITE : RT_TASK_EVENT_RESET;
             break;
         case TS_TASK_TYPE_MEMCPY:
-            taskType = ConvertMemcpyTaskType(task->u.memcpyAsyncTaskInfo.copyMethod);
+            taskType = (task->u.memcpyAsyncTaskInfo.memcpyCaptureInfo != nullptr) &&
+                               (task->u.memcpyAsyncTaskInfo.memcpyCaptureInfo->type == RT_TASK_MEMSET) ?
+                           RT_TASK_MEMSET :
+                           ConvertMemcpyTaskType(task->u.memcpyAsyncTaskInfo.copyMethod);
             break;
         case TS_TASK_TYPE_MEMSET:
             taskType = RT_TASK_MEMSET;

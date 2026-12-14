@@ -1056,10 +1056,12 @@ rtError_t CaptureModel::PrepareExternalEventRefreshInfo(ExternalEventRefreshInfo
     return RT_ERROR_NONE;
 }
 
-rtError_t CaptureModel::CheckUpdateTask()
+rtError_t CaptureModel::CheckUpdateTask() const
 {
     for (const auto& taskInfo : updateInfo_.updateTask) {
-        if ((taskInfo->type == TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL) ||
+        if (((taskInfo->type == TS_TASK_TYPE_MEMSET) &&
+             (taskInfo->u.memsetAsyncTaskInfo.memsetCaptureInfo != nullptr)) ||
+            (taskInfo->type == TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL) ||
             (taskInfo->type == TS_TASK_TYPE_HOSTFUNC_CALLBACK) ||
             ((taskInfo->type == TS_TASK_TYPE_MEMCPY) &&
              (taskInfo->u.memcpyAsyncTaskInfo.copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY)))) {
@@ -1100,9 +1102,10 @@ rtError_t CaptureModel::PrepareTaskUpdate(
             break;
         case TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL:
             return PrepareExternalWaitTaskUpdateInfo(taskInfo);
+        case TS_TASK_TYPE_MEMSET:
+            return PrepareMemsetTaskUpdate(*taskInfo, dsts, srcs, sizes);
         case TS_TASK_TYPE_MEMCPY:
-            error = PrepareMemcpyTaskUpdate(taskInfo, dsts, srcs, sizes);
-            break;
+            return PrepareMemcpyTaskUpdate(taskInfo, dsts, srcs, sizes);
         case TS_TASK_TYPE_KERNEL_AICORE:
         case TS_TASK_TYPE_KERNEL_AIVEC:
             return PrepareKernelTaskUpdateInfo(taskInfo, dsts, srcs, sizes);
@@ -1266,7 +1269,7 @@ rtError_t CaptureModel::PrepareGraphUpdateProc(Stream* const exeStm)
 
         for (TaskInfo* const taskInfo : updateInfo.curApplyUpdateTask) {
             error = PrepareTaskUpdate(taskInfo, dsts, srcs, sizes);
-            COND_PROC((error != RT_ERROR_NONE), return error;);
+            COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
         }
     }
 

@@ -438,7 +438,7 @@ static void TaskUpdateItemFree(TaskInfo* const taskInfo, TaskUpdateItem& updateI
 {
     switch (taskInfo->type) {
         case TS_TASK_TYPE_MEMCPY:
-            ReleaseMemcpyUpdateDma(taskInfo, &updateItem.u.memcpyInfo.dmaAddr);
+            ReleaseMemcpyUpdateDma(taskInfo, &updateItem.memcpyInfo.dmaAddr);
             break;
         case TS_TASK_TYPE_KERNEL_AICORE:
         case TS_TASK_TYPE_KERNEL_AIVEC:
@@ -489,6 +489,9 @@ void TaskUnInitProc(TaskInfo* taskInfo)
         g_taskUnInitFunc[taskInfo->type](taskInfo);
     }
     TaskUpdateInfoFree(taskInfo);
+    if (taskInfo->type == TS_TASK_TYPE_MEMSET) {
+        DELETE_O(taskInfo->u.memsetAsyncTaskInfo.memsetCaptureInfo);
+    }
 }
 
 void DoCompleteError(const uint32_t completeError)
@@ -1088,6 +1091,9 @@ void SaveTaskInfo(TaskInfo* const taskInfo, TaskInfo* submitTask)
     taskInfo->needPostProc = submitTask->needPostProc;
     taskInfo->stmArgPos = submitTask->stmArgPos;
 
+    if (submitTask->type == TS_TASK_TYPE_MEMSET) {
+        submitTask->u.memsetAsyncTaskInfo.memsetCaptureInfo = nullptr;
+    }
     // Transfer the heap-owned launch args cache: on the hardware-SQ + TaskRes path it is built on
     // the caller's stack submitTask, and this copy is the only bridge (nulling the source keeps release idempotent)
     taskInfo->updateInfo = submitTask->updateInfo;

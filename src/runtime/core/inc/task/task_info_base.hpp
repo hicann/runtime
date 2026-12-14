@@ -308,6 +308,7 @@ struct MemsetAsyncTaskInfo {
     uint32_t elementSize;
     int32_t originalValue;
     uint64_t fillCount;
+    MemcpyCaptureInfo* memsetCaptureInfo;
 };
 
 struct rtD2DAddrCfgInfo_t {

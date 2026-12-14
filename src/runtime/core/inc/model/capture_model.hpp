@@ -396,7 +396,7 @@ private:
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
     rtError_t PrepareExternalRecordReplayInfo();
     void SwapUpdateTask();
-    rtError_t CheckUpdateTask();
+    rtError_t CheckUpdateTask() const;
     std::vector<CaptureModel*>& GetAllSubCaptureModels();
     void RestoreJettyForSnapshot();
     rtError_t RefreshJettyInfoList();

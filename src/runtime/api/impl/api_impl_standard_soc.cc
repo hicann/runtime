@@ -1268,7 +1268,8 @@ static rtError_t GetTaskParamsWithoutUpdate(const TaskInfo* const taskInfo, rtTa
             error = GetWaitValueTaskParams(taskInfo, params);
             break;
         case TS_TASK_TYPE_MEMCPY:
-            error = GetMemcpyTaskParams(taskInfo, params);
+            error = (params->type == RT_TASK_MEMSET) ? GetMemsetTaskParams(taskInfo, params) :
+                                                       GetMemcpyTaskParams(taskInfo, params);
             break;
         case TS_TASK_TYPE_MEMSET:
             error = GetMemsetTaskParams(taskInfo, params);
@@ -1319,6 +1320,8 @@ static rtError_t GetTaskParamsWithUpdate(const TaskInfo* const taskInfo, rtTaskP
             return GetWaitValueTaskLastestParams(taskInfo, params);
         case RT_TASK_HOST:
             return GetHostFuncLatestParams(taskInfo, params);
+        case RT_TASK_MEMSET:
+            return GetMemsetTaskParams(taskInfo, params);
         case RT_TASK_MEMCPY:
             return GetMemcpyTaskLastestParams(taskInfo, params);
         default:
@@ -1449,6 +1452,9 @@ rtError_t ApiImpl::TaskSetParams(rtTask_t task, rtTaskParams* const params, Kern
         case RT_TASK_VALUE_WAIT:
             error = CacheWaitValueTaskParams(taskInfo, params);
             break;
+        case RT_TASK_MEMSET:
+            error = CacheMemsetTaskParams(*taskInfo, *params);
+            break;
         case RT_TASK_MEMCPY:
             error = CacheMemcpyTaskParams(taskInfo, params);
             break;
@@ -1461,7 +1467,7 @@ rtError_t ApiImpl::TaskSetParams(rtTask_t task, rtTaskParams* const params, Kern
                 ErrorCode::EE1003, "Setting task parameters", TaskTypeToString(params->type), "params->type",
                 "TASK_KERNEL(1), TASK_SIMT_KERNEL(15), TASK_EVENT_RECORD(2) for external event record tasks, "
                 "TASK_EVENT_WAIT(3) for external event wait tasks, TASK_VALUE_WRITE(5), TASK_VALUE_WAIT(6), "
-                "TASK_MEMCPY(7), or TASK_HOST(11) "
+                "TASK_MEMCPY(7), TASK_MEMSET(9), or TASK_HOST(11) "
                 "for Runtime-subscribed HostFunc tasks");
             error = RT_ERROR_INVALID_VALUE;
             break;

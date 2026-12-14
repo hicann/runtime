@@ -9,6 +9,7 @@
  */
 
 #include "memory_task.h"
+#include "memset_common.h"
 
 #include "common/api_enum_log.hpp"
 #include "enum_desc.hpp"
@@ -32,7 +33,6 @@
 #include "runtime_handle_guard.h"
 #include "task.hpp"
 #include "npu_driver.hpp"
-#include "capture_model.hpp"
 #include <algorithm>
 
 namespace cce {
@@ -699,9 +699,42 @@ void IpcEventDestroy(IpcEvent** eventPtr, int32_t freeId, bool isNeedDestroy)
     }
 }
 
+rtError_t RegisterMemsetCaptureTask(TaskInfo& taskInfo, MemsetCaptureArgs* const captureArgs)
+{
+    if (captureArgs == nullptr) {
+        return RT_ERROR_NONE;
+    }
+    if (captureArgs->firstTask == nullptr) {
+        auto* const info = new (std::nothrow) MemcpyCaptureInfo{};
+        NULL_PTR_RETURN(info, RT_ERROR_MEMORY_ALLOCATION);
+        if (taskInfo.type == TS_TASK_TYPE_MEMCPY) {
+            auto& memcpyInfo = taskInfo.u.memcpyAsyncTaskInfo;
+            info->singleMaxSize = MEM_BLOCK_SIZE;
+            info->capturedUb = IsDavidUbDma(memcpyInfo.copyType) || (memcpyInfo.copyType == RT_MEMCPY_DIR_D2D_UB);
+            memcpyInfo.memcpyCaptureInfo = info;
+        } else {
+            taskInfo.u.memsetAsyncTaskInfo.memsetCaptureInfo = info;
+        }
+        info->type = RT_TASK_MEMSET;
+        info->originalMemsetParams = captureArgs->originalParams;
+        info->originalDstAttributes = captureArgs->originalDstAttributes;
+        captureArgs->firstTask = &taskInfo;
+    } else {
+        if (taskInfo.type == TS_TASK_TYPE_MEMCPY) {
+            taskInfo.u.memcpyAsyncTaskInfo.isFirstUserTask = false;
+        }
+        taskInfo.taskOwner = static_cast<uint8_t>(TaskOwner::RT_TASK_INNER);
+    }
+    GetMemoryCaptureInfo(*captureArgs->firstTask)->splitTasks.push_back(&taskInfo);
+    return RT_ERROR_NONE;
+}
+
 rtError_t RegisterMemcpyCaptureTask(TaskInfo* const taskInfo, MemcpyCaptureArgs* const captureArgs)
 {
     COND_PROC((captureArgs == nullptr), return RT_ERROR_NONE);
+    if (captureArgs->memsetArgs != nullptr) {
+        return RegisterMemsetCaptureTask(*taskInfo, captureArgs->memsetArgs);
+    }
     MemcpyAsyncTaskInfo& memcpyInfo = taskInfo->u.memcpyAsyncTaskInfo;
     if (captureArgs->firstTask == nullptr) {
         std::unique_ptr<MemcpyCaptureInfo> captureInfo(new (std::nothrow) MemcpyCaptureInfo{});
@@ -726,9 +759,9 @@ rtError_t RegisterMemcpyCaptureTask(TaskInfo* const taskInfo, MemcpyCaptureArgs*
     return RT_ERROR_NONE;
 }
 
-static rtError_t CheckMemcpyAddressAttributes(
+static rtError_t CheckUpdateAddressAttributes(
     Driver* const driver, const void* const address, const rtPtrAttributes_t& originalAttributes,
-    const char_t* const paramName)
+    const char_t* const paramName, const char_t* const operation)
 {
     rtPtrAttributes_t attributes = {};
     const rtError_t error = driver->PtrGetAttributes(address, &attributes);
@@ -737,7 +770,7 @@ static rtError_t CheckMemcpyAddressAttributes(
         (originalAttributes.location.type != attributes.location.type) ||
             (originalAttributes.location.id != attributes.location.id) ||
             (originalAttributes.pageSize != attributes.pageSize),
-        RT_ERROR_INVALID_VALUE, "Setting parameters for an asynchronous memory copy task",
+        RT_ERROR_INVALID_VALUE, operation,
         RtFmtMsg(
             "address=%p, location.type=" RT_ENUM_LOG_FORMAT("%d") ", location.id=%u, pageSize=%u", address,
             RT_ENUM_LOG_VALUE(
@@ -754,16 +787,62 @@ static rtError_t CheckMemcpyAddressAttributes(
     return RT_ERROR_NONE;
 }
 
-static rtError_t CreateUpdateInfoForSplitTask(const MemcpyCaptureInfo* const captureInfo)
+static rtError_t CreateUpdateInfoForSplitTask(const MemcpyCaptureInfo& capture)
 {
-    for (TaskInfo* const fragment : captureInfo->splitTasks) {
+    for (TaskInfo* const fragment : capture.splitTasks) {
         COND_PROC(fragment->updateInfo != nullptr, continue;);
         fragment->updateInfo = new (std::nothrow) TaskUpdateInfo{};
         COND_RETURN_AND_MSG_OUTER(
             fragment->updateInfo == nullptr, RT_ERROR_MEMORY_ALLOCATION, ErrorCode::EE1013, sizeof(TaskUpdateInfo),
             "new");
-        fragment->updateInfo->latestParams.type = RT_TASK_MEMCPY;
+        fragment->updateInfo->latestParams.type = capture.type;
     }
+    return RT_ERROR_NONE;
+}
+
+rtError_t CacheMemsetTaskParams(TaskInfo& taskInfo, const rtTaskParams& params)
+{
+    auto* const captureInfo = GetMemoryCaptureInfo(taskInfo);
+    COND_RETURN_AND_MSG_OUTER(
+        (captureInfo == nullptr) || (captureInfo->type != RT_TASK_MEMSET), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
+        "Setting memset task parameters", "task",
+        "Only the first captured task of aclrtMemsetAsync supports setting memset parameters");
+    const rtMemsetTaskParams& memsetParams = params.memsetTaskParams;
+    COND_RETURN_AND_MSG_OUTER(
+        (params.taskGrp != nullptr) || (params.opInfoPtr != nullptr) || (params.opInfoSize != 0U),
+        RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting memset task parameters", "params",
+        "taskGrp and opInfoPtr must be nullptr and opInfoSize must be 0");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        memsetParams.devPtr, RT_ERROR_INVALID_VALUE, "Setting memset task parameters");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        memsetParams.elementSize != 1U, RT_ERROR_INVALID_VALUE, "Setting memset task parameters",
+        memsetParams.elementSize, "params->memsetTaskParams.elementSize", "1");
+
+    Driver* const driver = taskInfo.stream->Device_()->Driver_();
+    const bool isMemcpy = taskInfo.type == TS_TASK_TYPE_MEMCPY;
+    COND_RETURN_AND_MSG_OUTER(
+        isMemcpy && (captureInfo->capturedUb || Runtime::Instance()->GetConnectUbFlag()), RT_ERROR_FEATURE_NOT_SUPPORT,
+        ErrorCode::EE1016, "Setting memset task parameters",
+        "Updating a memcpy-backed memset task on UB is not supported");
+    rtError_t error = CheckUpdateAddressAttributes(
+        driver, memsetParams.devPtr, captureInfo->originalDstAttributes, "params->memsetTaskParams.devPtr",
+        "Setting memset task parameters");
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    error = CreateUpdateInfoForSplitTask(*captureInfo);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    auto& latest = taskInfo.updateInfo->latestParams;
+    if (isMemcpy) {
+        const uint64_t h2dSize = std::min<uint64_t>(memsetParams.count, captureInfo->singleMaxSize);
+        std::shared_ptr<void> source;
+        if (h2dSize != 0U) {
+            error = CreateMemsetHostBuffer(
+                *taskInfo.stream->Device_(), h2dSize, static_cast<uint32_t>(memsetParams.value), source);
+            COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        }
+        captureInfo->pendingMemsetSource = std::move(source);
+    }
+    latest.u.memsetUpdateParams = memsetParams;
+    latest.type = RT_TASK_MEMSET;
     return RT_ERROR_NONE;
 }
 
@@ -776,7 +855,9 @@ rtError_t CacheMemcpyTaskParams(TaskInfo* const taskInfo, const rtTaskParams* co
         "Only tasks created by aclrtMemcpyAsync support setting memcpy parameters; "
         "tasks created by aclrtMemcpy2dAsync or aclrtMemcpyBatchAsync are not supported");
     const MemcpyCaptureInfo* const captureInfo = taskInfo->u.memcpyAsyncTaskInfo.memcpyCaptureInfo;
-    COND_RETURN_ERROR(captureInfo == nullptr, RT_ERROR_INVALID_VALUE, "Missing memcpy capture information.");
+    COND_RETURN_ERROR(
+        (captureInfo == nullptr) || (captureInfo->type != RT_TASK_MEMCPY), RT_ERROR_INVALID_VALUE,
+        "Expected a captured memcpy task.");
     Driver* const driver = taskInfo->stream->Device_()->Driver_();
     const uint32_t copyType = taskInfo->u.memcpyAsyncTaskInfo.copyType;
     COND_RETURN_AND_MSG_OUTER(
@@ -802,81 +883,120 @@ rtError_t CacheMemcpyTaskParams(TaskInfo* const taskInfo, const rtTaskParams* co
         memcpyParams.kind != captureInfo->originalParams.kind, RT_ERROR_INVALID_VALUE, "Setting memcpy task parameters",
         MemcpyNewKindToString(memcpyParams.kind), "params->memcpyTaskParams.kind",
         MemcpyNewKindToString(captureInfo->originalParams.kind));
-    rtError_t error = CheckMemcpyAddressAttributes(
-        driver, memcpyParams.src, captureInfo->originalSrcAttributes, "params->memcpyTaskParams.src");
+    rtError_t error = CheckUpdateAddressAttributes(
+        driver, memcpyParams.src, captureInfo->originalSrcAttributes, "params->memcpyTaskParams.src",
+        "Setting memcpy task parameters");
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-    error = CheckMemcpyAddressAttributes(
-        driver, memcpyParams.dst, captureInfo->originalDstAttributes, "params->memcpyTaskParams.dst");
+    error = CheckUpdateAddressAttributes(
+        driver, memcpyParams.dst, captureInfo->originalDstAttributes, "params->memcpyTaskParams.dst",
+        "Setting memcpy task parameters");
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-    error = CreateUpdateInfoForSplitTask(captureInfo);
+    error = CreateUpdateInfoForSplitTask(*captureInfo);
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     taskInfo->updateInfo->latestParams.u.memcpyUpdateParams = memcpyParams;
     taskInfo->updateInfo->latestParams.type = RT_TASK_MEMCPY;
     return RT_ERROR_NONE;
 }
 
-static rtError_t PrepareDmaMemcpyTaskUpdate(
-    TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
+void MemsetAsyncTaskInit(
+    TaskInfo* const taskInfo, void* const ptr, const uint64_t destMax, const uint32_t val, const uint64_t cnt,
+    const uint32_t elementSize)
 {
-    rtError_t error = RT_ERROR_NONE;
+    TaskCommonInfoInit(taskInfo);
+
+    taskInfo->type = TS_TASK_TYPE_MEMSET;
+    taskInfo->typeName = const_cast<char_t*>("MEMSET_ASYNC");
+
+    auto& info = taskInfo->u.memsetAsyncTaskInfo;
+    info.memsetCaptureInfo = nullptr;
+    info.targetPtr = ptr;
+    info.targetSize = destMax;
+    info.fillCount = cnt;
+    info.fillValue = (elementSize == 1U) ? ExpandByteToU32(val) : val;
+    info.originalValue = static_cast<int32_t>(val);
+    info.elementSize = elementSize;
+}
+
+static void InitUpdateBaseInfo(TaskInfo& task, const TaskInfo& fragment)
+{
+    task.type = TS_TASK_TYPE_NOP;
+    task.stream = fragment.stream;
+    task.id = fragment.id;
+    task.taskSn = fragment.taskSn;
+    task.pos = fragment.pos;
+    task.flipNum = fragment.flipNum;
+    task.sqeNum = fragment.sqeNum;
+}
+
+static rtError_t PrepareDmaMemcpyTaskUpdate(
+    TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes,
+    const rtMemcpyTaskParams& params)
+{
     CaptureModel* const model = static_cast<CaptureModel*>(taskInfo->stream->Model_());
     const GraphUpdateInfo& graphUpdate = model->GetGraphUpdateInfo();
-    const auto& memcpyTaskInfo = taskInfo->u.memcpyAsyncTaskInfo;
-    const MemcpyCaptureInfo& capture = *memcpyTaskInfo.memcpyCaptureInfo;
-    const rtMemcpyTaskParams& userParams = taskInfo->updateInfo->latestParams.u.memcpyUpdateParams;
-    void* srcBase = userParams.src;
-    rtMemcpyKind_t kind = static_cast<rtMemcpyKind_t>(memcpyTaskInfo.copyKind);
-    if ((capture.originalSrcAttributes.location.type == RT_MEMORY_LOC_HOST) && (kind == RT_MEMCPY_DEVICE_TO_DEVICE)) {
-        kind = RT_MEMCPY_HOST_TO_DEVICE;
-        ConvertMappedAddrToDevice(taskInfo->stream->Device_(), srcBase, kind);
-    }
+    auto& capture = *taskInfo->u.memcpyAsyncTaskInfo.memcpyCaptureInfo;
+    const bool isMemset = capture.type == RT_TASK_MEMSET;
+    auto source = std::move(capture.pendingMemsetSource);
+    COND_RETURN_ERROR(
+        isMemset && params.count != 0U && !source, RT_ERROR_INVALID_VALUE, "Missing cached memset source.");
+
     uint64_t offset = 0U;
+    void* srcBase = params.src;
+    auto headKind =
+        isMemset ? RT_MEMCPY_HOST_TO_DEVICE : static_cast<rtMemcpyKind_t>(taskInfo->u.memcpyAsyncTaskInfo.copyKind);
+    if ((headKind == RT_MEMCPY_DEVICE_TO_DEVICE) &&
+        (capture.originalSrcAttributes.location.type == RT_MEMORY_LOC_HOST)) {
+        headKind = RT_MEMCPY_HOST_TO_DEVICE;
+        ConvertMappedAddrToDevice(taskInfo->stream->Device_(), srcBase, headKind);
+    }
     for (TaskInfo* const fragment : capture.splitTasks) {
         TaskUpdateItem updateItem = {};
         TaskInfo temporaryTask = {};
+        temporaryTask.u.memcpyAsyncTaskInfo = {};
+        InitUpdateBaseInfo(temporaryTask, *fragment);
         ScopeGuard releaseTask([&temporaryTask]() {
             if (temporaryTask.type == TS_TASK_TYPE_MEMCPY) {
                 ReleaseMemcpyUpdateDma(&temporaryTask, &temporaryTask.u.memcpyAsyncTaskInfo.dmaAddr);
                 g_taskUnInitFunc[TS_TASK_TYPE_MEMCPY](&temporaryTask);
             }
         });
-        temporaryTask.type = TS_TASK_TYPE_NOP;
-        temporaryTask.stream = fragment->stream;
-        temporaryTask.id = fragment->id;
-        temporaryTask.taskSn = fragment->taskSn;
-        temporaryTask.pos = fragment->pos;
-        temporaryTask.flipNum = fragment->flipNum;
-        temporaryTask.sqeNum = fragment->sqeNum;
-        const uint64_t requestedSize =
-            std::min(capture.singleMaxSize, static_cast<uint64_t>(userParams.count) - offset);
+        const auto& fragmentInfo = fragment->u.memcpyAsyncTaskInfo;
+        const bool isMemsetChild = isMemset && !fragmentInfo.isFirstUserTask;
+        void* const src = isMemsetChild ? params.dst : RtValueToPtr<void*>(RtPtrToValue(srcBase) + offset);
+        const uint64_t requestedSize = std::min<uint64_t>(capture.singleMaxSize, params.count - offset);
+        rtError_t error = RT_ERROR_NONE;
+        void* const dst = RtValueToPtr<void*>(RtPtrToValue(params.dst) + offset);
+        auto& update = updateItem.memcpyInfo;
         if (requestedSize != 0U) {
-            void* const src = RtValueToPtr<void*>(RtPtrToValue(srcBase) + offset);
-            void* const dst = RtValueToPtr<void*>(RtPtrToValue(userParams.dst) + offset);
-            error = MemcpyAsyncTaskInitV3(
-                &temporaryTask, static_cast<uint32_t>(kind), src, dst, requestedSize, nullptr, nullptr, true);
+            const uint32_t kind = isMemsetChild ? fragmentInfo.copyKind : static_cast<uint32_t>(headKind);
+            error = MemcpyAsyncTaskInitV3(&temporaryTask, kind, src, dst, requestedSize, nullptr, nullptr, true);
             COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+            if (isMemset) {
+                update.copyType = temporaryTask.u.memcpyAsyncTaskInfo.copyType;
+            }
         }
-
         error = UpdateSqeBufferAndInitCopyBuffer(&temporaryTask, updateItem.hostSqeBuffer);
         COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-
-        auto& memcpyInfo = temporaryTask.u.memcpyAsyncTaskInfo;
-        updateItem.u.memcpyInfo.src = RtValueToPtr<void*>(RtPtrToValue(srcBase) + offset);
-        updateItem.u.memcpyInfo.dst = RtValueToPtr<void*>(RtPtrToValue(userParams.dst) + offset);
-        updateItem.u.memcpyInfo.count = memcpyInfo.size;
-        updateItem.u.memcpyInfo.dmaAddr = memcpyInfo.dmaAddr;
+        update.src = src;
+        update.dst = dst;
+        update.count = temporaryTask.u.memcpyAsyncTaskInfo.size;
+        update.dmaAddr = temporaryTask.u.memcpyAsyncTaskInfo.dmaAddr;
         updateItem.launchNo = graphUpdate.launchCnt + 1U;
 
         error = AppendTaskUpdateCopy(fragment, updateItem.hostSqeBuffer.get(), dsts, srcs, sizes);
         COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        if (isMemset && fragmentInfo.isFirstUserTask) {
+            update.memsetSource = std::move(source);
+        }
         error = EnqueueTaskUpdate(fragment, updateItem);
         COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-        memcpyInfo.dmaAddr = {};
-        offset += memcpyInfo.size;
+        offset += update.count;
+        temporaryTask.u.memcpyAsyncTaskInfo.dmaAddr = {};
     }
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        offset != userParams.count, RT_ERROR_INVALID_VALUE, "Updating an asynchronous memory copy task",
-        userParams.count, "params->memcpyTaskParams.count",
+        offset != params.count, RT_ERROR_INVALID_VALUE,
+        isMemset ? "Updating an asynchronous memory set task" : "Updating an asynchronous memory copy task",
+        params.count, isMemset ? "params->memsetTaskParams.count" : "params->memcpyTaskParams.count",
         RtFmtMsg(
             "a copy size in bytes that does not exceed the buffer capacity available to the captured tasks "
             "(prepared size=%" PRIu64 " bytes, captured task count=%zu, stream_id=%d, task_id=%hu)",
@@ -884,10 +1004,79 @@ static rtError_t PrepareDmaMemcpyTaskUpdate(
     return RT_ERROR_NONE;
 }
 
+rtError_t PrepareMemsetTaskUpdate(
+    TaskInfo& taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
+{
+    const auto& params = taskInfo.updateInfo->latestParams.u.memsetUpdateParams;
+    const auto& fragments = GetMemoryCaptureInfo(taskInfo)->splitTasks;
+    const uint64_t requiredSlots =
+        params.count / MEMSET_SQE_MAX_LEN + (params.count % MEMSET_SQE_MAX_LEN != 0U ? 1U : 0U);
+    COND_RETURN_ERROR(
+        requiredSlots > fragments.size(), RT_ERROR_INVALID_VALUE,
+        "Memset update exceeds captured slots, requested=%zu, slots=%zu.", params.count, fragments.size());
+    auto* const model = static_cast<CaptureModel*>(taskInfo.stream->Model_());
+    const uint32_t launchNo = model->GetGraphUpdateInfo().launchCnt + 1U;
+    uint64_t offset = 0U;
+    for (TaskInfo* const fragment : fragments) {
+        TaskInfo temporaryTask = {};
+        TaskUpdateItem item = {};
+        InitUpdateBaseInfo(temporaryTask, *fragment);
+        item.launchNo = launchNo;
+        void* const dst = RtValueToPtr<void*>(RtPtrToValue(params.devPtr) + offset);
+        const uint64_t size = std::min<uint64_t>(params.count - offset, MEMSET_SQE_MAX_LEN);
+        if (size != 0U) {
+            MemsetAsyncTaskInit(
+                &temporaryTask, dst, size, static_cast<uint32_t>(params.value), size, params.elementSize);
+        }
+        item.u.memsetParams = {dst, params.value, static_cast<size_t>(size), params.elementSize};
+        rtError_t error = UpdateSqeBufferAndInitCopyBuffer(&temporaryTask, item.hostSqeBuffer);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        error = AppendTaskUpdateCopy(fragment, item.hostSqeBuffer.get(), dsts, srcs, sizes);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        error = EnqueueTaskUpdate(fragment, item);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        offset += size;
+    }
+    return RT_ERROR_NONE;
+}
+
+static void ApplyMemsetTaskUpdate(TaskInfo& taskInfo, TaskUpdateItem& updateItem)
+{
+    const auto& params = updateItem.u.memsetParams;
+    auto& info = taskInfo.u.memsetAsyncTaskInfo;
+    const uint32_t value = static_cast<uint32_t>(params.value);
+    info.targetPtr = params.devPtr;
+    info.targetSize = params.count;
+    info.fillCount = params.count;
+    info.fillValue = (params.elementSize == 1U) ? ExpandByteToU32(value) : value;
+    info.originalValue = params.value;
+    info.elementSize = params.elementSize;
+}
+
+void MemsetTaskUpdatePostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem)
+{
+    ApplyMemsetTaskUpdate(*taskInfo, updateItem);
+    const auto* const capture = taskInfo->u.memsetAsyncTaskInfo.memsetCaptureInfo;
+    if (capture == nullptr) {
+        return;
+    }
+    // Capture registers the head first. Its queue is already locked by the caller.
+    for (size_t i = 1U; i < capture->splitTasks.size(); ++i) {
+        TaskInfo* const fragment = capture->splitTasks[i];
+        auto& taskUpdate = *fragment->updateInfo;
+        const std::lock_guard<std::mutex> queueLock(taskUpdate.updateMutex);
+        auto& updateQueue = taskUpdate.updateQueue;
+        if (!updateQueue.empty() && (updateQueue.front().launchNo == updateItem.launchNo)) {
+            ApplyMemsetTaskUpdate(*fragment, updateQueue.front());
+            updateQueue.pop();
+        }
+    }
+}
+
 static void MemcpyTaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem)
 {
     auto& memcpyInfo = taskInfo->u.memcpyAsyncTaskInfo;
-    MemcpyTaskUpdateInfo& update = updateItem.u.memcpyInfo;
+    MemcpyTaskUpdateInfo& update = updateItem.memcpyInfo;
     RT_LOG(
         RT_LOG_INFO,
         "stream_id=%d, task_id=%hu, launchNo=%u, oldSrc=%p, oldDst=%p, "
@@ -901,6 +1090,9 @@ static void MemcpyTaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateIte
     memcpyInfo.destPtr = update.dst;
     memcpyInfo.size = update.count;
     memcpyInfo.copySize = update.count;
+    if (update.copyType.has_value()) {
+        memcpyInfo.copyType = *update.copyType;
+    }
 }
 
 void MemcpyTaskUpdatePostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem)
@@ -910,6 +1102,10 @@ void MemcpyTaskUpdatePostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateIt
     // 子任务是从ERROR 过来，只处理自己就可以了。
     COND_PROC(!memcpyInfo.isFirstUserTask, return;);
     const MemcpyCaptureInfo& capture = *memcpyInfo.memcpyCaptureInfo;
+    if (capture.type == RT_TASK_MEMSET) {
+        // Keep the updated H2D source alive for graph replay.
+        memcpyInfo.guardMemVec->front() = std::move(updateItem.memcpyInfo.memsetSource);
+    }
     // 父任务，要pop处理每一个子任务。
     for (TaskInfo* const fragment : capture.splitTasks) {
         COND_PROC(fragment == taskInfo, continue;);
@@ -926,13 +1122,24 @@ void MemcpyTaskUpdatePostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateIt
 rtError_t PrepareMemcpyTaskUpdate(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
 {
-    const uint32_t copyType = taskInfo->u.memcpyAsyncTaskInfo.copyType;
-    if ((taskInfo->stream->Device_()->Driver_()->GetRunMode() == RT_RUN_MODE_ONLINE) &&
-        (IsDavidUbDma(copyType) || (copyType == RT_MEMCPY_DIR_D2D_UB))) {
-        RT_LOG(RT_LOG_ERROR, "UB memcpy graph update is not supported, copyType=%u.", copyType);
-        return RT_ERROR_MODEL_EXE_FAILED;
+    const auto& memcpyInfo = taskInfo->u.memcpyAsyncTaskInfo;
+    const auto* const capture = memcpyInfo.memcpyCaptureInfo;
+    const bool isMemset = (capture != nullptr) && (capture->type == RT_TASK_MEMSET);
+    const uint32_t copyType = memcpyInfo.copyType;
+    const bool isUb = isMemset ? (capture->capturedUb || Runtime::Instance()->GetConnectUbFlag()) :
+                                 ((taskInfo->stream->Device_()->Driver_()->GetRunMode() == RT_RUN_MODE_ONLINE) &&
+                                  (IsDavidUbDma(copyType) || (copyType == RT_MEMCPY_DIR_D2D_UB)));
+    COND_RETURN_ERROR(
+        isUb, isMemset ? RT_ERROR_FEATURE_NOT_SUPPORT : RT_ERROR_MODEL_EXE_FAILED,
+        "UB graph update is not supported, isMemset=%d, copyType=%u.", isMemset, copyType);
+    if (isMemset) {
+        const auto& fill = taskInfo->updateInfo->latestParams.u.memsetUpdateParams;
+        const rtMemcpyTaskParams params = {
+            fill.devPtr, capture->pendingMemsetSource.get(), fill.count, RT_MEMCPY_KIND_HOST_TO_DEVICE};
+        return PrepareDmaMemcpyTaskUpdate(taskInfo, dsts, srcs, sizes, params);
     }
-    return PrepareDmaMemcpyTaskUpdate(taskInfo, dsts, srcs, sizes);
+    const auto& params = taskInfo->updateInfo->latestParams.u.memcpyUpdateParams;
+    return PrepareDmaMemcpyTaskUpdate(taskInfo, dsts, srcs, sizes, params);
 }
 
 static rtError_t GetMemcpyAsyncTaskParams(const MemcpyAsyncTaskInfo* const taskInfo, rtTaskParams* const params)
@@ -1008,6 +1215,15 @@ rtError_t GetMemcpyTaskParams(const TaskInfo* const taskInfo, rtTaskParams* cons
 
 rtError_t GetMemsetTaskParams(const TaskInfo* const taskInfo, rtTaskParams* const params)
 {
+    const auto* const captureInfo = GetMemoryCaptureInfo(*taskInfo);
+    if ((captureInfo != nullptr) && (captureInfo->type == RT_TASK_MEMSET)) {
+        params->type = RT_TASK_MEMSET;
+        SetCommonTaskParams(params);
+        const bool updated = (taskInfo->updateInfo != nullptr) && (taskInfo->updateInfo->latestParams.isValid == 1U);
+        params->memsetTaskParams =
+            updated ? taskInfo->updateInfo->latestParams.u.memsetUpdateParams : captureInfo->originalMemsetParams;
+        return RT_ERROR_NONE;
+    }
     const MemsetAsyncTaskInfo* const memsetTaskInfo = &(taskInfo->u.memsetAsyncTaskInfo);
     COND_RETURN_ERROR(
         (memsetTaskInfo->elementSize != 1U) && (memsetTaskInfo->elementSize != sizeof(uint32_t)),

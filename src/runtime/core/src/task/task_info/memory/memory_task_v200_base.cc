@@ -28,7 +28,6 @@
 #include "ipc_event.hpp"
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
-#include "memset_common.h"
 
 #include <cstdint>
 
@@ -712,23 +711,6 @@ void ConstructDavidSqeForMemsetAsyncTask(TaskInfo* const taskInfo, void* const s
     UpdateDavidSqeHeadUpdate(taskInfo, sqe);
 }
 
-void MemsetAsyncTaskInit(
-    TaskInfo* const taskInfo, void* const ptr, const uint64_t destMax, const uint32_t val, const uint64_t cnt,
-    const uint32_t elementSize)
-{
-    TaskCommonInfoInit(taskInfo);
-
-    taskInfo->type = TS_TASK_TYPE_MEMSET;
-    taskInfo->typeName = const_cast<char_t*>("MEMSET_ASYNC");
-
-    MemsetAsyncTaskInfo* memsetAsyncTaskInfo = &(taskInfo->u.memsetAsyncTaskInfo);
-    memsetAsyncTaskInfo->targetPtr = ptr;
-    memsetAsyncTaskInfo->targetSize = destMax;
-    memsetAsyncTaskInfo->fillValue = (elementSize == 1U) ? ExpandByteToU32(val) : val;
-    memsetAsyncTaskInfo->originalValue = static_cast<int32_t>(val);
-    memsetAsyncTaskInfo->fillCount = cnt;
-    memsetAsyncTaskInfo->elementSize = elementSize;
-}
 #endif
 
 #if F_DESC("MemWaitValueTask")

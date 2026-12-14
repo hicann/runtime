@@ -312,7 +312,7 @@ rtError_t MemcopyAsync(
 
 static rtError_t SendMemsetAsyncTask(
     Stream* const stm, void* const ptr, const uint64_t destMax, const uint32_t fillVal, const uint64_t fillCount,
-    const uint32_t elementSize)
+    const uint32_t elementSize, MemsetCaptureArgs* const captureArgs)
 {
     Stream* dstStm = stm;
     TaskInfo* memsetTask = nullptr;
@@ -337,6 +337,8 @@ static rtError_t SendMemsetAsyncTask(
     ScopeGuard tskErrRecycle(errRecycle);
     MemsetAsyncTaskInit(memsetTask, ptr, destMax, fillVal, fillCount, elementSize);
 
+    error = RegisterMemsetCaptureTask(*memsetTask, captureArgs);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     error = DavidSendTask(memsetTask, dstStm);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to submit task (stream_id=%d), retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
@@ -353,18 +355,18 @@ static rtError_t SendMemsetAsyncTask(
 
 rtError_t DevMemSetAsyncByMemset(
     Stream* const stm, void* const ptr, const uint64_t destMax, const uint32_t fillVal, const uint64_t fillCount,
-    const uint32_t elementSize)
+    const uint32_t elementSize, MemsetCaptureArgs* const captureArgs)
 {
     // SQE 的 lengthMove 为 32bit 字段，硬件语义取值 0 表示 4GB：整块 4GB 截断后恰为 0，即单块上限可取 4GB。
     // 取 2 的幂保证分块后各块起始地址继承首地址的对齐（如 4 字节对齐），且整块长度为 4 的倍数，
     // 满足 D32 memset 按 32bit 字填充的语义。
     // 零长入参已由 memset 系列 C API 入口统一拦截（count==0 直接返回成功），此处不再重复判断
-    constexpr uint64_t MEMSET_SQE_MAX_LEN = 0x100000000ULL; // 4GB，截断到 lengthMove 为 0，硬件语义即 4G
     uint64_t doneSize = 0ULL;
     do {
         const uint64_t chunkSize = std::min(fillCount - doneSize, MEMSET_SQE_MAX_LEN);
         const rtError_t error = SendMemsetAsyncTask(
-            stm, RtPtrToPtr<char_t*, void*>(ptr) + doneSize, destMax - doneSize, fillVal, chunkSize, elementSize);
+            stm, RtPtrToPtr<char_t*, void*>(ptr) + doneSize, destMax - doneSize, fillVal, chunkSize, elementSize,
+            captureArgs);
         ERROR_RETURN_MSG_INNER(
             error, "Memset chunk submit failed, stream_id=%d, offset=%" PRIu64 ", size=%" PRIu64 ", retCode=%#x.",
             stm->Id_(), doneSize, chunkSize, static_cast<uint32_t>(error));

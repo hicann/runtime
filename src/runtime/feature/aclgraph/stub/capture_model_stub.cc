@@ -409,7 +409,7 @@ rtError_t CaptureModel::PrepareGraphUpdateProc(Stream* const exeStm)
 
 void CaptureModel::SwapUpdateTask() { return; }
 
-rtError_t CaptureModel::CheckUpdateTask() { return RT_ERROR_FEATURE_NOT_SUPPORT; }
+rtError_t CaptureModel::CheckUpdateTask() const { return RT_ERROR_FEATURE_NOT_SUPPORT; }
 
 rtError_t CaptureModel::PrepareTaskUpdate(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)

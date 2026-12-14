@@ -12,13 +12,18 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include "device_properties.h"
+#include "task_info_struct.hpp"
 
 namespace cce {
 namespace runtime {
 
 class Stream;
 class Device;
+
+constexpr uint64_t MEMSET_SQE_MAX_LEN = 0x100000000ULL; // A zero lengthMove encodes a full 4 GiB SQE.
+rtError_t CreateMemsetHostBuffer(const Device& device, uint64_t size, uint32_t fillVal, std::shared_ptr<void>& buffer);
 
 void MemsetD32Optimized(uint32_t* dst, uint32_t value, size_t count);
 // Perform 32-bit fill on Host memory (using SIMD acceleration)
@@ -30,10 +35,12 @@ rtError_t MemsetD32OnDevice(
 // Perform 32-bit fill on Device memory via block-by-block Host→Device DMA copy
 rtError_t MemsetD32OnDeviceByMemcpy(
     void* dst, uint64_t destMax, uint32_t value, uint64_t count, Stream* stm, bool isAsync);
-rtError_t DevMemSetAsyncByMemcpy(Stream* stm, void* ptr, uint64_t destMax, uint32_t fillVal, uint64_t fillCount);
+rtError_t DevMemSetAsyncByMemcpy(
+    Stream* stm, void* ptr, uint64_t destMax, uint32_t fillVal, uint64_t fillCount,
+    MemsetCaptureArgs* captureArgs = nullptr);
 rtError_t DevMemSetAsyncByMemset(
     Stream* const stm, void* const ptr, const uint64_t destMax, const uint32_t fillVal, const uint64_t fillCount,
-    const uint32_t elementSize = 1U);
+    const uint32_t elementSize = 1U, MemsetCaptureArgs* captureArgs = nullptr);
 
 // Host fill template size for batch memset, empirically 2MB is the performance crossover point:
 // below 2MB the fixed overhead of host alloc/free + SIMD fill exceeds batch benefit

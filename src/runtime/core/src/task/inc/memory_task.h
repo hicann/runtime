@@ -14,6 +14,8 @@
 #include "stars.hpp"
 #include "rt_inner_task.h"
 #include <vector>
+#include "task_info_struct.hpp"
+
 namespace cce {
 namespace runtime {
 
@@ -23,8 +25,13 @@ struct TaskUpdateParams;
 struct TaskUpdateItem;
 struct MemcpyCaptureArgs;
 
+rtError_t RegisterMemsetCaptureTask(TaskInfo& taskInfo, MemsetCaptureArgs* captureArgs);
+
 rtError_t RegisterMemcpyCaptureTask(TaskInfo* const taskInfo, MemcpyCaptureArgs* const captureArgs);
+rtError_t CacheMemsetTaskParams(TaskInfo& taskInfo, const rtTaskParams& params);
 rtError_t CacheMemcpyTaskParams(TaskInfo* const taskInfo, const rtTaskParams* const params);
+rtError_t PrepareMemsetTaskUpdate(
+    TaskInfo& taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
 rtError_t PrepareMemcpyTaskUpdate(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
 
@@ -115,6 +122,7 @@ void MemWaitTaskUnInit(TaskInfo* taskInfo);
 rtError_t GetWaitValueTaskParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
 rtError_t UpdateWaitValueTaskParams(TaskInfo* const taskInfo, const TaskUpdateParams* const params);
 rtError_t GetMemcpyTaskParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
+void MemsetTaskUpdatePostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem);
 void MemcpyTaskUpdatePostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem);
 void ReleaseMemcpyUpdateDma(const TaskInfo* const taskInfo, DMA_ADDR* const dmaAddr);
 rtError_t GetMemsetTaskParams(const TaskInfo* const taskInfo, rtTaskParams* const params);
