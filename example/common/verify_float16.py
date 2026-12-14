@@ -43,12 +43,13 @@ def verify_result(output, golden):
                                            equal_nan=True)
     different_element_indexes = np.where(different_element_results == False)[0]
     for index, real_index in enumerate(different_element_indexes):
-        golden_data = golden[real_index]
-        output_data = output[real_index]
+        golden_data = float(golden[real_index])
+        output_data = float(output[real_index])
+        relative_error = abs(output_data - golden_data) / abs(golden_data) if golden_data else float('inf')
         logger.info(
             "data index: %06d, expected: %-.9f, actual: %-.9f, rdiff: %-.6f",
             real_index, golden_data, output_data,
-            abs(output_data - golden_data) / golden_data)
+            relative_error)
         if index == 100:
             break
     error_ratio = float(different_element_indexes.size) / golden.size
