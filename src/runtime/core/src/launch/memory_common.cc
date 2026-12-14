@@ -273,8 +273,13 @@ rtError_t MemSetAsync(
             "fillCount=%" PRIu64 "(bytes) must be less than or equal to destMax=%" PRIu64 "(bytes).", fillCount,
             destMax);
 
-        MemsetCaptureArgs args = {{ptr, static_cast<int32_t>(fillVal), fillCount, 1U}, attributes, nullptr};
-        MemsetCaptureArgs* const captureArgs = stm->IsCapturing() ? &args : nullptr;
+        const bool isCapturing = stm->IsCapturing();
+        COND_RETURN_ERROR_MSG_INNER(
+            isCapturing && (fillCount > SIZE_MAX), RT_ERROR_INVALID_VALUE,
+            "Captured memset count=%" PRIu64 " exceeds the maximum representable size=%zu.", fillCount, SIZE_MAX);
+        MemsetCaptureArgs args = {
+            {ptr, static_cast<int32_t>(fillVal), static_cast<size_t>(fillCount), 1U}, attributes, nullptr};
+        MemsetCaptureArgs* const captureArgs = isCapturing ? &args : nullptr;
         const DevProperties& props = stm->Device_()->GetDevProperties();
         if (IsSupportMemsetTask(attributes.location.id, stm->Device_()->Id_(), props)) {
             return DevMemSetAsyncByMemset(stm, ptr, destMax, fillVal, fillCount, 1U, captureArgs);
