@@ -237,6 +237,7 @@ TEST_F(Arch5162MemTest, OnlyBuiltApiModulesAreRegistered)
     EXPECT_EQ(rt.ApiHostMemory_(), nullptr);
     EXPECT_EQ(rt.ApiVmm_(), nullptr);
     EXPECT_EQ(rt.ApiSoma_(), nullptr);
+    EXPECT_EQ(rt.ApiXpu_(), nullptr);
     EXPECT_NE(rt.ApiEvent_(), nullptr);
 }
 

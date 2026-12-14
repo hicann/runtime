@@ -165,7 +165,6 @@ set(common_src_files
     ${RUNTIME_API_DIR}/impl/stub/api_impl_snapshot_stub.cc
     ${RUNTIME_CORE_DIR}/src/common/error_message_manage.cc
     ${RUNTIME_CORE_DIR}/src/common/task_fail_callback_data_manager.cc
-    ${RUNTIME_FEATURE_DIR}/xpu/xpu_task_fail_callback_data_manager_stub.cc
     ${RUNTIME_CORE_DIR}/src/common/performance_record.cc
     ${RUNTIME_CORE_DIR}/src/common/prof_ctrl_callback_manager.cc
     ${RUNTIME_CORE_DIR}/src/common/rt_log.cc
@@ -229,8 +228,6 @@ set(libruntime_src_files_include_for_tiny
     ${RUNTIME_API_DIR}/acl/acl_api_error_stub.cc
     ${RUNTIME_API_DIR}/impl/stub/api_impl_stub.cc
     ${RUNTIME_API_DIR}/impl/api_impl_tiny.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_xpu_creator.cc
-    ${RUNTIME_FEATURE_DIR}/xpu/api_impl_xpu_stub.cc
     ${RUNTIME_CORE_DIR}/src/context/context_dfx_stub.cc
     ${RUNTIME_CORE_DIR}/src/dfx/printf_stub.cc
     ${RUNTIME_CORE_DIR}/src/event/ipc_event_stub.cc

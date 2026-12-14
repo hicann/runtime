@@ -21,7 +21,6 @@
 #include "api.hpp"
 #include "api_host_memory.hpp"
 #include "api_impl.hpp"
-#include "api_impl_xpu.hpp"
 #include "api_impl_creator.hpp"
 #include "api_impl_event.hpp"
 #include "api_error.hpp"
@@ -67,7 +66,6 @@
 #include "snapshot_socket.hpp"
 #include "notify.hpp"
 #include "event.hpp"
-#include "xpu_task_fail_callback_data_manager.h"
 #include "funcsymbol_table.hpp"
 #include "symbol_table.hpp"
 #include "task_to_sqe.hpp"
@@ -659,18 +657,15 @@ TEST_F(TinyStubTest, api_profile_stub)
     EXPECT_EQ(ret, RT_ERROR_FEATURE_NOT_SUPPORT);
 }
 
-TEST_F(TinyStubTest, api_impl_xpu_stub)
+TEST_F(TinyStubTest, xpu_public_apis_not_supported)
 {
-    ApiImplXpu impl;
-    rtError_t ret = RT_ERROR_NONE;
-    ret = impl.SetXpuDevice(RT_DEV_TYPE_DPU, 0);
-    EXPECT_EQ(ret, RT_ERROR_FEATURE_NOT_SUPPORT);
-    ret = impl.ResetXpuDevice(RT_DEV_TYPE_DPU, 0);
-    EXPECT_EQ(ret, RT_ERROR_FEATURE_NOT_SUPPORT);
-    ret = impl.GetXpuDevCount(RT_DEV_TYPE_DPU, nullptr);
-    EXPECT_EQ(ret, RT_ERROR_FEATURE_NOT_SUPPORT);
-    ret = impl.XpuSetTaskFailCallback(RT_DEV_TYPE_DPU, "", nullptr);
-    EXPECT_EQ(ret, RT_ERROR_FEATURE_NOT_SUPPORT);
+    uint32_t devCount = 123U;
+    EXPECT_EQ(rtSetXpuDevice(RT_DEV_TYPE_DPU, 0), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtResetXpuDevice(RT_DEV_TYPE_DPU, 0), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtGetXpuDevCount(RT_DEV_TYPE_DPU, &devCount), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(devCount, 123U);
+    EXPECT_EQ(rtXpuSetTaskFailCallback(RT_DEV_TYPE_DPU, "regName", nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtXpuSetTaskFailCallback(RT_DEV_TYPE_DPU, nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
 }
 
 TEST_F(TinyStubTest, api_profile_log_stub)
@@ -1600,22 +1595,6 @@ TEST_F(TinyStubTest, task_david_stub)
     TaskInfo taskInfo = {};
     rtDavidSqe_t sqe = {};
     ConstructDavidAsyncUbDbSqe(&taskInfo, &sqe);
-}
-
-TEST_F(TinyStubTest, xpu_task_fail_callback_manager_stub)
-{
-    auto& instance1 = XpuTaskFailCallBackManager::Instance();
-    EXPECT_NE(&instance1, nullptr);
-    auto& instance2 = XpuTaskFailCallBackManager::Instance();
-    EXPECT_EQ(&instance1, &instance2);
-
-    rtExceptionInfo_t exceptionInfo = {};
-    instance1.XpuNotify(&exceptionInfo);
-
-    rtError_t ret = instance1.RegXpuTaskFailCallback("regName", nullptr);
-    EXPECT_EQ(ret, RT_ERROR_FEATURE_NOT_SUPPORT);
-    ret = instance1.RegXpuTaskFailCallback("regName", reinterpret_cast<void*>(0x1));
-    EXPECT_EQ(ret, RT_ERROR_FEATURE_NOT_SUPPORT);
 }
 
 TEST_F(TinyStubTest, rtMallocCached_NoContext_ContextNull)

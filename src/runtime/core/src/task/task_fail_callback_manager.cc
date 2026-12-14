@@ -78,11 +78,6 @@ rtError_t TaskFailCallBackReg(const char_t* regName, void* callback, void* args,
     return TaskFailCallBackManager::Instance().RegTaskFailCallback(regName, callback, args, type);
 }
 
-rtError_t XpuTaskFailCallbackReg(const char_t* regName, void* callback)
-{
-    return XpuTaskFailCallBackManager::Instance().RegXpuTaskFailCallback(regName, callback);
-}
-
 static void ExecuteOpExceptionCallback(Program* const program, rtExceptionInfo_t* const exceptionInfo)
 {
     if (program == nullptr) {

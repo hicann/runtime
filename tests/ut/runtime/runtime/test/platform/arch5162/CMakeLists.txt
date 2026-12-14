@@ -67,7 +67,6 @@ set(runtimeut_src_task_list
 set(libruntime_src_files_include_for_arch5162
     ${TOP_DIR}/src/runtime/api/impl/stub/api_error_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_stub.cc
-    ${TOP_DIR}/src/runtime/feature/xpu/api_impl_xpu_stub.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx_stub.cc
     ${TOP_DIR}/src/runtime/core/src/runtime_dfx_stub.cc
     ${TOP_DIR}/src/runtime/core/src/dfx/printf_stub.cc
@@ -130,7 +129,6 @@ set(runtimeut_src_api_impl_list
     ${TOP_DIR}/src/runtime/api/impl/api_impl_arch5162.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_memory_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/v100/api_impl_creator_c.cc
-    ${TOP_DIR}/src/runtime/api/impl/api_impl_xpu_creator.cc
 )
 
 set(runtimeut_src_common_list
@@ -157,7 +155,6 @@ set(runtimeut_src_common_list
     ${TOP_DIR}/src/runtime/core/src/common/task_fail_callback_data_manager.cc
     ${TOP_DIR}/src/runtime/core/src/common/thread_local_container.cc
     ${TOP_DIR}/src/runtime/core/src/common/utils.cc
-    ${TOP_DIR}/src/runtime/feature/xpu/xpu_task_fail_callback_data_manager.cc
 )
 
 set(runtimeut_src_context_list

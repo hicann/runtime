@@ -144,8 +144,6 @@ set(libruntime_api_impl_src_files
     ${RUNTIME_API_DIR}/impl/api_impl_arch5162.cc
     ${RUNTIME_API_DIR}/impl/stub/api_impl_memory_stub.cc
     ${RUNTIME_API_DIR}/impl/v100/api_impl_creator_c.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_xpu_creator.cc
-    ${RUNTIME_FEATURE_DIR}/xpu/api_impl_xpu_stub.cc
 )
 
 set(common_src_files
@@ -169,7 +167,6 @@ set(common_src_files
     ${RUNTIME_CORE_DIR}/src/common/task_fail_callback_data_manager.cc
     ${RUNTIME_CORE_DIR}/src/common/thread_local_container.cc
     ${RUNTIME_CORE_DIR}/src/common/utils.cc
-    ${RUNTIME_FEATURE_DIR}/xpu/xpu_task_fail_callback_data_manager_stub.cc
 )
 
 set(libruntime_context_src_files

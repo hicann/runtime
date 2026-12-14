@@ -13,7 +13,7 @@
 #include "driver/ascend_hal.h"
 #include "error_message_manage.hpp"
 #include "runtime.hpp"
-#include "task_fail_callback_manager.hpp"
+#include "xpu_task_fail_callback_data_manager.h"
 
 namespace cce {
 namespace runtime {
@@ -97,7 +97,7 @@ rtError_t ApiImplXpu::XpuSetTaskFailCallback(const rtXpuDevType devType, const c
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
         moduleName, RT_ERROR_INVALID_VALUE, "Setting the callback function for XPU task exceptions");
 
-    return XpuTaskFailCallbackReg(moduleName, callback);
+    return XpuTaskFailCallBackManager::Instance().RegXpuTaskFailCallback(moduleName, callback);
 }
 
 } // namespace runtime

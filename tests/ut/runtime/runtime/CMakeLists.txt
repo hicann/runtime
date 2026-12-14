@@ -29,6 +29,7 @@ include(${TOP_DIR}/src/runtime/cmake/runtime_api_modules.cmake)
 
 add_subdirectory(test)
 
+
 # Platform archives own api_impl.cc; their executable consumers also compile the driver.
 target_compile_definitions(runtime_ut_910b_static_lib PRIVATE
     RUNTIME_ENABLE_ENUM_LOG_NAMES=$<BOOL:${RUNTIME_ENABLE_ENUM_LOG_NAMES}>
@@ -476,6 +477,7 @@ set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/api/impl/api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/acl/acl_api_error_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_xpu_creator.cc
+    ${TOP_DIR}/src/runtime/feature/xpu/api_impl_xpu_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/impl/api_adc_profiler.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/api_impl_snapshot.cc
@@ -583,8 +585,6 @@ set(runtimeut_src_tiny_include_list
     ${TOP_DIR}/src/runtime/api/impl/api_impl_rt_config.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_decorator_stub.cc
     ${TOP_DIR}/src/runtime/core/src/dfx/fast_recover.cc
-    ${TOP_DIR}/src/runtime/api/impl/api_impl_xpu_creator.cc
-    ${TOP_DIR}/src/runtime/feature/xpu/api_impl_xpu_stub.cc
     ${TOP_DIR}/src/runtime/core/src/cqe/tiny/stars_cq_adapter.cc
     ${TOP_DIR}/src/runtime/core/src/context/context_dfx_stub.cc
     ${TOP_DIR}/src/runtime/core/src/device/stub/device_sq_cq_pool_stub.cc
@@ -619,7 +619,6 @@ set(runtimeut_src_tiny_include_list
     ${TOP_DIR}/src/runtime/core/src/event/ipc_event_stub.cc
     ${TOP_DIR}/src/runtime/core/src/pool/event_expanding_stub.cc
     ${TOP_DIR}/src/runtime/feature/jetty/jetty_stub.cc
-    ${TOP_DIR}/src/runtime/feature/xpu/xpu_task_fail_callback_data_manager_stub.cc
     ${TOP_DIR}/src/runtime/core/src/device/stub/resource_id_allocator_stub.cc
     ${TOP_DIR}/src/runtime/core/src/device/stub/device_error_update_stub.cc
 )
@@ -1750,7 +1749,6 @@ set(RUNTIME_TEST_INC_DIR_COMMON
     ${TOP_DIR}/src/runtime/feature/cntnotify/
     ${TOP_DIR}/src/runtime/feature/snapshot/
     ${TOP_DIR}/src/runtime/feature/launch_blocking/
-    ${TOP_DIR}/src/runtime/feature/xpu/
     ${TOP_DIR}/src/runtime/core/src/uvm
     ${TOP_DIR}/src/runtime/core/src/event
     ${TOP_DIR}/src/tprt/inc/external

@@ -20,6 +20,11 @@ XpuTaskFailCallBackManager& XpuTaskFailCallBackManager::Instance()
     return xpuTaskFailCallBackManager;
 }
 
+__attribute__((visibility("default"))) void InitXpuTaskFailCallbackManager()
+{
+    (void)XpuTaskFailCallBackManager::Instance();
+}
+
 void XpuTaskFailCallBackManager::XpuNotify(rtExceptionInfo_t* const exceptionInfo)
 {
     RT_LOG(

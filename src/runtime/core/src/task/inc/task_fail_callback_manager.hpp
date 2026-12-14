@@ -15,7 +15,6 @@
 #include "kernel.hpp"
 #include "program.hpp"
 #include "task_fail_callback_data_manager.h"
-#include "xpu_task_fail_callback_data_manager.h"
 
 namespace cce {
 namespace runtime {
@@ -32,8 +31,6 @@ rtError_t TaskFailCallBackReg(const char_t* regName, void* callback, void* args,
 
 void OpTaskFailCallbackNotify(rtExceptionInfo_t* const exceptionInfo);
 rtError_t OpTaskFailCallbackReg(Program* binHandle, void* callback, void* userData);
-
-rtError_t XpuTaskFailCallbackReg(const char_t* regName, void* callback);
 
 } // namespace runtime
 } // namespace cce

@@ -17,6 +17,8 @@
 namespace cce {
 namespace runtime {
 
+__attribute__((weak, visibility("default"))) void InitXpuTaskFailCallbackManager();
+
 struct TaskFailCallbackInfo {
     TaskFailCallbackType type;
     rtTaskFailCallback callback;

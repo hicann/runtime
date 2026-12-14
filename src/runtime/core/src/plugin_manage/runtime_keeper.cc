@@ -15,7 +15,6 @@
 #include "error_manager.h"
 #endif
 #include "context_data_manage.h"
-#include "xpu_task_fail_callback_data_manager.h"
 #include "task_fail_callback_data_manager.h"
 #include "prof_ctrl_callback_manager.hpp"
 #include "thread_local_container.hpp"
@@ -33,6 +32,7 @@ constexpr int64_t RTS_INVALID_HARDWARE_VERSION = 0xFFFFFFFFFFFFFFFFLL;
 
 namespace cce {
 namespace runtime {
+
 // Do not delete g_unusedThreadEnv, to add the .tbss or .tdata section in elf file (libruntime.so),
 // When the so file is loaded in lazy mode(dlopen),
 // Memory allocation is performed for thread variables only when the tls section is identified.
@@ -274,7 +274,9 @@ RuntimeKeeper::RuntimeKeeper() : NoCopy(), runtime_(nullptr)
 #endif
     (void)ProfCtrlCallbackManager::Instance();
     (void)TaskFailCallBackManager::Instance();
-    (void)XpuTaskFailCallBackManager::Instance();
+    if (InitXpuTaskFailCallbackManager != nullptr) {
+        InitXpuTaskFailCallbackManager();
+    }
     (void)ContextDataManage::Instance();
     (void)DevInfoManage::Instance();
 }
