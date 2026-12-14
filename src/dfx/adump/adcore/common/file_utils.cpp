@@ -340,21 +340,27 @@ int32_t FileUtils::FilePathIsReal(const std::string& filePath, std::string& resu
  */
 int32_t FileUtils::FileNameIsReal(const std::string& file, std::string& resultPath)
 {
-    int32_t ret = 0;
     if (file.empty()) {
         return IDE_DAEMON_ERROR;
     }
 
+    // realpath 要求路径已存在，而目标文件本身可能尚未创建（落盘场景），
+    // 因此只解析所在目录，再把原始文件名拼回解析后的目录：
+    // 出参必须是规范化后的真实路径，调用方（落盘/插件加载/库搜索）都按此约定使用。
     size_t pos = file.find_last_of(OS_SPLIT_CHAR);
-    if (pos != std::string::npos) {
-        std::string path = file.substr(0, pos + 1);
-        ret = FilePathIsReal(path, resultPath);
-        if (ret != IDE_DAEMON_OK) {
-            IDE_LOGE("path %s does not exist", file.c_str());
-            return IDE_DAEMON_ERROR;
-        }
+    std::string dirPart = (pos == std::string::npos) ? std::string(".") : file.substr(0, pos + 1);
+    std::string namePart = (pos == std::string::npos) ? file : file.substr(pos + 1);
+
+    std::string resolvedDir;
+    if (FilePathIsReal(dirPart, resolvedDir) != IDE_DAEMON_OK) {
+        IDE_LOGE("path %s does not exist", file.c_str());
+        return IDE_DAEMON_ERROR;
     }
-    resultPath = file;
+    // realpath 会去掉末尾分隔符（根目录除外），拼文件名前需补回
+    if (!resolvedDir.empty() && resolvedDir.back() != OS_SPLIT_CHAR) {
+        resolvedDir += OS_SPLIT_STR;
+    }
+    resultPath = resolvedDir + namePart;
     return IDE_DAEMON_OK;
 }
 

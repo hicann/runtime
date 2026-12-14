@@ -212,6 +212,73 @@ TEST_F(FILE_UTILS_TEST, FileNameIsReal)
     EXPECT_EQ(IDE_DAEMON_OK, Adx::FileUtils::FileNameIsReal(path, path1));
 }
 
+// 记录 FileNameIsReal 实际交给 realpath 的入参：本次修复的前提是「只解析所在目录、
+// 不解析整个文件路径」（落盘场景目标文件尚未创建，整条路径解析必然失败），
+// 桩函数若丢弃入参，这条契约就没有任何回归防护。
+static std::string g_realPathInput;
+
+INT32 mmRealPathResolvedStub(const CHAR* path, CHAR* realPath, INT32 realPathLen)
+{
+    g_realPathInput = (path != nullptr) ? path : "";
+    // 根目录的 realpath 结果本身以分隔符结尾，用于覆盖「不能再补分隔符」的分支
+    const std::string resolved = (g_realPathInput == Adx::OS_SPLIT_STR) ? Adx::OS_SPLIT_STR : "/home/test";
+    if (realPath == nullptr || realPathLen < static_cast<INT32>(resolved.size() + 1)) {
+        return EN_ERROR;
+    }
+    for (size_t i = 0; i < resolved.size(); ++i) {
+        realPath[i] = resolved[i];
+    }
+    realPath[resolved.size()] = '\0';
+    return EN_OK;
+}
+
+TEST_F(FILE_UTILS_TEST, FileNameIsRealResolvedPath)
+{
+    MOCKER(mmRealPath).stubs().will(invoke(mmRealPathResolvedStub));
+
+    // 出参必须是 realpath 规范化后的真实路径，不能回退成原始入参
+    std::string resultPath = "dirty";
+    EXPECT_EQ(IDE_DAEMON_OK, Adx::FileUtils::FileNameIsReal("/tmp/../home/test/test123.log", resultPath));
+    EXPECT_EQ("/home/test/test123.log", resultPath);
+    // 交给 realpath 的必须是目录（带末尾分隔符），不能是含文件名的完整路径
+    EXPECT_EQ("/tmp/../home/test/", g_realPathInput);
+
+    // 入参以分隔符结尾时，拼接后不应丢掉分隔符
+    resultPath = "dirty";
+    EXPECT_EQ(IDE_DAEMON_OK, Adx::FileUtils::FileNameIsReal("/home/test/", resultPath));
+    EXPECT_EQ("/home/test/", resultPath);
+    EXPECT_EQ("/home/test/", g_realPathInput);
+
+    // 不带目录的裸文件名同样要解析成真实路径，而不是原样返回；目录按当前工作目录解析
+    resultPath = "dirty";
+    EXPECT_EQ(IDE_DAEMON_OK, Adx::FileUtils::FileNameIsReal("test123.log", resultPath));
+    EXPECT_EQ("/home/test/test123.log", resultPath);
+    EXPECT_EQ(".", g_realPathInput);
+
+    // realpath 结果为根目录时已自带分隔符，不能再补一个（否则得到 "//passwd"，
+    // POSIX 下前导双斜杠语义由实现定义，与单斜杠不等价）
+    resultPath = "dirty";
+    EXPECT_EQ(IDE_DAEMON_OK, Adx::FileUtils::FileNameIsReal("/passwd", resultPath));
+    EXPECT_EQ("/passwd", resultPath);
+    EXPECT_EQ("/", g_realPathInput);
+
+    // 空入参
+    resultPath = "dirty";
+    EXPECT_EQ(IDE_DAEMON_ERROR, Adx::FileUtils::FileNameIsReal("", resultPath));
+    EXPECT_EQ("dirty", resultPath);
+}
+
+TEST_F(FILE_UTILS_TEST, FileNameIsRealDirNotExist)
+{
+    MOCKER(mmRealPath).stubs().will(returnValue(EN_ERROR));
+
+    std::string resultPath = "dirty";
+    EXPECT_EQ(IDE_DAEMON_ERROR, Adx::FileUtils::FileNameIsReal("/home/test/test123.log", resultPath));
+    EXPECT_EQ("dirty", resultPath);
+    EXPECT_EQ(IDE_DAEMON_ERROR, Adx::FileUtils::FileNameIsReal("test123.log", resultPath));
+    EXPECT_EQ("dirty", resultPath);
+}
+
 TEST_F(FILE_UTILS_TEST, ReplaceAll)
 {
     std::string base = "srcbasesrc";
