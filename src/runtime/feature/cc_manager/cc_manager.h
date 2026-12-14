@@ -21,6 +21,7 @@
 
 namespace cce {
 namespace runtime {
+class Notify;
 class CCManager : public NoCopy {
 public:
     static CCManager& Instance();
@@ -73,6 +74,13 @@ private:
     static rtError_t SubmitCcMemcpyTask(
         void* const dst, const void* const src, const uint64_t count, const rtMemcpyKind_t kind, Stream* const stm,
         std::shared_ptr<void> guardMem = nullptr);
+    /**
+     * @brief Prepare the callback notify of a stream, creating and subscribing one when it is absent.
+     * @param [in] stm : Stream whose callback notify is required
+     * @param [out] notify : Callback notify bound to the stream
+     * @return RT_ERROR_NONE on success, otherwise the error code
+     */
+    static rtError_t EnsureCallbackNotify(Stream* stm, Notify*& notify);
     static void SubmitCcTaskCallback(void* userData);
     static bool CanUseSmallCcMemcpy(uint64_t count, rtMemcpyKind_t kind, const Stream* stm, bool isSync);
     static rtError_t SubmitSmallCcMemcpyTask(

@@ -227,7 +227,7 @@ bool IsBarTaskQueueTerminated(const BarTaskQueue* queue)
            (queue->deviceStatus == TaskQueueStatus::TASK_QUEUE_STATUS_TERMINATED);
 }
 
-rtError_t FreeBarTaskQueue(BarTaskQueue* queue, Device* device)
+rtError_t FreeBarTaskQueue(BarTaskQueue* queue, const Device* const device)
 {
     COND_RETURN_ERROR(
         queue == nullptr, RT_ERROR_INVALID_VALUE, "Cannot free BAR task queue because the queue pointer is null.");

@@ -10,8 +10,8 @@
 #ifndef CC_HOST_TASK_QUEUE_H
 #define CC_HOST_TASK_QUEUE_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include <cstddef>
+#include <cstdint>
 
 #include "base.hpp"         // Runtime API
 #include "common/enum_log.h"
@@ -40,7 +40,7 @@ rtError_t RefreshUbTaskQueueHeader(BarTaskQueue* queue, BarTaskQueue* header);
 
 bool IsBarTaskQueueTerminated(const BarTaskQueue* queue);
 
-rtError_t FreeBarTaskQueue(BarTaskQueue* queue, Device* device);
+rtError_t FreeBarTaskQueue(BarTaskQueue* queue, const Device* const device);
 
 rtError_t IsBarTaskQueueFull(BarTaskQueue* queue, bool* isFull);
 

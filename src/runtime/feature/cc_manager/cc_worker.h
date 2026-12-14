@@ -46,7 +46,8 @@ private:
     rtError_t ProcessSlices(
         const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceNum, void* pluginTaskCtx) const;
     rtError_t RetireDoneH2DSlices(
-        const CCStreamResManage* resource, uint32_t totalSlices, void* pluginTaskCtx, uint32_t& doneIdx) const;
+        const CCStreamResManage* resource, uint32_t totalSlices, const void* const pluginTaskCtx,
+        uint32_t& doneIdx) const;
     rtError_t ProcessTask(const CCMemcpyTask& task);
     rtError_t ProcessTaskImpl(const CCMemcpyTask& task, CCStreamResManage* resource, uint32_t sliceNum);
     void FailTask(const CCMemcpyTask& task, const rtError_t ret) const;
@@ -61,8 +62,8 @@ private:
         const CCMemcpyTask& task, const CCStreamResManage* resource, uint32_t sliceIdx, size_t offset, size_t sliceSize,
         uint32_t totalSlices, void* pluginTaskCtx = nullptr) const;
     rtError_t WaitDeviceRoundEnd(
-        const uint32_t streamId, BarTaskQueue* const barQueue, const uint32_t totalSlices) const;
-    rtError_t ProcessUbGcmSlice(const CCMemcpyTask& task, CCStreamResManage* const resource) const;
+        const uint32_t streamId, const BarTaskQueue* const barQueue, const uint32_t totalSlices) const;
+    rtError_t ProcessUbGcmSlice(const CCMemcpyTask& task, const CCStreamResManage* const resource) const;
     bool ShouldWorkerExit(const uint32_t streamId) const;
 
     uint32_t workerId_{0};

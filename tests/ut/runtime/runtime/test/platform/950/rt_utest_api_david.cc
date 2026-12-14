@@ -30,6 +30,7 @@
 #include "api_impl.hpp"
 #include "api_impl_kernel_func.hpp"
 #include "api_impl_david.hpp"
+#include "cc_manager.h"
 #include "api_impl_host_memory.hpp"
 #include "program.hpp"
 #include "context.hpp"
@@ -13957,10 +13958,10 @@ static void CheckPrepareCaptureNotify(Stream* stream_, rtStream_t streamHandle_,
     }
     Notify* prepared = nullptr;
     if (subscribeFirst) {
-        EXPECT_EQ(api.EnsureCallbackNotify(stream_, prepared), RT_ERROR_NOTIFY_NULL);
+        EXPECT_EQ(CCManager::EnsureCallbackNotify(stream_, prepared), RT_ERROR_NOTIFY_NULL);
         EXPECT_EQ(prepared, nullptr);
     } else {
-        ASSERT_EQ(api.EnsureCallbackNotify(stream_, prepared), RT_ERROR_NONE);
+        ASSERT_EQ(CCManager::EnsureCallbackNotify(stream_, prepared), RT_ERROR_NONE);
         ASSERT_NE(prepared, nullptr);
         ASSERT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, false), RT_ERROR_NONE);
         ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &subscribed), RT_ERROR_NONE);

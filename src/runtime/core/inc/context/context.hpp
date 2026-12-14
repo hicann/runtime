@@ -340,7 +340,6 @@ public:
     rtError_t CreateContextCallBackThread();
     rtError_t EnsureCallbackThread();
     void DestroyContextCallBackThread();
-    std::mutex callbackTheadMutex_;
     virtual rtError_t CheckStatus(const Stream* const stm = nullptr, const bool isBlockDefault = true);
     rtError_t CheckTaskSend(const TaskInfo* const workTask);
     // ctxMode_ 只是遇错模式的配置,是否出错从GetFailureError获取.
@@ -428,6 +427,7 @@ private:
     ContextCallBack threadCallBack_;
     std::unique_ptr<Thread> hostFuncCallBackThread_;
     uint64_t callBackThreadId_;
+    std::mutex callbackTheadMutex_;
     TsStreamFailureMode ctxMode_ = CONTINUE_ON_FAILURE;
     std::mutex errMsgLock_;
     uint32_t userDeviceId_; // user device id

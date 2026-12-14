@@ -495,6 +495,49 @@ void CCManager::SubmitCcTaskCallback(void* userData)
         rawParam->task.streamId, static_cast<uint32_t>(ret));
 }
 
+rtError_t CCManager::EnsureCallbackNotify(Stream* stm, Notify*& notify)
+{
+    NULL_PTR_RETURN_MSG(stm, RT_ERROR_STREAM_NULL);
+    Stream* const target = stm->IsCapturing() ? stm->GetCaptureStream() : stm;
+    NULL_PTR_RETURN_MSG(target, RT_ERROR_STREAM_CAPTURE_INVALIDATED);
+    const uint32_t devId = target->Device_()->Id_();
+    const int32_t streamId = target->Id_();
+    COND_RETURN_WARN(
+        !target->Device_()->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_NOTIFY_ONLY),
+        RT_ERROR_FEATURE_NOT_SUPPORT, "Callback notify is not supported, device_id=%u, stream_id=%d.", devId, streamId);
+    Runtime* const runtime = Runtime::Instance();
+    if (target->GetSubscribeFlag() != StreamSubscribeFlag::SUBSCRIBE_NONE) {
+        const rtError_t ret = runtime->GetNotifyByStreamId(devId, streamId, &notify);
+        ERROR_RETURN(ret, "Get callback notify failed, stream_id=%d, ret=%#x.", streamId, ret);
+        if (notify != nullptr) {
+            return RT_ERROR_NONE;
+        }
+    }
+    Context* const ctx = stm->Context_();
+    CHECK_CONTEXT_VALID_WITH_RETURN(ctx, RT_ERROR_CONTEXT_NULL);
+    rtError_t ret = ctx->EnsureCallbackThread();
+    ERROR_RETURN(ret, "Prepare callback thread failed, stream_id=%d, ret=%#x.", streamId, ret);
+    Api* const api = runtime->ApiImpl_();
+    Notify* createdNotify = nullptr;
+    ret = api->NotifyCreate(static_cast<int32_t>(devId), &createdNotify);
+    ERROR_RETURN(ret, "Create callback notify failed, device_id=%u, ret=%#x.", devId, ret);
+    ret = runtime->SubscribeCallback(ctx->GetCallBackThreadId(), target, createdNotify);
+    if (ret != RT_ERROR_NONE) {
+        const rtError_t destroyRet = api->NotifyDestroy(createdNotify);
+        COND_LOG_WARN(
+            destroyRet != RT_ERROR_NONE,
+            "Destroy callback notify failed during subscribe recovery, device_id=%u, ret=%#x.", devId, destroyRet);
+        COND_RETURN_ERROR(
+            ret != RT_ERROR_SUBSCRIBE_STREAM, ret, "Subscribe callback failed, stream_id=%d, ret=%#x.", streamId, ret);
+        ret = runtime->GetNotifyByStreamId(devId, streamId, &notify);
+        ERROR_RETURN(ret, "Get existing callback notify failed, stream_id=%d, ret=%#x.", streamId, ret);
+        NULL_PTR_RETURN_MSG(notify, RT_ERROR_NOTIFY_NULL);
+        return RT_ERROR_NONE;
+    }
+    notify = createdNotify;
+    return RT_ERROR_NONE;
+}
+
 rtError_t CCManager::SubmitCcMemcpyTask(
     void* const dst, const void* const src, const uint64_t count, const rtMemcpyKind_t kind, Stream* const stm,
     std::shared_ptr<void> guardMem)
@@ -541,7 +584,7 @@ rtError_t CCManager::SubmitCcMemcpyTask(
     const std::lock_guard<std::mutex> notifyLock(stm->GetHostFuncSubmitMutex());
     Api* const api = Runtime::Instance()->ApiImpl_();
     Notify* notify = nullptr;
-    ret = api->EnsureCallbackNotify(stm, notify);
+    ret = EnsureCallbackNotify(stm, notify);
     COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
 
     for (uint64_t sliceIdx = 0U; sliceIdx < sliceCount; ++sliceIdx) {

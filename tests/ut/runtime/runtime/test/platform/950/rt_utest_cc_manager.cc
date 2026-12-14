@@ -4158,7 +4158,7 @@ TEST_F(CCManagerTest, InitCcFeature_CcModeFlow)
     Api* const api = runtime->ApiImpl_();
     Stream* const copyStm = runtime->CurrentContext(true, DEFAULT_DEVICE_ID)->DefaultStream_();
     Notify* notifyPtr = nullptr;
-    ASSERT_EQ(api->EnsureCallbackNotify(copyStm, notifyPtr), RT_ERROR_NONE);
+    ASSERT_EQ(CCManager::EnsureCallbackNotify(copyStm, notifyPtr), RT_ERROR_NONE);
     ASSERT_NE(notifyPtr, nullptr);
     ASSERT_NE(notifyPtr->GetNotifyId(), MAX_UINT32_NUM);
     MOCKER_CPP_VIRTUAL(api, &Api::LaunchHostFunc)
@@ -4235,7 +4235,7 @@ TEST_F(CCManagerTest, Manager_SubmitUbGcm_Slices)
     Api* const apiImpl = Runtime::Instance()->ApiImpl_();
     ASSERT_NE(apiImpl, nullptr);
     Notify* notify = nullptr;
-    ASSERT_EQ(apiImpl->EnsureCallbackNotify(stm, notify), RT_ERROR_NONE);
+    ASSERT_EQ(CCManager::EnsureCallbackNotify(stm, notify), RT_ERROR_NONE);
     ASSERT_NE(notify, nullptr);
     MOCKER_CPP_VIRTUAL(apiImpl, &Api::LaunchHostFunc)
         .expects(exactly(3))

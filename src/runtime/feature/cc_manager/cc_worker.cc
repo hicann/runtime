@@ -265,7 +265,7 @@ void CCWorker::FailTask(const CCMemcpyTask& task, const rtError_t ret) const
         (barQueue == nullptr) ? 0U : barQueue->deviceErrCode);
 }
 
-static rtError_t RecordWorkerNotify(Device* device, const CCMemcpyTask& task)
+static rtError_t RecordWorkerNotify(const Device* const device, const CCMemcpyTask& task)
 {
     if (task.notifyId == MAX_UINT32_NUM) {
         return RT_ERROR_NONE;
@@ -427,7 +427,7 @@ rtError_t CCWorker::ProcessSlices(
 }
 
 rtError_t CCWorker::RetireDoneH2DSlices(
-    const CCStreamResManage* resource, uint32_t totalSlices, void* pluginTaskCtx, uint32_t& doneIdx) const
+    const CCStreamResManage* resource, uint32_t totalSlices, const void* const pluginTaskCtx, uint32_t& doneIdx) const
 {
     BarTaskQueue* const barQueue = resource->BarQueue();
     rtError_t ret = RT_ERROR_NONE;
@@ -436,7 +436,9 @@ rtError_t CCWorker::RetireDoneH2DSlices(
     if (ret != RT_ERROR_NONE) {
         return ret;
     }
-    CCCryptoSliceCtx ctx{nullptr, nullptr, nullptr, nullptr, 0U, 0U, device_->Id_(), pluginTaskCtx};
+    // pluginTaskCtx 此处只向下传递：per-task 状态由插件钩子（FinishH2DSlice）持有并改写，故仅去掉 const 以填 ctx。
+    CCCryptoSliceCtx ctx{nullptr, nullptr, nullptr,        nullptr,
+                         0U,      0U,      device_->Id_(), RtPtrToUnConstPtr<void*>(pluginTaskCtx)};
     while (doneIdx < std::min(completed, totalSlices)) {
         ctx.sliceIdx = doneIdx;
         ret = plugin_->FinishH2DSlice(ctx);
@@ -607,7 +609,7 @@ rtError_t CCWorker::ProcessD2HSlice(
 }
 
 rtError_t CCWorker::WaitDeviceRoundEnd(
-    const uint32_t streamId, BarTaskQueue* const barQueue, const uint32_t totalSlices) const
+    const uint32_t streamId, const BarTaskQueue* const barQueue, const uint32_t totalSlices) const
 {
     COND_RETURN_ERROR(barQueue == nullptr, RT_ERROR_CC_WORKER_FAILED, "CC worker bar task queue is null.");
     const auto waitStart = std::chrono::steady_clock::now();
@@ -630,7 +632,7 @@ rtError_t CCWorker::WaitDeviceRoundEnd(
     return RT_ERROR_NONE;
 }
 
-rtError_t CCWorker::ProcessUbGcmSlice(const CCMemcpyTask& task, CCStreamResManage* const resource) const
+rtError_t CCWorker::ProcessUbGcmSlice(const CCMemcpyTask& task, const CCStreamResManage* const resource) const
 {
     COND_RETURN_ERROR(resource == nullptr, RT_ERROR_CC_INIT_FAILED, "CC UB worker resource is null.");
     COND_RETURN_ERROR(
