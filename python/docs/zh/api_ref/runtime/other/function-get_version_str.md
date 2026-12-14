@@ -50,4 +50,4 @@
 | 返回值 | 说明 |
 | --- | --- |
 | version_str | str，字符串类型的版本号。 |
-| ret | int，返回0表示成功，返回其他值表示失败，请参见[其它值](../datatypes/aclError.md)。 |
+| ret | int，返回0表示成功，返回其他值表示失败，请参见[其他值](../datatypes/aclError.md)。 |

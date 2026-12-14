@@ -43,7 +43,7 @@
 
 | 参数名 | 说明 |
 | --- | --- |
-| ts_Id | int，指定本次计算需要使用的Task Schedule。如果昇腾AI软件栈中仅有AICORE Task Schedule，则设置该参数无效，默认使用AICORE Task Schedule。<br>0：ACL_TS_ID_AICORE，使用AICORE Task Schedule。<br>1：ACL_TS_ID_AIVECTOR，使用AIVECTOR Task Schedule。<br>2：ACL_TS_ID_RESERVED。 |
+| ts_Id | int，指定本次计算需要使用的Task Schedule。如果昇腾AI软件栈中仅有AI Core Task Schedule，则设置该参数无效，默认使用AI Core Task Schedule。<br>0：ACL_TS_ID_AICORE，使用AI Core Task Schedule。<br>1：ACL_TS_ID_AIVECTOR，使用AI Vector Task Schedule。<br>2：ACL_TS_ID_RESERVED。 |
 
 ## 返回值说明
 

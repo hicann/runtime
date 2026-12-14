@@ -43,7 +43,7 @@ Obtains the task ID associated with an exception. This API must be used in pair 
 
 | Parameter| Description|
 | --- | --- |
-| info | Int, pointer address of the exception information `aclrtExceptionInfo`.<br>If [acl.rt.set_exception_info_callback](function-set_exception_info_callback.md) is called before a task is executed, the system stores the abnormal task ID, stream ID, thread ID, and device ID in `aclExceptionInfo`.|
+| info | Int, pointer address of the exception information `aclrtExceptionInfo`.<br>If [acl.rt.set_exception_info_callback](function-set_exception_info_callback.md) is called before a task is executed, the system stores the abnormal task ID, stream ID, thread ID, and device ID in `aclrtExceptionInfo`.|
 
 ## Return Values
 

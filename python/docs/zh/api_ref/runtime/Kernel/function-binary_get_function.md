@@ -51,5 +51,5 @@
 
 | 返回值 | 说明 |
 | --- | --- |
-| func_handle | int，标识指定kernel的func_handle表达的指针地址。 |
+| func_handle | int，表示指定kernel的func_handle表达的指针地址。 |
 | ret | int，错误码，返回0表示成功，返回[其它值](../datatypes/aclError.md)表示失败。 |

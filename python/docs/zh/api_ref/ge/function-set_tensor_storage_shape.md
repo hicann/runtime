@@ -46,7 +46,7 @@
 | 参数名 | 说明 |
 | --- | --- |
 | desc | int，aclTensorDesc类型的指针地址。需提前调用[acl.create_tensor_desc](function-create_tensor_desc.md)接口创建aclTensorDesc类型。 |
-| dims | list，要设置的“dims”维度数。 |
+| dims | list，要设置的“dims”维度。 |
 
 ## 返回值说明
 

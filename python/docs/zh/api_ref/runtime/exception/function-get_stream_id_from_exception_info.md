@@ -43,7 +43,7 @@
 
 | 参数名 | 说明 |
 | --- | --- |
-| info | int，表示异常信息aclrtExceptionInfo的指针地址。<br>在执行任务之前调用[acl.rt.set_exception_info_callback](function-set_exception_info_callback.md)接口，系统会将产生异常的任务ID、Stream ID、线程ID、Device ID存放在aclExceptionInfo中。 |
+| info | int，表示异常信息aclrtExceptionInfo的指针地址。<br>在执行任务之前调用[acl.rt.set_exception_info_callback](function-set_exception_info_callback.md)接口，系统会将产生异常的任务ID、Stream ID、线程ID、Device ID存放在aclrtExceptionInfo中。 |
 
 ## 返回值说明
 
