@@ -24,10 +24,13 @@ target_link_libraries(rt_aicpu_kernels PRIVATE
     c_sec
 )
 
+target_link_options(rt_aicpu_kernels PRIVATE -s)
+
 target_compile_options(rt_aicpu_kernels PRIVATE
     -fvisibility=hidden
     -fvisibility-inlines-hidden
 )
+
 
 
 cann_pack_targets_and_files(
