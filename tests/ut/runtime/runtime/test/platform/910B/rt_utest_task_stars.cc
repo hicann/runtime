@@ -86,12 +86,6 @@ public:
     ~ScopedMixLogRecords() { ClearLastDlogRecordLine(); }
 };
 
-int MixInfoOnlyLogLevelForTest(int moduleId, int logLevel)
-{
-    (void)moduleId;
-    return logLevel == DLOG_DEBUG ? 0 : 1;
-}
-
 rtError_t CopyMixContextForTest(
     cce::runtime::NpuDriver* driver, void* dst, uint64_t destMax, const void* src, uint64_t size, rtMemcpyKind_t kind)
 {
@@ -2351,7 +2345,7 @@ TEST_F(StarsTaskTest, ShowDavinciTaskMixDebug_LogsContextWhenDebugEnabled)
 
 TEST_F(StarsTaskTest, ShowDavinciTaskMixDebug_SkipsContextWhenDebugDisabled)
 {
-    MOCKER(CheckLogLevel).stubs().will(invoke(MixInfoOnlyLogLevelForTest));
+    const ut::ScopedLogLevel infoLogging(static_cast<int>(RUNTIME), DLOG_INFO);
     EXPECT_EQ(CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_INFO), 1);
     EXPECT_EQ(CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_DEBUG), 0);
     const ScopedMixLogRecords logRecords;
@@ -2494,7 +2488,7 @@ TEST_F(StarsTaskTest, MixKernelUpdatePrepare_DebugEnabledCopiesOldContext)
 
 TEST_F(StarsTaskTest, MixKernelUpdatePrepare_DebugDisabledSkipsOldContextCopy)
 {
-    MOCKER(CheckLogLevel).stubs().will(invoke(MixInfoOnlyLogLevelForTest));
+    const ut::ScopedLogLevel infoLogging(static_cast<int>(RUNTIME), DLOG_INFO);
     EXPECT_EQ(CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_INFO), 1);
     EXPECT_EQ(CheckLogLevel(static_cast<int32_t>(RUNTIME), DLOG_DEBUG), 0);
     const ScopedMixLogRecords logRecords;

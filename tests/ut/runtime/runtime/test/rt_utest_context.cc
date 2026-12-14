@@ -3665,7 +3665,7 @@ TEST_F(ContextTest, memcpy2d_invalid_stream)
 
 TEST_F(ContextTest, CreateContextLogsDefaultStreamAllocationBytes)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     rtContext_t context = nullptr;
     ClearLastDlogRecordLine();
 
@@ -3681,7 +3681,7 @@ TEST_F(ContextTest, CreateContextLogsDefaultStreamAllocationBytes)
 
 TEST_F(ContextTest, TryAllocFastCq)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     RawDevice* stub = new RawDevice(0);
     stub->Init();
     Context* ctx = new Context(stub, 0);

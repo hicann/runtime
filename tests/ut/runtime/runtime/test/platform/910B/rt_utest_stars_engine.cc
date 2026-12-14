@@ -70,6 +70,42 @@ constexpr uint32_t TS_SDMA_STATUS_DDRC_ERROR = 0x8U;
 constexpr uint32_t TS_SDMA_STATUS_LINK_ERROR = 0x9U;
 constexpr uint32_t TS_SDMA_STATUS_POISON_ERROR = 0xAU;
 
+class ScopedMonitorPause {
+public:
+    explicit ScopedMonitorPause(StarsEngine* engine)
+        : engine_(engine),
+          wasRunning_(engine->monitorThread_ != nullptr && engine->monitorThreadRunFlag_.load()),
+          wasMonitoring_(engine->monitorIsRunning_)
+    {
+        // The synchronous CQ tests share heartbeat hooks with the real monitor.
+        if (engine_->monitorThread_ != nullptr) {
+            engine_->monitorThreadRunFlag_ = false;
+            engine_->monitorThread_->Join();
+        }
+    }
+
+    ~ScopedMonitorPause()
+    {
+        // Also remove the hooks before restarting on early returns or exceptions.
+        GlobalMockObject::reset();
+        if (wasRunning_) {
+            engine_->monitorIsRunning_ = wasMonitoring_;
+            engine_->monitorThreadRunFlag_ = true;
+            const int32_t error = engine_->monitorThread_->Start();
+            if (error != EN_OK) {
+                engine_->monitorThreadRunFlag_ = false;
+                engine_->monitorIsRunning_ = false;
+            }
+            EXPECT_EQ(error, EN_OK);
+        }
+    }
+
+private:
+    StarsEngine* const engine_;
+    const bool wasRunning_;
+    const bool wasMonitoring_;
+};
+
 enum class NormalSyncTaskKind : uint8_t {
     NOP,
     EVENT_RECORD_ASYNC,
@@ -1725,6 +1761,7 @@ TEST_F(CloudV2StarsEngineTest, CompleteProcMultipleTaskReport_01)
 
 TEST_F(CloudV2StarsEngineTest, ProcLogicCqUntilEmpty_test)
 {
+    const ScopedMonitorPause pauseMonitor(static_cast<StarsEngine*>(engine_));
     Stream* const stm = stream_;
     StarsEngine engine(device_);
 
@@ -1739,6 +1776,7 @@ TEST_F(CloudV2StarsEngineTest, ProcLogicCqUntilEmpty_test)
 
 TEST_F(CloudV2StarsEngineTest, ProcLogicCqUntilEmpty_OneLogicReport)
 {
+    const ScopedMonitorPause pauseMonitor(static_cast<StarsEngine*>(engine_));
     Stream* const stm = stream_;
     StarsEngine engine(device_);
     rtCqReport_t report[RT_MILAN_MAX_QUERY_CQE_NUM] = {};
@@ -1767,6 +1805,7 @@ TEST_F(CloudV2StarsEngineTest, ProcLogicCqUntilEmpty_OneLogicReport)
 
 TEST_F(CloudV2StarsEngineTest, ProcLogicCqUntilEmpty_MutiTaskReport)
 {
+    const ScopedMonitorPause pauseMonitor(static_cast<StarsEngine*>(engine_));
     Stream* const stm = stream_;
     StarsEngine engine(device_);
     rtCqReport_t report[RT_MILAN_MAX_QUERY_CQE_NUM] = {};

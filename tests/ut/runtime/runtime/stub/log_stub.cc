@@ -36,7 +36,7 @@ ut::ScopedLogLevel::ScopedLogLevel(int enabled)
     logLevelFilter = -1;
 }
 
-ut::ScopedLogLevel::ScopedLogLevel(int moduleId, int level) : ScopedLogLevel(1)
+ut::ScopedLogLevel::ScopedLogLevel(int moduleId, int level, int enabled) : ScopedLogLevel(enabled)
 {
     logModuleFilter = moduleId;
     logLevelFilter = level;

@@ -15,7 +15,7 @@ namespace cce::runtime::ut {
 class ScopedLogLevel {
 public:
     explicit ScopedLogLevel(int enabled);
-    ScopedLogLevel(int moduleId, int level);
+    ScopedLogLevel(int moduleId, int level, int enabled = 1);
     ~ScopedLogLevel();
 
     ScopedLogLevel(const ScopedLogLevel&) = delete;

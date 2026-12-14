@@ -44,6 +44,7 @@
 #include "device_snapshot.hpp"
 #include "runtime/feature/aclgraph/capture_session.hpp"
 #undef private
+#include <memory>
 #include <string>
 #include "driver/ascend_hal.h"
 #include "device_msg_handler.hpp"
@@ -392,7 +393,7 @@ TEST_F(CloudV2ApiImplTest, GetFreeStreamNum_decorator_test)
 TEST_F(CloudV2ApiImplTest, ModelExecuteAsync_decorator_test)
 {
     Api* oldApi_ = const_cast<Api*>(Runtime::runtime_->api_);
-    ApiDecorator* apiDecorator_ = new ApiDecorator(oldApi_);
+    const std::unique_ptr<ApiDecorator> apiDecorator_(new ApiDecorator(oldApi_));
 
     ApiImpl impl;
     ApiDecorator apiDecorator(&impl);
@@ -427,6 +428,11 @@ TEST_F(CloudV2ApiImplTest, ModelExecuteAsync_decorator_test)
     error = profileLogDecorator.ModelExecuteAsync(model_, nullptr);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
+    Stream* const defaultStream = Runtime::Instance()->CurrentContext()->DefaultStream_();
+    ASSERT_EQ(
+        defaultStream->WaitConcernedTaskRecycled(defaultStream->GetLastTaskId(), mmGetTickCount(), 5000),
+        RT_ERROR_NONE);
+
     error = rtsModelUnbindStream(model, stream);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
@@ -435,8 +441,6 @@ TEST_F(CloudV2ApiImplTest, ModelExecuteAsync_decorator_test)
 
     error = rtStreamDestroy(stream);
     EXPECT_EQ(error, RT_ERROR_NONE);
-
-    delete apiDecorator_;
 }
 
 TEST_F(CloudV2ApiImplTest, GetExceptionRegInfo_test_01)

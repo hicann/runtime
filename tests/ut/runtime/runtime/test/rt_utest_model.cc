@@ -132,7 +132,7 @@ protected:
         static_cast<Runtime*>(Runtime::Instance())->launchBlockingEnvEnabled_ = false;
         GlobalMockObject::verify();
         GlobalMockObject::reset();
-        ut::ForceResetPrimaryDeviceIfActive();
+        ut::ResetPrimaryDeviceIfActiveWithDeviceDown();
     }
 };
 

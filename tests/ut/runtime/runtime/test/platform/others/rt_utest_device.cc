@@ -30,6 +30,7 @@
 #include "cmodel_driver.h"
 #include "thread_local_container.hpp"
 #include "../../common/rt_utest_context_reset_helper.hpp"
+#include "../../common/scoped_log_level.hpp"
 #undef private
 #undef protected
 #include "rdma_task.h"
@@ -466,7 +467,7 @@ TEST_P(RingbufferCleanupRegressionTest, CleanupPropagatesCopyFailureAndWritesCon
         errorProc.deviceRingBufferAddr_ = &placeholder;
         cleanupCopyState = {};
         cleanupCopyState.scenario = GetParam();
-        MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+        const ut::ScopedLogLevel logLevel(1);
         MOCKER_CPP_VIRTUAL(static_cast<NpuDriver*>(device->Driver_()), &NpuDriver::MemCopySync)
             .stubs()
             .will(invoke(CleanupCopyStub));
@@ -547,7 +548,7 @@ TEST_P(RingbufferProcessingRegressionTest, ProcessingPreservesFailureBoundaryAnd
         processingScenario = GetParam();
         cleanupCopyState = {};
         device->SetHasTaskError(false);
-        MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+        const ut::ScopedLogLevel logLevel(1);
         MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChipIsHaveStars).stubs().will(returnValue(false));
         MOCKER_CPP(&Runtime::SetWatchDogDevStatus).stubs().will(returnValue(RT_ERROR_NONE));
         MOCKER_CPP_VIRTUAL(static_cast<NpuDriver*>(device->Driver_()), &NpuDriver::MemCopySync)
@@ -695,7 +696,7 @@ TEST_P(TschCapabilityRegressionTest, InvalidHeaderUsesLegacyAndValidHeaderInitia
             capabilityInput.header.tail = 0U;
         }
         capabilityReads = 0U;
-        MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+        const ut::ScopedLogLevel logLevel(1);
         MOCKER_CPP_VIRTUAL(device, &RawDevice::IsSupportFeature).stubs().will(returnValue(false));
         MOCKER_CPP_VIRTUAL(device, &RawDevice::SetSupportFlipVersionSwitch).stubs().will(ignoreReturnValue());
         MOCKER_CPP_VIRTUAL(static_cast<NpuDriver*>(device->Driver_()), &NpuDriver::MemCopySync)

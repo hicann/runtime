@@ -1261,7 +1261,7 @@ TEST_F(ApiImplTest, ApiImplDeviceTopologyInvalidParam)
 
 TEST_F(ApiImplTest, ApiImplDeviceTopologyCreateLogsAllocationBytes)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     ClearLastDlogRecordLine();
 
     ApiDeviceTopology* topology = CreateImplDeviceTopologyAndGet();
@@ -1550,7 +1550,7 @@ TEST_F(ApiImplTest, StarsTaskLaunchForwardsNullStreamToImpl)
 
 TEST_F(ApiImplTest, LaunchArgsLogsPreservePointerValues)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     ApiImpl impl;
     uint64_t argsData[2] = {};
     uint64_t input = 0U;
@@ -5161,7 +5161,7 @@ TEST_F(ApiImplTest, device_flags_survive_resource_field_reset)
 
 TEST(ApiImplVmmLogTest, MemSetAccessLogsByteSizeAndDescriptorCountOnDriverError)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER(NpuDriver::MemSetAccess).expects(exactly(2)).will(returnValue(RT_ERROR_INVALID_VALUE));
     ApiImplVmm impl;
     uint32_t buffer = 0U;
@@ -5182,7 +5182,7 @@ TEST(ApiImplVmmLogTest, MemSetAccessLogsByteSizeAndDescriptorCountOnDriverError)
 
 TEST(ApiImplVmmLogTest, MemSetAccessReportsUnsupportedWithAndWithoutDescriptors)
 {
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER(NpuDriver::MemSetAccess).expects(exactly(2)).will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
     ApiImplVmm impl;
     uint32_t buffer = 0U;
@@ -5203,7 +5203,7 @@ TEST(ApiImplVmmLogTest, MemReserveAddressLogsSizeInBytes)
     uint8_t buffer[16]{};
     void* base = buffer;
     void* reserved = nullptr;
-    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    const ut::ScopedLogLevel enableLogging(1);
     MOCKER(NpuDriver::ReserveMemAddress)
         .expects(once())
         .with(outBoundP(&base, sizeof(base)))
@@ -5343,8 +5343,7 @@ class ApiImplLogLevelTest : public ApiImplLogTest, public WithParamInterface<boo
 
 TEST_P(ApiImplLogLevelTest, MemUceEventDetailsUseDebugLevel)
 {
-    MOCKER(CheckLogLevel).defaults().will(returnValue(0));
-    MOCKER(CheckLogLevel).stubs().with(mockcpp::any(), eq(DLOG_DEBUG)).will(returnValue(static_cast<int>(GetParam())));
+    const ut::ScopedLogLevel debugLogging(RUNTIME, DLOG_DEBUG, static_cast<int>(GetParam()));
     rtDmsFaultEvent events[2] = {};
     events[0].eventId = 0x123U;
     events[1].eventId = 0x456U;
@@ -5369,8 +5368,7 @@ static void CountApiLogReportCallback(void* data) { ++(*static_cast<uint32_t*>(d
 
 TEST_P(ApiImplLogLevelTest, ProcessReportDetailsUseDebugAndProcessWholeBatch)
 {
-    MOCKER(CheckLogLevel).defaults().will(returnValue(0));
-    MOCKER(CheckLogLevel).stubs().with(mockcpp::any(), eq(DLOG_DEBUG)).will(returnValue(static_cast<int>(GetParam())));
+    const ut::ScopedLogLevel debugLogging(RUNTIME, DLOG_DEBUG, static_cast<int>(GetParam()));
     Runtime* runtime = Runtime::Instance();
     const Device* device = runtime->CurrentContext()->Device_();
     uint32_t groupId = 0U;
