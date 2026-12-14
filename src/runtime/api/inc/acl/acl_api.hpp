@@ -14,7 +14,6 @@
 #include <cstdint>
 
 #include "acl_rt.h"
-#include "runtime/rt_external_base.h"
 #include "runtime/rt_external_mem.h"
 
 namespace cce {
