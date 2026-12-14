@@ -43,8 +43,12 @@ TensorFlow/PyTorch等框架网络在昇腾平台执行训练或在线推理的�
 
 针对TensorFlow框架网络在昇腾平台执行训练或在线推理的场景，ASCEND\_RT\_VISIBLE\_DEVICES环境变量的优先级高于ASCEND\_DEVICE\_ID。若同时使用两个环境变量，ASCEND\_DEVICE\_ID环境变量只能设置为ASCEND\_RT\_VISIBLE\_DEVICES环境变量中的Device索引值，否则会导致训练或推理应用程序运行异常。
 
-<!-- npu="950,A3,910b,910,310p,310b" id1 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id1 -->
 ## 支持的型号
+
+<!-- npu="960" id8 -->
+Ascend 960DT系列产品
+<!-- end id8 -->
 
 <!-- npu="950" id2 -->
 Ascend 950PR&950DT系列产品

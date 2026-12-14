@@ -22,6 +22,9 @@ acltdtChannelHandle *acltdtCreateChannel(uint32_t deviceId, const char *name)
 
 ### 产品支持情况
 
+<!-- npu="960" id5010 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5010 -->
 <!-- npu="950" id3284 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id3284 -->
@@ -82,6 +85,9 @@ acltdtChannelHandle *acltdtCreateChannelWithCapacity(uint32_t deviceId, const ch
 
 ### 产品支持情况
 
+<!-- npu="960" id5011 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5011 -->
 <!-- npu="950" id2087 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2087 -->
@@ -139,6 +145,9 @@ aclError acltdtSendTensor(const acltdtChannelHandle *handle, const acltdtDataset
 
 ### 产品支持情况
 
+<!-- npu="960" id5012 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5012 -->
 <!-- npu="950" id2696 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2696 -->
@@ -169,7 +178,7 @@ aclError acltdtSendTensor(const acltdtChannelHandle *handle, const acltdtDataset
 
 发送预处理好的数据。
 
-<!-- npu="950,A3,910b,910,310p,310b" id2 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id2 -->
 从Host向Device发送预处理好的数据。
 <!-- end id2 -->
 
@@ -199,6 +208,9 @@ aclError acltdtReceiveTensor(const acltdtChannelHandle *handle, acltdtDataset *d
 
 ### 产品支持情况
 
+<!-- npu="960" id5013 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5013 -->
 <!-- npu="950" id2206 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2206 -->
@@ -229,7 +241,7 @@ aclError acltdtReceiveTensor(const acltdtChannelHandle *handle, acltdtDataset *d
 
 接收数据。
 
-<!-- npu="950,A3,910b,910,310p,310b" id4 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id4 -->
 在Host接收Device发过来的数据。
 <!-- end id4 -->
 
@@ -259,6 +271,9 @@ aclError acltdtStopChannel(acltdtChannelHandle *handle)
 
 ### 产品支持情况
 
+<!-- npu="960" id5014 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5014 -->
 <!-- npu="950" id918 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id918 -->
@@ -313,6 +328,9 @@ aclError acltdtDestroyChannel(acltdtChannelHandle *handle)
 
 ### 产品支持情况
 
+<!-- npu="960" id5015 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5015 -->
 <!-- npu="950" id792 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id792 -->
@@ -367,6 +385,9 @@ aclError acltdtQueryChannelSize(const acltdtChannelHandle *handle, size_t *size)
 
 ### 产品支持情况
 
+<!-- npu="960" id5016 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5016 -->
 <!-- npu="950" id2178 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2178 -->
@@ -422,6 +443,9 @@ aclError acltdtGetSliceInfoFromItem(const acltdtDataItem *dataItem, size_t *slic
 
 ### 产品支持情况
 
+<!-- npu="960" id5017 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5017 -->
 <!-- npu="950" id2871 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2871 -->
@@ -480,6 +504,9 @@ aclError acltdtCleanChannel(acltdtChannelHandle *handle)
 
 ### 产品支持情况
 
+<!-- npu="960" id5018 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5018 -->
 <!-- npu="950" id2451 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2451 -->

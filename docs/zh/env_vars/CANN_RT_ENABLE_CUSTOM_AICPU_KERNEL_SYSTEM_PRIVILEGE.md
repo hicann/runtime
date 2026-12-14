@@ -39,8 +39,12 @@ export CANN_RT_ENABLE_CUSTOM_AICPU_KERNEL_SYSTEM_PRIVILEGE=1
 
 - 开启该环境变量后，若日志提示底层驱动不支持自定义AI CPU算子系统权限配置功能，需要升级至支持该功能的驱动包。
 
-<!-- npu="950" id1 -->
+<!-- npu="960,950" id1 -->
 ## 支持的型号
+
+<!-- npu="960" id3 -->
+Ascend 960DT系列产品
+<!-- end id3 -->
 
 <!-- npu="950" id2 -->
 Ascend 950PR&950DT系列产品

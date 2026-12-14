@@ -23,6 +23,9 @@ aclError aclmdlInitDump()
 
 ### 产品支持情况
 
+<!-- npu="960" id9025 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9025 -->
 <!-- npu="950" id2108 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2108 -->
@@ -105,6 +108,9 @@ aclError aclmdlSetDump(const char *dumpCfgPath)
 
 ### 产品支持情况
 
+<!-- npu="960" id9026 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9026 -->
 <!-- npu="950" id554 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id554 -->
@@ -258,7 +264,7 @@ aclError aclmdlSetDump(const char *dumpCfgPath)
 
     环境变量的详细描述请参见《[环境变量参考](https://gitcode.com/cann/docs/blob/master/docs/zh/env-vars/README.md)》。
 
-<!-- npu="950,A3,910b,910,310p,310b" id2 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id2 -->
 - 若需查看导出的dump文件内容，请参见《[故障处理](https://gitcode.com/cann/docs/blob/master/docs/zh/troubleshooting/00_troubleshooting.md)》中的“故障定位工具 \> msaicerr工具使用指导 \> 解析Dump文件”章节。
 
     <!-- npu="A3,910b" id3 -->
@@ -341,12 +347,15 @@ aclError aclmdlSetDump(const char *dumpCfgPath)
 
 - 通过dump\_mode参数控制导出watcher\_nodes中所配置算子的哪部分数据，当前仅支持配置为output。
 
-<!-- npu="950,A3,910b,310p,310b" id4 -->
+<!-- npu="960,950,A3,910b,310p,310b" id4 -->
 ### 算子Kernel调测信息Dump配置
 
 **算子Kernel调测信息Dump配置**，用于导出Ascend C算子Kernel的调测信息，便于定位算子问题。**默认不启用该Dump配置。**
 
 仅如下型号支持该配置：
+<!-- npu="960" id9035 -->
+- Ascend 960DT系列产品
+<!-- end id9035 -->
 <!-- npu="950" id5 -->
 - Ascend 950PR&950DT系列产品
 <!-- end id5 -->
@@ -411,6 +420,9 @@ aclError acldumpRegCallback(int32_t (* const messageCallback)(const acldumpChunk
 
 ### 产品支持情况
 
+<!-- npu="960" id9027 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9027 -->
 <!-- npu="950" id1541 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1541 -->
@@ -502,6 +514,9 @@ void acldumpUnregCallback()
 
 ### 产品支持情况
 
+<!-- npu="960" id9028 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9028 -->
 <!-- npu="950" id435 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id435 -->
@@ -564,6 +579,9 @@ const char* acldumpGetPath(acldumpType dumpType)
 
 ### 产品支持情况
 
+<!-- npu="960" id9029 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9029 -->
 <!-- npu="950" id2850 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2850 -->
@@ -620,6 +638,9 @@ aclError aclmdlFinalizeDump()
 
 ### 产品支持情况
 
+<!-- npu="960" id9030 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9030 -->
 <!-- npu="950" id1856 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1856 -->
@@ -697,6 +718,9 @@ aclError aclopStartDumpArgs(uint32_t dumpType, const char *path)
 
 ### 产品支持情况
 
+<!-- npu="960" id9031 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9031 -->
 <!-- npu="950" id3396 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3396 -->
@@ -740,7 +764,7 @@ aclError aclopStartDumpArgs(uint32_t dumpType, const char *path)
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3,910b,910" id10 -->
+<!-- npu="960,950,A3,910b,910" id10 -->
 ### 约束说明
 
 仅支持在单算子API执行（例如，接口名前缀为aclnn的接口）场景下使用本接口，否则无法生成dump文件。
@@ -760,6 +784,9 @@ aclError aclopStopDumpArgs(uint32_t dumpType)
 
 ### 产品支持情况
 
+<!-- npu="960" id9032 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9032 -->
 <!-- npu="950" id1590 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1590 -->
@@ -802,7 +829,7 @@ aclError aclopStopDumpArgs(uint32_t dumpType)
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3,910b,910" id11 -->
+<!-- npu="960,950,A3,910b,910" id11 -->
 ### 约束说明
 
 仅支持在单算子API执行（例如，接口名前缀为aclnn的接口）场景下使用本接口，否则无法生成dump文件。
@@ -822,6 +849,9 @@ aclError acldumpGetExceptionInfoPath(char *path, size_t maxLen)
 
 ### 产品支持情况
 
+<!-- npu="960" id9033 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9033 -->
 <!-- npu="950" id9001 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id9001 -->
@@ -884,6 +914,9 @@ aclError acldumpSaveExceptionInfo(const char *fileName, const char *userTag, con
 
 ### 产品支持情况
 
+<!-- npu="960" id9034 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9034 -->
 <!-- npu="950" id9008 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id9008 -->

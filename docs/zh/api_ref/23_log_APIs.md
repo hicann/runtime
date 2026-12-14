@@ -46,6 +46,9 @@ int32_t AlogRecord(uint32_t moduleId, uint32_t logType, int32_t level, const cha
 
 ### 产品支持情况
 
+<!-- npu="960" id84254 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84254 -->
 <!-- npu="950" id1170 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1170 -->
@@ -112,6 +115,9 @@ int32_t AlogCheckDebugLevel(uint32_t moduleId, int32_t level)
 
 ### 产品支持情况
 
+<!-- npu="960" id84255 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84255 -->
 <!-- npu="950" id2038 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2038 -->
@@ -182,6 +188,9 @@ void acllogRecord(int32_t moduleId, int32_t level, const char *fmt, ...)
 
 ### 产品支持情况
 
+<!-- npu="960" id84256 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84256 -->
 <!-- npu="950" id52038 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id52038 -->
@@ -244,6 +253,9 @@ void acllogVaList(int32_t moduleId, int32_t level, const char *fmt, va_list list
 
 ### 产品支持情况
 
+<!-- npu="960" id84257 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84257 -->
 <!-- npu="950" id84240 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id84240 -->
@@ -317,6 +329,9 @@ int32_t acllogCheckDebugLevel(int32_t moduleId, int32_t logLevel)
 
 ### 产品支持情况
 
+<!-- npu="960" id84258 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84258 -->
 <!-- npu="950" id3240 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3240 -->
@@ -384,6 +399,9 @@ int32_t acllogRegisterCallback(acllogRecordCallback callbackFunc, void *userData
 
 ### 产品支持情况
 
+<!-- npu="960" id84259 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84259 -->
 <!-- npu="950" id240 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id240 -->
@@ -465,6 +483,9 @@ int32_t acllogUnregisterCallback(acllogCallbackHandle callback)
 
 ### 产品支持情况
 
+<!-- npu="960" id84260 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84260 -->
 <!-- npu="950" id1905 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1905 -->

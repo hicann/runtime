@@ -55,6 +55,9 @@ aclError aclmdlRICaptureBegin(aclrtStream stream, aclmdlRICaptureMode mode)
 
 ### 产品支持情况
 
+<!-- npu="960" id84309 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84309 -->
 <!-- npu="950" id1009 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1009 -->
@@ -118,6 +121,9 @@ aclError aclmdlRICaptureGetInfo(aclrtStream stream, aclmdlRICaptureStatus *statu
 
 ### 产品支持情况
 
+<!-- npu="960" id84310 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84310 -->
 <!-- npu="950" id750 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id750 -->
@@ -174,6 +180,9 @@ aclError aclmdlRICaptureThreadExchangeMode(aclmdlRICaptureMode *mode)
 
 ### 产品支持情况
 
+<!-- npu="960" id84311 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84311 -->
 <!-- npu="950" id2388 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2388 -->
@@ -236,6 +245,9 @@ aclError aclmdlRICaptureEnd(aclrtStream stream, aclmdlRI *modelRI)
 
 ### 产品支持情况
 
+<!-- npu="960" id84312 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84312 -->
 <!-- npu="950" id3067 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3067 -->
@@ -295,6 +307,9 @@ aclError aclmdlRICaptureTaskGrpBegin(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84313 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84313 -->
 <!-- npu="950" id344 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id344 -->
@@ -353,6 +368,9 @@ aclError aclmdlRICaptureTaskGrpEnd(aclrtStream stream, aclrtTaskGrp *handle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84314 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84314 -->
 <!-- npu="950" id1037 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1037 -->
@@ -410,6 +428,9 @@ aclError aclmdlRICaptureTaskUpdateBegin(aclrtStream stream, aclrtTaskGrp handle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84315 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84315 -->
 <!-- npu="950" id1429 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1429 -->
@@ -446,7 +467,7 @@ aclmdlRICaptureTaskUpdateBegin、[aclmdlRICaptureTaskUpdateEnd](#aclmdlRICapture
 
 若任务更新时返回ACL\_ERROR\_RT\_FEATURE\_NOT\_SUPPORT，这表示底层驱动不支持该特性，需升级驱动包。
 
-<!-- npu="950,A3,910b,910,310p,310b" id4 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id4 -->
 您可以单击[Link](https://www.hiascend.com/hardware/firmware-drivers/commercial)，在“固件与驱动”页面下载对应版本的驱动安装包，并参照其文档进行安装和升级。
 <!-- end id4 -->
 
@@ -488,6 +509,9 @@ aclError aclmdlRICaptureTaskUpdateEnd(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84316 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84316 -->
 <!-- npu="950" id15 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id15 -->
@@ -550,6 +574,9 @@ aclError aclmdlRIDebugJsonPrint(aclmdlRI modelRI, const char *path, uint32_t fla
 
 ### 产品支持情况
 
+<!-- npu="960" id84317 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84317 -->
 <!-- npu="950" id302 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id302 -->
@@ -608,6 +635,9 @@ aclError aclmdlRIDebugPrint(aclmdlRI modelRI)
 
 ### 产品支持情况
 
+<!-- npu="960" id84318 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84318 -->
 <!-- npu="950" id3515 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3515 -->
@@ -662,6 +692,9 @@ aclError aclmdlRIBuildBegin(aclmdlRI *modelRI, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84319 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84319 -->
 <!-- npu="950" id2402 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2402 -->
@@ -721,6 +754,9 @@ aclError aclmdlRIBindStream(aclmdlRI modelRI, aclrtStream stream, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84320 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84320 -->
 <!-- npu="950" id1625 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1625 -->
@@ -777,6 +813,9 @@ aclError aclmdlRIEndTask(aclmdlRI modelRI, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84321 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84321 -->
 <!-- npu="950" id2899 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2899 -->
@@ -832,6 +871,9 @@ aclError aclmdlRIBuildEnd(aclmdlRI modelRI, void *reserve)
 
 ### 产品支持情况
 
+<!-- npu="960" id84322 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84322 -->
 <!-- npu="950" id29 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id29 -->
@@ -891,6 +933,9 @@ aclError aclmdlRIUnbindStream(aclmdlRI modelRI, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84323 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84323 -->
 <!-- npu="950" id722 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id722 -->
@@ -946,6 +991,9 @@ aclError aclmdlRIExecute(aclmdlRI modelRI, int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84324 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84324 -->
 <!-- npu="950" id582 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id582 -->
@@ -1005,6 +1053,9 @@ aclError aclmdlRIExecuteAsync(aclmdlRI modelRI, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84325 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84325 -->
 <!-- npu="950" id2906 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2906 -->
@@ -1065,6 +1116,9 @@ aclError aclmdlRIDestroy(aclmdlRI modelRI)
 
 ### 产品支持情况
 
+<!-- npu="960" id84326 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84326 -->
 <!-- npu="950" id99 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id99 -->
@@ -1119,6 +1173,9 @@ aclError aclmdlRISetName(aclmdlRI modelRI, const char *name)
 
 ### 产品支持情况
 
+<!-- npu="960" id84327 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84327 -->
 <!-- npu="950" id2171 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2171 -->
@@ -1174,6 +1231,9 @@ aclError aclmdlRIGetName(aclmdlRI modelRI, uint32_t maxLen, char *name)
 
 ### 产品支持情况
 
+<!-- npu="960" id84328 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84328 -->
 <!-- npu="950" id2759 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2759 -->
@@ -1232,6 +1292,9 @@ aclError aclmdlRIGetId(aclmdlRI modelRI, uint32_t *modelRIId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84329 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84329 -->
 <!-- npu="950" id869 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id869 -->
@@ -1287,6 +1350,9 @@ aclError aclmdlRISetAttribute(aclmdlRI modelRI, aclrtModelAttr mdlAttrType, void
 
 ### 产品支持情况
 
+<!-- npu="960" id84330 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84330 -->
 <!-- npu="950" id8501 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id8501 -->
@@ -1348,6 +1414,9 @@ aclError aclrtCheckArchCompatibility(const char *socVersion, int32_t *canCompati
 
 ### 产品支持情况
 
+<!-- npu="960" id84331 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84331 -->
 <!-- npu="950" id2927 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2927 -->
@@ -1405,6 +1474,9 @@ aclError aclmdlRIAbort(aclmdlRI modelRI)
 
 ### 产品支持情况
 
+<!-- npu="960" id84332 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84332 -->
 <!-- npu="950" id2024 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2024 -->
@@ -1467,6 +1539,9 @@ aclError aclmdlRIGetStreams(aclmdlRI modelRI, aclrtStream *streams, uint32_t *nu
 
 ### 产品支持情况
 
+<!-- npu="960" id84333 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84333 -->
 <!-- npu="950" id2598 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2598 -->
@@ -1530,6 +1605,9 @@ aclError aclmdlRIGetTasksByStream(aclrtStream stream, aclmdlRITask *tasks, uint3
 
 ### 产品支持情况
 
+<!-- npu="960" id84334 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84334 -->
 <!-- npu="950" id1716 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1716 -->
@@ -1595,6 +1673,9 @@ aclError aclmdlRIGetTasks(aclmdlRI modelRI, aclmdlRITask *tasks, uint32_t *numTa
 
 ### 产品支持情况
 
+<!-- npu="960" id84335 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84335 -->
 <!-- npu="950" id84254 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id84254 -->
@@ -1660,6 +1741,9 @@ aclError aclmdlRITaskGetSeqId(aclmdlRITask task, uint32_t *id)
 
 ### 产品支持情况
 
+<!-- npu="960" id84336 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84336 -->
 <!-- npu="950" id771 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id771 -->
@@ -1723,6 +1807,9 @@ aclError aclmdlRITaskGetParams(aclmdlRITask task, aclmdlRITaskParams* params)
 
 ### 产品支持情况
 
+<!-- npu="960" id84337 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84337 -->
 <!-- npu="950" id2360 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2360 -->
@@ -1788,6 +1875,9 @@ aclError aclmdlRITaskSetParams(aclmdlRITask task, aclmdlRITaskParams* params)
 
 ### 产品支持情况
 
+<!-- npu="960" id84338 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84338 -->
 <!-- npu="950" id148 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id148 -->
@@ -1853,6 +1943,9 @@ aclError aclmdlRIKernelTaskGetAttribute(aclmdlRITask task, aclrtLaunchKernelAttr
 
 ### 产品支持情况
 
+<!-- npu="960" id84339 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84339 -->
 <!-- npu="950" id1016 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1016 -->
@@ -1917,6 +2010,9 @@ aclError aclmdlRITaskDisable(aclmdlRITask task)
 
 ### 产品支持情况
 
+<!-- npu="960" id84340 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84340 -->
 <!-- npu="950" id505 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id505 -->
@@ -1980,6 +2076,9 @@ aclError aclmdlRIUpdate(aclmdlRI modelRI)
 
 ### 产品支持情况
 
+<!-- npu="960" id84341 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84341 -->
 <!-- npu="950" id1184 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1184 -->
@@ -2042,6 +2141,9 @@ aclError aclmdlRITaskGetType(aclmdlRITask task, aclmdlRITaskType *type)
 
 ### 产品支持情况
 
+<!-- npu="960" id84342 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84342 -->
 <!-- npu="950" id1219 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1219 -->
@@ -2101,6 +2203,9 @@ aclError aclmdlRIDestroyRegisterCallback(aclmdlRI modelRI, aclrtCallback func, v
 
 ### 产品支持情况
 
+<!-- npu="960" id84343 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84343 -->
 <!-- npu="950" id1870 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1870 -->
@@ -2159,6 +2264,9 @@ aclError aclmdlRIDestroyUnregisterCallback(aclmdlRI modelRI, aclrtCallback func)
 
 ### 产品支持情况
 
+<!-- npu="960" id84344 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84344 -->
 <!-- npu="950" id2878 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2878 -->
@@ -2216,6 +2324,9 @@ aclError aclmdlRICondHandleCreate(aclmdlRI modelRI, uint32_t defaultLaunchValue,
 
 ### 产品支持情况
 
+<!-- npu="960" id84345 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84345 -->
 <!-- npu="950" id134 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id134 -->
@@ -2277,6 +2388,9 @@ aclError aclmdlRICondHandleGetCondPtr(aclmdlRICondHandle handle, uint64_t **ptr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84346 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84346 -->
 <!-- npu="950" id736 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id736 -->
@@ -2336,6 +2450,9 @@ aclError aclmdlRIAddCondTask(aclmdlRICondTaskParams params, aclrtStream stream, 
 
 ### 产品支持情况
 
+<!-- npu="960" id84347 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84347 -->
 <!-- npu="950" id2689 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2689 -->
@@ -2410,6 +2527,9 @@ aclError aclmdlRICaptureToModelRIBegin(aclrtStream stream, aclmdlRI modelRI, acl
 
 ### 产品支持情况
 
+<!-- npu="960" id84348 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84348 -->
 <!-- npu="950" id3312 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3312 -->
@@ -2480,6 +2600,9 @@ aclError aclmdlRITaskGetEnabled(aclmdlRITask task, uint32_t *isEnabled)
 
 ### 产品支持情况
 
+<!-- npu="960" id84349 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84349 -->
 <!-- npu="950" id84301 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id84301 -->

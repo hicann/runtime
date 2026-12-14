@@ -19,6 +19,9 @@ aclError aclrtSetGroup(int32_t groupId)
 
 ### 产品支持情况
 
+<!-- npu="960" id5007 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5007 -->
 <!-- npu="950" id190 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id190 -->
@@ -84,6 +87,9 @@ aclError  aclrtGetGroupCount(uint32_t *count)
 
 ### 产品支持情况
 
+<!-- npu="960" id5008 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5008 -->
 <!-- npu="950" id694 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id694 -->
@@ -149,6 +155,9 @@ aclError  aclrtGetAllGroupInfo(aclrtGroupInfo *groupInfo)
 
 ### 产品支持情况
 
+<!-- npu="960" id5009 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5009 -->
 <!-- npu="950" id1261 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1261 -->
@@ -214,6 +223,9 @@ aclError  aclrtGetGroupInfoDetail(const aclrtGroupInfo *groupInfo, int32_t group
 
 ### 产品支持情况
 
+<!-- npu="960" id5010 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5010 -->
 <!-- npu="950" id890 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id890 -->
@@ -284,6 +296,9 @@ aclrtGroupInfo *aclrtCreateGroupInfo()
 
 ### 产品支持情况
 
+<!-- npu="960" id5011 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5011 -->
 <!-- npu="950" id2346 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2346 -->
@@ -344,6 +359,9 @@ aclError aclrtDestroyGroupInfo(aclrtGroupInfo *groupInfo)
 
 ### 产品支持情况
 
+<!-- npu="960" id5012 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5012 -->
 <!-- npu="950" id1765 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1765 -->

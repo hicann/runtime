@@ -97,6 +97,9 @@ aclDataBuffer *aclCreateDataBuffer(void *data, size_t size)
 
 ### 产品支持情况
 
+<!-- npu="960" id5051 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5051 -->
 <!-- npu="950" id3459 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3459 -->
@@ -152,6 +155,9 @@ aclError aclDestroyDataBuffer(const aclDataBuffer *dataBuffer)
 
 ### 产品支持情况
 
+<!-- npu="960" id5052 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5052 -->
 <!-- npu="950" id2003 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2003 -->
@@ -206,6 +212,9 @@ void *aclGetDataBufferAddr(const aclDataBuffer *dataBuffer)
 
 ### 产品支持情况
 
+<!-- npu="960" id5053 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5053 -->
 <!-- npu="950" id3319 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3319 -->
@@ -260,6 +269,9 @@ uint32_t aclGetDataBufferSize(const aclDataBuffer *dataBuffer)
 
 ### 产品支持情况
 
+<!-- npu="960" id5054 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5054 -->
 <!-- npu="950" id3158 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3158 -->
@@ -312,6 +324,9 @@ size_t aclGetDataBufferSizeV2(const aclDataBuffer *dataBuffer)
 
 ### 产品支持情况
 
+<!-- npu="960" id5055 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5055 -->
 <!-- npu="950" id1597 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1597 -->
@@ -364,6 +379,9 @@ aclError aclUpdateDataBuffer(aclDataBuffer *dataBuffer, void *data, size_t size)
 
 ### 产品支持情况
 
+<!-- npu="960" id5056 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5056 -->
 <!-- npu="950" id2535 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2535 -->
@@ -430,9 +448,9 @@ aclprofConfig *aclprofCreateConfig(uint32_t *deviceIdList, uint32_t deviceNums, 
 
 ### 产品支持情况
 
-<!-- npu="960" id1 -->
+<!-- npu="960" id6001 -->
 - Ascend 960DT系列产品：支持
-<!-- end id1 -->
+<!-- end id6001 -->
 <!-- npu="950" id2724 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2724 -->
@@ -502,9 +520,9 @@ aclError aclprofDestroyConfig(const aclprofConfig *profilerConfig)
 
 ### 产品支持情况
 
-<!-- npu="960" id2 -->
+<!-- npu="960" id5101 -->
 - Ascend 960DT系列产品：支持
-<!-- end id2 -->
+<!-- end id5101 -->
 <!-- npu="950" id211 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id211 -->
@@ -572,9 +590,9 @@ aclprofStepInfo* aclprofCreateStepInfo()
 
 ### 产品支持情况
 
-<!-- npu="960" id3 -->
+<!-- npu="960" id5102 -->
 - Ascend 960DT系列产品：支持
-<!-- end id3 -->
+<!-- end id5102 -->
 <!-- npu="950" id1863 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1863 -->
@@ -630,9 +648,9 @@ void aclprofDestroyStepInfo(aclprofStepInfo* stepInfo)
 
 ### 产品支持情况
 
-<!-- npu="960" id4 -->
+<!-- npu="960" id5103 -->
 - Ascend 960DT系列产品：支持
-<!-- end id4 -->
+<!-- end id5103 -->
 <!-- npu="950" id351 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id351 -->
@@ -696,9 +714,9 @@ aclprofSubscribeConfig *aclprofCreateSubscribeConfig(int8_t timeInfoSwitch, aclp
 
 ### 产品支持情况
 
-<!-- npu="960" id5 -->
+<!-- npu="960" id5104 -->
 - Ascend 960DT系列产品：支持
-<!-- end id5 -->
+<!-- end id5104 -->
 <!-- npu="950" id43 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id43 -->
@@ -761,9 +779,9 @@ aclError aclprofDestroySubscribeConfig(const aclprofSubscribeConfig *profSubscri
 
 ### 产品支持情况
 
-<!-- npu="960" id6 -->
+<!-- npu="960" id5105 -->
 - Ascend 960DT系列产品：支持
-<!-- end id6 -->
+<!-- end id5105 -->
 <!-- npu="950" id1744 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1744 -->
@@ -841,6 +859,9 @@ aclrtAllocatorDesc aclrtAllocatorCreateDesc()
 
 ### 产品支持情况
 
+<!-- npu="960" id5063 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5063 -->
 <!-- npu="950" id1534 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1534 -->
@@ -888,6 +909,9 @@ aclError aclrtAllocatorDestroyDesc(aclrtAllocatorDesc allocatorDesc)
 
 ### 产品支持情况
 
+<!-- npu="960" id5064 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5064 -->
 <!-- npu="950" id1163 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1163 -->
@@ -940,6 +964,9 @@ aclError aclrtAllocatorSetObjToDesc(aclrtAllocatorDesc allocatorDesc,  aclrtAllo
 
 ### 产品支持情况
 
+<!-- npu="960" id5065 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5065 -->
 <!-- npu="950" id3193 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3193 -->
@@ -993,6 +1020,9 @@ aclError aclrtAllocatorSetAllocFuncToDesc(aclrtAllocatorDesc allocatorDesc, aclr
 
 ### 产品支持情况
 
+<!-- npu="960" id5066 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5066 -->
 <!-- npu="950" id2430 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2430 -->
@@ -1046,6 +1076,9 @@ aclError aclrtAllocatorSetAllocAdviseFuncToDesc(aclrtAllocatorDesc allocatorDesc
 
 ### 产品支持情况
 
+<!-- npu="960" id5067 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5067 -->
 <!-- npu="950" id2682 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2682 -->
@@ -1099,6 +1132,9 @@ aclError aclrtAllocatorSetFreeFuncToDesc(aclrtAllocatorDesc allocatorDesc, aclrt
 
 ### 产品支持情况
 
+<!-- npu="960" id5068 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5068 -->
 <!-- npu="950" id1751 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1751 -->
@@ -1152,6 +1188,9 @@ aclError aclrtAllocatorSetGetAddrFromBlockFuncToDesc(aclrtAllocatorDesc allocato
 
 ### 产品支持情况
 
+<!-- npu="960" id5069 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5069 -->
 <!-- npu="950" id1450 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1450 -->
@@ -1215,6 +1254,9 @@ aclrtStreamConfigHandle *aclrtCreateStreamConfigHandle(void)
 
 ### 产品支持情况
 
+<!-- npu="960" id5070 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5070 -->
 <!-- npu="950" id2374 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2374 -->
@@ -1268,6 +1310,9 @@ aclError aclrtDestroyStreamConfigHandle(aclrtStreamConfigHandle *handle)
 
 ### 产品支持情况
 
+<!-- npu="960" id5071 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5071 -->
 <!-- npu="950" id1471 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1471 -->
@@ -1347,6 +1392,9 @@ size_t size)
 
 ### 产品支持情况
 
+<!-- npu="960" id5072 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5072 -->
 <!-- npu="950" id1604 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1604 -->
@@ -1407,6 +1455,9 @@ aclError acltdtDestroyDataItem(acltdtDataItem *dataItem)
 
 ### 产品支持情况
 
+<!-- npu="960" id5073 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5073 -->
 <!-- npu="950" id3011 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3011 -->
@@ -1459,6 +1510,9 @@ acltdtTensorType acltdtGetTensorTypeFromItem(const acltdtDataItem *dataItem)
 
 ### 产品支持情况
 
+<!-- npu="960" id5074 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5074 -->
 <!-- npu="950" id3361 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3361 -->
@@ -1511,6 +1565,9 @@ aclDataType acltdtGetDataTypeFromItem(const acltdtDataItem *dataItem)
 
 ### 产品支持情况
 
+<!-- npu="960" id5075 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5075 -->
 <!-- npu="950" id2857 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2857 -->
@@ -1563,6 +1620,9 @@ void *acltdtGetDataAddrFromItem(const acltdtDataItem *dataItem)
 
 ### 产品支持情况
 
+<!-- npu="960" id5076 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5076 -->
 <!-- npu="950" id526 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id526 -->
@@ -1615,6 +1675,9 @@ size_t acltdtGetDataSizeFromItem(const acltdtDataItem *dataItem)
 
 ### 产品支持情况
 
+<!-- npu="960" id5077 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5077 -->
 <!-- npu="950" id1457 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1457 -->
@@ -1667,6 +1730,9 @@ size_t acltdtGetDimNumFromItem(const acltdtDataItem *dataItem)
 
 ### 产品支持情况
 
+<!-- npu="960" id5078 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5078 -->
 <!-- npu="950" id2416 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2416 -->
@@ -1719,6 +1785,9 @@ aclError acltdtGetDimsFromItem(const acltdtDataItem *dataItem, int64_t *dims, si
 
 ### 产品支持情况
 
+<!-- npu="960" id5079 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5079 -->
 <!-- npu="950" id365 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id365 -->
@@ -1791,6 +1860,9 @@ acltdtDataset *acltdtCreateDataset()
 
 ### 产品支持情况
 
+<!-- npu="960" id5080 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5080 -->
 <!-- npu="950" id743 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id743 -->
@@ -1844,6 +1916,9 @@ aclError acltdtDestroyDataset(acltdtDataset *dataset)
 
 ### 产品支持情况
 
+<!-- npu="960" id5081 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5081 -->
 <!-- npu="950" id3277 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3277 -->
@@ -1896,6 +1971,9 @@ acltdtDataItem *acltdtGetDataItem(const acltdtDataset *dataset, size_t index)
 
 ### 产品支持情况
 
+<!-- npu="960" id5082 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5082 -->
 <!-- npu="950" id834 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id834 -->
@@ -1950,6 +2028,9 @@ aclError acltdtAddDataItem(acltdtDataset *dataset, acltdtDataItem *dataItem)
 
 ### 产品支持情况
 
+<!-- npu="960" id5083 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5083 -->
 <!-- npu="950" id806 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id806 -->
@@ -2003,6 +2084,9 @@ size_t acltdtGetDatasetSize(const acltdtDataset *dataset)
 
 ### 产品支持情况
 
+<!-- npu="960" id5084 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5084 -->
 <!-- npu="950" id1443 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1443 -->
@@ -2055,6 +2139,9 @@ const char *acltdtGetDatasetName(const acltdtDataset *dataset)
 
 ### 产品支持情况
 
+<!-- npu="960" id5085 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5085 -->
 <!-- npu="950" id3438 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3438 -->
@@ -2121,6 +2208,9 @@ acltdtQueueAttr *acltdtCreateQueueAttr()
 
 ### 产品支持情况
 
+<!-- npu="960" id5086 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5086 -->
 <!-- npu="950" id2885 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2885 -->
@@ -2172,6 +2262,9 @@ aclError acltdtDestroyQueueAttr(const acltdtQueueAttr *attr)
 
 ### 产品支持情况
 
+<!-- npu="960" id5087 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5087 -->
 <!-- npu="950" id876 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id876 -->
@@ -2224,6 +2317,9 @@ aclError acltdtSetQueueAttr(acltdtQueueAttr *attr, acltdtQueueAttrType type, siz
 
 ### 产品支持情况
 
+<!-- npu="960" id5088 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5088 -->
 <!-- npu="950" id1324 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1324 -->
@@ -2279,6 +2375,9 @@ aclError acltdtGetQueueAttr(const acltdtQueueAttr *attr, acltdtQueueAttrType typ
 
 ### 产品支持情况
 
+<!-- npu="960" id5089 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5089 -->
 <!-- npu="950" id1842 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1842 -->
@@ -2347,6 +2446,9 @@ acltdtQueueRoute* acltdtCreateQueueRoute(uint32_t srcId, uint32_t dstId)
 
 ### 产品支持情况
 
+<!-- npu="960" id5090 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5090 -->
 <!-- npu="950" id1415 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1415 -->
@@ -2401,6 +2503,9 @@ aclError acltdtDestroyQueueRoute(const acltdtQueueRoute *route)
 
 ### 产品支持情况
 
+<!-- npu="960" id5091 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5091 -->
 <!-- npu="950" id1800 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1800 -->
@@ -2453,6 +2558,9 @@ aclError acltdtGetQueueRouteParam(const acltdtQueueRoute *route, acltdtQueueRout
 
 ### 产品支持情况
 
+<!-- npu="960" id5092 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5092 -->
 <!-- npu="950" id1821 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1821 -->
@@ -2525,6 +2633,9 @@ acltdtQueueRouteList* acltdtCreateQueueRouteList()
 
 ### 产品支持情况
 
+<!-- npu="960" id5093 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5093 -->
 <!-- npu="950" id92 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id92 -->
@@ -2576,6 +2687,9 @@ aclError acltdtDestroyQueueRouteList(const acltdtQueueRouteList *routeList)
 
 ### 产品支持情况
 
+<!-- npu="960" id5094 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5094 -->
 <!-- npu="950" id799 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id799 -->
@@ -2628,6 +2742,9 @@ aclError acltdtAddQueueRoute(acltdtQueueRouteList *routeList, const acltdtQueueR
 
 ### 产品支持情况
 
+<!-- npu="960" id5095 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5095 -->
 <!-- npu="950" id1114 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1114 -->
@@ -2681,6 +2798,9 @@ aclError acltdtGetQueueRoute(const acltdtQueueRouteList *routeList, size_t index
 
 ### 产品支持情况
 
+<!-- npu="960" id5096 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5096 -->
 <!-- npu="950" id470 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id470 -->
@@ -2735,6 +2855,9 @@ size_t acltdtGetQueueRouteNum(const acltdtQueueRouteList *routeList)
 
 ### 产品支持情况
 
+<!-- npu="960" id5097 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5097 -->
 <!-- npu="950" id2542 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2542 -->
@@ -2799,6 +2922,9 @@ acltdtQueueRouteQueryInfo* acltdtCreateQueueRouteQueryInfo()
 
 ### 产品支持情况
 
+<!-- npu="960" id5098 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5098 -->
 <!-- npu="950" id2584 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2584 -->
@@ -2850,6 +2976,9 @@ aclError acltdtDestroyQueueRouteQueryInfo(const acltdtQueueRouteQueryInfo *info)
 
 ### 产品支持情况
 
+<!-- npu="960" id5099 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5099 -->
 <!-- npu="950" id3200 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3200 -->
@@ -2902,6 +3031,9 @@ aclError acltdtSetQueueRouteQueryInfo(acltdtQueueRouteQueryInfo *param, acltdtQu
 
 ### 产品支持情况
 
+<!-- npu="960" id5100 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5100 -->
 <!-- npu="950" id1387 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1387 -->

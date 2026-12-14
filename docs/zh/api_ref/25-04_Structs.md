@@ -841,6 +841,7 @@ typedef union aclrtLaunchKernelAttrValue {
     uint8_t isDataDump;
     uint16_t timeout;
     aclrtTimeoutUs timeoutUs;
+    uint8_t enableProfiling;
     uint32_t rsv[4];
 } aclrtLaunchKernelAttrValue;
 ```
@@ -928,6 +929,10 @@ typedef union aclrtLaunchKernelAttrValue {
     若aclrtTimeoutUs结构体中，timeoutLow和timeoutHigh均被配置为0，则表示永久等待。
 
     对于同一个Launch Kernel任务，不能同时配置timeoutUs和timeout参数，否则返回报错。
+
+- enableProfiling
+
+    表示是否对当前Kernel任务开启Profiling。取值如下：0，关闭；1，开启。仅在启用算子Profiling采集时，该配置用于控制当前任务的采集。
 
 - rsv
 

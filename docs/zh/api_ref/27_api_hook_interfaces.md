@@ -15,6 +15,9 @@ aclError aclrtApiInjectionSetFunc(const char* name, aclrtApiFunc func)
 
 ### 产品支持情况
 
+<!-- npu="960" id5003 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5003 -->
 <!-- npu="950" id3550 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3550 -->
@@ -79,6 +82,9 @@ aclError aclrtApiInjectionGetFunc(const char* name, aclrtApiFunc* originFunc, ac
 
 ### 产品支持情况
 
+<!-- npu="960" id5004 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5004 -->
 <!-- npu="950" id3557 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3557 -->

@@ -35,6 +35,9 @@ int32_t ReportInnerErrMsg(const char_t *file_name, const char_t *func, uint32_t 
 
 ### 产品支持情况
 
+<!-- npu="960" id5005 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5005 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -112,6 +115,9 @@ int32_t ReportInnerErrMsg(const char_t *file_name, const char_t *func, uint32_t 
 
 ### 产品支持情况
 
+<!-- npu="960" id5006 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5006 -->
 <!-- npu="950" id8 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id8 -->
@@ -181,6 +187,9 @@ int32_t ReportUserDefinedErrMsg(const char *error_code, const char *format, ...)
 
 ### 产品支持情况
 
+<!-- npu="960" id5007 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5007 -->
 <!-- npu="950" id15 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id15 -->
@@ -242,6 +251,9 @@ int32_t RegisterFormatErrorMessage(const char *error_msg, size_t error_msg_len)
 
 ### 产品支持情况
 
+<!-- npu="960" id5008 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5008 -->
 <!-- npu="950" id22 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id22 -->

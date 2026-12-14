@@ -47,6 +47,9 @@ aclError aclrtSynchronizeDevice(int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id5028 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5028 -->
 <!-- npu="950" id1205 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1205 -->
@@ -103,6 +106,9 @@ aclError aclrtSynchronizeStream(aclrtStream stream, int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id5029 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5029 -->
 <!-- npu="950" id2220 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2220 -->
@@ -157,6 +163,9 @@ aclError aclrtSynchronizeEvent(aclrtEvent event, int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id5030 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5030 -->
 <!-- npu="950" id3424 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3424 -->
@@ -216,6 +225,9 @@ aclError aclrtStreamWaitEvent(aclrtStream stream, aclrtEvent event, int32_t time
 
 ### 产品支持情况
 
+<!-- npu="960" id5031 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5031 -->
 <!-- npu="950" id680 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id680 -->
@@ -274,6 +286,9 @@ aclError aclrtCreateStream(aclrtStream *stream, uint32_t priority, uint32_t flag
 
 ### 产品支持情况
 
+<!-- npu="960" id5032 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5032 -->
 <!-- npu="950" id624 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id624 -->
@@ -332,6 +347,9 @@ aclError aclrtSetOpExecuteTimeOut(uint64_t timeout, uint64_t *actualTimeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id5033 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5033 -->
 <!-- npu="950" id2318 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2318 -->
@@ -393,6 +411,9 @@ aclError aclrtCreateEvent(aclrtEvent *event, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id5034 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5034 -->
 <!-- npu="950" id1506 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1506 -->
@@ -430,7 +451,7 @@ aclError aclrtCreateEvent(aclrtEvent *event, uint32_t flag)
 | 参数名 | 输入/输出 | 说明 |
 | --- | --- | --- |
 | event | 输出 | Event的指针。类型定义请参见[aclrtEvent](25-05_Typedefs.md#aclrtEvent)。 |
-| flag | 输入 | Event指针的flag。<br>flag为bitmap，支持将flag设置为单个宏、或者对多个宏进行或操作。<br>当前支持将flag设置为如下宏：<br>  - ACL_EVENT_TIME_LINE：使用该bit表示创建的Event需要记录时间戳信息。注意：使用时间戳功能会影响Event相关接口的性能。<br>  - ACL_EVENT_SYNC：使用该bit表示创建的Event支持多Stream间的同步。<br>  - ACL_EVENT_CAPTURE_STREAM_PROGRESS：使用该bit表示创建的Event用于跟踪stream的任务执行进度。<br>  - ACL_EVENT_IPC：使用该bit表示创建的Event用于进程间通信，详细说明请参见[aclrtIpcGetEventHandle](07_event_management.md#aclrtIpcGetEventHandle)。注意：Ascend 950DT系列产品上不支持使用本flag创建Event；本flag不支持与其他flag进行位或操作；本flag创建出来的Event不支持在以下接口或场景中使用：[aclrtResetEvent](07_event_management.md#aclrtResetEvent)、[aclrtQueryEvent](07_event_management.md#aclrtQueryEvent)、[aclrtQueryEventWaitStatus](07_event_management.md#aclrtQueryEventWaitStatus)、[aclrtEventElapsedTime](07_event_management.md#aclrtEventElapsedTime)、[aclrtEventGetTimestamp](07_event_management.md#aclrtEventGetTimestamp)、[aclrtGetEventId](07_event_management.md#aclrtGetEventId)、模型捕获场景（参见[aclmdlRICaptureBegin](15_model_running_instance_management.md#aclmdlRICaptureBegin)中的说明），否则返回报错。<br><br><br>宏的定义如下：<br>#define ACL_EVENT_TIME_LINE 0x00000008U<br>#define ACL_EVENT_SYNC 0x00000001U<br>#define ACL_EVENT_CAPTURE_STREAM_PROGRESS 0x00000002U<br>#define ACL_EVENT_IPC 0x00000040U |
+| flag | 输入 | Event指针的flag。<br>flag为bitmap，支持将flag设置为单个宏、或者对多个宏进行或操作。<br>当前支持将flag设置为如下宏：<br>  - ACL_EVENT_TIME_LINE：使用该bit表示创建的Event需要记录时间戳信息。注意：使用时间戳功能会影响Event相关接口的性能。<br>  - ACL_EVENT_SYNC：使用该bit表示创建的Event支持多Stream间的同步。<br>  - ACL_EVENT_CAPTURE_STREAM_PROGRESS：使用该bit表示创建的Event用于跟踪stream的任务执行进度。<br>  - ACL_EVENT_IPC：使用该bit表示创建的Event用于进程间通信，详细说明请参见[aclrtIpcGetEventHandle](07_event_management.md#aclrtIpcGetEventHandle)。注意：Ascend 960DT系列产品和Ascend 950DT系列产品不支持使用本flag创建Event；本flag不支持与其他flag进行位或操作；本flag创建出来的Event不支持在以下接口或场景中使用：[aclrtResetEvent](07_event_management.md#aclrtResetEvent)、[aclrtQueryEvent](07_event_management.md#aclrtQueryEvent)、[aclrtQueryEventWaitStatus](07_event_management.md#aclrtQueryEventWaitStatus)、[aclrtEventElapsedTime](07_event_management.md#aclrtEventElapsedTime)、[aclrtEventGetTimestamp](07_event_management.md#aclrtEventGetTimestamp)、[aclrtGetEventId](07_event_management.md#aclrtGetEventId)、模型捕获场景（参见[aclmdlRICaptureBegin](15_model_running_instance_management.md#aclmdlRICaptureBegin)中的说明），否则返回报错。<br><br><br>宏的定义如下：<br>#define ACL_EVENT_TIME_LINE 0x00000008U<br>#define ACL_EVENT_SYNC 0x00000001U<br>#define ACL_EVENT_CAPTURE_STREAM_PROGRESS 0x00000002U<br>#define ACL_EVENT_IPC 0x00000040U |
 
 ### 返回值说明
 
@@ -458,6 +479,9 @@ aclError aclrtMemcpyBatch(T **dsts, size_t *destMaxs, U **srcs, size_t *sizes, s
 
 ### 产品支持情况
 
+<!-- npu="960" id5035 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5035 -->
 <!-- npu="950" id204 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id204 -->
@@ -538,6 +562,9 @@ aclError aclrtMemcpyBatchAsync(T **dsts, size_t *destMaxs, U **srcs, size_t *siz
 
 ### 产品支持情况
 
+<!-- npu="960" id5036 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5036 -->
 <!-- npu="950" id1156 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1156 -->
@@ -611,6 +638,9 @@ aclError aclrtPointerGetAttributes(const T *ptr, aclrtPtrAttributes *attributes)
 
 ### 产品支持情况
 
+<!-- npu="960" id5037 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5037 -->
 <!-- npu="950" id2941 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2941 -->
@@ -672,6 +702,9 @@ aclError aclrtHostRegister(T *ptr, uint64_t size, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id5038 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5038 -->
 <!-- npu="950" id708 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id708 -->
@@ -733,6 +766,9 @@ aclError aclrtHostGetDevicePointer(T *pHost, T **pDevice, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id5039 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5039 -->
 <!-- npu="950" id169 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id169 -->
@@ -792,6 +828,9 @@ aclError aclrtHostUnregister(T *ptr)
 
 ### 产品支持情况
 
+<!-- npu="960" id5040 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5040 -->
 <!-- npu="950" id848 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id848 -->
@@ -851,6 +890,9 @@ aclError aclrtMemAllocManaged(T **devPtr, size_t size, uint32_t flags = ACL_RT_M
 
 ### 产品支持情况
 
+<!-- npu="960" id5041 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5041 -->
 <!-- npu="950" id3417 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id3417 -->
@@ -914,6 +956,9 @@ aclError aclrtMemManagedPrefetchAsync(const T *ptr, size_t size, aclrtMemManaged
 
 ### 产品支持情况
 
+<!-- npu="960" id5042 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5042 -->
 <!-- npu="950" id2472 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2472 -->
@@ -980,6 +1025,9 @@ aclError aclrtMemManagedPrefetchBatchAsync(const T **ptrs, size_t *sizes, size_t
 
 ### 产品支持情况
 
+<!-- npu="960" id5043 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5043 -->
 <!-- npu="950" id3298 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id3298 -->
@@ -1054,6 +1102,9 @@ aclError aclrtMalloc(T **devPtr, size_t size, aclrtMemMallocPolicy policy, aclrt
 
 ### 产品支持情况
 
+<!-- npu="960" id5044 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5044 -->
 <!-- npu="950" id1828 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1828 -->
@@ -1116,6 +1167,9 @@ aclError aclrtMallocHost(T **hostPtr, size_t size, aclrtMallocConfig *cfg = null
 
 ### 产品支持情况
 
+<!-- npu="960" id5045 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5045 -->
 <!-- npu="950" id2521 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2521 -->
@@ -1177,6 +1231,9 @@ aclError aclrtMemcpy(T *dst, size_t destMax, const U *src, size_t count, aclrtMe
 
 ### 产品支持情况
 
+<!-- npu="960" id5046 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5046 -->
 <!-- npu="950" id1632 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1632 -->
@@ -1242,6 +1299,9 @@ aclError aclrtMemcpyAsync(T *dst, size_t destMax, const U *src, size_t count, ac
 
 ### 产品支持情况
 
+<!-- npu="960" id5047 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5047 -->
 <!-- npu="950" id3221 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3221 -->
@@ -1310,6 +1370,9 @@ aclError aclrtMemcpy2d(T *dst, size_t dpitch, const U *src, size_t spitch, size_
 
 ### 产品支持情况
 
+<!-- npu="960" id5048 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5048 -->
 <!-- npu="950" id2353 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2353 -->
@@ -1377,6 +1440,9 @@ aclError aclrtMemcpy2dAsync(T *dst, size_t dpitch, const U *src, size_t spitch, 
 
 ### 产品支持情况
 
+<!-- npu="960" id5049 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5049 -->
 <!-- npu="950" id2717 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2717 -->
@@ -1447,6 +1513,9 @@ aclError aclrtGetSymbolAddress(const T &symbol, void **devPtr)
 
 ### 产品支持情况
 
+<!-- npu="960" id5050 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5050 -->
 <!-- npu="950" id1317 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1317 -->
@@ -1515,6 +1584,9 @@ aclError aclrtGetSymbolSize(const T &symbol, size_t *size)
 
 ### 产品支持情况
 
+<!-- npu="960" id5051 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5051 -->
 <!-- npu="950" id2325 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2325 -->
@@ -1578,6 +1650,9 @@ aclError aclrtMemcpyFromSymbol(void *dst, size_t dstMax, const T &symbol, size_t
 
 ### 产品支持情况
 
+<!-- npu="960" id5052 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5052 -->
 <!-- npu="950" id1912 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1912 -->
@@ -1645,6 +1720,9 @@ aclError aclrtMemcpyFromSymbolAsync(void *dst, size_t dstMax, const T &symbol, s
 
 ### 产品支持情况
 
+<!-- npu="960" id5053 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5053 -->
 <!-- npu="950" id2738 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2738 -->
@@ -1715,6 +1793,9 @@ aclError aclrtMemcpyToSymbol(const T &symbol, const void *src, size_t count, siz
 
 ### 产品支持情况
 
+<!-- npu="960" id5054 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5054 -->
 <!-- npu="950" id3291 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3291 -->
@@ -1781,6 +1862,9 @@ aclError aclrtMemcpyToSymbolAsync(const T &symbol, const void *src, size_t count
 
 ### 产品支持情况
 
+<!-- npu="960" id5055 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5055 -->
 <!-- npu="950" id3466 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3466 -->

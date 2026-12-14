@@ -24,6 +24,9 @@ aclError acltdtCreateQueue(const acltdtQueueAttr *attr, uint32_t *qid)
 
 ### 产品支持情况
 
+<!-- npu="960" id5012 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5012 -->
 <!-- npu="950" id2815 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2815 -->
@@ -79,6 +82,9 @@ aclError acltdtDestroyQueue(uint32_t qid)
 
 ### 产品支持情况
 
+<!-- npu="960" id5013 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5013 -->
 <!-- npu="950" id3249 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3249 -->
@@ -133,6 +139,9 @@ aclError acltdtEnqueueData(uint32_t qid, const void *data, size_t dataSize, cons
 
 ### 产品支持情况
 
+<!-- npu="960" id5014 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5014 -->
 <!-- npu="950" id3151 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3151 -->
@@ -193,6 +202,9 @@ aclError acltdtDequeueData(uint32_t qid, void *data, size_t dataSize, size_t *re
 
 ### 产品支持情况
 
+<!-- npu="960" id5015 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5015 -->
 <!-- npu="950" id2710 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2710 -->
@@ -253,6 +265,9 @@ aclError acltdtEnqueue(uint32_t qid, acltdtBuf buf, int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id5016 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5016 -->
 <!-- npu="950" id2864 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2864 -->
@@ -309,6 +324,9 @@ aclError acltdtDequeue(uint32_t qid, acltdtBuf *buf, int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id5017 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5017 -->
 <!-- npu="950" id932 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id932 -->
@@ -365,6 +383,9 @@ aclError acltdtBindQueueRoutes(acltdtQueueRouteList *qRouteList)
 
 ### 产品支持情况
 
+<!-- npu="960" id5018 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5018 -->
 <!-- npu="950" id2801 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2801 -->
@@ -430,6 +451,9 @@ aclError acltdtUnbindQueueRoutes(acltdtQueueRouteList *qRouteList)
 
 ### 产品支持情况
 
+<!-- npu="960" id5019 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5019 -->
 <!-- npu="950" id1436 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1436 -->
@@ -486,6 +510,9 @@ aclError acltdtQueryQueueRoutes(const acltdtQueueRouteQueryInfo *queryInfo, aclt
 
 ### 产品支持情况
 
+<!-- npu="960" id5020 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5020 -->
 <!-- npu="950" id3025 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3025 -->
@@ -541,6 +568,9 @@ aclError acltdtGrantQueue(uint32_t qid, int32_t pid, uint32_t permission, int32_
 
 ### 产品支持情况
 
+<!-- npu="960" id5021 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5021 -->
 <!-- npu="950" id183 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id183 -->
@@ -600,6 +630,9 @@ aclError acltdtAttachQueue(uint32_t qid, int32_t timeout, uint32_t *permission)
 
 ### 产品支持情况
 
+<!-- npu="960" id5022 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5022 -->
 <!-- npu="950" id3445 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id3445 -->

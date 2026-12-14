@@ -32,6 +32,9 @@ void aclAppLog(aclLogLevel logLevel, const char *func, const char *file, uint32_
 
 ### 产品支持情况
 
+<!-- npu="960" id5022 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5022 -->
 <!-- npu="950" id1730 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1730 -->
@@ -106,6 +109,9 @@ size_t aclDataTypeSize(aclDataType dataType)
 
 ### 产品支持情况
 
+<!-- npu="960" id5023 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5023 -->
 <!-- npu="950" id239 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id239 -->
@@ -160,6 +166,9 @@ float aclFloat16ToFloat(aclFloat16 value)
 
 ### 产品支持情况
 
+<!-- npu="960" id5024 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5024 -->
 <!-- npu="950" id2507 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2507 -->
@@ -216,6 +225,9 @@ aclFloat16 aclFloatToFloat16(float value)
 
 ### 产品支持情况
 
+<!-- npu="960" id5025 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5025 -->
 <!-- npu="950" id3102 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3102 -->
@@ -276,6 +288,9 @@ aclError aclrtGetVersion(int32_t *majorVersion, int32_t *minorVersion, int32_t *
 
 ### 产品支持情况
 
+<!-- npu="960" id5026 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5026 -->
 <!-- npu="950" id477 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id477 -->
@@ -334,6 +349,9 @@ aclError aclsysGetCANNVersion(aclCANNPackageName name, aclCANNPackageVersion *ve
 
 ### 产品支持情况
 
+<!-- npu="960" id5027 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5027 -->
 <!-- npu="950" id3179 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3179 -->
@@ -389,6 +407,9 @@ aclError aclGetCannAttributeList(const aclCannAttr **cannAttrList, size_t *num)
 
 ### 产品支持情况
 
+<!-- npu="960" id5028 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5028 -->
 <!-- npu="950" id141 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id141 -->
@@ -444,6 +465,9 @@ aclError aclGetCannAttribute(aclCannAttr cannAttr, int32_t *value)
 
 ### 产品支持情况
 
+<!-- npu="960" id5029 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5029 -->
 <!-- npu="950" id1149 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1149 -->
@@ -499,6 +523,9 @@ aclError aclGetDeviceCapability(uint32_t deviceId, aclDeviceInfo deviceInfo, int
 
 ### 产品支持情况
 
+<!-- npu="960" id5030 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5030 -->
 <!-- npu="950" id1373 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1373 -->
@@ -555,6 +582,9 @@ aclError aclrtCacheLastTaskOpInfo(const void * const infoPtr, const size_t infoS
 
 ### 产品支持情况
 
+<!-- npu="960" id5031 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5031 -->
 <!-- npu="950" id1121 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1121 -->
@@ -630,6 +660,9 @@ aclError aclrtCacheLastTaskExtendInfo(const char* const extendInfoPtr, const siz
 
 ### 产品支持情况
 
+<!-- npu="960" id5032 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5032 -->
 <!-- npu="950" id1212 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1212 -->
@@ -686,6 +719,9 @@ aclError aclrtProfTrace(void *userdata, int32_t length, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id5033 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5033 -->
 <!-- npu="950" id106 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id106 -->
@@ -742,6 +778,9 @@ aclError aclsysGetVersionNum(char *pkgName, int32_t *versionNum)
 
 ### 产品支持情况
 
+<!-- npu="960" id5034 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5034 -->
 <!-- npu="950" id764 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id764 -->
@@ -774,7 +813,7 @@ aclError aclsysGetVersionNum(char *pkgName, int32_t *versionNum)
 
 获取数值类型的版本号并进行比较，数值较大的表示版本发布时间较新，可用于了解版本发布的先后顺序，以及在代码中根据版本区分不同的接口调用逻辑等。
 
-<!-- npu="950,A3,910b,910,310p,310b" id1 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id1 -->
 当前发布的版本包括alpha内部测试版、beta公开测试版和rc（Release Candidate）候选发布版、release版本。对于同一基础版本号，其版本号数值按以下顺序递增：alpha版本 < beta版本 < rc版本 < 商用版本。例如：9.0.0-alpha.1 < 9.0.0-alpha.2 < 9.0.0-beta.1 < 9.0.0-beta.2 < 9.0.0-rc.1 < 9.0.0-rc.2 < 9.0.0 < 9.0.1。
 <!-- end id1 -->
 
@@ -803,6 +842,9 @@ aclError aclsysGetVersionStr(char *pkgName, char *versionStr)
 
 ### 产品支持情况
 
+<!-- npu="960" id5035 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5035 -->
 <!-- npu="950" id1177 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1177 -->
@@ -858,6 +900,9 @@ aclError aclplatformGetDeviceInfo(aclplatformDevInfo infoType, char *value, uint
 
 ### 产品支持情况
 
+<!-- npu="960" id5036 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5036 -->
 <!-- npu="950" id1926 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1926 -->
@@ -917,6 +962,9 @@ aclError aclplatformGetInstructionInfo(aclplatformCoreType type,
 
 ### 产品支持情况
 
+<!-- npu="960" id5037 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5037 -->
 <!-- npu="950" id3508 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3508 -->
@@ -976,6 +1024,9 @@ aclError aclrtCreateStreamV2(aclrtStream *stream, const aclrtStreamConfigHandle 
 
 ### 产品支持情况
 
+<!-- npu="960" id5038 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5038 -->
 <!-- npu="950" id2304 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2304 -->
@@ -1038,6 +1089,9 @@ aclError aclrtSetStreamConfigOpt(aclrtStreamConfigHandle *handle, aclrtStreamCon
 
 ### 产品支持情况
 
+<!-- npu="960" id5039 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5039 -->
 <!-- npu="950" id120 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id120 -->
@@ -1111,6 +1165,9 @@ aclError aclrtSubscribeHostFunc(uint64_t hostFuncThreadId, aclrtStream exeStream
 
 ### 产品支持情况
 
+<!-- npu="960" id5040 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5040 -->
 <!-- npu="950" id2311 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2311 -->
@@ -1175,6 +1232,9 @@ aclError aclrtProcessHostFunc(int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id5041 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5041 -->
 <!-- npu="950" id2465 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2465 -->
@@ -1231,6 +1291,9 @@ aclError aclrtUnSubscribeHostFunc(uint64_t hostFuncThreadId, aclrtStream exeStre
 
 ### 产品支持情况
 
+<!-- npu="960" id5042 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5042 -->
 <!-- npu="950" id2283 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2283 -->

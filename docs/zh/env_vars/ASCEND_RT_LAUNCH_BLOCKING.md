@@ -36,8 +36,12 @@ export ASCEND_RT_LAUNCH_BLOCKING=1
 - 该环境变量不支持动态修改。调用任意Runtime接口前需完成配置，Runtime初始化后修改不生效。
 - 开启该环境变量可能会影响业务性能，建议仅在算子调试场景下使用。
 
-<!-- npu="950,A3,910b" id1 -->
+<!-- npu="960,950,A3,910b" id1 -->
 ## 支持的型号
+
+<!-- npu="960" id5 -->
+Ascend 960DT系列产品
+<!-- end id5 -->
 
 <!-- npu="950" id2 -->
 Ascend 950PR&950DT系列产品

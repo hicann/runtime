@@ -24,6 +24,9 @@ aclError acltdtAllocBuf(size_t size, uint32_t type, acltdtBuf *buf)
 
 ### 产品支持情况
 
+<!-- npu="960" id5012 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5012 -->
 <!-- npu="950" id2423 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2423 -->
@@ -90,6 +93,9 @@ aclError acltdtFreeBuf(acltdtBuf buf)
 
 ### 产品支持情况
 
+<!-- npu="960" id5013 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5013 -->
 <!-- npu="950" id3228 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id3228 -->
@@ -144,6 +150,9 @@ aclError acltdtGetBufData(const acltdtBuf buf, void **dataPtr, size_t *size)
 
 ### 产品支持情况
 
+<!-- npu="960" id5014 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5014 -->
 <!-- npu="950" id1289 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1289 -->
@@ -202,6 +211,9 @@ aclError acltdtSetBufUserData(acltdtBuf buf, const void *dataPtr, size_t size, s
 
 ### 产品支持情况
 
+<!-- npu="960" id5015 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5015 -->
 <!-- npu="950" id638 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id638 -->
@@ -259,6 +271,9 @@ aclError acltdtGetBufUserData(const acltdtBuf buf, void *dataPtr, size_t size, s
 
 ### 产品支持情况
 
+<!-- npu="960" id5016 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5016 -->
 <!-- npu="950" id78 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id78 -->
@@ -316,6 +331,9 @@ aclError acltdtSetBufDataLen(acltdtBuf buf, size_t len)
 
 ### 产品支持情况
 
+<!-- npu="960" id5017 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5017 -->
 <!-- npu="950" id3375 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id3375 -->
@@ -373,6 +391,9 @@ aclError acltdtGetBufDataLen(acltdtBuf buf, size_t *len)
 
 ### 产品支持情况
 
+<!-- npu="960" id5018 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5018 -->
 <!-- npu="950" id3473 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id3473 -->
@@ -430,6 +451,9 @@ aclError acltdtCopyBufRef(const acltdtBuf buf, acltdtBuf *newBuf)
 
 ### 产品支持情况
 
+<!-- npu="960" id5019 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5019 -->
 <!-- npu="950" id176 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id176 -->
@@ -491,6 +515,9 @@ aclError acltdtAppendBufChain(acltdtBuf headBuf, acltdtBuf buf)
 
 ### 产品支持情况
 
+<!-- npu="960" id5020 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5020 -->
 <!-- npu="950" id967 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id967 -->
@@ -546,6 +573,9 @@ aclError acltdtGetBufChainNum(acltdtBuf headBuf, uint32_t *num)
 
 ### 产品支持情况
 
+<!-- npu="960" id5021 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5021 -->
 <!-- npu="950" id491 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id491 -->
@@ -601,6 +631,9 @@ aclError acltdtGetBufFromChain(acltdtBuf headBuf, uint32_t index, acltdtBuf *buf
 
 ### 产品支持情况
 
+<!-- npu="960" id5022 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id5022 -->
 <!-- npu="950" id2290 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2290 -->

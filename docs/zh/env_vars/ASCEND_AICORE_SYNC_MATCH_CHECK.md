@@ -26,8 +26,14 @@ export ASCEND_AICORE_SYNC_MATCH_CHECK=1
 - 该环境变量不支持动态修改。调用任意Runtime接口前需完成配置，Runtime初始化后修改不生效。
 - 建议仅在定位AI Core任务同步不匹配问题时开启，问题定位完成后及时关闭。
 
-<!-- npu="950" id1 -->
+<!-- npu="960,950" id1 -->
 ## 支持的型号
 
+<!-- npu="960" id3 -->
+Ascend 960DT系列产品
+<!-- end id3 -->
+
+<!-- npu="950" id2 -->
 Ascend 950PR&950DT系列产品
+<!-- end id2 -->
 <!-- end id1 -->
