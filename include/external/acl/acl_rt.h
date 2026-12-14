@@ -2126,8 +2126,9 @@ ACL_FUNC_VISIBILITY aclError aclrtEventGetTimestamp(aclrtEvent event, uint64_t* 
  *  and return a pointer to allocated memory by *devPtr
  *
  * @par Restriction
- * @li The memory requested by the aclrtMalloc interface needs to be released
- * through the aclrtFree interface.
+ * @li The memory requested by the aclrtMalloc interface can be released through
+ * aclrtFree. On products that support aclrtFreeWithDevSync, it can also be
+ * released through aclrtFreeWithDevSync.
  * @li Before calling the media data processing interface,
  * if you need to apply memory on the device to store input or output data,
  * you need to call acldvppMalloc to apply for memory.
@@ -2139,7 +2140,7 @@ ACL_FUNC_VISIBILITY aclError aclrtEventGetTimestamp(aclrtEvent event, uint64_t* 
  * @retval ACL_SUCCESS The function is successfully executed.
  * @retval OtherValues Failure
  *
- * @see aclrtFree | acldvppMalloc | aclrtMallocCached
+ * @see aclrtFree | aclrtFreeWithDevSync | acldvppMalloc | aclrtMallocCached
  */
 ACL_FUNC_VISIBILITY aclError aclrtMalloc(void** devPtr, size_t size, aclrtMemMallocPolicy policy);
 
@@ -2152,8 +2153,9 @@ ACL_FUNC_VISIBILITY aclError aclrtMalloc(void** devPtr, size_t size, aclrtMemMal
  *  and return a pointer to allocated memory by *devPtr
  *
  * @par Restriction
- * @li The memory requested by the aclrtMallocAlign32 interface needs to be released
- * through the aclrtFree interface.
+ * @li The memory requested by the aclrtMallocAlign32 interface can be released
+ * through aclrtFree. On products that support aclrtFreeWithDevSync, it can also
+ * be released through aclrtFreeWithDevSync.
  *
  * @param devPtr [OUT]  pointer to pointer to allocated memory on device
  * @param size [IN]     alloc memory size
@@ -2162,7 +2164,7 @@ ACL_FUNC_VISIBILITY aclError aclrtMalloc(void** devPtr, size_t size, aclrtMemMal
  * @retval ACL_SUCCESS The function is successfully executed.
  * @retval OtherValues Failure
  *
- * @see aclrtFree | aclrtMalloc | aclrtMallocCached
+ * @see aclrtFree | aclrtFreeWithDevSync | aclrtMalloc | aclrtMallocCached
  */
 ACL_FUNC_VISIBILITY aclError aclrtMallocAlign32(void** devPtr, size_t size, aclrtMemMallocPolicy policy);
 
@@ -2175,8 +2177,9 @@ ACL_FUNC_VISIBILITY aclError aclrtMallocAlign32(void** devPtr, size_t size, aclr
  *  and return a pointer to allocated memory by *devPtr
  *
  * @par Restriction
- * @li The memory requested by the aclrtMallocCached interface needs to be released
- * through the aclrtFree interface.
+ * @li The memory requested by the aclrtMallocCached interface can be released
+ * through aclrtFree. On products that support aclrtFreeWithDevSync, it can also
+ * be released through aclrtFreeWithDevSync.
  *
  * @param devPtr [OUT]  pointer to pointer to allocated memory on device
  * @param size [IN]     alloc memory size
@@ -2185,13 +2188,18 @@ ACL_FUNC_VISIBILITY aclError aclrtMallocAlign32(void** devPtr, size_t size, aclr
  * @retval ACL_SUCCESS The function is successfully executed.
  * @retval OtherValues Failure
  *
- * @see aclrtFree | aclrtMalloc
+ * @see aclrtFree | aclrtFreeWithDevSync | aclrtMalloc
  */
 ACL_FUNC_VISIBILITY aclError aclrtMallocCached(void** devPtr, size_t size, aclrtMemMallocPolicy policy);
 
 /**
  * @ingroup AscendCL
  * @brief allocate device memory with config
+ *
+ * @par Restriction
+ * The memory requested by aclrtMallocWithCfg can be released through aclrtFree.
+ * On products that support aclrtFreeWithDevSync, it can also be released
+ * through aclrtFreeWithDevSync.
  *
  * @param devPtr [OUT] pointer to allocated memory on device
  * @param size [IN]    alloc memory size
@@ -2200,6 +2208,8 @@ ACL_FUNC_VISIBILITY aclError aclrtMallocCached(void** devPtr, size_t size, aclrt
  *
  * @retval ACL_SUCCESS The function is successfully executed.
  * @retval OtherValues Failure
+ *
+ * @see aclrtFree | aclrtFreeWithDevSync
  */
 ACL_FUNC_VISIBILITY aclError aclrtMallocWithCfg(
     void** devPtr, size_t size, aclrtMemMallocPolicy policy, aclrtMallocConfig* cfg);
@@ -2486,14 +2496,14 @@ ACL_FUNC_VISIBILITY aclError aclrtFreeHost(void* hostPtr);
  *
  * @par Function
  *  can free memory allocated through Runtime interfaces such as aclrtMalloc,
- *  aclrtMallocAlign32, and aclrtMallocWithCfg.
+ *  aclrtMallocAlign32, aclrtMallocCached, and aclrtMallocWithCfg.
  *
  * @param  devPtr [IN]  Pointer to memory to be freed
  *
  * @retval ACL_SUCCESS The function is successfully executed.
  * @retval OtherValues Failure
  *
- * @see aclrtMalloc | aclrtMallocAlign32 | aclrtMallocWithCfg
+ * @see aclrtMalloc | aclrtMallocAlign32 | aclrtMallocCached | aclrtMallocWithCfg
  */
 ACL_FUNC_VISIBILITY aclError aclrtFreeWithDevSync(void* devPtr);
 

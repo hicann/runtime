@@ -330,7 +330,7 @@ aclError aclrtMallocCached(void **devPtr, size_t size, aclrtMemMallocPolicy poli
 
 在Device上申请size大小的线性内存，通过\*devPtr返回已分配内存的指针，该接口在任何场景下申请的内存都是支持Cache缓存。
 
-使用aclrtMallocCached接口申请的内存与使用[aclrtMalloc](#aclrtMalloc)接口申请的内存是等价的，都支持Cache缓存，不需要用户处理CPU与NPU之间的Cache一致性。
+使用aclrtMallocCached接口申请的内存与使用[aclrtMalloc](#aclrtMalloc)接口申请的内存是等价的，都支持Cache缓存，不需要用户处理CPU与NPU之间的Cache一致性。使用本接口申请的内存，需要通过[aclrtFree](#aclrtFree)接口或[aclrtFreeWithDevSync](#aclrtFreeWithDevSync)接口释放内存。
 
 ### 参数说明
 

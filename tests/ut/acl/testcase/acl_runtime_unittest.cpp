@@ -4488,6 +4488,19 @@ TEST_F(UTEST_ACL_Runtime, dim3_full_args_constructor)
     EXPECT_EQ(d.z, 4U);
 }
 
+class UTEST_ACL_Runtime_Dim3 : public UTEST_ACL_Runtime, public testing::WithParamInterface<uint32_t> {};
+
+TEST_P(UTEST_ACL_Runtime_Dim3, constructor_uses_runtime_parameters)
+{
+    const uint32_t value = GetParam();
+    dim3 d(value, value + 1U, value + 2U);
+    EXPECT_EQ(d.x, value);
+    EXPECT_EQ(d.y, value + 1U);
+    EXPECT_EQ(d.z, value + 2U);
+}
+
+INSTANTIATE_TEST_SUITE_P(Dim3RuntimeParameters, UTEST_ACL_Runtime_Dim3, testing::Values(1U, 2U, 1024U));
+
 TEST_F(UTEST_ACL_Runtime, export_to_shareablehandle_failed_with_rt_func_failed)
 {
     aclrtDrvMemHandle handle = (aclrtDrvMemHandle)0x01U;
