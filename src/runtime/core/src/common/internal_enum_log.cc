@@ -359,6 +359,7 @@
     X(OP_SET_MODEL_NAME, "OP_SET_MODEL_NAME")                                 \
     X(OP_GET_SIMT_STACK_SHARED_ADDR, "OP_GET_SIMT_STACK_SHARED_ADDR")         \
     X(OP_ENABLE_AICORE_SYNC_CHECK, "OP_ENABLE_AICORE_SYNC_CHECK")             \
+    X(OP_QUERY_TS_STATUS, "OP_QUERY_TS_STATUS")                               \
     X(OP_INVALID, "UNKNOWN")
 
 #define RT_STARS_SQE_TYPE_META(X)                       \

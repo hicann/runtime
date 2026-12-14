@@ -489,6 +489,7 @@ enum OPERATION_TYPE {
     OP_SET_MODEL_NAME,
     OP_GET_SIMT_STACK_SHARED_ADDR,
     OP_ENABLE_AICORE_SYNC_CHECK,
+    OP_QUERY_TS_STATUS,
     OP_INVALID
 };
 #pragma pack(push)
@@ -632,6 +633,12 @@ typedef struct {
 } ts_simt_stack_snapshot_info_t;
 
 typedef struct {
+    volatile uint32_t ts_id;
+    volatile uint32_t status; // TS_ENABLE/TS_DISABLE
+    volatile uint32_t rsv[8];
+} ts_query_ts_status_info_t;
+
+typedef struct {
     volatile uint32_t type;
     union {
         ts_kill_task_info_t kill_task_info;
@@ -656,6 +663,7 @@ typedef struct {
         ts_query_swap_buffer_info_t query_swap_buffer_info;
         ts_set_model_name_info_t set_model_name_info;
         ts_simt_stack_snapshot_info_t simt_stack_snapshot_info;
+        ts_query_ts_status_info_t query_ts_status_info;
     } u;              // 40 bytes
 } ts_ctrl_msg_body_t; // 44 bytes
 #pragma pack(pop)
