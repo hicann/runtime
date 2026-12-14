@@ -632,6 +632,10 @@ Atlas A3系列产品：不支持ACL\_AICORE\_PIPE\_EXECUTE\_UTILIZATION
 Ascend 950PR&950DT系列产品：不支持ACL\_AICORE\_L2\_CACHE、ACL\_AICORE\_PIPE\_EXECUTE\_UTILIZATION、ACL\_AICORE\_MEMORY\_ACCESS
 <!-- end id102 -->
 
+<!-- npu="960" id112 -->
+Ascend 960DT系列产品：不支持ACL\_AICORE\_L2\_CACHE、ACL\_AICORE\_PIPE\_EXECUTE\_UTILIZATION、ACL\_AICORE\_MEMORY\_ACCESS
+<!-- end id112 -->
+
 <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id16 -->
 
 <br>
@@ -665,6 +669,11 @@ typedef enum {
 } aclprofConfigType;
 ```
 <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id17 -->
+
+<!-- npu="960" id113 -->
+Ascend 960DT系列产品：不支持ACL\_PROF\_DVPP\_FREQ、ACL\_PROF\_HOST\_SYS、ACL\_PROF\_HOST\_SYS\_USAGE、ACL\_PROF\_HOST\_SYS\_USAGE\_FREQ、ACL\_PROF\_NTS\_METRICS。
+<!-- end id113 -->
+
 <!-- npu="950" id87 -->
 Ascend 950PR&950DT系列产品：不支持ACL\_PROF\_DVPP\_FREQ、ACL\_PROF\_HOST\_SYS、ACL\_PROF\_HOST\_SYS\_USAGE、ACL\_PROF\_HOST\_SYS\_USAGE\_FREQ、ACL\_PROF\_NTS\_METRICS、ACL\_PROF\_OPTYPE。
 <!-- end id87 -->

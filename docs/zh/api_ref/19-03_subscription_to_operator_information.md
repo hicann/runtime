@@ -56,6 +56,9 @@ aclError aclprofModelSubscribe(uint32_t modelId, const aclprofSubscribeConfig *p
 
 ### 产品支持情况
 
+<!-- npu="960" id1 -->
+- Ascend 960DT系列产品：支持
+<!-- end id1 -->
 <!-- npu="950" id1352 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1352 -->
@@ -114,6 +117,9 @@ aclError aclprofModelUnSubscribe(uint32_t modelId)
 
 ### 产品支持情况
 
+<!-- npu="960" id2 -->
+- Ascend 960DT系列产品：支持
+<!-- end id2 -->
 <!-- npu="950" id2920 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2920 -->
@@ -172,6 +178,9 @@ aclError aclprofGetOpDescSize(size_t *opDescSize)
 
 ### 产品支持情况
 
+<!-- npu="960" id3 -->
+- Ascend 960DT系列产品：支持
+<!-- end id3 -->
 <!-- npu="950" id2647 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2647 -->
@@ -227,6 +236,9 @@ aclError aclprofGetOpNum(const void *opInfo, size_t opInfoLen, uint32_t *opNumbe
 
 ### 产品支持情况
 
+<!-- npu="960" id4 -->
+- Ascend 960DT系列产品：支持
+<!-- end id4 -->
 <!-- npu="950" id1394 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1394 -->
@@ -285,6 +297,9 @@ aclError aclprofGetOpTypeLen(const void *opInfo, size_t opInfoLen, uint32_t inde
 
 ### 产品支持情况
 
+<!-- npu="960" id5 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5 -->
 <!-- npu="950" id897 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id897 -->
@@ -344,6 +359,9 @@ aclError aclprofGetOpType(const void *opInfo, size_t opInfoLen, uint32_t index, 
 
 ### 产品支持情况
 
+<!-- npu="960" id6 -->
+- Ascend 960DT系列产品：支持
+<!-- end id6 -->
 <!-- npu="950" id2661 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2661 -->
@@ -403,6 +421,9 @@ aclError aclprofGetOpNameLen(const void *opInfo, size_t opInfoLen, uint32_t inde
 
 ### 产品支持情况
 
+<!-- npu="960" id7 -->
+- Ascend 960DT系列产品：支持
+<!-- end id7 -->
 <!-- npu="950" id1520 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1520 -->
@@ -461,6 +482,9 @@ aclError aclprofGetOpName(const void *opInfo, size_t opInfoLen, uint32_t index, 
 
 ### 产品支持情况
 
+<!-- npu="960" id8 -->
+- Ascend 960DT系列产品：支持
+<!-- end id8 -->
 <!-- npu="950" id2066 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2066 -->
@@ -521,6 +545,9 @@ uint64_t aclprofGetOpStart(const void *opInfo, size_t opInfoLen, uint32_t index)
 
 ### 产品支持情况
 
+<!-- npu="960" id9 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9 -->
 <!-- npu="950" id1548 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1548 -->
@@ -579,6 +606,9 @@ uint64_t aclprofGetOpEnd(const void *opInfo, size_t opInfoLen, uint32_t index)
 
 ### 产品支持情况
 
+<!-- npu="960" id10 -->
+- Ascend 960DT系列产品：支持
+<!-- end id10 -->
 <!-- npu="950" id3368 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3368 -->
@@ -636,6 +666,9 @@ uint64_t aclprofGetOpDuration(const void *opInfo, size_t opInfoLen, uint32_t ind
 
 ### 产品支持情况
 
+<!-- npu="960" id11 -->
+- Ascend 960DT系列产品：支持
+<!-- end id11 -->
 <!-- npu="950" id1240 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1240 -->
@@ -694,6 +727,9 @@ size_t aclprofGetModelId(const void *opInfo, size_t opInfoLen, uint32_t index)
 
 ### 产品支持情况
 
+<!-- npu="960" id12 -->
+- Ascend 960DT系列产品：支持
+<!-- end id12 -->
 <!-- npu="950" id3109 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3109 -->
@@ -752,6 +788,9 @@ aclprofSubscribeOpFlag aclprofGetOpFlag(const void *opInfo, size_t opInfoLen, ui
 
 ### 产品支持情况
 
+<!-- npu="960" id13 -->
+- Ascend 960DT系列产品：支持
+<!-- end id13 -->
 <!-- npu="950" id2240 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2240 -->
@@ -819,6 +858,9 @@ const char *aclprofGetOpAttriValue(const void *opInfo, size_t opInfoLen, uint32_
 
 ### 产品支持情况
 
+<!-- npu="960" id14 -->
+- Ascend 960DT系列产品：支持
+<!-- end id14 -->
 <!-- npu="950" id4240 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id4240 -->

@@ -430,6 +430,9 @@ aclprofConfig *aclprofCreateConfig(uint32_t *deviceIdList, uint32_t deviceNums, 
 
 ### 产品支持情况
 
+<!-- npu="960" id1 -->
+- Ascend 960DT系列产品：支持
+<!-- end id1 -->
 <!-- npu="950" id2724 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2724 -->
@@ -499,6 +502,9 @@ aclError aclprofDestroyConfig(const aclprofConfig *profilerConfig)
 
 ### 产品支持情况
 
+<!-- npu="960" id2 -->
+- Ascend 960DT系列产品：支持
+<!-- end id2 -->
 <!-- npu="950" id211 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id211 -->
@@ -524,6 +530,7 @@ aclError aclprofDestroyConfig(const aclprofConfig *profilerConfig)
 - Hisilicon5162A：不支持
 <!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id45 -->
+
 ### 功能说明
 
 销毁通过[aclprofCreateConfig](#aclprofCreateConfig)接口创建的aclprofConfig类型的数据。
@@ -565,6 +572,9 @@ aclprofStepInfo* aclprofCreateStepInfo()
 
 ### 产品支持情况
 
+<!-- npu="960" id3 -->
+- Ascend 960DT系列产品：支持
+<!-- end id3 -->
 <!-- npu="950" id1863 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1863 -->
@@ -620,6 +630,9 @@ void aclprofDestroyStepInfo(aclprofStepInfo* stepInfo)
 
 ### 产品支持情况
 
+<!-- npu="960" id4 -->
+- Ascend 960DT系列产品：支持
+<!-- end id4 -->
 <!-- npu="950" id351 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id351 -->
@@ -683,6 +696,9 @@ aclprofSubscribeConfig *aclprofCreateSubscribeConfig(int8_t timeInfoSwitch, aclp
 
 ### 产品支持情况
 
+<!-- npu="960" id5 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5 -->
 <!-- npu="950" id43 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id43 -->
@@ -745,6 +761,9 @@ aclError aclprofDestroySubscribeConfig(const aclprofSubscribeConfig *profSubscri
 
 ### 产品支持情况
 
+<!-- npu="960" id6 -->
+- Ascend 960DT系列产品：支持
+<!-- end id6 -->
 <!-- npu="950" id1744 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1744 -->

@@ -32,6 +32,9 @@ void *aclprofCreateStamp()
 
 ### 产品支持情况
 
+<!-- npu="960" id1 -->
+- Ascend 960DT系列产品：支持
+<!-- end id1 -->
 <!-- npu="950" id953 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id953 -->
@@ -85,6 +88,9 @@ aclError aclprofSetStampTraceMessage(void *stamp, const char *msg, uint32_t msgL
 
 ### 产品支持情况
 
+<!-- npu="960" id2 -->
+- Ascend 960DT系列产品：支持
+<!-- end id2 -->
 <!-- npu="950" id1023 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1023 -->
@@ -145,6 +151,9 @@ aclError aclprofMark(void *stamp)
 
 ### 产品支持情况
 
+<!-- npu="960" id3 -->
+- Ascend 960DT系列产品：支持
+<!-- end id3 -->
 <!-- npu="950" id2570 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2570 -->
@@ -204,6 +213,9 @@ aclError aclprofMarkEx(const char *msg, size_t msgLen, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id4 -->
+- Ascend 960DT系列产品：支持
+<!-- end id4 -->
 <!-- npu="950" id2934 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2934 -->
@@ -264,6 +276,9 @@ aclError aclprofPush(void *stamp)
 
 ### 产品支持情况
 
+<!-- npu="960" id5 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5 -->
 <!-- npu="950" id1758 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1758 -->
@@ -326,6 +341,9 @@ aclError aclprofPop()
 
 ### 产品支持情况
 
+<!-- npu="960" id6 -->
+- Ascend 960DT系列产品：支持
+<!-- end id6 -->
 <!-- npu="950" id267 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id267 -->
@@ -382,6 +400,9 @@ aclError aclprofRangeStart(void *stamp, uint32_t *rangeId)
 
 ### 产品支持情况
 
+<!-- npu="960" id7 -->
+- Ascend 960DT系列产品：支持
+<!-- end id7 -->
 <!-- npu="950" id2990 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2990 -->
@@ -444,6 +465,9 @@ aclError aclprofRangeStop(uint32_t rangeId)
 
 ### 产品支持情况
 
+<!-- npu="960" id8 -->
+- Ascend 960DT系列产品：支持
+<!-- end id8 -->
 <!-- npu="950" id2556 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2556 -->
@@ -506,6 +530,9 @@ aclError aclprofRangePushEx(aclprofEventAttributes *attr)
 
 ### 产品支持情况
 
+<!-- npu="960" id9 -->
+- Ascend 960DT系列产品：支持
+<!-- end id9 -->
 <!-- npu="950" id659 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id659 -->
@@ -566,6 +593,9 @@ aclError aclprofRangePop()
 
 ### 产品支持情况
 
+<!-- npu="960" id10 -->
+- Ascend 960DT系列产品：支持
+<!-- end id10 -->
 <!-- npu="950" id2157 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2157 -->
@@ -620,6 +650,9 @@ void aclprofDestroyStamp(void *stamp)
 
 ### 产品支持情况
 
+<!-- npu="960" id11 -->
+- Ascend 960DT系列产品：支持
+<!-- end id11 -->
 <!-- npu="950" id1282 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1282 -->
@@ -674,6 +707,9 @@ uint64_t aclprofStr2Id(const char *message)
 
 ### 产品支持情况
 
+<!-- npu="960" id12 -->
+- Ascend 960DT系列产品：支持
+<!-- end id12 -->
 <!-- npu="950" id3452 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3452 -->

@@ -14,6 +14,9 @@ aclError aclprofGetStepTimestamp(aclprofStepInfo* stepInfo, aclprofStepTag tag, 
 
 ### 产品支持情况
 
+<!-- npu="960" id1 -->
+- Ascend 960DT系列产品：支持
+<!-- end id1 -->
 <!-- npu="950" id2395 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2395 -->

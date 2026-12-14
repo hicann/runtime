@@ -55,6 +55,9 @@ aclError aclprofInit(const char *profilerResultPath, size_t length)
 
 ### 产品支持情况
 
+<!-- npu="960" id1 -->
+- Ascend 960DT系列产品：支持
+<!-- end id1 -->
 <!-- npu="950" id645 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id645 -->
@@ -113,6 +116,9 @@ aclError aclprofSetConfig(aclprofConfigType configType, const char *config, size
 
 ### 产品支持情况
 
+<!-- npu="960" id2 -->
+- Ascend 960DT系列产品：支持
+<!-- end id2 -->
 <!-- npu="950" id36 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id36 -->
@@ -174,6 +180,9 @@ aclError aclprofStart(const aclprofConfig *profilerConfig)
 
 ### 产品支持情况
 
+<!-- npu="960" id3 -->
+- Ascend 960DT系列产品：支持
+<!-- end id3 -->
 <!-- npu="950" id3172 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3172 -->
@@ -234,6 +243,9 @@ aclError aclprofStop(const aclprofConfig *profilerConfig)
 
 ### 产品支持情况
 
+<!-- npu="960" id4 -->
+- Ascend 960DT系列产品：支持
+<!-- end id4 -->
 <!-- npu="950" id2479 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2479 -->
@@ -292,6 +304,9 @@ aclError aclprofFinalize()
 
 ### 产品支持情况
 
+<!-- npu="960" id5 -->
+- Ascend 960DT系列产品：支持
+<!-- end id5 -->
 <!-- npu="950" id1408 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1408 -->
