@@ -9,6 +9,9 @@
  */
 
 #include "prof_wrap.h"
+#include <memory>
+#include <new>
+#include <utility>
 #include <vector>
 #include "acl/acl.h"
 #include "acl/acl_prof.h"
@@ -456,5 +459,136 @@ PyObject* WrapAclProfSetConfig(PyObject* /* self */, PyObject* args)
     CHECK_NULL(PyArg_ParseTuple(args, "is", &configType, &config), "acl.prof.set_config args parse failed!")
 
     aclError ret = aclprofSetConfig(configType, config, strlen(config));
+    return Py_BuildValue("i", ret);
+}
+
+PyObject* WrapAclProfStr2Id(PyObject* /* self */, PyObject* args)
+{
+    const char* msg = nullptr;
+
+    CHECK_NULL(PyArg_ParseTuple(args, "s", &msg), "acl.prof.str2id args parse failed!");
+
+    uint64_t id = aclprofStr2Id(msg);
+    return Py_BuildValue("K", id);
+}
+
+namespace {
+struct Range {
+    aclprofEventAttributes attr;
+    aclprofTensorInfo info;
+    std::vector<aclprofTensor> tensors;
+
+    Range() : attr(), info(), tensors() {}
+};
+
+// The SDK borrows attr at push and reads it at pop. Two slots with stable addresses keep
+// the previous pushed range intact until the next successful push overwrites it.
+thread_local Range g_rangeSlots[2];
+thread_local int g_activeRange = -1;
+} // namespace
+
+static bool GetTensorFromPyDict(PyObject* dict, aclprofTensor& tensor)
+{
+    CHECK_STRUCT_DICT(dict, "the aclprofTensor argument is not dict");
+
+    CHECK_BOOL(GetValueFromPyDict(dict, "type", tensor.type));
+    CHECK_BOOL(GetValueFromPyDict(dict, "format", tensor.format));
+    CHECK_BOOL(GetValueFromPyDict(dict, "dataType", tensor.dataType));
+    CHECK_BOOL(GetValueFromPyDict(dict, "shapeDim", tensor.shapeDim));
+    CHECK_BOOL(tensor.shapeDim <= ACL_PROF_TENSOR_DATA_SHAPE_LEN, "shapeDim exceeds maximum", PyExc_ValueError);
+    PyObject* pyShape = PyDict_GetItemString(dict, "shape");
+    if (pyShape == nullptr) {
+        return true;
+    }
+    CHECK_BOOL(PyList_Check(pyShape), "shape must be a list", PyExc_TypeError);
+    CHECK_BOOL(tensor.shapeDim <= PyList_Size(pyShape), "shapeDim exceeds shape length", PyExc_ValueError);
+    for (uint32_t i = 0; i < tensor.shapeDim; ++i) {
+        PyObject* dim = PyList_GetItem(pyShape, i);
+        CHECK_BOOL(dim != nullptr && PyLong_Check(dim), "shape dimensions must be integers", PyExc_TypeError);
+        unsigned long value = PyLong_AsUnsignedLong(dim);
+        CHECK_BOOL(PyErr_Occurred() == nullptr, "PyLong_AsUnsignedLong failed", PyExc_ValueError);
+        CHECK_BOOL(value <= UINT32_MAX, "value exceeds unsigned int range", PyExc_ValueError);
+        tensor.shape[i] = static_cast<uint32_t>(value);
+    }
+    return true;
+}
+
+static bool GetTensorInfoFromPyDict(PyObject* dict, aclprofTensorInfo& info, std::vector<aclprofTensor>& tensors)
+{
+    CHECK_STRUCT_DICT(dict, "the aclprofTensorInfo argument is not dict");
+
+    CHECK_BOOL(GetValueFromPyDict(dict, "opNameId", info.opNameId));
+    CHECK_BOOL(GetValueFromPyDict(dict, "opTypeId", info.opTypeId));
+    CHECK_BOOL(GetValueFromPyDict(dict, "kernelType", info.kernelType));
+    CHECK_BOOL(GetValueFromPyDict(dict, "blockNums", info.blockNums));
+    CHECK_BOOL(GetValueFromPyDict(dict, "stream", info.stream));
+    CHECK_BOOL(GetValueFromPyDict(dict, "resv", info.resv));
+    CHECK_BOOL(GetValueFromPyDict(dict, "tensorNum", info.tensorNum));
+    PyObject* pyTensors = PyDict_GetItemString(dict, "tensors");
+    if (pyTensors == nullptr) {
+        CHECK_BOOL(info.tensorNum == 0, "tensors", PyExc_KeyError);
+        return true;
+    }
+    CHECK_BOOL(PyList_Check(pyTensors), "tensors must be a list", PyExc_TypeError);
+    CHECK_BOOL(info.tensorNum <= PyList_Size(pyTensors), "tensorNum exceeds tensors length", PyExc_ValueError);
+
+    CHECK_BOOL(info.tensorNum <= tensors.max_size(), "memory malloc failed", PyExc_MemoryError);
+    try {
+        tensors.resize(info.tensorNum);
+    } catch (const std::bad_alloc&) {
+        PyErr_SetString(PyExc_MemoryError, "memory malloc failed");
+        return false;
+    }
+    for (size_t i = 0; i < info.tensorNum; ++i) {
+        PyObject* pyTensor = PyList_GetItem(pyTensors, i);
+        CHECK_BOOL(pyTensor != nullptr);
+        CHECK_BOOL(GetTensorFromPyDict(pyTensor, tensors[i]));
+    }
+    info.tensors = tensors.empty() ? nullptr : tensors.data();
+    return true;
+}
+
+static bool GetEventAttributesFromPyDict(PyObject* dict, Range& range)
+{
+    CHECK_STRUCT_DICT(dict, "the aclprofEventAttributes argument is not dict");
+
+    auto& attr = range.attr;
+    CHECK_BOOL(GetValueFromPyDict(dict, "version", attr.version));
+    CHECK_BOOL(GetValueFromPyDict(dict, "size", attr.size));
+    CHECK_BOOL(GetValueFromPyDict(dict, "messageType", attr.messageType));
+    if (attr.messageType != ACL_PROF_MESSAGE_TYPE_TENSOR_INFO) {
+        return true;
+    }
+
+    PyObject* message = PyDict_GetItemString(dict, "message");
+    CHECK_BOOL(message != nullptr, "message", PyExc_KeyError);
+    CHECK_STRUCT_DICT(message, "the aclprofEventAttributes.message argument is not dict");
+    PyObject* info = PyDict_GetItemString(message, "tensorInfo");
+    CHECK_BOOL(info != nullptr, "tensorInfo", PyExc_KeyError);
+    CHECK_BOOL(GetTensorInfoFromPyDict(info, range.info, range.tensors));
+    attr.message.tensorInfo = &range.info;
+    return true;
+}
+
+PyObject* WrapAclProfRangePushEx(PyObject* /* self */, PyObject* args)
+{
+    PyObject* pyAttr = nullptr;
+    CHECK_NULL(PyArg_ParseTuple(args, "O", &pyAttr), "acl.prof.range_push_ex args parse failed!");
+
+    int nextIndex = (g_activeRange == 0) ? 1 : 0;
+    Range& next = g_rangeSlots[nextIndex];
+    next = Range();
+    CHECK_NULL(GetEventAttributesFromPyDict(pyAttr, next));
+
+    aclError ret = aclprofRangePushEx(&next.attr);
+    if (ret == ACL_SUCCESS) {
+        g_activeRange = nextIndex;
+    }
+    return Py_BuildValue("i", ret);
+}
+
+PyObject* WrapAclProfRangePop(PyObject* /* self */, PyObject* /* args */)
+{
+    aclError ret = aclprofRangePop();
     return Py_BuildValue("i", ret);
 }

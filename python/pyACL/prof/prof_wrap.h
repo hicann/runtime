@@ -49,4 +49,7 @@ PyObject* WrapAclProfSetStampTraceMessage(PyObject* self, PyObject* args);
 PyObject* WrapAclProfMark(PyObject* self, PyObject* args);
 PyObject* WrapAclProfMarkEx(PyObject* self, PyObject* args);
 PyObject* WrapAclProfSetConfig(PyObject* self, PyObject* args);
+PyObject* WrapAclProfStr2Id(PyObject* self, PyObject* args);
+PyObject* WrapAclProfRangePushEx(PyObject* self, PyObject* args);
+PyObject* WrapAclProfRangePop(PyObject* self, PyObject* args);
 #endif // WORD_PROF_H

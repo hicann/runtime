@@ -49,6 +49,9 @@ PyMethodDef g_methodsProf[] = {
     {"mark", WrapAclProfMark, METH_VARARGS, "mark"},
     {"mark_ex", WrapAclProfMarkEx, METH_VARARGS, "mark ex"},
     {"set_config", WrapAclProfSetConfig, METH_VARARGS, "set config"},
+    {"str2id", WrapAclProfStr2Id, METH_VARARGS, "str to id"},
+    {"range_push_ex", WrapAclProfRangePushEx, METH_VARARGS, "range push ex"},
+    {"range_pop", WrapAclProfRangePop, METH_VARARGS, "range pop"},
     {nullptr, nullptr, 0, nullptr}};
 }
 
