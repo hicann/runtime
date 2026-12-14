@@ -282,7 +282,8 @@ rtError_t Program::PrepareAndRegister(const void* data, const uint64_t length, c
     if (isLoadFromFile) {
         fileBinaryBuffer_.reset(RtPtrToPtr<char_t*>(const_cast<void*>(data)));
     }
-    NULL_PTR_RETURN_MSG(data, RT_ERROR_INVALID_VALUE);
+    COND_RETURN_AND_MSG_OUTER(
+        data == nullptr, RT_ERROR_INVALID_VALUE, ErrorCode::EE1004, "Registering a binary", "the binary data pointer");
     isFatBinary_ = cce::runtime::IsFatBinary(data, length);
     const void* binaryData = data;
     uint64_t binaryLength = length;
@@ -1848,6 +1849,11 @@ rtError_t ElfProgram::GetKernelTypeAndMixTypeByMetaInfo(
         RT_LOG(
             RT_LOG_ERROR, "Get kernel type and mix type failed, kernelName=%s, funcType=%lu, crossCoreSync=%lu.",
             elfkernelInfo->name, funcType, crossCoreSync);
+        RT_LOG_OUTER_MSG_IMPL(
+            ErrorCode::EE1014,
+            RtFmtMsg(
+                "Kernel %s is marked as a mixed kernel, but its name contains neither _mix_aic nor _mix_aiv",
+                elfkernelInfo->name));
     }
 
     return result;

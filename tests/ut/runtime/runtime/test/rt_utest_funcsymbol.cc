@@ -14,6 +14,7 @@
 #include "kernel/elf.hpp"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
+#include "common/rt_utest_errmsg_helper.hpp"
 
 using namespace testing;
 using namespace cce::runtime;
@@ -65,6 +66,22 @@ TEST_F(FuncSymbolTest, rtRegisterFuncSymbol_Success)
     EXPECT_EQ(error, RT_ERROR_NONE);
     const Kernel* retKernel = rtInstance->funcSymbolTable_.Lookup(&symbol_);
     EXPECT_NE(retKernel, nullptr);
+}
+
+TEST_F(FuncSymbolTest, MissingKernelNamePreservesExistingSymbol)
+{
+    FuncSymbolTable table;
+    ASSERT_EQ(table.Register(prog_, &symbol_, "test_funcsymbol"), RT_ERROR_NONE);
+    const Kernel* const originalKernel = table.Lookup(&symbol_);
+    ASSERT_NE(originalKernel, nullptr);
+    ut::ClearErrMsgIfEnabled();
+
+    EXPECT_EQ(table.Register(prog_, &symbol_, "missing_kernel"), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(table.Lookup(&symbol_), originalKernel);
+    ut::ExpectErrMsgIfEnabled(
+        "EE1011", "Registering a function symbol failed. Value missing_kernel for parameter kernelName is invalid. "
+                  "Reason: The binary linked to binHandle has no kernel with this name.");
+    table.Unregister(prog_);
 }
 
 TEST_F(FuncSymbolTest, rtRegisterFuncSymbol_UnregisterByBinHandle)

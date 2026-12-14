@@ -22,7 +22,9 @@ rtError_t SymbolTable::Register(
 {
     Program* prog = static_cast<Program*>(binHandle);
     ElfProgram* const elfProg = dynamic_cast<ElfProgram*>(prog);
-    COND_RETURN_ERROR_MSG_INNER(elfProg == nullptr, RT_ERROR_INVALID_VALUE, "can't dynamic_cast program.");
+    COND_RETURN_AND_MSG_OUTER(
+        elfProg == nullptr, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Registering a device variable", "binHandle",
+        "binHandle does not refer to a binary file in ELF format");
 
     uint64_t symbolOffset = 0ULL;
     uint64_t symbolSizeFromBin = 0ULL;

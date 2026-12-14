@@ -50,6 +50,8 @@
 #include "task_david.hpp"
 #include "stars_david.hpp"
 #include "stream_c.hpp"
+#include "../../common/rt_utest_errmsg_helper.hpp"
+#include "fusion_c.hpp"
 #include "aix_c.hpp"
 #include "aicpu_c.hpp"
 #include "thread_local_container.hpp"
@@ -10948,11 +10950,54 @@ TEST_F(UbStreamTest, fusion_launch_api_test_not_support)
     rtInstance->SetChipType(CHIP_DC);
     GlobalContainer::SetRtChipType(CHIP_DC);
 
+    MOCKER(LaunchFusionKernel).expects(never());
+    ut::ClearErrMsgIfEnabled();
     rtError_t error = rtFusionLaunch(nullptr, streamHandle_, nullptr);
     EXPECT_EQ(error, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ut::ExpectErrMsgIfEnabled("EE1005", "The current system or device does not support fused task launch.");
 
     rtInstance->SetChipType(chipType);
     GlobalContainer::SetRtChipType(chipType);
+}
+
+TEST_F(UbStreamTest, KernelPreparationRejectsAicpuBeforeModuleLookup)
+{
+    Runtime* const runtime = Runtime::Instance();
+    auto releaseProgram = [](Program* program) { Runtime::Instance()->PutProgram(program); };
+    std::unique_ptr<PlainProgram> pendingProgram(new PlainProgram(RT_KERNEL_ATTR_TYPE_AICPU));
+    ASSERT_EQ(runtime->AddProgramToPool(pendingProgram.get()), RT_ERROR_NONE);
+    std::unique_ptr<Program, decltype(releaseProgram)> program(pendingProgram.release(), releaseProgram);
+    int stub = 0;
+    std::unique_ptr<Kernel> pendingKernel(new Kernel("errmsg_aicpu", 0U, program.get(), RT_KERNEL_ATTR_TYPE_AICPU, 0U));
+    pendingKernel->SetStub_(&stub);
+    pendingKernel->SetStubName_("errmsg_aicpu");
+    pendingKernel->SetKernelInfoExt("errmsg_aicpu");
+    Kernel* kernel = pendingKernel.get();
+    ASSERT_EQ(runtime->kernelTable_.Add(kernel), RT_ERROR_NONE);
+    (void)pendingKernel.release();
+
+    MOCKER_CPP(&Context::GetModule).expects(never());
+    Kernel* registeredKernel = nullptr;
+    Program* registeredProgram = nullptr;
+    rtKernelAttrType type = RT_KERNEL_ATTR_TYPE_AICORE;
+    Module* module = nullptr;
+    uint64_t addr1 = 11U;
+    uint64_t addr2 = 22U;
+    ut::ClearErrMsgIfEnabled();
+    const rtError_t error = StreamLaunchKernelPrepare(
+        stream_, registeredKernel, registeredProgram, type, module, &stub, addr1, addr2, nullptr, 0U);
+    // Lookup retains the program; release that reference even if an assertion fails below.
+    std::unique_ptr<Program, decltype(releaseProgram)> lookupReference(registeredProgram, releaseProgram);
+    EXPECT_EQ(error, RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(registeredKernel, kernel);
+    EXPECT_EQ(registeredProgram, program.get());
+    EXPECT_EQ(type, RT_KERNEL_ATTR_TYPE_AICPU);
+    EXPECT_EQ(module, nullptr);
+    EXPECT_EQ(addr1, 11U);
+    EXPECT_EQ(addr2, 22U);
+    ut::ExpectErrMsgIfEnabled(
+        "EE1006", "Preparing a kernel launch failed. KERNEL_ATTR_TYPE_AICPU(100) is not supported. "
+                  "Reason: CCE AI CPU kernels are not supported by this operation.");
 }
 
 TEST_F(UbStreamTest, KernelLaunchWithFlag)

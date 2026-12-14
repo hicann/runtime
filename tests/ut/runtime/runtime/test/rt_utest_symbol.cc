@@ -17,6 +17,7 @@
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "common/rt_utest_context_reset_helper.hpp"
+#include "common/rt_utest_errmsg_helper.hpp"
 
 #include <memory>
 #include <vector>
@@ -89,6 +90,22 @@ TEST_F(SymbolTest, rtSymbolLookup_Success)
     EXPECT_EQ(error, ACL_RT_SUCCESS);
     EXPECT_EQ(devPtr, (void*)0x8100);
     EXPECT_EQ(size, sizeof(*hostVar_));
+}
+
+TEST_F(SymbolTest, SymbolTableRejectsNonElfProgramWithoutAddingMapping)
+{
+    SymbolTable table;
+    PlainProgram program(RT_KERNEL_ATTR_TYPE_AICORE);
+    int hostVar = 0;
+    ut::ClearErrMsgIfEnabled();
+
+    EXPECT_EQ(table.Register(&program, &hostVar, "test_symbol", sizeof(hostVar), 0U), RT_ERROR_INVALID_VALUE);
+    ut::ExpectErrMsgIfEnabled(
+        "EE1017", "Registering a device variable failed. Parameter binHandle is invalid. "
+                  "Reason: binHandle does not refer to a binary file in ELF format.");
+    SymbolEntry entry{};
+    EXPECT_EQ(table.Lookup(&hostVar, entry), RT_ERROR_INVALID_SYMBOL);
+    ut::ClearErrMsgIfEnabled();
 }
 
 TEST_F(SymbolTest, SymbolTable_Register_Duplicate)

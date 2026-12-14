@@ -13,6 +13,7 @@
 #include <memory>
 #include <string>
 #include "common/scoped_log_level.hpp"
+#include "common/rt_utest_errmsg_helper.hpp"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "runtime/base.h"
@@ -108,6 +109,22 @@ protected:
         GlobalMockObject::verify();
     }
 };
+
+TEST_F(ProgramTest, PrepareAndRegisterNullDataPreservesState)
+{
+    ElfProgram program;
+    const void* const originalBinary = program.GetBinary();
+    const uint64_t originalSize = program.GetBinarySize();
+    MOCKER_CPP_VIRTUAL(program, &ElfProgram::ParserBinary).expects(never());
+    MOCKER_CPP(&Runtime::AddProgramToPool).expects(never());
+    ut::ClearErrMsgIfEnabled();
+
+    EXPECT_EQ(program.PrepareAndRegister(nullptr, 64U), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(program.GetBinary(), originalBinary);
+    EXPECT_EQ(program.GetBinarySize(), originalSize);
+    ut::ExpectErrMsgIfEnabled(
+        "EE1004", "Registering a binary failed because the binary data pointer cannot be a NULL pointer.");
+}
 
 TEST_F(ProgramTest, DependencyRegisterRejectsUnavailableProgram)
 {
@@ -1002,17 +1019,38 @@ TEST_F(ProgramTest, Program_build_tiling_tbl_For_David_NewFlow_and_kernelPos_0)
 TEST_F(ProgramTest, GetKernelTypeAndMixTypeByMetaInfo_MixMain_InvalidKernelName)
 {
     ElfProgram program;
-    RtKernel kernel;
-    rtKernelAttrType kernelAttrType = RT_KERNEL_ATTR_TYPE_AICORE;
-    uint8_t mixType = 0U;
+    const uint32_t functionTypes[] = {KERNEL_FUNCTION_TYPE_MIX_AIC_MAIN, KERNEL_FUNCTION_TYPE_MIX_AIV_MAIN};
+    for (const uint32_t functionType : functionTypes) {
+        SCOPED_TRACE(functionType);
+        RtKernel kernel{};
+        kernel.name = const_cast<char*>("test_kernel_invalid");
+        kernel.metaInfo.funcType = functionType;
+        rtKernelAttrType kernelAttrType = RT_KERNEL_ATTR_TYPE_AICORE;
+        uint8_t mixType = UINT8_MAX;
+        ut::ClearErrMsgIfEnabled();
 
-    (void)memset_s(&kernel, sizeof(RtKernel), 0, sizeof(RtKernel));
-    kernel.name = const_cast<char*>("test_kernel_invalid");
-    kernel.metaInfo.funcType = KERNEL_FUNCTION_TYPE_MIX_AIC_MAIN;
-    kernel.metaInfo.crossCoreSync = 0U;
+        EXPECT_EQ(program.GetKernelTypeAndMixTypeByMetaInfo(&kernel, kernelAttrType, mixType), RT_ERROR_INVALID_VALUE);
+        EXPECT_EQ(kernelAttrType, RT_KERNEL_ATTR_TYPE_AICORE);
+        EXPECT_EQ(mixType, static_cast<uint8_t>(NO_MIX));
+        ut::ExpectErrMsgIfEnabled(
+            "EE1014", "Kernel test_kernel_invalid is marked as a mixed kernel, but its name contains "
+                      "neither _mix_aic nor _mix_aiv.");
 
-    rtError_t ret = program.GetKernelTypeAndMixTypeByMetaInfo(&kernel, kernelAttrType, mixType);
-    EXPECT_EQ(ret, RT_ERROR_INVALID_VALUE);
+        char aicName[] = "test_kernel_mix_aic";
+        char aivName[] = "test_kernel_mix_aiv";
+        char* const names[] = {aicName, aivName};
+        const rtKernelAttrType expectedTypes[] = {RT_KERNEL_ATTR_TYPE_CUBE, RT_KERNEL_ATTR_TYPE_VECTOR};
+        const uint8_t expectedMixTypes[] = {MIX_AIC, MIX_AIV};
+        for (size_t i = 0U; i < 2U; ++i) {
+            SCOPED_TRACE(names[i]);
+            kernel.name = names[i];
+            ut::ClearErrMsgIfEnabled();
+            EXPECT_EQ(program.GetKernelTypeAndMixTypeByMetaInfo(&kernel, kernelAttrType, mixType), RT_ERROR_NONE);
+            EXPECT_EQ(kernelAttrType, expectedTypes[i]);
+            EXPECT_EQ(mixType, expectedMixTypes[i]);
+            ut::ExpectNoErrMsgIfEnabled();
+        }
+    }
 }
 
 TEST_F(ProgramTest, StoreKernelLiteralNameToDevice_NonCpu_ReturnEarly)

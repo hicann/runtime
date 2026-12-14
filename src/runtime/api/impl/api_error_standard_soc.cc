@@ -577,6 +577,7 @@ rtError_t ApiErrorDecorator::FusionLaunch(void* const fusionInfo, Stream* const 
         RT_LOG(
             RT_LOG_WARNING, "Chip type(%d) does not support this feature.",
             static_cast<int32_t>(rtInstance->GetChipType()));
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(ErrorCode::EE1005, "fused task launch");
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
     // 1. check args  sub & 0x7 != 0

@@ -83,10 +83,10 @@ rtError_t StreamLaunchKernelPrepare(
         "Kernel prog does not belong to the launch prog.");
 
     kernelAttrType = registeredKernel->GetKernelAttrType();
-    COND_RETURN_ERROR_MSG_INNER(
-        kernelAttrType == RT_KERNEL_ATTR_TYPE_AICPU, RT_ERROR_FEATURE_NOT_SUPPORT,
-        "Launch kernel failed, CCE Aicpu kernel task is not supported, kernelAttrType=%s.",
-        KernelAttrTypeToString(kernelAttrType).c_str());
+    COND_RETURN_AND_MSG_OUTER(
+        kernelAttrType == RT_KERNEL_ATTR_TYPE_AICPU, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1006,
+        "Preparing a kernel launch", KernelAttrTypeToString(kernelAttrType),
+        "CCE AI CPU kernels are not supported by this operation");
 
     mdl = stm->Context_()->GetModule(prog);
     TIMESTAMP_END(rtKernelLaunch_GetModule);
