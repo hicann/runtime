@@ -620,8 +620,10 @@ void CommitExternalEventRecords(ExternalEventRefreshInfo* refreshInfo)
     refreshInfo->preparedRecords.clear();
 }
 
-rtError_t CreateExternalWaitPlaceholder(Event* const, Stream* const stm, ExternalPlaceholderSubmitter submitPlaceholder)
+rtError_t CreateExternalWaitPlaceholder(
+    Stream* const stm, ExternalPlaceholderSubmitter submitPlaceholder, TaskInfo** const placeholderTask)
 {
+    NULL_PTR_RETURN_MSG(placeholderTask, RT_ERROR_INVALID_VALUE);
     Device* const dev = stm->Device_();
 
     TaskInfo phTask = {};
@@ -643,11 +645,14 @@ rtError_t CreateExternalWaitPlaceholder(Event* const, Stream* const stm, Externa
         stm->Id_(), tsk->id, static_cast<uint32_t>(error));
     tskErrRecycle.ReleaseGuard();
     GET_THREAD_TASKID_AND_STREAMID(tsk, stm->AllocTaskStreamId());
+    *placeholderTask = tsk;
     return RT_ERROR_NONE;
 }
 
-rtError_t CreateExternalRecordPlaceholder(Stream* const stm, ExternalPlaceholderSubmitter submitPlaceholder)
+rtError_t CreateExternalRecordPlaceholder(
+    Stream* const stm, ExternalPlaceholderSubmitter submitPlaceholder, TaskInfo** const placeholderTask)
 {
+    NULL_PTR_RETURN_MSG(placeholderTask, RT_ERROR_INVALID_VALUE);
     Device* const dev = stm->Device_();
 
     TaskInfo phTask = {};
@@ -669,6 +674,7 @@ rtError_t CreateExternalRecordPlaceholder(Stream* const stm, ExternalPlaceholder
         stm->Id_(), tsk->id, static_cast<uint32_t>(error));
     tskErrRecycle.ReleaseGuard();
     GET_THREAD_TASKID_AND_STREAMID(tsk, stm->AllocTaskStreamId());
+    *placeholderTask = tsk;
     return RT_ERROR_NONE;
 }
 
@@ -693,13 +699,16 @@ rtError_t SubmitExternalEventTaskCommon(
 
     error = evt->TrySwitchToSoftwareMode();
     ERROR_RETURN(error, "Switch event to software mode failed, retCode=%#x.", error);
-    error = isRecord ? CreateExternalRecordPlaceholder(stm, submitPlaceholder) :
-                       CreateExternalWaitPlaceholder(evt, stm, submitPlaceholder);
+    TaskInfo* placeholderTask = nullptr;
+    error = isRecord ? CreateExternalRecordPlaceholder(stm, submitPlaceholder, &placeholderTask) :
+                       CreateExternalWaitPlaceholder(stm, submitPlaceholder, &placeholderTask);
     ERROR_RETURN(error, "Create external event placeholder failed, retCode=%#x.", error);
+    NULL_PTR_RETURN_MSG(placeholderTask, RT_ERROR_TASK_NULL);
 
-    const uint32_t taskId = captureStm->GetLastTaskId();
-    error = isRecord ? captureMdl->AddExternalRecordEvent(evt, static_cast<uint32_t>(captureStm->Id_()), taskId) :
-                       captureMdl->AddExternalWaitEvent(evt, static_cast<uint32_t>(captureStm->Id_()), taskId);
+    const uint32_t actualStreamId = static_cast<uint32_t>(placeholderTask->stream->Id_());
+    const uint32_t taskId = static_cast<uint32_t>(placeholderTask->id);
+    error = isRecord ? captureMdl->AddExternalRecordEvent(evt, actualStreamId, taskId) :
+                       captureMdl->AddExternalWaitEvent(evt, actualStreamId, taskId);
     ERROR_RETURN(error, "Submit external event task failed, retCode=%#x.", error);
     return RT_ERROR_NONE;
 }
