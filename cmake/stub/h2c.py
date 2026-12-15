@@ -193,7 +193,7 @@ def main(input_header, output_cfile):
         print("stub content has been generated")
         if not output_cfile:
             first_header = next(header for header in input_header if header.endswith('.h'))
-            output_cfile = os.path.basename(first_header).replace(".h", ".c")
+            output_cfile = os.path.splitext(os.path.basename(first_header))[0] + ".c"
         with open(output_cfile, mode='w') as output_cnt:
             output_cnt.writelines(content)
         return 0
