@@ -10,7 +10,7 @@
 # -----------------------------------------------------------------------------------------------------------
 
 set -e
-BASEPATH=$(cd "$(dirname "$0")"; pwd)
+BASEPATH=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 OUTPUT_PATH="${BASEPATH}/build_out"
 BUILD_PATH="${BASEPATH}/build"
 
