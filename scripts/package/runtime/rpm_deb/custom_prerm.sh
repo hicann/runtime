@@ -49,9 +49,7 @@ remove_prereq_script_file() {
     fi
     local bindir="${install_path}/${pkg_arch_name}-linux/bin"
     if [ -d "${bindir}" ]; then
-        for prereq_file in prereq_check.bash prereq_check.csh prereq_check.fish; do
-            remove_runtime_prereq_file "${bindir}/${prereq_file}"
-        done
+        remove_runtime_prereq_file "${bindir}/prereq_check.bash"
     fi
 }
 

@@ -46,8 +46,6 @@
         <file value="version_compatiable.inc"/>
         <file value="check_version_required.awk"/>
         <file value="common_interface.sh"/>
-        <file value="common_interface.csh"/>
-        <file value="common_interface.fish"/>
         <file value="script_operator.inc" copy_type="source"/>
         <file value="multi_version.inc" copy_type="source"/>
         <file value="version_cfg.inc" copy_type="source"/>
@@ -55,8 +53,6 @@
     </file_info>
     <file_info value="runtime_script" copy_type="source" dst_path="share/info/runtime/bin" install_path="share/info/runtime/bin">
         <file value="prereq_check.bash"/>
-        <file value="prereq_check.csh"/>
-        <file value="prereq_check.fish"/>
     </file_info>
     <block_info dependtree="false" dst_path="" block_conf_path="ascend">
         <block name="EngineeringCommon"/>

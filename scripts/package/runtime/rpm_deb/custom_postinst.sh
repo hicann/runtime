@@ -34,15 +34,12 @@ add_prereq_script_file() {
     local src_bindir="${install_path}/share/info/runtime/bin"
     local bindir="${install_path}/${pkg_arch_name}-linux/bin"
     if [ -d "${src_bindir}" ] && [ -d "${bindir}" ]; then
-        for prereq_file in prereq_check.bash prereq_check.csh prereq_check.fish; do
-            local src_file="${src_bindir}/${prereq_file}"
-            local dst_file="${bindir}/${prereq_file}"
-            local shell_name="${prereq_file##*.}"
-            [ -f "${src_file}" ] || continue
-            [ -e "${dst_file}" ] && continue
-            printf '#!/usr/bin/env %s\n%s\n' "${shell_name}" "${src_file}" > "${dst_file}"
+        local src_file="${src_bindir}/prereq_check.bash"
+        local dst_file="${bindir}/prereq_check.bash"
+        if [ -f "${src_file}" ] && [ ! -e "${dst_file}" ]; then
+            printf '#!/usr/bin/env bash\n%s\n' "${src_file}" > "${dst_file}"
             chmod 555 "${dst_file}" > /dev/null 2>&1
-        done
+        fi
     fi
 }
 

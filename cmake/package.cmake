@@ -25,8 +25,6 @@ set(SCRIPTS_FILES
     ${CANN_CMAKE_DIR}/scripts/install/check_version_required.awk
     ${CANN_CMAKE_DIR}/scripts/install/common_func.inc
     ${CANN_CMAKE_DIR}/scripts/install/common_interface.sh
-    ${CANN_CMAKE_DIR}/scripts/install/common_interface.csh
-    ${CANN_CMAKE_DIR}/scripts/install/common_interface.fish
     ${CANN_CMAKE_DIR}/scripts/install/version_compatiable.inc
     ${RUNTIME_DIR}/scripts/package/runtime/scripts/cleanup.sh
     ${RUNTIME_DIR}/scripts/package/runtime/scripts/help.info
@@ -96,8 +94,6 @@ install(FILES ${RUNTIME_DIR}/src/dfx/error_manager/error_code.json
 )
 set(BIN_FILES
     ${RUNTIME_DIR}/scripts/package/runtime/scripts/prereq_check.bash
-    ${RUNTIME_DIR}/scripts/package/runtime/scripts/prereq_check.csh
-    ${RUNTIME_DIR}/scripts/package/runtime/scripts/prereq_check.fish
     ${INSTALL_OPTIONAL}
 )
 install(FILES ${BIN_FILES}
