@@ -71,7 +71,10 @@ setenv_main() {
     version_dirpath="$(dirname "$(readlink -f "$BASH_SOURCE")")"
     install_dirpath="$(dirname "$version_dirpath")"
 
-    remove_regex="^${install_dirpath}/cann[/_-]"
+    # The installation directory is literal; only the version separator is a pattern.
+    local escaped_dirpath
+    escaped_dirpath=$(printf '%s' "$install_dirpath" | sed 's/[][(){}.^$*+?|\\]/\\&/g')
+    remove_regex="^${escaped_dirpath}/cann[/_-]"
     remove_env "PATH" "$remove_regex"
     remove_env "LD_LIBRARY_PATH" "$remove_regex"
     remove_env "PYTHONPATH" "$remove_regex"
