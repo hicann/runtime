@@ -11,6 +11,11 @@
 #include "mockcpp/mockcpp.hpp"
 #include <string.h>
 #include <future>
+#include <chrono>
+#include <condition_variable>
+#include <map>
+#include <mutex>
+#include <thread>
 #include <google/protobuf/util/json_util.h>
 #include "config_manager.h"
 #include "errno/error_code.h"
@@ -450,4 +455,188 @@ TEST_F(MSPROF_CALLBACK_HANDLER_UTEST, RegReportTypeInfo_LevelZeroEmpty)
     EXPECT_EQ(PROFILING_SUCCESS, mgr.RegReportTypeInfo(5000, 802, "iter_cycle_info"));
     // Existing key updates entry — execute the update branch.
     EXPECT_EQ(PROFILING_SUCCESS, mgr.RegReportTypeInfo(5000, 802, "iter_cycle_info_v2"));
+}
+
+namespace prof_reporter_save_stub {
+constexpr uint32_t STUB_WAIT_MS = 10000;
+static std::mutex mtx;
+static std::condition_variable cv;
+static std::condition_variable regCv;
+static std::map<std::string, std::string> capturedChunks;
+static int32_t uploadRet = PROFILING_SUCCESS;
+static bool blockUpload = false;
+static bool uploadEntered = false;
+static bool uploadReleased = false;
+static bool registered = false;
+static int32_t registerRet = PROFILING_FAILED;
+
+static void Reset()
+{
+    std::lock_guard<std::mutex> lk(mtx);
+    capturedChunks.clear();
+    uploadRet = PROFILING_SUCCESS;
+    blockUpload = false;
+    uploadEntered = false;
+    uploadReleased = false;
+    registered = false;
+    registerRet = PROFILING_FAILED;
+}
+
+static void ClearCaptured()
+{
+    std::lock_guard<std::mutex> lk(mtx);
+    capturedChunks.clear();
+}
+
+static int32_t UploadDataStub(
+    analysis::dvvp::transport::UploaderMgr*, const std::string&,
+    SHARED_PTR_ALIA<analysis::dvvp::ProfileFileChunk> fileChunkReq)
+{
+    std::unique_lock<std::mutex> lk(mtx);
+    capturedChunks[fileChunkReq->fileName].append(fileChunkReq->chunk);
+    uploadEntered = true;
+    cv.notify_all();
+    if (blockUpload) {
+        cv.wait(lk, [] { return uploadReleased; });
+    }
+    return uploadRet;
+}
+
+static bool WaitForUploadEntered(uint32_t timeoutMs)
+{
+    std::unique_lock<std::mutex> lk(mtx);
+    return cv.wait_for(lk, std::chrono::milliseconds(timeoutMs), [] { return uploadEntered; });
+}
+
+static void ReleaseUpload()
+{
+    std::lock_guard<std::mutex> lk(mtx);
+    uploadReleased = true;
+    cv.notify_all();
+}
+
+static void SetUploadRet(int32_t ret)
+{
+    std::lock_guard<std::mutex> lk(mtx);
+    uploadRet = ret;
+}
+
+static void SetBlockUpload(bool block)
+{
+    std::lock_guard<std::mutex> lk(mtx);
+    blockUpload = block;
+}
+
+static std::string GetCaptured(const std::string& fileName)
+{
+    std::lock_guard<std::mutex> lk(mtx);
+    auto it = capturedChunks.find(fileName);
+    return it == capturedChunks.end() ? std::string() : it->second;
+}
+
+static void NotifyRegistered(int32_t ret)
+{
+    std::lock_guard<std::mutex> lk(mtx);
+    registerRet = ret;
+    registered = true;
+    regCv.notify_all();
+}
+
+static bool WaitForRegistered(uint32_t timeoutMs)
+{
+    std::unique_lock<std::mutex> lk(mtx);
+    return regCv.wait_for(lk, std::chrono::milliseconds(timeoutMs), [] { return registered; });
+}
+
+static int32_t GetRegisterRet()
+{
+    std::lock_guard<std::mutex> lk(mtx);
+    return registerRet;
+}
+} // namespace prof_reporter_save_stub
+
+const std::string TYPE_INFO_DIC_FILE = "unaging.additional.type_info_dic";
+
+class PROF_REPORTER_SAVE_UTEST : public testing::Test {
+protected:
+    virtual void SetUp()
+    {
+        prof_reporter_save_stub::Reset();
+        MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::IsInited).stubs().will(returnValue(true));
+        uploader =
+            SHARED_PTR_ALIA<analysis::dvvp::transport::Uploader>(new analysis::dvvp::transport::Uploader(nullptr));
+        MOCKER_CPP(&analysis::dvvp::transport::UploaderMgr::GetUploader).stubs().with(any(), outBound(uploader));
+        using UploadDataChunkFunc = int32_t (analysis::dvvp::transport::UploaderMgr::*)(
+            const std::string&, SHARED_PTR_ALIA<analysis::dvvp::ProfileFileChunk>);
+        MOCKER_CPP(&analysis::dvvp::transport::UploaderMgr::UploadData, UploadDataChunkFunc)
+            .stubs()
+            .will(invoke(prof_reporter_save_stub::UploadDataStub));
+        MOCKER_CPP(&MsprofReporter::ForceFlush).stubs();
+        MOCKER_CPP(&MsprofReporter::StartReporter).stubs().will(returnValue(PROFILING_SUCCESS));
+        MOCKER_CPP(&MsprofReporter::StopReporter).stubs().will(returnValue(PROFILING_SUCCESS));
+        auto& mgr = Dvvp::Collect::Report::ProfReporterMgr::GetInstance();
+        mgr.SetSyncReporter();
+        ASSERT_EQ(PROFILING_SUCCESS, mgr.StartReporters());
+    }
+
+    virtual void TearDown()
+    {
+        (void)Dvvp::Collect::Report::ProfReporterMgr::GetInstance().StopReporters();
+        GlobalMockObject::verify();
+    }
+
+    SHARED_PTR_ALIA<analysis::dvvp::transport::Uploader> uploader;
+};
+
+TEST_F(PROF_REPORTER_SAVE_UTEST, SaveData_RetainsTypeInfoWhenUploadFails)
+{
+    auto& mgr = Dvvp::Collect::Report::ProfReporterMgr::GetInstance();
+    const std::string expectedEntry = "5000_9101:retry_type\n";
+    ASSERT_EQ(PROFILING_SUCCESS, mgr.RegReportTypeInfo(5000, 9101, "retry_type"));
+
+    prof_reporter_save_stub::SetUploadRet(PROFILING_FAILED);
+    mgr.FlushHostReporters();
+    EXPECT_NE(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(expectedEntry));
+
+    prof_reporter_save_stub::ClearCaptured();
+    prof_reporter_save_stub::SetUploadRet(PROFILING_SUCCESS);
+    mgr.FlushHostReporters();
+    EXPECT_NE(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(expectedEntry))
+        << "type info whose upload failed must be saved again";
+
+    prof_reporter_save_stub::ClearCaptured();
+    mgr.FlushHostReporters();
+    EXPECT_EQ(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(expectedEntry))
+        << "type info that was uploaded successfully must not be uploaded again";
+}
+
+TEST_F(PROF_REPORTER_SAVE_UTEST, SaveData_DoesNotBlockRegistrationDuringUpload)
+{
+    auto& mgr = Dvvp::Collect::Report::ProfReporterMgr::GetInstance();
+    ASSERT_EQ(PROFILING_SUCCESS, mgr.RegReportTypeInfo(5000, 9102, "before_upload"));
+
+    prof_reporter_save_stub::SetBlockUpload(true);
+    std::thread flushThread([&mgr] { mgr.FlushHostReporters(); });
+    if (!prof_reporter_save_stub::WaitForUploadEntered(prof_reporter_save_stub::STUB_WAIT_MS)) {
+        prof_reporter_save_stub::ReleaseUpload();
+        flushThread.join();
+        FAIL() << "upload was not entered";
+    }
+
+    std::thread regThread(
+        [&mgr] { prof_reporter_save_stub::NotifyRegistered(mgr.RegReportTypeInfo(5000, 9103, "during_upload")); });
+    const bool registered = prof_reporter_save_stub::WaitForRegistered(prof_reporter_save_stub::STUB_WAIT_MS);
+    EXPECT_TRUE(registered) << "type info registration blocked by an in-flight upload";
+    EXPECT_EQ(PROFILING_SUCCESS, prof_reporter_save_stub::GetRegisterRet());
+
+    prof_reporter_save_stub::ReleaseUpload();
+    flushThread.join();
+    regThread.join();
+
+    prof_reporter_save_stub::SetBlockUpload(false);
+    prof_reporter_save_stub::ClearCaptured();
+    mgr.FlushHostReporters();
+    EXPECT_NE(
+        std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find("5000_9103:during_upload\n"))
+        << "type info registered during an upload must be saved by the next save";
 }

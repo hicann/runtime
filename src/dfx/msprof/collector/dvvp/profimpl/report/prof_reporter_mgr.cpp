@@ -23,6 +23,14 @@ using namespace Msprof::Engine;
 using namespace analysis::dvvp::transport;
 using namespace Analysis::Dvvp::MsprofErrMgr;
 
+namespace {
+struct TypeInfoBatch {
+    uint16_t level;
+    size_t startIndex;
+    std::vector<std::pair<uint32_t, std::string>> entries;
+};
+} // namespace
+
 ProfReporterMgr::ProfReporterMgr() : isStarted_(false), isUploadStarted_(false), isSyncReporter_(false)
 {
     indexMap_ = {
@@ -344,26 +352,36 @@ void ProfReporterMgr::SaveDataFormat(bool isLastChunk)
 
 void ProfReporterMgr::SaveData(bool isLastChunk)
 {
-    std::lock_guard<std::mutex> lk(regTypeInfoMtx_);
+    // Callers (Run / FlushHostReporters) hold notifyMtx_ while saving, which serializes every
+    // access to indexMap_; StopReporters resets it only after the upload thread has joined.
+    std::vector<TypeInfoBatch> batches;
+    {
+        std::lock_guard<std::mutex> lk(regTypeInfoMtx_);
+        for (auto& typeInfo : reportTypeInfoMapVec_) {
+            const size_t startIndex = indexMap_[typeInfo.first];
+            if (startIndex >= typeInfo.second.size()) {
+                continue;
+            }
+            batches.emplace_back(TypeInfoBatch{
+                typeInfo.first, startIndex,
+                std::vector<std::pair<uint32_t, std::string>>(
+                    typeInfo.second.begin() + startIndex, typeInfo.second.end())});
+        }
+    }
     SHARED_PTR_ALIA<Uploader> uploader = nullptr;
     UploaderMgr::instance()->GetUploader(std::to_string(DEFAULT_HOST_ID), uploader);
     if (uploader == nullptr) {
         return;
     }
 
-    for (auto& typeInfo : reportTypeInfoMapVec_) {
+    for (auto& batch : batches) {
         // combined hash map data
         std::string saveHashData;
-        size_t currentHashSize = typeInfo.second.size();
-        for (size_t i = indexMap_[typeInfo.first]; i < currentHashSize; i++) {
+        for (auto& typeInfo : batch.entries) {
             saveHashData.append(
-                std::to_string(typeInfo.first) + "_" + std::to_string(typeInfo.second[i].first) + HASH_DIC_DELIMITER +
-                typeInfo.second[i].second + "\n");
+                std::to_string(batch.level) + "_" + std::to_string(typeInfo.first) + HASH_DIC_DELIMITER +
+                typeInfo.second + "\n");
         }
-        if (saveHashData.empty()) {
-            continue;
-        }
-        indexMap_[typeInfo.first] = currentHashSize;
         // construct ProfileFileChunk data
         SHARED_PTR_ALIA<ProfileFileChunk> fileChunk = nullptr;
         MSVP_MAKE_SHARED0_NODO(fileChunk, ProfileFileChunk, break);
@@ -372,13 +390,24 @@ void ProfReporterMgr::SaveData(bool isLastChunk)
         int32_t ret =
             analysis::dvvp::transport::UploaderMgr::instance()->UploadData(std::to_string(DEFAULT_HOST_ID), fileChunk);
         if (ret != PROFILING_SUCCESS) {
-            MSPROF_LOGE(
-                "Type info upload data failed, level: %u, dataLen:%zu bytes", typeInfo.first, saveHashData.size());
+            auto failedItr = failedStartIndexMap_.find(batch.level);
+            if (failedItr != failedStartIndexMap_.end() && failedItr->second == batch.startIndex) {
+                MSPROF_LOGD(
+                    "Type info upload data is still retrying, level: %u, dataLen: %zu bytes, ret: %d", batch.level,
+                    saveHashData.size(), ret);
+            } else {
+                MSPROF_LOGE(
+                    "Type info upload data failed, level: %u, dataLen: %zu bytes, ret: %d", batch.level,
+                    saveHashData.size(), ret);
+                failedStartIndexMap_[batch.level] = static_cast<uint32_t>(batch.startIndex);
+            }
             continue;
         }
+        failedStartIndexMap_.erase(batch.level);
+        indexMap_[batch.level] = batch.startIndex + batch.entries.size();
         MSPROF_EVENT(
-            "total_size_type_info[%u], save type info length: %zu bytes, type info size: %zu", typeInfo.first,
-            saveHashData.size(), typeInfo.second.size());
+            "total_size_type_info[%u], save type info length: %zu bytes, type info size: %zu", batch.level,
+            saveHashData.size(), batch.entries.size());
     }
 }
 
@@ -421,6 +450,7 @@ int32_t ProfReporterMgr::StopReporters()
     for (auto& index : indexMap_) {
         index.second = 0;
     }
+    failedStartIndexMap_.clear();
     return PROFILING_SUCCESS;
 }
 
@@ -435,9 +465,12 @@ void ProfReporterMgr::FlushHostReporters()
         MSPROF_LOGI("The reporter isn't started, don't need to flush.");
         return;
     }
-    // Save type info dic data
-    SaveData(true);
-    SaveDataFormat(true);
+    {
+        std::lock_guard<std::mutex> notifyLk(notifyMtx_);
+        // Save type info dic data
+        SaveData(true);
+        SaveDataFormat(true);
+    }
     // Flush new report data
     for (auto& report : reporters_) {
         (void)report.ForceFlush();
