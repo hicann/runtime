@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "api_impl_rt_config.hpp"
+#include <cinttypes>
 #include <map>
 #include <new>
 #include <string>
@@ -207,9 +208,11 @@ rtError_t ApiImplRtConfig::CtxGetSysParamOpt(const rtSysParamOpt configOpt, int6
             break;
         }
         error = curCtx->CtxGetSysParamOpt(configOpt, configVal);
-        RT_LOG(
-            RT_LOG_INFO, "ret=%#x, curCtx = %p, configOpt=%s, *configVal=%lld.", error, curCtx,
-            SysParamOptToString(configOpt).c_str(), *configVal);
+        if (error == RT_ERROR_NONE) {
+            RT_LOG(
+                RT_LOG_DEBUG, "curCtx=%p, configOpt=%s, configVal=%" PRId64 ".", static_cast<void*>(curCtx),
+                SysParamOptToString(configOpt).c_str(), *configVal);
+        }
     } while (false);
 
     Runtime::Instance()->CallApiEnd(error);
@@ -400,7 +403,7 @@ rtError_t ApiImplRtConfig::GetResInCurrentThread(const rtDevResLimitType_t type,
     if (curResLimitStream != nullptr && curResLimitStream->GetResLimitFlag(type)) {
         *value = curResLimitStream->GetResValue(type);
         RT_LOG(
-            RT_LOG_INFO, "stream_id=%d, type=%s, value=%u.", curResLimitStream->Id_(), DevResLimitTypeToString(type),
+            RT_LOG_DEBUG, "stream_id=%d, type=%s, value=%u.", curResLimitStream->Id_(), DevResLimitTypeToString(type),
             *value);
     } else {
         Device* dev = InnerThreadLocalContainer::GetDevice();
@@ -411,7 +414,7 @@ rtError_t ApiImplRtConfig::GetResInCurrentThread(const rtDevResLimitType_t type,
             NULL_PTR_RETURN_MSG(dev, RT_ERROR_DEVICE_NULL);
         }
         *value = dev->GetResValue(type);
-        RT_LOG(RT_LOG_INFO, "drv devId=%u, type=%s, value=%u.", dev->Id_(), DevResLimitTypeToString(type), *value);
+        RT_LOG(RT_LOG_DEBUG, "drv devId=%u, type=%s, value=%u.", dev->Id_(), DevResLimitTypeToString(type), *value);
     }
     return RT_ERROR_NONE;
 }

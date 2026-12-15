@@ -212,7 +212,7 @@ static Runtime* CreateRuntimeImpl(void** soHandle)
 static void DestroyRuntimeImpl(Runtime* rt, void* soHandle)
 {
     if ((soHandle == nullptr) || (rt == nullptr)) {
-        RT_LOG(RT_LOG_INFO, "soHandle or rt is nullptr");
+        RT_LOG(RT_LOG_DEBUG, "soHandle or rt is nullptr");
         return;
     }
     DesConstructFunc const func = RtPtrToPtr<DesConstructFunc, void*>(mmDlsym(soHandle, "DestructorRuntimeImpl"));

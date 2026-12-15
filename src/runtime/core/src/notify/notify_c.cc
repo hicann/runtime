@@ -90,7 +90,8 @@ rtError_t NtyRecord(Notify* const inNotify, Stream* const streamIn)
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(streamIn, RT_ERROR_STREAM_NULL, "Notify recording");
     TaskInfo* recordTask = nullptr;
     const int32_t streamId = streamIn->Id_();
-    RT_LOG(RT_LOG_INFO, "notify_id=%u, device_id=%u.", inNotify->GetNotifyId(), streamIn->Device_()->Id_());
+    const uint32_t notifyId = inNotify->GetNotifyId();
+    const uint32_t deviceId = streamIn->Device_()->Id_();
 
     uint64_t baseAddr = 0ULL;
     bool isIpc = false;
@@ -102,7 +103,10 @@ rtError_t NtyRecord(Notify* const inNotify, Stream* const streamIn)
                                             MAX_UINT32_NUM, baseAddr, false};
     rtError_t error = CheckTaskCanSend(streamIn);
     ERROR_RETURN_MSG_INNER(
-        error, "Failed to check stream, stream_id=%d, retCode=%#x.", streamIn->Id_(), static_cast<uint32_t>(error));
+        error,
+        "Failed to check stream, notify_id=%" PRIu32 ", device_id=%" PRIu32 ", stream_id=%" PRId32 ", retCode=%#" PRIx32
+        ".",
+        notifyId, deviceId, streamId, static_cast<uint32_t>(error));
     uint32_t pos = 0xFFFFU;
     Stream* dstStm = streamIn;
     std::function<void()> const errRecycle = [&recordTask, &streamIn, &pos, &dstStm]() {
@@ -112,19 +116,29 @@ rtError_t NtyRecord(Notify* const inNotify, Stream* const streamIn)
     };
     streamIn->StreamLock();
     recordTask = streamIn->AllocTask(nullptr, TS_TASK_TYPE_NOTIFY_RECORD, error);
-    COND_PROC_RETURN_ERROR_MSG_INNER(recordTask == nullptr, error, streamIn->StreamUnLock();
-                                     , "Failed to alloc task, stream_id=%d, retCode=%#x.", streamId,
-                                     static_cast<uint32_t>(error));
+    COND_PROC_RETURN_ERROR_MSG_INNER(
+        recordTask == nullptr, error, streamIn->StreamUnLock(),
+        "Failed to alloc task, notify_id=%" PRIu32 ", device_id=%" PRIu32 ", stream_id=%" PRId32 ", retCode=%#" PRIx32
+        ".",
+        notifyId, deviceId, streamId, static_cast<uint32_t>(error));
     pos = recordTask->id;
     dstStm = recordTask->stream;
     error = NotifyRecordTaskInit(
         recordTask, inNotify->GetNotifyId(), static_cast<int32_t>(inNotify->GetDeviceId()), inNotify->GetPhyDevId(),
         &singleInfo, nullptr, static_cast<void*>(inNotify));
     ScopeGuard tskErrRecycle(errRecycle);
-    ERROR_RETURN(error, "Failed to initialize notify record task, retCode=%#x", static_cast<uint32_t>(error));
+    ERROR_RETURN(
+        error,
+        "Failed to initialize notify record task, notify_id=%" PRIu32 ", device_id=%" PRIu32 ", stream_id=%" PRId32
+        ", retCode=%#" PRIx32 ".",
+        notifyId, deviceId, streamId, static_cast<uint32_t>(error));
     recordTask->stmArgPos = static_cast<DavidStream*>(dstStm)->GetArgPos();
     error = DavidSendTask(recordTask, dstStm);
-    ERROR_RETURN_MSG_INNER(error, "Failed to submit notify record task, retCode=%#x", static_cast<uint32_t>(error));
+    ERROR_RETURN_MSG_INNER(
+        error,
+        "Failed to submit notify record task, notify_id=%" PRIu32 ", device_id=%" PRIu32 ", stream_id=%" PRId32
+        ", retCode=%#" PRIx32 ".",
+        notifyId, deviceId, streamId, static_cast<uint32_t>(error));
     tskErrRecycle.ReleaseGuard();
     streamIn->StreamUnLock();
     RT_LOG(
@@ -132,7 +146,11 @@ rtError_t NtyRecord(Notify* const inNotify, Stream* const streamIn)
         inNotify->GetNotifyId());
     SET_THREAD_TASKID_AND_STREAMID(dstStm->GetExposedStreamId(), recordTask->taskSn);
     error = SubmitTaskPostProc(dstStm, pos);
-    ERROR_RETURN(error, "Failed to recycle task, stream_id=%d, retCode=%#x.", streamId, static_cast<uint32_t>(error));
+    ERROR_RETURN(
+        error,
+        "Failed to recycle task, notify_id=%" PRIu32 ", device_id=%" PRIu32 ", stream_id=%" PRId32 ", retCode=%#" PRIx32
+        ".",
+        notifyId, deviceId, streamId, static_cast<uint32_t>(error));
     return RT_ERROR_NONE;
 }
 

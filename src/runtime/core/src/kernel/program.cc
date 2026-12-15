@@ -1539,14 +1539,14 @@ rtError_t Program::CopySoAndNameToCurrentDevice()
     NULL_PTR_RETURN_MSG(device, RT_ERROR_DEVICE_NULL);
     if (!IsNewBinaryLoadFlow() || devicePtr_[device->Id_()] != nullptr) {
         RT_LOG(
-            RT_LOG_INFO, "device_id=%d, handle=%p, isNewFlow=%d already copy or not need.", device->Id_(), this,
-            IsNewBinaryLoadFlow());
+            RT_LOG_DEBUG, "device_id=%u, handle=%p, isNewFlow=%d, already copied or copy not needed.", device->Id_(),
+            static_cast<void*>(this), IsNewBinaryLoadFlow());
         return ret;
     }
     {
         const std::lock_guard<std::mutex> lock(devValidMutex_[device->Id_()]);
         if (devicePtr_[device->Id_()] != nullptr) {
-            RT_LOG(RT_LOG_INFO, "device_id=%d, handle=%p already copy.", device->Id_(), this);
+            RT_LOG(RT_LOG_DEBUG, "device_id=%u, handle=%p, already copied.", device->Id_(), static_cast<void*>(this));
             return ret;
         }
         if (!isLazyLoad_ && (kernelRegType_ == RT_KERNEL_REG_TYPE_NON_CPU)) {

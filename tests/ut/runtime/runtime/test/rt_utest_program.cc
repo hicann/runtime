@@ -11,7 +11,10 @@
 #include "task_enum_desc.hpp"
 #include <array>
 #include <memory>
+#include <mutex>
+#include <pthread.h>
 #include <string>
+#include <system_error>
 #include "common/scoped_log_level.hpp"
 #include "common/rt_utest_errmsg_helper.hpp"
 #include "gtest/gtest.h"
@@ -25,6 +28,7 @@
 #include "module.hpp"
 #include "context.hpp"
 #include "raw_device.hpp"
+#include "osal.hpp"
 
 void ClearLastDlogRecordLine();
 bool DlogRecordContains(const std::string& keyword);
@@ -46,6 +50,38 @@ struct BinaryCopyCapture {
 };
 
 static BinaryCopyCapture g_binaryCopyCapture;
+
+class CompleteProgramCopyOnLockStub : public mockcpp::Stub {
+public:
+    CompleteProgramCopyOnLockStub(Program& program, Device* const device, uint32_t& lockCount)
+        : program_(program), device_(device), lockCount_(lockCount)
+    {}
+
+    bool isCompleted() const override { return false; }
+
+    std::string toString() const override { return "complete program copy before acquiring the device lock"; }
+
+    mockcpp::Any& invoke(const mockcpp::Invocation& invocation) override
+    {
+        auto* const mutex = mockcpp::any_cast<std::mutex*>(invocation.getThisPointer());
+        const int lockRet = pthread_mutex_lock(mutex->native_handle());
+        if (lockRet != 0) {
+            throw std::system_error(lockRet, std::generic_category());
+        }
+        if (mutex == &program_.devValidMutex_[device_->Id_()]) {
+            ++lockCount_;
+            EXPECT_EQ(program_.devicePtr_[device_->Id_()], nullptr);
+            // Model another loader completing after the outer check, before this caller acquires the lock.
+            program_.devicePtr_[device_->Id_()] = device_;
+        }
+        return mockcpp::getVoidAny();
+    }
+
+private:
+    Program& program_;
+    Device* const device_;
+    uint32_t& lockCount_;
+};
 
 class AiCoreTaskSyncCheckStateGuard {
 public:
@@ -1078,6 +1114,54 @@ TEST_F(ProgramTest, CopySoAndNameToCurrentDevice_StoreKernelLiteralNameFailed)
     GlobalMockObject::verify();
 
     delete program;
+}
+
+TEST_F(ProgramTest, CopySoAndNameToCurrentDevice_AlreadyCopiedWhenAcquiringLock_ReturnsWithoutLoading)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(ctx, nullptr);
+    Device* const device = ctx->Device_();
+    ASSERT_NE(device, nullptr);
+    const uint32_t deviceId = device->Id_();
+    ElfProgram program;
+    program.SetIsNewBinaryLoadFlow(true);
+    program.SetKernelRegType(RT_KERNEL_REG_TYPE_NON_CPU);
+    program.SetIsLazyLoad(false);
+    ASSERT_EQ(program.devicePtr_[deviceId], nullptr);
+    uint32_t lockCount = 0U;
+    const ut::ScopedLogLevel enableLogging(RUNTIME, DLOG_DEBUG);
+    ClearLastDlogRecordLine();
+
+    ScopeGuard resetMocks([]() { GlobalMockObject::reset(); });
+    MOCKER_CPP(&Program::Load2Device).expects(never());
+    MOCKER_CPP(&Program::StoreKernelLiteralNameToDevice).expects(never());
+    MOCKER_CPP(&Program::ProcCpuKernelH2DMem).expects(never());
+    MOCKER_CPP_VIRTUAL(device, &Device::RegisterProgram).expects(never());
+    MOCKER_CPP(&std::mutex::lock).stubs().will(new CompleteProgramCopyOnLockStub(program, device, lockCount));
+
+    EXPECT_EQ(program.CopySoAndNameToCurrentDevice(), RT_ERROR_NONE);
+    EXPECT_EQ(lockCount, 1U);
+    EXPECT_TRUE(program.IsDeviceSoAndNameValid(deviceId));
+    EXPECT_TRUE(DlogRecordContains("already copied."));
+    GlobalMockObject::verify();
+    resetMocks.ReleaseGuard();
+    program.SetDeviceSoAndNameInvalid(deviceId);
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(ProgramTest, CopySoAndNameToCurrentDevice_LegacyFlow_ReturnsWithoutLoading)
+{
+    ElfProgram program;
+    program.SetIsNewBinaryLoadFlow(false);
+    const ut::ScopedLogLevel enableLogging(RUNTIME, DLOG_DEBUG);
+    ClearLastDlogRecordLine();
+    MOCKER_CPP(&Program::Load2Device).expects(never());
+    MOCKER_CPP(&Program::ProcCpuKernelH2DMem).expects(never());
+
+    EXPECT_EQ(program.CopySoAndNameToCurrentDevice(), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("already copied or copy not needed."));
+    GlobalMockObject::verify();
+    ClearLastDlogRecordLine();
 }
 
 static rtError_t DevMemAllocSuccessStub(

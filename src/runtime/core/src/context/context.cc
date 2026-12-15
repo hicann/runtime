@@ -2379,7 +2379,10 @@ rtError_t Context::CtxGetSysParamOpt(const rtSysParamOpt configOpt, int64_t* con
 {
     const std::unique_lock<std::mutex> mutexLock(sysParamOptLock_);
     if (!sysParamOpt_[configOpt].first) {
-        RT_LOG(RT_LOG_WARNING, "SYS Config Opt(%s) did not set", SysParamOptToString(configOpt).c_str());
+        RT_LOG(
+            RT_LOG_WARNING, "SYS Config Opt(%s) is not set, curCtx=%p, retCode=%#x.",
+            SysParamOptToString(configOpt).c_str(), static_cast<void*>(this),
+            static_cast<uint32_t>(RT_ERROR_NOT_SET_SYSPARAMOPT));
         return RT_ERROR_NOT_SET_SYSPARAMOPT;
     }
     *configVal = sysParamOpt_[configOpt].second;
