@@ -338,7 +338,7 @@ rtError_t ApiImpl::MetadataRegister(Program* const prog, const char_t* const met
     if (pos == std::string::npos) {
         RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
             ErrorCode::EE1011, "Registering the binary metadata information of the operator", metadata, "metadata",
-            "No ',' is found in the metadata");
+            "The metadata does not contain the required ','");
         RT_LOG(RT_LOG_ERROR, "Register binary metadata failed.");
         return RT_ERROR_METADATA;
     } else {

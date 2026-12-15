@@ -9,6 +9,7 @@
  */
 
 #include "acl_rt_impl.h"
+#include "common/log_inner.h"
 #include "init_callback_manager.h"
 
 #ifdef __cplusplus
@@ -17,11 +18,13 @@ extern "C" {
 
 aclError aclInitCallbackRegisterImpl(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc, void* userData)
 {
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(cbFunc);
     return acl::InitCallbackManager::GetInstance().RegInitCallback(type, cbFunc, userData);
 }
 
 aclError aclInitCallbackUnRegisterImpl(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc)
 {
+    ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(cbFunc);
     return acl::InitCallbackManager::GetInstance().UnRegInitCallback(type, cbFunc);
 }
 
