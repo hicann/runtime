@@ -15,7 +15,19 @@ namespace runtime {
 
 void TaskClearForUpdate(TaskInfo* taskInfo) { UNUSED(taskInfo); }
 
+void TaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem)
+{
+    UNUSED(taskInfo);
+    UNUSED(updateItem);
+}
+
 void PopCompletedUpdateItems(TaskInfo* const taskInfo, const uint32_t launchNo)
+{
+    UNUSED(taskInfo);
+    UNUSED(launchNo);
+}
+
+void PopCompletedTaskGroupUpdateItems(TaskInfo* const taskInfo, const uint32_t launchNo)
 {
     UNUSED(taskInfo);
     UNUSED(launchNo);

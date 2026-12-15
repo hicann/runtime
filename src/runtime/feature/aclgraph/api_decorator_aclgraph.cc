@@ -75,6 +75,8 @@ rtError_t ApiDecorator::ModelCondHandleCreate(
     return impl_->ModelCondHandleCreate(mdl, defaultValue, flag, handle);
 }
 
+rtError_t ApiDecorator::ModelTaskEnable(rtTask_t task) { return impl_->ModelTaskEnable(task); }
+
 rtError_t ApiDecorator::ModelCondHandleGetCondPtr(CondHandle* const handle, uint64_t** const devPtr)
 {
     return impl_->ModelCondHandleGetCondPtr(handle, devPtr);

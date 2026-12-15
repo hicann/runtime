@@ -1690,7 +1690,7 @@ rtError_t ApiImplDavid::ProcessReport(const int32_t timeout, const bool noLog)
                     RT_LOG_DEBUG, "report[%u], streamId=%hu, taskId=%hu, eventNotifyId=%hu, isBlock=%hhu", idx,
                     report[idx].streamId, report[idx].taskId, report[idx].eventId, report[idx].isBlock);
 
-                ProcessHostFunc(report[idx], dev, report[idx].isBlock != 0U);
+                ProcessHostFunc(report[idx], dev);
                 ret = ProcessReportForBlockCqe(dev, &report[idx], deviceId, tsId);
                 ERROR_RETURN(ret, "process block cqe fail, ret=%#x.", ret);
                 ret = curDrv->CqReportRelease(&report[idx], deviceId, cqidValue, tsId, noLog);

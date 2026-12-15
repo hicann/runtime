@@ -446,10 +446,12 @@ void CheckCallbackSubscribeLog()
         EXPECT_EQ(original.GetSubscribeFlag(), flags[i]);
         EXPECT_EQ(launch.GetSubscribeFlag(), StreamSubscribeFlag::SUBSCRIBE_NONE);
         Event* returnedEvent = nullptr;
+        TaskInfo* callbackTask = nullptr;
         ClearLastDlogRecordLine();
         EXPECT_EQ(
-            withEvent.CallbackLaunchWithEvent(nullptr, nullptr, &original, true, &returnedEvent, 5U),
+            withEvent.CallbackLaunchWithEvent(nullptr, nullptr, &original, true, &returnedEvent, 5U, &callbackTask),
             RT_ERROR_INVALID_VALUE);
+        EXPECT_EQ(callbackTask, nullptr);
         EXPECT_TRUE(DlogRecordContains(expected));
         EXPECT_EQ(original.GetSubscribeFlag(), flags[i]);
         EXPECT_EQ(launch.GetSubscribeFlag(), StreamSubscribeFlag::SUBSCRIBE_NONE);

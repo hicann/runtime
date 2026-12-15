@@ -201,7 +201,9 @@ static rtError_t RestoreSoftwareSqCaptureModel(
         RT_LOG(RT_LOG_WARNING, "Dynamic cast to CaptureModel failed, modelId=%u.", mdl->Id_());
         return RT_ERROR_NONE;
     }
-    if ((!capMdl->IsSoftwareSqEnable()) || (!capMdl->IsCaptureReady())) {
+    const bool updatingDynamicModel =
+        capMdl->IsUpdating() && (capMdl->GetUpdateLayout() == CaptureUpdateLayout::DYNAMIC);
+    if (!capMdl->IsSoftwareSqEnable() || (!capMdl->IsCaptureReady() && !updatingDynamicModel)) {
         return RT_ERROR_NONE;
     }
 

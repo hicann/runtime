@@ -1699,6 +1699,7 @@ rtError_t DavidStream::UpdateSnapShotSqe()
         RT_LOG_DEBUG, "UpdateSnapShotSqe, device_id=%u, stream_id=%d, head=%hu, tail=%hu.", dev->Id_(), Id_(), head,
         tail);
 
+    std::vector<std::pair<TaskInfo*, std::shared_ptr<void>>> normalSqeUpdates;
     TaskInfo* nextTask = nullptr;
     for (uint32_t i = head; i < tail;) {
         nextTask = GetTaskInfo(this->Device_(), Id_(), i);
@@ -1712,15 +1713,30 @@ rtError_t DavidStream::UpdateSnapShotSqe()
         RT_LOG(
             RT_LOG_DEBUG, "Stream_id=%d, pos=%u, type=" RT_ENUM_LOG_FORMAT("%d") ".", Id_(), i,
             RT_ENUM_LOG_VALUE(static_cast<int32_t>(nextTask->type), RT_ENUM_LOG_NAME(nextTask->typeName)));
-        if (nextTask->type == TS_TASK_TYPE_MEMCPY && NeedUpdateMemcpyTaskInfoForSnapshot(nextTask)) {
-            const rtError_t error = UpdateMemcpyTaskAndSqe(nextTask, ctrlStream);
+        if (nextTask->type != TS_TASK_TYPE_MEMCPY) {
+            continue;
+        }
+        const auto& memcpyInfo = nextTask->u.memcpyAsyncTaskInfo;
+        const bool cachedEmptyTail = (nextTask->updateInfo != nullptr) &&
+                                     (memcpyInfo.copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY)) &&
+                                     (memcpyInfo.size == 0U) && (memcpyInfo.copySize == 0U);
+        if (cachedEmptyTail || NeedUpdateMemcpyTaskInfoForSnapshot(nextTask)) {
+            std::shared_ptr<void> normalSqes;
+            const rtError_t error = UpdateMemcpyTaskAndSqe(nextTask, ctrlStream, normalSqes);
             ERROR_RETURN(error, "Failed to update task, stream_id=%d, pos=%u, retCode=%d.", Id_(), i, error);
+            if (normalSqes != nullptr) {
+                normalSqeUpdates.emplace_back(nextTask, std::move(normalSqes));
+            }
         }
     }
 
     constexpr int32_t waitTimeout = 1000 * 60 * 10;
     const rtError_t error = ctrlStream->Synchronize(false, waitTimeout);
     ERROR_RETURN(error, "Synchronize failed, stream_id=%u, ret=%#x.", ctrlStream->Id_(), error);
+    for (auto& update : normalSqeUpdates) {
+        const std::lock_guard<std::mutex> lock(update.first->updateInfo->updateMutex);
+        update.first->updateInfo->latestValidSqe = std::move(update.second);
+    }
     return RT_ERROR_NONE;
 }
 
@@ -1803,18 +1819,26 @@ rtError_t DavidStream::HandleTaskDefault(
     return RT_ERROR_NONE;
 }
 
-rtError_t DavidStream::UpdateMemcpyTaskAndSqe(TaskInfo* task, Stream* const stream) const
+rtError_t DavidStream::UpdateMemcpyTaskAndSqe(
+    TaskInfo* task, Stream* const stream, std::shared_ptr<void>& normalSqes) const
 {
-    rtError_t error = UpdateMemcpyTaskInfoForSnapshot(task);
+    const auto& memcpyInfo = task->u.memcpyAsyncTaskInfo;
+    const bool refreshCache = IsSoftwareSqEnable() && (task->updateInfo != nullptr) &&
+                              (memcpyInfo.copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY));
+    const bool emptyTail = refreshCache && (memcpyInfo.size == 0U) && (memcpyInfo.copySize == 0U);
+    rtError_t error = emptyTail ? RT_ERROR_NONE : UpdateMemcpyTaskInfoForSnapshot(task);
     ERROR_RETURN(error, "Failed to update memcpy dma for snapshot, ret=%#x.", error);
 
     stream->StreamLock();
     const ScopeGuard streamLockGuard([stream]() { stream->StreamUnLock(); });
 
-    error = UpdateDavidKernelTaskSubmit(task, stream);
+    std::shared_ptr<void> normalBuffer;
+    error = refreshCache ? UpdateDavidKernelTaskSubmit(task, stream, task->sqeNum, &normalBuffer) :
+                           UpdateDavidKernelTaskSubmit(task, stream);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to update the kernel task (task_id=%hu) on stream (stream_id=%d), retCode=%#x.", task->id,
         stream->Id_(), static_cast<uint32_t>(error));
+    normalSqes = std::move(normalBuffer);
     return RT_ERROR_NONE;
 }
 

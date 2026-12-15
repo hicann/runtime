@@ -113,6 +113,7 @@ void RefreshTaskFuncPointer(rtChipType_t chipType);
 void RegTaskFunc(rtChipType_t chipType, tsTaskType_t taskType, const TaskFuncSingle& funcs);
 void RegTaskSqeHeaderPostProcFunc(rtChipType_t chipType, PfnTaskSqeHeaderPostProc func);
 void ToConstructSqe(TaskInfo* taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo);
+rtError_t ToConstructNopSqe(TaskInfo* taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo);
 
 inline void PostProcessTaskSqeHeader(void* const sqeHeader)
 {

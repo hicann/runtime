@@ -2557,6 +2557,12 @@ rtError_t aclStub::rtModelTaskDisable(rtTask_t task)
     return RT_ERROR_NONE;
 }
 
+rtError_t aclStub::rtModelTaskEnable(rtTask_t task)
+{
+    (void)task;
+    return RT_ERROR_NONE;
+}
+
 rtError_t aclStub::rtModelTaskGetEnabled(rtTask_t task, uint32_t* isEnabled)
 {
     if (task == nullptr || isEnabled == nullptr) {
@@ -4687,6 +4693,8 @@ rtError_t rtModelKernelTaskGetAttribute(rtTask_t task, rtLaunchKernelAttrId attr
 }
 
 rtError_t rtModelTaskDisable(rtTask_t task) { return MockFunctionTest::aclStubInstance().rtModelTaskDisable(task); }
+
+rtError_t rtModelTaskEnable(rtTask_t task) { return MockFunctionTest::aclStubInstance().rtModelTaskEnable(task); }
 
 rtError_t rtModelTaskGetEnabled(rtTask_t task, uint32_t* isEnabled)
 {

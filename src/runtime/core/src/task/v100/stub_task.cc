@@ -91,9 +91,9 @@ rtError_t MdlUnBindTaskSubmit(Model* const mdl, Stream* const streamIn, const bo
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
-rtError_t NtyWait(Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut)
+rtError_t NtyWait(Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut, TaskInfo** capturedTask)
 {
-    return inNotify->Wait(streamIn, timeOut);
+    return inNotify->Wait(streamIn, timeOut, capturedTask);
 }
 
 rtError_t EndGraphNtyWait(Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut)

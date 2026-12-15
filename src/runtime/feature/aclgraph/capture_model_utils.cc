@@ -62,11 +62,28 @@ rtError_t EnqueueTaskUpdate(TaskInfo* const taskInfo, const TaskUpdateItem& upda
     NULL_PTR_RETURN_MSG(taskInfo->updateInfo, RT_ERROR_INVALID_VALUE);
     const std::lock_guard<std::mutex> queueLock(taskInfo->updateInfo->updateMutex);
     taskInfo->updateInfo->updateQueue.push(updateItem);
+    // Parameter updates publish new normal SQEs; state-only updates retain the existing cache.
+    if (updateItem.hasParams && (updateItem.hostSqeBuffer != nullptr)) {
+        taskInfo->updateInfo->latestValidSqe = updateItem.hostSqeBuffer;
+    }
     return RT_ERROR_NONE;
 }
 
 void TaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem)
 {
+    if (updateItem.enabledUpdate != TaskEnabledUpdate::NONE) {
+        const bool enabled = updateItem.enabledUpdate == TaskEnabledUpdate::ENABLE;
+        RT_LOG(
+            RT_LOG_INFO,
+            "Capture task state update, stream_id=%d, task_id=%hu, launch_no=%u, enabled=%u, "
+            "replaced_with_nop=%u.",
+            taskInfo->stream->Id_(), taskInfo->id, updateItem.launchNo, static_cast<uint32_t>(enabled),
+            static_cast<uint32_t>(!enabled));
+    }
+    // State-only items carry no union payload.
+    if (!updateItem.hasParams) {
+        return;
+    }
     switch (taskInfo->type) {
         case TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL:
             if (updateItem.u.eventRecordInfo.event != nullptr) {
@@ -79,8 +96,8 @@ void TaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem
             }
             break;
         case TS_TASK_TYPE_HOSTFUNC_CALLBACK:
-            taskInfo->u.callbackLaunchTask.callBackFunc = updateItem.u.hostInfo.fn;
-            taskInfo->u.callbackLaunchTask.fnData = updateItem.u.hostInfo.userData;
+            taskInfo->u.callbackLaunchTask.callBackFunc = updateItem.u.hostInfo.params.fn;
+            taskInfo->u.callbackLaunchTask.fnData = updateItem.u.hostInfo.params.userData;
             break;
         case TS_TASK_TYPE_MEMSET:
             MemsetTaskUpdatePostProc(taskInfo, updateItem);
@@ -113,6 +130,16 @@ void PopCompletedUpdateItems(TaskInfo* const taskInfo, const uint32_t launchNo)
         }
         TaskUpdateItemPostProc(taskInfo, item);
         updateQueue.pop();
+    }
+}
+
+void PopCompletedTaskGroupUpdateItems(TaskInfo* const taskInfo, const uint32_t launchNo)
+{
+    if (taskInfo == nullptr) {
+        return;
+    }
+    for (TaskInfo* const member : GetTaskEnabledUpdateGroup(taskInfo)) {
+        PopCompletedUpdateItems(member, launchNo);
     }
 }
 
@@ -772,34 +799,38 @@ rtError_t SubmitExternalEventTaskCommon(
     return RT_ERROR_NONE;
 }
 
-rtError_t UpdateSqeBufferAndInitCopyBuffer(TaskInfo* const task, std::shared_ptr<void>& hostCopyBuffer)
+rtError_t AllocateTaskSqeBuffer(const TaskInfo* const task, std::shared_ptr<void>& hostCopyBuffer)
 {
-    rtError_t error = UpdateHostSqeBufferByTask(task);
-    COND_PROC((error != RT_ERROR_NONE), return error;);
-
-    const uint32_t sendSqeNum = GetSendSqeNum(task);
-    const size_t sqeSize = sizeof(rtStarsSqe_t) * static_cast<size_t>(sendSqeNum);
+    const size_t sqeSize = GetTaskSqeBytes(task->sqeNum);
     Device* const device = task->stream->Device_();
     Driver* const driver = device->Driver_();
     void* hostAddr = nullptr;
-    error = task->stream->Device_()->Driver_()->HostMemAlloc(&hostAddr, sqeSize, device->Id_());
+    const rtError_t error = driver->HostMemAlloc(&hostAddr, sqeSize, device->Id_());
     COND_PROC((error != RT_ERROR_NONE), return error;);
     NULL_PTR_RETURN_MSG(hostAddr, RT_ERROR_MEMORY_ALLOCATION);
-    std::shared_ptr<void> copyBuffer(hostAddr, [driver](void* addr) {
+    hostCopyBuffer = std::shared_ptr<void>(hostAddr, [driver](void* addr) {
         if (!Runtime::IsProcessExiting(Runtime::Instance())) {
             (void)driver->HostMemFree(addr);
         }
     });
+    return RT_ERROR_NONE;
+}
 
+rtError_t UpdateSqeBufferAndInitCopyBuffer(TaskInfo* const task, std::shared_ptr<void>& hostCopyBuffer)
+{
+    const rtError_t error = UpdateHostSqeBufferByTask(task);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    std::shared_ptr<void> copyBuffer;
+    const rtError_t allocError = AllocateTaskSqeBuffer(task, copyBuffer);
+    COND_RETURN_WITH_NOLOG(allocError != RT_ERROR_NONE, allocError);
+    const size_t sqeSize = GetTaskSqeBytes(task->sqeNum);
     uint8_t* const hostSqeBuffer = task->stream->GetHostSqeAddrByPos(task->pos);
-
-    const errno_t ret = memcpy_s(hostAddr, sqeSize, hostSqeBuffer, sqeSize);
+    const errno_t ret = memcpy_s(copyBuffer.get(), sqeSize, hostSqeBuffer, sqeSize);
     COND_RETURN_ERROR(
         ret != EOK, RT_ERROR_INVALID_VALUE,
         "Failed to copy the host SQE buffer, retCode=%d, sqe_size=%zu, "
         "stream_id=%d, task_id=%hu, src=%p, dst=%p.",
-        ret, sqeSize, task->stream->Id_(), GetTaskId(task), static_cast<void*>(hostSqeBuffer), hostAddr);
-
+        ret, sqeSize, task->stream->Id_(), GetTaskId(task), static_cast<void*>(hostSqeBuffer), copyBuffer.get());
     hostCopyBuffer = std::move(copyBuffer);
     return RT_ERROR_NONE;
 }

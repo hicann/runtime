@@ -142,6 +142,8 @@ void InitExternalRecordUpdateTask(
     taskInfo.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
     taskInfo.sqeNum = static_cast<uint8_t>(GetSendSqeNum(&taskInfo));
     taskInfo.updateInfo = &taskUpdate;
+    taskInfo.isEnabled = 1U;
+    taskInfo.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
     taskInfo.u.writeValTask.event = oldEvent;
     taskInfo.u.writeValTask.cqeFlag = oldEvent->IsEventWithTimeline() ? TASK_WR_CQE_ALWAYS : TASK_WR_CQE_NEVER;
     taskUpdate.latestParams.type = RT_TASK_EVENT_RECORD;
@@ -662,6 +664,8 @@ TEST_F(ExternalEventTaskTest910B, ExternalWaitTimelineUpdateDoesNotScheduleCqeOr
     task.stream = streamObj;
     task.id = 7U;
     task.type = TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL;
+    task.isEnabled = 1U;
+    task.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
     task.updateInfo = &taskUpdate;
     taskUpdate.latestParams.isValid = 1U;
     taskUpdate.latestParams.type = RT_TASK_EVENT_WAIT;
@@ -1530,6 +1534,7 @@ TEST_F(ExternalEventTaskTest910B, TimelineCqeDoesNotConsumeNonTimelineUpdateItem
     TaskInfo taskInfo = {};
     TaskUpdateInfo updateInfo = {};
     TaskUpdateItem updateItem = {};
+    updateItem.hasParams = true;
     const rtCqReport_t logicCq = {};
 
     taskInfo.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
@@ -1569,7 +1574,11 @@ TEST_F(ExternalEventTaskTest910B, ExternalRecordUpdateBuildsSqeRefreshAndConsume
     taskInfo.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
     taskInfo.sqeNum = static_cast<uint8_t>(GetSendSqeNum(&taskInfo));
     taskInfo.updateInfo = &taskUpdate;
+    taskInfo.isEnabled = 1U;
+    taskInfo.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
     taskInfo.u.writeValTask.cqeFlag = TASK_WR_CQE_NEVER;
+    taskUpdate.latestParams.type = RT_TASK_EVENT_RECORD;
+    taskUpdate.latestParams.isValid = 1U;
     taskUpdate.latestParams.u.eventRecordUpdateParams.event = &timelineEvent;
 
     const uint32_t streamId = static_cast<uint32_t>(streamObj->Id_());
@@ -1633,9 +1642,11 @@ TEST_F(ExternalEventTaskTest910B, CompletedUpdateItemsStopAtFutureLaunch)
     taskInfo.updateInfo = &taskUpdate;
 
     TaskUpdateItem firstItem = {};
+    firstItem.hasParams = true;
     firstItem.launchNo = 1U;
     firstItem.u.eventRecordInfo.event = &firstEvent;
     TaskUpdateItem secondItem = {};
+    secondItem.hasParams = true;
     secondItem.launchNo = 3U;
     secondItem.u.eventRecordInfo.event = &secondEvent;
     taskUpdate.updateQueue.push(firstItem);
@@ -1660,9 +1671,11 @@ namespace {
 void QueueWaitSnapshots(TaskUpdateInfo& update, Event& firstEvent, Event& nextEvent)
 {
     TaskUpdateItem first = {};
+    first.hasParams = true;
     first.launchNo = 1U;
     first.u.eventWaitInfo.event = &firstEvent;
     TaskUpdateItem next = {};
+    next.hasParams = true;
     next.launchNo = 2U;
     next.u.eventWaitInfo.event = &nextEvent;
     update.updateQueue.push(first);
@@ -1830,8 +1843,11 @@ TEST_F(ExternalEventTaskTest910B, NonTimelineExternalRecordUpdateItemIsNotEnqueu
     taskInfo.id = 1U;
     taskInfo.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
     taskInfo.updateInfo = &taskUpdate;
+    taskInfo.isEnabled = 1U;
     taskInfo.u.writeValTask.cqeFlag = TASK_WR_CQE_NEVER;
     taskUpdate.latestParams.u.eventRecordUpdateParams.event = &updatedEvent;
+    taskUpdate.latestParams.isValid = 1U;
+    taskInfo.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
 
     CaptureModel model(RT_MODEL_CAPTURE_MODEL);
     model.context_ = Runtime::Instance()->CurrentContext();
@@ -1840,7 +1856,10 @@ TEST_F(ExternalEventTaskTest910B, NonTimelineExternalRecordUpdateItemIsNotEnqueu
     model.InsertGraphUpdateTask(&taskInfo);
     MOCKER(GetTaskInfo).stubs().will(returnValue(&taskInfo));
 
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
     ASSERT_EQ(model.PrepareGraphUpdateProc(nullptr), RT_ERROR_NONE);
+    EXPECT_EQ(taskInfo.updateFlag, static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_KEEP));
+    EXPECT_EQ(taskUpdate.latestParams.isValid, 1U);
     ASSERT_EQ(taskUpdate.updateQueue.size(), 1U);
     ASSERT_EQ(model.updateInfo_.curApplyUpdateTask.count(&taskInfo), 1U);
 
@@ -1909,6 +1928,7 @@ TEST_F(ExternalEventTaskTest910B, SetParamsRejectsExternalEventsAlreadyInGraph)
     TaskInfo taskInfo = {};
     InitExternalRecordUpdateTask(taskInfo, taskUpdate, streamObj, 7U, oldEvent, oldEvent);
     CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
     model.context_ = streamObj->Context_();
     streamObj->SetModel(&model);
     const uint32_t streamId = static_cast<uint32_t>(streamObj->Id_());
@@ -2061,7 +2081,7 @@ TEST_F(ExternalEventTaskTest910B, CacheExternalRecordUpdateAllowsRepeatedPending
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
-TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocatesIndependentBuffersAndReleasesThemAtEndGraph)
+TEST_F(ExternalEventTaskTest910B, GraphUpdateRetainsLatestSqeBuffersAfterEndGraph)
 {
     rtStream_t stream = nullptr;
     ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
@@ -2074,6 +2094,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocatesIndependentBuffersAndRelea
     TaskInfo tasks[2] = {};
     TaskUpdateInfo updates[2] = {};
     CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
     model.context_ = streamObj->Context_();
     model.SetSoftwareSqEnable();
     for (size_t index = 0U; index < 2U; ++index) {
@@ -2122,6 +2143,10 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocatesIndependentBuffersAndRelea
     endGraphTask.u.endGraphNotifyWaitTask.isSoftwareSqCaptureModel = false;
 
     DoCompleteSuccessForEndGraphNotifyWaitTask(&endGraphTask, 0U);
+    EXPECT_FALSE(firstBuffer.expired());
+    EXPECT_FALSE(secondBuffer.expired());
+    updates[0].latestValidSqe.reset();
+    updates[1].latestValidSqe.reset();
     EXPECT_TRUE(firstBuffer.expired());
     EXPECT_TRUE(secondBuffer.expired());
     EXPECT_TRUE(updates[0].updateQueue.empty());
@@ -2198,6 +2223,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocationFailureReleasesPreparedBu
     TaskInfo tasks[2] = {};
     TaskUpdateInfo updates[2] = {};
     CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
     model.context_ = streamObj->Context_();
     for (size_t index = 0U; index < 2U; ++index) {
         InitExternalRecordUpdateTask(
@@ -2232,12 +2258,14 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateAllocationFailureReleasesPreparedBu
             (&tasks[index] == *model.updateInfo_.curApplyUpdateTask.begin()) ? 1U : 0U);
         if (!updates[index].updateQueue.empty()) {
             updates[index].updateQueue.pop();
+            updates[index].latestValidSqe.reset();
         }
         EXPECT_EQ(
             model.externalRecordEventItems_.at(
                 std::make_tuple(static_cast<uint32_t>(streamObj->Id_()), tasks[index].id)),
             &updatedEvents[index]);
     }
+    EXPECT_EQ(model.GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
     GlobalMockObject::verify();
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
@@ -2254,6 +2282,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateSqePreparationFailureDoesNotAllocat
     TaskInfo taskInfo = {};
     InitExternalRecordUpdateTask(taskInfo, taskUpdate, streamObj, 7U, &oldEvent, &updatedEvent);
     CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
     model.context_ = streamObj->Context_();
     ASSERT_EQ(
         model.AddExternalRecordEvent(&oldEvent, static_cast<uint32_t>(streamObj->Id_()), taskInfo.id), RT_ERROR_NONE);
@@ -2271,6 +2300,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateSqePreparationFailureDoesNotAllocat
     EXPECT_EQ(model.updateInfo_.curApplyUpdateTask.count(&taskInfo), 1U);
     EXPECT_TRUE(taskUpdate.updateQueue.empty());
     EXPECT_EQ(model.updateInfo_.launchCnt, 0U);
+    EXPECT_EQ(model.GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
     GlobalMockObject::verify();
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
@@ -2296,6 +2326,7 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateBatchFailureRetainsBuffersWithoutRo
     std::weak_ptr<void> retainedBuffer;
     {
         CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+        model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
         model.context_ = streamObj->Context_();
         ASSERT_EQ(
             model.AddExternalRecordEvent(&oldEvent, static_cast<uint32_t>(streamObj->Id_()), taskInfo.id),
@@ -2311,29 +2342,42 @@ TEST_F(ExternalEventTaskTest910B, GraphUpdateBatchFailureRetainsBuffersWithoutRo
         EXPECT_EQ(model.updateInfo_.curApplyUpdateTask.count(&taskInfo), 1U);
         EXPECT_EQ(taskInfo.u.writeValTask.cqeFlag, TASK_WR_CQE_ALWAYS);
         EXPECT_EQ(model.updateInfo_.launchCnt, 0U);
+        EXPECT_EQ(model.GetUpdateLayout(), CaptureUpdateLayout::DYNAMIC);
+        EXPECT_EQ(model.GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
     }
     EXPECT_FALSE(retainedBuffer.expired());
     taskUpdate.updateQueue.pop();
+    EXPECT_FALSE(retainedBuffer.expired());
+    taskUpdate.latestValidSqe.reset();
     EXPECT_TRUE(retainedBuffer.expired());
     GlobalMockObject::verify();
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
 }
 
-TEST_F(ExternalEventTaskTest910B, GraphUpdateRejectsUnsupportedTaskWithoutReadingExternalParams)
+TEST_F(ExternalEventTaskTest910B, GraphUpdateIgnoresOrdinaryTaskWithoutPendingToggle)
 {
-    CaptureModel model(RT_MODEL_CAPTURE_MODEL);
-    model.context_ = Runtime::Instance()->CurrentContext();
-    TaskInfo taskInfo = {};
-    taskInfo.type = TS_TASK_TYPE_EVENT_RECORD;
-    model.InsertGraphUpdateTask(&taskInfo);
-    MOCKER_CPP_VIRTUAL(model.context_->Device_()->Driver_(), &Driver::HostMemAlloc).expects(never());
+    Context* const context = Runtime::Instance()->CurrentContext();
+    MOCKER_CPP_VIRTUAL(context->Device_()->Driver_(), &Driver::HostMemAlloc).expects(never());
     MOCKER(BatchSendH2DAsyncTask).expects(never());
 
-    EXPECT_EQ(model.CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
-    EXPECT_EQ(model.PrepareGraphUpdateProc(nullptr), RT_ERROR_MODEL_EXE_FAILED);
-    EXPECT_EQ(model.updateInfo_.updateTask.count(&taskInfo), 1U);
-    EXPECT_TRUE(model.updateInfo_.curApplyUpdateTask.empty());
-    EXPECT_EQ(model.updateInfo_.launchCnt, 0U);
+    for (const uint8_t enabled : {0U, 1U}) {
+        CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+        model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
+        model.context_ = context;
+        TaskInfo taskInfo = {};
+        taskInfo.type = TS_TASK_TYPE_EVENT_RECORD;
+        taskInfo.isEnabled = enabled;
+        model.InsertGraphUpdateTask(&taskInfo);
+
+        EXPECT_EQ(model.CheckUpdateTask(), RT_ERROR_NONE);
+        EXPECT_EQ(model.PrepareGraphUpdateProc(nullptr), RT_ERROR_NONE);
+        EXPECT_EQ(taskInfo.isEnabled, enabled);
+        EXPECT_EQ(taskInfo.updateInfo, nullptr);
+        EXPECT_EQ(model.GetCaptureModelStatus(), RtCaptureModelStatus::READY);
+        EXPECT_EQ(model.updateInfo_.updateTask.count(&taskInfo), 0U);
+        EXPECT_EQ(model.updateInfo_.curApplyUpdateTask.count(&taskInfo), 1U);
+        EXPECT_EQ(model.updateInfo_.launchCnt, 1U);
+    }
 }
 
 TEST_F(ExternalEventTaskTest910B, ExternalRecordPreparationRejectsUnmappedTaskWithoutChangingMapping)
@@ -2387,6 +2431,7 @@ TEST_F(ExternalEventTaskTest910B, TimelineExternalRecordMaintainsCqeTrackingWith
     TaskInfo taskInfo = {};
     InitExternalRecordUpdateTask(taskInfo, taskUpdate, streamObj, 7U, &timelineEvent, &timelineEvent);
     CaptureModel model(RT_MODEL_CAPTURE_MODEL);
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
     model.context_ = streamObj->Context_();
     ASSERT_EQ(
         model.AddExternalRecordEvent(&timelineEvent, static_cast<uint32_t>(streamObj->Id_()), taskInfo.id),
@@ -2725,12 +2770,15 @@ void CheckWaitStateAfterPrepareFailure(
 void InitWaitSnapshotsAroundFailedLaunch(TaskInfo& wait, TaskUpdateInfo& update, Event& original, Event& latest)
 {
     wait.type = TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL;
+    wait.isEnabled = 1U;
+    wait.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
     wait.updateInfo = &update;
     wait.u.memWaitValueTask.event = &original;
     update.latestParams.isValid = 1U;
     update.latestParams.u.eventWaitUpdateParams.event = &latest;
     for (const uint32_t launch : {1U, 2U, 3U}) {
         TaskUpdateItem item = {};
+        item.hasParams = true;
         item.launchNo = launch;
         item.u.eventWaitInfo.event = &original;
         update.updateQueue.push(item);
@@ -2831,9 +2879,12 @@ TEST_F(ExternalEventTaskTest910B, ExternalWaitRefreshSubmitFailurePreservesWaitU
     TaskUpdateInfo update = {};
     TaskInfo wait = {};
     wait.type = TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL;
+    wait.isEnabled = 1U;
+    wait.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
     wait.updateInfo = &update;
     wait.u.memWaitValueTask.event = &original;
     TaskUpdateItem old = {};
+    old.hasParams = true;
     old.launchNo = 1U;
     old.u.eventWaitInfo.event = &original;
     update.updateQueue.push(old);
@@ -2882,6 +2933,8 @@ TEST_F(ExternalEventTaskTest910B, ExternalWaitRefreshAllocationFailurePreservesR
     TaskUpdateInfo update = {};
     TaskInfo wait = {};
     wait.type = TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL;
+    wait.isEnabled = 1U;
+    wait.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
     wait.updateInfo = &update;
     TaskUpdateItem old = {};
     old.launchNo = 1U;

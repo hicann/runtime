@@ -186,23 +186,33 @@ struct KernelTaskUpdateItemInfo {
     rtDim3 blockDim;
 };
 
+struct HostFuncTaskUpdateInfo {
+    rtHostTaskParams params;
+};
+
+enum class TaskEnabledUpdate : uint8_t { DISABLE = 0U, ENABLE = 1U, NONE = 0xFFU };
+
 struct TaskUpdateItem {
     uint32_t launchNo;
-    std::shared_ptr<void> hostSqeBuffer;
+    TaskEnabledUpdate enabledUpdate{TaskEnabledUpdate::NONE}; // NONE: no state change in this item.
+    bool hasParams{false};               // Whether this task has parameter updates for this model execution.
+    std::shared_ptr<void> hostSqeBuffer; // H2D source of this launch, kept alive until Pop.
     MemcpyTaskUpdateInfo memcpyInfo;
     union {
         KernelTaskUpdateItemInfo kernelInfo;
         EventRecordUpdateInfo eventRecordInfo;
         EventWaitUpdateInfo eventWaitInfo;
-        rtHostTaskParams hostInfo;
+        HostFuncTaskUpdateInfo hostInfo;
         rtMemsetTaskParams memsetParams;
     } u;
 };
 
 struct TaskUpdateInfo {
-    TaskUpdateParams latestParams;     // 必须用graph里面的update锁
-    KernelLoadedParams loadedParams{}; // relocation metadata refreshed at capture launch or RIUpdate
-    std::mutex updateMutex;            // 只锁queue，用来保证和回收线程互斥
+    TaskUpdateParams latestParams;        // 必须用graph里面的update锁
+    KernelLoadedParams loadedParams{};    // relocation metadata refreshed at capture launch or RIUpdate
+    bool latestEnabled{true};             // Latest requested state, applied on the next model update.
+    std::shared_ptr<void> latestValidSqe; // Normal execution SQEs; Disable never overwrites this buffer.
+    std::mutex updateMutex;               // 保护 updateQueue 和 latestValidSqe，与回收线程互斥
     std::queue<TaskUpdateItem> updateQueue;
 };
 
@@ -401,11 +411,12 @@ struct ActiveAicpuStreamTaskInfo {
 
 // CallbackLaunchTask
 struct CallbackLaunchTaskInfo {
+    TaskInfo* waitTask;        // Capture-only, non-owning; the model owns these tasks.
+    TaskInfo* resetTask;       // V100 event reset; David notify wait clears the event itself.
     void* fnData;
     rtCallback_t callBackFunc; // 定义在kernel.h中
     int32_t eventId;
     bool isBlock;
-    uint32_t replayCount;
 };
 
 // StreamLabelGotoTask

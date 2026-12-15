@@ -37,7 +37,7 @@ public:
     rtError_t Setup();
     rtError_t SetupWithoutAllocNtyId();
     rtError_t ReAllocId() const;
-    rtError_t Wait(Stream* const streamIn, const uint32_t timeOut);
+    rtError_t Wait(Stream* const streamIn, const uint32_t timeOut, TaskInfo** capturedTask = nullptr);
     rtError_t EndGraphWait(Stream* const streamIn, const uint32_t timeOut);
     rtError_t Reset(Stream* const streamIn) const;
     rtError_t CreateIpcNotify(char_t* const ipcNotifyName, const uint32_t len);

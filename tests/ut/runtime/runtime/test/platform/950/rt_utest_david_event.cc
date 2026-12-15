@@ -2462,6 +2462,7 @@ TEST_F(EventTestDavid, ExternalModelSubmitAndEndGraphPostProcHaveDifferentOwners
         Event selected(nullptr, RT_EVENT_DDSYNC_NS, nullptr);
         wait.u.memWaitValueTask.event = &original;
         TaskUpdateItem snapshot = {};
+        snapshot.hasParams = true;
         snapshot.launchNo = 1U;
         snapshot.u.eventWaitInfo.event = &selected;
         update.updateQueue.push(snapshot);

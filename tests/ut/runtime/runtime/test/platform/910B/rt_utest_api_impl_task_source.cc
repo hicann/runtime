@@ -315,10 +315,20 @@ TEST_F(CloudV2ApiImpltaskOwnerTest, ModelTaskDisable_CaptureExternalRecordSetsMo
     taskInfo.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
     taskInfo.taskOwner = static_cast<uint8_t>(TaskOwner::RT_TASK_USER);
     taskInfo.typeName = "CAPTURE_RECORD_EXTERNAL";
+    taskInfo.isEnabled = 1U;
+    TaskUpdateInfo updateInfo = {};
+    taskInfo.updateInfo = &updateInfo;
 
     ApiImpl apiImpl;
-    EXPECT_EQ(apiImpl.ModelTaskDisable(&taskInfo), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(apiImpl.ModelTaskDisable(&taskInfo), RT_ERROR_NONE);
+    EXPECT_FALSE(updateInfo.latestEnabled);
+    EXPECT_EQ(captureModel->GetGraphUpdateInfo().updateTask.count(&taskInfo), 1U);
+    EXPECT_EQ(captureModel->GetCaptureModelStatus(), RtCaptureModelStatus::UPDATING);
+    // External record may be queued for dynamic execution, but static ModelUpdate must reject it.
+    bool hasWork = false;
+    EXPECT_EQ(captureModel->PrepareCompactTaskUpdates(hasWork), RT_ERROR_INVALID_VALUE);
     EXPECT_EQ(captureModel->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
+    captureModel->ClearGraphUpdateTask();
     stream_->SetModel(nullptr);
     EXPECT_EQ(context_->ModelDestroy(model), RT_ERROR_NONE);
 }

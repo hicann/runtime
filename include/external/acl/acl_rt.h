@@ -4197,6 +4197,7 @@ ACL_FUNC_VISIBILITY aclError aclmdlRIUpdate(aclmdlRI modelRI);
  * @retval OtherValues Failure
  */
 ACL_FUNC_VISIBILITY aclError aclmdlRITaskDisable(aclmdlRITask task);
+ACL_FUNC_VISIBILITY aclError aclmdlRITaskEnable(aclmdlRITask task);
 
 /**
  * @ingroup AscendCL

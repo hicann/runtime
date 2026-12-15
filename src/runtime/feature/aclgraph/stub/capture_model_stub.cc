@@ -239,6 +239,25 @@ rtError_t CaptureModel::Update(void) { return RT_ERROR_FEATURE_NOT_SUPPORT; }
 
 void CaptureModel::InsertGraphUpdateTask(TaskInfo* const taskInfo) { UNUSED(taskInfo); }
 
+bool CaptureModel::SupportsFixedTask(const TaskInfo* task) const
+{
+    UNUSED(task);
+    return false;
+}
+
+rtError_t CaptureModel::RequestTaskEnabled(TaskInfo* task, bool enabled)
+{
+    UNUSED(task);
+    UNUSED(enabled);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t CaptureModel::PrepareCompactTaskUpdates(bool& hasWork)
+{
+    hasWork = false;
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 void CaptureModel::ClearGraphUpdateTask() {}
 
 bool CaptureModel::IsCaptureModelRunningAfterPoll() const { return false; }
@@ -322,6 +341,19 @@ rtError_t UpdateHostSqeBufferByTask(TaskInfo* const task)
 {
     UNUSED(task);
     return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AllocateTaskSqeBuffer(const TaskInfo* const task, std::shared_ptr<void>& hostCopyBuffer)
+{
+    UNUSED(task);
+    UNUSED(hostCopyBuffer);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+bool NeedReadNormalTaskSqeFromDevice(const TaskInfo* const task)
+{
+    UNUSED(task);
+    return false;
 }
 
 rtError_t UpdateSqeBufferAndInitCopyBuffer(TaskInfo* const task, std::shared_ptr<void>& hostCopyBuffer)
@@ -409,7 +441,26 @@ rtError_t CaptureModel::PrepareGraphUpdateProc(Stream* const exeStm)
 
 void CaptureModel::SwapUpdateTask() { return; }
 
+rtError_t ConstructTaskDisabledSqes(TaskInfo* task, void* buffer)
+{
+    UNUSED(task);
+    UNUSED(buffer);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t CaptureModel::CheckUpdateTask() const { return RT_ERROR_FEATURE_NOT_SUPPORT; }
+
+rtError_t CaptureModel::PrepareTaskEnabledUpdate(
+    TaskInfo* const taskInfo, bool enabled, std::vector<void*>& dsts, std::vector<void*>& srcs,
+    std::vector<size_t>& sizes) const
+{
+    UNUSED(taskInfo);
+    UNUSED(enabled);
+    UNUSED(dsts);
+    UNUSED(srcs);
+    UNUSED(sizes);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
 
 rtError_t CaptureModel::PrepareTaskUpdate(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
@@ -421,9 +472,13 @@ rtError_t CaptureModel::PrepareTaskUpdate(
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
-rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo)
+rtError_t CaptureModel::PrepareHostFuncTaskUpdateInfo(
+    TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes)
 {
     UNUSED(taskInfo);
+    UNUSED(dsts);
+    UNUSED(srcs);
+    UNUSED(sizes);
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 

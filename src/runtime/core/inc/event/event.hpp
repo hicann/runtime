@@ -71,8 +71,8 @@ public:
     virtual rtError_t GetEventID(uint32_t* const evtId) const;
     virtual rtError_t ReAllocId();
     rtError_t Record(Stream* const stm, const bool isApiCall = false);
-    rtError_t Wait(Stream* const stm, const uint32_t timeout);
-    rtError_t Reset(Stream* const stm);
+    rtError_t Wait(Stream* const stm, const uint32_t timeout, TaskInfo** capturedTask = nullptr);
+    rtError_t Reset(Stream* const stm, TaskInfo** capturedTask = nullptr);
     virtual rtError_t Query(void);
     virtual rtError_t QueryEventStatus(rtEventStatus_t* const status);
     virtual rtError_t QueryEventWaitStatus(const bool disableThread, bool& waitFlag);

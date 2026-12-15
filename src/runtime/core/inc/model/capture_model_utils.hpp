@@ -50,6 +50,7 @@ rtError_t AppendTaskUpdateCopy(
 rtError_t EnqueueTaskUpdate(TaskInfo* const taskInfo, const TaskUpdateItem& updateItem);
 void TaskUpdateItemPostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateItem);
 void PopCompletedUpdateItems(TaskInfo* const taskInfo, const uint32_t launchNo);
+void PopCompletedTaskGroupUpdateItems(TaskInfo* const taskInfo, const uint32_t launchNo);
 void PopTaskUpdateItemsOnCqe(TaskInfo* const taskInfo);
 bool IsEventCapturing(const Event* const evt, const Stream* const stm);
 void DetachCaptureEvent(Event* const evt);
@@ -77,6 +78,10 @@ rtError_t CalculateExternalEventRefreshLayout(size_t recordCount, size_t waitCou
 size_t GetExternalRecordRefreshEntrySize(void);
 rtError_t FillExternalRecordRefreshEntry(void* const entry, uint64_t eventAddr);
 rtError_t UpdateHostSqeBufferByTask(TaskInfo* const task);
+rtError_t AllocateTaskSqeBuffer(const TaskInfo* const task, std::shared_ptr<void>& hostCopyBuffer);
+bool NeedReadNormalTaskSqeFromDevice(const TaskInfo* const task);
+// Builds complete NOP SQEs for every original task slot.
+rtError_t ConstructTaskDisabledSqes(TaskInfo* task, void* buffer);
 void RollbackExternalEventRefreshInfo(ExternalEventRefreshInfo* refreshInfo);
 void ReleaseRetainedEventResources(std::vector<EventResource>* resources);
 rtError_t InitExternalEventHostRefresh(

@@ -361,7 +361,8 @@ ERROR_RECYCLE_WAIT:
 
 namespace {
 rtError_t SubmitNotifyWaitTask(
-    Notify* const notify, Stream* const stream, const uint32_t timeout, const bool isEndGraphNotify)
+    Notify* const notify, Stream* const stream, const uint32_t timeout, const bool isEndGraphNotify,
+    TaskInfo** capturedTask)
 {
     Device* const dev = stream->Device_();
     TaskInfo submitTask = {};
@@ -389,17 +390,23 @@ rtError_t SubmitNotifyWaitTask(
     waitTaskRecycle.ReleaseGuard();
 
     GET_THREAD_TASKID_AND_STREAMID(waitTask, stream->Id_());
+    if (capturedTask != nullptr && stream->IsCapturing()) {
+        *capturedTask = waitTask;
+    }
 
     return RT_ERROR_NONE;
 }
 } // namespace
 
-rtError_t Notify::Wait(Stream* const streamIn, const uint32_t timeOut)
+rtError_t Notify::Wait(Stream* const streamIn, const uint32_t timeOut, TaskInfo** capturedTask)
 {
+    if (capturedTask != nullptr) {
+        *capturedTask = nullptr;
+    }
     if ((notifyid_ >> RT_NOTIFY_REVISED_OFFSET) > 0U) {
         return RevisedWait(streamIn, timeOut);
     }
-    return SubmitNotifyWaitTask(this, streamIn, timeOut, false);
+    return SubmitNotifyWaitTask(this, streamIn, timeOut, false, capturedTask);
 }
 
 rtError_t Notify::EndGraphWait(Stream* const streamIn, const uint32_t timeOut)
@@ -407,7 +414,7 @@ rtError_t Notify::EndGraphWait(Stream* const streamIn, const uint32_t timeOut)
     if ((notifyid_ >> RT_NOTIFY_REVISED_OFFSET) > 0U) {
         return RevisedWait(streamIn, timeOut);
     }
-    return SubmitNotifyWaitTask(this, streamIn, timeOut, true);
+    return SubmitNotifyWaitTask(this, streamIn, timeOut, true, nullptr);
 }
 
 rtError_t Notify::SetName(const char_t* const nameIn)

@@ -948,6 +948,7 @@ static void FillKernelTaskUpdateItemInfo(
 rtError_t PrepareDynamicKernelUpdate(
     const TaskInfo* taskInfo, const TaskUpdateParams& params, TaskUpdateItem& item, TaskInfo& temporaryTask)
 {
+    item.hasParams = true;
     InitTemporaryKernelTask(taskInfo, temporaryTask);
     rtError_t error = UpdateKernelParams(&temporaryTask, params, true);
     ERROR_RETURN(

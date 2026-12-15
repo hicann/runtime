@@ -248,36 +248,12 @@ rtError_t ApiImpl::ModelTaskDisable(rtTask_t task)
         RT_LOG_OUTER_MSG_IMPL(
             ErrorCode::EE1017, "Checking whether the capture model is updatable", "modelRI",
             RtFmtMsg(
-                "ModelRI (model_id=%u) is in capture state, status=%s", captureModel->Id_(),
-                CaptureModelStatusToString(captureModel->GetCaptureModelStatus()).c_str()));
+                "The model must be ready or updating before changing a task state, model_id=%u, status=%s",
+                captureModel->Id_(), CaptureModelStatusToString(captureModel->GetCaptureModelStatus()).c_str()));
         return RT_ERROR_MODEL_UPDATE_FAILED;
     }
-    captureModel->SetCaptureModelStatus(RtCaptureModelStatus::UPDATING);
-
-    rtTaskType taskType = RT_TASK_DEFAULT;
-    error = ConvertTaskType(taskInfo, &taskType);
-    ERROR_PROC_RETURN_MSG_INNER(error, captureModel->SetCaptureModelStatus(RtCaptureModelStatus::FAULT);
-                                , "get task type failed, retCode=%#x.", error);
-    const bool isSupportedTaskType = (taskType == RT_TASK_KERNEL) || (taskType == RT_TASK_SIMT_KERNEL) ||
-                                     (taskType == RT_TASK_EVENT_RECORD) || (taskType == RT_TASK_EVENT_WAIT) ||
-                                     (taskType == RT_TASK_EVENT_RESET) || (taskType == RT_TASK_VALUE_WRITE) ||
-                                     (taskType == RT_TASK_VALUE_WAIT);
-    const bool isExternalEventRecord = (taskInfo->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL);
-    const bool cannotDisable = !isSupportedTaskType || isExternalEventRecord;
-    COND_PROC(cannotDisable, captureModel->SetCaptureModelStatus(RtCaptureModelStatus::FAULT));
-    COND_RETURN_AND_MSG_OUTER(
-        cannotDisable, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting the status of a specified task to disabled",
-        "taskType",
-        RtFmtMsg(
-            "Current task type is %s%s and cannot be disabled. Supported task types are "
-            "TASK_KERNEL(1), TASK_SIMT_KERNEL(15), TASK_EVENT_RECORD(2) (excluding external event record), "
-            "TASK_EVENT_WAIT(3), TASK_EVENT_RESET(4), TASK_VALUE_WRITE(5), and TASK_VALUE_WAIT(6)",
-            TaskTypeToString(taskType).c_str(), isExternalEventRecord ? " for external event record" : ""));
-
-    captureModel->InsertGraphUpdateTask(taskInfo);
-    captureModel->ClearShapeInfo(taskInfo->stream->Id_(), GetTaskId(taskInfo));
-    captureModel->ClearTaskExtendInfo(taskInfo->stream->Id_(), GetTaskId(taskInfo));
-    taskInfo->updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_DISABLE);
+    error = captureModel->RequestTaskEnabled(taskInfo, false);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     RT_LOG(
         RT_LOG_INFO, "stream_id=%d, task_id=%hu, task type=" RT_ENUM_LOG_FORMAT("%d"), taskInfo->stream->Id_(),
         GetTaskId(taskInfo),
@@ -285,10 +261,27 @@ rtError_t ApiImpl::ModelTaskDisable(rtTask_t task)
     return RT_ERROR_NONE;
 }
 
-static rtError_t UpdateCachedParamsToTask(const std::set<TaskInfo*>& updateTasks)
+rtError_t ApiImpl::ModelTaskEnable(rtTask_t task)
 {
-    for (TaskInfo* const taskInfo : updateTasks) {
-        if (taskInfo->updateFlag == static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_DISABLE)) {
+    TaskInfo* taskInfo = static_cast<TaskInfo*>(task);
+    const rtError_t error = CheckCaptureModelForUpdate(taskInfo->stream);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    CaptureModel* model = dynamic_cast<CaptureModel*>(taskInfo->stream->Model_());
+    NULL_PTR_RETURN(model, RT_ERROR_MODEL_NULL);
+    const std::lock_guard<std::mutex> updateLock(model->GetGraphUpdateInfo().updateMutex);
+    return model->RequestTaskEnabled(taskInfo, true);
+}
+
+static rtError_t UpdateCachedParamsToTask(CaptureModel* const captureModel)
+{
+    for (TaskInfo* const taskInfo : captureModel->GetGraphUpdateInfo().updateTask) {
+        if (!taskInfo->updateInfo->latestEnabled) {
+            captureModel->ClearShapeInfo(taskInfo->stream->Id_(), GetTaskId(taskInfo));
+            captureModel->ClearTaskExtendInfo(taskInfo->stream->Id_(), GetTaskId(taskInfo));
+            taskInfo->updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_DISABLE);
+            continue;
+        }
+        if (taskInfo->updateFlag != static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE)) {
             continue;
         }
         TaskUpdateParams& latestParams = taskInfo->updateInfo->latestParams;
@@ -341,11 +334,7 @@ rtError_t ApiImpl::ModelUpdate(Model* mdl)
 
     const std::lock_guard<std::mutex> executeLock(captureModel->GetExecutionOrderMutex());
     const std::lock_guard<std::mutex> graphUpdateLock(graphUpdateInfo.updateMutex);
-    if (captureModel->GetCaptureModelStatus() == RtCaptureModelStatus::READY) {
-        return RT_ERROR_NONE;
-    }
-
-    if (captureModel->GetCaptureModelStatus() != RtCaptureModelStatus::UPDATING) {
+    if (!captureModel->CanUpdate()) {
         captureModel->ClearGraphUpdateTask();
         captureModel->SetCaptureModelStatus(RtCaptureModelStatus::FAULT);
         RT_LOG_OUTER_MSG_IMPL(
@@ -366,6 +355,21 @@ rtError_t ApiImpl::ModelUpdate(Model* mdl)
         return RT_ERROR_MODEL_UPDATE_FAILED;
     }
 
+    bool hasWork = false;
+    error = captureModel->PrepareCompactTaskUpdates(hasWork);
+    if (error != RT_ERROR_NONE) {
+        if (error == RT_ERROR_MODEL_UPDATE_FAILED) {
+            captureModel->SetCaptureModelStatus(RtCaptureModelStatus::FAULT);
+        }
+        return error;
+    }
+    if (!hasWork) {
+        captureModel->ClearGraphUpdateTask();
+        captureModel->SetCaptureModelStatus(RtCaptureModelStatus::READY);
+        return RT_ERROR_NONE;
+    }
+    captureModel->SetCaptureModelStatus(RtCaptureModelStatus::UPDATING);
+
     // 只支持静态更新（模型未执行），模型正在执行报错。
     const bool isRunning = captureModel->IsCaptureModelRunningAfterPoll();
     if (isRunning) {
@@ -377,7 +381,7 @@ rtError_t ApiImpl::ModelUpdate(Model* mdl)
         return RT_ERROR_MODEL_UPDATE_FAILED;
     }
 
-    error = UpdateCachedParamsToTask(graphUpdateInfo.updateTask);
+    error = UpdateCachedParamsToTask(captureModel);
     captureModel->ClearGraphUpdateTask();
     if (error != RT_ERROR_NONE) {
         captureModel->SetCaptureModelStatus(RtCaptureModelStatus::FAULT);
@@ -509,10 +513,26 @@ rtError_t ApiImpl::StreamAddCondTask(rtCondTaskParams params, Stream* const stm,
 
 rtError_t ApiImpl::ModelTaskGetEnabled(rtTask_t task, uint32_t* isEnabled)
 {
-    UNUSED(task);
-    // Disabled tasks are currently destroyed, so all valid tasks are enabled. Disabled state support will be added
-    // later.
-    *isEnabled = 1U;
+    TaskInfo* const taskInfo = static_cast<TaskInfo*>(task);
+    NULL_PTR_RETURN(taskInfo->stream, RT_ERROR_STREAM_NULL);
+    const rtError_t error = CheckCaptureModelSupportSoftwareSq(taskInfo->stream->Device_());
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    Model* const model = taskInfo->stream->Model_();
+    COND_RETURN_AND_MSG_OUTER(
+        model == nullptr, RT_ERROR_MODEL_NULL, ErrorCode::EE1017, "Getting the enabled status of a task", "task",
+        RtFmtMsg(
+            "The stream (stream_id=%d) to which the task belongs is not bound to a model", taskInfo->stream->Id_()));
+    COND_RETURN_AND_MSG_OUTER(
+        model->GetModelType() != RT_MODEL_CAPTURE_MODEL, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016,
+        "Getting the enabled status of a task", "Non ACL Graph mode is not supported");
+    CaptureModel* const captureModel = dynamic_cast<CaptureModel*>(model);
+    NULL_PTR_RETURN(captureModel, RT_ERROR_MODEL_NULL);
+    COND_RETURN_WARN(
+        taskInfo->taskOwner == static_cast<uint8_t>(TaskOwner::RT_TASK_INNER), RT_ERROR_INVALID_VALUE,
+        "Internal task does not expose an enabled status.");
+
+    const std::lock_guard<std::mutex> graphUpdateLock(captureModel->GetGraphUpdateInfo().updateMutex);
+    *isEnabled = GetLatestTaskEnabled(taskInfo);
     return RT_ERROR_NONE;
 }
 

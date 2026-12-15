@@ -787,15 +787,16 @@ static rtError_t CheckUpdateAddressAttributes(
     return RT_ERROR_NONE;
 }
 
-static rtError_t CreateUpdateInfoForSplitTask(const MemcpyCaptureInfo& capture)
+rtError_t CreateUpdateInfoForSplitTask(const MemcpyCaptureInfo* const captureInfo)
 {
-    for (TaskInfo* const fragment : capture.splitTasks) {
+    for (TaskInfo* const fragment : captureInfo->splitTasks) {
+        NULL_PTR_RETURN(fragment, RT_ERROR_INVALID_VALUE);
         COND_PROC(fragment->updateInfo != nullptr, continue;);
         fragment->updateInfo = new (std::nothrow) TaskUpdateInfo{};
         COND_RETURN_AND_MSG_OUTER(
             fragment->updateInfo == nullptr, RT_ERROR_MEMORY_ALLOCATION, ErrorCode::EE1013, sizeof(TaskUpdateInfo),
             "new");
-        fragment->updateInfo->latestParams.type = capture.type;
+        fragment->updateInfo->latestParams.type = captureInfo->type;
     }
     return RT_ERROR_NONE;
 }
@@ -828,7 +829,7 @@ rtError_t CacheMemsetTaskParams(TaskInfo& taskInfo, const rtTaskParams& params)
         driver, memsetParams.devPtr, captureInfo->originalDstAttributes, "params->memsetTaskParams.devPtr",
         "Setting memset task parameters");
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-    error = CreateUpdateInfoForSplitTask(*captureInfo);
+    error = CreateUpdateInfoForSplitTask(captureInfo);
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     auto& latest = taskInfo.updateInfo->latestParams;
     if (isMemcpy) {
@@ -891,7 +892,7 @@ rtError_t CacheMemcpyTaskParams(TaskInfo* const taskInfo, const rtTaskParams* co
         driver, memcpyParams.dst, captureInfo->originalDstAttributes, "params->memcpyTaskParams.dst",
         "Setting memcpy task parameters");
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-    error = CreateUpdateInfoForSplitTask(*captureInfo);
+    error = CreateUpdateInfoForSplitTask(captureInfo);
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     taskInfo->updateInfo->latestParams.u.memcpyUpdateParams = memcpyParams;
     taskInfo->updateInfo->latestParams.type = RT_TASK_MEMCPY;
@@ -951,6 +952,10 @@ static rtError_t PrepareDmaMemcpyTaskUpdate(
     }
     for (TaskInfo* const fragment : capture.splitTasks) {
         TaskUpdateItem updateItem = {};
+        updateItem.hasParams = true;
+        updateItem.enabledUpdate = (!taskInfo->isEnabled && taskInfo->updateInfo->latestEnabled) ?
+                                       TaskEnabledUpdate::ENABLE :
+                                       TaskEnabledUpdate::NONE;
         TaskInfo temporaryTask = {};
         temporaryTask.u.memcpyAsyncTaskInfo = {};
         InitUpdateBaseInfo(temporaryTask, *fragment);
@@ -1016,12 +1021,17 @@ rtError_t PrepareMemsetTaskUpdate(
         "Memset update exceeds captured slots, requested=%zu, slots=%zu.", params.count, fragments.size());
     auto* const model = static_cast<CaptureModel*>(taskInfo.stream->Model_());
     const uint32_t launchNo = model->GetGraphUpdateInfo().launchCnt + 1U;
+    const TaskEnabledUpdate enabledUpdate = (!taskInfo.isEnabled && taskInfo.updateInfo->latestEnabled) ?
+                                                TaskEnabledUpdate::ENABLE :
+                                                TaskEnabledUpdate::NONE;
     uint64_t offset = 0U;
     for (TaskInfo* const fragment : fragments) {
         TaskInfo temporaryTask = {};
         TaskUpdateItem item = {};
         InitUpdateBaseInfo(temporaryTask, *fragment);
         item.launchNo = launchNo;
+        item.hasParams = true;
+        item.enabledUpdate = enabledUpdate;
         void* const dst = RtValueToPtr<void*>(RtPtrToValue(params.devPtr) + offset);
         const uint64_t size = std::min<uint64_t>(params.count - offset, MEMSET_SQE_MAX_LEN);
         if (size != 0U) {
@@ -1100,8 +1110,10 @@ void MemcpyTaskUpdatePostProc(TaskInfo* const taskInfo, TaskUpdateItem& updateIt
     MemcpyTaskUpdateItemPostProc(taskInfo, updateItem);
     const auto& memcpyInfo = taskInfo->u.memcpyAsyncTaskInfo;
     // 子任务是从ERROR 过来，只处理自己就可以了。
-    COND_PROC(!memcpyInfo.isFirstUserTask, return;);
+    COND_PROC(!memcpyInfo.isFirstUserTask || (memcpyInfo.memcpyCaptureInfo == nullptr), return;);
     const MemcpyCaptureInfo& capture = *memcpyInfo.memcpyCaptureInfo;
+    // Ordinary memcpy fragments keep the PR's per-task completion handling.
+    COND_PROC(capture.type != RT_TASK_MEMSET, return;);
     if (capture.type == RT_TASK_MEMSET) {
         // Keep the updated H2D source alive for graph replay.
         memcpyInfo.guardMemVec->front() = std::move(updateItem.memcpyInfo.memsetSource);

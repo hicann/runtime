@@ -29,6 +29,7 @@
 #include "maintenance_task.h"
 #include "common_task.h"
 #include "stars_david.hpp"
+#include "capture_adapt.hpp"
 
 namespace cce {
 namespace runtime {
@@ -904,7 +905,7 @@ static rtError_t EnsureCallbackSubscribed(Stream* const stm, const uint64_t thre
 
 static rtError_t CallbackLaunchForDavid(
     const rtCallback_t callBackFunc, void* const fnData, Stream* const stm, const bool isBlock, Notify*& notify,
-    const uint64_t threadId)
+    const uint64_t threadId, TaskInfo** callbackTask = nullptr)
 {
     const int32_t streamId = stm->Id_();
     TaskInfo* rtCbLaunchTask = nullptr;
@@ -953,6 +954,9 @@ static rtError_t CallbackLaunchForDavid(
     error = DavidSendTask(rtCbLaunchTask, dstStm);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to submit callback task, stream_id=%d, retCode=%#x.", streamId, static_cast<uint32_t>(error));
+    if (callbackTask != nullptr) {
+        *callbackTask = stm->IsCapturing() ? rtCbLaunchTask : nullptr;
+    }
     tskErrRecycle.ReleaseGuard();
     stm->StreamUnLock();
     SET_THREAD_TASKID_AND_STREAMID(dstStm->GetExposedStreamId(), rtCbLaunchTask->taskSn);
@@ -974,10 +978,14 @@ rtError_t CallbackLaunchForDavidWithBlock(
 {
     rtError_t ret = RT_ERROR_NONE;
     Notify* curNotify = nullptr;
-    ret = CallbackLaunchForDavid(callBackFunc, fnData, stm, true, curNotify, threadId);
+    TaskInfo* callbackTask = nullptr;
+    ret = CallbackLaunchForDavid(callBackFunc, fnData, stm, true, curNotify, threadId, &callbackTask);
     COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "Call CallbackLaunch failed for block callback, ret=%#x.", ret);
-    ret = NtyWait(curNotify, stm, 0U);
+    TaskInfo* waitTask = nullptr;
+    ret = NtyWait(curNotify, stm, 0U, &waitTask);
     COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "Call NotifyWait failed for block callback, ret=%#x.", ret);
+    ret = AttachCapturedCallbackTask(callbackTask, waitTask);
+    ERROR_RETURN(ret, "Associate callback notify wait task failed.");
     return ret;
 }
 

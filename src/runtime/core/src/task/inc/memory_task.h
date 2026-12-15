@@ -24,9 +24,11 @@ struct TaskSqeInfo;
 struct TaskUpdateParams;
 struct TaskUpdateItem;
 struct MemcpyCaptureArgs;
+struct MemcpyCaptureInfo;
 
 rtError_t RegisterMemsetCaptureTask(TaskInfo& taskInfo, MemsetCaptureArgs* captureArgs);
 
+rtError_t CreateUpdateInfoForSplitTask(const MemcpyCaptureInfo* const captureInfo);
 rtError_t RegisterMemcpyCaptureTask(TaskInfo* const taskInfo, MemcpyCaptureArgs* const captureArgs);
 rtError_t CacheMemsetTaskParams(TaskInfo& taskInfo, const rtTaskParams& params);
 rtError_t CacheMemcpyTaskParams(TaskInfo* const taskInfo, const rtTaskParams* const params);

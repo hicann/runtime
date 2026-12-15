@@ -321,6 +321,7 @@ const std::map<AclProfType, std::string> PROF_TYPE_TO_NAMES = {
     {AclProfType::AclmdlRIUpdate, "aclmdlRIUpdate"},
     {AclProfType::AclmdlRITaskDisable, "aclmdlRITaskDisable"},
     {AclProfType::AclmdlRITaskGetEnabled, "aclmdlRITaskGetEnabled"},
+    {AclProfType::AclmdlRITaskEnable, "aclmdlRITaskEnable"},
     {AclProfType::AclrtMemManagedAdvise, "aclrtMemManagedAdvise"},
     {AclProfType::AclrtMemManagedGetAttr, "aclrtMemManagedGetAttr"},
     {AclProfType::AclrtMemManagedGetAttrs, "aclrtMemManagedGetAttrs"},

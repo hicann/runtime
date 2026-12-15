@@ -43,7 +43,7 @@ rtError_t MdlBindTaskSubmit(Model* const mdl, Stream* const streamIn, const uint
 
 rtError_t MdlUnBindTaskSubmit(Model* const mdl, Stream* const streamIn, const bool force);
 
-rtError_t NtyWait(Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut);
+rtError_t NtyWait(Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut, TaskInfo** capturedTask);
 
 rtError_t EndGraphNtyWait(Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut);
 

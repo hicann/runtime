@@ -84,8 +84,14 @@ struct GraphUpdateInfo {
     std::set<TaskInfo*> curApplyUpdateTask; /* 本次graph launch时，应用的更新任务 */
 };
 
+enum class CaptureUpdateLayout : uint8_t { UNSELECTED, DYNAMIC, STATIC };
+
 class CaptureModel : public Model {
 public:
+    bool SupportsFixedTask(const TaskInfo* task) const;
+    rtError_t RequestTaskEnabled(TaskInfo* task, bool enabled);
+    rtError_t PrepareCompactTaskUpdates(bool& hasWork);
+    CaptureUpdateLayout GetUpdateLayout() const { return updateLayout_; }
     explicit CaptureModel(ModelType type = RT_MODEL_CAPTURE_MODEL);
 
     ~CaptureModel() noexcept override;
@@ -386,10 +392,14 @@ private:
     void ReportCacheTrackData();
     rtError_t InitAllSubCaptureModelCondTaskByDefValue(Stream* const stm);
     rtError_t PrepareGraphUpdateProc(Stream* const exeStm);
+    rtError_t PrepareTaskEnabledUpdate(
+        TaskInfo* const taskInfo, bool enabled, std::vector<void*>& dsts, std::vector<void*>& srcs,
+        std::vector<size_t>& sizes) const;
     rtError_t PrepareTaskUpdate(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
     rtError_t PrepareExternalWaitTaskUpdateInfo(TaskInfo* const taskInfo);
-    rtError_t PrepareHostFuncTaskUpdateInfo(TaskInfo* const taskInfo);
+    rtError_t PrepareHostFuncTaskUpdateInfo(
+        TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
     rtError_t PrepareKernelTaskUpdateInfo(
         TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes) const;
     rtError_t PrepareExternalRecordTaskUpdate(
@@ -420,6 +430,7 @@ private:
     std::shared_ptr<uint8_t[]> externalEventRefreshHostTemplate_{nullptr};
     // 每次replay的Event资源owner在execute期间由此中转，并由主endGraph notify接管。
     std::vector<EventResource>* curReplayExternalEventsRes_{nullptr};
+    CaptureUpdateLayout updateLayout_{CaptureUpdateLayout::UNSELECTED};
     GraphUpdateInfo updateInfo_{};
     std::map<Stream*, std::vector<Stream*>> addStreamMap_; // key为add进来的stream，value为隐式创建的stream
     Event* streamSyncEvent_{nullptr};

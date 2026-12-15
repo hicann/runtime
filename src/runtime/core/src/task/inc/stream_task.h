@@ -42,6 +42,7 @@ rtError_t StreamTagSetTaskInit(TaskInfo* taskInfo, Stream* const stm, const uint
 
 rtError_t SetStreamModeTaskInit(TaskInfo* taskInfo, const uint64_t mode);
 void ToCmdBodyForSetStreamModeTask(TaskInfo* taskInfo, rtCommand_t* const command);
+rtError_t AttachCapturedCallbackTask(TaskInfo* callback, TaskInfo* internalTask, const bool isReset = false);
 rtError_t CallbackLaunchTaskInit(
     TaskInfo* taskInfo, rtCallback_t const callBackFunction, void* const functionData, const bool isBlockFlag,
     const int32_t evtId);

@@ -27,8 +27,12 @@ namespace runtime {
 
 namespace {
 rtError_t SubmitNotifyWait(
-    Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut, const bool isEndGraphNotify)
+    Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut, const bool isEndGraphNotify,
+    TaskInfo** capturedTask)
 {
+    if (capturedTask != nullptr) {
+        *capturedTask = nullptr;
+    }
     TaskInfo* waitTask = nullptr;
     rtError_t error = CheckTaskCanSend(streamIn);
     ERROR_RETURN_MSG_INNER(
@@ -71,18 +75,21 @@ rtError_t SubmitNotifyWait(
     error = SubmitTaskPostProc(dstStm, pos);
     ERROR_RETURN(
         error, "Failed to recycle task, stream_id=%d, retCode=%#x.", streamIn->Id_(), static_cast<uint32_t>(error));
+    if (capturedTask != nullptr) {
+        *capturedTask = streamIn->IsCapturing() ? waitTask : nullptr;
+    }
     return RT_ERROR_NONE;
 }
 } // namespace
 
-rtError_t NtyWait(Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut)
+rtError_t NtyWait(Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut, TaskInfo** capturedTask)
 {
-    return SubmitNotifyWait(inNotify, streamIn, timeOut, false);
+    return SubmitNotifyWait(inNotify, streamIn, timeOut, false, capturedTask);
 }
 
 rtError_t EndGraphNtyWait(Notify* const inNotify, Stream* const streamIn, const uint32_t timeOut)
 {
-    return SubmitNotifyWait(inNotify, streamIn, timeOut, true);
+    return SubmitNotifyWait(inNotify, streamIn, timeOut, true, nullptr);
 }
 
 rtError_t NtyRecord(Notify* const inNotify, Stream* const streamIn)

@@ -476,7 +476,7 @@ void EndGraphNotifyWaitTaskUnInit(TaskInfo* taskInfo)
     const bool isModelExist = taskInfo->stream->Context_()->ModelIsExistInContext(endGraphWaitTask->endGraphModel);
     if ((endGraphWaitTask->updateTask != nullptr) && isModelExist) {
         for (TaskInfo* const updateTask : *(endGraphWaitTask->updateTask)) {
-            PopCompletedUpdateItems(updateTask, endGraphWaitTask->launchNo);
+            PopCompletedTaskGroupUpdateItems(updateTask, endGraphWaitTask->launchNo);
         }
     }
     DELETE_O(endGraphWaitTask->updateTask);
@@ -600,7 +600,7 @@ static void DoCompleteSuccessForEndGraphNotifyWaitTaskProc(
     if (taskInfo->errorCode == static_cast<uint32_t>(RT_ERROR_NONE)) {
         if (endGraphWaitTask->updateTask != nullptr) {
             for (TaskInfo* const updateTask : *(endGraphWaitTask->updateTask)) {
-                PopCompletedUpdateItems(updateTask, endGraphWaitTask->launchNo);
+                PopCompletedTaskGroupUpdateItems(updateTask, endGraphWaitTask->launchNo);
             }
         }
     }

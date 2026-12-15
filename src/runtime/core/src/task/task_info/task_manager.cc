@@ -422,6 +422,31 @@ rtError_t WaitAsyncCopyComplete(TaskInfo* taskInfo)
     return RT_ERROR_NONE;
 }
 
+std::vector<TaskInfo*> GetTaskEnabledUpdateGroup(TaskInfo* const taskInfo, const bool hasParamsUpdate)
+{
+    if ((taskInfo->type == TS_TASK_TYPE_MEMSET) ||
+        ((taskInfo->type == TS_TASK_TYPE_MEMCPY) &&
+         (taskInfo->u.memcpyAsyncTaskInfo.copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY)))) {
+        const MemcpyCaptureInfo* const captureInfo = GetMemoryCaptureInfo(*taskInfo);
+        if (captureInfo != nullptr) {
+            return captureInfo->splitTasks;
+        }
+    }
+    if ((taskInfo->type == TS_TASK_TYPE_HOSTFUNC_CALLBACK) && taskInfo->u.callbackLaunchTask.isBlock) {
+        std::vector<TaskInfo*> members;
+        members.reserve(3U);
+        if (!hasParamsUpdate) {
+            members.push_back(taskInfo);
+        }
+        members.push_back(taskInfo->u.callbackLaunchTask.waitTask);
+        if (taskInfo->u.callbackLaunchTask.resetTask != nullptr) {
+            members.push_back(taskInfo->u.callbackLaunchTask.resetTask);
+        }
+        return members;
+    }
+    return {taskInfo};
+}
+
 void ReleaseMemcpyUpdateDma(const TaskInfo* const taskInfo, DMA_ADDR* const dmaAddr)
 {
     COND_PROC((dmaAddr->phyAddr.src == nullptr), return);
@@ -436,6 +461,10 @@ void ReleaseMemcpyUpdateDma(const TaskInfo* const taskInfo, DMA_ADDR* const dmaA
 
 static void TaskUpdateItemFree(TaskInfo* const taskInfo, TaskUpdateItem& updateItem)
 {
+    // State-only items carry no union payload.
+    if (!updateItem.hasParams) {
+        return;
+    }
     switch (taskInfo->type) {
         case TS_TASK_TYPE_MEMCPY:
             ReleaseMemcpyUpdateDma(taskInfo, &updateItem.memcpyInfo.dmaAddr);
@@ -931,6 +960,15 @@ void ToCommand(TaskInfo* taskInfo, rtCommand_t* const command)
     }
 }
 
+rtError_t ToConstructNopSqe(TaskInfo* taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo)
+{
+    if (g_toSqeFunc[TS_TASK_TYPE_NOP] == nullptr) {
+        return RT_ERROR_FEATURE_NOT_SUPPORT;
+    }
+    g_toSqeFunc[TS_TASK_TYPE_NOP](taskInfo, sqe, sqeInfo);
+    return RT_ERROR_NONE;
+}
+
 void ToConstructSqe(TaskInfo* taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo)
 {
     // same as ToCommand
@@ -1058,6 +1096,7 @@ static inline void TaskCommonFieldsInit(TaskInfo* const taskInfo)
     taskInfo->mte_error = 0U; // init mte_error
     taskInfo->isNoRingbuffer = 0U;
     taskInfo->enableProfiling = 0U;
+    taskInfo->isEnabled = 1U;
 }
 
 void TaskCommonInfoInit(TaskInfo* taskInfo)
@@ -1097,6 +1136,7 @@ void SaveTaskInfo(TaskInfo* const taskInfo, TaskInfo* submitTask)
     // Transfer the heap-owned launch args cache: on the hardware-SQ + TaskRes path it is built on
     // the caller's stack submitTask, and this copy is the only bridge (nulling the source keeps release idempotent)
     taskInfo->updateInfo = submitTask->updateInfo;
+    taskInfo->isEnabled = submitTask->isEnabled;
     submitTask->updateInfo = nullptr;
 
     /* SaveTaskInfo only for new process */

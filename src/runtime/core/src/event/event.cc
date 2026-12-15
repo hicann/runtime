@@ -775,8 +775,11 @@ rtError_t Event::WaitSoftwareEvent(Stream* const stm)
     return RT_ERROR_INVALID_VALUE;
 }
 
-rtError_t Event::Wait(Stream* const stm, const uint32_t timeout)
+rtError_t Event::Wait(Stream* const stm, const uint32_t timeout, TaskInfo** capturedTask)
 {
+    if (capturedTask != nullptr) {
+        *capturedTask = nullptr;
+    }
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(stm, RT_ERROR_STREAM_NULL, "Waiting for an event");
     if (!IsHardwareMode()) {
         return WaitSoftwareEvent(stm);
@@ -818,6 +821,9 @@ rtError_t Event::Wait(Stream* const stm, const uint32_t timeout)
         ERROR_GOTO_MSG_INNER(
             error, ERROR_RECYCLE, "Failed to submit wait task, retCode=%#x.", static_cast<uint32_t>(error));
         GET_THREAD_TASKID_AND_STREAMID(tsk, stm->AllocTaskStreamId());
+        if (capturedTask != nullptr && stm->IsCapturing()) {
+            *capturedTask = tsk;
+        }
         EventStateCallbackManager::Instance().Notify(stm, this, EventStatePeriod::EVENT_STATE_PERIOD_WAIT);
         return RT_ERROR_NONE;
     }
@@ -830,8 +836,11 @@ ERROR_RECYCLE:
 }
 
 // new mode not call
-rtError_t Event::Reset(Stream* const stm)
+rtError_t Event::Reset(Stream* const stm, TaskInfo** capturedTask)
 {
+    if (capturedTask != nullptr) {
+        *capturedTask = nullptr;
+    }
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(stm, RT_ERROR_STREAM_NULL, "Event reset");
     // 支持record external特性后，software event的reset不再仅限capture场景
     // 普通record + graph wait external场景中，可能存在主动reset sof
@@ -858,6 +867,9 @@ rtError_t Event::Reset(Stream* const stm)
 
     ERROR_GOTO_MSG_INNER(
         error, ERROR_RECYCLE, "Failed to submit reset task, retCode=%#x.", static_cast<uint32_t>(error));
+    if (capturedTask != nullptr && stm->IsCapturing()) {
+        *capturedTask = tsk;
+    }
     return RT_ERROR_NONE;
 
 ERROR_RECYCLE:

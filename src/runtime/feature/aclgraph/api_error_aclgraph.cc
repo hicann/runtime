@@ -207,6 +207,12 @@ rtError_t ApiErrorDecorator::ModelTaskDisable(rtTask_t task)
     return impl_->ModelTaskDisable(task);
 }
 
+rtError_t ApiErrorDecorator::ModelTaskEnable(rtTask_t task)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(task, RT_ERROR_INVALID_VALUE, "Enabling a captured task");
+    return impl_->ModelTaskEnable(task);
+}
+
 rtError_t ApiErrorDecorator::ModelUpdate(Model* mdl)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(mdl, RT_ERROR_INVALID_VALUE, "Model update");

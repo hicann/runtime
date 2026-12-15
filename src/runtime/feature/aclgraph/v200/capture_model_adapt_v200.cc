@@ -20,10 +20,41 @@
 #include "drv/driver.hpp"
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
+#include <cstring>
 #include <algorithm>
 
 namespace cce {
 namespace runtime {
+
+bool NeedReadNormalTaskSqeFromDevice(const TaskInfo* const task)
+{
+    UNUSED(task);
+    return false;
+}
+
+bool CaptureModel::SupportsFixedTask(const TaskInfo* task) const
+{
+    if ((task == nullptr) || (task->stream == nullptr)) {
+        return false;
+    }
+    switch (task->type) {
+        case TS_TASK_TYPE_KERNEL_AICORE:
+        case TS_TASK_TYPE_KERNEL_AIVEC:
+        case TS_TASK_TYPE_DAVID_EVENT_RECORD:
+        case TS_TASK_TYPE_DAVID_EVENT_WAIT:
+        case TS_TASK_TYPE_DAVID_EVENT_RESET:
+        case TS_TASK_TYPE_CAPTURE_RECORD:
+        case TS_TASK_TYPE_CAPTURE_WAIT:
+        case TS_TASK_TYPE_MEMCPY:
+        case TS_TASK_TYPE_HOSTFUNC_CALLBACK:
+        case TS_TASK_TYPE_MEMSET:
+            return true;
+        case TS_TASK_TYPE_MEM_WRITE_VALUE:
+            return (task->typeName != nullptr) && (strcmp(task->typeName, "EVENT_RESET") == 0);
+        default:
+            return false;
+    }
+}
 
 rtError_t CaptureModel::BindSqCqAndSendSqe(void)
 {

@@ -34,6 +34,7 @@
 #include "drv/driver_types.hpp"
 #include "thread_local_container.hpp"
 #include "memory_task.h"
+#include "stars_cond_isa_helper.hpp"
 #include "stars_david.hpp"
 #include "stream_c.hpp"
 #include "osal.hpp"
@@ -47,6 +48,7 @@
 #include "capture_model_utils.hpp"
 #include "capture_adapt.hpp"
 #include "cond_handle.hpp"
+#include "stream_task.h"
 #include "memcpy_c.hpp"
 #include "stream.hpp"
 #include "context.hpp"
@@ -565,6 +567,26 @@ protected:
 
     Stream* stream_ = nullptr;
 };
+
+TEST_F(StreamJettyHandlerIntegrationTest, CallbackAssociationRecordsInternalNotifyWait)
+{
+    TaskInfo callback = {};
+    callback.stream = stream_;
+    ASSERT_EQ(CallbackLaunchTaskInit(&callback, nullptr, nullptr, true, 17), RT_ERROR_NONE);
+    TaskInfo wait = {};
+    wait.type = TS_TASK_TYPE_NOTIFY_WAIT;
+    wait.stream = stream_;
+    wait.sqeNum = 1U;
+    wait.taskOwner = static_cast<uint8_t>(TaskOwner::RT_TASK_INNER);
+    wait.u.notifywaitTask.notifyId = 17U;
+    EXPECT_EQ(AttachCapturedCallbackTask(nullptr, nullptr), RT_ERROR_NONE);
+    EXPECT_EQ(AttachCapturedCallbackTask(&callback, nullptr), RT_ERROR_INVALID_VALUE);
+    ASSERT_EQ(AttachCapturedCallbackTask(&callback, &wait), RT_ERROR_NONE);
+    EXPECT_EQ(callback.u.callbackLaunchTask.waitTask, &wait);
+    EXPECT_EQ(callback.u.callbackLaunchTask.resetTask, nullptr);
+    ASSERT_EQ(CallbackLaunchTaskInit(&callback, nullptr, nullptr, false, 17), RT_ERROR_NONE);
+    EXPECT_EQ(callback.u.callbackLaunchTask.waitTask, nullptr);
+}
 
 TEST_F(StreamJettyHandlerIntegrationTest, HandleUbDmaTask_NullStream)
 {

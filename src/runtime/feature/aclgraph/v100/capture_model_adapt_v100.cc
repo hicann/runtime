@@ -18,10 +18,44 @@
 #include "task_info_v100.h"
 #include "ffts_task.h"
 #include "kernel.h"
+#include "memory_task.h"
 #include "logic_sq_manage.hpp"
+#include <cstring>
 
 namespace cce {
 namespace runtime {
+
+bool NeedReadNormalTaskSqeFromDevice(const TaskInfo* const task)
+{
+    if ((task->type != TS_TASK_TYPE_MEMCPY) || !IsPcieDma(task->u.memcpyAsyncTaskInfo.copyType)) {
+        return false;
+    }
+    const auto* const host = reinterpret_cast<const rtStarsSqe_t*>(task->stream->GetHostSqeAddrByPos(task->pos));
+    return (host->phSqe.type == RT_STARS_SQE_TYPE_PCIE_DMA) && (host->pcieDmaSqe.isConverted == 0U);
+}
+
+bool CaptureModel::SupportsFixedTask(const TaskInfo* task) const
+{
+    if ((task == nullptr) || (task->stream == nullptr)) {
+        return false;
+    }
+    switch (task->type) {
+        case TS_TASK_TYPE_KERNEL_AICORE:
+        case TS_TASK_TYPE_KERNEL_AIVEC:
+        case TS_TASK_TYPE_EVENT_RECORD:
+        case TS_TASK_TYPE_STREAM_WAIT_EVENT:
+        case TS_TASK_TYPE_EVENT_RESET:
+        case TS_TASK_TYPE_CAPTURE_RECORD:
+        case TS_TASK_TYPE_CAPTURE_WAIT:
+        case TS_TASK_TYPE_MEMCPY:
+        case TS_TASK_TYPE_HOSTFUNC_CALLBACK:
+            return true;
+        case TS_TASK_TYPE_MEM_WRITE_VALUE:
+            return (task->typeName != nullptr) && (strcmp(task->typeName, "EVENT_RESET") == 0);
+        default:
+            return false;
+    }
+}
 
 rtError_t CaptureModel::BindSqCqAndSendSqe(void)
 {

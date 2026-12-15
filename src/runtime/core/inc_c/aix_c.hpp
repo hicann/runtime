@@ -38,7 +38,9 @@ rtError_t StreamLaunchKernelV2(
 rtError_t UpdateTaskPrepare(const Context* ctx, TaskInfo* updateTask, const Kernel* kernel, const Stream* stm);
 rtError_t LaunchUpdateKernelSubmit(
     const Context* ctx, TaskInfo* updateTask, Stream* stm, const rtArgsEx_t* argsInfo, StarsArgLoaderResult& result);
-rtError_t UpdateDavidKernelTaskSubmit(TaskInfo* const updateTask, Stream* const stm, uint32_t sqeLen = 1U);
+rtError_t UpdateDavidKernelTaskSubmit(
+    TaskInfo* const updateTask, Stream* const stm, uint32_t sqeLen = 1U,
+    std::shared_ptr<void>* const normalSqes = nullptr);
 rtError_t CheckAndGetTotalShareMemorySize(
     const Kernel* const kernel, const Stream* const stm, uint32_t dynamicShareMemSize, uint32_t& simtDcuSmSize);
 

@@ -19,6 +19,7 @@
 #include "task_submit.hpp"
 #include "stream.hpp"
 #include "capture_model.hpp"
+#include "capture_model_utils.hpp"
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
 #include "thread_local_container.hpp"
@@ -176,16 +177,26 @@ rtError_t StreamLaunchSimtArgsHost(
     return StreamLaunchKernelV2(kernel, coreDim, stm, &launchKernelExtendArgs);
 }
 
-static rtError_t UpdateDavidKernelPrepare(TaskInfo* const updateTask, void** const hostAddr, const uint64_t allocSize)
+static rtError_t UpdateDavidKernelPrepare(
+    TaskInfo* const updateTask, void** const hostAddr, const uint64_t allocSize,
+    std::shared_ptr<void>* const normalSqes)
 {
     Stream* const dstStream = updateTask->stream;
     const uint32_t devId = static_cast<uint32_t>(dstStream->Device_()->Id_());
     Driver* const driver = dstStream->Device_()->Driver_();
     TaskSqeBuffer sqeBuffer = {};
     TaskSqeInfo sqeInfo = {0ULL, 0ULL};
+    COND_RETURN_WARN(
+        (normalSqes != nullptr) && ((updateTask->sqeNum == 0U) || (updateTask->sqeNum > SQE_NUM_PER_TASK_MAX)),
+        RT_ERROR_INVALID_VALUE, "Invalid snapshot task SQE count, task_id=%hu, sqe_num=%u, valid range: [1, %u].",
+        updateTask->id, updateTask->sqeNum, SQE_NUM_PER_TASK_MAX);
     /* alloc host memory */
     rtError_t error = driver->HostMemAlloc(hostAddr, allocSize, devId);
     ERROR_RETURN_MSG_INNER(error, "Failed to allocate host memory, retCode=%#x.", static_cast<uint32_t>(error));
+    ScopeGuard hostGuard([driver, hostAddr]() {
+        (void)driver->HostMemFree(*hostAddr);
+        *hostAddr = nullptr;
+    });
 
     /* construct new sqe */
     RT_LOG(
@@ -194,39 +205,61 @@ static rtError_t UpdateDavidKernelPrepare(TaskInfo* const updateTask, void** con
 
     /* 同时适用于AIC、AIV、MIX(AIC + AIV) kernel */
     sqeInfo.sqBaseAddr = 0ULL;
-    ToConstructSqe(updateTask, static_cast<void*>(sqeBuffer.data), sqeInfo);
+    if ((normalSqes != nullptr) && (updateTask->u.memcpyAsyncTaskInfo.size == 0U)) {
+        error = ConstructTaskDisabledSqes(updateTask, sqeBuffer.data);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    } else {
+        ToConstructSqe(updateTask, static_cast<void*>(sqeBuffer.data), sqeInfo);
+    }
+    if (normalSqes != nullptr) {
+        error = AllocateTaskSqeBuffer(updateTask, *normalSqes);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        const errno_t ret = memcpy_s(normalSqes->get(), allocSize, sqeBuffer.data, allocSize);
+        COND_RETURN_ERROR_MSG_INNER(
+            ret != EOK, RT_ERROR_SEC_HANDLE, "Failed to cache snapshot SQEs, task_id=%hu, retCode=%d.", updateTask->id,
+            ret);
+        const MemcpyCaptureInfo* const captureInfo = updateTask->u.memcpyAsyncTaskInfo.memcpyCaptureInfo;
+        const TaskInfo* const owner =
+            (captureInfo != nullptr) && !captureInfo->splitTasks.empty() ? captureInfo->splitTasks.front() : updateTask;
+        NULL_PTR_RETURN(owner, RT_ERROR_INVALID_VALUE);
+        if (!owner->isEnabled && (updateTask->u.memcpyAsyncTaskInfo.size != 0U)) {
+            error = ConstructTaskDisabledSqes(updateTask, sqeBuffer.data);
+            COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        }
+    }
     SetExpectedTaskReportNum(updateTask, updateTask->sqeNum);
-    error = driver->MemCopySync(
-        *hostAddr, allocSize, static_cast<const void*>(sqeBuffer.data), allocSize, RT_MEMCPY_HOST_TO_HOST);
-    COND_PROC_RETURN_ERROR(error != RT_ERROR_NONE, error, (void)driver->HostMemFree(*hostAddr); *hostAddr = nullptr;
-                           , "Failed to copy memory synchronously, retCode=%#x.", static_cast<uint32_t>(error));
+    error = driver->MemCopySync(*hostAddr, allocSize, sqeBuffer.data, allocSize, RT_MEMCPY_HOST_TO_HOST);
+    ERROR_RETURN(error, "Failed to copy memory synchronously, retCode=%#x.", static_cast<uint32_t>(error));
 
     if (dstStream->IsSoftwareSqEnable()) {
         CaptureModel* captureModel = dynamic_cast<CaptureModel*>(dstStream->Model_());
         if ((captureModel != nullptr)) {
             uint8_t* hostSqeAddr = dstStream->GetHostSqeAddrByPos(updateTask->pos);
-            COND_PROC_RETURN_ERROR(
-                (hostSqeAddr == nullptr), RT_ERROR_INVALID_VALUE, (void)driver->HostMemFree(*hostAddr);
-                *hostAddr = nullptr;
-                , "Failed to get host sqe addr, stream_id=%d, task_pos=%u.", dstStream->Id_(), updateTask->pos);
+            COND_RETURN_ERROR(
+                (hostSqeAddr == nullptr), RT_ERROR_INVALID_VALUE,
+                "Failed to get host sqe addr, stream_id=%d, task_pos=%u.", dstStream->Id_(), updateTask->pos);
 
             error = memcpy_s(RtPtrToPtr<void*>(hostSqeAddr), allocSize, *hostAddr, allocSize);
-            COND_PROC_RETURN_ERROR_MSG_INNER(
-                error != EOK, RT_ERROR_SEC_HANDLE, (void)driver->HostMemFree(*hostAddr); *hostAddr = nullptr;
-                , "Failed to call memcpy_s, size=%" PRIu64 ", retCode=%#x.", allocSize, static_cast<uint32_t>(error));
+            COND_RETURN_ERROR_MSG_INNER(
+                error != EOK, RT_ERROR_SEC_HANDLE, "Failed to call memcpy_s, size=%" PRIu64 ", retCode=%#x.", allocSize,
+                static_cast<uint32_t>(error));
         }
     }
 
+    hostGuard.ReleaseGuard();
     return RT_ERROR_NONE;
 }
 
-rtError_t UpdateDavidKernelTaskSubmit(TaskInfo* const updateTask, Stream* const stm, uint32_t sqeLen)
+rtError_t UpdateDavidKernelTaskSubmit(
+    TaskInfo* const updateTask, Stream* const stm, uint32_t sqeLen, std::shared_ptr<void>* const normalSqes)
 {
     void* srcHostAddr = nullptr;
     const uint64_t allocSize = GetTaskSqeBytes(sqeLen);
+    std::shared_ptr<void> normalBuffer;
 
     // 将updateTask转成sqe，并拷贝放到host svm内存中
-    rtError_t error = UpdateDavidKernelPrepare(updateTask, &srcHostAddr, allocSize);
+    rtError_t error =
+        UpdateDavidKernelPrepare(updateTask, &srcHostAddr, allocSize, normalSqes == nullptr ? nullptr : &normalBuffer);
     ERROR_RETURN(
         error, "Failed to prepare kernel update, device_id=%u, stream_id=%d, allocSize=%llu, retCode=%#x.",
         stm->Device_()->Id_(), stm->Id_(), static_cast<uint64_t>(allocSize), static_cast<uint32_t>(error));
@@ -274,6 +307,9 @@ rtError_t UpdateDavidKernelTaskSubmit(TaskInfo* const updateTask, Stream* const 
         error, "Failed to submit task, stream_id=%d, pos=%u, retCode=%#x.", stm->Id_(), pos,
         static_cast<uint32_t>(error));
     tskErrRecycle.ReleaseGuard();
+    if (normalSqes != nullptr) {
+        *normalSqes = std::move(normalBuffer);
+    }
 
     return RT_ERROR_NONE;
 }

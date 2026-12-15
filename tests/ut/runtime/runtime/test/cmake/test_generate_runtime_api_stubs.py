@@ -283,12 +283,12 @@ RUNTIME_API_STUB(rtNoop)
         self.assertIn("rtsProfTrace", names)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
-        self.assertEqual(len(catalog), 811)
-        self.assertEqual(len(names), 640)
+        self.assertEqual(len(catalog), 812)
+        self.assertEqual(len(names), 641)
         self.assertEqual(len(set(catalog) - set(names)), 171)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            636,
+            637,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3
@@ -359,6 +359,7 @@ RUNTIME_API_STUB(rtNoop)
             "rtMemMapSelectedLink",
             "rtModelAddHcclStream",
             "rtModelGetTasks",
+            "rtModelTaskEnable",
             "rtModelTaskGetEnabled",
             "rtStreamWaitEventWithFlag",
             "rtSnapShotProcessGetRestoreThreadId",

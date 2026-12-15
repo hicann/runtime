@@ -4002,6 +4002,7 @@ rtError_t Stream::UpdateAllPersistentTask()
                 "The total number of SQEs " + std::to_string(totalSendSqeNum + sendSqeNum) +
                     " cannot be greater than or equal to the SQ depth " + std::to_string(STREAM_SQ_MAX_DEPTH));
         }
+        const bool taskDisabled = workTask->updateFlag == static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_DISABLE);
         switch (workTask->updateFlag) {
             case static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE):
                 error = HandleTaskUpdate(workTask, captureModel, RtPtrToPtr<uint8_t*>(sqeBuffer_), sendSqeNum);
@@ -4024,6 +4025,10 @@ rtError_t Stream::UpdateAllPersistentTask()
         ERROR_RETURN(
             error, "deal with task failed, stream_id=%d, task_id=%hu, task_type=%d(%s).", streamId_, workTask->id,
             workTask->type, workTask->typeName);
+        if (!taskDisabled) {
+            workTask->isEnabled = 1U;
+            workTask->updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_KEEP);
+        }
     }
 
     if (totalSendSqeNum == 0U) {

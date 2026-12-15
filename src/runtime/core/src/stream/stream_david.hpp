@@ -119,7 +119,7 @@ public:
     rtError_t Restore() override;
     rtError_t ReAllocStreamId() override;
     rtError_t UpdateSnapShotSqe() override;
-    rtError_t UpdateMemcpyTaskAndSqe(TaskInfo* task, Stream* const stream) const;
+    rtError_t UpdateMemcpyTaskAndSqe(TaskInfo* task, Stream* const stream, std::shared_ptr<void>& normalSqes) const;
 
 private:
     double BuildModelDebugTraceEvent(TaskInfo* task, uint32_t flags, TraceEvent& record) const override;

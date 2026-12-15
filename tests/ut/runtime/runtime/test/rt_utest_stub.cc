@@ -188,6 +188,75 @@ TEST_F(TinyStubTest, model_task_get_enabled_not_support)
     EXPECT_EQ(errorApi.ModelTaskGetEnabled(nullptr, nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
 }
 
+TEST_F(TinyStubTest, model_task_enable_not_support_preserves_task_state)
+{
+    ApiImpl impl;
+    ApiErrorDecorator errorApi(&impl);
+    ApiDecorator api(&impl);
+    TaskInfo task{};
+    task.isEnabled = 0U;
+    for (Api* const provider : {static_cast<Api*>(&impl), static_cast<Api*>(&errorApi), static_cast<Api*>(&api)}) {
+        EXPECT_EQ(provider->ModelTaskEnable(&task), RT_ERROR_FEATURE_NOT_SUPPORT);
+        EXPECT_EQ(provider->ModelTaskEnable(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+        EXPECT_EQ(task.isEnabled, 0U);
+        EXPECT_EQ(task.updateInfo, nullptr);
+    }
+}
+
+TEST_F(TinyStubTest, capture_model_state_update_not_support_preserves_task)
+{
+    CaptureModel model(RT_MODEL_NORMAL);
+    TaskInfo task{};
+    task.isEnabled = 1U;
+    const auto status = model.GetCaptureModelStatus();
+    EXPECT_FALSE(model.SupportsFixedTask(&task));
+    EXPECT_FALSE(model.SupportsFixedTask(nullptr));
+    EXPECT_EQ(model.RequestTaskEnabled(&task, false), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(model.RequestTaskEnabled(&task, true), RT_ERROR_FEATURE_NOT_SUPPORT);
+    bool hasWork = true;
+    EXPECT_EQ(model.PrepareCompactTaskUpdates(hasWork), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_FALSE(hasWork);
+    EXPECT_EQ(task.isEnabled, 1U);
+    EXPECT_EQ(task.updateInfo, nullptr);
+    EXPECT_EQ(model.GetCaptureModelStatus(), status);
+}
+
+TEST_F(TinyStubTest, capture_model_sqe_update_stubs_preserve_buffers)
+{
+    TaskInfo task{};
+    auto buffer = std::make_shared<uint64_t>(0x1234U);
+    std::shared_ptr<void> hostBuffer = buffer;
+    EXPECT_EQ(AllocateTaskSqeBuffer(&task, hostBuffer), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(hostBuffer.get(), buffer.get());
+    EXPECT_FALSE(NeedReadNormalTaskSqeFromDevice(&task));
+    EXPECT_EQ(ConstructTaskDisabledSqes(&task, buffer.get()), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(*buffer, 0x1234U);
+}
+
+TEST_F(TinyStubTest, capture_model_update_completion_stubs_preserve_pending_item)
+{
+    TaskInfo task{};
+    TaskUpdateInfo updateInfo{};
+    task.updateInfo = &updateInfo;
+    task.isEnabled = 1U;
+    TaskUpdateItem item{};
+    item.launchNo = 3U;
+    item.enabledUpdate = TaskEnabledUpdate::DISABLE;
+    item.hasParams = true;
+    auto buffer = std::make_shared<uint64_t>(0x1234U);
+    item.hostSqeBuffer = buffer;
+    updateInfo.updateQueue.push(item);
+    TaskUpdateItemPostProc(&task, item);
+    PopCompletedTaskGroupUpdateItems(&task, item.launchNo);
+    EXPECT_EQ(item.enabledUpdate, TaskEnabledUpdate::DISABLE);
+    EXPECT_TRUE(item.hasParams);
+    EXPECT_EQ(item.hostSqeBuffer.get(), buffer.get());
+    EXPECT_EQ(task.isEnabled, 1U);
+    ASSERT_EQ(updateInfo.updateQueue.size(), 1U);
+    EXPECT_EQ(updateInfo.updateQueue.front().launchNo, 3U);
+    EXPECT_EQ(updateInfo.updateQueue.front().hostSqeBuffer.get(), buffer.get());
+}
+
 TEST_F(TinyStubTest, SqExecTimesAddrTasksAreUnsupported)
 {
     EXPECT_EQ(SendTaskToSetSqExecTimesAddr(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);

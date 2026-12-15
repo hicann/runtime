@@ -13,6 +13,7 @@
 #include "runtime_task_manager.h"
 #include "stream_sqcq_manage.hpp"
 #include "stream_task.h"
+#include "capture_adapt.hpp"
 #include "stub_task.hpp"
 #include "error_message_manage.hpp"
 #include "task.hpp"
@@ -262,6 +263,20 @@ void ToCmdBodyForSetStreamModeTask(TaskInfo* taskInfo, rtCommand_t* const comman
 #endif
 
 #if F_DESC("CallbackLaunchTask")
+rtError_t AttachCapturedCallbackTask(TaskInfo* callback, TaskInfo* internalTask, const bool isReset)
+{
+    if (callback == nullptr) {
+        return RT_ERROR_NONE;
+    }
+    NULL_PTR_RETURN(internalTask, RT_ERROR_INVALID_VALUE);
+    if (isReset) {
+        callback->u.callbackLaunchTask.resetTask = internalTask;
+    } else {
+        callback->u.callbackLaunchTask.waitTask = internalTask;
+    }
+    return RT_ERROR_NONE;
+}
+
 rtError_t CallbackLaunchTaskInit(
     TaskInfo* taskInfo, rtCallback_t const callBackFunction, void* const functionData, const bool isBlockFlag,
     const int32_t evtId)
@@ -273,7 +288,8 @@ rtError_t CallbackLaunchTaskInit(
     taskInfo->u.callbackLaunchTask.fnData = functionData;
     taskInfo->u.callbackLaunchTask.isBlock = isBlockFlag;
     taskInfo->u.callbackLaunchTask.eventId = evtId;
-    taskInfo->u.callbackLaunchTask.replayCount = 0U;
+    taskInfo->u.callbackLaunchTask.waitTask = nullptr;
+    taskInfo->u.callbackLaunchTask.resetTask = nullptr;
     return RT_ERROR_NONE;
 }
 

@@ -272,6 +272,7 @@ rtModelKernelTaskGetAttribute(rtTask_t task, rtLaunchKernelAttrId attrId, rtLaun
  * @return RT_ERROR_INVALID_VALUE for error input
  */
 RTS_API rtError_t rtModelTaskDisable(rtTask_t task);
+RTS_API rtError_t rtModelTaskEnable(rtTask_t task);
 
 /**
  * @ingroup rt_task

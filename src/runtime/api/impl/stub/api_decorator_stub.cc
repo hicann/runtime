@@ -136,5 +136,7 @@ rtError_t ApiDecorator::ModelTaskGetEnabled(rtTask_t task, uint32_t* isEnabled)
     return impl_->ModelTaskGetEnabled(task, isEnabled);
 }
 
+rtError_t ApiDecorator::ModelTaskEnable(rtTask_t task) { return impl_->ModelTaskEnable(task); }
+
 } // namespace runtime
 } // namespace cce

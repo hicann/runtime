@@ -430,6 +430,7 @@ public:
     rtError_t TaskGetSeqId(rtTask_t task, uint32_t* id) override;
     rtError_t ModelTaskDisable(rtTask_t task) override;
     rtError_t ModelTaskGetEnabled(rtTask_t task, uint32_t* isEnabled) override;
+    rtError_t ModelTaskEnable(rtTask_t task) override;
     rtError_t ModelDestroyRegisterCallback(Model* const mdl, const rtCallback_t fn, void* ptr) override;
     rtError_t ModelDestroyUnregisterCallback(Model* const mdl, rtCallback_t const fn) override;
     rtError_t ModelCondHandleCreate(
@@ -716,8 +717,7 @@ public:
 protected:
     static rtError_t CheckEventAndStreamDevice(
         const Event* const evt, const Stream* const stm, const char_t* const funcDesc);
-    void ProcessHostFunc(
-        const rtHostFuncCqReport_t& report, const Device* const dev, const bool checkReplayUpdate) const;
+    void ProcessHostFunc(const rtHostFuncCqReport_t& report, const Device* const dev) const;
     void ProcessHostFunc(
         const uint64_t funcAddr, const uint64_t fnDataAddr, const Device* const dev, const uint16_t streamId) const;
     virtual rtError_t GetDeviceSimtInfo(rtDevAttr attr, int64_t* val);
@@ -774,7 +774,7 @@ private:
         const TaskCfg& taskCfg, Stream* const stm, const uint32_t flag);
     rtError_t CallbackLaunchWithEvent(
         const rtCallback_t callBackFunc, void* const fnData, Stream* const stm, const bool isBlock, Event** const evt,
-        const uint64_t threadId);
+        const uint64_t threadId, TaskInfo** callbackTask);
     rtError_t CallbackLaunchWithoutEvent(
         const rtCallback_t callBackFunc, void* const fnData, Stream* const stm, const bool isBlock) const;
     rtError_t ValidateAndCheckMemCpyBatchAsync(

@@ -356,6 +356,7 @@ enum AclProfType {
     AclrtMemGetHandleForAddressRange,
     AclrtMemPoolSetAccess,
     AclrtMemPoolGetAccess,
+    AclmdlRITaskEnable,
     // this is the end, can not add after AclRtProfTypeEnd
     AclRtProfTypeEnd
 };

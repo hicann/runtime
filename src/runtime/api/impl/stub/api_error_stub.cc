@@ -592,5 +592,11 @@ rtError_t ApiErrorDecorator::MemCopy2DAsync(
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t ApiErrorDecorator::ModelTaskEnable(rtTask_t task)
+{
+    UNUSED(task);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce

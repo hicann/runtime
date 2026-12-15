@@ -86,6 +86,7 @@
 #include "aix_c.hpp"
 #include "memory_task.h"
 #include "memset_common.h"
+#include "stream_task.h"
 #include "runtime_task_manager.h"
 #include "notify_task.h"
 #include "inner_kernel.h"
@@ -627,6 +628,7 @@ protected:
         first_.id = 1U;
         first_.type = TS_TASK_TYPE_MEMCPY;
         first_.typeName = "MEMCPY_ASYNC";
+        first_.isEnabled = 1U;
         first_.u.memcpyAsyncTaskInfo.isFirstUserTask = true;
         first_.u.memcpyAsyncTaskInfo.size = 40U;
         child_ = first_;
@@ -834,6 +836,8 @@ TEST_F(MemcpyCaptureParamsTest, RegisterAttributeFailuresDoNotPublishCaptureInfo
 TEST_F(MemcpyCaptureParamsTest, GraphUpdateFrameworkSkipsMemcpyParameterChecks)
 {
     first_.u.memcpyAsyncTaskInfo.copyType = RT_MEMCPY_DIR_D2D_SDMA;
+    // Request producers allocate updateInfo before inserting the task into the update set.
+    first_.updateInfo = new TaskUpdateInfo{};
     captureModel_->InsertGraphUpdateTask(&first_);
     EXPECT_EQ(captureModel_->CheckUpdateTask(), RT_ERROR_NONE);
     ASSERT_EQ(RegisterMemcpyCaptureTask(&first_, &captureArgs_), RT_ERROR_NONE);
@@ -954,6 +958,29 @@ rtError_t UploadSdmaUpdateBuffer(
     *realSize = size;
     return RT_ERROR_NONE;
 }
+
+rtError_t ConvertSnapshotSqeUpload(TaskInfo* task, TaskInfo* updateTask)
+{
+    task->u.memcpyAsyncTaskInfo.destPtr = updateTask->stream->GetDeviceSqeAddrByPos(updateTask->pos);
+    return RT_ERROR_NONE;
+}
+
+rtError_t UploadSnapshotTaskSqes(TaskInfo* task, Stream* stream)
+{
+    if (++sdmaUploadCallCount == sdmaUploadFailAt) {
+        return RT_ERROR_DRV_ERR;
+    }
+    auto& info = task->u.memcpyAsyncTaskInfo;
+    EXPECT_TRUE(info.isSqeUpdateH2D);
+    const errno_t ret = memcpy_s(info.destPtr, info.size, info.src, info.size);
+    if (ret != EOK) {
+        return RT_ERROR_SEC_HANDLE;
+    }
+    const uint32_t pos = task->id;
+    TaskUnInitProc(task);
+    TaskRollBack(stream, pos);
+    return RT_ERROR_NONE;
+}
 } // namespace
 
 static rtError_t PrepareSdmaPreExecute(CaptureModel* model, Stream* stream, ExternalEventRefreshInfo*, bool& acquired)
@@ -962,11 +989,303 @@ static rtError_t PrepareSdmaPreExecute(CaptureModel* model, Stream* stream, Exte
     return model->PrepareGraphUpdateProc(stream);
 }
 
+class DavidDynamicTaskEnabledTest : public TaskTestDavid {
+protected:
+    void SetUp() override
+    {
+        TaskTestDavid::SetUp();
+        model_ = std::make_unique<CaptureModel>();
+        model_->context_ = stream_->Context_();
+        model_->SetCaptureModelStatus(RtCaptureModelStatus::READY);
+        stream_->SetModel(model_.get());
+        task_.stream = stream_;
+        task_.id = 1U;
+        task_.sqeNum = 1U;
+        task_.isEnabled = 1U;
+        sdmaAllocationCount = 0U;
+        sdmaAllocationFailAt = 0U;
+        sdmaFreeCount = 0U;
+        sdmaNullAllocation = false;
+        MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
+        MOCKER_CPP(&Stream::IsSoftwareSqEnable).stubs().will(returnValue(true));
+        MOCKER_CPP(&Stream::GetHostSqeAddrByPos).stubs().will(returnValue(reinterpret_cast<uint8_t*>(&host_)));
+        MOCKER_CPP(&Stream::GetDeviceSqeAddrByPos).stubs().will(returnValue(static_cast<void*>(&deviceSqe_)));
+        MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::HostMemAlloc)
+            .stubs()
+            .will(invoke(AllocateSdmaUpdateHostMemory));
+        MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::HostMemFree).stubs().will(invoke(FreeSdmaUpdateHostMemory));
+        MOCKER(BatchSendH2DAsyncTask).stubs().will(returnValue(RT_ERROR_NONE));
+    }
+
+    void TearDown() override
+    {
+        model_->GetGraphUpdateInfo().curApplyUpdateTask.clear();
+        TaskUpdateInfoFree(&task_);
+        stream_->SetModel(nullptr);
+        model_.reset();
+        EXPECT_EQ(sdmaAllocationCount, sdmaFreeCount);
+        TaskTestDavid::TearDown();
+    }
+
+    void CheckRoundTrip()
+    {
+        const rtDavidSqe_t normal = host_;
+        const uint32_t previousLaunch = model_->GetGraphUpdateInfo().launchCnt;
+        ApiImpl api;
+        ASSERT_TRUE(model_->SupportsFixedTask(&task_));
+        ASSERT_EQ(api.ModelTaskDisable(&task_), RT_ERROR_NONE);
+        ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+        EXPECT_EQ(host_.phSqe.header.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
+        EXPECT_EQ(host_.phSqe.header.wrCqe, 0U);
+        EXPECT_EQ(host_.phSqe.taskType, TS_TASK_TYPE_NOP);
+        EXPECT_FALSE(task_.isEnabled);
+        ASSERT_EQ(api.ModelTaskEnable(&task_), RT_ERROR_NONE);
+        ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+        EXPECT_TRUE(task_.isEnabled);
+        EXPECT_EQ(memcmp(&host_, &normal, sizeof(normal)), 0);
+        EXPECT_EQ(model_->GetUpdateLayout(), CaptureUpdateLayout::DYNAMIC);
+        ASSERT_EQ(task_.updateInfo->updateQueue.size(), 2U);
+        EXPECT_EQ(task_.updateInfo->updateQueue.front().enabledUpdate, TaskEnabledUpdate::DISABLE);
+        EXPECT_FALSE(task_.updateInfo->updateQueue.front().hasParams);
+        EXPECT_EQ(task_.updateInfo->updateQueue.back().enabledUpdate, TaskEnabledUpdate::ENABLE);
+        const auto validSqe = task_.updateInfo->latestValidSqe;
+        ASSERT_NE(validSqe, nullptr);
+        PopCompletedUpdateItems(&task_, previousLaunch + 1U);
+        ASSERT_EQ(task_.updateInfo->updateQueue.size(), 1U);
+        EXPECT_EQ(task_.updateInfo->updateQueue.front().enabledUpdate, TaskEnabledUpdate::ENABLE);
+        EXPECT_TRUE(task_.isEnabled);
+        PopCompletedUpdateItems(&task_, previousLaunch + 2U);
+        EXPECT_TRUE(task_.isEnabled);
+        EXPECT_TRUE(task_.updateInfo->updateQueue.empty());
+        EXPECT_EQ(task_.updateInfo->latestValidSqe, validSqe);
+        // The fixture reuses this TaskInfo for a different captured task in its next iteration.
+        task_.updateInfo->latestValidSqe.reset();
+    }
+
+    TaskInfo task_ = {};
+    rtDavidSqe_t host_ = {};
+    rtDavidSqe_t deviceSqe_ = {};
+    std::unique_ptr<CaptureModel> model_;
+};
+
+TEST_F(DavidDynamicTaskEnabledTest, MemsetRequestsPreserveSqesAndRejectStaticUpdate)
+{
+    MemsetAsyncTaskInit(&task_, reinterpret_cast<void*>(0x12340000ULL), 64U, 0xA5U, 64U, 1U);
+    ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+    const auto original = host_;
+    model_->streams_.push_back(stream_);
+    stream_->delayRecycleTaskid_.push_back(task_.id);
+    ScopeGuard restore([this]() {
+        model_->streams_.clear();
+        stream_->delayRecycleTaskid_.clear();
+    });
+    MOCKER(GetStreamTaskInfo).stubs().will(returnValue(&task_));
+    ApiImpl api;
+    ASSERT_EQ(api.ModelTaskDisable(&task_), RT_ERROR_NONE);
+    bool hasWork = false;
+    EXPECT_EQ(model_->PrepareCompactTaskUpdates(hasWork), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(hasWork);
+    EXPECT_EQ(model_->GetUpdateLayout(), CaptureUpdateLayout::UNSELECTED);
+    EXPECT_FALSE(task_.updateInfo->latestEnabled);
+    EXPECT_NE(task_.updateInfo, nullptr);
+    EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.count(&task_), 1U);
+    EXPECT_EQ(memcmp(&host_, &original, sizeof(original)), 0);
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
+    EXPECT_EQ(api.ModelTaskEnable(&task_), RT_ERROR_MODEL_UPDATE_FAILED);
+    EXPECT_FALSE(task_.updateInfo->latestEnabled);
+    EXPECT_EQ(task_.updateFlag, static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_KEEP));
+    EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.size(), 1U);
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
+    EXPECT_EQ(model_->GetUpdateLayout(), CaptureUpdateLayout::UNSELECTED);
+}
+
+TEST_F(DavidDynamicTaskEnabledTest, MemsetTypeAdmissionLeavesResourceChecksToPreparation)
+{
+    MemsetAsyncTaskInit(&task_, reinterpret_cast<void*>(0x12340000ULL), 64U, 0x12345678U, 64U, 4U);
+    ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+    const auto original = host_;
+    ApiImpl api;
+    model_->updateLayout_ = CaptureUpdateLayout::DYNAMIC;
+    EXPECT_TRUE(model_->SupportsFixedTask(&task_));
+    host_.memcpyAsyncSqe.opcode = 0U;
+    EXPECT_TRUE(model_->SupportsFixedTask(&task_));
+    ASSERT_EQ(api.ModelTaskDisable(&task_), RT_ERROR_NONE);
+    EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
+    host_ = original;
+    host_.memcpyAsyncSqe.header.postP = 1U;
+    EXPECT_TRUE(model_->SupportsFixedTask(&task_));
+    host_ = original;
+    task_.sqeNum = 2U;
+    EXPECT_TRUE(model_->SupportsFixedTask(&task_));
+    task_.sqeNum = 1U;
+    EXPECT_FALSE(task_.updateInfo->latestEnabled);
+    EXPECT_NE(task_.updateInfo, nullptr);
+    EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.count(&task_), 1U);
+    ASSERT_EQ(api.ModelTaskEnable(&task_), RT_ERROR_NONE);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    model_->updateLayout_ = CaptureUpdateLayout::STATIC;
+    EXPECT_EQ(api.ModelTaskEnable(&task_), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
+    EXPECT_TRUE(task_.updateInfo->latestEnabled);
+    EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
+    EXPECT_EQ(api.ModelTaskDisable(&task_), RT_ERROR_MODEL_UPDATE_FAILED);
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
+    EXPECT_TRUE(task_.updateInfo->latestEnabled);
+    EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
+}
+
+TEST_F(DavidDynamicTaskEnabledTest, PureSimtKernelSupportsDynamicDisableAndEnable)
+{
+    Kernel kernel("dynamic_simt", 0ULL, nullptr, RT_KERNEL_ATTR_TYPE_AICORE, 0U);
+    kernel.SetKernelVfType_(static_cast<uint32_t>(AivTypeFlag::AIV_TYPE_SIMT_VF_ONLY));
+    task_.type = TS_TASK_TYPE_KERNEL_AICORE;
+    task_.typeName = "KERNEL";
+    task_.u.aicTaskInfo.kernel = &kernel;
+    task_.u.aicTaskInfo.comm.dim = 2U;
+    task_.u.aicTaskInfo.comm.args = reinterpret_cast<void*>(0x12340000ULL);
+    task_.u.aicTaskInfo.simtParamOffset = SIMT_IMPLICIT_PARAM_SIZE;
+    task_.u.aicTaskInfo.gridDim = {2U, 1U, 1U};
+    task_.u.aicTaskInfo.blockDim = {32U, 1U, 1U};
+    rtTaskType type = RT_TASK_DEFAULT;
+    ASSERT_EQ(ConvertTaskType(&task_, &type), RT_ERROR_NONE);
+    ASSERT_EQ(type, RT_TASK_SIMT_KERNEL);
+    ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+    ASSERT_NO_FATAL_FAILURE(CheckRoundTrip());
+    EXPECT_EQ(task_.u.aicTaskInfo.simtParamOffset, SIMT_IMPLICIT_PARAM_SIZE);
+    EXPECT_EQ(task_.u.aicTaskInfo.comm.args, reinterpret_cast<void*>(0x12340000ULL));
+    task_.u.aicTaskInfo.kernel = nullptr;
+}
+
+TEST_F(DavidDynamicTaskEnabledTest, AivAndMixRestoreTheirOriginalSqe)
+{
+    Kernel kernel("dynamic_mix", 0ULL, nullptr, RT_KERNEL_ATTR_TYPE_AICORE, 0U);
+    task_.typeName = "KERNEL";
+    task_.u.aicTaskInfo.kernel = &kernel;
+    task_.u.aicTaskInfo.comm.dim = 2U;
+    task_.u.aicTaskInfo.comm.args = reinterpret_cast<void*>(0x12340000ULL);
+    for (const uint8_t mixType : {NO_MIX, MIX_AIC, MIX_AIV, MIX_AIC_AIV_MAIN_AIC, MIX_AIC_AIV_MAIN_AIV}) {
+        SCOPED_TRACE(mixType);
+        kernel.SetMixType(mixType);
+        task_.type = (mixType == NO_MIX || mixType == MIX_AIV || mixType == MIX_AIC_AIV_MAIN_AIV) ?
+                         TS_TASK_TYPE_KERNEL_AIVEC :
+                         TS_TASK_TYPE_KERNEL_AICORE;
+        task_.u.aicTaskInfo.mixOpt = mixType == NO_MIX ? 0U : 1U;
+        host_ = {};
+        ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+        EXPECT_EQ(
+            host_.aicAivSqe.header.type,
+            task_.type == TS_TASK_TYPE_KERNEL_AIVEC ? RT_DAVID_SQE_TYPE_AIV : RT_DAVID_SQE_TYPE_AIC);
+        EXPECT_EQ(host_.aicAivSqe.mix, mixType == MIX_AIC_AIV_MAIN_AIC || mixType == MIX_AIC_AIV_MAIN_AIV);
+        ASSERT_NO_FATAL_FAILURE(CheckRoundTrip());
+    }
+    host_.aicAivSqe.header.postP = 1U;
+    EXPECT_TRUE(model_->SupportsFixedTask(&task_));
+    host_.aicAivSqe.header.postP = 0U;
+    host_.aicAivSqe.sqeLength = 1U;
+    EXPECT_TRUE(model_->SupportsFixedTask(&task_));
+    task_.u.aicTaskInfo.kernel = nullptr;
+}
+
+TEST_F(DavidDynamicTaskEnabledTest, HardwareAndSoftwareResetRestoreWithoutReregisteringTasks)
+{
+    DavidEvent event(device_, RT_EVENT_DEFAULT, stream_->Context_());
+    task_.u.davidEventResetTaskInfo.event = &event;
+    task_.typeName = "EVENT_RESET";
+    task_.type = TS_TASK_TYPE_DAVID_EVENT_RESET;
+    task_.u.davidEventResetTaskInfo.eventId = 12U;
+    for (const uint8_t countNotify : {0U, 1U}) {
+        task_.u.davidEventResetTaskInfo.isCountNotify = countNotify;
+        host_ = {};
+        ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+        EXPECT_EQ(host_.notifySqe.clrFlag, 1U);
+        ASSERT_NO_FATAL_FAILURE(CheckRoundTrip());
+        event.DeleteRecordResetFromMap(&task_);
+    }
+    task_.type = TS_TASK_TYPE_EVENT_RESET;
+    EXPECT_FALSE(model_->SupportsFixedTask(&task_));
+    task_.type = TS_TASK_TYPE_MEM_WRITE_VALUE;
+    ASSERT_EQ(MemWriteValueTaskInit(&task_, reinterpret_cast<void*>(0x12340000ULL), 0U), RT_ERROR_NONE);
+    task_.typeName = "EVENT_RESET";
+    host_ = {};
+    ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+    ASSERT_NO_FATAL_FAILURE(CheckRoundTrip());
+    EXPECT_EQ(task_.u.memWriteValueTask.devAddr, 0x12340000ULL);
+    task_.typeName = "MEM_WRITE_VALUE";
+    EXPECT_FALSE(model_->SupportsFixedTask(&task_));
+}
+
+TEST_F(DavidDynamicTaskEnabledTest, HostCallbackTypeAdmissionDoesNotValidateSqeFields)
+{
+    ASSERT_EQ(CallbackLaunchTaskInit(&task_, nullptr, nullptr, false, 17), RT_ERROR_NONE);
+    ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+    EXPECT_EQ(host_.phSqe.taskType, TS_TASK_TYPE_HOSTFUNC_CALLBACK);
+    EXPECT_EQ(host_.phSqe.header.preP, 1U);
+    ASSERT_NO_FATAL_FAILURE(CheckRoundTrip());
+    host_.phSqe.taskType = TS_TASK_TYPE_NOP;
+    EXPECT_TRUE(model_->SupportsFixedTask(&task_));
+}
+
+TEST_F(DavidDynamicTaskEnabledTest, EnableRestoresCachedSqeWithSoftwareSqHeadUpdate)
+{
+    ASSERT_EQ(CallbackLaunchTaskInit(&task_, nullptr, nullptr, false, 17), RT_ERROR_NONE);
+    ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+    const auto original = host_;
+    ApiImpl api;
+    ASSERT_EQ(api.ModelTaskDisable(&task_), RT_ERROR_NONE);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    EXPECT_NE(task_.updateInfo->latestValidSqe, nullptr);
+    EXPECT_EQ(original.phSqe.header.headUpdate, 0U);
+    EXPECT_EQ(host_.phSqe.header.headUpdate, 0U);
+
+    ASSERT_EQ(api.ModelTaskEnable(&task_), RT_ERROR_NONE);
+    ASSERT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    EXPECT_EQ(host_.phSqe.header.headUpdate, 0U);
+    EXPECT_EQ(memcmp(&host_, &original, sizeof(original)), 0);
+    EXPECT_EQ(host_.phSqe.taskType, TS_TASK_TYPE_HOSTFUNC_CALLBACK);
+    EXPECT_NE(task_.updateInfo->latestValidSqe, nullptr);
+    ASSERT_EQ(task_.updateInfo->updateQueue.size(), 2U);
+    EXPECT_FALSE(task_.updateInfo->updateQueue.front().hasParams);
+    EXPECT_EQ(task_.updateInfo->updateQueue.front().enabledUpdate, TaskEnabledUpdate::DISABLE);
+    EXPECT_FALSE(task_.updateInfo->updateQueue.back().hasParams);
+    EXPECT_EQ(task_.updateInfo->updateQueue.back().enabledUpdate, TaskEnabledUpdate::ENABLE);
+}
+
+TEST_F(DavidDynamicTaskEnabledTest, HostParametersAreUploadedAndRetainedInValidSqe)
+{
+    ASSERT_EQ(CallbackLaunchTaskInit(&task_, nullptr, nullptr, true, 17), RT_ERROR_NONE);
+    ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+    task_.updateInfo = new TaskUpdateInfo{};
+    const rtCallback_t callback = +[](void*) {};
+    uint32_t data = 123U;
+    task_.updateInfo->latestParams.u.hostUpdateParams = {callback, &data};
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    ASSERT_EQ(model_->PrepareHostFuncTaskUpdateInfo(&task_, dsts, srcs, sizes), RT_ERROR_NONE);
+    ASSERT_EQ(srcs.size(), 1U);
+    ASSERT_NE(task_.updateInfo->latestValidSqe, nullptr);
+    EXPECT_EQ(srcs[0], task_.updateInfo->latestValidSqe.get());
+    const auto& info = host_.phSqe.u.callBackInfo;
+    EXPECT_EQ(
+        static_cast<uint64_t>(info.hostfuncAddrLow) | (static_cast<uint64_t>(info.hostfuncAddrHigh) << 32U),
+        RtPtrToValue(callback));
+    EXPECT_EQ(
+        static_cast<uint64_t>(info.fndataLow) | (static_cast<uint64_t>(info.fndataHigh) << 32U), RtPtrToValue(&data));
+    EXPECT_EQ(info.notifyId, 17U);
+    EXPECT_EQ(info.isBlock, 1U);
+    EXPECT_EQ(task_.updateInfo->updateQueue.front().hostSqeBuffer, task_.updateInfo->latestValidSqe);
+    PopCompletedUpdateItems(&task_, 1U);
+    EXPECT_TRUE(task_.updateInfo->updateQueue.empty());
+    EXPECT_NE(task_.updateInfo->latestValidSqe, nullptr);
+}
+
 class SdmaMemcpyUpdateTest : public MemcpyCaptureParamsTest {
 protected:
     void SetUp() override
     {
         MemcpyCaptureParamsTest::SetUp();
+        originalSoftwareSqEnable_ = stream_->IsSoftwareSqEnable();
         sdmaAllocationCount = 0U;
         sdmaUpdateChannel = 0U;
         sdmaAllocationFailAt = 0U;
@@ -1001,7 +1320,7 @@ protected:
             header.type = RT_DAVID_SQE_TYPE_SDMA;
             header.taskId = index + 1U;
             header.wrCqe = 1U;
-            header.headUpdate = 1U;
+            header.headUpdate = 0U; // Software SQ does not request hardware head updates.
             header.postP = 1U;
         }
         MOCKER_CPP(&Stream::GetHostSqeAddrByPos)
@@ -1037,6 +1356,7 @@ protected:
         ReleaseMemcpyUpdateDma(&first_, &first_.u.memcpyAsyncTaskInfo.dmaAddr);
         ReleaseMemcpyUpdateDma(&child_, &child_.u.memcpyAsyncTaskInfo.dmaAddr);
         g_isAddrFlatDevice = originalAddrFlat_;
+        stream_->isSoftwareSqEnable_ = originalSoftwareSqEnable_;
         MemcpyCaptureParamsTest::TearDown();
     }
 
@@ -1052,7 +1372,7 @@ protected:
     void FinishPreviousUpdate()
     {
         captureModel_->GetGraphUpdateInfo().curApplyUpdateTask.clear();
-        PopCompletedUpdateItems(&first_, std::numeric_limits<uint32_t>::max());
+        PopCompletedTaskGroupUpdateItems(&first_, std::numeric_limits<uint32_t>::max());
         captureModel_->SetCaptureModelStatus(RtCaptureModelStatus::READY);
     }
 
@@ -1078,12 +1398,32 @@ protected:
         }
     }
 
+    void PrepareSnapshotTask(const bool enabled, const bool softwareSq = true)
+    {
+        ResetCaptureKind(RT_MEMCPY_KIND_HOST_TO_DEVICE, RT_MEMCPY_HOST_TO_DEVICE, RT_MEMCPY_DIR_H2D);
+        SetCount(70U);
+        first_.u.memcpyAsyncTaskInfo.copySize = first_.u.memcpyAsyncTaskInfo.size;
+        first_.isEnabled = enabled;
+        first_.updateInfo->latestEnabled = !enabled;
+        first_.updateInfo->latestValidSqe = std::make_shared<rtDavidSqe_t>();
+        stream_->delayRecycleTaskid_.push_back(first_.id);
+        stream_->isSoftwareSqEnable_ = softwareSq;
+        MOCKER(GetTaskInfo).stubs().will(returnValue(&first_));
+        MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemConvertAddr)
+            .stubs()
+            .will(invoke(ConvertMemcpyUpdateAddress));
+        MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemCopySync).stubs().will(invoke(MemCopySyncCopyStub));
+        MOCKER(ConvertAsyncDmaForTaskUpdate).stubs().will(invoke(ConvertSnapshotSqeUpload));
+        MOCKER(DavidSendTask).stubs().will(invoke(UploadSnapshotTaskSqes));
+    }
+
     rtDavidSqe_t hostSqes_[2] = {};
     rtDavidSqe_t deviceSqes_[2] = {};
     char newSrc_[100] = {};
     char newDst_[100] = {};
     rtPtrAttributes_t hostAttributes_ = {};
     bool originalAddrFlat_ = false;
+    bool originalSoftwareSqEnable_ = false;
 };
 
 TEST_F(SdmaMemcpyUpdateTest, MemsetUpdateOnUbAcceptsNativeTaskAndRejectsMemcpyFallback)
@@ -1138,6 +1478,145 @@ TEST_F(SdmaMemcpyUpdateTest, MemsetUpdateOnUbAcceptsNativeTaskAndRejectsMemcpyFa
     EXPECT_EQ(impl.TaskSetParams(&first_, &params, nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
 }
 
+class NativeMemsetDynamicUpdateTest : public SdmaMemcpyUpdateTest {
+protected:
+    void SetUp() override
+    {
+        SdmaMemcpyUpdateTest::SetUp();
+        MOCKER_CPP(&Stream::IsSoftwareSqEnable).stubs().will(returnValue(true));
+        MOCKER(BatchSendH2DAsyncTask).stubs().will(returnValue(RT_ERROR_NONE));
+        MemsetCaptureArgs args = {{dst_, 0x12, MEMSET_SQE_MAX_LEN + 64U, 1U}, attributes_, nullptr};
+        for (uint32_t i = 0U; i < 2U; ++i) {
+            auto& task = native_[i];
+            task.stream = stream_;
+            task.id = i + 1U;
+            task.pos = i + 1U;
+            task.sqeNum = 1U;
+            const uint64_t count = i == 0U ? MEMSET_SQE_MAX_LEN : 64U;
+            void* const dst = RtValueToPtr<void*>(RtPtrToValue(dst_) + i * MEMSET_SQE_MAX_LEN);
+            MemsetAsyncTaskInit(&task, dst, count, 0x12U, count, 1U);
+            ASSERT_EQ(RegisterMemsetCaptureTask(task, &args), RT_ERROR_NONE);
+            ASSERT_EQ(UpdateHostSqeBufferByTask(&task), RT_ERROR_NONE);
+            original_[i] = hostSqes_[i];
+        }
+    }
+
+    void TearDown() override
+    {
+        captureModel_->GetGraphUpdateInfo().updateTask.clear();
+        captureModel_->GetGraphUpdateInfo().curApplyUpdateTask.clear();
+        for (auto& task : native_) {
+            TaskUpdateInfoFree(&task);
+        }
+        delete native_[0].u.memsetAsyncTaskInfo.memsetCaptureInfo;
+        native_[0].u.memsetAsyncTaskInfo.memsetCaptureInfo = nullptr;
+        SdmaMemcpyUpdateTest::TearDown();
+    }
+
+    rtError_t SetParams(size_t count, int32_t value = 0x1a5)
+    {
+        rtTaskParams params = {};
+        params.type = RT_TASK_MEMSET;
+        params.memsetTaskParams = {newDst_, value, count, 1U};
+        ApiImpl impl;
+        return impl.TaskSetParams(&native_[0], &params, nullptr);
+    }
+
+    void CompleteLaunch()
+    {
+        PopCompletedTaskGroupUpdateItems(&native_[0], captureModel_->GetGraphUpdateInfo().launchCnt);
+        captureModel_->GetGraphUpdateInfo().curApplyUpdateTask.clear();
+        captureModel_->SetCaptureModelStatus(RtCaptureModelStatus::READY);
+    }
+
+    TaskInfo native_[2] = {};
+    rtDavidSqe_t original_[2] = {};
+};
+
+TEST_F(NativeMemsetDynamicUpdateTest, StateOnlyUpdatesEveryFragmentAndReclaimsEveryQueue)
+{
+    const auto group = GetTaskEnabledUpdateGroup(&native_[0]);
+    ASSERT_EQ(group.size(), 2U);
+    EXPECT_EQ(group[0], &native_[0]);
+    EXPECT_EQ(group[1], &native_[1]);
+    for (const bool enabled : {false, true, false, true}) {
+        ASSERT_EQ(captureModel_->RequestTaskEnabled(&native_[0], enabled), RT_ERROR_NONE);
+        ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+        for (uint32_t i = 0U; i < 2U; ++i) {
+            const auto& task = native_[i];
+            EXPECT_EQ(task.isEnabled, static_cast<uint8_t>(enabled));
+            ASSERT_NE(task.updateInfo, nullptr);
+            ASSERT_EQ(task.updateInfo->updateQueue.size(), 1U);
+            const auto& item = task.updateInfo->updateQueue.front();
+            EXPECT_FALSE(item.hasParams);
+            EXPECT_EQ(item.enabledUpdate, enabled ? TaskEnabledUpdate::ENABLE : TaskEnabledUpdate::DISABLE);
+            if (enabled) {
+                EXPECT_EQ(std::memcmp(&hostSqes_[i], &original_[i], sizeof(rtDavidSqe_t)), 0);
+            } else {
+                EXPECT_EQ(hostSqes_[i].memcpyAsyncSqe.header.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
+            }
+        }
+        CompleteLaunch();
+        for (const auto& task : native_) {
+            EXPECT_TRUE(task.updateInfo->updateQueue.empty());
+            EXPECT_NE(task.updateInfo->latestValidSqe, nullptr);
+        }
+    }
+}
+
+TEST_F(NativeMemsetDynamicUpdateTest, DisabledParametersAreDeferredAndEnablePublishesAllFragments)
+{
+    ASSERT_EQ(captureModel_->RequestTaskEnabled(&native_[0], false), RT_ERROR_NONE);
+    ASSERT_EQ(SetParams(MEMSET_SQE_MAX_LEN + 7U), RT_ERROR_NONE);
+    ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    for (uint32_t i = 0U; i < 2U; ++i) {
+        EXPECT_EQ(hostSqes_[i].memcpyAsyncSqe.header.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
+        ASSERT_NE(native_[i].updateInfo, nullptr);
+        ASSERT_EQ(native_[i].updateInfo->updateQueue.size(), 1U);
+        EXPECT_FALSE(native_[i].updateInfo->updateQueue.front().hasParams);
+    }
+    EXPECT_EQ(captureModel_->GetGraphUpdateInfo().updateTask.count(&native_[0]), 1U);
+    CompleteLaunch();
+    ASSERT_EQ(SetParams(MEMSET_SQE_MAX_LEN + 11U, 0x2b6), RT_ERROR_NONE);
+    ASSERT_EQ(captureModel_->RequestTaskEnabled(&native_[0], true), RT_ERROR_NONE);
+    ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+    for (const auto& task : native_) {
+        EXPECT_EQ(task.isEnabled, 1U);
+        ASSERT_EQ(task.updateInfo->updateQueue.size(), 1U);
+        EXPECT_TRUE(task.updateInfo->updateQueue.front().hasParams);
+        EXPECT_EQ(task.updateInfo->updateQueue.front().enabledUpdate, TaskEnabledUpdate::ENABLE);
+    }
+    EXPECT_EQ(hostSqes_[1].memcpyAsyncSqe.u.strideMode0.lengthMove, 11U);
+    CompleteLaunch();
+    EXPECT_EQ(native_[0].u.memsetAsyncTaskInfo.targetPtr, newDst_);
+    EXPECT_EQ(native_[1].u.memsetAsyncTaskInfo.fillCount, 11U);
+    EXPECT_EQ(native_[1].u.memsetAsyncTaskInfo.fillValue, 0xb6b6b6b6U);
+    EXPECT_TRUE(native_[0].updateInfo->updateQueue.empty());
+    EXPECT_TRUE(native_[1].updateInfo->updateQueue.empty());
+}
+
+TEST_F(NativeMemsetDynamicUpdateTest, ZeroAndShortenedParametersRemainCachedAcrossStateOnlyRestore)
+{
+    for (const size_t count : {size_t{0U}, size_t{1U}, size_t{MEMSET_SQE_MAX_LEN + 3U}}) {
+        ASSERT_EQ(SetParams(count), RT_ERROR_NONE);
+        ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+        rtDavidSqe_t expected[2] = {hostSqes_[0], hostSqes_[1]};
+        CompleteLaunch();
+        for (const bool enabled : {false, true}) {
+            ASSERT_EQ(captureModel_->RequestTaskEnabled(&native_[0], enabled), RT_ERROR_NONE);
+            ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
+            if (enabled) {
+                for (uint32_t i = 0U; i < 2U; ++i) {
+                    EXPECT_EQ(std::memcmp(&hostSqes_[i], &expected[i], sizeof(rtDavidSqe_t)), 0);
+                }
+            }
+            CompleteLaunch();
+            EXPECT_TRUE(native_[0].updateInfo->updateQueue.empty());
+            EXPECT_TRUE(native_[1].updateInfo->updateQueue.empty());
+        }
+    }
+}
+
 TEST_F(SdmaMemcpyUpdateTest, MemsetPrepareNativeShrinksToZeroAndRestoresCapturedSlots)
 {
     TaskInfo native[2] = {};
@@ -1150,6 +1629,7 @@ TEST_F(SdmaMemcpyUpdateTest, MemsetPrepareNativeShrinksToZeroAndRestoresCaptured
         native[i].id = i + 1U;
         native[i].pos = i + 1U;
         native[i].sqeNum = 1U;
+        native[i].isEnabled = 1U;
         native[i].updateInfo = &updates[i];
         capture.splitTasks.push_back(&native[i]);
     }
@@ -1161,10 +1641,12 @@ TEST_F(SdmaMemcpyUpdateTest, MemsetPrepareNativeShrinksToZeroAndRestoresCaptured
         std::vector<void*> srcs;
         std::vector<size_t> sizes;
         if (count > 2U * block) {
+            updates[0].latestParams.isValid = 1U;
+            updates[0].latestParams.type = RT_TASK_MEMSET;
+            native[0].updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
             captureModel_->InsertGraphUpdateTask(&native[0]);
-            const auto status = captureModel_->GetCaptureModelStatus();
             EXPECT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_INVALID_VALUE);
-            EXPECT_EQ(captureModel_->GetCaptureModelStatus(), status);
+            EXPECT_EQ(captureModel_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
             EXPECT_TRUE(updates[0].updateQueue.empty());
             EXPECT_TRUE(updates[1].updateQueue.empty());
             break;
@@ -1222,7 +1704,7 @@ TEST_F(SdmaMemcpyUpdateTest, PreparationQueuesNewAddressesAndCompletionRefreshes
     EXPECT_EQ(first_.updateInfo->updateQueue.size(), 1U);
     ASSERT_NE(child_.updateInfo, nullptr);
     EXPECT_EQ(child_.updateInfo->updateQueue.size(), 1U);
-    PopCompletedUpdateItems(&first_, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.src, newSrc_);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.size, 15U);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.destPtr, newDst_ + 40U);
@@ -1238,7 +1720,7 @@ TEST_F(SdmaMemcpyUpdateTest, ShrinkZeroAndGrowPreserveTopologyAndLatestCache)
     for (const size_t count : {55U, 20U, 0U, 70U, 80U}) {
         SetCount(count);
         ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
-        PopCompletedUpdateItems(&first_, captureModel_->GetGraphUpdateInfo().launchCnt);
+        PopCompletedTaskGroupUpdateItems(&first_, captureModel_->GetGraphUpdateInfo().launchCnt);
         EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.size, std::min(count, 40UL));
         EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.size, (count > 40U) ? count - 40U : 0U);
         EXPECT_EQ(
@@ -1261,16 +1743,24 @@ TEST_F(SdmaMemcpyUpdateTest, ShrinkZeroAndGrowPreserveTopologyAndLatestCache)
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.src, newSrc_ + 40U);
 }
 
-TEST_F(SdmaMemcpyUpdateTest, SqeCopyBuffersRemainOwnedUntilMatchingLaunchIsPopped)
+TEST_F(SdmaMemcpyUpdateTest, LatestSqeBufferRemainsOwnedAfterMatchingLaunchIsPopped)
 {
     SetCount(80U);
-    MOCKER(MemcopyAsync).expects(exactly(2)).will(invoke(UploadSdmaUpdateBuffer));
+    MOCKER(MemcopyAsync).expects(exactly(4)).will(invoke(UploadSdmaUpdateBuffer));
     ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
     std::weak_ptr<void> buffer = first_.updateInfo->updateQueue.front().hostSqeBuffer;
-    PopCompletedUpdateItems(&first_, 0U);
+    EXPECT_EQ(first_.updateInfo->latestValidSqe, buffer.lock());
+    PopCompletedTaskGroupUpdateItems(&first_, 0U);
     EXPECT_FALSE(buffer.expired());
-    PopCompletedUpdateItems(&first_, captureModel_->GetGraphUpdateInfo().launchCnt);
+    PopCompletedTaskGroupUpdateItems(&first_, captureModel_->GetGraphUpdateInfo().launchCnt);
+    EXPECT_TRUE(first_.updateInfo->updateQueue.empty());
+    EXPECT_FALSE(buffer.expired());
+    EXPECT_EQ(std::memcmp(hostSqes_, deviceSqes_, sizeof(hostSqes_)), 0);
+    FinishPreviousUpdate();
+    SetCount(40U);
+    ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
     EXPECT_TRUE(buffer.expired());
+    EXPECT_EQ(first_.updateInfo->latestValidSqe, first_.updateInfo->updateQueue.back().hostSqeBuffer);
     EXPECT_EQ(std::memcmp(hostSqes_, deviceSqes_, sizeof(hostSqes_)), 0);
 }
 
@@ -1342,7 +1832,7 @@ TEST_F(SdmaMemcpyUpdateTest, PcieDescriptorsTransferToTasksAndOldDescriptorsAreR
     EXPECT_TRUE(releasedMemcpyUpdateDma.empty());
     first_.u.memcpyAsyncTaskInfo.dmaAddr.phyAddr.src = src_;
     child_.u.memcpyAsyncTaskInfo.dmaAddr.phyAddr.src = dst_;
-    PopCompletedUpdateItems(&first_, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     EXPECT_EQ(releasedMemcpyUpdateDma, (std::vector<void*>{src_, dst_}));
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.dmaAddr.phyAddr.src, firstDma);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.dmaAddr.phyAddr.src, childDma);
@@ -1350,7 +1840,7 @@ TEST_F(SdmaMemcpyUpdateTest, PcieDescriptorsTransferToTasksAndOldDescriptorsAreR
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.destPtr, newDst_ + 40U);
     EXPECT_TRUE(first_.updateInfo->updateQueue.empty());
     EXPECT_TRUE(child_.updateInfo->updateQueue.empty());
-    PopCompletedUpdateItems(&first_, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     EXPECT_EQ(releasedMemcpyUpdateDma.size(), 2U);
 }
 
@@ -1369,10 +1859,153 @@ TEST_F(SdmaMemcpyUpdateTest, UploadFailureKeepsPreparedStateAndProtectsSubmitted
     EXPECT_EQ(captureModel_->GetGraphUpdateInfo().launchCnt, 0U);
     std::weak_ptr<void> buffer = first_.updateInfo->updateQueue.front().hostSqeBuffer;
     EXPECT_FALSE(buffer.expired());
-    PopCompletedUpdateItems(&first_, std::numeric_limits<uint32_t>::max());
-    EXPECT_TRUE(buffer.expired());
+    PopCompletedTaskGroupUpdateItems(&first_, std::numeric_limits<uint32_t>::max());
+    EXPECT_FALSE(buffer.expired());
+    EXPECT_EQ(first_.updateInfo->latestValidSqe, buffer.lock());
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.src, newSrc_);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.size, 30U);
+}
+
+TEST_F(SdmaMemcpyUpdateTest, SnapshotPublishesNormalCacheAndKeepsDisabledExecution)
+{
+    PrepareSnapshotTask(false);
+    const auto oldCache = first_.updateInfo->latestValidSqe;
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
+    ASSERT_EQ(stream_->UpdateSnapShotSqe(), RT_ERROR_NONE);
+    const auto newCache = first_.updateInfo->latestValidSqe;
+    ASSERT_NE(newCache, nullptr);
+    EXPECT_NE(newCache, oldCache);
+    EXPECT_EQ(static_cast<rtDavidSqe_t*>(newCache.get())->commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_ASYNCDMA);
+    EXPECT_EQ(hostSqes_[0].commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
+    EXPECT_EQ(std::memcmp(hostSqes_, deviceSqes_, sizeof(rtDavidSqe_t)), 0);
+    EXPECT_FALSE(first_.isEnabled);
+    EXPECT_TRUE(first_.updateInfo->latestEnabled);
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    ASSERT_EQ(captureModel_->PrepareTaskEnabledUpdate(&first_, true, dsts, srcs, sizes), RT_ERROR_NONE);
+    ASSERT_EQ(srcs.size(), 1U);
+    EXPECT_EQ(srcs.front(), newCache.get());
+    EXPECT_EQ(std::memcmp(hostSqes_, newCache.get(), sizeof(rtDavidSqe_t)), 0);
+    EXPECT_FALSE(first_.updateInfo->updateQueue.back().hasParams);
+    EXPECT_EQ(memcpyUpdateDescriptorCount, 1U);
+}
+
+TEST_F(SdmaMemcpyUpdateTest, SnapshotSynchronizationFailureRetainsOldCache)
+{
+    PrepareSnapshotTask(true);
+    const auto oldCache = first_.updateInfo->latestValidSqe;
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_DRV_ERR));
+    EXPECT_EQ(stream_->UpdateSnapShotSqe(), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(first_.updateInfo->latestValidSqe, oldCache);
+    EXPECT_TRUE(first_.isEnabled);
+    EXPECT_FALSE(first_.updateInfo->latestEnabled);
+    EXPECT_EQ(hostSqes_[0].commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_ASYNCDMA);
+    EXPECT_EQ(memcpyUpdateDescriptorCount, 1U);
+}
+
+TEST_F(SdmaMemcpyUpdateTest, SnapshotEnabledTaskPublishesConvertedDescriptorAndEnableReusesIt)
+{
+    PrepareSnapshotTask(true);
+    const auto oldCache = first_.updateInfo->latestValidSqe;
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
+    ASSERT_EQ(stream_->UpdateSnapShotSqe(), RT_ERROR_NONE);
+    const auto newCache = first_.updateInfo->latestValidSqe;
+    ASSERT_NE(newCache, nullptr);
+    EXPECT_NE(newCache, oldCache);
+    const auto* const sqe = static_cast<const rtDavidSqe_t*>(newCache.get());
+    const uint64_t descriptor = static_cast<uint64_t>(sqe->pcieDmaSqe.pcieDmaSqAddrLow) |
+                                (static_cast<uint64_t>(sqe->pcieDmaSqe.pcieDmaSqAddrHigh) << 32U);
+    EXPECT_EQ(descriptor, RtPtrToValue(first_.u.memcpyAsyncTaskInfo.dmaAddr.phyAddr.src));
+    EXPECT_EQ(sqe->pcieDmaSqe.pcieDmaSqTailPtr, first_.u.memcpyAsyncTaskInfo.dmaAddr.phyAddr.len);
+    EXPECT_EQ(std::memcmp(hostSqes_, newCache.get(), sizeof(rtDavidSqe_t)), 0);
+    EXPECT_EQ(std::memcmp(deviceSqes_, newCache.get(), sizeof(rtDavidSqe_t)), 0);
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    ASSERT_EQ(captureModel_->PrepareTaskEnabledUpdate(&first_, true, dsts, srcs, sizes), RT_ERROR_NONE);
+    ASSERT_EQ(srcs.size(), 1U);
+    EXPECT_EQ(srcs.front(), newCache.get());
+    EXPECT_EQ(memcpyUpdateDescriptorCount, 1U);
+}
+
+TEST_F(SdmaMemcpyUpdateTest, SnapshotZeroLengthTailSkipsDescriptorConversion)
+{
+    PrepareSnapshotTask(false);
+    first_.u.memcpyAsyncTaskInfo.size = 0U;
+    first_.u.memcpyAsyncTaskInfo.copySize = 0U;
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
+    ASSERT_EQ(stream_->UpdateSnapShotSqe(), RT_ERROR_NONE);
+    ASSERT_NE(first_.updateInfo->latestValidSqe, nullptr);
+    const auto* const sqe = static_cast<const rtDavidSqe_t*>(first_.updateInfo->latestValidSqe.get());
+    EXPECT_EQ(sqe->commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
+    EXPECT_EQ(hostSqes_[0].commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
+    EXPECT_EQ(memcpyUpdateDescriptorCount, 0U);
+}
+
+TEST_F(SdmaMemcpyUpdateTest, SnapshotPreparationFailureLeavesOutputAndCacheUnchanged)
+{
+    PrepareSnapshotTask(false);
+    auto* const davidStream = dynamic_cast<DavidStream*>(stream_);
+    ASSERT_NE(davidStream, nullptr);
+    const auto oldCache = first_.updateInfo->latestValidSqe;
+    std::shared_ptr<void> normal = oldCache;
+    Stream* const ctrlStream = stream_->Context_()->GetCtrlSQStream();
+    first_.sqeNum = 0U;
+    EXPECT_EQ(davidStream->UpdateMemcpyTaskAndSqe(&first_, ctrlStream, normal), RT_ERROR_INVALID_VALUE);
+    first_.sqeNum = SQE_NUM_PER_TASK_MAX + 1U;
+    EXPECT_EQ(davidStream->UpdateMemcpyTaskAndSqe(&first_, ctrlStream, normal), RT_ERROR_INVALID_VALUE);
+    first_.sqeNum = 1U;
+    sdmaAllocationFailAt = sdmaAllocationCount + 1U;
+    EXPECT_EQ(davidStream->UpdateMemcpyTaskAndSqe(&first_, ctrlStream, normal), RT_ERROR_DRV_ERR);
+    sdmaAllocationFailAt = sdmaAllocationCount + 2U;
+    EXPECT_EQ(davidStream->UpdateMemcpyTaskAndSqe(&first_, ctrlStream, normal), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(sdmaFreeCount, 1U);
+    sdmaAllocationFailAt = 0U;
+    sdmaUploadFailAt = 1U;
+    EXPECT_EQ(davidStream->UpdateMemcpyTaskAndSqe(&first_, ctrlStream, normal), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(sdmaFreeCount, 3U);
+    EXPECT_EQ(normal, oldCache);
+    EXPECT_EQ(first_.updateInfo->latestValidSqe, oldCache);
+    EXPECT_TRUE(first_.updateInfo->updateQueue.empty());
+}
+
+TEST_F(SdmaMemcpyUpdateTest, SnapshotHardwareSqKeepsOriginalPreparation)
+{
+    PrepareSnapshotTask(false, false);
+    const auto oldCache = first_.updateInfo->latestValidSqe;
+    auto* const davidStream = dynamic_cast<DavidStream*>(stream_);
+    ASSERT_NE(davidStream, nullptr);
+    std::shared_ptr<void> normal;
+    ASSERT_EQ(
+        davidStream->UpdateMemcpyTaskAndSqe(&first_, stream_->Context_()->GetCtrlSQStream(), normal), RT_ERROR_NONE);
+    EXPECT_EQ(normal, nullptr);
+    EXPECT_EQ(first_.updateInfo->latestValidSqe, oldCache);
+    EXPECT_EQ(hostSqes_[0].commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_SDMA);
+    EXPECT_EQ(deviceSqes_[0].commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_ASYNCDMA);
+    EXPECT_EQ(sdmaAllocationCount, 1U);
+    EXPECT_EQ(sdmaFreeCount, 1U);
+}
+
+TEST_F(SdmaMemcpyUpdateTest, SnapshotMemcpy2DKeepsOriginalPreparation)
+{
+    PrepareSnapshotTask(false);
+    first_.u.memcpyAsyncTaskInfo.copyMethod = static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_2D);
+    first_.u.memcpyAsyncTaskInfo.dmaAddr.fixed_size = 40U;
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemCopy2D).stubs().will(returnValue(RT_ERROR_NONE));
+    const auto oldCache = first_.updateInfo->latestValidSqe;
+    auto* const davidStream = dynamic_cast<DavidStream*>(stream_);
+    ASSERT_NE(davidStream, nullptr);
+    std::shared_ptr<void> normal;
+    ASSERT_EQ(
+        davidStream->UpdateMemcpyTaskAndSqe(&first_, stream_->Context_()->GetCtrlSQStream(), normal), RT_ERROR_NONE);
+    EXPECT_EQ(normal, nullptr);
+    EXPECT_EQ(first_.updateInfo->latestValidSqe, oldCache);
+    EXPECT_EQ(hostSqes_[0].commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_ASYNCDMA);
+    EXPECT_EQ(deviceSqes_[0].commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_ASYNCDMA);
+    EXPECT_EQ(memcpyUpdateDescriptorCount, 0U);
+    EXPECT_EQ(sdmaAllocationCount, 1U);
+    EXPECT_EQ(sdmaFreeCount, 1U);
 }
 
 TEST_F(SdmaMemcpyUpdateTest, MultipleLaunchesKeepIndependentSnapshotsUntilEachCompletion)
@@ -1385,14 +2018,14 @@ TEST_F(SdmaMemcpyUpdateTest, MultipleLaunchesKeepIndependentSnapshotsUntilEachCo
     ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
     ASSERT_EQ(first_.updateInfo->updateQueue.size(), 2U);
     ASSERT_EQ(child_.updateInfo->updateQueue.size(), 2U);
-    PopCompletedUpdateItems(&first_, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     EXPECT_TRUE(firstBuffer.expired());
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.size, 40U);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.size, 15U);
     EXPECT_EQ(first_.updateInfo->updateQueue.size(), 1U);
     EXPECT_EQ(child_.updateInfo->updateQueue.size(), 1U);
     EXPECT_EQ(first_.updateInfo->latestParams.u.memcpyUpdateParams.count, 20U);
-    PopCompletedUpdateItems(&first_, 2U);
+    PopCompletedTaskGroupUpdateItems(&first_, 2U);
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.size, 20U);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.size, 0U);
     EXPECT_TRUE(first_.updateInfo->updateQueue.empty());
@@ -1465,7 +2098,7 @@ TEST_F(SdmaMemcpyUpdateTest, HostSourceUsesThePlatformMappingOrPciePath)
     MOCKER(MemcopyAsync).stubs().will(invoke(UploadSdmaUpdateBuffer));
     ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.src, src_);
-    PopCompletedUpdateItems(&first_, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     char* const expectedSource = (MEMCPY_HOST_MAPPING_QUERY_COUNT == 0U) ? newSrc_ : mapped;
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.src, expectedSource);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.src, expectedSource + 40U);
@@ -1489,7 +2122,7 @@ TEST_F(SdmaMemcpyUpdateTest, UnmappedHostSourceFallsBackToPcieUpdate)
     ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
     EXPECT_EQ(hostSqes_[0].pcieDmaSqe.header.type, RT_DAVID_SQE_TYPE_ASYNCDMA);
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.src, src_);
-    PopCompletedUpdateItems(&first_, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.src, newSrc_);
     EXPECT_NE(first_.u.memcpyAsyncTaskInfo.dmaAddr.phyAddr.src, nullptr);
 }
@@ -1511,7 +2144,7 @@ TEST_F(SdmaMemcpyUpdateTest, AddressModeOnDavidRebuildsSqeWithoutOptionalCapture
     EXPECT_EQ(hostSqes_[0].memcpyAsyncSqe.d2dOffsetFlag, 0U);
     EXPECT_EQ(hostSqes_[0].memcpyAsyncSqe.u.strideMode0.srcOffsetLow, 0U);
     EXPECT_EQ(hostSqes_[0].memcpyAsyncSqe.u.strideMode0.dstOffsetLow, 0U);
-    PopCompletedUpdateItems(&first_, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.src, newSrc_);
 }
 
@@ -1534,6 +2167,11 @@ TEST_F(SdmaMemcpyUpdateTest, CqeRefreshesCompletedLaunchWithoutConsumingTheNextU
         .will(returnValue(RT_ERROR_NONE));
     PopTaskUpdateItemsOnCqe(&first_);
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.src, newSrc_);
+    EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.size, 40U);
+    ASSERT_EQ(first_.updateInfo->updateQueue.size(), 1U);
+    ASSERT_EQ(child_.updateInfo->updateQueue.size(), 2U);
+    EXPECT_EQ(child_.updateInfo->updateQueue.front().launchNo, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.size, 15U);
     ASSERT_EQ(first_.updateInfo->updateQueue.size(), 1U);
     ASSERT_EQ(child_.updateInfo->updateQueue.size(), 1U);
@@ -1554,7 +2192,7 @@ TEST_F(SdmaMemcpyUpdateTest, OfflineHostCopiesUseSdmaRatherThanBackendPlaceholde
         ResetCaptureKind(kinds[index], copyKinds[index], copyTypes[index]);
         SetCount(70U);
         ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
-        PopCompletedUpdateItems(&first_, captureModel_->GetGraphUpdateInfo().launchCnt);
+        PopCompletedTaskGroupUpdateItems(&first_, captureModel_->GetGraphUpdateInfo().launchCnt);
         EXPECT_EQ(hostSqes_[0].memcpyAsyncSqe.header.type, RT_DAVID_SQE_TYPE_SDMA);
         EXPECT_EQ(hostSqes_[0].memcpyAsyncSqe.u.strideMode0.lengthMove, 40U);
         EXPECT_EQ(hostSqes_[1].memcpyAsyncSqe.u.strideMode0.lengthMove, 30U);
@@ -1594,12 +2232,12 @@ TEST_F(SdmaMemcpyUpdateTest, ChildCqeRefreshesOnlyItselfBeforeTheParentCompletes
     EXPECT_EQ(first_.updateInfo->updateQueue.size(), 2U);
     ASSERT_EQ(child_.updateInfo->updateQueue.size(), 1U);
     EXPECT_EQ(child_.updateInfo->updateQueue.front().launchNo, 2U);
-    PopCompletedUpdateItems(&first_, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     EXPECT_EQ(first_.u.memcpyAsyncTaskInfo.src, newSrc_);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.size, 15U);
     EXPECT_EQ(child_.updateInfo->updateQueue.size(), 1U);
     PopCompletedUpdateItems(&child_, 2U);
-    PopCompletedUpdateItems(&first_, 2U);
+    PopCompletedTaskGroupUpdateItems(&first_, 2U);
     EXPECT_EQ(child_.u.memcpyAsyncTaskInfo.size, 30U);
     EXPECT_TRUE(first_.updateInfo->updateQueue.empty());
     EXPECT_TRUE(child_.updateInfo->updateQueue.empty());
@@ -1656,7 +2294,7 @@ TEST_F(SdmaMemcpyUpdateTest, PendingPcieDmaAndSqeBuffersAreFreedWithoutReleasing
     MOCKER(MemcopyAsync).stubs().will(invoke(UploadSdmaUpdateBuffer));
     SetCount(55U);
     ASSERT_EQ(captureModel_->PrepareGraphUpdateProc(stream_), RT_ERROR_NONE);
-    PopCompletedUpdateItems(&first_, 1U);
+    PopCompletedTaskGroupUpdateItems(&first_, 1U);
     void* const activeFirstDma = first_.u.memcpyAsyncTaskInfo.dmaAddr.phyAddr.src;
     void* const activeChildDma = child_.u.memcpyAsyncTaskInfo.dmaAddr.phyAddr.src;
     SetCount(70U);
@@ -2220,8 +2858,11 @@ TEST_F(TaskTestDavid, TestNtyWaitNtyRecord)
     MOCKER(NotifyWaitTaskInit).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
     MOCKER(NotifyRecordTaskInit).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
 
-    ret = NtyWait(rt_ut::UnwrapOrNull<Notify>(notify), rt_ut::UnwrapOrNull<Stream>(stream), 0U);
+    TaskInfo staleTask = {};
+    TaskInfo* capturedTask = &staleTask;
+    ret = NtyWait(rt_ut::UnwrapOrNull<Notify>(notify), rt_ut::UnwrapOrNull<Stream>(stream), 0U, &capturedTask);
     EXPECT_EQ(ret, RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(capturedTask, nullptr);
     ret = NtyRecord(rt_ut::UnwrapOrNull<Notify>(notify), rt_ut::UnwrapOrNull<Stream>(stream));
     EXPECT_EQ(ret, RT_ERROR_INVALID_VALUE);
     (rt_ut::UnwrapOrNull<Notify>(notify))->isIpcNotify_ = true;
@@ -2231,6 +2872,49 @@ TEST_F(TaskTestDavid, TestNtyWaitNtyRecord)
     EXPECT_EQ(ret, RT_ERROR_NONE);
     ret = rtStreamDestroy(stream);
     EXPECT_EQ(ret, RT_ERROR_NONE);
+}
+
+TEST_F(TaskTestDavid, NtyWaitReturnsOnlyPersistentCapturedTask)
+{
+    rtNotify_t notify = nullptr;
+    ASSERT_EQ(rtNotifyCreate(0, &notify), RT_ERROR_NONE);
+    rtModel_t model = nullptr;
+    const ScopeGuard cleanup([&]() {
+        if (stream_->IsCapturing()) {
+            EXPECT_EQ(rtStreamEndCapture(streamHandle_, &model), RT_ERROR_NONE);
+        }
+        if (model != nullptr) {
+            EXPECT_EQ(rtModelDestroy(model), RT_ERROR_NONE);
+        }
+        EXPECT_EQ(rtNotifyDestroy(notify), RT_ERROR_NONE);
+    });
+    Notify* const notifyObj = rt_ut::UnwrapOrNull<Notify>(notify);
+    TaskInfo* task = nullptr;
+    MOCKER_CPP_VIRTUAL(device_, &Device::CheckFeatureSupport).stubs().will(returnValue(true));
+    static_cast<RawDevice*>(device_)->InitResourceIdAllocator();
+    ASSERT_EQ(rtStreamBeginCapture(streamHandle_, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+    ASSERT_EQ(NtyWait(notifyObj, stream_, 0U, &task), RT_ERROR_NONE);
+    ASSERT_NE(task, nullptr);
+    EXPECT_EQ(task->type, TS_TASK_TYPE_NOTIFY_WAIT);
+    EXPECT_EQ(task->u.notifywaitTask.notifyId, notifyObj->GetNotifyId());
+    ASSERT_EQ(rtStreamEndCapture(streamHandle_, &model), RT_ERROR_NONE);
+    EXPECT_EQ(task->stream->Model_(), rt_ut::UnwrapOrNull<Model>(model));
+}
+
+TEST_F(TaskTestDavid, NtyWaitClearsCapturedTaskOutsideCapture)
+{
+    MOCKER(halSqTaskSend).stubs().will(returnValue(DRV_ERROR_NONE));
+    MOCKER(SubmitTaskPostProc).stubs().will(returnValue(RT_ERROR_NONE));
+    rtNotify_t notify = nullptr;
+    ASSERT_EQ(rtNotifyCreate(0, &notify), RT_ERROR_NONE);
+    const ScopeGuard cleanup([&]() {
+        static_cast<TaskResManageDavid*>(stream_->taskResMang_)->ResetTaskRes();
+        EXPECT_EQ(rtNotifyDestroy(notify), RT_ERROR_NONE);
+    });
+    TaskInfo staleTask = {};
+    TaskInfo* task = &staleTask;
+    EXPECT_EQ(NtyWait(rt_ut::UnwrapOrNull<Notify>(notify), stream_, 0U, &task), RT_ERROR_NONE);
+    EXPECT_EQ(task, nullptr);
 }
 
 TEST_F(TaskTestDavid, NtyWaitSubmitFailureReleasesExternalWaitRetainedOwner)

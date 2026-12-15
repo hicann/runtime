@@ -25,6 +25,7 @@
 #include "npu_driver.hpp"
 #include "thread_local_container.hpp"
 #include "notify_task.h"
+#include "inner_thread_local.hpp"
 #undef protected
 #undef private
 
@@ -129,6 +130,39 @@ drvError_t drvDeviceGetPhyIdByIndex_err_stub(uint32_t devIndex, uint32_t* phyId)
 drvError_t drvDeviceGetIndexByPhyId_err_stub(uint32_t phyId, uint32_t* devIndex) { return DRV_ERROR_NO_DEVICE; }
 
 rtError_t NotifyRecordTask_Init(Stream* stream, uint16_t notifyid, uint16_t deviceid) { return RT_ERROR_INVALID_VALUE; }
+
+TEST_F(NotifyTest, WaitReturnsSubmittedTaskOnlyDuringCapture)
+{
+    Stream* const stream = Runtime::Instance()->CurrentContext()->DefaultStream_();
+    const auto originalStatus = stream->GetCaptureStatus();
+    const auto originalTaskId = InnerThreadLocalContainer::GetLastTaskId();
+    const auto originalStreamId = InnerThreadLocalContainer::GetLastStreamId();
+    ScopeGuard restoreStatus([stream, originalStatus, originalTaskId, originalStreamId]() {
+        stream->SetCaptureStatus(originalStatus);
+        InnerThreadLocalContainer::SetLastTaskId(originalTaskId);
+        InnerThreadLocalContainer::SetLastStreamId(originalStreamId);
+    });
+    Notify notify(0U, 0U);
+    MOCKER(halResourceIdAlloc).stubs().will(invoke(testResourceIdAlloc));
+    ASSERT_EQ(notify.Setup(), RT_ERROR_NONE);
+    TaskInfo task{};
+    task.stream = stream;
+    MOCKER_CPP(&Stream::AllocTask).expects(exactly(2)).will(returnValue(&task));
+    Device* const device = stream->Device_();
+    MOCKER_CPP_VIRTUAL(device, &Device::SubmitTask)
+        .expects(exactly(2))
+        .with(eq(&task))
+        .will(returnValue(RT_ERROR_NONE));
+    for (const auto status : {RT_STREAM_CAPTURE_STATUS_NONE, RT_STREAM_CAPTURE_STATUS_ACTIVE}) {
+        stream->SetCaptureStatus(status);
+        TaskInfo* capturedTask = &task;
+        ASSERT_EQ(notify.Wait(stream, 600U, &capturedTask), RT_ERROR_NONE);
+        EXPECT_EQ(capturedTask, status == RT_STREAM_CAPTURE_STATUS_ACTIVE ? &task : nullptr);
+        EXPECT_EQ(task.type, TS_TASK_TYPE_NOTIFY_WAIT);
+        EXPECT_EQ(task.u.notifywaitTask.u.notify, &notify);
+        EXPECT_EQ(task.u.notifywaitTask.timeout, 600U);
+    }
+}
 
 TEST_F(NotifyTest, notify_record)
 {

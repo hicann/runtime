@@ -60,7 +60,8 @@ typedef struct tagTaskInfoStru {
     uint8_t isUpdateSinkSqe : 1;
     uint8_t isNoRingbuffer : 1;
     uint8_t taskOwner : 1;       // 默认是user，使用此标记需关注其实际值
-    uint8_t resv : 3;
+    uint8_t isEnabled : 1;       // State adopted by the latest prepared graph update.
+    uint8_t resv : 2;
     uint8_t enableProfiling : 1; // 0: disable 1: enable
     uint8_t sqeNum : 7;          // Task-specific value before send; actual SQE count stays stable from send to recycle.
     uint8_t needPostProc : 1;
@@ -177,6 +178,12 @@ inline MemcpyCaptureInfo* GetMemoryCaptureInfo(const TaskInfo& task)
     return task.type == TS_TASK_TYPE_MEMSET ? task.u.memsetAsyncTaskInfo.memsetCaptureInfo : nullptr;
 }
 
+inline uint8_t GetLatestTaskEnabled(const TaskInfo* const taskInfo)
+{
+    return (taskInfo->updateInfo == nullptr) ? taskInfo->isEnabled :
+                                               static_cast<uint8_t>(taskInfo->updateInfo->latestEnabled);
+}
+
 void Complete(TaskInfo* const taskInfo, const uint32_t devId);
 struct TaskTypeRegisterInfo {
     uint32_t type;
@@ -200,6 +207,9 @@ rtError_t WaitAsyncCopyComplete(TaskInfo* taskInfo);
 void UpdateFlipNum(TaskInfo* taskInfo, const bool isDisableThread);
 void InitByStream(TaskInfo* const taskInfo, Stream* stream);
 void DoTaskComplete(TaskInfo* taskInfo, const uint32_t devId);
+
+// hasParamsUpdate: the owner SQE is rebuilt by the parameter path, so only its wait/reset tasks are returned.
+std::vector<TaskInfo*> GetTaskEnabledUpdateGroup(TaskInfo* const taskInfo, const bool hasParamsUpdate = false);
 
 inline void SetAicoreArgs(
     TaskInfo* taskInfo, const void* const dataArgs, const uint32_t dataArgsSize, void* const dataArgHandle)

@@ -132,6 +132,13 @@ aclError aclmdlRITaskDisableImpl(aclmdlRITask task)
     return ACL_SUCCESS;
 }
 
+aclError aclmdlRITaskEnableImpl(aclmdlRITask task)
+{
+    ACL_PROFILING_REG(acl::AclProfType::AclmdlRITaskEnable);
+    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(rtModelTaskEnable(static_cast<rtTask_t>(task)), rtModelTaskEnable);
+    return ACL_SUCCESS;
+}
+
 aclError aclmdlRITaskGetEnabledImpl(aclmdlRITask task, uint32_t* isEnabled)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclmdlRITaskGetEnabled);

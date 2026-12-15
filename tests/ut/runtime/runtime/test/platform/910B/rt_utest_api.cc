@@ -3341,6 +3341,22 @@ TEST_F(CloudV2ApiTest, get_stream_cache_opinfo_switch_coverage_apierrordecorator
     EXPECT_EQ(error, RT_ERROR_NONE);
 }
 
+TEST_F(CloudV2ApiTest, ModelTaskEnableDecoratorForwardsTaskAndErrors)
+{
+    ApiImpl impl;
+    ApiDecorator api(&impl);
+    TaskInfo task{};
+    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::ModelTaskEnable)
+        .expects(exactly(3))
+        .with(eq(static_cast<rtTask_t>(&task)))
+        .will(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_INVALID_VALUE))
+        .then(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+    EXPECT_EQ(api.ModelTaskEnable(&task), RT_ERROR_NONE);
+    EXPECT_EQ(api.ModelTaskEnable(&task), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(api.ModelTaskEnable(&task), RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
 TEST_F(CloudV2ApiTest, set_stream_cache_opinfo_switch_coverage_apidecorator)
 {
     rtError_t error;

@@ -6811,9 +6811,12 @@ rtError_t RecordDavidHostFuncTask(TaskInfo* task, Stream* stream)
     return RT_ERROR_NONE;
 }
 
-rtError_t RecordDavidHostFuncNotifyWait(Notify* notify, Stream*, uint32_t timeout)
+rtError_t RecordDavidHostFuncNotifyWait(Notify* notify, Stream*, uint32_t timeout, TaskInfo** capturedTask)
 {
     EXPECT_EQ(timeout, 0U);
+    if (capturedTask != nullptr) {
+        *capturedTask = nullptr;
+    }
     davidCallbackTestState->waitedNotify = notify;
     ++davidCallbackTestState->notifyWaits;
     return RT_ERROR_NONE;
@@ -12427,13 +12430,15 @@ TEST_F(ApiDavidTaskGetParamsTest, TestTaskGetParamsUpdateContract)
 {
     auto* const captureModel = static_cast<CaptureModel*>(model_);
     const auto modelStatus = captureModel->GetCaptureModelStatus();
-    TaskUpdateInfo updateInfo{};
     rtTaskParams params{};
     params.type = RT_TASK_VALUE_WRITE;
     params.valueWriteTaskParams.devAddr = reinterpret_cast<void*>(0x123400U);
     params.valueWriteTaskParams.value = 123U;
     for (const auto& taskType : kRiQueryTaskTypes) {
+        SCOPED_TRACE(static_cast<int32_t>(taskType.type));
+        TaskUpdateInfo updateInfo{};
         TaskInfo task = MakeTask(taskType.type);
+        task.isEnabled = 1U;
         task.updateInfo = &updateInfo;
         if (task.type == TS_TASK_TYPE_MEMCPY) {
             task.u.memcpyAsyncTaskInfo.copyMethod = static_cast<uint8_t>(taskType.copyMethod);
@@ -12444,13 +12449,28 @@ TEST_F(ApiDavidTaskGetParamsTest, TestTaskGetParamsUpdateContract)
         params.type = RT_TASK_VALUE_WRITE;
         EXPECT_EQ(updateInfo.latestParams.isValid, 0U);
         captureModel->SetCaptureModelStatus(RtCaptureModelStatus::READY);
-        EXPECT_EQ(apiImpl_.ModelTaskDisable(&task), RT_ERROR_INVALID_VALUE);
+        const bool supportsStateRequest = (task.type == TS_TASK_TYPE_MEMCPY) || (task.type == TS_TASK_TYPE_MEMSET) ||
+                                          (task.type == TS_TASK_TYPE_HOSTFUNC_CALLBACK);
+        if (supportsStateRequest) {
+            EXPECT_EQ(apiImpl_.ModelTaskDisable(&task), RT_ERROR_NONE);
+            EXPECT_FALSE(updateInfo.latestEnabled);
+            EXPECT_EQ(captureModel->GetGraphUpdateInfo().updateTask.count(&task), 1U);
+            EXPECT_EQ(captureModel->GetCaptureModelStatus(), RtCaptureModelStatus::UPDATING);
+            // The static update path still rejects task types supported only by dynamic execution.
+            bool hasWork = false;
+            EXPECT_EQ(captureModel->PrepareCompactTaskUpdates(hasWork), RT_ERROR_INVALID_VALUE);
+            EXPECT_EQ(captureModel->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
+        } else {
+            EXPECT_EQ(apiImpl_.ModelTaskDisable(&task), RT_ERROR_INVALID_VALUE);
+            EXPECT_TRUE(updateInfo.latestEnabled);
+            EXPECT_TRUE(captureModel->GetGraphUpdateInfo().updateTask.empty());
+            EXPECT_EQ(captureModel->GetCaptureModelStatus(), RtCaptureModelStatus::READY);
+        }
         EXPECT_EQ(task.updateFlag, static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_KEEP));
-        EXPECT_TRUE(captureModel->GetGraphUpdateInfo().updateTask.empty());
-        EXPECT_EQ(captureModel->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
         captureModel->ClearGraphUpdateTask();
         captureModel->SetCaptureModelStatus(modelStatus);
     }
+    TaskUpdateInfo updateInfo{};
     TaskInfo task = MakeTask(TS_TASK_TYPE_HOSTFUNC_CALLBACK);
     task.updateInfo = &updateInfo;
     updateInfo.latestParams.isValid = 1U;

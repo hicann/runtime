@@ -25,6 +25,7 @@
 #include "device_snapshot.hpp"
 #include "event_expanding.hpp"
 #include "snapshot_process_helper.hpp"
+#include "capture_model.hpp"
 #include "device_error_proc.hpp"
 #include "stub_task.hpp"
 #include "event_david.hpp"
@@ -175,6 +176,84 @@ protected:
     DeviceSnapshot* deviceSnapshot_{nullptr};
     EventExpandingPool* eventPool_{nullptr};
 };
+
+TEST_F(DavidSnapshotTest, CaptureModelRestoreAdmitsOnlyReadyOrUpdatingDynamicSoftwareSq)
+{
+    rtContext_t contextHandle = nullptr;
+    ASSERT_EQ(rtsCtxGetCurrent(&contextHandle), RT_ERROR_NONE);
+    auto* const context = static_cast<Context*>(contextHandle);
+    ASSERT_NE(context, nullptr);
+    auto* const device = dynamic_cast<RawDevice*>(dev_);
+    ASSERT_NE(device, nullptr);
+    auto* const driver = dynamic_cast<NpuDriver*>(dev_->Driver_());
+    ASSERT_NE(driver, nullptr);
+
+    CaptureModel model;
+    model.context_ = context;
+    context->models_.push_back(&model);
+    const ScopeGuard modelGuard([context, &model]() { context->models_.remove(&model); });
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::ReAllocResourceId).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device, &RawDevice::RestoreSqCqPool).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&CaptureModel::RestoreForSoftwareSq).expects(exactly(4)).will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
+
+    struct RestoreCase {
+        RtCaptureModelStatus status;
+        CaptureUpdateLayout layout;
+        bool softwareSq;
+        rtError_t expected;
+    };
+    const RestoreCase cases[] = {
+        {RtCaptureModelStatus::READY, CaptureUpdateLayout::UNSELECTED, true, RT_ERROR_DRV_NOT_SUPPORT},
+        {RtCaptureModelStatus::READY, CaptureUpdateLayout::STATIC, true, RT_ERROR_DRV_NOT_SUPPORT},
+        {RtCaptureModelStatus::READY, CaptureUpdateLayout::DYNAMIC, true, RT_ERROR_DRV_NOT_SUPPORT},
+        {RtCaptureModelStatus::UPDATING, CaptureUpdateLayout::DYNAMIC, true, RT_ERROR_DRV_NOT_SUPPORT},
+        {RtCaptureModelStatus::UPDATING, CaptureUpdateLayout::STATIC, true, RT_ERROR_NONE},
+        {RtCaptureModelStatus::UPDATING, CaptureUpdateLayout::UNSELECTED, true, RT_ERROR_NONE},
+        {RtCaptureModelStatus::FAULT, CaptureUpdateLayout::DYNAMIC, true, RT_ERROR_NONE},
+        {RtCaptureModelStatus::CAPTURE_ACTIVE, CaptureUpdateLayout::DYNAMIC, true, RT_ERROR_NONE},
+        {RtCaptureModelStatus::CAPTURE_INVALIDATED, CaptureUpdateLayout::DYNAMIC, true, RT_ERROR_NONE},
+        {RtCaptureModelStatus::NONE, CaptureUpdateLayout::DYNAMIC, true, RT_ERROR_NONE},
+        {RtCaptureModelStatus::READY, CaptureUpdateLayout::DYNAMIC, false, RT_ERROR_NONE},
+        {RtCaptureModelStatus::UPDATING, CaptureUpdateLayout::DYNAMIC, false, RT_ERROR_NONE},
+    };
+    for (const auto& restoreCase : cases) {
+        SCOPED_TRACE(static_cast<int32_t>(restoreCase.status));
+        SCOPED_TRACE(static_cast<uint32_t>(restoreCase.layout));
+        SCOPED_TRACE(restoreCase.softwareSq);
+        model.SetCaptureModelStatus(restoreCase.status);
+        model.updateLayout_ = restoreCase.layout;
+        model.isSoftwareSqEnable_ = restoreCase.softwareSq;
+        EXPECT_EQ(SnapShotAclGraphRestore(dev_), restoreCase.expected);
+        EXPECT_EQ(model.GetCaptureModelStatus(), restoreCase.status);
+        EXPECT_EQ(model.GetUpdateLayout(), restoreCase.layout);
+    }
+}
+
+TEST_F(DavidSnapshotTest, UpdatingDynamicCaptureModelRestoreSucceeds)
+{
+    rtContext_t contextHandle = nullptr;
+    ASSERT_EQ(rtsCtxGetCurrent(&contextHandle), RT_ERROR_NONE);
+    auto* const context = static_cast<Context*>(contextHandle);
+    ASSERT_NE(context, nullptr);
+    auto* const driver = dynamic_cast<NpuDriver*>(dev_->Driver_());
+    ASSERT_NE(driver, nullptr);
+    auto* const device = dynamic_cast<RawDevice*>(dev_);
+    ASSERT_NE(device, nullptr);
+
+    CaptureModel model;
+    model.context_ = context;
+    model.isSoftwareSqEnable_ = true;
+    model.updateLayout_ = CaptureUpdateLayout::DYNAMIC;
+    model.SetCaptureModelStatus(RtCaptureModelStatus::UPDATING);
+    context->models_.push_back(&model);
+    const ScopeGuard modelGuard([context, &model]() { context->models_.remove(&model); });
+    MOCKER_CPP_VIRTUAL(driver, &NpuDriver::ReAllocResourceId).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device, &RawDevice::RestoreSqCqPool).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&CaptureModel::RestoreForSoftwareSq).expects(once()).will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(SnapShotAclGraphRestore(dev_), RT_ERROR_NONE);
+    EXPECT_EQ(model.GetCaptureModelStatus(), RtCaptureModelStatus::UPDATING);
+}
 
 TEST_F(DavidSnapshotTest, RingBufferRestore_DeviceNull)
 {
@@ -596,7 +675,8 @@ TEST_F(DavidSnapshotTest, DavidStreamUpdateMemcpyTaskAndSqe_MemcpyTaskSuccess)
     MOCKER(UpdateDavidKernelTaskSubmit).stubs().will(returnValue(RT_ERROR_NONE));
 
     EXPECT_TRUE(NeedUpdateMemcpyTaskInfoForSnapshot(&taskInfo));
-    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_());
+    std::shared_ptr<void> normalSqes;
+    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_(), normalSqes);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
     delete stream;
@@ -619,7 +699,8 @@ TEST_F(DavidSnapshotTest, DavidStreamUpdateMemcpyTaskAndSqe_MemcpyTaskConvertFai
     MOCKER_CPP_VIRTUAL(dev_->Driver_(), &Driver::MemConvertAddr).stubs().will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
 
     EXPECT_TRUE(NeedUpdateMemcpyTaskInfoForSnapshot(&taskInfo));
-    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_());
+    std::shared_ptr<void> normalSqes;
+    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_(), normalSqes);
     EXPECT_EQ(error, RT_ERROR_DRV_NOT_SUPPORT);
 
     delete stream;
@@ -643,7 +724,8 @@ TEST_F(DavidSnapshotTest, DavidStreamUpdateMemcpyTaskAndSqe_UpdateKernelFailed)
     MOCKER(UpdateDavidKernelTaskSubmit).stubs().will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
 
     EXPECT_TRUE(NeedUpdateMemcpyTaskInfoForSnapshot(&taskInfo));
-    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_());
+    std::shared_ptr<void> normalSqes;
+    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_(), normalSqes);
     EXPECT_EQ(error, RT_ERROR_DRV_NOT_SUPPORT);
 
     delete stream;
@@ -1138,7 +1220,8 @@ TEST_F(DavidSnapshotTest, DavidStreamUpdateMemcpyTaskAndSqe_Memcpy2D_Success)
     MOCKER(UpdateDavidKernelTaskSubmit).stubs().will(returnValue(RT_ERROR_NONE));
 
     EXPECT_TRUE(NeedUpdateMemcpyTaskInfoForSnapshot(&taskInfo));
-    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_());
+    std::shared_ptr<void> normalSqes;
+    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_(), normalSqes);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
     delete stream;
@@ -1166,7 +1249,8 @@ TEST_F(DavidSnapshotTest, DavidStreamUpdateMemcpyTaskAndSqe_Memcpy2D_MemCopy2DFa
     MOCKER_CPP_VIRTUAL(dev_->Driver_(), &Driver::MemCopy2D).stubs().will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
 
     EXPECT_TRUE(NeedUpdateMemcpyTaskInfoForSnapshot(&taskInfo));
-    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_());
+    std::shared_ptr<void> normalSqes;
+    rtError_t error = stream->UpdateMemcpyTaskAndSqe(&taskInfo, dev_->PrimaryStream_(), normalSqes);
     EXPECT_EQ(error, RT_ERROR_DRV_NOT_SUPPORT);
 
     delete stream;

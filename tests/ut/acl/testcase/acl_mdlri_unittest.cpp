@@ -440,6 +440,32 @@ TEST_F(UTEST_ACL_Modelri, TestaclmdlRITaskDisable)
     EXPECT_EQ(ret, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
 }
 
+TEST_F(UTEST_ACL_Modelri, TestaclmdlRITaskEnable)
+{
+    uint32_t taskStorage = 0U;
+    aclmdlRITask task = &taskStorage;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtModelTaskEnable(task)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_EQ(aclmdlRITaskEnable(task), ACL_SUCCESS);
+}
+
+TEST_F(UTEST_ACL_Modelri, TestaclmdlRITaskEnableInvalidTask)
+{
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtModelTaskEnable(nullptr))
+        .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
+    EXPECT_EQ(aclmdlRITaskEnable(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(UTEST_ACL_Modelri, TestaclmdlRITaskEnableRuntimeErrors)
+{
+    uint32_t taskStorage = 0U;
+    aclmdlRITask task = &taskStorage;
+    for (const auto error : {ACL_ERROR_RT_PARAM_INVALID, ACL_ERROR_RT_FEATURE_NOT_SUPPORT}) {
+        SCOPED_TRACE(error);
+        EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtModelTaskEnable(task)).WillOnce(Return(error));
+        EXPECT_EQ(aclmdlRITaskEnable(task), error);
+    }
+}
+
 TEST_F(UTEST_ACL_Modelri, TestaclmdlRITaskGetEnabled)
 {
     uint32_t taskStorage = 0U;
@@ -463,6 +489,23 @@ TEST_F(UTEST_ACL_Modelri, TestaclmdlRITaskGetEnabledInvalidParams)
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtModelTaskGetEnabled(task, nullptr))
         .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
     EXPECT_EQ(aclmdlRITaskGetEnabled(task, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(UTEST_ACL_Modelri, TestaclmdlRITaskGetEnabledOutputAndErrors)
+{
+    int token = 0;
+    aclmdlRITask task = &token;
+    uint32_t enabled = 9U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtModelTaskGetEnabled(task, &enabled))
+        .WillOnce(DoAll(SetArgPointee<1>(0U), Return(RT_ERROR_NONE)));
+    EXPECT_EQ(aclmdlRITaskGetEnabled(task, &enabled), ACL_SUCCESS);
+    EXPECT_EQ(enabled, 0U);
+    for (const auto error : {ACL_ERROR_RT_PARAM_INVALID, ACL_ERROR_RT_FEATURE_NOT_SUPPORT}) {
+        enabled = 9U;
+        EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtModelTaskGetEnabled(task, &enabled)).WillOnce(Return(error));
+        EXPECT_EQ(aclmdlRITaskGetEnabled(task, &enabled), error);
+        EXPECT_EQ(enabled, 9U);
+    }
 }
 
 TEST_F(UTEST_ACL_Modelri, TestaclmdlRIUpdate)

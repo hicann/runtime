@@ -181,6 +181,7 @@ TEST_F(EventTest910B, EndGraphNotifyWaitTaskUnInitPreservesUpdatesWithoutModel)
     ScopeGuard releaseStream([stream]() { EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE); });
     TaskUpdateInfo updateInfo = {};
     TaskUpdateItem updateItem = {};
+    updateItem.hasParams = true;
     Event* const expectedEvent = RtValueToPtr<Event*>(0x1000U);
     updateItem.launchNo = 1U;
     updateItem.u.eventRecordInfo.event = expectedEvent;
