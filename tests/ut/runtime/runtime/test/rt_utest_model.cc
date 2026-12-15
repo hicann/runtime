@@ -15,7 +15,7 @@
 #include <unordered_set>
 #include "runtime/rt.h"
 #include "runtime/rts/rts_stream.h"
-#include "stream_launch_blocking.hpp"
+#include "stream_launch_manager.hpp"
 #define private public
 #define protected public
 #include "runtime.hpp"
@@ -134,6 +134,39 @@ protected:
         GlobalMockObject::reset();
         ut::ResetPrimaryDeviceIfActiveWithDeviceDown();
     }
+
+    void VerifyModelExecuteBlockingPolicy(const uint32_t mode, const bool envEnabled, const bool expectSync)
+    {
+        rtModel_t rtModel = nullptr;
+        rtStream_t rtStream = nullptr;
+        ASSERT_EQ(rtModelCreate(&rtModel, 0), RT_ERROR_NONE);
+        ASSERT_EQ(rtStreamCreate(&rtStream, 0), RT_ERROR_NONE);
+
+        Model* const model = rt_ut::UnwrapOrNull<Model>(rtModel);
+        Stream* const stream = rt_ut::UnwrapOrNull<Stream>(rtStream);
+        ASSERT_NE(model, nullptr);
+        ASSERT_NE(stream, nullptr);
+        EnableLaunchBlockingFeature(stream);
+        ASSERT_EQ(StreamLaunchManager::SetLaunchBlockingMode(stream, mode), RT_ERROR_NONE);
+        MOCKER_CPP_VIRTUAL(model, &Model::Execute)
+            .expects(once())
+            .with(eq(stream), eq(-1))
+            .will(returnValue(RT_ERROR_NONE));
+        if (expectSync) {
+            MOCKER_CPP_VIRTUAL(stream, &Stream::Synchronize)
+                .expects(once())
+                .with(eq(false), eq(-1), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)))
+                .will(returnValue(RT_ERROR_NONE));
+        } else {
+            MOCKER_CPP_VIRTUAL(stream, &Stream::Synchronize).expects(never());
+        }
+
+        static_cast<Runtime*>(Runtime::Instance())->launchBlockingEnvEnabled_ = envEnabled;
+        EXPECT_EQ(rtModelExecute(rtModel, rtStream, 0), RT_ERROR_NONE);
+
+        EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
+        EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
+    }
 };
 
 TEST_F(ModelTest, AsyncExecuteIncompleteModelRejectsBeforeTaskSubmission)
@@ -201,84 +234,25 @@ TEST_F(ModelTest, PrintErrorInfoForModelToAicpuTaskCmdTypeName)
 
 TEST_F(ModelTest, ModelExecuteUsesBlockingPathWhenLaunchBlockingEnabled)
 {
-    rtModel_t rtModel = nullptr;
-    rtStream_t rtStream = nullptr;
-    ASSERT_EQ(rtModelCreate(&rtModel, 0), RT_ERROR_NONE);
-    ASSERT_EQ(rtStreamCreate(&rtStream, 0), RT_ERROR_NONE);
-
-    Model* const model = rt_ut::UnwrapOrNull<Model>(rtModel);
-    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(rtStream);
-    ASSERT_NE(model, nullptr);
-    ASSERT_NE(stream, nullptr);
-    EnableLaunchBlockingFeature(stream);
-    ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV), RT_ERROR_NONE);
-    MOCKER_CPP_VIRTUAL(model, &Model::Execute)
-        .expects(once())
-        .with(eq(stream), eq(-1))
-        .will(returnValue(RT_ERROR_NONE));
-
-    static_cast<Runtime*>(Runtime::Instance())->launchBlockingEnvEnabled_ = true;
-    EXPECT_EQ(rtModelExecute(rtModel, rtStream, 0), RT_ERROR_NONE);
-
-    EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
-    EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
+    VerifyModelExecuteBlockingPolicy(RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV, true, true);
 }
 
 TEST_F(ModelTest, ModelExecuteKeepsAsyncPathWhenLaunchBlockingDisabled)
 {
-    rtModel_t rtModel = nullptr;
-    rtStream_t rtStream = nullptr;
-    ASSERT_EQ(rtModelCreate(&rtModel, 0), RT_ERROR_NONE);
-    ASSERT_EQ(rtStreamCreate(&rtStream, 0), RT_ERROR_NONE);
-
-    Model* const model = rt_ut::UnwrapOrNull<Model>(rtModel);
-    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(rtStream);
-    ASSERT_NE(model, nullptr);
-    ASSERT_NE(stream, nullptr);
-    EnableLaunchBlockingFeature(stream);
-    ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV), RT_ERROR_NONE);
-    MOCKER_CPP_VIRTUAL(model, &Model::Execute)
-        .expects(once())
-        .with(eq(stream), eq(-1))
-        .will(returnValue(RT_ERROR_NONE));
-
-    static_cast<Runtime*>(Runtime::Instance())->launchBlockingEnvEnabled_ = false;
-    EXPECT_EQ(rtModelExecute(rtModel, rtStream, 0), RT_ERROR_NONE);
-
-    EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
-    EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
+    VerifyModelExecuteBlockingPolicy(RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV, false, false);
 }
 
 TEST_F(ModelTest, ModelExecuteUsesAsyncPathForStreamAsyncMode)
 {
-    rtModel_t rtModel = nullptr;
-    rtStream_t rtStream = nullptr;
-    ASSERT_EQ(rtModelCreate(&rtModel, 0), RT_ERROR_NONE);
-    ASSERT_EQ(rtStreamCreate(&rtStream, 0), RT_ERROR_NONE);
-
-    Model* const model = rt_ut::UnwrapOrNull<Model>(rtModel);
-    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(rtStream);
-    ASSERT_NE(model, nullptr);
-    ASSERT_NE(stream, nullptr);
-    EnableLaunchBlockingFeature(stream);
-    ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING),
-        RT_ERROR_NONE);
-    MOCKER_CPP_VIRTUAL(model, &Model::Execute)
-        .expects(once())
-        .with(eq(stream), eq(-1))
-        .will(returnValue(RT_ERROR_NONE));
-
-    static_cast<Runtime*>(Runtime::Instance())->launchBlockingEnvEnabled_ = true;
-    EXPECT_EQ(rtModelExecute(rtModel, rtStream, 0), RT_ERROR_NONE);
-
-    EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
-    EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
+    VerifyModelExecuteBlockingPolicy(RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING, true, false);
 }
 
 TEST_F(ModelTest, ModelExecuteUsesBlockingPathForStreamSyncMode)
+{
+    VerifyModelExecuteBlockingPolicy(RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING, false, true);
+}
+
+TEST_F(ModelTest, CaptureModelExecuteUsesConfiguredTimeoutForBlockingSynchronization)
 {
     rtModel_t rtModel = nullptr;
     rtStream_t rtStream = nullptr;
@@ -289,17 +263,22 @@ TEST_F(ModelTest, ModelExecuteUsesBlockingPathForStreamSyncMode)
     Stream* const stream = rt_ut::UnwrapOrNull<Stream>(rtStream);
     ASSERT_NE(model, nullptr);
     ASSERT_NE(stream, nullptr);
+    model->modelType_ = RT_MODEL_CAPTURE_MODEL;
     EnableLaunchBlockingFeature(stream);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
     MOCKER_CPP_VIRTUAL(model, &Model::Execute)
         .expects(once())
-        .with(eq(stream), eq(-1))
+        .with(eq(stream), eq(25))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(stream, &Stream::Synchronize)
+        .expects(once())
+        .with(eq(false), eq(25), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)))
         .will(returnValue(RT_ERROR_NONE));
 
-    static_cast<Runtime*>(Runtime::Instance())->launchBlockingEnvEnabled_ = false;
-    EXPECT_EQ(rtModelExecute(rtModel, rtStream, 0), RT_ERROR_NONE);
+    EXPECT_EQ(rtModelExecuteSync(rtModel, rtStream, 0, 25), RT_ERROR_NONE);
 
+    model->modelType_ = RT_MODEL_NORMAL;
     EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
     EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
 }
@@ -318,7 +297,7 @@ TEST_F(ModelTest, ModelExecuteUsesAsyncPathInsideNonBlockingSection)
     ASSERT_NE(stream, nullptr);
     EnableLaunchBlockingFeature(stream);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
     MOCKER_CPP_VIRTUAL(stream, &Stream::Synchronize)
         .expects(once())
         .with(eq(false), eq(-1), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)))
@@ -336,7 +315,7 @@ TEST_F(ModelTest, ModelExecuteUsesAsyncPathInsideNonBlockingSection)
     EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
 }
 
-TEST_F(ModelTest, ModelExecuteWithNullStreamUsesDefaultStreamMode)
+TEST_F(ModelTest, ModelExecuteWithNullStreamUsesDefaultStreamBlockingMode)
 {
     rtModel_t rtModel = nullptr;
     ASSERT_EQ(rtModelCreate(&rtModel, 0), RT_ERROR_NONE);
@@ -349,20 +328,74 @@ TEST_F(ModelTest, ModelExecuteWithNullStreamUsesDefaultStreamMode)
     ASSERT_NE(defaultStream, nullptr);
     EnableLaunchBlockingFeature(defaultStream);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(defaultStream, RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING),
+        StreamLaunchManager::SetLaunchBlockingMode(defaultStream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
         RT_ERROR_NONE);
     MOCKER_CPP_VIRTUAL(model, &Model::Execute)
         .expects(once())
         .with(eq(static_cast<Stream*>(nullptr)), eq(-1))
         .will(returnValue(RT_ERROR_NONE));
+    model->SetExeStream(defaultStream);
+    MOCKER_CPP_VIRTUAL(defaultStream, &Stream::Synchronize)
+        .expects(once())
+        .with(eq(false), eq(-1), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)))
+        .will(returnValue(RT_ERROR_NONE));
 
-    static_cast<Runtime*>(Runtime::Instance())->launchBlockingEnvEnabled_ = true;
     EXPECT_EQ(rtModelExecute(rtModel, nullptr, 0), RT_ERROR_NONE);
 
     EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
 }
 
-TEST_F(ModelTest, ExecuteWithBlockingWaitsAfterSubmittingModelTask)
+TEST_F(ModelTest, ModelExecuteWithTemporaryAicpuStreamSkipsOuterBlocking)
+{
+    rtModel_t rtModel = nullptr;
+    ASSERT_EQ(rtModelCreate(&rtModel, 0), RT_ERROR_NONE);
+
+    Model* const model = rt_ut::UnwrapOrNull<Model>(rtModel);
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Stream* const defaultStream = context->DefaultStream_();
+    ASSERT_NE(model, nullptr);
+    ASSERT_NE(defaultStream, nullptr);
+    model->SetModelExecutorType(EXECUTOR_AICPU);
+    uint32_t aicpuTaskInfo = 0U;
+    model->aicpuTaskInfoPtr_ = &aicpuTaskInfo;
+    EnableLaunchBlockingFeature(defaultStream);
+    ASSERT_EQ(
+        StreamLaunchManager::SetLaunchBlockingMode(defaultStream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
+        RT_ERROR_NONE);
+    MOCKER_CPP_VIRTUAL(model, &Model::Execute)
+        .expects(once())
+        .with(eq(static_cast<Stream*>(nullptr)), eq(-1))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(defaultStream, &Stream::Synchronize).expects(never());
+
+    EXPECT_EQ(rtModelExecute(rtModel, nullptr, 0), RT_ERROR_NONE);
+
+    model->aicpuTaskInfoPtr_ = nullptr;
+    EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
+}
+
+TEST_F(ModelTest, TemporaryAicpuExecuteStreamsAreClearedAfterDestroy)
+{
+    rtModel_t rtModel = nullptr;
+    ASSERT_EQ(rtModelCreate(&rtModel, 0), RT_ERROR_NONE);
+    Model* const model = rt_ut::UnwrapOrNull<Model>(rtModel);
+    ASSERT_NE(model, nullptr);
+    model->SetModelExecutorType(EXECUTOR_AICPU);
+    uint32_t aicpuTaskInfo = 0U;
+    model->aicpuTaskInfoPtr_ = &aicpuTaskInfo;
+    MOCKER_CPP(&Model::SubmitExecuteTask).expects(exactly(2)).will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(model->Execute(nullptr, -1), RT_ERROR_NONE);
+    EXPECT_EQ(model->GetExeStream(), nullptr);
+    EXPECT_EQ(model->AiCpuModelSyncExecute(), RT_ERROR_NONE);
+    EXPECT_EQ(model->GetExeStream(), nullptr);
+
+    model->aicpuTaskInfoPtr_ = nullptr;
+    EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
+}
+
+TEST_F(ModelTest, ExecuteLeavesLaunchBlockingSynchronizationToApiImpl)
 {
     rtModel_t rtModel = nullptr;
     rtStream_t rtStream = nullptr;
@@ -376,15 +409,11 @@ TEST_F(ModelTest, ExecuteWithBlockingWaitsAfterSubmittingModelTask)
     model->SetModelExecutorType(EXECUTOR_AICPU);
     EnableLaunchBlockingFeature(stream);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
     MOCKER_CPP(&Model::SubmitExecuteTask).expects(once()).will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP_VIRTUAL(stream, &Stream::Synchronize)
-        .expects(once())
-        .with(eq(false), eq(-1), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)))
-        .will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP_VIRTUAL(stream, &Stream::Synchronize).expects(never());
 
-    EXPECT_EQ(model->Execute(stream, -1), RT_ERROR_DRV_ERR);
-    EXPECT_EQ(stream->SyncMdlId(), MODEL_ID_INVALID);
+    EXPECT_EQ(model->Execute(stream, -1), RT_ERROR_NONE);
 
     EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
     EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
@@ -613,8 +642,7 @@ TEST_F(ModelTest, CaptureModelExecuteWithoutBlockingDoesNotSynchronize)
     model.context_ = stream->Context_();
     EnableLaunchBlockingFeature(stream);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING),
-        RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING), RT_ERROR_NONE);
     MOCKER_CPP(&CaptureModel::ExecuteCommon)
         .expects(once())
         .with(eq(stream), eq(25), mockcpp::any())
@@ -626,7 +654,7 @@ TEST_F(ModelTest, CaptureModelExecuteWithoutBlockingDoesNotSynchronize)
     EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
 }
 
-TEST_F(ModelTest, CaptureModelExecuteWithBlockingSynchronizesAfterReplay)
+TEST_F(ModelTest, CaptureModelExecuteLeavesLaunchBlockingSynchronizationToApiImpl)
 {
     rtStream_t rtStream = nullptr;
     ASSERT_EQ(rtStreamCreate(&rtStream, 0), RT_ERROR_NONE);
@@ -636,32 +664,7 @@ TEST_F(ModelTest, CaptureModelExecuteWithBlockingSynchronizesAfterReplay)
     model.context_ = stream->Context_();
     EnableLaunchBlockingFeature(stream);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
-    MOCKER_CPP(&CaptureModel::ExecuteCommon)
-        .expects(once())
-        .with(eq(stream), eq(25), mockcpp::any())
-        .will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP_VIRTUAL(stream, &Stream::Synchronize)
-        .expects(once())
-        .with(eq(false), eq(25), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)))
-        .will(returnValue(RT_ERROR_STREAM_SYNC_TIMEOUT));
-
-    EXPECT_EQ(model.Execute(stream, 25), RT_ERROR_STREAM_SYNC_TIMEOUT);
-    EXPECT_EQ(stream->SyncMdlId(), MODEL_ID_INVALID);
-
-    EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
-}
-
-TEST_F(ModelTest, CaptureModelExecuteWithForbiddenStreamDoesNotSynchronizeAgain)
-{
-    rtStream_t rtStream = nullptr;
-    ASSERT_EQ(rtStreamCreateWithFlags(&rtStream, 0, RT_STREAM_FORBIDDEN_DEFAULT), RT_ERROR_NONE);
-    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(rtStream);
-    ASSERT_NE(stream, nullptr);
-    CaptureModel model;
-    model.context_ = stream->Context_();
-    EnableLaunchBlockingFeature(stream);
-    static_cast<Runtime*>(Runtime::Instance())->launchBlockingEnvEnabled_ = true;
+        StreamLaunchManager::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
     MOCKER_CPP(&CaptureModel::ExecuteCommon)
         .expects(once())
         .with(eq(stream), eq(25), mockcpp::any())
@@ -673,7 +676,32 @@ TEST_F(ModelTest, CaptureModelExecuteWithForbiddenStreamDoesNotSynchronizeAgain)
     EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
 }
 
-TEST_F(ModelTest, CaptureModelExecuteWithNullStreamSynchronizesDefaultStream)
+TEST_F(ModelTest, ModelExecuteWithForbiddenStreamDoesNotSynchronizeAgain)
+{
+    rtModel_t rtModel = nullptr;
+    rtStream_t rtStream = nullptr;
+    ASSERT_EQ(rtModelCreate(&rtModel, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreateWithFlags(&rtStream, 0, RT_STREAM_FORBIDDEN_DEFAULT), RT_ERROR_NONE);
+    Model* const model = rt_ut::UnwrapOrNull<Model>(rtModel);
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(rtStream);
+    ASSERT_NE(model, nullptr);
+    ASSERT_NE(stream, nullptr);
+    EnableLaunchBlockingFeature(stream);
+    ASSERT_EQ(
+        StreamLaunchManager::SetLaunchBlockingMode(stream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+    MOCKER_CPP_VIRTUAL(model, &Model::Execute)
+        .expects(once())
+        .with(eq(stream), eq(-1))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(stream, &Stream::Synchronize).expects(never());
+
+    EXPECT_EQ(rtModelExecute(rtModel, rtStream, 0), RT_ERROR_NONE);
+
+    EXPECT_EQ(rtStreamDestroy(rtStream), RT_ERROR_NONE);
+    EXPECT_EQ(rtModelDestroy(rtModel), RT_ERROR_NONE);
+}
+
+TEST_F(ModelTest, CaptureModelExecuteWithNullStreamLeavesLaunchBlockingSynchronizationToApiImpl)
 {
     Context* const context = Runtime::Instance()->CurrentContext();
     ASSERT_NE(context, nullptr);
@@ -683,19 +711,15 @@ TEST_F(ModelTest, CaptureModelExecuteWithNullStreamSynchronizesDefaultStream)
     model.context_ = context;
     EnableLaunchBlockingFeature(defaultStream);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(defaultStream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
+        StreamLaunchManager::SetLaunchBlockingMode(defaultStream, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
         RT_ERROR_NONE);
     MOCKER_CPP(&CaptureModel::ExecuteCommon)
         .expects(once())
         .with(eq(defaultStream), eq(25), mockcpp::any())
         .will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP_VIRTUAL(defaultStream, &Stream::Synchronize)
-        .expects(once())
-        .with(eq(false), eq(25), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)))
-        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(defaultStream, &Stream::Synchronize).expects(never());
 
     EXPECT_EQ(model.Execute(nullptr, 25), RT_ERROR_NONE);
-    EXPECT_EQ(defaultStream->SyncMdlId(), MODEL_ID_INVALID);
 }
 
 TEST_F(ModelTest, CaptureModelExecuteAsyncWithNullStreamUsesDefaultStream)

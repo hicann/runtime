@@ -20,7 +20,7 @@
 #include "api_handle_guard.h"
 #include "rt_capture_model_mock_helper.hpp"
 #include "runtime/rts/rts_stream.h"
-#include "stream_launch_blocking.hpp"
+#include "stream_launch_manager.hpp"
 #define private public
 #define protected public
 #include "runtime.hpp"
@@ -9388,7 +9388,7 @@ TEST_F(ApiDavidTest, LaunchKernelV2StandardAicpuBlocks)
     RtArgsWithType argsWithType = {};
     argsWithType.type = RT_ARGS_CPU_EX;
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(stream_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
     static_cast<RawDevice*>(device_)
         ->featureSet_[static_cast<size_t>(RtOptionalFeatureType::RT_FEATURE_LAUNCH_BLOCKING)] = true;
 
@@ -9413,7 +9413,7 @@ TEST_F(ApiDavidTest, LaunchKernelV2AllArgumentTypesBlockAtEntry)
     constexpr uint32_t argsTypeCount = sizeof(argsTypes) / sizeof(argsTypes[0]);
 
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(stream_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
     static_cast<RawDevice*>(device_)
         ->featureSet_[static_cast<size_t>(RtOptionalFeatureType::RT_FEATURE_LAUNCH_BLOCKING)] = true;
     MOCKER_CPP(&ApiImplDavid::LaunchKernelByArgsWithType)
@@ -9442,7 +9442,7 @@ TEST_F(ApiDavidTest, LaunchKernelV2ReturnsLaunchBlockingSyncError)
     argsWithType.type = RT_ARGS_CPU_EX;
 
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(stream_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(stream_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
     static_cast<RawDevice*>(device_)
         ->featureSet_[static_cast<size_t>(RtOptionalFeatureType::RT_FEATURE_LAUNCH_BLOCKING)] = true;
     MOCKER_CPP(&ApiImplDavid::LaunchKernelByArgsWithType).expects(once()).will(returnValue(RT_ERROR_NONE));
@@ -9453,6 +9453,18 @@ TEST_F(ApiDavidTest, LaunchKernelV2ReturnsLaunchBlockingSyncError)
 
     ApiImplDavid apiImpl;
     EXPECT_EQ(apiImpl.LaunchKernelV2(&kernel, 1U, &argsWithType, stream_, nullptr), RT_ERROR_STREAM_SYNC_TIMEOUT);
+    GlobalMockObject::verify();
+}
+
+TEST_F(ApiDavidTest, LaunchKernelReturnsLaunchError)
+{
+    PlainProgram program(RT_KERNEL_ATTR_TYPE_AICPU);
+    Kernel kernel("kernel", 0ULL, &program, RT_KERNEL_ATTR_TYPE_AICPU, 10U);
+    MOCKER_CPP(&Program::IsDeviceSoAndNameValid).stubs().will(returnValue(true));
+    MOCKER(StreamLaunchKernelV2).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+
+    ApiImplDavid apiImpl;
+    EXPECT_EQ(apiImpl.LaunchKernel(&kernel, 1U, nullptr, stream_, nullptr), RT_ERROR_DRV_ERR);
     GlobalMockObject::verify();
 }
 

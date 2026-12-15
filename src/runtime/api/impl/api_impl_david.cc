@@ -58,7 +58,7 @@
 #include "utils.h"
 #include "api_handle_guard.h"
 #include "error_message_manage.hpp"
-#include "stream_launch_blocking.hpp"
+#include "stream_launch_manager.hpp"
 #include "capability.hpp"
 #include "notify_enum_desc.hpp"
 #include "task.hpp"
@@ -151,10 +151,10 @@ rtError_t ApiImplDavid::LaunchKernel(
     launchKernelExtendArgs.argsInfo = argsInfo;
     launchKernelExtendArgs.taskCfg = &taskCfg;
     const rtError_t error = StreamLaunchKernelV2(kernel, blockDim, curStm, &launchKernelExtendArgs);
-    if ((error == RT_ERROR_NONE) && StreamLaunchBlocking::ShouldLaunchBlock(curStm)) {
-        return curStm->Synchronize(false);
+    if (error != RT_ERROR_NONE) {
+        return error;
     }
-    return error;
+    return StreamLaunchManager::SynchronizeIfNeeded(curStm);
 }
 
 rtError_t ApiImplDavid::CpuKernelLaunchExAll(

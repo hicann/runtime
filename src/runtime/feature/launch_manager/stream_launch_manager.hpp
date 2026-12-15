@@ -7,8 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#ifndef CCE_RUNTIME_STREAM_LAUNCH_BLOCKING_HPP
-#define CCE_RUNTIME_STREAM_LAUNCH_BLOCKING_HPP
+#ifndef CCE_RUNTIME_STREAM_LAUNCH_MANAGER_HPP
+#define CCE_RUNTIME_STREAM_LAUNCH_MANAGER_HPP
 
 #include <cstdint>
 #include "base.hpp"
@@ -19,32 +19,33 @@ namespace runtime {
 
 class Stream;
 
-class StreamLaunchBlocking {
+class StreamLaunchManager {
 public:
     static rtError_t SetLaunchBlockingMode(Stream* const stm, const uint32_t mode);
     static rtError_t GetLaunchBlockingMode(const Stream* const stm, uint32_t* const mode);
     static rtError_t NonBlockingLaunchBegin(Stream* const stream);
     static rtError_t NonBlockingLaunchEnd(Stream* const stream);
-    static bool IsNonBlockingLaunchActive(const Stream* const stm);
+    static rtError_t SynchronizeIfNeeded(Stream* const stream, int32_t timeout = -1);
     static bool ShouldLaunchBlock(const Stream* const stm);
 
 private:
     friend class Stream;
-    StreamLaunchBlocking();
+    StreamLaunchManager();
 
     void SetMode(uint32_t mode) { mode_.Set(mode); }
     uint32_t GetMode() const { return mode_.Value(); }
-    void Begin() { nonBlockingDepth_.Add(1U); }
-    bool End(bool& isNonBlockingSectionClosed);
+    void Begin() { nonBlockingActiveNum_.Add(1U); }
+    void End() { nonBlockingActiveNum_.Sub(1U); }
+    bool IsNonBlockingActive() const { return nonBlockingActiveNum_.Value() > 0U; }
 
-    static rtError_t GetLaunchBlockingState(Stream* const stm, StreamLaunchBlocking*& launchBlockingState);
-    static void ReleaseLaunchBlockingState(Stream* const stm);
+    static rtError_t GetOrCreateLaunchManager(Stream* const stm, StreamLaunchManager*& launchManager);
+    static void ReleaseLaunchManager(Stream* const stm);
 
     Atomic<uint32_t> mode_;
-    Atomic<uint32_t> nonBlockingDepth_;
+    Atomic<uint32_t> nonBlockingActiveNum_;
 };
 
 } // namespace runtime
 } // namespace cce
 
-#endif // CCE_RUNTIME_STREAM_LAUNCH_BLOCKING_HPP
+#endif // CCE_RUNTIME_STREAM_LAUNCH_MANAGER_HPP

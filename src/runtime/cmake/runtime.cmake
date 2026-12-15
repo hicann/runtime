@@ -159,7 +159,7 @@ set(libruntime_stream_common_src_files
     ${RUNTIME_CORE_DIR}/src/stream/engine_stream_observer.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream_sync_blocking.cc
-    ${RUNTIME_FEATURE_DIR}/launch_blocking/stream_launch_blocking.cc
+    ${RUNTIME_FEATURE_DIR}/launch_manager/stream_launch_manager.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/stream_capture.cc
     ${RUNTIME_CORE_DIR}/src/stream/ctrl_stream.cc
     ${RUNTIME_CORE_DIR}/src/stream/coprocessor_stream.cc
@@ -556,7 +556,7 @@ set(RUNTIME_INC_DIR_OPEN
     ${RUNTIME_FEATURE_DIR}/soma
     ${RUNTIME_FEATURE_DIR}/cntnotify
     ${RUNTIME_FEATURE_DIR}/snapshot
-    ${RUNTIME_FEATURE_DIR}/launch_blocking
+    ${RUNTIME_FEATURE_DIR}/launch_manager
     ${RUNTIME_FEATURE_DIR}/ccu
     ${RUNTIME_FEATURE_DIR}/ffts
     ${RUNTIME_FEATURE_DIR}/xpu

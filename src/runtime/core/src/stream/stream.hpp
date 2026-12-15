@@ -96,7 +96,7 @@ class StreamSqCqManage;
 class EngineStreamObserver;
 class TaskAllocator;
 class LogicSq;
-class StreamLaunchBlocking;
+class StreamLaunchManager;
 class CCStreamResManage;
 
 enum class TagtsSqAllocType : std::uint32_t { SQ_ALLOC_TYPE_RT_DEFAULT = 0U };
@@ -1025,7 +1025,7 @@ protected:
 
 private:
     friend class Context;
-    friend class StreamLaunchBlocking;
+    friend class StreamLaunchManager;
     void SetDestroyTaskRecycledOnTearDownOutput(bool* const output)
     {
         destroyTaskRecycledOnTearDownOutput_ = output;
@@ -1196,7 +1196,7 @@ private:
     StreamTaskGroupStatus taskGroupStatus_{StreamTaskGroupStatus::NONE};
 
     // Null means the default mode with no active non-blocking section.
-    Atomic<StreamLaunchBlocking*> launchBlockingState_{nullptr};
+    Atomic<StreamLaunchManager*> launchManager_{nullptr};
     std::map<uint32_t, std::pair<uint32_t, uint32_t>> posToHwPos_; // pos -> (logicSqId, hwPos)
     Atomic<uint16_t> recycleEndTaskId_{MAX_UINT16_NUM};
     Atomic<uint16_t> executeEndTaskid_{MAX_UINT16_NUM};

@@ -135,31 +135,31 @@ protected:
     }
 };
 
-TEST_F(RuntimeTest, InitLaunchBlockingCloudV2EnvOn)
+TEST_F(RuntimeTest, InitLaunchBlockingModeCloudV2EnvOn)
 {
     Runtime* rtInstance = (Runtime*)Runtime::Instance();
     LaunchBlockingStateGuard guard(rtInstance);
     setenv(LAUNCH_BLOCKING_ENV, "1", 1);
 
     rtInstance->SetChipType(CHIP_910_B_93);
-    rtInstance->InitLaunchBlocking();
+    rtInstance->InitLaunchBlockingMode();
 
     EXPECT_TRUE(rtInstance->IsLaunchBlockingEnvEnabled());
 }
 
-TEST_F(RuntimeTest, InitLaunchBlockingDavidEnvOn)
+TEST_F(RuntimeTest, InitLaunchBlockingModeDavidEnvOn)
 {
     Runtime* rtInstance = (Runtime*)Runtime::Instance();
     LaunchBlockingStateGuard guard(rtInstance);
     setenv(LAUNCH_BLOCKING_ENV, "1", 1);
 
     rtInstance->SetChipType(CHIP_DAVID);
-    rtInstance->InitLaunchBlocking();
+    rtInstance->InitLaunchBlockingMode();
 
     EXPECT_TRUE(rtInstance->IsLaunchBlockingEnvEnabled());
 }
 
-TEST_F(RuntimeTest, InitLaunchBlockingSupportedChipEnvUnset)
+TEST_F(RuntimeTest, InitLaunchBlockingModeSupportedChipEnvUnset)
 {
     Runtime* rtInstance = (Runtime*)Runtime::Instance();
     LaunchBlockingStateGuard guard(rtInstance);
@@ -167,12 +167,12 @@ TEST_F(RuntimeTest, InitLaunchBlockingSupportedChipEnvUnset)
     rtInstance->launchBlockingEnvEnabled_ = true;
 
     rtInstance->SetChipType(CHIP_910_B_93);
-    rtInstance->InitLaunchBlocking();
+    rtInstance->InitLaunchBlockingMode();
 
     EXPECT_FALSE(rtInstance->IsLaunchBlockingEnvEnabled());
 }
 
-TEST_F(RuntimeTest, InitLaunchBlockingUnsupportedChipEnvOn)
+TEST_F(RuntimeTest, InitLaunchBlockingModeUnsupportedChipEnvOn)
 {
     Runtime* rtInstance = (Runtime*)Runtime::Instance();
     LaunchBlockingStateGuard guard(rtInstance);
@@ -180,7 +180,7 @@ TEST_F(RuntimeTest, InitLaunchBlockingUnsupportedChipEnvOn)
     rtInstance->launchBlockingEnvEnabled_ = true;
 
     rtInstance->SetChipType(CHIP_MINI_V3);
-    rtInstance->InitLaunchBlocking();
+    rtInstance->InitLaunchBlockingMode();
 
     EXPECT_FALSE(rtInstance->IsLaunchBlockingEnvEnabled());
 }

@@ -181,7 +181,7 @@ set(libruntime_stream_common_src_files
     ${RUNTIME_CORE_DIR}/src/stream/engine_stream_observer.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream.cc
     ${RUNTIME_CORE_DIR}/src/stream/arch5162/stream_sync_blocking.cc
-    ${RUNTIME_FEATURE_DIR}/launch_blocking/stub/stream_launch_blocking_stub.cc
+    ${RUNTIME_FEATURE_DIR}/launch_manager/stub/stream_launch_manager_stub.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream_factory.cc
     ${RUNTIME_CORE_DIR}/src/stream/stream_sqcq_manage.cc
 )
@@ -411,7 +411,7 @@ set(RUNTIME_INC_DIR_ARCH5162
     ${RUNTIME_FEATURE_DIR}/soma
     ${RUNTIME_FEATURE_DIR}/cntnotify
     ${RUNTIME_FEATURE_DIR}/snapshot
-    ${RUNTIME_FEATURE_DIR}/launch_blocking
+    ${RUNTIME_FEATURE_DIR}/launch_manager
     ${RUNTIME_FEATURE_DIR}/xpu
     ${RUNTIME_FEATURE_DIR}/runtime_thread_aicpu
     ${RUNTIME_CORE_DIR}/src/uvm

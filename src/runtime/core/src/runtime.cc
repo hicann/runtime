@@ -1444,7 +1444,7 @@ void Runtime::InitNpuCollectPath()
     return;
 }
 
-void Runtime::InitLaunchBlocking()
+void Runtime::InitLaunchBlockingMode()
 {
     launchBlockingEnvEnabled_ = false;
     if (!IS_SUPPORT_CHIP_FEATURE(chipType_, RtOptionalFeatureType::RT_FEATURE_LAUNCH_BLOCKING)) {
@@ -1755,7 +1755,7 @@ rtError_t Runtime::Init()
     excptCallBack_ = nullptr;
 
     InitNpuCollectPath();
-    InitLaunchBlocking();
+    InitLaunchBlockingMode();
     InitCustomOpPrivSwitch();
     InitStreamSyncMode();
     FindDcacheLockOp();

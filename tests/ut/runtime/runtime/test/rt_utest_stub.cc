@@ -17,6 +17,7 @@
 #include "rts_dqs.h"
 #include "context.hpp"
 #include "stream.hpp"
+#include "stream_launch_manager.hpp"
 #include "raw_device.hpp"
 #include "api.hpp"
 #include "api_host_memory.hpp"
@@ -105,6 +106,19 @@ protected:
 
     virtual void TearDown() { GlobalMockObject::verify(); }
 };
+
+TEST_F(TinyStubTest, launch_manager_stubs)
+{
+    uint32_t mode = UINT32_MAX;
+    EXPECT_EQ(StreamLaunchManager::SetLaunchBlockingMode(nullptr, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(StreamLaunchManager::GetLaunchBlockingMode(nullptr, &mode), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(mode, UINT32_MAX);
+    EXPECT_EQ(StreamLaunchManager::NonBlockingLaunchBegin(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(StreamLaunchManager::NonBlockingLaunchEnd(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(StreamLaunchManager::SynchronizeIfNeeded(nullptr), RT_ERROR_NONE);
+    EXPECT_FALSE(StreamLaunchManager::ShouldLaunchBlock(nullptr));
+    StreamLaunchManager::ReleaseLaunchManager(nullptr);
+}
 
 TEST_F(TinyStubTest, context_dfx_stubs_preserve_state_and_outputs)
 {

@@ -47,7 +47,6 @@
 #include "task_david.hpp"
 #include "capture_model.hpp"
 #include "logic_sq.hpp"
-#include "stream_launch_blocking.hpp"
 #include "raw_device.hpp"
 
 namespace cce {
@@ -1527,19 +1526,12 @@ rtError_t Model::GetStreamToAsyncExecute(Stream* stm)
         executeGroupLocked = false;
     }
 
-    if ((modelType_ != RT_MODEL_CAPTURE_MODEL) && StreamLaunchBlocking::ShouldLaunchBlock(stm)) {
-        stm->SetSyncMdlId(id_);
-        error = stm->Synchronize(false);
-        stm->SetSyncMdlId(MODEL_ID_INVALID);
-        ERROR_GOTO_MSG_INNER(
-            error, ERROR_RELEASE, "Model blocking execute synchronization failed, stream_id=%d, retCode=%#x.",
-            stm->Id_(), static_cast<uint32_t>(error));
-    }
-
     if (isDelTmpStream) {
         error = context_->StreamDestroy(stm);
-        COND_PROC_RETURN_ERROR(error != RT_ERROR_NONE, error, SetExeStream(nullptr);
-                               , "fail to destroy model exe stream, retCode=%#x", static_cast<uint32_t>(error));
+        SetExeStream(nullptr);
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "fail to destroy model exe stream, retCode=%#x",
+            static_cast<uint32_t>(error));
         RT_LOG(
             RT_LOG_DEBUG, "destroy an aicpu stream for model execute, model_id=%u, stream_id=%u.", modelId,
             tmpStreamId);
@@ -1623,8 +1615,10 @@ rtError_t Model::AiCpuModelSyncExecute()
 
     if (isDelTmpStream) {
         error = context_->StreamDestroy(stm);
-        COND_PROC_RETURN_ERROR(error != RT_ERROR_NONE, error, SetExeStream(nullptr);
-                               , "fail to destroy model exe stream, retCode=%#x", static_cast<uint32_t>(error));
+        SetExeStream(nullptr);
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "fail to destroy model exe stream, retCode=%#x",
+            static_cast<uint32_t>(error));
         RT_LOG(
             RT_LOG_DEBUG, "destroy an aicpu stream for model execute, model_id=%u, stream_id=%d.", modelId,
             tmpStreamId);

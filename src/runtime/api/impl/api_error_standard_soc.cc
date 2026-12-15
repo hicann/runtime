@@ -145,7 +145,7 @@ rtError_t ApiErrorDecorator::DeviceResumeExecution(const int32_t deviceId, const
 
 constexpr uint32_t TASK_ABORT_TIMEOUT_MAX = (36 * 60 * 1000U); // 36min
 constexpr uint32_t LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS =
-    RT_STREAM_PERSISTENT | RT_STREAM_AICPU | RT_STREAM_CP_PROCESS_USE;
+    RT_STREAM_PERSISTENT | RT_STREAM_AICPU | RT_STREAM_FORBIDDEN_DEFAULT | RT_STREAM_CP_PROCESS_USE;
 static std::string g_fusionSubTypeStr[RT_FUSION_END] = {"HCOM", "AICPU", "AIC", "CCU"};
 static std::unordered_set<std::string> g_fusionAllowedList{"HCOMAIC", "AICPUAIC", "CCUAIC", "CCU"};
 
@@ -208,14 +208,14 @@ rtError_t ValidateStreamLaunchBlockingSet(const Stream* const stream, const uint
         "[0, 3)");
     if (stream != nullptr) {
         COND_RETURN_AND_MSG_OUTER(
-            stream->IsModelStream() || stream->GetBindFlag() ||
-                ((stream->Flags() & LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS) != 0U),
+            stream->GetBindFlag() || ((stream->Flags() & LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS) != 0U),
             RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Setting the stream launch blocking mode",
             RtFmtMsg(
-                "Stream (stream_id=%d) does not support launch blocking control because it is a model stream, a bound "
-                "stream, or has ACL_STREAM_PERSISTENT(0x4), ACL_STREAM_CPU_SCHEDULE(0x10), or "
-                "ACL_STREAM_DEVICE_USE_ONLY(0x20) set",
-                stream->Id_()));
+                "Stream (stream_id=%d) does not support launch blocking control because it is a bound stream or has "
+                "one of the following flags set: RT_STREAM_PERSISTENT(%#x), RT_STREAM_AICPU(%#x), "
+                "RT_STREAM_FORBIDDEN_DEFAULT(%#x), or RT_STREAM_CP_PROCESS_USE(%#x)",
+                stream->Id_(), static_cast<uint32_t>(RT_STREAM_PERSISTENT), static_cast<uint32_t>(RT_STREAM_AICPU),
+                static_cast<uint32_t>(RT_STREAM_FORBIDDEN_DEFAULT), static_cast<uint32_t>(RT_STREAM_CP_PROCESS_USE)));
         COND_RETURN_AND_MSG_OUTER(
             stream->IsCapturing(), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016,
             "Setting the stream launch blocking mode",
@@ -233,14 +233,14 @@ rtError_t ValidateStreamLaunchBlockingGet(const Stream* const stream)
     }
     if (stream != nullptr) {
         COND_RETURN_AND_MSG_OUTER(
-            stream->IsModelStream() || stream->GetBindFlag() ||
-                ((stream->Flags() & LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS) != 0U),
+            stream->GetBindFlag() || ((stream->Flags() & LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS) != 0U),
             RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Obtaining the stream launch blocking mode",
             RtFmtMsg(
-                "Stream (stream_id=%d) does not support launch blocking control because it is a model stream, a bound "
-                "stream, or has ACL_STREAM_PERSISTENT(0x4), ACL_STREAM_CPU_SCHEDULE(0x10), or "
-                "ACL_STREAM_DEVICE_USE_ONLY(0x20) set",
-                stream->Id_()));
+                "Stream (stream_id=%d) does not support launch blocking control because it is a bound stream or has "
+                "one of the following flags set: RT_STREAM_PERSISTENT(%#x), RT_STREAM_AICPU(%#x), "
+                "RT_STREAM_FORBIDDEN_DEFAULT(%#x), or RT_STREAM_CP_PROCESS_USE(%#x)",
+                stream->Id_(), static_cast<uint32_t>(RT_STREAM_PERSISTENT), static_cast<uint32_t>(RT_STREAM_AICPU),
+                static_cast<uint32_t>(RT_STREAM_FORBIDDEN_DEFAULT), static_cast<uint32_t>(RT_STREAM_CP_PROCESS_USE)));
         COND_RETURN_AND_MSG_OUTER(
             stream->IsCapturing(), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016,
             "Obtaining the stream launch blocking mode",
@@ -259,14 +259,14 @@ rtError_t ApiErrorDecorator::NonBlockingLaunchBegin(Stream* const stream, const 
     Stream* const targetStm = Runtime::Instance()->GetCurStream(stream);
     NULL_PTR_RETURN(targetStm, RT_ERROR_INVALID_VALUE);
     COND_RETURN_AND_MSG_OUTER(
-        targetStm->IsModelStream() || targetStm->GetBindFlag() ||
-            ((targetStm->Flags() & LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS) != 0U),
+        targetStm->GetBindFlag() || ((targetStm->Flags() & LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS) != 0U),
         RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Starting a non-blocking launch section",
         RtFmtMsg(
-            "Stream (stream_id=%d) does not support launch blocking control because it is a model stream, a bound "
-            "stream, or has ACL_STREAM_PERSISTENT(0x4), ACL_STREAM_CPU_SCHEDULE(0x10), or "
-            "ACL_STREAM_DEVICE_USE_ONLY(0x20) set",
-            targetStm->Id_()));
+            "Stream (stream_id=%d) does not support launch blocking control because it is a bound stream or has one "
+            "of the following flags set: RT_STREAM_PERSISTENT(%#x), RT_STREAM_AICPU(%#x), "
+            "RT_STREAM_FORBIDDEN_DEFAULT(%#x), or RT_STREAM_CP_PROCESS_USE(%#x)",
+            targetStm->Id_(), static_cast<uint32_t>(RT_STREAM_PERSISTENT), static_cast<uint32_t>(RT_STREAM_AICPU),
+            static_cast<uint32_t>(RT_STREAM_FORBIDDEN_DEFAULT), static_cast<uint32_t>(RT_STREAM_CP_PROCESS_USE)));
     COND_RETURN_AND_MSG_OUTER(
         targetStm->IsCapturing(), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016, "Starting a non-blocking launch section",
         RtFmtMsg("Stream (stream_id=%d) during the capture stage is not supported", targetStm->Id_()));
@@ -283,14 +283,14 @@ rtError_t ApiErrorDecorator::NonBlockingLaunchEnd(Stream* const stream, const ui
     Stream* const targetStm = Runtime::Instance()->GetCurStream(stream);
     NULL_PTR_RETURN(targetStm, RT_ERROR_INVALID_VALUE);
     COND_RETURN_AND_MSG_OUTER(
-        targetStm->IsModelStream() || targetStm->GetBindFlag() ||
-            ((targetStm->Flags() & LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS) != 0U),
+        targetStm->GetBindFlag() || ((targetStm->Flags() & LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS) != 0U),
         RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016, "Ending a non-blocking launch section",
         RtFmtMsg(
-            "Stream (stream_id=%d) does not support launch blocking control because it is a model stream, a bound "
-            "stream, or has ACL_STREAM_PERSISTENT(0x4), ACL_STREAM_CPU_SCHEDULE(0x10), or "
-            "ACL_STREAM_DEVICE_USE_ONLY(0x20) set",
-            targetStm->Id_()));
+            "Stream (stream_id=%d) does not support launch blocking control because it is a bound stream or has one "
+            "of the following flags set: RT_STREAM_PERSISTENT(%#x), RT_STREAM_AICPU(%#x), "
+            "RT_STREAM_FORBIDDEN_DEFAULT(%#x), or RT_STREAM_CP_PROCESS_USE(%#x)",
+            targetStm->Id_(), static_cast<uint32_t>(RT_STREAM_PERSISTENT), static_cast<uint32_t>(RT_STREAM_AICPU),
+            static_cast<uint32_t>(RT_STREAM_FORBIDDEN_DEFAULT), static_cast<uint32_t>(RT_STREAM_CP_PROCESS_USE)));
     COND_RETURN_AND_MSG_OUTER(
         targetStm->IsCapturing(), RT_ERROR_STREAM_CAPTURED, ErrorCode::EE1016, "Ending a non-blocking launch section",
         RtFmtMsg("Stream (stream_id=%d) during the capture stage is not supported", targetStm->Id_()));

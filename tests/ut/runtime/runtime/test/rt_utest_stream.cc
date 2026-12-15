@@ -22,9 +22,9 @@
 #include "runtime/rts/rts_stream.h"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
-#include "stream_launch_blocking.hpp"
 #define private public
 #define protected public
+#include "stream_launch_manager.hpp"
 #include "engine.hpp"
 #include "event.hpp"
 #include "model.hpp"
@@ -66,6 +66,7 @@
 #include "task_test_helper.h"
 #include "dev_info_manage.h"
 #include "common/rt_utest_context_reset_helper.hpp"
+#include "common/rt_utest_errmsg_helper.hpp"
 using namespace testing;
 using namespace cce::runtime;
 
@@ -97,6 +98,19 @@ void EnableLaunchBlockingFeature(Stream* const stream)
     RawDevice* const device = static_cast<RawDevice*>(stream->Device_());
     ASSERT_NE(device, nullptr);
     device->featureSet_[static_cast<size_t>(RtOptionalFeatureType::RT_FEATURE_LAUNCH_BLOCKING)] = true;
+}
+
+const std::string LAUNCH_BLOCKING_UNSUPPORTED_STREAM_REASON =
+    "RT_STREAM_PERSISTENT(0x1), RT_STREAM_AICPU(0x8), RT_STREAM_FORBIDDEN_DEFAULT(0x10), or "
+    "RT_STREAM_CP_PROCESS_USE(0x800)";
+
+bool IsNonBlockingActive(const Stream* const stream)
+{
+    if (stream == nullptr) {
+        return false;
+    }
+    const StreamLaunchManager* const launchManager = stream->launchManager_.Value();
+    return (launchManager != nullptr) && launchManager->IsNonBlockingActive();
 }
 
 void FillFeatureSetFromArray(
@@ -3121,50 +3135,49 @@ TEST_F(LaunchBlockingDfxTest, ModeNamesAndSectionStateAppearInDebugLogs)
         SCOPED_TRACE(testCase.description);
         ClearLastDlogRecordLine();
         // Inject the unknown mode below the public API validation to check the DFX fallback.
-        ASSERT_EQ(StreamLaunchBlocking::SetLaunchBlockingMode(streamObj_, testCase.mode), RT_ERROR_NONE);
+        ASSERT_EQ(StreamLaunchManager::SetLaunchBlockingMode(streamObj_, testCase.mode), RT_ERROR_NONE);
         EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
-            "Set launch blocking mode, stream_id=%d, mode=%s, depth=0, launch_blocking=%d.", streamObj_->Id_(),
-            testCase.description, testCase.blocking)));
-        EXPECT_EQ(StreamLaunchBlocking::ShouldLaunchBlock(streamObj_), testCase.blocking);
+            "Set launch blocking mode, stream_id=%d, mode=%s, non_blocking_active_num=0, launch_blocking=%d.",
+            streamObj_->Id_(), testCase.description, testCase.blocking)));
+        EXPECT_EQ(StreamLaunchManager::ShouldLaunchBlock(streamObj_), testCase.blocking);
 
         ClearLastDlogRecordLine();
-        ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+        ASSERT_EQ(StreamLaunchManager::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
         EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
-            "NonBlockingLaunchBegin, stream_id=%d, mode=%s, depth=1, launch_blocking=0.", streamObj_->Id_(),
+            "NonBlockingLaunchBegin, stream_id=%d, mode=%s, non_blocking_active_num=1, launch_blocking=0.",
+            streamObj_->Id_(), testCase.description)));
+        EXPECT_TRUE(IsNonBlockingActive(streamObj_));
+
+        ClearLastDlogRecordLine();
+        ASSERT_EQ(StreamLaunchManager::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
+        EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+            "NonBlockingLaunchEnd, stream_id=%d, mode=%s, non_blocking_active_num=0.", streamObj_->Id_(),
             testCase.description)));
-        EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
-
-        ClearLastDlogRecordLine();
-        ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
-        EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
-            "NonBlockingLaunchEnd, stream_id=%d, mode=%s, depth=0, synchronize=%d.", streamObj_->Id_(),
-            testCase.description, testCase.blocking)));
-        EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+        EXPECT_FALSE(IsNonBlockingActive(streamObj_));
     }
     EXPECT_EQ(streamObj_->synchronizeCount, 1U);
 }
 
-TEST_F(LaunchBlockingDfxTest, NestedEndLogsRemainingDepthWithoutSynchronizing)
+TEST_F(LaunchBlockingDfxTest, NestedEndLogsRemainingActiveCountWithoutSynchronizing)
 {
     LaunchBlockingFlagGuard envGuard(false);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(streamObj_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
-        RT_ERROR_NONE);
-    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(streamObj_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+    ASSERT_EQ(StreamLaunchManager::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
     ClearLastDlogRecordLine();
-    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
-    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), depth=2, launch_blocking=0."));
+    ASSERT_EQ(StreamLaunchManager::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), non_blocking_active_num=2, launch_blocking=0."));
 
     ClearLastDlogRecordLine();
-    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
-    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), depth=1, synchronize=0."));
-    EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+    ASSERT_EQ(StreamLaunchManager::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), non_blocking_active_num=1."));
+    EXPECT_TRUE(IsNonBlockingActive(streamObj_));
     EXPECT_EQ(streamObj_->synchronizeCount, 0U);
 
     ClearLastDlogRecordLine();
-    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
-    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), depth=0, synchronize=1."));
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
+    ASSERT_EQ(StreamLaunchManager::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
+    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), non_blocking_active_num=0."));
+    EXPECT_FALSE(IsNonBlockingActive(streamObj_));
     EXPECT_EQ(streamObj_->synchronizeCount, 1U);
 }
 
@@ -3172,19 +3185,18 @@ TEST_F(LaunchBlockingDfxTest, ImplicitSyncFailureLogsEndPhaseAndOriginalError)
 {
     LaunchBlockingFlagGuard envGuard(false);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(streamObj_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
-        RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(streamObj_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
     streamObj_->synchronizeResult = RT_ERROR_DRV_ERR;
-    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+    ASSERT_EQ(StreamLaunchManager::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
     ClearLastDlogRecordLine();
 
-    EXPECT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_DRV_ERR);
-    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), depth=0, synchronize=1."));
+    EXPECT_EQ(StreamLaunchManager::NonBlockingLaunchEnd(streamObj_), RT_ERROR_DRV_ERR);
+    EXPECT_TRUE(DlogRecordContains("mode=BLOCKING(2), non_blocking_active_num=0."));
     EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
         "Implicit synchronization triggered by NonBlockingLaunchEnd failed, stream_id=%d, retCode=%#x.",
         streamObj_->Id_(), RT_ERROR_DRV_ERR)));
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
-    EXPECT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_INVALID_VALUE);
+    EXPECT_FALSE(IsNonBlockingActive(streamObj_));
+    EXPECT_EQ(StreamLaunchManager::NonBlockingLaunchEnd(streamObj_), RT_ERROR_INVALID_VALUE);
     EXPECT_EQ(streamObj_->synchronizeCount, 1U);
 }
 
@@ -3195,13 +3207,12 @@ TEST_F(LaunchBlockingDfxTest, DisabledDebugLoggingPreservesBlockingBehavior)
     ClearLastDlogRecordLine();
 
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(streamObj_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING),
-        RT_ERROR_NONE);
-    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
-    EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
-    ASSERT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj_));
-    EXPECT_TRUE(StreamLaunchBlocking::ShouldLaunchBlock(streamObj_));
+        StreamLaunchManager::SetLaunchBlockingMode(streamObj_, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+    ASSERT_EQ(StreamLaunchManager::NonBlockingLaunchBegin(streamObj_), RT_ERROR_NONE);
+    EXPECT_TRUE(IsNonBlockingActive(streamObj_));
+    ASSERT_EQ(StreamLaunchManager::NonBlockingLaunchEnd(streamObj_), RT_ERROR_NONE);
+    EXPECT_FALSE(IsNonBlockingActive(streamObj_));
+    EXPECT_TRUE(StreamLaunchManager::ShouldLaunchBlock(streamObj_));
     EXPECT_EQ(streamObj_->synchronizeCount, 1U);
     EXPECT_FALSE(DlogRecordContains("Set launch blocking mode,"));
     EXPECT_FALSE(DlogRecordContains("NonBlockingLaunchBegin,"));
@@ -3231,11 +3242,11 @@ TEST_F(StreamTest, rtNonBlockingLaunch_nullStream)
     Stream* const defaultStream = ctx->DefaultStream_();
     ASSERT_NE(defaultStream, nullptr);
 
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(defaultStream));
+    EXPECT_FALSE(IsNonBlockingActive(defaultStream));
     EXPECT_EQ(rtNonBlockingLaunchBegin(nullptr, 0ULL), RT_ERROR_NONE);
-    EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(defaultStream));
+    EXPECT_TRUE(IsNonBlockingActive(defaultStream));
     EXPECT_EQ(rtNonBlockingLaunchEnd(nullptr, 0ULL), RT_ERROR_NONE);
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(defaultStream));
+    EXPECT_FALSE(IsNonBlockingActive(defaultStream));
 }
 
 TEST_F(StreamTest, rtNonBlockingLaunch_featureNotSupport)
@@ -3250,9 +3261,9 @@ TEST_F(StreamTest, rtNonBlockingLaunch_featureNotSupport)
         EXPECT_EQ(rtNonBlockingLaunchBegin(stream, 0ULL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
         EXPECT_EQ(rtNonBlockingLaunchEnd(stream, 0ULL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
         uint32_t launchBlockingMode = RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING + 1U;
-        EXPECT_EQ(StreamLaunchBlocking::GetLaunchBlockingMode(streamObj, &launchBlockingMode), RT_ERROR_NONE);
+        EXPECT_EQ(StreamLaunchManager::GetLaunchBlockingMode(streamObj, &launchBlockingMode), RT_ERROR_NONE);
         EXPECT_EQ(launchBlockingMode, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV);
-        EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
+        EXPECT_FALSE(IsNonBlockingActive(streamObj));
     }
 
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
@@ -3272,6 +3283,34 @@ TEST_F(StreamTest, rtNonBlockingLaunch_destroyedStreamInvalidHandle)
     EXPECT_EQ(rtNonBlockingLaunchEnd(stream, 0ULL), ACL_ERROR_RT_INVALID_HANDLE);
 }
 
+TEST_F(StreamTest, launchBlockingAllowsModelPointerWithoutBind)
+{
+    LaunchBlockingChipFeatureGuard chipFeatureGuard;
+    LaunchBlockingFlagGuard launchBlockingFlagGuard(true);
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 5), RT_ERROR_NONE);
+    Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
+    ASSERT_NE(streamObj, nullptr);
+    EnableLaunchBlockingFeature(streamObj);
+    Model model;
+    streamObj->SetModel(&model);
+
+    EXPECT_TRUE(StreamLaunchManager::ShouldLaunchBlock(streamObj));
+
+    rtStreamAttrValue_t value = {};
+    value.launchBlockingMode = RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING;
+    EXPECT_EQ(rtsStreamSetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value), RT_ERROR_NONE);
+    value = {};
+    EXPECT_EQ(rtsStreamGetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value), RT_ERROR_NONE);
+    EXPECT_EQ(value.launchBlockingMode, RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING);
+
+    EXPECT_EQ(rtNonBlockingLaunchBegin(stream, 0ULL), RT_ERROR_NONE);
+    EXPECT_EQ(rtNonBlockingLaunchEnd(stream, 0ULL), RT_ERROR_NONE);
+
+    streamObj->SetModel(nullptr);
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+}
+
 TEST_F(StreamTest, rtNonBlockingLaunch_rejectsUnsupportedStreams)
 {
     LaunchBlockingChipFeatureGuard chipFeatureGuard;
@@ -3279,34 +3318,31 @@ TEST_F(StreamTest, rtNonBlockingLaunch_rejectsUnsupportedStreams)
     ASSERT_EQ(rtStreamCreate(&stream, 5), RT_ERROR_NONE);
     Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
     ASSERT_NE(streamObj, nullptr);
-    Model model;
-
-    streamObj->SetModel(&model);
-    EXPECT_EQ(rtNonBlockingLaunchBegin(stream, 0ULL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(rtNonBlockingLaunchEnd(stream, 0ULL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
-
-    streamObj->SetModel(nullptr);
     streamObj->SetBindFlag(true);
     EXPECT_EQ(rtNonBlockingLaunchBegin(stream, 0ULL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(rtNonBlockingLaunchEnd(stream, 0ULL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
+    EXPECT_FALSE(IsNonBlockingActive(streamObj));
 
     streamObj->SetBindFlag(false);
     const uint32_t originalFlags = streamObj->flags_;
-    const std::array<uint32_t, 3U> unsupportedFlags = {RT_STREAM_PERSISTENT, RT_STREAM_AICPU, RT_STREAM_CP_PROCESS_USE};
+    const std::array<uint32_t, 4U> unsupportedFlags = {
+        RT_STREAM_PERSISTENT, RT_STREAM_AICPU, RT_STREAM_FORBIDDEN_DEFAULT, RT_STREAM_CP_PROCESS_USE};
     for (const uint32_t flags : unsupportedFlags) {
         streamObj->flags_ = flags;
+        ut::ClearErrMsgIfEnabled();
         EXPECT_EQ(rtNonBlockingLaunchBegin(stream, 0ULL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+        ut::ExpectErrMsgIfEnabled("EE1016", LAUNCH_BLOCKING_UNSUPPORTED_STREAM_REASON);
+        ut::ClearErrMsgIfEnabled();
         EXPECT_EQ(rtNonBlockingLaunchEnd(stream, 0ULL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-        EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
+        ut::ExpectErrMsgIfEnabled("EE1016", LAUNCH_BLOCKING_UNSUPPORTED_STREAM_REASON);
+        EXPECT_FALSE(IsNonBlockingActive(streamObj));
     }
     streamObj->flags_ = originalFlags;
 
     streamObj->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_ACTIVE);
     EXPECT_EQ(rtNonBlockingLaunchBegin(stream, 0ULL), ACL_ERROR_RT_STREAM_CAPTURED);
     EXPECT_EQ(rtNonBlockingLaunchEnd(stream, 0ULL), ACL_ERROR_RT_STREAM_CAPTURED);
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
+    EXPECT_FALSE(IsNonBlockingActive(streamObj));
 
     streamObj->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_NONE);
     EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
@@ -3341,16 +3377,16 @@ TEST_F(StreamTest, rtNonBlockingLaunch_nestedEndSynchronizeOnce)
         .with(mockcpp::eq(false), mockcpp::eq(-1))
         .will(returnValue(RT_ERROR_NONE));
 
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
+    EXPECT_FALSE(IsNonBlockingActive(streamObj));
     EXPECT_EQ(rtNonBlockingLaunchBegin(stream, 0ULL), RT_ERROR_NONE);
-    EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
+    EXPECT_TRUE(IsNonBlockingActive(streamObj));
     EXPECT_EQ(rtNonBlockingLaunchBegin(stream, 0ULL), RT_ERROR_NONE);
-    EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
+    EXPECT_TRUE(IsNonBlockingActive(streamObj));
 
     EXPECT_EQ(rtNonBlockingLaunchEnd(stream, 0ULL), RT_ERROR_NONE);
-    EXPECT_TRUE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
+    EXPECT_TRUE(IsNonBlockingActive(streamObj));
     EXPECT_EQ(rtNonBlockingLaunchEnd(stream, 0ULL), RT_ERROR_NONE);
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(streamObj));
+    EXPECT_FALSE(IsNonBlockingActive(streamObj));
 
     GlobalMockObject::verify();
     GlobalMockObject::reset();
@@ -3393,7 +3429,7 @@ TEST_F(StreamTest, rtNonBlockingLaunch_syncModeEndSynchronizesWhenEnvOff)
     ASSERT_NE(streamObj, nullptr);
     EnableLaunchBlockingFeature(streamObj);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(streamObj, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(streamObj, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
 
     MOCKER_CPP_VIRTUAL(streamObj, &Stream::Synchronize)
         .expects(once())
@@ -3421,7 +3457,7 @@ TEST_F(StreamTest, rtNonBlockingLaunch_asyncModeEndDoesNotSynchronizeWhenEnvOn)
     ASSERT_NE(streamObj, nullptr);
     EnableLaunchBlockingFeature(streamObj);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(streamObj, RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING),
+        StreamLaunchManager::SetLaunchBlockingMode(streamObj, RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING),
         RT_ERROR_NONE);
 
     MOCKER_CPP_VIRTUAL(streamObj, &Stream::Synchronize).expects(never());
@@ -3447,7 +3483,7 @@ TEST_F(StreamTest, rtNonBlockingLaunch_outerEndReturnsSynchronizeError)
     ASSERT_NE(streamObj, nullptr);
     EnableLaunchBlockingFeature(streamObj);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(streamObj, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
+        StreamLaunchManager::SetLaunchBlockingMode(streamObj, RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING), RT_ERROR_NONE);
 
     MOCKER_CPP_VIRTUAL(streamObj, &Stream::Synchronize)
         .expects(once())
@@ -3518,14 +3554,14 @@ TEST_F(StreamTest, rtsStreamLaunchBlockingAttribute_nullStreamUsesDefaultStream)
     Stream* const defaultStream = ctx->DefaultStream_();
     ASSERT_NE(defaultStream, nullptr);
     ASSERT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(defaultStream, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV),
+        StreamLaunchManager::SetLaunchBlockingMode(defaultStream, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV),
         RT_ERROR_NONE);
 
     rtStreamAttrValue_t value = {};
     value.launchBlockingMode = RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING;
     EXPECT_EQ(rtsStreamSetAttribute(nullptr, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value), RT_ERROR_NONE);
     uint32_t launchBlockingMode = RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV;
-    EXPECT_EQ(StreamLaunchBlocking::GetLaunchBlockingMode(defaultStream, &launchBlockingMode), RT_ERROR_NONE);
+    EXPECT_EQ(StreamLaunchManager::GetLaunchBlockingMode(defaultStream, &launchBlockingMode), RT_ERROR_NONE);
     EXPECT_EQ(launchBlockingMode, RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING);
 
     value = {};
@@ -3533,7 +3569,7 @@ TEST_F(StreamTest, rtsStreamLaunchBlockingAttribute_nullStreamUsesDefaultStream)
     EXPECT_EQ(value.launchBlockingMode, RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING);
 
     EXPECT_EQ(
-        StreamLaunchBlocking::SetLaunchBlockingMode(defaultStream, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV),
+        StreamLaunchManager::SetLaunchBlockingMode(defaultStream, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV),
         RT_ERROR_NONE);
 
     // Finish device initialization tasks before the fixture resets stream counters.
@@ -3548,40 +3584,34 @@ TEST_F(StreamTest, rtsStreamLaunchBlockingAttribute_rejectsUnsupportedStreams)
     ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
     Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
     ASSERT_NE(streamObj, nullptr);
-    Model model;
-
     rtStreamAttrValue_t value = {};
     value.launchBlockingMode = RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING;
-    streamObj->SetModel(&model);
-    EXPECT_EQ(
-        rtsStreamSetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(
-        rtsStreamGetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     uint32_t launchBlockingMode = RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING + 1U;
-    EXPECT_EQ(StreamLaunchBlocking::GetLaunchBlockingMode(streamObj, &launchBlockingMode), RT_ERROR_NONE);
-    EXPECT_EQ(launchBlockingMode, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV);
-
-    streamObj->SetModel(nullptr);
     streamObj->SetBindFlag(true);
     EXPECT_EQ(
         rtsStreamSetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(
         rtsStreamGetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(StreamLaunchBlocking::GetLaunchBlockingMode(streamObj, &launchBlockingMode), RT_ERROR_NONE);
+    EXPECT_EQ(StreamLaunchManager::GetLaunchBlockingMode(streamObj, &launchBlockingMode), RT_ERROR_NONE);
     EXPECT_EQ(launchBlockingMode, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV);
 
     streamObj->SetBindFlag(false);
     const uint32_t originalFlags = streamObj->flags_;
-    const std::array<uint32_t, 3U> unsupportedFlags = {RT_STREAM_PERSISTENT, RT_STREAM_AICPU, RT_STREAM_CP_PROCESS_USE};
+    const std::array<uint32_t, 4U> unsupportedFlags = {
+        RT_STREAM_PERSISTENT, RT_STREAM_AICPU, RT_STREAM_FORBIDDEN_DEFAULT, RT_STREAM_CP_PROCESS_USE};
     for (const uint32_t flags : unsupportedFlags) {
         streamObj->flags_ = flags;
+        ut::ClearErrMsgIfEnabled();
         EXPECT_EQ(
             rtsStreamSetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value),
             ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+        ut::ExpectErrMsgIfEnabled("EE1016", LAUNCH_BLOCKING_UNSUPPORTED_STREAM_REASON);
+        ut::ClearErrMsgIfEnabled();
         EXPECT_EQ(
             rtsStreamGetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value),
             ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-        EXPECT_EQ(StreamLaunchBlocking::GetLaunchBlockingMode(streamObj, &launchBlockingMode), RT_ERROR_NONE);
+        ut::ExpectErrMsgIfEnabled("EE1016", LAUNCH_BLOCKING_UNSUPPORTED_STREAM_REASON);
+        EXPECT_EQ(StreamLaunchManager::GetLaunchBlockingMode(streamObj, &launchBlockingMode), RT_ERROR_NONE);
         EXPECT_EQ(launchBlockingMode, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV);
     }
     streamObj->flags_ = originalFlags;
@@ -3589,7 +3619,7 @@ TEST_F(StreamTest, rtsStreamLaunchBlockingAttribute_rejectsUnsupportedStreams)
     streamObj->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_ACTIVE);
     EXPECT_EQ(rtsStreamSetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value), ACL_ERROR_RT_STREAM_CAPTURED);
     EXPECT_EQ(rtsStreamGetAttribute(stream, RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE, &value), ACL_ERROR_RT_STREAM_CAPTURED);
-    EXPECT_EQ(StreamLaunchBlocking::GetLaunchBlockingMode(streamObj, &launchBlockingMode), RT_ERROR_NONE);
+    EXPECT_EQ(StreamLaunchManager::GetLaunchBlockingMode(streamObj, &launchBlockingMode), RT_ERROR_NONE);
     EXPECT_EQ(launchBlockingMode, RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV);
 
     streamObj->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_NONE);

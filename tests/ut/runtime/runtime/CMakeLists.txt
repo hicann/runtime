@@ -385,7 +385,7 @@ set(runtimeut_common_src_stream_list
     ${TOP_DIR}/src/runtime/core/src/stream/engine_stream_observer.cc
     ${TOP_DIR}/src/runtime/core/src/stream/stream.cc
     ${TOP_DIR}/src/runtime/core/src/stream/stream_sync_blocking.cc
-    ${TOP_DIR}/src/runtime/feature/launch_blocking/stream_launch_blocking.cc
+    ${TOP_DIR}/src/runtime/feature/launch_manager/stream_launch_manager.cc
     ${TOP_DIR}/src/runtime/core/src/stream/ctrl_stream.cc
     ${TOP_DIR}/src/runtime/core/src/stream/coprocessor_stream.cc
     ${TOP_DIR}/src/runtime/core/src/stream/stream_factory.cc
@@ -516,7 +516,7 @@ set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/feature/aclgraph/v100/capture_adapt_v100.cc
     ${TOP_DIR}/src/runtime/feature/aclgraph/v100/capture_model_adapt_v100.cc
     ${TOP_DIR}/src/runtime/feature/model/v100/capture_adapt.cc
-    ${TOP_DIR}/src/runtime/feature/launch_blocking/stream_launch_blocking.cc
+    ${TOP_DIR}/src/runtime/feature/launch_manager/stream_launch_manager.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/device_snapshot.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/snapshot_process_helper.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/snapshot_callback_manager.cc
@@ -595,7 +595,7 @@ set(runtimeut_src_tiny_include_list
     ${TOP_DIR}/src/runtime/core/src/event/event_software_stub.cc
     ${TOP_DIR}/src/runtime/feature/aclgraph/stub/event_capture_stub.cc
     ${TOP_DIR}/src/runtime/feature/model/stub/model_aclgraph_stub.cc
-    ${TOP_DIR}/src/runtime/feature/launch_blocking/stub/stream_launch_blocking_stub.cc
+    ${TOP_DIR}/src/runtime/feature/launch_manager/stub/stream_launch_manager_stub.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/stub/device_snapshot_stub.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/stub/snapshot_process_helper_stub.cc
     ${TOP_DIR}/src/runtime/feature/snapshot/stub/snapshot_callback_manager_stub.cc
@@ -1748,7 +1748,7 @@ set(RUNTIME_TEST_INC_DIR_COMMON
     ${TOP_DIR}/src/runtime/feature/soma/
     ${TOP_DIR}/src/runtime/feature/cntnotify/
     ${TOP_DIR}/src/runtime/feature/snapshot/
-    ${TOP_DIR}/src/runtime/feature/launch_blocking/
+    ${TOP_DIR}/src/runtime/feature/launch_manager/
     ${TOP_DIR}/src/runtime/core/src/uvm
     ${TOP_DIR}/src/runtime/core/src/event
     ${TOP_DIR}/src/tprt/inc/external

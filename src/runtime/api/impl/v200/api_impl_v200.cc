@@ -18,7 +18,7 @@
 #include "context.hpp"
 #include "xpu_aicpu_c.hpp"
 #include "task_fail_callback_manager.hpp"
-#include "stream_launch_blocking.hpp"
+#include "stream_launch_manager.hpp"
 
 namespace cce {
 namespace runtime {
@@ -61,10 +61,10 @@ rtError_t ApiImplDavid::LaunchKernelV2(
     }
 
     error = LaunchKernelByArgsWithType(kernel, blockDim, curStm, argsWithType, taskCfg);
-    if ((error == RT_ERROR_NONE) && StreamLaunchBlocking::ShouldLaunchBlock(curStm)) {
-        return curStm->Synchronize(false);
+    if (error != RT_ERROR_NONE) {
+        return error;
     }
-    return error;
+    return StreamLaunchManager::SynchronizeIfNeeded(curStm);
 }
 
 } // namespace runtime

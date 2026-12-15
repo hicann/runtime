@@ -63,7 +63,7 @@
 #include "stream_factory.hpp"
 #include "device/device_error_proc.hpp"
 #include "stream_state_callback_manager.hpp"
-#include "stream_launch_blocking.hpp"
+#include "stream_launch_manager.hpp"
 #include "heterogenous.h"
 #include "capture_func.hpp"
 #include "capture_model.hpp"
@@ -1290,10 +1290,10 @@ rtError_t ApiImpl::LaunchKernelV2(
             break;
     }
 
-    if ((error == RT_ERROR_NONE) && StreamLaunchBlocking::ShouldLaunchBlock(curStm)) {
-        return curStm->Synchronize(false);
+    if (error != RT_ERROR_NONE) {
+        return error;
     }
-    return error;
+    return StreamLaunchManager::SynchronizeIfNeeded(curStm);
 }
 
 rtError_t ApiImpl::LaunchKernel(
@@ -1320,10 +1320,10 @@ rtError_t ApiImpl::LaunchKernel(
     launchKernelExtendArgs.argsInfo = argsInfo;
     launchKernelExtendArgs.taskCfg = &taskCfg;
     const rtError_t error = StreamLaunchKernelV2(kernel, blockDim, curStm, &launchKernelExtendArgs);
-    if ((error == RT_ERROR_NONE) && StreamLaunchBlocking::ShouldLaunchBlock(curStm)) {
-        return curStm->Synchronize(false);
+    if (error != RT_ERROR_NONE) {
+        return error;
     }
-    return error;
+    return StreamLaunchManager::SynchronizeIfNeeded(curStm);
 }
 
 rtError_t ApiImpl::AicpuInfoLoad(const void* const aicpuInfo, const uint32_t length)
@@ -2081,7 +2081,7 @@ rtError_t ApiImpl::StreamSetAttribute(
             break;
         }
         case RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE: {
-            error = StreamLaunchBlocking::SetLaunchBlockingMode(stm, attrValue->launchBlockingMode);
+            error = StreamLaunchManager::SetLaunchBlockingMode(stm, attrValue->launchBlockingMode);
             break;
         }
         default: {
@@ -2119,7 +2119,7 @@ rtError_t ApiImpl::StreamGetAttribute(
             break;
         }
         case RT_STREAM_ATTR_LAUNCH_BLOCKING_MODE: {
-            error = StreamLaunchBlocking::GetLaunchBlockingMode(stm, &attrValue->launchBlockingMode);
+            error = StreamLaunchManager::GetLaunchBlockingMode(stm, &attrValue->launchBlockingMode);
             break;
         }
         default: {
@@ -3689,7 +3689,16 @@ rtError_t ApiImpl::ModelExecute(Model* const mdl, Stream* const stm, const uint3
     COND_RETURN_AND_MSG_INVALID_CONTEXT_MODEL_WITH_FUNC_DESC(
         mdl, curCtx, RT_ERROR_MODEL_CONTEXT, "Executing the model running instance");
 
-    return mdl->Execute(stm, timeout);
+    const rtError_t error = mdl->Execute(stm, timeout);
+    if (error != RT_ERROR_NONE) {
+        return error;
+    }
+    Stream* const syncStream = (stm == nullptr) ? mdl->GetExeStream() : stm;
+    if (syncStream == nullptr) {
+        return RT_ERROR_NONE;
+    }
+    const int32_t syncTimeout = (mdl->GetModelType() == RT_MODEL_CAPTURE_MODEL) ? timeout : -1;
+    return StreamLaunchManager::SynchronizeIfNeeded(syncStream, syncTimeout);
 }
 
 rtError_t ApiImpl::ModelExecuteSync(Model* const mdl, int32_t timeout)

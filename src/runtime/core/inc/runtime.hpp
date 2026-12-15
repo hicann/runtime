@@ -756,7 +756,7 @@ private:
     rtError_t InitLabelAllocator();
     rtError_t InitSetRuntimeVersion();
     void InitNpuCollectPath();
-    void InitLaunchBlocking();
+    void InitLaunchBlockingMode();
     void InitCustomOpPrivSwitch();
     void InitStreamSyncMode();
     void NotifyProcWhenNewDevice(const uint32_t devId);

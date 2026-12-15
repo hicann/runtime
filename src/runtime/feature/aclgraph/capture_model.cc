@@ -52,7 +52,6 @@
 #include <cstring>
 #include "task.hpp"
 #include "task_enum_desc.hpp"
-#include "stream_launch_blocking.hpp"
 #include "raw_device.hpp"
 #include "kernel_utils.hpp"
 
@@ -893,17 +892,7 @@ rtError_t CaptureModel::Execute(Stream* const stm, int32_t timeout)
     Stream* const executeStream = (stm == nullptr) ? context->DefaultStream_() : stm;
     NULL_STREAM_PTR_RETURN_MSG(executeStream);
 
-    rtError_t error = ExecuteCommon(executeStream, timeout, RT_MODEL_CAPTURE_EXECUTE_DEFAULT);
-    const bool isSyncExecuteStream = ((executeStream->Flags() & RT_STREAM_FORBIDDEN_DEFAULT) != 0U);
-    if ((error == RT_ERROR_NONE) && !isSyncExecuteStream && StreamLaunchBlocking::ShouldLaunchBlock(executeStream)) {
-        executeStream->SetSyncMdlId(static_cast<int32_t>(Id_()));
-        error = executeStream->Synchronize(false, timeout);
-        executeStream->SetSyncMdlId(MODEL_ID_INVALID);
-        ERROR_RETURN(
-            error, "Capture model post execute synchronization failed, stream_id=%d, model_id=%u, retCode=%#x.",
-            executeStream->Id_(), Id_(), error);
-    }
-    return error;
+    return ExecuteCommon(executeStream, timeout, RT_MODEL_CAPTURE_EXECUTE_DEFAULT);
 }
 
 rtError_t CaptureModel::ExecuteAsync(Stream* const stm)

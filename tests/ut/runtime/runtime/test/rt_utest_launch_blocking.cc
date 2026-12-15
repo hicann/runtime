@@ -12,8 +12,7 @@
 #include "runtime/rts/rts_stream.h"
 
 #define private public
-#include "stream_launch_blocking.hpp"
-#include "model.hpp"
+#include "stream_launch_manager.hpp"
 #include "raw_device.hpp"
 #include "runtime.hpp"
 #include "stream.hpp"
@@ -22,7 +21,7 @@
 using cce::runtime::RawDevice;
 using cce::runtime::Runtime;
 using cce::runtime::Stream;
-using cce::runtime::StreamLaunchBlocking;
+using cce::runtime::StreamLaunchManager;
 
 namespace {
 constexpr uint32_t TEST_DEVICE_ID = 3U;
@@ -60,17 +59,17 @@ protected:
     void TearDown() override
     {
         Runtime::Instance()->launchBlockingEnvEnabled_ = launchBlockingEnvEnabledBefore_;
-        StreamLaunchBlocking::ReleaseLaunchBlockingState(stream_.get());
+        StreamLaunchManager::ReleaseLaunchManager(stream_.get());
         stream_->DetachDevice();
         stream_.reset();
     }
 
     void SetMode(const uint32_t mode)
     {
-        StreamLaunchBlocking* state = nullptr;
-        ASSERT_EQ(StreamLaunchBlocking::GetLaunchBlockingState(stream_.get(), state), RT_ERROR_NONE);
-        ASSERT_NE(state, nullptr);
-        state->SetMode(mode);
+        StreamLaunchManager* launchManager = nullptr;
+        ASSERT_EQ(StreamLaunchManager::GetOrCreateLaunchManager(stream_.get(), launchManager), RT_ERROR_NONE);
+        ASSERT_NE(launchManager, nullptr);
+        launchManager->SetMode(mode);
     }
 
     RawDevice device_{TEST_DEVICE_ID};
@@ -80,27 +79,26 @@ protected:
 
 TEST_F(LaunchBlockingTest, DisabledDoesNotSync)
 {
-    EXPECT_FALSE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+    EXPECT_FALSE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
     EXPECT_EQ(g_synchronizeCount, 0);
 }
 
 TEST_F(LaunchBlockingTest, StateIsCreatedOnlyWhenNeeded)
 {
-    EXPECT_EQ(stream_->launchBlockingState_.Value(), nullptr);
-    EXPECT_FALSE(StreamLaunchBlocking::IsNonBlockingLaunchActive(stream_.get()));
+    EXPECT_EQ(stream_->launchManager_.Value(), nullptr);
 
     SetMode(RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING);
-    StreamLaunchBlocking* const state = stream_->launchBlockingState_.Value();
-    ASSERT_NE(state, nullptr);
-    EXPECT_EQ(state->GetMode(), RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING);
+    StreamLaunchManager* const launchManager = stream_->launchManager_.Value();
+    ASSERT_NE(launchManager, nullptr);
+    EXPECT_EQ(launchManager->GetMode(), RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING);
 }
 
 TEST_F(LaunchBlockingTest, EnabledNonCaptureSyncsOnce)
 {
     Runtime::Instance()->launchBlockingEnvEnabled_ = true;
-    const bool shouldBlock = StreamLaunchBlocking::ShouldLaunchBlock(stream_.get());
+    const bool shouldBlock = StreamLaunchManager::ShouldLaunchBlock(stream_.get());
     EXPECT_TRUE(shouldBlock);
-    EXPECT_EQ(stream_->Synchronize(false), RT_ERROR_NONE);
+    EXPECT_EQ(StreamLaunchManager::SynchronizeIfNeeded(stream_.get()), RT_ERROR_NONE);
     EXPECT_EQ(g_synchronizeCount, 1);
 }
 
@@ -108,19 +106,8 @@ TEST_F(LaunchBlockingTest, EnabledGraphCaptureSkipsSync)
 {
     Runtime::Instance()->launchBlockingEnvEnabled_ = true;
     stream_->SetCaptureStatus(RT_STREAM_CAPTURE_STATUS_ACTIVE);
-    EXPECT_FALSE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+    EXPECT_FALSE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
     EXPECT_EQ(g_synchronizeCount, 0);
-}
-
-TEST_F(LaunchBlockingTest, EnabledModelStreamSkipsSync)
-{
-    Runtime::Instance()->launchBlockingEnvEnabled_ = true;
-    Model model;
-    stream_->SetModel(&model);
-
-    EXPECT_FALSE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
-    EXPECT_EQ(g_synchronizeCount, 0);
-    stream_->SetModel(nullptr);
 }
 
 TEST_F(LaunchBlockingTest, EnabledBoundStreamSkipsSync)
@@ -128,7 +115,7 @@ TEST_F(LaunchBlockingTest, EnabledBoundStreamSkipsSync)
     Runtime::Instance()->launchBlockingEnvEnabled_ = true;
     stream_->SetBindFlag(true);
 
-    EXPECT_FALSE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+    EXPECT_FALSE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
     EXPECT_EQ(g_synchronizeCount, 0);
     stream_->SetBindFlag(false);
 }
@@ -138,11 +125,12 @@ TEST_F(LaunchBlockingTest, SpecialPurposeStreamsSkipBlocking)
     Runtime::Instance()->launchBlockingEnvEnabled_ = true;
     SetMode(RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING);
     const uint32_t originalFlags = stream_->flags_;
-    const uint32_t unsupportedFlags[] = {RT_STREAM_PERSISTENT, RT_STREAM_AICPU, RT_STREAM_CP_PROCESS_USE};
+    const uint32_t unsupportedFlags[] = {
+        RT_STREAM_PERSISTENT, RT_STREAM_AICPU, RT_STREAM_FORBIDDEN_DEFAULT, RT_STREAM_CP_PROCESS_USE};
 
     for (const uint32_t flags : unsupportedFlags) {
         stream_->flags_ = flags;
-        EXPECT_FALSE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+        EXPECT_FALSE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
     }
     stream_->flags_ = originalFlags;
     EXPECT_EQ(g_synchronizeCount, 0);
@@ -156,7 +144,7 @@ TEST_F(LaunchBlockingTest, RegularStreamFlagsSupportBlocking)
 
     for (const uint32_t flags : supportedFlags) {
         stream_->flags_ = flags;
-        EXPECT_TRUE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+        EXPECT_TRUE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
     }
     stream_->flags_ = originalFlags;
 }
@@ -165,7 +153,7 @@ TEST_F(LaunchBlockingTest, SyncErrorPropagates)
 {
     Runtime::Instance()->launchBlockingEnvEnabled_ = true;
     g_synchronizeResult = cce::runtime::RT_ERROR_STREAM_ABORT;
-    EXPECT_EQ(stream_->Synchronize(false), cce::runtime::RT_ERROR_STREAM_ABORT);
+    EXPECT_EQ(StreamLaunchManager::SynchronizeIfNeeded(stream_.get()), cce::runtime::RT_ERROR_STREAM_ABORT);
     EXPECT_EQ(g_synchronizeCount, 1);
 }
 
@@ -173,29 +161,29 @@ TEST_F(LaunchBlockingTest, AsyncModeOverridesEnabledEnvironment)
 {
     Runtime::Instance()->launchBlockingEnvEnabled_ = true;
     SetMode(RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING);
-    EXPECT_FALSE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+    EXPECT_FALSE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
 }
 
 TEST_F(LaunchBlockingTest, SyncModeOverridesDisabledEnvironment)
 {
     SetMode(RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING);
-    EXPECT_TRUE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+    EXPECT_TRUE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
 }
 
 TEST_F(LaunchBlockingTest, UnsupportedDeviceIgnoresSyncMode)
 {
     device_.featureSet_[static_cast<size_t>(cce::runtime::RtOptionalFeatureType::RT_FEATURE_LAUNCH_BLOCKING)] = false;
     SetMode(RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING);
-    EXPECT_FALSE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+    EXPECT_FALSE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
 }
 
 TEST_F(LaunchBlockingTest, NonBlockingSectionOverridesSyncMode)
 {
     SetMode(RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING);
-    EXPECT_EQ(StreamLaunchBlocking::NonBlockingLaunchBegin(stream_.get()), RT_ERROR_NONE);
-    EXPECT_FALSE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+    EXPECT_EQ(StreamLaunchManager::NonBlockingLaunchBegin(stream_.get()), RT_ERROR_NONE);
+    EXPECT_FALSE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
 
-    EXPECT_EQ(StreamLaunchBlocking::NonBlockingLaunchEnd(stream_.get()), RT_ERROR_NONE);
+    EXPECT_EQ(StreamLaunchManager::NonBlockingLaunchEnd(stream_.get()), RT_ERROR_NONE);
     EXPECT_EQ(g_synchronizeCount, 1);
-    EXPECT_TRUE(StreamLaunchBlocking::ShouldLaunchBlock(stream_.get()));
+    EXPECT_TRUE(StreamLaunchManager::ShouldLaunchBlock(stream_.get()));
 }

@@ -14,7 +14,7 @@
 #include <iomanip>
 #include <limits>
 #include "stream.hpp"
-#include "stream_launch_blocking.hpp"
+#include "stream_launch_manager.hpp"
 #include "device_enum_desc.hpp"
 #include "dev_info_manage.h"
 #include "resource_id_allocator.hpp"
@@ -232,7 +232,7 @@ void Stream::ResetCaptureInfo()
 Stream::~Stream()
 {
     // Release optional state before the process-exit and device-fault early returns below.
-    StreamLaunchBlocking::ReleaseLaunchBlockingState(this);
+    StreamLaunchManager::ReleaseLaunchManager(this);
     ResetEmbeddedInnerHandle<Stream>(this);
     const ScopeGuard extensionGuard([this]() { ResetExtension(); });
     Runtime* const rt = Runtime::Instance();
