@@ -37,8 +37,7 @@ class ApiEntry:
 
 
 def strip_comments(content: str) -> str:
-    content = re.sub(r"/\*.*?\*/", "", content, flags=re.DOTALL)
-    return re.sub(r"//.*", "", content)
+    return re.sub(r"/\*.*?\*/|//[^\n]*", " ", content, flags=re.DOTALL)
 
 
 def extract_invocations(content: str, macro: str) -> List[str]:

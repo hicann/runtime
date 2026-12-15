@@ -76,6 +76,17 @@ class GenerateRuntimeApiStubsTest(unittest.TestCase):
             text=True,
         )
 
+    def test_block_comment_between_type_and_parameter_name(self):
+        self.catalog_path.write_text(
+            CATALOG.replace("int32_t value", "int32_t/* parameter */value", 1),
+            encoding="utf-8",
+        )
+        product = self.write_product("RUNTIME_API_CATALOG_VERSION(1)\nRUNTIME_API_STUB(rtUnsupported)\n")
+        result = self.run_generator(product)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        source = (self.root / "generated.cc").read_text(encoding="utf-8")
+        self.assertIn("rtUnsupported(int32_t value)", source)
+
     def test_generates_selected_strong_stubs_and_report(self):
         product_path = self.write_product("""\
 RUNTIME_API_CATALOG_VERSION(1)
