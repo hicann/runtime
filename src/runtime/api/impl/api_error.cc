@@ -3170,7 +3170,7 @@ rtError_t ApiErrorDecorator::OpenNetService(const rtNetServiceOpenArgs* args)
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(args->extParamList, RT_ERROR_INVALID_VALUE, "Starting the HCCP process");
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
         (args->extParamCnt <= 0U) || (args->extParamCnt > RT_EXT_PARAM_CNT_MAX), RT_ERROR_INVALID_VALUE,
-        "Starting the HCCP process", args->extParamCnt, "(0, " + std::to_string(RT_EXT_PARAM_CNT_MAX) + "]");
+        "Starting the HCCP process", args->extParamCnt, RtFmtMsg("(0, %u]", RT_EXT_PARAM_CNT_MAX));
 
     return impl_->OpenNetService(args);
 }
@@ -3198,7 +3198,7 @@ rtError_t ApiErrorDecorator::SetDevice(const int32_t devId)
     if ((realDeviceId < 0) || (realDeviceId >= deviceCnt)) {
         RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
             ErrorCode::EE1003, "Specifying the device used for computation by the current thread", realDeviceId,
-            "drv devId", "[0, " + std::to_string(deviceCnt) + ")");
+            "drv devId", RtFmtMsg("[0, %d)", deviceCnt));
         return RT_ERROR_DEVICE_ID;
     }
 

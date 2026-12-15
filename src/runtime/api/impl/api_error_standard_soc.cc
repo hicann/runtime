@@ -423,7 +423,7 @@ rtError_t ApiErrorDecorator::UbDevQueryInfo(rtUbDevQueryCmd cmd, void* devInfo)
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(devInfo, RT_ERROR_INVALID_VALUE, "Obtaining UB device information");
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         static_cast<uint32_t>(cmd) >= QUERY_TYPE_BUFF, RT_ERROR_INVALID_VALUE, "Obtaining UB device information",
-        UbDevQueryCmdToString(cmd), "cmd", "[0, " + std::to_string(QUERY_TYPE_BUFF) + ")");
+        UbDevQueryCmdToString(cmd), "cmd", RtFmtMsg("[0, %u)", static_cast<uint32_t>(QUERY_TYPE_BUFF)));
     return impl_->UbDevQueryInfo(cmd, devInfo);
 }
 
@@ -444,12 +444,13 @@ rtError_t ApiErrorDecorator::GetDevResAddress(const rtDevResInfo* const resInfo,
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         (resInfo->resType >= RT_RES_TYPE_MAX) || (resInfo->resType < 0), RT_ERROR_INVALID_VALUE,
         "Obtaining the virtual address based on the device resource information mapping",
-        DevResTypeToString(resInfo->resType), "resInfo->resType", "[0, " + std::to_string(RT_RES_TYPE_MAX) + ")");
+        DevResTypeToString(resInfo->resType), "resInfo->resType",
+        RtFmtMsg("[0, %u)", static_cast<uint32_t>(RT_RES_TYPE_MAX)));
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         (resInfo->procType >= RT_PROCESS_CPTYPE_MAX) || (resInfo->procType < 0), RT_ERROR_INVALID_VALUE,
         "Obtaining the virtual address based on the device resource information mapping",
         DevResProcTypeToString(resInfo->procType), "resInfo->procType",
-        "[0, " + std::to_string(RT_PROCESS_CPTYPE_MAX) + ")");
+        RtFmtMsg("[0, %u)", static_cast<uint32_t>(RT_PROCESS_CPTYPE_MAX)));
     return impl_->GetDevResAddress(resInfo, addrInfo);
 }
 
@@ -460,11 +461,11 @@ rtError_t ApiErrorDecorator::ReleaseDevResAddress(rtDevResInfo* const resInfo)
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         static_cast<uint32_t>(resInfo->resType) >= RT_RES_TYPE_MAX, RT_ERROR_INVALID_VALUE,
         "Unmapping the virtual address of the device", DevResTypeToString(resInfo->resType), "resInfo->resType",
-        "[0, " + std::to_string(RT_RES_TYPE_MAX) + ")");
+        RtFmtMsg("[0, %u)", static_cast<uint32_t>(RT_RES_TYPE_MAX)));
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         static_cast<uint32_t>(resInfo->procType) >= RT_PROCESS_CPTYPE_MAX, RT_ERROR_INVALID_VALUE,
         "Unmapping the virtual address of the device", DevResProcTypeToString(resInfo->procType), "resInfo->procType",
-        "[0, " + std::to_string(RT_PROCESS_CPTYPE_MAX) + ")");
+        RtFmtMsg("[0, %u)", static_cast<uint32_t>(RT_PROCESS_CPTYPE_MAX)));
     return impl_->ReleaseDevResAddress(resInfo);
 }
 

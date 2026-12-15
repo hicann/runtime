@@ -135,7 +135,9 @@ rtError_t rtSetSocVersion(const char_t* ver)
         (GlobalContainer::GetHardwareSocVersion() != inputSocVersion)) {
         RT_LOG_OUTER_MSG_WITH_FUNC(
             ErrorCode::EE1011, inputSocVersion, "ver",
-            "The input SoC version does not match the actual SoC version " + GlobalContainer::GetHardwareSocVersion());
+            RtFmtMsg(
+                "The input SoC version does not match the actual SoC version %s",
+                GlobalContainer::GetHardwareSocVersion().c_str()));
         return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_INVALID_VALUE);
     }
     GlobalContainer::SetRtChipType(chipType);
