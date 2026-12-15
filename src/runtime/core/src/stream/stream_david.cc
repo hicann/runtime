@@ -1489,9 +1489,13 @@ uint32_t DavidStream::GetArgPos() const
     return UINT32_MAX;
 }
 
-bool DavidStream::IsTaskExcuted(const uint32_t executeEndTaskid, const uint32_t taskId)
+bool DavidStream::IsTaskExcuted(const uint32_t executeEndTaskid, const uint32_t taskId, bool* recycleConfirmed)
 {
-    return IsWaitFinish(executeEndTaskid, taskId);
+    const bool finished = IsWaitFinish(executeEndTaskid, taskId);
+    if (recycleConfirmed != nullptr) {
+        *recycleConfirmed = finished;
+    }
+    return finished;
 }
 
 rtError_t DavidStream::GetTaskIdByPos(const uint16_t pos, uint32_t& taskId)
@@ -1523,7 +1527,7 @@ uint32_t DavidStream::GetTaskPosTail() const
     return static_cast<uint32_t>(taskResMang_->GetResTail());
 }
 
-bool DavidStream::SynchronizeDelayTime(const uint16_t finishedId, const uint16_t taskId)
+bool DavidStream::SynchronizeDelayTime(const uint16_t finishedId, const uint16_t taskId, bool* recycleConfirmed)
 {
     constexpr uint16_t LARGER_THRESHOLD = 10U;
     constexpr uint16_t SLEEP_UNIT = 5U;
@@ -1540,7 +1544,7 @@ bool DavidStream::SynchronizeDelayTime(const uint16_t finishedId, const uint16_t
         uint32_t count = 0U;
         const uint64_t beginTime = GetWallUs();
         while (GetWallUs() - beginTime < SLEEP_UNIT) { // within 10 tasks, yield 5us at most
-            if (IsTaskExcuted(GetExecuteEndTaskId(), taskId)) {
+            if (IsTaskExcuted(GetExecuteEndTaskId(), taskId, recycleConfirmed)) {
                 return true;
             }
             count++;

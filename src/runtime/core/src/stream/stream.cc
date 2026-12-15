@@ -2179,13 +2179,15 @@ rtError_t Stream::GetFinishedTaskIdBySqHead(uint16_t& sqHead, uint32_t& finished
     return RT_ERROR_NONE;
 }
 
-bool Stream::IsTaskExcuted(const uint32_t executeEndTaskid, const uint32_t taskId)
+bool Stream::IsTaskExcuted(const uint32_t executeEndTaskid, const uint32_t taskId, bool* recycleConfirmed)
 {
+    UNUSED(recycleConfirmed);
     return TASK_ID_GEQ(executeEndTaskid, taskId);
 }
 
-bool Stream::SynchronizeDelayTime(const uint16_t finishedId, const uint16_t taskId)
+bool Stream::SynchronizeDelayTime(const uint16_t finishedId, const uint16_t taskId, bool* recycleConfirmed)
 {
+    UNUSED(recycleConfirmed);
     constexpr uint16_t LARGER_THRESHOLD = 10U;
     constexpr uint16_t SLEEP_UNIT = 5U;
     constexpr uint16_t perSchedYield = 100U;
@@ -2208,7 +2210,8 @@ bool Stream::SynchronizeDelayTime(const uint16_t finishedId, const uint16_t task
     return false;
 }
 
-rtError_t Stream::SyncWaitPolling(const uint32_t taskId, const mmTimespec& beginTime, int32_t timeout, uint32_t mode)
+rtError_t Stream::SyncWaitPolling(
+    const uint32_t taskId, const mmTimespec& beginTime, int32_t timeout, uint32_t mode, bool* recycleConfirmed)
 {
     uint16_t sqHead = static_cast<uint16_t>(MAX_UINT16_NUM);
     rtError_t error = RT_ERROR_NONE;
@@ -2254,7 +2257,8 @@ rtError_t Stream::SyncWaitPolling(const uint32_t taskId, const mmTimespec& begin
             "The stream status is ABNORMAL(%u), device_id=%u, stream_id=%d.", static_cast<uint32_t>(GetStreamStatus()),
             device_->Id_(), Id_());
         const uint16_t exeEndTaskId = GetExecuteEndTaskId();
-        if (((exeEndTaskId != MAX_UINT16_NUM) && IsTaskExcuted(exeEndTaskId, taskId)) || (sqHead == posTail)) {
+        if (((exeEndTaskId != MAX_UINT16_NUM) && IsTaskExcuted(exeEndTaskId, taskId, recycleConfirmed)) ||
+            (sqHead == posTail)) {
             return RT_ERROR_NONE;
         }
         if (!device_->GetIsDoingRecycling()) {
@@ -2265,7 +2269,7 @@ rtError_t Stream::SyncWaitPolling(const uint32_t taskId, const mmTimespec& begin
         COND_PROC((error != RT_ERROR_NONE), return error);
         COND_PROC((sqHead == posTail), return RT_ERROR_NONE);
         if (mode == RT_DEVICE_SCHEDULE_AUTO) {
-            if ((syncTimes > FAST_SYNC_TIMES) && SynchronizeDelayTime(finishedId, taskId)) {
+            if ((syncTimes > FAST_SYNC_TIMES) && SynchronizeDelayTime(finishedId, taskId, recycleConfirmed)) {
                 return RT_ERROR_NONE;
             }
             syncTimes = syncTimes > FAST_SYNC_TIMES ? syncTimes : syncTimes + 1;
@@ -2277,19 +2281,19 @@ rtError_t Stream::SyncWaitPolling(const uint32_t taskId, const mmTimespec& begin
                 "Call aclrtStreamAbort to clean up tasks and restore the stream before synchronizing it",
                 Id_(), taskId, sqHead, posTail));
         COND_PROC((finishedId == MAX_UINT16_NUM), continue);
-        if (IsTaskExcuted(finishedId, taskId)) {
+        if (IsTaskExcuted(finishedId, taskId, recycleConfirmed)) {
             return RT_ERROR_NONE;
         }
     }
 }
 
 rtError_t Stream::SynchronizeExecutedTask(
-    const uint32_t taskId, const mmTimespec& beginTime, int32_t timeout, uint32_t mode)
+    const uint32_t taskId, const mmTimespec& beginTime, int32_t timeout, uint32_t mode, bool* recycleConfirmed)
 {
     if (mode == RT_DEVICE_SCHEDULE_BLOCKING_SYNC) {
         return SynchronizeBlocking(timeout);
     } else {
-        return SyncWaitPolling(taskId, beginTime, timeout, mode);
+        return SyncWaitPolling(taskId, beginTime, timeout, mode, recycleConfirmed);
     }
 }
 
@@ -2328,7 +2332,8 @@ rtError_t Stream::SynchronizeImpl(
 {
     const mmTimespec beginTime = mmGetTickCount();
     mode = ResolveSyncScheduleMode(mode);
-    rtError_t error = SynchronizeExecutedTask(syncTaskId, beginTime, timeout, mode);
+    bool recycleConfirmed = false;
+    rtError_t error = SynchronizeExecutedTask(syncTaskId, beginTime, timeout, mode, &recycleConfirmed);
     COND_RETURN_ERROR(
         error != RT_ERROR_NONE, error, "Synchronize executed task failed, stream_id=%d, retCode=%#x.", Id_(), error);
     StreamSyncFinishReport();
@@ -2339,7 +2344,9 @@ rtError_t Stream::SynchronizeImpl(
             streamId_, syncTaskId);
         return RT_ERROR_NONE;
     }
-    error = WaitConcernedTaskRecycled(concernedTaskId, beginTime, timeout);
+    if (!recycleConfirmed || (syncTaskId != static_cast<uint32_t>(concernedTaskId))) {
+        error = WaitConcernedTaskRecycled(concernedTaskId, beginTime, timeout);
+    }
     COND_RETURN_ERROR(
         error != RT_ERROR_NONE, error, "Wait for concerned task recycling failed, stream_id=%d, retCode=%#x.", Id_(),
         error);

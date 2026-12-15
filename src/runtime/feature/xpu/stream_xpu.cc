@@ -423,8 +423,9 @@ rtError_t XpuStream::GetSynchronizeError(rtError_t error)
 }
 
 rtError_t XpuStream::SynchronizeExecutedTask(
-    const uint32_t taskId, const mmTimespec& beginTime, int32_t timeout, uint32_t mode)
+    const uint32_t taskId, const mmTimespec& beginTime, int32_t timeout, uint32_t mode, bool* recycleConfirmed)
 {
+    UNUSED(recycleConfirmed);
     UNUSED(mode);
     uint16_t sqHead = MAX_UINT16_NUM;
     uint32_t tryCount = 0U;

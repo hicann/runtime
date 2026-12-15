@@ -44,8 +44,8 @@ public:
     rtError_t GetFinishedTaskIdBySqHead(uint16_t& sqHead, uint32_t& finishedId) override;
     rtError_t GetSynchronizeError(rtError_t error) override;
     rtError_t SynchronizeExecutedTask(
-        const uint32_t taskId, const mmTimespec& beginTime, int32_t timeout,
-        uint32_t mode = RT_DEVICE_SCHEDULE_AUTO) override;
+        const uint32_t taskId, const mmTimespec& beginTime, int32_t timeout, uint32_t mode = RT_DEVICE_SCHEDULE_AUTO,
+        bool* recycleConfirmed = nullptr) override;
     rtError_t Synchronize(
         const bool isNeedWaitSyncCq, int32_t timeout, uint32_t mode = RT_DEVICE_SCHEDULE_AUTO) override;
     void ArgReleaseStmPool(TaskInfo* const taskInfo) const override;

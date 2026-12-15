@@ -1564,6 +1564,134 @@ TEST_F(DavidStreamTest, SynchronizeExecutedTaskPollingModesContinueAcrossResourc
     restoreState.ReleaseGuard();
 }
 
+namespace {
+bool davidRecycleConfirmedForTest = false;
+}
+
+TEST_F(DavidStreamTest, SynchronizeRealPollingSkipsRecycleForConfirmedTaskChecks)
+{
+    Stream* const stream = stream_;
+    auto* const taskRes = static_cast<TaskResManageDavid*>(stream->taskResMang_);
+    ASSERT_NE(taskRes, nullptr);
+    uint16_t oldHead = 0U;
+    uint16_t oldTail = 0U;
+    taskRes->GetHeadTail(oldHead, oldTail);
+    const uint16_t oldExecuteEnd = stream->GetExecuteEndTaskId();
+    ScopeGuard restoreState([=]() {
+        taskRes->taskResAHead_.Set(oldHead);
+        taskRes->taskResATail_.Set(oldTail);
+        stream->SetExecuteEndTaskId(oldExecuteEnd);
+    });
+
+    // 0: final IsTaskExcuted; 1: SQ head reaches tail; 2: early execution check.
+    for (uint32_t path : {0U, 1U, 2U}) {
+        SCOPED_TRACE(testing::Message() << "path=" << path);
+        taskRes->taskResAHead_.Set(path == 2U ? 4U : 3U);
+        taskRes->taskResATail_.Set(5U);
+        stream->SetExecuteEndTaskId(path == 2U ? 3U : MAX_UINT16_NUM);
+        if (path == 2U) {
+            MOCKER_CPP_VIRTUAL(stream, &Stream::GetFinishedTaskIdBySqHead).expects(never());
+        } else if (path == 1U) {
+            MOCKER_CPP_VIRTUAL(stream, &Stream::GetFinishedTaskIdBySqHead)
+                .expects(once())
+                .will(invoke(+[](Stream*, uint16_t& sqHead, uint32_t& finishedId) -> rtError_t {
+                    sqHead = 5U;
+                    finishedId = 3U;
+                    return RT_ERROR_NONE;
+                }));
+        } else {
+            MOCKER_CPP_VIRTUAL(stream, &Stream::GetFinishedTaskIdBySqHead)
+                .expects(once())
+                .will(invoke(+[](Stream* stm, uint16_t& sqHead, uint32_t& finishedId) -> rtError_t {
+                    static_cast<TaskResManageDavid*>(stm->taskResMang_)->taskResAHead_.Set(4U);
+                    sqHead = 4U;
+                    finishedId = 3U;
+                    return RT_ERROR_NONE;
+                }));
+        }
+        if (path != 1U) {
+            MOCKER_CPP(&Stream::WaitConcernedTaskRecycled).expects(never());
+        } else {
+            MOCKER_CPP(&Stream::WaitConcernedTaskRecycled)
+                .expects(once())
+                .with(eq(static_cast<uint16_t>(3U)), mockcpp::any(), eq(100))
+                .will(returnValue(RT_ERROR_NONE));
+        }
+        EXPECT_EQ(stream->SynchronizeImpl(3U, 3U, 100, RT_DEVICE_SCHEDULE_AUTO), RT_ERROR_NONE);
+        GlobalMockObject::verify();
+    }
+}
+
+TEST_F(DavidStreamTest, DelayWaitReportsRecycleOnlyAfterDavidCompletion)
+{
+    auto* const taskRes = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    ASSERT_NE(taskRes, nullptr);
+    uint16_t head = 0U;
+    uint16_t tail = 0U;
+    taskRes->GetHeadTail(head, tail);
+    ScopeGuard restoreState([=]() {
+        taskRes->taskResAHead_.Set(head);
+        taskRes->taskResATail_.Set(tail);
+    });
+    taskRes->taskResAHead_.Set(3U);
+    taskRes->taskResATail_.Set(5U);
+    bool confirmed = false;
+    EXPECT_FALSE(stream_->SynchronizeDelayTime(2U, 3U, &confirmed));
+    EXPECT_FALSE(confirmed);
+    taskRes->taskResAHead_.Set(4U);
+    EXPECT_TRUE(stream_->SynchronizeDelayTime(2U, 3U, &confirmed));
+    EXPECT_TRUE(confirmed);
+}
+
+TEST_F(DavidStreamTest, IsTaskExecutedReportsDavidRecycleCompletion)
+{
+    auto* const taskRes = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    ASSERT_NE(taskRes, nullptr);
+    uint16_t head = 0U;
+    uint16_t tail = 0U;
+    taskRes->GetHeadTail(head, tail);
+    ScopeGuard restoreState([=]() {
+        taskRes->taskResAHead_.Set(head);
+        taskRes->taskResATail_.Set(tail);
+    });
+    taskRes->taskResAHead_.Set(3U);
+    taskRes->taskResATail_.Set(5U);
+    bool recycleConfirmed = true;
+    EXPECT_FALSE(stream_->IsTaskExcuted(MAX_UINT16_NUM, 3U, &recycleConfirmed));
+    EXPECT_FALSE(recycleConfirmed);
+    taskRes->taskResAHead_.Set(4U);
+    EXPECT_TRUE(stream_->IsTaskExcuted(MAX_UINT16_NUM, 3U, &recycleConfirmed));
+    EXPECT_TRUE(recycleConfirmed);
+}
+
+TEST_F(DavidStreamTest, SynchronizeSkipsRecycleOnlyForConfirmedMatchingTask)
+{
+    for (bool confirmed : {false, true}) {
+        for (uint16_t concerned : {uint16_t(3U), uint16_t(2U)}) {
+            SCOPED_TRACE(testing::Message() << "confirmed=" << confirmed << ", concerned=" << concerned);
+            MOCKER_CPP_VIRTUAL(stream_, &Stream::SynchronizeExecutedTask)
+                .expects(once())
+                .will(invoke(
+                    +[](Stream*, const uint32_t, const mmTimespec&, int32_t, uint32_t,
+                        bool* recycleConfirmed) -> rtError_t {
+                        *recycleConfirmed = davidRecycleConfirmedForTest;
+                        return RT_ERROR_NONE;
+                    }));
+            davidRecycleConfirmedForTest = confirmed;
+            if (confirmed && concerned == 3U) {
+                MOCKER_CPP(&Stream::WaitConcernedTaskRecycled).expects(never());
+            } else {
+                MOCKER_CPP(&Stream::WaitConcernedTaskRecycled)
+                    .expects(once())
+                    .with(eq(concerned), mockcpp::any(), eq(100))
+                    .will(returnValue(RT_ERROR_NONE));
+            }
+            EXPECT_EQ(stream_->SynchronizeImpl(3U, concerned, 100), RT_ERROR_NONE);
+            GlobalMockObject::verify();
+        }
+    }
+}
+
 TEST_F(DavidStreamTest, ExpandStreamRecycleModelBindStreamAllTask)
 {
     DavidStream* stream = (DavidStream*)stream_;

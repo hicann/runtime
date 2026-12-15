@@ -767,7 +767,7 @@ TEST_F(CloudV2StreamTest, SyncCompletionWithoutConcernedTaskWakesRecycleThread)
     MOCKER_CPP_VIRTUAL(device, &Device::WakeUpRecycleThread).expects(exactly(2));
     MOCKER_CPP_VIRTUAL(stream, &Stream::SynchronizeExecutedTask)
         .expects(exactly(2))
-        .with(eq(3U), mockcpp::any(), eq(100), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)))
+        .with(eq(3U), mockcpp::any(), eq(100), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)), mockcpp::any())
         .will(returnValue(RT_ERROR_NONE));
 
     EXPECT_EQ(stream->SynchronizeImpl(3U, MAX_UINT16_NUM, 100), RT_ERROR_NONE);
@@ -1604,7 +1604,7 @@ TEST(CloudV2StreamPollingTest, SyncYieldYieldsOnEveryExecutionQuery)
             {
                 return AdvanceYieldSyncHead(this, sqHead, taskId);
             }
-            bool SynchronizeDelayTime(uint16_t, uint16_t) override
+            bool SynchronizeDelayTime(uint16_t, uint16_t, bool* = nullptr) override
             {
                 ++delayCalls;
                 return false;
@@ -1706,7 +1706,7 @@ TEST(CloudV2StreamPollingTest, SyncWaitModesKeepReportingPastInt32TimeLimit)
             {
                 return AdvanceSyncHeadPastReportTimeLimit(this, sqHead, taskId);
             }
-            bool SynchronizeDelayTime(uint16_t, uint16_t) override { return false; }
+            bool SynchronizeDelayTime(uint16_t, uint16_t, bool* = nullptr) override { return false; }
         } stream(&device);
         const rtErrorCallback previousCallback = Runtime::Instance()->excptCallBack_;
         const ScopeGuard cleanup([&]() {
@@ -2228,7 +2228,7 @@ TEST_F(CloudV2StreamTest, SyncUserSubscriptionOnlyBlockingFallsBackToAutoWithOne
         MOCKER_CPP(&Stream::SynchronizeBlocking).expects(never());
         MOCKER_CPP_VIRTUAL(stream, &Stream::SynchronizeExecutedTask)
             .expects(once())
-            .with(mockcpp::any(), mockcpp::any(), eq(100), eq(expectedMode))
+            .with(mockcpp::any(), mockcpp::any(), eq(100), eq(expectedMode), mockcpp::any())
             .will(returnValue(RT_ERROR_DRV_ERR));
         MOCKER_CPP(&Context::PopContextErrMsg).expects(once());
         EXPECT_EQ(stream->Synchronize(false, 100, mode), RT_ERROR_DRV_ERR);
@@ -2317,7 +2317,7 @@ TEST_F(CloudV2StreamTest, SyncScheduleRestrictionsUseExpectedFallbacks)
                 MOCKER_CPP(&Stream::SynchronizeBlocking).expects(never());
                 MOCKER_CPP_VIRTUAL(stream, &Stream::SynchronizeExecutedTask)
                     .expects(once())
-                    .with(eq(3U), mockcpp::any(), eq(37), eq(expectedMode))
+                    .with(eq(3U), mockcpp::any(), eq(37), eq(expectedMode), mockcpp::any())
                     .will(returnValue(RT_ERROR_DRV_ERR));
             }
             EXPECT_EQ(stream->SynchronizeImpl(3U, MAX_UINT16_NUM, 37, mode), RT_ERROR_DRV_ERR);
@@ -2397,7 +2397,7 @@ TEST_F(CloudV2StreamTest, SyncAllModesUseCommonConcernedTaskRecycle)
             MOCKER_CPP(&Stream::SynchronizeBlocking).expects(never());
             MOCKER_CPP_VIRTUAL(stream, &Stream::SynchronizeExecutedTask)
                 .expects(once())
-                .with(eq(3U), mockcpp::any(), eq(100), eq(mode))
+                .with(eq(3U), mockcpp::any(), eq(100), eq(mode), mockcpp::any())
                 .will(returnValue(RT_ERROR_NONE));
         }
         MOCKER_CPP(&Stream::WaitConcernedTaskRecycled)
@@ -2492,7 +2492,7 @@ TEST_F(CloudV2StreamTest, SyncInternalWaitTaskDefaultsToAutoRegardlessOfContextM
         MOCKER_CPP_VIRTUAL(stream, &Stream::GetSynchronizeError).expects(never());
         MOCKER_CPP_VIRTUAL(stream, &Stream::SynchronizeExecutedTask)
             .stubs()
-            .with(eq(3U), mockcpp::any(), eq(100), spy(waitMode))
+            .with(eq(3U), mockcpp::any(), eq(100), spy(waitMode), mockcpp::any())
             .will(returnValue(RT_ERROR_DRV_ERR));
         MOCKER_CPP(&Stream::SynchronizeBlocking).stubs().will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
 

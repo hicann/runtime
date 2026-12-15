@@ -139,7 +139,7 @@ TEST_F(XpuStreamSynchronizeTest, Stream_synchronize_keeps_auto_wait_for_all_mode
     MOCKER_CPP_VIRTUAL(xpuStream, &XpuStream::GetPendingNum).expects(exactly(4)).will(returnValue(1U));
     MOCKER_CPP_VIRTUAL(xpuStream, &XpuStream::SynchronizeExecutedTask)
         .expects(exactly(4))
-        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), eq(RT_DEVICE_SCHEDULE_AUTO))
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), eq(RT_DEVICE_SCHEDULE_AUTO), mockcpp::any())
         .will(returnValue(RT_ERROR_DRV_ERR));
 
     EXPECT_EQ(xpuStream->Synchronize(true, 1, RT_DEVICE_SCHEDULE_AUTO), RT_ERROR_DRV_ERR);

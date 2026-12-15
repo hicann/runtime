@@ -400,7 +400,7 @@ TEST_F(StreamSyncCallbackTest, UserSubscriptionResolvesToAutoWithoutChangingRout
     MOCKER_CPP(&Stream::SynchronizeBlocking).expects(never());
     MOCKER_CPP_VIRTUAL(stream_, &Stream::SynchronizeExecutedTask)
         .expects(once())
-        .with(any(), any(), any(), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)))
+        .with(any(), any(), any(), eq(static_cast<uint32_t>(RT_DEVICE_SCHEDULE_AUTO)), mockcpp::any())
         .will(returnValue(RT_ERROR_NONE));
     EXPECT_EQ(
         stream_->SynchronizeImpl(MAX_UINT32_NUM, MAX_UINT16_NUM, 1000, RT_DEVICE_SCHEDULE_BLOCKING_SYNC),
