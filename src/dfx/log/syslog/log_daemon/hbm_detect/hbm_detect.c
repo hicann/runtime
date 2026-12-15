@@ -327,20 +327,24 @@ STATIC void HbmDetectJoinMonitor(void)
 STATIC int32_t HbmDetectOperateDetect(const CommHandle* handle, const AmlHbmDetectInfo* hbmInfo)
 {
     char hbmCommand[HBM_COMMAND_LENGTH_MAX] = {0};
-    int32_t ret = sprintf_s(
-        hbmCommand, HBM_COMMAND_LENGTH_MAX - 1, "%s %s %s", HBM_COMMAND_SUDO, HBM_COMMAND_HEAD, HBM_COMMAND_RUN);
+    // 命令串一次性从常量拼全，不把 hbmCommand 自己当作 sprintf_s 的实参：
+    // 源与目标缓冲区重叠是未定义行为，而这条串随后要以 sudo 交给 popen 执行
+    int32_t ret = LOG_SUCCESS;
+    if (hbmInfo->operate == OPERATE_RUN_FREE) {
+        ret = sprintf_s(
+            hbmCommand, HBM_COMMAND_LENGTH_MAX - 1, "%s %s %s %s", HBM_COMMAND_SUDO, HBM_COMMAND_HEAD, HBM_COMMAND_RUN,
+            HBM_COMMAND_FREE);
+    } else {
+        ret = sprintf_s(
+            hbmCommand, HBM_COMMAND_LENGTH_MAX - 1, "%s %s %s", HBM_COMMAND_SUDO, HBM_COMMAND_HEAD, HBM_COMMAND_RUN);
+    }
     if (ret == -1) {
-        SELF_LOG_ERROR("sprintf_s hbm run command error");
+        // 按同文件 :439 的既有约定输出「枚举名(数值)」。进入本函数时 operate 已由
+        // HbmDetectProcess 收敛为 OPERATE_RUN / OPERATE_RUN_FREE 二者之一
+        const char* operateName = (hbmInfo->operate == OPERATE_RUN_FREE) ? "OPERATE_RUN_FREE" : "OPERATE_RUN";
+        SELF_LOG_ERROR("sprintf_s hbm run command error, operate=%s(%d)", operateName, (int32_t)hbmInfo->operate);
         HbmDetectReplyMsg(handle, HBM_REPLY_SYSTEM_FUNCTION, strlen(HBM_REPLY_SYSTEM_FUNCTION));
         return LOG_FAILURE;
-    }
-    if (hbmInfo->operate == OPERATE_RUN_FREE) {
-        ret = sprintf_s(hbmCommand, HBM_COMMAND_LENGTH_MAX - 1, "%s %s", hbmCommand, HBM_COMMAND_FREE);
-        if (ret == -1) {
-            SELF_LOG_ERROR("sprintf_s hbm run free command error");
-            HbmDetectReplyMsg(handle, HBM_REPLY_SYSTEM_FUNCTION, strlen(HBM_REPLY_SYSTEM_FUNCTION));
-            return LOG_FAILURE;
-        }
     }
     SELF_LOG_INFO("hbm_detect run command, %s", hbmCommand);
 

@@ -324,3 +324,61 @@ TEST(EP_HBM_DETECT_EXCP_UTEST, HbmDetectRunExeFailed)
     free(msg);
     GlobalMockObject::verify();
 }
+// 覆盖 HbmDetectOperateDetect 中 sprintf_s 拼命令串失败的分支：该分支要打带
+// 「operate=枚举名(数值)」的错误日志、回复 HBM_REPLY_SYSTEM_FUNCTION 并返回失败。
+// operate 为 OPERATE_RUN 时走 operateName 三目表达式的 else 支
+TEST(EP_HBM_DETECT_EXCP_UTEST, HbmDetectRunCommandSprintfFailed)
+{
+    // 本文件既有用例都写成 TEST() 而非 TEST_F()，上面那个 fixture 的 SetUpTestCase
+    // 根本不会执行，PATH_ROOT 目录不存在时 LogPrintSelf 的 fopen 失败、错误日志落不了盘，
+    // CheckErrLog 恒返回 0。这里按 fixture 的原意显式建目录，用例结束再删回去。
+    system("mkdir -p " PATH_ROOT);
+    OptHandle session = (OptHandle)0x123456;
+    CommHandle handle = {COMM_HDC, session, COMPONENT_HBM_DETECT, -1, nullptr};
+    AmlHbmDetectInfo info = {0};
+    info.magic = HBM_AML_MAGIC_NUM;
+    info.version = HBM_AML_VERSION;
+    info.operate = OPERATE_RUN;
+    LogDataMsg* msg = (LogDataMsg*)malloc(sizeof(LogDataMsg) + sizeof(AmlHbmDetectInfo));
+    (void)memcpy_s(msg->data, sizeof(AmlHbmDetectInfo), &info, sizeof(AmlHbmDetectInfo));
+    MOCKER(ToolAccessWithMode).stubs().will(returnValue(0));
+    // sprintf_s 内部转调 vsprintf_s（见 csec 的 sprintf_s.c），变参函数本身不能被
+    // mockcpp 直接打桩，按本仓既有用法（lib_load_utest.cc:338）桩 vsprintf_s
+    MOCKER(vsprintf_s).stubs().will(returnValue(-1));
+    int ret = HbmDetectProcess(&handle, (void*)msg, sizeof(LogDataMsg) + sizeof(AmlHbmDetectInfo));
+    EXPECT_EQ(-1, ret);
+    char expectLog[] = "operate=OPERATE_RUN(1)";
+    EXPECT_EQ(1, CheckErrLog(expectLog));
+    free(msg);
+    // 本用例就是要走到错误分支，错误日志已在上面断言过内容，收尾把计数和目录一并还原，
+    // 不给同二进制里后续 suite 留下环境假设
+    ResetErrLog();
+    system("rm -rf " PATH_ROOT);
+    GlobalMockObject::verify();
+}
+
+// 同上，operate 为 OPERATE_RUN_FREE 时走 operateName 三目表达式的 if 支
+TEST(EP_HBM_DETECT_EXCP_UTEST, HbmDetectRunFreeCommandSprintfFailed)
+{
+    system("mkdir -p " PATH_ROOT);
+    OptHandle session = (OptHandle)0x123456;
+    CommHandle handle = {COMM_HDC, session, COMPONENT_HBM_DETECT, -1, nullptr};
+    AmlHbmDetectInfo info = {0};
+    info.magic = HBM_AML_MAGIC_NUM;
+    info.version = HBM_AML_VERSION;
+    info.operate = OPERATE_RUN_FREE;
+    LogDataMsg* msg = (LogDataMsg*)malloc(sizeof(LogDataMsg) + sizeof(AmlHbmDetectInfo));
+    (void)memcpy_s(msg->data, sizeof(AmlHbmDetectInfo), &info, sizeof(AmlHbmDetectInfo));
+    MOCKER(ToolAccessWithMode).stubs().will(returnValue(0));
+    // sprintf_s 内部转调 vsprintf_s（见 csec 的 sprintf_s.c），变参函数本身不能被
+    // mockcpp 直接打桩，按本仓既有用法（lib_load_utest.cc:338）桩 vsprintf_s
+    MOCKER(vsprintf_s).stubs().will(returnValue(-1));
+    int ret = HbmDetectProcess(&handle, (void*)msg, sizeof(LogDataMsg) + sizeof(AmlHbmDetectInfo));
+    EXPECT_EQ(-1, ret);
+    char expectLog[] = "operate=OPERATE_RUN_FREE(2)";
+    EXPECT_EQ(1, CheckErrLog(expectLog));
+    free(msg);
+    ResetErrLog();
+    system("rm -rf " PATH_ROOT);
+    GlobalMockObject::verify();
+}
