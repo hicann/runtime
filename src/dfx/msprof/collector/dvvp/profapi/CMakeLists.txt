@@ -137,6 +137,8 @@ target_compile_options(profapi_share PRIVATE
     $<$<COMPILE_LANGUAGE:C>:-std=c11>
     -Wextra
     -Wfloat-equal
+    -ffunction-sections
+    -fdata-sections
     $<$<CONFIG:Release>:-D_FORTIFY_SOURCE=2 -Os>
     $<$<CONFIG:Debug>:-D_FORTIFY_SOURCE=2 -Os>
 )
@@ -144,6 +146,7 @@ target_compile_options(profapi_share PRIVATE
 target_link_options(profapi_share PRIVATE
     -Wl,-z,relro,-z,now,-z,noexecstack
     -Wl,-Bsymbolic
+    -Wl,--gc-sections
     -Wl,--exclude-libs=ALL
 )
 
