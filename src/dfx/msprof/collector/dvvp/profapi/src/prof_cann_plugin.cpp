@@ -593,11 +593,24 @@ int32_t ProfCannPlugin::ProfReportAdditionalInfo(uint32_t agingFlag, const VOID_
         MsprofAdditionalInfo* info = static_cast<MsprofAdditionalInfo*>(data);
         if (info->level == MSPROF_REPORT_AICPU_LEVEL) {
             return batchAdditionalBuffer_.BatchPush(info, length);
+        } else if (length == sizeof(MsprofAdditionalInfo)) {
+            return additionalBuffer_.BatchPush(agingFlag, data, sizeof(MsprofAdditionalInfo));
+        } else if (length < offsetof(MsprofAdditionalInfo, data)) {
+            MSPROF_LOGE(
+                "Additional info length is invalid, length=%u, length should not be less than %zu.", length,
+                offsetof(MsprofAdditionalInfo, data));
+            return PROFILING_FAILED;
         } else {
-            MsprofAdditionalInfo tempInfo = {};
-            errno_t err = memcpy_s(&tempInfo, length, data, length);
+            MsprofAdditionalInfo tempInfo;
+            errno_t err = memcpy_s(&tempInfo, sizeof(tempInfo), data, length);
             if (err != EOK) {
                 MSPROF_LOGE("Memcpy failed in ProfReportAdditionalInfo, err=%d.", err);
+                return PROFILING_FAILED;
+            }
+            const size_t paddingSize = sizeof(tempInfo) - length;
+            err = memset_s(reinterpret_cast<char*>(&tempInfo) + length, paddingSize, 0, paddingSize);
+            if (err != EOK) {
+                MSPROF_LOGE("Memset failed in ProfReportAdditionalInfo, err=%d.", err);
                 return PROFILING_FAILED;
             }
             return additionalBuffer_.BatchPush(agingFlag, &tempInfo, sizeof(MsprofAdditionalInfo));

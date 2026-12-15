@@ -162,6 +162,9 @@ protected:
     }
     virtual void TearDown()
     {
+        auto plugin = ProfCannPlugin::instance();
+        plugin->additionalBuffer_.UnInit();
+        plugin->batchAdditionalBuffer_.UnInit();
         ClearAtlsHooks();
         ClearProfHooks();
         ProfPluginTestAccess::ClearCallbacks();
@@ -260,6 +263,109 @@ TEST_F(PROF_CANN_PLUGIN_UTEST, ProfReportAdditionalInfo_LengthBoundary)
     plugin->variableAdditionalBuffer_.Init("variable");
     EXPECT_EQ(0, plugin->ProfReportAdditionalInfo(0, buf, STANDARD_ADDITIONAL_INFO_LENGTH + 16));
     plugin->variableAdditionalBuffer_.UnInit();
+}
+
+TEST_F(PROF_CANN_PLUGIN_UTEST, ProfReportAdditionalInfo_PadToStandardLength)
+{
+    auto plugin = ProfCannPlugin::instance();
+    plugin->additionalBuffer_.Init(HOST_MIN_RING_BUFF_CAPACITY, "additional");
+    const uint32_t reportLength = STANDARD_ADDITIONAL_INFO_LENGTH - 1U;
+    MsprofAdditionalInfo reportInfo{};
+    reportInfo.level = MSPROF_REPORT_AICPU_LEVEL + 1U;
+    (void)memset_s(reportInfo.data, sizeof(reportInfo.data), 0xA5, sizeof(reportInfo.data));
+    (void)memset_s(
+        reinterpret_cast<char*>(&reportInfo) + reportLength, sizeof(reportInfo) - reportLength, 0x5A,
+        sizeof(reportInfo) - reportLength);
+    const uint32_t expectedDataSize = reportLength - offsetof(MsprofAdditionalInfo, data);
+
+    EXPECT_EQ(0, plugin->ProfReportAdditionalInfo(0, &reportInfo, reportLength));
+
+    size_t popSize = sizeof(MsprofAdditionalInfo);
+    const auto* reportedInfo = static_cast<const MsprofAdditionalInfo*>(
+        plugin->ProfReportBufBatchPop(0, popSize, false, static_cast<MsprofAdditionalInfo*>(nullptr)));
+    ASSERT_NE(nullptr, reportedInfo);
+    EXPECT_EQ(sizeof(MsprofAdditionalInfo), popSize);
+    EXPECT_EQ(0, memcmp(&reportInfo, reportedInfo, offsetof(MsprofAdditionalInfo, data)));
+    EXPECT_EQ(0, memcmp(reportInfo.data, reportedInfo->data, expectedDataSize));
+    for (uint32_t i = expectedDataSize; i < sizeof(reportedInfo->data); ++i) {
+        ASSERT_EQ(0U, reportedInfo->data[i]) << "padding index: " << i;
+    }
+    plugin->ProfReportBufBatchPopIndexShift(
+        const_cast<MsprofAdditionalInfo*>(reportedInfo), popSize, static_cast<MsprofAdditionalInfo*>(nullptr));
+}
+
+TEST_F(PROF_CANN_PLUGIN_UTEST, ProfReportAdditionalInfo_ZeroLengthRejected)
+{
+    auto plugin = ProfCannPlugin::instance();
+    plugin->additionalBuffer_.Init(HOST_MIN_RING_BUFF_CAPACITY, "additional");
+    MsprofAdditionalInfo reportInfo{};
+    reportInfo.level = MSPROF_REPORT_AICPU_LEVEL + 1U;
+
+    EXPECT_EQ(PROFILING_FAILED, plugin->ProfReportAdditionalInfo(0, &reportInfo, 0));
+
+    size_t popSize = sizeof(MsprofAdditionalInfo);
+    EXPECT_EQ(nullptr, plugin->ProfReportBufBatchPop(0, popSize, false, static_cast<MsprofAdditionalInfo*>(nullptr)));
+    EXPECT_EQ(0U, popSize);
+}
+
+TEST_F(PROF_CANN_PLUGIN_UTEST, ProfReportAdditionalInfo_ShortLengthRejected)
+{
+    auto plugin = ProfCannPlugin::instance();
+    plugin->additionalBuffer_.Init(HOST_MIN_RING_BUFF_CAPACITY, "additional");
+    MsprofAdditionalInfo reportInfo{};
+
+    EXPECT_EQ(
+        PROFILING_FAILED, plugin->ProfReportAdditionalInfo(0, &reportInfo, offsetof(MsprofAdditionalInfo, data) - 1U));
+
+    size_t popSize = sizeof(MsprofAdditionalInfo);
+    EXPECT_EQ(nullptr, plugin->ProfReportBufBatchPop(0, popSize, false, static_cast<MsprofAdditionalInfo*>(nullptr)));
+    EXPECT_EQ(0U, popSize);
+}
+
+TEST_F(PROF_CANN_PLUGIN_UTEST, ProfReportAdditionalInfo_PaddingFailureReturnsFailed)
+{
+    auto plugin = ProfCannPlugin::instance();
+    plugin->additionalBuffer_.Init(HOST_MIN_RING_BUFF_CAPACITY, "additional");
+    MsprofAdditionalInfo reportInfo{};
+    reportInfo.level = MSPROF_REPORT_AICPU_LEVEL + 1U;
+
+    GlobalMockObject::verify();
+    MOCKER(memset_s).stubs().will(returnValue(-1));
+    EXPECT_EQ(PROFILING_FAILED, plugin->ProfReportAdditionalInfo(0, &reportInfo, sizeof(reportInfo) - 1U));
+    GlobalMockObject::verify();
+}
+
+TEST_F(PROF_CANN_PLUGIN_UTEST, ProfReportAdditionalInfo_MemcpyFailureReturnsFailed)
+{
+    auto plugin = ProfCannPlugin::instance();
+    plugin->additionalBuffer_.Init(HOST_MIN_RING_BUFF_CAPACITY, "additional");
+    MsprofAdditionalInfo reportInfo{};
+    reportInfo.level = MSPROF_REPORT_AICPU_LEVEL + 1U;
+
+    GlobalMockObject::verify();
+    MOCKER(memcpy_s).stubs().will(returnValue(-1));
+    EXPECT_EQ(PROFILING_FAILED, plugin->ProfReportAdditionalInfo(0, &reportInfo, sizeof(reportInfo) - 1U));
+    GlobalMockObject::verify();
+}
+
+TEST_F(PROF_CANN_PLUGIN_UTEST, ProfReportAdditionalInfo_StandardLengthKeepsData)
+{
+    auto plugin = ProfCannPlugin::instance();
+    plugin->additionalBuffer_.Init(HOST_MIN_RING_BUFF_CAPACITY, "additional");
+    MsprofAdditionalInfo reportInfo{};
+    reportInfo.level = MSPROF_REPORT_AICPU_LEVEL + 1U;
+    (void)memset_s(reportInfo.data, sizeof(reportInfo.data), 0xA5, sizeof(reportInfo.data));
+
+    EXPECT_EQ(0, plugin->ProfReportAdditionalInfo(0, &reportInfo, sizeof(reportInfo)));
+
+    size_t popSize = sizeof(MsprofAdditionalInfo);
+    const auto* reportedInfo = static_cast<const MsprofAdditionalInfo*>(
+        plugin->ProfReportBufBatchPop(0, popSize, false, static_cast<MsprofAdditionalInfo*>(nullptr)));
+    ASSERT_NE(nullptr, reportedInfo);
+    EXPECT_EQ(sizeof(MsprofAdditionalInfo), popSize);
+    EXPECT_EQ(0, memcmp(&reportInfo, reportedInfo, sizeof(reportInfo)));
+    plugin->ProfReportBufBatchPopIndexShift(
+        const_cast<MsprofAdditionalInfo*>(reportedInfo), popSize, static_cast<MsprofAdditionalInfo*>(nullptr));
 }
 
 TEST_F(PROF_CANN_PLUGIN_UTEST, ProfReportRegTypeInfo_AtlsHook)
