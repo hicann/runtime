@@ -11,9 +11,13 @@
 #include <mockcpp/mockcpp.hpp>
 #include <cstdio>     // std::remove
 #include <sys/stat.h> // mkdir
+#include <cstdint>
 #include <fstream>
 #include <map>
 #include <string>
+#include <vector>
+#include <securec.h>
+#include "err_msg.h"
 #define protected public
 #define private public
 #include "platform_infos_utils.h"
@@ -23,12 +27,31 @@
 #undef private
 #include "driver/ascend_hal_base.h"
 
+namespace {
+std::string g_e20101ErrCode;
+std::vector<std::string> g_e20101Keys;
+std::vector<std::string> g_e20101Values;
+} // namespace
+
+namespace error_message {
+int32_t ReportPredefinedErrMsg(
+    const char* error_code, const std::vector<const char*>& key, const std::vector<const char*>& value)
+{
+    g_e20101ErrCode = (error_code == nullptr) ? std::string() : std::string(error_code);
+    g_e20101Keys.assign(key.begin(), key.end());
+    g_e20101Values.assign(value.begin(), value.end());
+    return 0;
+}
+} // namespace error_message
+
 namespace fe {
 namespace {
 
 constexpr uint32_t UT_DEV_ID = 0;
 const std::string UT_SOC_VERSION = "Ascend960PR_8399";
 const std::string UT_CFG_DIR = "/tmp/ut_platform_config";
+const std::string UT_E20101_SOC = "Ascend910B1";
+const std::string UT_E20101_CFG_DIR = "/tmp/ut_e20101_platform_config";
 
 } // namespace
 
@@ -295,6 +318,81 @@ TEST_F(PlatformCommonFallbackUTest, Pm2LoadCommonIniFileWithHAL_UnknownPrefix_Re
     pm2.cfg_file_real_path_ = UT_CFG_DIR;
     std::map<std::string, std::map<std::string, std::string>> content_info_map;
     EXPECT_EQ(pm2.LoadCommonIniFileWithHAL("Ascend910B", content_info_map), 0xFFFFFFFFU);
+}
+
+// ---------- E20101 reason: map miss after successful load ----------
+
+class PlatformE20101ReasonUTest : public testing::Test {
+protected:
+    void SetUp() override
+    {
+        auto& pim = PlatformInfoManager::Instance();
+        savedCfgPath_ = pim.cfg_file_real_path_;
+        savedInitFlag_ = pim.runtime_init_flag_;
+        g_e20101ErrCode.clear();
+        g_e20101Keys.clear();
+        g_e20101Values.clear();
+    }
+
+    void TearDown() override
+    {
+        auto& pim = PlatformInfoManager::Instance();
+        pim.loaded_ini_files_.clear();
+        pim.platform_info_map_.clear();
+        pim.platform_infos_map_.clear();
+        pim.cfg_file_real_path_ = savedCfgPath_;
+        pim.runtime_init_flag_ = savedInitFlag_;
+        GlobalMockObject::verify();
+    }
+
+    // Reach the map-miss branch: EnsureSocVersionLoaded returns SUCCESS (cache hit)
+    // while platform_infos_map_ has no entry for the requested soc. In production this
+    // happens when the loaded ini's internal SoC_version differs from the requested soc.
+    static void PrepareMapMiss()
+    {
+        auto& pim = PlatformInfoManager::Instance();
+        pim.loaded_ini_files_.clear();
+        pim.platform_info_map_.clear();
+        pim.platform_infos_map_.clear();
+        pim.runtime_init_flag_ = false;
+        pim.cfg_file_real_path_ = UT_E20101_CFG_DIR;
+        (void)pim.loaded_ini_files_.insert(UT_E20101_SOC);
+    }
+
+    std::string savedCfgPath_;
+    bool savedInitFlag_ = false;
+};
+
+TEST_F(PlatformE20101ReasonUTest, InitRuntimePlatformInfos_MapMiss_ReportsPathAndSocInReason)
+{
+    PrepareMapMiss();
+
+    EXPECT_EQ(PlatformInfoManager::Instance().InitRuntimePlatformInfos(UT_E20101_SOC), 0xFFFFFFFFU);
+
+    ASSERT_EQ(g_e20101ErrCode, "E20101");
+    ASSERT_EQ(g_e20101Keys.size(), 3U);
+    ASSERT_EQ(g_e20101Values.size(), 3U);
+    EXPECT_EQ(g_e20101Keys[0], "value");
+    EXPECT_EQ(g_e20101Keys[1], "parameter");
+    EXPECT_EQ(g_e20101Keys[2], "reason");
+    EXPECT_EQ(g_e20101Values[0], UT_E20101_SOC);
+    EXPECT_EQ(g_e20101Values[1], "SoCVersion");
+    EXPECT_NE(g_e20101Values[2].find(UT_E20101_CFG_DIR), std::string::npos);
+    EXPECT_NE(g_e20101Values[2].find(UT_E20101_SOC), std::string::npos);
+}
+
+TEST_F(PlatformE20101ReasonUTest, InitRuntimePlatformInfos_FormatFails_ReportsFallbackReason)
+{
+    PrepareMapMiss();
+    MOCKER((int (*)(char*, unsigned long, unsigned long))snprintf_s).stubs().will(returnValue(-1));
+
+    EXPECT_EQ(PlatformInfoManager::Instance().InitRuntimePlatformInfos(UT_E20101_SOC), 0xFFFFFFFFU);
+
+    ASSERT_EQ(g_e20101ErrCode, "E20101");
+    ASSERT_EQ(g_e20101Keys.size(), 3U);
+    ASSERT_EQ(g_e20101Values.size(), 3U);
+    EXPECT_EQ(g_e20101Values[1], "SoCVersion");
+    EXPECT_EQ(g_e20101Values[2], "No platform configuration matches this SoCVersion");
 }
 
 } // namespace fe

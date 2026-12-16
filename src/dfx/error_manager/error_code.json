@@ -52,7 +52,7 @@
       "Arglist": "value,parameter,reason",
       "suggestion": {
         "Possible Cause": "N/A",
-        "Solution": "Please adjust the parameter according to the documentation or contact Huawei technical support."
+        "Solution": "Check the reason in the error message, correct the value of the parameter accordingly, and try again. If the issue cannot be resolved, report it at https://www.hiascend.com/support."
       }
     },
     {

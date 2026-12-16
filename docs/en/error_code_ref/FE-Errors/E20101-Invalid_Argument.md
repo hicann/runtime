@@ -16,4 +16,4 @@ Value -1 for parameter --aicore_num is invalid. Reason: The AI Core num should b
 
 ## Solution
 
-Please adjust the parameter according to the documentation or submit an ISSUE.
+Check the reason in the error message, correct the value of the parameter accordingly, and try again. If the issue cannot be resolved, report it at https://www.hiascend.com/support.
