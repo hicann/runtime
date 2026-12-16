@@ -14,7 +14,7 @@
 
 以下为A、B进程之间共享内存的示例代码，不可以直接拷贝编译运行，仅供参考。
 
-<!-- npu="960,950,A3,910b,910,310p,310b" id1 -->
+<!-- npu="950,A3,910b,910,310p,310b" id1 -->
 完整样例代码请参见[Link](https://gitcode.com/cann/runtime/tree/master/example/1_basic_features/memory/11_ipc_memory_withoutpid)。
 <!-- end id1 -->
 
@@ -130,7 +130,7 @@
 
 进程之间通过共享Notify，可以实现进程间的通知。此处以A进程创建Notify，共享给B进程为例，说明两个进程间任务同步的示例代码，不可以直接拷贝编译运行，仅供参考。
 
-<!-- npu="960,950,A3,910b,910,310p,310b" id2 -->
+<!-- npu="950,A3,910b,910,310p,310b" id2 -->
 完整样例代码请参见[Link](https://gitcode.com/cann/runtime/tree/master/example/2_advanced_features/notify/1_ipc_notify_withoutpid)。
 <!-- end id2 -->
 
@@ -197,7 +197,7 @@
 
 此处以A、B进程为例，说明一个Device上、两个进程间的物理内存共享的示例代码，不可以直接拷贝编译运行，仅供参考。若A、B进程使用不同的Device，还需配合使用aclrtDeviceEnablePeerAccess接口开启跨Device的数据交互，详细描述请参见[跨Device的数据交互](05_multi_device_programming.md#跨device的数据交互)。
 
-<!-- npu="960,950,A3,910b,910,310p,310b" id3 -->
+<!-- npu="950,A3,910b,910,310p,310b" id3 -->
 完整样例代码请参见[Link](https://gitcode.com/cann/runtime/tree/master/example/1_basic_features/memory/8_physical_memory_sharing_withoutpid)。
 <!-- end id3 -->
 

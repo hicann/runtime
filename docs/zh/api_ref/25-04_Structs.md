@@ -863,8 +863,8 @@ typedef union aclrtLaunchKernelAttrValue {
 
     可通过[aclrtFunctionGetAvailDynUbufPerBlock](14_Kernel_loading_and_execution.md#aclrtFunctionGetAvailDynUbufPerBlock)接口获取dynUBufSize参数的最大值。
 
-    <!-- npu="950" id1 -->
-    仅Ascend 950PR&950DT系列产品支持该参数。
+    <!-- npu="950,960" id1 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该参数。
     <!-- end id1 -->
 
     <!-- npu="IPV350" id2 -->

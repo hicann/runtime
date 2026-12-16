@@ -169,6 +169,10 @@ typedef enum {
 } aclDataType;
 ```
 
+<!-- npu="960" id5001 -->
+对于Ascend 960DT系列产品，支持33\~43的枚举选项。
+<!-- end id5001 -->
+
 <!-- npu="950" id1 -->
 对于Ascend 950PR&950DT系列产品，支持33\~41的枚举选项。
 <!-- end id1 -->
@@ -1035,8 +1039,8 @@ typedef enum {
 
     一个Warp里的线程数，在SIMT（单指令多线程，Single Instruction Multiple Thread）编程模型中，Warp是指执行相同指令的线程集合。
 
-    <!-- npu="950" id15 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id15 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id15 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1045,8 +1049,8 @@ typedef enum {
 
     每个VECTOR\_CORE上可同时驻留的最大线程数。
 
-    <!-- npu="950" id16 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id16 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id16 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1055,8 +1059,8 @@ typedef enum {
 
     每个VECTOR\_CORE上可以使用的最大Unified Buffer的大小，单位Byte。
 
-    <!-- npu="950" id17 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id17 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id17 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1065,8 +1069,8 @@ typedef enum {
 
     Grid维度X的最大值，用于SIMT编程模型中线程块的网格配置。
 
-    <!-- npu="950" id18 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id18 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id18 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1077,8 +1081,8 @@ typedef enum {
 
     Grid维度Y的最大值，用于SIMT编程模型中线程块的网格配置。
 
-    <!-- npu="950" id19 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id19 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id19 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1087,8 +1091,8 @@ typedef enum {
 
     Grid维度Z的最大值，用于SIMT编程模型中线程块的网格配置。
 
-    <!-- npu="950" id20 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id20 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id20 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1097,8 +1101,8 @@ typedef enum {
 
     每个Grid中Block的最大数量，用于SIMT编程模型中线程块的网格配置。
 
-    <!-- npu="950" id21 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id21 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id21 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1107,8 +1111,8 @@ typedef enum {
 
     每个Block中线程的最大数量，用于SIMT编程模型中线程块的配置。
 
-    <!-- npu="950" id22 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id22 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id22 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1117,8 +1121,8 @@ typedef enum {
 
     Block维度X的最大值，用于SIMT编程模型中线程块的配置。
 
-    <!-- npu="950" id23 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id23 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id23 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1127,8 +1131,8 @@ typedef enum {
 
     Block维度Y的最大值，用于SIMT编程模型中线程块的配置。
 
-    <!-- npu="950" id24 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id24 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id24 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1137,8 +1141,8 @@ typedef enum {
 
     Block维度Z的最大值，用于SIMT编程模型中线程块的配置。
 
-    <!-- npu="950" id25 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id25 -->
+    Ascend 950PR&950DT系列产品、Ascend 960DT系列产品支持该选项。
     <!-- end id25 -->
 
     对于不支持该选项的产品型号，默认返回0。
@@ -1395,12 +1399,16 @@ typedef enum {
     <!-- end id42 -->
 <!-- end id40 -->
 
-<!-- npu="950,A3,910b,310b" id43 -->
+<!-- npu="950,960,A3,910b,310b" id43 -->
 - 对于以下产品，ACL\_RT\_DEV\_RES\_CUBE\_CORE表示Cube Core。
 
     <!-- npu="950" id44 -->
     Ascend 950PR&950DT系列产品
     <!-- end id44 -->
+
+    <!-- npu="960" id7016 -->
+    Ascend 960DT系列产品
+    <!-- end id7016 -->
 
     <!-- npu="A3" id45 -->
     Atlas A3系列产品
@@ -1485,8 +1493,8 @@ typedef enum aclrtFloatOverflowMode {
 
 对比于Inf/NaN模式，饱和模式下，计算结果如果是Inf，最终结果是一个极大值；计算结果如果是NaN，最终结果是0。若设置成饱和模式，计算精度可能存在误差，该模式仅为兼容旧版本，后续不演进。
 
-<!-- npu="950,A3,910b" id48 -->
-对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，默认为Inf/NaN模式。其中，Ascend 950PR&950DT系列产品仅支持Inf/NaN模式。
+<!-- npu="950,960,A3,910b" id48 -->
+对于Ascend 950PR&950DT系列产品、Ascend 960DT系列产品、Atlas A3系列产品、Atlas A2系列产品，默认为Inf/NaN模式。其中，Ascend 950PR&950DT系列产品、Ascend 960DT系列产品仅支持Inf/NaN模式。
 <!-- end id48 -->
 
 <!-- npu="910,310p,310b" id49 -->
@@ -2507,8 +2515,8 @@ typedef enum {
   
   通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置，通过[aclrtGetStreamAttribute](06_stream_management.md#aclrtGetStreamAttribute)接口获取。属性值说明请参见[aclrtStreamAttrValue](25-04_Structs.md#aclrtStreamAttrValue)中的launchBlockingMode。 
 
-  <!-- npu="950,A3,910b" id84 -->
-  对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持设置或获取`ACL_STREAM_LAUNCH_BLOCKING_MODE`属性。不支持对使用[aclmdlRIBindStream](15_model_running_instance_management.md#aclmdlRIBindStream)接口绑定模型运行实例的Stream设置该属性。不支持对调用[aclrtCreateStreamWithConfig](06_stream_management.md#aclrtCreateStreamWithConfig)接口，将flag设置为ACL_STREAM_PERSISTENT、ACL_STREAM_CPU_SCHEDULE或ACL_STREAM_DEVICE_USE_ONLY创建的Stream设置该属性。设置该属性时，stream参数指定的Stream必须是不在捕获状态的Stream。
+  <!-- npu="950,960,A3,910b" id84 -->
+  对于Ascend 950PR&950DT系列产品、Ascend 960DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持设置或获取`ACL_STREAM_LAUNCH_BLOCKING_MODE`属性。不支持对使用[aclmdlRIBindStream](15_model_running_instance_management.md#aclmdlRIBindStream)接口绑定模型运行实例的Stream设置或获取该属性。不支持对调用[aclrtCreateStreamWithConfig](06_stream_management.md#aclrtCreateStreamWithConfig)接口，将flag设置为ACL_STREAM_PERSISTENT、ACL_STREAM_CPU_SCHEDULE或ACL_STREAM_DEVICE_USE_ONLY创建的Stream设置或获取该属性。设置或获取该属性时，stream参数指定的Stream必须是不在捕获状态的Stream。
   <!-- end id84 -->
 
   <!-- npu="910,310p,310b" id82 -->
@@ -2623,11 +2631,21 @@ typedef enum {
 | ACL_OPT_DETERMINISTIC | 是否开启确定性计算。<br><br>取值范围 [0, 4)：<br>  - 0：不开启确定性计算。默认不开启。<br>  - 1：开启确定性计算。<br>  - 2：开启强一致性计算。计算结果确定，且与数据的位置无关（等价于已不推荐使用的ACL_OPT_STRONG_CONSISTENCY）。<br>  - 3：开启Batch一致性计算。在机器学习或高性能计算中，将一个样本放入任意大小的Batch（批次）中、或者调整其在Batch中的排列顺序，该样本最终输出的计算结果都必须保持位级（Bit-wise）的完全相同。简单来说，就是："单样本的计算结果，与它和谁一组（Batch Size）、排在第几个（Batch Index）毫无关系。"<br><br>当开启确定性计算功能时，算子在相同的硬件和输入下，多次执行将产生相同的输出。但启用确定性计算往往导致算子执行变慢。<br>默认情况下，不开启确定性计算，算子在相同的硬件和输入下，多次执行的结果可能不同。这个差异的来源，一般是因为在算子实现中，存在异步的多线程执行，会导致浮点数累加的顺序变化。<br>通常建议不开启确定性计算，因为确定性计算往往会导致算子执行变慢，进而影响性能。当发现模型多次执行结果不同，或者是进行精度调优时，可开启确定性计算，辅助模型调试、调优。 |
 | ACL_OPT_ENABLE_DEBUG_KERNEL | 是否开启算子执行阶段的Global Memory访问越界检测。<br><br>  - 0：不开启内存访问越界检测。默认不开启。<br>  - 1：开启内存访问越界检测。<br><br>编译算子前调用aclSetCompileopt接口将ACL_OP_DEBUG_OPTION配置为oom，同时配合调用aclrtCtxSetSysParamOpt接口（作用域是Context）或aclrtSetSysParamOpt接口（作用域是进程）将ACL_OPT_ENABLE_DEBUG_KERNEL配置为1，开启Global Memory访问越界检测，这时执行算子过程中，若从Global Memory中读写数据（例如读算子输入数据、写算子输出数据等）出现内存越界，则会返回“EZ9999”错误码，表示存在算子AI Core Error问题。 |
 | ACL_OPT_STRONG_CONSISTENCY | 是否开启强一致性计算。<br>0：不开启强一致性计算。默认不开启。<br>1：开启强一致性计算。<br>当开启强一致性计算功能时，计算结果是确定的，多次执行将产生相同的输出。此外，计算结果与数据的位置无关。例如，在进行矩阵乘时，不同行的累加顺序可能不同，这可能会导致相同数据在不同行的计算结果出现细微差异。然而，在启用强一致性计算的情况下，即使在不同的行中，只要输入相同，计算结果也将一致。<br>默认情况下，不开启强一致性计算，这可能导致相同数据位于不同行时，计算结果出现不一致的现象。<br>通常建议不开启强一致性计算，因为这会导致算子执行速度变慢，影响性能。只有在需要严格保证不同位置上的相同数据计算结果一致，或进行精度调优时，才应开启强一致性计算，以辅助模型调试和优化。<br>须知：`ACL_OPT_STRONG_CONSISTENCY`枚举项在CANN 9.2.0版本标记为废弃，将在2027年9月30日之后的版本删除，替换为：`ACL_OPT_DETERMINISTIC`枚举项。配置值设为`2`。|
-| ACL_OPT_ENABLE_KERNEL_EARLY_START | Kernel提前启动开关。Ascend 960DT系列产品的用法见下文；其他产品的支持情况以对应产品文档为准。 |
+| ACL_OPT_ENABLE_KERNEL_EARLY_START | 是否开启early start功能。<br><br>- 0：不开启early start。<br>- 1：开启early start，默认值。<br><br>启用early start功能后，当相邻的两个AI Core算子连续执行时，第二个算子将提前启动，与前一个算子部分并发执行，从而优化模型的端到端执行时延。该选项仅支持进程级别的配置，且单步调试时必须关闭early start功能。 |
 
 <!-- npu="960" id6001 -->
-Ascend 960DT系列产品可通过[aclrtSetSysParamOpt](03_runtime_configuration.md#aclrtSetSysParamOpt)设置该选项：0表示关闭，1表示开启，默认值为1；可通过[aclrtGetSysParamOpt](03_runtime_configuration.md#aclrtGetSysParamOpt)查询当前值。该选项不支持通过Context级接口设置或查询。
+Ascend 960DT系列产品支持`ACL_OPT_ENABLE_KERNEL_EARLY_START`选项。
 <!-- end id6001 -->
+
+<!-- npu="950,A3,910b,910,310p,310b" id6003 -->
+Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品、Atlas 200I/500 A2推理产品、Atlas推理系列产品、Atlas训练系列产品不支持`ACL_OPT_ENABLE_KERNEL_EARLY_START`选项。
+<!-- end id6003 -->
+
+<!-- npu="IPV350" id6004 -->
+IPV350不支持`ACL_OPT_ENABLE_KERNEL_EARLY_START`选项。
+<!-- end id6004 -->
+
+<!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id20 -->
 
 <br>
 
@@ -2720,8 +2738,8 @@ typedef enum aclrtDeviceLimit {
 } aclrtDeviceLimit;
 ```
 
-<!-- npu="950" id106 -->
-对于Ascend 950PR&950DT系列产品，以上选项都支持。`ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE`和`ACL_RT_DEV_LIMIT_SIMT_DVG_WARP_STACK_SIZE`不能同时设置为0，否则接口返回`ACL_ERROR_RT_PARAM_INVALID`。
+<!-- npu="950,960" id106 -->
+对于Ascend 950PR&950DT系列产品、Ascend 960DT系列产品，以上选项都支持。`ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE`和`ACL_RT_DEV_LIMIT_SIMT_DVG_WARP_STACK_SIZE`不能同时设置为0，否则接口返回`ACL_ERROR_RT_PARAM_INVALID`。
 <!-- end id106 -->
 
 <!-- npu="A3,910b" id107 -->
@@ -2745,6 +2763,9 @@ typedef enum aclrtDeviceLimit {
     <!-- npu="950" id105 -->
     对于Ascend 950PR&950DT系列产品，设置为`ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE`类型时，value的取值范围为(32768, 131072]Byte，即(32, 128]KB。
     <!-- end id105 -->
+    <!-- npu="960" id7015 -->
+    对于Ascend 960DT系列产品，设置为`ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE`类型时，设备配置的栈空间上限为149504Byte（146KB）；按16KB向上取整后，value的有效取值范围为(32768, 147456]Byte，即(32, 144]KB。
+    <!-- end id7015 -->
 
     当value的取值大于32KB时，接口内部会向上取整，确保其为16KB的整数倍；当value的取值小于或等于32KB时，默认按32KB处理。
 
