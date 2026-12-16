@@ -99,9 +99,9 @@ void ReportErrorInfoForModelTask(TaskInfo* const faultTaskPtr)
     RT_LOG(
         RT_LOG_ERROR,
         "Real fault task, device_id=%u, model_id=%u, is_sub_model=%d, "
-        "stream_id=%d, task_id=%hu, type=%d[%s].",
-        devId, modelId, isSubModel, faultTaskPtr->stream->Id_(), faultTaskPtr->id, faultTaskPtr->type,
-        faultTaskPtr->typeName);
+        "stream_id=%d, task_id=%hu, pos=%u, type=%d[%s].",
+        devId, modelId, isSubModel, faultTaskPtr->stream->Id_(), faultTaskPtr->id, faultTaskPtr->pos,
+        faultTaskPtr->type, faultTaskPtr->typeName);
 
     if (unlikely(faultTaskPtr->type == TS_TASK_TYPE_FFTS_PLUS)) {
         PrintErrorInfo(faultTaskPtr, devId);
@@ -111,7 +111,7 @@ void ReportErrorInfoForModelTask(TaskInfo* const faultTaskPtr)
     PrintErrorInfo(faultTaskPtr, devId);
     TaskFailCallBack(
         static_cast<uint32_t>(faultTaskPtr->stream->Id_()), faultTaskPtr->id, faultTaskPtr->tid, errorCode,
-        stream->Device_(), true);
+        stream->Device_());
     return;
 }
 

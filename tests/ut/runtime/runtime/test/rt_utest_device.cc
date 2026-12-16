@@ -3092,3 +3092,92 @@ TEST_F(DeviceTest, ProcErrorInfoForModelTaskEntersFailureAbortOnException)
     free(fftsPlusTaskInfo->descAlignBuf);
     ((Runtime*)Runtime::Instance())->DeviceRelease(device);
 }
+
+namespace {
+struct TaskFailNotifyCapture {
+    bool hit;
+    rtExceptionInfo_t info;
+};
+TaskFailNotifyCapture g_taskFailNotifyCapture = {false, {}};
+
+void CaptureModelTaskFailNotify(rtExceptionInfo_t* exceptionInfo)
+{
+    if (exceptionInfo != nullptr) {
+        g_taskFailNotifyCapture.hit = true;
+        g_taskFailNotifyCapture.info = *exceptionInfo;
+    }
+}
+} // namespace
+
+// 非白名单错误码上报 Real fault 日志（含 pos）并通知回调，TaskFailCallBack 不再做模型任务 ID 换算。
+TEST_F(DeviceTest, ReportErrorInfoForModelTaskNotifiesRawTaskIdAndPos)
+{
+    Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(0, 0);
+    ASSERT_NE(device, nullptr);
+    Stream* stm = new Stream(device, 1);
+    stm->streamId_ = 1;
+    Context* const context = ((Runtime*)Runtime::Instance())->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    stm->context_ = context;
+
+    rtError_t errCode = RT_ERROR_NONE;
+    TaskInfo* const taskInfo = device->GetTaskFactory()->Alloc(stm, TS_TASK_TYPE_MEMCPY, errCode);
+    ASSERT_NE(taskInfo, nullptr);
+    constexpr uint32_t invalidErrCode = 0x999U; // 非 EOS/ABORT_NORMAL/MODEL_ABORTED，归一为 TS_MODEL_STREAM_EXE_FAILED
+    taskInfo->errorCode = invalidErrCode;
+    taskInfo->pos = 3U;
+    taskInfo->tid = 42U;
+    taskInfo->typeName = "MEMCPY";
+
+    ASSERT_EQ(rtRegTaskFailCallbackByModule("llt_model_task_fail_notify", CaptureModelTaskFailNotify), RT_ERROR_NONE);
+    g_taskFailNotifyCapture = {false, {}};
+
+    ReportErrorInfoForModelTask(taskInfo);
+
+    EXPECT_EQ(stm->GetErrCode(), static_cast<uint32_t>(TS_MODEL_STREAM_EXE_FAILED));
+    EXPECT_TRUE(g_taskFailNotifyCapture.hit);
+    EXPECT_EQ(g_taskFailNotifyCapture.info.taskid, static_cast<uint32_t>(taskInfo->id));
+    EXPECT_EQ(g_taskFailNotifyCapture.info.streamid, static_cast<uint32_t>(stm->GetExposedStreamId()));
+    EXPECT_EQ(g_taskFailNotifyCapture.info.deviceid, device->Id_());
+    EXPECT_EQ(g_taskFailNotifyCapture.info.tid, 42U);
+
+    EXPECT_EQ(rtRegTaskFailCallbackByModule("llt_model_task_fail_notify", NULL), RT_ERROR_NONE);
+    (void)device->GetTaskFactory()->Recycle(taskInfo);
+    stm->device_ = nullptr;
+    delete stm;
+    ((Runtime*)Runtime::Instance())->DeviceRelease(device);
+}
+
+// 回归保护：模型中止类错误码仅置流错误码，不上报回调。
+TEST_F(DeviceTest, ReportErrorInfoForModelTaskSkipsNotifyOnModelAbort)
+{
+    Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(0, 0);
+    ASSERT_NE(device, nullptr);
+    Stream* stm = new Stream(device, 1);
+    stm->streamId_ = 1;
+    Context* const context = ((Runtime*)Runtime::Instance())->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    stm->context_ = context;
+
+    rtError_t errCode = RT_ERROR_NONE;
+    TaskInfo* const taskInfo = device->GetTaskFactory()->Alloc(stm, TS_TASK_TYPE_MEMCPY, errCode);
+    ASSERT_NE(taskInfo, nullptr);
+    taskInfo->errorCode = TS_ERROR_MODEL_ABORTED;
+    taskInfo->pos = 7U;
+    taskInfo->tid = 43U;
+    taskInfo->typeName = "MEMCPY";
+
+    ASSERT_EQ(rtRegTaskFailCallbackByModule("llt_model_task_fail_notify", CaptureModelTaskFailNotify), RT_ERROR_NONE);
+    g_taskFailNotifyCapture = {false, {}};
+
+    ReportErrorInfoForModelTask(taskInfo);
+
+    EXPECT_EQ(stm->GetErrCode(), static_cast<uint32_t>(TS_ERROR_MODEL_ABORTED));
+    EXPECT_FALSE(g_taskFailNotifyCapture.hit);
+
+    EXPECT_EQ(rtRegTaskFailCallbackByModule("llt_model_task_fail_notify", NULL), RT_ERROR_NONE);
+    (void)device->GetTaskFactory()->Recycle(taskInfo);
+    stm->device_ = nullptr;
+    delete stm;
+    ((Runtime*)Runtime::Instance())->DeviceRelease(device);
+}
