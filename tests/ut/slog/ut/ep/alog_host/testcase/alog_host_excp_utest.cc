@@ -9,6 +9,10 @@
  */
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
+#include "mockcpp/Stub.h"
+#include "mockcpp/Invocation.h"
+#include "mockcpp/types/AnyCast.h"
+#include <atomic>
 #include "plog_file_mgr.h"
 #include "dlog_level_mgr.h"
 using namespace std;
@@ -1049,7 +1053,10 @@ static const char* Issue1307DiskfullWorkDir(void)
 }
 
 // 磁盘满桩：fd 非 stdout 的写一律失败并计数（计数作为 syslog 限频断言的失败分母）。
-static uint32_t g_issue1307DiskfullFailCnt = 0U;
+// issue #2094：mockcpp 的 invoke(...) 桩（ProcStub）每次调用都对共享成员 Any result 赋值
+// （Any(rhs).swap(*this)），flush 线程与主线程并发调用时 double-free 导致堆损坏
+// （CI 偶现 unaligned tcache chunk / signal 11），故弃用，改用下方线程安全桩。
+static std::atomic<uint32_t> g_issue1307DiskfullFailCnt{0U};
 static INT32 Issue1307DiskfullToolWrite(INT32 fd, const VOID* buf, UINT32 bufLen)
 {
     if (fd == STDOUT_FILENO) {
@@ -1058,9 +1065,49 @@ static INT32 Issue1307DiskfullToolWrite(INT32 fd, const VOID* buf, UINT32 bufLen
         AppendLogCapture((const char*)buf, (size_t)bufLen);
         return (INT32)bufLen;
     }
-    g_issue1307DiskfullFailCnt++;
+    g_issue1307DiskfullFailCnt.fetch_add(1U, std::memory_order_relaxed);
     return -1;
 }
+
+// issue #2094：线程安全磁盘满桩（mockcpp 公有接口 .will(Stub*) 支持自定义桩）：参数从
+// 每次调用私有的 Invocation 提取，返回值写 thread_local Any，消除桩路径上的共享可变状态。
+// 注意（PR #7896 检视意见）：mockcpp 桩分发路径内部仍有无同步的 hasBeenInvoked 写，构成
+// C++ 数据竞争（UB）；该写位于依赖内部、进入桩之前，测试侧无法绕开，修复归属 mockcpp 补丁。
+// 参数提取失败立即中止（PR #7896 检视意见）：不静默回落 fd=0/buf=nullptr/bufLen=0，
+// 避免"所有写一律按磁盘满失败"以误导性的 marker 计数断言失败呈现。
+static void Issue1307StubParamFail(const char* reason)
+{
+    fprintf(stderr, "Issue1307DiskfullToolWriteStub: parameter extraction failed: %s\n", reason);
+    fflush(stderr);
+    abort();
+}
+
+class Issue1307DiskfullToolWriteStub : public mockcpp::Stub {
+public:
+    bool isCompleted() const override { return false; }
+
+    std::string toString() const override { return "Issue1307DiskfullToolWriteStub"; }
+
+    mockcpp::Any& invoke(const mockcpp::Invocation& inv) override
+    {
+        // 与 ProcStub 的参数提取同机制，按声明类型（INT32/const VOID*/UINT32）从 RefAny 取值。
+        mockcpp::RefAny& fdArg = inv.getParameterWithThis(1);
+        mockcpp::RefAny& bufArg = inv.getParameterWithThis(2);
+        mockcpp::RefAny& lenArg = inv.getParameterWithThis(3);
+        if (fdArg.empty() || bufArg.empty() || lenArg.empty()) {
+            Issue1307StubParamFail("parameter missing (ToolWrite arity drift?)");
+        }
+        INT32* fdPtr = mockcpp::any_cast<INT32>(&fdArg);
+        const VOID** bufPtr = mockcpp::any_cast<const VOID*>(&bufArg);
+        UINT32* lenPtr = mockcpp::any_cast<UINT32>(&lenArg);
+        if ((fdPtr == nullptr) || (bufPtr == nullptr) || (lenPtr == nullptr)) {
+            Issue1307StubParamFail("any_cast type mismatch (ToolWrite signature drift?)");
+        }
+        static thread_local mockcpp::Any tlsResult;
+        tlsResult = Issue1307DiskfullToolWrite(*fdPtr, *bufPtr, *lenPtr);
+        return tlsResult;
+    }
+};
 
 // 内存缓冲按行计数，语义等价原实现的 grep -c：统计包含指定子串的行数（同行多次出现计 1）。
 static int Issue1307BufCount(const char* buf, const char* substr)
@@ -1095,7 +1142,8 @@ static int Issue1307RunDiskfullScenario(const char* newVal, const char* globalLe
     setenv("ASCEND_GLOBAL_LOG_LEVEL", globalLevel, 1);
     setenv("ASCEND_PROCESS_LOG_PATH", workDir, 1);
     EnableLogCapture();
-    MOCKER(ToolWrite).stubs().will(invoke(Issue1307DiskfullToolWrite));
+    // issue #2094：自定义线程安全桩替换 invoke(...)（ProcStub 并发下 double-free）。
+    MOCKER(ToolWrite).stubs().will(new Issue1307DiskfullToolWriteStub());
     DlogInit();
     (void)ProcessLogInit();
     for (int i = 0; i < repeat; i++) {
@@ -1130,7 +1178,7 @@ static int Issue1307RunDiskfullScenario(const char* newVal, const char* globalLe
         int sysLogCnt = Issue1307BufCount(capture, "write to file failed");
         if (sysLogCnt < 1) {
             ret = 30;
-        } else if ((uint32_t)sysLogCnt > (g_issue1307DiskfullFailCnt / 50U) + 2U) {
+        } else if ((uint32_t)sysLogCnt > (g_issue1307DiskfullFailCnt.load(std::memory_order_relaxed) / 50U) + 2U) {
             ret = 31;
         }
     }

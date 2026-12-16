@@ -200,7 +200,10 @@ TEST_F(EP_FILE_MONITOR_FUNC_UTEST, FileMonitor)
     system("mkdir -p " SLOG_PATH "/run/device-app-123");
     system("echo test > " SLOG_PATH "/run/device-app-123/device-app-123_2024.log");
 
-    MOCKER(ToolCondTimedWait).stubs().will(invoke(ToolCondTimedWaitStub));
+    // issue #2094 问题3：1us 桩下延迟同步事件（600 pass 约 1ms）早于 system("echo ...")
+    // 落盘（fork+exec 5-10ms），目录仍为空偶发丢 1 次同步（CI 16 次 vs 期望 17 次）。
+    // 1ms 桩下延迟事件不早于 600ms 触发，文件先于事件就绪，exactly(17) 确定性成立。
+    MOCKER(ToolCondTimedWait).stubs().will(invoke(ToolCondTimedWaitMsStub));
     MOCKER(ServerSyncFile).expects(exactly(17)).will(invoke(ServerSyncFileStub));
     char* rootPath = SLOG_PATH;
     MOCKER(LogGetRootPath).stubs().will(returnValue(rootPath));
