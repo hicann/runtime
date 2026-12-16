@@ -1,6 +1,6 @@
 # 17-01 Tensor Data Transfer
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:00:44.231Z pushedAt=2026-11-16T11:24:18.009Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:56:11.659Z pushedAt=2026-12-14T02:28:35.321Z nl=2 -->
 
 This chapter describes the tensor data transfer APIs, which are used to create channels and send and receive tensor data between the host and the device.
 
@@ -14,7 +14,7 @@ This chapter describes the tensor data transfer APIs, which are used to create c
 - [`aclError acltdtGetSliceInfoFromItem(const acltdtDataItem *dataItem, size_t *sliceNum, size_t* sliceId)`](#acltdtGetSliceInfoFromItem): Outputs tensor shard information.
 - [`aclError acltdtCleanChannel(acltdtChannelHandle *handle)`](#acltdtCleanChannel): Clears all data in the channel.
 
-<a id="acltdtCreateChannel"></a>
+<a class="method_anchor" id="acltdtCreateChannel"></a>
 
 ## acltdtCreateChannel
 
@@ -22,7 +22,7 @@ This chapter describes the tensor data transfer APIs, which are used to create c
 acltdtChannelHandle *acltdtCreateChannel(uint32_t deviceId, const char *name)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3284 -->
 - Ascend 950PR&950DT products: Not supported
@@ -42,12 +42,6 @@ acltdtChannelHandle *acltdtCreateChannel(uint32_t deviceId, const char *name)
 <!-- npu="910" id3289 -->
 - Atlas training products: Supported
 <!-- end id3289 -->
-<!-- npu="IPV350" id3290 -->
-- IPV350: Not supported
-<!-- end id3290 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-01_tensor_data_transfer_res.md#id1 -->
 
 ### Description
@@ -74,7 +68,7 @@ For Atlas training products, this API can be used only in Ascend virtualization 
 <br>
 <br>
 
-<a id="acltdtCreateChannelWithCapacity"></a>
+<a class="method_anchor" id="acltdtCreateChannelWithCapacity"></a>
 
 ## acltdtCreateChannelWithCapacity
 
@@ -82,7 +76,7 @@ For Atlas training products, this API can be used only in Ascend virtualization 
 acltdtChannelHandle *acltdtCreateChannelWithCapacity(uint32_t deviceId, const char *name, size_t capacity)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2087 -->
 - Ascend 950PR&950DT products: Supported
@@ -102,12 +96,6 @@ acltdtChannelHandle *acltdtCreateChannelWithCapacity(uint32_t deviceId, const ch
 <!-- npu="910" id2092 -->
 - Atlas training products: Supported
 <!-- end id2092 -->
-<!-- npu="IPV350" id2093 -->
-- IPV350: Not supported
-<!-- end id2093 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-01_tensor_data_transfer_res.md#id2 -->
 
 ### Description
@@ -131,7 +119,7 @@ Creates data of the acltdtChannelHandle type, which indicates a channel with a c
 <br>
 <br>
 
-<a id="acltdtSendTensor"></a>
+<a class="method_anchor" id="acltdtSendTensor"></a>
 
 ## acltdtSendTensor
 
@@ -139,7 +127,7 @@ Creates data of the acltdtChannelHandle type, which indicates a channel with a c
 aclError acltdtSendTensor(const acltdtChannelHandle *handle, const acltdtDataset *dataset, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2696 -->
 - Ascend 950PR&950DT products: Supported
@@ -159,12 +147,6 @@ aclError acltdtSendTensor(const acltdtChannelHandle *handle, const acltdtDataset
 <!-- npu="910" id2701 -->
 - Atlas training products: Supported
 <!-- end id2701 -->
-<!-- npu="IPV350" id2702 -->
-- IPV350: Not supported
-<!-- end id2702 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-01_tensor_data_transfer_res.md#id3 -->
 
 ### Description
@@ -191,7 +173,7 @@ Sends preprocessed data from the host to the device.
 <br>
 <br>
 
-<a id="acltdtReceiveTensor"></a>
+<a class="method_anchor" id="acltdtReceiveTensor"></a>
 
 ## acltdtReceiveTensor
 
@@ -199,7 +181,7 @@ Sends preprocessed data from the host to the device.
 aclError acltdtReceiveTensor(const acltdtChannelHandle *handle, acltdtDataset *dataset, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2206 -->
 - Ascend 950PR&950DT products: Supported
@@ -219,12 +201,6 @@ aclError acltdtReceiveTensor(const acltdtChannelHandle *handle, acltdtDataset *d
 <!-- npu="910" id2211 -->
 - Atlas training products: Supported
 <!-- end id2211 -->
-<!-- npu="IPV350" id2212 -->
-- IPV350: Not supported
-<!-- end id2212 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-01_tensor_data_transfer_res.md#id4 -->
 
 ### Description
@@ -251,7 +227,7 @@ Receives data sent from the device to the host.
 <br>
 <br>
 
-<a id="acltdtStopChannel"></a>
+<a class="method_anchor" id="acltdtStopChannel"></a>
 
 ## acltdtStopChannel
 
@@ -259,7 +235,7 @@ Receives data sent from the device to the host.
 aclError acltdtStopChannel(acltdtChannelHandle *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id918 -->
 - Ascend 950PR&950DT products: Supported
@@ -279,12 +255,6 @@ aclError acltdtStopChannel(acltdtChannelHandle *handle)
 <!-- npu="910" id923 -->
 - Atlas training products: Supported
 <!-- end id923 -->
-<!-- npu="IPV350" id924 -->
-- IPV350: Not supported
-<!-- end id924 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-01_tensor_data_transfer_res.md#id5 -->
 
 ### Description
@@ -305,7 +275,7 @@ When sending data by calling the acltdtSendTensor API or receiving data by calli
 <br>
 <br>
 
-<a id="acltdtDestroyChannel"></a>
+<a class="method_anchor" id="acltdtDestroyChannel"></a>
 
 ## acltdtDestroyChannel
 
@@ -313,7 +283,7 @@ When sending data by calling the acltdtSendTensor API or receiving data by calli
 aclError acltdtDestroyChannel(acltdtChannelHandle *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id792 -->
 - Ascend 950PR&950DT products: Supported
@@ -333,12 +303,6 @@ aclError acltdtDestroyChannel(acltdtChannelHandle *handle)
 <!-- npu="910" id797 -->
 - Atlas training products: Supported
 <!-- end id797 -->
-<!-- npu="IPV350" id798 -->
-- IPV350: Not supported
-<!-- end id798 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-01_tensor_data_transfer_res.md#id6 -->
 
 ### Description
@@ -359,7 +323,7 @@ Destroys data of the acltdtChannelHandle type. Only the acltdtChannelHandle type
 <br>
 <br>
 
-<a id="acltdtQueryChannelSize"></a>
+<a class="method_anchor" id="acltdtQueryChannelSize"></a>
 
 ## acltdtQueryChannelSize
 
@@ -367,7 +331,7 @@ Destroys data of the acltdtChannelHandle type. Only the acltdtChannelHandle type
 aclError acltdtQueryChannelSize(const acltdtChannelHandle *handle, size_t *size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2178 -->
 - Ascend 950PR&950DT products: Supported
@@ -387,12 +351,6 @@ aclError acltdtQueryChannelSize(const acltdtChannelHandle *handle, size_t *size)
 <!-- npu="910" id2183 -->
 - Atlas training products: Supported
 <!-- end id2183 -->
-<!-- npu="IPV350" id2184 -->
-- IPV350: Not supported
-<!-- end id2184 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-01_tensor_data_transfer_res.md#id7 -->
 
 ### Description
@@ -414,7 +372,7 @@ Queries the number of messages in the queue channel.
 <br>
 <br>
 
-<a id="acltdtGetSliceInfoFromItem"></a>
+<a class="method_anchor" id="acltdtGetSliceInfoFromItem"></a>
 
 ## acltdtGetSliceInfoFromItem
 
@@ -422,7 +380,7 @@ Queries the number of messages in the queue channel.
 aclError acltdtGetSliceInfoFromItem(const acltdtDataItem *dataItem, size_t *sliceNum, size_t* sliceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2871 -->
 - Ascend 950PR&950DT products: Supported
@@ -442,12 +400,6 @@ aclError acltdtGetSliceInfoFromItem(const acltdtDataItem *dataItem, size_t *slic
 <!-- npu="910" id2876 -->
 - Atlas training products: Supported
 <!-- end id2876 -->
-<!-- npu="IPV350" id2877 -->
-- IPV350: Not supported
-<!-- end id2877 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-01_tensor_data_transfer_res.md#id8 -->
 
 ### Description
@@ -472,7 +424,7 @@ Outputs tensor shard information.
 <br>
 <br>
 
-<a id="acltdtCleanChannel"></a>
+<a class="method_anchor" id="acltdtCleanChannel"></a>
 
 ## acltdtCleanChannel
 
@@ -480,7 +432,7 @@ Outputs tensor shard information.
 aclError acltdtCleanChannel(acltdtChannelHandle *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2451 -->
 - Ascend 950PR&950DT products: Supported
@@ -500,12 +452,6 @@ aclError acltdtCleanChannel(acltdtChannelHandle *handle)
 <!-- npu="910" id2456 -->
 - Atlas training products: Supported
 <!-- end id2456 -->
-<!-- npu="IPV350" id2457 -->
-- IPV350: Not supported
-<!-- end id2457 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-01_tensor_data_transfer_res.md#id9 -->
 
 ### Description

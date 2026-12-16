@@ -1,6 +1,6 @@
 # Multi-Device Programming
 
-<!-- md-trans-meta sourceCommit=f27ca703aef442726cc28a36cb0f8ecff75fe506 translatedAt=2026-11-11T06:21:21.354Z pushedAt=2026-11-16T02:57:20.432Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:40:48.453Z pushedAt=2026-12-11T01:43:15.593Z nl=2 -->
 
 ## Overview
 
@@ -51,7 +51,7 @@ aclrtCreateStream(&s0);
 // Execute task 1.
 ......
 
-// Specify Device 1 as the compute device and use the default context of Device 1 as the default context of the current thread.
+// Specify device 1 as a compute device, and use the default context of device 1 as the default context of the current thread.
 aclrtSetDevice(1);
 aclrtStream s1;
 aclrtCreateStream(&s1);
@@ -103,7 +103,7 @@ In this section, "data exchange across devices" refers to the ability of devices
 The following is a code example of memory copy across devices. It cannot be directly copied, compiled, and run, and is for reference only.
 
 <!-- npu="950,A3,910b,910,310p,310b" id1 -->
-For the complete sample code, see [Link](https://gitcode.com/cann/runtime/tree/master/example/1_basic_features/device/2_device_P2P).
+For the complete sample code, click [here](https://gitcode.com/cann/runtime/tree/9.3.0/example/1_basic_features/device/2_device_P2P).
 <!-- end id1 -->
 
 ```c
@@ -113,11 +113,11 @@ aclrtDeviceCanAccessPeer(&canAccessPeer, 0, 1);      // Query whether data excha
 if (canAccessPeer == 1) {
     aclrtSetDevice(0);                           // Perform the operation on Device 0.
     uint32_t reserveFlag = 0U;
-    aclrtDeviceEnablePeerAccess(1, reserveFlag); // Enable data exchange from the current device (Device 0) to the specified device (Device 1).
+    aclrtDeviceEnablePeerAccess(1, reserveFlag); // Enable data exchange from the current device (device 0) to the specified device (device 1).
     void *dev0Mem = nullptr;
     aclrtMalloc(&dev0Mem, 10, ACL_MEM_MALLOC_HUGE_FIRST_P2P);
     aclrtSetDevice(1);                           // Perform the operation on Device 1.
-    aclrtDeviceEnablePeerAccess(0, reserveFlag); // Enable data exchange from the current device (Device 1) to the specified device (Device 0).
+    aclrtDeviceEnablePeerAccess(0, reserveFlag); // Enable data exchange from the current device (device 1) to the specified device (device 0).
     void *dev1Mem = nullptr;
     aclrtMalloc(&dev1Mem, 10, ACL_MEM_MALLOC_HUGE_FIRST_P2P);
     aclrtMemcpy(dev1Mem, 10, dev0Mem, 10, ACL_MEMCPY_DEVICE_TO_DEVICE); // Copy the memory data on Device 0 to Device 1.

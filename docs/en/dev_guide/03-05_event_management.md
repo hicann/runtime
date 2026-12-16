@@ -1,6 +1,6 @@
 # Event Management
 
-<!-- md-trans-meta sourceCommit=f27ca703aef442726cc28a36cb0f8ecff75fe506 translatedAt=2026-11-11T06:19:19.401Z pushedAt=2026-11-16T02:37:17.385Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:39:49.865Z pushedAt=2026-12-11T08:37:05.513Z nl=2 -->
 
 ## Concept
 
@@ -21,7 +21,11 @@ The following figure shows multiple tasks waiting for the same event:
 
 ## Event Creation and Destruction
 
-The following is a code example of creating and destroying two events. This example is for reference only to illustrate how to use events and cannot be directly copied, compiled, and run. For the complete sample code, see [Link](https://gitcode.com/cann/runtime/blob/master/example/1_basic_features/event/1_event_timestamp).
+The following is the sample code of creating and destroying two events. The sample code is intended only to illustrate the usage of events and cannot be directly copied, compiled, and run.
+
+<!-- npu="950,A3,910b,910,310p,310b" id1 -->
+For the complete sample code, click [here](https://gitcode.com/cann/runtime/blob/9.3.0/example/1_basic_features/event/1_event_timestamp).
+<!-- end id1 -->
 
 ```c
 aclrtEvent startEvent;
@@ -90,7 +94,11 @@ aclrtDestroyEvent(event);
 
 ## Event Timestamp Recording
 
-The event created in [Event Creation and Destruction](#event-creation-and-destruction) can be used to measure the execution time of computation tasks on a stream. The following code example is for reference only and cannot be directly copied, compiled, and run. For the complete sample code, see [Link](https://gitcode.com/cann/runtime/blob/master/example/1_basic_features/event/1_event_timestamp).
+The event created in [Event Creation and Destruction](#event-creation-and-destruction) can be used to measure the time consumed by compute tasks on a stream. The following is the sample code. The sample code is intended only to illustrate the usage of events and cannot be directly copied, compiled, and run.
+
+<!-- npu="950,A3,910b,910,310p,310b" id2 -->
+For the complete sample code, click [here](https://gitcode.com/cann/runtime/blob/9.3.0/example/1_basic_features/event/1_event_timestamp).
+<!-- end id2 -->
 
 ```c
 uint64_t time = 0;
@@ -108,7 +116,7 @@ aclrtCreateEventExWithFlag(&endEvent, ACL_EVENT_TIME_LINE);
 
 // Insert startEvent.
 aclrtRecordEvent(startEvent, stream);
-// Dispatch the computation task to the stream.
+// Dispatch the compute task to the stream.
 kernel<<<blockDim, nullptr, stream>>>();
 // Insert endEvent.
 aclrtRecordEvent(endEvent, stream);
@@ -140,13 +148,13 @@ The following is a code example of implementing a multi-thread memory pool reuse
     aclrtEvent event;
     aclrtCreateEventExWithFlag(&event, ACL_EVENT_CAPTURE_STREAM_PROGRESS);
 
-    // Dispatch the computation task on the stream.
+    // Dispatch the compute task on the stream.
     ......
     // Insert the event into the stream where the operator resides.
     aclrtRecordEvent(event, stream);
     ```
 
-2. Call the query API in thread B. If the queried event is complete, the memory of all operators before the Event Record can be safely reused.
+2. Call the query API in thread B. If the queried event is already complete, the memory of the operators preceding the event record can be safely reused.
 
     ```c
     aclrtEventRecordedStatus status;
@@ -165,7 +173,7 @@ The following is a code example of implementing a multi-thread memory pool reuse
 
 ## Event Synchronization
 
-Call the **aclrtSynchronizeEvent** API to block the current host thread until the specified event is complete. The following is example code, which cannot be directly copied, compiled, or run, and is for reference only.
+Call the **aclrtSynchronizeEvent** API to block the current host thread until the specified event is complete. The following is the sample code, which cannot be directly copied, compiled, and run and is for reference only:
 
 ```c
 // Create an event.

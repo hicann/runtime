@@ -1,6 +1,6 @@
 # 11-10 Stream Ordered Memory Allocation
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:51:07.509Z pushedAt=2026-11-16T09:00:00.301Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:52:42.136Z pushedAt=2026-12-14T02:28:35.315Z nl=2 -->
 
 This section describes the Stream Ordered Memory Allocation (SOMA) APIs of CANN Runtime, which create and configure memory pools and asynchronously allocate and release memory.
 
@@ -218,7 +218,7 @@ int main() {
 
 ---
 
-<a id="aclrtMemPoolCreate"></a>
+<a class="method_anchor" id="aclrtMemPoolCreate"></a>
 
 ## aclrtMemPoolCreate
 
@@ -228,7 +228,7 @@ aclError aclrtMemPoolCreate(aclrtMemPool *memPool, const aclrtMemPoolProps *pool
 
 **Caution: This API is an experimental feature and may change in future releases. Do not use it in production.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3039 -->
 - Ascend 950PR&950DT products: Not supported
@@ -248,12 +248,6 @@ aclError aclrtMemPoolCreate(aclrtMemPool *memPool, const aclrtMemPoolProps *pool
 <!-- npu="910" id3044 -->
 - Atlas training products: Not supported
 <!-- end id3044 -->
-<!-- npu="IPV350" id3045 -->
-- IPV350: Not supported
-<!-- end id3045 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-10_ordered_stream_memory_allocation_res.md#id1 -->
 
 ### Function
@@ -275,7 +269,7 @@ Creates a memory pool.
 <br>
 <br>
 
-<a id="aclrtMemPoolDestroy"></a>
+<a class="method_anchor" id="aclrtMemPoolDestroy"></a>
 
 ## aclrtMemPoolDestroy
 
@@ -285,7 +279,7 @@ aclError aclrtMemPoolDestroy(const aclrtMemPool memPool)
 
 **Caution: This API is an experimental feature and may change in future releases. Do not use it in production.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1555 -->
 - Ascend 950PR&950DT products: Not supported
@@ -305,12 +299,6 @@ aclError aclrtMemPoolDestroy(const aclrtMemPool memPool)
 <!-- npu="910" id1560 -->
 - Atlas training products: Not supported
 <!-- end id1560 -->
-<!-- npu="IPV350" id1561 -->
-- IPV350: Not supported
-<!-- end id1561 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-10_ordered_stream_memory_allocation_res.md#id2 -->
 
 ### Function
@@ -331,7 +319,7 @@ Destroys the memory pool created by calling [aclrtMemPoolCreate](#aclrtMemPoolCr
 <br>
 <br>
 
-<a id="aclrtMemPoolSetAttr"></a>
+<a class="method_anchor" id="aclrtMemPoolSetAttr"></a>
 
 ## aclrtMemPoolSetAttr
 
@@ -341,7 +329,7 @@ aclError aclrtMemPoolSetAttr(aclrtMemPool memPool, aclrtMemPoolAttr attr, void *
 
 **Caution: This API is an experimental feature and may change in future releases. Do not use it in production.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1485 -->
 - Ascend 950PR&950DT products: Not supported
@@ -361,12 +349,6 @@ aclError aclrtMemPoolSetAttr(aclrtMemPool memPool, aclrtMemPoolAttr attr, void *
 <!-- npu="910" id1490 -->
 - Atlas training products: Not supported
 <!-- end id1490 -->
-<!-- npu="IPV350" id1491 -->
-- IPV350: Not supported
-<!-- end id1491 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-10_ordered_stream_memory_allocation_res.md#id3 -->
 
 ### Function
@@ -391,7 +373,7 @@ If the same attribute of the same memory pool is set multiple times, the last se
 <br>
 <br>
 
-<a id="aclrtMemPoolGetAttr"></a>
+<a class="method_anchor" id="aclrtMemPoolGetAttr"></a>
 
 ## aclrtMemPoolGetAttr
 
@@ -401,7 +383,7 @@ aclError aclrtMemPoolGetAttr(aclrtMemPool memPool, aclrtMemPoolAttr attr, void *
 
 **Caution: This API is an experimental feature and may change in future releases. Do not use it in production.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1695 -->
 - Ascend 950PR&950DT products: Not supported
@@ -421,12 +403,6 @@ aclError aclrtMemPoolGetAttr(aclrtMemPool memPool, aclrtMemPoolAttr attr, void *
 <!-- npu="910" id1700 -->
 - Atlas training products: Not supported
 <!-- end id1700 -->
-<!-- npu="IPV350" id1701 -->
-- IPV350: Not supported
-<!-- end id1701 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-10_ordered_stream_memory_allocation_res.md#id4 -->
 
 ### Function
@@ -451,7 +427,7 @@ If an attribute is not set via [aclrtMemPoolSetAttr](#aclrtMemPoolSetAttr), its 
 <br>
 <br>
 
-<a id="aclrtMemPoolMallocAsync"></a>
+<a class="method_anchor" id="aclrtMemPoolMallocAsync"></a>
 
 ## aclrtMemPoolMallocAsync
 
@@ -461,7 +437,7 @@ aclError aclrtMemPoolMallocAsync(void **ptr, size_t size, aclrtMemPool memPool, 
 
 **Caution: This API is an experimental feature and may change in future releases. Do not use it in production.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1569 -->
 - Ascend 950PR&950DT products: Not supported
@@ -481,12 +457,6 @@ aclError aclrtMemPoolMallocAsync(void **ptr, size_t size, aclrtMemPool memPool, 
 <!-- npu="910" id1574 -->
 - Atlas training products: Not supported
 <!-- end id1574 -->
-<!-- npu="IPV350" id1575 -->
-- IPV350: Not supported
-<!-- end id1575 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-10_ordered_stream_memory_allocation_res.md#id5 -->
 
 ### Function
@@ -510,7 +480,7 @@ Allocates memory of a specified size from the memory pool. This is an asynchrono
 <br>
 <br>
 
-<a id="aclrtMemPoolFreeAsync"></a>
+<a class="method_anchor" id="aclrtMemPoolFreeAsync"></a>
 
 ## aclrtMemPoolFreeAsync
 
@@ -520,7 +490,7 @@ aclError aclrtMemPoolFreeAsync(void *ptr, aclrtStream stream)
 
 **Caution: This API is an experimental feature and may change in future releases. Do not use it in production.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id512 -->
 - Ascend 950PR&950DT products: Not supported
@@ -540,12 +510,6 @@ aclError aclrtMemPoolFreeAsync(void *ptr, aclrtStream stream)
 <!-- npu="910" id517 -->
 - Atlas training products: Not supported
 <!-- end id517 -->
-<!-- npu="IPV350" id518 -->
-- IPV350: Not supported
-<!-- end id518 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-10_ordered_stream_memory_allocation_res.md#id6 -->
 
 ### Function
@@ -567,7 +531,7 @@ Destroys the memory allocated by calling [aclrtMemPoolMallocAsync](#aclrtMemPool
 <br>
 <br>
 
-<a id="aclrtMemPoolTrimTo"></a>
+<a class="method_anchor" id="aclrtMemPoolTrimTo"></a>
 
 ## aclrtMemPoolTrimTo
 
@@ -577,7 +541,7 @@ aclError aclrtMemPoolTrimTo(aclrtMemPool memPool, size_t minBytesToKeep)
 
 **Caution: This API is an experimental feature and may change in future releases. Do not use it in production.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1030 -->
 - Ascend 950PR&950DT products: Not supported
@@ -597,12 +561,6 @@ aclError aclrtMemPoolTrimTo(aclrtMemPool memPool, size_t minBytesToKeep)
 <!-- npu="910" id1035 -->
 - Atlas training products: Not supported
 <!-- end id1035 -->
-<!-- npu="IPV350" id1036 -->
-- IPV350: Not supported
-<!-- end id1036 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-10_ordered_stream_memory_allocation_res.md#id7 -->
 
 ### Function

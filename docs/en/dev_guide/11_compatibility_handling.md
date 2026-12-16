@@ -1,6 +1,6 @@
 # Compatibility Handling
 
-<!-- md-trans-meta sourceCommit=9ccea1168b84683602dcb3e78ec03a3fe4b2b8c7 translatedAt=2026-11-11T06:24:09.224Z pushedAt=2026-11-16T03:07:58.622Z nl=2 -->
+<!-- md-trans-meta sourceCommit=ef8a9dbfde9362e31d458e5ef5ab24939d89ddba translatedAt=2026-12-07T03:41:54.266Z pushedAt=2026-12-11T01:53:27.595Z nl=2 -->
 
 CANN Runtime follows semantic versioning specifications and provides a version query mechanism and deprecated API handling policies to help you build applications with forward and backward compatibility.
 
@@ -139,20 +139,21 @@ CANN Runtime adheres to the following compatibility principles.
 
 ### 3.2 Handling Policy for Deprecated APIs
 
-Runtime marks deprecated APIs using the `ACL_DEPRECATED_MESSAGE` macro, keeping them available throughout the deprecation period while indicating the replacement APIs (if any).
+Runtime uses the `ACL_DEPRECATED_MESSAGE` macro to mark deprecated APIs, maintains their availability throughout the deprecation cycle, and indicates the deprecated version, planned deletion date, and replacement API (if any) in the prompt.
 
 #### Method of Marking Deprecated APIs
 
 ```c
 // Example of a deprecated API declaration
-ACL_DEPRECATED_MESSAGE("aclrtQueryEvent is deprecated, use aclrtQueryEventStatus instead")
+ACL_DEPRECATED_MESSAGE("aclrtQueryEvent is deprecated since 8.5.0, Will be removed after 2026/12/30,"
+                       " use aclrtQueryEventStatus instead.")
 ACL_FUNC_VISIBILITY aclError aclrtQueryEvent(aclrtEvent event, aclrtEventStatus *status);
 ```
 
 During compilation, a warning message is generated.
 
 ```text
-warning: 'aclrtQueryEvent' is deprecated: aclrtQueryEvent is deprecated, use aclrtQueryEventStatus instead [-Wdeprecated-declarations]
+warning: 'aclrtQueryEvent' is deprecated: aclrtQueryEvent is deprecated since 8.5.0, Will be removed after 2026/12/30, use aclrtQueryEventStatus instead. [-Wdeprecated-declarations]
 ```
 
 #### Deprecated API Lifecycle
@@ -170,13 +171,17 @@ Enums and struct members may also be deprecated.
 ```c
 typedef enum aclrtLaunchKernelAttrId {
     ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE
-        ACL_DEPRECATED_MESSAGE("Use ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE instead") = 2,
+        ACL_DEPRECATED_MESSAGE(
+            "ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE is deprecated since 9.0.0, Will be removed after 2027/3/30,"
+            " use ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE instead.") = 2,
     ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE = 2,  // Replacement value, with the same number
     ...
 } aclrtLaunchKernelAttrId;
 
 typedef union aclrtLaunchKernelAttrValue {
-    ACL_DEPRECATED_MESSAGE("Use dynUbufSize instead")
+    ACL_DEPRECATED_MESSAGE(
+        "aclrtLaunchKernelAttrValue.localMemorySize is deprecated since 9.0.0, Will be removed after 2027/3/30,"
+        " use aclrtLaunchKernelAttrValue.dynUBufSize instead.")
     uint32_t localMemorySize;  // Deprecated member
     uint32_t dynUBufSize;      // Replacement member
     ...

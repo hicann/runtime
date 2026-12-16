@@ -1,12 +1,12 @@
 # 19-04 Marking Iteration Time in PyTorch Scenarios
 
-<!-- md-trans-meta sourceCommit=a27302fd8cb673670a6b4f0c9fb858d9dac832e1 translatedAt=2026-11-11T07:09:21.800Z pushedAt=2026-11-16T11:33:00.517Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:58:19.462Z pushedAt=2026-12-14T02:28:35.325Z nl=2 -->
 
 This topic describes the API for marking iteration time in PyTorch scenarios.
 
 - [`aclError aclprofGetStepTimestamp(aclprofStepInfo* stepInfo, aclprofStepTag tag, aclrtStream stream)`](#aclprofGetStepTimestamp): Marks the start and end time of iterations in training scenarios implemented through the single operator model execution API, providing iteration identifiers for subsequent profiling parsing so that performance data can be displayed at iteration granularity.
 
-<a id="aclprofGetStepTimestamp"></a>
+<a class="method_anchor" id="aclprofGetStepTimestamp"></a>
 
 ## aclprofGetStepTimestamp
 
@@ -14,7 +14,7 @@ This topic describes the API for marking iteration time in PyTorch scenarios.
 aclError aclprofGetStepTimestamp(aclprofStepInfo* stepInfo, aclprofStepTag tag, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2395 -->
 - Ascend 950PR&950DT products: Supported
@@ -34,12 +34,6 @@ aclError aclprofGetStepTimestamp(aclprofStepInfo* stepInfo, aclprofStepTag tag, 
 <!-- npu="910" id2400 -->
 - Atlas training products: Supported
 <!-- end id2400 -->
-<!-- npu="IPV350" id2401 -->
-- IPV350: Not supported
-<!-- end id2401 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-04_setting_Iteration_time_in_pytorch_scenarios_res.md#id1 -->
 
 ### Description

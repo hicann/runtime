@@ -1,6 +1,6 @@
 # 11-06 CMO Cache Operations
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:46:23.165Z pushedAt=2026-11-16T08:36:37.033Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:51:09.588Z pushedAt=2026-12-14T02:28:35.312Z nl=2 -->
 
 This chapter describes the cache maintenance operations (CMO) APIs, which are used for cache refresh and invalidation operations.
 
@@ -11,7 +11,7 @@ This chapter describes the cache maintenance operations (CMO) APIs, which are us
 - [`aclError aclrtCmoSetDesc(void *cmoDesc, void *src, size_t size)`](#aclrtCmoSetDesc): Sets the cache memory descriptor. After this API is called, the source memory address and memory size are recorded in the cache memory descriptor.
 - [`aclError aclrtCmoAsyncWithDesc(void *cmoDesc, aclrtCmoType cmoType, aclrtStream stream, const void *reserve)`](#aclrtCmoAsyncWithDesc): Uses the memory descriptor (second-level pointer method) to operate on the cache memory on the device. This is an asynchronous API.
 
-<a id="aclrtCmoAsync"></a>
+<a class="method_anchor" id="aclrtCmoAsync"></a>
 
 ## aclrtCmoAsync
 
@@ -19,7 +19,7 @@ This chapter describes the cache maintenance operations (CMO) APIs, which are us
 aclError aclrtCmoAsync(void *src, size_t size, aclrtCmoType cmoType, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3081 -->
 - Ascend 950PR&950DT products: Supported
@@ -39,12 +39,6 @@ aclError aclrtCmoAsync(void *src, size_t size, aclrtCmoType cmoType, aclrtStream
 <!-- npu="910" id3086 -->
 - Atlas training products: Not supported
 <!-- end id3086 -->
-<!-- npu="IPV350" id3087 -->
-- IPV350: Not supported
-<!-- end id3087 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-06_CMO_memory_operation_res.md#id1 -->
 
 ### Description
@@ -68,7 +62,7 @@ Performs cache memory operations on the device. This is an asynchronous API.
 <br>
 <br>
 
-<a id="aclrtCmoAsyncWithBarrier"></a>
+<a class="method_anchor" id="aclrtCmoAsyncWithBarrier"></a>
 
 ## aclrtCmoAsyncWithBarrier
 
@@ -76,7 +70,7 @@ Performs cache memory operations on the device. This is an asynchronous API.
 aclError aclrtCmoAsyncWithBarrier(void *src, size_t size, aclrtCmoType cmoType, uint32_t barrierId, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3480 -->
 - Ascend 950PR&950DT products: Not supported
@@ -96,12 +90,6 @@ aclError aclrtCmoAsyncWithBarrier(void *src, size_t size, aclrtCmoType cmoType, 
 <!-- npu="910" id3485 -->
 - Atlas training products: Not supported
 <!-- end id3485 -->
-<!-- npu="IPV350" id3486 -->
-- IPV350: Not supported
-<!-- end id3486 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-06_CMO_memory_operation_res.md#id2 -->
 
 ### Description
@@ -126,7 +114,7 @@ Performs cache memory operations on the device and carries a `barrierId`, which 
 <br>
 <br>
 
-<a id="aclrtCmoWaitBarrier"></a>
+<a class="method_anchor" id="aclrtCmoWaitBarrier"></a>
 
 ## aclrtCmoWaitBarrier
 
@@ -134,7 +122,7 @@ Performs cache memory operations on the device and carries a `barrierId`, which 
 aclError aclrtCmoWaitBarrier(aclrtBarrierTaskInfo *taskInfo, aclrtStream stream, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1086 -->
 - Ascend 950PR&950DT products: Not supported
@@ -154,12 +142,6 @@ aclError aclrtCmoWaitBarrier(aclrtBarrierTaskInfo *taskInfo, aclrtStream stream,
 <!-- npu="910" id1091 -->
 - Atlas training products: Not supported
 <!-- end id1091 -->
-<!-- npu="IPV350" id1092 -->
-- IPV350: Not supported
-<!-- end id1092 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-06_CMO_memory_operation_res.md#id3 -->
 
 ### Description
@@ -182,7 +164,7 @@ Waits for the Invalid memory operation task with the specified `barrierId` to co
 <br>
 <br>
 
-<a id="aclrtCmoGetDescSize"></a>
+<a class="method_anchor" id="aclrtCmoGetDescSize"></a>
 
 ## aclrtCmoGetDescSize
 
@@ -190,7 +172,7 @@ Waits for the Invalid memory operation task with the specified `barrierId` to co
 aclError aclrtCmoGetDescSize(size_t *size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2745 -->
 - Ascend 950PR&950DT products: Supported
@@ -210,12 +192,6 @@ aclError aclrtCmoGetDescSize(size_t *size)
 <!-- npu="910" id2750 -->
 - Atlas training products: Not supported
 <!-- end id2750 -->
-<!-- npu="IPV350" id2751 -->
-- IPV350: Not supported
-<!-- end id2751 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-06_CMO_memory_operation_res.md#id4 -->
 
 ### Description
@@ -236,7 +212,7 @@ Obtains the memory size occupied by the cache memory descriptor on the current d
 <br>
 <br>
 
-<a id="aclrtCmoSetDesc"></a>
+<a class="method_anchor" id="aclrtCmoSetDesc"></a>
 
 ## aclrtCmoSetDesc
 
@@ -244,7 +220,7 @@ Obtains the memory size occupied by the cache memory descriptor on the current d
 aclError aclrtCmoSetDesc(void *cmoDesc, void *src, size_t size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id925 -->
 - Ascend 950PR&950DT products: Supported
@@ -264,12 +240,6 @@ aclError aclrtCmoSetDesc(void *cmoDesc, void *src, size_t size)
 <!-- npu="910" id930 -->
 - Atlas training products: Not supported
 <!-- end id930 -->
-<!-- npu="IPV350" id931 -->
-- IPV350: Not supported
-<!-- end id931 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-06_CMO_memory_operation_res.md#id5 -->
 
 ### Description
@@ -292,7 +262,7 @@ Sets the cache memory descriptor. After this API is called, the source memory ad
 <br>
 <br>
 
-<a id="aclrtCmoAsyncWithDesc"></a>
+<a class="method_anchor" id="aclrtCmoAsyncWithDesc"></a>
 
 ## aclrtCmoAsyncWithDesc
 
@@ -300,7 +270,7 @@ Sets the cache memory descriptor. After this API is called, the source memory ad
 aclError aclrtCmoAsyncWithDesc(void *cmoDesc, aclrtCmoType cmoType, aclrtStream stream, const void *reserve)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2619 -->
 - Ascend 950PR&950DT products: Supported
@@ -320,12 +290,6 @@ aclError aclrtCmoAsyncWithDesc(void *cmoDesc, aclrtCmoType cmoType, aclrtStream 
 <!-- npu="910" id2624 -->
 - Atlas training products: Not supported
 <!-- end id2624 -->
-<!-- npu="IPV350" id2625 -->
-- IPV350: Not supported
-<!-- end id2625 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-06_CMO_memory_operation_res.md#id6 -->
 
 ### Description

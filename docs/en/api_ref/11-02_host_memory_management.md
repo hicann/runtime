@@ -1,6 +1,6 @@
 # 11-02 Host Memory Management
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:44:02.597Z pushedAt=2026-11-16T08:24:23.092Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:47:53.337Z pushedAt=2026-12-14T02:28:35.298Z nl=2 -->
 
 This topic describes the APIs for allocating, releasing, and registering host memory, as well as for obtaining pointers.
 
@@ -15,7 +15,7 @@ This topic describes the APIs for allocating, releasing, and registering host me
 - [`aclError aclrtHostMemMapCapabilities(uint32_t deviceId, aclrtHacType hacType, aclrtHostMemMapCapability *capabilities)`](#aclrtHostMemMapCapabilities): Queries whether the specified hardware driver accelerator supports accessing the memory registered through the [aclrtHostRegister](#aclrtHostRegister) API.
 - [`aclError aclrtHostUnregister(void *ptr)`](#aclrtHostUnregister): Unregisters the host memory.
 
-<a id="aclrtMallocHost"></a>
+<a class="method_anchor" id="aclrtMallocHost"></a>
 
 ## aclrtMallocHost
 
@@ -23,7 +23,7 @@ This topic describes the APIs for allocating, releasing, and registering host me
 aclError aclrtMallocHost(void **hostPtr, size_t size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1681 -->
 - Ascend 950PR&950DT products: Supported
@@ -43,12 +43,6 @@ aclError aclrtMallocHost(void **hostPtr, size_t size)
 <!-- npu="910" id1686 -->
 - Atlas training products: Supported
 <!-- end id1686 -->
-<!-- npu="IPV350" id1687 -->
-- IPV350: Not supported
-<!-- end id1687 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id1 -->
 
 ### Description
@@ -70,7 +64,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 ### Constraints
 
-- Memory requested by this API is not initialized. It is recommended that you call the [aclrtMemset](11-03_memory_copy_and_set.md#aclrtMemset) API to initialize the memory and clear random values before using it.
+- The memory allocated by this API is not initialized. It is recommended that you call the [aclrtMemset](11-03_memory_copy_and_set.md#aclrtMemset) API to initialize the memory and clear random data in it before using the memory.
 - This API does not perform implicit device synchronization or stream synchronization internally. The result is returned immediately whether memory request succeeds or fails.
 - Allocating excessive page-locked memory through the **aclrtMallocHost** API reduces the physical memory available to the operating system for paging, thereby degrading overall system performance.
 - Frequently calling the **aclrtMallocHost** API to request memory and the [aclrtFreeHost](#aclrtFreeHost) API to release memory degrades performance. It is recommended that you pre-allocate or perform second management on memory in advance to avoid frequent memory request and release.
@@ -87,7 +81,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMallocHostWithCfg"></a>
+<a class="method_anchor" id="aclrtMallocHostWithCfg"></a>
 
 ## aclrtMallocHostWithCfg
 
@@ -95,7 +89,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMallocHostWithCfg(void **ptr, uint64_t size, aclrtMallocConfig *cfg)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id715 -->
 - Ascend 950PR&950DT products: Supported
@@ -115,12 +109,6 @@ aclError aclrtMallocHostWithCfg(void **ptr, uint64_t size, aclrtMallocConfig *cf
 <!-- npu="910" id720 -->
 - Atlas training products: Supported
 <!-- end id720 -->
-<!-- npu="IPV350" id721 -->
-- IPV350: Not supported
-<!-- end id721 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id2 -->
 
 ### Description
@@ -149,7 +137,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtFreeHost"></a>
+<a class="method_anchor" id="aclrtFreeHost"></a>
 
 ## aclrtFreeHost
 
@@ -157,7 +145,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtFreeHost(void *hostPtr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id540 -->
 - Ascend 950PR&950DT products: Supported
@@ -177,12 +165,6 @@ aclError aclrtFreeHost(void *hostPtr)
 <!-- npu="910" id545 -->
 - Atlas training products: Supported
 <!-- end id545 -->
-<!-- npu="IPV350" id546 -->
-- IPV350: Not supported
-<!-- end id546 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id3 -->
 
 ### Description
@@ -205,7 +187,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtFreeHostWithDevSync"></a>
+<a class="method_anchor" id="aclrtFreeHostWithDevSync"></a>
 
 ## aclrtFreeHostWithDevSync
 
@@ -213,7 +195,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtFreeHostWithDevSync(void *hostPtr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id778 -->
 - Ascend 950PR&950DT products: Supported
@@ -233,12 +215,6 @@ aclError aclrtFreeHostWithDevSync(void *hostPtr)
 <!-- npu="910" id783 -->
 - Atlas training products: Supported
 <!-- end id783 -->
-<!-- npu="IPV350" id784 -->
-- IPV350: Not supported
-<!-- end id784 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id4 -->
 
 ### Description
@@ -261,7 +237,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtHostRegister"></a>
+<a class="method_anchor" id="aclrtHostRegister"></a>
 
 ## aclrtHostRegister
 
@@ -269,7 +245,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtHostRegister(void *ptr, uint64_t size, aclrtHostRegisterType type, void **devPtr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1576 -->
 - Ascend 950PR&950DT products: Supported
@@ -289,12 +265,6 @@ aclError aclrtHostRegister(void *ptr, uint64_t size, aclrtHostRegisterType type,
 <!-- npu="910" id1581 -->
 - Atlas training products: Not supported
 <!-- end id1581 -->
-<!-- npu="IPV350" id1582 -->
-- IPV350: Not supported
-<!-- end id1582 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id5 -->
 
 ### Description
@@ -320,7 +290,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtHostRegisterV2"></a>
+<a class="method_anchor" id="aclrtHostRegisterV2"></a>
 
 ## aclrtHostRegisterV2
 
@@ -328,7 +298,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtHostRegisterV2(void *ptr, uint64_t size, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1401 -->
 - Ascend 950PR&950DT products: Supported
@@ -348,12 +318,6 @@ aclError aclrtHostRegisterV2(void *ptr, uint64_t size, uint32_t flag)
 <!-- npu="910" id1406 -->
 - Atlas training products: Not supported
 <!-- end id1406 -->
-<!-- npu="IPV350" id1407 -->
-- IPV350: Not supported
-<!-- end id1407 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id6 -->
 
 ### Description
@@ -378,7 +342,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtHostGetDevicePointer"></a>
+<a class="method_anchor" id="aclrtHostGetDevicePointer"></a>
 
 ## aclrtHostGetDevicePointer
 
@@ -386,7 +350,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtHostGetDevicePointer(void *pHost, void **pDevice, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT products: Supported
@@ -406,12 +370,6 @@ aclError aclrtHostGetDevicePointer(void *pHost, void **pDevice, uint32_t flag)
 <!-- npu="910" id6 -->
 - Atlas training products: Not supported
 <!-- end id6 -->
-<!-- npu="IPV350" id7 -->
-- IPV350: Not supported
-<!-- end id7 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id7 -->
 
 ### Description
@@ -434,7 +392,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtHostMemMapCapabilities"></a>
+<a class="method_anchor" id="aclrtHostMemMapCapabilities"></a>
 
 ## aclrtHostMemMapCapabilities
 
@@ -442,7 +400,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtHostMemMapCapabilities(uint32_t deviceId, aclrtHacType hacType, aclrtHostMemMapCapability *capabilities)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id561 -->
 - Ascend 950PR&950DT products: Supported
@@ -462,17 +420,11 @@ aclError aclrtHostMemMapCapabilities(uint32_t deviceId, aclrtHacType hacType, ac
 <!-- npu="910" id566 -->
 - Atlas training products: Supported
 <!-- end id566 -->
-<!-- npu="IPV350" id567 -->
-- IPV350: Not supported
-<!-- end id567 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id8 -->
 
 ### Description
 
-Queries whether the specified hardware driver accelerator supports accessing the memory registered through the [aclrtHostRegister](#aclrtHostRegister) API.
+Queries whether the specified hardware accelerator supports access to the memory registered by the [aclrtHostRegister](#aclrtHostRegister) API.
 
 ### Parameters
 
@@ -490,7 +442,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtHostUnregister"></a>
+<a class="method_anchor" id="aclrtHostUnregister"></a>
 
 ## aclrtHostUnregister
 
@@ -498,7 +450,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtHostUnregister(void *ptr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1898 -->
 - Ascend 950PR&950DT products: Supported
@@ -518,12 +470,6 @@ aclError aclrtHostUnregister(void *ptr)
 <!-- npu="910" id1903 -->
 - Atlas training products: Not supported
 <!-- end id1903 -->
-<!-- npu="IPV350" id1904 -->
-- IPV350: Not supported
-<!-- end id1904 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id9 -->
 
 ### Description
@@ -546,7 +492,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtHostGetDevicePointerAddrRange"></a>
+<a class="method_anchor" id="aclrtHostGetDevicePointerAddrRange"></a>
 
 ## aclrtHostGetDevicePointerAddrRange
 
@@ -554,17 +500,17 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtHostGetDevicePointerAddrRange(aclrtAddrRange *addrRange, uint32_t *count)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id974 -->
 - Ascend 950PR products: Supported
 - Ascend 950DT products: Not supported
 <!-- end id974 -->
 <!-- npu="A3" id975 -->
-- Atlas A3 products: Not supported
+- Atlas A3 products: Supported
 <!-- end id975 -->
 <!-- npu="910b" id976 -->
-- Atlas A2 products: Not supported
+- Atlas A2 products: Supported
 <!-- end id976 -->
 <!-- npu="310b" id977 -->
 - Atlas 200I/500 A2 inference products: Not supported
@@ -575,12 +521,6 @@ aclError aclrtHostGetDevicePointerAddrRange(aclrtAddrRange *addrRange, uint32_t 
 <!-- npu="910" id979 -->
 - Atlas training products: Not supported
 <!-- end id979 -->
-<!-- npu="IPV350" id980 -->
-- IPV350: Not supported
-<!-- end id980 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-02_host_memory_management_res.md#id10 -->
 
 ### Description
@@ -597,3 +537,9 @@ Obtains the address range of the device memory address mapped from host memory.
 ### Return Values
 
 Returns **0** if the operation is successful; returns other values if the operation fails. For details, see [aclError](25-01_aclError.md#aclError).
+
+<!-- npu="A3" id5011 -->
+### Constraints
+
+For Atlas A3 products, this API only supports devices in the PCIe (Peripheral Component Interconnect Express) interconnect form.
+<!-- end id5011 -->

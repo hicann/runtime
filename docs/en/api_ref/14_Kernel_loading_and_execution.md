@@ -1,6 +1,6 @@
 # 14. Kernel Loading and Execution
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:54:04.128Z pushedAt=2026-11-16T11:17:27.482Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:54:25.790Z pushedAt=2026-12-14T02:28:35.318Z nl=2 -->
 
 This topic describes the kernel loading and execution APIs of CANN Runtime, including binary loading, function obtaining, argument assembly, and kernel launch.
 
@@ -48,20 +48,20 @@ This topic describes the kernel loading and execution APIs of CANN Runtime, incl
 - [`aclError aclrtGetFuncBySymbol(const void *symbol, aclrtFuncHandle *funcHandle)`](#aclrtGetFuncBySymbol): Obtains the kernel function handle based on the kernel function name.
 - [`aclError aclrtLaunchSIMTKernelWithArgsArray(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void **args)`](#aclrtLaunchSIMTKernelWithArgsArray): Launches a SIMT kernel function computation task using an argument array. This is an asynchronous API.
 - [`aclError aclrtLaunchSIMTKernelWithHostArgs(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize, aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum)`](#aclrtLaunchSIMTKernelWithHostArgs): Launches a SIMT kernel function computation task using host arguments. This is an asynchronous API.
-- [`aclError aclrtBinaryEnumerateFunctions(aclrtBinHandle const binHandle, aclrtFuncHandle* funcHandles, uint32_t numFunctions)`](#aclrtBinaryEnumerateFunctions): Obtains a specified number of kernel function handles from the operator binary.
+- [`aclError aclrtBinaryEnumerateFunctions(const aclrtBinHandle binHandle, aclrtFuncHandle *funcHandles, uint32_t numFunctions)`](#aclrtBinaryEnumerateFunctions): Obtains a specified number of kernel function handles from the operator binary.
 
 ## Concept and Usage
 
 ### Concepts
 
-The APIs in this topic involve operations on the operator binary, kernel function, kernel function argument list, and parameters of an operator. For easier understanding, you can first refer to the following figure to see the relationships among them.
+The APIs in this chapter involve operations on the operator binary, kernel function, kernel function parameter list, and parameters. To facilitate understanding, see the following figure for their relationships.
 
 ![](figures/operator_binary_and_kernel_function_relationship.png)
 
 - **Operator binary**: Compile the operator source code to obtain the operator binary file **\*.o**. For CANN built-in operators, you can obtain the operator binary file from the operator binary package (package name: **Ascend-cann-\*-ops-\*.run**). For custom operators, you can obtain the operator binary file after compiling the operator and publishing the binary.
 
   <!-- npu="950,A3,910b,910,310p,310b" id4 -->
-  For the development and compilation of custom operators, see [Ascend C Operator Development Guide](https://hiascend.com/document/redirect/CannCommunityOpdevAscendC).
+  For the development and compilation of custom operators, see [Ascend C Operator Development Guide](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/guide/index.md).
   <!-- end id4 -->
   <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id43 -->
 - **Kernel function**: an entry function of the device-side implementation of an operator. Currently, the syntax extension of C/C++ functions is allowed for writing device-side execution code. Users perform data access and computation operations in the kernel function, thereby implementing all features of the operator.
@@ -114,7 +114,7 @@ The key process is described as follows:
 8. Release runtime resources, including calling [aclrtDestroyStream](06_stream_management.md#aclrtDestroyStream) to release the stream and calling [aclrtResetDevice](04_device_management.md#aclrtResetDevice) to release resources on the device.
 9. Call [aclFinalize](02_initialization_and_deinitialization.md#aclFinalize) for deinitialization.
 
-<a id="aclrtBinaryLoadFromFile"></a>
+<a class="method_anchor" id="aclrtBinaryLoadFromFile"></a>
 
 ## aclrtBinaryLoadFromFile
 
@@ -122,7 +122,7 @@ The key process is described as follows:
 aclError aclrtBinaryLoadFromFile(const char* binPath, aclrtBinaryLoadOptions *options, aclrtBinHandle *binHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2997 -->
 - Ascend 950PR&950DT products: Supported
@@ -142,12 +142,6 @@ aclError aclrtBinaryLoadFromFile(const char* binPath, aclrtBinaryLoadOptions *op
 <!-- npu="910" id3002 -->
 - Atlas training products: Supported
 <!-- end id3002 -->
-<!-- npu="IPV350" id3003 -->
-- IPV350: Not supported
-<!-- end id3003 -->
-<!-- npu="5162A" id84254 -->
-- Hisilicon5162A: Supported
-<!-- end id84254 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id1 -->
 
 ### Description
@@ -176,7 +170,7 @@ An operator binary compiled for a specific product model must be used on a produ
 <br>
 <br>
 
-<a id="aclrtBinaryLoadFromData"></a>
+<a class="method_anchor" id="aclrtBinaryLoadFromData"></a>
 
 ## aclrtBinaryLoadFromData
 
@@ -184,7 +178,7 @@ An operator binary compiled for a specific product model must be used on a produ
 aclError aclrtBinaryLoadFromData(const void *data, size_t length, const aclrtBinaryLoadOptions *options, aclrtBinHandle *binHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id71 -->
 - Ascend 950PR&950DT products: Supported
@@ -204,12 +198,6 @@ aclError aclrtBinaryLoadFromData(const void *data, size_t length, const aclrtBin
 <!-- npu="910" id76 -->
 - Atlas training products: Supported
 <!-- end id76 -->
-<!-- npu="IPV350" id77 -->
-- IPV350: Not supported
-<!-- end id77 -->
-<!-- npu="5162A" id84255 -->
-- Hisilicon5162A: Supported
-<!-- end id84255 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id2 -->
 
 ### Description
@@ -237,7 +225,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtBinaryGetFunction"></a>
+<a class="method_anchor" id="aclrtBinaryGetFunction"></a>
 
 ## aclrtBinaryGetFunction
 
@@ -245,7 +233,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtBinaryGetFunction(const aclrtBinHandle binHandle, const char *kernelName, aclrtFuncHandle *funcHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3389 -->
 - Ascend 950PR&950DT products: Supported
@@ -265,12 +253,6 @@ aclError aclrtBinaryGetFunction(const aclrtBinHandle binHandle, const char *kern
 <!-- npu="910" id3394 -->
 - Atlas training products: Supported
 <!-- end id3394 -->
-<!-- npu="IPV350" id3395 -->
-- IPV350: Not supported
-<!-- end id3395 -->
-<!-- npu="5162A" id84256 -->
-- Hisilicon5162A: Supported
-<!-- end id84256 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id3 -->
 
 ### Description
@@ -295,7 +277,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtBinaryGetFunctionByEntry"></a>
+<a class="method_anchor" id="aclrtBinaryGetFunctionByEntry"></a>
 
 ## aclrtBinaryGetFunctionByEntry
 
@@ -327,7 +309,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtBinaryGetDevAddress"></a>
+<a class="method_anchor" id="aclrtBinaryGetDevAddress"></a>
 
 ## aclrtBinaryGetDevAddress
 
@@ -335,7 +317,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtBinaryGetDevAddress(const aclrtBinHandle binHandle, void **binAddr, size_t *binSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2794 -->
 - Ascend 950PR&950DT products: Supported
@@ -355,12 +337,6 @@ aclError aclrtBinaryGetDevAddress(const aclrtBinHandle binHandle, void **binAddr
 <!-- npu="910" id2799 -->
 - Atlas training products: Supported
 <!-- end id2799 -->
-<!-- npu="IPV350" id2800 -->
-- IPV350: Not supported
-<!-- end id2800 -->
-<!-- npu="5162A" id84257 -->
-- Hisilicon5162A: Not supported
-<!-- end id84257 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id4 -->
 
 ### Description
@@ -383,7 +359,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtBinaryGetGlobal"></a>
+<a class="method_anchor" id="aclrtBinaryGetGlobal"></a>
 
 ## aclrtBinaryGetGlobal
 
@@ -391,7 +367,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtBinaryGetGlobal(aclrtBinHandle binHandle, const char *name, void **dptr, size_t *size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1723 -->
 - Ascend 950PR&950DT products: Supported
@@ -411,12 +387,6 @@ aclError aclrtBinaryGetGlobal(aclrtBinHandle binHandle, const char *name, void *
 <!-- npu="910" id1728 -->
 - Atlas training products: Supported
 <!-- end id1728 -->
-<!-- npu="IPV350" id1729 -->
-- IPV350: Not supported
-<!-- end id1729 -->
-<!-- npu="5162A" id84258 -->
-- Hisilicon5162A: Not supported
-<!-- end id84258 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id5 -->
 
 ### Description
@@ -440,7 +410,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtBinarySetExceptionCallback"></a>
+<a class="method_anchor" id="aclrtBinarySetExceptionCallback"></a>
 
 ## aclrtBinarySetExceptionCallback
 
@@ -448,7 +418,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtBinarySetExceptionCallback(aclrtBinHandle binHandle, aclrtOpExceptionCallback callback, void *userData)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id274 -->
 - Ascend 950PR&950DT products: Supported
@@ -468,12 +438,6 @@ aclError aclrtBinarySetExceptionCallback(aclrtBinHandle binHandle, aclrtOpExcept
 <!-- npu="910" id279 -->
 - Atlas training products: Supported
 <!-- end id279 -->
-<!-- npu="IPV350" id280 -->
-- IPV350: Not supported
-<!-- end id280 -->
-<!-- npu="5162A" id84259 -->
-- Hisilicon5162A: Not supported
-<!-- end id84259 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id6 -->
 
 ### Description
@@ -498,7 +462,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetArgsFromExceptionInfo"></a>
+<a class="method_anchor" id="aclrtGetArgsFromExceptionInfo"></a>
 
 ## aclrtGetArgsFromExceptionInfo
 
@@ -506,7 +470,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetArgsFromExceptionInfo(const aclrtExceptionInfo *info, void **devArgsPtr, uint32_t *devArgsLen)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id253 -->
 - Ascend 950PR&950DT products: Supported
@@ -526,12 +490,6 @@ aclError aclrtGetArgsFromExceptionInfo(const aclrtExceptionInfo *info, void **de
 <!-- npu="910" id258 -->
 - Atlas training products: Supported
 <!-- end id258 -->
-<!-- npu="IPV350" id259 -->
-- IPV350: Not supported
-<!-- end id259 -->
-<!-- npu="5162A" id84260 -->
-- Hisilicon5162A: Not supported
-<!-- end id84260 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id7 -->
 
 ### Description
@@ -556,7 +514,7 @@ Returns **ACL_ERROR_INVALID_EXCEPTION_INFO** when **info** is a null pointer.
 <br>
 <br>
 
-<a id="aclrtGetFuncHandleFromExceptionInfo"></a>
+<a class="method_anchor" id="aclrtGetFuncHandleFromExceptionInfo"></a>
 
 ## aclrtGetFuncHandleFromExceptionInfo
 
@@ -564,7 +522,7 @@ Returns **ACL_ERROR_INVALID_EXCEPTION_INFO** when **info** is a null pointer.
 aclError aclrtGetFuncHandleFromExceptionInfo(const aclrtExceptionInfo *info, aclrtFuncHandle *func)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2458 -->
 - Ascend 950PR&950DT products: Supported
@@ -584,12 +542,6 @@ aclError aclrtGetFuncHandleFromExceptionInfo(const aclrtExceptionInfo *info, acl
 <!-- npu="910" id2463 -->
 - Atlas training products: Supported
 <!-- end id2463 -->
-<!-- npu="IPV350" id2464 -->
-- IPV350: Not supported
-<!-- end id2464 -->
-<!-- npu="5162A" id84261 -->
-- Hisilicon5162A: Not supported
-<!-- end id84261 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id8 -->
 
 ### Description
@@ -613,7 +565,7 @@ Returns **ACL_ERROR_INVALID_EXCEPTION_INFO** when **info** is a null pointer.
 <br>
 <br>
 
-<a id="aclrtGetFunctionAddr"></a>
+<a class="method_anchor" id="aclrtGetFunctionAddr"></a>
 
 ## aclrtGetFunctionAddr
 
@@ -621,7 +573,7 @@ Returns **ACL_ERROR_INVALID_EXCEPTION_INFO** when **info** is a null pointer.
 aclError aclrtGetFunctionAddr(const void *func, void **aicAddr, void **aivAddr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1072 -->
 - Ascend 950PR&950DT products: Supported
@@ -641,12 +593,6 @@ aclError aclrtGetFunctionAddr(const void *func, void **aicAddr, void **aivAddr)
 <!-- npu="910" id1077 -->
 - Atlas training products: Supported
 <!-- end id1077 -->
-<!-- npu="IPV350" id1078 -->
-- IPV350: Not supported
-<!-- end id1078 -->
-<!-- npu="5162A" id84262 -->
-- Hisilicon5162A: Not supported
-<!-- end id84262 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id9 -->
 
 ### Description
@@ -671,7 +617,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetFunctionSize"></a>
+<a class="method_anchor" id="aclrtGetFunctionSize"></a>
 
 ## aclrtGetFunctionSize
 
@@ -679,7 +625,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetFunctionSize(const void *func, size_t *aicSize, size_t *aivSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id673 -->
 - Ascend 950PR&950DT products: Supported
@@ -699,12 +645,6 @@ aclError aclrtGetFunctionSize(const void *func, size_t *aicSize, size_t *aivSize
 <!-- npu="910" id678 -->
 - Atlas training products: Not supported
 <!-- end id678 -->
-<!-- npu="IPV350" id679 -->
-- IPV350: Not supported
-<!-- end id679 -->
-<!-- npu="5162A" id84263 -->
-- Hisilicon5162A: Not supported
-<!-- end id84263 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id10 -->
 
 ### Description
@@ -727,7 +667,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetFunctionName"></a>
+<a class="method_anchor" id="aclrtGetFunctionName"></a>
 
 ## aclrtGetFunctionName
 
@@ -735,7 +675,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetFunctionName(const void *func, uint32_t maxLen, char *name)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id162 -->
 - Ascend 950PR&950DT products: Supported
@@ -755,12 +695,6 @@ aclError aclrtGetFunctionName(const void *func, uint32_t maxLen, char *name)
 <!-- npu="910" id167 -->
 - Atlas training products: Supported
 <!-- end id167 -->
-<!-- npu="IPV350" id168 -->
-- IPV350: Not supported
-<!-- end id168 -->
-<!-- npu="5162A" id84264 -->
-- Hisilicon5162A: Not supported
-<!-- end id84264 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id11 -->
 
 ### Description
@@ -783,7 +717,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetFunctionAttribute"></a>
+<a class="method_anchor" id="aclrtGetFunctionAttribute"></a>
 
 ## aclrtGetFunctionAttribute
 
@@ -791,7 +725,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetFunctionAttribute(const void *func, aclrtFuncAttribute attrType, int64_t *attrValue)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id57 -->
 - Ascend 950PR&950DT products: Supported
@@ -811,12 +745,6 @@ aclError aclrtGetFunctionAttribute(const void *func, aclrtFuncAttribute attrType
 <!-- npu="910" id62 -->
 - Atlas training products: Supported
 <!-- end id62 -->
-<!-- npu="IPV350" id63 -->
-- IPV350: Not supported
-<!-- end id63 -->
-<!-- npu="5162A" id84265 -->
-- Hisilicon5162A: Not supported
-<!-- end id84265 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id12 -->
 
 ### Description
@@ -839,7 +767,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetHardwareSyncAddr"></a>
+<a class="method_anchor" id="aclrtGetHardwareSyncAddr"></a>
 
 ## aclrtGetHardwareSyncAddr
 
@@ -847,7 +775,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetHardwareSyncAddr(void **addr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id22 -->
 - Ascend 950PR&950DT products: Not supported
@@ -867,12 +795,6 @@ aclError aclrtGetHardwareSyncAddr(void **addr)
 <!-- npu="910" id27 -->
 - Atlas training products: Not supported
 <!-- end id27 -->
-<!-- npu="IPV350" id28 -->
-- IPV350: Not supported
-<!-- end id28 -->
-<!-- npu="5162A" id84266 -->
-- Hisilicon5162A: Not supported
-<!-- end id84266 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id13 -->
 
 ### Description
@@ -893,7 +815,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtRegisterCpuFunc"></a>
+<a class="method_anchor" id="aclrtRegisterCpuFunc"></a>
 
 ## aclrtRegisterCpuFunc
 
@@ -901,7 +823,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtRegisterCpuFunc(const aclrtBinHandle handle, const char *funcName, const char *kernelName, aclrtFuncHandle *funcHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id407 -->
 - Ascend 950PR&950DT products: Supported
@@ -921,12 +843,6 @@ aclError aclrtRegisterCpuFunc(const aclrtBinHandle handle, const char *funcName,
 <!-- npu="910" id412 -->
 - Atlas training products: Supported
 <!-- end id412 -->
-<!-- npu="IPV350" id413 -->
-- IPV350: Not supported
-<!-- end id413 -->
-<!-- npu="5162A" id84267 -->
-- Hisilicon5162A: Supported
-<!-- end id84267 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id14 -->
 
 ### Description
@@ -952,7 +868,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtKernelArgsInit"></a>
+<a class="method_anchor" id="aclrtKernelArgsInit"></a>
 
 ## aclrtKernelArgsInit
 
@@ -960,7 +876,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtKernelArgsInit(aclrtFuncHandle funcHandle, aclrtArgsHandle *argsHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id939 -->
 - Ascend 950PR&950DT products: Supported
@@ -980,12 +896,6 @@ aclError aclrtKernelArgsInit(aclrtFuncHandle funcHandle, aclrtArgsHandle *argsHa
 <!-- npu="910" id944 -->
 - Atlas training products: Supported
 <!-- end id944 -->
-<!-- npu="IPV350" id945 -->
-- IPV350: Not supported
-<!-- end id945 -->
-<!-- npu="5162A" id84268 -->
-- Hisilicon5162A: Not supported
-<!-- end id84268 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id15 -->
 
 ### Description
@@ -1011,7 +921,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtKernelArgsInitByUserMem"></a>
+<a class="method_anchor" id="aclrtKernelArgsInitByUserMem"></a>
 
 ## aclrtKernelArgsInitByUserMem
 
@@ -1019,7 +929,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtKernelArgsInitByUserMem(aclrtFuncHandle funcHandle, aclrtArgsHandle argsHandle, void *userHostMem, size_t actualArgsSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id631 -->
 - Ascend 950PR&950DT products: Supported
@@ -1039,12 +949,6 @@ aclError aclrtKernelArgsInitByUserMem(aclrtFuncHandle funcHandle, aclrtArgsHandl
 <!-- npu="910" id636 -->
 - Atlas training products: Supported
 <!-- end id636 -->
-<!-- npu="IPV350" id637 -->
-- IPV350: Not supported
-<!-- end id637 -->
-<!-- npu="5162A" id84269 -->
-- Hisilicon5162A: Not supported
-<!-- end id84269 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id16 -->
 
 ### Description
@@ -1072,7 +976,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtKernelArgsGetMemSize"></a>
+<a class="method_anchor" id="aclrtKernelArgsGetMemSize"></a>
 
 ## aclrtKernelArgsGetMemSize
 
@@ -1080,7 +984,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtKernelArgsGetMemSize(aclrtFuncHandle funcHandle, size_t userArgsSize, size_t *actualArgsSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1527 -->
 - Ascend 950PR&950DT products: Supported
@@ -1100,12 +1004,6 @@ aclError aclrtKernelArgsGetMemSize(aclrtFuncHandle funcHandle, size_t userArgsSi
 <!-- npu="910" id1532 -->
 - Atlas training products: Supported
 <!-- end id1532 -->
-<!-- npu="IPV350" id1533 -->
-- IPV350: Not supported
-<!-- end id1533 -->
-<!-- npu="5162A" id84270 -->
-- Hisilicon5162A: Not supported
-<!-- end id84270 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id17 -->
 
 ### Description
@@ -1128,7 +1026,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtKernelArgsGetHandleMemSize"></a>
+<a class="method_anchor" id="aclrtKernelArgsGetHandleMemSize"></a>
 
 ## aclrtKernelArgsGetHandleMemSize
 
@@ -1136,7 +1034,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtKernelArgsGetHandleMemSize(aclrtFuncHandle funcHandle, size_t *memSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1464 -->
 - Ascend 950PR&950DT products: Supported
@@ -1156,12 +1054,6 @@ aclError aclrtKernelArgsGetHandleMemSize(aclrtFuncHandle funcHandle, size_t *mem
 <!-- npu="910" id1469 -->
 - Atlas training products: Supported
 <!-- end id1469 -->
-<!-- npu="IPV350" id1470 -->
-- IPV350: Not supported
-<!-- end id1470 -->
-<!-- npu="5162A" id84271 -->
-- Hisilicon5162A: Not supported
-<!-- end id84271 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id18 -->
 
 ### Description
@@ -1183,7 +1075,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtKernelArgsAppend"></a>
+<a class="method_anchor" id="aclrtKernelArgsAppend"></a>
 
 ## aclrtKernelArgsAppend
 
@@ -1191,7 +1083,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtKernelArgsAppend(aclrtArgsHandle argsHandle, void *param, size_t paramSize, aclrtParamHandle *paramHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1198 -->
 - Ascend 950PR&950DT products: Supported
@@ -1211,12 +1103,6 @@ aclError aclrtKernelArgsAppend(aclrtArgsHandle argsHandle, void *param, size_t p
 <!-- npu="910" id1203 -->
 - Atlas training products: Supported
 <!-- end id1203 -->
-<!-- npu="IPV350" id1204 -->
-- IPV350: Not supported
-<!-- end id1204 -->
-<!-- npu="5162A" id84272 -->
-- Hisilicon5162A: Not supported
-<!-- end id84272 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id19 -->
 
 ### Description
@@ -1242,7 +1128,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtKernelArgsAppendPlaceHolder"></a>
+<a class="method_anchor" id="aclrtKernelArgsAppendPlaceHolder"></a>
 
 ## aclrtKernelArgsAppendPlaceHolder
 
@@ -1250,7 +1136,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtKernelArgsAppendPlaceHolder(aclrtArgsHandle argsHandle, aclrtParamHandle *paramHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2836 -->
 - Ascend 950PR&950DT products: Supported
@@ -1270,12 +1156,6 @@ aclError aclrtKernelArgsAppendPlaceHolder(aclrtArgsHandle argsHandle, aclrtParam
 <!-- npu="910" id2841 -->
 - Atlas training products: Supported
 <!-- end id2841 -->
-<!-- npu="IPV350" id2842 -->
-- IPV350: Not supported
-<!-- end id2842 -->
-<!-- npu="5162A" id84273 -->
-- Hisilicon5162A: Not supported
-<!-- end id84273 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id20 -->
 
 ### Description
@@ -1299,7 +1179,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtKernelArgsGetPlaceHolderBuffer"></a>
+<a class="method_anchor" id="aclrtKernelArgsGetPlaceHolderBuffer"></a>
 
 ## aclrtKernelArgsGetPlaceHolderBuffer
 
@@ -1307,7 +1187,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtKernelArgsGetPlaceHolderBuffer(aclrtArgsHandle argsHandle, aclrtParamHandle paramHandle, size_t dataSize, void **bufferAddr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id197 -->
 - Ascend 950PR&950DT products: Supported
@@ -1327,12 +1207,6 @@ aclError aclrtKernelArgsGetPlaceHolderBuffer(aclrtArgsHandle argsHandle, aclrtPa
 <!-- npu="910" id202 -->
 - Atlas training products: Supported
 <!-- end id202 -->
-<!-- npu="IPV350" id203 -->
-- IPV350: Not supported
-<!-- end id203 -->
-<!-- npu="5162A" id84274 -->
-- Hisilicon5162A: Not supported
-<!-- end id84274 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id21 -->
 
 ### Description
@@ -1356,7 +1230,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtKernelArgsParaUpdate"></a>
+<a class="method_anchor" id="aclrtKernelArgsParaUpdate"></a>
 
 ## aclrtKernelArgsParaUpdate
 
@@ -1364,7 +1238,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtKernelArgsParaUpdate(aclrtArgsHandle argsHandle, aclrtParamHandle paramHandle, void *param, size_t paramSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3410 -->
 - Ascend 950PR&950DT products: Supported
@@ -1384,12 +1258,6 @@ aclError aclrtKernelArgsParaUpdate(aclrtArgsHandle argsHandle, aclrtParamHandle 
 <!-- npu="910" id3415 -->
 - Atlas training products: Supported
 <!-- end id3415 -->
-<!-- npu="IPV350" id3416 -->
-- IPV350: Not supported
-<!-- end id3416 -->
-<!-- npu="5162A" id84275 -->
-- Hisilicon5162A: Not supported
-<!-- end id84275 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id22 -->
 
 ### Description
@@ -1413,7 +1281,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtKernelArgsFinalize"></a>
+<a class="method_anchor" id="aclrtKernelArgsFinalize"></a>
 
 ## aclrtKernelArgsFinalize
 
@@ -1421,7 +1289,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtKernelArgsFinalize(aclrtArgsHandle argsHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3431 -->
 - Ascend 950PR&950DT products: Supported
@@ -1441,12 +1309,6 @@ aclError aclrtKernelArgsFinalize(aclrtArgsHandle argsHandle)
 <!-- npu="910" id3436 -->
 - Atlas training products: Supported
 <!-- end id3436 -->
-<!-- npu="IPV350" id3437 -->
-- IPV350: Not supported
-<!-- end id3437 -->
-<!-- npu="5162A" id84276 -->
-- Hisilicon5162A: Not supported
-<!-- end id84276 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id23 -->
 
 ### Description
@@ -1467,7 +1329,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtLaunchKernel"></a>
+<a class="method_anchor" id="aclrtLaunchKernel"></a>
 
 ## aclrtLaunchKernel
 
@@ -1475,7 +1337,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtLaunchKernel(aclrtFuncHandle funcHandle, uint32_t numBlocks, const void *argsData, size_t argsSize, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3487 -->
 - Ascend 950PR&950DT products: Supported
@@ -1495,12 +1357,6 @@ aclError aclrtLaunchKernel(aclrtFuncHandle funcHandle, uint32_t numBlocks, const
 <!-- npu="910" id3492 -->
 - Atlas training products: Supported
 <!-- end id3492 -->
-<!-- npu="IPV350" id3493 -->
-- IPV350: Supported
-<!-- end id3493 -->
-<!-- npu="5162A" id84277 -->
-- Hisilicon5162A: Not supported
-<!-- end id84277 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id24 -->
 
 ### Description
@@ -1509,11 +1365,11 @@ Launches the computation task of the corresponding operator. This is an asynchro
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | funcHandle | Input | Kernel function handle. For details about the type definition, see [aclrtFuncHandle](25-05_Typedefs.md#aclrtFuncHandle).<br>Call [aclrtBinaryGetFunction](#aclrtBinaryGetFunction) to obtain **funcHandle** based on **kernelName**. |
 | numBlocks | Input | Number of cores on which the kernel function will be executed. |
-| argsData | Input | Pointer to the device memory address that stores all input argument data of the kernel function.<br>For details about the memory request API, see [Memory Management](11_memory_management.md).<br>Note that the device that executes the task dispatched by this API must be the same device as the one whose memory is used in **argsData**. |
+| argsData | Input | Device memory address pointer storing all input parameter data of the kernel function.<br>For the memory allocation API, see [Memory Management](11_memory_management.md).<br>Note that the device that executes the task delivered by this API must be the same device as the one whose memory is used in **argsData**. |
 | argsSize | Input | Size of the **argsData** argument value, in bytes. |
 | stream | Input | Stream on which the task is executed. For details about the type definition, see [aclrtStream](25-05_Typedefs.md#aclrtStream). |
 
@@ -1541,7 +1397,7 @@ The following APIs are all used to launch the computation task of the correspond
 <br>
 <br>
 
-<a id="aclrtLaunchKernelV2"></a>
+<a class="method_anchor" id="aclrtLaunchKernelV2"></a>
 
 ## aclrtLaunchKernelV2
 
@@ -1549,7 +1405,7 @@ The following APIs are all used to launch the computation task of the correspond
 aclError aclrtLaunchKernelV2(aclrtFuncHandle funcHandle, uint32_t numBlocks, const void *argsData, size_t argsSize, aclrtLaunchKernelCfg *cfg, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2969 -->
 - Ascend 950PR&950DT products: Supported
@@ -1569,12 +1425,6 @@ aclError aclrtLaunchKernelV2(aclrtFuncHandle funcHandle, uint32_t numBlocks, con
 <!-- npu="910" id2974 -->
 - Atlas training products: Supported
 <!-- end id2974 -->
-<!-- npu="IPV350" id2975 -->
-- IPV350: Not supported
-<!-- end id2975 -->
-<!-- npu="5162A" id84278 -->
-- Hisilicon5162A: Supported
-<!-- end id84278 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id25 -->
 
 ### Description
@@ -1604,7 +1454,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 <br>
 <br>
 
-<a id="aclrtLaunchKernelWithConfig"></a>
+<a class="method_anchor" id="aclrtLaunchKernelWithConfig"></a>
 
 ## aclrtLaunchKernelWithConfig
 
@@ -1612,7 +1462,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 aclError aclrtLaunchKernelWithConfig(aclrtFuncHandle funcHandle, uint32_t numBlocks, aclrtStream stream, aclrtLaunchKernelCfg *cfg, aclrtArgsHandle argsHandle, void *reserve)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2563 -->
 - Ascend 950PR&950DT products: Supported
@@ -1632,12 +1482,6 @@ aclError aclrtLaunchKernelWithConfig(aclrtFuncHandle funcHandle, uint32_t numBlo
 <!-- npu="910" id2568 -->
 - Atlas training products: Supported
 <!-- end id2568 -->
-<!-- npu="IPV350" id2569 -->
-- IPV350: Not supported
-<!-- end id2569 -->
-<!-- npu="5162A" id84279 -->
-- Hisilicon5162A: Not supported
-<!-- end id84279 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id26 -->
 
 ### Description
@@ -1669,7 +1513,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 <br>
 <br>
 
-<a id="aclrtLaunchKernelWithHostArgs"></a>
+<a class="method_anchor" id="aclrtLaunchKernelWithHostArgs"></a>
 
 ## aclrtLaunchKernelWithHostArgs
 
@@ -1677,7 +1521,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 aclError aclrtLaunchKernelWithHostArgs(aclrtFuncHandle funcHandle, uint32_t numBlocks, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize, aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id841 -->
 - Ascend 950PR&950DT products: Supported
@@ -1697,12 +1541,6 @@ aclError aclrtLaunchKernelWithHostArgs(aclrtFuncHandle funcHandle, uint32_t numB
 <!-- npu="910" id846 -->
 - Atlas training products: Supported
 <!-- end id846 -->
-<!-- npu="IPV350" id847 -->
-- IPV350: Not supported
-<!-- end id847 -->
-<!-- npu="5162A" id84280 -->
-- Hisilicon5162A: Not supported
-<!-- end id84280 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id27 -->
 
 ### Description
@@ -1734,7 +1572,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 <br>
 <br>
 
-<a id="aclrtLaunchKernelWithArgsArray"></a>
+<a class="method_anchor" id="aclrtLaunchKernelWithArgsArray"></a>
 
 ## aclrtLaunchKernelWithArgsArray
 
@@ -1742,7 +1580,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 aclError aclrtLaunchKernelWithArgsArray(void *func, uint32_t numBlocks, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void **args)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id701 -->
 - Ascend 950PR&950DT products: Supported
@@ -1762,12 +1600,6 @@ aclError aclrtLaunchKernelWithArgsArray(void *func, uint32_t numBlocks, aclrtStr
 <!-- npu="910" id706 -->
 - Atlas training products: Supported
 <!-- end id706 -->
-<!-- npu="IPV350" id707 -->
-- IPV350: Not supported
-<!-- end id707 -->
-<!-- npu="5162A" id84281 -->
-- Hisilicon5162A: Not supported
-<!-- end id84281 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id28 -->
 
 ### Description
@@ -1801,7 +1633,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 <br>
 <br>
 
-<a id="aclrtCreateBinary"></a>
+<a class="method_anchor" id="aclrtCreateBinary"></a>
 
 ## aclrtCreateBinary
 
@@ -1809,7 +1641,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 aclrtBinary aclrtCreateBinary(const void *data, size_t dataLen)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3403 -->
 - Ascend 950PR&950DT products: Supported
@@ -1829,12 +1661,6 @@ aclrtBinary aclrtCreateBinary(const void *data, size_t dataLen)
 <!-- npu="910" id3408 -->
 - Atlas training products: Supported
 <!-- end id3408 -->
-<!-- npu="IPV350" id3409 -->
-- IPV350: Not supported
-<!-- end id3409 -->
-<!-- npu="5162A" id84282 -->
-- Hisilicon5162A: Supported
-<!-- end id84282 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id29 -->
 
 ### Description
@@ -1854,7 +1680,7 @@ To destroy data of the **aclrtBinary** type, see [aclrtDestroyBinary](#aclrtDest
 
 Returns a pointer of the **aclrtBinary** type.
 
-## Constraints
+### Constraints
 
 <!-- npu="950,A3,910b,910,310p,310b" id1 -->
 In the Ascend EP standard form, the **data** parameter requires memory requested on the host.
@@ -1864,17 +1690,13 @@ In the Ascend EP standard form, the **data** parameter requires memory requested
 In the Ascend RC form or control CPU open form, the **data** parameter requires memory requested on the device.
 <!-- end id2 -->
 
-<!-- npu="IPV350" id3 -->
-For IPV350, the memory on the device must be requested at the **data** parameter.
-<!-- end id3 -->
-
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id38 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtDestroyBinary"></a>
+<a class="method_anchor" id="aclrtDestroyBinary"></a>
 
 ## aclrtDestroyBinary
 
@@ -1882,7 +1704,7 @@ For IPV350, the memory on the device must be requested at the **data** parameter
 aclError aclrtDestroyBinary(aclrtBinary binary)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2241 -->
 - Ascend 950PR&950DT products: Supported
@@ -1902,12 +1724,6 @@ aclError aclrtDestroyBinary(aclrtBinary binary)
 <!-- npu="910" id2246 -->
 - Atlas training products: Supported
 <!-- end id2246 -->
-<!-- npu="IPV350" id2247 -->
-- IPV350: Not supported
-<!-- end id2247 -->
-<!-- npu="5162A" id84283 -->
-- Hisilicon5162A: Supported
-<!-- end id84283 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id30 -->
 
 ### Description
@@ -1930,7 +1746,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtBinaryLoad"></a>
+<a class="method_anchor" id="aclrtBinaryLoad"></a>
 
 ## aclrtBinaryLoad
 
@@ -1938,7 +1754,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtBinaryLoad(const aclrtBinary binary, aclrtBinHandle *binHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id533 -->
 - Ascend 950PR&950DT products: Supported
@@ -1958,12 +1774,6 @@ aclError aclrtBinaryLoad(const aclrtBinary binary, aclrtBinHandle *binHandle)
 <!-- npu="910" id538 -->
 - Atlas training products: Supported
 <!-- end id538 -->
-<!-- npu="IPV350" id539 -->
-- IPV350: Not supported
-<!-- end id539 -->
-<!-- npu="5162A" id84284 -->
-- Hisilicon5162A: Not supported
-<!-- end id84284 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id31 -->
 
 ### Description
@@ -1985,7 +1795,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtBinaryUnLoad"></a>
+<a class="method_anchor" id="aclrtBinaryUnLoad"></a>
 
 ## aclrtBinaryUnLoad
 
@@ -1993,7 +1803,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtBinaryUnLoad(aclrtBinHandle binHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2514 -->
 - Ascend 950PR&950DT products: Supported
@@ -2013,12 +1823,6 @@ aclError aclrtBinaryUnLoad(aclrtBinHandle binHandle)
 <!-- npu="910" id2519 -->
 - Atlas training products: Supported
 <!-- end id2519 -->
-<!-- npu="IPV350" id2520 -->
-- IPV350: Not supported
-<!-- end id2520 -->
-<!-- npu="5162A" id84285 -->
-- Hisilicon5162A: Supported
-<!-- end id84285 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id32 -->
 
 ### Description
@@ -2044,7 +1848,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtFunctionGetBinary"></a>
+<a class="method_anchor" id="aclrtFunctionGetBinary"></a>
 
 ## aclrtFunctionGetBinary
 
@@ -2052,7 +1856,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtFunctionGetBinary(const void *func, aclrtBinHandle *binHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2843 -->
 - Ascend 950PR&950DT products: Supported
@@ -2072,12 +1876,6 @@ aclError aclrtFunctionGetBinary(const void *func, aclrtBinHandle *binHandle)
 <!-- npu="910" id2848 -->
 - Atlas training products: Supported
 <!-- end id2848 -->
-<!-- npu="IPV350" id2849 -->
-- IPV350: Not supported
-<!-- end id2849 -->
-<!-- npu="5162A" id84286 -->
-- Hisilicon5162A: Not supported
-<!-- end id84286 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id33 -->
 
 ### Description
@@ -2099,7 +1897,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtFunctionGetParamCount"></a>
+<a class="method_anchor" id="aclrtFunctionGetParamCount"></a>
 
 ## aclrtFunctionGetParamCount
 
@@ -2107,7 +1905,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtFunctionGetParamCount(const void *func, size_t *paramCount)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id260 -->
 - Ascend 950PR&950DT products: Supported
@@ -2127,12 +1925,6 @@ aclError aclrtFunctionGetParamCount(const void *func, size_t *paramCount)
 <!-- npu="910" id265 -->
 - Atlas training products: Supported
 <!-- end id265 -->
-<!-- npu="IPV350" id266 -->
-- IPV350: Not supported
-<!-- end id266 -->
-<!-- npu="5162A" id84287 -->
-- Hisilicon5162A: Not supported
-<!-- end id84287 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id34 -->
 
 ### Description
@@ -2156,7 +1948,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtFunctionGetParamInfo"></a>
+<a class="method_anchor" id="aclrtFunctionGetParamInfo"></a>
 
 ## aclrtFunctionGetParamInfo
 
@@ -2164,7 +1956,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtFunctionGetParamInfo(const void *func, size_t paramIndex, size_t *paramOffset, size_t *paramSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2248 -->
 - Ascend 950PR&950DT products: Supported
@@ -2184,12 +1976,6 @@ aclError aclrtFunctionGetParamInfo(const void *func, size_t paramIndex, size_t *
 <!-- npu="910" id2253 -->
 - Atlas training products: Supported
 <!-- end id2253 -->
-<!-- npu="IPV350" id2254 -->
-- IPV350: Not supported
-<!-- end id2254 -->
-<!-- npu="5162A" id84288 -->
-- Hisilicon5162A: Not supported
-<!-- end id84288 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id35 -->
 
 ### Description
@@ -2213,7 +1999,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtFunctionGetAvailDynUbufPerBlock"></a>
+<a class="method_anchor" id="aclrtFunctionGetAvailDynUbufPerBlock"></a>
 
 ## aclrtFunctionGetAvailDynUbufPerBlock
 
@@ -2221,7 +2007,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtFunctionGetAvailDynUbufPerBlock(const void *func, uint32_t flags, size_t *dynamicUbufSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3263 -->
 - Ascend 950PR&950DT products: Supported
@@ -2241,12 +2027,6 @@ aclError aclrtFunctionGetAvailDynUbufPerBlock(const void *func, uint32_t flags, 
 <!-- npu="910" id3268 -->
 - Atlas training products: Supported
 <!-- end id3268 -->
-<!-- npu="IPV350" id3269 -->
-- IPV350: Not supported
-<!-- end id3269 -->
-<!-- npu="5162A" id84289 -->
-- Hisilicon5162A: Not supported
-<!-- end id84289 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id36 -->
 
 ### Description
@@ -2271,7 +2051,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetFuncBySymbol"></a>
+<a class="method_anchor" id="aclrtGetFuncBySymbol"></a>
 
 ## aclrtGetFuncBySymbol
 
@@ -2279,7 +2059,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetFuncBySymbol(const void *symbol, aclrtFuncHandle *funcHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id603 -->
 - Ascend 950PR&950DT products: Supported
@@ -2299,12 +2079,6 @@ aclError aclrtGetFuncBySymbol(const void *symbol, aclrtFuncHandle *funcHandle)
 <!-- npu="910" id608 -->
 - Atlas training products: Not supported
 <!-- end id608 -->
-<!-- npu="IPV350" id609 -->
-- IPV350: Not supported
-<!-- end id609 -->
-<!-- npu="5162A" id84290 -->
-- Hisilicon5162A: Not supported
-<!-- end id84290 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id37 -->
 
 ### Description
@@ -2334,7 +2108,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtLaunchSIMTKernelWithArgsArray"></a>
+<a class="method_anchor" id="aclrtLaunchSIMTKernelWithArgsArray"></a>
 
 ## aclrtLaunchSIMTKernelWithArgsArray
 
@@ -2342,7 +2116,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtLaunchSIMTKernelWithArgsArray(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void **args)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3494 -->
 - Ascend 950PR&950DT products: Supported
@@ -2362,12 +2136,6 @@ aclError aclrtLaunchSIMTKernelWithArgsArray(void *func, dim3 gridDim, dim3 block
 <!-- npu="910" id3499 -->
 - Atlas training products: Not supported
 <!-- end id3499 -->
-<!-- npu="IPV350" id3500 -->
-- IPV350: Not supported
-<!-- end id3500 -->
-<!-- npu="5162A" id84291 -->
-- Hisilicon5162A: Not supported
-<!-- end id84291 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id39 -->
 
 ### Description
@@ -2376,11 +2144,11 @@ Passes the Single Instruction Multiple Thread (SIMT) kernel function input argum
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | func | Input | Kernel function pointer. This can be a kernel function name declared with `__global__` (for example, **myKernel**, which is applicable only to the scenario where custom operators are developed in Ascend C and host and device code are compiled together based on the BiSheng compiler), or a kernel function handle of the [aclrtFuncHandle](25-05_Typedefs.md#aclrtFuncHandle) type. |
-| gridDim | Input | Thread block grid, composed of multiple thread blocks. The grid uses a three-dimensional structure, and its dimensions X, Y, and Z respectively represent the size of the thread blocks in different dimensions. For details about the type definition, see [dim3](25-04_Structs.md#dim3). |
-| blockDim | Input | Thread block, which uses a three-dimensional structure. Its dimensions X, Y, and Z respectively represent the number of threads in the three dimensions of the thread block. For details about the type definition, see [dim3](25-04_Structs.md#dim3). |
+| gridDim | Input | Thread block grid, which consists of multiple thread blocks. The grid uses a three-dimensional structure, and its dimensions X, Y, and Z respectively represent the number of thread blocks in each direction. The value range of X is [1, 2147483647], and the value ranges of Y and Z are both [1, 65535]. See [dim3](25-04_Structs.md#dim3) for the type definition. |
+| blockDim | Input | Thread block, which uses a three-dimensional structure. Its dimensions X, Y, and Z respectively represent the number of threads in the three dimensions of the thread block. The value range of each dimension is [1, 2048], and the product of X, Y, and Z must not exceed 2048. See [dim3](25-04_Structs.md#dim3) for the type definition. |
 | dynUbufSize | Input | Dynamic memory size of the Unified Buffer (UB) required for Single Instruction Multiple Thread (SIMT) operator execution, in bytes. If the **ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE** attribute is also set in cfg, this parameter takes higher priority. |
 | stream | Input | Stream on which the task is executed. For details about the type definition, see [aclrtStream](25-05_Typedefs.md#aclrtStream). |
 | cfg | Input | Configuration information for task dispatch. For details about the type definition, see [aclrtLaunchKernelCfg](25-04_Structs.md#aclrtLaunchKernelCfg).<br>If no configuration is specified, **NULL** can be passed here. |
@@ -2402,7 +2170,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 <br>
 <br>
 
-<a id="aclrtLaunchSIMTKernelWithHostArgs"></a>
+<a class="method_anchor" id="aclrtLaunchSIMTKernelWithHostArgs"></a>
 
 ## aclrtLaunchSIMTKernelWithHostArgs
 
@@ -2410,7 +2178,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 aclError aclrtLaunchSIMTKernelWithHostArgs(void *func, dim3 gridDim, dim3 blockDim, size_t dynUbufSize, aclrtStream stream, aclrtLaunchKernelCfg *cfg, void *hostArgs, size_t argsSize, aclrtPlaceHolderInfo *placeHolderArray, size_t placeHolderNum)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3501 -->
 - Ascend 950PR&950DT products: Supported
@@ -2430,12 +2198,6 @@ aclError aclrtLaunchSIMTKernelWithHostArgs(void *func, dim3 gridDim, dim3 blockD
 <!-- npu="910" id3506 -->
 - Atlas training products: Not supported
 <!-- end id3506 -->
-<!-- npu="IPV350" id3507 -->
-- IPV350: Not supported
-<!-- end id3507 -->
-<!-- npu="5162A" id84292 -->
-- Hisilicon5162A: Not supported
-<!-- end id84292 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id40 -->
 
 ### Description
@@ -2444,11 +2206,11 @@ Passes the input arguments of a Single Instruction Multiple Thread (SIMT) kernel
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | func | Input | Kernel function pointer. This can be a kernel function name declared with `__global__` (for example, **myKernel**, which is applicable only to the scenario where custom operators are developed in Ascend C and host and device code are compiled together based on the BiSheng compiler), or a kernel function handle of the [aclrtFuncHandle](25-05_Typedefs.md#aclrtFuncHandle) type. |
-| gridDim | Input | Thread block grid, which consists of multiple thread blocks. The grid uses a three-dimensional structure, and its dimensions X, Y, and Z respectively indicate the size of the thread block in different dimensions. For details about the type definition, see [dim3](25-04_Structs.md#dim3). |
-| blockDim | Input | Thread block, which uses a three-dimensional structure, and its dimensions X, Y, and Z respectively indicate the number of threads in the three dimensions of the thread block. For details about the type definition, see [dim3](25-04_Structs.md#dim3). |
+| gridDim | Input | Thread block grid, which consists of multiple thread blocks. The grid uses a three-dimensional structure, and its dimensions X, Y, and Z respectively represent the number of thread blocks in each direction. The value range of X is [1, 2147483647], and the value ranges of Y and Z are both [1, 65535]. See [dim3](25-04_Structs.md#dim3) for the type definition. |
+| blockDim | Input | Thread block, which uses a three-dimensional structure. Its dimensions X, Y, and Z respectively represent the number of threads in the three dimensions of the thread block. The value range of each dimension is [1, 2048], and the product of X, Y, and Z must not exceed 2048. See [dim3](25-04_Structs.md#dim3) for the type definition. |
 | dynUbufSize | Input | Dynamic memory size of the Unified Buffer (UB) required for executing the Single Instruction Multiple Thread (SIMT) operator, in bytes. If the **ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE** attribute is also set in cfg, this parameter takes precedence. |
 | stream | Input | Stream on which the task is executed. For details about the type definition, see [aclrtStream](25-05_Typedefs.md#aclrtStream). |
 | cfg | Input | Configuration information for task dispatch. For details about the type definition, see [aclrtLaunchKernelCfg](25-04_Structs.md#aclrtLaunchKernelCfg).<br>If no configuration is specified, **NULL** can be passed here. |
@@ -2474,7 +2236,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 <br>
 <br>
 
-<a id="aclrtBinaryGetFunctionCount"></a>
+<a class="method_anchor" id="aclrtBinaryGetFunctionCount"></a>
 
 ## aclrtBinaryGetFunctionCount
 
@@ -2482,7 +2244,7 @@ For a comparison of the features and usage of each launch API, see the [launch A
 aclError aclrtBinaryGetFunctionCount(const aclrtBinHandle binHandle, uint32_t *count)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id4001 -->
 - Ascend 950PR&950DT products: Supported
@@ -2502,12 +2264,6 @@ aclError aclrtBinaryGetFunctionCount(const aclrtBinHandle binHandle, uint32_t *c
 <!-- npu="910" id4006 -->
 - Atlas training products: Supported
 <!-- end id4006 -->
-<!-- npu="IPV350" id4007 -->
-- IPV350: Not supported
-<!-- end id4007 -->
-<!-- npu="5162A" id84293 -->
-- Hisilicon5162A: Not supported
-<!-- end id84293 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id41 -->
 
 ### Description
@@ -2530,15 +2286,15 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 <br>
-<a id="aclrtBinaryEnumerateFunctions"></a>
+<a class="method_anchor" id="aclrtBinaryEnumerateFunctions"></a>
 
 ## aclrtBinaryEnumerateFunctions
 
 ```c
-aclError aclrtBinaryEnumerateFunctions(aclrtBinHandle const binHandle, aclrtFuncHandle* funcHandles, uint32_t numFunctions)
+aclError aclrtBinaryEnumerateFunctions(const aclrtBinHandle binHandle, aclrtFuncHandle *funcHandles, uint32_t numFunctions)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id84247 -->
 - Ascend 950PR&950DT: Supported
@@ -2558,12 +2314,6 @@ aclError aclrtBinaryEnumerateFunctions(aclrtBinHandle const binHandle, aclrtFunc
 <!-- npu="910" id84252 -->
 - Atlas training products: Supported
 <!-- end id84252 -->
-<!-- npu="IPV350" id84253 -->
-- IPV350: Not supported
-<!-- end id84253 -->
-<!-- npu="5162A" id84294 -->
-- Hisilicon5162A: Not supported
-<!-- end id84294 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id42 -->
 ### Description
 
@@ -2571,12 +2321,11 @@ Obtains the specified number of kernel function handles in the operator binary.
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | binHandle | Input | Operator binary handle. For details about the type definition, see [aclrtBinHandle](25-05_Typedefs.md#aclrtBinHandle).<br>Call [aclrtBinaryLoadFromFile](#aclrtBinaryLoadFromFile) or [aclrtBinaryLoadFromData](#aclrtBinaryLoadFromData) to obtain the operator binary handle, and then pass it as an input parameter to this API. |
 | funcHandles | Output | Kernel function handle array. For details about the type definition, see [aclrtFuncHandle](25-05_Typedefs.md#aclrtFuncHandle). |
-| numFunctions | Input | Number of kernel function handles to obtain, which can be obtained by calling [aclrtBinaryGetFunctionCount](#aclrtBinaryGetFunctionCount) first.<br>When numFunctions==0, no kernel function handle needs to be obtained.<br>When numFunctions≤len(funcHandles), **numFunctions** kernel function handles are returned.<br>When numFunctions>len(funcHandles), **len(funcHandles)** kernel function handles are returned.|
-|
+| numFunctions | Input | Capacity of the `funcHandles` array, that is, the maximum number of kernel function handles to be written. The number actually written by the API is the smaller of this capacity and the total number of kernel functions in the operator binary. Call [aclrtBinaryGetFunctionCount](#aclrtBinaryGetFunctionCount) first to obtain the total number of kernel functions.<br>When **numFunctions** is **0**, no kernel function handle needs to be obtained, and `funcHandles` can be **NULL**. When **numFunctions** is greater than **0**, `funcHandles` cannot be empty and must contain at least **numFunctions** elements. |
 
 ### Return Values
 

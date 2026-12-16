@@ -1,11 +1,11 @@
 # 13. Exception Handling
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:52:53.013Z pushedAt=2026-11-16T10:53:21.143Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:54:34.154Z pushedAt=2026-12-14T02:28:35.319Z nl=2 -->
 
 This topic describes the exception handling APIs of CANN Runtime, including error information obtaining, exception callback registration, memory UCE repair, and task abort.
 
 - [`const char *aclGetRecentErrMsg()`](#aclGetRecentErrMsg): Obtains and clears the error description information generated when other acl APIs in the same process or thread as this API fail to be called.
-- [`aclError aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback)`](#aclrtSetExceptionInfoCallback_deprecated): Sets a process-level exception callback function. If the exception callback function is set multiple times, the last setting takes effect. (Deprecated API. Use the [`aclrtExceptionInfoCallbackRegister`](#aclrtExceptionInfoCallbackRegister) API or the [`aclrtExceptionInfoCallbackUnregister`](#aclrtExceptionInfoCallbackUnregister) API instead.)
+- [`aclError aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback)`](#aclrtSetExceptionInfoCallback): Sets a process-level exception callback function. If the exception callback function is set multiple times, the last setting takes effect. (Deprecated API. Use the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API or the [aclrtExceptionInfoCallbackUnregister](#aclrtExceptionInfoCallbackUnregister) API instead.)
 - [`aclError aclrtExceptionInfoCallbackRegister(aclrtExceptionInfoCallback callback)`](#aclrtExceptionInfoCallbackRegister): Registers a process-level exception callback function. You can register multiple different callback functions.
 - [`aclError aclrtExceptionInfoCallbackUnregister(aclrtExceptionInfoCallback callback)`](#aclrtExceptionInfoCallbackUnregister): Unregisters the process-level exception callback function registered through the **aclrtExceptionInfoCallbackRegister** API.
 - [`uint32_t aclrtGetTaskIdFromExceptionInfo(const aclrtExceptionInfo *info)`](#aclrtGetTaskIdFromExceptionInfo): Obtains the task ID from the exception information.
@@ -22,7 +22,7 @@ This topic describes the exception handling APIs of CANN Runtime, including erro
 - [`aclError aclrtRepairError(int32_t deviceId, const aclrtErrorInfo *errorInfo)`](#aclrtRepairError): Performs fault rectification based on the detailed information obtained by the [aclrtGetErrorVerbose](#aclrtGetErrorVerbose) API. This API should be called after task abort is submitted.
 - [`aclError aclrtSetDeviceTaskAbortCallback(const char *regName, aclrtDeviceTaskAbortCallback callback, void *args)`](#aclrtSetDeviceTaskAbortCallback): Registers a callback function, which is triggered before and after the [aclrtDeviceTaskAbort](#aclrtDeviceTaskAbort) API is called.
 
-<a id="aclGetRecentErrMsg"></a>
+<a class="method_anchor" id="aclGetRecentErrMsg"></a>
 
 ## aclGetRecentErrMsg
 
@@ -30,7 +30,7 @@ This topic describes the exception handling APIs of CANN Runtime, including erro
 const char *aclGetRecentErrMsg()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id113 -->
 - Ascend 950PR&950DT products: Supported
@@ -50,12 +50,6 @@ const char *aclGetRecentErrMsg()
 <!-- npu="910" id118 -->
 - Atlas training products: Supported
 <!-- end id118 -->
-<!-- npu="IPV350" id119 -->
-- IPV350: Not supported
-<!-- end id119 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id1 -->
 
 ### Description
@@ -80,7 +74,7 @@ Returns **nullptr** when the error description information fails to be obtained.
 <br>
 <br>
 
-<a id="aclrtSetExceptionInfoCallback_deprecated"></a>
+<a class="method_anchor" id="aclrtSetExceptionInfoCallback"></a>
 
 ## aclrtSetExceptionInfoCallback (Deprecated)
 
@@ -90,7 +84,7 @@ aclError aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback)
 
 > **Caution: The aclrtSetExceptionInfoCallback API is marked as deprecated in CANN 9.2.0 and will be removed from the versions released after September 30, 2027. Use [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) and [aclrtExceptionInfoCallbackUnregister](#aclrtExceptionInfoCallbackUnregister) APIs instead.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1877 -->
 - Ascend 950PR&950DT products: Supported
@@ -110,12 +104,6 @@ aclError aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback)
 <!-- npu="910" id1882 -->
 - Atlas training products: Supported
 <!-- end id1882 -->
-<!-- npu="IPV350" id1883 -->
-- IPV350: Not supported
-<!-- end id1883 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id2 -->
 
 ### Description
@@ -220,7 +208,7 @@ aclmdlExecute(modelId, input, output);
 <br>
 <br>
 
-<a id="aclrtExceptionInfoCallbackRegister"></a>
+<a class="method_anchor" id="aclrtExceptionInfoCallbackRegister"></a>
 
 ## aclrtExceptionInfoCallbackRegister
 
@@ -228,7 +216,7 @@ aclmdlExecute(modelId, input, output);
 aclError aclrtExceptionInfoCallbackRegister(aclrtExceptionInfoCallback callback)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id36 -->
 - Ascend 950PR&950DT products: Supported
@@ -248,27 +236,21 @@ aclError aclrtExceptionInfoCallbackRegister(aclrtExceptionInfoCallback callback)
 <!-- npu="910" id41 -->
 - Atlas training products: Supported
 <!-- end id41 -->
-<!-- npu="IPV350" id42 -->
-- IPV350: Not supported
-<!-- end id42 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id16 -->
 
 ### Description
 
 Registers a process-level exception callback function. This API can be used to register multiple exception callback functions with different function pointer values. If the function pointers in the **callback** parameter are different, the exception callback functions are considered different. Repeatedly calling this API to register the same callback function returns success, but Runtime retains only the last registration information.
 
-The exception callback function registered through this API can coexist with the callback function set through the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API. When a device task execution exception occurs and the task enters the Runtime exception notification flow, the system notifies the exception information to the exception callback function registered through this API or the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API.
+The exception callback function registered by this API can coexist with the callback function set by the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API. When a device task execution exception occurs and the Runtime enters the exception notification process, the system will notify the exception information to the exception callback function registered by this API or the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API.
 
-When the same callback function is both set through the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API and registered through this API, Runtime saves them as two mutually independent registration entries. The callback function is called twice in this notification, and the order of the two calls is not guaranteed.
+When the same callback function is both set by the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API and registered by this API, the Runtime saves them as two independent registration entries. The callback function is called twice in the current notification, and the order of the two calls is not guaranteed.
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
-| callback | Input | Callback function to be registered, which cannot be **NULL**.<br>The function prototype of the callback function is:<br>typedef void (*aclrtExceptionInfoCallback)(aclrtExceptionInfo*exceptionInfo); |
+| callback | Input | Specifies the callback function to register, which cannot be **NULL**.<br>The function prototype of the callback function is:<br>typedef void (\*aclrtExceptionInfoCallback)(aclrtExceptionInfo \*exceptionInfo); |
 
 ### Return Values
 
@@ -364,7 +346,7 @@ aclmdlExecute(modelId, input, output);
 <br>
 <br>
 
-<a id="aclrtExceptionInfoCallbackUnregister"></a>
+<a class="method_anchor" id="aclrtExceptionInfoCallbackUnregister"></a>
 
 ## aclrtExceptionInfoCallbackUnregister
 
@@ -372,7 +354,7 @@ aclmdlExecute(modelId, input, output);
 aclError aclrtExceptionInfoCallbackUnregister(aclrtExceptionInfoCallback callback)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id43 -->
 - Ascend 950PR&950DT products: Supported
@@ -392,17 +374,11 @@ aclError aclrtExceptionInfoCallbackUnregister(aclrtExceptionInfoCallback callbac
 <!-- npu="910" id48 -->
 - Atlas training products: Supported
 <!-- end id48 -->
-<!-- npu="IPV350" id49 -->
-- IPV350: Not supported
-<!-- end id49 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id17 -->
 
 ### Description
 
-Unregisters the process-level exception callback function registered through the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API. Unregistering the callback function set through the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API is not supported.
+Deregisters the process-level exception callback function registered by the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API. Deregistering the callback function set by the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback) API is not supported.
 
 ### Parameters
 
@@ -417,7 +393,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 ### Constraints
 
 - Runtime does not record the identity of the caller that invokes this API. Any caller within the process can unregister the registration entry as long as it holds the same function pointer that has been registered.
-- This API does not wait for a callback function that has already entered the exception notification flow or is currently executing to finish. After the API returns success, subsequently dispatched exception notifications no longer include this registration entry, but a callback that has already entered the notification flow may still execute.
+- This API does not wait for a callback function that has already entered the exception notification process or is currently executing to finish. After the API returns success, subsequently dispatched exception notifications no longer include this registration entry, but a callback that has already entered the notification process may still execute.
 
 ### Examples
 
@@ -458,7 +434,7 @@ aclrtExceptionInfoCallbackUnregister(callbackB);
 <br>
 <br>
 
-<a id="aclrtGetTaskIdFromExceptionInfo"></a>
+<a class="method_anchor" id="aclrtGetTaskIdFromExceptionInfo"></a>
 
 ## aclrtGetTaskIdFromExceptionInfo
 
@@ -466,7 +442,7 @@ aclrtExceptionInfoCallbackUnregister(callbackB);
 uint32_t aclrtGetTaskIdFromExceptionInfo(const aclrtExceptionInfo *info)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2528 -->
 - Ascend 950PR&950DT products: Supported
@@ -486,23 +462,17 @@ uint32_t aclrtGetTaskIdFromExceptionInfo(const aclrtExceptionInfo *info)
 <!-- npu="910" id2533 -->
 - Atlas training products: Supported
 <!-- end id2533 -->
-<!-- npu="IPV350" id2534 -->
-- IPV350: Not supported
-<!-- end id2534 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id3 -->
 
 ### Description
 
-Obtains the task ID from the exception information. Runtime passes an **aclrtExceptionInfo** pointer to the exception callback function. Both the process-level exception callback function set through [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) and the one registered through [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) can call this API to read this field.
+Obtains the task ID from the exception information. The Runtime passes an **aclrtExceptionInfo** pointer to the exception callback function. In this chapter, both the process-level exception callback function set by the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback) API and the one registered by the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API can call this API to read this field.
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
-| info | Input | Pointer to the exception information.<br>Before task execution, call [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) or [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister). The system stores the task ID, stream ID, thread ID, and device ID of the exception in the **aclrtExceptionInfo** struct. |
+| info | Input | Pointer to exception information.<br>Call the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API or the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API before executing the task, and the system will store the task ID, stream ID, thread ID, and device ID of the task that generates the exception in the **aclrtExceptionInfo** structure. |
 
 ### Return Values
 
@@ -512,7 +482,7 @@ Returns the task ID from the exception information. A return value of **0xFFFFFF
 <br>
 <br>
 
-<a id="aclrtGetStreamIdFromExceptionInfo"></a>
+<a class="method_anchor" id="aclrtGetStreamIdFromExceptionInfo"></a>
 
 ## aclrtGetStreamIdFromExceptionInfo
 
@@ -520,7 +490,7 @@ Returns the task ID from the exception information. A return value of **0xFFFFFF
 uint32_t aclrtGetStreamIdFromExceptionInfo(const aclrtExceptionInfo *info)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3116 -->
 - Ascend 950PR&950DT products: Supported
@@ -540,23 +510,17 @@ uint32_t aclrtGetStreamIdFromExceptionInfo(const aclrtExceptionInfo *info)
 <!-- npu="910" id3121 -->
 - Atlas training products: Supported
 <!-- end id3121 -->
-<!-- npu="IPV350" id3122 -->
-- IPV350: Not supported
-<!-- end id3122 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id4 -->
 
 ### Description
 
-Obtains the stream ID from the exception information. The Runtime passes an **aclrtExceptionInfo** pointer to the exception callback function. Both the process-level exception callback function set through the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API and the one registered through the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API described in this topic can call this API to read this field.
+Obtain the stream ID in the exception information. Runtime passes the **aclrtExceptionInfo** pointer to the exception callback function. In this chapter, the process-level exception callback function set through the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API or registered by the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API can call this API to read this field.
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
-| info | Input | Pointer to the exception information.<br>Before task execution, call the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API or the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API. The system stores the task ID, stream ID, thread ID, and device ID of the task that generated the exception in the **aclrtExceptionInfo** struct. This pointer is managed by Runtime and is valid only during the current callback execution. |
+| info | Input | Pointer to exception information.<br>Before executing the task, call the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API or the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API. The system stores the task ID, stream ID, thread ID, and device ID of the task that generates the exception in the **aclrtExceptionInfo** structure. This pointer is managed by Runtime and is valid only during the current callback execution. |
 
 ### Return Values
 
@@ -566,7 +530,7 @@ Returns the stream ID in the exception information. A return value of **0xFFFFFF
 <br>
 <br>
 
-<a id="aclrtGetThreadIdFromExceptionInfo"></a>
+<a class="method_anchor" id="aclrtGetThreadIdFromExceptionInfo"></a>
 
 ## aclrtGetThreadIdFromExceptionInfo
 
@@ -574,7 +538,7 @@ Returns the stream ID in the exception information. A return value of **0xFFFFFF
 uint32_t aclrtGetThreadIdFromExceptionInfo(const aclrtExceptionInfo *info)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2017 -->
 - Ascend 950PR&950DT products: Supported
@@ -594,23 +558,17 @@ uint32_t aclrtGetThreadIdFromExceptionInfo(const aclrtExceptionInfo *info)
 <!-- npu="910" id2022 -->
 - Atlas training products: Supported
 <!-- end id2022 -->
-<!-- npu="IPV350" id2023 -->
-- IPV350: Not supported
-<!-- end id2023 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id5 -->
 
 ### Description
 
-Obtains the thread ID from the exception information. Runtime passes an **aclrtExceptionInfo** pointer to the exception callback function. Both the process-level exception callback function set through [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) and the one registered through [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) can call this API to read this field.
+Obtain the thread ID in the exception information. Runtime passes the **aclrtExceptionInfo** pointer to the exception callback function. In this chapter, the process-level exception callback function set through the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API or registered by the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API can call this API to read this field.
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
-| info | Input | Pointer to the exception information.<br>Before task execution, call [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) or [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister). The system stores the task ID, stream ID, thread ID, and device ID of the exception in the **aclrtExceptionInfo** struct. |
+| info | Input | Pointer to exception information.<br>Call the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API or the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API before executing the task. The system stores the task ID, stream ID, thread ID, and device ID of the task that generates the exception in the **aclrtExceptionInfo** structure. |
 
 ### Return Values
 
@@ -620,7 +578,7 @@ Returns the thread ID in the exception information. A return value of **0xFFFFFF
 <br>
 <br>
 
-<a id="aclrtGetDeviceIdFromExceptionInfo"></a>
+<a class="method_anchor" id="aclrtGetDeviceIdFromExceptionInfo"></a>
 
 ## aclrtGetDeviceIdFromExceptionInfo
 
@@ -628,7 +586,7 @@ Returns the thread ID in the exception information. A return value of **0xFFFFFF
 uint32_t aclrtGetDeviceIdFromExceptionInfo(const aclrtExceptionInfo *info)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id757 -->
 - Ascend 950PR&950DT products: Supported
@@ -648,23 +606,17 @@ uint32_t aclrtGetDeviceIdFromExceptionInfo(const aclrtExceptionInfo *info)
 <!-- npu="910" id762 -->
 - Atlas training products: Supported
 <!-- end id762 -->
-<!-- npu="IPV350" id763 -->
-- IPV350: Not supported
-<!-- end id763 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id6 -->
 
 ### Description
 
-Obtains the device ID from the exception information. Runtime passes an **aclrtExceptionInfo** pointer to the exception callback function. Both the process-level exception callback function set through the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API and the one registered through the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API described in this topic can call this API to read this field.
+Obtain the device ID in the exception information. Runtime passes the **aclrtExceptionInfo** pointer to the exception callback function. In this chapter, the process-level exception callback function set through the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API or registered by the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API can call this API to read this field.
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
-| info | Input | Pointer to the exception information.<br>Before a task is executed, call the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API or the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API. The system stores the task ID, Stream ID, thread ID, and device ID of the task that generated the exception in the **aclrtExceptionInfo** struct. This pointer is managed by Runtime and is valid only during the current callback execution. |
+| info | Input | Pointer to exception information.<br>Call the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API or the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API before executing the task. The system will store the task ID, stream ID, thread ID, and device ID of the task that generates the exception in the **aclrtExceptionInfo** structure. This pointer is managed by Runtime and is valid only during this callback execution. |
 
 ### Return Values
 
@@ -674,7 +626,7 @@ Returns the device ID in the exception information. A return value of **0xFFFFFF
 <br>
 <br>
 
-<a id="aclrtGetErrorCodeFromExceptionInfo"></a>
+<a class="method_anchor" id="aclrtGetErrorCodeFromExceptionInfo"></a>
 
 ## aclrtGetErrorCodeFromExceptionInfo
 
@@ -682,7 +634,7 @@ Returns the device ID in the exception information. A return value of **0xFFFFFF
 uint32_t aclrtGetErrorCodeFromExceptionInfo(const aclrtExceptionInfo *info)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1044 -->
 - Ascend 950PR&950DT products: Supported
@@ -702,23 +654,17 @@ uint32_t aclrtGetErrorCodeFromExceptionInfo(const aclrtExceptionInfo *info)
 <!-- npu="910" id1049 -->
 - Atlas training products: Supported
 <!-- end id1049 -->
-<!-- npu="IPV350" id1050 -->
-- IPV350: Not supported
-<!-- end id1050 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id7 -->
 
 ### Description
 
-Obtains the error code from the exception information. Runtime passes an **aclrtExceptionInfo** pointer to the exception callback function. Both the process-level exception callback function set through the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API and the one registered through the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API described in this topic can call this API to read this field.
+Obtain the error code in the exception information. Runtime passes the **aclrtExceptionInfo** pointer to the exception callback function. In this chapter, the process-level exception callback function set through the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API or registered by the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API can call this API to read this field.
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
-| info | Input | Pointer to the exception information.<br>Before task execution, call the [aclrtSetExceptionInfoCallback (Deprecated)](#aclrtSetExceptionInfoCallback_deprecated) API or the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API. The system stores the task ID, stream ID, thread ID, device ID, and error code of the exception in the **aclrtExceptionInfo** struct. |
+| info | Input | Pointer to exception information.<br>Call the [aclrtSetExceptionInfoCallback (deprecated)](#aclrtSetExceptionInfoCallback) API or the [aclrtExceptionInfoCallbackRegister](#aclrtExceptionInfoCallbackRegister) API before executing the task. The system will store the task ID, stream ID, thread ID, device ID, and error code of the task that generates the exception in the **aclrtExceptionInfo** structure. |
 
 ### Return Values
 
@@ -728,7 +674,7 @@ Returns the error code in the exception information. A return value of **0xFFFFF
 <br>
 <br>
 
-<a id="aclrtPeekAtLastError"></a>
+<a class="method_anchor" id="aclrtPeekAtLastError"></a>
 
 ## aclrtPeekAtLastError
 
@@ -736,7 +682,7 @@ Returns the error code in the exception information. A return value of **0xFFFFF
 aclError aclrtPeekAtLastError(aclrtLastErrLevel level)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1835 -->
 - Ascend 950PR&950DT products: Supported
@@ -756,12 +702,6 @@ aclError aclrtPeekAtLastError(aclrtLastErrLevel level)
 <!-- npu="910" id1840 -->
 - Atlas training products: Supported
 <!-- end id1840 -->
-<!-- npu="IPV350" id1841 -->
-- IPV350: Supported
-<!-- end id1841 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id8 -->
 
 ### Description
@@ -782,7 +722,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetLastError"></a>
+<a class="method_anchor" id="aclrtGetLastError"></a>
 
 ## aclrtGetLastError
 
@@ -790,7 +730,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetLastError(aclrtLastErrLevel level)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id904 -->
 - Ascend 950PR&950DT products: Supported
@@ -810,12 +750,6 @@ aclError aclrtGetLastError(aclrtLastErrLevel level)
 <!-- npu="910" id909 -->
 - Atlas training products: Supported
 <!-- end id909 -->
-<!-- npu="IPV350" id910 -->
-- IPV350: Supported
-<!-- end id910 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id9 -->
 
 ### Description
@@ -836,7 +770,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetMemUceInfo"></a>
+<a class="method_anchor" id="aclrtGetMemUceInfo"></a>
 
 ## aclrtGetMemUceInfo
 
@@ -846,7 +780,7 @@ aclError aclrtGetMemUceInfo(int32_t deviceId, aclrtMemUceInfo *memUceInfoArray, 
 
 **Caution: This API is an experimental feature. It may change in later versions and is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT products: Supported
@@ -866,12 +800,6 @@ aclError aclrtGetMemUceInfo(int32_t deviceId, aclrtMemUceInfo *memUceInfoArray, 
 <!-- npu="910" id6 -->
 - Atlas training products: Not supported
 <!-- end id6 -->
-<!-- npu="IPV350" id7 -->
-- IPV350: Not supported
-<!-- end id7 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id11 -->
 
 ### Description
@@ -895,7 +823,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemUceRepair"></a>
+<a class="method_anchor" id="aclrtMemUceRepair"></a>
 
 ## aclrtMemUceRepair
 
@@ -905,7 +833,7 @@ aclError aclrtMemUceRepair(int32_t deviceId, aclrtMemUceInfo *memUceInfoArray, s
 
 **Caution: This API is an experimental feature. It may change in later versions and is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id8 -->
 - Ascend 950PR&950DT products: Supported
@@ -925,12 +853,6 @@ aclError aclrtMemUceRepair(int32_t deviceId, aclrtMemUceInfo *memUceInfoArray, s
 <!-- npu="910" id13 -->
 - Atlas training products: Not supported
 <!-- end id13 -->
-<!-- npu="IPV350" id14 -->
-- IPV350: Not supported
-<!-- end id14 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Not supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id12 -->
 
 ### Description
@@ -953,7 +875,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtDeviceTaskAbort"></a>
+<a class="method_anchor" id="aclrtDeviceTaskAbort"></a>
 
 ## aclrtDeviceTaskAbort
 
@@ -963,7 +885,7 @@ aclError aclrtDeviceTaskAbort(int32_t deviceId, uint32_t timeout)
 
 **Caution: This API is an experimental feature. It may change in later versions and is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id15 -->
 - Ascend 950PR&950DT products: Supported
@@ -983,12 +905,6 @@ aclError aclrtDeviceTaskAbort(int32_t deviceId, uint32_t timeout)
 <!-- npu="910" id20 -->
 - Atlas training products: Not supported
 <!-- end id20 -->
-<!-- npu="IPV350" id21 -->
-- IPV350: Not supported
-<!-- end id21 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Not supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id13 -->
 
 ### Description
@@ -1014,7 +930,7 @@ The current API is supported only in the stop-on-error scenario. Otherwise, unpr
 <br>
 <br>
 
-<a id="aclrtGetErrorVerbose"></a>
+<a class="method_anchor" id="aclrtGetErrorVerbose"></a>
 
 ## aclrtGetErrorVerbose
 
@@ -1024,7 +940,7 @@ aclError aclrtGetErrorVerbose(int32_t deviceId, aclrtErrorInfo *errorInfo);
 
 **Caution: This API is an experimental feature. It may change in later versions and is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id22 -->
 - Ascend 950PR&950DT products: Supported
@@ -1044,12 +960,6 @@ aclError aclrtGetErrorVerbose(int32_t deviceId, aclrtErrorInfo *errorInfo);
 <!-- npu="910" id27 -->
 - Atlas training products: Not supported
 <!-- end id27 -->
-<!-- npu="IPV350" id28 -->
-- IPV350: Not supported
-<!-- end id28 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Not supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id14 -->
 
 ### Description
@@ -1076,7 +986,7 @@ For Atlas A3 products and Atlas A2 products, only **ACL_RT_NO_ERROR** (no error)
 <br>
 <br>
 
-<a id="aclrtRepairError"></a>
+<a class="method_anchor" id="aclrtRepairError"></a>
 
 ## aclrtRepairError
 
@@ -1086,7 +996,7 @@ aclError aclrtRepairError(int32_t deviceId, const aclrtErrorInfo *errorInfo)
 
 **Caution: This API is an experimental feature. It may change in later versions and is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id29 -->
 - Ascend 950PR&950DT products: Supported
@@ -1106,12 +1016,6 @@ aclError aclrtRepairError(int32_t deviceId, const aclrtErrorInfo *errorInfo)
 <!-- npu="910" id34 -->
 - Atlas training products: Not supported
 <!-- end id34 -->
-<!-- npu="IPV350" id35 -->
-- IPV350: Not supported
-<!-- end id35 -->
-<!-- npu="5162A" id5016 -->
-- Hisilicon5162A: Not supported
-<!-- end id5016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id15 -->
 
 ### Description
@@ -1133,7 +1037,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSetDeviceTaskAbortCallback"></a>
+<a class="method_anchor" id="aclrtSetDeviceTaskAbortCallback"></a>
 
 ## aclrtSetDeviceTaskAbortCallback
 
@@ -1141,7 +1045,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSetDeviceTaskAbortCallback(const char *regName, aclrtDeviceTaskAbortCallback callback, void *args)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id379 -->
 - Ascend 950PR&950DT products: Supported
@@ -1161,12 +1065,6 @@ aclError aclrtSetDeviceTaskAbortCallback(const char *regName, aclrtDeviceTaskAbo
 <!-- npu="910" id384 -->
 - Atlas training products: Not supported
 <!-- end id384 -->
-<!-- npu="IPV350" id385 -->
-- IPV350: Not supported
-<!-- end id385 -->
-<!-- npu="5162A" id5017 -->
-- Hisilicon5162A: Not supported
-<!-- end id5017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/13_exception_handling_res.md#id10 -->
 
 ### Description

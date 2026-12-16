@@ -1,6 +1,6 @@
 # Enumerations
 
-<!-- md-trans-meta sourceCommit=28927c0aac547a90759ec496d0bcc0b707fe5d1e translatedAt=2026-11-11T07:14:35.892Z pushedAt=2026-11-17T02:27:29.054Z nl=2 -->
+<!-- md-trans-meta sourceCommit=eb990cb0bf830bc101e988852b2c707688d6a730 translatedAt=2026-12-07T04:03:23.110Z pushedAt=2026-12-14T02:28:35.333Z nl=2 -->
 
 This topic provides data of the enum type.
 
@@ -42,6 +42,7 @@ This topic provides data of the enum type.
 - [aclrtDevFeatureType](#aclrtDevFeatureType)
 - [aclrtDeviceLimit](#aclrtDeviceLimit)
 - [aclrtDeviceStatus](#aclrtDeviceStatus)
+- [aclrtDeviceSuspendMode](#aclrtDeviceSuspendMode)
 - [aclrtDevResLimitType](#aclrtDevResLimitType)
 - [aclrtEngineType](#aclrtEngineType)
 - [aclrtEventRecordedStatus](#aclrtEventRecordedStatus)
@@ -59,6 +60,7 @@ This topic provides data of the enum type.
 - [aclrtLastErrLevel](#aclrtLastErrLevel)
 - [aclrtLaunchKernelAttrId](#aclrtLaunchKernelAttrId)
 - [aclrtMallocAttrType](#aclrtMallocAttrType)
+- [aclrtHostMemMallocPolicy](#aclrtHostMemMallocPolicy)
 - [aclrtMemAccessFlags](#aclrtMemAccessFlags)
 - [aclrtMemAllocationType](#aclrtMemAllocationType)
 - [aclrtMemAttr](#aclrtMemAttr)
@@ -81,6 +83,7 @@ This topic provides data of the enum type.
 - [aclrtSnapShotStage](#aclrtSnapShotStage)
 - [aclrtStreamAttr](#aclrtStreamAttr)
 - [aclrtStreamConfigAttr](#aclrtStreamConfigAttr)
+- [aclrtStreamMemOpType](#aclrtStreamMemOpType)
 - [aclrtStreamStatus](#aclrtStreamStatus)
 - [aclrtUpdateTaskAttrId](#aclrtUpdateTaskAttrId)
 - [aclSysParamOpt](#aclSysParamOpt)
@@ -178,10 +181,6 @@ For Atlas A3 products and Atlas A2 products, enumeration options of 33\-41 are n
 <!-- npu="910,310p,310b" id3 -->
 For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas training products, enumeration options of 33\-41 are not supported.
 <!-- end id3 -->
-
-<!-- npu="IPV350" id4 -->
-The enumeration options of 33\-41 are currently not supported.
-<!-- end id4 -->
 
 <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id1 -->
 
@@ -573,15 +572,6 @@ The correspondence between product models and NPU architecture versions is as fo
 <!-- npu="910" id11 -->
 - Atlas training products: 1001
 <!-- end id11 -->
-<!-- npu="IPV350" id12 -->
-- IPV350: 3505
-<!-- end id12 -->
-<!-- npu="9030" id13 -->
-- Kirin 9030: 3113
-<!-- end id13 -->
-<!-- npu="x90" id14 -->
-- Kirin X90: 3003
-<!-- end id14 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id3 -->
 
 <br>
@@ -711,8 +701,8 @@ The enumeration item descriptions are as follows:
     - **read**: read event, with L3 buffer read rate.
     - **write**: write event, with L3 buffer write rate. The default value is **read**.
 
-- **ACL\_PROF\_SYS\_IO\_FREQ**: sampling frequency for NIC, ROCE, and UB bandwidth data. The value range is \[1,100\], in Hz. The collection content of different products is slightly different, which is subject to the actual results.
-- **ACL\_PROF\_SYS\_INTERCONNECTION\_FREQ**: Collective communication bandwidth data (HCCS), PCIe data collection switch, inter-chip transmission bandwidth information sampling frequency, SIO data, and UB bandwidth data collection switch. The value range is \[1,50\], in Hz. The collection content of different products is slightly different, which is subject to the actual results.
+- **ACL\_PROF\_SYS\_IO\_FREQ**: sampling frequency for NIC, ROCE, and UB bandwidth data. The value range is \[1,100\], in Hz. The collected content of different products is slightly different, which is subject to the actual results.
+- **ACL\_PROF\_SYS\_INTERCONNECTION\_FREQ**: Collective communication bandwidth data (HCCS), PCIe data collection switch, inter-chip transmission bandwidth information sampling frequency, SIO data, and UB bandwidth data collection switch. The value range is \[1,50\], in Hz. The collected content of different products is slightly different, which is subject to the actual results.
 - **ACL\_PROF\_DVPP\_FREQ**: DVPP sampling frequency. The value range is \[1,100\].
 - **ACL\_PROF\_HOST\_SYS**: switch for process-level performance data collection on the host side. Values include **cpu** and **mem**.
 - **ACL\_PROF\_HOST\_SYS\_USAGE**: switch for system-level and all-process performance data collection on the host side. Values include **cpu** and **mem**.
@@ -981,7 +971,7 @@ typedef enum {
     ACL_DEV_ATTR_MAX_BLOCK_DIM_Z = 212,
 
     ACL_DEV_ATTR_TOTAL_GLOBAL_MEM_SIZE = 301,
-    ACL_DEV_ATTR_L2_CACHE_SIZE,
+    ACL_DEV_ATTR_L2_CACHE_SIZE = 302,
     ACL_DEV_ATTR_SMP_ID = 401U,
     ACL_DEV_ATTR_PHY_CHIP_ID = 402U,
     ACL_DEV_ATTR_SUPER_POD_DEVICE_ID = 403U,
@@ -992,6 +982,7 @@ typedef enum {
     ACL_DEV_ATTR_HD_CONNECT_TYPE = 408U,
     ACL_DEV_ATTR_DEVICE_FORM_FACTOR = 409U,
     ACL_DEV_ATTR_SUPER_POD_CHASSIS_ID = 410U,
+    ACL_DEV_ATTR_HOST_NUMA_ID = 411U,
     ACL_DEV_ATTR_IS_VIRTUAL = 501U,
 
     ACL_DEV_ATTR_NPU_ARCH = 601U,
@@ -1132,6 +1123,10 @@ The enumeration item descriptions are as follows:
 
     Total available memory on the device, in bytes.
 
+- ACL\_DEV\_ATTR\_L2\_CACHE\_SIZE
+
+    L2 Cache size, in bytes.
+
 - ACL\_DEV\_ATTR\_SMP\_ID
 
     Symmetric Multiprocessing (SMP) ID, used to identify whether devices run on the same operating system.
@@ -1212,6 +1207,20 @@ The enumeration item descriptions are as follows:
 
     For product models that do not support this option, an error is returned.
 
+- ACL\_DEV\_ATTR\_HOST\_NUMA\_ID
+
+    ID of the host NUMA node closest to the specified device.
+
+    The value can be:
+    - Greater than or equal to 0: The ID of the host NUMA node closest to the specified device is queried.
+    - **-1**: The system does not support NUMA.
+
+    <!-- npu="950,A3,910b" id111 -->
+    Only Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products support this option.
+    <!-- end id111 -->
+
+    For product models that do not support this option, an error is returned.
+
 - ACL\_DEV\_ATTR\_IS\_VIRTUAL
 
     Whether the instance is an Ascend virtualization instance.
@@ -1243,20 +1252,11 @@ The enumeration item descriptions are as follows:
     <!-- npu="910" id33 -->
     - Atlas training products: 1001
     <!-- end id33 -->
-    <!-- npu="IPV350" id34 -->
-    - IPV350: 3505
-    <!-- end id34 -->
-    <!-- npu="9030" id35 -->
-    - Kirin 9030: 3113
-    <!-- end id35 -->
-    <!-- npu="x90" id36 -->
-    - Kirin X90: 3003
-    <!-- end id36 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id4 -->
 
 ### Relationship Between the AI Core, Cube Core, and Vector Core
 
-To facilitate understanding of the relationship between the AI Core, Cube Core, and Vector Core, the definition of Core is first clarified here. A Core is a compute core that has an independent Scalar compute unit. The Scalar compute unit typically handles features such as Single Instruction Multiple Data (SIMD) instruction issue for a compute core, so this Scalar compute unit is also commonly referred to as the scheduling unit within the core. The AI data processing core units differ across products and are currently classified into the following categories:
+To facilitate understanding of the relationship between the AI Core, Cube Core, and Vector Core, the definition of a core is first clarified here. A core is a compute core that has an independent Scalar compute unit. The Scalar compute unit usually handles functions such as SIMD (Single Instruction Multiple Data) instruction issue for a compute core, so this Scalar compute unit is also usually called the scheduling unit within the core. The AI data processing core unit differs across different products and is currently classified into the following categories:
 
 - When the AI data processing core unit is an AI Core:
     - Within an AI Core, Cube and Vector share one Scalar scheduling unit.
@@ -1313,6 +1313,23 @@ typedef enum aclrtDeviceStatus {
     ACL_RT_DEVICE_STATUS_END = 0xFFFF,   // Reserved value.
 } aclrtDeviceStatus;
 ```
+
+<br>
+
+<a id="aclrtDeviceSuspendMode"></a>
+
+## aclrtDeviceSuspendMode
+
+```c
+typedef enum aclrtDeviceSuspendMode {
+    ACL_RT_DEVICE_SUSPEND_MODE_DISABLE = 0,  // Disable the device task execution suspend/resume function.
+    ACL_RT_DEVICE_SUSPEND_MODE_DEVICE = 1,   // Enable the device task execution suspend/resume function.
+} aclrtDeviceSuspendMode;
+```
+
+Used for the mode member of the [aclrtDeviceSuspendConfig](25-04_Structs.md#aclrtDeviceSuspendConfig) structure. The default value is **ACL_RT_DEVICE_SUSPEND_MODE_DISABLE**.
+
+After the device task execution suspend/resume function is enabled, task execution can be controlled through the [aclrtDeviceSuspendExecution](04_device_management.md#aclrtDeviceSuspendExecution) and [aclrtDeviceResumeExecution](04_device_management.md#aclrtDeviceResumeExecution) APIs.
 
 <br>
 
@@ -1484,9 +1501,6 @@ typedef enum {
     - Atlas training products: Not supported
     <!-- end id56 -->
 <!-- end id50 -->
-<!-- npu="IPV350" id57 -->
-- For IPV350, setting the **ACL\_FUNC\_ATTR\_KERNEL\_RATIO** attribute is currently not supported.
-<!-- end id57 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id5 -->
 - When the attribute is set to **ACL\_FUNC\_ATTR\_KERNEL\_SCHED\_MODE**, the values are as follows:
 
@@ -1645,6 +1659,22 @@ typedef enum aclrtLaunchKernelAttrId {
 
 <br>
 
+<a id="aclrtHostMemMallocPolicy"></a>
+
+## aclrtHostMemMallocPolicy
+
+When allocating host memory through the [aclrtMallocHostWithCfg](11-02_host_memory_management.md#aclrtMallocHostWithCfg) API, this enumeration specifies the memory page size.
+
+```c
+typedef enum {
+    ACL_HOST_MEM_MALLOC_NORMAL = 0,       // 4 KB small page.
+    ACL_HOST_MEM_MALLOC_HUGE_2M_ONLY = 1, // 2 MB large page.
+    ACL_HOST_MEM_MALLOC_HUGE_1G_ONLY = 3, // 1 GB large page.
+} aclrtHostMemMallocPolicy;
+```
+
+<br>
+
 <a id="aclrtMallocAttrType"></a>
 
 ## aclrtMallocAttrType
@@ -1654,7 +1684,8 @@ typedef enum {
     ACL_RT_MEM_ATTR_RSV = 0,    // Reserved value.
     ACL_RT_MEM_ATTR_MODULE_ID,  // Module ID.
     ACL_RT_MEM_ATTR_DEVICE_ID,  // Device ID.
-    ACL_RT_MEM_ATTR_VA_FLAG,    // Whether to use the virtual address (VA) consistency feature when requesting host memory using the aclrtMallocHostWithCfg API.
+    ACL_RT_MEM_ATTR_VA_FLAG,    // Whether to use the virtual address (VA) consistency feature when allocating host memory using the aclrtMallocHostWithCfg API.
+    ACL_RT_MEM_ATTR_HOST_MEM_MALLOC_POLICY, // Indicates the memory page size policy, which can be specified when allocating host memory using the aclrtMallocHostWithCfg API.
 } aclrtMallocAttrType;
 ```
 
@@ -1717,15 +1748,11 @@ typedef enum aclrtMemAttr {
 } aclrtMemAttr;
 ```
 
-For scenarios where huge page memory is requested, when the memory request granularity is 2 MB, requesting 1 GB of huge page memory occupies 1024/2=512 page tables. When the memory request granularity is 1 GB, 1 GB of huge page memory occupies only 1 page table, which effectively reduces the number of page tables and expands the address range covered by the Translation Lookaside Buffer (TLB), thereby improving the performance of scattered access. The TLB is a hardware module in the AI processor used for high-speed caching, which stores the mapping from recently used virtual addresses to physical addresses.
+For scenarios where huge page memory is requested, when the memory request granularity is 2 MB, allocating 1 GB of huge page memory occupies 1024/2=512 page tables. When the memory request granularity is 1 GB, 1 GB of huge page memory occupies only 1 page table, which effectively reduces the number of page tables and expands the address range covered by the Translation Lookaside Buffer (TLB), thereby improving the performance of scattered access. The TLB is a hardware module in the AI processor used for high-speed caching, which stores the mapping from recently used virtual addresses to physical addresses.
 
 <!-- npu="A3,910b" id59 -->
 Only Atlas A3 products and Atlas A2 products support the HUGE1G-related options.
 <!-- end id59 -->
-
-<!-- npu="IPV350" id60 -->
-For IPV350, the options related to HUGE1G and P2P are currently not supported.
-<!-- end id60 -->
 
 <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id6 -->
 
@@ -1878,9 +1905,6 @@ typedef enum aclrtMemMallocPolicy {
     For Atlas inference products, if collective communication services are involved, communication domain initialization must be performed before any other operation involving device memory request; otherwise, initialization may fail due to insufficient P2P memory.
     <!-- end id63 -->
 
-    <!-- npu="IPV350" id64 -->
-    For IPV350, this option is not supported in the current version.
-    <!-- end id64 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id7 -->
 
 - ACL\_MEM\_MALLOC\_HUGE\_ONLY\_P2P
@@ -1897,10 +1921,6 @@ typedef enum aclrtMemMallocPolicy {
     For Atlas inference products, if collective communication services are involved, communication domain initialization must be performed before any other operation involving device memory request; otherwise, initialization may fail due to insufficient P2P memory.
     <!-- end id66 -->
 
-    <!-- npu="IPV350" id67 -->
-    For IPV350, this option is not supported in the current version.
-    <!-- end id67 -->
-
     <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id8 -->
 
 - ACL\_MEM\_MALLOC\_NORMAL\_ONLY\_P2P
@@ -1915,9 +1935,6 @@ typedef enum aclrtMemMallocPolicy {
     For Atlas inference products, if collective communication services are involved, the communication domain initialization must be performed before any other operation involving device memory request; otherwise, initialization may fail due to insufficient P2P memory.
     <!-- end id69 -->
 
-    <!-- npu="IPV350" id70 -->
-    For IPV350, this option is not supported in the current version.
-    <!-- end id70 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id9 -->
 
 - ACL\_MEM\_MALLOC\_HUGE1G\_ONLY
@@ -1932,9 +1949,6 @@ typedef enum aclrtMemMallocPolicy {
     Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas training products do not support this option.
     <!-- end id71 -->
 
-    <!-- npu="IPV350" id72 -->
-    For IPV350, this option is not supported in the current version.
-    <!-- end id72 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id10 -->
 
 - ACL\_MEM\_MALLOC\_HUGE1G\_ONLY\_P2P:
@@ -1949,9 +1963,6 @@ typedef enum aclrtMemMallocPolicy {
     Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas training products do not support this option.
     <!-- end id73 -->
 
-    <!-- npu="IPV350" id74 -->
-    For IPV350, this option is not supported in the current version.
-    <!-- end id74 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id11 -->
 
 - ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH
@@ -1962,9 +1973,6 @@ typedef enum aclrtMemMallocPolicy {
     Setting this option is invalid. The system selects the memory type based on the memory types supported by the hardware by default.
     <!-- end id75 -->
 
-    <!-- npu="IPV350" id76 -->
-    For IPV350, if **ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH** is configured, the system internally adopts **ACL\_MEM\_MALLOC\_HUGE\_FIRST** by default and preferentially applies for huge pages.
-    <!-- end id76 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id12 -->
 
 - ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH
@@ -1975,9 +1983,6 @@ typedef enum aclrtMemMallocPolicy {
     Setting this option is invalid. The system selects the memory type based on the memory types supported by the hardware by default.
     <!-- end id77 -->
 
-    <!-- npu="IPV350" id78 -->
-    For IPV350, if **ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH** is configured, the system internally adopts **ACL\_MEM\_MALLOC\_HUGE\_FIRST** by default and preferentially applies for huge pages.
-    <!-- end id78 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id13 -->
 
 - ACL\_MEM\_ACCESS\_USER\_SPACE\_READONLY
@@ -2312,19 +2317,22 @@ typedef enum aclrtRunMode {
 ## aclrtProcessState
 
 ```c
-// Reserved enumeration.
 typedef enum aclrtProcessState {
     ACL_RT_PROCESS_STATE_RUNNING = 0,
     ACL_RT_PROCESS_STATE_LOCKED,
+    ACL_RT_PROCESS_STATE_BACKED_UP,
+    ACL_RT_PROCESS_STATE_FAILED,
 } aclrtProcessState;
 ```
 
 **Table 1**  Enumeration item description
 
-| Item | Description |
+| Enum Item | Description |
 | --- | --- |
 | ACL_RT_PROCESS_STATE_RUNNING | The process is in the normal running state. |
 | ACL_RT_PROCESS_STATE_LOCKED | The process is in the locked state. Runtime API calls are blocked until the process is unlocked. |
+| ACL_RT_PROCESS_STATE_BACKED_UP | The process resources have been backed up, and recovery has not been completed. |
+| ACL_RT_PROCESS_STATE_FAILED | Backup, recovery, or a related callback has failed. The process can no longer be unlocked, and the target process should be terminated. |
 
 <br>
 
@@ -2360,30 +2368,73 @@ typedef enum {
 } aclrtStreamAttr;
 ```
 
-| Item | Description |
-| --- | --- |
-| ACL_STREAM_ATTR_FAILURE_MODE | When a task on the stream fails, this attribute can be used to set the task scheduling mode of the stream to control whether to continue executing the next task after a task fails.<br>By default, the stream does not support setting the task scheduling mode.<br>Setting the task scheduling mode through this attribute has the same feature as the [aclrtSetStreamFailureMode](06_stream_management.md#aclrtSetStreamFailureMode) API. |
-| ACL_STREAM_ATTR_FLOAT_OVERFLOW_CHECK | When interfacing with an upper-layer training framework (for example, PyTorch), this attribute can be used to enable or disable the overflow detection switch for a specified stream. After it is disabled, whether a task overflows cannot be obtained through the overflow detection operator.<br>After the overflow detection switch is enabled or disabled, it takes effect only on subsequently dispatched tasks; already dispatched tasks remain unchanged.<br>Setting the overflow detection switch through this attribute has the same feature as the [aclrtSetStreamOverflowSwitch](06_stream_management.md#aclrtSetStreamOverflowSwitch) API. |
-| ACL_STREAM_ATTR_USER_CUSTOM_TAG | Sets the overflow detection group tag on the stream to determine the detection granularity when an overflow occurs. If no group tag is set, the process granularity is used by default. If a group tag is set, only streams that have the same group tag as the stream where the overflow occurs are detected. |
-| ACL_STREAM_ATTR_CACHE_OP_INFO | In the scenario of building a model running instance based on the capture method, this attribute is used to set the operator information cache switch of the stream to control whether operator information is attached when performance data is subsequently collected.<br>This attribute must be used together with other APIs. For details, see the API call process in [aclrtCacheLastTaskOpInfo](24_other_APIs.md#aclrtCacheLastTaskOpInfo).<br>When tasks are captured across streams, the operator information cache switch state of other streams associated with the main stream is consistent with that of the main stream. |
-| ACL_STREAM_ATTR_PRIORITY | Dynamically sets or queries the stream priority based on this attribute value. |
-| ACL_STREAM_LAUNCH_BLOCKING_MODE | Controls whether the following APIs run in synchronous or asynchronous mode on the specified stream:<br><br>  - aclrtLaunchKernel<br>  - aclrtLaunchKernelV2<br>  - aclrtLaunchKernelWithConfig<br>  - aclrtLaunchKernelWithHostArgs<br>  - aclrtLaunchKernelWithArgsArray<br>  - aclrtLaunchSIMTKernelWithArgsArray<br>  - aclrtLaunchSIMTKernelWithHostArgs<br>  - aclmdlRIExecuteAsync<br><br>Set it through the [aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute) API and obtain it through the [aclrtGetStreamAttribute](06_stream_management.md#aclrtGetStreamAttribute) API. For the attribute value description, see **launchBlockingMode** in [aclrtStreamAttrValue](25-04_Structs.md#aclrtStreamAttrValue). |
+The enum items are described as follows:
 
-<!-- npu="950,A3,910b" id84 -->
-For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, setting the stream priority is supported.
-For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, setting or obtaining the `ACL_STREAM_LAUNCH_BLOCKING_MODE` attribute is supported.
-<!-- end id84 -->
+- **ACL_STREAM_ATTR_FAILURE_MODE**
+  
+  When a task on a stream fails during execution, this attribute can be used to set the task scheduling mode of the stream, so as to control whether the next task continues to execute after a task fails.
+  
+  The default stream does not support setting the task scheduling mode.
 
-<!-- npu="910,310p,310b" id82 -->
-For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas training products, setting the stream priority is not supported.
-For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas training products, setting or obtaining the `ACL_STREAM_LAUNCH_BLOCKING_MODE` attribute is not supported.
-<!-- end id82 -->
+  <!-- npu="950,A3,910b,910,310p,310b" id58 -->
+  When the fail-fast mode is set on a stream, the other streams in the context to which this stream belongs are also in fail-fast mode.
+  <!-- end id58 -->
+  
+  Setting the task scheduling mode through this attribute has the same function as the [aclrtSetStreamFailureMode](06_stream_management.md#aclrtSetStreamFailureMode) API.
 
-<!-- npu="IPV350" id83 -->
-Setting the stream priority is currently not supported.
-Setting or obtaining the `ACL_STREAM_LAUNCH_BLOCKING_MODE` attribute is currently not supported.
-<!-- end id83 -->
-<!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id15 -->
+- **ACL_STREAM_ATTR_FLOAT_OVERFLOW_CHECK**
+
+  When integrating with an upper-level training framework (for example, PyTorch), for a specified stream, the overflow detection switch can be turned on or off through this attribute. After it is turned off, whether a task overflows can no longer be obtained through the overflow detection operator.
+  
+  After the overflow detection switch is turned on or off, the change takes effect only on subsequently delivered tasks. Tasks that have already been delivered remain unchanged.
+  
+  Setting the overflow detection switch through this attribute has the same function as the [aclrtSetStreamOverflowSwitch](06_stream_management.md#aclrtSetStreamOverflowSwitch) API.
+
+- **ACL_STREAM_ATTR_USER_CUSTOM_TAG**
+
+  Sets the overflow detection group tag on a stream to determine the detection granularity when an overflow occurs. If no group tag is set, the default granularity is the process. If a group tag is set, only streams that have the same group tag as the stream where the overflow occurs are detected.
+
+  <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id18 -->
+
+- **ACL_STREAM_ATTR_CACHE_OP_INFO**
+
+  In the scenario where a model running instance is built based on capture, the operator information cache switch of a stream is set through this attribute to control whether operator information is attached when performance data is subsequently collected.
+  
+  This attribute must be used together with other APIs. See the API call flow in [aclrtCacheLastTaskOpInfo](24_other_APIs.md#aclrtCacheLastTaskOpInfo).
+  
+  When tasks are captured across streams, the operator information cache switch state of other streams associated with the main stream is consistent with that of the main stream.
+
+- **ACL_STREAM_ATTR_PRIORITY**
+
+  Dynamically sets/queries the stream priority based on this attribute value.
+
+  <!-- npu="950" id112 -->
+  Only Ascend 950PR&950DT products support dynamically modifying the priority of a created stream.
+  <!-- end id112 -->
+
+- **ACL_STREAM_LAUNCH_BLOCKING_MODE**
+
+  Controls whether the following APIs execute in synchronous or asynchronous mode on the specified stream:
+  - aclrtLaunchKernel
+  - aclrtLaunchKernelV2
+  - aclrtLaunchKernelWithConfig
+  - aclrtLaunchKernelWithHostArgs
+  - aclrtLaunchKernelWithArgsArray
+  - aclrtLaunchSIMTKernelWithArgsArray
+  - aclrtLaunchSIMTKernelWithHostArgs
+  - aclmdlRIExecuteAsync
+  
+  Set through the [aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute) API and obtained through the [aclrtGetStreamAttribute](06_stream_management.md#aclrtGetStreamAttribute) API. For the attribute value description, see **launchBlockingMode** in [aclrtStreamAttrValue](25-04_Structs.md#aclrtStreamAttrValue). 
+
+  <!-- npu="950,A3,910b" id84 -->
+  For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, setting or obtaining the `ACL_STREAM_LAUNCH_BLOCKING_MODE` attribute is supported. Setting this attribute is not supported for a stream bound to a model running instance through the [aclmdlRIBindStream](15_model_running_instance_management.md#aclmdlRIBindStream) API. Setting this attribute is not supported for a stream created by calling the [aclrtCreateStreamWithConfig](06_stream_management.md#aclrtCreateStreamWithConfig) API with **flag** set to **ACL_STREAM_PERSISTENT**, **ACL_STREAM_CPU_SCHEDULE**, or **ACL_STREAM_DEVICE_USE_ONLY**. When setting this attribute, the stream specified by the stream parameter must not be in the capture state.
+  <!-- end id84 -->
+
+  <!-- npu="910,310p,310b" id82 -->
+  For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas training products, setting or obtaining the `ACL_STREAM_LAUNCH_BLOCKING_MODE` attribute is not supported.
+  <!-- end id82 -->
+
+  <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id15 -->
 
 <br>
 
@@ -2408,6 +2459,26 @@ typedef enum {
 | ACL_RT_STREAM_WORK_SIZE | Size of the working memory required by the model, in bytes. |
 | ACL_RT_STREAM_FLAG | Reserved configuration. The default value is **0**. |
 | ACL_RT_STREAM_PRIORITY | Priority of the stream. The smaller the number, the higher the priority. The value range is [0,7]. The default value is **0**. |
+
+<br>
+
+<a id="aclrtStreamMemOpType"></a>
+
+## aclrtStreamMemOpType
+
+Specifies the type of a single operation in [aclrtStreamBatchMemOp](11-09_stream_memory_operation.md#aclrtStreamBatchMemOp).
+
+```c
+typedef enum aclrtStreamMemOpType {
+    ACL_RT_STREAM_MEM_OP_VALUE_WAIT = 0,
+    ACL_RT_STREAM_MEM_OP_VALUE_WRITE = 1
+} aclrtStreamMemOpType;
+```
+
+| Enum Item | Description |
+| --- | --- |
+| ACL_RT_STREAM_MEM_OP_VALUE_WAIT | Waits until the value in the specified device memory meets the condition. |
+| ACL_RT_STREAM_MEM_OP_VALUE_WRITE | Writes a value to the specified device memory. |
 
 <br>
 
@@ -2561,6 +2632,7 @@ typedef enum aclrtDeviceLimit {
     ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE = 2,
     ACL_RT_DEV_LIMIT_SIMD_PRINTF_FIFO_SIZE_PER_CORE = 3,
     ACL_RT_DEV_LIMIT_SIMT_PRINTF_FIFO_SIZE = 4,
+    ACL_RT_DEV_LIMIT_PERSISTING_L2CACHE_SIZE = 5,
 } aclrtDeviceLimit;
 ```
 
@@ -2569,8 +2641,10 @@ For Ascend 950PR&950DT products, all the above options are supported. `ACL_RT_DE
 <!-- end id106 -->
 
 <!-- npu="A3,910b" id107 -->
-For Atlas A3 products and Atlas A2 products, only SIMD-related options (for example, `ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE`) are supported, and SIMT-related options (for example, `ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE`) are not supported.
+For Atlas A3 products and Atlas A2 products, only SIMD-related options (for example, `ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE`) are supported, while SIMT-related options (for example, `ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE`) and `ACL_RT_DEV_LIMIT_PERSISTING_L2CACHE_SIZE` are not supported.
 <!-- end id107 -->
+
+<!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id19 -->
 
 The description of each enumeration item is as follows:
 
@@ -2593,3 +2667,5 @@ The description of each enumeration item is as follows:
 - `ACL_RT_DEV_LIMIT_SIMD_PRINTF_FIFO_SIZE_PER_CORE`: controls the space size, in bytes, that a SIMD operator can use for Printf printing on each Core. The default value is 32768 bytes (that is, 32 KB). When this option is set to `ACL_RT_DEV_LIMIT_SIMD_PRINTF_FIFO_SIZE_PER_CORE`, the value must be an integer multiple of 8 bytes. If the passed value is not an integer multiple of 8 bytes, the API automatically rounds it up to ensure that it is an integer multiple of 8 bytes. The value range is [1024, 67108864] bytes, that is, [1 KB, 64 MB].
 
 - `ACL_RT_DEV_LIMIT_SIMT_PRINTF_FIFO_SIZE`: controls the space size, in bytes, that a SIMT operator can use for Printf printing. The default value is 2097152 bytes (that is, 2 MB). When this option is set to `ACL_RT_DEV_LIMIT_SIMT_PRINTF_FIFO_SIZE`, the value must be an integer multiple of 8 bytes. If the passed value is not an integer multiple of 8 bytes, the API automatically rounds it up to ensure that it is an integer multiple of 8 bytes. The value range is [1048576, 67108864] bytes, that is, [1, 64] MB.
+
+- `ACL_RT_DEV_LIMIT_PERSISTING_L2CACHE_SIZE`: Used to set or query the L2 Cache persistent size of the current device, in bytes. The value range is [0, L2 Cache size]. The L2 Cache size can be obtained by querying `ACL_DEV_ATTR_L2_CACHE_SIZE` through [aclrtGetDeviceInfo](04_device_management.md#aclrtGetDeviceInfo). When setting the L2 Cache persistent size, the set value takes effect by level and is aligned upward. The final effective value can be obtained through the [aclrtDeviceGetLimit](04_device_management.md#aclrtDeviceGetLimit) API. For example, if the L2 Cache size is 117440512 bytes (that is, 112 MB) and is divided into 8 levels with an interval of 14 MB per level, and the configured value is 16777216 bytes (that is, 16 MB), the final effective value is aligned upward to the nearest level, resulting in 29360128 bytes (that is, 28 MB).

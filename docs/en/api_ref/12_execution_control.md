@@ -1,6 +1,6 @@
 # 12. Execution Control
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:52:19.384Z pushedAt=2026-11-16T09:01:55.599Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:53:06.816Z pushedAt=2026-12-14T02:28:35.316Z nl=2 -->
 
 This chapter describes the execution control APIs of CANN Runtime, including callback function launch, host function subscription, timeout setting, and asynchronous Reduce operations.
 
@@ -20,7 +20,7 @@ This chapter describes the execution control APIs of CANN Runtime, including cal
 - [`aclError aclrtTaskUpdateAsync(aclrtStream taskStream, uint32_t taskId, aclrtTaskUpdateInfo *info, aclrtStream execStream)`](#aclrtTaskUpdateAsync): Refreshes the information of the target task. This is an asynchronous API.
 - [`aclError aclrtGetThreadLastTaskIdAndStreamId(uint32_t *taskId, uint32_t *streamId)`](#aclrtGetThreadLastTaskIdAndStreamId): Obtains the ID of the last task dispatched on the current thread and the corresponding stream ID.
 
-<a id="aclrtLaunchCallback"></a>
+<a class="method_anchor" id="aclrtLaunchCallback"></a>
 
 ## aclrtLaunchCallback
 
@@ -28,7 +28,7 @@ This chapter describes the execution control APIs of CANN Runtime, including cal
 aclError aclrtLaunchCallback(aclrtCallback fn, void *userData, aclrtCallbackBlockType blockType, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2773 -->
 - Ascend 950PR&950DT products: Supported
@@ -48,12 +48,6 @@ aclError aclrtLaunchCallback(aclrtCallback fn, void *userData, aclrtCallbackBloc
 <!-- npu="910" id2778 -->
 - Atlas training products: Supported
 <!-- end id2778 -->
-<!-- npu="IPV350" id2779 -->
-- IPV350: Supported
-<!-- end id2779 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id1 -->
 
 ### Description
@@ -94,7 +88,7 @@ The callback function involves shared resources (for example, locks). Therefore,
 <br>
 <br>
 
-<a id="aclrtSubscribeReport"></a>
+<a class="method_anchor" id="aclrtSubscribeReport"></a>
 
 ## aclrtSubscribeReport
 
@@ -102,7 +96,7 @@ The callback function involves shared resources (for example, locks). Therefore,
 aclError aclrtSubscribeReport(uint64_t threadId, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2010 -->
 - Ascend 950PR&950DT products: Supported
@@ -122,12 +116,6 @@ aclError aclrtSubscribeReport(uint64_t threadId, aclrtStream stream)
 <!-- npu="910" id2015 -->
 - Atlas training products: Supported
 <!-- end id2015 -->
-<!-- npu="IPV350" id2016 -->
-- IPV350: Supported
-<!-- end id2016 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id2 -->
 
 ### Description
@@ -168,7 +156,7 @@ If the number of threads registered by calling this API within a single process 
 <br>
 <br>
 
-<a id="aclrtProcessReport"></a>
+<a class="method_anchor" id="aclrtProcessReport"></a>
 
 ## aclrtProcessReport
 
@@ -176,7 +164,7 @@ If the number of threads registered by calling this API within a single process 
 aclError aclrtProcessReport(int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1359 -->
 - Ascend 950PR&950DT products: Supported
@@ -196,12 +184,6 @@ aclError aclrtProcessReport(int32_t timeout)
 <!-- npu="910" id1364 -->
 - Atlas training products: Supported
 <!-- end id1364 -->
-<!-- npu="IPV350" id1365 -->
-- IPV350: Supported
-<!-- end id1365 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id3 -->
 
 ### Description
@@ -231,7 +213,7 @@ Sets the timeout duration and waits for the callback task delivered by the [aclr
 <br>
 <br>
 
-<a id="aclrtUnSubscribeReport"></a>
+<a class="method_anchor" id="aclrtUnSubscribeReport"></a>
 
 ## aclrtUnSubscribeReport
 
@@ -239,7 +221,7 @@ Sets the timeout duration and waits for the callback task delivered by the [aclr
 aclError aclrtUnSubscribeReport(uint64_t threadId, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2143 -->
 - Ascend 950PR&950DT products: Supported
@@ -259,12 +241,6 @@ aclError aclrtUnSubscribeReport(uint64_t threadId, aclrtStream stream)
 <!-- npu="910" id2148 -->
 - Atlas training products: Supported
 <!-- end id2148 -->
-<!-- npu="IPV350" id2149 -->
-- IPV350: Supported
-<!-- end id2149 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id4 -->
 
 ### Description
@@ -295,7 +271,7 @@ Cancels thread registration so that callback functions on the stream are no long
 <br>
 <br>
 
-<a id="aclrtGetOpTimeOutInterval"></a>
+<a class="method_anchor" id="aclrtGetOpTimeOutInterval"></a>
 
 ## aclrtGetOpTimeOutInterval
 
@@ -303,7 +279,7 @@ Cancels thread registration so that callback functions on the stream are no long
 aclError aclrtGetOpTimeOutInterval(uint64_t *interval)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT products: Supported
@@ -323,12 +299,6 @@ aclError aclrtGetOpTimeOutInterval(uint64_t *interval)
 <!-- npu="910" id6 -->
 - Atlas training products: Supported
 <!-- end id6 -->
-<!-- npu="IPV350" id7 -->
-- IPV350: Not supported
-<!-- end id7 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id5 -->
 
 ### Description
@@ -354,7 +324,7 @@ For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas tr
 <br>
 <br>
 
-<a id="aclrtSetOpExecuteTimeOut"></a>
+<a class="method_anchor" id="aclrtSetOpExecuteTimeOut"></a>
 
 ## aclrtSetOpExecuteTimeOut
 
@@ -362,7 +332,7 @@ For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas tr
 aclError aclrtSetOpExecuteTimeOut(uint32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id547 -->
 - Ascend 950PR&950DT products: Supported
@@ -382,12 +352,6 @@ aclError aclrtSetOpExecuteTimeOut(uint32_t timeout)
 <!-- npu="910" id552 -->
 - Atlas training products: Supported
 <!-- end id552 -->
-<!-- npu="IPV350" id553 -->
-- IPV350: Supported
-<!-- end id553 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id6 -->
 
 ### Description
@@ -452,7 +416,7 @@ For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, it is
 <br>
 <br>
 
-<a id="aclrtSetOpExecuteTimeOutV2"></a>
+<a class="method_anchor" id="aclrtSetOpExecuteTimeOutV2"></a>
 
 ## aclrtSetOpExecuteTimeOutV2
 
@@ -460,7 +424,7 @@ For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, it is
 aclError aclrtSetOpExecuteTimeOutV2(uint64_t timeout,  uint64_t *actualTimeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1254 -->
 - Ascend 950PR&950DT products: Supported
@@ -480,12 +444,6 @@ aclError aclrtSetOpExecuteTimeOutV2(uint64_t timeout,  uint64_t *actualTimeout)
 <!-- npu="910" id1259 -->
 - Atlas training products: Supported
 <!-- end id1259 -->
-<!-- npu="IPV350" id1260 -->
-- IPV350: Not supported
-<!-- end id1260 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id7 -->
 
 ### Description
@@ -519,7 +477,7 @@ For Atlas inference products and Atlas training products, this API can only set 
 <br>
 <br>
 
-<a id="aclrtSetOpExecuteTimeOutWithMs"></a>
+<a class="method_anchor" id="aclrtSetOpExecuteTimeOutWithMs"></a>
 
 ## aclrtSetOpExecuteTimeOutWithMs
 
@@ -527,7 +485,7 @@ For Atlas inference products and Atlas training products, this API can only set 
 aclError aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1884 -->
 - Ascend 950PR&950DT products: Not supported
@@ -547,12 +505,6 @@ aclError aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout)
 <!-- npu="910" id1889 -->
 - Atlas training products: Not supported
 <!-- end id1889 -->
-<!-- npu="IPV350" id1890 -->
-- IPV350: Not supported
-<!-- end id1890 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id8 -->
 
 ### Description
@@ -575,7 +527,7 @@ Sets the timeout duration for operator execution, in milliseconds.
 <br>
 <br>
 
-<a id="aclrtGetOpExecuteTimeout"></a>
+<a class="method_anchor" id="aclrtGetOpExecuteTimeout"></a>
 
 ## aclrtGetOpExecuteTimeout
 
@@ -583,7 +535,7 @@ Sets the timeout duration for operator execution, in milliseconds.
 aclError aclrtGetOpExecuteTimeout(uint32_t *const timeoutMs)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id449 -->
 - Ascend 950PR&950DT products: Supported
@@ -603,12 +555,6 @@ aclError aclrtGetOpExecuteTimeout(uint32_t *const timeoutMs)
 <!-- npu="910" id454 -->
 - Atlas training products: Supported
 <!-- end id454 -->
-<!-- npu="IPV350" id455 -->
-- IPV350: Not supported
-<!-- end id455 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id9 -->
 
 ### Description
@@ -633,7 +579,7 @@ For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, if th
 <br>
 <br>
 
-<a id="aclrtGetThreadLastTaskId"></a>
+<a class="method_anchor" id="aclrtGetThreadLastTaskId"></a>
 
 ## aclrtGetThreadLastTaskId
 
@@ -641,7 +587,7 @@ For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, if th
 aclError aclrtGetThreadLastTaskId(uint32_t *taskId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3333 -->
 - Ascend 950PR&950DT products: Supported
@@ -661,12 +607,6 @@ aclError aclrtGetThreadLastTaskId(uint32_t *taskId)
 <!-- npu="910" id3338 -->
 - Atlas training products: Supported
 <!-- end id3338 -->
-<!-- npu="IPV350" id3339 -->
-- IPV350: Not supported
-<!-- end id3339 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id10 -->
 
 ### Description
@@ -687,7 +627,7 @@ Obtains the ID of the last task delivered by the current thread.
 <br>
 <br>
 
-<a id="aclrtReduceAsync"></a>
+<a class="method_anchor" id="aclrtReduceAsync"></a>
 
 ## aclrtReduceAsync
 
@@ -695,7 +635,7 @@ Obtains the ID of the last task delivered by the current thread.
 aclError aclrtReduceAsync(void *dst, const void *src, uint64_t count, aclrtReduceKind kind, aclDataType type, aclrtStream stream, void *reserve)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2122 -->
 - Ascend 950PR&950DT products: Supported
@@ -715,12 +655,6 @@ aclError aclrtReduceAsync(void *dst, const void *src, uint64_t count, aclrtReduc
 <!-- npu="910" id2127 -->
 - Atlas training products: Supported
 <!-- end id2127 -->
-<!-- npu="IPV350" id2128 -->
-- IPV350: Not supported
-<!-- end id2128 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id11 -->
 
 ### Description
@@ -777,7 +711,7 @@ Atlas training products support only the fp32 type.
 <br>
 <br>
 
-<a id="aclrtLaunchHostFunc"></a>
+<a class="method_anchor" id="aclrtLaunchHostFunc"></a>
 
 ## aclrtLaunchHostFunc
 
@@ -785,7 +719,7 @@ Atlas training products support only the fp32 type.
 aclError aclrtLaunchHostFunc(aclrtStream stream, aclrtHostFunc fn, void *args)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1975 -->
 - Ascend 950PR&950DT products: Supported
@@ -805,12 +739,6 @@ aclError aclrtLaunchHostFunc(aclrtStream stream, aclrtHostFunc fn, void *args)
 <!-- npu="910" id1980 -->
 - Atlas training products: Supported
 <!-- end id1980 -->
-<!-- npu="IPV350" id1981 -->
-- IPV350: Not supported
-<!-- end id1981 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id12 -->
 
 ### Description
@@ -841,7 +769,7 @@ The callback function involves shared resources (for example, locks). Therefore,
 <br>
 <br>
 
-<a id="aclrtRandomNumAsync"></a>
+<a class="method_anchor" id="aclrtRandomNumAsync"></a>
 
 ## aclrtRandomNumAsync
 
@@ -849,7 +777,7 @@ The callback function involves shared resources (for example, locks). Therefore,
 aclError aclrtRandomNumAsync(const aclrtRandomNumTaskInfo *taskInfo, const aclrtStream stream, void *reserve)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2948 -->
 - Ascend 950PR&950DT products: Not supported
@@ -869,12 +797,6 @@ aclError aclrtRandomNumAsync(const aclrtRandomNumTaskInfo *taskInfo, const aclrt
 <!-- npu="910" id2953 -->
 - Atlas training products: Not supported
 <!-- end id2953 -->
-<!-- npu="IPV350" id2954 -->
-- IPV350: Not supported
-<!-- end id2954 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Not supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id13 -->
 
 ### Description
@@ -897,7 +819,7 @@ Delivers and executes a random number generation task. This is an asynchronous A
 <br>
 <br>
 
-<a id="aclrtTaskUpdateAsync"></a>
+<a class="method_anchor" id="aclrtTaskUpdateAsync"></a>
 
 ## aclrtTaskUpdateAsync
 
@@ -905,7 +827,7 @@ Delivers and executes a random number generation task. This is an asynchronous A
 aclError aclrtTaskUpdateAsync(aclrtStream taskStream, uint32_t taskId, aclrtTaskUpdateInfo *info, aclrtStream execStream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3018 -->
 - Ascend 950PR&950DT products: Supported
@@ -925,12 +847,6 @@ aclError aclrtTaskUpdateAsync(aclrtStream taskStream, uint32_t taskId, aclrtTask
 <!-- npu="910" id3023 -->
 - Atlas training products: Not supported
 <!-- end id3023 -->
-<!-- npu="IPV350" id3024 -->
-- IPV350: Not supported
-<!-- end id3024 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Not supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id14 -->
 
 ### Description
@@ -953,14 +869,14 @@ Refreshes the information of the target task. This is an asynchronous API.
 <!-- npu="950" id31 -->
 ### Constraints
 
-Ascend 950PR&950DT products do not support updating ACL_RT_UPDATE_RANDOM_TASK (random number generation task).
+Ascend 950PR&950DT products do not support updating **ACL_RT_UPDATE_RANDOM_TASK** (random number generation task).
 <!-- end id31 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtGetThreadLastTaskIdAndStreamId"></a>
+<a class="method_anchor" id="aclrtGetThreadLastTaskIdAndStreamId"></a>
 
 ## aclrtGetThreadLastTaskIdAndStreamId
 
@@ -968,7 +884,7 @@ Ascend 950PR&950DT products do not support updating ACL_RT_UPDATE_RANDOM_TASK (r
 aclError aclrtGetThreadLastTaskIdAndStreamId(uint32_t *taskId, uint32_t *streamId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3340 -->
 - Ascend 950PR&950DT products: Supported
@@ -988,12 +904,6 @@ aclError aclrtGetThreadLastTaskIdAndStreamId(uint32_t *taskId, uint32_t *streamI
 <!-- npu="910" id3345 -->
 - Atlas training products: Supported
 <!-- end id3345 -->
-<!-- npu="IPV350" id3346 -->
-- IPV350: Not supported
-<!-- end id3346 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Not supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id20 -->
 
 ### Description

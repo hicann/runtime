@@ -1,6 +1,6 @@
 # aclError Return Code List
 
-<!-- md-trans-meta sourceCommit=87bbbd06dde7170883c90537e9dd6d3eebbb29bd translatedAt=2026-11-11T07:13:51.519Z pushedAt=2026-11-17T02:26:08.836Z nl=2 -->
+<!-- md-trans-meta sourceCommit=a6d62de03ccc47c9d2d962ae2dc4503f6cde1729 translatedAt=2026-12-07T04:00:56.897Z pushedAt=2026-12-14T02:28:35.338Z nl=2 -->
 
 This topic provides the aclError return code list.
 
@@ -27,7 +27,7 @@ Return code definition rules:
 <a id="table1323834101720"></a>
 **Table 1**  ACL return code list
 
-| Return Code | Description | Possible Causes and Solution |
+| Return Code | Description | Possible Cause and Solution |
 | --- | --- | --- |
 | static const int ACL_SUCCESS = 0; | Execution successful. | - |
 | static const int ACL_ERROR_INVALID_EXCEPTION_INFO = -1; | Invalid exception information. | Check whether the passed exception information parameter value is a null pointer. |
@@ -79,14 +79,14 @@ Return code definition rules:
 | static const int ACL_ERROR_DUMP_ALREADY_RUN = 100044; | A task for obtaining dump data already exists. | Check whether the **aclInit** API has been called to configure dump information before calling the **aclmdlInitDump**, **aclmdlSetDump**, and **aclmdlFinalizeDump** APIs to configure dump information. If so, adjust the code logic and retain only one method for configuring dump information. |
 | static const int ACL_ERROR_DUMP_NOT_RUN = 100045; | Dump initialization is not performed first using the **aclmdlInitDump** API. | Check the call sequence of the APIs for obtaining dump data. For details, see the description of the **aclmdlInitDump** API. |
 | static const int ACL_ERROR_PROF_REPEAT_SUBSCRIBE = 148046; | Repeated subscription to the same model. | Check the API call sequence. |
-| static const int ACL_ERROR_PROF_API_CONFLICT = 148047; | API call conflict when collecting performance data. | The profiling performance data collection APIs of the two methods cannot be called in an interleaved manner. The **aclprofModelSub**, **aclprofGet\***, and **aclprofModelUnSubscribe** APIs cannot be called between the **aclprofInit** and **aclprofFinalize** APIs. The **aclprofInit**, **aclprofStart**, **aclprofStop**, and **aclprofFinalize** APIs cannot be called between the **aclprofModelSubscribe** and **aclprofModelUnSubscribe** APIs. |
+| static const int ACL_ERROR_PROF_API_CONFLICT = 148047; | API call conflict when collecting performance data. | The Profiling performance data collection APIs of the two methods cannot be called in a cross manner. The **aclprofModelSubscribe** API, **aclprofGet*** APIs, and **aclprofModelUnSubscribe** API cannot be called between the **aclprofInit** API and the **aclprofFinalize** API. The **aclprofInit** API, **aclprofStart** API, **aclprofStop** API, and **aclprofFinalize** API cannot be called between the **aclprofModelSubscribe** API and the **aclprofModelUnSubscribe** API. |
 | static const int ACL_ERROR_INVALID_MAX_OPQUEUE_NUM_CONFIG = 148048; | Invalid operator cache information aging configuration. | Check the operator cache information aging configuration. For details, see the configuration description and examples at **aclInit**. |
 | static const int ACL_ERROR_INVALID_OPP_PATH = 148049; | The **ASCEND_OPP_PATH** environment variable is not set, or is set incorrectly. | Check whether the **ASCEND_OPP_PATH** environment variable is set and whether its value is the installation path of the **opp** software package. |
 | static const int ACL_ERROR_OP_UNSUPPORTED_DYNAMIC = 148050; | The operator does not support the dynamic shape. | - Check whether the shape of the operator in the single-operator model file is dynamic. If it is dynamic, change it to a fixed shape.<br>  - Check whether the shape of **aclTensorDesc** is dynamic when compiling the operator. If it is dynamic, recreate **aclTensorDesc** with a fixed shape. |
 | static const int ACL_ERROR_RELATIVE_RESOURCE_NOT_CLEARED = 148051; | Related resources have not been released. | This return code is returned when destroying channel description information if the related channel has not been destroyed. Check whether the channel associated with this channel description information has been destroyed. |
 | static const int ACL_ERROR_UNSUPPORTED_JPEG = 148052; | Input image encoding format not supported by the JPEGD feature (arithmetic coding, progressive coding, etc.). | When the JPEGD image decoding feature is implemented, only Huffman coding is supported. The color space of the original image before compression is YUV, and the component ratio of pixels is 4:4:4, 4:2:2, 4:2:0, 4:0:0, or 4:4:0. Arithmetic coding, progressive JPEG format, and JPEG2000 format are not supported. |
 | static const int ACL_ERROR_INVALID_BUNDLE_MODEL_ID = 148053; | Invalid model ID. | Check whether the model ID is correct and whether the model is loaded correctly. |
-| static const int ACL_ERROR_BAD_ALLOC = 200000; | Failed to request memory. | Check the remaining storage in the hardware environment. |
+| static const int ACL_ERROR_BAD_ALLOC = 200000; | Failed to allocate memory. | Check the remaining storage in the hardware environment. |
 | static const int ACL_ERROR_API_NOT_SUPPORT = 200001; | API not supported. | Check whether the called API is currently supported. |
 | static const int ACL_ERROR_INVALID_DEVICE = 200002;<br>Caution: The `ACL_ERROR_INVALID_DEVICE` return code is marked as deprecated in CANN 8.5.0 and will be removed in versions after December 30, 2026. Replace it with the [ACL_ERROR_RT_INVALID_DEVICEID](#table1089051917356) return code. | Invalid device. | Check whether the device exists. |
 | static const int ACL_ERROR_MEMORY_ADDRESS_UNALIGNED = 200003; | Memory address not aligned. | Check whether the memory address meets the API requirements. |
@@ -105,7 +105,7 @@ Return code definition rules:
 <a id="table1089051917356"></a>
 **Table 2**  Return code list for passthrough RUNTIME
 
-| Return Code | Description | Possible Causes and Solution |
+| Return Code | Description | Possible Cause and Solution |
 | --- | --- | --- |
 | #define  ACL_RT_SUCCESS  0 | Execution successful. | - |
 | #define  ACL_ERROR_RT_PARAM_INVALID  107000 | Parameter validation failed. | Check whether the API input parameters are correct. |
@@ -153,6 +153,7 @@ Return code definition rules:
 | #define  ACL_ERROR_RT_INVALID_SYMBOL  107043 | Invalid symbol. | Check whether the variable name is declared in the device code. |
 | #define  ACL_ERROR_RT_INVALID_DEVICE_FUNCTION  107044 | Invalid kernel function symbol. | Check whether the kernel function is declared in the device code. |
 | #define  ACL_ERROR_RT_SUB_ACLGRAPH_IS_CAPTURING  107045 | When the capture of the current stream ends, the associated subgraph is still in the capture state. | Call the **aclmdlRICaptureEnd** API to end the subgraph capture first, and then perform the corresponding operation. |
+| #define  ACL_ERROR_RT_STREAM_STOPPED  107046 | The stream is in the stopped state. | Before synchronization or destruction, call [aclrtStreamAbort](06_stream_management.md#aclrtStreamAbort) to clean up tasks and restore the stream. When the constraints of the [aclrtDeviceTaskAbort](13_exception_handling.md#aclrtDeviceTaskAbort) API are met, device-level cleanup and restoration can also be performed. |
 | #define  ACL_ERROR_RT_FEATURE_NOT_SUPPORT  207000 | Feature not supported. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_MEMORY_ALLOCATION  207001 | Memory request failed. | Check the remaining storage in the hardware environment. |
 | #define  ACL_ERROR_RT_MEMORY_FREE  207002 | Memory release failed. | You can obtain the logs and submit an issue. |
@@ -189,7 +190,7 @@ Return code definition rules:
 | #define  ACL_ERROR_RT_MODEL_EXECUTE  507011 | Model execution failed. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_REPORT_TIMEOUT  507012 | Failed to obtain the message from the task scheduler. | Check whether the timeout setting of the API is too short. If yes, increase the timeout appropriately. If the timeout error persists after the timeout increases, check the logs.<br>You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_SYS_DMA  507013 | System Direct Memory Access (DMA) hardware execution error. | You can obtain the logs and submit an issue. |
-| #define  ACL_ERROR_RT_AICORE_TIMEOUT  507014 | AI Core execution timeout. | You can obtain the logs and submit an issue.<br>For details about the logs, see *Log Reference*. |
+| #define  ACL_ERROR_RT_AICORE_TIMEOUT  507014 | AI Core execution timeout. | You can obtain the logs and submit them as an issue. |
 | #define  ACL_ERROR_RT_AICORE_EXCEPTION  507015 | AI Core execution exception. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_AICORE_TRAP_EXCEPTION  507016 | AI Core trap execution exception. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_AICPU_TIMEOUT  507017 | AI CPU execution timeout. | You can obtain the logs and submit an issue. |
@@ -206,7 +207,7 @@ Return code definition rules:
 | #define  ACL_ERROR_RT_KERNEL_DUPLICATE  507028 | The kernel inside RUNTIME is repeatedly registered. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_DEBUG_REGISTER_FAIL  507029 | Failed to register the debug feature. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_DEBUG_UNREGISTER_FAIL  507030 | Failed to unregister the debug feature. | You can obtain the logs and submit an issue. |
-| #define  ACL_ERROR_RT_LABEL_CONTEXT  507031 | The label is not in the current context. | You can obtain the logs and submit an issue. |
+| #define  ACL_ERROR_RT_LABEL_CONTEXT  507031 | The label is not in the current context. | You can obtain the logs and submit an ISSUE. |
 | #define  ACL_ERROR_RT_PROGRAM_USE_OUT  507032 | The number of registered programs exceeds the limit. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_DEV_SETUP_ERROR  507033 | Failed to start the device. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_VECTOR_CORE_TIMEOUT  507034 | Vector Core execution timeout. | You can obtain the logs and submit an issue. |
@@ -222,13 +223,13 @@ Return code definition rules:
 | #define  ACL_ERROR_RT_VECTOR_CORE_TRAP_READ_OVERFLOW  507044 | Vector Core trap out-of-bounds read exception. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_VECTOR_CORE_TRAP_WRITE_OVERFLOW  507045 | Vector Core trap out-of-bounds write exception. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_STREAM_SYNC_TIMEOUT  507046 | In the specified timeout wait event, not all tasks in the specified stream have completed execution. | You can obtain the logs and submit an issue. |
-| #define  ACL_ERROR_RT_EVENT_SYNC_TIMEOUT  507047 | In the specified event synchronization wait, the event has not completed execution in the specified time. | You can obtain the logs and submit an issue. |
+| #define  ACL_ERROR_RT_EVENT_SYNC_TIMEOUT  507047 | During the synchronous wait for the specified event, the event has not completed execution within the specified time. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_FFTS_PLUS_TIMEOUT  507048 | Internal task execution timeout. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_FFTS_PLUS_EXCEPTION  507049 | Internal task execution exception. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_FFTS_PLUS_TRAP_EXCEPTION  507050 | Internal task trap exception. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_SEND_MSG  507051 | Message sending failed during data enqueueing. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_COPY_DATA  507052 | Memory copy failed during data enqueueing. | You can obtain the logs and submit an issue. |
-| #define  ACL_ERROR_RT_DEVICE_MEM_ERROR  507053 | An erroneous virtual address with a memory UCE (uncorrectable error, meaning a memory error that the system hardware cannot directly handle and recover) has occurred. | Obtain and fix the erroneous virtual address of the memory UCE based on the description in the **aclrtGetMemUceInfo** API. |
+| #define  ACL_ERROR_RT_DEVICE_MEM_ERROR  507053 | An erroneous virtual address of a memory UCE (uncorrectable error, meaning the system hardware cannot directly process and restore the memory error) occurs. | See the description in the **aclrtGetMemUceInfo** API to obtain and fix the erroneous virtual address of the memory UCE. |
 | #define  ACL_ERROR_RT_HBM_MULTI_BIT_ECC_ERROR  507054 | HBM multi-bit ECC fault. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_SUSPECT_DEVICE_MEM_ERROR  507055 | In multi-process and multi-device scenarios, a memory UCE error may occur. | Because the memory of the peer device accessed by the current device has failed, the user needs to check the error information of the peer device process. |
 | #define  ACL_ERROR_RT_LINK_ERROR  507056 | In multi-device scenarios, the communication between two devices is disconnected. | Retry is recommended. If the error persists, check the communication link between the two devices. |
@@ -251,6 +252,7 @@ Return code definition rules:
 | #define  ACL_ERROR_RT_L3_PORT_ERROR  507914 | L3 port error. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_CCU_TIMEOUT  507915 | CCU execution timeout. | You can obtain the logs and submit an issue. |
 | #define  ACL_ERROR_RT_CCU_EXCEPTION  507916 | CCU execution exception. | You can obtain the logs and submit an issue. |
+| #define  ACL_ERROR_UB_MEMORY_ALREADY_REGISTERED  507917 | The UB (Unified Bus) memory has already been registered. | You can obtain the logs and submit an issue. |
 
 <a id="table153902340461"></a>
 **Table 3**  Return code list for passthrough GE
@@ -277,7 +279,7 @@ Return code definition rules:
 | uint32_t ACL_ERROR_GE_FORMAT_INVALID = 145020; | Invalid format. | Check whether the format of the tensor data is valid. |
 | uint32_t ACL_ERROR_GE_SHAPE_INVALID = 145021; | Invalid shape. | Check whether the shape of the tensor data is valid. |
 | uint32_t ACL_ERROR_GE_DATATYPE_INVALID = 145022; | Invalid data type. | Check whether the data type of the tensor data is valid. |
-| uint32_t ACL_ERROR_GE_MEMORY_ALLOCATION = 245000; | Failed to request memory. | Check the remaining memory in the hardware environment. |
+| uint32_t ACL_ERROR_GE_MEMORY_ALLOCATION = 245000; | Failed to allocate memory. | Check the remaining memory in the hardware environment. |
 | uint32_t ACL_ERROR_GE_MEMORY_OPERATE_FAILED = 245001; | Memory initialization or memory copy operation failed. | Check whether the memory address is correct and whether the memory in the hardware environment is sufficient. |
 | uint32_t ACL_ERROR_GE_DEVICE_MEMORY_OPERATE_FAILED = 245002; | Device memory operation failed. | Check whether the address, size, and operation type of the device memory operation are valid. |
 | uint32_t  ACL_ERROR_GE_SUBHEALTHY = 345102; | Sub-healthy state. | The state after the redeployment action triggered by a device or process exception is completed is the sub-healthy state. In the sub-healthy state, related APIs can be called normally. |

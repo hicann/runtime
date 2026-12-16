@@ -1,6 +1,6 @@
 # Single-Stream Capture
 
-<!-- md-trans-meta sourceCommit=f27ca703aef442726cc28a36cb0f8ecff75fe506 translatedAt=2026-11-11T06:20:08.424Z pushedAt=2026-11-16T02:42:16.591Z nl=2 -->
+<!-- md-trans-meta sourceCommit=a501311db5b75b13d82f74f11b0507f027307a27 translatedAt=2026-12-07T03:40:31.818Z pushedAt=2026-12-11T01:40:53.665Z nl=2 -->
 
 In the eager mode adopted by current mainstream frameworks (for example, PyTorch), each operation or task is dispatched and executed immediately without building a computation graph. This mode provides immediate execution results and convenient debugging, but it also introduces host dispatch overhead. As performance optimization progresses, this host overhead gradually becomes a bottleneck and an issue that cannot be ignored.
 
@@ -19,7 +19,8 @@ In the scenario of capturing tasks into a model and then executing them in the m
 4. During capture, dispatching configuration tasks, such as profiling configuration, dump configuration, and overflow detection configuration, may return an error or may not take effect on the capture model.
 5. If the captured asynchronous memory copy task involves host memory, only host page-locked memory can be requested by using an acl API (for example, **aclrtMallocHost**). Otherwise, an error is returned during capture.
 6. In addition, operations on the default stream are illegal during capture.
-7. Finally, note that after tasks are captured, you must ensure the validity of the resources used by the tasks in the model. The related resources can be destroyed only after the model is destroyed.
+7. Note that after a task is captured, the user must ensure the validity of the resources used by the task in the model, and the related resources can be destroyed only after the model is destroyed.
+8. After an ACL Graph model fails to execute, re-executing the model or updating the running instance of the model is not allowed.
 
 The following is the sample code for capturing the add operator computation in a single stream.
 

@@ -1,8 +1,8 @@
 # 11-01 Device Memory Allocation and Release
 
-<!-- md-trans-meta sourceCommit=6979d451e2754ba2951acc21062f85eee493e290 translatedAt=2026-11-11T06:42:58.814Z pushedAt=2026-11-16T08:29:24.417Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:47:03.999Z pushedAt=2026-12-14T02:28:35.297Z nl=2 -->
 
-This chapter describes the APIs for allocating and releasing device memory.
+This chapter describes the device memory allocation, release, and registration APIs.
 
 - [`aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy)`](#aclrtMalloc): Allocates linear memory of size on the device, returns the pointer to the allocated memory through \*devPtr, and the start address of the memory is 64-byte aligned.
 - [`aclError aclrtMallocAlign32(void **devPtr, size_t size, aclrtMemMallocPolicy policy)`](#aclrtMallocAlign32): Allocates linear memory of size on the device, and returns the pointer to the allocated memory through \*devPtr.
@@ -16,8 +16,9 @@ This chapter describes the APIs for allocating and releasing device memory.
 - [`aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free, size_t *total)`](#aclrtGetMemInfo): Obtains the free size and total size of available memory on the device based on the specified attributes, excluding the system reserved memory size.
 - [`aclError aclrtGetMemUsageInfo(int32_t deviceId, aclrtMemUsageInfo *memUsageInfo, size_t inputNum, size_t *outputNum)`](#aclrtGetMemUsageInfo): Queries the memory usage information of components, including the component name, current memory size, and peak memory size.
 - [`aclError aclrtCheckMemType(void** addrList, uint32_t size, uint32_t memType, uint32_t *checkResult, uint32_t reserve)`](#aclrtCheckMemType): Checks the device memory type.
+- [`aclError aclrtMemRegisterUbSegment(void *addr, size_t size)`](#aclrtMemRegisterUbSegment): Registers an existing memory segment on the current device as a UB (Unified Bus) memory segment.
 
-<a id="aclrtMalloc"></a>
+<a class="method_anchor" id="aclrtMalloc"></a>
 
 ## aclrtMalloc
 
@@ -25,7 +26,7 @@ This chapter describes the APIs for allocating and releasing device memory.
 aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id729 -->
 - Ascend 950PR&950DT products: Supported
@@ -45,12 +46,6 @@ aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy)
 <!-- npu="910" id734 -->
 - Atlas training products: Supported
 <!-- end id734 -->
-<!-- npu="IPV350" id735 -->
-- IPV350: Supported
-<!-- end id735 -->
-<!-- npu="5162A" id6793 -->
-- Hisilicon5162A: Supported
-<!-- end id6793 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id1 -->
 
 ### Description
@@ -83,10 +78,6 @@ The memory allocated by this API is byte-aligned. The alignment rules vary by pr
     <!-- end id8 -->
 <!-- end id3 -->
 
-<!-- npu="IPV350" id9 -->
-For IPV350, the memory allocated by this API is byte-aligned, and the requested size is rounded up to a multiple of 32 bytes and then increased by 32 bytes. However, for huge-page memory with a memory request granularity of 1 GB, to save huge-page memory, this API only rounds up the requested size to a multiple of 32 bytes without adding 32 bytes.
-<!-- end id9 -->
-
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id11 -->
 
 ### Parameters
@@ -104,16 +95,9 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 ### Constraints
 
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id14 -->
-- This API does not initialize the memory content. It is recommended that you call the [aclrtMemset](11-03_memory_copy_and_set.md#aclrtMemset) API to initialize the memory before using it, so as to clear the random data in the memory.
+- This API will not initialize the memory content. It is recommended that you call the [aclrtMemset](11-03_memory_copy_and_set.md#aclrtMemset) API to initialize the memory and clear random values before using the memory.
 - This API does not perform implicit device synchronization or stream synchronization internally. It returns the result immediately whether the memory allocation succeeds or fails.
 - For policy, only a single enum member can be configured. Configuring multiple enum members with bitwise OR is not supported.
-
-  <!-- npu="IPV350" id11 -->
-  However, for IPV350, the policy supports configuring a single enumeration item or multiple enumeration items combined with bitwise OR. When bitwise OR is used, these three items (ACL\_MEM\_MALLOC\_HUGE\_FIRST, ACL\_MEM\_MALLOC\_HUGE\_ONLY, and ACL\_MEM\_MALLOC\_NORMAL\_ONLY) can be combined with these two items (ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH and ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH), **for example**, ACL\_MEM\_MALLOC\_HUGE\_FIRST | ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH
-  <!-- end id11 -->
-  <!-- npu="5162A" id10 -->
-  For Hisilicon5162A, the policy supports only ACL\_MEM\_MALLOC\_NORMAL\_ONLY.
-  <!-- end id10 -->
 
 - Frequently calling aclrtMalloc to allocate memory and [aclrtFree](#aclrtFree) to free memory degrades performance. Pre-allocate or re-manage memory in advance to avoid frequent memory allocation and release.
 - If you need to allocate a large block of memory and divide and manage it by yourself, each memory segment must meet the following requirements, where len indicates the size of a memory segment and ALIGN\_UP\[len,k\] indicates alignment upwards to k bytes: \(\(len-1\)/k+1\)\*k:
@@ -147,9 +131,6 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
         <!-- end id14 -->
     <!-- end id12 -->
 
-    <!-- npu="IPV350" id20 -->
-    - For IPV350, the memory size is aligned upwards to a multiple of 32 plus 32 bytes (m=ALIGN\_UP\[len,32\]+32 bytes).
-    <!-- end id20 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id13 -->
     - The start address of the memory must be 64-byte aligned (ALIGN\_UP\[m,64\]).
 
@@ -157,7 +138,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtMallocAlign32"></a>
+<a class="method_anchor" id="aclrtMallocAlign32"></a>
 
 ## aclrtMallocAlign32
 
@@ -165,7 +146,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtMallocAlign32(void **devPtr, size_t size, aclrtMemMallocPolicy policy)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1786 -->
 - Ascend 950PR&950DT products: Supported
@@ -185,12 +166,6 @@ aclError aclrtMallocAlign32(void **devPtr, size_t size, aclrtMemMallocPolicy pol
 <!-- npu="910" id1791 -->
 - Atlas training products: Supported
 <!-- end id1791 -->
-<!-- npu="IPV350" id1792 -->
-- IPV350: Supported
-<!-- end id1792 -->
-<!-- npu="5162A" id6794 -->
-- Hisilicon5162A: Not supported
-<!-- end id6794 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id2 -->
 
 ### Description
@@ -221,9 +196,6 @@ For the following product models, compared with aclrtMalloc, this API only round
 <!-- end id27 -->
 <!-- end id22 -->
 
-<!-- npu="IPV350" id6792 -->
-For IPV350, compared with aclrtMalloc, this API only rounds up the requested size to a multiple of 32 bytes and does not add an extra 32 bytes.
-<!-- end id6792 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id12 -->
 
 ### Parameters
@@ -244,10 +216,6 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 - The memory allocated by this API is not initialized.
 - This API does not perform implicit device synchronization or stream synchronization internally. The result is returned immediately whether the memory allocation succeeds or fails.
 - The policy parameter supports configuring only a single enum member, and does not support configuring multiple enum members with a bitwise OR operation.
-
-  <!-- npu="IPV350" id29 -->
-  However, for IPV350, the policy supports configuring a single enumeration item or multiple enumeration items combined with bitwise OR. When bitwise OR is used, the following three items (ACL\_MEM\_MALLOC\_HUGE\_FIRST, ACL\_MEM\_MALLOC\_HUGE\_ONLY, and ACL\_MEM\_MALLOC\_NORMAL\_ONLY) can be combined with these two items (ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH and ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH), **for example**, ACL\_MEM\_MALLOC\_HUGE\_FIRST | ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH
-  <!-- end id29 -->
 
 - Frequently calling the aclrtMallocAlign32 API to allocate memory and the [aclrtFree](11-01_device_memory_malloc_and_free.md#aclrtFree) API to free memory degrades performance. It is recommended that users pre-allocate memory or perform secondary management in advance to avoid frequent memory allocation and release.
 - If users use this API to allocate a large block of memory and then divide and manage the memory themselves, each memory segment must satisfy the following requirements, where len indicates the size of a memory segment and ALIGN\_UP\[len,k\] indicates upward alignment to k bytes: \(\(len-1\)/k+1\)\*k:
@@ -281,9 +249,6 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
         <!-- end id32 -->
     <!-- end id30 -->
 
-    <!-- npu="IPV350" id33 -->
-    - For IPV350, the memory size is aligned upwards to a multiple of 32 plus 32 bytes (m=ALIGN\_UP\[len,32\]+32 bytes).
-    <!-- end id33 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id15 -->
     - The start address of the memory must meet the 64-byte alignment requirement (ALIGN\_UP\[m,64\]).
 
@@ -291,7 +256,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtMallocCached"></a>
+<a class="method_anchor" id="aclrtMallocCached"></a>
 
 ## aclrtMallocCached
 
@@ -299,7 +264,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtMallocCached(void **devPtr, size_t size, aclrtMemMallocPolicy policy)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id316 -->
 - Ascend 950PR&950DT products: Supported
@@ -319,12 +284,6 @@ aclError aclrtMallocCached(void **devPtr, size_t size, aclrtMemMallocPolicy poli
 <!-- npu="910" id321 -->
 - Atlas training products: Supported
 <!-- end id321 -->
-<!-- npu="IPV350" id322 -->
-- IPV350: Not supported
-<!-- end id322 -->
-<!-- npu="5162A" id6795 -->
-- Hisilicon5162A: Supported
-<!-- end id6795 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id3 -->
 
 ### Description
@@ -353,7 +312,7 @@ For policy, only a single enum member can be configured, and configuring multipl
 <br>
 <br>
 
-<a id="aclrtMemFlush"></a>
+<a class="method_anchor" id="aclrtMemFlush"></a>
 
 ## aclrtMemFlush
 
@@ -361,7 +320,7 @@ For policy, only a single enum member can be configured, and configuring multipl
 aclError aclrtMemFlush(void *devPtr, size_t size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2094 -->
 - Ascend 950PR&950DT products: Supported
@@ -381,12 +340,6 @@ aclError aclrtMemFlush(void *devPtr, size_t size)
 <!-- npu="910" id2099 -->
 - Atlas training products: Supported
 <!-- end id2099 -->
-<!-- npu="IPV350" id2100 -->
-- IPV350: Not supported
-<!-- end id2100 -->
-<!-- npu="5162A" id6796 -->
-- Hisilicon5162A: Supported
-<!-- end id6796 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id16 -->
 
 ### Description
@@ -410,7 +363,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtMemInvalidate"></a>
+<a class="method_anchor" id="aclrtMemInvalidate"></a>
 
 ## aclrtMemInvalidate
 
@@ -418,7 +371,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtMemInvalidate(void *devPtr, size_t size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2031 -->
 - Ascend 950PR&950DT products: Supported
@@ -438,12 +391,6 @@ aclError aclrtMemInvalidate(void *devPtr, size_t size)
 <!-- npu="910" id2036 -->
 - Atlas training products: Supported
 <!-- end id2036 -->
-<!-- npu="IPV350" id2037 -->
-- IPV350: Not supported
-<!-- end id2037 -->
-<!-- npu="5162A" id6797 -->
-- Hisilicon5162A: Supported
-<!-- end id6797 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id17 -->
 
 ### Description
@@ -467,7 +414,7 @@ In this version, users do not need to handle cache coherence between the CPU and
 <br>
 <br>
 
-<a id="aclrtMallocWithCfg"></a>
+<a class="method_anchor" id="aclrtMallocWithCfg"></a>
 
 ## aclrtMallocWithCfg
 
@@ -475,7 +422,7 @@ In this version, users do not need to handle cache coherence between the CPU and
 aclError aclrtMallocWithCfg(void **devPtr, size_t size, aclrtMemMallocPolicy policy, aclrtMallocConfig *cfg)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id589 -->
 - Ascend 950PR&950DT products: Supported
@@ -495,12 +442,6 @@ aclError aclrtMallocWithCfg(void **devPtr, size_t size, aclrtMemMallocPolicy pol
 <!-- npu="910" id594 -->
 - Atlas training products: Supported
 <!-- end id594 -->
-<!-- npu="IPV350" id595 -->
-- IPV350: Not supported
-<!-- end id595 -->
-<!-- npu="5162A" id6798 -->
-- Hisilicon5162A: Not supported
-<!-- end id6798 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id4 -->
 
 ### Description
@@ -537,7 +478,7 @@ The policy parameter supports configuring a single enum member or multiple enum 
 <br>
 <br>
 
-<a id="aclrtMallocForTaskScheduler"></a>
+<a class="method_anchor" id="aclrtMallocForTaskScheduler"></a>
 
 ## aclrtMallocForTaskScheduler
 
@@ -545,7 +486,7 @@ The policy parameter supports configuring a single enum member or multiple enum 
 aclError aclrtMallocForTaskScheduler(void **devPtr, size_t size, aclrtMemMallocPolicy policy, aclrtMallocConfig *cfg)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2381 -->
 - Ascend 950PR&950DT products: Supported
@@ -565,12 +506,6 @@ aclError aclrtMallocForTaskScheduler(void **devPtr, size_t size, aclrtMemMallocP
 <!-- npu="910" id2386 -->
 - Atlas training products: Supported
 <!-- end id2386 -->
-<!-- npu="IPV350" id2387 -->
-- IPV350: Not supported
-<!-- end id2387 -->
-<!-- npu="5162A" id6799 -->
-- Hisilicon5162A: Not supported
-<!-- end id6799 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id5 -->
 
 ### Description
@@ -596,7 +531,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtFree"></a>
+<a class="method_anchor" id="aclrtFree"></a>
 
 ## aclrtFree
 
@@ -604,7 +539,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtFree(void *devPtr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id323 -->
 - Ascend 950PR&950DT products: Supported
@@ -624,12 +559,6 @@ aclError aclrtFree(void *devPtr)
 <!-- npu="910" id328 -->
 - Atlas training products: Supported
 <!-- end id328 -->
-<!-- npu="IPV350" id329 -->
-- IPV350: Supported
-<!-- end id329 -->
-<!-- npu="5162A" id6800 -->
-- Hisilicon5162A: Supported
-<!-- end id6800 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id6 -->
 
 ### Description
@@ -656,7 +585,7 @@ The [aclrtFree](#aclrtFree) API can only free the device memory allocated by Run
 <br>
 <br>
 
-<a id="aclrtFreeWithDevSync"></a>
+<a class="method_anchor" id="aclrtFreeWithDevSync"></a>
 
 ## aclrtFreeWithDevSync
 
@@ -664,7 +593,7 @@ The [aclrtFree](#aclrtFree) API can only free the device memory allocated by Run
 aclError aclrtFreeWithDevSync(void *devPtr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1100 -->
 - Ascend 950PR&950DT products: Supported
@@ -684,12 +613,6 @@ aclError aclrtFreeWithDevSync(void *devPtr)
 <!-- npu="910" id1105 -->
 - Atlas training products: Supported
 <!-- end id1105 -->
-<!-- npu="IPV350" id1106 -->
-- IPV350: Not supported
-<!-- end id1106 -->
-<!-- npu="5162A" id6801 -->
-- Hisilicon5162A: Not supported
-<!-- end id6801 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id7 -->
 
 ### Description
@@ -712,7 +635,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtGetMemInfo"></a>
+<a class="method_anchor" id="aclrtGetMemInfo"></a>
 
 ## aclrtGetMemInfo
 
@@ -720,7 +643,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free, size_t *total)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id463 -->
 - Ascend 950PR&950DT products: Supported
@@ -740,12 +663,6 @@ aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free, size_t *total)
 <!-- npu="910" id468 -->
 - Atlas training products: Supported
 <!-- end id468 -->
-<!-- npu="IPV350" id469 -->
-- IPV350: Supported
-<!-- end id469 -->
-<!-- npu="5162A" id6802 -->
-- Hisilicon5162A: Not supported
-<!-- end id6802 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id8 -->
 
 ### Description
@@ -773,7 +690,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtGetMemUsageInfo"></a>
+<a class="method_anchor" id="aclrtGetMemUsageInfo"></a>
 
 ## aclrtGetMemUsageInfo
 
@@ -781,7 +698,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtGetMemUsageInfo(int32_t deviceId, aclrtMemUsageInfo *memUsageInfo, size_t inputNum, size_t *outputNum)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id85 -->
 - Ascend 950PR&950DT products: Not supported
@@ -801,12 +718,6 @@ aclError aclrtGetMemUsageInfo(int32_t deviceId, aclrtMemUsageInfo *memUsageInfo,
 <!-- npu="910" id90 -->
 - Atlas training products: Supported
 <!-- end id90 -->
-<!-- npu="IPV350" id91 -->
-- IPV350: Not supported
-<!-- end id91 -->
-<!-- npu="5162A" id6803 -->
-- Hisilicon5162A: Not supported
-<!-- end id6803 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id9 -->
 
 ### Description
@@ -830,7 +741,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtCheckMemType"></a>
+<a class="method_anchor" id="aclrtCheckMemType"></a>
 
 ## aclrtCheckMemType
 
@@ -838,7 +749,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtCheckMemType(void** addrList, uint32_t size, uint32_t memType, uint32_t *checkResult, uint32_t reserve)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2668 -->
 - Ascend 950PR&950DT products: Supported
@@ -858,12 +769,6 @@ aclError aclrtCheckMemType(void** addrList, uint32_t size, uint32_t memType, uin
 <!-- npu="910" id2673 -->
 - Atlas training products: Supported
 <!-- end id2673 -->
-<!-- npu="IPV350" id2674 -->
-- IPV350: Not supported
-<!-- end id2674 -->
-<!-- npu="5162A" id6804 -->
-- Hisilicon5162A: Not supported
-<!-- end id6804 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id10 -->
 
 ### Description
@@ -887,4 +792,58 @@ In Ascend 950PR&950DT products, there is no longer a separate DVPP device memory
 
 ### Return Values
 
+Returns **0** on success; any other value returned indicates failure. See [aclError](25-01_aclError.md#aclError).
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtMemRegisterUbSegment"></a>
+
+## aclrtMemRegisterUbSegment
+
+```c
+aclError aclrtMemRegisterUbSegment(void *addr, size_t size)
+```
+
+### Supported Products
+
+<!-- npu="950" id1201 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id1201 -->
+<!-- npu="A3" id1202 -->
+- Atlas A3 products: Not supported
+<!-- end id1202 -->
+<!-- npu="910b" id1203 -->
+- Atlas A2 products: Not supported
+<!-- end id1203 -->
+<!-- npu="310b" id1204 -->
+- Atlas 200I/500 A2 inference products: Not supported
+<!-- end id1204 -->
+<!-- npu="310p" id1205 -->
+- Atlas inference products: Not supported
+<!-- end id1205 -->
+<!-- npu="910" id1206 -->
+- Atlas training products: Not supported
+<!-- end id1206 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id21 -->
+
+### Function Description
+
+Registers an existing memory segment starting from **addr** with a length of size bytes on the current device as a UB (Unified Bus) memory segment.
+
+### Parameters
+
+| Parameter | Input/Output | Description |
+| --- | :---: | --- |
+| addr | Input | Start virtual address pointer of the memory range to be registered, which cannot be NULL.<br>Before calling this API, obtain a valid device memory address, for example, an address allocated by [aclrtMalloc](#aclrtMalloc) or an address mapped locally by [aclrtMapMem](11-04_virtual_memory_management.md#aclrtMapMem). The address must belong to the current device, and a physical address cannot be passed in. Reserved virtual addresses that have not been mapped do not meet the requirement. |
+| size | Input | Size of the memory range to be registered, in bytes, which cannot be **0**. |
+
+### Return Values
+
 Returns 0 on success and other values on failure. For details, see [aclError](25-01_aclError.md#aclError).
+
+### Constraints
+
+- Before calling this API, specify the device used for computation (for example, by calling [aclrtSetDevice](04_device_management.md#aclrtSetDevice)) to ensure that the current device is consistent with the device to which **addr** belongs.
+- Registering the same address repeatedly is not supported.

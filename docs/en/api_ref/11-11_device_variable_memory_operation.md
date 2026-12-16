@@ -1,6 +1,6 @@
 # 11-11 Device Variable Memory Operations
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:51:42.311Z pushedAt=2026-11-16T08:48:38.243Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:52:45.994Z pushedAt=2026-12-14T02:28:35.316Z nl=2 -->
 
 This chapter describes the APIs related to device variable memory operations, allowing you to access and operate device variables.
 
@@ -11,7 +11,7 @@ This chapter describes the APIs related to device variable memory operations, al
 - [`aclError aclrtMemcpyToSymbol(const void *symbol, const void *src, size_t count, size_t offset, aclrtMemcpyKind kind)`](#aclrtMemcpyToSymbol): Implements synchronous memory copy from the host to a device variable.
 - [`aclError aclrtMemcpyToSymbolAsync(const void *symbol, const void *src, size_t count, size_t offset, aclrtMemcpyKind kind, aclrtStream stream)`](#aclrtMemcpyToSymbolAsync): Implements asynchronous memory copy from the host to a device variable.
 
-<a id="aclrtGetSymbolAddress"></a>
+<a class="method_anchor" id="aclrtGetSymbolAddress"></a>
 
 ## aclrtGetSymbolAddress
 
@@ -19,7 +19,7 @@ This chapter describes the APIs related to device variable memory operations, al
 aclError aclrtGetSymbolAddress(const void *symbol, void **devPtr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1618 -->
 - Ascend 950PR&950DT products: Supported
@@ -39,12 +39,6 @@ aclError aclrtGetSymbolAddress(const void *symbol, void **devPtr)
 <!-- npu="910" id1623 -->
 - Atlas training products: Not supported
 <!-- end id1623 -->
-<!-- npu="IPV350" id1624 -->
-- IPV350: Not supported
-<!-- end id1624 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-11_device_variable_memory_operation_res.md#id1 -->
 
 ### Description
@@ -75,7 +69,7 @@ Obtains the address of a device variable.
 <br>
 <br>
 
-<a id="aclrtGetSymbolSize"></a>
+<a class="method_anchor" id="aclrtGetSymbolSize"></a>
 
 ## aclrtGetSymbolSize
 
@@ -83,7 +77,7 @@ Obtains the address of a device variable.
 aclError aclrtGetSymbolSize(const void *symbol, size_t *size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id218 -->
 - Ascend 950PR&950DT products: Supported
@@ -103,12 +97,6 @@ aclError aclrtGetSymbolSize(const void *symbol, size_t *size)
 <!-- npu="910" id223 -->
 - Atlas training products: Not supported
 <!-- end id223 -->
-<!-- npu="IPV350" id224 -->
-- IPV350: Not supported
-<!-- end id224 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-11_device_variable_memory_operation_res.md#id2 -->
 
 ### Description
@@ -134,7 +122,7 @@ Obtains the memory size occupied by a device variable.
 <br>
 <br>
 
-<a id="aclrtMemcpyFromSymbol"></a>
+<a class="method_anchor" id="aclrtMemcpyFromSymbol"></a>
 
 ## aclrtMemcpyFromSymbol
 
@@ -143,7 +131,7 @@ aclError aclrtMemcpyFromSymbol(void *dst, size_t dstMax, const void *symbol,
                                size_t count, size_t offset, aclrtMemcpyKind kind)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1247 -->
 - Ascend 950PR&950DT products: Supported
@@ -163,12 +151,6 @@ aclError aclrtMemcpyFromSymbol(void *dst, size_t dstMax, const void *symbol,
 <!-- npu="910" id1252 -->
 - Atlas training products: Not supported
 <!-- end id1252 -->
-<!-- npu="IPV350" id1253 -->
-- IPV350: Not supported
-<!-- end id1253 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-11_device_variable_memory_operation_res.md#id3 -->
 
 ### Description
@@ -198,7 +180,7 @@ Implements synchronous memory copy of data from a device variable to the host. I
 <br>
 <br>
 
-<a id="aclrtMemcpyFromSymbolAsync"></a>
+<a class="method_anchor" id="aclrtMemcpyFromSymbolAsync"></a>
 
 ## aclrtMemcpyFromSymbolAsync
 
@@ -208,7 +190,7 @@ aclError aclrtMemcpyFromSymbolAsync(void *dst, size_t dstMax, const void *symbol
                                     aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2486 -->
 - Ascend 950PR&950DT products: Supported
@@ -228,12 +210,6 @@ aclError aclrtMemcpyFromSymbolAsync(void *dst, size_t dstMax, const void *symbol
 <!-- npu="910" id2491 -->
 - Atlas training products: Not supported
 <!-- end id2491 -->
-<!-- npu="IPV350" id2492 -->
-- IPV350: Not supported
-<!-- end id2492 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-11_device_variable_memory_operation_res.md#id4 -->
 
 ### Description
@@ -267,7 +243,7 @@ The host memory in this API supports page-locked memory (for example, memory all
 <br>
 <br>
 
-<a id="aclrtMemcpyToSymbol"></a>
+<a class="method_anchor" id="aclrtMemcpyToSymbol"></a>
 
 ## aclrtMemcpyToSymbol
 
@@ -276,7 +252,7 @@ aclError aclrtMemcpyToSymbol(const void *symbol, const void *src,
                              size_t count, size_t offset, aclrtMemcpyKind kind)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3144 -->
 - Ascend 950PR&950DT products: Supported
@@ -296,12 +272,6 @@ aclError aclrtMemcpyToSymbol(const void *symbol, const void *src,
 <!-- npu="910" id3149 -->
 - Atlas training products: Not supported
 <!-- end id3149 -->
-<!-- npu="IPV350" id3150 -->
-- IPV350: Not supported
-<!-- end id3150 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-11_device_variable_memory_operation_res.md#id5 -->
 
 ### Description
@@ -330,7 +300,7 @@ Implements synchronous memory copy from host data to a device variable. It is us
 <br>
 <br>
 
-<a id="aclrtMemcpyToSymbolAsync"></a>
+<a class="method_anchor" id="aclrtMemcpyToSymbolAsync"></a>
 
 ## aclrtMemcpyToSymbolAsync
 
@@ -340,7 +310,7 @@ aclError aclrtMemcpyToSymbolAsync(const void *symbol, const void *src,
                                   aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1513 -->
 - Ascend 950PR&950DT products: Supported
@@ -360,12 +330,6 @@ aclError aclrtMemcpyToSymbolAsync(const void *symbol, const void *src,
 <!-- npu="910" id1518 -->
 - Atlas training products: Not supported
 <!-- end id1518 -->
-<!-- npu="IPV350" id1519 -->
-- IPV350: Not supported
-<!-- end id1519 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-11_device_variable_memory_operation_res.md#id6 -->
 
 ### Description

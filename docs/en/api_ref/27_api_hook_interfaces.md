@@ -1,13 +1,13 @@
 # 27. API Hook
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:20:20.742Z pushedAt=2026-11-16T11:35:31.926Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T04:06:53.133Z pushedAt=2026-12-14T02:28:35.337Z nl=2 -->
 
 This chapter describes the API hook APIs of CANN Runtime, which allow performance analysis tools (such as Profiling) to intercept some Runtime APIs (referring to APIs whose names start with aclrt or aclmdlRI, excluding the APIs in this chapter) by injecting hook functions.
 
 - [`aclError aclrtApiInjectionSetFunc(const char* name, aclrtApiFunc func)`](#aclrtApiInjectionSetFunc): Sets the current implementation function pointer of the Runtime API with the specified name to the specified hook function.
 - [`aclError aclrtApiInjectionGetFunc(const char* name, aclrtApiFunc* originFunc, aclrtApiFunc* currentFunc)`](#aclrtApiInjectionGetFunc): Obtains the original implementation function pointer and the current implementation function pointer of the Runtime API with the specified name.
 
-<a id="aclrtApiInjectionSetFunc"></a>
+<a class="method_anchor" id="aclrtApiInjectionSetFunc"></a>
 
 ## aclrtApiInjectionSetFunc
 
@@ -15,7 +15,7 @@ This chapter describes the API hook APIs of CANN Runtime, which allow performanc
 aclError aclrtApiInjectionSetFunc(const char* name, aclrtApiFunc func)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3550 -->
 - Ascend 950PR&950DT products: Supported
@@ -35,12 +35,6 @@ aclError aclrtApiInjectionSetFunc(const char* name, aclrtApiFunc func)
 <!-- npu="910" id3555 -->
 - Atlas training products: Supported
 <!-- end id3555 -->
-<!-- npu="IPV350" id3556 -->
-- IPV350: Not supported
-<!-- end id3556 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/27_api_hook_interfaces_res.md#id1 -->
 
 ### Description
@@ -71,7 +65,7 @@ You can inject a hook function through this API to intercept and count Runtime A
 <br>
 <br>
 
-<a id="aclrtApiInjectionGetFunc"></a>
+<a class="method_anchor" id="aclrtApiInjectionGetFunc"></a>
 
 ## aclrtApiInjectionGetFunc
 
@@ -79,7 +73,7 @@ You can inject a hook function through this API to intercept and count Runtime A
 aclError aclrtApiInjectionGetFunc(const char* name, aclrtApiFunc* originFunc, aclrtApiFunc* currentFunc)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3557 -->
 - Ascend 950PR&950DT products: Supported
@@ -99,12 +93,6 @@ aclError aclrtApiInjectionGetFunc(const char* name, aclrtApiFunc* originFunc, ac
 <!-- npu="910" id3562 -->
 - Atlas training products: Supported
 <!-- end id3562 -->
-<!-- npu="IPV350" id3563 -->
-- IPV350: Not supported
-<!-- end id3563 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/27_api_hook_interfaces_res.md#id2 -->
 
 ### Description

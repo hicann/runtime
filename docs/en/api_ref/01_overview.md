@@ -1,8 +1,8 @@
 # 1. Overview
 
-<!-- md-trans-meta sourceCommit=3d4f78761a251a21e2e2f4108ce8b55bb3e3f406 translatedAt=2026-11-11T06:30:58.425Z pushedAt=2026-11-16T06:25:59.430Z nl=2 -->
+<!-- md-trans-meta sourceCommit=ef8a9dbfde9362e31d458e5ef5ab24939d89ddba translatedAt=2026-12-07T03:40:52.193Z pushedAt=2026-12-14T02:28:35.291Z nl=2 -->
 
-This section describes the basic concepts of the CANN Runtime APIs, header files and library files, synchronous/asynchronous APIs, and deprecated APIs.
+This chapter describes the basic concepts of CANN Runtime API, header files and library files, synchronous/asynchronous APIs, and the deprecated item list.
 
 ## Header Files and Library Files
 
@@ -37,17 +37,17 @@ The header files of acl APIs are stored in the **"\${INSTALL_DIR}/include/"** di
 
 | API-Defining Header File | Purpose | Library File |
 | --- | --- | --- |
-| acl/acl_rt.h | Defines the APIs for initialization/de-initialization, device/context/stream/memory management, and synchronization wait. | libacl_rt.so<br>Note: For compatibility with earlier versions, you can still use `libascendcl.so` in earlier versions, but this file will be deprecated in future releases. Use `libacl_rt.so` to prevent compatibility issues in subsequent versions. |
+| acl/acl_rt.h | Used to define APIs for initialization/deinitialization, device management, context management, stream management, synchronization waiting, and memory management. | libacl_rt.so<br>Description: To maintain compatibility with earlier versions, **libascendcl.so** is supported in earlier versions, but this approach will be deprecated in later versions. It is recommended to use **libacl_rt.so** to avoid compatibility issues in later versions. See [Deprecated Library Files](#libascendcl-deprecated) for migration details. |
 | acl/acl_rt_api.h | Defines C++ extended APIs, providing function overloading and template wrappers (for C++ programs only). Depends on acl_rt.h. | libacl_rt.so |
 | acl/acl_dump.h | Defines the model and operator data dump APIs. | libascend_dump.so |
-| acl/acl_prof.h | Defines the profiling APIs. | libmsprofiler.so<br>Note: For compatibility with earlier versions, you can still use `libascendcl.so` in earlier versions, but this file will be deprecated in future releases. Use `libmsprofiler.so` to prevent compatibility issues in subsequent versions. |
+| acl/acl_prof.h | Used to define the Profiling data collection APIs. | libmsprofiler.so<br>Description: To maintain compatibility with earlier versions, **libascendcl.so** is supported in earlier versions, but this approach will be deprecated in later versions. It is recommended to use **libmsprofiler.so** to avoid compatibility issues in later versions. See [Deprecated Library Files](#libascendcl-deprecated) for migration details. |
 | base/acl_log.h | Defines the log callback APIs, which allow user-defined modules to record logs. | libascendalog.so |
 | acl/acl_tdt.h | Defines the tensor data transmission APIs. | libacl_tdt_channel.so |
 | acl/acl_tdt_queue.h | Defines the APIs for managing shared queues and shared buffers. | libacl_tdt_queue.so |
 
 ### Expression Conventions
 
-This document contains identifiers for API or parameter statuses such as "Supported", "Not supported", "Trial", "Reserved", and "Deprecated". The meanings of these identifiers are as follows:
+This document contains identifiers for API or parameter statuses such as "Supported", "Not supported", "Experimental", "Reserved", and "Deprecated". The meanings of these identifiers are as follows:
 
 - "Supported": indicates that an API or parameter is supported.
 
@@ -55,7 +55,7 @@ This document contains identifiers for API or parameter statuses such as "Suppor
 
 - "Reserved": indicates that an API or parameter is reserved. It is currently incomplete or not implemented, does not support calls, and may be available in a subsequent version.
 
-- "Trial": indicates that an API or parameter is in the trial phase. Its definition and behavior may change. It is not recommended for use in production environments.
+- "Experimental": indicates that an API or parameter is in the experimental stage. Its definition and behavior may change, and it is not recommended for use in production environments.
 
 - "Deprecated": will be deleted in a subsequent version. Use the alternative API or parameter described in the document.
 
@@ -83,23 +83,23 @@ Deprecated items in the Runtime APIs (such as APIs and return codes), once decla
 
 ### APIs
 
-- [aclGetDataBufferSize](25-03_Operation_APIs.md#aclGetDataBufferSize_deprecated)
+- [aclGetDataBufferSize](25-03_Operation_APIs.md#aclGetDataBufferSize) API
 
     The **aclGetDataBufferSize** API is marked as deprecated in CANN 8.5.0 and will be removed in a version after December 30, 2026. Use [aclGetDataBufferSizeV2](25-03_Operation_APIs.md#aclGetDataBufferSizeV2) instead.
 
-- [aclrtQueryEvent](07_event_management.md#aclrtQueryEvent_deprecated)
+- [aclrtQueryEvent](07_event_management.md#aclrtQueryEvent) API
 
     The **aclrtQueryEvent** API is marked as deprecated in CANN 8.5.0 and will be removed in a version after December 30, 2026. Use [aclrtQueryEventStatus](07_event_management.md#aclrtQueryEventStatus) instead.
 
-- [aclrtGetVersion](24_other_APIs.md#aclrtGetVersion_deprecated)
+- [aclrtGetVersion](24_other_APIs.md#aclrtGetVersion) API
 
     The **aclrtGetVersion** API is marked as deprecated in CANN 9.2.0 and will be removed in a version after September 30, 2027. Use [aclsysGetVersionNum](24_other_APIs.md#aclsysGetVersionNum) or [aclsysGetVersionStr](24_other_APIs.md#aclsysGetVersionStr) instead.
 
-- [aclrtMemcpyAsyncWithCondition](11-03_memory_copy_and_set.md#aclrtMemcpyAsyncWithCondition_deprecated)
+- [aclrtMemcpyAsyncWithCondition](11-03_memory_copy_and_set.md#aclrtMemcpyAsyncWithCondition) API
 
     The **aclrtMemcpyAsyncWithCondition** API is marked as deprecated in CANN 9.2.0 and will be removed in a version after September 30, 2027. Use [aclrtMemcpyAsync](11-03_memory_copy_and_set.md#aclrtMemcpyAsync) instead.
 
-- [aclrtSetExceptionInfoCallback](13_exception_handling.md#aclrtSetExceptionInfoCallback_deprecated)
+- [aclrtSetExceptionInfoCallback](13_exception_handling.md#aclrtSetExceptionInfoCallback) API
 
     The **aclrtSetExceptionInfoCallback** API is marked as deprecated in CANN 9.2.0 and will be removed in a version after September 30, 2027. Use [aclrtExceptionInfoCallbackRegister](13_exception_handling.md#aclrtExceptionInfoCallbackRegister) and [aclrtExceptionInfoCallbackUnregister](13_exception_handling.md#aclrtExceptionInfoCallbackUnregister) instead.
 
@@ -107,7 +107,7 @@ Deprecated items in the Runtime APIs (such as APIs and return codes), once decla
 
     The **aclsysGetCANNVersion** API is marked as deprecated in CANN 8.5.0 and will be removed in a version after December 30, 2026. Use [aclsysGetVersionStr](24_other_APIs.md#aclsysGetVersionStr) or [aclsysGetVersionNum](24_other_APIs.md#aclsysGetVersionNum) instead.
 
-- [aclmdlRIDebugPrint](15_model_running_instance_management.md#aclmdlRIDebugPrint_deprecated) API
+- [aclmdlRIDebugPrint](15_model_running_instance_management.md#aclmdlRIDebugPrint) API
 
     The **aclmdlRIDebugPrint** API is marked as deprecated in CANN 8.5.0 and will be removed in a version after December 30, 2026. Use [aclmdlRIDebugJsonPrint](15_model_running_instance_management.md#aclmdlRIDebugJsonPrint) instead.
 
@@ -180,3 +180,11 @@ Deprecated items in the Runtime APIs (such as APIs and return codes), once decla
 - [ACL\_EVENT\_EXTERNAL](07_event_management.md#aclrtCreateEventWithFlag) macro
 
     The `ACL_EVENT_EXTERNAL` macro is marked as deprecated in CANN 9.3.0 and will be removed in a version after December 30, 2027. Call the [aclrtCreateEventExWithFlag](07_event_management.md#aclrtCreateEventExWithFlag) API and set `ACL_EVENT_SYNC` to create an event, and then use it together with APIs such as [aclrtRecordEventWithFlag](07_event_management.md#aclrtRecordEventWithFlag) and [aclrtStreamWaitEventWithFlag](07_event_management.md#aclrtStreamWaitEventWithFlag).
+
+<a id="libascendcl-deprecated"></a>
+
+### Library File
+
+- libascendcl.so
+
+    The **libascendcl.so** file is located in the `${install_path}/ascend-toolkit/latest/lib64` path. It was marked as deprecated in CANN 8.5.0 and is planned to be removed in versions after December 30, 2026. Applications that use the Runtime API must migrate to `libacl_rt.so`, and applications that use the Profiling API must migrate to `libmsprofiler.so`.

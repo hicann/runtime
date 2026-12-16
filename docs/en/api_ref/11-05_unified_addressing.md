@@ -1,6 +1,6 @@
 # 11-05 Unified Addressing
 
-<!-- md-trans-meta sourceCommit=4f9079884351bbdd47fd0d958ccf8779c964dbcc translatedAt=2026-11-11T06:46:15.761Z pushedAt=2026-11-16T08:35:07.120Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:50:04.249Z pushedAt=2026-12-14T02:28:35.301Z nl=2 -->
 
 This topic describes the unified/managed memory APIs, which are used for memory allocation with automatic migration, prefetching, and attribute querying.
 
@@ -13,7 +13,7 @@ This topic describes the unified/managed memory APIs, which are used for memory 
 - [`aclError aclrtMemP2PMap(void *devPtr, size_t size, int32_t dstDevId, uint64_t flags)`](#aclrtMemP2PMap): Establishes a memory page table mapping between two devices within the same process to enable cross-device memory access. Before performing this operation, call [aclrtDeviceEnablePeerAccess](04_device_management.md#aclrtDeviceEnablePeerAccess) to enable data interaction between the two devices.
 - [`aclError aclrtPointerGetAttributes(const void *ptr, aclrtPtrAttributes *attributes)`](#aclrtPointerGetAttributes): Obtains memory attribute information, including whether the memory resides on the host or device, the page table size, and other information.
 
-<a id="aclrtMemAllocManaged"></a>
+<a class="method_anchor" id="aclrtMemAllocManaged"></a>
 
 ## aclrtMemAllocManaged
 
@@ -27,7 +27,7 @@ aclError aclrtMemAllocManaged(void **ptr, uint64_t size, uint32_t flag)
 
 Requests Unified Virtual Memory (UVM) and returns the pointer to the requested memory through **\*ptr**. The requested memory size is rounded up to 2 MB alignment based on the user-specified size. To release the memory requested by this API, call the [aclrtFree](11-01_device_memory_malloc_and_free.md#aclrtFree) API.
 
-The memory requested by this API establishes the page table mapping from virtual memory to physical memory only when it is actually accessed. If the memory access occurs on the host, the host physical memory is mapped; if the memory access occurs on the device, the device physical memory is mapped. When the memory is subsequently used, each time the object accessing the memory changes, for example, from the host to a device, or from one device to another, a page fault is triggered on the new access object. The memory data must then be migrated to the new access object, and the page table mapping from virtual memory to physical memory must be re-established. At this point, the page table mapping on the previous access object becomes invalid and its physical memory is released. If the access object is changed frequently, page faults are triggered frequently, and memory data migration and page table mapping re-establishment occur frequently, which affects performance. To reduce the performance overhead caused by this situation, Runtime also provides the [aclrtMemManagedAdvise](#aclrtMemManagedAdvise) API to set the memory management policy.
+Memory allocated by this API establishes the page table mapping from virtual memory to physical memory only when it is actually accessed. If the memory access occurs on the host, the host physical memory is mapped; if the memory access occurs on a device, the device physical memory is mapped. When the memory is subsequently used, each time the object accessing the memory changes, for example, from the host to a device or from one device to another, a page fault is triggered on the new access object. The memory data must then be migrated to the new access object, and the page table mapping from virtual memory to physical memory is re-established. At this point, the page table mapping on the previous access object becomes invalid and its physical memory is released. If the access object changes frequently, page faults are triggered frequently, and memory data is migrated and page table mapping is re-established frequently, which affects performance. To reduce the performance overhead caused by this situation, Runtime also provides the [aclrtMemManagedAdvise](#aclrtMemManagedAdvise) API to set the memory management policy.
 
 ### Parameters
 
@@ -49,7 +49,7 @@ The memory allocated by this API is not initialized. It is recommended that you 
 <br>
 <br>
 
-<a id="aclrtMemManagedAdvise"></a>
+<a class="method_anchor" id="aclrtMemManagedAdvise"></a>
 
 ## aclrtMemManagedAdvise
 
@@ -82,7 +82,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemManagedGetAttr"></a>
+<a class="method_anchor" id="aclrtMemManagedGetAttr"></a>
 
 ## aclrtMemManagedGetAttr
 
@@ -118,7 +118,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemManagedGetAttrs"></a>
+<a class="method_anchor" id="aclrtMemManagedGetAttrs"></a>
 
 ## aclrtMemManagedGetAttrs
 
@@ -155,7 +155,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemManagedPrefetchAsync"></a>
+<a class="method_anchor" id="aclrtMemManagedPrefetchAsync"></a>
 
 ## aclrtMemManagedPrefetchAsync
 
@@ -189,7 +189,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemManagedPrefetchBatchAsync"></a>
+<a class="method_anchor" id="aclrtMemManagedPrefetchBatchAsync"></a>
 
 ## aclrtMemManagedPrefetchBatchAsync
 
@@ -231,7 +231,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemP2PMap"></a>
+<a class="method_anchor" id="aclrtMemP2PMap"></a>
 
 ## aclrtMemP2PMap
 
@@ -239,7 +239,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemP2PMap(void *devPtr, size_t size, int32_t dstDevId, uint64_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2605 -->
 - Ascend 950PR&950DT products: Supported
@@ -259,12 +259,6 @@ aclError aclrtMemP2PMap(void *devPtr, size_t size, int32_t dstDevId, uint64_t fl
 <!-- npu="910" id2610 -->
 - Atlas training products: Supported
 <!-- end id2610 -->
-<!-- npu="IPV350" id2611 -->
-- IPV350: Not supported
-<!-- end id2611 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-05_unified_addressing_res.md#id7 -->
 
 ### Description
@@ -289,7 +283,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtPointerGetAttributes"></a>
+<a class="method_anchor" id="aclrtPointerGetAttributes"></a>
 
 ## aclrtPointerGetAttributes
 
@@ -297,7 +291,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtPointerGetAttributes(const void *ptr, aclrtPtrAttributes *attributes)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1709 -->
 - Ascend 950PR&950DT products: Supported
@@ -317,12 +311,6 @@ aclError aclrtPointerGetAttributes(const void *ptr, aclrtPtrAttributes *attribut
 <!-- npu="910" id1714 -->
 - Atlas training products: Supported
 <!-- end id1714 -->
-<!-- npu="IPV350" id1715 -->
-- IPV350: Not supported
-<!-- end id1715 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-05_unified_addressing_res.md#id8 -->
 
 ### Description

@@ -1,6 +1,6 @@
 # Setting Log Levels
 
-<!-- md-trans-meta sourceCommit=f27ca703aef442726cc28a36cb0f8ecff75fe506 translatedAt=2026-11-11T06:26:39.905Z pushedAt=2026-11-16T03:34:47.372Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:46:04.802Z pushedAt=2026-12-11T02:42:49.106Z nl=2 -->
 
 ## Overview
 
@@ -22,7 +22,7 @@ The log levels in ascending order are: DEBUG < INFO < WARNING < ERROR. The lower
 
 Debug logs default to the ERROR level and support log level adjustment. Security logs default to the DEBUG level, and runtime logs default to the INFO level. Neither security logs nor runtime logs support log level adjustment.
 
-The following describes the specific methods for setting log levels. For details about the related environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/master/docs/en/env-vars/README.md).
+The following describes the specific methods for setting log levels. For details about the related environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/env-vars/README.md).
 
 ## Setting the Application Log Level
 
@@ -43,6 +43,20 @@ The following describes the specific methods for setting log levels. For details
   ```sh
   export ASCEND_GLOBAL_EVENT_ENABLE=0
   ```
+
+## Setting the Log Level for Display on the Screen
+
+Enable host-side application log display on the screen and specify the log level for display through **ASCEND\_LOG\_PRINT\_TO\_STDOUT**. When on-screen log display is enabled, logs are still persisted to disk as a copy:
+
+```sh
+export ASCEND_LOG_PRINT_TO_STDOUT=2
+```
+
+The actual log level for display on the screen is determined jointly by this environment variable and **ASCEND\_GLOBAL\_LOG\_LEVEL**, taking the higher of the two levels. For example, when **ASCEND\_GLOBAL\_LOG\_LEVEL=2** and **ASCEND\_LOG\_PRINT\_TO\_STDOUT=3**, the log level for display on the screen is **ERROR**.
+
+The deprecated variable **ASCEND\_SLOG\_PRINT\_TO\_STDOUT** does not support this capability: it only retains the original 0/1 switch semantics (=1 means that logs are only displayed on the screen but not persisted to disks).
+
+Event logs have an independent level and are not filtered by the on-screen log display level: when **ASCEND\_LOG\_PRINT\_TO\_STDOUT=1**, event logs are displayed on the screen; when **=2/3**, logs are not displayed on the screen. The persistence of event logs to disk is controlled by **ASCEND\_GLOBAL\_EVENT\_ENABLE**.
 
 ## Setting the System Log Level
 

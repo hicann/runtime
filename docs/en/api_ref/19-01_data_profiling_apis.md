@@ -1,6 +1,6 @@
 # 19-01 Profiling APIs
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:05:13.003Z pushedAt=2026-11-16T11:30:11.681Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:57:32.617Z pushedAt=2026-12-14T02:28:35.324Z nl=2 -->
 
 This section describes the core profiling APIs that initialize, configure, and start/stop profiling.
 
@@ -47,7 +47,7 @@ Do not call these APIs together with the [Operator Information Subscription](19-
 
 ---
 
-<a id="aclprofInit"></a>
+<a class="method_anchor" id="aclprofInit"></a>
 
 ## aclprofInit
 
@@ -55,7 +55,7 @@ Do not call these APIs together with the [Operator Information Subscription](19-
 aclError aclprofInit(const char *profilerResultPath, size_t length)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id645 -->
 - Ascend 950PR&950DT products: Supported
@@ -75,12 +75,6 @@ aclError aclprofInit(const char *profilerResultPath, size_t length)
 <!-- npu="910" id650 -->
 - Atlas training products: Supported
 <!-- end id650 -->
-<!-- npu="IPV350" id651 -->
-- IPV350: Not supported
-<!-- end id651 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-01_data_profiling_apis_res.md#id1 -->
 ### Function
 
@@ -105,7 +99,7 @@ This API must be paired with [aclprofFinalize](#aclprofFinalize). Call aclprofIn
 <br>
 <br>
 
-<a id="aclprofSetConfig"></a>
+<a class="method_anchor" id="aclprofSetConfig"></a>
 
 ## aclprofSetConfig
 
@@ -113,7 +107,7 @@ This API must be paired with [aclprofFinalize](#aclprofFinalize). Call aclprofIn
 aclError aclprofSetConfig(aclprofConfigType configType, const char *config, size_t configLength)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id36 -->
 - Ascend 950PR&950DT products: Supported
@@ -133,12 +127,6 @@ aclError aclprofSetConfig(aclprofConfigType configType, const char *config, size
 <!-- npu="910" id41 -->
 - Atlas training products: Supported
 <!-- end id41 -->
-<!-- npu="IPV350" id42 -->
-- IPV350: Not supported
-<!-- end id42 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-01_data_profiling_apis_res.md#id2 -->
 ### Function
 
@@ -166,7 +154,7 @@ Call aclprofSetConfig before [aclprofStart](#aclprofStart). Calling this API is 
 <br>
 <br>
 
-<a id="aclprofStart"></a>
+<a class="method_anchor" id="aclprofStart"></a>
 
 ## aclprofStart
 
@@ -174,7 +162,7 @@ Call aclprofSetConfig before [aclprofStart](#aclprofStart). Calling this API is 
 aclError aclprofStart(const aclprofConfig *profilerConfig)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3172 -->
 - Ascend 950PR&950DT products: Supported
@@ -194,12 +182,6 @@ aclError aclprofStart(const aclprofConfig *profilerConfig)
 <!-- npu="910" id3177 -->
 - Atlas training products: Supported
 <!-- end id3177 -->
-<!-- npu="IPV350" id3178 -->
-- IPV350: Not supported
-<!-- end id3178 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-01_data_profiling_apis_res.md#id3 -->
 
 ### Function
@@ -226,7 +208,7 @@ This API must be paired with [aclprofStop](#aclprofStop). Call aclprofStart befo
 <br>
 <br>
 
-<a id="aclprofStop"></a>
+<a class="method_anchor" id="aclprofStop"></a>
 
 ## aclprofStop
 
@@ -234,7 +216,7 @@ This API must be paired with [aclprofStop](#aclprofStop). Call aclprofStart befo
 aclError aclprofStop(const aclprofConfig *profilerConfig)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2479 -->
 - Ascend 950PR&950DT products: Supported
@@ -254,12 +236,6 @@ aclError aclprofStop(const aclprofConfig *profilerConfig)
 <!-- npu="910" id2484 -->
 - Atlas training products: Supported
 <!-- end id2484 -->
-<!-- npu="IPV350" id2485 -->
-- IPV350: Not supported
-<!-- end id2485 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-01_data_profiling_apis_res.md#id4 -->
 
 ### Function
@@ -284,7 +260,7 @@ This API must be paired with [aclprofStart](#aclprofStart). Call aclprofStart be
 <br>
 <br>
 
-<a id="aclprofFinalize"></a>
+<a class="method_anchor" id="aclprofFinalize"></a>
 
 ## aclprofFinalize
 
@@ -292,7 +268,7 @@ This API must be paired with [aclprofStart](#aclprofStart). Call aclprofStart be
 aclError aclprofFinalize()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1408 -->
 - Ascend 950PR&950DT products: Supported
@@ -312,12 +288,6 @@ aclError aclprofFinalize()
 <!-- npu="910" id1413 -->
 - Atlas training products: Supported
 <!-- end id1413 -->
-<!-- npu="IPV350" id1414 -->
-- IPV350: Not supported
-<!-- end id1414 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-01_data_profiling_apis_res.md#id5 -->
 
 ### Function

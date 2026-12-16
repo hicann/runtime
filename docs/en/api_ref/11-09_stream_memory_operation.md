@@ -1,13 +1,14 @@
 # 11-09 Stream Memory Operations
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:50:38.614Z pushedAt=2026-11-16T08:44:05.473Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:52:36.003Z pushedAt=2026-12-14T02:28:35.317Z nl=2 -->
 
 This topic describes the memory value write and wait APIs, which are used to asynchronously write to or wait for memory values on a stream.
 
 - [`aclError aclrtValueWrite(void* devAddr, uint64_t value, uint32_t flag, aclrtStream stream)`](#aclrtValueWrite): Writes data to the specified memory. This is an asynchronous API.
 - [`aclError aclrtValueWait(void* devAddr, uint64_t value, uint32_t flag, aclrtStream stream)`](#aclrtValueWait): Waits until the data in the specified memory meets certain conditions and then releases the block. This is an asynchronous API.
+- [`aclError aclrtStreamBatchMemOp(aclrtStreamBatchMemOpParams* paramArray, size_t count, uint32_t flags, aclrtStream stream)`](#aclrtStreamBatchMemOp): Submits write or wait operations in batches in the order of elements in `paramArray`. It is an asynchronous API.
 
-<a id="aclrtValueWrite"></a>
+<a class="method_anchor" id="aclrtValueWrite"></a>
 
 ## aclrtValueWrite
 
@@ -15,7 +16,7 @@ This topic describes the memory value write and wait APIs, which are used to asy
 aclError aclrtValueWrite(void* devAddr, uint64_t value, uint32_t flag, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2234 -->
 - Ascend 950PR&950DT products: Supported
@@ -35,12 +36,6 @@ aclError aclrtValueWrite(void* devAddr, uint64_t value, uint32_t flag, aclrtStre
 <!-- npu="910" id2239 -->
 - Atlas training products: Not Supported
 <!-- end id2239 -->
-<!-- npu="IPV350" id2240 -->
-- IPV350: Not supported
-<!-- end id2240 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-09_stream_memory_operation_res.md#id1 -->
 
 ### Description
@@ -64,7 +59,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtValueWait"></a>
+<a class="method_anchor" id="aclrtValueWait"></a>
 
 ## aclrtValueWait
 
@@ -72,7 +67,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtValueWait(void* devAddr, uint64_t value, uint32_t flag, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id883 -->
 - Ascend 950PR&950DT products: Supported
@@ -92,12 +87,6 @@ aclError aclrtValueWait(void* devAddr, uint64_t value, uint32_t flag, aclrtStrea
 <!-- npu="910" id888 -->
 - Atlas training products: Not Supported
 <!-- end id888 -->
-<!-- npu="IPV350" id889 -->
-- IPV350: Not supported
-<!-- end id889 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-09_stream_memory_operation_res.md#id2 -->
 
 ### Description
@@ -116,3 +105,81 @@ Waits until the data in the specified memory meets certain conditions and then r
 ### Return Values
 
 Returns **0** if the operation is successful; returns other values if the operation fails. For details, see [aclError](25-01_aclError.md#aclError).
+
+<br>
+<br>
+<br>
+
+<a id="aclrtStreamBatchMemOp"></a>
+
+## aclrtStreamBatchMemOp
+
+```c
+aclError aclrtStreamBatchMemOp(aclrtStreamBatchMemOpParams* paramArray, size_t count, uint32_t flags, aclrtStream stream)
+```
+
+### Supported Products
+
+<!-- npu="950" id5003 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id5003 -->
+<!-- npu="A3" id5004 -->
+- Atlas A3 products: Supported
+<!-- end id5004 -->
+<!-- npu="910b" id5005 -->
+- Atlas A2 products: Supported
+<!-- end id5005 -->
+<!-- npu="310b" id5006 -->
+- Atlas 200I/500 A2 inference products: Not supported
+<!-- end id5006 -->
+<!-- npu="310p" id5007 -->
+- Atlas inference products: Not supported
+<!-- end id5007 -->
+<!-- npu="910" id5008 -->
+- Atlas training products: Not supported
+<!-- end id5008 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/11-09_stream_memory_operation_res.md#id3 -->
+
+### Function Description
+
+Submits write or wait operations on the specified stream in the order of elements in `paramArray`. Both the written value and the compared value are of the `uint64_t` type. This is an asynchronous API.
+
+The API first checks the array pointer, `count`, and `flags`, and then checks the operation type, device memory address, `flag`, and unused reserved bytes of each item. Submission starts only after all checks pass. If any check fails, the entire batch is not submitted.
+
+When multiple threads submit tasks to the same stream, other tasks may be inserted between two operations of this batch.
+
+### Parameters
+
+| Parameter | Input/Output | Description |
+| --- | :---: | --- |
+| paramArray | Input | Array of operation parameters on the host, containing at least `count` elements. The array must remain valid and unchanged during the call, and can be released or reused after the API returns. See [aclrtStreamBatchMemOpParams](25-04_Structs.md#aclrtStreamBatchMemOpParams) for the type definition. |
+| count | Input | Number of operations, in the range [1,255]. |
+| flags | Input | Reserved parameter, currently fixed to **0**. |
+| stream | Input | Stream on which the memory operation tasks are executed. See [aclrtStream](25-05_Typedefs.md#aclrtStream) for the type definition.<br>Here, you can pass **NULL**, which indicates that the default stream is used. |
+
+### Return Values
+
+Returns **0**, indicating that the entire batch of tasks is submitted successfully. After submitting tasks on a stream that is not in the captured state, you can call [aclrtSynchronizeStream](06_stream_management.md#aclrtSynchronizeStream) to wait for execution complete.
+
+Other return values indicate failure. See [aclError](25-01_aclError.md#aclError). When an error is encountered during item-by-item submission, the API returns immediately and stops submitting subsequent operations. Operations that have already been submitted are not rolled back. The return value only provides an error code, and the caller should avoid directly retrying the entire batch.
+
+### Constraints
+
+- For the wait condition, see the `flag` description of [aclrtValueWait](#aclrtValueWait). If a write is used to release a wait, the write should be placed before the wait operation on the same stream, or arranged on another stream that can execute the write independently. Avoid multiple streams waiting for each other.
+- The target device memory must remain valid until the operation execution is complete.
+- When called on a stream in the ACL Graph capture state, the operations of this batch are recorded into the model in array order and run when the model is executed by calling [aclmdlRIExecuteAsync](15_model_running_instance_management.md#aclmdlRIExecuteAsync). The target device memory must remain valid until the last execution of the model is complete. For multiple executions, initialize the memory value as required by the business.
+
+### Example
+
+```c
+aclrtStreamBatchMemOpParams ops[2] = {0};
+ops[0].valueWrite.operation = ACL_RT_STREAM_MEM_OP_VALUE_WRITE;
+ops[0].valueWrite.devAddr = devAddr;
+ops[0].valueWrite.value = 1;
+ops[1].valueWait.operation = ACL_RT_STREAM_MEM_OP_VALUE_WAIT;
+ops[1].valueWait.devAddr = devAddr;
+ops[1].valueWait.value = 1;
+ops[1].valueWait.flag = ACL_STREAM_WAIT_VALUE_EQ;
+aclError ret = aclrtStreamBatchMemOp(ops, 2, 0, stream);
+/* Even if ret is not 0, do not automatically retry the entire batch. */
+```

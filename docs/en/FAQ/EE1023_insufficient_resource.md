@@ -1,6 +1,6 @@
 # EE1023 Insufficient Resources
 
-<!-- md-trans-meta sourceCommit=31ae292a88c1a38674abaa350b60eba724bab178 translatedAt=2026-10-16T09:57:36.165Z pushedAt=2026-10-22T08:48:42.206Z -->
+<!-- md-trans-meta sourceCommit=894d64aab0d014da2cb4c1996ed07a85bb42ee8c translatedAt=2026-12-07T03:45:09.306Z pushedAt=2026-12-11T02:32:26.342Z nl=2 -->
 
 ## Symptom
 
@@ -33,7 +33,7 @@ Solution: For details about the troubleshooting method, search for the keyword "
 
     Different types of resources involve different APIs for troubleshooting. The overall approach is as follows:
 
-    1. **Check whether the creation and destruction of related resources are paired.** For resources that are no longer in use, call the corresponding **Destroy** API to release them in a timely manner, for example, **aclrtDestroyStream**, **aclrtDestroyEvent**, **aclrtDestroyNotify**, and **aclmdlRIDestroy**.
+    1. **Check whether the creation and destruction of related resources are paired.** For resources that are no longer in use, call the corresponding destruction API in a timely manner to release them, for example, **aclrtDestroyStream**, **aclrtDestroyEvent**, **aclrtDestroyNotify**, and **aclmdlRIDestroy**.
     2. **Check the device resource usage.** Use the **npu-smi info** command to check the device resource usage status and confirm whether other processes are occupying resources.
     3. **Troubleshoot multiple processes.** If multiple processes share the same device, reduce the number of concurrent processes.
 

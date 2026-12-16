@@ -1,6 +1,6 @@
 # Memory Management
 
-<!-- md-trans-meta sourceCommit=c984fae7c73f88f7e9e16b034bea72bc18e7517c translatedAt=2026-10-16T10:09:00.788Z pushedAt=2026-10-19T07:24:50.127Z -->
+<!-- md-trans-meta sourceCommit=42841842ec845abc7ce105924dd2d350c21c38fc translatedAt=2026-12-07T03:38:56.340Z pushedAt=2026-12-11T01:24:52.967Z nl=2 -->
 
 ## Overview
 
@@ -110,7 +110,7 @@ The usage recommendations are as follows:
 - In cross-device copy scenarios, prefer policies with the P2P suffix.
 - Frequently calling **aclrtMalloc**/**aclrtFree** affects performance. For memory of a fixed size or a predictable size, it is recommended to preallocate it during the initialization phase and reuse it on the service side.
 
-## Host Page-Locked Memory Usage 
+## Host Page-Locked Memory Usage
 
 In the CANN programming framework, host memory can be **pageable memory** or **page-locked memory** (also called pinned memory):
 
@@ -123,7 +123,7 @@ In the CANN programming framework, host memory can be **pageable memory** or **p
     - The data transfer process does not require CPU involvement, enabling asynchronous data transfer.
     - Asynchronous data transfer allows the transfer process and the computation process to overlap with each other, reducing the total time of transfer plus computation.
 
-Pinned memory can be requested directly through the **aclrtMallocHost** API. The following is an example. If you need to specify other memory configurations when requesting memory, such as a custom module ID or virtual address (VA) consistency, you can also use the **aclrtMallocHostWithCfg** API.
+Page-locked memory can be allocated directly through the **aclrtMallocHost** API. The sample code is as follows. If other memory configurations (such as custom module ID, virtual address consistency, or specified memory page size) need to be specified during allocation, the **aclrtMallocHostWithCfg** API can also be used for allocation.
 
 ```c
 // Initialize resources.

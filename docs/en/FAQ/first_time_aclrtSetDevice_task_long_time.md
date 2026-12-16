@@ -1,6 +1,6 @@
 # Long Duration of the First aclrtSetDevice Call
 
-<!-- md-trans-meta sourceCommit=31ae292a88c1a38674abaa350b60eba724bab178 translatedAt=2026-10-16T09:58:51.041Z pushedAt=2026-10-22T09:05:41.293Z -->
+<!-- md-trans-meta sourceCommit=894d64aab0d014da2cb4c1996ed07a85bb42ee8c translatedAt=2026-12-07T03:46:07.554Z pushedAt=2026-12-11T02:33:12.042Z nl=2 -->
 
 ## Symptoms
 
@@ -37,7 +37,7 @@ After an existing process completes **aclrtSetDevice**, the first call to **aclr
 
 **Solution**:
 
-- Understand the startup mechanism: **aicpu_scheduler** is the AICPU task scheduling process on the device side. On the first call to **aclrtSetDevice**, Runtime automatically starts it for the current service process, and it is responsible for scheduling the AICPU operator tasks of that process. Process creation, initialization, and readiness confirmation all take time.
+- Understand the startup mechanism: **aicpu_scheduler** is the AI CPU task scheduling process on the device side. On the first call to **aclrtSetDevice**, Runtime automatically starts it for the current service process. It is responsible for scheduling AI CPU operator tasks for that process. Process creation, initialization, and readiness confirmation all need time.
 - The **aicpu_scheduler** process of each service process is independent and cannot be shared: Each service process starts its own **aicpu_scheduler** process on its first call to **aclrtSetDevice**, and this overhead cannot be eliminated by warm-up through other processes.
 - If you are sensitive to first-call latency, call **aclrtSetDevice** in advance during the service initialization phase to complete warm-up, moving the latency off the critical path.
 

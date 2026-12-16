@@ -1,8 +1,8 @@
 # 4. Device Management
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:32:24.356Z pushedAt=2026-11-16T07:55:59.635Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:41:43.153Z pushedAt=2026-12-14T02:28:35.300Z nl=2 -->
 
-This chapter describes the device management APIs of CANN Runtime, which are used for device setting, resetting, querying, synchronization, and P2P access.
+This chapter describes the device management APIs of CANN Runtime, which are used for device setting, resetting, querying, synchronization, task execution pause and resume, and P2P access.
 
 - [`aclError aclrtSetDevice(int32_t deviceId)`](#aclrtSetDevice): Specifies the Device used for computation in the current thread. You can call aclrtSetDevice in different threads to specify the same Device for computation.
 - [`aclError aclrtResetDevice(int32_t deviceId)`](#aclrtResetDevice): Resets the Device currently used for computation and releases resources on the Device.
@@ -13,14 +13,15 @@ This chapter describes the device management APIs of CANN Runtime, which are use
 - [`aclError aclrtGetDeviceCount(uint32_t *count)`](#aclrtGetDeviceCount): Obtains the number of available Devices.
 - [`aclError aclrtGetDeviceUtilizationRate(int32_t deviceId, aclrtUtilizationInfo *utilizationInfo)`](#aclrtGetDeviceUtilizationRate): Queries the utilization of Cube, Vector, AI CPU, and other components on the Device.
 - [`aclError aclrtQueryDeviceStatus(int32_t deviceId, aclrtDeviceStatus *deviceStatus)`](#aclrtQueryDeviceStatus): Queries whether the Device is in a normal usable state or an abnormal unusable state.
-- [`const char *aclrtGetSocName()`](#aclrtGetSocName): Queries the AI processor version of the current running environment.
+- [`const char *aclrtGetSocName()`](#aclrtGetSocName): Queries the AI processor version of the current operating environment.
+- [`const char *aclrtGetSocSeries()`](#aclrtGetSocSeries): Queries the product series to which the AI processor in the current operating environment belongs.
 - [`aclError aclrtSetDeviceSatMode(aclrtFloatOverflowMode mode)`](#aclrtSetDeviceSatMode): Sets the output mode of floating-point computation results on the current Device.
 - [`aclError aclrtGetDeviceSatMode(aclrtFloatOverflowMode *mode)`](#aclrtGetDeviceSatMode): Queries the output mode of floating-point computation results on the current Device.
 - [`aclError aclrtDeviceCanAccessPeer(int32_t *canAccessPeer, int32_t deviceId, int32_t peerDeviceId)`](#aclrtDeviceCanAccessPeer): Queries whether data interaction is supported between Devices.
 - [`aclError aclrtDeviceEnablePeerAccess(int32_t peerDeviceId, uint32_t flags)`](#aclrtDeviceEnablePeerAccess): Enables data interaction between the current Device and the specified Device. Enabling data interaction is performed at the Device level.
 - [`aclError aclrtDeviceDisablePeerAccess(int32_t peerDeviceId)`](#aclrtDeviceDisablePeerAccess): Disables the data interaction function between the current Device and the specified Device. Disabling the data interaction function is performed at the Device level.
 - [`aclError aclrtDevicePeerAccessStatus(int32_t deviceId, int32_t peerDeviceId, int32_t *status)`](#aclrtDevicePeerAccessStatus): Queries the data interaction status between two Devices.
-- [`aclError aclrtGetOverflowStatus(void *outputAddr, size_t outputSize, aclrtStream stream)`](#aclrtGetOverflowStatus): Obtains the overflow status of tasks on all Streams under the current Device and copies the status value to the Device memory requested by the user. Asynchronous API.
+- [`aclError aclrtGetOverflowStatus(void *outputAddr, size_t outputSize, aclrtStream stream)`](#aclrtGetOverflowStatus): Obtains the overflow status of tasks on all Streams under the current Device and copies the status value to the Device memory allocated by the user. Asynchronous API.
 - [`aclError aclrtResetOverflowStatus(aclrtStream stream)`](#aclrtResetOverflowStatus): Clears the overflow status of tasks on all Streams under the current Device. Asynchronous API.
 - [`aclError aclrtGetFloatOverflowStatus(void *outputAddr, uint64_t outputSize, aclrtStream stream)`](#aclrtGetFloatOverflowStatus): Obtains the overflow status of floating-point operations on the current Device and writes the status value to the Device memory allocated by the user. Asynchronous API.
 - [`aclError aclrtResetFloatOverflowStatus(aclrtStream stream)`](#aclrtResetFloatOverflowStatus): Clears the overflow status of floating-point operations on the current Device. Asynchronous API.
@@ -48,8 +49,14 @@ This chapter describes the device management APIs of CANN Runtime, which are use
 - [`aclError aclrtDeviceSetLimit(aclrtDeviceLimit limit, size_t value)`](#aclrtDeviceSetLimit): Sets the Device resource limits of the current process, such as the SIMT operator stack size and the SIMT Printf diagnostic space size.
 - [`aclError aclrtDeviceGetLimit(aclrtDeviceLimit limit, size_t *value)`](#aclrtDeviceGetLimit): Obtains the Device resource limits of the current process.
 - [`aclError aclrtDeviceL2CacheFlush(void* rsv)`](#aclrtDeviceL2CacheFlush): Flushes the L2 cache of the current Device.
+- [`aclError aclrtDeviceSetSuspendConfig(int32_t deviceId, const aclrtDeviceSuspendConfig *config)`](#aclrtDeviceSetSuspendConfig): Sets the task execution pause and resume configuration of the specified device in the current process.
+- [`aclError aclrtDeviceGetSuspendConfig(int32_t deviceId, aclrtDeviceSuspendConfig *config)`](#aclrtDeviceGetSuspendConfig): Obtains the task execution pause and resume configuration of the specified device in the current process.
+- [`aclError aclrtDeviceSuspendExecution(int32_t deviceId, uint32_t flag)`](#aclrtDeviceSuspendExecution): Suspends the task execution of the specified device in the current process.
+- [`aclError aclrtDeviceResumeExecution(int32_t deviceId, uint32_t flag)`](#aclrtDeviceResumeExecution): Resumes the task execution of the specified device in the current process.
+- [`aclError aclrtSetDeviceFlags(uint32_t flags)`](#aclrtSetDeviceFlags): Sets the synchronous waiting method of the current context.
+- [`aclError aclrtGetDeviceFlags(uint32_t *flags)`](#aclrtGetDeviceFlags): Obtains the synchronous waiting method configured in the current context.
 
-<a id="aclrtSetDevice"></a>
+<a class="method_anchor" id="aclrtSetDevice"></a>
 
 ## aclrtSetDevice
 
@@ -57,7 +64,7 @@ This chapter describes the device management APIs of CANN Runtime, which are use
 aclError aclrtSetDevice(int32_t deviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id295 -->
 - Ascend 950PR&950DT products: Supported
@@ -77,12 +84,6 @@ aclError aclrtSetDevice(int32_t deviceId)
 <!-- npu="910" id300 -->
 - Atlas training products: Supported
 <!-- end id300 -->
-<!-- npu="IPV350" id301 -->
-- IPV350: Supported
-<!-- end id301 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id1 -->
 
 ### Function
@@ -107,10 +108,6 @@ Calling this API implicitly creates a default context, which contains a default 
 
 ### Constraints
 
-<!-- npu="IPV350" id2 -->
-The default context and default stream are not supported on IPV350.
-<!-- end id2 -->
-
 After you call aclrtSetDevice to specify the device for computation, if the resources on the device are no longer needed, call [aclrtResetDevice](#aclrtResetDevice) or [aclrtResetDeviceForce](#aclrtResetDeviceForce) to release the device resources used by the current process in a timely manner. If you do not call the reset API, the device resources used by the current process are also released when the process exits:
 
 - If you call [aclrtResetDevice](#aclrtResetDevice) to release the device resources:
@@ -125,7 +122,7 @@ After you call aclrtSetDevice to specify the device for computation, if the reso
 <br>
 <br>
 
-<a id="aclrtResetDevice"></a>
+<a class="method_anchor" id="aclrtResetDevice"></a>
 
 ## aclrtResetDevice
 
@@ -133,7 +130,7 @@ After you call aclrtSetDevice to specify the device for computation, if the reso
 aclError aclrtResetDevice(int32_t deviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id288 -->
 - Ascend 950PR&950DT products: Supported
@@ -153,12 +150,6 @@ aclError aclrtResetDevice(int32_t deviceId)
 <!-- npu="910" id293 -->
 - Atlas training products: Supported
 <!-- end id293 -->
-<!-- npu="IPV350" id294 -->
-- IPV350: Supported
-<!-- end id294 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id2 -->
 
 ### Function
@@ -181,10 +172,6 @@ If the aclrtSetDevice API is called multiple times without calling the aclrtRese
 
 ### Constraints
 
-<!-- npu="IPV350" id3 -->
-The default context and default stream are not supported on IPV350.
-<!-- end id3 -->
-
 If explicitly created Contexts, Streams, and Events exist on the Device to be reset, it is recommended that you follow the API call sequence below before resetting; otherwise, service exceptions may occur.
 
 **API call sequence**: Call the [aclrtDestroyEvent](07_event_management.md#aclrtDestroyEvent) API to release Events / call the [aclrtDestroyStream](06_stream_management.md#aclrtDestroyStream) API to release explicitly created Streams**--\> **call the [aclrtDestroyContext](05_context_management.md#aclrtDestroyContext) API to release explicitly created Contexts**--\>**call the aclrtResetDevice API
@@ -193,7 +180,7 @@ If explicitly created Contexts, Streams, and Events exist on the Device to be re
 <br>
 <br>
 
-<a id="aclrtResetDeviceForce"></a>
+<a class="method_anchor" id="aclrtResetDeviceForce"></a>
 
 ## aclrtResetDeviceForce
 
@@ -201,7 +188,7 @@ If explicitly created Contexts, Streams, and Events exist on the Device to be re
 aclError aclrtResetDeviceForce(int32_t deviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1849 -->
 - Ascend 950PR&950DT products: Supported
@@ -221,12 +208,6 @@ aclError aclrtResetDeviceForce(int32_t deviceId)
 <!-- npu="910" id1854 -->
 - Atlas training products: Supported
 <!-- end id1854 -->
-<!-- npu="IPV350" id1855 -->
-- IPV350: Supported
-<!-- end id1855 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id3 -->
 
 ### Function
@@ -255,10 +236,6 @@ aclrtSetDevice(1) -> aclrtSetDevice(1) -> aclrtResetDeviceForce(1)
 
 ### Constraints
 
-<!-- npu="IPV350" id4 -->
-- The default context and default stream are not supported on IPV350.
-<!-- end id4 -->
-
 - In a multi-thread scenario, if each thread calls the [aclrtSetDevice](#aclrtSetDevice) API and the aclrtResetDeviceForce API for the same Device as shown below, the aclrtResetDeviceForce API in thread 2 returns an error, because the aclrtResetDeviceForce API in thread 1 has already released the resources of Device 1:
 
     ```text
@@ -267,7 +244,7 @@ aclrtSetDevice(1) -> aclrtSetDevice(1) -> aclrtResetDeviceForce(1)
     Thread 2: aclrtSetDevice(1)                                   aclrtResetDeviceForce(1)
     ```
 
-    In a multi-thread scenario, the correct approach is to call aclrtResetDeviceForce once at the end of thread execution to release the Device resources, as shown below:
+    In a multi-thread scenario, the correct method is to call **aclrtResetDeviceForce** once at the end of thread execution to release the device resource, as shown below:
 
     ```text
     Timeline ----------------------------------------------------------------------------->
@@ -295,7 +272,7 @@ aclrtSetDevice(1) -> aclrtSetDevice(1) -> aclrtResetDeviceForce(1)
 <br>
 <br>
 
-<a id="aclrtGetDevice"></a>
+<a class="method_anchor" id="aclrtGetDevice"></a>
 
 ## aclrtGetDevice
 
@@ -303,7 +280,7 @@ aclrtSetDevice(1) -> aclrtSetDevice(1) -> aclrtResetDeviceForce(1)
 aclError aclrtGetDevice(int32_t *deviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3242 -->
 - Ascend 950PR&950DT products: Supported
@@ -323,12 +300,6 @@ aclError aclrtGetDevice(int32_t *deviceId)
 <!-- npu="910" id3247 -->
 - Atlas training products: Supported
 <!-- end id3247 -->
-<!-- npu="IPV350" id3248 -->
-- IPV350: Supported
-<!-- end id3248 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id4 -->
 
 ### Function
@@ -353,7 +324,7 @@ If no compute device is specified in advance (for example, by calling [aclrtSetD
 <br>
 <br>
 
-<a id="aclrtGetRunMode"></a>
+<a class="method_anchor" id="aclrtGetRunMode"></a>
 
 ## aclrtGetRunMode
 
@@ -361,7 +332,7 @@ If no compute device is specified in advance (for example, by calling [aclrtSetD
 aclError aclrtGetRunMode(aclrtRunMode *runMode)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id596 -->
 - Ascend 950PR&950DT products: Supported
@@ -381,12 +352,6 @@ aclError aclrtGetRunMode(aclrtRunMode *runMode)
 <!-- npu="910" id601 -->
 - Atlas training products: Supported
 <!-- end id601 -->
-<!-- npu="IPV350" id602 -->
-- IPV350: Supported
-<!-- end id602 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id5 -->
 
 ### Function
@@ -407,7 +372,7 @@ Obtains the running mode of the current AI software stack.
 <br>
 <br>
 
-<a id="aclrtSetTsDevice"></a>
+<a class="method_anchor" id="aclrtSetTsDevice"></a>
 
 ## aclrtSetTsDevice
 
@@ -415,7 +380,7 @@ Obtains the running mode of the current AI software stack.
 aclError aclrtSetTsDevice(aclrtTsId tsId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3046 -->
 - Ascend 950PR&950DT products: Supported
@@ -435,12 +400,6 @@ aclError aclrtSetTsDevice(aclrtTsId tsId)
 <!-- npu="910" id3051 -->
 - Atlas training products: Supported
 <!-- end id3051 -->
-<!-- npu="IPV350" id3052 -->
-- IPV350: Not supported
-<!-- end id3052 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id6 -->
 
 ### Function
@@ -471,7 +430,7 @@ typedef enum aclrtTsId {
 <br>
 <br>
 
-<a id="aclrtGetDeviceCount"></a>
+<a class="method_anchor" id="aclrtGetDeviceCount"></a>
 
 ## aclrtGetDeviceCount
 
@@ -479,7 +438,7 @@ typedef enum aclrtTsId {
 aclError aclrtGetDeviceCount(uint32_t *count)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1653 -->
 - Ascend 950PR&950DT products: Supported
@@ -499,12 +458,6 @@ aclError aclrtGetDeviceCount(uint32_t *count)
 <!-- npu="910" id1658 -->
 - Atlas training products: Supported
 <!-- end id1658 -->
-<!-- npu="IPV350" id1659 -->
-- IPV350: Supported
-<!-- end id1659 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id7 -->
 
 ### Function
@@ -525,7 +478,7 @@ Obtains the number of available devices.
 <br>
 <br>
 
-<a id="aclrtGetDeviceUtilizationRate"></a>
+<a class="method_anchor" id="aclrtGetDeviceUtilizationRate"></a>
 
 ## aclrtGetDeviceUtilizationRate
 
@@ -533,7 +486,7 @@ Obtains the number of available devices.
 aclError aclrtGetDeviceUtilizationRate(int32_t deviceId, aclrtUtilizationInfo *utilizationInfo)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id393 -->
 - Ascend 950PR&950DT products: Supported
@@ -553,12 +506,6 @@ aclError aclrtGetDeviceUtilizationRate(int32_t deviceId, aclrtUtilizationInfo *u
 <!-- npu="910" id398 -->
 - Atlas training products: Supported
 <!-- end id398 -->
-<!-- npu="IPV350" id399 -->
-- IPV350: Not supported
-<!-- end id399 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id8 -->
 
 ### Function
@@ -590,7 +537,7 @@ Queries the utilization of the Cube, Vector, AI CPU, and other units on a Device
 <br>
 <br>
 
-<a id="aclrtQueryDeviceStatus"></a>
+<a class="method_anchor" id="aclrtQueryDeviceStatus"></a>
 
 ## aclrtQueryDeviceStatus
 
@@ -598,7 +545,7 @@ Queries the utilization of the Cube, Vector, AI CPU, and other units on a Device
 aclError aclrtQueryDeviceStatus(int32_t deviceId, aclrtDeviceStatus *deviceStatus)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1737 -->
 - Ascend 950PR&950DT products: Supported
@@ -618,12 +565,6 @@ aclError aclrtQueryDeviceStatus(int32_t deviceId, aclrtDeviceStatus *deviceStatu
 <!-- npu="910" id1742 -->
 - Atlas training products: Supported
 <!-- end id1742 -->
-<!-- npu="IPV350" id1743 -->
-- IPV350: Not supported
-<!-- end id1743 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id9 -->
 
 ### Function
@@ -645,7 +586,7 @@ Queries whether the device status is normal and available, or abnormal and unava
 <br>
 <br>
 
-<a id="aclrtGetSocName"></a>
+<a class="method_anchor" id="aclrtGetSocName"></a>
 
 ## aclrtGetSocName
 
@@ -653,7 +594,7 @@ Queries whether the device status is normal and available, or abnormal and unava
 const char *aclrtGetSocName()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2640 -->
 - Ascend 950PR&950DT products: Supported
@@ -673,17 +614,11 @@ const char *aclrtGetSocName()
 <!-- npu="910" id2645 -->
 - Atlas training products: Supported
 <!-- end id2645 -->
-<!-- npu="IPV350" id2646 -->
-- IPV350: Not supported
-<!-- end id2646 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id10 -->
 
 ### Function
 
-Queries the AI processor version of the current running environment.
+Queries the AI processor version of the current operating environment.
 
 ### Parameters
 
@@ -693,13 +628,63 @@ None.
 
 Returns a pointer to the AI processor version string.
 
-If the chip version fails to be obtained through this API, a null pointer is returned. If the number of Devices in the running environment is greater than 1, the AI processor version name of Device 0 is always returned.
+If the chip version fails to be obtained through this API, a null pointer is returned. If the number of Devices in the operating environment is greater than 1, the AI processor version name of Device 0 is always returned.
 
 <br>
 <br>
 <br>
 
-<a id="aclrtSetDeviceSatMode"></a>
+<a class="method_anchor" id="aclrtGetSocSeries"></a>
+
+## aclrtGetSocSeries
+
+```c
+const char *aclrtGetSocSeries()
+```
+
+### Supported Products
+
+<!-- npu="950" id4129 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id4129 -->
+<!-- npu="A3" id4130 -->
+- Atlas A3 products: Supported
+<!-- end id4130 -->
+<!-- npu="910b" id4131 -->
+- Atlas A2 products: Supported
+<!-- end id4131 -->
+<!-- npu="310b" id4132 -->
+- Atlas 200I/500 A2 inference products: Supported
+<!-- end id4132 -->
+<!-- npu="310p" id4133 -->
+- Atlas inference products: Supported
+<!-- end id4133 -->
+<!-- npu="910" id4134 -->
+- Atlas training products: Supported
+<!-- end id4134 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id50 -->
+
+### Function Description
+
+Queries the product series to which the AI processor in the current operating environment belongs.
+
+### Parameters
+
+None
+
+### Return Values
+
+Returns a pointer to the string of the product series to which the AI processor belongs.
+
+If the API fails to obtain the product series or the query result is an empty string, a null pointer is returned.
+
+The first successful result is cached per process. Subsequent calls return the same series name without re-querying when the device or context is switched. If the query fails or the query result is empty, the result is not written to the cache, and subsequent calls can retry.
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtSetDeviceSatMode"></a>
 
 ## aclrtSetDeviceSatMode
 
@@ -707,7 +692,7 @@ If the chip version fails to be obtained through this API, a null pointer is ret
 aclError aclrtSetDeviceSatMode(aclrtFloatOverflowMode mode)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3004 -->
 - Ascend 950PR&950DT products: Supported
@@ -727,12 +712,6 @@ aclError aclrtSetDeviceSatMode(aclrtFloatOverflowMode mode)
 <!-- npu="910" id3009 -->
 - Atlas training products: Supported
 <!-- end id3009 -->
-<!-- npu="IPV350" id3010 -->
-- IPV350: Not supported
-<!-- end id3010 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id11 -->
 
 ### Function
@@ -755,7 +734,7 @@ After this API is called successfully, the configured mode takes effect on Strea
 <br>
 <br>
 
-<a id="aclrtGetDeviceSatMode"></a>
+<a class="method_anchor" id="aclrtGetDeviceSatMode"></a>
 
 ## aclrtGetDeviceSatMode
 
@@ -763,7 +742,7 @@ After this API is called successfully, the configured mode takes effect on Strea
 aclError aclrtGetDeviceSatMode(aclrtFloatOverflowMode *mode)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1051 -->
 - Ascend 950PR&950DT products: Supported
@@ -783,12 +762,6 @@ aclError aclrtGetDeviceSatMode(aclrtFloatOverflowMode *mode)
 <!-- npu="910" id1056 -->
 - Atlas training products: Supported
 <!-- end id1056 -->
-<!-- npu="IPV350" id1057 -->
-- IPV350: Not supported
-<!-- end id1057 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id12 -->
 
 ### Function
@@ -809,7 +782,7 @@ Queries the floating-point computation result output mode of the current Device.
 <br>
 <br>
 
-<a id="aclrtDeviceCanAccessPeer"></a>
+<a class="method_anchor" id="aclrtDeviceCanAccessPeer"></a>
 
 ## aclrtDeviceCanAccessPeer
 
@@ -817,7 +790,7 @@ Queries the floating-point computation result output mode of the current Device.
 aclError aclrtDeviceCanAccessPeer(int32_t *canAccessPeer, int32_t deviceId, int32_t peerDeviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2493 -->
 - Ascend 950PR&950DT products: Supported
@@ -837,12 +810,6 @@ aclError aclrtDeviceCanAccessPeer(int32_t *canAccessPeer, int32_t deviceId, int3
 <!-- npu="910" id2498 -->
 - Atlas training products: Supported
 <!-- end id2498 -->
-<!-- npu="IPV350" id2499 -->
-- IPV350: Not supported
-<!-- end id2499 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Not supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id13 -->
 
 ### Function
@@ -875,7 +842,7 @@ Queries whether data interaction is supported between devices.
 <br>
 <br>
 
-<a id="aclrtDeviceEnablePeerAccess"></a>
+<a class="method_anchor" id="aclrtDeviceEnablePeerAccess"></a>
 
 ## aclrtDeviceEnablePeerAccess
 
@@ -883,7 +850,7 @@ Queries whether data interaction is supported between devices.
 aclError aclrtDeviceEnablePeerAccess(int32_t peerDeviceId, uint32_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2269 -->
 - Ascend 950PR&950DT products: Supported
@@ -903,12 +870,6 @@ aclError aclrtDeviceEnablePeerAccess(int32_t peerDeviceId, uint32_t flags)
 <!-- npu="910" id2274 -->
 - Atlas training products: Supported
 <!-- end id2274 -->
-<!-- npu="IPV350" id2275 -->
-- IPV350: Not supported
-<!-- end id2275 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Not supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id14 -->
 
 ### Function
@@ -940,7 +901,7 @@ For Atlas inference products, in the Control CPU open form, when the application
 <br>
 <br>
 
-<a id="aclrtDeviceDisablePeerAccess"></a>
+<a class="method_anchor" id="aclrtDeviceDisablePeerAccess"></a>
 
 ## aclrtDeviceDisablePeerAccess
 
@@ -948,7 +909,7 @@ For Atlas inference products, in the Control CPU open form, when the application
 aclError aclrtDeviceDisablePeerAccess(int32_t peerDeviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2962 -->
 - Ascend 950PR&950DT products: Supported
@@ -968,12 +929,6 @@ aclError aclrtDeviceDisablePeerAccess(int32_t peerDeviceId)
 <!-- npu="910" id2967 -->
 - Atlas training products: Supported
 <!-- end id2967 -->
-<!-- npu="IPV350" id2968 -->
-- IPV350: Not supported
-<!-- end id2968 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Not supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id15 -->
 
 ### Function
@@ -1002,7 +957,7 @@ For Atlas inference products, in the Control CPU open form, when the application
 <br>
 <br>
 
-<a id="aclrtDevicePeerAccessStatus"></a>
+<a class="method_anchor" id="aclrtDevicePeerAccessStatus"></a>
 
 ## aclrtDevicePeerAccessStatus
 
@@ -1010,7 +965,7 @@ For Atlas inference products, in the Control CPU open form, when the application
 aclError aclrtDevicePeerAccessStatus(int32_t deviceId, int32_t peerDeviceId, int32_t *status)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2955 -->
 - Ascend 950PR&950DT products: Supported
@@ -1030,12 +985,6 @@ aclError aclrtDevicePeerAccessStatus(int32_t deviceId, int32_t peerDeviceId, int
 <!-- npu="910" id2960 -->
 - Atlas training products: Supported
 <!-- end id2960 -->
-<!-- npu="IPV350" id2961 -->
-- IPV350: Not supported
-<!-- end id2961 -->
-<!-- npu="5162A" id5016 -->
-- Hisilicon5162A: Not supported
-<!-- end id5016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id16 -->
 
 ### Function
@@ -1047,7 +996,7 @@ Queries the data interaction status between two devices.
 | Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | deviceId | Input | ID of the specified device.<br>After you call [aclrtGetDeviceCount](#aclrtGetDeviceCount) to obtain the number of available devices, the value range of this device ID is [0, (Number of available devices - 1)]. |
-| peerDeviceId | Input | ID of the specified device.<br>After you call [aclrtGetDeviceCount](#aclrtGetDeviceCount) to obtain the number of available devices, the value range of this device ID is [0, (Number of available devices - 1)]. |
+| peerDeviceId | Input | ID of the specified device. The value is a valid physical device ID.<br>You can call [aclrtGetPhyDevIdByUserDevId](#aclrtGetPhyDevIdByUserDevId) to convert the user device ID of the device to a physical device ID and then pass it in. The value range of the user device ID is [0, (number of available devices - 1)], where the number of available devices can be obtained through [aclrtGetDeviceCount](#aclrtGetDeviceCount). |
 | status | Output | Device status. 0 indicates that data interaction is not enabled; 1 indicates that data interaction is enabled. |
 
 ### Return Values
@@ -1056,13 +1005,13 @@ Queries the data interaction status between two devices.
 
 ### Constraints
 
-This API can only be used to query the data interaction status of the devices corresponding to two device IDs within the value range. If the passed device ID is outside the range [0, (Number of available devices - 1)], the API returns 0 as the query result or directly returns the error code ACL_ERROR_RT_PARAM_INVALID.
+This API queries the data exchange status between the devices corresponding to two valid device IDs. If the passed-in device IDs are out of the value range, the API query result is 0 or an error code is returned directly.
 
 <br>
 <br>
 <br>
 
-<a id="aclrtGetOverflowStatus"></a>
+<a class="method_anchor" id="aclrtGetOverflowStatus"></a>
 
 ## aclrtGetOverflowStatus
 
@@ -1070,7 +1019,7 @@ This API can only be used to query the data interaction status of the devices co
 aclError aclrtGetOverflowStatus(void *outputAddr, size_t outputSize, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1135 -->
 - Ascend 950PR&950DT products: Supported
@@ -1090,12 +1039,6 @@ aclError aclrtGetOverflowStatus(void *outputAddr, size_t outputSize, aclrtStream
 <!-- npu="910" id1140 -->
 - Atlas training products: Supported
 <!-- end id1140 -->
-<!-- npu="IPV350" id1141 -->
-- IPV350: Not supported
-<!-- end id1141 -->
-<!-- npu="5162A" id5017 -->
-- Hisilicon5162A: Not supported
-<!-- end id5017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id17 -->
 
 ### Function
@@ -1124,7 +1067,7 @@ For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, the o
 <br>
 <br>
 
-<a id="aclrtResetOverflowStatus"></a>
+<a class="method_anchor" id="aclrtResetOverflowStatus"></a>
 
 ## aclrtResetOverflowStatus
 
@@ -1132,7 +1075,7 @@ For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, the o
 aclError aclrtResetOverflowStatus(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2276 -->
 - Ascend 950PR&950DT products: Supported
@@ -1152,12 +1095,6 @@ aclError aclrtResetOverflowStatus(aclrtStream stream)
 <!-- npu="910" id2281 -->
 - Atlas training products: Supported
 <!-- end id2281 -->
-<!-- npu="IPV350" id2282 -->
-- IPV350: Not supported
-<!-- end id2282 -->
-<!-- npu="5162A" id5018 -->
-- Hisilicon5162A: Not supported
-<!-- end id5018 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id18 -->
 
 ### Function
@@ -1184,7 +1121,7 @@ For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, the o
 <br>
 <br>
 
-<a id="aclrtGetFloatOverflowStatus"></a>
+<a class="method_anchor" id="aclrtGetFloatOverflowStatus"></a>
 
 ## aclrtGetFloatOverflowStatus
 
@@ -1192,7 +1129,7 @@ For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, the o
 aclError aclrtGetFloatOverflowStatus(void *outputAddr, uint64_t outputSize, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id4101 -->
 - Ascend 950PR&950DT products: Supported
@@ -1212,12 +1149,6 @@ aclError aclrtGetFloatOverflowStatus(void *outputAddr, uint64_t outputSize, aclr
 <!-- npu="910" id4106 -->
 - Atlas training products: Supported
 <!-- end id4106 -->
-<!-- npu="IPV350" id4107 -->
-- IPV350: Not supported
-<!-- end id4107 -->
-<!-- npu="5162A" id5019 -->
-- Hisilicon5162A: Not supported
-<!-- end id5019 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id41 -->
 
 ### Function
@@ -1248,7 +1179,7 @@ This is an asynchronous API. A successful call only indicates that the task has 
 <br>
 <br>
 
-<a id="aclrtResetFloatOverflowStatus"></a>
+<a class="method_anchor" id="aclrtResetFloatOverflowStatus"></a>
 
 ## aclrtResetFloatOverflowStatus
 
@@ -1256,7 +1187,7 @@ This is an asynchronous API. A successful call only indicates that the task has 
 aclError aclrtResetFloatOverflowStatus(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id4108 -->
 - Ascend 950PR&950DT products: Supported
@@ -1276,12 +1207,6 @@ aclError aclrtResetFloatOverflowStatus(aclrtStream stream)
 <!-- npu="910" id4113 -->
 - Atlas training products: Supported
 <!-- end id4113 -->
-<!-- npu="IPV350" id4114 -->
-- IPV350: Not supported
-<!-- end id4114 -->
-<!-- npu="5162A" id5020 -->
-- Hisilicon5162A: Not supported
-<!-- end id5020 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id42 -->
 
 ### Function
@@ -1309,7 +1234,7 @@ This is an asynchronous API. A successful call only indicates that the task has 
 <br>
 <br>
 
-<a id="aclrtNpuGetFloatOverFlowStatus"></a>
+<a class="method_anchor" id="aclrtNpuGetFloatOverFlowStatus"></a>
 
 ## aclrtNpuGetFloatOverFlowStatus
 
@@ -1318,7 +1243,7 @@ aclError aclrtNpuGetFloatOverFlowStatus(
     void *outputAddr, uint64_t outputSize, uint32_t checkMode, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id4115 -->
 - Ascend 950PR&950DT products: Supported
@@ -1338,12 +1263,6 @@ aclError aclrtNpuGetFloatOverFlowStatus(
 <!-- npu="910" id4120 -->
 - Atlas training products: Not supported
 <!-- end id4120 -->
-<!-- npu="IPV350" id4121 -->
-- IPV350: Not supported
-<!-- end id4121 -->
-<!-- npu="5162A" id5021 -->
-- Hisilicon5162A: Not supported
-<!-- end id5021 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id43 -->
 
 ### Function
@@ -1376,7 +1295,7 @@ This is an asynchronous API. A successful call only indicates that the task has 
 <br>
 <br>
 
-<a id="aclrtNpuClearFloatOverFlowStatus"></a>
+<a class="method_anchor" id="aclrtNpuClearFloatOverFlowStatus"></a>
 
 ## aclrtNpuClearFloatOverFlowStatus
 
@@ -1384,7 +1303,7 @@ This is an asynchronous API. A successful call only indicates that the task has 
 aclError aclrtNpuClearFloatOverFlowStatus(uint32_t checkMode, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id4122 -->
 - Ascend 950PR&950DT products: Supported
@@ -1404,12 +1323,6 @@ aclError aclrtNpuClearFloatOverFlowStatus(uint32_t checkMode, aclrtStream stream
 <!-- npu="910" id4127 -->
 - Atlas training products: Not supported
 <!-- end id4127 -->
-<!-- npu="IPV350" id4128 -->
-- IPV350: Not supported
-<!-- end id4128 -->
-<!-- npu="5162A" id5022 -->
-- Hisilicon5162A: Not supported
-<!-- end id5022 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id44 -->
 
 ### Function
@@ -1437,7 +1350,7 @@ This API cannot be called during the stream capture phase.
 <br>
 <br>
 
-<a id="aclrtSynchronizeDevice"></a>
+<a class="method_anchor" id="aclrtSynchronizeDevice"></a>
 
 ## aclrtSynchronizeDevice
 
@@ -1445,7 +1358,7 @@ This API cannot be called during the stream capture phase.
 aclError aclrtSynchronizeDevice(void)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1268 -->
 - Ascend 950PR&950DT products: Supported
@@ -1465,12 +1378,6 @@ aclError aclrtSynchronizeDevice(void)
 <!-- npu="910" id1273 -->
 - Atlas training products: Supported
 <!-- end id1273 -->
-<!-- npu="IPV350" id1274 -->
-- IPV350: Not supported
-<!-- end id1274 -->
-<!-- npu="5162A" id5023 -->
-- Hisilicon5162A: Not supported
-<!-- end id5023 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id19 -->
 
 ### Function
@@ -1489,7 +1396,7 @@ None.
 <br>
 <br>
 
-<a id="aclrtSynchronizeDeviceWithTimeout"></a>
+<a class="method_anchor" id="aclrtSynchronizeDeviceWithTimeout"></a>
 
 ## aclrtSynchronizeDeviceWithTimeout
 
@@ -1497,7 +1404,7 @@ None.
 aclError aclrtSynchronizeDeviceWithTimeout(int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2367 -->
 - Ascend 950PR&950DT products: Supported
@@ -1517,12 +1424,6 @@ aclError aclrtSynchronizeDeviceWithTimeout(int32_t timeout)
 <!-- npu="910" id2372 -->
 - Atlas training products: Supported
 <!-- end id2372 -->
-<!-- npu="IPV350" id2373 -->
-- IPV350: Not supported
-<!-- end id2373 -->
-<!-- npu="5162A" id5024 -->
-- Hisilicon5162A: Not supported
-<!-- end id5024 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id20 -->
 
 ### Function
@@ -1545,7 +1446,7 @@ In a multi-Device scenario, calling this API waits for the Device corresponding 
 <br>
 <br>
 
-<a id="aclrtGetDeviceInfo"></a>
+<a class="method_anchor" id="aclrtGetDeviceInfo"></a>
 
 ## aclrtGetDeviceInfo
 
@@ -1553,7 +1454,7 @@ In a multi-Device scenario, calling this API waits for the Device corresponding 
 aclError aclrtGetDeviceInfo(uint32_t deviceId, aclrtDevAttr attr, int64_t *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3032 -->
 - Ascend 950PR&950DT products: Supported
@@ -1573,12 +1474,6 @@ aclError aclrtGetDeviceInfo(uint32_t deviceId, aclrtDevAttr attr, int64_t *value
 <!-- npu="910" id3037 -->
 - Atlas training products: Supported
 <!-- end id3037 -->
-<!-- npu="IPV350" id3038 -->
-- IPV350: Not supported
-<!-- end id3038 -->
-<!-- npu="5162A" id5025 -->
-- Hisilicon5162A: Not supported
-<!-- end id5025 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id21 -->
 
 ### Function
@@ -1601,7 +1496,7 @@ Obtains information about a specified device.
 <br>
 <br>
 
-<a id="aclrtDeviceGetStreamPriorityRange"></a>
+<a class="method_anchor" id="aclrtDeviceGetStreamPriorityRange"></a>
 
 ## aclrtDeviceGetStreamPriorityRange
 
@@ -1609,7 +1504,7 @@ Obtains information about a specified device.
 aclError aclrtDeviceGetStreamPriorityRange(int32_t *leastPriority, int32_t *greatestPriority)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1989 -->
 - Ascend 950PR&950DT products: Supported
@@ -1629,12 +1524,6 @@ aclError aclrtDeviceGetStreamPriorityRange(int32_t *leastPriority, int32_t *grea
 <!-- npu="910" id1994 -->
 - Atlas training products: Supported
 <!-- end id1994 -->
-<!-- npu="IPV350" id1995 -->
-- IPV350: Not supported
-<!-- end id1995 -->
-<!-- npu="5162A" id5026 -->
-- Hisilicon5162A: Supported
-<!-- end id5026 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id22 -->
 
 ### Function
@@ -1656,7 +1545,7 @@ Queries the lowest and highest stream priorities supported by the hardware.
 <br>
 <br>
 
-<a id="aclrtGetDeviceCapability"></a>
+<a class="method_anchor" id="aclrtGetDeviceCapability"></a>
 
 ## aclrtGetDeviceCapability
 
@@ -1664,7 +1553,7 @@ Queries the lowest and highest stream priorities supported by the hardware.
 aclError aclrtGetDeviceCapability(int32_t deviceId, aclrtDevFeatureType devFeatureType, int32_t *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1079 -->
 - Ascend 950PR&950DT products: Supported
@@ -1684,12 +1573,6 @@ aclError aclrtGetDeviceCapability(int32_t deviceId, aclrtDevFeatureType devFeatu
 <!-- npu="910" id1084 -->
 - Atlas training products: Supported
 <!-- end id1084 -->
-<!-- npu="IPV350" id1085 -->
-- IPV350: Not supported
-<!-- end id1085 -->
-<!-- npu="5162A" id5027 -->
-- Hisilicon5162A: Not supported
-<!-- end id5027 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id23 -->
 
 ### Function
@@ -1712,7 +1595,7 @@ Queries the supported feature information.
 <br>
 <br>
 
-<a id="aclrtGetDevicesTopo"></a>
+<a class="method_anchor" id="aclrtGetDevicesTopo"></a>
 
 ## aclrtGetDevicesTopo
 
@@ -1720,7 +1603,7 @@ Queries the supported feature information.
 aclError aclrtGetDevicesTopo(uint32_t deviceId, uint32_t otherDeviceId, uint64_t *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id813 -->
 - Ascend 950PR&950DT products: Supported
@@ -1740,12 +1623,6 @@ aclError aclrtGetDevicesTopo(uint32_t deviceId, uint32_t otherDeviceId, uint64_t
 <!-- npu="910" id818 -->
 - Atlas training products: Supported
 <!-- end id818 -->
-<!-- npu="IPV350" id819 -->
-- IPV350: Not supported
-<!-- end id819 -->
-<!-- npu="5162A" id5028 -->
-- Hisilicon5162A: Not supported
-<!-- end id5028 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id24 -->
 
 ### Function
@@ -1772,7 +1649,7 @@ This API cannot be called in the Ascend RC form of the Atlas 200I/500 A2 inferen
 <br>
 <br>
 
-<a id="aclrtRegDeviceStateCallback"></a>
+<a class="method_anchor" id="aclrtRegDeviceStateCallback"></a>
 
 ## aclrtRegDeviceStateCallback
 
@@ -1780,7 +1657,7 @@ This API cannot be called in the Ascend RC form of the Atlas 200I/500 A2 inferen
 aclError aclrtRegDeviceStateCallback(const char *regName, aclrtDeviceStateCallback callback, void *args)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2633 -->
 - Ascend 950PR&950DT products: Supported
@@ -1800,12 +1677,6 @@ aclError aclrtRegDeviceStateCallback(const char *regName, aclrtDeviceStateCallba
 <!-- npu="910" id2638 -->
 - Atlas training products: Supported
 <!-- end id2638 -->
-<!-- npu="IPV350" id2639 -->
-- IPV350: Not supported
-<!-- end id2639 -->
-<!-- npu="5162A" id5029 -->
-- Hisilicon5162A: Not supported
-<!-- end id5029 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id25 -->
 
 ### Function
@@ -1830,7 +1701,7 @@ When the device state changes (for example, when APIs such as [aclrtSetDevice](#
 <br>
 <br>
 
-<a id="aclrtGetLogicDevIdByUserDevId"></a>
+<a class="method_anchor" id="aclrtGetLogicDevIdByUserDevId"></a>
 
 ## aclrtGetLogicDevIdByUserDevId
 
@@ -1838,7 +1709,7 @@ When the device state changes (for example, when APIs such as [aclrtSetDevice](#
 aclError aclrtGetLogicDevIdByUserDevId(const int32_t userDevid, int32_t *const logicDevId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id456 -->
 - Ascend 950PR&950DT products: Supported
@@ -1858,12 +1729,6 @@ aclError aclrtGetLogicDevIdByUserDevId(const int32_t userDevid, int32_t *const l
 <!-- npu="910" id461 -->
 - Atlas training products: Supported
 <!-- end id461 -->
-<!-- npu="IPV350" id462 -->
-- IPV350: Not supported
-<!-- end id462 -->
-<!-- npu="5162A" id5030 -->
-- Hisilicon5162A: Not supported
-<!-- end id5030 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id26 -->
 
 ### Function
@@ -1889,13 +1754,13 @@ The following figure uses a container scenario with the ASCEND\_RT\_VISIBLE\_DEV
 
 ![](figures/UserDevId_LogicDevId_PhyDevId.png)
 
-For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
+For details about the **ASCEND\_RT\_VISIBLE\_DEVICES** environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
 
 <br>
 <br>
 <br>
 
-<a id="aclrtGetUserDevIdByLogicDevId"></a>
+<a class="method_anchor" id="aclrtGetUserDevIdByLogicDevId"></a>
 
 ## aclrtGetUserDevIdByLogicDevId
 
@@ -1903,7 +1768,7 @@ For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment
 aclError aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const userDevid)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1702 -->
 - Ascend 950PR&950DT products: Supported
@@ -1923,12 +1788,6 @@ aclError aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const 
 <!-- npu="910" id1707 -->
 - Atlas training products: Supported
 <!-- end id1707 -->
-<!-- npu="IPV350" id1708 -->
-- IPV350: Not supported
-<!-- end id1708 -->
-<!-- npu="5162A" id5031 -->
-- Hisilicon5162A: Not supported
-<!-- end id5031 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id27 -->
 
 ### Function
@@ -1954,13 +1813,13 @@ The following figure uses a container scenario with the ASCEND\_RT\_VISIBLE\_DEV
 
 ![](figures/UserDevId_LogicDevId_PhyDevId.png)
 
-For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
+For details about the **ASCEND\_RT\_VISIBLE\_DEVICES** environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
 
 <br>
 <br>
 <br>
 
-<a id="aclrtGetLogicDevIdByPhyDevId"></a>
+<a class="method_anchor" id="aclrtGetLogicDevIdByPhyDevId"></a>
 
 ## aclrtGetLogicDevIdByPhyDevId
 
@@ -1968,7 +1827,7 @@ For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment
 aclError aclrtGetLogicDevIdByPhyDevId(const int32_t phyDevId, int32_t *const logicDevId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1296 -->
 - Ascend 950PR&950DT products: Supported
@@ -1988,12 +1847,6 @@ aclError aclrtGetLogicDevIdByPhyDevId(const int32_t phyDevId, int32_t *const log
 <!-- npu="910" id1301 -->
 - Atlas training products: Supported
 <!-- end id1301 -->
-<!-- npu="IPV350" id1302 -->
-- IPV350: Not supported
-<!-- end id1302 -->
-<!-- npu="5162A" id5032 -->
-- Hisilicon5162A: Not supported
-<!-- end id5032 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id28 -->
 
 ### Function
@@ -2021,13 +1874,13 @@ The following figure uses a container scenario with the ASCEND\_RT\_VISIBLE\_DEV
 
 ![](figures/UserDevId_LogicDevId_PhyDevId.png)
 
-For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
+For details about the **ASCEND\_RT\_VISIBLE\_DEVICES** environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
 
 <br>
 <br>
 <br>
 
-<a id="aclrtGetPhyDevIdByLogicDevId"></a>
+<a class="method_anchor" id="aclrtGetPhyDevIdByLogicDevId"></a>
 
 ## aclrtGetPhyDevIdByLogicDevId
 
@@ -2035,7 +1888,7 @@ For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment
 aclError aclrtGetPhyDevIdByLogicDevId(const int32_t logicDevId, int32_t *const phyDevId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2255 -->
 - Ascend 950PR&950DT products: Supported
@@ -2055,12 +1908,6 @@ aclError aclrtGetPhyDevIdByLogicDevId(const int32_t logicDevId, int32_t *const p
 <!-- npu="910" id2260 -->
 - Atlas training products: Supported
 <!-- end id2260 -->
-<!-- npu="IPV350" id2261 -->
-- IPV350: Not supported
-<!-- end id2261 -->
-<!-- npu="5162A" id5033 -->
-- Hisilicon5162A: Not supported
-<!-- end id5033 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id29 -->
 
 ### Function
@@ -2088,13 +1935,13 @@ The following figure uses a container scenario with the ASCEND\_RT\_VISIBLE\_DEV
 
 ![](figures/UserDevId_LogicDevId_PhyDevId.png)
 
-For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
+For details about the **ASCEND\_RT\_VISIBLE\_DEVICES** environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
 
 <br>
 <br>
 <br>
 
-<a id="aclrtGetUserDevIdByPhyDevId"></a>
+<a class="method_anchor" id="aclrtGetUserDevIdByPhyDevId"></a>
 
 ## aclrtGetUserDevIdByPhyDevId
 
@@ -2102,7 +1949,7 @@ For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment
 aclError aclrtGetUserDevIdByPhyDevId(const int32_t phyDevId, int32_t *const userDevId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3326 -->
 - Ascend 950PR&950DT products: Supported
@@ -2122,12 +1969,6 @@ aclError aclrtGetUserDevIdByPhyDevId(const int32_t phyDevId, int32_t *const user
 <!-- npu="910" id3331 -->
 - Atlas training products: Supported
 <!-- end id3331 -->
-<!-- npu="IPV350" id3332 -->
-- IPV350: Not supported
-<!-- end id3332 -->
-<!-- npu="5162A" id5034 -->
-- Hisilicon5162A: Not supported
-<!-- end id5034 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id30 -->
 
 ### Function
@@ -2153,13 +1994,13 @@ The following figure uses a container scenario with the ASCEND\_RT\_VISIBLE\_DEV
 
 ![](figures/UserDevId_LogicDevId_PhyDevId.png)
 
-For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
+For details about the **ASCEND\_RT\_VISIBLE\_DEVICES** environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
 
 <br>
 <br>
 <br>
 
-<a id="aclrtGetPhyDevIdByUserDevId"></a>
+<a class="method_anchor" id="aclrtGetPhyDevIdByUserDevId"></a>
 
 ## aclrtGetPhyDevIdByUserDevId
 
@@ -2167,7 +2008,7 @@ For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment, see [Environment
 aclError aclrtGetPhyDevIdByUserDevId(const int32_t userDevId, int32_t *const phyDevId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id575 -->
 - Ascend 950PR&950DT products: Supported
@@ -2187,12 +2028,6 @@ aclError aclrtGetPhyDevIdByUserDevId(const int32_t userDevId, int32_t *const phy
 <!-- npu="910" id580 -->
 - Atlas training products: Supported
 <!-- end id580 -->
-<!-- npu="IPV350" id581 -->
-- IPV350: Not supported
-<!-- end id581 -->
-<!-- npu="5162A" id5035 -->
-- Hisilicon5162A: Not supported
-<!-- end id5035 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id31 -->
 
 ### Function
@@ -2218,13 +2053,13 @@ The following figure uses a container scenario with the ASCEND\_RT\_VISIBLE\_DEV
 
 ![](figures/UserDevId_LogicDevId_PhyDevId.png)
 
-For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment variable, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
+For details about the **ASCEND\_RT\_VISIBLE\_DEVICES** environment, see [Environment Variable Reference](../env_vars/ASCEND_RT_VISIBLE_DEVICES.md).
 
 <br>
 <br>
 <br>
 
-<a id="aclrtDeviceGetUuid"></a>
+<a class="method_anchor" id="aclrtDeviceGetUuid"></a>
 
 ## aclrtDeviceGetUuid
 
@@ -2232,7 +2067,7 @@ For details about the ASCEND\_RT\_VISIBLE\_DEVICES environment variable, see [En
 aclError aclrtDeviceGetUuid(int32_t deviceId, aclrtUuid *uuid)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2654 -->
 - Ascend 950PR&950DT products: Supported
@@ -2252,12 +2087,6 @@ aclError aclrtDeviceGetUuid(int32_t deviceId, aclrtUuid *uuid)
 <!-- npu="910" id2659 -->
 - Atlas training products: Not supported
 <!-- end id2659 -->
-<!-- npu="IPV350" id2660 -->
-- IPV350: Not supported
-<!-- end id2660 -->
-<!-- npu="5162A" id5036 -->
-- Hisilicon5162A: Not supported
-<!-- end id5036 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id32 -->
 
 ### Function
@@ -2279,7 +2108,7 @@ Obtains the UUID (Universally Unique Identifier) of a Device.
 <br>
 <br>
 
-<a id="aclrtDeviceGetPCIBusId"></a>
+<a class="method_anchor" id="aclrtDeviceGetPCIBusId"></a>
 
 ## aclrtDeviceGetPCIBusId
 
@@ -2287,7 +2116,7 @@ Obtains the UUID (Universally Unique Identifier) of a Device.
 aclError aclrtDeviceGetPCIBusId(int32_t deviceId, char *pciBusId, int32_t len)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3333 -->
 - Ascend 950PR&950DT products: Supported
@@ -2307,12 +2136,6 @@ aclError aclrtDeviceGetPCIBusId(int32_t deviceId, char *pciBusId, int32_t len)
 <!-- npu="910" id3338 -->
 - Atlas training products: Not supported
 <!-- end id3338 -->
-<!-- npu="IPV350" id3339 -->
-- IPV350: Not supported
-<!-- end id3339 -->
-<!-- npu="5162A" id5037 -->
-- Hisilicon5162A: Not supported
-<!-- end id5037 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id36 -->
 
 ### Function
@@ -2340,7 +2163,7 @@ Obtains the PCI Bus ID string of the device corresponding to the Device ID. The 
 <br>
 <br>
 
-<a id="aclrtDeviceGetByPCIBusId"></a>
+<a class="method_anchor" id="aclrtDeviceGetByPCIBusId"></a>
 
 ## aclrtDeviceGetByPCIBusId
 
@@ -2348,7 +2171,7 @@ Obtains the PCI Bus ID string of the device corresponding to the Device ID. The 
 aclError aclrtDeviceGetByPCIBusId(const char *pciBusId, int32_t *deviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3340 -->
 - Ascend 950PR&950DT products: Supported
@@ -2368,12 +2191,6 @@ aclError aclrtDeviceGetByPCIBusId(const char *pciBusId, int32_t *deviceId)
 <!-- npu="910" id3345 -->
 - Atlas training products: Not supported
 <!-- end id3345 -->
-<!-- npu="IPV350" id3346 -->
-- IPV350: Not supported
-<!-- end id3346 -->
-<!-- npu="5162A" id5038 -->
-- Hisilicon5162A: Not supported
-<!-- end id5038 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id37 -->
 
 ### Function
@@ -2399,7 +2216,7 @@ Obtains the Device ID corresponding to a PCI Bus ID string. The PCI Bus ID strin
 <br>
 <br>
 
-<a id="aclrtDeviceGetBareTgid"></a>
+<a class="method_anchor" id="aclrtDeviceGetBareTgid"></a>
 
 ## aclrtDeviceGetBareTgid
 
@@ -2407,7 +2224,7 @@ Obtains the Device ID corresponding to a PCI Bus ID string. The PCI Bus ID strin
 aclError aclrtDeviceGetBareTgid(int32_t *pid)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id855 -->
 - Ascend 950PR&950DT products: Supported
@@ -2427,12 +2244,6 @@ aclError aclrtDeviceGetBareTgid(int32_t *pid)
 <!-- npu="910" id860 -->
 - Atlas training products: Supported
 <!-- end id860 -->
-<!-- npu="IPV350" id861 -->
-- IPV350: Not supported
-<!-- end id861 -->
-<!-- npu="5162A" id5039 -->
-- Hisilicon5162A: Not supported
-<!-- end id5039 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id33 -->
 
 ### Function
@@ -2455,7 +2266,7 @@ This API has adapted to both physical machine and virtual machine scenarios when
 <br>
 <br>
 
-<a id="aclrtDeviceGetHostAtomicCapabilities"></a>
+<a class="method_anchor" id="aclrtDeviceGetHostAtomicCapabilities"></a>
 
 ## aclrtDeviceGetHostAtomicCapabilities
 
@@ -2463,7 +2274,7 @@ This API has adapted to both physical machine and virtual machine scenarios when
 aclError aclrtDeviceGetHostAtomicCapabilities(uint32_t* capabilities, const aclrtAtomicOperation* operations, const uint32_t count, int32_t deviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2262 -->
 - Ascend 950PR&950DT products: Supported
@@ -2483,12 +2294,6 @@ aclError aclrtDeviceGetHostAtomicCapabilities(uint32_t* capabilities, const aclr
 <!-- npu="910" id2267 -->
 - Atlas training products: Supported
 <!-- end id2267 -->
-<!-- npu="IPV350" id2268 -->
-- IPV350: Not supported
-<!-- end id2268 -->
-<!-- npu="5162A" id5040 -->
-- Hisilicon5162A: Not supported
-<!-- end id5040 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id34 -->
 
 ### Function
@@ -2512,7 +2317,7 @@ Queries the details of atomic operations supported between a specified device an
 <br>
 <br>
 
-<a id="aclrtDeviceGetP2PAtomicCapabilities"></a>
+<a class="method_anchor" id="aclrtDeviceGetP2PAtomicCapabilities"></a>
 
 ## aclrtDeviceGetP2PAtomicCapabilities
 
@@ -2520,7 +2325,7 @@ Queries the details of atomic operations supported between a specified device an
 aclError aclrtDeviceGetP2PAtomicCapabilities(uint32_t* capabilities, const aclrtAtomicOperation* operations, const uint32_t count, int32_t srcDeviceId, int32_t dstDeviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1968 -->
 - Ascend 950PR&950DT products: Supported
@@ -2540,12 +2345,6 @@ aclError aclrtDeviceGetP2PAtomicCapabilities(uint32_t* capabilities, const aclrt
 <!-- npu="910" id1973 -->
 - Atlas training products: Supported
 <!-- end id1973 -->
-<!-- npu="IPV350" id1974 -->
-- IPV350: Not supported
-<!-- end id1974 -->
-<!-- npu="5162A" id5041 -->
-- Hisilicon5162A: Not supported
-<!-- end id5041 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id35 -->
 
 ### Function
@@ -2566,7 +2365,7 @@ Queries the details of atomic operations supported between two devices in an AI 
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
-<a id="aclrtDeviceSetLimit"></a>
+<a class="method_anchor" id="aclrtDeviceSetLimit"></a>
 
 ## aclrtDeviceSetLimit
 
@@ -2574,7 +2373,7 @@ Queries the details of atomic operations supported between two devices in an AI 
 aclError aclrtDeviceSetLimit(aclrtDeviceLimit limit, size_t value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3260 -->
 - Ascend 950PR&950DT products: Supported
@@ -2594,17 +2393,11 @@ aclError aclrtDeviceSetLimit(aclrtDeviceLimit limit, size_t value)
 <!-- npu="910" id3268 -->
 - Atlas training products: Not supported
 <!-- end id3268 -->
-<!-- npu="IPV350" id3269 -->
-- IPV350: Not supported
-<!-- end id3269 -->
-<!-- npu="5162A" id5042 -->
-- Hisilicon5162A: Not supported
-<!-- end id5042 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id38 -->
 
 ### Function
 
-Sets the Device resource limits of the current process, such as the SIMT (Single Instruction Multiple Thread) operator stack size and the SIMT Printf diagnostic space size.
+Sets the resource limits of the current device, for example, the SIMT (Single Instruction Multiple Thread) operator stack size and the SIMT Printf maintenance and test space size.
 
 ### Parameters
 
@@ -2620,20 +2413,26 @@ Sets the Device resource limits of the current process, such as the SIMT (Single
 ### Constraints
 
 - The limit resource types supported vary by product model. For unsupported resource types, the API returns `ACL_ERROR_RT_FEATURE_NOT_SUPPORT`.
-- You are advised to call this API after `aclInit` and before `aclrtSetDevice` to ensure that the resource limit configuration takes effect.
-- If `aclrtSetDevice` is called multiple times, note that `aclrtSetDevice` and `aclrtResetDevice` involve reference counting internally and must be used in pairs. After the reference count drops to 0, configure the resource limit value by calling this API, and then call `aclrtSetDevice` again for the configuration to take effect. The calling sequence is as follows:
+- When configuring resource limits for SIMD-related options (for example, limit set to **ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE**) and SIMT-related options (for example, limit set to **ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE**) through this API, it is recommended to call this API after the [aclInit](02_initialization_and_deinitialization.md#aclInit) API and before the [aclrtSetDevice](#aclrtSetDevice) API to ensure that the resource limit configuration takes effect.
 
-  `aclInit`-->`aclrtDeviceSetLimit` (first call to set the configuration)-->`aclrtSetDevice` (the resource limit configuration takes effect)-->service processing-->`aclrtResetDevice` (reset Device resources)-->`aclrtDeviceSetLimit` (second call to set the configuration)-->`aclrtSetDevice` (the resource limit configuration takes effect)
+  If the [aclrtSetDevice](#aclrtSetDevice) API is called multiple times, because the [aclrtSetDevice](#aclrtSetDevice) and [aclrtResetDevice](#aclrtResetDevice) APIs internally involve reference counting and are used in pairs, the configuration takes effect only after the reference count decreases to 0, this API is called to configure the resource limit value, and then the [aclrtSetDevice](#aclrtSetDevice) API is called. The call sequence is as follows:
 
-- You can configure resource limit values, such as the SIMT operator stack size and the SIMT Printf diagnostic space size, through either this API or `aclInit`. Configuring through this API is more flexible and makes it easier to adjust resource limit values. If resource limit values are configured through both methods, the later configuration overrides the earlier one.
-- The Device resource limits configured through this API apply to the current process. All Devices share the same configuration, and you cannot set different resource limit values for different Devices.
-- This API internally uses Device0 for configuration. If the `ASCEND_RT_VISIBLE_DEVICES` environment variable is set and does not include Device0, configuring resource limit values through either this API or `aclInit` will fail. Therefore, if you use the `ASCEND_RT_VISIBLE_DEVICES` environment variable, ensure that its value includes Device0.
+  [aclInit](02_initialization_and_deinitialization.md#aclInit)-->[aclrtDeviceSetLimit](#aclrtDeviceSetLimit) (first call to set)-->[aclrtSetDevice](#aclrtSetDevice) (the resource limit configuration takes effect at this point)-->business processing-->[aclrtResetDevice](#aclrtResetDevice) (reset device resources)-->[aclrtDeviceSetLimit](#aclrtDeviceSetLimit) (second call to set)-->[aclrtSetDevice](#aclrtSetDevice) (the resource limit configuration takes effect at this point)
+
+  Resource limit values, for example, the SIMT operator stack size and the SIMT Printf maintenance and test space size, can be configured through this API or the [aclInit](02_initialization_and_deinitialization.md#aclInit) API. Configuring through this API is more flexible and facilitates adjustment of resource limit values. If resource limit values are configured through both methods, the later configuration overrides the earlier one.
+- When configuring resource limits for SIMD-related options (for example, limit set to **ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE**) and SIMT-related options (for example, limit set to     **ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE**) through this API, these configurations apply to the current process. All devices share the same set of configurations, and different resource limit values cannot be set for different devices.
+
+  This API always uses Device0 for the setting. If the `ASCEND_RT_VISIBLE_DEVICES` environment variable is set and does not include Device0, configuring the resource limit through this API or the [aclInit](02_initialization_and_deinitialization.md#aclInit) API fails. Therefore, if the `ASCEND_RT_VISIBLE_DEVICES` environment variable is used, ensure that its value includes Device0.
+
+<!-- npu="950" id12 -->
+- When configuring the L2 Cache persisting size through this API, set the limit parameter to `ACL_RT_DEV_LIMIT_PERSISTING_L2CACHE_SIZE`. This configuration is supported only by Ascend 950PR&950DT products. The L2 Cache persisting size is a device-level configuration. Therefore, before setting this size, specify the device used for the operation (for example, call the [aclrtSetDevice](#aclrtSetDevice) API). When the reference count decreases to 0 after calling [aclrtResetDevice](#aclrtResetDevice) and the device resource is actually released, the L2 Cache persisting size of the current device is restored to 0.
+<!-- end id12 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtDeviceGetLimit"></a>
+<a class="method_anchor" id="aclrtDeviceGetLimit"></a>
 
 ## aclrtDeviceGetLimit
 
@@ -2641,7 +2440,7 @@ Sets the Device resource limits of the current process, such as the SIMT (Single
 aclError aclrtDeviceGetLimit(aclrtDeviceLimit limit, size_t *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3263 -->
 - Ascend 950PR&950DT products: Supported
@@ -2661,17 +2460,11 @@ aclError aclrtDeviceGetLimit(aclrtDeviceLimit limit, size_t *value)
 <!-- npu="910" id3274 -->
 - Atlas training products: Not supported
 <!-- end id3274 -->
-<!-- npu="IPV350" id3275 -->
-- IPV350: Not supported
-<!-- end id3275 -->
-<!-- npu="5162A" id5043 -->
-- Hisilicon5162A: Not supported
-<!-- end id5043 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id39 -->
 
 ### Function
 
-Obtains the device resource limit of the current process.
+Obtain the current device resource limit.
 
 ### Parameters
 
@@ -2686,12 +2479,17 @@ Obtains the device resource limit of the current process.
 
 ### Constraints
 
-- The Device resource limits configured through the `aclrtDeviceSetLimit` API apply to the current process. All Devices share the same configuration, and querying on any Device returns the same value.
-- This API returns the instantaneous value of the current process and does not guarantee thread safety under concurrent access by multiple threads.
-- For example: first call `aclrtDeviceSetLimit` to set the stack size to A, and then call `aclrtSetDevice` to make it take effect. At this point, calling the `aclrtDeviceGetLimit` API returns A, and the actual resource limit is also A. Then call `aclrtDeviceSetLimit` again to change it to B without calling `aclrtSetDevice` again. At this point, calling the `aclrtDeviceGetLimit` API returns B, while the actual resource limit remains A.
+- For the resource limits of SIMD-related options and SIMT-related options configured through the [aclrtDeviceSetLimit](#aclrtDeviceSetLimit) API, these configurations apply to the current process. All devices share the same configuration, and querying on any device returns the same value.
+- When querying the resource limits of SIMD-related options and SIMT-related options, this API obtains the instantaneous value of the current process, which does not guarantee thread safety under concurrent access by multiple threads.
+
+  For example: first call [aclrtDeviceSetLimit](#aclrtDeviceSetLimit) to set the stack size to A, and then call [aclrtSetDevice](#aclrtSetDevice) to make it take effect. At this point, the value obtained by calling the [aclrtDeviceGetLimit](#aclrtDeviceGetLimit) API is **A**, and the actual resource limit is also **A**. Then call [aclrtDeviceSetLimit](#aclrtDeviceSetLimit) again to change it to **B**, but do not call [aclrtSetDevice](#aclrtSetDevice) again. At this point, the value obtained by calling the [aclrtDeviceGetLimit](#aclrtDeviceGetLimit) API is **B**, while the actual resource limit remains **A**.
+
+<!-- npu="950" id13 -->
+- When querying the L2 Cache persisting size, specify the device used for the operation first (for example, call the [aclrtSetDevice](#aclrtSetDevice) API). Different devices can return different values. Only Ascend 950PR&950DT products support querying this configuration.
+<!-- end id13 -->
 
 <!-- npu="A3,910b" id3276 -->
-- For Atlas A3 products and Atlas A2 products, querying `ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE`, `ACL_RT_DEV_LIMIT_SIMT_DVG_WARP_STACK_SIZE`, or `ACL_RT_DEV_LIMIT_SIMT_PRINTF_FIFO_SIZE` returns `ACL_ERROR_RT_FEATURE_NOT_SUPPORT`.
+- For Atlas A3 products and Atlas A2 products, querying `ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE`, `ACL_RT_DEV_LIMIT_SIMT_DVG_WARP_STACK_SIZE`, `ACL_RT_DEV_LIMIT_SIMT_PRINTF_FIFO_SIZE`, or `ACL_RT_DEV_LIMIT_PERSISTING_L2CACHE_SIZE` returns `ACL_ERROR_RT_FEATURE_NOT_SUPPORT`.
 <!-- end id3276 -->
 
 <!-- npu="950" id3277 -->
@@ -2702,7 +2500,7 @@ Obtains the device resource limit of the current process.
 <br>
 <br>
 
-<a id="aclrtDeviceL2CacheFlush"></a>
+<a class="method_anchor" id="aclrtDeviceL2CacheFlush"></a>
 
 ## aclrtDeviceL2CacheFlush
 
@@ -2710,7 +2508,7 @@ Obtains the device resource limit of the current process.
 aclError aclrtDeviceL2CacheFlush(void* rsv)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3300 -->
 - Ascend 950PR&950DT products: Supported
@@ -2730,12 +2528,6 @@ aclError aclrtDeviceL2CacheFlush(void* rsv)
 <!-- npu="910" id3305 -->
 - Atlas training products: Not supported
 <!-- end id3305 -->
-<!-- npu="IPV350" id3306 -->
-- IPV350: Not supported
-<!-- end id3306 -->
-<!-- npu="5162A" id5044 -->
-- Hisilicon5162A: Not supported
-<!-- end id5044 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id40 -->
 
 ### Function
@@ -2759,3 +2551,363 @@ The current Device is specified by the [aclrtSetDevice](#aclrtSetDevice) API.
 - This API cannot be called in Ascend virtualization instance scenarios.
 - Frequent calls to this API are not recommended, as they may affect service performance.
 - If concurrent services are running on the Device during the flush, the L2 cache may be occupied again, making this flush operation ineffective.
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtDeviceSetSuspendConfig"></a>
+
+## aclrtDeviceSetSuspendConfig
+
+```c
+aclError aclrtDeviceSetSuspendConfig(int32_t deviceId, const aclrtDeviceSuspendConfig *config)
+```
+
+**Notice: This API is an experimental feature and may change in future versions. It is not supported for use in production environments.**
+
+### Supported Products
+
+<!-- npu="950" id5045 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id5045 -->
+<!-- npu="A3" id5046 -->
+- Atlas A3 products: Not supported
+<!-- end id5046 -->
+<!-- npu="910b" id5047 -->
+- Atlas A2 products: Not supported
+<!-- end id5047 -->
+<!-- npu="310b" id5048 -->
+- Atlas 200I/500 A2 inference products: Not supported
+<!-- end id5048 -->
+<!-- npu="310p" id5049 -->
+- Atlas inference products: Not supported
+<!-- end id5049 -->
+<!-- npu="910" id5050 -->
+- Atlas training products: Not supported
+<!-- end id5050 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id51 -->
+
+### Function Description
+
+Sets the task execution pause/restore configuration for a specified device in the current process. This function is disabled by default and can be configured separately for different devices.
+
+### Parameters
+
+| Parameter | Input/Output | Description |
+| --- | :---: | --- |
+| deviceId | Input | Device ID.<br>After the user calls the [aclrtGetDeviceCount](#aclrtGetDeviceCount) API to obtain the available number of Devices, the value range of this Device ID is [0, (available number of Devices - 1)]. |
+| config | Input | Task execution pause/resume configuration, which cannot be a null pointer. See [aclrtDeviceSuspendConfig](25-04_Structs.md#aclrtDeviceSuspendConfig) for the type definition.<br>After **mode** in **config** is set to **ACL_RT_DEVICE_SUSPEND_MODE_DEVICE**, the system sets wait points on the stream at the computation task interval specified by **taskInterval**. Subsequently, the [aclrtDeviceSuspendExecution](#aclrtDeviceSuspendExecution) API can be used to suspend tasks at the wait points, and the [aclrtDeviceResumeExecution](#aclrtDeviceResumeExecution) API can be used to restore task execution. Enabling this function does not suspend tasks immediately.<br>Setting **mode** in **config** to **ACL_RT_DEVICE_SUSPEND_MODE_DISABLE** disables this function. After the [aclrtSetDevice](#aclrtSetDevice) API is called, disabling first unblocks existing wait points. If the disabling operation fails, the configuration remains unchanged. |
+
+### Return Values
+
+Returns **0** on success; returning any other value indicates failure. See [aclError](25-01_aclError.md#aclError).
+
+### Constraints
+
+- This API must be called after the [aclInit](02_initialization_and_deinitialization.md#aclInit) API and before the [aclrtSetDevice](#aclrtSetDevice) API to enable the device-level task pause/restore function. Before the [aclrtSetDevice](#aclrtSetDevice) API is called, the configuration can be set repeatedly, and the last configuration takes effect.
+
+  This API must be used together with other APIs. A typical call sequence is as follows:
+
+  [aclInit](02_initialization_and_deinitialization.md#aclInit)-->[aclrtDeviceSetSuspendConfig](#aclrtDeviceSetSuspendConfig) (**mode** set to **ACL_RT_DEVICE_SUSPEND_MODE_DEVICE**)-->[aclrtDeviceGetSuspendConfig](#aclrtDeviceGetSuspendConfig)-->[aclrtSetDevice](#aclrtSetDevice)-->[aclrtDeviceGetSuspendConfig](#aclrtDeviceGetSuspendConfig)-->deliver business tasks-->[aclrtDeviceSuspendExecution](#aclrtDeviceSuspendExecution)-->[aclrtDeviceResumeExecution](#aclrtDeviceResumeExecution)-->synchronously wait for business task completion-->[aclrtResetDevice](#aclrtResetDevice)-->[aclFinalize](02_initialization_and_deinitialization.md#aclFinalize)
+
+  When the [aclrtDeviceSuspendExecution](#aclrtDeviceSuspendExecution) API is called, operators that have already started execution are not interrupted.
+
+- After the [aclrtSetDevice](#aclrtSetDevice) API is called and before the [aclrtResetDevice](#aclrtResetDevice) API is called, only changing **mode** from **ACL_RT_DEVICE_SUSPEND_MODE_DEVICE** to **ACL_RT_DEVICE_SUSPEND_MODE_DISABLE** is allowed. After this function is disabled, to re-enable it, this API and the [aclrtSetDevice](#aclrtSetDevice) API must be called again in order.
+- For a stream created through the [aclrtCreateStreamWithConfig](06_stream_management.md#aclrtCreateStreamWithConfig) API, if **flag** contains **ACL_STREAM_CPU_SCHEDULE** or **ACL_STREAM_DEVICE_USE_ONLY**, this function does not insert a wait task on the stream.
+- This function is not supported for use together with the [snapshot management](21_snapshot_management.md) function or the [fault recovery](13_exception_handling.md#aclrtRepairError) function.
+- In the graph compilation scenario, enabling this function may cause undefined behavior. It is not recommended to enable this function.
+- In the ACL Graph scenario, inserting a wait task limits the operator fusion range of SuperKernel (SK). For example, when **taskInterval** is set to **8**, a single SK can fuse at most 8 operators.
+- In general compute fusion operators and distributed business, if synchronous dependencies exist between multiple kernels, the positions of wait tasks inserted on different nodes are inconsistent, which may cause the kernels to keep waiting and fail to complete execution.
+- After task execution is paused, continuously dispatching tasks may cause the task queue to become full and trigger an error. The user needs to adjust the task dispatch timing properly, or suspend dispatch and resume it after task execution is restored.
+- If a stream synchronization API wait timeout or an operator execution timeout is set, and task execution pause is also set, a timeout error may be caused. The user needs to adjust the related timeout values properly before pausing task execution.
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtDeviceGetSuspendConfig"></a>
+
+## aclrtDeviceGetSuspendConfig
+
+```c
+aclError aclrtDeviceGetSuspendConfig(int32_t deviceId, aclrtDeviceSuspendConfig *config)
+```
+
+**Note: This API is an experimental feature and may change in future versions. It is not supported for use in production environments.**
+
+### Supported Products
+
+<!-- npu="950" id5053 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id5053 -->
+<!-- npu="A3" id5054 -->
+- Atlas A3 products: Not supported
+<!-- end id5054 -->
+<!-- npu="910b" id5055 -->
+- Atlas A2 products: Not supported
+<!-- end id5055 -->
+<!-- npu="310b" id5056 -->
+- Atlas 200I/500 A2 inference products: Not supported
+<!-- end id5056 -->
+<!-- npu="310p" id5057 -->
+- Atlas inference products: Not supported
+<!-- end id5057 -->
+<!-- npu="910" id5058 -->
+- Atlas training products: Not supported
+<!-- end id5058 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id52 -->
+
+### Function Description
+
+Obtains the task execution pause/restore configuration of a specified device in the current process. The configuration can be queried both before and after calling the [aclrtSetDevice](#aclrtSetDevice) API.
+
+This API only queries the configuration and is not used to determine whether tasks on the device are suspended.
+
+### Parameters
+
+| Parameter | Input/Output | Description |
+| --- | :---: | --- |
+| deviceId | Input | Device ID.<br>After the user calls the [aclrtGetDeviceCount](#aclrtGetDeviceCount) API to obtain the available number of Devices, the value range of this Device ID is [0, (available number of Devices - 1)]. |
+| config | Output | Task execution pause/restore configuration, which cannot be a null pointer. The caller requests the memory for the structure and passes its address to this API. See [aclrtDeviceSuspendConfig](25-04_Structs.md#aclrtDeviceSuspendConfig) for the type definition. |
+
+### Return Values
+
+Returns **0** on success; otherwise, returns a failure value. See [aclError](25-01_aclError.md#aclError).
+
+### Constraints
+
+The constraints of this API remain consistent with [aclrtDeviceSetSuspendConfig](#aclrtDeviceSetSuspendConfig).
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtDeviceSuspendExecution"></a>
+
+## aclrtDeviceSuspendExecution
+
+```c
+aclError aclrtDeviceSuspendExecution(int32_t deviceId, uint32_t flag)
+```
+
+**Note: This API is an experimental feature and may change in future versions. It is not supported for use in production environments.**
+
+### Supported Products
+
+<!-- npu="950" id5061 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id5061 -->
+<!-- npu="A3" id5062 -->
+- Atlas A3 products: Not supported
+<!-- end id5062 -->
+<!-- npu="910b" id5063 -->
+- Atlas A2 products: Not supported
+<!-- end id5063 -->
+<!-- npu="310b" id5064 -->
+- Atlas 200I/500 A2 inference products: Not supported
+<!-- end id5064 -->
+<!-- npu="310p" id5065 -->
+- Atlas inference products: Not supported
+<!-- end id5065 -->
+<!-- npu="910" id5066 -->
+- Atlas training products: Not supported
+<!-- end id5066 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id53 -->
+
+### Function Description
+
+Suspends task execution on a specified device in the current process. This API is used together with the [aclrtDeviceResumeExecution](#aclrtDeviceResumeExecution) API.
+
+Runtime sets wait points on the stream at the computation task intervals configured by the [aclrtDeviceSetSuspendConfig](#aclrtDeviceSetSuspendConfig) API. After calling this API, task execution is suspended when it reaches a wait point, until the [aclrtDeviceResumeExecution](#aclrtDeviceResumeExecution) API is called to resume execution.
+
+### Parameters
+
+| Parameter | Input/Output | Description |
+| --- | :---: | --- |
+| deviceId | Input | Device ID.<br>After the user calls the [aclrtGetDeviceCount](#aclrtGetDeviceCount) API to obtain the number of available Devices, the value range of this Device ID is [0, (number of available Devices - 1)]. |
+| flag | Input | Reserved parameter, which must be set to **0**. |
+
+### Return Values
+
+Returns **0** on success; otherwise, returns a failure value. See [aclError](25-01_aclError.md#aclError).
+
+A successful return from the API does not indicate that all tasks have stopped. Tasks that have already passed a wait point may continue to execute.
+
+### Constraints
+
+The API constraints remain consistent with those of [aclrtDeviceSetSuspendConfig](#aclrtDeviceSetSuspendConfig).
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtDeviceResumeExecution"></a>
+
+## aclrtDeviceResumeExecution
+
+```c
+aclError aclrtDeviceResumeExecution(int32_t deviceId, uint32_t flag)
+```
+
+**Note: This API is an experimental feature and may change in future versions. It is not supported in production environments.**
+
+### Supported Products
+
+<!-- npu="950" id5069 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id5069 -->
+<!-- npu="A3" id5070 -->
+- Atlas A3 products: Not supported
+<!-- end id5070 -->
+<!-- npu="910b" id5071 -->
+- Atlas A2 products: Not supported
+<!-- end id5071 -->
+<!-- npu="310b" id5072 -->
+- Atlas 200I/500 A2 inference products: Not supported
+<!-- end id5072 -->
+<!-- npu="310p" id5073 -->
+- Atlas inference products: Not supported
+<!-- end id5073 -->
+<!-- npu="910" id5074 -->
+- Atlas training products: Not supported
+<!-- end id5074 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id54 -->
+
+### Function Description
+
+Resumes task execution on the specified device in the current process, allowing tasks suspended at wait points by the [aclrtDeviceSuspendExecution](#aclrtDeviceSuspendExecution) API to continue execution.
+
+### Parameters
+
+| Parameter | Input/Output | Description |
+| --- | :---: | --- |
+| deviceId | Input | Device ID.<br>After the user calls the [aclrtGetDeviceCount](#aclrtGetDeviceCount) API to obtain the available number of Devices, the value range of this Device ID is [0, (available number of Devices - 1)]. |
+| flag | Input | Reserved parameter, which must be set to **0**. |
+
+### Return Values
+
+Returns **0** on success; returning any other value indicates failure. See [aclError](25-01_aclError.md#aclError).
+
+The API returning success does not indicate that the task execution is complete. To wait for task completion, call a synchronous wait API (for example, [aclrtSynchronizeStream](06_stream_management.md#aclrtSynchronizeStream)) after resuming execution.
+
+### Constraints
+
+The constraints of this API remain consistent with those of [aclrtDeviceSetSuspendConfig](#aclrtDeviceSetSuspendConfig).
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtSetDeviceFlags"></a>
+
+## aclrtSetDeviceFlags
+
+```c
+aclError aclrtSetDeviceFlags(uint32_t flags)
+```
+
+### Supported Products
+
+<!-- npu="950" id5077 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id5077 -->
+<!-- npu="A3" id5078 -->
+- Atlas A3 products: Supported
+<!-- end id5078 -->
+<!-- npu="910b" id5079 -->
+- Atlas A2 products: Supported
+<!-- end id5079 -->
+<!-- npu="310b" id5080 -->
+- Atlas 200I/500 A2 inference products: Supported
+<!-- end id5080 -->
+<!-- npu="310p" id5081 -->
+- Atlas inference products: Not supported
+<!-- end id5081 -->
+<!-- npu="910" id5082 -->
+- Atlas training products: Not supported
+<!-- end id5082 -->
+
+<!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id55 -->
+
+### Function Description
+
+Sets the waiting method of the host thread during stream synchronization in the current context.
+
+After calling this API to set the waiting method, if you need to obtain the configuration value, call the [aclrtGetDeviceFlags](#aclrtGetDeviceFlags) API. If this API is not called, the **ACL_DEVICE_SCHEDULE_AUTO** mode is used by default.
+
+The configuration applies to the current context and takes effect on both the streams already created and those created subsequently in this context. Configurations of different contexts on the same device are independent of each other.
+
+The configuration is used in the stream synchronous wait process of the [aclrtSynchronizeStream](06_stream_management.md#aclrtSynchronizeStream), [aclrtSynchronizeStreamWithTimeout](06_stream_management.md#aclrtSynchronizeStreamWithTimeout), [aclrtSynchronizeDevice](#aclrtSynchronizeDevice), [aclrtSynchronizeDeviceWithTimeout](#aclrtSynchronizeDeviceWithTimeout), and [aclmdlRIExecute](15_model_running_instance_management.md#aclmdlRIExecute) APIs. For the specific conditions under which it takes effect, see "Constraints".
+
+### Parameters
+
+| Parameter | Input/Output | Description |
+| --- | :---: | --- |
+| flags | Input | Synchronous waiting method. Only a single macro can be configured. Bitwise OR of multiple macros is not supported. If other values are configured, **ACL_ERROR_RT_PARAM_INVALID** is returned.<br>The value description is as follows:<br><br>  - **ACL_DEVICE_SCHEDULE_AUTO (0x00U)**: Default mode. The system uses an adaptive waiting method based on the task completion progress.<br>  - **ACL_DEVICE_SCHEDULE_SPIN (0x01U)**: Spin wait. The host thread continuously queries the task execution status and does not actively yield the CPU scheduling opportunity until the task execution is complete. This mode may increase host CPU usage.<br>  - **ACL_DEVICE_SCHEDULE_YIELD (0x02U)**: The host thread queries the task execution status in a loop and actively yields the CPU scheduling opportunity in each round of query until the task execution is complete.<br>  - **ACL_DEVICE_SCHEDULE_BLOCKING_SYNC (0x04U)**: Blocks the host synchronous thread and waits for the internal system callback to notify task completion. The callback handling thread is created by the system and does not need to be created by the user. |
+
+### Return Values
+
+Returns **0** on success; returning any other value indicates failure. See [aclError](25-01_aclError.md#aclError).
+
+### Constraints
+
+- Call this API after specifying the context of the current thread and before the synchronous wait. For the method of specifying the context, see the [aclrtSetCurrentContext](05_context_management.md#aclrtSetCurrentContext) API.
+- The configuration applies to streams that are not bound to a model and use recycled threads to reclaim tasks. Streams that do not meet these conditions use the original synchronous waiting method.
+- When **ACL_DEVICE_SCHEDULE_BLOCKING_SYNC** is set, if a callback task needs to be delivered through the [aclrtLaunchCallback](12_execution_control.md#aclrtLaunchCallback) API, call the [aclrtSubscribeReport](12_execution_control.md#aclrtSubscribeReport) API to register the thread that handles the callback function on this stream before the synchronous wait. Streams whose threads have been registered through this API use the **ACL_DEVICE_SCHEDULE_AUTO** mode, and the configuration value in the context remains unchanged.
+- If a thread created internally by the system is already registered on the stream, calling **aclrtSubscribeReport** returns **ACL_ERROR_RT_STREAM_SUBSCRIBE**. Switching the wait mode does not cancel the registration of this thread.
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclrtGetDeviceFlags"></a>
+
+## aclrtGetDeviceFlags
+
+```c
+aclError aclrtGetDeviceFlags(uint32_t *flags)
+```
+
+### Supported Products
+
+<!-- npu="950" id5085 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id5085 -->
+<!-- npu="A3" id5086 -->
+- Atlas A3 products: Supported
+<!-- end id5086 -->
+<!-- npu="910b" id5087 -->
+- Atlas A2 products: Supported
+<!-- end id5087 -->
+<!-- npu="310b" id5088 -->
+- Atlas 200I/500 A2 inference products: Supported
+<!-- end id5088 -->
+<!-- npu="310p" id5089 -->
+- Atlas inference products: Not supported
+<!-- end id5089 -->
+<!-- npu="910" id5090 -->
+- Atlas training products: Not supported
+<!-- end id5090 -->
+
+<!-- @ref: runtime/res/docs/zh/api_ref/04_device_management_res.md#id56 -->
+
+### Function Description
+
+Obtains the synchronous waiting method configured in the current context. The actual synchronous waiting method may differ from the configured value. For the rules that determine which value takes effect, see the "Constraints" section of the [aclrtSetDeviceFlags](#aclrtSetDeviceFlags) API.
+
+If the [aclrtSetDeviceFlags](#aclrtSetDeviceFlags) API is not called to set the waiting method, calling this API directly returns the default value **ACL_DEVICE_SCHEDULE_AUTO**. After the **aclrtSetDeviceFlags** API is called to set the waiting method, calling this API returns the configured value.
+
+### Parameters
+
+| Parameter | Input/Output | Description |
+| --- | :---: | --- |
+| flags | Output | Synchronous waiting method, which cannot be **nullptr**. For the value and its meaning, see the flags parameter description in the [aclrtSetDeviceFlags](#aclrtSetDeviceFlags) API. |
+
+### Return Values
+
+Returns **0** on success; otherwise, returns a failure value. See [aclError](25-01_aclError.md#aclError).
+
+### Constraints
+
+- Before calling this API, specify the context of the current thread. For details about specifying the context of the current thread, see the description in the [aclrtSetCurrentContext](05_context_management.md#aclrtSetCurrentContext) API.

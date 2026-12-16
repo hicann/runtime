@@ -1,6 +1,6 @@
 # 16. Computing Power Group Query and Settings
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:56:21.998Z pushedAt=2026-11-16T11:21:28.985Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:55:02.079Z pushedAt=2026-12-14T02:28:35.320Z nl=2 -->
 
 This section describes CANN Runtime's computing power group APIs, which are used to set, query, and obtain information about AI Core groups.
 
@@ -11,7 +11,7 @@ This section describes CANN Runtime's computing power group APIs, which are used
 - [`aclrtGroupInfo *aclrtCreateGroupInfo()`](#aclrtCreateGroupInfo): Creates a contiguous memory block of the aclrtGroupInfo type based on the number of groups actually supported, and returns the corresponding pointer.
 - [`aclError aclrtDestroyGroupInfo(aclrtGroupInfo *groupInfo)`](#aclrtDestroyGroupInfo): Destroys data of the aclrtGroupInfo type and releases the associated memory.
 
-<a id="aclrtSetGroup"></a>
+<a class="method_anchor" id="aclrtSetGroup"></a>
 
 ## aclrtSetGroup
 
@@ -19,7 +19,7 @@ This section describes CANN Runtime's computing power group APIs, which are used
 aclError aclrtSetGroup(int32_t groupId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id190 -->
 - Ascend 950PR&950DT products: Not supported
@@ -39,12 +39,6 @@ aclError aclrtSetGroup(int32_t groupId)
 <!-- npu="910" id195 -->
 - Atlas training products: Not supported
 <!-- end id195 -->
-<!-- npu="IPV350" id196 -->
-- IPV350: Not supported
-<!-- end id196 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/16_group_management_res.md#id1 -->
 
 ### Function
@@ -76,7 +70,7 @@ Before calling the acl API to set a computing power group, you must first call t
 <br>
 <br>
 
-<a id="aclrtGetGroupCount"></a>
+<a class="method_anchor" id="aclrtGetGroupCount"></a>
 
 ## aclrtGetGroupCount
 
@@ -84,7 +78,7 @@ Before calling the acl API to set a computing power group, you must first call t
 aclError  aclrtGetGroupCount(uint32_t *count)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id694 -->
 - Ascend 950PR&950DT products: Not supported
@@ -104,12 +98,6 @@ aclError  aclrtGetGroupCount(uint32_t *count)
 <!-- npu="910" id699 -->
 - Atlas training products: Not supported
 <!-- end id699 -->
-<!-- npu="IPV350" id700 -->
-- IPV350: Not supported
-<!-- end id700 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/16_group_management_res.md#id2 -->
 
 ### Function
@@ -141,7 +129,7 @@ Before calling the acl API to set a computing power group, you must first call t
 <br>
 <br>
 
-<a id="aclrtGetAllGroupInfo"></a>
+<a class="method_anchor" id="aclrtGetAllGroupInfo"></a>
 
 ## aclrtGetAllGroupInfo
 
@@ -149,7 +137,7 @@ Before calling the acl API to set a computing power group, you must first call t
 aclError  aclrtGetAllGroupInfo(aclrtGroupInfo *groupInfo)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1261 -->
 - Ascend 950PR&950DT products: Not supported
@@ -169,12 +157,6 @@ aclError  aclrtGetAllGroupInfo(aclrtGroupInfo *groupInfo)
 <!-- npu="910" id1266 -->
 - Atlas training products: Not supported
 <!-- end id1266 -->
-<!-- npu="IPV350" id1267 -->
-- IPV350: Not supported
-<!-- end id1267 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/16_group_management_res.md#id3 -->
 
 ### Function
@@ -206,7 +188,7 @@ Before calling the acl API to set a computing power group, you must first call t
 <br>
 <br>
 
-<a id="aclrtGetGroupInfoDetail"></a>
+<a class="method_anchor" id="aclrtGetGroupInfoDetail"></a>
 
 ## aclrtGetGroupInfoDetail
 
@@ -214,7 +196,7 @@ Before calling the acl API to set a computing power group, you must first call t
 aclError  aclrtGetGroupInfoDetail(const aclrtGroupInfo *groupInfo, int32_t groupIndex, aclrtGroupAttr attr, void *attrValue, size_t valueLen, size_t *paramRetSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id890 -->
 - Ascend 950PR&950DT products: Not supported
@@ -234,12 +216,6 @@ aclError  aclrtGetGroupInfoDetail(const aclrtGroupInfo *groupInfo, int32_t group
 <!-- npu="910" id895 -->
 - Atlas training products: Not supported
 <!-- end id895 -->
-<!-- npu="IPV350" id896 -->
-- IPV350: Not supported
-<!-- end id896 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/16_group_management_res.md#id4 -->
 
 ### Function
@@ -276,7 +252,7 @@ Before calling the acl API to set a computing power group, you must first call t
 <br>
 <br>
 
-<a id="aclrtCreateGroupInfo"></a>
+<a class="method_anchor" id="aclrtCreateGroupInfo"></a>
 
 ## aclrtCreateGroupInfo
 
@@ -284,7 +260,7 @@ Before calling the acl API to set a computing power group, you must first call t
 aclrtGroupInfo *aclrtCreateGroupInfo()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2346 -->
 - Ascend 950PR&950DT products: Not supported
@@ -304,12 +280,6 @@ aclrtGroupInfo *aclrtCreateGroupInfo()
 <!-- npu="910" id2351 -->
 - Atlas training products: Not supported
 <!-- end id2351 -->
-<!-- npu="IPV350" id2352 -->
-- IPV350: Not supported
-<!-- end id2352 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/16_group_management_res.md#id5 -->
 
 ### Function
@@ -336,7 +306,7 @@ This API can be called only in the control CPU open form of Atlas inference prod
 <br>
 <br>
 
-<a id="aclrtDestroyGroupInfo"></a>
+<a class="method_anchor" id="aclrtDestroyGroupInfo"></a>
 
 ## aclrtDestroyGroupInfo
 
@@ -344,7 +314,7 @@ This API can be called only in the control CPU open form of Atlas inference prod
 aclError aclrtDestroyGroupInfo(aclrtGroupInfo *groupInfo)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1765 -->
 - Ascend 950PR&950DT products: Not supported
@@ -364,12 +334,6 @@ aclError aclrtDestroyGroupInfo(aclrtGroupInfo *groupInfo)
 <!-- npu="910" id1770 -->
 - Atlas training products: Not supported
 <!-- end id1770 -->
-<!-- npu="IPV350" id1771 -->
-- IPV350: Not supported
-<!-- end id1771 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/16_group_management_res.md#id6 -->
 
 ### Function

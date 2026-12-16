@@ -1,6 +1,6 @@
 # 8. Notify Management
 
-<!-- md-trans-meta sourceCommit=6979d451e2754ba2951acc21062f85eee493e290 translatedAt=2026-11-11T06:38:20.680Z pushedAt=2026-11-16T08:15:55.557Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:44:09.251Z pushedAt=2026-12-14T02:28:35.294Z nl=2 -->
 
 This topic describes the Notify management APIs of CANN Runtime, which are used to create, record, wait for/reset, and share Notify across processes.
 
@@ -15,7 +15,7 @@ This topic describes the Notify management APIs of CANN Runtime, which are used 
 - [`aclError aclrtNotifySetImportPidInterServer(aclrtNotify notify, aclrtServerPid *serverPids, size_t num)`](#aclrtNotifySetImportPidInterServer): Sets the process trustlist for a shared Notify.
 - [`aclError aclrtNotifyImportByKey(aclrtNotify *notify, const char *key, uint64_t flags)`](#aclrtNotifyImportByKey): Obtains the information of the key in the current process and returns the Notify pointer that can be used in the current process.
 
-<a id="aclrtCreateNotify"></a>
+<a class="method_anchor" id="aclrtCreateNotify"></a>
 
 ## aclrtCreateNotify
 
@@ -23,7 +23,7 @@ This topic describes the Notify management APIs of CANN Runtime, which are used 
 aclError aclrtCreateNotify(aclrtNotify *notify, uint64_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2549 -->
 - Ascend 950PR&950DT products: Supported
@@ -43,12 +43,6 @@ aclError aclrtCreateNotify(aclrtNotify *notify, uint64_t flag)
 <!-- npu="910" id2554 -->
 - Atlas training products: Supported
 <!-- end id2554 -->
-<!-- npu="IPV350" id2555 -->
-- IPV350: Not supported
-<!-- end id2555 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id1 -->
 
 ### Description
@@ -82,16 +76,13 @@ The number of Notifies supported varies with the hardware model.
 <!-- npu="910,310p" id4 -->
 - For Atlas inference products and Atlas training products, the maximum number of Notifies supported by a single device is 1024.
 <!-- end id4 -->
-<!-- npu="5162A" id8 -->
-- For Hisilicon5162A, **flag** can only be set to **ACL\_NOTIFY\_DEFAULT**.
-<!-- end id8 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id12 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtDestroyNotify"></a>
+<a class="method_anchor" id="aclrtDestroyNotify"></a>
 
 ## aclrtDestroyNotify
 
@@ -99,7 +90,7 @@ The number of Notifies supported varies with the hardware model.
 aclError aclrtDestroyNotify(aclrtNotify notify)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1660 -->
 - Ascend 950PR&950DT products: Supported
@@ -119,12 +110,6 @@ aclError aclrtDestroyNotify(aclrtNotify notify)
 <!-- npu="910" id1665 -->
 - Atlas training products: Supported
 <!-- end id1665 -->
-<!-- npu="IPV350" id1666 -->
-- IPV350: Not supported
-<!-- end id1666 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id2 -->
 
 ### Description
@@ -145,7 +130,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtRecordNotify"></a>
+<a class="method_anchor" id="aclrtRecordNotify"></a>
 
 ## aclrtRecordNotify
 
@@ -153,7 +138,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtRecordNotify(aclrtNotify notify, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2577 -->
 - Ascend 950PR&950DT products: Supported
@@ -173,12 +158,6 @@ aclError aclrtRecordNotify(aclrtNotify notify, aclrtStream stream)
 <!-- npu="910" id2582 -->
 - Atlas training products: Supported
 <!-- end id2582 -->
-<!-- npu="IPV350" id2583 -->
-- IPV350: Not supported
-<!-- end id2583 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id3 -->
 
 ### Description
@@ -202,7 +181,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtWaitAndResetNotify"></a>
+<a class="method_anchor" id="aclrtWaitAndResetNotify"></a>
 
 ## aclrtWaitAndResetNotify
 
@@ -210,7 +189,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtWaitAndResetNotify(aclrtNotify notify, aclrtStream stream, uint32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1002 -->
 - Ascend 950PR&950DT products: Supported
@@ -230,12 +209,6 @@ aclError aclrtWaitAndResetNotify(aclrtNotify notify, aclrtStream stream, uint32_
 <!-- npu="910" id1007 -->
 - Atlas training products: Supported
 <!-- end id1007 -->
-<!-- npu="IPV350" id1008 -->
-- IPV350: Not supported
-<!-- end id1008 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id4 -->
 
 ### Description
@@ -258,7 +231,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetNotifyId"></a>
+<a class="method_anchor" id="aclrtGetNotifyId"></a>
 
 ## aclrtGetNotifyId
 
@@ -266,7 +239,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetNotifyId(aclrtNotify notify, uint32_t *notifyId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3501 -->
 - Ascend 950PR&950DT products: Supported
@@ -286,12 +259,6 @@ aclError aclrtGetNotifyId(aclrtNotify notify, uint32_t *notifyId)
 <!-- npu="910" id3506 -->
 - Atlas training products: Supported
 <!-- end id3506 -->
-<!-- npu="IPV350" id3507 -->
-- IPV350: Not supported
-<!-- end id3507 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id5 -->
 
 ### Description
@@ -313,7 +280,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtNotifyBatchReset"></a>
+<a class="method_anchor" id="aclrtNotifyBatchReset"></a>
 
 ## aclrtNotifyBatchReset
 
@@ -321,7 +288,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtNotifyBatchReset(aclrtNotify *notifies, size_t num)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id442 -->
 - Ascend 950PR&950DT products: Supported
@@ -341,12 +308,6 @@ aclError aclrtNotifyBatchReset(aclrtNotify *notifies, size_t num)
 <!-- npu="910" id447 -->
 - Atlas training products: Not supported
 <!-- end id447 -->
-<!-- npu="IPV350" id448 -->
-- IPV350: Not supported
-<!-- end id448 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id6 -->
 
 ### Description
@@ -372,7 +333,7 @@ This operation is not supported in the Ascend virtualization instance scenario.
 <br>
 <br>
 
-<a id="aclrtNotifyGetExportKey"></a>
+<a class="method_anchor" id="aclrtNotifyGetExportKey"></a>
 
 ## aclrtNotifyGetExportKey
 
@@ -380,7 +341,7 @@ This operation is not supported in the Ascend virtualization instance scenario.
 aclError aclrtNotifyGetExportKey(aclrtNotify notify, char *key, size_t len, uint64_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3165 -->
 - Ascend 950PR products: Supported
@@ -401,12 +362,6 @@ aclError aclrtNotifyGetExportKey(aclrtNotify notify, char *key, size_t len, uint
 <!-- npu="910" id3170 -->
 - Atlas training products: Supported
 <!-- end id3170 -->
-<!-- npu="IPV350" id3171 -->
-- IPV350: Not supported
-<!-- end id3171 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id7 -->
 
 ### Description
@@ -459,7 +414,7 @@ This operation is not supported in the Ascend virtualization instance scenario.
 <br>
 <br>
 
-<a id="aclrtNotifySetImportPid"></a>
+<a class="method_anchor" id="aclrtNotifySetImportPid"></a>
 
 ## aclrtNotifySetImportPid
 
@@ -467,7 +422,7 @@ This operation is not supported in the Ascend virtualization instance scenario.
 aclError aclrtNotifySetImportPid(aclrtNotify notify, int32_t *pid, size_t num)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1807 -->
 - Ascend 950PR products: Supported
@@ -488,12 +443,6 @@ aclError aclrtNotifySetImportPid(aclrtNotify notify, int32_t *pid, size_t num)
 <!-- npu="910" id1812 -->
 - Atlas training products: Supported
 <!-- end id1812 -->
-<!-- npu="IPV350" id1813 -->
-- IPV350: Not supported
-<!-- end id1813 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id8 -->
 
 ### Description
@@ -524,7 +473,7 @@ This operation is not supported in the Ascend virtualization instance scenario.
 <br>
 <br>
 
-<a id="aclrtNotifySetImportPidInterServer"></a>
+<a class="method_anchor" id="aclrtNotifySetImportPidInterServer"></a>
 
 ## aclrtNotifySetImportPidInterServer
 
@@ -532,7 +481,7 @@ This operation is not supported in the Ascend virtualization instance scenario.
 aclError aclrtNotifySetImportPidInterServer(aclrtNotify notify, aclrtServerPid *serverPids, size_t num)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3270 -->
 - Ascend 950PR&950DT products: Not supported
@@ -552,12 +501,6 @@ aclError aclrtNotifySetImportPidInterServer(aclrtNotify notify, aclrtServerPid *
 <!-- npu="910" id3275 -->
 - Atlas training products: Not supported
 <!-- end id3275 -->
-<!-- npu="IPV350" id3276 -->
-- IPV350: Not supported
-<!-- end id3276 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id9 -->
 
 ### Description
@@ -584,7 +527,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtNotifyImportByKey"></a>
+<a class="method_anchor" id="aclrtNotifyImportByKey"></a>
 
 ## aclrtNotifyImportByKey
 
@@ -592,7 +535,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtNotifyImportByKey(aclrtNotify *notify, const char *key, uint64_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2101 -->
 - Ascend 950PR products: Supported
@@ -613,12 +556,6 @@ aclError aclrtNotifyImportByKey(aclrtNotify *notify, const char *key, uint64_t f
 <!-- npu="910" id2106 -->
 - Atlas training products: Supported
 <!-- end id2106 -->
-<!-- npu="IPV350" id2107 -->
-- IPV350: Not supported
-<!-- end id2107 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id10 -->
 
 ### Description

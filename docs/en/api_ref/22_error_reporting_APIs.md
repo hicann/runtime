@@ -1,6 +1,6 @@
 # 22. Error Reporting APIs
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:11:10.729Z pushedAt=2026-11-17T01:48:53.376Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:59:43.387Z pushedAt=2026-12-14T02:28:35.330Z nl=2 -->
 
 This chapter describes the error reporting APIs, which are used to register and report various predefined and custom error messages.
 
@@ -27,7 +27,7 @@ Replace ${INSTALL_DIR} with the path where CANN software files are stored after 
 <br>
 <br>
 
-<a id="ReportInnerErrMsg"></a>
+<a class="method_anchor" id="ReportInnerErrMsg"></a>
 
 ## ReportInnerErrMsg
 
@@ -35,7 +35,7 @@ Replace ${INSTALL_DIR} with the path where CANN software files are stored after 
 int32_t ReportInnerErrMsg(const char_t *file_name, const char_t *func, uint32_t line, const char *error_code, const char_t *format, ...)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT products: Supported
@@ -55,12 +55,6 @@ int32_t ReportInnerErrMsg(const char_t *file_name, const char_t *func, uint32_t 
 <!-- npu="910" id6 -->
 - Atlas training products: Supported
 <!-- end id6 -->
-<!-- npu="IPV350" id7 -->
-- IPV350: Not supported
-<!-- end id7 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/22_error_reporting_APIs_res.md#id1 -->
 
 ### Description
@@ -96,7 +90,7 @@ For this API, the macro REPORT_INNER_ERR_MSG that encapsulates it is also provid
 <br>
 <br>
 
-<a id="ReportPredefinedErrMsg"></a>
+<a class="method_anchor" id="ReportPredefinedErrMsg"></a>
 
 ## ReportPredefinedErrMsg
 
@@ -112,7 +106,7 @@ For this API, the macro REPORT_INNER_ERR_MSG that encapsulates it is also provid
     int32_t ReportPredefinedErrMsg(const char *error_code, const std::vector<const char *> &key, const std::vector<const char *> &value)
     ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id8 -->
 - Ascend 950PR&950DT products: Supported
@@ -132,12 +126,6 @@ For this API, the macro REPORT_INNER_ERR_MSG that encapsulates it is also provid
 <!-- npu="910" id13 -->
 - Atlas training products: Supported
 <!-- end id13 -->
-<!-- npu="IPV350" id14 -->
-- IPV350: Not supported
-<!-- end id14 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/22_error_reporting_APIs_res.md#id2 -->
 
 ### Description
@@ -158,9 +146,9 @@ For this API, the macro **REPORT_PREDEFINED_ERR_MSG** that encapsulates this API
 
 ### Parameters
 
-| Parameter Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | --- | --- |
-| error_code | Input | Error code represented by six characters, for example, E10001. The first character indicates the level, which can be E, W, or I, representing error, warning, and information, respectively. The second character indicates the module. The last four characters indicate the error code, where 0000 to 8999 are custom errors.<br>For the custom errors predefined by CANN, see the error code reference in [Troubleshooting](https://gitcode.com/cann/docs/blob/master/docs/en/troubleshooting/00_troubleshooting.md). |
+| error_code | Input | The error code is reflected in 6-bit character format, for example, E10001, where the first bit indicates the level, divided into E, W, and I, which respectively indicate error, warning, and prompt classes; the second bit indicates the module; and the last four bits indicate the error code, with 0000 to 8999 being user-class errors.<br>For the predefined user-class errors of CANN, see the error code reference in [Troubleshooting](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/troubleshooting/00_troubleshooting.md). |
 | key | Input | A predefined parameter.<br>For the parameters supported by each error code, see the Arglist field in the error_code.json file. |
 | value | Input | The actual value corresponding to the parameter in key.<br>These actual values replace the placeholders in the ErrMessage field of the error_code.json file to obtain the final error code information. |
 
@@ -173,7 +161,7 @@ For this API, the macro **REPORT_PREDEFINED_ERR_MSG** that encapsulates this API
 <br>
 <br>
 
-<a id="ReportUserDefinedErrMsg"></a>
+<a class="method_anchor" id="ReportUserDefinedErrMsg"></a>
 
 ## ReportUserDefinedErrMsg
 
@@ -181,7 +169,7 @@ For this API, the macro **REPORT_PREDEFINED_ERR_MSG** that encapsulates this API
 int32_t ReportUserDefinedErrMsg(const char *error_code, const char *format, ...)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id15 -->
 - Ascend 950PR&950DT products: Supported
@@ -201,12 +189,6 @@ int32_t ReportUserDefinedErrMsg(const char *error_code, const char *format, ...)
 <!-- npu="910" id20 -->
 - Atlas training products: Supported
 <!-- end id20 -->
-<!-- npu="IPV350" id21 -->
-- IPV350: Not supported
-<!-- end id21 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/22_error_reporting_APIs_res.md#id3 -->
 
 ### Description
@@ -234,7 +216,7 @@ When this API is used, if the length of the format string provided by the user e
 <br>
 <br>
 
-<a id="RegisterFormatErrorMessage"></a>
+<a class="method_anchor" id="RegisterFormatErrorMessage"></a>
 
 ## RegisterFormatErrorMessage
 
@@ -242,7 +224,7 @@ When this API is used, if the length of the format string provided by the user e
 int32_t RegisterFormatErrorMessage(const char *error_msg, size_t error_msg_len)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id22 -->
 - Ascend 950PR&950DT products: Supported
@@ -262,19 +244,13 @@ int32_t RegisterFormatErrorMessage(const char *error_msg, size_t error_msg_len)
 <!-- npu="910" id27 -->
 - Atlas training products: Supported
 <!-- end id27 -->
-<!-- npu="IPV350" id28 -->
-- IPV350: Not supported
-<!-- end id28 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/22_error_reporting_APIs_res.md#id4 -->
 
 ### Description
 
 After registering the predefined error code information with CANN by calling this API in the specified JSON format, call the [ReportPredefinedErrMsg](#ReportPredefinedErrMsg) API to report the error code.
 
-For ease of use, the macro **REG_FORMAT_ERROR_MSG** is encapsulated. You can directly use this macro for registration. The macro defines a static variable for registration, and the registration is completed when the process is loaded.
+At the same time, for ease of use, the macro **REG_FORMAT_ERROR_MSG** is wrapped. You can directly use this macro to register. This macro directly defines a static variable, and registration is completed when the process is loaded.
 
 ```text
 #define REG_FORMAT_ERROR_MSG(error_msg, error_msg_len) \
@@ -307,7 +283,7 @@ The error_msg error code information must be organized in JSON format. error_inf
 
 - errClass: Error classification.
 - errTitle: Error title.
-- ErrCode: Error code. Ensure that it does not duplicate an existing error code. For existing error codes, see the error code reference in [Troubleshooting](https://gitcode.com/cann/docs/blob/master/docs/en/troubleshooting/00_troubleshooting.md).
+- **ErrCode**: Error code. Ensure that it does not duplicate an existing error code. For existing error codes, see the error code reference in [Troubleshooting](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/troubleshooting/00_troubleshooting.md).
 - ErrMessage: Error message, in which format placeholders (%s) can be included.
 - Arglist: Parameter list used to describe the parameters corresponding to the placeholders in ErrMessage. The length of the parameter list must be equal to the number of format placeholders in ErrMessage.
 - suggestion: Suggestion information, including:

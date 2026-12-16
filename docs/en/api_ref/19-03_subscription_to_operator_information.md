@@ -1,6 +1,6 @@
 # 19-03 Operator Information Subscription
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:08:28.382Z pushedAt=2026-11-16T11:32:14.424Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:58:30.498Z pushedAt=2026-12-14T02:28:35.327Z nl=2 -->
 
 This section describes the APIs for subscribing to operator execution information in a model, including operator type, name, and execution time.
 
@@ -48,7 +48,7 @@ Do not call these APIs together with [profiling APIs](19-01_data_profiling_apis.
 
 ---
 
-<a id="aclprofModelSubscribe"></a>
+<a class="method_anchor" id="aclprofModelSubscribe"></a>
 
 ## aclprofModelSubscribe
 
@@ -56,7 +56,7 @@ Do not call these APIs together with [profiling APIs](19-01_data_profiling_apis.
 aclError aclprofModelSubscribe(uint32_t modelId, const aclprofSubscribeConfig *profSubscribeConfig)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1352 -->
 - Ascend 950PR&950DT products: Supported
@@ -76,12 +76,6 @@ aclError aclprofModelSubscribe(uint32_t modelId, const aclprofSubscribeConfig *p
 <!-- npu="910" id1357 -->
 - Atlas training products: Supported
 <!-- end id1357 -->
-<!-- npu="IPV350" id1358 -->
-- IPV350: Not supported
-<!-- end id1358 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id1 -->
 ### Function
 
@@ -94,7 +88,7 @@ Subscribes to basic operator information, including operator name, operator type
 | modelId | Input | ID of the model to subscribe to.<br>After loading a model by calling aclmdlLoadFromFile, aclmdlLoadFromMem, aclmdlLoadFromFileWithMem, or aclmdlLoadFromMemWithMem, the model ID is returned.|
 | profSubscribeConfig | Input | Subscription configuration.<br>Create the aclprofSubscribeConfig data first by calling [aclprofCreateSubscribeConfig](25-03_Operation_APIs.md#aclprofCreateSubscribeConfig). |
 
-### Return Value
+### Return Values
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -106,7 +100,7 @@ This API must be paired with [aclprofModelUnSubscribe](#aclprofModelUnSubscribe)
 <br>
 <br>
 
-<a id="aclprofModelUnSubscribe"></a>
+<a class="method_anchor" id="aclprofModelUnSubscribe"></a>
 
 ## aclprofModelUnSubscribe
 
@@ -114,7 +108,7 @@ This API must be paired with [aclprofModelUnSubscribe](#aclprofModelUnSubscribe)
 aclError aclprofModelUnSubscribe(uint32_t modelId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2920 -->
 - Ascend 950PR&950DT products: Supported
@@ -134,12 +128,6 @@ aclError aclprofModelUnSubscribe(uint32_t modelId)
 <!-- npu="910" id2925 -->
 - Atlas training products: Supported
 <!-- end id2925 -->
-<!-- npu="IPV350" id2926 -->
-- IPV350: Not supported
-<!-- end id2926 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id2 -->
 
 ### Function
@@ -152,7 +140,7 @@ Unsubscribes from basic operator information, including operator name, operator 
 | --- | :---: | --- |
 | modelId | Input | ID of the subscribed model. |
 
-### Return Value
+### Return Values
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -164,7 +152,7 @@ This API must be paired with [aclprofModelSubscribe](#aclprofModelSubscribe).
 <br>
 <br>
 
-<a id="aclprofGetOpDescSize"></a>
+<a class="method_anchor" id="aclprofGetOpDescSize"></a>
 
 ## aclprofGetOpDescSize
 
@@ -172,7 +160,7 @@ This API must be paired with [aclprofModelSubscribe](#aclprofModelSubscribe).
 aclError aclprofGetOpDescSize(size_t *opDescSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2647 -->
 - Ascend 950PR&950DT products: Supported
@@ -192,12 +180,6 @@ aclError aclprofGetOpDescSize(size_t *opDescSize)
 <!-- npu="910" id2652 -->
 - Atlas training products: Supported
 <!-- end id2652 -->
-<!-- npu="IPV350" id2653 -->
-- IPV350: Not supported
-<!-- end id2653 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id3 -->
 ### Function
 
@@ -211,7 +193,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | --- | :---: | --- |
 | opDescSize | Output | Size of the operator data structure. |
 
-### Return Value
+### Return Values
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -219,7 +201,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 <br>
 <br>
 
-<a id="aclprofGetOpNum"></a>
+<a class="method_anchor" id="aclprofGetOpNum"></a>
 
 ## aclprofGetOpNum
 
@@ -227,7 +209,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 aclError aclprofGetOpNum(const void *opInfo, size_t opInfoLen, uint32_t *opNumber)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1394 -->
 - Ascend 950PR&950DT products: Supported
@@ -247,12 +229,6 @@ aclError aclprofGetOpNum(const void *opInfo, size_t opInfoLen, uint32_t *opNumbe
 <!-- npu="910" id1399 -->
 - Atlas training products: Supported
 <!-- end id1399 -->
-<!-- npu="IPV350" id1400 -->
-- IPV350: Not supported
-<!-- end id1400 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id4 -->
 
 ### Function
@@ -269,7 +245,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | opInfoLen | Input | Length of the operator information. |
 | opNumber | Output | Number of operators. |
 
-### Return Value
+### Return Values
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -277,7 +253,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 <br>
 <br>
 
-<a id="aclprofGetOpTypeLen"></a>
+<a class="method_anchor" id="aclprofGetOpTypeLen"></a>
 
 ## aclprofGetOpTypeLen
 
@@ -285,7 +261,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 aclError aclprofGetOpTypeLen(const void *opInfo, size_t opInfoLen, uint32_t index, size_t *opTypeLen)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id897 -->
 - Ascend 950PR&950DT products: Supported
@@ -305,12 +281,6 @@ aclError aclprofGetOpTypeLen(const void *opInfo, size_t opInfoLen, uint32_t inde
 <!-- npu="910" id902 -->
 - Atlas training products: Supported
 <!-- end id902 -->
-<!-- npu="IPV350" id903 -->
-- IPV350: Not supported
-<!-- end id903 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id5 -->
 
 ### Function
@@ -328,7 +298,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | index | Input | Specifies which operator's type name to get.<br>After calling [aclprofGetOpNum](#aclprofGetOpNum) to get the operator count, the index range is [0, (Operator count − 1)]. |
 | opTypeLen | Output | Length of opType. |
 
-### Return Value
+### Return Values
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -336,7 +306,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 <br>
 <br>
 
-<a id="aclprofGetOpType"></a>
+<a class="method_anchor" id="aclprofGetOpType"></a>
 
 ## aclprofGetOpType
 
@@ -344,7 +314,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 aclError aclprofGetOpType(const void *opInfo, size_t opInfoLen, uint32_t index, char *opType, size_t opTypeLen)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2661 -->
 - Ascend 950PR&950DT products: Supported
@@ -364,12 +334,6 @@ aclError aclprofGetOpType(const void *opInfo, size_t opInfoLen, uint32_t index, 
 <!-- npu="910" id2666 -->
 - Atlas training products: Supported
 <!-- end id2666 -->
-<!-- npu="IPV350" id2667 -->
-- IPV350: Not supported
-<!-- end id2667 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id6 -->
 ### Function
 
@@ -387,7 +351,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | opType | Output | Operator type name. |
 | opTypeLen | Input | Actual memory allocation length for opType. You are advised to set this value to at least the value returned by aclprofGetOpTypeLen, or the content may be truncated. |
 
-### Return Value
+### Return Values
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -395,7 +359,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 <br>
 <br>
 
-<a id="aclprofGetOpNameLen"></a>
+<a class="method_anchor" id="aclprofGetOpNameLen"></a>
 
 ## aclprofGetOpNameLen
 
@@ -403,7 +367,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 aclError aclprofGetOpNameLen(const void *opInfo, size_t opInfoLen, uint32_t index, size_t *opNameLen)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1520 -->
 - Ascend 950PR&950DT products: Supported
@@ -423,12 +387,6 @@ aclError aclprofGetOpNameLen(const void *opInfo, size_t opInfoLen, uint32_t inde
 <!-- npu="910" id1525 -->
 - Atlas training products: Supported
 <!-- end id1525 -->
-<!-- npu="IPV350" id1526 -->
-- IPV350: Not supported
-<!-- end id1526 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id7 -->
 ### Function
 
@@ -445,7 +403,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | index | Input | Specifies which operator's name length to get.<br>After calling [aclprofGetOpNum](#aclprofGetOpNum) to get the operator count, the index range is [0, (Operator count − 1)]. |
 | opNameLen | Output | The actual memory allocation length for opName. |
 
-### Return Value
+### Return Values
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -453,7 +411,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 <br>
 <br>
 
-<a id="aclprofGetOpName"></a>
+<a class="method_anchor" id="aclprofGetOpName"></a>
 
 ## aclprofGetOpName
 
@@ -461,7 +419,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 aclError aclprofGetOpName(const void *opInfo, size_t opInfoLen, uint32_t index, char *opName, size_t opNameLen)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2066 -->
 - Ascend 950PR&950DT products: Supported
@@ -481,12 +439,6 @@ aclError aclprofGetOpName(const void *opInfo, size_t opInfoLen, uint32_t index, 
 <!-- npu="910" id2071 -->
 - Atlas training products: Supported
 <!-- end id2071 -->
-<!-- npu="IPV350" id2072 -->
-- IPV350: Not supported
-<!-- end id2072 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id8 -->
 
 ### Function
@@ -505,7 +457,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | opName | Output | The operator name. |
 | opNameLen | Input | Actual memory allocation length for opName. You are advised to set this value to at least the value returned by aclprofGetOpNameLen, or the content may be truncated. |
 
-### Return Value
+### Return Values
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -513,7 +465,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 <br>
 <br>
 
-<a id="aclprofGetOpStart"></a>
+<a class="method_anchor" id="aclprofGetOpStart"></a>
 
 ## aclprofGetOpStart
 
@@ -521,7 +473,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 uint64_t aclprofGetOpStart(const void *opInfo, size_t opInfoLen, uint32_t index)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1548 -->
 - Ascend 950PR&950DT products: Supported
@@ -541,12 +493,6 @@ uint64_t aclprofGetOpStart(const void *opInfo, size_t opInfoLen, uint32_t index)
 <!-- npu="910" id1553 -->
 - Atlas training products: Supported
 <!-- end id1553 -->
-<!-- npu="IPV350" id1554 -->
-- IPV350: Not supported
-<!-- end id1554 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id9 -->
 
 ### Function
@@ -563,7 +509,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | opInfoLen | Input | Length of the operator information. |
 | index | Input | Specifies which operator's start time to get.<br>After calling [aclprofGetOpNum](#aclprofGetOpNum) to get the operator count, the index range is [0, (Operator count − 1)]. |
 
-### Return Value
+### Return Values
 
 The start time of operator execution.
 
@@ -571,7 +517,7 @@ The start time of operator execution.
 <br>
 <br>
 
-<a id="aclprofGetOpEnd"></a>
+<a class="method_anchor" id="aclprofGetOpEnd"></a>
 
 ## aclprofGetOpEnd
 
@@ -579,7 +525,7 @@ The start time of operator execution.
 uint64_t aclprofGetOpEnd(const void *opInfo, size_t opInfoLen, uint32_t index)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3368 -->
 - Ascend 950PR&950DT products: Supported
@@ -599,12 +545,6 @@ uint64_t aclprofGetOpEnd(const void *opInfo, size_t opInfoLen, uint32_t index)
 <!-- npu="910" id3373 -->
 - Atlas training products: Supported
 <!-- end id3373 -->
-<!-- npu="IPV350" id3374 -->
-- IPV350: Not supported
-<!-- end id3374 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id10 -->
 ### Function
 
@@ -620,7 +560,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | opInfoLen | Input | Length of the operator information. |
 | index | Input | Specifies which operator's end time to get.<br>After calling [aclprofGetOpNum](#aclprofGetOpNum) to get the operator count, the index range is [0, (Operator count − 1)]. |
 
-### Return Value
+### Return Values
 
 The end time of operator execution.
 
@@ -628,7 +568,7 @@ The end time of operator execution.
 <br>
 <br>
 
-<a id="aclprofGetOpDuration"></a>
+<a class="method_anchor" id="aclprofGetOpDuration"></a>
 
 ## aclprofGetOpDuration
 
@@ -636,7 +576,7 @@ The end time of operator execution.
 uint64_t aclprofGetOpDuration(const void *opInfo, size_t opInfoLen, uint32_t index)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1240 -->
 - Ascend 950PR&950DT products: Supported
@@ -656,12 +596,6 @@ uint64_t aclprofGetOpDuration(const void *opInfo, size_t opInfoLen, uint32_t ind
 <!-- npu="910" id1245 -->
 - Atlas training products: Supported
 <!-- end id1245 -->
-<!-- npu="IPV350" id1246 -->
-- IPV350: Not supported
-<!-- end id1246 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id11 -->
 
 ### Function
@@ -678,7 +612,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | opInfoLen | Input | Length of the operator information. |
 | index | Input | Specifies which operator's execution time to get.<br>After calling [aclprofGetOpNum](#aclprofGetOpNum) to get the operator count, the index range is [0, (Operator count − 1)]. |
 
-### Return Value
+### Return Values
 
 The execution time of the operator.
 
@@ -686,7 +620,7 @@ The execution time of the operator.
 <br>
 <br>
 
-<a id="aclprofGetModelId"></a>
+<a class="method_anchor" id="aclprofGetModelId"></a>
 
 ## aclprofGetModelId
 
@@ -694,7 +628,7 @@ The execution time of the operator.
 size_t aclprofGetModelId(const void *opInfo, size_t opInfoLen, uint32_t index)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3109 -->
 - Ascend 950PR&950DT products: Supported
@@ -714,12 +648,6 @@ size_t aclprofGetModelId(const void *opInfo, size_t opInfoLen, uint32_t index)
 <!-- npu="910" id3114 -->
 - Atlas training products: Supported
 <!-- end id3114 -->
-<!-- npu="IPV350" id3115 -->
-- IPV350: Not supported
-<!-- end id3115 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id12 -->
 
 ### Function
@@ -736,7 +664,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | opInfoLen | Input | Length of the operator information. |
 | index | Input | Specifies which operator's model ID to get.<br>After calling [aclprofGetOpNum](#aclprofGetOpNum) to get the operator count, the index range is [0, (Operator count − 1)]. |
 
-### Return Value
+### Return Values
 
 The model ID.
 
@@ -744,7 +672,7 @@ The model ID.
 <br>
 <br>
 
-<a id="aclprofGetOpFlag"></a>
+<a class="method_anchor" id="aclprofGetOpFlag"></a>
 
 ## aclprofGetOpFlag
 
@@ -752,7 +680,7 @@ The model ID.
 aclprofSubscribeOpFlag aclprofGetOpFlag(const void *opInfo, size_t opInfoLen, uint32_t index)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2240 -->
 - Ascend 950PR&950DT products: Supported
@@ -772,12 +700,6 @@ aclprofSubscribeOpFlag aclprofGetOpFlag(const void *opInfo, size_t opInfoLen, ui
 <!-- npu="910" id2245 -->
 - Atlas training products: Supported
 <!-- end id2245 -->
-<!-- npu="IPV350" id2246 -->
-- IPV350: Not supported
-<!-- end id2246 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Not supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id13 -->
 
 ### Function
@@ -794,7 +716,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | opInfoLen | Input | Length of the operator information. |
 | index | Input | Specifies which operator's subscription type flag to get.<br>After calling [aclprofGetOpNum](#aclprofGetOpNum) to get the operator count, the index range is [0, (Operator count − 1)]. |
 
-### Return Value
+### Return Values
 
 Returns an aclprofSubscribeOpFlag enum type.
 
@@ -811,7 +733,7 @@ typedef enum {
 <br>
 <br>
 
-<a id="aclprofGetOpAttriValue"></a>
+<a class="method_anchor" id="aclprofGetOpAttriValue"></a>
 
 ## aclprofGetOpAttriValue
 
@@ -819,7 +741,7 @@ typedef enum {
 const char *aclprofGetOpAttriValue(const void *opInfo, size_t opInfoLen, uint32_t index, aclprofSubscribeOpAttri attri)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id4240 -->
 - Ascend 950PR&950DT products: Supported
@@ -839,12 +761,6 @@ const char *aclprofGetOpAttriValue(const void *opInfo, size_t opInfoLen, uint32_
 <!-- npu="910" id4245 -->
 - Atlas training products: Supported
 <!-- end id4245 -->
-<!-- npu="IPV350" id4246 -->
-- IPV350: Not supported
-<!-- end id4246 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Not supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-03_subscription_to_operator_information_res.md#id14 -->
 
 ### Function
@@ -862,7 +778,7 @@ You are advised to create a new thread and call this API in that thread. Otherwi
 | index | Input | Specifies which operator's attribute value to get.<br>After calling [aclprofGetOpNum](#aclprofGetOpNum) to get the operator count, the index range is [0, (Operator count − 1)]. |
 | attri | Input | Specifies the operator attribute to get. The type is aclprofSubscribeOpAttri.<br>Options:<br>- ACL_SUBSCRIBE_ATTRI_THREADID(0): Gets the thread ID attribute.<br>- ACL_SUBSCRIBE_ATTRI_NONE: Invalid attribute flag, not used for getting valid attribute values. |
 
-### Return Value
+### Return Values
 
 Returns a string pointer to the specified operator attribute value.
 

@@ -1,6 +1,6 @@
 # 11-04 Virtual Memory Management
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:45:10.129Z pushedAt=2026-11-16T08:35:53.285Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:50:02.197Z pushedAt=2026-12-14T02:28:35.313Z nl=2 -->
 
 This topic describes the virtual memory management APIs, including physical memory allocation, virtual address reservation, memory mapping, and cross-process sharing.
 
@@ -27,7 +27,7 @@ This topic describes the virtual memory management APIs, including physical memo
 - [`aclError aclrtMemMapSelectedLink(void *virPtrDst, size_t size, void *virPtrSrc, uint32_t linkIdx)`](#aclrtMemMapSelectedLink): Maps the virtual address **virPtrSrc** to its correponding physical address. The HCCS link or SIO link can be selected through **linkIdx**.
 - [`aclError aclrtMemMapSetLink(aclrtDrvMemHandle handle, aclrtMemLinkType adviceLink)`](#aclrtMemMapSetLink): Sets the access link type used by the physical memory handle during mapping.
 
-<a id="aclrtMallocPhysical"></a>
+<a class="method_anchor" id="aclrtMallocPhysical"></a>
 
 ## aclrtMallocPhysical
 
@@ -35,7 +35,7 @@ This topic describes the virtual memory management APIs, including physical memo
 aclError aclrtMallocPhysical(aclrtDrvMemHandle *handle, size_t size, const aclrtPhysicalMemProp *prop, uint64_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1492 -->
 - Ascend 950PR&950DT products: Supported
@@ -55,12 +55,6 @@ aclError aclrtMallocPhysical(aclrtDrvMemHandle *handle, size_t size, const aclrt
 <!-- npu="910" id1497 -->
 - Atlas training products: Supported
 <!-- end id1497 -->
-<!-- npu="IPV350" id1498 -->
-- IPV350: Not supported
-<!-- end id1498 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id1 -->
 
 ### Description
@@ -164,7 +158,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtFreePhysical"></a>
+<a class="method_anchor" id="aclrtFreePhysical"></a>
 
 ## aclrtFreePhysical
 
@@ -172,7 +166,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtFreePhysical(aclrtDrvMemHandle handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1947 -->
 - Ascend 950PR&950DT products: Supported
@@ -192,12 +186,6 @@ aclError aclrtFreePhysical(aclrtDrvMemHandle handle)
 <!-- npu="910" id1952 -->
 - Atlas training products: Supported
 <!-- end id1952 -->
-<!-- npu="IPV350" id1953 -->
-- IPV350: Not supported
-<!-- end id1953 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id2 -->
 
 ### Description
@@ -226,7 +214,7 @@ On Atlas 200I/500 A2 inference products, this API is not supported in the Ascend
 <br>
 <br>
 
-<a id="aclrtReserveMemAddress"></a>
+<a class="method_anchor" id="aclrtReserveMemAddress"></a>
 
 ## aclrtReserveMemAddress
 
@@ -234,7 +222,7 @@ On Atlas 200I/500 A2 inference products, this API is not supported in the Ascend
 aclError aclrtReserveMemAddress(void **virPtr, size_t size, size_t alignment, void *expectPtr, uint64_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1142 -->
 - Ascend 950PR&950DT products: Supported
@@ -254,12 +242,6 @@ aclError aclrtReserveMemAddress(void **virPtr, size_t size, size_t alignment, vo
 <!-- npu="910" id1147 -->
 - Atlas training products: Supported
 <!-- end id1147 -->
-<!-- npu="IPV350" id1148 -->
-- IPV350: Not supported
-<!-- end id1148 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id3 -->
 
 ### Description
@@ -306,7 +288,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtReserveMemAddressNoUCMemory"></a>
+<a class="method_anchor" id="aclrtReserveMemAddressNoUCMemory"></a>
 
 ## aclrtReserveMemAddressNoUCMemory
 
@@ -316,7 +298,7 @@ aclError aclrtReserveMemAddressNoUCMemory(void **virPtr, size_t size, size_t ali
 
 **Caution:** Specifying the start address by the user is an experimental feature. It may change in later versions and is not supported for use in production environments.
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2192 -->
 - Ascend 950PR&950DT products: Not supported
@@ -336,19 +318,13 @@ aclError aclrtReserveMemAddressNoUCMemory(void **virPtr, size_t size, size_t ali
 <!-- npu="910" id2197 -->
 - Atlas training products: Not supported
 <!-- end id2197 -->
-<!-- npu="IPV350" id2198 -->
-- IPV350: Not supported
-<!-- end id2198 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id4 -->
 
 ### Description
 
 Reserves virtual memory.
 
-This API is used in the same way as **aclrtReserveMemAddress**, with the following difference: Based on the environment variable **AUTO\_USE\_UC\_MEMORY**, which determines whether operators whose data migration does not pass through the L2 Cache are allowed, the virtual memory reserved by this API cannot be used as the input or output memory of such operators; otherwise, operator precision issues or exceptions may occur. For details about **AUTO\_USE\_UC\_MEMORY**, see [Environment Variable Reference](../env_vars/AUTO_USE_UC_MEMORY.md).
+This API is used in the same way as **aclrtReserveMemAddress**. The difference is that, based on the environment variable **AUTO\_USE\_UC\_MEMORY**, this API determines whether to allow operators whose data transfer does not pass through the L2 Cache. The virtual memory reserved by this API cannot be used as input or output memory for such operators; otherwise, operator precision issues or exceptions may occur. For details about the environment variable **AUTO\_USE\_UC\_MEMORY**, see [Environment Variable Reference](../env_vars/AUTO_USE_UC_MEMORY.md).
 
 In addition, the start address of the virtual memory in this API does not support automatic allocation by the system and can only be specified by the user, and the address is recommended to be within the range of 40T to 224T.
 
@@ -370,7 +346,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtReleaseMemAddress"></a>
+<a class="method_anchor" id="aclrtReleaseMemAddress"></a>
 
 ## aclrtReleaseMemAddress
 
@@ -378,7 +354,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtReleaseMemAddress(void *virPtr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id862 -->
 - Ascend 950PR&950DT products: Supported
@@ -398,12 +374,6 @@ aclError aclrtReleaseMemAddress(void *virPtr)
 <!-- npu="910" id867 -->
 - Atlas training products: Supported
 <!-- end id867 -->
-<!-- npu="IPV350" id868 -->
-- IPV350: Not supported
-<!-- end id868 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id5 -->
 
 ### Description
@@ -442,7 +412,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMapMem"></a>
+<a class="method_anchor" id="aclrtMapMem"></a>
 
 ## aclrtMapMem
 
@@ -450,7 +420,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMapMem(void *virPtr, size_t size, size_t offset, aclrtDrvMemHandle handle, uint64_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id498 -->
 - Ascend 950PR&950DT products: Supported
@@ -470,12 +440,6 @@ aclError aclrtMapMem(void *virPtr, size_t size, size_t offset, aclrtDrvMemHandle
 <!-- npu="910" id503 -->
 - Atlas training products: Supported
 <!-- end id503 -->
-<!-- npu="IPV350" id504 -->
-- IPV350: Not supported
-<!-- end id504 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id6 -->
 
 ### Description
@@ -516,7 +480,7 @@ For Atlas 200I/500 A2 inference products, this API is not supported in the Ascen
 <br>
 <br>
 
-<a id="aclrtMemMapNoAccess"></a>
+<a class="method_anchor" id="aclrtMemMapNoAccess"></a>
 
 ## aclrtMemMapNoAccess
 
@@ -524,7 +488,7 @@ For Atlas 200I/500 A2 inference products, this API is not supported in the Ascen
 aclError aclrtMemMapNoAccess(void *virPtr, size_t size, size_t offset, aclrtDrvMemHandle handle, uint64_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id27 -->
 - Ascend 950PR&950DT products: Supported
@@ -544,12 +508,6 @@ aclError aclrtMemMapNoAccess(void *virPtr, size_t size, size_t offset, aclrtDrvM
 <!-- npu="910" id32 -->
 - Atlas training products: Supported
 <!-- end id32 -->
-<!-- npu="IPV350" id33 -->
-- IPV350: Not supported
-<!-- end id33 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id21 -->
 
 ### Description
@@ -598,7 +556,7 @@ For Atlas A2 products, Atlas A3 products, and Ascend 950PR&950DT products, this 
 <br>
 <br>
 
-<a id="aclrtUnmapMem"></a>
+<a class="method_anchor" id="aclrtUnmapMem"></a>
 
 ## aclrtUnmapMem
 
@@ -606,7 +564,7 @@ For Atlas A2 products, Atlas A3 products, and Ascend 950PR&950DT products, this 
 aclError aclrtUnmapMem(void *virPtr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3354 -->
 - Ascend 950PR&950DT products: Supported
@@ -626,12 +584,6 @@ aclError aclrtUnmapMem(void *virPtr)
 <!-- npu="910" id3359 -->
 - Atlas training products: Supported
 <!-- end id3359 -->
-<!-- npu="IPV350" id3360 -->
-- IPV350: Not supported
-<!-- end id3360 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id7 -->
 
 ### Description
@@ -658,7 +610,7 @@ For Atlas 200I/500 A2 inference products, this API is not supported in the Ascen
 <br>
 <br>
 
-<a id="aclrtMemExportToShareableHandle"></a>
+<a class="method_anchor" id="aclrtMemExportToShareableHandle"></a>
 
 ## aclrtMemExportToShareableHandle
 
@@ -666,7 +618,7 @@ For Atlas 200I/500 A2 inference products, this API is not supported in the Ascen
 aclError aclrtMemExportToShareableHandle(aclrtDrvMemHandle handle, aclrtMemHandleType handleType, uint64_t flags, uint64_t *shareableHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1940 -->
 - Ascend 950PR&950DT products: Supported
@@ -686,12 +638,6 @@ aclError aclrtMemExportToShareableHandle(aclrtDrvMemHandle handle, aclrtMemHandl
 <!-- npu="910" id1945 -->
 - Atlas training products: Supported
 <!-- end id1945 -->
-<!-- npu="IPV350" id1946 -->
-- IPV350: Not supported
-<!-- end id1946 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id8 -->
 
 ### Description
@@ -726,7 +672,7 @@ Exports the device physical memory handle obtained by the current process throug
 
         Before calling [aclrtMemImportFromShareableHandle](#aclrtMemImportFromShareableHandle), ensure that the physical memory to be shared exists and is not freed in advance.
 
-        If you need to request virtual memory with contiguous addresses and maximize the utilization of physical memory addresses, you can use [aclrtReserveMemAddress](#aclrtReserveMemAddress), [aclrtMapMem](#aclrtMapMem), and [aclrtMemSetAccess](#aclrtMemSetAccess) to request virtual memory, establish the mapping between virtual memory and physical memory, and set the access permission of the virtual memory. For details, see the description of the corresponding APIs.
+        If you need to allocate virtual memory with contiguous addresses and maximize physical memory utilization, you can work with APIs such as [aclrtReserveMemAddress](#aclrtReserveMemAddress), [aclrtMapMem](#aclrtMapMem), and [aclrtMemSetAccess](#aclrtMemSetAccess) to allocate virtual memory, establish the mapping between virtual memory and physical memory, and set the access permission of the virtual memory. See the description of the corresponding APIs.
 
     3. Call [aclrtFreePhysical](#aclrtFreePhysical) to free the physical memory.
 
@@ -760,7 +706,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemSetPidToShareableHandle"></a>
+<a class="method_anchor" id="aclrtMemSetPidToShareableHandle"></a>
 
 ## aclrtMemSetPidToShareableHandle
 
@@ -768,7 +714,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemSetPidToShareableHandle(uint64_t shareableHandle, int32_t *pid, size_t pidNum)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1345 -->
 - Ascend 950PR&950DT products: Supported
@@ -788,12 +734,6 @@ aclError aclrtMemSetPidToShareableHandle(uint64_t shareableHandle, int32_t *pid,
 <!-- npu="910" id1350 -->
 - Atlas training products: Supported
 <!-- end id1350 -->
-<!-- npu="IPV350" id1351 -->
-- IPV350: Not supported
-<!-- end id1351 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id9 -->
 
 ### Description
@@ -818,7 +758,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemImportFromShareableHandle"></a>
+<a class="method_anchor" id="aclrtMemImportFromShareableHandle"></a>
 
 ## aclrtMemImportFromShareableHandle
 
@@ -826,7 +766,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemImportFromShareableHandle(uint64_t shareableHandle, int32_t deviceId, aclrtDrvMemHandle *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1478 -->
 - Ascend 950PR&950DT products: Supported
@@ -846,12 +786,6 @@ aclError aclrtMemImportFromShareableHandle(uint64_t shareableHandle, int32_t dev
 <!-- npu="910" id1483 -->
 - Atlas training products: Supported
 <!-- end id1483 -->
-<!-- npu="IPV350" id1484 -->
-- IPV350: Not supported
-<!-- end id1484 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id10 -->
 
 ### Description
@@ -883,7 +817,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemExportToShareableHandleV2"></a>
+<a class="method_anchor" id="aclrtMemExportToShareableHandleV2"></a>
 
 ## aclrtMemExportToShareableHandleV2
 
@@ -891,7 +825,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemExportToShareableHandleV2(aclrtDrvMemHandle handle, uint64_t flags, aclrtMemSharedHandleType shareType, void *shareableHandle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1646 -->
 - Ascend 950PR&950DT products: Supported
@@ -911,12 +845,6 @@ aclError aclrtMemExportToShareableHandleV2(aclrtDrvMemHandle handle, uint64_t fl
 <!-- npu="910" id1651 -->
 - Atlas training products: Supported
 <!-- end id1651 -->
-<!-- npu="IPV350" id1652 -->
-- IPV350: Not supported
-<!-- end id1652 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id11 -->
 
 ### Description
@@ -960,7 +888,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemSetPidToShareableHandleV2"></a>
+<a class="method_anchor" id="aclrtMemSetPidToShareableHandleV2"></a>
 
 ## aclrtMemSetPidToShareableHandleV2
 
@@ -968,7 +896,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemSetPidToShareableHandleV2(void *shareableHandle, aclrtMemSharedHandleType shareType, int32_t *pid, size_t pidNum)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1366 -->
 - Ascend 950PR&950DT products: Supported
@@ -988,12 +916,6 @@ aclError aclrtMemSetPidToShareableHandleV2(void *shareableHandle, aclrtMemShared
 <!-- npu="910" id1371 -->
 - Atlas training products: Supported
 <!-- end id1371 -->
-<!-- npu="IPV350" id1372 -->
-- IPV350: Not supported
-<!-- end id1372 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Not supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id12 -->
 
 ### Description
@@ -1021,7 +943,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemImportFromShareableHandleV2"></a>
+<a class="method_anchor" id="aclrtMemImportFromShareableHandleV2"></a>
 
 ## aclrtMemImportFromShareableHandleV2
 
@@ -1029,7 +951,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemImportFromShareableHandleV2(void *shareableHandle, aclrtMemSharedHandleType shareType, uint64_t flags, aclrtDrvMemHandle *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id827 -->
 - Ascend 950PR&950DT products: Supported
@@ -1049,12 +971,6 @@ aclError aclrtMemImportFromShareableHandleV2(void *shareableHandle, aclrtMemShar
 <!-- npu="910" id832 -->
 - Atlas training products: Supported
 <!-- end id832 -->
-<!-- npu="IPV350" id833 -->
-- IPV350: Not supported
-<!-- end id833 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Not supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id13 -->
 
 ### Description
@@ -1088,7 +1004,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemGetAllocationGranularity"></a>
+<a class="method_anchor" id="aclrtMemGetAllocationGranularity"></a>
 
 ## aclrtMemGetAllocationGranularity
 
@@ -1096,7 +1012,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemGetAllocationGranularity(aclrtPhysicalMemProp *prop, aclrtMemGranularityOptions option, size_t *granularity)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id995 -->
 - Ascend 950PR&950DT products: Supported
@@ -1116,12 +1032,6 @@ aclError aclrtMemGetAllocationGranularity(aclrtPhysicalMemProp *prop, aclrtMemGr
 <!-- npu="910" id1000 -->
 - Atlas training products: Supported
 <!-- end id1000 -->
-<!-- npu="IPV350" id1001 -->
-- IPV350: Not supported
-<!-- end id1001 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Not supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id14 -->
 
 ### Description
@@ -1152,7 +1062,7 @@ On Atlas 200I/500 A2 inference products, this API is not supported in the Ascend
 <br>
 <br>
 
-<a id="aclrtMemSetAccess"></a>
+<a class="method_anchor" id="aclrtMemSetAccess"></a>
 
 ## aclrtMemSetAccess
 
@@ -1160,7 +1070,7 @@ On Atlas 200I/500 A2 inference products, this API is not supported in the Ascend
 aclError aclrtMemSetAccess(void* virPtr, size_t size, aclrtMemAccessDesc* desc, size_t count)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2703 -->
 - Ascend 950PR&950DT products: Supported
@@ -1180,12 +1090,6 @@ aclError aclrtMemSetAccess(void* virPtr, size_t size, aclrtMemAccessDesc* desc, 
 <!-- npu="910" id2708 -->
 - Atlas training products: Supported
 <!-- end id2708 -->
-<!-- npu="IPV350" id2709 -->
-- IPV350: Not supported
-<!-- end id2709 -->
-<!-- npu="5162A" id5016 -->
-- Hisilicon5162A: Not supported
-<!-- end id5016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id15 -->
 
 ### Description
@@ -1209,7 +1113,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemGetAccess"></a>
+<a class="method_anchor" id="aclrtMemGetAccess"></a>
 
 ## aclrtMemGetAccess
 
@@ -1217,7 +1121,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemGetAccess(void *virPtr, aclrtMemLocation *location, uint64_t *flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2675 -->
 - Ascend 950PR&950DT products: Supported
@@ -1237,12 +1141,6 @@ aclError aclrtMemGetAccess(void *virPtr, aclrtMemLocation *location, uint64_t *f
 <!-- npu="910" id2680 -->
 - Atlas training products: Supported
 <!-- end id2680 -->
-<!-- npu="IPV350" id2681 -->
-- IPV350: Not supported
-<!-- end id2681 -->
-<!-- npu="5162A" id5017 -->
-- Hisilicon5162A: Not supported
-<!-- end id5017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id16 -->
 
 ### Description
@@ -1265,7 +1163,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemRetainAllocationHandle"></a>
+<a class="method_anchor" id="aclrtMemRetainAllocationHandle"></a>
 
 ## aclrtMemRetainAllocationHandle
 
@@ -1273,7 +1171,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemRetainAllocationHandle(void* virPtr, aclrtDrvMemHandle *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2626 -->
 - Ascend 950PR&950DT products: Supported
@@ -1293,12 +1191,6 @@ aclError aclrtMemRetainAllocationHandle(void* virPtr, aclrtDrvMemHandle *handle)
 <!-- npu="910" id2631 -->
 - Atlas training products: Supported
 <!-- end id2631 -->
-<!-- npu="IPV350" id2632 -->
-- IPV350: Not supported
-<!-- end id2632 -->
-<!-- npu="5162A" id5018 -->
-- Hisilicon5162A: Not supported
-<!-- end id5018 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id17 -->
 
 ### Description
@@ -1330,7 +1222,7 @@ On Atlas 200I/500 A2 inference products, this API is not supported in the Ascend
 <br>
 <br>
 
-<a id="aclrtMemGetAllocationPropertiesFromHandle"></a>
+<a class="method_anchor" id="aclrtMemGetAllocationPropertiesFromHandle"></a>
 
 ## aclrtMemGetAllocationPropertiesFromHandle
 
@@ -1338,7 +1230,7 @@ On Atlas 200I/500 A2 inference products, this API is not supported in the Ascend
 aclError aclrtMemGetAllocationPropertiesFromHandle(aclrtDrvMemHandle handle, aclrtPhysicalMemProp* prop)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2437 -->
 - Ascend 950PR&950DT products: Supported
@@ -1358,12 +1250,6 @@ aclError aclrtMemGetAllocationPropertiesFromHandle(aclrtDrvMemHandle handle, acl
 <!-- npu="910" id2442 -->
 - Atlas training products: Supported
 <!-- end id2442 -->
-<!-- npu="IPV350" id2443 -->
-- IPV350: Not supported
-<!-- end id2443 -->
-<!-- npu="5162A" id5019 -->
-- Hisilicon5162A: Not supported
-<!-- end id5019 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id18 -->
 
 ### Description
@@ -1391,7 +1277,7 @@ On Atlas 200I/500 A2 inference products, this API is not supported in the Ascend
 <br>
 <br>
 
-<a id="aclrtMemGetAddressRange"></a>
+<a class="method_anchor" id="aclrtMemGetAddressRange"></a>
 
 ## aclrtMemGetAddressRange
 
@@ -1399,7 +1285,7 @@ On Atlas 200I/500 A2 inference products, this API is not supported in the Ascend
 aclError aclrtMemGetAddressRange(void *ptr, void **pbase, size_t *psize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id974 -->
 - Ascend 950PR&950DT products: Supported
@@ -1419,12 +1305,6 @@ aclError aclrtMemGetAddressRange(void *ptr, void **pbase, size_t *psize)
 <!-- npu="910" id979 -->
 - Atlas training products: Supported
 <!-- end id979 -->
-<!-- npu="IPV350" id980 -->
-- IPV350: Not supported
-<!-- end id980 -->
-<!-- npu="5162A" id5020 -->
-- Hisilicon5162A: Not supported
-<!-- end id5020 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id19 -->
 
 ### Description
@@ -1455,7 +1335,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemMapSelectedLink"></a>
+<a class="method_anchor" id="aclrtMemMapSelectedLink"></a>
 
 ## aclrtMemMapSelectedLink
 
@@ -1463,7 +1343,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemMapSelectedLink(void *virPtrDst, size_t size, void *virPtrSrc, uint32_t linkIdx)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id652 -->
 - Ascend 950PR&950DT products: Not supported
@@ -1483,12 +1363,6 @@ aclError aclrtMemMapSelectedLink(void *virPtrDst, size_t size, void *virPtrSrc, 
 <!-- npu="910" id657 -->
 - Atlas training products: Not supported
 <!-- end id657 -->
-<!-- npu="IPV350" id658 -->
-- IPV350: Not supported
-<!-- end id658 -->
-<!-- npu="5162A" id5021 -->
-- Hisilicon5162A: Not supported
-<!-- end id5021 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id20 -->
 
 ### Description
@@ -1497,9 +1371,9 @@ Maps virtual address **virPtrSrc** to its correponding physical address. The HCC
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
-| virPtrDst | Input | Virtual memory address to be mapped.<br> Reserve the virtual address memory in advance through the **aclrtReserveMemAddress** API, and then pass the start address of the virtual memory as an input parameter to this API. Offsetting the start address of the virtual memory before passing it to this API is not supported.|
+| virPtrDst | Input | Virtual memory address to be mapped.<br>Reserve virtual memory in advance through the **aclrtReserveMemAddress** API, and then pass the start address of the virtual memory to this API as an input parameter. Offsetting the start address of the virtual memory before passing it to this API is not supported. |
 | size | Input | Virtual memory size, in bytes.<br> The virtual memory sizes at **virPtrDst** and **virPtrSrc** must be consistent and equal to the value of **size**. |
 | virPtrSrc | Input | Virtual memory address that has a mapping to physical memory.<br> Complete the mapping between virtual memory and physical memory in advance through the **aclrtMapMem** API, and then pass the start address of the virtual memory as an input parameter to this API. Offsetting the start address of the virtual memory before passing it to this API is not supported.|
 | linkIdx | Input | Link identifier.<br> -  **ACL_RT_MEM_LINK_IDX_0**: small input output (SIO), indicating an intra-chip connection mode through which two DIEs are connected.<br> -  **ACL_RT_MEM_LINK_IDX_1**: Huawei Cache Coherence System (HCCS), which is used for high-speed interconnection between CPUs and NPUs. <br> <br> The macro definitions are as follows:<br> ``` #define ACL_RT_MEM_LINK_IDX_0 0U    // SIO ``` <br> ```#define ACL_RT_MEM_LINK_IDX_1 1U    // HCCS``` |
@@ -1516,7 +1390,7 @@ If the start address of the **virPtrSrc** virtual memory is mapped to multiple d
 <br>
 <br>
 
-<a id="aclrtMemMapSetLink"></a>
+<a class="method_anchor" id="aclrtMemMapSetLink"></a>
 
 ## aclrtMemMapSetLink
 
@@ -1524,7 +1398,7 @@ If the start address of the **virPtrSrc** virtual memory is mapped to multiple d
 aclError aclrtMemMapSetLink(aclrtDrvMemHandle handle, aclrtMemLinkType adviceLink)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3361 -->
 - Ascend 950PR&950DT products: Supported
@@ -1544,12 +1418,6 @@ aclError aclrtMemMapSetLink(aclrtDrvMemHandle handle, aclrtMemLinkType adviceLin
 <!-- npu="910" id3366 -->
 - Atlas training products: Not supported
 <!-- end id3366 -->
-<!-- npu="IPV350" id3367 -->
-- IPV350: Not supported
-<!-- end id3367 -->
-<!-- npu="5162A" id5022 -->
-- Hisilicon5162A: Not supported
-<!-- end id5022 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-04_virtual_memory_management_res.md#id22 -->
 
 ### Description

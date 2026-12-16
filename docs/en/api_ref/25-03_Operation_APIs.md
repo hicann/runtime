@@ -1,6 +1,6 @@
 # Operation APIs
 
-<!-- md-trans-meta sourceCommit=a27302fd8cb673670a6b4f0c9fb858d9dac832e1 translatedAt=2026-11-11T07:14:51.809Z pushedAt=2026-11-17T02:33:42.763Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T04:03:19.180Z pushedAt=2026-12-14T02:28:35.332Z nl=2 -->
 
 This topic provides the APIs for operating data types, including **create**, **set**, **get**, and **destroy**.
 
@@ -10,7 +10,7 @@ This topic provides the APIs for operating data types, including **create**, **s
     - [aclCreateDataBuffer](#aclCreateDataBuffer)
     - [aclDestroyDataBuffer](#aclDestroyDataBuffer)
     - [aclGetDataBufferAddr](#aclGetDataBufferAddr)
-    - [aclGetDataBufferSize (Deprecated)](#aclGetDataBufferSize_deprecated)
+    - [aclGetDataBufferSize (deprecated)](#aclGetDataBufferSize)
     - [aclGetDataBufferSizeV2](#aclGetDataBufferSizeV2)
     - [aclUpdateDataBuffer](#aclUpdateDataBuffer)
 - [aclprofConfig](#aclprofConfig)
@@ -71,7 +71,7 @@ This topic provides the APIs for operating data types, including **create**, **s
 
 <br>
 
-<a id="aclDataBuffer"></a>
+<a class="method_anchor" id="aclDataBuffer"></a>
 
 ## aclDataBuffer
 
@@ -81,7 +81,7 @@ This topic provides the APIs for operating data types, including **create**, **s
 
 - **[aclGetDataBufferAddr](#aclGetDataBufferAddr)**
 
-- **[aclGetDataBufferSize (Deprecated)](#aclGetDataBufferSize_deprecated)**
+- **[aclGetDataBufferSize (deprecated)](#aclGetDataBufferSize)**
 
 - **[aclGetDataBufferSizeV2](#aclGetDataBufferSizeV2)**
 
@@ -89,7 +89,7 @@ This topic provides the APIs for operating data types, including **create**, **s
 
 <br>
 
-<a id="aclCreateDataBuffer"></a>
+<a class="method_anchor" id="aclCreateDataBuffer"></a>
 
 ## aclCreateDataBuffer
 
@@ -97,7 +97,7 @@ This topic provides the APIs for operating data types, including **create**, **s
 aclDataBuffer *aclCreateDataBuffer(void *data, size_t size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3459 -->
 - Ascend 950PR&950DT products: Supported
@@ -117,12 +117,6 @@ aclDataBuffer *aclCreateDataBuffer(void *data, size_t size)
 <!-- npu="910" id3464 -->
 - Atlas training products: Supported
 <!-- end id3464 -->
-<!-- npu="IPV350" id3465 -->
-- IPV350: Supported
-<!-- end id3465 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id1 -->
 
 ### Description
@@ -144,7 +138,7 @@ Returns a pointer of the data of the **aclDataBuffer** type.
 
 <br>
 
-<a id="aclDestroyDataBuffer"></a>
+<a class="method_anchor" id="aclDestroyDataBuffer"></a>
 
 ## aclDestroyDataBuffer
 
@@ -152,7 +146,7 @@ Returns a pointer of the data of the **aclDataBuffer** type.
 aclError aclDestroyDataBuffer(const aclDataBuffer *dataBuffer)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2003 -->
 - Ascend 950PR&950DT products: Supported
@@ -172,12 +166,6 @@ aclError aclDestroyDataBuffer(const aclDataBuffer *dataBuffer)
 <!-- npu="910" id2008 -->
 - Atlas training products: Supported
 <!-- end id2008 -->
-<!-- npu="IPV350" id2009 -->
-- IPV350: Supported
-<!-- end id2009 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id2 -->
 
 ### Description
@@ -198,7 +186,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclGetDataBufferAddr"></a>
+<a class="method_anchor" id="aclGetDataBufferAddr"></a>
 
 ## aclGetDataBufferAddr
 
@@ -206,7 +194,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 void *aclGetDataBufferAddr(const aclDataBuffer *dataBuffer)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3319 -->
 - Ascend 950PR&950DT products: Supported
@@ -226,12 +214,6 @@ void *aclGetDataBufferAddr(const aclDataBuffer *dataBuffer)
 <!-- npu="910" id3324 -->
 - Atlas training products: Supported
 <!-- end id3324 -->
-<!-- npu="IPV350" id3325 -->
-- IPV350: Supported
-<!-- end id3325 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id3 -->
 
 ### Description
@@ -250,7 +232,7 @@ Returns the memory address of the data of the **aclDataBuffer** type.
 
 <br>
 
-<a id="aclGetDataBufferSize_deprecated"></a>
+<a class="method_anchor" id="aclGetDataBufferSize"></a>
 
 ## aclGetDataBufferSize (Deprecated)
 
@@ -260,7 +242,7 @@ uint32_t aclGetDataBufferSize(const aclDataBuffer *dataBuffer)
 
 **Caution: The aclGetDataBufferSize API is marked as deprecated in CANN 8.5.0 and will be removed in versions after December 30, 2026. Use the [aclGetDataBufferSizeV2](#aclGetDataBufferSizeV2) API instead.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3158 -->
 - Ascend 950PR&950DT products: Supported
@@ -280,12 +262,6 @@ uint32_t aclGetDataBufferSize(const aclDataBuffer *dataBuffer)
 <!-- npu="910" id3163 -->
 - Atlas training products: Supported
 <!-- end id3163 -->
-<!-- npu="IPV350" id3164 -->
-- IPV350: Supported
-<!-- end id3164 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id4 -->
 
 ### Description
@@ -304,7 +280,7 @@ Returns the memory size of the data of the **aclDataBuffer** type.
 
 <br>
 
-<a id="aclGetDataBufferSizeV2"></a>
+<a class="method_anchor" id="aclGetDataBufferSizeV2"></a>
 
 ## aclGetDataBufferSizeV2
 
@@ -312,7 +288,7 @@ Returns the memory size of the data of the **aclDataBuffer** type.
 size_t aclGetDataBufferSizeV2(const aclDataBuffer *dataBuffer)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1597 -->
 - Ascend 950PR&950DT products: Supported
@@ -332,12 +308,6 @@ size_t aclGetDataBufferSizeV2(const aclDataBuffer *dataBuffer)
 <!-- npu="910" id1602 -->
 - Atlas training products: Supported
 <!-- end id1602 -->
-<!-- npu="IPV350" id1603 -->
-- IPV350: Supported
-<!-- end id1603 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id5 -->
 
 ### Description
@@ -356,7 +326,7 @@ Returns the memory size of the data of the **aclDataBuffer** type.
 
 <br>
 
-<a id="aclUpdateDataBuffer"></a>
+<a class="method_anchor" id="aclUpdateDataBuffer"></a>
 
 ## aclUpdateDataBuffer
 
@@ -364,7 +334,7 @@ Returns the memory size of the data of the **aclDataBuffer** type.
 aclError aclUpdateDataBuffer(aclDataBuffer *dataBuffer, void *data, size_t size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2535 -->
 - Ascend 950PR&950DT products: Supported
@@ -384,12 +354,6 @@ aclError aclUpdateDataBuffer(aclDataBuffer *dataBuffer, void *data, size_t size)
 <!-- npu="910" id2540 -->
 - Atlas training products: Supported
 <!-- end id2540 -->
-<!-- npu="IPV350" id2541 -->
-- IPV350: Not supported
-<!-- end id2541 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id6 -->
 
 ### Description
@@ -412,7 +376,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclprofConfig"></a>
+<a class="method_anchor" id="aclprofConfig"></a>
 
 ## aclprofConfig
 
@@ -422,7 +386,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclprofCreateConfig"></a>
+<a class="method_anchor" id="aclprofCreateConfig"></a>
 
 ## aclprofCreateConfig
 
@@ -430,7 +394,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclprofConfig *aclprofCreateConfig(uint32_t *deviceIdList, uint32_t deviceNums, aclprofAicoreMetrics aicoreMetrics, const aclprofAicoreEvents *aicoreEvents, uint64_t dataTypeConfig)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2724 -->
 - Ascend 950PR&950DT products: Supported
@@ -450,12 +414,6 @@ aclprofConfig *aclprofCreateConfig(uint32_t *deviceIdList, uint32_t deviceNums, 
 <!-- npu="910" id2729 -->
 - Atlas training products: Supported
 <!-- end id2729 -->
-<!-- npu="IPV350" id2730 -->
-- IPV350: Not supported
-<!-- end id2730 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id44 -->
 
 ### Description
@@ -491,7 +449,7 @@ To destroy data of the **aclprofConfig** type, use [aclprofDestroyConfig](#aclpr
 
 <br>
 
-<a id="aclprofDestroyConfig"></a>
+<a class="method_anchor" id="aclprofDestroyConfig"></a>
 
 ## aclprofDestroyConfig
 
@@ -499,7 +457,7 @@ To destroy data of the **aclprofConfig** type, use [aclprofDestroyConfig](#aclpr
 aclError aclprofDestroyConfig(const aclprofConfig *profilerConfig)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id211 -->
 - Ascend 950PR&950DT products: Supported
@@ -519,12 +477,6 @@ aclError aclprofDestroyConfig(const aclprofConfig *profilerConfig)
 <!-- npu="910" id216 -->
 - Atlas training products: Supported
 <!-- end id216 -->
-<!-- npu="IPV350" id217 -->
-- IPV350: Not supported
-<!-- end id217 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id45 -->
 ### Description
 
@@ -547,7 +499,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclprofStepInfo"></a>
+<a class="method_anchor" id="aclprofStepInfo"></a>
 
 ## aclprofStepInfo
 
@@ -557,7 +509,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclprofCreateStepInfo"></a>
+<a class="method_anchor" id="aclprofCreateStepInfo"></a>
 
 ## aclprofCreateStepInfo
 
@@ -565,7 +517,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclprofStepInfo* aclprofCreateStepInfo()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1863 -->
 - Ascend 950PR&950DT products: Supported
@@ -585,12 +537,6 @@ aclprofStepInfo* aclprofCreateStepInfo()
 <!-- npu="910" id1868 -->
 - Atlas training products: Supported
 <!-- end id1868 -->
-<!-- npu="IPV350" id1869 -->
-- IPV350: Not supported
-<!-- end id1869 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id46 -->
 
 ### Description
@@ -612,7 +558,7 @@ Creates an **aclprofStepInfo** object to describe iteration information.
 
 <br>
 
-<a id="aclprofDestroyStepInfo"></a>
+<a class="method_anchor" id="aclprofDestroyStepInfo"></a>
 
 ## aclprofDestroyStepInfo
 
@@ -620,7 +566,7 @@ Creates an **aclprofStepInfo** object to describe iteration information.
 void aclprofDestroyStepInfo(aclprofStepInfo* stepInfo)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id351 -->
 - Ascend 950PR&950DT products: Supported
@@ -640,12 +586,6 @@ void aclprofDestroyStepInfo(aclprofStepInfo* stepInfo)
 <!-- npu="910" id356 -->
 - Atlas training products: Supported
 <!-- end id356 -->
-<!-- npu="IPV350" id357 -->
-- IPV350: Not supported
-<!-- end id357 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id47 -->
 
 ### Description
@@ -665,7 +605,7 @@ Destroys data of the **aclprofStepInfo** type created via the [aclprofCreateStep
 
 <br>
 
-<a id="aclprofSubscribeConfig"></a>
+<a class="method_anchor" id="aclprofSubscribeConfig"></a>
 
 ## aclprofSubscribeConfig
 
@@ -675,7 +615,7 @@ Destroys data of the **aclprofStepInfo** type created via the [aclprofCreateStep
 
 <br>
 
-<a id="aclprofCreateSubscribeConfig"></a>
+<a class="method_anchor" id="aclprofCreateSubscribeConfig"></a>
 
 ## aclprofCreateSubscribeConfig
 
@@ -683,7 +623,7 @@ Destroys data of the **aclprofStepInfo** type created via the [aclprofCreateStep
 aclprofSubscribeConfig *aclprofCreateSubscribeConfig(int8_t timeInfoSwitch, aclprofAicoreMetrics aicoreMetrics, void *fd)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id43 -->
 - Ascend 950PR&950DT products: Supported
@@ -703,12 +643,6 @@ aclprofSubscribeConfig *aclprofCreateSubscribeConfig(int8_t timeInfoSwitch, aclp
 <!-- npu="910" id48 -->
 - Atlas training products: Supported
 <!-- end id48 -->
-<!-- npu="IPV350" id49 -->
-- IPV350: Not supported
-<!-- end id49 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id48 -->
 ### Description
 
@@ -737,7 +671,7 @@ To destroy data of the **aclprofSubscribeConfig** type, use [aclprofDestroySubsc
 
 <br>
 
-<a id="aclprofDestroySubscribeConfig"></a>
+<a class="method_anchor" id="aclprofDestroySubscribeConfig"></a>
 
 ## aclprofDestroySubscribeConfig
 
@@ -745,7 +679,7 @@ To destroy data of the **aclprofSubscribeConfig** type, use [aclprofDestroySubsc
 aclError aclprofDestroySubscribeConfig(const aclprofSubscribeConfig *profSubscribeConfig)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1744 -->
 - Ascend 950PR&950DT products: Supported
@@ -765,12 +699,6 @@ aclError aclprofDestroySubscribeConfig(const aclprofSubscribeConfig *profSubscri
 <!-- npu="910" id1749 -->
 - Atlas training products: Supported
 <!-- end id1749 -->
-<!-- npu="IPV350" id1750 -->
-- IPV350: Not supported
-<!-- end id1750 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id49 -->
 
 ### Description
@@ -794,7 +722,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclrtAllocatorDesc"></a>
+<a class="method_anchor" id="aclrtAllocatorDesc"></a>
 
 ## aclrtAllocatorDesc
 
@@ -814,7 +742,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclrtAllocatorCreateDesc"></a>
+<a class="method_anchor" id="aclrtAllocatorCreateDesc"></a>
 
 ## aclrtAllocatorCreateDesc
 
@@ -822,7 +750,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclrtAllocatorDesc aclrtAllocatorCreateDesc()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1534 -->
 - Ascend 950PR&950DT products: Supported
@@ -842,12 +770,6 @@ aclrtAllocatorDesc aclrtAllocatorCreateDesc()
 <!-- npu="910" id1539 -->
 - Atlas training products: Supported
 <!-- end id1539 -->
-<!-- npu="IPV350" id1540 -->
-- IPV350: Not supported
-<!-- end id1540 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Not supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id7 -->
 
 ### Description
@@ -861,7 +783,7 @@ Creates data of the **aclrtAllocatorDesc** type, which indicates the Allocator d
 
 <br>
 
-<a id="aclrtAllocatorDestroyDesc"></a>
+<a class="method_anchor" id="aclrtAllocatorDestroyDesc"></a>
 
 ## aclrtAllocatorDestroyDesc
 
@@ -869,7 +791,7 @@ Creates data of the **aclrtAllocatorDesc** type, which indicates the Allocator d
 aclError aclrtAllocatorDestroyDesc(aclrtAllocatorDesc allocatorDesc)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1163 -->
 - Ascend 950PR&950DT products: Supported
@@ -889,12 +811,6 @@ aclError aclrtAllocatorDestroyDesc(aclrtAllocatorDesc allocatorDesc)
 <!-- npu="910" id1168 -->
 - Atlas training products: Supported
 <!-- end id1168 -->
-<!-- npu="IPV350" id1169 -->
-- IPV350: Not supported
-<!-- end id1169 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Not supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id8 -->
 
 ### Description
@@ -913,7 +829,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclrtAllocatorSetObjToDesc"></a>
+<a class="method_anchor" id="aclrtAllocatorSetObjToDesc"></a>
 
 ## aclrtAllocatorSetObjToDesc
 
@@ -921,7 +837,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtAllocatorSetObjToDesc(aclrtAllocatorDesc allocatorDesc,  aclrtAllocator allocator)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3193 -->
 - Ascend 950PR&950DT products: Supported
@@ -941,12 +857,6 @@ aclError aclrtAllocatorSetObjToDesc(aclrtAllocatorDesc allocatorDesc,  aclrtAllo
 <!-- npu="910" id3198 -->
 - Atlas training products: Supported
 <!-- end id3198 -->
-<!-- npu="IPV350" id3199 -->
-- IPV350: Not supported
-<!-- end id3199 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Not supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id9 -->
 
 ### Description
@@ -966,7 +876,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclrtAllocatorSetAllocFuncToDesc"></a>
+<a class="method_anchor" id="aclrtAllocatorSetAllocFuncToDesc"></a>
 
 ## aclrtAllocatorSetAllocFuncToDesc
 
@@ -974,7 +884,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtAllocatorSetAllocFuncToDesc(aclrtAllocatorDesc allocatorDesc, aclrtAllocatorAllocFunc func)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2430 -->
 - Ascend 950PR&950DT products: Supported
@@ -994,12 +904,6 @@ aclError aclrtAllocatorSetAllocFuncToDesc(aclrtAllocatorDesc allocatorDesc, aclr
 <!-- npu="910" id2435 -->
 - Atlas training products: Supported
 <!-- end id2435 -->
-<!-- npu="IPV350" id2436 -->
-- IPV350: Not supported
-<!-- end id2436 -->
-<!-- npu="5162A" id5016 -->
-- Hisilicon5162A: Not supported
-<!-- end id5016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id10 -->
 
 ### Description
@@ -1019,7 +923,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclrtAllocatorSetAllocAdviseFuncToDesc"></a>
+<a class="method_anchor" id="aclrtAllocatorSetAllocAdviseFuncToDesc"></a>
 
 ## aclrtAllocatorSetAllocAdviseFuncToDesc
 
@@ -1027,7 +931,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtAllocatorSetAllocAdviseFuncToDesc(aclrtAllocatorDesc allocatorDesc, aclrtAllocatorAllocAdviseFunc func)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2682 -->
 - Ascend 950PR&950DT products: Supported
@@ -1047,12 +951,6 @@ aclError aclrtAllocatorSetAllocAdviseFuncToDesc(aclrtAllocatorDesc allocatorDesc
 <!-- npu="910" id2687 -->
 - Atlas training products: Supported
 <!-- end id2687 -->
-<!-- npu="IPV350" id2688 -->
-- IPV350: Not supported
-<!-- end id2688 -->
-<!-- npu="5162A" id5017 -->
-- Hisilicon5162A: Not supported
-<!-- end id5017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id11 -->
 
 ### Description
@@ -1072,7 +970,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclrtAllocatorSetFreeFuncToDesc"></a>
+<a class="method_anchor" id="aclrtAllocatorSetFreeFuncToDesc"></a>
 
 ## aclrtAllocatorSetFreeFuncToDesc
 
@@ -1080,7 +978,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtAllocatorSetFreeFuncToDesc(aclrtAllocatorDesc allocatorDesc, aclrtAllocatorFreeFunc func)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1751 -->
 - Ascend 950PR&950DT products: Supported
@@ -1100,12 +998,6 @@ aclError aclrtAllocatorSetFreeFuncToDesc(aclrtAllocatorDesc allocatorDesc, aclrt
 <!-- npu="910" id1756 -->
 - Atlas training products: Supported
 <!-- end id1756 -->
-<!-- npu="IPV350" id1757 -->
-- IPV350: Not supported
-<!-- end id1757 -->
-<!-- npu="5162A" id5018 -->
-- Hisilicon5162A: Not supported
-<!-- end id5018 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id12 -->
 
 ### Description
@@ -1125,7 +1017,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclrtAllocatorSetGetAddrFromBlockFuncToDesc"></a>
+<a class="method_anchor" id="aclrtAllocatorSetGetAddrFromBlockFuncToDesc"></a>
 
 ## aclrtAllocatorSetGetAddrFromBlockFuncToDesc
 
@@ -1133,7 +1025,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtAllocatorSetGetAddrFromBlockFuncToDesc(aclrtAllocatorDesc allocatorDesc, aclrtAllocatorGetAddrFromBlockFunc func)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1450 -->
 - Ascend 950PR&950DT products: Supported
@@ -1153,12 +1045,6 @@ aclError aclrtAllocatorSetGetAddrFromBlockFuncToDesc(aclrtAllocatorDesc allocato
 <!-- npu="910" id1455 -->
 - Atlas training products: Supported
 <!-- end id1455 -->
-<!-- npu="IPV350" id1456 -->
-- IPV350: Not supported
-<!-- end id1456 -->
-<!-- npu="5162A" id5019 -->
-- Hisilicon5162A: Not supported
-<!-- end id5019 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id50 -->
 
 ### Description
@@ -1178,7 +1064,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclrtStreamConfigHandle"></a>
+<a class="method_anchor" id="aclrtStreamConfigHandle"></a>
 
 ## aclrtStreamConfigHandle
 
@@ -1188,7 +1074,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="aclrtCreateStreamConfigHandle"></a>
+<a class="method_anchor" id="aclrtCreateStreamConfigHandle"></a>
 
 ## aclrtCreateStreamConfigHandle
 
@@ -1196,7 +1082,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclrtStreamConfigHandle *aclrtCreateStreamConfigHandle(void)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2374 -->
 - Ascend 950PR&950DT products: Not supported
@@ -1216,12 +1102,6 @@ aclrtStreamConfigHandle *aclrtCreateStreamConfigHandle(void)
 <!-- npu="910" id2379 -->
 - Atlas training products: Not supported
 <!-- end id2379 -->
-<!-- npu="IPV350" id2380 -->
-- IPV350: Supported
-<!-- end id2380 -->
-<!-- npu="5162A" id5020 -->
-- Hisilicon5162A: Not supported
-<!-- end id5020 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id13 -->
 
 ### Description
@@ -1241,7 +1121,7 @@ None
 
 <br>
 
-<a id="aclrtDestroyStreamConfigHandle"></a>
+<a class="method_anchor" id="aclrtDestroyStreamConfigHandle"></a>
 
 ## aclrtDestroyStreamConfigHandle
 
@@ -1249,7 +1129,7 @@ None
 aclError aclrtDestroyStreamConfigHandle(aclrtStreamConfigHandle *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1471 -->
 - Ascend 950PR&950DT products: Not supported
@@ -1269,12 +1149,6 @@ aclError aclrtDestroyStreamConfigHandle(aclrtStreamConfigHandle *handle)
 <!-- npu="910" id1476 -->
 - Atlas training products: Not supported
 <!-- end id1476 -->
-<!-- npu="IPV350" id1477 -->
-- IPV350: Supported
-<!-- end id1477 -->
-<!-- npu="5162A" id5021 -->
-- Hisilicon5162A: Not supported
-<!-- end id5021 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id14 -->
 
 ### Description
@@ -1293,7 +1167,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtDataItem"></a>
+<a class="method_anchor" id="acltdtDataItem"></a>
 
 ## acltdtDataItem
 
@@ -1315,7 +1189,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtCreateDataItem"></a>
+<a class="method_anchor" id="acltdtCreateDataItem"></a>
 
 ## acltdtCreateDataItem
 
@@ -1328,7 +1202,7 @@ void *data,
 size_t size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1604 -->
 - Ascend 950PR&950DT products: Supported
@@ -1348,12 +1222,6 @@ size_t size)
 <!-- npu="910" id1609 -->
 - Atlas training products: Supported
 <!-- end id1609 -->
-<!-- npu="IPV350" id1610 -->
-- IPV350: Not supported
-<!-- end id1610 -->
-<!-- npu="5162A" id5022 -->
-- Hisilicon5162A: Not supported
-<!-- end id5022 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id15 -->
 
 ### Description
@@ -1380,7 +1248,7 @@ To destroy data of the **acltdtDataItem** type, use [acltdtDestroyDataItem](#acl
 
 <br>
 
-<a id="acltdtDestroyDataItem"></a>
+<a class="method_anchor" id="acltdtDestroyDataItem"></a>
 
 ## acltdtDestroyDataItem
 
@@ -1388,7 +1256,7 @@ To destroy data of the **acltdtDataItem** type, use [acltdtDestroyDataItem](#acl
 aclError acltdtDestroyDataItem(acltdtDataItem *dataItem)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3011 -->
 - Ascend 950PR&950DT products: Supported
@@ -1408,12 +1276,6 @@ aclError acltdtDestroyDataItem(acltdtDataItem *dataItem)
 <!-- npu="910" id3016 -->
 - Atlas training products: Supported
 <!-- end id3016 -->
-<!-- npu="IPV350" id3017 -->
-- IPV350: Not supported
-<!-- end id3017 -->
-<!-- npu="5162A" id5023 -->
-- Hisilicon5162A: Not supported
-<!-- end id5023 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id16 -->
 
 ### Description
@@ -1432,7 +1294,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtGetTensorTypeFromItem"></a>
+<a class="method_anchor" id="acltdtGetTensorTypeFromItem"></a>
 
 ## acltdtGetTensorTypeFromItem
 
@@ -1440,7 +1302,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 acltdtTensorType acltdtGetTensorTypeFromItem(const acltdtDataItem *dataItem)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3361 -->
 - Ascend 950PR&950DT products: Supported
@@ -1460,12 +1322,6 @@ acltdtTensorType acltdtGetTensorTypeFromItem(const acltdtDataItem *dataItem)
 <!-- npu="910" id3366 -->
 - Atlas training products: Supported
 <!-- end id3366 -->
-<!-- npu="IPV350" id3367 -->
-- IPV350: Not supported
-<!-- end id3367 -->
-<!-- npu="5162A" id5024 -->
-- Hisilicon5162A: Not supported
-<!-- end id5024 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id17 -->
 
 ### Description
@@ -1484,7 +1340,7 @@ For details, see [acltdtTensorType](25-02_Enumerations.md#acltdtTensorType).
 
 <br>
 
-<a id="acltdtGetDataTypeFromItem"></a>
+<a class="method_anchor" id="acltdtGetDataTypeFromItem"></a>
 
 ## acltdtGetDataTypeFromItem
 
@@ -1492,7 +1348,7 @@ For details, see [acltdtTensorType](25-02_Enumerations.md#acltdtTensorType).
 aclDataType acltdtGetDataTypeFromItem(const acltdtDataItem *dataItem)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2857 -->
 - Ascend 950PR&950DT products: Supported
@@ -1512,12 +1368,6 @@ aclDataType acltdtGetDataTypeFromItem(const acltdtDataItem *dataItem)
 <!-- npu="910" id2862 -->
 - Atlas training products: Supported
 <!-- end id2862 -->
-<!-- npu="IPV350" id2863 -->
-- IPV350: Not supported
-<!-- end id2863 -->
-<!-- npu="5162A" id5025 -->
-- Hisilicon5162A: Not supported
-<!-- end id5025 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id18 -->
 
 ### Description
@@ -1536,7 +1386,7 @@ Returns the obtained data type. For details about the type definition, see [aclD
 
 <br>
 
-<a id="acltdtGetDataAddrFromItem"></a>
+<a class="method_anchor" id="acltdtGetDataAddrFromItem"></a>
 
 ## acltdtGetDataAddrFromItem
 
@@ -1544,7 +1394,7 @@ Returns the obtained data type. For details about the type definition, see [aclD
 void *acltdtGetDataAddrFromItem(const acltdtDataItem *dataItem)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id526 -->
 - Ascend 950PR&950DT products: Supported
@@ -1564,12 +1414,6 @@ void *acltdtGetDataAddrFromItem(const acltdtDataItem *dataItem)
 <!-- npu="910" id531 -->
 - Atlas training products: Supported
 <!-- end id531 -->
-<!-- npu="IPV350" id532 -->
-- IPV350: Not supported
-<!-- end id532 -->
-<!-- npu="5162A" id5026 -->
-- Hisilicon5162A: Not supported
-<!-- end id5026 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id19 -->
 
 ### Description
@@ -1588,7 +1432,7 @@ Returns the data address of the normal data.
 
 <br>
 
-<a id="acltdtGetDataSizeFromItem"></a>
+<a class="method_anchor" id="acltdtGetDataSizeFromItem"></a>
 
 ## acltdtGetDataSizeFromItem
 
@@ -1596,7 +1440,7 @@ Returns the data address of the normal data.
 size_t acltdtGetDataSizeFromItem(const acltdtDataItem *dataItem)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1457 -->
 - Ascend 950PR&950DT products: Supported
@@ -1616,12 +1460,6 @@ size_t acltdtGetDataSizeFromItem(const acltdtDataItem *dataItem)
 <!-- npu="910" id1462 -->
 - Atlas training products: Supported
 <!-- end id1462 -->
-<!-- npu="IPV350" id1463 -->
-- IPV350: Not supported
-<!-- end id1463 -->
-<!-- npu="5162A" id5027 -->
-- Hisilicon5162A: Not supported
-<!-- end id5027 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id20 -->
 
 ### Description
@@ -1640,7 +1478,7 @@ Returns the obtained data length.
 
 <br>
 
-<a id="acltdtGetDimNumFromItem"></a>
+<a class="method_anchor" id="acltdtGetDimNumFromItem"></a>
 
 ## acltdtGetDimNumFromItem
 
@@ -1648,7 +1486,7 @@ Returns the obtained data length.
 size_t acltdtGetDimNumFromItem(const acltdtDataItem *dataItem)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2416 -->
 - Ascend 950PR&950DT products: Supported
@@ -1668,12 +1506,6 @@ size_t acltdtGetDimNumFromItem(const acltdtDataItem *dataItem)
 <!-- npu="910" id2421 -->
 - Atlas training products: Supported
 <!-- end id2421 -->
-<!-- npu="IPV350" id2422 -->
-- IPV350: Not supported
-<!-- end id2422 -->
-<!-- npu="5162A" id5028 -->
-- Hisilicon5162A: Not supported
-<!-- end id5028 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id21 -->
 
 ### Description
@@ -1692,7 +1524,7 @@ Returns the number of dimensions obtained.
 
 <br>
 
-<a id="acltdtGetDimsFromItem"></a>
+<a class="method_anchor" id="acltdtGetDimsFromItem"></a>
 
 ## acltdtGetDimsFromItem
 
@@ -1700,7 +1532,7 @@ Returns the number of dimensions obtained.
 aclError acltdtGetDimsFromItem(const acltdtDataItem *dataItem, int64_t *dims, size_t dimNum)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id365 -->
 - Ascend 950PR&950DT products: Supported
@@ -1720,12 +1552,6 @@ aclError acltdtGetDimsFromItem(const acltdtDataItem *dataItem, int64_t *dims, si
 <!-- npu="910" id370 -->
 - Atlas training products: Supported
 <!-- end id370 -->
-<!-- npu="IPV350" id371 -->
-- IPV350: Not supported
-<!-- end id371 -->
-<!-- npu="5162A" id5029 -->
-- Hisilicon5162A: Not supported
-<!-- end id5029 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id22 -->
 
 ### Description
@@ -1746,7 +1572,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtDataset"></a>
+<a class="method_anchor" id="acltdtDataset"></a>
 
 ## acltdtDataset
 
@@ -1764,7 +1590,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtCreateDataset"></a>
+<a class="method_anchor" id="acltdtCreateDataset"></a>
 
 ## acltdtCreateDataset
 
@@ -1772,7 +1598,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 acltdtDataset *acltdtCreateDataset()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id743 -->
 - Ascend 950PR&950DT products: Supported
@@ -1792,12 +1618,6 @@ acltdtDataset *acltdtCreateDataset()
 <!-- npu="910" id748 -->
 - Atlas training products: Supported
 <!-- end id748 -->
-<!-- npu="IPV350" id749 -->
-- IPV350: Not supported
-<!-- end id749 -->
-<!-- npu="5162A" id5030 -->
-- Hisilicon5162A: Not supported
-<!-- end id5030 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id23 -->
 
 ### Description
@@ -1817,7 +1637,7 @@ None
 
 <br>
 
-<a id="acltdtDestroyDataset"></a>
+<a class="method_anchor" id="acltdtDestroyDataset"></a>
 
 ## acltdtDestroyDataset
 
@@ -1825,7 +1645,7 @@ None
 aclError acltdtDestroyDataset(acltdtDataset *dataset)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3277 -->
 - Ascend 950PR&950DT products: Supported
@@ -1845,12 +1665,6 @@ aclError acltdtDestroyDataset(acltdtDataset *dataset)
 <!-- npu="910" id3282 -->
 - Atlas training products: Supported
 <!-- end id3282 -->
-<!-- npu="IPV350" id3283 -->
-- IPV350: Not supported
-<!-- end id3283 -->
-<!-- npu="5162A" id5031 -->
-- Hisilicon5162A: Not supported
-<!-- end id5031 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id24 -->
 
 ### Description
@@ -1869,7 +1683,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtGetDataItem"></a>
+<a class="method_anchor" id="acltdtGetDataItem"></a>
 
 ## acltdtGetDataItem
 
@@ -1877,7 +1691,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 acltdtDataItem *acltdtGetDataItem(const acltdtDataset *dataset, size_t index)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id834 -->
 - Ascend 950PR&950DT products: Supported
@@ -1897,12 +1711,6 @@ acltdtDataItem *acltdtGetDataItem(const acltdtDataset *dataset, size_t index)
 <!-- npu="910" id839 -->
 - Atlas training products: Supported
 <!-- end id839 -->
-<!-- npu="IPV350" id840 -->
-- IPV350: Not supported
-<!-- end id840 -->
-<!-- npu="5162A" id5032 -->
-- Hisilicon5162A: Not supported
-<!-- end id5032 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id25 -->
 
 ### Description
@@ -1923,7 +1731,7 @@ Obtains the n-th **acltdtDataItem** in **acltdtDataset**.
 
 <br>
 
-<a id="acltdtAddDataItem"></a>
+<a class="method_anchor" id="acltdtAddDataItem"></a>
 
 ## acltdtAddDataItem
 
@@ -1931,7 +1739,7 @@ Obtains the n-th **acltdtDataItem** in **acltdtDataset**.
 aclError acltdtAddDataItem(acltdtDataset *dataset, acltdtDataItem *dataItem)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id806 -->
 - Ascend 950PR&950DT products: Supported
@@ -1951,12 +1759,6 @@ aclError acltdtAddDataItem(acltdtDataset *dataset, acltdtDataItem *dataItem)
 <!-- npu="910" id811 -->
 - Atlas training products: Supported
 <!-- end id811 -->
-<!-- npu="IPV350" id812 -->
-- IPV350: Not supported
-<!-- end id812 -->
-<!-- npu="5162A" id5033 -->
-- Hisilicon5162A: Not supported
-<!-- end id5033 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id26 -->
 
 ### Description
@@ -1976,7 +1778,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtGetDatasetSize"></a>
+<a class="method_anchor" id="acltdtGetDatasetSize"></a>
 
 ## acltdtGetDatasetSize
 
@@ -1984,7 +1786,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 size_t acltdtGetDatasetSize(const acltdtDataset *dataset)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1443 -->
 - Ascend 950PR&950DT products: Supported
@@ -2004,12 +1806,6 @@ size_t acltdtGetDatasetSize(const acltdtDataset *dataset)
 <!-- npu="910" id1448 -->
 - Atlas training products: Supported
 <!-- end id1448 -->
-<!-- npu="IPV350" id1449 -->
-- IPV350: Not supported
-<!-- end id1449 -->
-<!-- npu="5162A" id5034 -->
-- Hisilicon5162A: Not supported
-<!-- end id5034 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id27 -->
 
 ### Description
@@ -2028,7 +1824,7 @@ Returns the number of **acltdtDataItem** objects.
 
 <br>
 
-<a id="acltdtGetDatasetName"></a>
+<a class="method_anchor" id="acltdtGetDatasetName"></a>
 
 ## acltdtGetDatasetName
 
@@ -2036,7 +1832,7 @@ Returns the number of **acltdtDataItem** objects.
 const char *acltdtGetDatasetName(const acltdtDataset *dataset)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3438 -->
 - Ascend 950PR&950DT products: Supported
@@ -2056,12 +1852,6 @@ const char *acltdtGetDatasetName(const acltdtDataset *dataset)
 <!-- npu="910" id3443 -->
 - Atlas training products: Supported
 <!-- end id3443 -->
-<!-- npu="IPV350" id3444 -->
-- IPV350: Not supported
-<!-- end id3444 -->
-<!-- npu="5162A" id5035 -->
-- Hisilicon5162A: Not supported
-<!-- end id5035 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id28 -->
 
 ### Description
@@ -2080,7 +1870,7 @@ Returns the pointer to the descriptor that identifies an **acltdtDataset** (equi
 
 <br>
 
-<a id="acltdtQueueAttr"></a>
+<a class="method_anchor" id="acltdtQueueAttr"></a>
 
 ## acltdtQueueAttr
 
@@ -2094,7 +1884,7 @@ Returns the pointer to the descriptor that identifies an **acltdtDataset** (equi
 
 <br>
 
-<a id="acltdtCreateQueueAttr"></a>
+<a class="method_anchor" id="acltdtCreateQueueAttr"></a>
 
 ## acltdtCreateQueueAttr
 
@@ -2102,7 +1892,7 @@ Returns the pointer to the descriptor that identifies an **acltdtDataset** (equi
 acltdtQueueAttr *acltdtCreateQueueAttr()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2885 -->
 - Ascend 950PR&950DT products: Supported
@@ -2122,12 +1912,6 @@ acltdtQueueAttr *acltdtCreateQueueAttr()
 <!-- npu="910" id2890 -->
 - Atlas training products: Supported
 <!-- end id2890 -->
-<!-- npu="IPV350" id2891 -->
-- IPV350: Not supported
-<!-- end id2891 -->
-<!-- npu="5162A" id5036 -->
-- Hisilicon5162A: Not supported
-<!-- end id5036 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id29 -->
 
 ### Description
@@ -2145,7 +1929,7 @@ None
 
 <br>
 
-<a id="acltdtDestroyQueueAttr"></a>
+<a class="method_anchor" id="acltdtDestroyQueueAttr"></a>
 
 ## acltdtDestroyQueueAttr
 
@@ -2153,7 +1937,7 @@ None
 aclError acltdtDestroyQueueAttr(const acltdtQueueAttr *attr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id876 -->
 - Ascend 950PR&950DT products: Supported
@@ -2173,12 +1957,6 @@ aclError acltdtDestroyQueueAttr(const acltdtQueueAttr *attr)
 <!-- npu="910" id881 -->
 - Atlas training products: Supported
 <!-- end id881 -->
-<!-- npu="IPV350" id882 -->
-- IPV350: Not supported
-<!-- end id882 -->
-<!-- npu="5162A" id5037 -->
-- Hisilicon5162A: Not supported
-<!-- end id5037 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id30 -->
 
 ### Description
@@ -2197,7 +1975,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtSetQueueAttr"></a>
+<a class="method_anchor" id="acltdtSetQueueAttr"></a>
 
 ## acltdtSetQueueAttr
 
@@ -2205,7 +1983,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtSetQueueAttr(acltdtQueueAttr *attr, acltdtQueueAttrType type, size_t len, const void *param)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1324 -->
 - Ascend 950PR&950DT products: Supported
@@ -2225,12 +2003,6 @@ aclError acltdtSetQueueAttr(acltdtQueueAttr *attr, acltdtQueueAttrType type, siz
 <!-- npu="910" id1329 -->
 - Atlas training products: Supported
 <!-- end id1329 -->
-<!-- npu="IPV350" id1330 -->
-- IPV350: Not supported
-<!-- end id1330 -->
-<!-- npu="5162A" id5038 -->
-- Hisilicon5162A: Not supported
-<!-- end id5038 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id31 -->
 
 ### Description
@@ -2252,7 +2024,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtGetQueueAttr"></a>
+<a class="method_anchor" id="acltdtGetQueueAttr"></a>
 
 ## acltdtGetQueueAttr
 
@@ -2260,7 +2032,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtGetQueueAttr(const acltdtQueueAttr *attr, acltdtQueueAttrType type, size_t len, size_t *paramRetSize, void *param)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1842 -->
 - Ascend 950PR&950DT products: Supported
@@ -2280,12 +2052,6 @@ aclError acltdtGetQueueAttr(const acltdtQueueAttr *attr, acltdtQueueAttrType typ
 <!-- npu="910" id1847 -->
 - Atlas training products: Supported
 <!-- end id1847 -->
-<!-- npu="IPV350" id1848 -->
-- IPV350: Not supported
-<!-- end id1848 -->
-<!-- npu="5162A" id5039 -->
-- Hisilicon5162A: Not supported
-<!-- end id5039 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id32 -->
 
 ### Description
@@ -2308,7 +2074,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtQueueRoute"></a>
+<a class="method_anchor" id="acltdtQueueRoute"></a>
 
 ## acltdtQueueRoute
 
@@ -2320,7 +2086,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtCreateQueueRoute"></a>
+<a class="method_anchor" id="acltdtCreateQueueRoute"></a>
 
 ## acltdtCreateQueueRoute
 
@@ -2328,7 +2094,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 acltdtQueueRoute* acltdtCreateQueueRoute(uint32_t srcId, uint32_t dstId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1415 -->
 - Ascend 950PR&950DT products: Supported
@@ -2348,12 +2114,6 @@ acltdtQueueRoute* acltdtCreateQueueRoute(uint32_t srcId, uint32_t dstId)
 <!-- npu="910" id1420 -->
 - Atlas training products: Supported
 <!-- end id1420 -->
-<!-- npu="IPV350" id1421 -->
-- IPV350: Not supported
-<!-- end id1421 -->
-<!-- npu="5162A" id5040 -->
-- Hisilicon5162A: Not supported
-<!-- end id5040 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id33 -->
 
 ### Description
@@ -2374,7 +2134,7 @@ Creates data of the **acltdtQueueRoute** type, indicating the creation of a queu
 
 <br>
 
-<a id="acltdtDestroyQueueRoute"></a>
+<a class="method_anchor" id="acltdtDestroyQueueRoute"></a>
 
 ## acltdtDestroyQueueRoute
 
@@ -2382,7 +2142,7 @@ Creates data of the **acltdtQueueRoute** type, indicating the creation of a queu
 aclError acltdtDestroyQueueRoute(const acltdtQueueRoute *route)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1800 -->
 - Ascend 950PR&950DT products: Supported
@@ -2402,12 +2162,6 @@ aclError acltdtDestroyQueueRoute(const acltdtQueueRoute *route)
 <!-- npu="910" id1805 -->
 - Atlas training products: Supported
 <!-- end id1805 -->
-<!-- npu="IPV350" id1806 -->
-- IPV350: Not supported
-<!-- end id1806 -->
-<!-- npu="5162A" id5041 -->
-- Hisilicon5162A: Not supported
-<!-- end id5041 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id34 -->
 
 ### Description
@@ -2426,7 +2180,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtGetQueueRouteParam"></a>
+<a class="method_anchor" id="acltdtGetQueueRouteParam"></a>
 
 ## acltdtGetQueueRouteParam
 
@@ -2434,7 +2188,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtGetQueueRouteParam(const acltdtQueueRoute *route, acltdtQueueRouteParamType type, size_t len, size_t *paramRetSize, void *param)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1821 -->
 - Ascend 950PR&950DT products: Supported
@@ -2454,12 +2208,6 @@ aclError acltdtGetQueueRouteParam(const acltdtQueueRoute *route, acltdtQueueRout
 <!-- npu="910" id1826 -->
 - Atlas training products: Supported
 <!-- end id1826 -->
-<!-- npu="IPV350" id1827 -->
-- IPV350: Not supported
-<!-- end id1827 -->
-<!-- npu="5162A" id5042 -->
-- Hisilicon5162A: Not supported
-<!-- end id5042 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id35 -->
 
 ### Description
@@ -2482,7 +2230,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtQueueRouteList"></a>
+<a class="method_anchor" id="acltdtQueueRouteList"></a>
 
 ## acltdtQueueRouteList
 
@@ -2498,7 +2246,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtCreateQueueRouteList"></a>
+<a class="method_anchor" id="acltdtCreateQueueRouteList"></a>
 
 ## acltdtCreateQueueRouteList
 
@@ -2506,7 +2254,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 acltdtQueueRouteList* acltdtCreateQueueRouteList()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id92 -->
 - Ascend 950PR&950DT products: Supported
@@ -2526,12 +2274,6 @@ acltdtQueueRouteList* acltdtCreateQueueRouteList()
 <!-- npu="910" id97 -->
 - Atlas training products: Supported
 <!-- end id97 -->
-<!-- npu="IPV350" id98 -->
-- IPV350: Not supported
-<!-- end id98 -->
-<!-- npu="5162A" id5043 -->
-- Hisilicon5162A: Not supported
-<!-- end id5043 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id36 -->
 
 ### Description
@@ -2549,7 +2291,7 @@ None
 
 <br>
 
-<a id="acltdtDestroyQueueRouteList"></a>
+<a class="method_anchor" id="acltdtDestroyQueueRouteList"></a>
 
 ## acltdtDestroyQueueRouteList
 
@@ -2557,7 +2299,7 @@ None
 aclError acltdtDestroyQueueRouteList(const acltdtQueueRouteList *routeList)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id799 -->
 - Ascend 950PR&950DT products: Supported
@@ -2577,12 +2319,6 @@ aclError acltdtDestroyQueueRouteList(const acltdtQueueRouteList *routeList)
 <!-- npu="910" id804 -->
 - Atlas training products: Supported
 <!-- end id804 -->
-<!-- npu="IPV350" id805 -->
-- IPV350: Not supported
-<!-- end id805 -->
-<!-- npu="5162A" id5044 -->
-- Hisilicon5162A: Not supported
-<!-- end id5044 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id37 -->
 
 ### Description
@@ -2601,7 +2337,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtAddQueueRoute"></a>
+<a class="method_anchor" id="acltdtAddQueueRoute"></a>
 
 ## acltdtAddQueueRoute
 
@@ -2609,7 +2345,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtAddQueueRoute(acltdtQueueRouteList *routeList, const acltdtQueueRoute *route)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1114 -->
 - Ascend 950PR&950DT products: Supported
@@ -2629,12 +2365,6 @@ aclError acltdtAddQueueRoute(acltdtQueueRouteList *routeList, const acltdtQueueR
 <!-- npu="910" id1119 -->
 - Atlas training products: Supported
 <!-- end id1119 -->
-<!-- npu="IPV350" id1120 -->
-- IPV350: Not supported
-<!-- end id1120 -->
-<!-- npu="5162A" id5045 -->
-- Hisilicon5162A: Not supported
-<!-- end id5045 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id38 -->
 
 ### Description
@@ -2654,7 +2384,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtGetQueueRoute"></a>
+<a class="method_anchor" id="acltdtGetQueueRoute"></a>
 
 ## acltdtGetQueueRoute
 
@@ -2662,7 +2392,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtGetQueueRoute(const acltdtQueueRouteList *routeList, size_t index, acltdtQueueRoute *route)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id470 -->
 - Ascend 950PR&950DT products: Supported
@@ -2682,12 +2412,6 @@ aclError acltdtGetQueueRoute(const acltdtQueueRouteList *routeList, size_t index
 <!-- npu="910" id475 -->
 - Atlas training products: Supported
 <!-- end id475 -->
-<!-- npu="IPV350" id476 -->
-- IPV350: Not supported
-<!-- end id476 -->
-<!-- npu="5162A" id5046 -->
-- Hisilicon5162A: Not supported
-<!-- end id5046 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id39 -->
 
 ### Description
@@ -2708,7 +2432,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtGetQueueRouteNum"></a>
+<a class="method_anchor" id="acltdtGetQueueRouteNum"></a>
 
 ## acltdtGetQueueRouteNum
 
@@ -2716,7 +2440,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 size_t acltdtGetQueueRouteNum(const acltdtQueueRouteList *routeList)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2542 -->
 - Ascend 950PR&950DT products: Supported
@@ -2736,12 +2460,6 @@ size_t acltdtGetQueueRouteNum(const acltdtQueueRouteList *routeList)
 <!-- npu="910" id2547 -->
 - Atlas training products: Supported
 <!-- end id2547 -->
-<!-- npu="IPV350" id2548 -->
-- IPV350: Not supported
-<!-- end id2548 -->
-<!-- npu="5162A" id5047 -->
-- Hisilicon5162A: Not supported
-<!-- end id5047 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id40 -->
 
 ### Description
@@ -2760,7 +2478,7 @@ Returns the number of routes.
 
 <br>
 
-<a id="acltdtQueueRouteQueryInfo"></a>
+<a class="method_anchor" id="acltdtQueueRouteQueryInfo"></a>
 
 ## acltdtQueueRouteQueryInfo
 
@@ -2772,7 +2490,7 @@ Returns the number of routes.
 
 <br>
 
-<a id="acltdtCreateQueueRouteQueryInfo"></a>
+<a class="method_anchor" id="acltdtCreateQueueRouteQueryInfo"></a>
 
 ## acltdtCreateQueueRouteQueryInfo
 
@@ -2780,7 +2498,7 @@ Returns the number of routes.
 acltdtQueueRouteQueryInfo* acltdtCreateQueueRouteQueryInfo()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2584 -->
 - Ascend 950PR&950DT products: Supported
@@ -2800,12 +2518,6 @@ acltdtQueueRouteQueryInfo* acltdtCreateQueueRouteQueryInfo()
 <!-- npu="910" id2589 -->
 - Atlas training products: Supported
 <!-- end id2589 -->
-<!-- npu="IPV350" id2590 -->
-- IPV350: Not supported
-<!-- end id2590 -->
-<!-- npu="5162A" id5048 -->
-- Hisilicon5162A: Not supported
-<!-- end id5048 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id41 -->
 
 ### Description
@@ -2823,7 +2535,7 @@ None
 
 <br>
 
-<a id="acltdtDestroyQueueRouteQueryInfo"></a>
+<a class="method_anchor" id="acltdtDestroyQueueRouteQueryInfo"></a>
 
 ## acltdtDestroyQueueRouteQueryInfo
 
@@ -2831,7 +2543,7 @@ None
 aclError acltdtDestroyQueueRouteQueryInfo(const acltdtQueueRouteQueryInfo *info)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3200 -->
 - Ascend 950PR&950DT products: Supported
@@ -2851,12 +2563,6 @@ aclError acltdtDestroyQueueRouteQueryInfo(const acltdtQueueRouteQueryInfo *info)
 <!-- npu="910" id3205 -->
 - Atlas training products: Supported
 <!-- end id3205 -->
-<!-- npu="IPV350" id3206 -->
-- IPV350: Not supported
-<!-- end id3206 -->
-<!-- npu="5162A" id5049 -->
-- Hisilicon5162A: Not supported
-<!-- end id5049 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id42 -->
 
 ### Description
@@ -2875,7 +2581,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 <br>
 
-<a id="acltdtSetQueueRouteQueryInfo"></a>
+<a class="method_anchor" id="acltdtSetQueueRouteQueryInfo"></a>
 
 ## acltdtSetQueueRouteQueryInfo
 
@@ -2883,7 +2589,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtSetQueueRouteQueryInfo(acltdtQueueRouteQueryInfo *param, acltdtQueueRouteQueryInfoParamType type, size_t len, const void *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1387 -->
 - Ascend 950PR&950DT products: Supported
@@ -2903,12 +2609,6 @@ aclError acltdtSetQueueRouteQueryInfo(acltdtQueueRouteQueryInfo *param, acltdtQu
 <!-- npu="910" id1392 -->
 - Atlas training products: Supported
 <!-- end id1392 -->
-<!-- npu="IPV350" id1393 -->
-- IPV350: Not supported
-<!-- end id1393 -->
-<!-- npu="5162A" id5050 -->
-- Hisilicon5162A: Not supported
-<!-- end id5050 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id43 -->
 
 ### Description

@@ -1,6 +1,6 @@
 # Inter-Process Communication
 
-<!-- md-trans-meta sourceCommit=3b0457ee8efa5f40a7b80d475fb8c1e345f74156 translatedAt=2026-11-11T06:22:05.857Z pushedAt=2026-11-16T03:09:53.790Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:41:29.084Z pushedAt=2026-12-11T08:37:45.436Z nl=2 -->
 
 Any device memory, event resource, or Notify resource created by a host thread can be directly referenced by other threads in the same process. However, these pointers or handles are invalid outside the process and therefore cannot be directly used by threads of other processes.
 
@@ -17,7 +17,7 @@ The following uses process A (memory lender) and process B (memory borrower) as 
 The following is example code for memory sharing between processes A and B. It cannot be directly copied, compiled, or run, and is for reference only.
 
 <!-- npu="950,A3,910b,910,310p,310b" id1 -->
-For the complete example code, see [Link](https://gitcode.com/cann/runtime/tree/master/example/1_basic_features/memory/11_ipc_memory_withoutpid).
+For the complete sample code, click [here](https://gitcode.com/cann/runtime/tree/9.3.0/example/1_basic_features/memory/11_ipc_memory_withoutpid).
 <!-- end id1 -->
 
 1. Allocate memory in process A and generate a shared key.
@@ -58,7 +58,7 @@ For the complete example code, see [Link](https://gitcode.com/cann/runtime/tree/
 
     aclrtSetDevice(1);  // Process B uses Device 1.
 
-    // Processes A and B use different devices. To import and access the shared memory, enable data exchange between the two devices.
+    // Processes A and B use different devices. Enable data interaction between the two devices.
     aclrtIpcMemImportByKey(&ptrB, key, ACL_RT_IPC_MEM_IMPORT_FLAG_ENABLE_PEER_ACCESS);
 
     // Read from and write to the ptrB memory.
@@ -71,7 +71,7 @@ For the complete example code, see [Link](https://gitcode.com/cann/runtime/tree/
 
 ## Inter-Process Event Sharing
 
-Between processes, event synchronization can be achieved through shared events. Taking process A creating an event and sharing it with process B as an example, the following sample code illustrates task synchronization between two processes. It cannot be directly copied, compiled, and run, and is for reference only. For the complete example, see [Link](../../../example/2_advanced_features/ipcevent/0_ipcevent).
+Between processes, event synchronization can be implemented through sharing events. Assume that process A creates an event and shares it with process B. The following sample code illustrates task synchronization between the two processes. It cannot be directly copied, compiled, and run, and is for reference only. For the complete sample code, click [here](../../../example/2_advanced_features/ipcevent/0_ipcevent/README_en.md).
 
 1. In process A, create an event and generate a shared handle.
 
@@ -133,7 +133,7 @@ Between processes, event synchronization can be achieved through shared events. 
 Through shared Notify, you can implement inter-process notification. Here with process A creating a Notify and sharing it with process B as an example, the following is example code for task synchronization between the two processes. It cannot be directly copied, compiled, or run, and is for reference only.
 
 <!-- npu="950,A3,910b,910,310p,310b" id2 -->
-For the complete example code, see [Link](https://gitcode.com/cann/runtime/tree/master/example/2_advanced_features/notify/1_ipc_notify_withoutpid).
+For the complete sample code, click [here](https://gitcode.com/cann/runtime/tree/9.3.0/example/2_advanced_features/notify/1_ipc_notify_withoutpid).
 <!-- end id2 -->
 
 Note: The creation end allocates Notify hardware resources, so wait can only be performed by the hardware of the creation end. Therefore, shared Notify has a usage constraint: **aclrtWaitAndResetNotify** can only be called on the creation end to perform wait, and cannot be called on the sharing end.
@@ -200,7 +200,7 @@ In addition to memory sharing by IPC Mem, Runtime provides another set of memory
 Here with processes A and B as an example, the following is example code for physical memory sharing between two processes on one device. It cannot be directly copied, compiled, or run, and is for reference only. If processes A and B use different devices, you also need to call **aclrtDeviceEnablePeerAccess** to enable cross-device data exchange. For details, see [Data Exchange Across Devices](05_multi_device_programming.md#data-exchange-across-devices).
 
 <!-- npu="950,A3,910b,910,310p,310b" id3 -->
-For the complete example code, see [Link](https://gitcode.com/cann/runtime/tree/master/example/1_basic_features/memory/8_physical_memory_sharing_withoutpid).
+For the complete sample code, click [here](https://gitcode.com/cann/runtime/tree/9.3.0/example/1_basic_features/memory/8_physical_memory_sharing_withoutpid).
 <!-- end id3 -->
 
 1. In process A:

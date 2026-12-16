@@ -1,6 +1,6 @@
 # Stream Management
 
-<!-- md-trans-meta sourceCommit=f27ca703aef442726cc28a36cb0f8ecff75fe506 translatedAt=2026-11-11T06:19:21.252Z pushedAt=2026-11-16T02:28:51.045Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:39:00.526Z pushedAt=2026-12-11T01:27:22.482Z nl=2 -->
 
 ## Concept
 
@@ -21,7 +21,11 @@ All streams in Runtime are non-blocking streams. The default stream does not per
 
 Call **aclrtCreateStream** to create a stream. The obtained **aclrtStream** object is used as the stream input parameter for subsequent APIs such as asynchronous memory copy, stream synchronization, and kernel execution. An explicitly created stream must be explicitly destroyed by calling **aclrtDestroyStream**. When a stream is destroyed, if there are unfinished tasks on the stream, the system waits for the tasks to complete before the stream is destroyed.
 
-The following is a code example of creating a stream and dispatching a compute task on the stream. It cannot be directly copied, compiled, and run, and is for reference only. For the complete sample code, see [Link](https://gitcode.com/cann/runtime/blob/master/example/1_basic_features/stream/0_simple_stream).
+The following is the sample code for creating a stream and dispatching computing tasks on the stream. The sample code cannot be directly copied, compiled, and run, and is for reference only.
+
+<!-- npu="950,A3,910b,910,310p,310b" id2 -->
+For the complete sample code, click [here](https://gitcode.com/cann/runtime/blob/9.3.0/example/1_basic_features/stream/0_simple_stream).
+<!-- end id2 -->
 
 ```c
 // Explicitly create a stream.
@@ -133,7 +137,7 @@ The callback function must not directly or indirectly call CANN Runtime APIs. Ot
 The following is a code example of inserting a host callback task on the stream. It is for reference only and cannot be directly copied, compiled, or run.
 
 <!-- npu="950,A3,910b,910,310p,310b" id1 -->
-For the complete sample code, see [Link](https://gitcode.com/cann/runtime/tree/master/example/2_advanced_features/callback/1_callback_hostfunc).
+For the complete sample code, click [here](https://gitcode.com/cann/runtime/tree/9.3.0/example/2_advanced_features/callback/1_callback_hostfunc).
 <!-- end id1 -->
 
 ```c

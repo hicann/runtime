@@ -1,6 +1,6 @@
 # 24. Other APIs
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:13:02.232Z pushedAt=2026-11-17T01:55:58.613Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T04:00:34.701Z pushedAt=2026-12-14T02:28:35.330Z nl=2 -->
 
 This topic describes other auxiliary APIs of CANN Runtime, including version query, data type conversion, and platform hardware information query.
 
@@ -8,7 +8,7 @@ This topic describes other auxiliary APIs of CANN Runtime, including version que
 - [`size_t aclDataTypeSize(aclDataType dataType)`](#aclDataTypeSize): Obtains the size of data of the **aclDataType** type, in bytes.
 - [`float aclFloat16ToFloat(aclFloat16 value)`](#aclFloat16ToFloat): Converts data of the [aclFloat16](25-05_Typedefs.md#aclFloat16) type to data of the float (float32) type.
 - [`aclFloat16 aclFloatToFloat16(float value)`](#aclFloatToFloat16): Converts data of the float (float32) type to data of the [aclFloat16](25-05_Typedefs.md#aclFloat16) type.
-- [`aclError aclrtGetVersion(int32_t *majorVersion, int32_t *minorVersion, int32_t *patchVersion)`](#aclrtGetVersion_deprecated): Obtains the API version number. The acl API version number uses the A.B.C naming pattern, where A indicates incompatible modifications, B indicates newly added APIs, and C indicates bug fixes. (Deprecated API. Use the **aclsysGetVersionNum** or the **aclsysGetVersionStr** API instead.)
+- [`aclError aclrtGetVersion(int32_t *majorVersion, int32_t *minorVersion, int32_t *patchVersion)`](#aclrtGetVersion): Queries the API version number. The acl API version number naming adopts the A.B.C mode, among which **A** indicates incompatible modifications, **B** indicates new APIs, and **C** indicates bug fixes. (Deprecated API. Use the **aclsysGetVersionNum** API or the **aclsysGetVersionStr** API instead.)
 - [`aclError aclsysGetCANNVersion(aclCANNPackageName name, aclCANNPackageVersion *version)`](#aclsysGetCANNVersion): Obtains the CANN software package version number.
 - [`aclError aclGetCannAttributeList(const aclCannAttr **cannAttrList, size_t *num)`](#aclGetCannAttributeList): Obtains the list of features supported by the CANN software and the corresponding AI processors in the runtime environment.
 - [`aclError aclGetCannAttribute(aclCannAttr cannAttr, int32_t *value)`](#aclGetCannAttribute): Obtains whether the runtime environment supports the specified CANN feature.
@@ -32,7 +32,7 @@ This topic describes other auxiliary APIs of CANN Runtime, including version que
 void aclAppLog(aclLogLevel logLevel, const char *func, const char *file, uint32_t line, const char *fmt, ...)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1730 -->
 - Ascend 950PR&950DT products: Supported
@@ -52,12 +52,6 @@ void aclAppLog(aclLogLevel logLevel, const char *func, const char *file, uint32_
 <!-- npu="910" id1735 -->
 - Atlas training products: Supported
 <!-- end id1735 -->
-<!-- npu="IPV350" id1736 -->
-- IPV350: Not supported
-<!-- end id1736 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id1 -->
 
 ### Description
@@ -98,7 +92,7 @@ ACL_APP_LOG(ACL_INFO, "load model success, modelId is %u", modelId);
 <br>
 <br>
 
-<a id="aclDataTypeSize"></a>
+<a class="method_anchor" id="aclDataTypeSize"></a>
 
 ## aclDataTypeSize
 
@@ -106,7 +100,7 @@ ACL_APP_LOG(ACL_INFO, "load model success, modelId is %u", modelId);
 size_t aclDataTypeSize(aclDataType dataType)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id239 -->
 - Ascend 950PR&950DT products: Supported
@@ -126,12 +120,6 @@ size_t aclDataTypeSize(aclDataType dataType)
 <!-- npu="910" id244 -->
 - Atlas training products: Supported
 <!-- end id244 -->
-<!-- npu="IPV350" id245 -->
-- IPV350: Not supported
-<!-- end id245 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id2 -->
 
 ### Description
@@ -152,7 +140,7 @@ Returns the size of data of the **aclDataType** type, in bytes.
 <br>
 <br>
 
-<a id="aclFloat16ToFloat"></a>
+<a class="method_anchor" id="aclFloat16ToFloat"></a>
 
 ## aclFloat16ToFloat
 
@@ -160,7 +148,7 @@ Returns the size of data of the **aclDataType** type, in bytes.
 float aclFloat16ToFloat(aclFloat16 value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2507 -->
 - Ascend 950PR&950DT products: Supported
@@ -180,12 +168,6 @@ float aclFloat16ToFloat(aclFloat16 value)
 <!-- npu="910" id2512 -->
 - Atlas training products: Supported
 <!-- end id2512 -->
-<!-- npu="IPV350" id2513 -->
-- IPV350: Not supported
-<!-- end id2513 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id3 -->
 
 ### Description
@@ -208,7 +190,7 @@ Returns the converted data.
 <br>
 <br>
 
-<a id="aclFloatToFloat16"></a>
+<a class="method_anchor" id="aclFloatToFloat16"></a>
 
 ## aclFloatToFloat16
 
@@ -216,7 +198,7 @@ Returns the converted data.
 aclFloat16 aclFloatToFloat16(float value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3102 -->
 - Ascend 950PR&950DT products: Supported
@@ -236,12 +218,6 @@ aclFloat16 aclFloatToFloat16(float value)
 <!-- npu="910" id3107 -->
 - Atlas training products: Supported
 <!-- end id3107 -->
-<!-- npu="IPV350" id3108 -->
-- IPV350: Not supported
-<!-- end id3108 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id4 -->
 
 ### Description
@@ -266,7 +242,7 @@ Returns the converted data.
 <br>
 <br>
 
-<a id="aclrtGetVersion_deprecated"></a>
+<a class="method_anchor" id="aclrtGetVersion"></a>
 
 ## aclrtGetVersion (Deprecated)
 
@@ -276,7 +252,7 @@ aclError aclrtGetVersion(int32_t *majorVersion, int32_t *minorVersion, int32_t *
 
 **Caution: The aclrtGetVersion API is marked as deprecated in CANN 9.2.0 and will be removed in a version after September 30, 2027. Replace it with the [aclsysGetVersionNum](#aclsysGetVersionNum) API or the [aclsysGetVersionStr](#aclsysGetVersionStr) API.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id477 -->
 - Ascend 950PR&950DT products: Supported
@@ -296,12 +272,6 @@ aclError aclrtGetVersion(int32_t *majorVersion, int32_t *minorVersion, int32_t *
 <!-- npu="910" id482 -->
 - Atlas training products: Supported
 <!-- end id482 -->
-<!-- npu="IPV350" id483 -->
-- IPV350: Supported
-<!-- end id483 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id5 -->
 
 ### Description
@@ -324,7 +294,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclsysGetCANNVersion"></a>
+<a class="method_anchor" id="aclsysGetCANNVersion"></a>
 
 ## aclsysGetCANNVersion (Deprecated)
 
@@ -334,7 +304,7 @@ aclError aclsysGetCANNVersion(aclCANNPackageName name, aclCANNPackageVersion *ve
 
 **Caution: The aclsysGetCANNVersion API is marked as deprecated in CANN 8.5.0 and will be removed in a version after December 30, 2026. Replace it with the [aclsysGetVersionStr](#aclsysGetVersionStr) API or the [aclsysGetVersionNum](#aclsysGetVersionNum) API.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3179 -->
 - Ascend 950PR&950DT products: Supported
@@ -354,12 +324,6 @@ aclError aclsysGetCANNVersion(aclCANNPackageName name, aclCANNPackageVersion *ve
 <!-- npu="910" id3184 -->
 - Atlas training products: Supported
 <!-- end id3184 -->
-<!-- npu="IPV350" id3185 -->
-- IPV350: Supported
-<!-- end id3185 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id6 -->
 
 ### Description
@@ -381,7 +345,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclGetCannAttributeList"></a>
+<a class="method_anchor" id="aclGetCannAttributeList"></a>
 
 ## aclGetCannAttributeList
 
@@ -389,7 +353,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclGetCannAttributeList(const aclCannAttr **cannAttrList, size_t *num)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id141 -->
 - Ascend 950PR&950DT products: Supported
@@ -409,12 +373,6 @@ aclError aclGetCannAttributeList(const aclCannAttr **cannAttrList, size_t *num)
 <!-- npu="910" id146 -->
 - Atlas training products: Supported
 <!-- end id146 -->
-<!-- npu="IPV350" id147 -->
-- IPV350: Supported
-<!-- end id147 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id7 -->
 
 ### Description
@@ -436,7 +394,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclGetCannAttribute"></a>
+<a class="method_anchor" id="aclGetCannAttribute"></a>
 
 ## aclGetCannAttribute
 
@@ -444,7 +402,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclGetCannAttribute(aclCannAttr cannAttr, int32_t *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1149 -->
 - Ascend 950PR&950DT products: Supported
@@ -464,12 +422,6 @@ aclError aclGetCannAttribute(aclCannAttr cannAttr, int32_t *value)
 <!-- npu="910" id1154 -->
 - Atlas training products: Supported
 <!-- end id1154 -->
-<!-- npu="IPV350" id1155 -->
-- IPV350: Supported
-<!-- end id1155 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id8 -->
 
 ### Description
@@ -491,7 +443,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclGetDeviceCapability"></a>
+<a class="method_anchor" id="aclGetDeviceCapability"></a>
 
 ## aclGetDeviceCapability
 
@@ -499,7 +451,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclGetDeviceCapability(uint32_t deviceId, aclDeviceInfo deviceInfo, int64_t *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1373 -->
 - Ascend 950PR&950DT products: Supported
@@ -519,12 +471,6 @@ aclError aclGetDeviceCapability(uint32_t deviceId, aclDeviceInfo deviceInfo, int
 <!-- npu="910" id1378 -->
 - Atlas training products: Supported
 <!-- end id1378 -->
-<!-- npu="IPV350" id1379 -->
-- IPV350: Supported
-<!-- end id1379 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id9 -->
 
 ### Description
@@ -547,7 +493,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtCacheLastTaskOpInfo"></a>
+<a class="method_anchor" id="aclrtCacheLastTaskOpInfo"></a>
 
 ## aclrtCacheLastTaskOpInfo
 
@@ -555,7 +501,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtCacheLastTaskOpInfo(const void * const infoPtr, const size_t infoSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1121 -->
 - Ascend 950PR&950DT products: Supported
@@ -575,12 +521,6 @@ aclError aclrtCacheLastTaskOpInfo(const void * const infoPtr, const size_t infoS
 <!-- npu="910" id1126 -->
 - Atlas training products: Not supported
 <!-- end id1126 -->
-<!-- npu="IPV350" id1127 -->
-- IPV350: Not supported
-<!-- end id1127 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id10 -->
 
 ### Description
@@ -622,7 +562,7 @@ This API must be used together with the following other key APIs to control the 
 <br>
 <br>
 
-<a id="aclrtCacheLastTaskExtendInfo"></a>
+<a class="method_anchor" id="aclrtCacheLastTaskExtendInfo"></a>
 
 ## aclrtCacheLastTaskExtendInfo
 
@@ -630,7 +570,7 @@ This API must be used together with the following other key APIs to control the 
 aclError aclrtCacheLastTaskExtendInfo(const char* const extendInfoPtr, const size_t infoSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1212 -->
 - Ascend 950PR&950DT products: Supported
@@ -650,12 +590,6 @@ aclError aclrtCacheLastTaskExtendInfo(const char* const extendInfoPtr, const siz
 <!-- npu="910" id1217 -->
 - Atlas training products: Not supported
 <!-- end id1217 -->
-<!-- npu="IPV350" id1218 -->
-- IPV350: Not supported
-<!-- end id1218 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id11 -->
 
 ### Description
@@ -677,7 +611,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtProfTrace"></a>
+<a class="method_anchor" id="aclrtProfTrace"></a>
 
 ## aclrtProfTrace
 
@@ -685,7 +619,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtProfTrace(void *userdata, int32_t length, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id106 -->
 - Ascend 950PR&950DT products: Supported
@@ -705,12 +639,6 @@ aclError aclrtProfTrace(void *userdata, int32_t length, aclrtStream stream)
 <!-- npu="910" id111 -->
 - Atlas training products: Supported
 <!-- end id111 -->
-<!-- npu="IPV350" id112 -->
-- IPV350: Not supported
-<!-- end id112 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id12 -->
 
 ### Description
@@ -733,7 +661,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclsysGetVersionNum"></a>
+<a class="method_anchor" id="aclsysGetVersionNum"></a>
 
 ## aclsysGetVersionNum
 
@@ -741,7 +669,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclsysGetVersionNum(char *pkgName, int32_t *versionNum)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id764 -->
 - Ascend 950PR&950DT products: Supported
@@ -761,12 +689,6 @@ aclError aclsysGetVersionNum(char *pkgName, int32_t *versionNum)
 <!-- npu="910" id769 -->
 - Atlas training products: Supported
 <!-- end id769 -->
-<!-- npu="IPV350" id770 -->
-- IPV350: Not supported
-<!-- end id770 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id13 -->
 
 ### Description
@@ -794,7 +716,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclsysGetVersionStr"></a>
+<a class="method_anchor" id="aclsysGetVersionStr"></a>
 
 ## aclsysGetVersionStr
 
@@ -802,7 +724,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclsysGetVersionStr(char *pkgName, char *versionStr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1177 -->
 - Ascend 950PR&950DT products: Supported
@@ -822,12 +744,6 @@ aclError aclsysGetVersionStr(char *pkgName, char *versionStr)
 <!-- npu="910" id1182 -->
 - Atlas training products: Supported
 <!-- end id1182 -->
-<!-- npu="IPV350" id1183 -->
-- IPV350: Not supported
-<!-- end id1183 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id14 -->
 
 ### Description
@@ -849,7 +765,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclplatformGetDeviceInfo"></a>
+<a class="method_anchor" id="aclplatformGetDeviceInfo"></a>
 
 ## aclplatformGetDeviceInfo
 
@@ -857,7 +773,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclplatformGetDeviceInfo(aclplatformDevInfo infoType, char *value, uint32_t maxLen);
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1926 -->
 - Ascend 950PR&950DT products: Supported
@@ -877,12 +793,6 @@ aclError aclplatformGetDeviceInfo(aclplatformDevInfo infoType, char *value, uint
 <!-- npu="910" id1931 -->
 - Atlas training products: Supported
 <!-- end id1931 -->
-<!-- npu="IPV350" id1932 -->
-- IPV350: Not supported
-<!-- end id1932 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Not supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id15 -->
 
 ### Description
@@ -905,7 +815,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclplatformGetInstructionInfo"></a>
+<a class="method_anchor" id="aclplatformGetInstructionInfo"></a>
 
 ## aclplatformGetInstructionInfo
 
@@ -916,7 +826,7 @@ aclError aclplatformGetInstructionInfo(aclplatformCoreType type,
                                         uint32_t maxLen);
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3508 -->
 - Ascend 950PR&950DT products: Supported
@@ -936,12 +846,6 @@ aclError aclplatformGetInstructionInfo(aclplatformCoreType type,
 <!-- npu="910" id3513 -->
 - Atlas training products: Supported
 <!-- end id3513 -->
-<!-- npu="IPV350" id3514 -->
-- IPV350: Not supported
-<!-- end id3514 -->
-<!-- npu="5162A" id5016 -->
-- Hisilicon5162A: Not supported
-<!-- end id5016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id16 -->
 
 ### Description
@@ -967,7 +871,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtCreateStreamV2"></a>
+<a class="method_anchor" id="aclrtCreateStreamV2"></a>
 
 ## aclrtCreateStreamV2
 
@@ -975,7 +879,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtCreateStreamV2(aclrtStream *stream, const aclrtStreamConfigHandle *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2304 -->
 - Ascend 950PR&950DT products: Not supported
@@ -995,12 +899,6 @@ aclError aclrtCreateStreamV2(aclrtStream *stream, const aclrtStreamConfigHandle 
 <!-- npu="910" id2309 -->
 - Atlas training products: Not supported
 <!-- end id2309 -->
-<!-- npu="IPV350" id2310 -->
-- IPV350: Supported
-<!-- end id2310 -->
-<!-- npu="5162A" id5017 -->
-- Hisilicon5162A: Not supported
-<!-- end id5017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id17 -->
 
 ### Description
@@ -1029,7 +927,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSetStreamConfigOpt"></a>
+<a class="method_anchor" id="aclrtSetStreamConfigOpt"></a>
 
 ## aclrtSetStreamConfigOpt
 
@@ -1037,7 +935,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSetStreamConfigOpt(aclrtStreamConfigHandle *handle, aclrtStreamConfigAttr attr, const void *attrValue, size_t valueSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id120 -->
 - Ascend 950PR&950DT products: Not supported
@@ -1057,12 +955,6 @@ aclError aclrtSetStreamConfigOpt(aclrtStreamConfigHandle *handle, aclrtStreamCon
 <!-- npu="910" id125 -->
 - Atlas training products: Not supported
 <!-- end id125 -->
-<!-- npu="IPV350" id126 -->
-- IPV350: Supported
-<!-- end id126 -->
-<!-- npu="5162A" id5018 -->
-- Hisilicon5162A: Not supported
-<!-- end id5018 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id18 -->
 
 ### Description
@@ -1102,7 +994,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSubscribeHostFunc"></a>
+<a class="method_anchor" id="aclrtSubscribeHostFunc"></a>
 
 ## aclrtSubscribeHostFunc
 
@@ -1110,7 +1002,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSubscribeHostFunc(uint64_t hostFuncThreadId, aclrtStream exeStream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2311 -->
 - Ascend 950PR&950DT products: Not supported
@@ -1130,21 +1022,11 @@ aclError aclrtSubscribeHostFunc(uint64_t hostFuncThreadId, aclrtStream exeStream
 <!-- npu="910" id2316 -->
 - Atlas training products: Not supported
 <!-- end id2316 -->
-<!-- npu="IPV350" id2317 -->
-- IPV350: Supported
-<!-- end id2317 -->
-<!-- npu="5162A" id5019 -->
-- Hisilicon5162A: Not supported
-<!-- end id5019 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id19 -->
 
 ### Description
 
 Subscribes to the thread that processes callback functions on the stream (the thread must be created by the user).
-
-<!-- npu="IPV350" id2 -->
-**Usage scenario:** When the model contains CPU operators and **aclmdlExecuteV2** or **aclmdlExecuteAsyncV2** is called to perform model inference, the memory limitation on IPV350 prevents the CPU operator scheduling framework from being supported. Therefore, **aclrtSubscribeHostFunc**, [aclrtProcessHostFunc](#aclrtProcessHostFunc), and [aclrtUnSubscribeHostFunc](#aclrtUnSubscribeHostFunc) must be used together to complete CPU operator scheduling and model inference.
-<!-- end id2 -->
 
 ### Parameters
 
@@ -1166,7 +1048,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtProcessHostFunc"></a>
+<a class="method_anchor" id="aclrtProcessHostFunc"></a>
 
 ## aclrtProcessHostFunc
 
@@ -1174,7 +1056,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtProcessHostFunc(int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2465 -->
 - Ascend 950PR&950DT products: Not supported
@@ -1194,12 +1076,6 @@ aclError aclrtProcessHostFunc(int32_t timeout)
 <!-- npu="910" id2470 -->
 - Atlas training products: Not supported
 <!-- end id2470 -->
-<!-- npu="IPV350" id2471 -->
-- IPV350: Supported
-<!-- end id2471 -->
-<!-- npu="5162A" id5020 -->
-- Hisilicon5162A: Not supported
-<!-- end id5020 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id20 -->
 
 ### Description
@@ -1222,7 +1098,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtUnSubscribeHostFunc"></a>
+<a class="method_anchor" id="aclrtUnSubscribeHostFunc"></a>
 
 ## aclrtUnSubscribeHostFunc
 
@@ -1230,7 +1106,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtUnSubscribeHostFunc(uint64_t hostFuncThreadId, aclrtStream exeStream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2283 -->
 - Ascend 950PR&950DT products: Not supported
@@ -1250,12 +1126,6 @@ aclError aclrtUnSubscribeHostFunc(uint64_t hostFuncThreadId, aclrtStream exeStre
 <!-- npu="910" id2288 -->
 - Atlas training products: Not supported
 <!-- end id2288 -->
-<!-- npu="IPV350" id2289 -->
-- IPV350: Supported
-<!-- end id2289 -->
-<!-- npu="5162A" id5021 -->
-- Hisilicon5162A: Not supported
-<!-- end id5021 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id21 -->
 
 ### Description

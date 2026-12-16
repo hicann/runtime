@@ -1,6 +1,6 @@
 # 11-07 IPC Inter-Process Memory Sharing
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:48:40.666Z pushedAt=2026-11-16T08:37:02.521Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:51:29.629Z pushedAt=2026-12-14T02:28:35.312Z nl=2 -->
 
 This chapter describes the IPC (Inter-Process Communication) inter-process memory sharing APIs, which are used for cross-process memory export and import.
 
@@ -11,7 +11,7 @@ This chapter describes the IPC (Inter-Process Communication) inter-process memor
 - [`aclError aclrtIpcMemSetAttr(const char *key, aclrtIpcMemAttrType type, uint64_t attr)`](#aclrtIpcMemSetAttr): Sets the attribute information of IPC shared memory.
 - [`aclError aclrtIpcMemClose(const char *key)`](#aclrtIpcMemClose): Closes the IPC shared memory. This API must be called in both the process that calls [aclrtIpcMemImportByKey](#aclrtIpcMemImportByKey) and the process that calls [aclrtIpcMemGetExportKey](#aclrtIpcMemGetExportKey).
 
-<a id="aclrtIpcMemGetExportKey"></a>
+<a class="method_anchor" id="aclrtIpcMemGetExportKey"></a>
 
 ## aclrtIpcMemGetExportKey
 
@@ -19,7 +19,7 @@ This chapter describes the IPC (Inter-Process Communication) inter-process memor
 aclError aclrtIpcMemGetExportKey(void *devPtr, size_t size, char *key, size_t len, uint64_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1275 -->
 - Ascend 950PR&950DT products: Supported
@@ -39,12 +39,6 @@ aclError aclrtIpcMemGetExportKey(void *devPtr, size_t size, char *key, size_t le
 <!-- npu="910" id1280 -->
 - Atlas training products: Supported
 <!-- end id1280 -->
-<!-- npu="IPV350" id1281 -->
-- IPV350: Not supported
-<!-- end id1281 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-07_IPC_memory_sharing_res.md#id1 -->
 
 ### Description
@@ -110,7 +104,7 @@ When process B uses the shared memory address, note the following requirements (
 <br>
 <br>
 
-<a id="aclrtIpcMemSetImportPid"></a>
+<a class="method_anchor" id="aclrtIpcMemSetImportPid"></a>
 
 ## aclrtIpcMemSetImportPid
 
@@ -118,7 +112,7 @@ When process B uses the shared memory address, note the following requirements (
 aclError aclrtIpcMemSetImportPid(const char *key, int32_t *pid, size_t num)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1191 -->
 - Ascend 950PR&950DT products: Supported
@@ -138,12 +132,6 @@ aclError aclrtIpcMemSetImportPid(const char *key, int32_t *pid, size_t num)
 <!-- npu="910" id1196 -->
 - Atlas training products: Supported
 <!-- end id1196 -->
-<!-- npu="IPV350" id1197 -->
-- IPV350: Not supported
-<!-- end id1197 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-07_IPC_memory_sharing_res.md#id2 -->
 
 ### Description
@@ -168,7 +156,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtIpcMemImportPidInterServer"></a>
+<a class="method_anchor" id="aclrtIpcMemImportPidInterServer"></a>
 
 ## aclrtIpcMemImportPidInterServer
 
@@ -176,7 +164,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtIpcMemImportPidInterServer(const char *key, aclrtServerPid *serverPids, size_t num)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id519 -->
 - Ascend 950PR&950DT products: Not supported
@@ -196,12 +184,6 @@ aclError aclrtIpcMemImportPidInterServer(const char *key, aclrtServerPid *server
 <!-- npu="910" id524 -->
 - Atlas training products: Not supported
 <!-- end id524 -->
-<!-- npu="IPV350" id525 -->
-- IPV350: Not supported
-<!-- end id525 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-07_IPC_memory_sharing_res.md#id3 -->
 
 ### Description
@@ -228,7 +210,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtIpcMemImportByKey"></a>
+<a class="method_anchor" id="aclrtIpcMemImportByKey"></a>
 
 ## aclrtIpcMemImportByKey
 
@@ -236,7 +218,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtIpcMemImportByKey(void **devPtr, const char *key, uint64_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id568 -->
 - Ascend 950PR&950DT products: Supported
@@ -256,12 +238,6 @@ aclError aclrtIpcMemImportByKey(void **devPtr, const char *key, uint64_t flags)
 <!-- npu="910" id573 -->
 - Atlas training products: Supported
 <!-- end id573 -->
-<!-- npu="IPV350" id574 -->
-- IPV350: Not supported
-<!-- end id574 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-07_IPC_memory_sharing_res.md#id4 -->
 
 ### Description
@@ -286,7 +262,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtIpcMemSetAttr"></a>
+<a class="method_anchor" id="aclrtIpcMemSetAttr"></a>
 
 ## aclrtIpcMemSetAttr
 
@@ -294,7 +270,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtIpcMemSetAttr(const char *key, aclrtIpcMemAttrType type, uint64_t attr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id421 -->
 - Ascend 950PR&950DT products: Supported
@@ -314,12 +290,6 @@ aclError aclrtIpcMemSetAttr(const char *key, aclrtIpcMemAttrType type, uint64_t 
 <!-- npu="910" id426 -->
 - Atlas training products: Not supported
 <!-- end id426 -->
-<!-- npu="IPV350" id427 -->
-- IPV350: Not supported
-<!-- end id427 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-07_IPC_memory_sharing_res.md#id5 -->
 
 ### Description
@@ -371,7 +341,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 <br>
 <br>
 
-<a id="aclrtIpcMemClose"></a>
+<a class="method_anchor" id="aclrtIpcMemClose"></a>
 
 ## aclrtIpcMemClose
 
@@ -379,7 +349,7 @@ Returns 0 on success and other values on failure. For details, see [aclError](25
 aclError aclrtIpcMemClose(const char *key)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1303 -->
 - Ascend 950PR&950DT products: Supported
@@ -399,19 +369,13 @@ aclError aclrtIpcMemClose(const char *key)
 <!-- npu="910" id1308 -->
 - Atlas training products: Supported
 <!-- end id1308 -->
-<!-- npu="IPV350" id1309 -->
-- IPV350: Not supported
-<!-- end id1309 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-07_IPC_memory_sharing_res.md#id6 -->
 
 ### Description
 
 Closes the IPC shared memory. This API must be called in the process that calls [aclrtIpcMemImportByKey](#aclrtIpcMemImportByKey) and in the process that calls [aclrtIpcMemGetExportKey](#aclrtIpcMemGetExportKey).
 
-For the same shared memory key, the process that calls [aclrtIpcMemGetExportKey](#aclrtIpcMemGetExportKey) can call aclrtIpcMemClose only after all processes that call [aclrtIpcMemImportByKey](#aclrtIpcMemImportByKey) have called aclrtIpcMemClose. Otherwise, an exception may occur.
+For the same shared memory key, the process that calls [aclrtIpcMemImportByKey](#aclrtipcmemimportbykey) can call aclrtIpcMemClose only after all processes that call [aclrtIpcMemGetExportKey](#aclrtipcmemgetexportkey) have called aclrtIpcMemClose. Otherwise, an exception may occur.
 
 This API must be used together with other APIs to achieve memory sharing. For details, see the description of the [aclrtIpcMemGetExportKey](#aclrtIpcMemGetExportKey) API.
 

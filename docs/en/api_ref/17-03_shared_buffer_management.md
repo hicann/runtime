@@ -1,6 +1,6 @@
 # 17-03 Shared Buffer Management
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:02:27.285Z pushedAt=2026-11-16T11:26:50.046Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:56:47.893Z pushedAt=2026-12-14T02:28:35.323Z nl=2 -->
 
 This topic describes the shared buffer management APIs, which are used for buffer allocation, release, data operations, and buffer chain management.
 
@@ -14,9 +14,9 @@ This topic describes the shared buffer management APIs, which are used for buffe
 - [`aclError acltdtCopyBufRef(const acltdtBuf buf, acltdtBuf *newBuf)`](#acltdtCopyBufRef): Performs a reference copy on the shared buffer data area, creating and returning a new buffer management structure that points to the same data area.
 - [`aclError acltdtAppendBufChain(acltdtBuf headBuf, acltdtBuf buf)`](#acltdtAppendBufChain): Adds a shared buffer to the shared buffer chain.
 - [`aclError acltdtGetBufChainNum(acltdtBuf headBuf, uint32_t *num)`](#acltdtGetBufChainNum): Obtains the number of shared buffers in the shared buffer chain.
-- [`aclError acltdtGetBufFromChain(acltdtBuf headBuf, uint32_t index, acltdtBuf *buf)`](#acltdtGetBufFromChain): Obtains the Mbuf at the specified index in the Mbuf chain.
+- [`aclError acltdtGetBufFromChain(acltdtBuf headBuf, uint32_t index, acltdtBuf *buf)`](#acltdtGetBufFromChain): Obtains the index-th shared buffer in the shared buffer chain.
 
-<a id="acltdtAllocBuf"></a>
+<a class="method_anchor" id="acltdtAllocBuf"></a>
 
 ## acltdtAllocBuf
 
@@ -24,7 +24,7 @@ This topic describes the shared buffer management APIs, which are used for buffe
 aclError acltdtAllocBuf(size_t size, uint32_t type, acltdtBuf *buf)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2423 -->
 - Ascend 950PR&950DT products: Not supported
@@ -44,12 +44,6 @@ aclError acltdtAllocBuf(size_t size, uint32_t type, acltdtBuf *buf)
 <!-- npu="910" id2428 -->
 - Atlas training products: Not supported
 <!-- end id2428 -->
-<!-- npu="IPV350" id2429 -->
-- IPV350: Not supported
-<!-- end id2429 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id1 -->
 
 ### Description
@@ -82,7 +76,7 @@ For Atlas 200I/500 A2 inference products, this API can be used only in the Ascen
 <br>
 <br>
 
-<a id="acltdtFreeBuf"></a>
+<a class="method_anchor" id="acltdtFreeBuf"></a>
 
 ## acltdtFreeBuf
 
@@ -90,7 +84,7 @@ For Atlas 200I/500 A2 inference products, this API can be used only in the Ascen
 aclError acltdtFreeBuf(acltdtBuf buf)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3228 -->
 - Ascend 950PR&950DT products: Not supported
@@ -110,23 +104,17 @@ aclError acltdtFreeBuf(acltdtBuf buf)
 <!-- npu="910" id3233 -->
 - Atlas training products: Not supported
 <!-- end id3233 -->
-<!-- npu="IPV350" id3234 -->
-- IPV350: Not supported
-<!-- end id3234 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id2 -->
 
 ### Description
 
-Releases the buffer memory requested through the [acltdtAllocBuf](#acltdtAllocBuf) API.
+Releases the shared buffer allocated through the [acltdtAllocBuf](#acltdtAllocBuf) API.
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
-| buf | Input | Buffer memory to be released. For details about the type definition, see [acltdtBuf](25-05_Typedefs.md#acltdtBuf). |
+| buf | Input | Specified shared buffer to release. See [acltdtBuf](25-05_Typedefs.md#acltdtBuf) for type definition. |
 
 ### Return Values
 
@@ -136,7 +124,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtGetBufData"></a>
+<a class="method_anchor" id="acltdtGetBufData"></a>
 
 ## acltdtGetBufData
 
@@ -144,7 +132,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtGetBufData(const acltdtBuf buf, void **dataPtr, size_t *size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1289 -->
 - Ascend 950PR&950DT products: Not supported
@@ -164,12 +152,6 @@ aclError acltdtGetBufData(const acltdtBuf buf, void **dataPtr, size_t *size)
 <!-- npu="910" id1294 -->
 - Atlas training products: Not supported
 <!-- end id1294 -->
-<!-- npu="IPV350" id1295 -->
-- IPV350: Not supported
-<!-- end id1295 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id3 -->
 
 ### Description
@@ -194,7 +176,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtSetBufUserData"></a>
+<a class="method_anchor" id="acltdtSetBufUserData"></a>
 
 ## acltdtSetBufUserData
 
@@ -202,7 +184,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtSetBufUserData(acltdtBuf buf, const void *dataPtr, size_t size, size_t offset)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id638 -->
 - Ascend 950PR&950DT products: Not supported
@@ -222,12 +204,6 @@ aclError acltdtSetBufUserData(acltdtBuf buf, const void *dataPtr, size_t size, s
 <!-- npu="910" id643 -->
 - Atlas training products: Not supported
 <!-- end id643 -->
-<!-- npu="IPV350" id644 -->
-- IPV350: Not supported
-<!-- end id644 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id4 -->
 
 ### Description
@@ -251,7 +227,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtGetBufUserData"></a>
+<a class="method_anchor" id="acltdtGetBufUserData"></a>
 
 ## acltdtGetBufUserData
 
@@ -259,7 +235,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtGetBufUserData(const acltdtBuf buf, void *dataPtr, size_t size, size_t offset)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id78 -->
 - Ascend 950PR&950DT products: Not supported
@@ -279,12 +255,6 @@ aclError acltdtGetBufUserData(const acltdtBuf buf, void *dataPtr, size_t size, s
 <!-- npu="910" id83 -->
 - Atlas training products: Not supported
 <!-- end id83 -->
-<!-- npu="IPV350" id84 -->
-- IPV350: Not supported
-<!-- end id84 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id5 -->
 
 ### Description
@@ -308,7 +278,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtSetBufDataLen"></a>
+<a class="method_anchor" id="acltdtSetBufDataLen"></a>
 
 ## acltdtSetBufDataLen
 
@@ -316,7 +286,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtSetBufDataLen(acltdtBuf buf, size_t len)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3375 -->
 - Ascend 950PR&950DT products: Not supported
@@ -336,12 +306,6 @@ aclError acltdtSetBufDataLen(acltdtBuf buf, size_t len)
 <!-- npu="910" id3380 -->
 - Atlas training products: Not supported
 <!-- end id3380 -->
-<!-- npu="IPV350" id3381 -->
-- IPV350: Not supported
-<!-- end id3381 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id6 -->
 
 ### Description
@@ -365,7 +329,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtGetBufDataLen"></a>
+<a class="method_anchor" id="acltdtGetBufDataLen"></a>
 
 ## acltdtGetBufDataLen
 
@@ -373,7 +337,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtGetBufDataLen(acltdtBuf buf, size_t *len)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3473 -->
 - Ascend 950PR&950DT products: Not supported
@@ -393,12 +357,6 @@ aclError acltdtGetBufDataLen(acltdtBuf buf, size_t *len)
 <!-- npu="910" id3478 -->
 - Atlas training products: Not supported
 <!-- end id3478 -->
-<!-- npu="IPV350" id3479 -->
-- IPV350: Not supported
-<!-- end id3479 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id7 -->
 
 ### Description
@@ -422,7 +380,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtCopyBufRef"></a>
+<a class="method_anchor" id="acltdtCopyBufRef"></a>
 
 ## acltdtCopyBufRef
 
@@ -430,7 +388,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtCopyBufRef(const acltdtBuf buf, acltdtBuf *newBuf)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id176 -->
 - Ascend 950PR&950DT products: Not supported
@@ -450,12 +408,6 @@ aclError acltdtCopyBufRef(const acltdtBuf buf, acltdtBuf *newBuf)
 <!-- npu="910" id181 -->
 - Atlas training products: Not supported
 <!-- end id181 -->
-<!-- npu="IPV350" id182 -->
-- IPV350: Not supported
-<!-- end id182 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id8 -->
 
 ### Description
@@ -483,7 +435,7 @@ For Atlas 200I/500 A2 inference products, this API can be used only in the Ascen
 <br>
 <br>
 
-<a id="acltdtAppendBufChain"></a>
+<a class="method_anchor" id="acltdtAppendBufChain"></a>
 
 ## acltdtAppendBufChain
 
@@ -491,7 +443,7 @@ For Atlas 200I/500 A2 inference products, this API can be used only in the Ascen
 aclError acltdtAppendBufChain(acltdtBuf headBuf, acltdtBuf buf)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id967 -->
 - Ascend 950PR&950DT products: Not supported
@@ -511,12 +463,6 @@ aclError acltdtAppendBufChain(acltdtBuf headBuf, acltdtBuf buf)
 <!-- npu="910" id972 -->
 - Atlas training products: Not supported
 <!-- end id972 -->
-<!-- npu="IPV350" id973 -->
-- IPV350: Not supported
-<!-- end id973 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id9 -->
 
 ### Description
@@ -538,7 +484,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtGetBufChainNum"></a>
+<a class="method_anchor" id="acltdtGetBufChainNum"></a>
 
 ## acltdtGetBufChainNum
 
@@ -546,7 +492,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtGetBufChainNum(acltdtBuf headBuf, uint32_t *num)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id491 -->
 - Ascend 950PR&950DT products: Not supported
@@ -566,12 +512,6 @@ aclError acltdtGetBufChainNum(acltdtBuf headBuf, uint32_t *num)
 <!-- npu="910" id496 -->
 - Atlas training products: Not supported
 <!-- end id496 -->
-<!-- npu="IPV350" id497 -->
-- IPV350: Not supported
-<!-- end id497 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id10 -->
 
 ### Description
@@ -593,7 +533,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtGetBufFromChain"></a>
+<a class="method_anchor" id="acltdtGetBufFromChain"></a>
 
 ## acltdtGetBufFromChain
 
@@ -601,7 +541,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtGetBufFromChain(acltdtBuf headBuf, uint32_t index, acltdtBuf *buf)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2290 -->
 - Ascend 950PR&950DT products: Not supported
@@ -621,17 +561,11 @@ aclError acltdtGetBufFromChain(acltdtBuf headBuf, uint32_t index, acltdtBuf *buf
 <!-- npu="910" id2295 -->
 - Atlas training products: Not supported
 <!-- end id2295 -->
-<!-- npu="IPV350" id2296 -->
-- IPV350: Not supported
-<!-- end id2296 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-03_shared_buffer_management_res.md#id11 -->
 
 ### Description
 
-Obtains the Mbuf at the specified index in the Mbuf chain.
+Obtain the index-th shared buffer in the shared buffer chain.
 
 ### Parameters
 

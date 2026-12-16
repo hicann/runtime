@@ -1,6 +1,6 @@
 # 18. Dump Configuration
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:04:43.812Z pushedAt=2026-11-17T01:34:21.691Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:57:41.507Z pushedAt=2026-12-14T02:28:35.327Z nl=2 -->
 
 This topic describes the dump configuration APIs of CANN Runtime, which are used to initialize, configure, and register callbacks for operator data dump.
 
@@ -15,7 +15,7 @@ This topic describes the dump configuration APIs of CANN Runtime, which are used
 - [`aclError acldumpGetExceptionInfoPath(char *path, size_t maxLen)`](#acldumpGetExceptionInfoPath): Obtains the storage path of the exception operator dump data, so that users can save custom maintenance and test data to this path. The exported data is used to analyze AI Core errors.
 - [`aclError acldumpSaveExceptionInfo(const char *fileName, const char *userTag, const acldumpTensorInfo *tensors, size_t tensorCount)`](#acldumpSaveExceptionInfo): Saves custom exception operator tensor data to the storage path of the exception operator dump data. The exported data is used to analyze AI Core errors.
 
-<a id="aclmdlInitDump"></a>
+<a class="method_anchor" id="aclmdlInitDump"></a>
 
 ## aclmdlInitDump
 
@@ -23,7 +23,7 @@ This topic describes the dump configuration APIs of CANN Runtime, which are used
 aclError aclmdlInitDump()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2108 -->
 - Ascend 950PR&950DT products: Supported
@@ -43,12 +43,6 @@ aclError aclmdlInitDump()
 <!-- npu="910" id2113 -->
 - Atlas training products: Supported
 <!-- end id2113 -->
-<!-- npu="IPV350" id2114 -->
-- IPV350: Not supported
-<!-- end id2114 -->
-<!-- npu="5162A" id9015 -->
-- Hisilicon5162A: Supported
-<!-- end id9015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id1 -->
 
 ### Description
@@ -97,7 +91,7 @@ The [aclInit](02_initialization_and_deinitialization.md#aclInit) API is also pro
 <br>
 <br>
 
-<a id="aclmdlSetDump"></a>
+<a class="method_anchor" id="aclmdlSetDump"></a>
 
 ## aclmdlSetDump
 
@@ -105,7 +99,7 @@ The [aclInit](02_initialization_and_deinitialization.md#aclInit) API is also pro
 aclError aclmdlSetDump(const char *dumpCfgPath)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id554 -->
 - Ascend 950PR&950DT products: Supported
@@ -125,12 +119,6 @@ aclError aclmdlSetDump(const char *dumpCfgPath)
 <!-- npu="910" id559 -->
 - Atlas training products: Supported
 <!-- end id559 -->
-<!-- npu="IPV350" id560 -->
-- IPV350: Not supported
-<!-- end id560 -->
-<!-- npu="5162A" id9016 -->
-- Hisilicon5162A: Supported
-<!-- end id9016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id2 -->
 
 ### Description
@@ -168,7 +156,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 ### Model Dump Configuration and Single-Operator Dump Configuration
 
-The exported data of **model dump configuration** (used to export the input and output data of each operator layer in a model) and **single-operator dump configuration** (used to export the input and output data of a single operator) is used for comparison with a specified model or operator to locate precision issues. For the specific comparison method, see [Precision Debugging Tool User Guide](https://hiascend.com/document/redirect/CannCommunityToolAccucacy). **The dump configurations are disabled by default.**
+**Model dump configuration** (used to export the input and output data of each layer of operators in a model) and **single-operator dump configuration** (used to export the input and output data of a single operator). The exported data is used for comparison with a specified model or operator to locate precision issues. For the specific comparison method, see [Precision Debugging Tool](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/930/devaids/ModelAccuracyAnalyzer/atlasaccuracy_16_0001.html). **This dump configuration is disabled by default.**
 
 To enable the dump configuration through this API, configure the path for saving dump data through the **dump\_path** parameter.
 
@@ -212,7 +200,7 @@ The following is an example of the single-operator dump configuration:
 }
 ```
 
-<a id="exception_dump_config"></a>
+<a class="method_anchor" id="exception_dump_config"></a>
 
 ### Exception Operator Dump Configuration
 
@@ -258,13 +246,13 @@ The detailed configuration description and constraints are as follows:
 
     The priority of the dump file storage path is as follows: **NPU\_COLLECT\_PATH** environment variable \> **ASCEND\_WORK\_PATH** environment variable \> **dump\_path** in the configuration file \> the current execution directory of the application
 
-    For details about the environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/master/docs/en/env-vars/README.md).
+    For details about the environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/env-vars/README.md).
 
 <!-- npu="950,A3,910b,910,310p,310b" id2 -->
-- To view the content of the exported dump files, see the "Fault Locating Tools \> msaicerr Tool Usage Guide \> Parsing Dump Files" section in [Troubleshooting](https://gitcode.com/cann/docs/blob/master/docs/en/troubleshooting/00_troubleshooting.md).
+- To view the content of the exported dump files, see the "Fault Locating Tools \> msaicerr Tool Usage Guide \> Parsing Dump Files" section in [Troubleshooting](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/troubleshooting/00_troubleshooting.md).
 
     <!-- npu="A3,910b" id3 -->
-    If the **dump\_scene** parameter is set to **aic\_err\_detail\_dump**, use the msDebug tool to view the content of the exported dump files. For details, see [Operator Development Tool User Guide](https://hiascend.com/document/redirect/CannCommunityopdev).
+    If the **dump\_scene** parameter is set to **aic\_err\_detail\_dump**, use the msDebug tool to view the content of the exported dump files. For details, see [Operator Development Tool](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/930/devaids/optool/docs/en/quick_start/msdebug_quick_start.md).
     <!-- end id3 -->
 <!-- end id2 -->
 
@@ -290,7 +278,7 @@ The detailed configuration description and constraints are as follows:
 - If **dump\_debug** is not set or **dump\_debug** is set to **off**, the overflow operator configuration is not enabled.
 - If the overflow operator configuration is enabled, **dump\_path** must be set to specify the storage path of the exported dump files.
 
-    After obtaining the exported data files, parse the files by referring to [Precision Debugging Tool User Guide](https://hiascend.com/document/redirect/CannCommunityToolAccucacy).
+    After obtaining the exported data files, see [Precision Debugging Tool](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/930/devaids/ModelAccuracyAnalyzer/atlasaccuracy_16_0001.html) for file parsing.
 
     **dump\_path** supports an absolute path or a relative path:
 
@@ -334,7 +322,7 @@ The detailed configuration description and constraints are as follows:
 
 - When the operator dump watch mode is enabled, **dump\_path** must be set to specify the storage path for exported dump files.
 
-    The dump files collected here cannot be viewed directly with a text tool. To view the content of a dump file, first convert the dump file to a numpy format file, and then view the numpy-format file through Python. For detailed conversion steps, see [Precision Debugging Tool User Guide](https://hiascend.com/document/redirect/CannCommunityToolAccucacy).
+    The dump files collected here cannot be directly viewed with a text tool. To view the dump file content, first convert the dump files to numpy format files, and then view the numpy format files through Python. For detailed conversion steps, see [Precision Debugging Tool](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/930/devaids/ModelAccuracyAnalyzer/atlasaccuracy_16_0001.html).
 
     **dump\_path** supports an absolute path or a relative path:
 
@@ -390,9 +378,9 @@ The detailed configuration description and constraints are as follows:
 
 - **dump\_path**: When the operator kernel debugging information dump feature is enabled, **dump\_path** must be set. It specifies the storage path for exported dump files, supporting absolute or relative paths.
 
-    The priority of the dump file storage path is as follows: **ASCEND\_DUMP\_PATH** environment variable \> **ASCEND\_WORK\_PATH** environment variable \> **dump\_path** in the configuration file. For details about environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/master/docs/en/env-vars/README.md).
+    The priority of the dump file storage path is as follows: **ASCEND\_DUMP\_PATH** environment variable \> **ASCEND\_WORK\_PATH** environment variable \> **dump\_path** in the configuration file. For details about the environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/env-vars/README.md).
 
-    The exported dump files cannot be viewed directly with a text tool. To view their content, use the **show\_kernel\_debug\_data** tool to parse the debugging information into a readable format. For tool usage instructions, see [Ascend C Operator Development Guide](https://hiascend.com/document/redirect/CannCommunityOpdevAscendC).
+    The exported dump file content cannot be directly viewed with a text tool. To view it, use the **show\_kernel\_debug\_data** tool to parse the debugging and testing information into a readable format. For tool usage instructions, see [Ascend C Operator Development Guide](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/guide/index.md).
 <!-- end id4 -->
 
 ### Reference Resources
@@ -403,7 +391,7 @@ Currently, the [aclInit](02_initialization_and_deinitialization.md#aclInit) API 
 <br>
 <br>
 
-<a id="acldumpRegCallback"></a>
+<a class="method_anchor" id="acldumpRegCallback"></a>
 
 ## acldumpRegCallback
 
@@ -411,7 +399,7 @@ Currently, the [aclInit](02_initialization_and_deinitialization.md#aclInit) API 
 aclError acldumpRegCallback(int32_t (* const messageCallback)(const acldumpChunk *, int32_t), int32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1541 -->
 - Ascend 950PR&950DT products: Supported
@@ -431,12 +419,6 @@ aclError acldumpRegCallback(int32_t (* const messageCallback)(const acldumpChunk
 <!-- npu="910" id1546 -->
 - Atlas training products: Supported
 <!-- end id1546 -->
-<!-- npu="IPV350" id1547 -->
-- IPV350: Not supported
-<!-- end id1547 -->
-<!-- npu="5162A" id9017 -->
-- Hisilicon5162A: Not supported
-<!-- end id9017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id3 -->
 
 ### Description
@@ -494,7 +476,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acldumpUnregCallback"></a>
+<a class="method_anchor" id="acldumpUnregCallback"></a>
 
 ## acldumpUnregCallback
 
@@ -502,7 +484,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 void acldumpUnregCallback()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id435 -->
 - Ascend 950PR&950DT products: Supported
@@ -522,12 +504,6 @@ void acldumpUnregCallback()
 <!-- npu="910" id440 -->
 - Atlas training products: Supported
 <!-- end id440 -->
-<!-- npu="IPV350" id441 -->
-- IPV350: Not supported
-<!-- end id441 -->
-<!-- npu="5162A" id9018 -->
-- Hisilicon5162A: Not supported
-<!-- end id9018 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id4 -->
 
 ### Description
@@ -556,7 +532,7 @@ None
 <br>
 <br>
 
-<a id="acldumpGetPath"></a>
+<a class="method_anchor" id="acldumpGetPath"></a>
 
 ## acldumpGetPath
 
@@ -564,7 +540,7 @@ None
 const char* acldumpGetPath(acldumpType dumpType)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2850 -->
 - Ascend 950PR&950DT products: Supported
@@ -584,12 +560,6 @@ const char* acldumpGetPath(acldumpType dumpType)
 <!-- npu="910" id2855 -->
 - Atlas training products: Not supported
 <!-- end id2855 -->
-<!-- npu="IPV350" id2856 -->
-- IPV350: Not supported
-<!-- end id2856 -->
-<!-- npu="5162A" id9019 -->
-- Hisilicon5162A: Not supported
-<!-- end id9019 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id5 -->
 
 ### Description
@@ -612,7 +582,7 @@ Returns the path of the dump data. If a null pointer is returned, no dump path i
 <br>
 <br>
 
-<a id="aclmdlFinalizeDump"></a>
+<a class="method_anchor" id="aclmdlFinalizeDump"></a>
 
 ## aclmdlFinalizeDump
 
@@ -620,7 +590,7 @@ Returns the path of the dump data. If a null pointer is returned, no dump path i
 aclError aclmdlFinalizeDump()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1856 -->
 - Ascend 950PR&950DT products: Supported
@@ -640,12 +610,6 @@ aclError aclmdlFinalizeDump()
 <!-- npu="910" id1861 -->
 - Atlas training products: Supported
 <!-- end id1861 -->
-<!-- npu="IPV350" id1862 -->
-- IPV350: Not supported
-<!-- end id1862 -->
-<!-- npu="5162A" id9020 -->
-- Hisilicon5162A: Supported
-<!-- end id9020 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id6 -->
 
 ### Description
@@ -689,7 +653,7 @@ The [aclInit](02_initialization_and_deinitialization.md#aclInit) API is also pro
 <br>
 <br>
 
-<a id="aclopStartDumpArgs"></a>
+<a class="method_anchor" id="aclopStartDumpArgs"></a>
 
 ## aclopStartDumpArgs
 
@@ -697,7 +661,7 @@ The [aclInit](02_initialization_and_deinitialization.md#aclInit) API is also pro
 aclError aclopStartDumpArgs(uint32_t dumpType, const char *path)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3396 -->
 - Ascend 950PR&950DT products: Supported
@@ -717,12 +681,6 @@ aclError aclopStartDumpArgs(uint32_t dumpType, const char *path)
 <!-- npu="910" id3401 -->
 - Atlas training products: Supported
 <!-- end id3401 -->
-<!-- npu="IPV350" id3402 -->
-- IPV350: Not supported
-<!-- end id3402 -->
-<!-- npu="5162A" id9021 -->
-- Hisilicon5162A: Not supported
-<!-- end id9021 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id7 -->
 
 ### Description
@@ -752,7 +710,7 @@ This API can be used only in single-operator API execution scenarios (for exampl
 <br>
 <br>
 
-<a id="aclopStopDumpArgs"></a>
+<a class="method_anchor" id="aclopStopDumpArgs"></a>
 
 ## aclopStopDumpArgs
 
@@ -760,7 +718,7 @@ This API can be used only in single-operator API execution scenarios (for exampl
 aclError aclopStopDumpArgs(uint32_t dumpType)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1590 -->
 - Ascend 950PR&950DT products: Supported
@@ -780,12 +738,6 @@ aclError aclopStopDumpArgs(uint32_t dumpType)
 <!-- npu="910" id1595 -->
 - Atlas training products: Supported
 <!-- end id1595 -->
-<!-- npu="IPV350" id1596 -->
-- IPV350: Not supported
-<!-- end id1596 -->
-<!-- npu="5162A" id9022 -->
-- Hisilicon5162A: Not supported
-<!-- end id9022 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id8 -->
 
 ### Description
@@ -814,7 +766,7 @@ This API can be used only in the single-operator API execution scenario (for exa
 <br>
 <br>
 
-<a id="acldumpGetExceptionInfoPath"></a>
+<a class="method_anchor" id="acldumpGetExceptionInfoPath"></a>
 
 ## acldumpGetExceptionInfoPath
 
@@ -822,7 +774,7 @@ This API can be used only in the single-operator API execution scenario (for exa
 aclError acldumpGetExceptionInfoPath(char *path, size_t maxLen)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id9001 -->
 - Ascend 950PR&950DT products: supported
@@ -842,12 +794,6 @@ aclError acldumpGetExceptionInfoPath(char *path, size_t maxLen)
 <!-- npu="910" id9006 -->
 - Atlas training products: supported
 <!-- end id9006 -->
-<!-- npu="IPV350" id9007 -->
-- IPV350: Not supported
-<!-- end id9007 -->
-<!-- npu="5162A" id9023 -->
-- Hisilicon5162A: Not supported
-<!-- end id9023 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id9 -->
 
 ### Description
@@ -870,13 +816,13 @@ Returns **0 (ACL_SUCCESS)** if the operation is successful; returns other values
 
 ### Constraints
 
-- This API must be called after the exception operator dump feature is enabled. For detailed configuration, see [aclInit (Exception Operator Dump Configuration)](02_initialization_and_deinitialization.md#aclInit), [aclmdlSetDump (Exception Operator Dump Configuration)](#exception_dump_config), or the environment variable [ASCEND\_DUMP\_SCENE](https://hiascend.com/document/redirect/CannCommunityEnvRef).
+- This API must be called after enabling the exception operator dump function. For detailed configuration, see [aclInit (exception operator dump configuration)](02_initialization_and_deinitialization.md#aclInit), [aclmdlSetDump (exception operator dump configuration)](#exception_dump_config), or the environment variable [ASCEND\_DUMP\_SCENE](../env_vars/ASCEND_DUMP_SCENE.md).
 
 <br>
 <br>
 <br>
 
-<a id="acldumpSaveExceptionInfo"></a>
+<a class="method_anchor" id="acldumpSaveExceptionInfo"></a>
 
 ## acldumpSaveExceptionInfo
 
@@ -884,7 +830,7 @@ Returns **0 (ACL_SUCCESS)** if the operation is successful; returns other values
 aclError acldumpSaveExceptionInfo(const char *fileName, const char *userTag, const acldumpTensorInfo *tensors, size_t tensorCount)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id9008 -->
 - Ascend 950PR&950DT products: Supported
@@ -904,12 +850,6 @@ aclError acldumpSaveExceptionInfo(const char *fileName, const char *userTag, con
 <!-- npu="910" id9013 -->
 - Atlas training products: Supported
 <!-- end id9013 -->
-<!-- npu="IPV350" id9014 -->
-- IPV350: Not supported
-<!-- end id9014 -->
-<!-- npu="5162A" id9024 -->
-- Hisilicon5162A: Not supported
-<!-- end id9024 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/18_dump_configuration_res.md#id10 -->
 
 ### Description
@@ -938,4 +878,4 @@ Returns **0 (ACL_SUCCESS)** if the operation is successful; returns other values
 
 ### Constraints
 
-- This API must be called after the exception operator dump feature is enabled. For detailed configuration, see [aclInit (Exception Operator Dump Configuration)](02_initialization_and_deinitialization.md#aclInit), [aclmdlSetDump (Exception Operator Dump Configuration)](#exception_dump_config), or the environment variable [ASCEND\_DUMP\_SCENE](https://hiascend.com/document/redirect/CannCommunityEnvRef).
+- This API must be called after enabling the exception operator dump function. For detailed configuration, see [aclInit (exception operator dump configuration)](02_initialization_and_deinitialization.md#aclInit), [aclmdlSetDump (exception operator dump configuration)](#exception_dump_config), or the environment variable [ASCEND\_DUMP\_SCENE](../env_vars/ASCEND_DUMP_SCENE.md).

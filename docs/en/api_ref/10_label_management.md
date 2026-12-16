@@ -1,6 +1,6 @@
 # 10. Label Management
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:40:59.762Z pushedAt=2026-11-16T08:17:37.551Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:44:55.700Z pushedAt=2026-12-14T02:28:35.297Z nl=2 -->
 
 This topic describes the label management APIs of CANN Runtime, which are used to create, set, and destroy labels as well as control conditional branches.
 
@@ -11,7 +11,7 @@ This topic describes the label management APIs of CANN Runtime, which are used t
 - [`aclError aclrtDestroyLabelList(aclrtLabelList labelList)`](#aclrtDestroyLabelList): Destroys a label list.
 - [`aclError aclrtSwitchLabelByIndex(void *ptr, uint32_t maxValue, aclrtLabelList labelList, aclrtStream stream)`](#aclrtSwitchLabelByIndex): Switches to the corresponding label position based on the label index, executes the tasks on the stream where the label resides, and stops the tasks on the current stream. This is an asynchronous API.
 
-<a id="aclrtCreateLabel"></a>
+<a class="method_anchor" id="aclrtCreateLabel"></a>
 
 ## aclrtCreateLabel
 
@@ -19,7 +19,7 @@ This topic describes the label management APIs of CANN Runtime, which are used t
 aclError aclrtCreateLabel(aclrtLabel *label)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id484 -->
 - Ascend 950PR&950DT products: Supported
@@ -39,12 +39,6 @@ aclError aclrtCreateLabel(aclrtLabel *label)
 <!-- npu="910" id489 -->
 - Atlas training products: Supported
 <!-- end id489 -->
-<!-- npu="IPV350" id490 -->
-- IPV350: Not supported
-<!-- end id490 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/10_label_management_res.md#id1 -->
 
 ### Description
@@ -67,7 +61,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSetLabel"></a>
+<a class="method_anchor" id="aclrtSetLabel"></a>
 
 ## aclrtSetLabel
 
@@ -75,7 +69,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSetLabel(aclrtLabel label, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id386 -->
 - Ascend 950PR&950DT products: Supported
@@ -95,12 +89,6 @@ aclError aclrtSetLabel(aclrtLabel label, aclrtStream stream)
 <!-- npu="910" id391 -->
 - Atlas training products: Supported
 <!-- end id391 -->
-<!-- npu="IPV350" id392 -->
-- IPV350: Not supported
-<!-- end id392 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/10_label_management_res.md#id2 -->
 
 ### Description
@@ -122,7 +110,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtDestroyLabel"></a>
+<a class="method_anchor" id="aclrtDestroyLabel"></a>
 
 ## aclrtDestroyLabel
 
@@ -130,7 +118,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtDestroyLabel(aclrtLabel label)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2185 -->
 - Ascend 950PR&950DT products: Supported
@@ -150,12 +138,6 @@ aclError aclrtDestroyLabel(aclrtLabel label)
 <!-- npu="910" id2190 -->
 - Atlas training products: Supported
 <!-- end id2190 -->
-<!-- npu="IPV350" id2191 -->
-- IPV350: Not supported
-<!-- end id2191 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/10_label_management_res.md#id3 -->
 
 ### Description
@@ -176,7 +158,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtCreateLabelList"></a>
+<a class="method_anchor" id="aclrtCreateLabelList"></a>
 
 ## aclrtCreateLabelList
 
@@ -184,7 +166,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtCreateLabelList(aclrtLabel *labels, size_t num, aclrtLabelList *labelList)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1611 -->
 - Ascend 950PR&950DT products: Supported
@@ -204,12 +186,6 @@ aclError aclrtCreateLabelList(aclrtLabel *labels, size_t num, aclrtLabelList *la
 <!-- npu="910" id1616 -->
 - Atlas training products: Supported
 <!-- end id1616 -->
-<!-- npu="IPV350" id1617 -->
-- IPV350: Not supported
-<!-- end id1617 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/10_label_management_res.md#id4 -->
 
 ### Description
@@ -232,7 +208,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtDestroyLabelList"></a>
+<a class="method_anchor" id="aclrtDestroyLabelList"></a>
 
 ## aclrtDestroyLabelList
 
@@ -240,7 +216,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtDestroyLabelList(aclrtLabelList labelList)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1093 -->
 - Ascend 950PR&950DT products: Supported
@@ -260,12 +236,6 @@ aclError aclrtDestroyLabelList(aclrtLabelList labelList)
 <!-- npu="910" id1098 -->
 - Atlas training products: Supported
 <!-- end id1098 -->
-<!-- npu="IPV350" id1099 -->
-- IPV350: Not supported
-<!-- end id1099 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/10_label_management_res.md#id5 -->
 
 ### Description
@@ -286,7 +256,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSwitchLabelByIndex"></a>
+<a class="method_anchor" id="aclrtSwitchLabelByIndex"></a>
 
 ## aclrtSwitchLabelByIndex
 
@@ -294,7 +264,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSwitchLabelByIndex(void *ptr, uint32_t maxValue, aclrtLabelList labelList, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1233 -->
 - Ascend 950PR&950DT products: Supported
@@ -314,12 +284,6 @@ aclError aclrtSwitchLabelByIndex(void *ptr, uint32_t maxValue, aclrtLabelList la
 <!-- npu="910" id1238 -->
 - Atlas training products: Supported
 <!-- end id1238 -->
-<!-- npu="IPV350" id1239 -->
-- IPV350: Not supported
-<!-- end id1239 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/10_label_management_res.md#id6 -->
 
 ### Description

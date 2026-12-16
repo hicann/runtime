@@ -1,12 +1,12 @@
 # 11-03 Memory Copy and Configuration
 
-<!-- md-trans-meta sourceCommit=34312180c4383e012dfebfc954c641d227f5f4de translatedAt=2026-11-11T06:44:22.272Z pushedAt=2026-11-16T08:34:36.408Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:49:21.156Z pushedAt=2026-12-14T02:28:35.299Z nl=2 -->
 
 This topic describes the APIs for memory copy and configuration between host and device and between devices.
 
 - [`aclError aclrtMemcpy(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind)`](#aclrtMemcpy): Implements memory copy.
 - [`aclError aclrtMemcpyAsync(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind, aclrtStream stream)`](#aclrtMemcpyAsync): Implements memory copy.
-- [`aclError aclrtMemcpyAsyncWithCondition(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind, aclrtStream stream)`](#aclrtMemcpyAsyncWithCondition_deprecated): Implements memory copy. (This API is deprecated. Use the **aclrtMemcpyAsync** API instead.)
+- [`aclError aclrtMemcpyAsyncWithCondition(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind, aclrtStream stream)`](#aclrtMemcpyAsyncWithCondition): Implements memory copy. (Deprecated API. Use the **aclrtMemcpyAsync** API instead.)
 - [`aclError aclrtMemcpyBatch(void **dsts, size_t *destMaxs, void **srcs, size_t *sizes, size_t numBatches, aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexes, size_t numAttrs, size_t *failIndex)`](#aclrtMemcpyBatch): Implements batch memory copy.
 - [`aclError aclrtMemcpyBatchAsync(void **dsts, size_t *destMaxs, void **srcs, size_t *sizes, size_t numBatches, aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexes, size_t numAttrs, size_t *failIndex, aclrtStream stream)`](#aclrtMemcpyBatchAsync): Implements batch memory copy.
 - [`aclError aclrtMemcpyBatchV2(void **dsts, size_t *destMaxs, void **srcs, size_t *sizes, size_t numBatches, aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexes, size_t numAttrs)`](#aclrtMemcpyBatchV2): Implements batch memory copy.
@@ -22,7 +22,7 @@ This topic describes the APIs for memory copy and configuration between host and
 - [`aclError aclrtMemsetD32(void *ptr, size_t memSize, uint32_t value, size_t N)`](#aclrtMemsetD32): Initializes memory and sets the content in memory as the specified 32-bit unsigned integer value, filled by element.
 - [`aclError aclrtMemsetD32Async(void *ptr, size_t memSize, uint32_t value, size_t N, aclrtStream stream)`](#aclrtMemsetD32Async): Initializes memory and sets the content in memory as the specified 32-bit unsigned integer value. This is an asynchronous API.
 
-<a id="aclrtMemcpy"></a>
+<a class="method_anchor" id="aclrtMemcpy"></a>
 
 ## aclrtMemcpy
 
@@ -30,7 +30,7 @@ This topic describes the APIs for memory copy and configuration between host and
 aclError aclrtMemcpy(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1331 -->
 - Ascend 950PR&950DT products: Supported
@@ -50,12 +50,6 @@ aclError aclrtMemcpy(void *dst, size_t destMax, const void *src, size_t count, a
 <!-- npu="910" id1336 -->
 - Atlas training products: Supported
 <!-- end id1336 -->
-<!-- npu="IPV350" id1337 -->
-- IPV350: Supported
-<!-- end id1337 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id1 -->
 
 ### Description
@@ -105,7 +99,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemcpyAsync"></a>
+<a class="method_anchor" id="aclrtMemcpyAsync"></a>
 
 ## aclrtMemcpyAsync
 
@@ -113,7 +107,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemcpyAsync(void *dst, size_t destMax, const void *src, size_t count, aclrtMemcpyKind kind, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2731 -->
 - Ascend 950PR&950DT products: Supported
@@ -133,12 +127,6 @@ aclError aclrtMemcpyAsync(void *dst, size_t destMax, const void *src, size_t cou
 <!-- npu="910" id2736 -->
 - Atlas training products: Supported
 <!-- end id2736 -->
-<!-- npu="IPV350" id2737 -->
-- IPV350: Not supported
-<!-- end id2737 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id2 -->
 
 ### Description
@@ -173,16 +161,13 @@ Returns **0** if the operation is successful; returns other values if the operat
 <!-- npu="310p" id8 -->
 - In the control CPU open form, when an application runs on the device, if the value of **kind** passed to this API is **ACL\_MEMCPY\_HOST\_TO\_DEVICE**, **ACL\_MEMCPY\_DEVICE\_TO\_HOST**, or **ACL\_MEMCPY\_HOST\_TO\_HOST**, the system internally uses **ACL\_MEMCPY\_DEVICE\_TO\_DEVICE** by default to perform memory copy within the device.
 <!-- end id8 -->
-<!-- npu="5162A" id5018 -->
-- For Hisilicon5162A, if the value of **kind** passed to this API involves a host (for example, **ACL\_MEMCPY\_HOST\_TO\_DEVICE**, **ACL\_MEMCPY\_DEVICE\_TO\_HOST**, or **ACL\_MEMCPY\_HOST\_TO\_HOST**), the system internally uses **ACL\_MEMCPY\_DEVICE\_TO\_DEVICE** by default to perform memory copy within the device.
-<!-- end id5018 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id18 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtMemcpyAsyncWithCondition_deprecated"></a>
+<a class="method_anchor" id="aclrtMemcpyAsyncWithCondition"></a>
 
 ## aclrtMemcpyAsyncWithCondition (Deprecated)
 
@@ -192,7 +177,7 @@ aclError aclrtMemcpyAsyncWithCondition(void *dst, size_t destMax, const void *sr
 
 **Caution: The aclrtMemcpyAsyncWithCondition API is marked as deprecated in CANN 9.2.0 and will be removed in versions after September 30, 2027. Use the [aclrtMemcpyAsync](#aclrtMemcpyAsync) API instead.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3494 -->
 - Ascend 950PR&950DT products: Supported
@@ -212,12 +197,6 @@ aclError aclrtMemcpyAsyncWithCondition(void *dst, size_t destMax, const void *sr
 <!-- npu="910" id3499 -->
 - Atlas training products: Supported
 <!-- end id3499 -->
-<!-- npu="IPV350" id3500 -->
-- IPV350: Supported
-<!-- end id3500 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id3 -->
 
 ### Description
@@ -258,7 +237,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemcpyBatch"></a>
+<a class="method_anchor" id="aclrtMemcpyBatch"></a>
 
 ## aclrtMemcpyBatch
 
@@ -266,7 +245,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemcpyBatch(void **dsts, size_t *destMaxs, void **srcs, size_t *sizes, size_t numBatches, aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexes, size_t numAttrs, size_t *failIndex)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3382 -->
 - Ascend 950PR&950DT products: Supported
@@ -286,12 +265,6 @@ aclError aclrtMemcpyBatch(void **dsts, size_t *destMaxs, void **srcs, size_t *si
 <!-- npu="910" id3387 -->
 - Atlas training products: Not supported
 <!-- end id3387 -->
-<!-- npu="IPV350" id3388 -->
-- IPV350: Not supported
-<!-- end id3388 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id4 -->
 
 ### Description
@@ -329,7 +302,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemcpyBatchAsync"></a>
+<a class="method_anchor" id="aclrtMemcpyBatchAsync"></a>
 
 ## aclrtMemcpyBatchAsync
 
@@ -337,7 +310,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemcpyBatchAsync(void **dsts, size_t *destMaxs, void **srcs, size_t *sizes, size_t numBatches, aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexes, size_t numAttrs, size_t *failIndex, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2080 -->
 - Ascend 950PR&950DT products: Supported
@@ -357,12 +330,6 @@ aclError aclrtMemcpyBatchAsync(void **dsts, size_t *destMaxs, void **srcs, size_
 <!-- npu="910" id2085 -->
 - Atlas training products: Not supported
 <!-- end id2085 -->
-<!-- npu="IPV350" id2086 -->
-- IPV350: Not supported
-<!-- end id2086 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id5 -->
 
 ### Description
@@ -401,7 +368,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemcpyBatchV2"></a>
+<a class="method_anchor" id="aclrtMemcpyBatchV2"></a>
 
 ## aclrtMemcpyBatchV2
 
@@ -409,7 +376,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemcpyBatchV2(void **dsts, size_t *destMaxs, void **srcs, size_t *sizes, size_t numBatches, aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexes, size_t numAttrs)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id50 -->
 - Ascend 950PR&950DT products: Supported
@@ -429,12 +396,6 @@ aclError aclrtMemcpyBatchV2(void **dsts, size_t *destMaxs, void **srcs, size_t *
 <!-- npu="910" id55 -->
 - Atlas training products: Not supported
 <!-- end id55 -->
-<!-- npu="IPV350" id56 -->
-- IPV350: Not supported
-<!-- end id56 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id6 -->
 
 ### Description
@@ -473,7 +434,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemcpyBatchAsyncV2"></a>
+<a class="method_anchor" id="aclrtMemcpyBatchAsyncV2"></a>
 
 ## aclrtMemcpyBatchAsyncV2
 
@@ -481,7 +442,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemcpyBatchAsyncV2(void **dsts, size_t *destMaxs, void **srcs, size_t *sizes, size_t numBatches, aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexes, size_t numAttrs, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3340 -->
 - Ascend 950PR&950DT products: Supported
@@ -501,12 +462,6 @@ aclError aclrtMemcpyBatchAsyncV2(void **dsts, size_t *destMaxs, void **srcs, siz
 <!-- npu="910" id3345 -->
 - Atlas training products: Not supported
 <!-- end id3345 -->
-<!-- npu="IPV350" id3346 -->
-- IPV350: Not supported
-<!-- end id3346 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id7 -->
 
 ### Description
@@ -546,7 +501,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemcpy2d"></a>
+<a class="method_anchor" id="aclrtMemcpy2d"></a>
 
 ## aclrtMemcpy2d
 
@@ -554,7 +509,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemcpy2d(void *dst, size_t dpitch, const void *src, size_t spitch, size_t width, size_t height, aclrtMemcpyKind kind)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1779 -->
 - Ascend 950PR&950DT products: Supported
@@ -574,12 +529,6 @@ aclError aclrtMemcpy2d(void *dst, size_t dpitch, const void *src, size_t spitch,
 <!-- npu="910" id1784 -->
 - Atlas training products: Supported
 <!-- end id1784 -->
-<!-- npu="IPV350" id1785 -->
-- IPV350: Not supported
-<!-- end id1785 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id8 -->
 
 ### Description
@@ -588,17 +537,17 @@ Implements synchronous memory copy, mainly used for copying cube data.
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | dst | Input | Pointer to the destination memory address. |
 | dpitch | Input | Address distance between two adjacent rows of data in the destination memory. |
 | src | Input | Pointer to the source memory address. |
 | spitch | Input | Address distance between two adjacent rows of data in the source memory. |
 | width | Input | Width of the data to be copied.<br>The value cannot exceed 5000000, and it must be less than or equal to the value of **dpitch** and **spitch**. |
-| height | Input | Height of the data to be copied.<br>The value cannot exceed 5242880 (that is, 5 x 1024 x 1024). |
+| height | Input | Height of the data to be copied.<br>The value cannot exceed 5242880 (that is, 5\*1024\*1024). |
 | kind | Input | Type of memory copy. For details about the type definition, see [aclrtMemcpyKind](25-02_Enumerations.md#aclrtMemcpyKind). |
 
-### Return Value
+### Return Values
 
 Returns **0** if the operation is successful; returns other values if the operation fails. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -606,7 +555,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 - Currently, only memory copy of the **ACL\_MEMCPY\_HOST\_TO\_DEVICE** or **ACL\_MEMCPY\_DEVICE\_TO\_HOST** type is supported.
 <!-- npu="310p" id12 -->
-- For Atlas inference products, this API is not supported in the control CPU open form. In addition, the Atlas inference acceleration module products do not support this API.
+- For Atlas inference products, calling this API is not supported in the control CPU open form. In addition, the Atlas inference acceleration module products do not support this API.
 <!-- end id12 -->
 <!-- npu="310b" id13 -->
 - For Atlas 200I/500 A2 inference products, this API is not supported in the Ascend RC form.
@@ -622,7 +571,7 @@ The following figure shows the memory copy diagram of this API.
 <br>
 <br>
 
-<a id="aclrtMemcpy2dAsync"></a>
+<a class="method_anchor" id="aclrtMemcpy2dAsync"></a>
 
 ## aclrtMemcpy2dAsync
 
@@ -630,7 +579,7 @@ The following figure shows the memory copy diagram of this API.
 aclError aclrtMemcpy2dAsync(void *dst, size_t dpitch, const void *src, size_t spitch, size_t width, size_t height, aclrtMemcpyKind kind, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1583 -->
 - Ascend 950PR&950DT products: Supported
@@ -650,12 +599,6 @@ aclError aclrtMemcpy2dAsync(void *dst, size_t dpitch, const void *src, size_t sp
 <!-- npu="910" id1588 -->
 - Atlas training products: Supported
 <!-- end id1588 -->
-<!-- npu="IPV350" id1589 -->
-- IPV350: Not supported
-<!-- end id1589 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id9 -->
 
 ### Description
@@ -666,18 +609,18 @@ The host memory in this API supports page-locked memory (such as the memory requ
 
 ### Parameters
 
-| Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | dst | Input | Pointer to the destination memory address. |
 | dpitch | Input | Address distance between two adjacent rows of data in the destination memory. |
 | src | Input | Pointer to the source memory address. |
 | spitch | Input | Address distance between two adjacent rows of data in the source memory. |
 | width | Input | Width of the data to be copied.<br>The value must not exceed 5000000, and it must be less than or equal to the value of **dpitch** and **spitch**. |
-| height | Input | Height of the data to be copied.<br>The value must not exceed 5242880 (that is, 5 x 1024 x 1024). |
+| height | Input | Height of the data to be copied.<br>The value cannot exceed 5242880 (that is, 5\*1024\*1024). |
 | kind | Input | Type of memory copy. For details about the type definition, see [aclrtMemcpyKind](25-02_Enumerations.md#aclrtMemcpyKind). |
 | stream | Input | Stream on which the memory copy task is executed. For details about the type definition, see [aclrtStream](25-05_Typedefs.md#aclrtStream). |
 
-### Return Value
+### Return Values
 
 Returns **0** if the operation is successful; returns other values if the operation fails. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -690,7 +633,7 @@ Returns **0** if the operation is successful; returns other values if the operat
   <!-- end id14 -->
 
 <!-- npu="310p" id15 -->
-- For Atlas inference products, this API cannot be called in the control CPU open form. In addition, Atlas inference acceleration module products do not support this API.
+- For Atlas inference products, calling this API is not supported in the control CPU open form. In addition, this API is also not supported on Atlas inference acceleration module products.
 <!-- end id15 -->
 <!-- npu="310b" id16 -->
 - For Atlas 200I/500 A2 inference products, this API cannot be called in the Ascend RC form.
@@ -706,7 +649,7 @@ The following figure shows the memory copy diagram of this API.
 <br>
 <br>
 
-<a id="aclrtGetMemcpyDescSize"></a>
+<a class="method_anchor" id="aclrtGetMemcpyDescSize"></a>
 
 ## aclrtGetMemcpyDescSize
 
@@ -714,7 +657,7 @@ The following figure shows the memory copy diagram of this API.
 aclError aclrtGetMemcpyDescSize(aclrtMemcpyKind kind, size_t *descSize)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1814 -->
 - Ascend 950PR&950DT products: Supported
@@ -734,12 +677,6 @@ aclError aclrtGetMemcpyDescSize(aclrtMemcpyKind kind, size_t *descSize)
 <!-- npu="910" id1819 -->
 - Atlas training products: Not supported
 <!-- end id1819 -->
-<!-- npu="IPV350" id1820 -->
-- IPV350: Not supported
-<!-- end id1820 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id10 -->
 
 ### Description
@@ -763,7 +700,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSetMemcpyDesc"></a>
+<a class="method_anchor" id="aclrtSetMemcpyDesc"></a>
 
 ## aclrtSetMemcpyDesc
 
@@ -771,7 +708,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSetMemcpyDesc(void *desc, aclrtMemcpyKind kind, void *srcAddr, void *dstAddr, size_t count, void *config)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1128 -->
 - Ascend 950PR&950DT products: Supported
@@ -791,12 +728,6 @@ aclError aclrtSetMemcpyDesc(void *desc, aclrtMemcpyKind kind, void *srcAddr, voi
 <!-- npu="910" id1133 -->
 - Atlas training products: Not supported
 <!-- end id1133 -->
-<!-- npu="IPV350" id1134 -->
-- IPV350: Not supported
-<!-- end id1134 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id11 -->
 
 ### Description
@@ -824,7 +755,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemcpyAsyncWithDesc"></a>
+<a class="method_anchor" id="aclrtMemcpyAsyncWithDesc"></a>
 
 ## aclrtMemcpyAsyncWithDesc
 
@@ -832,7 +763,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemcpyAsyncWithDesc(void *desc, aclrtMemcpyKind kind, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3256 -->
 - Ascend 950PR&950DT products: Supported
@@ -852,12 +783,6 @@ aclError aclrtMemcpyAsyncWithDesc(void *desc, aclrtMemcpyKind kind, aclrtStream 
 <!-- npu="910" id3261 -->
 - Atlas training products: Not supported
 <!-- end id3261 -->
-<!-- npu="IPV350" id3262 -->
-- IPV350: Not supported
-<!-- end id3262 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id12 -->
 
 ### Description
@@ -880,7 +805,7 @@ This API must be used together with the following key APIs to implement memory c
 | kind | Input | Type of memory copy. For details about the type definition, see [aclrtMemcpyKind](25-02_Enumerations.md#aclrtMemcpyKind).<br>Currently, only **ACL_MEMCPY_INNER_DEVICE_TO_DEVICE** is supported, indicating the memory copy within a device. |
 | stream | Input | Stream on which the memory copy task is executed. For details about the type definition, see [aclrtStream](25-05_Typedefs.md#aclrtStream). |
 
-### Return Value
+### Return Values
 
 Returns **0** if the operation is successful; returns other values if the operation fails. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -888,7 +813,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemcpyAsyncWithOffset"></a>
+<a class="method_anchor" id="aclrtMemcpyAsyncWithOffset"></a>
 
 ## aclrtMemcpyAsyncWithOffset
 
@@ -896,7 +821,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemcpyAsyncWithOffset(void **dst, size_t destMax, size_t dstDataOffset, const void **src, size_t count, size_t srcDataOffset, aclrtMemcpyKind kind, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2983 -->
 - Ascend 950PR&950DT products: Supported
@@ -916,12 +841,6 @@ aclError aclrtMemcpyAsyncWithOffset(void **dst, size_t destMax, size_t dstDataOf
 <!-- npu="910" id2988 -->
 - Atlas training products: Supported
 <!-- end id2988 -->
-<!-- npu="IPV350" id2989 -->
-- IPV350: Not supported
-<!-- end id2989 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Not supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id13 -->
 
 ### Description
@@ -949,7 +868,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemset"></a>
+<a class="method_anchor" id="aclrtMemset"></a>
 
 ## aclrtMemset
 
@@ -957,7 +876,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemset(void *devPtr, size_t maxCount, int32_t value, size_t count)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1996 -->
 - Ascend 950PR&950DT products: Supported
@@ -977,12 +896,6 @@ aclError aclrtMemset(void *devPtr, size_t maxCount, int32_t value, size_t count)
 <!-- npu="910" id2001 -->
 - Atlas training products: Supported
 <!-- end id2001 -->
-<!-- npu="IPV350" id2002 -->
-- IPV350: Supported
-<!-- end id2002 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id14 -->
 
 ### Description
@@ -1012,7 +925,7 @@ This API will immediately initialize the memory, and no implicit device synchron
 <br>
 <br>
 
-<a id="aclrtMemsetAsync"></a>
+<a class="method_anchor" id="aclrtMemsetAsync"></a>
 
 ## aclrtMemsetAsync
 
@@ -1020,7 +933,7 @@ This API will immediately initialize the memory, and no implicit device synchron
 aclError aclrtMemsetAsync(void *devPtr, size_t maxCount, int32_t value, size_t count, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2059 -->
 - Ascend 950PR&950DT products: Supported
@@ -1040,12 +953,6 @@ aclError aclrtMemsetAsync(void *devPtr, size_t maxCount, int32_t value, size_t c
 <!-- npu="910" id2064 -->
 - Atlas training products: Supported
 <!-- end id2064 -->
-<!-- npu="IPV350" id2065 -->
-- IPV350: Not supported
-<!-- end id2065 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id15 -->
 
 ### Description
@@ -1064,7 +971,7 @@ The memory to be initialized can reside on the host side or the device side, whi
 | count | Input | Length of the memory to be set as the specified value, in bytes. |
 | stream | Input | Stream on which the memory initialization task is executed. For details about the type definition, see [aclrtStream](25-05_Typedefs.md#aclrtStream). |
 
-### Return Value
+### Return Values
 
 Returns **0** if the operation is successful; returns other values if the operation fails. For details, see [aclError](25-01_aclError.md#aclError).
 
@@ -1072,7 +979,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtMemsetD32"></a>
+<a class="method_anchor" id="aclrtMemsetD32"></a>
 
 ## aclrtMemsetD32
 
@@ -1080,7 +987,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtMemsetD32(void *ptr, size_t memSize, uint32_t value, size_t N)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2892 -->
 - Ascend 950PR&950DT products: Supported
@@ -1100,12 +1007,6 @@ aclError aclrtMemsetD32(void *ptr, size_t memSize, uint32_t value, size_t N)
 <!-- npu="910" id2897 -->
 - Atlas training products: Not supported
 <!-- end id2897 -->
-<!-- npu="IPV350" id2898 -->
-- IPV350: Not supported
-<!-- end id2898 -->
-<!-- npu="5162A" id5016 -->
-- Hisilicon5162A: Not supported
-<!-- end id5016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id16 -->
 
 ### Description
@@ -1135,7 +1036,7 @@ This API will immediately initialize the memory, and no implicit device synchron
 <br>
 <br>
 
-<a id="aclrtMemsetD32Async"></a>
+<a class="method_anchor" id="aclrtMemsetD32Async"></a>
 
 ## aclrtMemsetD32Async
 
@@ -1143,7 +1044,7 @@ This API will immediately initialize the memory, and no implicit device synchron
 aclError aclrtMemsetD32Async(void *ptr, size_t memSize, uint32_t value, size_t N, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2052 -->
 - Ascend 950PR&950DT products: Supported
@@ -1163,12 +1064,6 @@ aclError aclrtMemsetD32Async(void *ptr, size_t memSize, uint32_t value, size_t N
 <!-- npu="910" id2057 -->
 - Atlas training products: Not supported
 <!-- end id2057 -->
-<!-- npu="IPV350" id2058 -->
-- IPV350: Not supported
-<!-- end id2058 -->
-<!-- npu="5162A" id5017 -->
-- Hisilicon5162A: Not supported
-<!-- end id5017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-03_memory_copy_and_set_res.md#id17 -->
 
 ### Description

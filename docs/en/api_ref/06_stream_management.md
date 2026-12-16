@@ -1,6 +1,6 @@
 # 6. Stream Management
 
-<!-- md-trans-meta sourceCommit=72d4f3740d121ebc0d613163edfe11cd2940899b translatedAt=2026-11-11T06:34:41.245Z pushedAt=2026-11-16T07:58:40.932Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:43:12.276Z pushedAt=2026-12-14T02:28:35.293Z nl=2 -->
 
 This topic describes the stream management APIs of CANN Runtime, which are used for creating, destroying, synchronizing, and querying streams, as well as configuring the attributes of streams.
 
@@ -29,7 +29,7 @@ This topic describes the stream management APIs of CANN Runtime, which are used 
 - [`aclError aclrtStreamGetPriority(aclrtStream stream, uint32_t *priority)`](#aclrtStreamGetPriority): Obtains the priority of the specified stream.
 - [`aclError aclrtStreamGetFlags(aclrtStream stream, uint32_t *flags)`](#aclrtStreamGetFlags): Obtains the flag set when the stream is created.
 
-<a id="aclrtCreateStream"></a>
+<a class="method_anchor" id="aclrtCreateStream"></a>
 
 ## aclrtCreateStream
 
@@ -37,7 +37,7 @@ This topic describes the stream management APIs of CANN Runtime, which are used 
 aclError aclrtCreateStream(aclrtStream *stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2591 -->
 - Ascend 950PR&950DT products: Supported
@@ -57,12 +57,6 @@ aclError aclrtCreateStream(aclrtStream *stream)
 <!-- npu="910" id2596 -->
 - Atlas training products: Supported
 <!-- end id2596 -->
-<!-- npu="IPV350" id2597 -->
-- IPV350: Not supported
-<!-- end id2597 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id1 -->
 
 ### Description
@@ -103,15 +97,11 @@ Different hardware models support different maximum numbers of streams. If multi
 <!-- end id4 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id23 -->
 
-<!-- npu="5162A" id21 -->
-- For Hisilicon5162A, the maximum number of streams is 128.
-<!-- end id21 -->
-
 <br>
 <br>
 <br>
 
-<a id="aclrtCreateStreamWithConfig"></a>
+<a class="method_anchor" id="aclrtCreateStreamWithConfig"></a>
 
 ## aclrtCreateStreamWithConfig
 
@@ -119,7 +109,7 @@ Different hardware models support different maximum numbers of streams. If multi
 aclError aclrtCreateStreamWithConfig(aclrtStream *stream, uint32_t priority, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3137 -->
 - Ascend 950PR&950DT products: Supported
@@ -139,12 +129,6 @@ aclError aclrtCreateStreamWithConfig(aclrtStream *stream, uint32_t priority, uin
 <!-- npu="910" id3142 -->
 - Atlas training products: Supported
 <!-- end id3142 -->
-<!-- npu="IPV350" id3143 -->
-- IPV350: Not supported
-<!-- end id3143 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id2 -->
 
 ### Description
@@ -159,7 +143,7 @@ Compared with [aclrtCreateStream](#aclrtCreateStream), this API can create a str
 | --- | :---: | --- |
 | stream | Output | Pointer to the stream. For details about the type definition, see [aclrtStream](25-05_Typedefs.md#aclrtStream). |
 | priority | Input | Priority. |
-| flag | Input | Flag of the stream pointer.<br>**flag** supports configuring a single macro as well as configuring multiple macros with bitwise OR. For macros that do not support bitwise OR, this API returns an error. A stream created with other values is equivalent to a stream created through the **aclrtCreateStream** API.<br>For details about the **flag** parameter values, see the flag value description. |
+| flag | Input | Flag of the stream pointer.<br>flag supports configuring a single macro or multiple macros combined with bitwise OR. For macros that do not support bitwise OR, this API returns an error. A stream created with other values is equivalent to a stream created by the **aclrtCreateStream** API.<br>For the **flag** parameter values, see "flag Value Description". |
 
 ### flag Value Description
 
@@ -221,15 +205,12 @@ Compared with [aclrtCreateStream](#aclrtCreateStream), this API can create a str
 Returns **0** if the operation is successful; returns other values if the operation fails. For details, see [aclError](25-01_aclError.md#aclError).
 
 ### Constraints
-<!-- npu="5162A" id22 -->
-For Hisilicon5162A, **flag** cannot be set to **ACL\_STREAM\_FAST\_LAUNCH**, **ACL\_STREAM\_CPU\_SCHEDULE**, or **ACL\_STREAM\_DEVICE\_USE\_ONLY**.
-<!-- end id22 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtDestroyStream"></a>
+<a class="method_anchor" id="aclrtDestroyStream"></a>
 
 ## aclrtDestroyStream
 
@@ -237,7 +218,7 @@ For Hisilicon5162A, **flag** cannot be set to **ACL\_STREAM\_FAST\_LAUNCH**, **A
 aclError aclrtDestroyStream(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3347 -->
 - Ascend 950PR&950DT products: Supported
@@ -257,12 +238,6 @@ aclError aclrtDestroyStream(aclrtStream stream)
 <!-- npu="910" id3352 -->
 - Atlas training products: Supported
 <!-- end id3352 -->
-<!-- npu="IPV350" id3353 -->
-- IPV350: Supported
-<!-- end id3353 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id3 -->
 
 ### Description
@@ -289,7 +264,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtDestroyStreamForce"></a>
+<a class="method_anchor" id="aclrtDestroyStreamForce"></a>
 
 ## aclrtDestroyStreamForce
 
@@ -297,7 +272,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtDestroyStreamForce(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3522 -->
 - Ascend 950PR&950DT products: Supported
@@ -317,12 +292,6 @@ aclError aclrtDestroyStreamForce(aclrtStream stream)
 <!-- npu="910" id3527 -->
 - Atlas training products: Supported
 <!-- end id3527 -->
-<!-- npu="IPV350" id3528 -->
-- IPV350: Not supported
-<!-- end id3528 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id4 -->
 
 ### Description
@@ -347,7 +316,7 @@ When calling this API to destroy a specified stream, ensure that the stream is i
 <br>
 <br>
 
-<a id="aclrtSetStreamOverflowSwitch"></a>
+<a class="method_anchor" id="aclrtSetStreamOverflowSwitch"></a>
 
 ## aclrtSetStreamOverflowSwitch
 
@@ -355,7 +324,7 @@ When calling this API to destroy a specified stream, ensure that the stream is i
 aclError aclrtSetStreamOverflowSwitch(aclrtStream stream, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2227 -->
 - Ascend 950PR&950DT products: Supported
@@ -375,12 +344,6 @@ aclError aclrtSetStreamOverflowSwitch(aclrtStream stream, uint32_t flag)
 <!-- npu="910" id2232 -->
 - Atlas training products: Not supported
 <!-- end id2232 -->
-<!-- npu="IPV350" id2233 -->
-- IPV350: Not supported
-<!-- end id2233 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id5 -->
 
 ### Description
@@ -406,7 +369,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetStreamOverflowSwitch"></a>
+<a class="method_anchor" id="aclrtGetStreamOverflowSwitch"></a>
 
 ## aclrtGetStreamOverflowSwitch
 
@@ -414,7 +377,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetStreamOverflowSwitch(aclrtStream stream, uint32_t *flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id309 -->
 - Ascend 950PR&950DT products: Supported
@@ -434,12 +397,6 @@ aclError aclrtGetStreamOverflowSwitch(aclrtStream stream, uint32_t *flag)
 <!-- npu="910" id314 -->
 - Atlas training products: Not supported
 <!-- end id314 -->
-<!-- npu="IPV350" id315 -->
-- IPV350: Not supported
-<!-- end id315 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id6 -->
 
 ### Description
@@ -461,7 +418,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSetStreamFailureMode"></a>
+<a class="method_anchor" id="aclrtSetStreamFailureMode"></a>
 
 ## aclrtSetStreamFailureMode
 
@@ -469,7 +426,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSetStreamFailureMode(aclrtStream stream, uint64_t mode)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1107 -->
 - Ascend 950PR&950DT products: Supported
@@ -489,12 +446,6 @@ aclError aclrtSetStreamFailureMode(aclrtStream stream, uint64_t mode)
 <!-- npu="910" id1112 -->
 - Atlas training products: Supported
 <!-- end id1112 -->
-<!-- npu="IPV350" id1113 -->
-- IPV350: Not supported
-<!-- end id1113 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id7 -->
 
 ### Description
@@ -530,7 +481,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtStreamQuery"></a>
+<a class="method_anchor" id="aclrtStreamQuery"></a>
 
 ## aclrtStreamQuery
 
@@ -538,7 +489,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtStreamQuery(aclrtStream stream, aclrtStreamStatus *status)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1310 -->
 - Ascend 950PR&950DT products: Supported
@@ -558,12 +509,6 @@ aclError aclrtStreamQuery(aclrtStream stream, aclrtStreamStatus *status)
 <!-- npu="910" id1315 -->
 - Atlas training products: Supported
 <!-- end id1315 -->
-<!-- npu="IPV350" id1316 -->
-- IPV350: Not supported
-<!-- end id1316 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id8 -->
 
 ### Description
@@ -589,7 +534,7 @@ For a stream created in the following manner, the status found through this API 
 <br>
 <br>
 
-<a id="aclrtSynchronizeStream"></a>
+<a class="method_anchor" id="aclrtSynchronizeStream"></a>
 
 ## aclrtSynchronizeStream
 
@@ -597,7 +542,7 @@ For a stream created in the following manner, the status found through this API 
 aclError aclrtSynchronizeStream(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2612 -->
 - Ascend 950PR&950DT products: Supported
@@ -617,12 +562,6 @@ aclError aclrtSynchronizeStream(aclrtStream stream)
 <!-- npu="910" id2617 -->
 - Atlas training products: Supported
 <!-- end id2617 -->
-<!-- npu="IPV350" id2618 -->
-- IPV350: Supported
-<!-- end id2618 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id9 -->
 
 ### Description
@@ -647,7 +586,7 @@ A stream created in the following manner does not trigger any service processing
 <br>
 <br>
 
-<a id="aclrtSynchronizeStreamWithTimeout"></a>
+<a class="method_anchor" id="aclrtSynchronizeStreamWithTimeout"></a>
 
 ## aclrtSynchronizeStreamWithTimeout
 
@@ -655,7 +594,7 @@ A stream created in the following manner does not trigger any service processing
 aclError aclrtSynchronizeStreamWithTimeout(aclrtStream stream, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1982 -->
 - Ascend 950PR&950DT products: Supported
@@ -675,12 +614,6 @@ aclError aclrtSynchronizeStreamWithTimeout(aclrtStream stream, int32_t timeout)
 <!-- npu="910" id1987 -->
 - Atlas training products: Supported
 <!-- end id1987 -->
-<!-- npu="IPV350" id1988 -->
-- IPV350: Not supported
-<!-- end id1988 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id10 -->
 
 ### Description
@@ -706,7 +639,7 @@ A stream created in the following manner does not trigger any service processing
 <br>
 <br>
 
-<a id="aclrtNonBlockingLaunchBegin"></a>
+<a class="method_anchor" id="aclrtNonBlockingLaunchBegin"></a>
 
 ## aclrtNonBlockingLaunchBegin
 
@@ -714,7 +647,7 @@ A stream created in the following manner does not trigger any service processing
 aclError aclrtNonBlockingLaunchBegin(aclrtStream stream, uint64_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3600 -->
 - Ascend 950PR&950DT products: Supported
@@ -734,17 +667,11 @@ aclError aclrtNonBlockingLaunchBegin(aclrtStream stream, uint64_t flag)
 <!-- npu="910" id3605 -->
 - Atlas training products: Not supported
 <!-- end id3605 -->
-<!-- npu="IPV350" id3606 -->
-- IPV350: Not supported
-<!-- end id3606 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id29 -->
 
 ### Description
 
-Marks the start point of asynchronous task execution on the specified stream. When the `ASCEND_RT_LAUNCH_BLOCKING` environment variable is set to **1**, or when the specified stream is set to synchronous mode through the [aclrtSetStreamAttribute](#aclrtSetStreamAttribute) API, the related APIs on the specified stream adopt synchronous mode. In a single-thread task dispatching scenario, if a previously dispatched task depends on a subsequent task that has not yet been dispatched, synchronous waiting prevents the subsequent task from being dispatched, resulting in a deadlock. In this case, you can call this API and the [aclrtNonBlockingLaunchEnd](#aclrtNonBlockingLaunchEnd) API to mark the start point and end point on the specified stream, respectively. Tasks dispatched through the following APIs between the start point and the end point remain in asynchronous mode:
+Marks the start point of asynchronous task execution on the specified stream. When the `ASCEND_RT_LAUNCH_BLOCKING` environment variable is set to **1**, or when the specified stream is set to synchronous mode through the [aclrtSetStreamAttribute](#aclrtSetStreamAttribute) API, the related APIs on the specified stream adopt synchronous mode. In a single-thread task dispatching scenario, if a previously dispatched task depends on a subsequent task that has not yet been dispatched, synchronization waiting prevents the subsequent task from being dispatched, resulting in a deadlock. In this case, you can call this API and the [aclrtNonBlockingLaunchEnd](#aclrtNonBlockingLaunchEnd) API to mark the start point and end point on the specified stream, respectively. Tasks dispatched through the following APIs between the start point and the end point remain in asynchronous mode:
 
 - aclrtLaunchKernel
 - aclrtLaunchKernelV2
@@ -788,7 +715,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtNonBlockingLaunchEnd"></a>
+<a class="method_anchor" id="aclrtNonBlockingLaunchEnd"></a>
 
 ## aclrtNonBlockingLaunchEnd
 
@@ -796,7 +723,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtNonBlockingLaunchEnd(aclrtStream stream, uint64_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3607 -->
 - Ascend 950PR&950DT products: Supported
@@ -816,17 +743,11 @@ aclError aclrtNonBlockingLaunchEnd(aclrtStream stream, uint64_t flag)
 <!-- npu="910" id3612 -->
 - Atlas training products: Not supported
 <!-- end id3612 -->
-<!-- npu="IPV350" id3613 -->
-- IPV350: Not supported
-<!-- end id3613 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id30 -->
 
 ### Description
 
-Marks the end point of asynchronous task execution on the specified stream. When the `ASCEND_RT_LAUNCH_BLOCKING` environment variable is set to **1**, or when the specified stream is set to synchronous mode through the [aclrtSetStreamAttribute](#aclrtSetStreamAttribute) API, the related APIs on the specified stream adopt synchronous mode. In a single-thread task dispatching scenario, if a previously dispatched task depends on a subsequent task that has not yet been dispatched, synchronous waiting prevents the subsequent task from being dispatched, resulting in a deadlock. In this case, you can call the [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API and this API to mark the start point and end point on the specified stream, respectively. Tasks dispatched through the following APIs between the start point and the end point remain in asynchronous mode:
+Marks the end point of asynchronous task execution on the specified stream. When the `ASCEND_RT_LAUNCH_BLOCKING` environment variable is set to **1**, or when the specified stream is set to synchronous mode through the [aclrtSetStreamAttribute](#aclrtSetStreamAttribute) API, the related APIs on the specified stream adopt synchronous mode. In a single-thread task dispatching scenario, if a previously dispatched task depends on a subsequent task that has not yet been dispatched, synchronization waiting prevents the subsequent task from being dispatched, resulting in a deadlock. In this case, you can call the [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API and this API to mark the start point and end point on the specified stream, respectively. Tasks dispatched through the following APIs between the start point and the end point remain in asynchronous mode:
 
 - aclrtLaunchKernel
 - aclrtLaunchKernelV2
@@ -837,7 +758,7 @@ Marks the end point of asynchronous task execution on the specified stream. When
 - aclrtLaunchSIMTKernelWithHostArgs
 - aclmdlRIExecuteAsync
 
-After this API is called, if there is no longer any unfinished [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API call and the current stream needs to be synchronized, this API waits until the tasks already dispatched on the specified stream before the call are completed before returning. If there is still an unfinished [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API call, the related APIs on the specified stream continue to use the asynchronous mode and do not perform synchronous waiting.
+After this API is called, if there is no longer any unfinished [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API call and the current stream needs to be synchronized, this API waits until the tasks already dispatched on the specified stream before the call are completed before returning. If there is still an unfinished [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API call, the related APIs on the specified stream continue to use the asynchronous mode and do not perform synchronization waiting.
 
 ### Parameters
 
@@ -858,13 +779,13 @@ Returns **0** if the operation is successful; returns other values if the operat
 - This API takes effect only on the APIs mentioned above.
 - The [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API and this API must be used in pairs, and the stream in the two APIs must be the same. If the [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API is not called first, this API returns a failure.
 - It is recommended to call the [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API and this API in pairs in the same thread.
-- Nested calls are supported. Synchronous waiting may be performed only when all [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API calls have ended.
+- Nested calls are supported. Synchronization waiting may be performed only when all [aclrtNonBlockingLaunchBegin](#aclrtNonBlockingLaunchBegin) API calls have ended.
 
 <br>
 <br>
 <br>
 
-<a id="aclrtStreamAbort"></a>
+<a class="method_anchor" id="aclrtStreamAbort"></a>
 
 ## aclrtStreamAbort
 
@@ -872,7 +793,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtStreamAbort(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id946 -->
 - Ascend 950PR&950DT products: Supported
@@ -892,12 +813,6 @@ aclError aclrtStreamAbort(aclrtStream stream)
 <!-- npu="910" id951 -->
 - Atlas training products: Not supported
 <!-- end id951 -->
-<!-- npu="IPV350" id952 -->
-- IPV350: Not supported
-<!-- end id952 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Not supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id11 -->
 
 ### Description
@@ -928,7 +843,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtStreamGetId"></a>
+<a class="method_anchor" id="aclrtStreamGetId"></a>
 
 ## aclrtStreamGetId
 
@@ -936,7 +851,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtStreamGetId(aclrtStream stream, int32_t *streamId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1933 -->
 - Ascend 950PR&950DT products: Supported
@@ -956,12 +871,6 @@ aclError aclrtStreamGetId(aclrtStream stream, int32_t *streamId)
 <!-- npu="910" id1938 -->
 - Atlas training products: Supported
 <!-- end id1938 -->
-<!-- npu="IPV350" id1939 -->
-- IPV350: Not supported
-<!-- end id1939 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id12 -->
 
 ### Description
@@ -983,7 +892,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetStreamAvailableNum"></a>
+<a class="method_anchor" id="aclrtGetStreamAvailableNum"></a>
 
 ## aclrtGetStreamAvailableNum
 
@@ -991,7 +900,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetStreamAvailableNum(uint32_t *streamCount)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id960 -->
 - Ascend 950PR&950DT products: Supported
@@ -1011,12 +920,6 @@ aclError aclrtGetStreamAvailableNum(uint32_t *streamCount)
 <!-- npu="910" id965 -->
 - Atlas training products: Supported
 <!-- end id965 -->
-<!-- npu="IPV350" id966 -->
-- IPV350: Not supported
-<!-- end id966 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id13 -->
 
 ### Description
@@ -1037,7 +940,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSetStreamAttribute"></a>
+<a class="method_anchor" id="aclrtSetStreamAttribute"></a>
 
 ## aclrtSetStreamAttribute
 
@@ -1045,7 +948,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSetStreamAttribute(aclrtStream stream, aclrtStreamAttr stmAttrType, aclrtStreamAttrValue *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1065 -->
 - Ascend 950PR&950DT products: Supported
@@ -1065,12 +968,6 @@ aclError aclrtSetStreamAttribute(aclrtStream stream, aclrtStreamAttr stmAttrType
 <!-- npu="910" id1070 -->
 - Atlas training products: Supported
 <!-- end id1070 -->
-<!-- npu="IPV350" id1071 -->
-- IPV350: Not supported
-<!-- end id1071 -->
-<!-- npu="5162A" id5016 -->
-- Hisilicon5162A: Not supported
-<!-- end id5016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id14 -->
 
 ### Description
@@ -1089,28 +986,23 @@ Sets the stream attribute.
 
 Returns **0** if the operation is successful; returns other values if the operation fails. For details, see [aclError](25-01_aclError.md#aclError).
 
+<!-- npu="950,A3,910b,910,310p,310b" id15 -->
 ### Constraints
 
-- Overflow detection attribute: After this API is called to enable or disable the overflow detection feature, it takes effect only on subsequently dispatched tasks; already dispatched tasks remain unchanged.
-<!-- npu="950,A3,910b" id3618 -->
-- `ACL_STREAM_LAUNCH_BLOCKING_MODE` attribute: Only Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products support setting this attribute. Setting this attribute is not supported for a stream bound to a model running instance through the [aclmdlRIBindStream](15_model_running_instance_management.md#aclmdlRIBindStream) API. Setting this attribute is not supported for a Stream created by calling the [aclrtCreateStreamWithConfig](#aclrtCreateStreamWithConfig) API with **flag** set to **ACL_STREAM_PERSISTENT**, **ACL_STREAM_CPU_SCHEDULE**, or **ACL_STREAM_DEVICE_USE_ONLY**. When setting this attribute, the stream specified by the **stream** parameter must not be in the capture state.
-<!-- end id3618 -->
-<!-- npu="950,A3,910b,910,310p,310b" id15 -->
-- When the stop-on-error mode is set on a stream, the other streams in the context to which this stream belongs are also in stop-on-error mode.
-<!-- end id15 -->
 <!-- npu="950,A3,910b" id16 -->
 - For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, specifying the default stream (that is, passing **NULL** to the **stream** parameter) is supported. Setting **Failure Mode** for the default stream is not supported.
 <!-- end id16 -->
 <!-- npu="910,310p,310b" id17 -->
 - For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas training products, specifying the default stream (that is, passing **NULL** to the **stream** parameter) is not supported.
 <!-- end id17 -->
+<!-- end id15 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id27 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtGetStreamAttribute"></a>
+<a class="method_anchor" id="aclrtGetStreamAttribute"></a>
 
 ## aclrtGetStreamAttribute
 
@@ -1118,7 +1010,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetStreamAttribute(aclrtStream stream, aclrtStreamAttr stmAttrType, aclrtStreamAttrValue *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2976 -->
 - Ascend 950PR&950DT products: Supported
@@ -1138,12 +1030,6 @@ aclError aclrtGetStreamAttribute(aclrtStream stream, aclrtStreamAttr stmAttrType
 <!-- npu="910" id2981 -->
 - Atlas training products: Supported
 <!-- end id2981 -->
-<!-- npu="IPV350" id2982 -->
-- IPV350: Not supported
-<!-- end id2982 -->
-<!-- npu="5162A" id5017 -->
-- Hisilicon5162A: Not supported
-<!-- end id5017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id15 -->
 
 ### Description
@@ -1172,9 +1058,6 @@ For Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products, speci
 <!-- npu="910,310p,310b" id20 -->
 For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas training products, specifying the default stream (that is, passing **NULL** to the **stream** parameter) is not supported.
 <!-- end id20 -->
-<!-- npu="950,A3,910b" id3619 -->
-- `ACL_STREAM_LAUNCH_BLOCKING_MODE` attribute: Only Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products support obtaining this attribute value. Obtaining this attribute value is not supported for a stream bound to a model running instance using the [aclmdlRIBindStream](15_model_running_instance_management.md#aclmdlRIBindStream) API. Obtaining this attribute value is not supported for a stream created by calling the [aclrtCreateStreamWithConfig](#aclrtCreateStreamWithConfig) API with **flag** set to **ACL_STREAM_PERSISTENT**, **ACL_STREAM_CPU_SCHEDULE**, or **ACL_STREAM_DEVICE_USE_ONLY**. When this attribute value is obtained, the stream specified by the **stream** parameter must not be in the capture state.
-<!-- end id3619 -->
 <!-- end id18 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id28 -->
 
@@ -1182,7 +1065,7 @@ For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas tr
 <br>
 <br>
 
-<a id="aclrtActiveStream"></a>
+<a class="method_anchor" id="aclrtActiveStream"></a>
 
 ## aclrtActiveStream
 
@@ -1190,7 +1073,7 @@ For Atlas 200I/500 A2 inference products, Atlas inference products, and Atlas tr
 aclError aclrtActiveStream(aclrtStream activeStream, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id337 -->
 - Ascend 950PR&950DT products: Supported
@@ -1210,12 +1093,6 @@ aclError aclrtActiveStream(aclrtStream activeStream, aclrtStream stream)
 <!-- npu="910" id342 -->
 - Atlas training products: Supported
 <!-- end id342 -->
-<!-- npu="IPV350" id343 -->
-- IPV350: Not supported
-<!-- end id343 -->
-<!-- npu="5162A" id5018 -->
-- Hisilicon5162A: Supported
-<!-- end id5018 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id16 -->
 
 ### Description
@@ -1239,7 +1116,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSwitchStream"></a>
+<a class="method_anchor" id="aclrtSwitchStream"></a>
 
 ## aclrtSwitchStream
 
@@ -1247,7 +1124,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSwitchStream(void *leftValue, aclrtCondition cond, void *rightValue, aclrtCompareDataType dataType, aclrtStream trueStream, aclrtStream falseStream, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2213 -->
 - Ascend 950PR&950DT products: Supported
@@ -1267,12 +1144,6 @@ aclError aclrtSwitchStream(void *leftValue, aclrtCondition cond, void *rightValu
 <!-- npu="910" id2218 -->
 - Atlas training products: Supported
 <!-- end id2218 -->
-<!-- npu="IPV350" id2219 -->
-- IPV350: Not supported
-<!-- end id2219 -->
-<!-- npu="5162A" id5019 -->
-- Hisilicon5162A: Supported
-<!-- end id5019 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id17 -->
 
 ### Description
@@ -1301,7 +1172,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtRegStreamStateCallback"></a>
+<a class="method_anchor" id="aclrtRegStreamStateCallback"></a>
 
 ## aclrtRegStreamStateCallback
 
@@ -1309,7 +1180,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtRegStreamStateCallback(const char *regName, aclrtStreamStateCallback callback, void *args)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1919 -->
 - Ascend 950PR&950DT products: Supported
@@ -1329,12 +1200,6 @@ aclError aclrtRegStreamStateCallback(const char *regName, aclrtStreamStateCallba
 <!-- npu="910" id1924 -->
 - Atlas training products: Supported
 <!-- end id1924 -->
-<!-- npu="IPV350" id1925 -->
-- IPV350: Not supported
-<!-- end id1925 -->
-<!-- npu="5162A" id5020 -->
-- Hisilicon5162A: Not supported
-<!-- end id5020 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id18 -->
 
 ### Description
@@ -1369,7 +1234,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtStreamStop"></a>
+<a class="method_anchor" id="aclrtStreamStop"></a>
 
 ## aclrtStreamStop
 
@@ -1377,7 +1242,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtStreamStop(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2500 -->
 - Ascend 950PR&950DT products: Supported
@@ -1397,12 +1262,6 @@ aclError aclrtStreamStop(aclrtStream stream)
 <!-- npu="910" id2505 -->
 - Atlas training products: Not supported
 <!-- end id2505 -->
-<!-- npu="IPV350" id2506 -->
-- IPV350: Not supported
-<!-- end id2506 -->
-<!-- npu="5162A" id5021 -->
-- Hisilicon5162A: Not supported
-<!-- end id5021 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id19 -->
 
 ### Description
@@ -1423,12 +1282,13 @@ Returns **0** if the operation is successful; returns other values if the operat
 
 - The stream bound to a model running instance via [aclmdlRIBindStream](15_model_running_instance_management.md#aclmdlRIBindStream) is not supported.
 - The default stream (that is, when **NULL** is passed to the **stream** parameter) is not supported.
+- After this API returns success, if the stream still has unfinished tasks or tasks to be cleaned up, call [aclrtStreamAbort](#aclrtStreamAbort) to clean up the tasks and restore the stream before synchronization or destruction. When the usage constraints of the [aclrtDeviceTaskAbort](13_exception_handling.md#aclrtDeviceTaskAbort) API are met, you can also call that API to perform device-level cleanup and recovery, which affects the tasks of the current process on the specified device. If a normal destruction detects that the stopped stream still has tasks to be cleaned up during reclamation waiting, `ACL_ERROR_RT_STREAM_STOPPED` (107046) is returned.
 
 <br>
 <br>
 <br>
 
-<a id="aclrtPersistentTaskClean"></a>
+<a class="method_anchor" id="aclrtPersistentTaskClean"></a>
 
 ## aclrtPersistentTaskClean
 
@@ -1436,7 +1296,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtPersistentTaskClean(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id428 -->
 - Ascend 950PR&950DT products: Supported
@@ -1456,12 +1316,6 @@ aclError aclrtPersistentTaskClean(aclrtStream stream)
 <!-- npu="910" id433 -->
 - Atlas training products: Not supported
 <!-- end id433 -->
-<!-- npu="IPV350" id434 -->
-- IPV350: Not supported
-<!-- end id434 -->
-<!-- npu="5162A" id5022 -->
-- Hisilicon5162A: Not supported
-<!-- end id5022 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id20 -->
 
 ### Description
@@ -1469,6 +1323,8 @@ aclError aclrtPersistentTaskClean(aclrtStream stream)
 Cleans tasks on a stream of the **ACL\_STREAM\_PERSISTENT** type, applicable to scenarios where tasks are re-dispatched without deleting the stream of that type.
 
 A stream of the **ACL\_STREAM\_PERSISTENT** type must be created by calling the [aclrtCreateStreamWithConfig](#aclrtCreateStreamWithConfig) API.
+
+**Note: Before calling this API, you must ensure that the device-side task queue (SQ) corresponding to the specified stream is in the disabled state; otherwise, the API returns a failure.**
 
 ### Parameters
 
@@ -1484,7 +1340,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtStreamGetPriority"></a>
+<a class="method_anchor" id="aclrtStreamGetPriority"></a>
 
 ## aclrtStreamGetPriority
 
@@ -1492,7 +1348,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtStreamGetPriority(aclrtStream stream, uint32_t *priority)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3088 -->
 - Ascend 950PR&950DT products: Supported
@@ -1512,12 +1368,6 @@ aclError aclrtStreamGetPriority(aclrtStream stream, uint32_t *priority)
 <!-- npu="910" id3093 -->
 - Atlas training products: Supported
 <!-- end id3093 -->
-<!-- npu="IPV350" id3094 -->
-- IPV350: Not supported
-<!-- end id3094 -->
-<!-- npu="5162A" id5023 -->
-- Hisilicon5162A: Supported
-<!-- end id5023 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id21 -->
 
 ### Description
@@ -1539,7 +1389,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtStreamGetFlags"></a>
+<a class="method_anchor" id="aclrtStreamGetFlags"></a>
 
 ## aclrtStreamGetFlags
 
@@ -1547,7 +1397,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtStreamGetFlags(aclrtStream stream, uint32_t *flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1562 -->
 - Ascend 950PR&950DT products: Supported
@@ -1567,12 +1417,6 @@ aclError aclrtStreamGetFlags(aclrtStream stream, uint32_t *flags)
 <!-- npu="910" id1567 -->
 - Atlas training products: Supported
 <!-- end id1567 -->
-<!-- npu="IPV350" id1568 -->
-- IPV350: Not supported
-<!-- end id1568 -->
-<!-- npu="5162A" id5024 -->
-- Hisilicon5162A: Not supported
-<!-- end id5024 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id22 -->
 
 ### Description

@@ -1,6 +1,6 @@
 # Structs
 
-<!-- md-trans-meta sourceCommit=7dc063bc9fbae6df40d769790e7ea6d30a8078e0 translatedAt=2026-11-11T07:18:33.766Z pushedAt=2026-11-17T03:09:58.198Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T04:05:36.766Z pushedAt=2026-12-14T02:28:35.336Z nl=2 -->
 
 Data of the struct type.
 
@@ -32,6 +32,7 @@ Data of the struct type.
 - [aclrtBinaryLoadOptionValue](#aclrtBinaryLoadOptionValue)
 - [aclrtCntNotifyRecordInfo](#aclrtCntNotifyRecordInfo)
 - [aclrtCntNotifyWaitInfo](#aclrtCntNotifyWaitInfo)
+- [aclrtDeviceSuspendConfig](#aclrtDeviceSuspendConfig)
 - [aclrtDropoutBitmaskInfo](#aclrtDropoutBitmaskInfo)
 - [aclrtIpcEventHandle](#aclrtIpcEventHandle)
 - [aclrtLaunchKernelAttr](#aclrtLaunchKernelAttr)
@@ -57,6 +58,7 @@ Data of the struct type.
 - [aclrtSnapShotBackupArgs](#aclrtSnapShotBackupArgs)
 - [aclrtSnapShotRestoreArgs](#aclrtSnapShotRestoreArgs)
 - [aclrtStreamAttrValue](#aclrtStreamAttrValue)
+- [aclrtStreamBatchMemOpParams](#aclrtStreamBatchMemOpParams)
 - [aclrtTaskUpdateInfo](#aclrtTaskUpdateInfo)
 - [aclrtTimeoutUs](#aclrtTimeoutUs)
 - [aclrtUniformDisInfo](#aclrtUniformDisInfo)
@@ -80,7 +82,7 @@ typedef struct aclrtAddrRange {
 
 ### Member Description
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | startAddr | Start address of the address range. |
 | endAddr | End address of the address range. |
@@ -130,7 +132,7 @@ typedef struct acldumpTensorInfo {
 } acldumpTensorInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | type | Tensor type. For the type definition, see [acldumpTensorType](25-02_Enumerations.md#acldumpTensorType). |
 | tensorSize | Tensor size, in bytes. |
@@ -160,7 +162,7 @@ typedef struct tagAclmdlRICondTaskParams {
 } aclmdlRICondTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | handle | Condition handle. For the type definition, see [aclmdlRICondHandle](25-05_Typedefs.md#aclmdlRICondHandle). |
 | type | Condition type. For the type definition, see [aclmdlRICondTaskType](25-02_Enumerations.md#aclmdlRICondTaskType). |
@@ -181,7 +183,9 @@ typedef struct aclmdlRIEventRecordTaskParams {
 } aclmdlRIEventRecordTaskParams;
 ```
 
-| Member Name | Description |
+When **aclmdlRIEventRecordTaskParams** is used as output of the query API, if **recordFlag** is **ACL_EVENT_RECORD_DEFAULT**, the event does not support synchronization or query operations.
+
+| Member | Description |
 | --- | --- |
 | event | Specifies the event. For the type definition, see [aclrtEvent](25-05_Typedefs.md#aclrtEvent). |
 | eventFlag | Event flag. For details, see the flag Description in aclrtCreateEventWithFlag or [aclrtCreateEventExWithFlag](07_event_management.md#aclrtCreateEventExWithFlag). |
@@ -201,7 +205,9 @@ typedef struct aclmdlRIEventResetTaskParams {
 } aclmdlRIEventResetTaskParams;
 ```
 
-| Member Name | Description |
+When **aclmdlRIEventResetTaskParams** is used as output of the query API, the event does not support synchronization or query operations.
+
+| Member | Description |
 | --- | --- |
 | event | Specifies the Event. For the type definition, see [aclrtEvent](25-05_Typedefs.md#aclrtEvent). |
 | eventFlag | Event flag. For details, see the flag description in [aclrtCreateEventExWithFlag](07_event_management.md#aclrtCreateEventExWithFlag). |
@@ -221,11 +227,13 @@ typedef struct aclmdlRIEventWaitTaskParams {
 } aclmdlRIEventWaitTaskParams;
 ```
 
-| Member Name | Description |
+When **aclmdlRIEventWaitTaskParams** is used as output of the query API, if **waitFlag** is **ACL_EVENT_WAIT_DEFAULT**, the event does not support synchronization or query operations.
+
+| Member | Description |
 | --- | --- |
 | event | Specifies the event. For the type definition, see [aclrtEvent](25-05_Typedefs.md#aclrtEvent). |
 | eventFlag | Event flag. For details, see the flag description in [aclrtCreateEventExWithFlag](07_event_management.md#aclrtCreateEventExWithFlag). |
-| waitFlag | Specifies the behavior of the wait action. The values of waitFlag are as follows: when waitFlag is ACL_EVENT_WAIT_DEFAULT, it indicates the default flag, which applies to common scenarios and is equivalent to the aclrtStreamWaitEventWithTimeout interface. When waitFlag is ACL_EVENT_WAIT_EXTERNAL, it is dedicated to graph capture scenarios. When the user is capturing tasks on a stream into a compute graph, this flag indicates that the current wait is for an event outside the graph, which is used to synchronize between a graph and an external stream, and between graphs. |
+| waitFlag | Specifies the behavior of the wait action. The values of waitFlag are as follows: when waitFlag is ACL_EVENT_WAIT_DEFAULT, it indicates the default flag, which applies to common scenarios and is equivalent to the aclrtStreamWaitEventWithTimeout API. When waitFlag is ACL_EVENT_WAIT_EXTERNAL, it is dedicated to graph capture scenarios. When the user is capturing tasks on a stream into a compute graph, this flag indicates that the current wait is for an event outside the graph, which is used to synchronize between a graph and an external stream, and between graphs. |
 
 <br>
 
@@ -240,7 +248,7 @@ typedef struct aclmdlRIHostTaskParams {
 } aclmdlRIHostTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | fn | Callback function to be added.<br>The prototype of the callback function is:<br>typedef void (*aclrtHostFunc)(void*args) |
 | userData | User data to be passed to the callback function. |
@@ -277,7 +285,7 @@ typedef struct aclmdlRIKernelTaskParams {
 } aclmdlRIKernelTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | funcHandle | Kernel function pointer. This can be a kernel function name declared with `__global__` (for example, myKernel, applicable only to the scenario where custom operators are developed in Ascend C and host and device code are compiled together based on the BiSheng compiler), or a kernel function handle of the [aclrtFuncHandle](25-05_Typedefs.md#aclrtFuncHandle) type. |
 | cfg | Configuration information for dispatching the operator task. The query API always returns nullptr; only the setting API uses it, and it can be nullptr when no configuration is specified. For the type definition, see [aclrtLaunchKernelCfg](#aclrtLaunchKernelCfg). |
@@ -310,7 +318,7 @@ typedef struct aclmdlRIMemcpy2DTaskParams {
 } aclmdlRIMemcpy2DTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | dst | Destination memory address pointer. |
 | src | Source memory address pointer. |
@@ -341,7 +349,7 @@ typedef struct aclmdlRIMemcpyBatchTaskParams {
 } aclmdlRIMemcpyBatchTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | dsts | Destination memory address array.<br>The array is managed by Runtime, and the caller must not modify or release it. The array always remains valid before task destruction. |
 | destMaxs | Maximum memory copy length array, used to store the remaining memory length of each destination memory address in the current task, in bytes.<br>The array is managed by Runtime, and the caller must not modify or release it. The array always remains valid before task destruction. |
@@ -369,7 +377,7 @@ typedef struct aclmdlRIMemcpyTaskParams {
 } aclmdlRIMemcpyTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | dst | Destination memory address pointer. |
 | src | Source memory address pointer. |
@@ -393,7 +401,7 @@ typedef struct aclmdlRIMemsetTaskParams {
 } aclmdlRIMemsetTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | devPtr | Pointer to the memory start address. |
 | value | Value to be set. The value passed in when the memory initialization API is called is returned. |
@@ -412,7 +420,7 @@ typedef struct aclmdlRINotifyRecordTaskParams {
 } aclmdlRINotifyRecordTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | notify | Notify. For details about the type definition, see [aclrtNotify](25-05_Typedefs.md#aclrtNotify). |
 
@@ -429,7 +437,7 @@ typedef struct aclmdlRINotifyWaitTaskParams {
 } aclmdlRINotifyWaitTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | notify | Notify to wait for. For details about the type definition, see [aclrtNotify](25-05_Typedefs.md#aclrtNotify). |
 | timeout | Waiting timeout.<br>The value options are as follows:<br>  - 0: permanent wait.<br>  - > 0: specific timeout, in milliseconds. |
@@ -469,7 +477,7 @@ typedef struct aclmdlRITaskParams {
 } aclmdlRITaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | type | Task type. For the type definition, see [aclmdlRITaskType](25-02_Enumerations.md#aclmdlRITaskType). |
 | rsv0 | Reserved parameter. |
@@ -478,11 +486,11 @@ typedef struct aclmdlRITaskParams {
 | rsv1 | Reserved parameter. |
 | rsv2 | Reserved parameter. |
 | kernelTaskParams | Parameters of the operator task. For the type definition, see [aclmdlRIKernelTaskParams](#aclmdlRIKernelTaskParams). |
-| eventRecordTaskParams | Parameters of the Event Record task (usually corresponds to the task dispatched by the aclrtRecordEvent interface). For the type definition, see [aclmdlRIEventRecordTaskParams](#aclmdlRIEventRecordTaskParams).<br>This member is an output of the query API, and the setting API does not focus on it. |
-| eventWaitTaskParams | Parameters of the Event Wait task (usually corresponds to the task dispatched by the aclrtStreamWaitEvent or aclrtStreamWaitEventWithTimeout interface). For the type definition, see [aclmdlRIEventWaitTaskParams](#aclmdlRIEventWaitTaskParams).<br>This member is an output of the query API, and the setting API does not focus on it. |
-| eventResetTaskParams | Parameters of the Event Reset task (usually corresponds to the task dispatched by the aclrtResetEvent interface). For the type definition, see [aclmdlRIEventResetTaskParams](#aclmdlRIEventResetTaskParams).<br>This member is an output of the query API, and the setting API does not focus on it. |
-| valueWriteTaskParams | Parameters of the Value Write task (usually corresponds to the task dispatched by the aclrtValueWrite interface). For the type definition, see [aclmdlRIValueWriteTaskParams](#aclmdlRIValueWriteTaskParams). |
-| valueWaitTaskParams | Parameters of the Value Wait task (usually corresponds to the task dispatched by the aclrtValueWait interface). For the type definition, see [aclmdlRIValueWaitTaskParams](#aclmdlRIValueWaitTaskParams). |
+| eventRecordTaskParams | Parameters of the Event Record task (usually corresponds to the task dispatched by the aclrtRecordEvent API). For the type definition, see [aclmdlRIEventRecordTaskParams](#aclmdlRIEventRecordTaskParams).<br>This member is an output of the query API, and the setting API does not focus on it. |
+| eventWaitTaskParams | Parameters of the Event Wait task (usually corresponds to the task dispatched by the aclrtStreamWaitEvent or aclrtStreamWaitEventWithTimeout API). For the type definition, see [aclmdlRIEventWaitTaskParams](#aclmdlRIEventWaitTaskParams).<br>This member is an output of the query API, and the setting API does not focus on it. |
+| eventResetTaskParams | Parameters of the Event Reset task (usually corresponds to the task dispatched by the aclrtResetEvent API). For the type definition, see [aclmdlRIEventResetTaskParams](#aclmdlRIEventResetTaskParams).<br>This member is an output of the query API, and the setting API does not focus on it. |
+| valueWriteTaskParams | Parameters of the Value Write task (usually corresponds to the task dispatched by the aclrtValueWrite API). For the type definition, see [aclmdlRIValueWriteTaskParams](#aclmdlRIValueWriteTaskParams). |
+| valueWaitTaskParams | Parameters of the Value Wait task (usually corresponds to the task dispatched by the aclrtValueWait API). For the type definition, see [aclmdlRIValueWaitTaskParams](#aclmdlRIValueWaitTaskParams). |
 | memcpyTaskParams | Parameters of the memory copy task (usually corresponds to the task dispatched by the aclrtMemcpyAsync API). For the type definition, see [aclmdlRIMemcpyTaskParams](#aclmdlRIMemcpyTaskParams).<br>This member is an output of the query API, and the setting API does not focus on it. |
 | memcpy2DTaskParams | Parameters of the 2D memory copy task (usually corresponds to the task dispatched by the aclrtMemcpy2dAsync API). For the type definition, see [aclmdlRIMemcpy2DTaskParams](#aclmdlRIMemcpy2DTaskParams).<br>This member is an output of the query API, and the setting API does not focus on it. |
 | memsetTaskParams | Parameters of the memory initialization task (usually corresponds to the task dispatched by the aclrtMemsetAsync API). For the type definition, see [aclmdlRIMemsetTaskParams](#aclmdlRIMemsetTaskParams).<br>This member is an output of the query API, and the setting API does not focus on it. |
@@ -506,7 +514,7 @@ typedef struct aclmdlRIValueWaitTaskParams {
 } aclmdlRIValueWaitTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | devAddr | Memory address on the device.<br>The valid memory bit width of devAddr is 64 bits. |
 | value | Value to be compared with the data in the memory. |
@@ -525,7 +533,7 @@ typedef struct aclmdlRIValueWriteTaskParams {
 } aclmdlRIValueWriteTaskParams;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | devAddr | Memory address on the device.<br>The user must allocate device memory in advance (for example, by calling the aclrtMalloc API). devAddr must be 8-byte aligned, and the effective memory bit width is 64 bits. |
 | value | Data to be written to the memory. |
@@ -545,7 +553,7 @@ typedef struct {
 } aclrtAicAivTaskUpdateAttr;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | binHandle | Stores the operator binary handle to be refreshed. You can call [aclrtBinaryLoadFromFile](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromFile) or [aclrtBinaryLoadFromData](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromData) to obtain the operator binary handle. |
 | funcEntryAddr | Stores the device memory address of the Function Entry (a keyword used to identify a function). |
@@ -565,7 +573,7 @@ typedef struct {
 } aclrtBarrierCmoInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | cmoType | Cache memory operation type. For the type definition, see [aclrtCmoType](25-02_Enumerations.md#aclrtCmoType). |
 | barrierId | Barrier identifier. |
@@ -583,7 +591,7 @@ typedef struct {
 } aclrtBarrierTaskInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | barrierNum | Length of the cmoInfo array. |
 | cmoInfo | Task information of cache memory operations. For the type definition, please refer to [aclrtBarrierCmoInfo](#aclrtBarrierCmoInfo).<br>#define ACL_RT_CMO_MAX_BARRIER_NUM 6U |
@@ -637,11 +645,11 @@ typedef union aclrtBinaryLoadOptionValue {
 } aclrtBinaryLoadOptionValue;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | isLazyLoad | Specifies whether to load the operator to the device after parsing the operator binary and registering the operator.<br>Values are as follows:<br><br>  - 1: The operator is not loaded to the device when this API is called.<br>  - 0: The operator is loaded to the device when this API is called. If the ACL_RT_BINARY_LOAD_OPT_LAZY_LOAD option is not specified, the system processes it based on this value by default. |
 | magic | Magic number that identifies the operator compute unit.<br>The value is one of the following macros:<br><br>  - ACL_RT_BINARY_MAGIC_ELF_AICORE<br>  - ACL_RT_BINARY_MAGIC_ELF_VECTOR_CORE<br>  - ACL_RT_BINARY_MAGIC_ELF_CUBE_CORE<br><br>The macros are defined as follows:<br>#define ACL_RT_BINARY_MAGIC_ELF_AICORE  0x43554245U<br>#define ACL_RT_BINARY_MAGIC_ELF_VECTOR_CORE 0x41415246U<br>#define ACL_RT_BINARY_MAGIC_ELF_CUBE_CORE  0x41494343U<br>For the definition and detailed description of core, see [aclrtDevAttr](25-02_Enumerations.md#aclrtDevAttr). |
-| cpuKernelMode | AI CPU operator registration mode.<br>Values are as follows:<br><br>  - 0: When the [aclrtBinaryLoadFromFile](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromFile) API is called to load the operator, the operator is registered using the operator information library file (.json). In this scenario, the AI CPU operator library file (.so) has already been loaded to the device when the [aclrtSetDevice](04_device_management.md#aclrtSetDevice) API is called. This applies to loading CANN built-in operators.<br>  - 1: When the [aclrtBinaryLoadFromFile](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromFile) API is called to load the operator, the operator is registered using the operator information library file (.json). In this scenario, the [aclrtBinaryLoadFromFile](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromFile) API searches for the AI CPU operator library file (.so) with the same name as the operator information library file. This applies to loading user-defined operators.<br>  - 2: The [aclrtBinaryLoadFromData](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromData) API is called to load the operator, and the [aclrtRegisterCpuFunc](14_Kernel_loading_and_execution.md#aclrtRegisterCpuFunc) API is used to register the AI CPU operator information. This applies to scenarios where neither the operator information library file nor the operator library file exists. |
+| cpuKernelMode | AI CPU operator registration mode.<br>Values are as follows:<br><br>  - 0: When the [aclrtBinaryLoadFromFile](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromFile) API is called to load the operator, the operator is registered using the operator information library file (.json). In this scenario, the AI CPU operator library file (.so) has already been loaded to the device when the [aclrtSetDevice](04_device_management.md#aclrtSetDevice) API is called. This applies to loading CANN built-in operators.<br>  - 1: When the [aclrtBinaryLoadFromFile](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromFile) API is called to load the operator, the operator is registered using the operator information library file (.json). In this scenario, the [aclrtBinaryLoadFromFile](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromFile) API searches for the AI CPU operator library file (.so) with the same name as the operator information library file. This applies to loading custom operators.<br>  - 2: The [aclrtBinaryLoadFromData](14_Kernel_loading_and_execution.md#aclrtBinaryLoadFromData) API is called to load the operator, and the [aclrtRegisterCpuFunc](14_Kernel_loading_and_execution.md#aclrtRegisterCpuFunc) API is used to register the AI CPU operator information. This applies to scenarios where neither the operator information library file nor the operator library file exists. |
 | rsv | Reserved value. |
 
 <br>
@@ -679,6 +687,30 @@ For the definition of the mode structure, see [aclrtCntNotifyWaitMode](25-02_Enu
 
 <br>
 
+<a id="aclrtDeviceSuspendConfig"></a>
+
+## aclrtDeviceSuspendConfig
+
+```c
+typedef struct aclrtDeviceSuspendConfig {
+    aclrtDeviceSuspendMode mode;
+    uint32_t taskInterval;
+    uint32_t reserved[6];
+} aclrtDeviceSuspendConfig;
+```
+
+Used by the [aclrtDeviceSetSuspendConfig](04_device_management.md#aclrtDeviceSetSuspendConfig) and [aclrtDeviceGetSuspendConfig](04_device_management.md#aclrtDeviceGetSuspendConfig) APIs to set and query the task execution pause/restore configuration of a specified device in the current process.
+
+### Member Description
+
+| Member | Description |
+| --- | --- |
+| mode | Task execution pause/restore mode. See [aclrtDeviceSuspendMode](25-02_Enumerations.md#aclrtDeviceSuspendMode) for the type definition.<br>**ACL_RT_DEVICE_SUSPEND_MODE_DISABLE**: disables this function. This is the default value.<br>**ACL_RT_DEVICE_SUSPEND_MODE_DEVICE**: enables this function. |
+| taskInterval | Interval of compute tasks at which a wait point is set on the stream, counted by the number of compute tasks. The value range is [0, 1024].<br>Set to **0** to use the default value **8**, or set to a value in the range [1, 1024] to use the specified interval.<br>When this function is disabled, this parameter value does not take effect. When querying the configuration, **0** is returned if this function is disabled. |
+| reserved | Reserved parameter. When this parameter is set, all elements in the array must be set to **0**. After the configuration is queried successfully, all elements in the array are **0**. |
+
+<br>
+
 <a id="aclrtDropoutBitmaskInfo"></a>
 
 ## aclrtDropoutBitmaskInfo
@@ -689,7 +721,7 @@ typedef struct {
 } aclrtDropoutBitmaskInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | dropoutRation | Dropout ratio parameter. For the type definition, please refer to [aclrtRandomParaInfo](#aclrtRandomParaInfo). |
 
@@ -768,9 +800,6 @@ The member descriptions are as follows:
     This parameter is supported only by Ascend 950PR&950DT products.
     <!-- end id1 -->
 
-    <!-- npu="IPV350" id2 -->
-    For IPV350, this parameter is currently not supported, and setting this parameter does not take effect.
-    <!-- end id2 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-05_Typedefs_res.md#id1 -->
 
 - engineType
@@ -781,9 +810,6 @@ The member descriptions are as follows:
     This parameter is supported only by Atlas inference products.
     <!-- end id3 -->
 
-    <!-- npu="IPV350" id4 -->
-    For IPV350, this parameter is currently not supported, and setting this parameter does not take effect.
-    <!-- end id4 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-05_Typedefs_res.md#id2 -->
 
 - blockDimOffset
@@ -801,9 +827,6 @@ The member descriptions are as follows:
             - When numBlocks ≤ the number of AI Cores + the number of Vector Cores, aicorenumBlocks = the number of AI Cores
             - Otherwise, aicorenumBlocks = round up \( numBlocks \* \( the number of AI Cores \) / \( the number of AI Cores + the number of Vector Cores \)\)
 
-    <!-- npu="IPV350" id6 -->
-    For IPV350, this parameter is currently not supported, and setting this parameter does not take effect.
-    <!-- end id6 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/25-05_Typedefs_res.md#id3 -->
 
 - isBlockTaskPrefetch
@@ -863,7 +886,7 @@ typedef struct {
 } aclrtMallocAttribute;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | attr | Attribute type. For the type definition, see [aclrtMallocAttrType](25-02_Enumerations.md#aclrtMallocAttrType). |
 | value | Attribute value. For the type definition, see [aclrtMallocAttrValue](#aclrtMallocAttrValue). |
@@ -879,20 +902,26 @@ typedef union {
     uint16_t moduleId;
     uint32_t deviceId;
     uint32_t vaFlag;
+    aclrtHostMemMallocPolicy hostMemMallocPolicy;
     uint8_t rsv[8];
 } aclrtMallocAttrValue;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | moduleId | Module ID. It is recommended to configure it as 33, which indicates APP and is used to indicate that the memory is allocated by the user's application, facilitating problem locating in maintenance and testing scenarios. |
 | deviceId | Device ID. If the Device ID configured here is inconsistent with the Device ID currently used for computation, the API returns an error. It is recommended not to configure this attribute value. |
 | vaFlag | Whether to use the VA (virtual address) consistency feature when allocating Host memory using the aclrtMallocHostWithCfg API:<br>  - 0: Not used (default value).<br>  - 1: Used. After the allocated Host memory is registered through the [aclrtHostRegister](11-02_host_memory_management.md#aclrtHostRegister) API, the returned devPtr is consistent with ptr (indicating the Host memory address), and the Host and Device can access it using the same VA.<br><br>Only some product models support the VA consistency feature. Using this feature on unsupported models returns an error. |
+| hostMemMallocPolicy | When the **aclrtMallocHostWithCfg** API is used to allocate host memory, this parameter configures the memory page size. For the value, see [aclrtHostMemMallocPolicy](25-02_Enumerations.md#aclrtHostMemMallocPolicy).<br>When **vaFlag** is **1**, only 2 MB or 1 GB huge pages are supported. Configuring 4 KB small pages returns a parameter error.<br>For the product models that support this function, see the product description below. Using this function on unsupported models returns an error.<br>Note: The actually allocated memory size is rounded up to the specified page size. For example, if the requested size exceeds one page but is less than two pages, two pages are actually allocated. If a 1 GB huge page is specified and 1500 MB of memory is requested, 2 GB is actually allocated. |
 | rsv | Reserved parameter. Currently fixed to 0. |
 
-<!-- npu="A3,910b" id7 -->
-Note that only Atlas A3 products and Atlas A2 products support vaFlag.
+<!-- npu="950,A3,910b" id7 -->
+Note that only the Ascend 950PR&950DT products, Atlas A3 products, and Atlas A2 products support **vaFlag**.
 <!-- end id7 -->
+
+<!-- npu="950" id10 -->
+Note that only the Ascend 950PR&950DT products supports **hostMemMallocPolicy**.
+<!-- end id10 -->
 
 <br>
 
@@ -907,7 +936,7 @@ typedef struct {
 } aclrtMallocConfig;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | attrs | Attribute. This parameter is an array that can store multiple attributes. For the type definition, see [aclrtMallocAttribute](#aclrtMallocAttribute). |
 | numAttrs | Number of attributes. |
@@ -926,7 +955,7 @@ typedef struct {
 } aclrtMemAccessDesc;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | flags | Memory access protection flag. For the type definition, please refer to [aclrtMemAccessFlags](25-02_Enumerations.md#aclrtMemAccessFlags).<br>Currently only supports ACL_RT_MEM_ACCESS_FLAGS_READWRITE, which indicates that the address range is readable and writable. |
 | location | Memory location. For the type definition, please refer to [aclrtMemLocation](#aclrtMemLocation).<br>Currently only supports setting aclrtMemLocation.type to ACL_MEM_LOCATION_TYPE_HOST or ACL_MEM_LOCATION_TYPE_DEVICE. When aclrtMemLocation.type is ACL_MEM_LOCATION_TYPE_HOST, [aclrtMemLocation](#aclrtMemLocation).id is invalid and can be fixed to 0. |
@@ -946,7 +975,7 @@ typedef struct {
 } aclrtMemcpyBatchAttr;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | dstLoc | Memory location of the destination. For the type definition, see [aclrtMemLocation](#aclrtMemLocation). |
 | srcLoc | Memory location of the source. For the type definition, see [aclrtMemLocation](#aclrtMemLocation). |
@@ -998,7 +1027,7 @@ typedef struct {
 } aclrtMemPoolProps;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | allocType | Memory allocation type. For the type definition, see [aclrtMemAllocationType](25-02_Enumerations.md#aclrtMemAllocationType).<br>Currently only ACL_MEM_ALLOCATION_TYPE_PINNED is supported, which indicates pinned memory. |
 | handleType | Handle type. For the type definition, please refer to [aclrtMemHandleType](25-02_Enumerations.md#aclrtMemHandleType). |
@@ -1023,7 +1052,7 @@ typedef struct aclrtMemUceInfo {
 } aclrtMemUceInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | addr | Error virtual start address of the memory UCE. |
 | len | Memory size, in bytes.<br>The memory within the len range starting from addr is abnormal. |
@@ -1057,7 +1086,7 @@ typedef struct {
 } aclrtNormalDisInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | mean | Mean parameter. For the type definition, see [aclrtRandomParaInfo](#aclrtRandomParaInfo). |
 | stddev | Standard deviation parameter. For the type definition, see [aclrtRandomParaInfo](#aclrtRandomParaInfo). |
@@ -1078,7 +1107,7 @@ typedef struct aclrtPhysicalMemProp {
 } aclrtPhysicalMemProp;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | handleType | Handle type. For the type definition, please refer to [aclrtMemHandleType](25-02_Enumerations.md#aclrtMemHandleType).<br>Currently only supports ACL_MEM_HANDLE_TYPE_NONE. |
 | allocationType | Memory allocation type. For the type definition, please refer to [aclrtMemAllocationType](25-02_Enumerations.md#aclrtMemAllocationType).<br>Currently only supports ACL_MEM_ALLOCATION_TYPE_PINNED, which indicates pinned memory. |
@@ -1099,7 +1128,7 @@ typedef struct {
 } aclrtPlaceHolderInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | addrOffset | Position offset to be refreshed. During launch, the runtime allocates device memory and refreshes the device memory address into hostArgs. This parameter is used to specify the position offset to be refreshed. |
 | dataOffset | Offset of the data area. The data area pointed to by the placeholder needs to be copied to the device side. This parameter is used to specify the address offset of the data area relative to hostArgs. |
@@ -1111,18 +1140,22 @@ typedef struct {
 ## aclrtPtrAttributes
 
 ```c
+#pragma pack(4)
 typedef struct aclrtPtrAttributes {
     aclrtMemLocation location;
     uint32_t pageSize;
-    uint32_t rsv[4];
+    void* hostPtr;
+    void* devicePtr;
 } aclrtPtrAttributes;
+#pragma pack()
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | location | Memory location. For the type definition, please refer to [aclrtMemLocation](#aclrtMemLocation).<br>When type is ACL_MEM_LOCATION_TYPE_HOST, id is invalid. |
 | pageSize | Page table size, in bytes. |
-| rsv | Reserved parameter. Currently fixed at 0. |
+| hostPtr | Pointer to the memory on the host side, or **nullptr** if the memory is not on the host side. |
+| devicePtr | Pointer to the memory on the device side, or **nullptr** if the memory is not on the device side. |
 
 <br>
 
@@ -1141,7 +1174,7 @@ typedef struct {
 } aclrtRandomNumFuncParaInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | funcType | Function type. For the type definition, see [aclrtRandomNumFuncType](25-02_Enumerations.md#aclrtRandomNumFuncType). |
 | dropoutBitmaskInfo | Dropout bitmask information. For the type definition, see [aclrtDropoutBitmaskInfo](#aclrtDropoutBitmaskInfo). |
@@ -1167,11 +1200,11 @@ typedef struct {
 } aclrtRandomNumTaskInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | dataType | Data type of the random number. For the type definition, see [aclDataType](25-02_Enumerations.md#aclDataType).<br>Only the following data types are supported: ACL_INT32, ACL_INT64, ACL_UINT32, ACL_UINT64, ACL_BF16, ACL_FLOAT16, and ACL_FLOAT. |
 | randomNumFuncParaInfo | Random number function information, including the function type and parameter information. For the type definition, see [aclrtRandomNumFuncParaInfo](#aclrtRandomNumFuncParaInfo). |
-| randomParaAddr | If NULL is passed here, the interface allocates device memory internally to store the data in the randomNumFuncParaInfo parameter. Otherwise, the user allocates device memory and passes the memory address as a parameter. |
+| randomParaAddr | If NULL is passed here, the API allocates device memory internally to store the data in the randomNumFuncParaInfo parameter. Otherwise, the user allocates device memory and passes the memory address as a parameter. |
 | randomResultAddr | Memory address for storing the random number result.<br>The user allocates device memory in advance and passes the memory address as a parameter. |
 | randomCounterAddr | Offset for generating random numbers.<br>The user allocates device memory in advance, reads the offset data, and then passes the memory address as a parameter. |
 | randomSeed | Random seed. For the type definition, see [aclrtRandomParaInfo](#aclrtRandomParaInfo). |
@@ -1193,7 +1226,7 @@ typedef struct {
 } aclrtRandomParaInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | isAddr | Value: 0, indicating that the parameter value is stored; 1, indicating that the memory address pointing to the parameter value is stored. |
 | valueOrAddr | Stores the parameter value or the memory address pointing to the parameter value.<br>When isAddr=0, fill the corresponding number of bytes based on the data type. For example, for fp16 and bf16, fill the first 2 bytes; for fp32, uint32, and int32, fill the first 4 bytes; for uint64 and int64, fill 8 bytes.<br>When isAddr=1, fill an 8-byte memory address value. |
@@ -1214,7 +1247,7 @@ typedef struct {
 } aclrtRandomTaskUpdateAttr;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | srcAddr | Device memory address that stores the data to be refreshed. The data must be organized according to the [aclrtRandomNumTaskInfo](#aclrtRandomNumTaskInfo) structure, and only the randomParaAddr, randomResultAddr, randomCounterAddr, randomSeed, and randomNum parameter values in this structure can be updated. |
 | size | Memory size, in bytes. |
@@ -1234,9 +1267,9 @@ typedef struct {
 } aclrtServerPid;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
-| sdid | For the SuperPoD product in Atlas A3 products, sdid (SuperPOD Device ID) indicates the unique device identifier in the SuperPoD product. It can be obtained in advance by calling the [aclGetDeviceInfo](04_device_management.md#aclrtGetDeviceInfo) API. |
+| sdid | For the SuperPoD product in the Atlas A3 products, **sdid** (SuperPoD Device ID) indicates the unique device identifier in the SuperPoD product. It can be obtained in advance by calling the [aclrtGetDeviceInfo](04_device_management.md#aclrtGetDeviceInfo) API. |
 | pid | Trustlist array of process IDs on the host. |
 | num | Length of the pid array. |
 
@@ -1253,7 +1286,7 @@ typedef struct aclrtSnapShotBackupArgs {
 } aclrtSnapShotBackupArgs;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | backupFlags | Control parameters for the optional memory backed up by the driver. The value is 0 or 1. For details, see the following description. |
 | reserved | Reserved field, initialized to 0. |
@@ -1278,7 +1311,7 @@ typedef struct aclrtSnapShotRestoreArgs {
 } aclrtSnapShotRestoreArgs;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | restoreFlags | Control parameters for the optional memory restored by the driver. The value is 0 or 1. For details, see the following description. |
 | reserved | Reserved field, initialized to 0. |
@@ -1308,7 +1341,7 @@ typedef union {
 } aclrtStreamAttrValue;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | failureMode | When setting the ACL_STREAM_ATTR_FAILURE_MODE attribute in aclrtStreamAttr (which indicates the task scheduling mode of a Stream), the attribute values are as follows:<br><br>  - 0: After a task fails, continue to execute the next task. The default value is 0.<br>  - 1: After a task fails, stop executing subsequent tasks, which is usually called stop-on-error. After stop-on-error is triggered, no new tasks can be delivered. When stop-on-error mode is set on a Stream, other Streams in the Context where this Stream resides are also in stop-on-error mode. This constraint applies to the following product models:<br>Atlas A3 products<br>Atlas A2 products |
 | overflowSwitch | When setting the ACL_STREAM_ATTR_FLOAT_OVERFLOW_CHECK attribute in aclrtStreamAttr (which indicates the overflow detection switch), the attribute values are as follows:<br><br>  - 0: Disable overflow detection. The default value is 0.<br>  - 1: Enable overflow detection. |
@@ -1317,6 +1350,40 @@ typedef union {
 | streamPriority | When setting the ACL_STREAM_ATTR_PRIORITY attribute in aclrtStreamAttr (which indicates the stream priority), the attribute value range is 0 to 7. A smaller value indicates a higher priority level. The default value is 0.|
 | launchBlockingMode | When setting the ACL_STREAM_LAUNCH_BLOCKING_MODE attribute in aclrtStreamAttr, it is used to control whether the following APIs execute in synchronous mode or asynchronous mode on the specified Stream:<br><br>  - aclrtLaunchKernel<br>  - aclrtLaunchKernelV2<br>  - aclrtLaunchKernelWithConfig<br>  - aclrtLaunchKernelWithHostArgs<br>  - aclrtLaunchKernelWithArgsArray<br>  - aclrtLaunchSIMTKernelWithArgsArray<br>  - aclrtLaunchSIMTKernelWithHostArgs<br>  - aclmdlRIExecuteAsync<br><br>The attribute values are the following macros:<br><br>  - ACL_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV: default value. The execution mode of the above APIs is controlled by the ASCEND_RT_LAUNCH_BLOCKING environment variable. When the environment variable is configured as 1, synchronous mode is used; in other cases, asynchronous mode is used.<br>  - ACL_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING: the above APIs use asynchronous mode.<br>  - ACL_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING: the above APIs use synchronous mode.<br><br>The macro definitions are as follows:<br>#define ACL_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV 0x00000000U<br>#define ACL_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING 0x00000001U<br>#define ACL_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING 0x00000002U<br><br>Between the [aclrtNonBlockingLaunchBegin](06_stream_management.md#aclrtNonBlockingLaunchBegin) and [aclrtNonBlockingLaunchEnd](06_stream_management.md#aclrtNonBlockingLaunchEnd) APIs, the specified Stream remains in asynchronous mode and does not perform synchronous waiting. |
 | reserve | Reserved value. |
+
+<br>
+
+<a id="aclrtStreamBatchMemOpParams"></a>
+
+## aclrtStreamBatchMemOpParams
+
+Parameters of a single write or wait operation in [aclrtStreamBatchMemOp](11-09_stream_memory_operation.md#aclrtStreamBatchMemOp). Before calling, clear the entire parameter array to zero, and then fill in the member corresponding to each operation.
+
+```c
+typedef union aclrtStreamBatchMemOpParams {
+    aclrtStreamMemOpType operation;
+    struct {
+        aclrtStreamMemOpType operation;
+        void* devAddr;
+        uint64_t value;
+        unsigned int flag;
+    } valueWait;
+    struct {
+        aclrtStreamMemOpType operation;
+        void* devAddr;
+        uint64_t value;
+        unsigned int flag;
+    } valueWrite;
+    uint64_t reserved[6];
+} aclrtStreamBatchMemOpParams;
+```
+
+| Member | Description |
+| --- | --- |
+| operation | Operation type. For the value, see [aclrtStreamMemOpType](25-02_Enumerations.md#aclrtStreamMemOpType). |
+| valueWait | Parameters of the wait operation. Set `operation` to `ACL_RT_STREAM_MEM_OP_VALUE_WAIT`, set `devAddr` to the device memory address to be read, and ensure that at least 8 bytes are readable from this address. Set `value` to the comparison value. For the value of `flag`, see [aclrtValueWait](11-09_stream_memory_operation.md#aclrtValueWait). |
+| valueWrite | Parameters of the write operation. Set `operation` to `ACL_RT_STREAM_MEM_OP_VALUE_WRITE`, and set `devAddr` to the device memory address to be written. The address must be 8-byte aligned, and at least 8 bytes must be writable from this address. Set `value` to the value to be written, and set `flag` to 0. |
+| reserved | Reserved area, which shares storage with other members. The unused bytes after the selected member must remain 0. |
 
 <br>
 
@@ -1331,7 +1398,7 @@ typedef struct {
 } aclrtTaskUpdateInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | id | Task category to be updated. For the type definition, see [aclrtUpdateTaskAttrId](25-02_Enumerations.md#aclrtUpdateTaskAttrId). |
 | val | Task information to be updated. For the type definition, see [aclrtUpdateTaskAttrVal](#aclrtUpdateTaskAttrVal). |
@@ -1370,7 +1437,7 @@ typedef struct {
 } aclrtUniformDisInfo;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | min | Minimum value parameter. For the type definition, see [aclrtRandomParaInfo](#aclrtRandomParaInfo). |
 | max | Maximum value parameter. For the type definition, see [aclrtRandomParaInfo](#aclrtRandomParaInfo). |
@@ -1388,7 +1455,7 @@ typedef union {
 } aclrtUpdateTaskAttrVal;
 ```
 
-| Member Name | Description |
+| Member | Description |
 | --- | --- |
 | randomTaskAttr | Random number generation task. For the type definition, please refer to [aclrtRandomTaskUpdateAttr](25-04_Structs.md#aclrtRandomTaskUpdateAttr).<br>Different models support this task differently:<br>Atlas A3 products support the random number generation task.<br>Atlas A2 products support the random number generation task. |
 | aicAivTaskAttr | Compute task executed on the Cube\Vector compute unit. For the type definition, please refer to [aclrtAicAivTaskUpdateAttr](25-04_Structs.md#aclrtAicAivTaskUpdateAttr). |

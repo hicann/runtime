@@ -1,6 +1,6 @@
 # 19-02 msproftx Extension
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:06:57.091Z pushedAt=2026-11-16T11:30:57.802Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:58:25.251Z pushedAt=2026-12-14T02:28:35.326Z nl=2 -->
 
 This topic describes the msproftx extension APIs, which are used for custom performance markers (Stamp), range markers, and call stack markers.
 
@@ -24,7 +24,7 @@ This topic describes the msproftx extension APIs, which are used for custom perf
 
 ---
 
-<a id="aclprofCreateStamp"></a>
+<a class="method_anchor" id="aclprofCreateStamp"></a>
 
 ## aclprofCreateStamp
 
@@ -32,7 +32,7 @@ This topic describes the msproftx extension APIs, which are used for custom perf
 void *aclprofCreateStamp()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id953 -->
 - Ascend 950PR&950DT products: Supported
@@ -52,12 +52,6 @@ void *aclprofCreateStamp()
 <!-- npu="910" id958 -->
 - Atlas training products: Supported
 <!-- end id958 -->
-<!-- npu="IPV350" id959 -->
-- IPV350: Not supported
-<!-- end id959 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id1 -->
 
 ### Description
@@ -77,7 +71,7 @@ This API is used in pairs with the [aclprofDestroyStamp](#aclprofDestroyStamp) A
 <br>
 <br>
 
-<a id="aclprofSetStampTraceMessage"></a>
+<a class="method_anchor" id="aclprofSetStampTraceMessage"></a>
 
 ## aclprofSetStampTraceMessage
 
@@ -85,7 +79,7 @@ This API is used in pairs with the [aclprofDestroyStamp](#aclprofDestroyStamp) A
 aclError aclprofSetStampTraceMessage(void *stamp, const char *msg, uint32_t msgLen)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1023 -->
 - Ascend 950PR&950DT products: Supported
@@ -105,12 +99,6 @@ aclError aclprofSetStampTraceMessage(void *stamp, const char *msg, uint32_t msgL
 <!-- npu="910" id1028 -->
 - Atlas training products: Supported
 <!-- end id1028 -->
-<!-- npu="IPV350" id1029 -->
-- IPV350: Not supported
-<!-- end id1029 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id2 -->
 
 ### Description
@@ -137,7 +125,7 @@ This API is called between the [aclprofCreateStamp](#aclprofCreateStamp) API and
 <br>
 <br>
 
-<a id="aclprofMark"></a>
+<a class="method_anchor" id="aclprofMark"></a>
 
 ## aclprofMark
 
@@ -145,7 +133,7 @@ This API is called between the [aclprofCreateStamp](#aclprofCreateStamp) API and
 aclError aclprofMark(void *stamp)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2570 -->
 - Ascend 950PR&950DT products: Supported
@@ -165,12 +153,6 @@ aclError aclprofMark(void *stamp)
 <!-- npu="910" id2575 -->
 - Atlas training products: Supported
 <!-- end id2575 -->
-<!-- npu="IPV350" id2576 -->
-- IPV350: Not supported
-<!-- end id2576 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id3 -->
 ### Description
 
@@ -196,7 +178,7 @@ This API is called between the [aclprofCreateStamp](#aclprofCreateStamp) API and
 <br>
 <br>
 
-<a id="aclprofMarkEx"></a>
+<a class="method_anchor" id="aclprofMarkEx"></a>
 
 ## aclprofMarkEx
 
@@ -204,7 +186,7 @@ This API is called between the [aclprofCreateStamp](#aclprofCreateStamp) API and
 aclError aclprofMarkEx(const char *msg, size_t msgLen, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2934 -->
 - Ascend 950PR&950DT products: Supported
@@ -224,12 +206,6 @@ aclError aclprofMarkEx(const char *msg, size_t msgLen, aclrtStream stream)
 <!-- npu="910" id2939 -->
 - Atlas training products: Supported
 <!-- end id2939 -->
-<!-- npu="IPV350" id2940 -->
-- IPV350: Not supported
-<!-- end id2940 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id4 -->
 ### Description
 
@@ -256,7 +232,7 @@ None
 <br>
 <br>
 
-<a id="aclprofPush"></a>
+<a class="method_anchor" id="aclprofPush"></a>
 
 ## aclprofPush
 
@@ -264,7 +240,7 @@ None
 aclError aclprofPush(void *stamp)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1758 -->
 - Ascend 950PR&950DT products: Supported
@@ -284,12 +260,6 @@ aclError aclprofPush(void *stamp)
 <!-- npu="910" id1763 -->
 - Atlas training products: Supported
 <!-- end id1763 -->
-<!-- npu="IPV350" id1764 -->
-- IPV350: Not supported
-<!-- end id1764 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id5 -->
 
 ### Description
@@ -318,7 +288,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclprofPop"></a>
+<a class="method_anchor" id="aclprofPop"></a>
 
 ## aclprofPop
 
@@ -326,7 +296,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclprofPop()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id267 -->
 - Ascend 950PR&950DT products: Supported
@@ -346,12 +316,6 @@ aclError aclprofPop()
 <!-- npu="910" id272 -->
 - Atlas training products: Supported
 <!-- end id272 -->
-<!-- npu="IPV350" id273 -->
-- IPV350: Not supported
-<!-- end id273 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id6 -->
 
 ### Description
@@ -374,7 +338,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclprofRangeStart"></a>
+<a class="method_anchor" id="aclprofRangeStart"></a>
 
 ## aclprofRangeStart
 
@@ -382,7 +346,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclprofRangeStart(void *stamp, uint32_t *rangeId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2990 -->
 - Ascend 950PR&950DT products: Supported
@@ -402,12 +366,6 @@ aclError aclprofRangeStart(void *stamp, uint32_t *rangeId)
 <!-- npu="910" id2995 -->
 - Atlas training products: Supported
 <!-- end id2995 -->
-<!-- npu="IPV350" id2996 -->
-- IPV350: Not supported
-<!-- end id2996 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id7 -->
 ### Description
 
@@ -436,7 +394,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclprofRangeStop"></a>
+<a class="method_anchor" id="aclprofRangeStop"></a>
 
 ## aclprofRangeStop
 
@@ -444,7 +402,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclprofRangeStop(uint32_t rangeId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2556 -->
 - Ascend 950PR&950DT products: Supported
@@ -464,12 +422,6 @@ aclError aclprofRangeStop(uint32_t rangeId)
 <!-- npu="910" id2561 -->
 - Atlas training products: Supported
 <!-- end id2561 -->
-<!-- npu="IPV350" id2562 -->
-- IPV350: Not supported
-<!-- end id2562 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id8 -->
 
 ### Description
@@ -498,7 +450,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclprofRangePushEx"></a>
+<a class="method_anchor" id="aclprofRangePushEx"></a>
 
 ## aclprofRangePushEx
 
@@ -506,7 +458,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclprofRangePushEx(aclprofEventAttributes *attr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id659 -->
 - Ascend 950PR&950DT products: Supported
@@ -526,12 +478,6 @@ aclError aclprofRangePushEx(aclprofEventAttributes *attr)
 <!-- npu="910" id664 -->
 - Atlas training products: Supported
 <!-- end id664 -->
-<!-- npu="IPV350" id665 -->
-- IPV350: Not supported
-<!-- end id665 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id9 -->
 
 ### Description
@@ -558,7 +504,7 @@ This API is used in pairs with [aclprofRangePop](#aclprofRangePop). You need to 
 <br>
 <br>
 
-<a id="aclprofRangePop"></a>
+<a class="method_anchor" id="aclprofRangePop"></a>
 
 ## aclprofRangePop
 
@@ -566,7 +512,7 @@ This API is used in pairs with [aclprofRangePop](#aclprofRangePop). You need to 
 aclError aclprofRangePop()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2157 -->
 - Ascend 950PR&950DT products: Supported
@@ -586,12 +532,6 @@ aclError aclprofRangePop()
 <!-- npu="910" id2162 -->
 - Atlas training products: Supported
 <!-- end id2162 -->
-<!-- npu="IPV350" id2163 -->
-- IPV350: Not supported
-<!-- end id2163 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id10 -->
 
 ### Description
@@ -612,7 +552,7 @@ This API is used in pairs with [aclprofRangePushEx](#aclprofRangePushEx). You ne
 <br>
 <br>
 
-<a id="aclprofDestroyStamp"></a>
+<a class="method_anchor" id="aclprofDestroyStamp"></a>
 
 ## aclprofDestroyStamp
 
@@ -620,7 +560,7 @@ This API is used in pairs with [aclprofRangePushEx](#aclprofRangePushEx). You ne
 void aclprofDestroyStamp(void *stamp)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1282 -->
 - Ascend 950PR&950DT products: Supported
@@ -640,12 +580,6 @@ void aclprofDestroyStamp(void *stamp)
 <!-- npu="910" id1287 -->
 - Atlas training products: Supported
 <!-- end id1287 -->
-<!-- npu="IPV350" id1288 -->
-- IPV350: Not supported
-<!-- end id1288 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id11 -->
 
 ### Description
@@ -666,7 +600,7 @@ None
 
 This API is used in pairs with the [aclprofCreateStamp](#aclprofCreateStamp) API, and must be called before the [aclprofStop](19-01_data_profiling_apis.md#aclprofStop) API.
 
-<a id="aclprofStr2Id"></a>
+<a class="method_anchor" id="aclprofStr2Id"></a>
 
 ## aclprofStr2Id
 
@@ -674,7 +608,7 @@ This API is used in pairs with the [aclprofCreateStamp](#aclprofCreateStamp) API
 uint64_t aclprofStr2Id(const char *message)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3452 -->
 - Ascend 950PR&950DT products: Supported
@@ -694,12 +628,6 @@ uint64_t aclprofStr2Id(const char *message)
 <!-- npu="910" id3457 -->
 - Atlas training products: Supported
 <!-- end id3457 -->
-<!-- npu="IPV350" id3458 -->
-- IPV350: Not supported
-<!-- end id3458 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/19-02_msproftx_extension_apis_res.md#id12 -->
 ### Description
 

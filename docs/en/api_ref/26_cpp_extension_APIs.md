@@ -1,6 +1,6 @@
 # 26. C++ Extension APIs
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:18:23.516Z pushedAt=2026-11-17T03:13:31.813Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T04:05:30.525Z pushedAt=2026-12-14T02:28:35.335Z nl=2 -->
 
 This chapter describes C++ extension APIs, including APIs for function overloading and template encapsulation, which simplify API calls in C++ scenarios and provide type-safe memory operations.
 
@@ -39,7 +39,7 @@ This chapter describes C++ extension APIs, including APIs for function overloadi
 <br>
 <br>
 
-<a id="aclrtSynchronizeDevice"></a>
+<a class="method_anchor" id="aclrtSynchronizeDevice"></a>
 
 ## aclrtSynchronizeDevice
 
@@ -47,7 +47,7 @@ This chapter describes C++ extension APIs, including APIs for function overloadi
 aclError aclrtSynchronizeDevice(int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1205 -->
 - Ascend 950PR&950DT products: Supported
@@ -67,12 +67,6 @@ aclError aclrtSynchronizeDevice(int32_t timeout)
 <!-- npu="910" id1210 -->
 - Atlas training products: Supported
 <!-- end id1210 -->
-<!-- npu="IPV350" id1211 -->
-- IPV350: Not supported
-<!-- end id1211 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id1 -->
 
 ### Description
@@ -95,7 +89,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtSynchronizeStream"></a>
+<a class="method_anchor" id="aclrtSynchronizeStream"></a>
 
 ## aclrtSynchronizeStream
 
@@ -103,7 +97,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 aclError aclrtSynchronizeStream(aclrtStream stream, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2220 -->
 - Ascend 950PR&950DT products: Supported
@@ -123,9 +117,6 @@ aclError aclrtSynchronizeStream(aclrtStream stream, int32_t timeout)
 <!-- npu="910" id2225 -->
 - Atlas training products: Supported
 <!-- end id2225 -->
-<!-- npu="IPV350" id2226 -->
-- IPV350: Not supported
-<!-- end id2226 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id2 -->
 
 ### Description
@@ -149,7 +140,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtSynchronizeEvent"></a>
+<a class="method_anchor" id="aclrtSynchronizeEvent"></a>
 
 ## aclrtSynchronizeEvent
 
@@ -157,7 +148,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 aclError aclrtSynchronizeEvent(aclrtEvent event, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3424 -->
 - Ascend 950PR&950DT products: Supported
@@ -177,12 +168,6 @@ aclError aclrtSynchronizeEvent(aclrtEvent event, int32_t timeout)
 <!-- npu="910" id3429 -->
 - Atlas training products: Supported
 <!-- end id3429 -->
-<!-- npu="IPV350" id3430 -->
-- IPV350: Not supported
-<!-- end id3430 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id3 -->
 
 ### Description
@@ -208,7 +193,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtStreamWaitEvent"></a>
+<a class="method_anchor" id="aclrtStreamWaitEvent"></a>
 
 ## aclrtStreamWaitEvent
 
@@ -216,7 +201,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 aclError aclrtStreamWaitEvent(aclrtStream stream, aclrtEvent event, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id680 -->
 - Ascend 950PR&950DT products: Supported
@@ -236,12 +221,6 @@ aclError aclrtStreamWaitEvent(aclrtStream stream, aclrtEvent event, int32_t time
 <!-- npu="910" id685 -->
 - Atlas training products: Supported
 <!-- end id685 -->
-<!-- npu="IPV350" id686 -->
-- IPV350: Not supported
-<!-- end id686 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id4 -->
 
 ### Description
@@ -266,7 +245,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtCreateStream"></a>
+<a class="method_anchor" id="aclrtCreateStream"></a>
 
 ## aclrtCreateStream
 
@@ -274,7 +253,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 aclError aclrtCreateStream(aclrtStream *stream, uint32_t priority, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id624 -->
 - Ascend 950PR&950DT products: Supported
@@ -294,12 +273,6 @@ aclError aclrtCreateStream(aclrtStream *stream, uint32_t priority, uint32_t flag
 <!-- npu="910" id629 -->
 - Atlas training products: Supported
 <!-- end id629 -->
-<!-- npu="IPV350" id630 -->
-- IPV350: Not supported
-<!-- end id630 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id5 -->
 
 ### Description
@@ -324,7 +297,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtSetOpExecuteTimeOut"></a>
+<a class="method_anchor" id="aclrtSetOpExecuteTimeOut"></a>
 
 ## aclrtSetOpExecuteTimeOut
 
@@ -332,7 +305,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 aclError aclrtSetOpExecuteTimeOut(uint64_t timeout, uint64_t *actualTimeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2318 -->
 - Ascend 950PR&950DT products: Supported
@@ -352,12 +325,6 @@ aclError aclrtSetOpExecuteTimeOut(uint64_t timeout, uint64_t *actualTimeout)
 <!-- npu="910" id2323 -->
 - Atlas training products: Supported
 <!-- end id2323 -->
-<!-- npu="IPV350" id2324 -->
-- IPV350: Not supported
-<!-- end id2324 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id6 -->
 
 ### Description
@@ -385,7 +352,7 @@ Same as the constraints of the C API [aclrtSetOpExecuteTimeOutV2](12_execution_c
 <br>
 <br>
 
-<a id="aclrtCreateEvent"></a>
+<a class="method_anchor" id="aclrtCreateEvent"></a>
 
 ## aclrtCreateEvent
 
@@ -393,7 +360,7 @@ Same as the constraints of the C API [aclrtSetOpExecuteTimeOutV2](12_execution_c
 aclError aclrtCreateEvent(aclrtEvent *event, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1506 -->
 - Ascend 950PR&950DT products: Supported
@@ -413,12 +380,6 @@ aclError aclrtCreateEvent(aclrtEvent *event, uint32_t flag)
 <!-- npu="910" id1511 -->
 - Atlas training products: Supported
 <!-- end id1511 -->
-<!-- npu="IPV350" id1512 -->
-- IPV350: Not supported
-<!-- end id1512 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id7 -->
 
 ### Description
@@ -432,7 +393,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 | Parameter | Input/Output | Description |
 | --- | --- | --- |
 | event | Output | Event pointer. See [aclrtEvent](25-05_Typedefs.md#aclrtEvent) for the type definition. |
-| flag | Input | Flag of the event pointer.<br>`flag` is a bitmap. You can set `flag` to a single macro or perform an OR operation on multiple macros.<br>Currently, `flag` can be set to the following macros:<br>  - `ACL_EVENT_TIME_LINE`: This bit indicates that the created event needs to record timestamp information. Note: Using the timestamp function affects the performance of event-related APIs.<br>  - `ACL_EVENT_SYNC`: This bit indicates that the created event supports synchronization across multiple streams.<br>  - `ACL_EVENT_CAPTURE_STREAM_PROGRESS`: This bit indicates that the created event is used to track the task execution progress of a stream.<br>  - `ACL_EVENT_IPC`: This bit indicates that the created event is used for inter-process communication. For details, see [aclrtIpcGetEventHandle](07_event_management.md#aclrtIpcGetEventHandle). Note: On Ascend 950DT products, this flag is not supported for creating an event. This flag cannot be ORed with other flags. An event created with this flag cannot be used in the following APIs or scenarios: [aclrtResetEvent](07_event_management.md#aclrtResetEvent), [aclrtQueryEvent](07_event_management.md#aclrtQueryEvent_deprecated), [aclrtQueryEventWaitStatus](07_event_management.md#aclrtQueryEventWaitStatus), [aclrtEventElapsedTime](07_event_management.md#aclrtEventElapsedTime), [aclrtEventGetTimestamp](07_event_management.md#aclrtEventGetTimestamp), [aclrtGetEventId](07_event_management.md#aclrtGetEventId), and model capture scenarios (see the description in [aclmdlRICaptureBegin](15_model_running_instance_management.md#aclmdlRICaptureBegin)). Otherwise, an error is returned.<br><br><br>The macros are defined as follows:<br>#define ACL_EVENT_TIME_LINE 0x00000008U<br>#define ACL_EVENT_SYNC 0x00000001U<br>#define ACL_EVENT_CAPTURE_STREAM_PROGRESS 0x00000002U<br>#define ACL_EVENT_IPC 0x00000040U |
+| flag | Input | Flag of the event pointer.<br>Flag is a bitmap. It can be set to a single macro or the bitwise OR of multiple macros.<br>Currently, **flag** can be set to the following macros:<br>  - **ACL_EVENT_TIME_LINE**: This bit indicates that the created event needs to record timestamp information. Note: Using the timestamp function affects the performance of event-related APIs.<br>  - **ACL_EVENT_SYNC**: This bit indicates that the created event supports synchronization across multiple streams.<br>  - **ACL_EVENT_CAPTURE_STREAM_PROGRESS**: This bit indicates that the created event is used to track the task execution progress of a stream.<br>  - **ACL_EVENT_IPC**: This bit indicates that the created event is used for inter-process communication. For details, see [aclrtIpcGetEventHandle](07_event_management.md#aclrtIpcGetEventHandle). Note: On Ascend 950DT products, this flag is not supported for creating an event. This flag does not support bitwise OR operation with other flags. An event created with this flag is not supported in the following APIs or scenarios: [aclrtResetEvent](07_event_management.md#aclrtResetEvent), [aclrtQueryEvent](07_event_management.md#aclrtQueryEvent), [aclrtQueryEventWaitStatus](07_event_management.md#aclrtQueryEventWaitStatus), [aclrtEventElapsedTime](07_event_management.md#aclrtEventElapsedTime), [aclrtEventGetTimestamp](07_event_management.md#aclrtEventGetTimestamp), [aclrtGetEventId](07_event_management.md#aclrtGetEventId), and the model capture scenario (see the description in [aclmdlRICaptureBegin](15_model_running_instance_management.md#aclmdlRICaptureBegin)); otherwise, an error is returned.<br><br><br>The macro definitions are as follows:<br>#define ACL_EVENT_TIME_LINE 0x00000008U<br>#define ACL_EVENT_SYNC 0x00000001U<br>#define ACL_EVENT_CAPTURE_STREAM_PROGRESS 0x00000002U<br>#define ACL_EVENT_IPC 0x00000040U |
 
 ### Return Values
 
@@ -446,7 +407,7 @@ Same as the constraints of the C API [aclrtCreateEventExWithFlag](07_event_manag
 <br>
 <br>
 
-<a id="aclrtMemcpyBatch"></a>
+<a class="method_anchor" id="aclrtMemcpyBatch"></a>
 
 ## aclrtMemcpyBatch
 
@@ -458,7 +419,7 @@ template <typename T, typename U>
 aclError aclrtMemcpyBatch(T **dsts, size_t *destMaxs, U **srcs, size_t *sizes, size_t numBatches, aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexes, size_t numAttrs)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id204 -->
 - Ascend 950PR&950DT products: Supported
@@ -478,12 +439,6 @@ aclError aclrtMemcpyBatch(T **dsts, size_t *destMaxs, U **srcs, size_t *sizes, s
 <!-- npu="910" id209 -->
 - Atlas training products: Not supported
 <!-- end id209 -->
-<!-- npu="IPV350" id210 -->
-- IPV350: Not supported
-<!-- end id210 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id8 -->
 
 ### Description
@@ -520,7 +475,7 @@ Same as the constraints of the C API [aclrtMemcpyBatchV2](11-03_memory_copy_and_
 <br>
 <br>
 
-<a id="aclrtMemcpyBatchAsync"></a>
+<a class="method_anchor" id="aclrtMemcpyBatchAsync"></a>
 
 ## aclrtMemcpyBatchAsync
 
@@ -538,7 +493,7 @@ template <typename T, typename U>
 aclError aclrtMemcpyBatchAsync(T **dsts, size_t *destMaxs, U **srcs, size_t *sizes, size_t numBatches, aclrtMemcpyBatchAttr *attrs, size_t *attrsIndexes, size_t numAttrs, size_t *failIndex, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1156 -->
 - Ascend 950PR&950DT products: Supported
@@ -558,12 +513,6 @@ aclError aclrtMemcpyBatchAsync(T **dsts, size_t *destMaxs, U **srcs, size_t *siz
 <!-- npu="910" id1161 -->
 - Atlas training products: Not supported
 <!-- end id1161 -->
-<!-- npu="IPV350" id1162 -->
-- IPV350: Not supported
-<!-- end id1162 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id9 -->
 
 ### Description
@@ -602,7 +551,7 @@ Same as the constraints of the C API [aclrtMemcpyBatchAsyncV2](11-03_memory_copy
 <br>
 <br>
 
-<a id="aclrtPointerGetAttributes"></a>
+<a class="method_anchor" id="aclrtPointerGetAttributes"></a>
 
 ## aclrtPointerGetAttributes
 
@@ -611,7 +560,7 @@ template <typename T>
 aclError aclrtPointerGetAttributes(const T *ptr, aclrtPtrAttributes *attributes)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2941 -->
 - Ascend 950PR&950DT products: Supported
@@ -631,12 +580,6 @@ aclError aclrtPointerGetAttributes(const T *ptr, aclrtPtrAttributes *attributes)
 <!-- npu="910" id2946 -->
 - Atlas training products: Supported
 <!-- end id2946 -->
-<!-- npu="IPV350" id2947 -->
-- IPV350: Not supported
-<!-- end id2947 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id10 -->
 
 ### Description
@@ -660,7 +603,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtHostRegister"></a>
+<a class="method_anchor" id="aclrtHostRegister"></a>
 
 ## aclrtHostRegister
 
@@ -672,7 +615,7 @@ template <typename T>
 aclError aclrtHostRegister(T *ptr, uint64_t size, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id708 -->
 - Ascend 950PR&950DT products: Supported
@@ -692,12 +635,6 @@ aclError aclrtHostRegister(T *ptr, uint64_t size, uint32_t flag)
 <!-- npu="910" id713 -->
 - Atlas training products: Not supported
 <!-- end id713 -->
-<!-- npu="IPV350" id714 -->
-- IPV350: Not supported
-<!-- end id714 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id11 -->
 
 ### Description
@@ -724,7 +661,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtHostGetDevicePointer"></a>
+<a class="method_anchor" id="aclrtHostGetDevicePointer"></a>
 
 ## aclrtHostGetDevicePointer
 
@@ -733,7 +670,7 @@ template <typename T>
 aclError aclrtHostGetDevicePointer(T *pHost, T **pDevice, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id169 -->
 - Ascend 950PR&950DT products: Supported
@@ -753,12 +690,6 @@ aclError aclrtHostGetDevicePointer(T *pHost, T **pDevice, uint32_t flag)
 <!-- npu="910" id174 -->
 - Atlas training products: Not supported
 <!-- end id174 -->
-<!-- npu="IPV350" id175 -->
-- IPV350: Not supported
-<!-- end id175 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id12 -->
 
 ### Description
@@ -783,7 +714,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtHostUnregister"></a>
+<a class="method_anchor" id="aclrtHostUnregister"></a>
 
 ## aclrtHostUnregister
 
@@ -792,7 +723,7 @@ template <typename T>
 aclError aclrtHostUnregister(T *ptr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id848 -->
 - Ascend 950PR&950DT products: Supported
@@ -812,12 +743,6 @@ aclError aclrtHostUnregister(T *ptr)
 <!-- npu="910" id853 -->
 - Atlas training products: Not supported
 <!-- end id853 -->
-<!-- npu="IPV350" id854 -->
-- IPV350: Not supported
-<!-- end id854 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Not supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id13 -->
 
 ### Description
@@ -842,7 +767,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtMemAllocManaged"></a>
+<a class="method_anchor" id="aclrtMemAllocManaged"></a>
 
 ## aclrtMemAllocManaged
 
@@ -851,7 +776,7 @@ template <typename T>
 aclError aclrtMemAllocManaged(T **devPtr, size_t size, uint32_t flags = ACL_RT_MEM_ATTACH_GLOBAL)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3417 -->
 - Ascend 950PR&950DT products: Not supported
@@ -871,12 +796,6 @@ aclError aclrtMemAllocManaged(T **devPtr, size_t size, uint32_t flags = ACL_RT_M
 <!-- npu="910" id3422 -->
 - Atlas training products: Not supported
 <!-- end id3422 -->
-<!-- npu="IPV350" id3423 -->
-- IPV350: Not supported
-<!-- end id3423 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Not supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id14 -->
 
 ### Description
@@ -905,7 +824,7 @@ Same as the constraints of the C API [aclrtMemAllocManaged](11-05_unified_addres
 <br>
 <br>
 
-<a id="aclrtMemManagedPrefetchAsync"></a>
+<a class="method_anchor" id="aclrtMemManagedPrefetchAsync"></a>
 
 ## aclrtMemManagedPrefetchAsync
 
@@ -914,7 +833,7 @@ template <typename T>
 aclError aclrtMemManagedPrefetchAsync(const T *ptr, size_t size, aclrtMemManagedLocation location, uint32_t flags, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2472 -->
 - Ascend 950PR&950DT products: Not supported
@@ -934,12 +853,6 @@ aclError aclrtMemManagedPrefetchAsync(const T *ptr, size_t size, aclrtMemManaged
 <!-- npu="910" id2477 -->
 - Atlas training products: Not supported
 <!-- end id2477 -->
-<!-- npu="IPV350" id2478 -->
-- IPV350: Not supported
-<!-- end id2478 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Not supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id15 -->
 
 ### Description
@@ -968,7 +881,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtMemManagedPrefetchBatchAsync"></a>
+<a class="method_anchor" id="aclrtMemManagedPrefetchBatchAsync"></a>
 
 ## aclrtMemManagedPrefetchBatchAsync
 
@@ -980,7 +893,7 @@ template <typename T>
 aclError aclrtMemManagedPrefetchBatchAsync(const T **ptrs, size_t *sizes, size_t count, aclrtMemManagedLocation *prefetchLocs, size_t *prefetchLocIdxs, size_t numPrefetchLocs, uint64_t flags, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3298 -->
 - Ascend 950PR&950DT products: Not supported
@@ -1000,12 +913,6 @@ aclError aclrtMemManagedPrefetchBatchAsync(const T **ptrs, size_t *sizes, size_t
 <!-- npu="910" id3303 -->
 - Atlas training products: Not supported
 <!-- end id3303 -->
-<!-- npu="IPV350" id3304 -->
-- IPV350: Not supported
-<!-- end id3304 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Not supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id16 -->
 
 ### Description
@@ -1042,7 +949,7 @@ Same as the constraints of the C API [aclrtMemManagedPrefetchBatchAsync](11-05_u
 <br>
 <br>
 
-<a id="aclrtMalloc"></a>
+<a class="method_anchor" id="aclrtMalloc"></a>
 
 ## aclrtMalloc
 
@@ -1054,7 +961,7 @@ template <typename T>
 aclError aclrtMalloc(T **devPtr, size_t size, aclrtMemMallocPolicy policy, aclrtMallocConfig *cfg = nullptr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1828 -->
 - Ascend 950PR&950DT products: Supported
@@ -1074,12 +981,6 @@ aclError aclrtMalloc(T **devPtr, size_t size, aclrtMemMallocPolicy policy, aclrt
 <!-- npu="910" id1833 -->
 - Atlas training products: Supported
 <!-- end id1833 -->
-<!-- npu="IPV350" id1834 -->
-- IPV350: Supported
-<!-- end id1834 -->
-<!-- npu="5162A" id5016 -->
-- Hisilicon5162A: Supported
-<!-- end id5016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id17 -->
 
 ### Description
@@ -1107,7 +1008,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtMallocHost"></a>
+<a class="method_anchor" id="aclrtMallocHost"></a>
 
 ## aclrtMallocHost
 
@@ -1116,7 +1017,7 @@ template <typename T>
 aclError aclrtMallocHost(T **hostPtr, size_t size, aclrtMallocConfig *cfg = nullptr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2521 -->
 - Ascend 950PR&950DT products: Supported
@@ -1136,12 +1037,6 @@ aclError aclrtMallocHost(T **hostPtr, size_t size, aclrtMallocConfig *cfg = null
 <!-- npu="910" id2526 -->
 - Atlas training products: Supported
 <!-- end id2526 -->
-<!-- npu="IPV350" id2527 -->
-- IPV350: Not supported
-<!-- end id2527 -->
-<!-- npu="5162A" id5017 -->
-- Hisilicon5162A: Not supported
-<!-- end id5017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id18 -->
 
 ### Description
@@ -1168,7 +1063,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtMemcpy"></a>
+<a class="method_anchor" id="aclrtMemcpy"></a>
 
 ## aclrtMemcpy
 
@@ -1177,7 +1072,7 @@ template <typename T, typename U>
 aclError aclrtMemcpy(T *dst, size_t destMax, const U *src, size_t count, aclrtMemcpyKind kind)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1632 -->
 - Ascend 950PR&950DT products: Supported
@@ -1197,12 +1092,6 @@ aclError aclrtMemcpy(T *dst, size_t destMax, const U *src, size_t count, aclrtMe
 <!-- npu="910" id1637 -->
 - Atlas training products: Supported
 <!-- end id1637 -->
-<!-- npu="IPV350" id1638 -->
-- IPV350: Supported
-<!-- end id1638 -->
-<!-- npu="5162A" id5018 -->
-- Hisilicon5162A: Supported
-<!-- end id5018 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id19 -->
 
 ### Description
@@ -1233,7 +1122,7 @@ Same as the constraints of the C API [aclrtMemcpy](11-03_memory_copy_and_set.md#
 <br>
 <br>
 
-<a id="aclrtMemcpyAsync"></a>
+<a class="method_anchor" id="aclrtMemcpyAsync"></a>
 
 ## aclrtMemcpyAsync
 
@@ -1242,7 +1131,7 @@ template <typename T, typename U>
 aclError aclrtMemcpyAsync(T *dst, size_t destMax, const U *src, size_t count, aclrtMemcpyKind kind, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3221 -->
 - Ascend 950PR&950DT products: Supported
@@ -1262,12 +1151,6 @@ aclError aclrtMemcpyAsync(T *dst, size_t destMax, const U *src, size_t count, ac
 <!-- npu="910" id3226 -->
 - Atlas training products: Supported
 <!-- end id3226 -->
-<!-- npu="IPV350" id3227 -->
-- IPV350: Not supported
-<!-- end id3227 -->
-<!-- npu="5162A" id5019 -->
-- Hisilicon5162A: Supported
-<!-- end id5019 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id20 -->
 
 ### Description
@@ -1301,7 +1184,7 @@ Same as the constraints of the C API [aclrtMemcpyAsync](11-03_memory_copy_and_se
 <br>
 <br>
 
-<a id="aclrtMemcpy2d"></a>
+<a class="method_anchor" id="aclrtMemcpy2d"></a>
 
 ## aclrtMemcpy2d
 
@@ -1310,7 +1193,7 @@ template <typename T, typename U>
 aclError aclrtMemcpy2d(T *dst, size_t dpitch, const U *src, size_t spitch, size_t width, size_t height, aclrtMemcpyKind kind)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2353 -->
 - Ascend 950PR&950DT products: Supported
@@ -1330,12 +1213,6 @@ aclError aclrtMemcpy2d(T *dst, size_t dpitch, const U *src, size_t spitch, size_
 <!-- npu="910" id2358 -->
 - Atlas training products: Supported
 <!-- end id2358 -->
-<!-- npu="IPV350" id2359 -->
-- IPV350: Not supported
-<!-- end id2359 -->
-<!-- npu="5162A" id5020 -->
-- Hisilicon5162A: Not supported
-<!-- end id5020 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id21 -->
 
 ### Description
@@ -1353,7 +1230,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 | src | Input | Source memory address pointer. |
 | spitch | Input | Address distance between two adjacent rows of data in the source memory. |
 | width | Input | Width of the data to be copied.<br>The value cannot exceed 5000000, and it must be less than or equal to values of **dpitch** and **spitch**. |
-| height | Input | Height of the data to be copied.<br>The value cannot exceed 5242880 (that is, 5 x 1024 x 1024). |
+| height | Input | Height of data to be copied.<br>The value cannot exceed 5242880 (that is, 5 × 1024 × 1024). |
 | kind | Input | Memory copy type. See [aclrtMemcpyKind](25-02_Enumerations.md#aclrtMemcpyKind) for the type definition. |
 
 ### Return Values
@@ -1368,7 +1245,7 @@ Same as the constraints of the C API [aclrtMemcpy2d](11-03_memory_copy_and_set.m
 <br>
 <br>
 
-<a id="aclrtMemcpy2dAsync"></a>
+<a class="method_anchor" id="aclrtMemcpy2dAsync"></a>
 
 ## aclrtMemcpy2dAsync
 
@@ -1377,7 +1254,7 @@ template <typename T, typename U>
 aclError aclrtMemcpy2dAsync(T *dst, size_t dpitch, const U *src, size_t spitch, size_t width, size_t height, aclrtMemcpyKind kind, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2717 -->
 - Ascend 950PR&950DT products: Supported
@@ -1397,12 +1274,6 @@ aclError aclrtMemcpy2dAsync(T *dst, size_t dpitch, const U *src, size_t spitch, 
 <!-- npu="910" id2722 -->
 - Atlas training products: Supported
 <!-- end id2722 -->
-<!-- npu="IPV350" id2723 -->
-- IPV350: Not supported
-<!-- end id2723 -->
-<!-- npu="5162A" id5021 -->
-- Hisilicon5162A: Not supported
-<!-- end id5021 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id22 -->
 
 ### Description
@@ -1422,7 +1293,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 | src | Input | Source memory address pointer. |
 | spitch | Input | Address distance between two adjacent rows in the source memory. |
 | width | Input | Width of the data to be copied.<br>The value cannot exceed 5000000, and it must be less than or equal to values of **dpitch** and **spitch**. |
-| height | Input | Height of the data to be copied.<br>The value cannot exceed 5242880 (that is, 5 x 1024 x 1024). |
+| height | Input | Height of data to be copied.<br>The value cannot exceed 5242880 (that is, 5 × 1024 × 1024). |
 | kind | Input | Type of memory copy. See [aclrtMemcpyKind](25-02_Enumerations.md#aclrtMemcpyKind) for the type definition. |
 | stream | Input | Stream on which the memory copy task is executed. See [aclrtStream](25-05_Typedefs.md#aclrtStream) for the type definition. |
 
@@ -1438,7 +1309,7 @@ Same as the constraints of the C API [aclrtMemcpy2dAsync](11-03_memory_copy_and_
 <br>
 <br>
 
-<a id="aclrtGetSymbolAddress"></a>
+<a class="method_anchor" id="aclrtGetSymbolAddress"></a>
 
 ## aclrtGetSymbolAddress
 
@@ -1447,7 +1318,7 @@ template <typename T>
 aclError aclrtGetSymbolAddress(const T &symbol, void **devPtr)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1317 -->
 - Ascend 950PR&950DT products: Supported
@@ -1467,12 +1338,6 @@ aclError aclrtGetSymbolAddress(const T &symbol, void **devPtr)
 <!-- npu="910" id1322 -->
 - Atlas training products: Not supported
 <!-- end id1322 -->
-<!-- npu="IPV350" id1323 -->
-- IPV350: Not supported
-<!-- end id1323 -->
-<!-- npu="5162A" id5022 -->
-- Hisilicon5162A: Not supported
-<!-- end id5022 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id23 -->
 
 ### Description
@@ -1506,7 +1371,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtGetSymbolSize"></a>
+<a class="method_anchor" id="aclrtGetSymbolSize"></a>
 
 ## aclrtGetSymbolSize
 
@@ -1515,7 +1380,7 @@ template <typename T>
 aclError aclrtGetSymbolSize(const T &symbol, size_t *size)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2325 -->
 - Ascend 950PR&950DT products: Supported
@@ -1535,12 +1400,6 @@ aclError aclrtGetSymbolSize(const T &symbol, size_t *size)
 <!-- npu="910" id2330 -->
 - Atlas training products: Not supported
 <!-- end id2330 -->
-<!-- npu="IPV350" id2331 -->
-- IPV350: Not supported
-<!-- end id2331 -->
-<!-- npu="5162A" id5023 -->
-- Hisilicon5162A: Not supported
-<!-- end id5023 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id24 -->
 
 ### Description
@@ -1568,7 +1427,7 @@ Same as the constraints of the [aclrtGetSymbolAddress](#aclrtGetSymbolAddress) A
 <br>
 <br>
 
-<a id="aclrtMemcpyFromSymbol"></a>
+<a class="method_anchor" id="aclrtMemcpyFromSymbol"></a>
 
 ## aclrtMemcpyFromSymbol
 
@@ -1578,7 +1437,7 @@ aclError aclrtMemcpyFromSymbol(void *dst, size_t dstMax, const T &symbol, size_t
                                size_t offset, aclrtMemcpyKind kind)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1912 -->
 - Ascend 950PR&950DT products: Supported
@@ -1598,12 +1457,6 @@ aclError aclrtMemcpyFromSymbol(void *dst, size_t dstMax, const T &symbol, size_t
 <!-- npu="910" id1917 -->
 - Atlas training products: Not supported
 <!-- end id1917 -->
-<!-- npu="IPV350" id1918 -->
-- IPV350: Not supported
-<!-- end id1918 -->
-<!-- npu="5162A" id5024 -->
-- Hisilicon5162A: Not supported
-<!-- end id5024 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id25 -->
 
 ### Description
@@ -1635,7 +1488,7 @@ Same as the constraints of the [aclrtGetSymbolAddress](#aclrtGetSymbolAddress) A
 <br>
 <br>
 
-<a id="aclrtMemcpyFromSymbolAsync"></a>
+<a class="method_anchor" id="aclrtMemcpyFromSymbolAsync"></a>
 
 ## aclrtMemcpyFromSymbolAsync
 
@@ -1645,7 +1498,7 @@ aclError aclrtMemcpyFromSymbolAsync(void *dst, size_t dstMax, const T &symbol, s
                                     size_t offset, aclrtMemcpyKind kind, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2738 -->
 - Ascend 950PR&950DT products: Supported
@@ -1665,12 +1518,6 @@ aclError aclrtMemcpyFromSymbolAsync(void *dst, size_t dstMax, const T &symbol, s
 <!-- npu="910" id2743 -->
 - Atlas training products: Not supported
 <!-- end id2743 -->
-<!-- npu="IPV350" id2744 -->
-- IPV350: Not supported
-<!-- end id2744 -->
-<!-- npu="5162A" id5025 -->
-- Hisilicon5162A: Not supported
-<!-- end id5025 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id26 -->
 
 ### Description
@@ -1706,7 +1553,7 @@ This API is an encapsulated API applicable only to C++ programs. Inside the API,
 <br>
 <br>
 
-<a id="aclrtMemcpyToSymbol"></a>
+<a class="method_anchor" id="aclrtMemcpyToSymbol"></a>
 
 ## aclrtMemcpyToSymbol
 
@@ -1715,7 +1562,7 @@ template <typename T>
 aclError aclrtMemcpyToSymbol(const T &symbol, const void *src, size_t count, size_t offset, aclrtMemcpyKind kind)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3291 -->
 - Ascend 950PR&950DT products: Supported
@@ -1735,12 +1582,6 @@ aclError aclrtMemcpyToSymbol(const T &symbol, const void *src, size_t count, siz
 <!-- npu="910" id3296 -->
 - Atlas training products: Not supported
 <!-- end id3296 -->
-<!-- npu="IPV350" id3297 -->
-- IPV350: Not supported
-<!-- end id3297 -->
-<!-- npu="5162A" id5026 -->
-- Hisilicon5162A: Not supported
-<!-- end id5026 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id27 -->
 
 ### Description
@@ -1771,7 +1612,7 @@ Same as the constraints of the [aclrtGetSymbolAddress](#aclrtGetSymbolAddress) A
 <br>
 <br>
 
-<a id="aclrtMemcpyToSymbolAsync"></a>
+<a class="method_anchor" id="aclrtMemcpyToSymbolAsync"></a>
 
 ## aclrtMemcpyToSymbolAsync
 
@@ -1781,7 +1622,7 @@ aclError aclrtMemcpyToSymbolAsync(const T &symbol, const void *src, size_t count
                                   aclrtMemcpyKind kind, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3466 -->
 - Ascend 950PR&950DT products: Supported
@@ -1801,12 +1642,6 @@ aclError aclrtMemcpyToSymbolAsync(const T &symbol, const void *src, size_t count
 <!-- npu="910" id3471 -->
 - Atlas training products: Not supported
 <!-- end id3471 -->
-<!-- npu="IPV350" id3472 -->
-- IPV350: Not supported
-<!-- end id3472 -->
-<!-- npu="5162A" id5027 -->
-- Hisilicon5162A: Not supported
-<!-- end id5027 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id28 -->
 
 ### Description

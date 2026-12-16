@@ -1,8 +1,8 @@
 # Environment Variable Reference
 
-<!-- md-trans-meta sourceCommit=fb621a8aa4155a0c73927815942666be8dd7efe8 translatedAt=2026-11-11T06:30:27.818Z pushedAt=2026-11-16T03:21:29.425Z nl=2 -->
+<!-- md-trans-meta sourceCommit=894d64aab0d014da2cb4c1996ed07a85bb42ee8c translatedAt=2026-12-07T03:44:56.639Z pushedAt=2026-12-11T02:31:14.277Z nl=2 -->
 
-This topic describes the features, values, setting methods, and constraints of Runtime-related environment variables.
+This section describes the functions, values, configuration methods, and usage constraints of Runtime-related environment variables.
 
 ## Resource Configuration
 
@@ -10,7 +10,7 @@ This topic describes the features, values, setting methods, and constraints of R
 - [AUTO_USE_UC_MEMORY](AUTO_USE_UC_MEMORY.md)
 - [ASCEND_RT_LAUNCH_BLOCKING](ASCEND_RT_LAUNCH_BLOCKING.md)
 
-## Logging
+## Log
 
 - [ASCEND_PROCESS_LOG_PATH](ASCEND_PROCESS_LOG_PATH.md)
 - [ASCEND_LOG_PRINT_TO_STDOUT](ASCEND_LOG_PRINT_TO_STDOUT.md)
@@ -29,3 +29,4 @@ This topic describes the features, values, setting methods, and constraints of R
 
 - [ASCEND_DUMP_SCENE](ASCEND_DUMP_SCENE.md)
 - [ASCEND_DUMP_PATH](ASCEND_DUMP_PATH.md)
+- [ASCEND_AICORE_SYNC_MATCH_CHECK](ASCEND_AICORE_SYNC_MATCH_CHECK.md)

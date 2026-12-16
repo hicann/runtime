@@ -1,6 +1,6 @@
 # 3. Runtime Configuration
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:31:40.378Z pushedAt=2026-11-16T07:42:24.256Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:40:34.450Z pushedAt=2026-12-14T02:28:35.290Z nl=2 -->
 
 This topic describes the runtime configuration APIs of CANN Runtime, which are used to set and query system parameters, device resource limits, and stream resource limits.
 
@@ -16,7 +16,7 @@ This topic describes the runtime configuration APIs of CANN Runtime, which are u
 - [`aclError aclrtUnuseStreamResInCurrentThread(aclrtStream stream)`](#aclrtUnuseStreamResInCurrentThread): Cancels the use of the device resource limit on the specified stream in the current thread.
 - [`aclError aclrtGetResInCurrentThread(aclrtDevResLimitType type, uint32_t *value)`](#aclrtGetResInCurrentThread): Obtains the device resources available in the current thread.
 
-<a id="aclrtSetSysParamOpt"></a>
+<a class="method_anchor" id="aclrtSetSysParamOpt"></a>
 
 ## aclrtSetSysParamOpt
 
@@ -24,7 +24,7 @@ This topic describes the runtime configuration APIs of CANN Runtime, which are u
 aclError aclrtSetSysParamOpt(aclSysParamOpt opt, int64_t value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id8 -->
 - Ascend 950PR&950DT products: Supported
@@ -44,12 +44,6 @@ aclError aclrtSetSysParamOpt(aclSysParamOpt opt, int64_t value)
 <!-- npu="910" id13 -->
 - Atlas training products: Supported
 <!-- end id13 -->
-<!-- npu="IPV350" id14 -->
-- IPV350: Not supported
-<!-- end id14 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id1 -->
 
 ### Description
@@ -73,7 +67,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetSysParamOpt"></a>
+<a class="method_anchor" id="aclrtGetSysParamOpt"></a>
 
 ## aclrtGetSysParamOpt
 
@@ -81,7 +75,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetSysParamOpt(aclSysParamOpt opt, int64_t *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2752 -->
 - Ascend 950PR&950DT products: Supported
@@ -101,12 +95,6 @@ aclError aclrtGetSysParamOpt(aclSysParamOpt opt, int64_t *value)
 <!-- npu="910" id2757 -->
 - Atlas training products: Supported
 <!-- end id2757 -->
-<!-- npu="IPV350" id2758 -->
-- IPV350: Not supported
-<!-- end id2758 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id2 -->
 
 ### Description
@@ -130,7 +118,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetDeviceResLimit"></a>
+<a class="method_anchor" id="aclrtGetDeviceResLimit"></a>
 
 ## aclrtGetDeviceResLimit
 
@@ -138,7 +126,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetDeviceResLimit(int32_t deviceId, aclrtDevResLimitType type, uint32_t* value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3305 -->
 - Ascend 950PR&950DT products: Supported
@@ -158,12 +146,6 @@ aclError aclrtGetDeviceResLimit(int32_t deviceId, aclrtDevResLimitType type, uin
 <!-- npu="910" id3310 -->
 - Atlas training products: Supported
 <!-- end id3310 -->
-<!-- npu="IPV350" id3311 -->
-- IPV350: Not supported
-<!-- end id3311 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id3 -->
 
 ### Description
@@ -188,7 +170,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSetDeviceResLimit"></a>
+<a class="method_anchor" id="aclrtSetDeviceResLimit"></a>
 
 ## aclrtSetDeviceResLimit
 
@@ -196,7 +178,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSetDeviceResLimit(int32_t deviceId, aclrtDevResLimitType type, uint32_t value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id232 -->
 - Ascend 950PR&950DT products: Supported
@@ -216,12 +198,6 @@ aclError aclrtSetDeviceResLimit(int32_t deviceId, aclrtDevResLimitType type, uin
 <!-- npu="910" id237 -->
 - Atlas training products: Supported
 <!-- end id237 -->
-<!-- npu="IPV350" id238 -->
-- IPV350: Not supported
-<!-- end id238 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id4 -->
 
 ### Description
@@ -254,7 +230,7 @@ The setting by this API takes effect only on tasks dispatched subsequently. For 
 <br>
 <br>
 
-<a id="aclrtResetDeviceResLimit"></a>
+<a class="method_anchor" id="aclrtResetDeviceResLimit"></a>
 
 ## aclrtResetDeviceResLimit
 
@@ -262,7 +238,7 @@ The setting by this API takes effect only on tasks dispatched subsequently. For 
 aclError aclrtResetDeviceResLimit(int32_t deviceId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id281 -->
 - Ascend 950PR&950DT products: Supported
@@ -282,12 +258,6 @@ aclError aclrtResetDeviceResLimit(int32_t deviceId)
 <!-- npu="910" id286 -->
 - Atlas training products: Supported
 <!-- end id286 -->
-<!-- npu="IPV350" id287 -->
-- IPV350: Not supported
-<!-- end id287 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id5 -->
 
 ### Description
@@ -308,7 +278,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetStreamResLimit"></a>
+<a class="method_anchor" id="aclrtGetStreamResLimit"></a>
 
 ## aclrtGetStreamResLimit
 
@@ -316,7 +286,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetStreamResLimit(aclrtStream stream, aclrtDevResLimitType type, uint32_t *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3060 -->
 - Ascend 950PR&950DT products: Supported
@@ -336,12 +306,6 @@ aclError aclrtGetStreamResLimit(aclrtStream stream, aclrtDevResLimitType type, u
 <!-- npu="910" id3065 -->
 - Atlas training products: Supported
 <!-- end id3065 -->
-<!-- npu="IPV350" id3066 -->
-- IPV350: Not supported
-<!-- end id3066 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id6 -->
 
 ### Description
@@ -366,7 +330,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtSetStreamResLimit"></a>
+<a class="method_anchor" id="aclrtSetStreamResLimit"></a>
 
 ## aclrtSetStreamResLimit
 
@@ -374,7 +338,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtSetStreamResLimit(aclrtStream stream, aclrtDevResLimitType type, uint32_t value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3074 -->
 - Ascend 950PR&950DT products: Supported
@@ -394,12 +358,6 @@ aclError aclrtSetStreamResLimit(aclrtStream stream, aclrtDevResLimitType type, u
 <!-- npu="910" id3079 -->
 - Atlas training products: Supported
 <!-- end id3079 -->
-<!-- npu="IPV350" id3080 -->
-- IPV350: Not supported
-<!-- end id3080 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id7 -->
 
 ### Description
@@ -426,7 +384,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtResetStreamResLimit"></a>
+<a class="method_anchor" id="aclrtResetStreamResLimit"></a>
 
 ## aclrtResetStreamResLimit
 
@@ -434,7 +392,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtResetStreamResLimit(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1674 -->
 - Ascend 950PR&950DT products: Supported
@@ -454,12 +412,6 @@ aclError aclrtResetStreamResLimit(aclrtStream stream)
 <!-- npu="910" id1679 -->
 - Atlas training products: Supported
 <!-- end id1679 -->
-<!-- npu="IPV350" id1680 -->
-- IPV350: Not supported
-<!-- end id1680 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id8 -->
 
 ### Description
@@ -480,7 +432,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtUseStreamResInCurrentThread"></a>
+<a class="method_anchor" id="aclrtUseStreamResInCurrentThread"></a>
 
 ## aclrtUseStreamResInCurrentThread
 
@@ -488,7 +440,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtUseStreamResInCurrentThread(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1226 -->
 - Ascend 950PR&950DT products: Supported
@@ -508,12 +460,6 @@ aclError aclrtUseStreamResInCurrentThread(aclrtStream stream)
 <!-- npu="910" id1231 -->
 - Atlas training products: Supported
 <!-- end id1231 -->
-<!-- npu="IPV350" id1232 -->
-- IPV350: Not supported
-<!-- end id1232 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id9 -->
 
 ### Description
@@ -534,7 +480,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtUnuseStreamResInCurrentThread"></a>
+<a class="method_anchor" id="aclrtUnuseStreamResInCurrentThread"></a>
 
 ## aclrtUnuseStreamResInCurrentThread
 
@@ -542,7 +488,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtUnuseStreamResInCurrentThread(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id400 -->
 - Ascend 950PR&950DT products: Supported
@@ -562,12 +508,6 @@ aclError aclrtUnuseStreamResInCurrentThread(aclrtStream stream)
 <!-- npu="910" id405 -->
 - Atlas training products: Supported
 <!-- end id405 -->
-<!-- npu="IPV350" id406 -->
-- IPV350: Not supported
-<!-- end id406 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id10 -->
 
 ### Description
@@ -588,7 +528,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtGetResInCurrentThread"></a>
+<a class="method_anchor" id="aclrtGetResInCurrentThread"></a>
 
 ## aclrtGetResInCurrentThread
 
@@ -596,7 +536,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtGetResInCurrentThread(aclrtDevResLimitType type, uint32_t *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2913 -->
 - Ascend 950PR&950DT products: Supported
@@ -616,12 +556,6 @@ aclError aclrtGetResInCurrentThread(aclrtDevResLimitType type, uint32_t *value)
 <!-- npu="910" id2918 -->
 - Atlas training products: Supported
 <!-- end id2918 -->
-<!-- npu="IPV350" id2919 -->
-- IPV350: Not supported
-<!-- end id2919 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/03_runtime_configuration_res.md#id11 -->
 
 ### Description

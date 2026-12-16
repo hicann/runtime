@@ -1,6 +1,6 @@
 # 15. Model Running Instance Management
 
-<!-- md-trans-meta sourceCommit=361344da4c639180bee08186799c9c833709665a translatedAt=2026-11-11T06:57:50.313Z pushedAt=2026-11-16T11:29:42.362Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:54:55.988Z pushedAt=2026-12-14T02:28:35.322Z nl=2 -->
 
 This section describes CANN Runtime's model running instance management APIs, which are used for RI capture, construction, execution, and task management.
 
@@ -13,7 +13,7 @@ This section describes CANN Runtime's model running instance management APIs, wh
 - [`aclError aclmdlRICaptureTaskUpdateBegin(aclrtStream stream, aclrtTaskGrp handle)`](#aclmdlRICaptureTaskUpdateBegin): Marks the beginning of the tasks to be updated.
 - [`aclError aclmdlRICaptureTaskUpdateEnd(aclrtStream stream)`](#aclmdlRICaptureTaskUpdateEnd): Marks the end of the tasks to be updated.
 - [`aclError aclmdlRIDebugJsonPrint(aclmdlRI modelRI, const char *path, uint32_t flags)`](#aclmdlRIDebugJsonPrint): In maintenance and test scenarios, exports model running instance information to a file in JSON format, including Model ID, Stream ID, Task ID, Task Type, and other information.
-- [`aclError aclmdlRIDebugPrint(aclmdlRI modelRI)`](#aclmdlRIDebugPrint_deprecated): Prints internal model information, including the device ID, stream ID, task ID, and other information in maintenance and test scenarios.
+- [`aclError aclmdlRIDebugPrint(aclmdlRI modelRI)`](#aclmdlRIDebugPrint): In maintenance and test scenarios, prints internal model information, including the device ID, stream ID, task ID, and other information.
 - [`aclError aclmdlRIBuildBegin(aclmdlRI *modelRI, uint32_t flag)`](#aclmdlRIBuildBegin): Starts building a model running instance.
 - [`aclError aclmdlRIBindStream(aclmdlRI modelRI, aclrtStream stream, uint32_t flag)`](#aclmdlRIBindStream): Binds a model running instance to a stream.
 - [`aclError aclmdlRIEndTask(aclmdlRI modelRI, aclrtStream stream)`](#aclmdlRIEndTask): Marks the end of task dispatch on the stream.
@@ -45,8 +45,9 @@ This section describes CANN Runtime's model running instance management APIs, wh
 - [`aclError aclmdlRICondHandleGetCondPtr(aclmdlRICondHandle handle, uint64_t **ptr)`](#aclmdlRICondHandleGetCondPtr): Gets the Device memory pointer of a condition handle, which stores the condition value used to select the model running instance for execution when a conditional task is executed.
 - [`aclError aclmdlRIAddCondTask(aclmdlRICondTaskParams params, aclrtStream stream, uint32_t flags)`](#aclmdlRIAddCondTask): Dispatches a conditional task on the stream.
 - [`aclError aclmdlRICaptureToModelRIBegin(aclrtStream stream, aclmdlRI modelRI, aclmdlRICaptureMode mode)`](#aclmdlRICaptureToModelRIBegin): Starts capturing tasks dispatched on the stream into the specified model running instance.
+- [`aclError aclmdlRITaskGetEnabled(aclmdlRITask task, uint32_t *isEnabled)`](#aclmdlRITaskGetEnabled): Queries whether the task is in the enabled state.
 
-<a id="aclmdlRICaptureBegin"></a>
+<a class="method_anchor" id="aclmdlRICaptureBegin"></a>
 
 ## aclmdlRICaptureBegin
 
@@ -54,7 +55,7 @@ This section describes CANN Runtime's model running instance management APIs, wh
 aclError aclmdlRICaptureBegin(aclrtStream stream, aclmdlRICaptureMode mode)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1009 -->
 - Ascend 950PR&950DT products: Supported
@@ -74,12 +75,6 @@ aclError aclmdlRICaptureBegin(aclrtStream stream, aclmdlRICaptureMode mode)
 <!-- npu="910" id1014 -->
 - Atlas training products: Not supported
 <!-- end id1014 -->
-<!-- npu="IPV350" id1015 -->
-- IPV350: Not supported
-<!-- end id1015 -->
-<!-- npu="5162A" id84261 -->
-- Hisilicon5162A: Not supported
-<!-- end id84261 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id1 -->
 
 ### Description
@@ -88,7 +83,7 @@ Starts capturing the tasks dispatched on a stream.
 
 Between the aclmdlRICaptureBegin and [aclmdlRICaptureEnd](#aclmdlRICaptureEnd) APIs, all tasks dispatched on the specified stream are not executed immediately. Instead, they are temporarily stored in the internal model running instance of the system. These tasks are actually executed only when the model is executed by calling the [aclmdlRIExecuteAsync](#aclmdlRIExecuteAsync) API, which reduces the task dispatch overhead on the host side. After all tasks are executed, if the internal model is no longer needed, call the [aclmdlRIDestroy](#aclmdlRIDestroy) API to destroy the resource in a timely manner.
 
-aclmdlRICaptureBegin and [aclmdlRICaptureEnd](#aclmdlRICaptureEnd) must be used in pairs, and the stream specified in the two APIs must be the same. Between these two APIs, you can call [aclmdlRICaptureGetInfo](#aclmdlRICaptureGetInfo) to obtain capture information and call [aclmdlRICaptureThreadExchangeMode](#aclmdlRICaptureThreadExchangeMode) to switch the capture mode of the current thread. In addition, after calling [aclmdlRICaptureEnd](#aclmdlRICaptureEnd), you can call [aclmdlRIDebugPrint](#aclmdlRIDebugPrint_deprecated) to print model information, which helps locate issues in maintenance and test scenarios.
+The **aclmdlRICaptureBegin** and [aclmdlRICaptureEnd](#aclmdlRICaptureEnd) APIs must be used in pairs, and the stream in both APIs must be the same. Between these two APIs, you can call the [aclmdlRICaptureGetInfo](#aclmdlRICaptureGetInfo) API to obtain capture information, and call the [aclmdlRICaptureThreadExchangeMode](#aclmdlRICaptureThreadExchangeMode) API to switch the capture mode of the current thread. In addition, after the [aclmdlRICaptureEnd](#aclmdlRICaptureEnd) API, you can also call the [aclmdlRIDebugPrint](#aclmdlRIDebugPrint) API to print model information, which helps problem location in maintenance and test scenarios.
 
 For tasks captured between aclmdlRICaptureBegin and [aclmdlRICaptureEnd](#aclmdlRICaptureEnd), to update a task (including the task itself and its parameter information), you need to dispatch the tasks that may be updated later between [aclmdlRICaptureTaskGrpBegin](#aclmdlRICaptureTaskGrpBegin) and [aclmdlRICaptureTaskGrpEnd](#aclmdlRICaptureTaskGrpEnd) to mark the tasks with a task group, and then update the input information of the tasks between [aclmdlRICaptureTaskUpdateBegin](#aclmdlRICaptureTaskUpdateBegin) and [aclmdlRICaptureTaskUpdateEnd](#aclmdlRICaptureTaskUpdateEnd).
 
@@ -109,7 +104,7 @@ Tasks captured between aclmdlRICaptureBegin and [aclmdlRICaptureEnd](#aclmdlRICa
 <br>
 <br>
 
-<a id="aclmdlRICaptureGetInfo"></a>
+<a class="method_anchor" id="aclmdlRICaptureGetInfo"></a>
 
 ## aclmdlRICaptureGetInfo
 
@@ -117,7 +112,7 @@ Tasks captured between aclmdlRICaptureBegin and [aclmdlRICaptureEnd](#aclmdlRICa
 aclError aclmdlRICaptureGetInfo(aclrtStream stream, aclmdlRICaptureStatus *status, aclmdlRI *modelRI)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id750 -->
 - Ascend 950PR&950DT products: Supported
@@ -137,12 +132,6 @@ aclError aclmdlRICaptureGetInfo(aclrtStream stream, aclmdlRICaptureStatus *statu
 <!-- npu="910" id755 -->
 - Atlas training products: Not supported
 <!-- end id755 -->
-<!-- npu="IPV350" id756 -->
-- IPV350: Not supported
-<!-- end id756 -->
-<!-- npu="5162A" id84262 -->
-- Hisilicon5162A: Not supported
-<!-- end id84262 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id2 -->
 
 ### Description
@@ -165,7 +154,7 @@ Obtains the capture information of a stream, including the capture status and th
 <br>
 <br>
 
-<a id="aclmdlRICaptureThreadExchangeMode"></a>
+<a class="method_anchor" id="aclmdlRICaptureThreadExchangeMode"></a>
 
 ## aclmdlRICaptureThreadExchangeMode
 
@@ -173,7 +162,7 @@ Obtains the capture information of a stream, including the capture status and th
 aclError aclmdlRICaptureThreadExchangeMode(aclmdlRICaptureMode *mode)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2388 -->
 - Ascend 950PR&950DT products: Supported
@@ -193,12 +182,6 @@ aclError aclmdlRICaptureThreadExchangeMode(aclmdlRICaptureMode *mode)
 <!-- npu="910" id2393 -->
 - Atlas training products: Not supported
 <!-- end id2393 -->
-<!-- npu="IPV350" id2394 -->
-- IPV350: Not supported
-<!-- end id2394 -->
-<!-- npu="5162A" id84263 -->
-- Hisilicon5162A: Not supported
-<!-- end id84263 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id3 -->
 
 ### Description
@@ -227,7 +210,7 @@ It is recommended to call this API between [aclmdlRICaptureBegin](#aclmdlRICaptu
 <br>
 <br>
 
-<a id="aclmdlRICaptureEnd"></a>
+<a class="method_anchor" id="aclmdlRICaptureEnd"></a>
 
 ## aclmdlRICaptureEnd
 
@@ -235,7 +218,7 @@ It is recommended to call this API between [aclmdlRICaptureBegin](#aclmdlRICaptu
 aclError aclmdlRICaptureEnd(aclrtStream stream, aclmdlRI *modelRI)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3067 -->
 - Ascend 950PR&950DT products: Supported
@@ -255,12 +238,6 @@ aclError aclmdlRICaptureEnd(aclrtStream stream, aclmdlRI *modelRI)
 <!-- npu="910" id3072 -->
 - Atlas training products: Not supported
 <!-- end id3072 -->
-<!-- npu="IPV350" id3073 -->
-- IPV350: Not supported
-<!-- end id3073 -->
-<!-- npu="5162A" id84264 -->
-- Hisilicon5162A: Not supported
-<!-- end id84264 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id4 -->
 
 ### Description
@@ -286,7 +263,7 @@ In the [aclmdlRICaptureBegin](#aclmdlRICaptureBegin) API, if mode is set to a va
 <br>
 <br>
 
-<a id="aclmdlRICaptureTaskGrpBegin"></a>
+<a class="method_anchor" id="aclmdlRICaptureTaskGrpBegin"></a>
 
 ## aclmdlRICaptureTaskGrpBegin
 
@@ -294,7 +271,7 @@ In the [aclmdlRICaptureBegin](#aclmdlRICaptureBegin) API, if mode is set to a va
 aclError aclmdlRICaptureTaskGrpBegin(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id344 -->
 - Ascend 950PR&950DT products: Supported
@@ -314,12 +291,6 @@ aclError aclmdlRICaptureTaskGrpBegin(aclrtStream stream)
 <!-- npu="910" id349 -->
 - Atlas training products: Not supported
 <!-- end id349 -->
-<!-- npu="IPV350" id350 -->
-- IPV350: Not supported
-<!-- end id350 -->
-<!-- npu="5162A" id84265 -->
-- Hisilicon5162A: Not supported
-<!-- end id84265 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id5 -->
 
 ### Description
@@ -344,7 +315,7 @@ If the API returns ACL\_ERROR\_RT\_TASK\_TYPE\_NOT\_SUPPORT when a task is dispa
 <br>
 <br>
 
-<a id="aclmdlRICaptureTaskGrpEnd"></a>
+<a class="method_anchor" id="aclmdlRICaptureTaskGrpEnd"></a>
 
 ## aclmdlRICaptureTaskGrpEnd
 
@@ -352,7 +323,7 @@ If the API returns ACL\_ERROR\_RT\_TASK\_TYPE\_NOT\_SUPPORT when a task is dispa
 aclError aclmdlRICaptureTaskGrpEnd(aclrtStream stream, aclrtTaskGrp *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1037 -->
 - Ascend 950PR&950DT products: Supported
@@ -372,12 +343,6 @@ aclError aclmdlRICaptureTaskGrpEnd(aclrtStream stream, aclrtTaskGrp *handle)
 <!-- npu="910" id1042 -->
 - Atlas training products: Not supported
 <!-- end id1042 -->
-<!-- npu="IPV350" id1043 -->
-- IPV350: Not supported
-<!-- end id1043 -->
-<!-- npu="5162A" id84266 -->
-- Hisilicon5162A: Not supported
-<!-- end id84266 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id6 -->
 
 ### Description
@@ -401,7 +366,7 @@ The [aclmdlRICaptureTaskGrpBegin](#aclmdlRICaptureTaskGrpBegin) API and this API
 <br>
 <br>
 
-<a id="aclmdlRICaptureTaskUpdateBegin"></a>
+<a class="method_anchor" id="aclmdlRICaptureTaskUpdateBegin"></a>
 
 ## aclmdlRICaptureTaskUpdateBegin
 
@@ -409,7 +374,7 @@ The [aclmdlRICaptureTaskGrpBegin](#aclmdlRICaptureTaskGrpBegin) API and this API
 aclError aclmdlRICaptureTaskUpdateBegin(aclrtStream stream, aclrtTaskGrp handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1429 -->
 - Ascend 950PR&950DT products: Supported
@@ -429,12 +394,6 @@ aclError aclmdlRICaptureTaskUpdateBegin(aclrtStream stream, aclrtTaskGrp handle)
 <!-- npu="910" id1434 -->
 - Atlas training products: Not supported
 <!-- end id1434 -->
-<!-- npu="IPV350" id1435 -->
-- IPV350: Not supported
-<!-- end id1435 -->
-<!-- npu="5162A" id84267 -->
-- Hisilicon5162A: Not supported
-<!-- end id84267 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id7 -->
 
 ### Description
@@ -475,7 +434,7 @@ For Atlas A2 products and Atlas A3 products, if the Ascend HDK version bundled w
 <br>
 <br>
 
-<a id="aclmdlRICaptureTaskUpdateEnd"></a>
+<a class="method_anchor" id="aclmdlRICaptureTaskUpdateEnd"></a>
 
 ## aclmdlRICaptureTaskUpdateEnd
 
@@ -483,7 +442,7 @@ For Atlas A2 products and Atlas A3 products, if the Ascend HDK version bundled w
 aclError aclmdlRICaptureTaskUpdateEnd(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id15 -->
 - Ascend 950PR&950DT products: Supported
@@ -503,12 +462,6 @@ aclError aclmdlRICaptureTaskUpdateEnd(aclrtStream stream)
 <!-- npu="910" id20 -->
 - Atlas training products: Not supported
 <!-- end id20 -->
-<!-- npu="IPV350" id21 -->
-- IPV350: Not supported
-<!-- end id21 -->
-<!-- npu="5162A" id84268 -->
-- Hisilicon5162A: Not supported
-<!-- end id84268 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id8 -->
 
 ### Description
@@ -537,7 +490,7 @@ A single Device supports updating a maximum of 1024\*1024 tasks simultaneously. 
 <br>
 <br>
 
-<a id="aclmdlRIDebugJsonPrint"></a>
+<a class="method_anchor" id="aclmdlRIDebugJsonPrint"></a>
 
 ## aclmdlRIDebugJsonPrint
 
@@ -545,7 +498,7 @@ A single Device supports updating a maximum of 1024\*1024 tasks simultaneously. 
 aclError aclmdlRIDebugJsonPrint(aclmdlRI modelRI, const char *path, uint32_t flags)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id302 -->
 - Ascend 950PR&950DT products: Supported
@@ -565,12 +518,6 @@ aclError aclmdlRIDebugJsonPrint(aclmdlRI modelRI, const char *path, uint32_t fla
 <!-- npu="910" id307 -->
 - Atlas training products: Not supported
 <!-- end id307 -->
-<!-- npu="IPV350" id308 -->
-- IPV350: Not supported
-<!-- end id308 -->
-<!-- npu="5162A" id84269 -->
-- Hisilicon5162A: Not supported
-<!-- end id84269 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id9 -->
 
 ### Description
@@ -593,7 +540,7 @@ In maintenance and test scenarios, this API exports the model running instance i
 <br>
 <br>
 
-<a id="aclmdlRIDebugPrint_deprecated"></a>
+<a class="method_anchor" id="aclmdlRIDebugPrint"></a>
 
 ## aclmdlRIDebugPrint (Deprecated)
 
@@ -603,7 +550,7 @@ aclError aclmdlRIDebugPrint(aclmdlRI modelRI)
 
 **Caution: The aclmdlRIDebugPrint API is marked as deprecated in CANN 8.5.0 and will be removed in versions after December 30, 2026. Use the [aclmdlRIDebugJsonPrint](#aclmdlRIDebugJsonPrint) API instead.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3515 -->
 - Ascend 950PR&950DT products: Supported
@@ -623,12 +570,6 @@ aclError aclmdlRIDebugPrint(aclmdlRI modelRI)
 <!-- npu="910" id3520 -->
 - Atlas training products: Not supported
 <!-- end id3520 -->
-<!-- npu="IPV350" id3521 -->
-- IPV350: Not supported
-<!-- end id3521 -->
-<!-- npu="5162A" id84270 -->
-- Hisilicon5162A: Not supported
-<!-- end id84270 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id10 -->
 
 ### Description
@@ -649,7 +590,7 @@ In maintenance and test scenarios, this API prints internal model information, i
 <br>
 <br>
 
-<a id="aclmdlRIBuildBegin"></a>
+<a class="method_anchor" id="aclmdlRIBuildBegin"></a>
 
 ## aclmdlRIBuildBegin
 
@@ -657,7 +598,7 @@ In maintenance and test scenarios, this API prints internal model information, i
 aclError aclmdlRIBuildBegin(aclmdlRI *modelRI, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2402 -->
 - Ascend 950PR&950DT products: Supported
@@ -677,12 +618,6 @@ aclError aclmdlRIBuildBegin(aclmdlRI *modelRI, uint32_t flag)
 <!-- npu="910" id2407 -->
 - Atlas training products: Supported
 <!-- end id2407 -->
-<!-- npu="IPV350" id2408 -->
-- IPV350: Not supported
-<!-- end id2408 -->
-<!-- npu="5162A" id84271 -->
-- Hisilicon5162A: Supported
-<!-- end id84271 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id11 -->
 
 ### Description
@@ -708,7 +643,7 @@ After all tasks are executed, if the model running instance is no longer needed,
 <br>
 <br>
 
-<a id="aclmdlRIBindStream"></a>
+<a class="method_anchor" id="aclmdlRIBindStream"></a>
 
 ## aclmdlRIBindStream
 
@@ -716,7 +651,7 @@ After all tasks are executed, if the model running instance is no longer needed,
 aclError aclmdlRIBindStream(aclmdlRI modelRI, aclrtStream stream, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1625 -->
 - Ascend 950PR&950DT products: Supported
@@ -736,12 +671,6 @@ aclError aclmdlRIBindStream(aclmdlRI modelRI, aclrtStream stream, uint32_t flag)
 <!-- npu="910" id1630 -->
 - Atlas training products: Supported
 <!-- end id1630 -->
-<!-- npu="IPV350" id1631 -->
-- IPV350: Not supported
-<!-- end id1631 -->
-<!-- npu="5162A" id84272 -->
-- Hisilicon5162A: Supported
-<!-- end id84272 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id12 -->
 
 ### Description
@@ -764,7 +693,7 @@ Binds a model running instance to a stream.
 <br>
 <br>
 
-<a id="aclmdlRIEndTask"></a>
+<a class="method_anchor" id="aclmdlRIEndTask"></a>
 
 ## aclmdlRIEndTask
 
@@ -772,7 +701,7 @@ Binds a model running instance to a stream.
 aclError aclmdlRIEndTask(aclmdlRI modelRI, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2899 -->
 - Ascend 950PR&950DT products: Supported
@@ -792,12 +721,6 @@ aclError aclmdlRIEndTask(aclmdlRI modelRI, aclrtStream stream)
 <!-- npu="910" id2904 -->
 - Atlas training products: Supported
 <!-- end id2904 -->
-<!-- npu="IPV350" id2905 -->
-- IPV350: Not supported
-<!-- end id2905 -->
-<!-- npu="5162A" id84273 -->
-- Hisilicon5162A: Supported
-<!-- end id84273 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id13 -->
 
 ### Description
@@ -819,7 +742,7 @@ Marks the end of task dispatch on a stream.
 <br>
 <br>
 
-<a id="aclmdlRIBuildEnd"></a>
+<a class="method_anchor" id="aclmdlRIBuildEnd"></a>
 
 ## aclmdlRIBuildEnd
 
@@ -827,7 +750,7 @@ Marks the end of task dispatch on a stream.
 aclError aclmdlRIBuildEnd(aclmdlRI modelRI, void *reserve)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id29 -->
 - Ascend 950PR&950DT products: Supported
@@ -847,12 +770,6 @@ aclError aclmdlRIBuildEnd(aclmdlRI modelRI, void *reserve)
 <!-- npu="910" id34 -->
 - Atlas training products: Supported
 <!-- end id34 -->
-<!-- npu="IPV350" id35 -->
-- IPV350: Not supported
-<!-- end id35 -->
-<!-- npu="5162A" id84274 -->
-- Hisilicon5162A: Supported
-<!-- end id84274 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id14 -->
 
 ### Description
@@ -878,7 +795,7 @@ After this API is called, you are not allowed to dispatch tasks to the stream bo
 <br>
 <br>
 
-<a id="aclmdlRIUnbindStream"></a>
+<a class="method_anchor" id="aclmdlRIUnbindStream"></a>
 
 ## aclmdlRIUnbindStream
 
@@ -886,7 +803,7 @@ After this API is called, you are not allowed to dispatch tasks to the stream bo
 aclError aclmdlRIUnbindStream(aclmdlRI modelRI, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id722 -->
 - Ascend 950PR&950DT products: Supported
@@ -906,12 +823,6 @@ aclError aclmdlRIUnbindStream(aclmdlRI modelRI, aclrtStream stream)
 <!-- npu="910" id727 -->
 - Atlas training products: Supported
 <!-- end id727 -->
-<!-- npu="IPV350" id728 -->
-- IPV350: Not supported
-<!-- end id728 -->
-<!-- npu="5162A" id84275 -->
-- Hisilicon5162A: Supported
-<!-- end id84275 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id15 -->
 
 ### Description
@@ -933,7 +844,7 @@ Unbinds a model running instance from a stream.
 <br>
 <br>
 
-<a id="aclmdlRIExecute"></a>
+<a class="method_anchor" id="aclmdlRIExecute"></a>
 
 ## aclmdlRIExecute
 
@@ -941,7 +852,7 @@ Unbinds a model running instance from a stream.
 aclError aclmdlRIExecute(aclmdlRI modelRI, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id582 -->
 - Ascend 950PR&950DT products: Supported
@@ -961,12 +872,6 @@ aclError aclmdlRIExecute(aclmdlRI modelRI, int32_t timeout)
 <!-- npu="910" id587 -->
 - Atlas training products: Supported
 <!-- end id587 -->
-<!-- npu="IPV350" id588 -->
-- IPV350: Not supported
-<!-- end id588 -->
-<!-- npu="5162A" id84276 -->
-- Hisilicon5162A: Supported
-<!-- end id84276 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id16 -->
 
 ### Description
@@ -992,7 +897,7 @@ This API cannot be used in model capture (ACL Graph) scenarios.
 <br>
 <br>
 
-<a id="aclmdlRIExecuteAsync"></a>
+<a class="method_anchor" id="aclmdlRIExecuteAsync"></a>
 
 ## aclmdlRIExecuteAsync
 
@@ -1000,7 +905,7 @@ This API cannot be used in model capture (ACL Graph) scenarios.
 aclError aclmdlRIExecuteAsync(aclmdlRI modelRI, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2906 -->
 - Ascend 950PR&950DT products: Supported
@@ -1020,12 +925,6 @@ aclError aclmdlRIExecuteAsync(aclmdlRI modelRI, aclrtStream stream)
 <!-- npu="910" id2911 -->
 - Atlas training products: Not supported
 <!-- end id2911 -->
-<!-- npu="IPV350" id2912 -->
-- IPV350: Not supported
-<!-- end id2912 -->
-<!-- npu="5162A" id84277 -->
-- Hisilicon5162A: Supported
-<!-- end id84277 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id17 -->
 
 ### Description
@@ -1052,7 +951,7 @@ Executes the model. This is an asynchronous API.
 <br>
 <br>
 
-<a id="aclmdlRIDestroy"></a>
+<a class="method_anchor" id="aclmdlRIDestroy"></a>
 
 ## aclmdlRIDestroy
 
@@ -1060,7 +959,7 @@ Executes the model. This is an asynchronous API.
 aclError aclmdlRIDestroy(aclmdlRI modelRI)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id99 -->
 - Ascend 950PR&950DT products: Supported
@@ -1080,12 +979,6 @@ aclError aclmdlRIDestroy(aclmdlRI modelRI)
 <!-- npu="910" id104 -->
 - Atlas training products: Supported
 <!-- end id104 -->
-<!-- npu="IPV350" id105 -->
-- IPV350: Not supported
-<!-- end id105 -->
-<!-- npu="5162A" id84278 -->
-- Hisilicon5162A: Supported
-<!-- end id84278 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id18 -->
 
 ### Description
@@ -1106,7 +999,7 @@ Destroys a model running instance.
 <br>
 <br>
 
-<a id="aclmdlRISetName"></a>
+<a class="method_anchor" id="aclmdlRISetName"></a>
 
 ## aclmdlRISetName
 
@@ -1114,7 +1007,7 @@ Destroys a model running instance.
 aclError aclmdlRISetName(aclmdlRI modelRI, const char *name)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2171 -->
 - Ascend 950PR&950DT products: Supported
@@ -1134,12 +1027,6 @@ aclError aclmdlRISetName(aclmdlRI modelRI, const char *name)
 <!-- npu="910" id2176 -->
 - Atlas training products: Supported
 <!-- end id2176 -->
-<!-- npu="IPV350" id2177 -->
-- IPV350: Not supported
-<!-- end id2177 -->
-<!-- npu="5162A" id84279 -->
-- Hisilicon5162A: Supported
-<!-- end id84279 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id19 -->
 
 ### Description
@@ -1161,7 +1048,7 @@ Sets the name of a model running instance. If the name is set multiple times for
 <br>
 <br>
 
-<a id="aclmdlRIGetName"></a>
+<a class="method_anchor" id="aclmdlRIGetName"></a>
 
 ## aclmdlRIGetName
 
@@ -1169,7 +1056,7 @@ Sets the name of a model running instance. If the name is set multiple times for
 aclError aclmdlRIGetName(aclmdlRI modelRI, uint32_t maxLen, char *name)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2759 -->
 - Ascend 950PR&950DT products: Supported
@@ -1189,12 +1076,6 @@ aclError aclmdlRIGetName(aclmdlRI modelRI, uint32_t maxLen, char *name)
 <!-- npu="910" id2764 -->
 - Atlas training products: Supported
 <!-- end id2764 -->
-<!-- npu="IPV350" id2765 -->
-- IPV350: Not supported
-<!-- end id2765 -->
-<!-- npu="5162A" id84280 -->
-- Hisilicon5162A: Supported
-<!-- end id84280 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id20 -->
 
 ### Description
@@ -1217,7 +1098,7 @@ Obtains the name of the model running instance. If aclmdlRISetName is not called
 <br>
 <br>
 
-<a id="aclmdlRIGetId"></a>
+<a class="method_anchor" id="aclmdlRIGetId"></a>
 
 ## aclmdlRIGetId
 
@@ -1227,7 +1108,7 @@ aclError aclmdlRIGetId(aclmdlRI modelRI, uint32_t *modelRIId)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id869 -->
 - Ascend 950PR&950DT products: Supported
@@ -1247,12 +1128,6 @@ aclError aclmdlRIGetId(aclmdlRI modelRI, uint32_t *modelRIId)
 <!-- npu="910" id874 -->
 - Atlas training products: Not supported
 <!-- end id874 -->
-<!-- npu="IPV350" id875 -->
-- IPV350: Not supported
-<!-- end id875 -->
-<!-- npu="5162A" id84281 -->
-- Hisilicon5162A: Not supported
-<!-- end id84281 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id21 -->
 
 ### Description
@@ -1274,7 +1149,7 @@ Obtains the ID of the model running instance.
 <br>
 <br>
 
-<a id="aclmdlRISetAttribute"></a>
+<a class="method_anchor" id="aclmdlRISetAttribute"></a>
 
 ## aclmdlRISetAttribute
 
@@ -1282,7 +1157,7 @@ Obtains the ID of the model running instance.
 aclError aclmdlRISetAttribute(aclmdlRI modelRI, aclrtModelAttr mdlAttrType, void *value)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id8501 -->
 - Ascend 950PR&950DT products: Not supported
@@ -1302,12 +1177,6 @@ aclError aclmdlRISetAttribute(aclmdlRI modelRI, aclrtModelAttr mdlAttrType, void
 <!-- npu="910" id8506 -->
 - Atlas training products: Not supported
 <!-- end id8506 -->
-<!-- npu="IPV350" id8507 -->
-- IPV350: Not supported
-<!-- end id8507 -->
-<!-- npu="5162A" id84282 -->
-- Hisilicon5162A: Not supported
-<!-- end id84282 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id40 -->
 
 ### Description
@@ -1335,7 +1204,7 @@ Sets the attribute of the model running instance. If the attribute is set multip
 <br>
 <br>
 
-<a id="aclrtCheckArchCompatibility"></a>
+<a class="method_anchor" id="aclrtCheckArchCompatibility"></a>
 
 ## aclrtCheckArchCompatibility
 
@@ -1343,7 +1212,7 @@ Sets the attribute of the model running instance. If the attribute is set multip
 aclError aclrtCheckArchCompatibility(const char *socVersion, int32_t *canCompatible)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2927 -->
 - Ascend 950PR&950DT products: Supported
@@ -1363,12 +1232,6 @@ aclError aclrtCheckArchCompatibility(const char *socVersion, int32_t *canCompati
 <!-- npu="910" id2932 -->
 - Atlas training products: Supported
 <!-- end id2932 -->
-<!-- npu="IPV350" id2933 -->
-- IPV350: Not supported
-<!-- end id2933 -->
-<!-- npu="5162A" id84283 -->
-- Hisilicon5162A: Not supported
-<!-- end id84283 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id22 -->
 
 ### Description
@@ -1390,7 +1253,7 @@ Determines whether operator instructions are compatible based on the AI processo
 <br>
 <br>
 
-<a id="aclmdlRIAbort"></a>
+<a class="method_anchor" id="aclmdlRIAbort"></a>
 
 ## aclmdlRIAbort
 
@@ -1400,7 +1263,7 @@ aclError aclmdlRIAbort(aclmdlRI modelRI)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2024 -->
 - Ascend 950PR&950DT products: Supported
@@ -1420,12 +1283,6 @@ aclError aclmdlRIAbort(aclmdlRI modelRI)
 <!-- npu="910" id2029 -->
 - Atlas training products: Supported
 <!-- end id2029 -->
-<!-- npu="IPV350" id2030 -->
-- IPV350: Not supported
-<!-- end id2030 -->
-<!-- npu="5162A" id84284 -->
-- Hisilicon5162A: Not supported
-<!-- end id84284 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id23 -->
 
 ### Description
@@ -1452,7 +1309,7 @@ This API cannot be used in model capture (ACL Graph) scenarios.
 <br>
 <br>
 
-<a id="aclmdlRIGetStreams"></a>
+<a class="method_anchor" id="aclmdlRIGetStreams"></a>
 
 ## aclmdlRIGetStreams
 
@@ -1462,7 +1319,7 @@ aclError aclmdlRIGetStreams(aclmdlRI modelRI, aclrtStream *streams, uint32_t *nu
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2598 -->
 - Ascend 950PR&950DT products: Supported
@@ -1482,12 +1339,6 @@ aclError aclmdlRIGetStreams(aclmdlRI modelRI, aclrtStream *streams, uint32_t *nu
 <!-- npu="910" id2603 -->
 - Atlas training products: Not supported
 <!-- end id2603 -->
-<!-- npu="IPV350" id2604 -->
-- IPV350: Not supported
-<!-- end id2604 -->
-<!-- npu="5162A" id84285 -->
-- Hisilicon5162A: Not supported
-<!-- end id84285 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id24 -->
 
 ### Description
@@ -1515,7 +1366,7 @@ All streams associated with the model running instance can be obtained by callin
 <br>
 <br>
 
-<a id="aclmdlRIGetTasksByStream"></a>
+<a class="method_anchor" id="aclmdlRIGetTasksByStream"></a>
 
 ## aclmdlRIGetTasksByStream
 
@@ -1525,7 +1376,7 @@ aclError aclmdlRIGetTasksByStream(aclrtStream stream, aclmdlRITask *tasks, uint3
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1716 -->
 - Ascend 950PR&950DT products: Supported
@@ -1545,12 +1396,6 @@ aclError aclmdlRIGetTasksByStream(aclrtStream stream, aclmdlRITask *tasks, uint3
 <!-- npu="910" id1721 -->
 - Atlas training products: Not supported
 <!-- end id1721 -->
-<!-- npu="IPV350" id1722 -->
-- IPV350: Not supported
-<!-- end id1722 -->
-<!-- npu="5162A" id84286 -->
-- Hisilicon5162A: Not supported
-<!-- end id84286 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id25 -->
 
 ### Description
@@ -1582,7 +1427,7 @@ When the space of the tasks array is insufficient (the array capacity is smaller
 <br>
 <br>
 
-<a id="aclmdlRIGetTasks"></a>
+<a class="method_anchor" id="aclmdlRIGetTasks"></a>
 
 ## aclmdlRIGetTasks
 
@@ -1590,7 +1435,7 @@ When the space of the tasks array is insufficient (the array capacity is smaller
 aclError aclmdlRIGetTasks(aclmdlRI modelRI, aclmdlRITask *tasks, uint32_t *numTasks)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id84254 -->
 - Ascend 950PR&950DT products: Supported
@@ -1610,12 +1455,6 @@ aclError aclmdlRIGetTasks(aclmdlRI modelRI, aclmdlRITask *tasks, uint32_t *numTa
 <!-- npu="910" id84259 -->
 - Atlas training products: Not supported
 <!-- end id84259 -->
-<!-- npu="IPV350" id84260 -->
-- IPV350: Not supported
-<!-- end id84260 -->
-<!-- npu="5162A" id84287 -->
-- Hisilicon5162A: Not supported
-<!-- end id84287 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id39 -->
 
 ### Description
@@ -1645,7 +1484,7 @@ When the space of the tasks array is insufficient (the array capacity is smaller
 <br>
 <br>
 
-<a id="aclmdlRITaskGetSeqId"></a>
+<a class="method_anchor" id="aclmdlRITaskGetSeqId"></a>
 
 ## aclmdlRITaskGetSeqId
 
@@ -1655,7 +1494,7 @@ aclError aclmdlRITaskGetSeqId(aclmdlRITask task, uint32_t *id)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id771 -->
 - Ascend 950PR&950DT products: Supported
@@ -1675,12 +1514,6 @@ aclError aclmdlRITaskGetSeqId(aclmdlRITask task, uint32_t *id)
 <!-- npu="910" id776 -->
 - Atlas training products: Not supported
 <!-- end id776 -->
-<!-- npu="IPV350" id777 -->
-- IPV350: Not supported
-<!-- end id777 -->
-<!-- npu="5162A" id84288 -->
-- Hisilicon5162A: Not supported
-<!-- end id84288 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id26 -->
 
 ### Description
@@ -1708,7 +1541,7 @@ For the same model running instance, this API does not support concurrent calls.
 <br>
 <br>
 
-<a id="aclmdlRITaskGetParams"></a>
+<a class="method_anchor" id="aclmdlRITaskGetParams"></a>
 
 ## aclmdlRITaskGetParams
 
@@ -1718,7 +1551,7 @@ aclError aclmdlRITaskGetParams(aclmdlRITask task, aclmdlRITaskParams* params)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2360 -->
 - Ascend 950PR&950DT products: Supported
@@ -1738,12 +1571,6 @@ aclError aclmdlRITaskGetParams(aclmdlRITask task, aclmdlRITaskParams* params)
 <!-- npu="910" id2365 -->
 - Atlas training products: Not supported
 <!-- end id2365 -->
-<!-- npu="IPV350" id2366 -->
-- IPV350: Not supported
-<!-- end id2366 -->
-<!-- npu="5162A" id84289 -->
-- Hisilicon5162A: Not supported
-<!-- end id84289 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id27 -->
 
 ### Description
@@ -1765,13 +1592,15 @@ Before calling this API, call [aclmdlRIGetTasksByStream](#aclmdlRIGetTasksByStre
 
 ### Constraints
 
-For the same model running instance, this API does not support concurrent calls.
+- This API does not support concurrent calls for the same model running instance.
+- For a kernel task, the original device args allocated by Runtime may be released during parameter update or task disabling in [aclmdlRIUpdate](#aclmdlRIUpdate). After entering this update process, the caller must not continue to use the old address; a failed update does not guarantee that the old parameters are retained. If the parameter content needs to be used across updates, an independent copy must be created before the update.
+- The original device args allocated by Runtime must not be passed back to [aclmdlRITaskSetParams](#aclmdlRITaskSetParams) as the device args of the same task or other tasks.
 
 <br>
 <br>
 <br>
 
-<a id="aclmdlRITaskSetParams"></a>
+<a class="method_anchor" id="aclmdlRITaskSetParams"></a>
 
 ## aclmdlRITaskSetParams
 
@@ -1781,7 +1610,7 @@ aclError aclmdlRITaskSetParams(aclmdlRITask task, aclmdlRITaskParams* params)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id148 -->
 - Ascend 950PR&950DT products: Supported
@@ -1801,12 +1630,6 @@ aclError aclmdlRITaskSetParams(aclmdlRITask task, aclmdlRITaskParams* params)
 <!-- npu="910" id153 -->
 - Atlas training products: Not supported
 <!-- end id153 -->
-<!-- npu="IPV350" id154 -->
-- IPV350: Not supported
-<!-- end id154 -->
-<!-- npu="5162A" id84290 -->
-- Hisilicon5162A: Not supported
-<!-- end id84290 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id28 -->
 
 ### Description
@@ -1830,12 +1653,13 @@ Before calling this API, use [aclmdlRIGetTasksByStream](#aclmdlRIGetTasksByStrea
 
 - For the same model running instance, this API does not support concurrent calls.
 - When updating task parameter information, you must ensure that the dependency relationships among tasks in the modified model running instance are correct; otherwise, subsequent services may become abnormal, for example, model execution may fail.
+- When passing device args for a kernel task, the caller is responsible for ensuring that the memory remains valid during use. The original device args managed by Runtime must not be passed back as-is; when their content needs to be reused, an independent copy must be created first to avoid the old memory being released during the update.
 
 <br>
 <br>
 <br>
 
-<a id="aclmdlRIKernelTaskGetAttribute"></a>
+<a class="method_anchor" id="aclmdlRIKernelTaskGetAttribute"></a>
 
 ## aclmdlRIKernelTaskGetAttribute
 
@@ -1845,7 +1669,7 @@ aclError aclmdlRIKernelTaskGetAttribute(aclmdlRITask task, aclrtLaunchKernelAttr
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1016 -->
 - Ascend 950PR&950DT products: Supported
@@ -1865,12 +1689,6 @@ aclError aclmdlRIKernelTaskGetAttribute(aclmdlRITask task, aclrtLaunchKernelAttr
 <!-- npu="910" id1021 -->
 - Atlas training products: Not supported
 <!-- end id1021 -->
-<!-- npu="IPV350" id1022 -->
-- IPV350: Not supported
-<!-- end id1022 -->
-<!-- npu="5162A" id84291 -->
-- Hisilicon5162A: Not supported
-<!-- end id84291 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id29 -->
 
 ### Description
@@ -1899,7 +1717,7 @@ For the same model running instance, this API does not support concurrent calls.
 <br>
 <br>
 
-<a id="aclmdlRITaskDisable"></a>
+<a class="method_anchor" id="aclmdlRITaskDisable"></a>
 
 ## aclmdlRITaskDisable
 
@@ -1909,7 +1727,7 @@ aclError aclmdlRITaskDisable(aclmdlRITask task)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id505 -->
 - Ascend 950PR&950DT products: Supported
@@ -1929,12 +1747,6 @@ aclError aclmdlRITaskDisable(aclmdlRITask task)
 <!-- npu="910" id510 -->
 - Atlas training products: Not supported
 <!-- end id510 -->
-<!-- npu="IPV350" id511 -->
-- IPV350: Not supported
-<!-- end id511 -->
-<!-- npu="5162A" id84292 -->
-- Hisilicon5162A: Not supported
-<!-- end id84292 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id30 -->
 
 ### Description
@@ -1962,7 +1774,7 @@ Before calling this API, call [aclmdlRIGetTasksByStream](#aclmdlRIGetTasksByStre
 <br>
 <br>
 
-<a id="aclmdlRIUpdate"></a>
+<a class="method_anchor" id="aclmdlRIUpdate"></a>
 
 ## aclmdlRIUpdate
 
@@ -1972,7 +1784,7 @@ aclError aclmdlRIUpdate(aclmdlRI modelRI)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1184 -->
 - Ascend 950PR&950DT products: Supported
@@ -1992,12 +1804,6 @@ aclError aclmdlRIUpdate(aclmdlRI modelRI)
 <!-- npu="910" id1189 -->
 - Atlas training products: Not supported
 <!-- end id1189 -->
-<!-- npu="IPV350" id1190 -->
-- IPV350: Not supported
-<!-- end id1190 -->
-<!-- npu="5162A" id84293 -->
-- Hisilicon5162A: Not supported
-<!-- end id84293 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id31 -->
 
 ### Description
@@ -2023,7 +1829,7 @@ Updates the specified model.
 <br>
 <br>
 
-<a id="aclmdlRITaskGetType"></a>
+<a class="method_anchor" id="aclmdlRITaskGetType"></a>
 
 ## aclmdlRITaskGetType
 
@@ -2033,7 +1839,7 @@ aclError aclmdlRITaskGetType(aclmdlRITask task, aclmdlRITaskType *type)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1219 -->
 - Ascend 950PR&950DT products: Supported
@@ -2053,12 +1859,6 @@ aclError aclmdlRITaskGetType(aclmdlRITask task, aclmdlRITaskType *type)
 <!-- npu="910" id1224 -->
 - Atlas training products: Not supported
 <!-- end id1224 -->
-<!-- npu="IPV350" id1225 -->
-- IPV350: Not supported
-<!-- end id1225 -->
-<!-- npu="5162A" id84294 -->
-- Hisilicon5162A: Not supported
-<!-- end id84294 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id32 -->
 
 ### Description
@@ -2082,7 +1882,7 @@ Before calling this API, call [aclmdlRIGetTasksByStream](#aclmdlRIGetTasksByStre
 <br>
 <br>
 
-<a id="aclmdlRIDestroyRegisterCallback"></a>
+<a class="method_anchor" id="aclmdlRIDestroyRegisterCallback"></a>
 
 ## aclmdlRIDestroyRegisterCallback
 
@@ -2092,7 +1892,7 @@ aclError aclmdlRIDestroyRegisterCallback(aclmdlRI modelRI, aclrtCallback func, v
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1870 -->
 - Ascend 950PR&950DT products: Supported
@@ -2112,12 +1912,6 @@ aclError aclmdlRIDestroyRegisterCallback(aclmdlRI modelRI, aclrtCallback func, v
 <!-- npu="910" id1875 -->
 - Atlas training products: Supported
 <!-- end id1875 -->
-<!-- npu="IPV350" id1876 -->
-- IPV350: Not supported
-<!-- end id1876 -->
-<!-- npu="5162A" id84295 -->
-- Hisilicon5162A: Not supported
-<!-- end id84295 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id33 -->
 
 ### Description
@@ -2140,7 +1934,7 @@ Registers a callback function that is invoked when the model running instance is
 <br>
 <br>
 
-<a id="aclmdlRIDestroyUnregisterCallback"></a>
+<a class="method_anchor" id="aclmdlRIDestroyUnregisterCallback"></a>
 
 ## aclmdlRIDestroyUnregisterCallback
 
@@ -2150,7 +1944,7 @@ aclError aclmdlRIDestroyUnregisterCallback(aclmdlRI modelRI, aclrtCallback func)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2878 -->
 - Ascend 950PR&950DT products: Supported
@@ -2170,12 +1964,6 @@ aclError aclmdlRIDestroyUnregisterCallback(aclmdlRI modelRI, aclrtCallback func)
 <!-- npu="910" id2883 -->
 - Atlas training products: Supported
 <!-- end id2883 -->
-<!-- npu="IPV350" id2884 -->
-- IPV350: Not supported
-<!-- end id2884 -->
-<!-- npu="5162A" id84296 -->
-- Hisilicon5162A: Not supported
-<!-- end id84296 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id34 -->
 
 ### Description
@@ -2197,7 +1985,7 @@ Cancels the callback function registered through the [aclmdlRIDestroyRegisterCal
 <br>
 <br>
 
-<a id="aclmdlRICondHandleCreate"></a>
+<a class="method_anchor" id="aclmdlRICondHandleCreate"></a>
 
 ## aclmdlRICondHandleCreate
 
@@ -2207,7 +1995,7 @@ aclError aclmdlRICondHandleCreate(aclmdlRI modelRI, uint32_t defaultLaunchValue,
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id134 -->
 - Ascend 950PR&950DT products: Supported
@@ -2227,12 +2015,6 @@ aclError aclmdlRICondHandleCreate(aclmdlRI modelRI, uint32_t defaultLaunchValue,
 <!-- npu="910" id139 -->
 - Atlas training products: Not supported
 <!-- end id139 -->
-<!-- npu="IPV350" id140 -->
-- IPV350: Not supported
-<!-- end id140 -->
-<!-- npu="5162A" id84297 -->
-- Hisilicon5162A: Not supported
-<!-- end id84297 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id35 -->
 
 ### Description
@@ -2258,7 +2040,7 @@ When flag is set to ACL\_MODEL\_RI\_COND\_HANDLE\_ASSIGN\_DEFAULT, the condition
 <br>
 <br>
 
-<a id="aclmdlRICondHandleGetCondPtr"></a>
+<a class="method_anchor" id="aclmdlRICondHandleGetCondPtr"></a>
 
 ## aclmdlRICondHandleGetCondPtr
 
@@ -2268,7 +2050,7 @@ aclError aclmdlRICondHandleGetCondPtr(aclmdlRICondHandle handle, uint64_t **ptr)
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id736 -->
 - Ascend 950PR&950DT products: Supported
@@ -2288,12 +2070,6 @@ aclError aclmdlRICondHandleGetCondPtr(aclmdlRICondHandle handle, uint64_t **ptr)
 <!-- npu="910" id741 -->
 - Atlas training products: Not supported
 <!-- end id741 -->
-<!-- npu="IPV350" id742 -->
-- IPV350: Not supported
-<!-- end id742 -->
-<!-- npu="5162A" id84298 -->
-- Hisilicon5162A: Not supported
-<!-- end id84298 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id36 -->
 
 ### Description
@@ -2317,7 +2093,7 @@ To manage the condition value by yourself, call this API to obtain the pointer a
 <br>
 <br>
 
-<a id="aclmdlRIAddCondTask"></a>
+<a class="method_anchor" id="aclmdlRIAddCondTask"></a>
 
 ## aclmdlRIAddCondTask
 
@@ -2327,7 +2103,7 @@ aclError aclmdlRIAddCondTask(aclmdlRICondTaskParams params, aclrtStream stream, 
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2689 -->
 - Ascend 950PR&950DT products: Supported
@@ -2347,12 +2123,6 @@ aclError aclmdlRIAddCondTask(aclmdlRICondTaskParams params, aclrtStream stream, 
 <!-- npu="910" id2694 -->
 - Atlas training products: Not supported
 <!-- end id2694 -->
-<!-- npu="IPV350" id2695 -->
-- IPV350: Not supported
-<!-- end id2695 -->
-<!-- npu="5162A" id84299 -->
-- Hisilicon5162A: Not supported
-<!-- end id84299 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id37 -->
 
 ### Description
@@ -2373,7 +2143,7 @@ The conditional task parameters include the condition handle (condition value, d
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
-<a id="conditional_submodel_constraints"></a>
+<a class="method_anchor" id="conditional_submodel_constraints"></a>
 
 ### Constraints
 
@@ -2391,7 +2161,7 @@ The following APIs do not support operating on the conditional subgraph created 
 <br>
 <br>
 
-<a id="aclmdlRICaptureToModelRIBegin"></a>
+<a class="method_anchor" id="aclmdlRICaptureToModelRIBegin"></a>
 
 ## aclmdlRICaptureToModelRIBegin
 
@@ -2401,7 +2171,7 @@ aclError aclmdlRICaptureToModelRIBegin(aclrtStream stream, aclmdlRI modelRI, acl
 
 **Note: This API is an experimental feature and may change in later versions. It is not supported for use in production environments.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3312 -->
 - Ascend 950PR&950DT products: Supported
@@ -2421,12 +2191,6 @@ aclError aclmdlRICaptureToModelRIBegin(aclrtStream stream, aclmdlRI modelRI, acl
 <!-- npu="910" id3317 -->
 - Atlas training products: Not supported
 <!-- end id3317 -->
-<!-- npu="IPV350" id3318 -->
-- IPV350: Not supported
-<!-- end id3318 -->
-<!-- npu="5162A" id84300 -->
-- Hisilicon5162A: Not supported
-<!-- end id84300 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id38 -->
 
 ### Description
@@ -2435,7 +2199,7 @@ Starts capturing tasks dispatched on the stream into the specified model running
 
 Between aclmdlRICaptureToModelRIBegin and [aclmdlRICaptureEnd](#aclmdlRICaptureEnd), tasks dispatched on the specified stream are not executed immediately. Instead, they are temporarily stored in the system's internal model running instance. These tasks are actually executed only when the root model calls [aclmdlRIExecuteAsync](#aclmdlRIExecuteAsync) to execute the model, thereby reducing the task dispatch overhead on the Host side. This model running instance does not support aclmdlRIDestroy.
 
-aclmdlRICaptureToModelRIBegin and [aclmdlRICaptureEnd](#aclmdlRICaptureEnd) must be used in pairs, and the stream in the two APIs must be the same. Between these two APIs, you can call [aclmdlRICaptureGetInfo](#aclmdlRICaptureGetInfo) to obtain capture information, and call [aclmdlRICaptureThreadExchangeMode](#aclmdlRICaptureThreadExchangeMode) to switch the capture mode of the current thread. In addition, after calling [aclmdlRICaptureEnd](#aclmdlRICaptureEnd), you can also call [aclmdlRIDebugPrint](#aclmdlRIDebugPrint_deprecated) to print model information, which helps locate issues in maintenance and test scenarios.
+**aclmdlRICaptureToModelRIBegin** and [aclmdlRICaptureEnd](#aclmdlRICaptureEnd) must be used in pairs, and the stream in both APIs must be the same. Between these two APIs, you can call [aclmdlRICaptureGetInfo](#aclmdlRICaptureGetInfo) to obtain capture information, and call [aclmdlRICaptureThreadExchangeMode](#aclmdlRICaptureThreadExchangeMode) to switch the capture mode of the current thread. In addition, after the [aclmdlRICaptureEnd](#aclmdlRICaptureEnd) API, you can call [aclmdlRIDebugPrint](#aclmdlRIDebugPrint) to print model information, which helps problem location in maintenance and test scenarios.
 
 For tasks captured between aclmdlRICaptureToModelRIBegin and [aclmdlRICaptureEnd](#aclmdlRICaptureEnd), to update a task (including the task itself and its parameter information), you must dispatch the tasks that may be updated later between [aclmdlRICaptureTaskGrpBegin](#aclmdlRICaptureTaskGrpBegin) and [aclmdlRICaptureTaskGrpEnd](#aclmdlRICaptureTaskGrpEnd) to mark the tasks with a task group, and then update the input information of the tasks between [aclmdlRICaptureTaskUpdateBegin](#aclmdlRICaptureTaskUpdateBegin) and [aclmdlRICaptureTaskUpdateEnd](#aclmdlRICaptureTaskUpdateEnd).
 
@@ -2456,3 +2220,63 @@ Tasks captured between aclmdlRICaptureToModelRIBegin and [aclmdlRICaptureEnd](#a
 ### Constraints
 
 For the API usage restrictions of conditional subgraphs, see the [constraints of the aclmdlRIAddCondTask API](#conditional_submodel_constraints).
+
+<br>
+<br>
+<br>
+
+<a id="aclmdlRITaskGetEnabled"></a>
+
+## aclmdlRITaskGetEnabled
+
+```c
+aclError aclmdlRITaskGetEnabled(aclmdlRITask task, uint32_t *isEnabled)
+```
+
+**Note: This API is an experimental feature and may change in future versions. It is not supported for use in production environments.**
+
+### Supported Products
+
+<!-- npu="950" id84301 -->
+- Ascend 950PR&950DT products: Supported
+<!-- end id84301 -->
+<!-- npu="A3" id84302 -->
+- Atlas A3 products: Supported
+<!-- end id84302 -->
+<!-- npu="910b" id84303 -->
+- Atlas A2 products: Supported
+<!-- end id84303 -->
+<!-- npu="310b" id84304 -->
+- Atlas 200I/500 A2 inference products: Not supported
+<!-- end id84304 -->
+<!-- npu="310p" id84305 -->
+- Atlas inference products: Not supported
+<!-- end id84305 -->
+<!-- npu="910" id84306 -->
+- Atlas training products: Not supported
+<!-- end id84306 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id42 -->
+
+### Function Description
+
+Queries whether a specified task is in the enabled state. An output value of **1** indicates enabled, and **0** indicates disabled. In the enabled state, the task can be scheduled. In the disabled state, the task no longer participates in scheduling.
+
+Before calling this API, call [aclmdlRIGetTasks](#aclmdlRIGetTasks) or [aclmdlRIGetTasksByStream](#aclmdlRIGetTasksByStream) to obtain tasks, and then query the enabling state of the specified task.
+
+### Parameters
+
+| Parameter | Input/Output | Description |
+| --- | :---: | --- |
+| task | Input | Specified task, which cannot be **NULL**. See [aclmdlRITask](25-05_Typedefs.md#aclmdlRITask) for the type definition. |
+| isEnabled | Output | Pointer provided by the caller to store the enabling state of the task, which cannot be **NULL**. On success, **1** indicates enabled and **0** indicates disabled. On failure, the value pointed to by this pointer is not modified. |
+
+### Return Values
+
+Returns **0** on success; other return values indicate failure. See [aclError](25-01_aclError.md#aclError).
+
+If **task** or **isEnabled** is **NULL**, **ACL_ERROR_RT_PARAM_INVALID** is returned. Products that do not support this API return **ACL_ERROR_RT_FEATURE_NOT_SUPPORT**.
+
+### Constraints
+
+- When calling this API for query, the task handle passed in must be valid. Do not use a destroyed task handle. For example, a task disabled through [aclmdlRITaskDisable](#aclmdlRITaskDisable) is destroyed when the model is updated through [aclmdlRIUpdate](#aclmdlRIUpdate), and cannot be queried through this API after destruction. Do not call this API concurrently with model update or model destroy operations that invalidate the task handle.
+- This API does not trigger model execution, task update, or device synchronization, and cannot be used to query whether a task has completed execution.

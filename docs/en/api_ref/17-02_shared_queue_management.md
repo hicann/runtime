@@ -1,6 +1,6 @@
 # 17-02 Shared Queue Management
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T07:01:42.483Z pushedAt=2026-11-16T11:25:33.224Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:56:23.111Z pushedAt=2026-12-14T02:28:35.322Z nl=2 -->
 
 This topic describes the shared queue management APIs, which are used for queue creation, destruction, enqueueing, dequeueing, and route management.
 
@@ -13,10 +13,10 @@ This topic describes the shared queue management APIs, which are used for queue 
 - [`aclError acltdtBindQueueRoutes(acltdtQueueRouteList *qRouteList)`](#acltdtBindQueueRoutes): Binds the data forwarding routing relationship between queues when an application distributes data from one source to multiple destinations.
 - [`aclError acltdtUnbindQueueRoutes(acltdtQueueRouteList *qRouteList)`](#acltdtUnbindQueueRoutes): Unbinds the data queue routing relationship.
 - [`aclError acltdtQueryQueueRoutes(const acltdtQueueRouteQueryInfo *queryInfo, acltdtQueueRouteList *qRouteList)`](#acltdtQueryQueueRoutes): Queries the data queue routing relationship based on specified conditions.
-- [`aclError acltdtGrantQueue(uint32_t qid, int32_t pid, uint32_t permission, int32_t timeout)`](#acltdtGrantQueue): Grants queue-related permissions to other processes, such as the enqueue (adding data to the queue) permission and the dequeue (obtaining data from the queue) permission, when inter-process queue information sharing is required.
+- [`aclError acltdtGrantQueue(uint32_t qid, int32_t pid, uint32_t permission, int32_t timeout)`](#acltdtGrantQueue): When queue information needs to be shared between processes, this API can be called to grant queue-related permissions to other processes, such as the enqueue (add data to the queue) permission and the dequeue (obtain data from the queue) permission.
 - [`aclError acltdtAttachQueue(uint32_t qid, int32_t timeout, uint32_t *permission)`](#acltdtAttachQueue): Confirms that the current process has the corresponding permissions on the queue in the authorized process when inter-process queue information sharing is required.
 
-<a id="acltdtCreateQueue"></a>
+<a class="method_anchor" id="acltdtCreateQueue"></a>
 
 ## acltdtCreateQueue
 
@@ -24,7 +24,7 @@ This topic describes the shared queue management APIs, which are used for queue 
 aclError acltdtCreateQueue(const acltdtQueueAttr *attr, uint32_t *qid)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2815 -->
 - Ascend 950PR&950DT products: Supported
@@ -44,12 +44,6 @@ aclError acltdtCreateQueue(const acltdtQueueAttr *attr, uint32_t *qid)
 <!-- npu="910" id2820 -->
 - Atlas training products: Supported
 <!-- end id2820 -->
-<!-- npu="IPV350" id2821 -->
-- IPV350: Not supported
-<!-- end id2821 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id1 -->
 
 ### Description
@@ -71,7 +65,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtDestroyQueue"></a>
+<a class="method_anchor" id="acltdtDestroyQueue"></a>
 
 ## acltdtDestroyQueue
 
@@ -79,7 +73,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtDestroyQueue(uint32_t qid)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3249 -->
 - Ascend 950PR&950DT products: Supported
@@ -99,12 +93,6 @@ aclError acltdtDestroyQueue(uint32_t qid)
 <!-- npu="910" id3254 -->
 - Atlas training products: Supported
 <!-- end id3254 -->
-<!-- npu="IPV350" id3255 -->
-- IPV350: Not supported
-<!-- end id3255 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id2 -->
 
 ### Description
@@ -125,7 +113,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtEnqueueData"></a>
+<a class="method_anchor" id="acltdtEnqueueData"></a>
 
 ## acltdtEnqueueData
 
@@ -133,7 +121,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtEnqueueData(uint32_t qid, const void *data, size_t dataSize, const void *userData, size_t userDataSize, int32_t timeout, uint32_t rsv)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3151 -->
 - Ascend 950PR&950DT products: Supported
@@ -153,12 +141,6 @@ aclError acltdtEnqueueData(uint32_t qid, const void *data, size_t dataSize, cons
 <!-- npu="910" id3156 -->
 - Atlas training products: Supported
 <!-- end id3156 -->
-<!-- npu="IPV350" id3157 -->
-- IPV350: Not supported
-<!-- end id3157 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id3 -->
 
 ### Description
@@ -185,7 +167,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtDequeueData"></a>
+<a class="method_anchor" id="acltdtDequeueData"></a>
 
 ## acltdtDequeueData
 
@@ -193,7 +175,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtDequeueData(uint32_t qid, void *data, size_t dataSize, size_t *retDataSize, void *userData, size_t userDataSize, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2710 -->
 - Ascend 950PR&950DT products: Supported
@@ -213,12 +195,6 @@ aclError acltdtDequeueData(uint32_t qid, void *data, size_t dataSize, size_t *re
 <!-- npu="910" id2715 -->
 - Atlas training products: Supported
 <!-- end id2715 -->
-<!-- npu="IPV350" id2716 -->
-- IPV350: Not supported
-<!-- end id2716 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id4 -->
 
 ### Description
@@ -245,7 +221,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtEnqueue"></a>
+<a class="method_anchor" id="acltdtEnqueue"></a>
 
 ## acltdtEnqueue
 
@@ -253,7 +229,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtEnqueue(uint32_t qid, acltdtBuf buf, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2864 -->
 - Ascend 950PR&950DT products: Not supported
@@ -273,12 +249,6 @@ aclError acltdtEnqueue(uint32_t qid, acltdtBuf buf, int32_t timeout)
 <!-- npu="910" id2869 -->
 - Atlas training products: Not supported
 <!-- end id2869 -->
-<!-- npu="IPV350" id2870 -->
-- IPV350: Not supported
-<!-- end id2870 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id5 -->
 
 ### Description
@@ -301,7 +271,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtDequeue"></a>
+<a class="method_anchor" id="acltdtDequeue"></a>
 
 ## acltdtDequeue
 
@@ -309,7 +279,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtDequeue(uint32_t qid, acltdtBuf *buf, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id932 -->
 - Ascend 950PR&950DT products: Not supported
@@ -329,12 +299,6 @@ aclError acltdtDequeue(uint32_t qid, acltdtBuf *buf, int32_t timeout)
 <!-- npu="910" id937 -->
 - Atlas training products: Not supported
 <!-- end id937 -->
-<!-- npu="IPV350" id938 -->
-- IPV350: Not supported
-<!-- end id938 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id6 -->
 
 ### Description
@@ -357,7 +321,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtBindQueueRoutes"></a>
+<a class="method_anchor" id="acltdtBindQueueRoutes"></a>
 
 ## acltdtBindQueueRoutes
 
@@ -365,7 +329,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtBindQueueRoutes(acltdtQueueRouteList *qRouteList)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2801 -->
 - Ascend 950PR&950DT products: Supported
@@ -385,12 +349,6 @@ aclError acltdtBindQueueRoutes(acltdtQueueRouteList *qRouteList)
 <!-- npu="910" id2806 -->
 - Atlas training products: Supported
 <!-- end id2806 -->
-<!-- npu="IPV350" id2807 -->
-- IPV350: Not supported
-<!-- end id2807 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id7 -->
 
 ### Description
@@ -422,7 +380,7 @@ This API returns success only when all queue relationships are bound successfull
 <br>
 <br>
 
-<a id="acltdtUnbindQueueRoutes"></a>
+<a class="method_anchor" id="acltdtUnbindQueueRoutes"></a>
 
 ## acltdtUnbindQueueRoutes
 
@@ -430,7 +388,7 @@ This API returns success only when all queue relationships are bound successfull
 aclError acltdtUnbindQueueRoutes(acltdtQueueRouteList *qRouteList)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1436 -->
 - Ascend 950PR&950DT products: Supported
@@ -450,12 +408,6 @@ aclError acltdtUnbindQueueRoutes(acltdtQueueRouteList *qRouteList)
 <!-- npu="910" id1441 -->
 - Atlas training products: Supported
 <!-- end id1441 -->
-<!-- npu="IPV350" id1442 -->
-- IPV350: Not supported
-<!-- end id1442 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id8 -->
 
 ### Description
@@ -478,7 +430,7 @@ This API returns success only when all queue relationships are unbound successfu
 <br>
 <br>
 
-<a id="acltdtQueryQueueRoutes"></a>
+<a class="method_anchor" id="acltdtQueryQueueRoutes"></a>
 
 ## acltdtQueryQueueRoutes
 
@@ -486,7 +438,7 @@ This API returns success only when all queue relationships are unbound successfu
 aclError acltdtQueryQueueRoutes(const acltdtQueueRouteQueryInfo *queryInfo, acltdtQueueRouteList *qRouteList)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3025 -->
 - Ascend 950PR&950DT products: Supported
@@ -506,12 +458,6 @@ aclError acltdtQueryQueueRoutes(const acltdtQueueRouteQueryInfo *queryInfo, aclt
 <!-- npu="910" id3030 -->
 - Atlas training products: Supported
 <!-- end id3030 -->
-<!-- npu="IPV350" id3031 -->
-- IPV350: Not supported
-<!-- end id3031 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id9 -->
 
 ### Description
@@ -533,7 +479,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtGrantQueue"></a>
+<a class="method_anchor" id="acltdtGrantQueue"></a>
 
 ## acltdtGrantQueue
 
@@ -541,7 +487,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtGrantQueue(uint32_t qid, int32_t pid, uint32_t permission, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id183 -->
 - Ascend 950PR&950DT products: Not supported
@@ -561,12 +507,6 @@ aclError acltdtGrantQueue(uint32_t qid, int32_t pid, uint32_t permission, int32_
 <!-- npu="910" id188 -->
 - Atlas training products: Not supported
 <!-- end id188 -->
-<!-- npu="IPV350" id189 -->
-- IPV350: Not supported
-<!-- end id189 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id10 -->
 
 ### Description
@@ -592,7 +532,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="acltdtAttachQueue"></a>
+<a class="method_anchor" id="acltdtAttachQueue"></a>
 
 ## acltdtAttachQueue
 
@@ -600,7 +540,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError acltdtAttachQueue(uint32_t qid, int32_t timeout, uint32_t *permission)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3445 -->
 - Ascend 950PR&950DT products: Not supported
@@ -620,12 +560,6 @@ aclError acltdtAttachQueue(uint32_t qid, int32_t timeout, uint32_t *permission)
 <!-- npu="910" id3450 -->
 - Atlas training products: Not supported
 <!-- end id3450 -->
-<!-- npu="IPV350" id3451 -->
-- IPV350: Not supported
-<!-- end id3451 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Not supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/17-02_shared_queue_management_res.md#id11 -->
 
 ### Description

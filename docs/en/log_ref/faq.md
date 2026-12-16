@@ -1,6 +1,6 @@
 # FAQs
 
-<!-- md-trans-meta sourceCommit=31ae292a88c1a38674abaa350b60eba724bab178 translatedAt=2026-10-22T09:32:39.913Z pushedAt=2026-10-23T11:03:06.631Z -->
+<!-- md-trans-meta sourceCommit=894d64aab0d014da2cb4c1996ed07a85bb42ee8c translatedAt=2026-12-07T03:46:11.279Z pushedAt=2026-12-11T02:33:39.079Z nl=2 -->
 
 ## Logs Not Stored to a Disk Normally
 
@@ -176,7 +176,7 @@ The timestamp in the log information is inconsistent with the time of the system
 
 **Possible causes**
 
-The possible cause is that the user changed the time zone of the system environment after starting the AI task.
+The possible cause of this issue is that the user modified the time zone of the system environment after starting the AI task.
 
 **Solution**
 

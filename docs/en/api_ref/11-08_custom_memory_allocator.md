@@ -1,6 +1,6 @@
 # 11-08 Custom Memory Allocator
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:49:27.596Z pushedAt=2026-11-16T08:37:38.862Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:52:05.872Z pushedAt=2026-12-14T02:28:35.314Z nl=2 -->
 
 This topic describes the custom Allocator APIs, which are used to register, query, and unregister user-defined memory allocators.
 
@@ -8,7 +8,7 @@ This topic describes the custom Allocator APIs, which are used to register, quer
 - [`aclError aclrtAllocatorGetByStream(aclrtStream stream, aclrtAllocatorDesc *allocatorDesc, aclrtAllocator *allocator, aclrtAllocatorAllocFunc *allocFunc, aclrtAllocatorFreeFunc *freeFunc, aclrtAllocatorAllocAdviseFunc *allocAdviseFunc, aclrtAllocatorGetAddrFromBlockFunc *getAddrFromBlockFunc)`](#aclrtAllocatorGetByStream): Queries the Allocator information registered by the user based on the stream.
 - [`aclError aclrtAllocatorUnregister(aclrtStream stream)`](#aclrtAllocatorUnregister): Unregisters the Allocator provided by the user and the callback functions corresponding to the Allocator before the user destroys the Allocator.
 
-<a id="aclrtAllocatorRegister"></a>
+<a class="method_anchor" id="aclrtAllocatorRegister"></a>
 
 ## aclrtAllocatorRegister
 
@@ -16,7 +16,7 @@ This topic describes the custom Allocator APIs, which are used to register, quer
 aclError aclrtAllocatorRegister(aclrtStream stream, aclrtAllocatorDesc allocatorDesc)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2297 -->
 - Ascend 950PR&950DT products: Supported
@@ -36,12 +36,6 @@ aclError aclrtAllocatorRegister(aclrtStream stream, aclrtAllocatorDesc allocator
 <!-- npu="910" id2302 -->
 - Atlas training products: Supported
 <!-- end id2302 -->
-<!-- npu="IPV350" id2303 -->
-- IPV350: Not supported
-<!-- end id2303 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-08_custom_memory_allocator_res.md#id1 -->
 
 ### Description
@@ -76,7 +70,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtAllocatorGetByStream"></a>
+<a class="method_anchor" id="aclrtAllocatorGetByStream"></a>
 
 ## aclrtAllocatorGetByStream
 
@@ -84,7 +78,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtAllocatorGetByStream(aclrtStream stream, aclrtAllocatorDesc *allocatorDesc, aclrtAllocator *allocator, aclrtAllocatorAllocFunc *allocFunc, aclrtAllocatorFreeFunc *freeFunc, aclrtAllocatorAllocAdviseFunc *allocAdviseFunc, aclrtAllocatorGetAddrFromBlockFunc *getAddrFromBlockFunc)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id372 -->
 - Ascend 950PR&950DT products: Supported
@@ -104,12 +98,6 @@ aclError aclrtAllocatorGetByStream(aclrtStream stream, aclrtAllocatorDesc *alloc
 <!-- npu="910" id377 -->
 - Atlas training products: Supported
 <!-- end id377 -->
-<!-- npu="IPV350" id378 -->
-- IPV350: Not supported
-<!-- end id378 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-08_custom_memory_allocator_res.md#id2 -->
 
 ### Description
@@ -136,7 +124,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 <br>
 <br>
 
-<a id="aclrtAllocatorUnregister"></a>
+<a class="method_anchor" id="aclrtAllocatorUnregister"></a>
 
 ## aclrtAllocatorUnregister
 
@@ -144,7 +132,7 @@ Returns **0** if the operation is successful; returns other values if the operat
 aclError aclrtAllocatorUnregister(aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3186 -->
 - Ascend 950PR&950DT products: Supported
@@ -164,12 +152,6 @@ aclError aclrtAllocatorUnregister(aclrtStream stream)
 <!-- npu="910" id3191 -->
 - Atlas training products: Supported
 <!-- end id3191 -->
-<!-- npu="IPV350" id3192 -->
-- IPV350: Not supported
-<!-- end id3192 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-08_custom_memory_allocator_res.md#id3 -->
 
 ### Description

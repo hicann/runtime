@@ -1,6 +1,6 @@
 # 7. Event Management
 
-<!-- md-trans-meta sourceCommit=3d4f78761a251a21e2e2f4108ce8b55bb3e3f406 translatedAt=2026-11-11T06:37:46.543Z pushedAt=2026-11-16T08:15:34.466Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:44:27.745Z pushedAt=2026-12-14T02:28:35.295Z nl=2 -->
 
 This section describes the event management APIs of CANN Runtime, used for event creation, recording, synchronization, timing, and cross-process sharing via IPC.
 
@@ -11,7 +11,7 @@ This section describes the event management APIs of CANN Runtime, used for event
 - [`aclError aclrtRecordEvent(aclrtEvent event, aclrtStream stream)`](#aclrtRecordEvent): Records an event in the specified stream. This is an asynchronous API.
 - [`aclError aclrtRecordEventWithFlag(aclrtEvent event, aclrtStream stream, uint32_t flag)`](#aclrtRecordEventWithFlag): Records an event in the specified stream. This is an asynchronous API, an enhancement of [aclrtRecordEvent](#aclrtRecordEvent) and supports flag configuration. Different flags serve different use cases.
 - [`aclError aclrtResetEvent(aclrtEvent event, aclrtStream stream)`](#aclrtResetEvent): Resets an event to restore its initial state, so that the event object can be reused. This is an asynchronous API.
-- [`aclError aclrtQueryEvent(aclrtEvent event, aclrtEventStatus *status)`](#aclrtQueryEvent_deprecated): Queries whether the event recorded by [aclrtRecordEvent](#aclrtRecordEvent) called in the same thread as this API has completed execution.
+- [`aclError aclrtQueryEvent(aclrtEvent event, aclrtEventStatus *status)`](#aclrtQueryEvent): Queries whether the event recorded by [aclrtRecordEvent](#aclrtRecordEvent) in the same thread as this API has completed execution.
 - [`aclError aclrtQueryEventStatus(aclrtEvent event, aclrtEventRecordedStatus *status)`](#aclrtQueryEventStatus): Queries the execution status of all tasks captured by the event. For details about event capture, see [aclrtRecordEvent](#aclrtRecordEvent).
 - [`aclError aclrtQueryEventWaitStatus(aclrtEvent event, aclrtEventWaitStatus *status)`](#aclrtQueryEventWaitStatus): Queries whether all wait tasks corresponding to the event are complete after [aclrtStreamWaitEvent](#aclrtStreamWaitEvent) is called.
 - [`aclError aclrtSynchronizeEvent(aclrtEvent event)`](#aclrtSynchronizeEvent): Blocks the current thread until all tasks captured by the event complete.
@@ -27,7 +27,7 @@ This section describes the event management APIs of CANN Runtime, used for event
 - [`aclError aclrtIpcGetEventHandle(aclrtEvent event, aclrtIpcEventHandle *handle)`](#aclrtIpcGetEventHandle): Sets the specified event in the current process as an IPC (Inter-Process Communication) event and returns its handle to synchronize tasks across processes on the same device or on multiple devices.
 - [`aclError aclrtIpcOpenEventHandle(aclrtIpcEventHandle handle, aclrtEvent *event)`](#aclrtIpcOpenEventHandle): Obtains the handle information in the current process and returns the event pointer that can be used by the current process.
 
-<a id="aclrtCreateEvent"></a>
+<a class="method_anchor" id="aclrtCreateEvent"></a>
 
 ## aclrtCreateEvent
 
@@ -35,7 +35,7 @@ This section describes the event management APIs of CANN Runtime, used for event
 aclError aclrtCreateEvent(aclrtEvent *event)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id687 -->
 - Ascend 950PR&950DT products: Supported
@@ -55,12 +55,6 @@ aclError aclrtCreateEvent(aclrtEvent *event)
 <!-- npu="910" id692 -->
 - Atlas training products: Supported
 <!-- end id692 -->
-<!-- npu="IPV350" id693 -->
-- IPV350: Not supported
-<!-- end id693 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id1 -->
 
 ### Function
@@ -110,16 +104,13 @@ Creates an event. The created event can be used in use cases such as measuring t
   <!-- npu="910" id17 -->
   - For Atlas training products, the maximum number of events supported by a single device is 65535.
   <!-- end id17 -->
-  <!-- npu="5162A" id40 -->
-  - For Hisilicon5162A, the maximum number of events supported by a single device is 768.
-  <!-- end id40 -->
   <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id23 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtCreateEventWithFlag"></a>
+<a class="method_anchor" id="aclrtCreateEventWithFlag"></a>
 
 ## aclrtCreateEventWithFlag
 
@@ -127,7 +118,7 @@ Creates an event. The created event can be used in use cases such as measuring t
 aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2808 -->
 - Ascend 950PR&950DT products: Supported
@@ -147,12 +138,6 @@ aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag)
 <!-- npu="910" id2813 -->
 - Atlas training products: Supported
 <!-- end id2813 -->
-<!-- npu="IPV350" id2814 -->
-- IPV350: Not supported
-<!-- end id2814 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id2 -->
 
 ### Function
@@ -189,9 +174,6 @@ Creates an event with a flag. Events with different flags serve different purpos
 
 <!-- end id22 -->
 
-<!-- npu="5162A" id44 -->
-- For Hisilicon5162A, flag cannot be set to ACL\_EVENT\_EXTERNAL or ACL\_EVENT\_DEVICE\_USE\_ONLY.
-<!-- end id44 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id26 -->
 
 - If the flag value **does not include** the ACL_EVENT_SYNC macro, the event created by this API cannot be used in the following APIs: [aclrtResetEvent](#aclrtResetEvent), [aclrtStreamWaitEvent](#aclrtStreamWaitEvent). If the flag value **includes** the ACL_EVENT_SYNC macro or the flag is set to `ACL_EVENT_EXTERNAL`, only a limited number of events can be created.
@@ -222,15 +204,12 @@ The allowed number of events varies by hardware model.
   <!-- npu="910" id32 -->
   - For Atlas training products, the maximum allowed number of events by a single device is 65535.
   <!-- end id32 -->
-  <!-- npu="5162A" id41 -->
-  - For Hisilicon5162A, the maximum number of events supported by a single device is 768.
-  <!-- end id41 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtCreateEventExWithFlag"></a>
+<a class="method_anchor" id="aclrtCreateEventExWithFlag"></a>
 
 ## aclrtCreateEventExWithFlag
 
@@ -238,7 +217,7 @@ The allowed number of events varies by hardware model.
 aclError aclrtCreateEventExWithFlag(aclrtEvent *event, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2780 -->
 - Ascend 950PR&950DT products: Supported
@@ -258,12 +237,6 @@ aclError aclrtCreateEventExWithFlag(aclrtEvent *event, uint32_t flag)
 <!-- npu="910" id2785 -->
 - Atlas training products: Supported
 <!-- end id2785 -->
-<!-- npu="IPV350" id2786 -->
-- IPV350: Not supported
-<!-- end id2786 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id3 -->
 
 ### Function
@@ -275,7 +248,7 @@ Creates an event with a flag. Events with different flags serve different purpos
 | Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | event | Output | Pointer to the event. For the type definition, see [aclrtEvent](25-05_Typedefs.md#aclrtEvent). |
-| flag | Input | Flag of the event.<br>The flag is a bitmap. It can be set to a single macro or the result of the OR operation on multiple macros.<br>Currently, the flag can be set to the following macros:<br><br>  - ACL_EVENT_TIME_LINE: Enabling this bit indicates that the created event needs to record timestamp information. Note that enabling timestamps affects the performance of event-related APIs.<br>  - ACL_EVENT_SYNC: Enabling this bit indicates that the created event supports synchronization between multiple streams.<br>  - ACL_EVENT_CAPTURE_STREAM_PROGRESS: Enabling this bit indicates that the created event is used to track the task execution progress of a stream.<br>  - ACL_EVENT_IPC: Enabling this bit indicates that the created event is used for inter-process communication (IPC). For details, see [aclrtIpcGetEventHandle](#aclrtIpcGetEventHandle). Note that this flag cannot be combined with other flags using the bitwise OR operation. Ascend 950DT products do not support creating an event with this flag. The event created with this flag cannot be used in the following APIs or use cases: [aclrtResetEvent](#aclrtResetEvent), [aclrtQueryEvent](#aclrtQueryEvent_deprecated), [aclrtQueryEventWaitStatus](#aclrtQueryEventWaitStatus), [aclrtEventElapsedTime](#aclrtEventElapsedTime), [aclrtEventGetTimestamp](#aclrtEventGetTimestamp), [aclrtGetEventId](#aclrtGetEventId), or model capture (see the description in [aclmdlRICaptureBegin](15_model_running_instance_management.md#aclmdlRICaptureBegin)). Otherwise, an error is returned.<br><br><br>The macros are defined as follows:<br>#define ACL_EVENT_TIME_LINE 0x00000008U<br>#define ACL_EVENT_SYNC 0x00000001U<br>#define ACL_EVENT_CAPTURE_STREAM_PROGRESS 0x00000002U<br>#define ACL_EVENT_IPC 0x00000040U |
+| flag | Input | Flag of the event pointer.<br>Flag is a bitmap. It supports setting **flag** to a single macro or performing an OR operation on multiple macros.<br>Currently, **flag** can be set to the following macros:<br><br>  - **ACL_EVENT_TIME_LINE**: Enabling this bit indicates that the created event needs to record timestamp information. Note: Enabling the timestamp function will affect the performance of event-related APIs.<br>  - **ACL_EVENT_SYNC**: Enabling this bit indicates that the created event supports synchronization between multiple streams.<br>  - **ACL_EVENT_CAPTURE_STREAM_PROGRESS**: Enabling this bit indicates that the created event is used to track the task execution progress of a stream.<br>  - **ACL_EVENT_IPC**: Enabling this bit indicates that the created event is used for inter-process communication. For details, see [aclrtIpcGetEventHandle](#aclrtIpcGetEventHandle). Note: This flag does not support bitwise OR operation with other flags. Ascend 950DT products do not support creating an event with this flag. An event created with this flag is not supported in the following APIs or scenarios: [aclrtResetEvent](#aclrtResetEvent), [aclrtQueryEvent](#aclrtQueryEvent), [aclrtQueryEventWaitStatus](#aclrtQueryEventWaitStatus), [aclrtEventElapsedTime](#aclrtEventElapsedTime), [aclrtEventGetTimestamp](#aclrtEventGetTimestamp), [aclrtGetEventId](#aclrtGetEventId), and model capture scenario (see the description in [aclmdlRICaptureBegin](15_model_running_instance_management.md#aclmdlRICaptureBegin)). Otherwise, an error is returned.<br><br><br>The macro definitions are as follows:<br>#define ACL_EVENT_TIME_LINE 0x00000008U<br>#define ACL_EVENT_SYNC 0x00000001U<br>#define ACL_EVENT_CAPTURE_STREAM_PROGRESS 0x00000002U<br>#define ACL_EVENT_IPC 0x00000040U |
 
 ### Return Values
 
@@ -283,11 +256,7 @@ Creates an event with a flag. Events with different flags serve different purpos
 
 ### Constraints
 
-- The event created using this API cannot be used in the following APIs: [aclrtResetEvent](#aclrtResetEvent), [aclrtQueryEvent](#aclrtQueryEvent_deprecated), and [aclrtQueryEventWaitStatus](#aclrtQueryEventWaitStatus). Otherwise, an error is returned.
-
-<!-- npu="5162A" id46 -->
-- For Hisilicon5162A, flag cannot be set to ACL\_EVENT\_IPC.
-<!-- end id46 -->
+- The event created by this API is not supported in the following APIs: [aclrtResetEvent](#aclrtResetEvent), [aclrtQueryEvent](#aclrtQueryEvent), and [aclrtQueryEventWaitStatus](#aclrtQueryEventWaitStatus). Otherwise, an error is returned.
 
 - If the flag value **does not include** the macro ACL_EVENT_SYNC, the event created by this API cannot be used in [aclrtStreamWaitEvent](#aclrtStreamWaitEvent). If the flag value **includes** the macro ACL_EVENT_SYNC, the event resources are not actually requested. They are requested only when [aclrtRecordEvent](#aclrtRecordEvent) is called. Therefore, when [aclrtRecordEvent](#aclrtRecordEvent) is called, the thread may be blocked, waiting for the event resources to be released.
 
@@ -318,16 +287,13 @@ Creates an event with a flag. Events with different flags serve different purpos
   <!-- npu="910" id39 -->
   - For Atlas training products, the maximum allowed number of events by a single device is 65535.
   <!-- end id39 -->
-  <!-- npu="5162A" id42 -->
-  - For Hisilicon5162A, the maximum number of events supported by a single device is 768.
-  <!-- end id42 -->
   <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id25 -->
 
 <br>
 <br>
 <br>
 
-<a id="aclrtDestroyEvent"></a>
+<a class="method_anchor" id="aclrtDestroyEvent"></a>
 
 ## aclrtDestroyEvent
 
@@ -335,7 +301,7 @@ Creates an event with a flag. Events with different flags serve different purpos
 aclError aclrtDestroyEvent(aclrtEvent event)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1338 -->
 - Ascend 950PR&950DT products: Supported
@@ -355,12 +321,6 @@ aclError aclrtDestroyEvent(aclrtEvent event)
 <!-- npu="910" id1343 -->
 - Atlas training products: Supported
 <!-- end id1343 -->
-<!-- npu="IPV350" id1344 -->
-- IPV350: Not supported
-<!-- end id1344 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id4 -->
 
 ### Function
@@ -385,7 +345,7 @@ When calling aclrtDestroyEvent to destroy an event, make sure that no other API 
 <br>
 <br>
 
-<a id="aclrtRecordEvent"></a>
+<a class="method_anchor" id="aclrtRecordEvent"></a>
 
 ## aclrtRecordEvent
 
@@ -393,7 +353,7 @@ When calling aclrtDestroyEvent to destroy an event, make sure that no other API 
 aclError aclrtRecordEvent(aclrtEvent event, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id981 -->
 - Ascend 950PR&950DT products: Supported
@@ -413,12 +373,6 @@ aclError aclrtRecordEvent(aclrtEvent event, aclrtStream stream)
 <!-- npu="910" id986 -->
 - Atlas training products: Supported
 <!-- end id986 -->
-<!-- npu="IPV350" id987 -->
-- IPV350: Not supported
-<!-- end id987 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id5 -->
 
 ### Function
@@ -449,7 +403,7 @@ In addition, for an event created by using [aclrtCreateEventExWithFlag](#aclrtCr
 <br>
 <br>
 
-<a id="aclrtRecordEventWithFlag"></a>
+<a class="method_anchor" id="aclrtRecordEventWithFlag"></a>
 
 ## aclrtRecordEventWithFlag
 
@@ -457,7 +411,7 @@ In addition, for an event created by using [aclrtCreateEventExWithFlag](#aclrtCr
 aclError aclrtRecordEventWithFlag(aclrtEvent event, aclrtStream stream, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT products: Supported
@@ -477,12 +431,6 @@ aclError aclrtRecordEventWithFlag(aclrtEvent event, aclrtStream stream, uint32_t
 <!-- npu="910" id6 -->
 - Atlas training products: Not supported
 <!-- end id6 -->
-<!-- npu="IPV350" id7 -->
-- IPV350: Not supported
-<!-- end id7 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id6 -->
 
 ### Function
@@ -514,7 +462,7 @@ This API has the following constraints:
 <br>
 <br>
 
-<a id="aclrtResetEvent"></a>
+<a class="method_anchor" id="aclrtResetEvent"></a>
 
 ## aclrtResetEvent
 
@@ -522,7 +470,7 @@ This API has the following constraints:
 aclError aclrtResetEvent(aclrtEvent event, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id246 -->
 - Ascend 950PR&950DT products: Supported
@@ -542,12 +490,6 @@ aclError aclrtResetEvent(aclrtEvent event, aclrtStream stream)
 <!-- npu="910" id251 -->
 - Atlas training products: Supported
 <!-- end id251 -->
-<!-- npu="IPV350" id252 -->
-- IPV350: Not supported
-<!-- end id252 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id7 -->
 
 ### Function
@@ -571,7 +513,7 @@ For task synchronization between multiple streams, the event is usually reset af
 
 Only the events created by calling [aclrtCreateEventWithFlag](#aclrtCreateEventWithFlag) with the ACL\_EVENT\_SYNC flag can be reset.
 
-**Note**: When tasks in multiple streams need to wait for the same event, resetting the event by calling this API is not recommended. As shown in the figure, if aclrtResetEvent is called after aclrtStreamWaitEvent in stream2, the event is reset. As a result, aclrtStreamWaitEvent in stream3 cannot succeed.
+**Note**: When tasks in multiple streams need to wait for the same event, it is not recommended to use this API to reset the event. As shown in the figure, if **aclrtResetEvent** is called after **aclrtStreamWaitEvent** in stream 2, the event is reset, which causes **aclrtStreamWaitEvent** in stream 3 to fail.
 
 ![](figures/event_wait_diagram.png)
 
@@ -579,7 +521,7 @@ Only the events created by calling [aclrtCreateEventWithFlag](#aclrtCreateEventW
 <br>
 <br>
 
-<a id="aclrtQueryEvent_deprecated"></a>
+<a class="method_anchor" id="aclrtQueryEvent"></a>
 
 ## aclrtQueryEvent (Deprecated)
 
@@ -589,7 +531,7 @@ aclError aclrtQueryEvent(aclrtEvent event, aclrtEventStatus *status)
 
 **Caution: The aclrtQueryEvent API is marked as deprecated in CANN 8.5.0 and will be removed in versions after December 30, 2026. Use the [aclrtQueryEventStatus](#aclrtQueryEventStatus) API instead.**
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id820 -->
 - Ascend 950PR&950DT products: Supported
@@ -609,12 +551,6 @@ aclError aclrtQueryEvent(aclrtEvent event, aclrtEventStatus *status)
 <!-- npu="910" id825 -->
 - Atlas training products: Supported
 <!-- end id825 -->
-<!-- npu="IPV350" id826 -->
-- IPV350: Not supported
-<!-- end id826 -->
-<!-- npu="5162A" id5008 -->
-- Hisilicon5162A: Not supported
-<!-- end id5008 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id8 -->
 
 ### Function
@@ -636,7 +572,7 @@ Queries whether the event recorded by [aclrtRecordEvent](#aclrtRecordEvent) in t
 <br>
 <br>
 
-<a id="aclrtQueryEventStatus"></a>
+<a class="method_anchor" id="aclrtQueryEventStatus"></a>
 
 ## aclrtQueryEventStatus
 
@@ -644,7 +580,7 @@ Queries whether the event recorded by [aclrtRecordEvent](#aclrtRecordEvent) in t
 aclError aclrtQueryEventStatus(aclrtEvent event, aclrtEventRecordedStatus *status)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3095 -->
 - Ascend 950PR&950DT products: Supported
@@ -664,12 +600,6 @@ aclError aclrtQueryEventStatus(aclrtEvent event, aclrtEventRecordedStatus *statu
 <!-- npu="910" id3100 -->
 - Atlas training products: Supported
 <!-- end id3100 -->
-<!-- npu="IPV350" id3101 -->
-- IPV350: Not supported
-<!-- end id3101 -->
-<!-- npu="5162A" id5009 -->
-- Hisilicon5162A: Not supported
-<!-- end id5009 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id9 -->
 
 ### Function
@@ -695,7 +625,7 @@ If you call [aclrtRecordEvent](#aclrtRecordEvent) and aclrtQueryEventStatus in d
 <br>
 <br>
 
-<a id="aclrtQueryEventWaitStatus"></a>
+<a class="method_anchor" id="aclrtQueryEventWaitStatus"></a>
 
 ## aclrtQueryEventWaitStatus
 
@@ -703,7 +633,7 @@ If you call [aclrtRecordEvent](#aclrtRecordEvent) and aclrtQueryEventStatus in d
 aclError aclrtQueryEventWaitStatus(aclrtEvent event, aclrtEventWaitStatus *status)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id225 -->
 - Ascend 950PR&950DT products: Supported
@@ -723,12 +653,6 @@ aclError aclrtQueryEventWaitStatus(aclrtEvent event, aclrtEventWaitStatus *statu
 <!-- npu="910" id230 -->
 - Atlas training products: Supported
 <!-- end id230 -->
-<!-- npu="IPV350" id231 -->
-- IPV350: Not supported
-<!-- end id231 -->
-<!-- npu="5162A" id5010 -->
-- Hisilicon5162A: Not supported
-<!-- end id5010 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id10 -->
 
 ### Function
@@ -754,7 +678,7 @@ This API is not supported for events created by calling [aclrtCreateEventExWithF
 <br>
 <br>
 
-<a id="aclrtSynchronizeEvent"></a>
+<a class="method_anchor" id="aclrtSynchronizeEvent"></a>
 
 ## aclrtSynchronizeEvent
 
@@ -762,7 +686,7 @@ This API is not supported for events created by calling [aclrtCreateEventExWithF
 aclError aclrtSynchronizeEvent(aclrtEvent event)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id911 -->
 - Ascend 950PR&950DT products: Supported
@@ -782,12 +706,6 @@ aclError aclrtSynchronizeEvent(aclrtEvent event)
 <!-- npu="910" id916 -->
 - Atlas training products: Supported
 <!-- end id916 -->
-<!-- npu="IPV350" id917 -->
-- IPV350: Not supported
-<!-- end id917 -->
-<!-- npu="5162A" id5011 -->
-- Hisilicon5162A: Supported
-<!-- end id5011 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id11 -->
 
 ### Function
@@ -808,7 +726,7 @@ Blocks the current thread until all tasks captured by the event complete. For de
 <br>
 <br>
 
-<a id="aclrtSynchronizeEventWithTimeout"></a>
+<a class="method_anchor" id="aclrtSynchronizeEventWithTimeout"></a>
 
 ## aclrtSynchronizeEventWithTimeout
 
@@ -816,7 +734,7 @@ Blocks the current thread until all tasks captured by the event complete. For de
 aclError aclrtSynchronizeEventWithTimeout(aclrtEvent event, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1793 -->
 - Ascend 950PR&950DT products: Supported
@@ -836,12 +754,6 @@ aclError aclrtSynchronizeEventWithTimeout(aclrtEvent event, int32_t timeout)
 <!-- npu="910" id1798 -->
 - Atlas training products: Supported
 <!-- end id1798 -->
-<!-- npu="IPV350" id1799 -->
-- IPV350: Not supported
-<!-- end id1799 -->
-<!-- npu="5162A" id5012 -->
-- Hisilicon5162A: Supported
-<!-- end id5012 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id12 -->
 
 ### Function
@@ -865,7 +777,7 @@ Blocks the current thread until all tasks captured by the event complete (see [a
 <br>
 <br>
 
-<a id="aclrtEventElapsedTime"></a>
+<a class="method_anchor" id="aclrtEventElapsedTime"></a>
 
 ## aclrtEventElapsedTime
 
@@ -873,7 +785,7 @@ Blocks the current thread until all tasks captured by the event complete (see [a
 aclError aclrtEventElapsedTime(float *ms, aclrtEvent startEvent, aclrtEvent endEvent)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1667 -->
 - Ascend 950PR&950DT products: Supported
@@ -893,19 +805,13 @@ aclError aclrtEventElapsedTime(float *ms, aclrtEvent startEvent, aclrtEvent endE
 <!-- npu="910" id1672 -->
 - Atlas training products: Supported
 <!-- end id1672 -->
-<!-- npu="IPV350" id1673 -->
-- IPV350: Not supported
-<!-- end id1673 -->
-<!-- npu="5162A" id5013 -->
-- Hisilicon5162A: Supported
-<!-- end id5013 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id13 -->
 
 ### Function
 
 Measures the elapsed time between two events.
 
-This API must be used together with other key APIs. API call order: Call [aclrtCreateEvent](#aclrtCreateEvent)/[aclrtCreateEventWithFlag](#aclrtCreateEventWithFlag) to create an event event --\> **Call [aclrtRecordEvent](#aclrtRecordEvent) to record the start and end events in the same stream** --\> **Call [aclrtSynchronizeStream](06_stream_management.md#aclrtSynchronizeStream) to block the application until all tasks in the specified stream complete** --\> Call aclrtEventElapsedTime to measure the elapsed time between the two events
+This API must be used with other key APIs. The API call sequence is as follows: call [aclrtCreateEvent](#aclrtCreateEvent)/[aclrtCreateEventWithFlag](#aclrtCreateEventWithFlag) to create an event **--\>** call [aclrtRecordEvent](#aclrtRecordEvent) to record the start event and the end event in the same stream **--\>** call [aclrtSynchronizeStream](06_stream_management.md#aclrtSynchronizeStream) to block application running until all tasks in the specified stream are completed **--\>** call **aclrtEventElapsedTime** to measure the time between two events.
 
 ### Parameters
 
@@ -913,17 +819,25 @@ This API must be used together with other key APIs. API call order: Call [aclrtC
 | --- | :---: | --- |
 | ms | Output | Pointer to the elapsed time between two events, in milliseconds. |
 | startEvent | Input | Start event. For the type definition, see [aclrtEvent](25-05_Typedefs.md#aclrtEvent). |
-| endEvent | Input | End event. For the type definition, see [aclrtEvent](25-05_Typedefs.md#aclrtEvent). |
+| endEvent | Input | End event. See [aclrtEvent](25-05_Typedefs.md#aclrtEvent) for type definition. |
 
 ### Return Values
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
+### Constraints
+
+Measuring the time between two events is not supported in a scenario where all of the following conditions are met simultaneously:
+
+- The event is created through [aclrtCreateEventWithFlag](#aclrtCreateEventWithFlag)/[aclrtCreateEventExWithFlag](#aclrtCreateEventExWithFlag), and **flag** contains **ACL_EVENT_TIME_LINE**.
+- [aclrtRecordEvent](#aclrtRecordEvent) is called, or [aclrtRecordEventWithFlag](#aclrtRecordEventWithFlag) is called with **flag** configured as **ACL_EVENT_RECORD_DEFAULT**.
+- Bind the stream that records the start event and end event to the model through the [aclmdlRIBindStream](15_model_running_instance_management.md#aclmdlRIBindStream) API.
+
 <br>
 <br>
 <br>
 
-<a id="aclrtStreamWaitEvent"></a>
+<a class="method_anchor" id="aclrtStreamWaitEvent"></a>
 
 ## aclrtStreamWaitEvent
 
@@ -931,7 +845,7 @@ This API must be used together with other key APIs. API call order: Call [aclrtC
 aclError aclrtStreamWaitEvent(aclrtStream stream, aclrtEvent event)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id64 -->
 - Ascend 950PR&950DT products: Supported
@@ -951,12 +865,6 @@ aclError aclrtStreamWaitEvent(aclrtStream stream, aclrtEvent event)
 <!-- npu="910" id69 -->
 - Atlas training products: Supported
 <!-- end id69 -->
-<!-- npu="IPV350" id70 -->
-- IPV350: Not supported
-<!-- end id70 -->
-<!-- npu="5162A" id5014 -->
-- Hisilicon5162A: Supported
-<!-- end id5014 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id14 -->
 
 ### Function
@@ -984,7 +892,7 @@ Within a process, after [aclInit](02_initialization_and_deinitialization.md#aclI
 <br>
 <br>
 
-<a id="aclrtStreamWaitEventWithFlag"></a>
+<a class="method_anchor" id="aclrtStreamWaitEventWithFlag"></a>
 
 ## aclrtStreamWaitEventWithFlag
 
@@ -992,7 +900,7 @@ Within a process, after [aclInit](02_initialization_and_deinitialization.md#aclI
 aclError aclrtStreamWaitEventWithFlag(aclrtStream stream, aclrtEvent event, uint32_t timeout, uint32_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id8 -->
 - Ascend 950PR&950DT products: Supported
@@ -1012,12 +920,6 @@ aclError aclrtStreamWaitEventWithFlag(aclrtStream stream, aclrtEvent event, uint
 <!-- npu="910" id13 -->
 - Atlas training products: Not supported
 <!-- end id13 -->
-<!-- npu="IPV350" id14 -->
-- IPV350: Not supported
-<!-- end id14 -->
-<!-- npu="5162A" id5015 -->
-- Hisilicon5162A: Not supported
-<!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id15 -->
 
 ### Function
@@ -1050,7 +952,7 @@ The constraints of this API are as follows:
 <br>
 <br>
 
-<a id="aclrtStreamWaitEventWithTimeout"></a>
+<a class="method_anchor" id="aclrtStreamWaitEventWithTimeout"></a>
 
 ## aclrtStreamWaitEventWithTimeout
 
@@ -1058,7 +960,7 @@ The constraints of this API are as follows:
 aclError aclrtStreamWaitEventWithTimeout(aclrtStream stream, aclrtEvent event, int32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2129 -->
 - Ascend 950PR&950DT products: Supported
@@ -1078,12 +980,6 @@ aclError aclrtStreamWaitEventWithTimeout(aclrtStream stream, aclrtEvent event, i
 <!-- npu="910" id2134 -->
 - Atlas training products: Supported
 <!-- end id2134 -->
-<!-- npu="IPV350" id2135 -->
-- IPV350: Not supported
-<!-- end id2135 -->
-<!-- npu="5162A" id5016 -->
-- Hisilicon5162A: Supported
-<!-- end id5016 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id16 -->
 
 ### Function
@@ -1102,17 +998,11 @@ Blocks the execution of the specified stream until the specified event completes
 
 0: success; others: failure. For details, see [aclError](25-01_aclError.md#aclError).
 
-<!-- npu="5162A" id43 -->
-### Constraints
-
-For Hisilicon5162A, when timeout is set to 0, it means never timeout; when timeout is set to greater than 0, the timeout is fixed at 2.15s and does not vary with the timeout parameter value.
-<!-- end id43 -->
-
 <br>
 <br>
 <br>
 
-<a id="aclrtSetOpWaitTimeout"></a>
+<a class="method_anchor" id="aclrtSetOpWaitTimeout"></a>
 
 ## aclrtSetOpWaitTimeout
 
@@ -1120,7 +1010,7 @@ For Hisilicon5162A, when timeout is set to 0, it means never timeout; when timeo
 aclError aclrtSetOpWaitTimeout(uint32_t timeout)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id414 -->
 - Ascend 950PR&950DT products: Supported
@@ -1140,12 +1030,6 @@ aclError aclrtSetOpWaitTimeout(uint32_t timeout)
 <!-- npu="910" id419 -->
 - Atlas training products: Supported
 <!-- end id419 -->
-<!-- npu="IPV350" id420 -->
-- IPV350: Not supported
-<!-- end id420 -->
-<!-- npu="5162A" id5017 -->
-- Hisilicon5162A: Not supported
-<!-- end id5017 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id17 -->
 
 ### Function
@@ -1172,7 +1056,7 @@ In a process, after [aclInit](02_initialization_and_deinitialization.md#aclInit)
 <br>
 <br>
 
-<a id="aclrtEventGetTimestamp"></a>
+<a class="method_anchor" id="aclrtEventGetTimestamp"></a>
 
 ## aclrtEventGetTimestamp
 
@@ -1180,7 +1064,7 @@ In a process, after [aclInit](02_initialization_and_deinitialization.md#aclInit)
 aclError aclrtEventGetTimestamp(aclrtEvent event, uint64_t *timestamp)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2409 -->
 - Ascend 950PR&950DT products: Supported
@@ -1200,12 +1084,6 @@ aclError aclrtEventGetTimestamp(aclrtEvent event, uint64_t *timestamp)
 <!-- npu="910" id2414 -->
 - Atlas training products: Supported
 <!-- end id2414 -->
-<!-- npu="IPV350" id2415 -->
-- IPV350: Not supported
-<!-- end id2415 -->
-<!-- npu="5162A" id5018 -->
-- Hisilicon5162A: Supported
-<!-- end id5018 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id18 -->
 
 ### Function
@@ -1229,7 +1107,7 @@ This API must be used together with other key APIs. The API call order is as fol
 <br>
 <br>
 
-<a id="aclrtGetEventId"></a>
+<a class="method_anchor" id="aclrtGetEventId"></a>
 
 ## aclrtGetEventId
 
@@ -1237,7 +1115,7 @@ This API must be used together with other key APIs. The API call order is as fol
 aclError aclrtGetEventId(aclrtEvent event, uint32_t *eventId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id127 -->
 - Ascend 950PR&950DT products: Supported
@@ -1257,12 +1135,6 @@ aclError aclrtGetEventId(aclrtEvent event, uint32_t *eventId)
 <!-- npu="910" id132 -->
 - Atlas training products: Supported
 <!-- end id132 -->
-<!-- npu="IPV350" id133 -->
-- IPV350: Not supported
-<!-- end id133 -->
-<!-- npu="5162A" id5019 -->
-- Hisilicon5162A: Supported
-<!-- end id5019 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id19 -->
 
 ### Function
@@ -1284,7 +1156,7 @@ Obtains the ID of a specified event.
 <br>
 <br>
 
-<a id="aclrtGetEventAvailNum"></a>
+<a class="method_anchor" id="aclrtGetEventAvailNum"></a>
 
 ## aclrtGetEventAvailNum
 
@@ -1292,7 +1164,7 @@ Obtains the ID of a specified event.
 aclError aclrtGetEventAvailNum(uint32_t *eventCount)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id617 -->
 - Ascend 950PR&950DT products: Supported
@@ -1312,12 +1184,6 @@ aclError aclrtGetEventAvailNum(uint32_t *eventCount)
 <!-- npu="910" id622 -->
 - Atlas training products: Supported
 <!-- end id622 -->
-<!-- npu="IPV350" id623 -->
-- IPV350: Not supported
-<!-- end id623 -->
-<!-- npu="5162A" id5020 -->
-- Hisilicon5162A: Supported
-<!-- end id5020 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id20 -->
 
 ### Function
@@ -1338,7 +1204,7 @@ Queries the number of available events on the current device.
 <br>
 <br>
 
-<a id="aclrtIpcGetEventHandle"></a>
+<a class="method_anchor" id="aclrtIpcGetEventHandle"></a>
 
 ## aclrtIpcGetEventHandle
 
@@ -1346,7 +1212,7 @@ Queries the number of available events on the current device.
 aclError aclrtIpcGetEventHandle(aclrtEvent event, aclrtIpcEventHandle *handle)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1891 -->
 - Ascend 950PR products: Supported
@@ -1367,12 +1233,6 @@ aclError aclrtIpcGetEventHandle(aclrtEvent event, aclrtIpcEventHandle *handle)
 <!-- npu="910" id1896 -->
 - Atlas training products: Not supported
 <!-- end id1896 -->
-<!-- npu="IPV350" id1897 -->
-- IPV350: Not supported
-<!-- end id1897 -->
-<!-- npu="5162A" id5021 -->
-- Hisilicon5162A: Not supported
-<!-- end id5021 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id21 -->
 
 ### Function
@@ -1381,12 +1241,10 @@ Sets the specified event in the current process as an Inter-Process Communicatio
 
 **This API must be used together with the following other key APIs.** The following uses process A and process B as an example:
 
-<a id="li288673614297"></a>
-
 1. In process A:
     1. Call [aclrtCreateEventExWithFlag](#aclrtCreateEventExWithFlag) to create an event with `flag` set to `ACL_EVENT_IPC`.
     2. Call aclrtIpcGetEventHandle to obtain the event handle for inter-process communication.
-    3. Call [aclrtRecordEvent](#aclrtRecordEvent) to insert the event created in [1.a](#li288673614297) into the Stream.
+    3. Call the [aclrtRecordEvent](#aclrtRecordEvent) API to insert the **ACL\_EVENT\_IPC** event into the stream.
 
 2. In process B:
     1. Call [aclrtIpcOpenEventHandle](#aclrtIpcOpenEventHandle) to obtain the information about the event handle in process A, and return the event pointer that can be used by the current process.
@@ -1408,7 +1266,7 @@ Sets the specified event in the current process as an Inter-Process Communicatio
 <br>
 <br>
 
-<a id="aclrtIpcOpenEventHandle"></a>
+<a class="method_anchor" id="aclrtIpcOpenEventHandle"></a>
 
 ## aclrtIpcOpenEventHandle
 
@@ -1416,7 +1274,7 @@ Sets the specified event in the current process as an Inter-Process Communicatio
 aclError aclrtIpcOpenEventHandle(aclrtIpcEventHandle handle, aclrtEvent *event)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2164 -->
 - Ascend 950PR products: Supported
@@ -1437,12 +1295,6 @@ aclError aclrtIpcOpenEventHandle(aclrtIpcEventHandle handle, aclrtEvent *event)
 <!-- npu="910" id2169 -->
 - Atlas training products: Not supported
 <!-- end id2169 -->
-<!-- npu="IPV350" id2170 -->
-- IPV350: Not supported
-<!-- end id2170 -->
-<!-- npu="5162A" id5022 -->
-- Hisilicon5162A: Not supported
-<!-- end id5022 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/07_event_management_res.md#id22 -->
 
 ### Function

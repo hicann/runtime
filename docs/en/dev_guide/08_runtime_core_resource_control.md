@@ -1,6 +1,6 @@
 # Runtime Core Resource Control
 
-<!-- md-trans-meta sourceCommit=f27ca703aef442726cc28a36cb0f8ecff75fe506 translatedAt=2026-11-11T06:23:52.759Z pushedAt=2026-11-16T03:07:10.143Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:41:15.683Z pushedAt=2026-12-11T01:52:14.593Z nl=2 -->
 
 To improve the utilization and isolation of device core resources, Runtime supports controlling the core resources of a device. Currently, it supports configuring core resource limits at the device and the stream granularities. Core resources include the number of AI Cores or Cube Cores and the number of Vector Cores.
 
@@ -17,7 +17,7 @@ Whether **numBlocks** (used to specify the number of cores on which the operator
 The following code example shows the key steps. It is for reference only and cannot be directly copied, compiled, or run.
 
 <!-- npu="950,A3,910b,910,310p,310b" id1 -->
-For the complete sample code, see [Link](https://gitcode.com/cann/runtime/tree/master/example/2_advanced_features/kernel/1_launch_kernel_with_reslimit).
+For the complete sample code, click [here](https://gitcode.com/cann/runtime/tree/9.3.0/example/2_advanced_features/kernel/1_launch_kernel_with_reslimit).
 <!-- end id1 -->
 
 ```c

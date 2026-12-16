@@ -1,6 +1,6 @@
 # ASCEND\_GLOBAL\_LOG\_LEVEL
 
-<!-- md-trans-meta sourceCommit=e1bc2bb7763ac16f654082dfdfe03fc13da9ccab translatedAt=2026-10-22T09:25:26.732Z pushedAt=2026-10-23T07:30:33.674Z -->
+<!-- md-trans-meta sourceCommit=894d64aab0d014da2cb4c1996ed07a85bb42ee8c translatedAt=2026-12-07T03:42:16.257Z pushedAt=2026-12-11T02:00:17.598Z nl=2 -->
 
 ## Description
 
@@ -13,13 +13,13 @@ The value can be:
 - **2**: WARNING level.
 - **3**: ERROR level, which is the default level.
 - **4**: NULL level, in which no logs are output.
-- Other values are invalid.
+- Other values: invalid.
 
-> [!NOTE]Note
+> [!NOTE] Note
 >
 >- You can run the **echo $ASCEND_GLOBAL_LOG_LEVEL** command to view the log level set for the environment variable.
 >- If the environment variable is not set, is set to an invalid value, or is set as empty, the default log level is used.
->- After the log level is set to DEBUG, service performance may be affected due to excessive log traffic.
+>- After the log level is set to **DEBUG**, service performance may be affected due to excessive log traffic.
 
 ## Configuration Example
 

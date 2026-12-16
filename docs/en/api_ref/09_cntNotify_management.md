@@ -1,6 +1,6 @@
 # 9. CntNotify Management
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:40:16.321Z pushedAt=2026-11-16T08:11:11.285Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:44:43.726Z pushedAt=2026-12-14T02:28:35.296Z nl=2 -->
 
 This chapter describes the CntNotify (count notify) management APIs of CANN Runtime, which are used to create, record, wait for, and destroy CntNotify.
 
@@ -11,7 +11,7 @@ This chapter describes the CntNotify (count notify) management APIs of CANN Runt
 - [`aclError aclrtCntNotifyGetId(aclrtCntNotify cntNotify, uint32_t *notifyId)`](#aclrtCntNotifyGetId): Obtains the ID of a CntNotify.
 - [`aclError aclrtCntNotifyDestroy(aclrtCntNotify cntNotify)`](#aclrtCntNotifyDestroy): Destroys a CntNotify.
 
-<a id="aclrtCntNotifyCreate"></a>
+<a class="method_anchor" id="aclrtCntNotifyCreate"></a>
 
 ## aclrtCntNotifyCreate
 
@@ -19,7 +19,7 @@ This chapter describes the CntNotify (count notify) management APIs of CANN Runt
 aclError aclrtCntNotifyCreate(aclrtCntNotify *cntNotify, uint64_t flag)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1961 -->
 - Ascend 950PR&950DT products: Supported
@@ -39,19 +39,13 @@ aclError aclrtCntNotifyCreate(aclrtCntNotify *cntNotify, uint64_t flag)
 <!-- npu="910" id1966 -->
 - Atlas training products: Not supported
 <!-- end id1966 -->
-<!-- npu="IPV350" id1967 -->
-- IPV350: Not supported
-<!-- end id1967 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Not supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/09_cntNotify_management_res.md#id1 -->
 
 ### Description
 
 Creates a CntNotify.
 
-CntNotify is also commonly used for status/action communication notifications between devices. However, CntNotify uses a count value to synchronize tasks. Unlike Notify, whose count value supports only a value of 1, CntNotify supports a count value in the range of \[1\–maximum uint32\_t].
+**CntNotify** is also commonly used for status/action notification between devices. However, **CntNotify** uses a count value to implement synchronization between tasks. Unlike Notify, whose count value supports only **1**, the count value range of **CntNotify** is \[1\, maximum value of uint32\_t\].
 
 ### Parameters
 
@@ -68,7 +62,7 @@ CntNotify is also commonly used for status/action communication notifications be
 <br>
 <br>
 
-<a id="aclrtCntNotifyRecord"></a>
+<a class="method_anchor" id="aclrtCntNotifyRecord"></a>
 
 ## aclrtCntNotifyRecord
 
@@ -76,7 +70,7 @@ CntNotify is also commonly used for status/action communication notifications be
 aclError aclrtCntNotifyRecord(aclrtCntNotify cntNotify, aclrtStream stream, aclrtCntNotifyRecordInfo *info)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3123 -->
 - Ascend 950PR&950DT products: Supported
@@ -96,12 +90,6 @@ aclError aclrtCntNotifyRecord(aclrtCntNotify cntNotify, aclrtStream stream, aclr
 <!-- npu="910" id3128 -->
 - Atlas training products: Not supported
 <!-- end id3128 -->
-<!-- npu="IPV350" id3129 -->
-- IPV350: Not supported
-<!-- end id3129 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Not supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/09_cntNotify_management_res.md#id2 -->
 
 ### Description
@@ -126,7 +114,7 @@ When used together with aclrtCntNotifyWaitWithTimeout, aclrtCntNotifyRecord is m
 <br>
 <br>
 
-<a id="aclrtCntNotifyWaitWithTimeout"></a>
+<a class="method_anchor" id="aclrtCntNotifyWaitWithTimeout"></a>
 
 ## aclrtCntNotifyWaitWithTimeout
 
@@ -134,7 +122,7 @@ When used together with aclrtCntNotifyWaitWithTimeout, aclrtCntNotifyRecord is m
 aclError aclrtCntNotifyWaitWithTimeout(aclrtCntNotify cntNotify, aclrtStream stream, aclrtCntNotifyWaitInfo *info)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2199 -->
 - Ascend 950PR&950DT products: Supported
@@ -154,12 +142,6 @@ aclError aclrtCntNotifyWaitWithTimeout(aclrtCntNotify cntNotify, aclrtStream str
 <!-- npu="910" id2204 -->
 - Atlas training products: Not supported
 <!-- end id2204 -->
-<!-- npu="IPV350" id2205 -->
-- IPV350: Not supported
-<!-- end id2205 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Not supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/09_cntNotify_management_res.md#id3 -->
 
 ### Description
@@ -182,7 +164,7 @@ Blocks the specified stream until the specified CntNotify completes. This is an 
 <br>
 <br>
 
-<a id="aclrtCntNotifyReset"></a>
+<a class="method_anchor" id="aclrtCntNotifyReset"></a>
 
 ## aclrtCntNotifyReset
 
@@ -190,7 +172,7 @@ Blocks the specified stream until the specified CntNotify completes. This is an 
 aclError aclrtCntNotifyReset(aclrtCntNotify cntNotify, aclrtStream stream)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2045 -->
 - Ascend 950PR&950DT products: Supported
@@ -210,12 +192,6 @@ aclError aclrtCntNotifyReset(aclrtCntNotify cntNotify, aclrtStream stream)
 <!-- npu="910" id2050 -->
 - Atlas training products: Not supported
 <!-- end id2050 -->
-<!-- npu="IPV350" id2051 -->
-- IPV350: Not supported
-<!-- end id2051 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/09_cntNotify_management_res.md#id4 -->
 
 ### Description
@@ -237,7 +213,7 @@ Resets a CntNotify and sets its count value to 0. This is an asynchronous API.
 <br>
 <br>
 
-<a id="aclrtCntNotifyGetId"></a>
+<a class="method_anchor" id="aclrtCntNotifyGetId"></a>
 
 ## aclrtCntNotifyGetId
 
@@ -245,7 +221,7 @@ Resets a CntNotify and sets its count value to 0. This is an asynchronous API.
 aclError aclrtCntNotifyGetId(aclrtCntNotify cntNotify, uint32_t *notifyId)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id358 -->
 - Ascend 950PR&950DT products: Supported
@@ -265,12 +241,6 @@ aclError aclrtCntNotifyGetId(aclrtCntNotify cntNotify, uint32_t *notifyId)
 <!-- npu="910" id363 -->
 - Atlas training products: Not supported
 <!-- end id363 -->
-<!-- npu="IPV350" id364 -->
-- IPV350: Not supported
-<!-- end id364 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/09_cntNotify_management_res.md#id5 -->
 
 ### Description
@@ -292,7 +262,7 @@ Obtains the ID of a CntNotify.
 <br>
 <br>
 
-<a id="aclrtCntNotifyDestroy"></a>
+<a class="method_anchor" id="aclrtCntNotifyDestroy"></a>
 
 ## aclrtCntNotifyDestroy
 
@@ -300,7 +270,7 @@ Obtains the ID of a CntNotify.
 aclError aclrtCntNotifyDestroy(aclrtCntNotify cntNotify)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id1058 -->
 - Ascend 950PR&950DT products: Supported
@@ -320,12 +290,6 @@ aclError aclrtCntNotifyDestroy(aclrtCntNotify cntNotify)
 <!-- npu="910" id1063 -->
 - Atlas training products: Not supported
 <!-- end id1063 -->
-<!-- npu="IPV350" id1064 -->
-- IPV350: Not supported
-<!-- end id1064 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/09_cntNotify_management_res.md#id6 -->
 
 ### Description

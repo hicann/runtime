@@ -1,6 +1,6 @@
 # 2. Initialization and Deinitialization
 
-<!-- md-trans-meta sourceCommit=6b0fd8c6df946e4dd62a62605cdf0121a78564f1 translatedAt=2026-11-11T06:32:07.382Z pushedAt=2026-11-16T07:53:53.017Z nl=2 -->
+<!-- md-trans-meta sourceCommit=cd3d612482cc86ed5153fe60854bc9bce7c6c13f translatedAt=2026-12-07T03:40:58.609Z pushedAt=2026-12-14T02:28:35.292Z nl=2 -->
 
 This chapter describes the initialization and deinitialization APIs of CANN Runtime, including initialization and deinitialization of the ACL environment and related callback registration.
 
@@ -12,7 +12,7 @@ This chapter describes the initialization and deinitialization APIs of CANN Runt
 - [`aclError aclFinalizeCallbackRegister(aclRegisterCallbackType type, aclFinalizeCallbackFunc cbFunc, void *userData)`](#aclFinalizeCallbackRegister): Registers a deinitialization callback function.
 - [`aclError aclFinalizeCallbackUnRegister(aclRegisterCallbackType type, aclFinalizeCallbackFunc cbFunc)`](#aclFinalizeCallbackUnRegister): If the callback function does not need to be triggered, call this API to unregister the callback function.
 
-<a id="aclInit"></a>
+<a class="method_anchor" id="aclInit"></a>
 
 ## aclInit
 
@@ -20,7 +20,7 @@ This chapter describes the initialization and deinitialization APIs of CANN Runt
 aclError aclInit(const char *configPath)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3235 -->
 - Ascend 950PR&950DT products: Supported
@@ -40,12 +40,6 @@ aclError aclInit(const char *configPath)
 <!-- npu="910" id3240 -->
 - Atlas training products: Supported
 <!-- end id3240 -->
-<!-- npu="IPV350" id3241 -->
-- IPV350: Supported
-<!-- end id3241 -->
-<!-- npu="5162A" id5001 -->
-- Hisilicon5162A: Supported
-<!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id1 -->
 
 ### Description
@@ -93,45 +87,11 @@ Returns 0 on success and other values on failure. See [aclError](25-01_aclError.
             ![](figures/concurrent_invoking_diagram.png)
  <!-- end id1 -->
 
-<!-- npu="IPV350" id2 -->
-- A process supports calling the aclInit API multiple times for initialization, but the number of aclInit API calls must match the number of [aclFinalize](#aclFinalize) deinitialization API calls. The following scenarios are supported:
-    - Call aclInit and aclFinalize in pairs to perform initialization and deinitialization respectively, process services normally in each aclInit/aclFinalize pair, and ensure that the JSON configuration in each aclInit API call takes effect:
-
-        ```text
-        aclInit-->service processing-->aclFinalize-->aclInit-->service processing-->aclFinalize
-        ```
-
-    - Call the aclInit API *N* times consecutively for initialization. In this case, you must also call the aclFinalize API *N* times consecutively to actually deinitialize, and only the JSON configuration in the first aclInit API call takes effect:
-
-        ```text
-        aclInit-->aclInit-->service processing-->aclFinalize-->aclFinalize
-        ```
-
-        In this scenario, if the aclFinalize API is called once or multiple times before the aclInit API, the deinitialization process is not triggered. If the aclFinalize API is called more than N times after the aclInit API is called N times, the extra aclFinalize API calls do not trigger the deinitialization process either.
-
-    - In multi-thread scenarios, the following usage is recommended; otherwise, service exceptions may occur:
-        - The main thread calls aclInit and aclFinalize, and the sub-threads perform service processing such as model inference. The main thread waits for the sub-threads to finish service processing before calling aclFinalize:
-
-            ![](figures/main_thread_invoking_aclFinalize.png)
-
-        - Each sub-thread calls aclInit and aclFinalize in pairs:
-
-            ![](figures/paired_invoking_aclInit_aclFinalize.png)
-
-- In the model inference (synchronous) scenario, if the dump feature is enabled, dump operations on one or more models are supported only in a single process. Due to resource limitations, it is not recommended to start inference programs in other processes; otherwise, dump may become abnormal.
-
-    If dump operations are performed on multiple models, the models must be processed serially.
-
-    It is recommended to perform dump operations on models within a single thread; otherwise, the sequence number (that is, data\_index) in the dump data file path may be inaccurate, causing the directory where dump data is stored to be abnormal.
-
-- In the model inference (asynchronous) scenario, if the dump feature is enabled, it is recommended to perform one asynchronous inference followed by one stream synchronization; otherwise, the sequence number (that is, data\_index) in the dump data file path may be inaccurate, causing the directory where dump data is stored to be abnormal.
-<!-- end id2 -->
-
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id8 -->
 
 ### Model Dump Configuration and Single Operator Dump Configuration
 
-The exported data of **model dump configuration** (used to export the input and output data of each operator layer in a model) and **single-operator dump configuration** (used to export the input and output data of a single operator) is used for comparison with a specified model or operator to locate precision issues. For the specific comparison method, see [Precision Debugging Tool User Guide](https://hiascend.com/document/redirect/CannCommunityToolAccucacy). **The dump configurations are disabled by default.**
+**Model dump configuration** (used to export the input and output data of each layer of operators in the model) and **single-operator dump configuration** (used to export the input and output data of a single operator). The exported data is used to compare with the specified model or operator to locate precision issues. For the comparison method, see [Precision Debugging Tool](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/930/devaids/ModelAccuracyAnalyzer/atlasaccuracy_16_0001.html). **This dump configuration is disabled by default.**
 
 To enable the dump configuration through this API, configure the path for saving the dump data through the dump\_path parameter.
 
@@ -174,16 +134,12 @@ In the single operator call scenario, the following is an example of the dump co
 }
 ```
 
-<!-- npu="IPV350" id3 -->
-IPV350 supports only model dump configuration, not single-operator dump configuration. If model dump configuration is enabled and an exeom file is loaded during model loading, the dbg file must be stored in the path specified by the dump\_path parameter in the JSON configuration file so that dump data files can be generated for subsequent precision issue locating and analysis. The exeom file and dbg file are generated during model conversion. For details, see "Command-Line Options \> Basic Options \> General Options \> --mode" in [ATC Offline Model Compilation Tool](https://hiascend.com/document/redirect/CannCommunityATC).
-<!-- end id3 -->
-
 ### Abnormal Operator Dump Configuration
 
 **Abnormal operator Dump configuration** is used to export the input and output data, workspace information, and tiling information of abnormal operators. The exported data is used to analyze AI Core Error issues. **This Dump configuration is disabled by default.**
 
 <!-- npu="950,A3,910b,910,310p,310b" id4 -->
-For information collection and definition of AI Core Error issues, see [Troubleshooting](https://gitcode.com/cann/docs/blob/master/docs/en/troubleshooting/00_troubleshooting.md).
+For information collection and definition of AI Core error issues, see [Troubleshooting](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/troubleshooting/00_troubleshooting.md).
 <!-- end id4 -->
 
 Enable the abnormal operator Dump function by configuring the dump\_scene parameter value. The following example in the configuration file shows how to enable lightweight exception dump:
@@ -224,17 +180,17 @@ The detailed configuration description and constraints are as follows:
 
 - dump\_path is an optional parameter that specifies the storage path for the exported dump files.
 
-    The priority of the dump file storage path is as follows: NPU\_COLLECT\_PATH environment variable \> ASCEND\_WORK\_PATH environment variable \> dump\_path in the configuration file \> the current execution directory of the application. For a detailed description of the environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/master/docs/en/env-vars/README.md).
+    The priority of the dump file storage path is as follows: **NPU\_COLLECT\_PATH** environment variable \> **ASCEND\_WORK\_PATH** environment variable \> **dump\_path** in the configuration file \> current execution directory of the application. For a detailed description of the environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/env-vars/README.md).
 
 <!-- npu="950,A3,910b,910,310p,310b" id6 -->
-- To view the content of the exported dump files, see "Fault Locating Tools \> msaicerr Tool Usage Guide \> Parsing Dump Files" in [Troubleshooting](https://gitcode.com/cann/docs/blob/master/docs/en/troubleshooting/00_troubleshooting.md).
+- If you need to view the content of the exported dump file, see the "Fault Locating Tools \> msaicerr Tool Usage Guide \> Parsing Dump Files" section in [Troubleshooting](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/troubleshooting/00_troubleshooting.md).
 
     <!-- npu="A3,910b" id7 -->
-    If dump\_scene is set to aic\_err\_detail\_dump, use the msDebug tool to view the exported dump file content. For details, see [Operator Development Tool User Guide](https://hiascend.com/document/redirect/CannCommunityopdev).
+    If the **dump\_scene** parameter is set to **aic\_err\_detail\_dump**, use the msDebug tool to view the content of the exported dump file. For details, see [Operator Development Tool](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/930/devaids/optool/docs/en/quick_start/msdebug_quick_start.md).
     <!-- end id7 -->
 <!-- end id6 -->
 
-- Abnormal operator dump configuration cannot be enabled together with model dump configuration or single operator dump configuration.
+- Abnormal operator dump configuration cannot be enabled together with model dump configuration or single-operator dump configuration.
 
 ### Overflow Operator Dump Configuration
 
@@ -256,7 +212,7 @@ The detailed configuration description and constraints are as follows:
 - If dump\_debug is not configured or dump\_debug is set to off, the overflow operator configuration is not enabled.
 - If the overflow operator configuration is enabled, dump\_path must be configured, which specifies the storage path for exporting dump files.
 
-    After obtaining the exported data file, parse the file by referring to [Precision Debugging Tool User Guide](https://hiascend.com/document/redirect/CannCommunityToolAccucacy).
+    After obtaining the exported data file, see [Precision Debugging Tool](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/930/devaids/ModelAccuracyAnalyzer/atlasaccuracy_16_0001.html) for file parsing.
 
     dump\_path supports configuring an absolute path or a relative path:
 
@@ -302,7 +258,7 @@ The detailed configuration description and constraints are as follows:
 
 - When operator Dump Watch mode is enabled, dump\_path must be configured to specify the storage path for exporting dump files.
 
-    The dump files collected here cannot be viewed directly with a text tool. To view the content of a dump file, first convert the dump file to a numpy format file, and then view the numpy-format file through Python. For detailed conversion steps, see [Precision Debugging Tool User Guide](https://hiascend.com/document/redirect/CannCommunityToolAccucacy).
+    The content of the dump files collected here cannot be directly viewed with a text tool. If you need to view the dump file content, first convert the dump file to a numpy format file, and then view the numpy format file through Python. For detailed conversion steps, see [Precision Debugging Tool](https://www.hiascend.com/document/detail/en/CANNCommunityEdition/930/devaids/ModelAccuracyAnalyzer/atlasaccuracy_16_0001.html).
 
     dump\_path supports configuring an absolute path or a relative path:
 
@@ -370,22 +326,18 @@ The detailed configuration description and constraints are as follows:
 
 - dump\_path: When the operator kernel debugging information dump function is enabled, dump\_path must be configured. It specifies the storage path of the exported Dump files, and supports both absolute and relative paths.
 
-    The priority of the dump file storage path is as follows: ASCEND\_DUMP\_PATH environment variable \> ASCEND\_WORK\_PATH environment variable \> dump\_path in the configuration file. For details about environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/master/docs/en/env-vars/README.md).
+    The priority of the dump file storage path is as follows: **ASCEND\_DUMP\_PATH** environment variable \> **ASCEND\_WORK\_PATH** environment variable \> **dump\_path** in the configuration file. For a detailed description of the environment variables, see [Environment Variable Reference](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/env-vars/README.md).
 
-    The exported dump files cannot be viewed directly with a text tool. To view their content, use the show\_kernel\_debug\_data tool to parse the debugging information into a readable format. For tool usage instructions, see [Ascend C Operator Development Guide](https://hiascend.com/document/redirect/CannCommunityOpdevAscendC).
+    The content of the exported dump file cannot be directly viewed with a text tool. If you need to view it, use the **show\_kernel\_debug\_data** tool to parse the debugging information into a readable format. For the tool usage guide, see [Ascend C Operator Development Guide](https://gitcode.com/cann/asc-devkit/blob/9.3.0/docs/en/guide/index.md).
     <!-- end id8 -->
 
 ### Profiling Information Collection Configuration
 
-**Profiling information collection configuration**. For configuration examples, descriptions, and constraints, see [Performance Tuning Tool User Guide](https://hiascend.com/document/redirect/CannCommunityToolProfiling). **Profiling information collection configuration is disabled by default.**
+**Profiling information collection configuration**. For the configuration example, description, and constraints, see [Performance Tuning Tool](https://gitcode.com/cann/docs/blob/9.3.0/docs/en/profiling/profiling_menu.md). **Profiling information collection configuration is disabled by default.**
 
 It is recommended that dump information and profiling collected information not be configured at the same time. Otherwise, the dump operation affects system performance, causing the performance data metrics collected by profiling to be inaccurate.
 
 ### Operator Cache Information Aging Configuration
-
-<!-- npu="IPV350" id14 -->
-IPV350 does not support operator cache information aging configuration.
-<!-- end id14 -->
 
 **Operator cache information aging configuration**: When a single operator is executed in single-operator model mode (except for single operators executed through the aclopUpdateParams API), to save memory and balance call performance, you can configure the maximum length of the "operator type - single-operator model" mapping queue through the max\_opqueue\_num parameter. If the length reaches the maximum, the mapping information that has not been used for a long time and the single-operator models in the cache are deleted first, and then the latest mapping information and the corresponding single-operator models are loaded. If the maximum length of the mapping queue is not configured, the **default maximum length is 20000**.
 
@@ -404,7 +356,7 @@ The related configuration description and constraints are as follows:
 - For statically loaded operators (referring to the \*.om files compiled from single operators, for example, the aclopSetModelDir API), the aging configuration is invalid, and aging is not performed on the operator information of this part.
 - For online-compiled operators (referring to operators compiled directly by calling acl APIs, for example, aclopCompile and aclopCompileAndExecuteV2), the API internally loads the single-operator model according to the input parameters, and the aging configuration is valid.
 
-    If a user calls the aclopCompile API to compile an operator and the aclopExecuteV2 API to execute the operator, the operator must be executed in a timely manner after compilation. Otherwise, when the operator is executed, the operator information may have already been aged out and needs to be recompiled. It is recommended to call the aclopCompileAndExecuteV2 API to compile and execute the operator.
+    If a user calls the **aclopCompile** API to compile an operator and the **aclopExecuteV2** API to execute the operator, the operator must be executed in a timely manner after compilation. Otherwise, when the operator is executed, the operator information may have already been aged out and needs to be recompiled. It is recommended to call the **aclopCompileAndExecuteV2** API to compile and execute the operator.
 
 - The API internally maintains separate mapping queues for static-shape and dynamic-shape operators, and the maximum length of both is the max\_opqueue\_num parameter value.
 - The max\_opqueue\_num parameter value is the sum of the number of single-operator models of statically loaded operators and the number of single-operator models of online-compiled operators. Therefore, the max\_opqueue\_num parameter value should be greater than the number of single-operator models of statically loaded operators available in the current process. Otherwise, the information of online-compiled operators cannot be aged out.
@@ -562,7 +514,7 @@ The following is an example in the configuration file:
 <br>
 <br>
 
-<a id="aclFinalize"></a>
+<a class="method_anchor" id="aclFinalize"></a>
 
 ## aclFinalize
 
@@ -570,7 +522,7 @@ The following is an example in the configuration file:
 aclError aclFinalize()
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id666 -->
 - Ascend 950PR&950DT products: Supported
@@ -590,12 +542,6 @@ aclError aclFinalize()
 <!-- npu="910" id671 -->
 - Atlas training products: Supported
 <!-- end id671 -->
-<!-- npu="IPV350" id672 -->
-- IPV350: Supported
-<!-- end id672 -->
-<!-- npu="5162A" id5002 -->
-- Hisilicon5162A: Supported
-<!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id2 -->
 
 ### Description
@@ -603,7 +549,7 @@ aclError aclFinalize()
 Deinitialization function used to release the resources used by the acl APIs within the process.
 
 <!-- npu="950,A3,910b,910,310p,310b" id29 -->
-For scenarios where device service logs are sent back to the host, this API adds a 2,000 ms delay by default (the actual maximum delay can reach 2,000 ms) to ensure that ERROR-level and EVENT-level logs are completely sent back and prevent loss. You can set the ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT environment variable to 0 (command example: export ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT=0) to cancel this default delay. For a detailed description of the ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT environment variable, see [Environment Variable Reference](../env_vars/ASCEND_LOG_DEVICE_FLUSH_TIMEOUT.md).
+For scenarios where device business logs are sent back to the host, this API adds a 2000 ms delay by default (the actual maximum delay can reach 2000 ms) to ensure that ERROR-level and EVENT-level logs are fully sent back and to prevent loss. You can set the **ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT** environment variable to **0** (command example: **export ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT=0**) to cancel this default delay. For a detailed description of the **ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT** environment variable, see [Environment Variable Reference](../env_vars/ASCEND_LOG_DEVICE_FLUSH_TIMEOUT.md).
 <!-- end id29 -->
 
 ### Parameters
@@ -624,7 +570,7 @@ It is not recommended to call aclFinalize or [aclFinalizeReference](#aclFinalize
 <br>
 <br>
 
-<a id="aclFinalizeReference"></a>
+<a class="method_anchor" id="aclFinalizeReference"></a>
 
 ## aclFinalizeReference
 
@@ -632,7 +578,7 @@ It is not recommended to call aclFinalize or [aclFinalizeReference](#aclFinalize
 aclError aclFinalizeReference(uint64_t *refCount)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id3207 -->
 - Ascend 950PR&950DT products: Supported
@@ -652,12 +598,6 @@ aclError aclFinalizeReference(uint64_t *refCount)
 <!-- npu="910" id3212 -->
 - Atlas training products: Supported
 <!-- end id3212 -->
-<!-- npu="IPV350" id3213 -->
-- IPV350: Not supported
-<!-- end id3213 -->
-<!-- npu="5162A" id5003 -->
-- Hisilicon5162A: Supported
-<!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id3 -->
 
 ### Description
@@ -686,7 +626,7 @@ It is not recommended to call [aclFinalize](#aclFinalize) or aclFinalizeReferenc
 <br>
 <br>
 
-<a id="aclInitCallbackRegister"></a>
+<a class="method_anchor" id="aclInitCallbackRegister"></a>
 
 ## aclInitCallbackRegister
 
@@ -694,7 +634,7 @@ It is not recommended to call [aclFinalize](#aclFinalize) or aclFinalizeReferenc
 aclError aclInitCallbackRegister(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc, void *userData)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id988 -->
 - Ascend 950PR&950DT products: Supported
@@ -714,12 +654,6 @@ aclError aclInitCallbackRegister(aclRegisterCallbackType type, aclInitCallbackFu
 <!-- npu="910" id993 -->
 - Atlas training products: Supported
 <!-- end id993 -->
-<!-- npu="IPV350" id994 -->
-- IPV350: Not supported
-<!-- end id994 -->
-<!-- npu="5162A" id5004 -->
-- Hisilicon5162A: Not supported
-<!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id4 -->
 
 ### Description
@@ -744,7 +678,7 @@ Returns 0 on success and other values on failure. See [aclError](25-01_aclError.
 <br>
 <br>
 
-<a id="aclInitCallbackUnRegister"></a>
+<a class="method_anchor" id="aclInitCallbackUnRegister"></a>
 
 ## aclInitCallbackUnRegister
 
@@ -752,7 +686,7 @@ Returns 0 on success and other values on failure. See [aclError](25-01_aclError.
 aclError aclInitCallbackUnRegister(aclRegisterCallbackType type, aclInitCallbackFunc cbFunc)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2444 -->
 - Ascend 950PR&950DT products: Supported
@@ -772,12 +706,6 @@ aclError aclInitCallbackUnRegister(aclRegisterCallbackType type, aclInitCallback
 <!-- npu="910" id2449 -->
 - Atlas training products: Supported
 <!-- end id2449 -->
-<!-- npu="IPV350" id2450 -->
-- IPV350: Not supported
-<!-- end id2450 -->
-<!-- npu="5162A" id5005 -->
-- Hisilicon5162A: Not supported
-<!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id5 -->
 
 ### Description
@@ -786,7 +714,7 @@ If callback function invocation does not need to be triggered, call this API to 
 
 ### Parameters
 
-| Parameter Name | Input/Output | Description |
+| Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | type | Input | Registration type, distinguished by function. See [aclRegisterCallbackType](25-02_Enumerations.md#aclRegisterCallbackType). |
 | cbFunc | Input | Initialization callback function.<br>The function prototype of the callback function is as follows:<br>typedef [aclError](25-01_aclError.md#aclError) (*aclInitCallbackFunc)(const char*configStr, size_t len, void *userData); |
@@ -799,7 +727,7 @@ Returns 0 on success and other values on failure. See [aclError](25-01_aclError.
 <br>
 <br>
 
-<a id="aclFinalizeCallbackRegister"></a>
+<a class="method_anchor" id="aclFinalizeCallbackRegister"></a>
 
 ## aclFinalizeCallbackRegister
 
@@ -807,7 +735,7 @@ Returns 0 on success and other values on failure. See [aclError](25-01_aclError.
 aclError aclFinalizeCallbackRegister(aclRegisterCallbackType type, aclFinalizeCallbackFunc cbFunc, void *userData)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id2332 -->
 - Ascend 950PR&950DT products: Supported
@@ -827,12 +755,6 @@ aclError aclFinalizeCallbackRegister(aclRegisterCallbackType type, aclFinalizeCa
 <!-- npu="910" id2337 -->
 - Atlas training products: Supported
 <!-- end id2337 -->
-<!-- npu="IPV350" id2338 -->
-- IPV350: Not supported
-<!-- end id2338 -->
-<!-- npu="5162A" id5006 -->
-- Hisilicon5162A: Not supported
-<!-- end id5006 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id6 -->
 
 ### Description
@@ -857,7 +779,7 @@ Returns 0 on success and other values on failure. See [aclError](25-01_aclError.
 <br>
 <br>
 
-<a id="aclFinalizeCallbackUnRegister"></a>
+<a class="method_anchor" id="aclFinalizeCallbackUnRegister"></a>
 
 ## aclFinalizeCallbackUnRegister
 
@@ -865,7 +787,7 @@ Returns 0 on success and other values on failure. See [aclError](25-01_aclError.
 aclError aclFinalizeCallbackUnRegister(aclRegisterCallbackType type, aclFinalizeCallbackFunc cbFunc)
 ```
 
-### Applicable Products
+### Supported Products
 
 <!-- npu="950" id155 -->
 - Ascend 950PR&950DT products: Supported
@@ -885,12 +807,6 @@ aclError aclFinalizeCallbackUnRegister(aclRegisterCallbackType type, aclFinalize
 <!-- npu="910" id160 -->
 - Atlas training products: Supported
 <!-- end id160 -->
-<!-- npu="IPV350" id161 -->
-- IPV350: Not supported
-<!-- end id161 -->
-<!-- npu="5162A" id5007 -->
-- Hisilicon5162A: Not supported
-<!-- end id5007 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id7 -->
 
 ### Description

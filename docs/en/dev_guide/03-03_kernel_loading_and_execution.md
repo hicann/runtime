@@ -1,6 +1,6 @@
 # Kernel Loading and Execution
 
-<!-- md-trans-meta sourceCommit=c984fae7c73f88f7e9e16b034bea72bc18e7517c translatedAt=2026-10-16T10:13:57.970Z pushedAt=2026-10-19T09:05:02.680Z -->
+<!-- md-trans-meta sourceCommit=86c9ed6301d6b6b7d23d0efea987a78c30b6d421 translatedAt=2026-12-07T03:38:47.680Z pushedAt=2026-12-11T01:32:33.915Z nl=2 -->
 
 This topic describes how to load and execute custom kernels developed with Ascend C. **The APIs described in this topic need to be called only when you write your own operator kernels or need to directly control kernel binary loading, parameter assembly, and task dispatch.** If your service does not write operators and only invokes the operator capabilities already provided by CANN, you should preferentially call the aclnn operator APIs, such as **aclnnAdd**. The aclnn APIs encapsulate operator selection, parameter processing, kernel loading, and execution. You usually do not need to call the LaunchKernel APIs directly.
 
@@ -183,4 +183,6 @@ The following describes how to select an API from the LaunchKernel API family.
 | aclrtLaunchKernelWithHostArgs | Complete parameter area in host memory | Parameters are organized contiguously on the host side and processed by Runtime at launch. |
 | aclrtLaunchKernelWithArgsArray | Host-side parameter array | Each array element points to a parameter data item, facilitating invocation organized in the form of a parameter array. |
 
+<!-- npu="950,A3,910b,910,310p,310b" id1 -->
 For a complete sample, see [0_launch_kernel](../../../example/2_advanced_features/kernel/0_launch_kernel/README_en.md). This sample demonstrates the binary loading, function obtaining, **aclrtArgsHandle** parameter assembly, placeholder parameters, and **aclrtLaunchKernelWithConfig** launch process.
+<!-- end id1 -->

@@ -1,6 +1,6 @@
 # Runtime Programming Model
 
-<!-- md-trans-meta sourceCommit=e0a18a8c392e4d2696a3f36d6e903c6c65dbd7ca translatedAt=2026-11-11T06:28:33.543Z pushedAt=2026-11-16T06:03:14.298Z nl=2 -->
+<!-- md-trans-meta sourceCommit=80203d300f293a3db63db19e265bd02ef5931b66 translatedAt=2026-12-07T03:47:49.566Z pushedAt=2026-12-11T08:43:13.320Z nl=2 -->
 
 ## Host-Device Programming Model
 
@@ -267,7 +267,7 @@ aclFinalize();
     When the default stream is used as an API input parameter, pass **NULL** directly.
 
 - The **default context** does not allow users to call **aclrtGetCurrentContext** or **aclrtSetCurrentContext**, nor does it allow **aclrtDestroyContext**.
-- The **default context and default stream** are generally suitable for simple applications where the user needs only one device for computation. For multi-threaded applications, it is recommended to use explicitly created contexts and streams.
+- The **default context** and **default stream** are generally suitable for simple applications where the user needs only one device for computation. For multi-thread applications, it is recommended to use explicitly created contexts and streams.
 
 The following sample code is for reference only and cannot be directly copied, compiled, or run.
 
