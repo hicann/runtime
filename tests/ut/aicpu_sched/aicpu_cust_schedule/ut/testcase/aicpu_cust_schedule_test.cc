@@ -149,6 +149,21 @@ drvError_t drvQueryProcessHostPidFake5(
 }
 auto mockerOpen = reinterpret_cast<int (*)(const char*, int)>(open);
 uint32_t g_closeMonitorCallbackRegisterCount = 0U;
+bool g_mainThreadCgroupBound = false;
+
+drvError_t BindMainThreadCgroupStub(BIND_CGROUP_TYPE bindType)
+{
+    EXPECT_EQ(bindType, BIND_AICPU_CGROUP);
+    g_mainThreadCgroupBound = true;
+    return DRV_ERROR_NONE;
+}
+
+int SetMainThreadAffinityStub(pthread_t, size_t, const cpu_set_t* cpuset)
+{
+    EXPECT_TRUE(g_mainThreadCgroupBound);
+    EXPECT_TRUE(CPU_ISSET(0, cpuset));
+    return 0;
+}
 
 int32_t CaptureEventCallback(const SubProcEventCallBackInfo* const callbackInfo)
 {
@@ -162,6 +177,55 @@ int32_t CaptureEventCallback(const SubProcEventCallBackInfo* const callbackInfo)
 
 extern int32_t SecureCompute();
 extern int32_t ComputeProcessMain(int32_t argc, char* argv[]);
+
+TEST_F(AICPUCustScheduleTEST, SetCustAicpuMainThreadAffinityBindsCgroupBeforeAffinity)
+{
+    ArgsParser args;
+    args.deviceId_ = 32U;
+    args.withControlCpuList_ = true;
+    args.controlCpuList_ = {0U};
+    g_mainThreadCgroupBound = false;
+    MOCKER(halBindCgroup).expects(once()).will(invoke(BindMainThreadCgroupStub));
+    MOCKER(pthread_setaffinity_np).expects(once()).will(invoke(SetMainThreadAffinityStub));
+    MOCKER(pthread_getaffinity_np).expects(once()).will(returnValue(0));
+
+    AicpuScheduleInterface::GetInstance().SetCustAicpuMainThreadAffinity(args);
+}
+
+TEST_F(AICPUCustScheduleTEST, SetCustAicpuMainThreadAffinityStopsWhenCgroupBindingFails)
+{
+    ArgsParser args;
+    args.deviceId_ = 33U;
+    args.withControlCpuList_ = true;
+    args.controlCpuList_ = {0U};
+    MOCKER(halBindCgroup).expects(once()).with(eq(BIND_AICPU_CGROUP)).will(returnValue(DRV_ERROR_INNER_ERR));
+    MOCKER(pthread_setaffinity_np).expects(never());
+
+    AicpuScheduleInterface::GetInstance().SetCustAicpuMainThreadAffinity(args);
+}
+
+TEST_F(AICPUCustScheduleTEST, SetCustAicpuMainThreadAffinitySkipsCgroupForPhysicalDevice)
+{
+    ArgsParser args;
+    args.deviceId_ = 0U;
+    args.withControlCpuList_ = true;
+    args.controlCpuList_ = {0U};
+    MOCKER(halBindCgroup).expects(never());
+    MOCKER(pthread_setaffinity_np).expects(once()).will(returnValue(0));
+    MOCKER(pthread_getaffinity_np).expects(once()).will(returnValue(0));
+
+    AicpuScheduleInterface::GetInstance().SetCustAicpuMainThreadAffinity(args);
+}
+
+TEST_F(AICPUCustScheduleTEST, SetCustAicpuMainThreadAffinitySkipsBindingWithoutCpuList)
+{
+    ArgsParser args;
+    args.deviceId_ = 32U;
+    MOCKER(halBindCgroup).expects(never());
+    MOCKER(pthread_setaffinity_np).expects(never());
+
+    AicpuScheduleInterface::GetInstance().SetCustAicpuMainThreadAffinity(args);
+}
 
 TEST_F(AICPUCustScheduleTEST, MainTest)
 {

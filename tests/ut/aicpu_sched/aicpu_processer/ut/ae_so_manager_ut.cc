@@ -89,6 +89,21 @@ aicpu::status_t GetAicpuRunModeSOCKET(aicpu::AicpuRunMode& runMode)
     runMode = aicpu::AicpuRunMode::PROCESS_SOCKET_MODE;
     return aicpu::AICPU_ERROR_NONE;
 }
+TEST_F(SoManagerUTest, GetCustSoPathUsesSeparateDirectoryForEachVf)
+{
+    const uint32_t deviceIds[] = {0U,  1U,  31U, 32U, 33U, 34U, 35U, 36U, 37U, 38U, 39U, 40U,
+                                  47U, 48U, 49U, 50U, 51U, 52U, 53U, 54U, 55U, 56U, 63U, 64U};
+    const uint32_t custNums[] = {0U,  1U, 31U, 1U,  2U,  3U,  4U,  5U,  6U,  7U,  8U,  9U,
+                                 16U, 9U, 10U, 11U, 12U, 13U, 14U, 15U, 16U, 17U, 24U, 64U};
+    for (size_t i = 0U; i < sizeof(deviceIds) / sizeof(deviceIds[0]); ++i) {
+        std::string path = "/home/CustAiCpuUser";
+        g_singleSoManager.GetCustSoPathByUniqueVfId(path, deviceIds[i]);
+        const uint32_t custNum = custNums[i];
+        const std::string suffix = (custNum == 0U) ? "" : std::to_string(custNum);
+        EXPECT_EQ(path, "/home/CustAiCpuUser" + suffix + "/");
+    }
+}
+
 TEST_F(SoManagerUTest, multi_so_mgr_init_success)
 {
     setenv("ASCEND_AICPU_KERNEL_PATH", "/usr/lib64/", 1);

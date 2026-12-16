@@ -35,9 +35,9 @@ const std::string CP_CUSTOM_SO_LOCK_NAME = "lib_locker";
 constexpr const char* CP_CUSTOM_SO_DIR_NAME_PREFIX = "cust_aicpu_";
 // pattern for custom so name
 constexpr const char* CP_PATTERN_FOR_SO_NAME("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567890-_.");
-constexpr const uint32_t DIV_NUM = 2U;
 // physical machine VFID == 0 物理机场景
 constexpr uint32_t CP_DEFAULT_VF_ID = 0U;
+constexpr uint32_t VDEVICE_COUNT_PER_DIE = 8U;
 // permissions
 constexpr uint32_t READ_OWNER = 256U;
 constexpr uint32_t WRITE_OWNER = 128U;
@@ -407,13 +407,18 @@ int32_t AicpuCustSoManager::GetDirForCustAicpuSo(std::string& dirName) const
 
 std::string AicpuCustSoManager::GetCustAicpuUserPath(const uint32_t uniqueVfId) const
 {
-    // dc: ${CustAicpuUser${vfId}}/cust_aicpu_vf${vfId}/cust_aicpu_pid${hostpid}/
-    // vfId is equal to 0, user is CustAicpuUser, other are CustAicpuUser${vfId}
+    // Reserve eight partitions per die: 32..39 -> CustAiCpuUser1..8, 48..55 -> CustAiCpuUser9..16.
+    // uniqueVfId == 0: CustAiCpuUser; non-VF IDs: CustAiCpuUser{uniqueVfId}.
     std::string dirName = CP_CUSTOM_SO_ROOT_PATH;
     if (uniqueVfId == CP_DEFAULT_VF_ID) {
         (void)dirName.append("/");
     } else if (FeatureCtrl::IsVfModeCheckedByDeviceId(uniqueVfId)) {
-        const uint32_t custNum = (uniqueVfId - VDEVICE_MIN_CPU_NUM) / DIV_NUM + 1;
+        uint32_t custNum;
+        if (FeatureCtrl::IsVfModeDie1(uniqueVfId)) {
+            custNum = uniqueVfId - VDEVICE_MID_CPU_NUM + VDEVICE_COUNT_PER_DIE + 1U;
+        } else {
+            custNum = uniqueVfId - VDEVICE_MIN_CPU_NUM + 1U;
+        }
         (void)dirName.append(std::to_string(custNum)).append("/");
     } else {
         (void)dirName.append(std::to_string(uniqueVfId)).append("/");

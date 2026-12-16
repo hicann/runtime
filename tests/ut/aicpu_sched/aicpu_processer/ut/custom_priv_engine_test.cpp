@@ -190,8 +190,11 @@ TEST(CustomPrivPathTest, PcieLoaderMatchesSchedulerSessionLayout)
         {0U, "/home/CustAiCpuUser/"},
         {kProbeVfId, "/home/CustAiCpuUser7/"},
         {kFirstVirtualVfId, "/home/CustAiCpuUser1/"},
-        {kSecondVirtualVfId, "/home/CustAiCpuUser1/"},
-        {kLastVirtualVfId, "/home/CustAiCpuUser16/"},
+        {kSecondVirtualVfId, "/home/CustAiCpuUser2/"},
+        {39U, "/home/CustAiCpuUser8/"},
+        {48U, "/home/CustAiCpuUser9/"},
+        {55U, "/home/CustAiCpuUser16/"},
+        {kLastVirtualVfId, "/home/CustAiCpuUser24/"},
         {kFirstNonVirtualVfId, "/home/CustAiCpuUser64/"},
     };
     for (const auto& entry : roots) {

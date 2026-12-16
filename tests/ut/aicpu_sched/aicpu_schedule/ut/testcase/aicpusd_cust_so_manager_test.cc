@@ -80,6 +80,25 @@ protected:
     }
 };
 
+TEST_F(AicpuCustSoManagerTEST, GetCustAicpuUserPathUsesSeparateDirectoryForEachVf)
+{
+    const auto& manager = AicpuCustSoManager::GetInstance();
+    EXPECT_EQ(manager.GetCustAicpuUserPath(0U), "/home/CustAiCpuUser/");
+    EXPECT_EQ(manager.GetCustAicpuUserPath(1U), "/home/CustAiCpuUser1/");
+    EXPECT_EQ(manager.GetCustAicpuUserPath(31U), "/home/CustAiCpuUser31/");
+    for (uint32_t vfId = 32U; vfId < 40U; ++vfId) {
+        EXPECT_EQ(manager.GetCustAicpuUserPath(vfId), "/home/CustAiCpuUser" + std::to_string(vfId - 31U) + "/");
+    }
+    EXPECT_EQ(manager.GetCustAicpuUserPath(40U), "/home/CustAiCpuUser9/");
+    EXPECT_EQ(manager.GetCustAicpuUserPath(47U), "/home/CustAiCpuUser16/");
+    for (uint32_t vfId = 48U; vfId < 56U; ++vfId) {
+        EXPECT_EQ(manager.GetCustAicpuUserPath(vfId), "/home/CustAiCpuUser" + std::to_string(vfId - 39U) + "/");
+    }
+    EXPECT_EQ(manager.GetCustAicpuUserPath(56U), "/home/CustAiCpuUser17/");
+    EXPECT_EQ(manager.GetCustAicpuUserPath(63U), "/home/CustAiCpuUser24/");
+    EXPECT_EQ(manager.GetCustAicpuUserPath(64U), "/home/CustAiCpuUser64/");
+}
+
 TEST_F(AicpuCustSoManagerTEST, CheckSoFullPathValid_Failed0)
 {
     std::string soFullPath = "/abc/";

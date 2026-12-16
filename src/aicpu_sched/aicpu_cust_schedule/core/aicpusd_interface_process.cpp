@@ -275,6 +275,16 @@ void AicpuScheduleInterface::SetCustAicpuMainThreadAffinity(const AicpuSchedule:
     if (!startParams.HasControlCpuList()) {
         return;
     }
+    const uint32_t deviceId = startParams.GetDeviceId();
+    if (FeatureCtrl::IsVfModeCheckedByDeviceId(deviceId)) {
+        // Join the AICPU cpuset before setting affinity for a partitioned device.
+        const drvError_t drvRet =
+            (&halBindCgroup != nullptr) ? halBindCgroup(BIND_AICPU_CGROUP) : DRV_ERROR_NOT_SUPPORT;
+        if (drvRet != DRV_ERROR_NONE) {
+            aicpusd_err("halBindCgroup failed, deviceId=%u, ret=%d", deviceId, drvRet);
+            return;
+        }
+    }
     pthread_t threadId = pthread_self();
     std::vector<uint32_t> cpuIds = startParams.GetControlCpuList();
     cpu_set_t cpuset;

@@ -52,9 +52,10 @@ constexpr const char_t* AICPU_CUSTOM_SO_PATH_ENV_VAR = "ASCEND_CUST_AICPU_KERNEL
 constexpr uint32_t DEFAULT_VFID = 0U;
 // min number of vDeviceId
 constexpr const uint32_t VDEVICE_MIN_CPU_NUM = 32U;
-// max number of vDeviceId
+// First vDeviceId on die1; reserve eight partitions per die.
+constexpr const uint32_t VDEVICE_MID_CPU_NUM = 48U;
 constexpr const uint32_t VDEVICE_MAX_CPU_NUM = 64U;
-constexpr const uint32_t DIV_NUM = 2U;
+constexpr uint32_t VDEVICE_COUNT_PER_DIE = 8U;
 // version.info TurstList info
 const std::string TRUST_SO_LIST_PREFIX = "Trustlist=";
 
@@ -160,7 +161,12 @@ void SingleSoManager::GetCustSoPathByUniqueVfId(std::string& soPath, const uint3
     if (uniqueVfId == DEFAULT_VFID) {
         (void)soPath.append("/");
     } else if (uniqueVfId >= VDEVICE_MIN_CPU_NUM && uniqueVfId < VDEVICE_MAX_CPU_NUM) {
-        const uint32_t custNum = (uniqueVfId - VDEVICE_MIN_CPU_NUM) / DIV_NUM + 1U;
+        uint32_t custNum;
+        if (uniqueVfId >= VDEVICE_MID_CPU_NUM) {
+            custNum = uniqueVfId - VDEVICE_MID_CPU_NUM + VDEVICE_COUNT_PER_DIE + 1U;
+        } else {
+            custNum = uniqueVfId - VDEVICE_MIN_CPU_NUM + 1U;
+        }
         (void)soPath.append(std::to_string(custNum)).append("/");
     } else {
         (void)soPath.append(std::to_string(uniqueVfId)).append("/");
