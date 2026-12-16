@@ -432,8 +432,8 @@ bool OperatorDumper::IsDeferredExecutionStream() const
     return false;
 }
 
-// 下发：任务键采集——新老同口径（FillDumpTask 的抽取，含 16 位平台掩码；查询侧
-// 65535 退化见登记缓存头注释）。任一 rt 查询失败即报错（与老路一致，不静默降级键值）。
+// 下发：任务键采集——新老同口径（FillDumpTask 的抽取，含 16 位平台掩码）。任一 rt
+// 查询失败即报错（与老路一致，不静默降级键值）。
 int32_t OperatorDumper::CollectDumpTaskKeys(int32_t deviceId, uint32_t& taskId, uint32_t& streamId) const
 {
     uint32_t rawTaskId = 0U;

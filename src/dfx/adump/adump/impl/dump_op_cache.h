@@ -11,7 +11,6 @@
 #define ADUMP_IMPL_DUMP_OP_CACHE_H
 
 #include <cstdint>
-#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -29,8 +28,6 @@ namespace Adx {
 //   kPersistent —— 下沉流（RT_STREAM_PERSISTENT）：任务在 host 返回后才执行，条目跟流销毁回调回收
 //   kCapture   —— 图捕获流：条目跟图销毁（model 销毁回调）回收
 // 兜底：UnSetDumpConfig 全清（关 dump 时）。
-// 65535 归一：A2A3 上 aicpu 统一填 streamId=65535（无效流 id），查询退化为
-//   "单 taskId 在指定设备的条目里找"——按 taskId 建辅键索引，不感知形态。
 class DumpOpCache {
 public:
     // 流类型分桶（登记时由调用方判定：persistent 掩码 / capture 状态 / 其余普通）
@@ -39,7 +36,7 @@ public:
     // 登记条目：算子四元组键 + 落盘所需的 tensor 描述（登记缓存只存，消费在 数据回传分支3/4）
     struct Entry {
         uint32_t deviceId;
-        uint32_t streamId; // A5 真实流 id；A2A3 侧归一 65535（不入键）
+        uint32_t streamId; // 真实流 id（host 下发侧 rtsStreamGetId 取值）
         uint32_t taskId;
         uint32_t contextId;
         std::string opType;
@@ -91,7 +88,7 @@ public:
     // 下发侧登记（下发 新算子前调用）。同键重复登记按"后者覆盖"（重执行场景下取最新描述）。
     void Register(const Entry& entry);
 
-    // 反查（回传分支3）：按 (deviceId, streamId, taskId) 精确查——A5 主链路。
+    // 反查（回传分支3）：按 (deviceId, streamId, taskId) 精确查——唯一反查入口。
     // devId 参与匹配：多卡下不同设备可登记相同 (streamId, taskId)，缺设备过滤会
     // 串卡命中错误条目。
     // 命中在锁内拷出条目副本（out），返回 true；MISS 返回 false（未登记/已回收），
@@ -99,10 +96,6 @@ public:
     // 拷出语义：不返回内部指针——
     // Register 扩容会使vector 内部指针悬垂，回传拷贝/落盘期间登记线程可能并发写入。
     bool Lookup(uint32_t deviceId, uint32_t streamId, uint32_t taskId, Entry& out);
-
-    // 反查（回传分支3，65535 退化）：单 taskId 在指定设备的条目里找——A2A3 场景（aicpu 无有效流 id）。
-    // 多条命中（跨流撞号）取首条（按登记序），日志提示多命中。
-    bool LookupByTaskId(uint32_t deviceId, uint32_t taskId, Entry& out);
 
     // 回收（回收回调）：按流删——普通流 dump 完成、persistent 流销毁。
     void RemoveByStream(uint32_t deviceId, uint32_t streamId);
@@ -123,12 +116,9 @@ private:
     DumpOpCache(const DumpOpCache&) = delete;
     DumpOpCache& operator=(const DumpOpCache&) = delete;
 
-    // 条目最终存储；辅键索引只存下标，条目本体持有所有权。
-    // 键：(deviceId, streamId, taskId)——A5 三元组唯一；A2A3 的 streamId 恒 65535 亦入键
-    // （65535 是保留无效值，不与真实流 id 冲突）。
+    // 条目最终存储，条目本体持有所有权。
+    // 键：(deviceId, streamId, taskId) 三元组唯一。
     std::vector<Entry> entries_;
-    // taskId 辅键：taskId -> entries_ 下标（65535 退化查询用；登记时插入，删除时同步维护）
-    std::multimap<uint32_t, size_t> taskIndex_;
     mutable std::mutex mtx_;
 };
 

@@ -366,6 +366,11 @@ MsgCode AdxMsgProto::RecvResponse(const CommHandle& handle)
         return IDE_DAEMON_DUMP_QUEUE_FULL;
     }
 
+    if (recvBuf->msgType == MsgType::MSG_CTRL && recvBuf->status == MsgStatus::MSG_STATUS_NOT_SUPPORT) {
+        IDE_XFREE_AND_SET_NULL(recvBuf);
+        return IDE_DAEMON_NOT_SUPPORT;
+    }
+
     IDE_XFREE_AND_SET_NULL(recvBuf);
     return IDE_DAEMON_UNKNOW_ERROR;
 }

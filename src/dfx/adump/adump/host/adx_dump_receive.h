@@ -69,12 +69,16 @@ protected:
 
     // 数据回传 四分支分发：单条 data 消息的处理内核。
     // EP hdc 收包循环（Receive）与 SOC 直调（AdumpHandleDumpRequest，SOC 直调）共用同一入口。
+    // deviceId 由调用方给出：EP 传握手消息里的连接设备号（PrepareComponentProcess 已按 HDC session
+    // 属性覆写），SOC 直调无连接可查、传消息包头值（设备侧恒填 0）。
     // 返回契约：IDE_DAEMON_OK = 已受理（resp 有效，应答由调用方按 resp.needSend 统一发）；
-    //           IDE_DAEMON_ERROR = 坏包/未知 flag（不应答，靠对端超时/错误自回退）。
+    //           IDE_DAEMON_ERROR = 坏包（framing/语义不可解析，不应答，靠对端超时/错误自回退）。
+    // 未知 flag 仍属"已受理"（framing 完整，只是本版不认识其语义）：回 NOT_SUPPORT 后继续收包。
     // 应答统一在调用方（Receive / SOC 直调 适配层）完成——EP 走 SendResponse 校验；
     // SOC 空壳 CommHandle 无应答通路，降为日志并由返回值承载同步语义。
     int32_t Dispatch(
-        const CommHandle& handle, const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, DumpResponse& resp);
+        const CommHandle& handle, const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, uint32_t deviceId,
+        DumpResponse& resp);
     // 回传分支1：CHECKSUPPORT 能力探测应答——按"请求位 ∩ 编译期支持"回 uint64 位图。
     // 特例：应答载荷是位图 dataBuf，必须走 SendMsgData（非 status 应答）→ 自行发送并置 resp.needSend=false。
     int32_t HandleCheckSupport(const CommHandle& handle, const uint8_t* dataBuf, uint32_t bufLen, DumpResponse& resp);
@@ -102,9 +106,6 @@ private:
     int32_t Receive(const CommHandle& handle, const SharedPtr<MsgProto>& proto);
     void StoreSession(uint32_t deviceId, AdxCommHandle handle);
     void ReleaseSession(uint32_t deviceId, AdxCommHandle handle);
-    // 按连接查该连接所属的设备号（握手时按设备登记，见 StoreSession）。按连接的 session 匹配，
-    // 不比较指针：调用方传入的句柄是栈上副本。未登记的连接返回 false。
-    bool GetSessionDeviceId(const CommHandle& handle, uint32_t& deviceId);
     std::atomic<bool> init_{false};
     std::mutex mutex_;
     std::map<uint32_t, std::vector<AdxCommHandle>> handles_;

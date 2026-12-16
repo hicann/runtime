@@ -40,6 +40,7 @@ enum class MsgStatus : uint16_t {
     MSG_STATUS_SHORT_LINK, // short link
     // dump 能力探测应答：CHECKSUPPORT 专用，data 段携带 8B 能力位图
     MSG_STATUS_DUMP_SUPPORT,
+    MSG_STATUS_NOT_SUPPORT,
     NR_MSG_STATUS
 };
 

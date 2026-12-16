@@ -74,6 +74,7 @@ typedef enum tagIdeError {
     IDE_DAEMON_INTERGER_REVERSED_ERROR = 15, /**< 整形溢出 */
     IDE_DAEMON_DUMP_QUEUE_FULL = 16,         /**< dump队列已满 */
     IDE_DAEMON_HDC_TIMEOUT = 17,             /**< HDC连接超时 */
+    IDE_DAEMON_NOT_SUPPORT = 18,             /**< 消息不支持 */
     NR_IDE_DAEMON_ERROR,                     /**< 枚举最大值 */
 } ideError_t;
 
@@ -140,6 +141,8 @@ ADX_API extern IDE_SESSION IdeDumpStart(const char* connectInfo);
  * @retval     #IDE_DAEMON_UNKNOW_ERROR 写数据失败
  * @retval     #IDE_DAEMON_CHANNEL_ERROR flag非本版本支持范围（当前仅支持文件分片，即
  *             IDE_DUMP_NONE_FLAG/IDE_DUMP_FILE_CHUNK）：调用方应改走文件分片方式回传
+ * @retval     #IDE_DAEMON_NOT_SUPPORT 对端不支持该回传flag（消息framing完好，会话仍可继续，
+ *             仅本消息语义不被对端接受）：调用方应回退文件分片方式回传
  * @li         ide_daemon_api.cpp：该接口所属的开发包。
  * @li         ide_daemon_api.h：该接口声明所在的头文件。
  * @see        无

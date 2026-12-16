@@ -8,8 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 // 算子信息缓存 UT（ 桩级断言）：
-// 覆盖登记/反查主链（拷出语义）、三类流分桶回收、65535 退化查询（含跨流撞号首中）、同键覆盖、
-// 容量兜底、MISS 语义（未登记/已回收）、跨流撞号取首条行为。
+// 覆盖登记/反查主链（拷出语义）、三类流分桶回收、同键覆盖、容量兜底、MISS 语义（未登记/已回收）、
+// 跨流撞号各查各的。
 #include <gtest/gtest.h>
 #include "dump_op_cache.h"
 
@@ -113,26 +113,6 @@ TEST_F(DumpOpCacheUtest, Test_Register_SameKeyOverwrite_ReleasesPoolSeg)
     DumpParamPool::Instance().Reset();
 }
 
-// 65535 退化：单 taskId 跨全部桶查（A2A3 场景，aicpu 无有效流 id）。
-TEST_F(DumpOpCacheUtest, Test_LookupByTaskId_NormalizedStream)
-{
-    DumpOpCache::Instance().Register(MakeEntry(0U, 65535U, 42U)); // A2A3 登记口径
-    DumpOpCache::Entry found{};
-    ASSERT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 42U, found));
-    EXPECT_EQ(found.taskId, 42U);
-    EXPECT_FALSE(DumpOpCache::Instance().LookupByTaskId(0U, 43U, found)); // task MISS
-}
-
-// 撞号：同 taskId 多条命中取首条（登记序）。
-TEST_F(DumpOpCacheUtest, Test_LookupByTaskId_CrossStreamFirstHit)
-{
-    DumpOpCache::Instance().Register(MakeEntry(0U, 1U, 42U, DumpOpCache::StreamKind::kNormal, "First"));
-    DumpOpCache::Instance().Register(MakeEntry(0U, 2U, 42U, DumpOpCache::StreamKind::kNormal, "Second"));
-    DumpOpCache::Entry found{};
-    ASSERT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 42U, found));
-    EXPECT_EQ(found.opName, "First"); // 首中（登记序）
-}
-
 // 分桶回收：普通流按流删（dump 完成回调路径），persistent 同删，capture 不受流删影响。
 TEST_F(DumpOpCacheUtest, Test_RemoveByStream_BucketSemantics)
 {
@@ -175,27 +155,14 @@ TEST_F(DumpOpCacheUtest, Test_RemoveByModel_TargetedByModelTag)
 TEST_F(DumpOpCacheUtest, Test_Clear_All)
 {
     DumpOpCache::Instance().Register(MakeEntry(0U, 1U, 10U));
-    DumpOpCache::Instance().Register(MakeEntry(1U, 65535U, 11U));
+    DumpOpCache::Instance().Register(MakeEntry(1U, 2U, 11U));
     DumpOpCache::Instance().Clear();
     EXPECT_EQ(DumpOpCache::Instance().Size(), 0U);
     DumpOpCache::Entry found{};
-    EXPECT_FALSE(DumpOpCache::Instance().LookupByTaskId(0U, 10U, found));
+    EXPECT_FALSE(DumpOpCache::Instance().Lookup(0U, 1U, 10U, found));
 }
 
-// 回收后反查 MISS：删除同步维护辅键索引（taskIndex_ 不悬垂——查已删 taskId 不命中、不误中他人）。
-TEST_F(DumpOpCacheUtest, Test_Remove_IndexConsistency)
-{
-    DumpOpCache::Instance().Register(MakeEntry(0U, 1U, 10U));
-    DumpOpCache::Instance().Register(MakeEntry(0U, 2U, 11U));
-    DumpOpCache::Instance().RemoveByStream(0U, 1U);
-    DumpOpCache::Entry found{};
-    EXPECT_FALSE(DumpOpCache::Instance().LookupByTaskId(0U, 10U, found)); // 已删不命中
-    ASSERT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 11U, found));  // 未删不受影响
-    EXPECT_EQ(found.taskId, 11U);
-}
-
-// 设备隔离：反查键含 devId——多卡同 (stream, task) 各查各的，
-// 串卡不再发生；devId 不匹配返回 MISS；65535 退化查询同样按设备过滤。
+// 设备隔离：反查键含 devId——多卡同 (stream, task) 各查各的，串卡不再发生；devId 不匹配返回 MISS。
 TEST_F(DumpOpCacheUtest, Test_DeviceIsolation)
 {
     DumpOpCache::Instance().Register(MakeEntry(0U, 3U, 42U, DumpOpCache::StreamKind::kNormal, "Dev0"));
@@ -207,12 +174,9 @@ TEST_F(DumpOpCacheUtest, Test_DeviceIsolation)
     ASSERT_TRUE(DumpOpCache::Instance().Lookup(1U, 3U, 42U, found));
     EXPECT_EQ(found.opName, "Dev1");
     EXPECT_FALSE(DumpOpCache::Instance().Lookup(2U, 3U, 42U, found)); // 无此设备 MISS
-    ASSERT_TRUE(DumpOpCache::Instance().LookupByTaskId(1U, 42U, found));
-    EXPECT_EQ(found.opName, "Dev1");
 }
 
-// 撞号删除：同 taskId 跨流双条目，按流删其一后另一条仍可查到——
-// 修复前 taskIndex_.erase(taskId) 清掉整个 key，另一条误报 MISS。
+// 撞号删除：同 taskId 跨流双条目，按流删其一后另一条仍可查到（各条目独立回收）。
 TEST_F(DumpOpCacheUtest, Test_RemoveByStream_TaskIdCollisionKeepsSibling)
 {
     DumpOpCache::Instance().Register(MakeEntry(0U, 1U, 42U, DumpOpCache::StreamKind::kNormal, "First"));
@@ -221,13 +185,10 @@ TEST_F(DumpOpCacheUtest, Test_RemoveByStream_TaskIdCollisionKeepsSibling)
     DumpOpCache::Instance().RemoveByStream(0U, 1U); // 只删流 1 的条目
     EXPECT_EQ(DumpOpCache::Instance().Size(), 1U);
     DumpOpCache::Entry found{};
-    // 65535 退化查询必须仍命中流 2 的条目（修复前此处误报 MISS）
-    ASSERT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 42U, found));
-    EXPECT_EQ(found.opName, "Second");
-    EXPECT_EQ(found.streamId, 2U);
-    // 精确反查：已删流 MISS、存留流命中
+    // 已删流 MISS、存留流命中
     EXPECT_FALSE(DumpOpCache::Instance().Lookup(0U, 1U, 42U, found));
     ASSERT_TRUE(DumpOpCache::Instance().Lookup(0U, 2U, 42U, found));
+    EXPECT_EQ(found.opName, "Second");
 }
 
 // 跨会话串扰防线：BumpEpoch 后旧条目判 MISS、新登记正常命中。
@@ -242,12 +203,10 @@ TEST_F(DumpOpCacheUtest, Test_EpochRejectsStaleEntries)
     DumpOpCache::Instance().Register(entry);
     DumpOpCache::Entry found{};
     ASSERT_TRUE(DumpOpCache::Instance().Lookup(0U, 5U, 7U, found)); // 同会话命中
-    ASSERT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 7U, found));
 
     DumpOpCache::BumpEpoch(); // 显式切会话：旧条目整体失效（生产路径已不由此触发）
 
     EXPECT_FALSE(DumpOpCache::Instance().Lookup(0U, 5U, 7U, found)); // 旧会话条目：epoch 不符 MISS
-    EXPECT_FALSE(DumpOpCache::Instance().LookupByTaskId(0U, 7U, found));
 
     DumpOpCache::Entry fresh = entry;
     fresh.opName = "New"; // 同键复用：persistent 流

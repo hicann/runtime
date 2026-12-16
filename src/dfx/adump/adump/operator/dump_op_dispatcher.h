@@ -50,7 +50,7 @@ struct DumpOpParamWithId {
     uint32_t headExtInfoLen;  // AicpuParamHead.extInfoLength = 0
     uint64_t headExtInfoAddr; // AicpuParamHead.extInfoAddr = 0
     uint32_t taskId;          // 16 位平台取低 16 位（老算子同口径，FillDumpTask 先例）
-    uint32_t streamId;        // A5 host 填真实值；A2A3 aicpu 侧归一填 65535
+    uint32_t streamId;        // host 下发侧填真实流 id（rtsStreamGetId 取值）
     uint64_t dumpSwitchAddr; // device 内存地址（复用现有 g_devMemDumpSwitch），算子第 1 步查开关读它
 };
 #pragma pack(pop)

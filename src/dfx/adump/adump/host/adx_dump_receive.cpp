@@ -42,12 +42,9 @@ constexpr uint32_t DUMP_FILE_SLICE_SIZE = 128U * 1024U * 1024U;
 
 // REQ_WITH_ID dataBuf 定长 8B（类型由 flag 承载，无内层 reqType）
 constexpr uint32_t REQ_WITH_ID_BUF_LEN = 8U;
-// CHECKSUPPORT 请求 dataBuf：8B = dumpAbility(Int64)；兼容历史 12B = reqType(Int32)+
-// dumpAbility(Int64)（对端多出的 4B 前缀是类型并入 flag 前的冗余残留）。两种形态
-// ability 都在末 8B，按"实际长度-8"取偏移统一解析。
+// CHECKSUPPORT 请求 dataBuf：前 8B = dumpAbility（对端载荷即 8B 裸值，无类型前缀——aicpu 侧
+// struct IdeDumpCheckSupport{uint64_t dumpAbility}）；后续能力字段一律追加在尾部，本版只解析前 8B。
 constexpr uint32_t CHECKSUPPORT_BUF_LEN = 8U;
-// A2A3 归一流 id
-constexpr uint32_t NORMALIZED_STREAM_ID = 65535U;
 
 // 能力位图：bit0=REQ_WITH_ID，bit1=REQ_WITH_OPINFO，其余预留。
 // host 编译期支持集：分支3/4 当前都已实现，两位全置。
@@ -131,10 +128,10 @@ static bool ReadDeviceBytes(uint64_t devAddr, uint32_t devId, void* dst, size_t 
         hostBuf != nullptr, return false, "D2H read failed. dev=%u, addr=0x%llx, size=%zu.", devId,
         static_cast<unsigned long long>(devAddr), len);
     HOST_RT_MEMORY_GUARD(hostBuf);
-    const errno_t ret = memcpy_s(dst, len, hostBuf, len);
+    const errno_t err = memcpy_s(dst, len, hostBuf, len);
     IDE_CTRL_VALUE_FAILED(
-        ret == EOK, return false, "Copy D2H buffer to local failed, ret=%d. dev=%u, addr=0x%llx, size=%zu.",
-        static_cast<int32_t>(ret), devId, static_cast<unsigned long long>(devAddr), len);
+        err == EOK, return false, "copy D2H buffer to local failed. dev=%u, addr=0x%llx, size=%zu, ret=%d.", devId,
+        static_cast<unsigned long long>(devAddr), len, err);
     return true;
 }
 
@@ -150,15 +147,16 @@ static void LogResolveFail(
     const char* reasonStr = reason.c_str();
     if (descAddr == nullptr) {
         IDE_LOGE(
-            "args slot resolve failed (%s): %s. op=%s[%s], dev=%u, stream=%u, task=%u, type=%d[%zu], slot=%p. "
-            "Resolve aborted, this request will not be dumped.",
+            "args slot resolution failed (%s): %s. op=%s[%s], dev=%u, stream=%u, task=%u, type=%d[%zu], slot=%p. "
+            "Slot resolution aborted, this request will not be dumped.",
             addrKind, reasonStr, entry.opName.c_str(), entry.opType.c_str(), entry.deviceId, entry.streamId,
             entry.taskId, static_cast<int32_t>(tensor.type), idx, slotPtr);
         return;
     }
     IDE_LOGE(
-        "args slot resolve failed (%s): %s. op=%s[%s], dev=%u, stream=%u, task=%u, type=%d[%zu], slot=%p, desc=0x%llx. "
-        "Resolve aborted, this request will not be dumped.",
+        "args slot resolution failed (%s): %s. op=%s[%s], dev=%u, stream=%u, task=%u, type=%d[%zu], slot=%p, "
+        "desc=0x%llx. "
+        "Slot resolution aborted, this request will not be dumped.",
         addrKind, reasonStr, entry.opName.c_str(), entry.opType.c_str(), entry.deviceId, entry.streamId, entry.taskId,
         static_cast<int32_t>(tensor.type), idx, slotPtr, static_cast<unsigned long long>(*descAddr));
 }
@@ -268,13 +266,14 @@ bool ResolveSlotAddress(OperatorInfo& opInfo, const DumpOpCache::Entry& entry, u
         }
         if (tensor.tensorSize == 0U) {
             IDE_LOGD(
-                "args slot resolve: skipped for the tensor size is zero. type=%d[%zu], addr=%p, size=%zu.",
+                "args slot resolution skipped: tensor size is 0. type=%d[%zu], addr=%p, size=%zu.",
                 static_cast<int32_t>(tensor.type), idx, tensor.tensorAddr, tensor.tensorSize);
             continue;
         }
         if (tensor.addrType == AddressType::RAW) {
             IDE_LOGD(
-                "args slot resolve: raw address, copied directly. type=%d[%zu], addr=%p, size=%zu.",
+                "args slot resolution skipped: raw address already points to tensor data. type=%d[%zu], addr=%p, "
+                "size=%zu.",
                 static_cast<int32_t>(tensor.type), idx, tensor.tensorAddr, tensor.tensorSize);
             continue;
         }
@@ -299,15 +298,11 @@ bool ResolveSlotAddress(OperatorInfo& opInfo, const DumpOpCache::Entry& entry, u
     }
 
     IDE_LOGI(
-        "args slot resolve done. op=%s[%s], model=%s, dev=%u, stream=%u, task=%u, tensors=%zu.", entry.opName.c_str(),
-        entry.opType.c_str(), entry.modelName.c_str(), entry.deviceId, entry.streamId, entry.taskId,
-        opInfo.tensorInfos.size());
+        "args slot resolution done. op=%s[%s], model=%s, dev=%u, stream=%u, task=%u, tensors=%zu.",
+        entry.opName.c_str(), entry.opType.c_str(), entry.modelName.c_str(), entry.deviceId, entry.streamId,
+        entry.taskId, opInfo.tensorInfos.size());
     return true;
 }
-
-// REQ_WITH_OPINFO 载荷 proto → TensorInfo 视图（proto 编解码已收敛至 adx_dump_proto_codec）。
-
-// DumpData proto（文件头）拼装与反序列化见 adx_dump_proto_codec。
 
 // stepId 目录层：dumpNumber = stepId*(iterPerLoop+1)+loopCond（aicpu GetDumpNumber 同公式）。
 // 读取失败不加层（fail-open）。
@@ -333,16 +328,11 @@ bool TryAppendStepDir(std::string& dirSuffix, uint64_t stepIdAddr, uint64_t iter
     return true;
 }
 
-// 落盘文件名：dumpPath/<deviceId>/[<modelName>/][<modelId>/][<dumpNumber>/]<opType>...
-// 各目录层有则加（与老链路 OpDumpTask::DumpPath 同款语义），未下发不加层。
-// 入参取登记条目：model/step 层的信息都在条目里，直接读字段，不经过 OperatorInfo.additionalInfo 中转。
-// —— 与 EP 老链路（aicpu 拼名）逐字段对齐：数字段严格 3 段，序号段不进文件名——
-// 测试框架/下游脚本按 3 段数字解析（4 段会整体失配），唯一性靠时间戳（老链路同款）。
+// 落盘文件名：dumpPath/<deviceId>/[<modelName>/][<modelId>/][<dumpNumber>/]<opType>.<opName>.<taskId>.<streamId>.<ts>
+// 目录层有则加（对齐 aicpu OpDumpTask::DumpPath）；文件名数字段严格 3 段，测试脚本按此解析，第 4 段会整体失配。
 std::string BuildDumpFileName(const DumpOpCache::Entry& entry)
 {
-    // 落盘目录必须取**用户配置的 dump_path**（acl.json / SetDumpConfig 下发，由
-    // DumpManager::SetDumpConfig 发布到 DumpOpCache）——AdxDumpRecord::GetDumpPath()
-    // 是 HDC remote dump record 的临时目录，语义不符。
+    // 必须取用户配置的 dump_path（DumpManager 发布到 DumpOpCache）。
     std::string dumpPath = DumpOpCache::GetConfiguredDumpPath();
     if (dumpPath.empty()) {
         dumpPath = AdxDumpRecord::Instance().GetDumpPath(); // 兜底：未配置时退回记录临时目录
@@ -361,14 +351,11 @@ std::string BuildDumpFileName(const DumpOpCache::Entry& entry)
             modelDir = safeModelName + "/";
         }
     }
-    // modelId 层：仅 GE 下发过 model_id 才加（proto oneof set-ness 直传的布尔）。
     if (entry.hasModelId) {
         modelDir += SanitizeName(std::to_string(entry.modelId)) + "/";
     }
-    // stepId 层：下发了 step_id_addr 才加，落盘请求到达时读值算 dumpNumber（aicpu GetDumpNumber 同公式）。
     (void)TryAppendStepDir(modelDir, entry.stepIdAddr, entry.iterPerLoopAddr, entry.loopCondAddr, entry.deviceId);
     std::ostringstream oss;
-    // modelDir（modelName/modelId/stepId 有则加层）各层经 SanitizeName 消毒，空则原路径
     oss << dumpPath << entry.deviceId << "/" << modelDir << SanitizeName(entry.opType) << "."
         << SanitizeName(entry.opName) << "." << entry.taskId << "." << entry.streamId << "." << NowMicrosecond();
     return oss.str();
@@ -404,7 +391,9 @@ bool WriteFileChunkSync(const std::string& fileName, const uint8_t* data, uint32
     chunk->flag = IDE_DUMP_FILE_CHUNK;
     chunk->isLastChunk = 1U;
     chunk->offset = -1; // 追加写
-    IDE_CTRL_VALUE_FAILED(memcpy_s(chunk->dataBuf, len, data, len) == EOK, return false, "memcpy failed");
+    IDE_CTRL_VALUE_FAILED(
+        memcpy_s(chunk->dataBuf, len, data, len) == EOK, return false,
+        "copy dump chunk data failed, file: %s, len: %u.", fileName.c_str(), len);
     if (!AdxDumpRecord::Instance().RecordDumpDataToDisk(*chunk)) {
         IDE_LOGE("soc sync write dump chunk failed, file: %s, len: %u.", fileName.c_str(), len);
         return false;
@@ -467,7 +456,9 @@ bool AppendZeroPlaceholder(FileChunkContext& ctx, uint64_t totalSize, bool isLas
         }
         const size_t zeroSize = std::min(space, static_cast<size_t>(remainSize));
         const int32_t cpyZero = memset_s(ctx.buffer.data() + ctx.offset, space, 0, zeroSize);
-        IDE_CTRL_VALUE_FAILED(cpyZero == EOK, return false, "memset zero placeholder failed");
+        IDE_CTRL_VALUE_FAILED(
+            cpyZero == EOK, return false, "clear zero placeholder failed, file: %s, offset: %zu, size: %zu.",
+            ctx.fileName.c_str(), ctx.offset, zeroSize);
         ctx.offset += zeroSize;
         remainSize -= zeroSize;
     }
@@ -499,15 +490,19 @@ bool CopyTensorToFileChunk(const TensorInfo& tensor, FileChunkContext& ctx, bool
         if (hostData == nullptr) {
             // 字节守恒：跳过不写会让后续 tensor 整体读偏，写等长 0 占位并记 ERROR。
             IDE_LOGE(
-                "copy tensor data failed, addr: %p, size: %zu, write zero-filled placeholder.",
-                static_cast<const void*>(srcAddr), copySize);
+                "copy tensor data failed, file: %s, addr: %p, size: %zu, write zero-filled placeholder.",
+                ctx.fileName.c_str(), static_cast<const void*>(srcAddr), copySize);
             const int32_t cpyZero = memset_s(ctx.buffer.data() + ctx.offset, space, 0, copySize);
-            IDE_CTRL_VALUE_FAILED(cpyZero == EOK, return false, "memset zero placeholder failed");
+            // 占位也失败：本条 tensor 已无法保证字节守恒，单独记一条（与上一条是两次不同失败）。
+            IDE_CTRL_VALUE_FAILED(
+                cpyZero == EOK, return false, "clear zero placeholder failed, file: %s, offset: %zu, size: %zu.",
+                ctx.fileName.c_str(), ctx.offset, copySize);
         } else {
             HOST_RT_MEMORY_GUARD(hostData);
             IDE_CTRL_VALUE_FAILED(
                 memcpy_s(ctx.buffer.data() + ctx.offset, space, hostData, copySize) == EOK, return false,
-                "memcpy failed");
+                "copy tensor data to file chunk failed, file: %s, offset: %zu, size: %zu.", ctx.fileName.c_str(),
+                ctx.offset, copySize);
         }
         ctx.offset += copySize;
         srcOffset += copySize;
@@ -545,7 +540,7 @@ int32_t AdxDumpReceive::DispatchDirect(
     // 默认实例即可：Dispatch 不依赖对象状态（无状态分发），类内访问 protected 成员。
     AdxDumpReceive receiver;
     DumpResponse resp;
-    const int32_t dispatchRet = receiver.Dispatch(handle, msgPtr, dumpChunk, resp);
+    const int32_t dispatchRet = receiver.Dispatch(handle, msgPtr, dumpChunk, msgPtr->devId, resp);
     IDE_CTRL_VALUE_FAILED(
         dispatchRet == IDE_DAEMON_OK, return IDE_DAEMON_ERROR, "soc direct dispatch failed, flag: %d",
         static_cast<int32_t>(dumpChunk.flag));
@@ -628,12 +623,10 @@ int32_t AdxDumpReceive::Process(const CommHandle& handle, const SharedPtr<MsgPro
     if (proto->msgType == MsgType::MSG_CTRL && proto->status == MsgStatus::MSG_STATUS_HAND_SHAKE) {
         IdeErrorT err = AdxMsgProto::SendResponse(
             handle, (CmdClassT)proto->reqType, proto->devId, MsgStatus::MSG_STATUS_NONE_ERROR);
-        if (err != IDE_DAEMON_NONE_ERROR) {
-            IDE_LOGE(
-                "send dump handshake response failed! device(id:%u,session:%zu), err: %d", proto->devId, handle.session,
-                err);
-            return err;
-        }
+        IDE_CTRL_VALUE_FAILED(
+            err == IDE_DAEMON_NONE_ERROR, return err,
+            "send dump handshake response failed! device(id:%u,session:%zu), err: %d", proto->devId, handle.session,
+            static_cast<int32_t>(err));
     } else {
         IDE_LOGW(
             "receive invalid ctrl msg! device(id:%u,session:%zu), type: %d, status: %d", proto->devId, handle.session,
@@ -709,16 +702,15 @@ int32_t AdxDumpReceive::Receive(const CommHandle& handle, const SharedPtr<MsgPro
             fileNameLen < MAX_FILE_PATH_LENGTH, return IDE_DAEMON_INVALID_PATH_ERROR,
             "fileName is too long, len=%zu, no longer than %u length", fileNameLen, MAX_FILE_PATH_LENGTH);
 
-        // 四分支分发（判别器=DumpChunk.flag，外层 reqType 恒 IDE_DUMP_REQ 不参与判定）。
-        // 返回契约：OK=已应答（含错误码应答），继续收包；ERROR=通断类失败（发送失败/未知 flag），结束本轮。
-        // CC 机密计算限制（master 侧新语义）：仅 HAL_CC_MODE_NORMAL 受限；受限时跳过入队但仍应答——
-        // 该门控位于分发之前，对四种 flag 一致生效（与 master 分支2 的老路径行为对齐）。
+        // 四分支分发（判别器=DumpChunk.flag；reqType 仅用于应答回填）。
+        // 返回契约：OK=已应答，继续收包；ERROR=通断类失败，结束本轮。
+        // CC 门控置于分发之前，四种 flag 一致生效：受限时跳过落盘但仍回正常态（设备侧视为成功，设计如此）。
         if (IsCcDumpRestricted(static_cast<int32_t>(proto->devId))) {
             IdeErrorT restrictedErr =
                 AdxMsgProto::SendResponse(handle, proto->reqType, proto->devId, MsgStatus::MSG_STATUS_NONE_ERROR);
             IDE_CTRL_VALUE_FAILED(
                 restrictedErr == IDE_DAEMON_NONE_ERROR, return IDE_DAEMON_ERROR,
-                "send dump handshake response failed! device(id:%u,session:%zu), err: %d", proto->devId, handle.session,
+                "send CC-restricted response failed! device(id:%u,session:%zu), err: %d", proto->devId, handle.session,
                 restrictedErr);
             continue;
         }
@@ -727,17 +719,17 @@ int32_t AdxDumpReceive::Receive(const CommHandle& handle, const SharedPtr<MsgPro
         // SendResponse（改造前 10 处调用 / 6 处 SOC 空壳样板）。needSend=false 仅用于
         // CHECKSUPPORT（位图应答走 SendMsgData，非 status 应答）。
         DumpResponse resp;
-        const int32_t dispatchRet = Dispatch(handle, msgPtr, *dumpChunk, resp);
-        ret = dispatchRet;
+        // 设备号取 proto（握手消息）而非 msgPtr：后者的包头设备号恒为设备侧填的 0。
+        ret = Dispatch(handle, msgPtr, *dumpChunk, static_cast<uint32_t>(proto->devId), resp);
         IDE_CTRL_VALUE_WARN(
             ret == IDE_DAEMON_OK, return IDE_DAEMON_ERROR,
             "dispatch dump request failed. device(id:%u,session:%zu), flag: %d", proto->devId, handle.session,
             dumpChunk->flag);
         if (resp.needSend) {
-            IdeErrorT sendErr = AdxMsgProto::SendResponse(handle, msgPtr->reqType, msgPtr->devId, resp.status);
+            IdeErrorT sendErr = AdxMsgProto::SendResponse(handle, msgPtr->reqType, proto->devId, resp.status);
             IDE_CTRL_VALUE_FAILED(
                 sendErr == IDE_DAEMON_NONE_ERROR, return IDE_DAEMON_ERROR,
-                "send dump response failed! device(id:%u,session:%zu), flag: %d, status: %d, err: %d", msgPtr->devId,
+                "send dump response failed! device(id:%u,session:%zu), flag: %d, status: %d, err: %d", proto->devId,
                 handle.session, static_cast<int32_t>(dumpChunk->flag), static_cast<int32_t>(resp.status),
                 static_cast<int32_t>(sendErr));
         }
@@ -746,7 +738,8 @@ int32_t AdxDumpReceive::Receive(const CommHandle& handle, const SharedPtr<MsgPro
 }
 
 int32_t AdxDumpReceive::Dispatch(
-    const CommHandle& handle, const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, DumpResponse& resp)
+    const CommHandle& handle, const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, uint32_t deviceId,
+    DumpResponse& resp)
 {
     // 分支判据（IdeDumpFlag）：
     //  ①flag=CHECKSUPPORT → 能力探测应答（位图在应答 dataBuf，SendMsgData 发送）
@@ -757,46 +750,23 @@ int32_t AdxDumpReceive::Dispatch(
     // 究竟落到哪个 flag 分支，供上层脚本判定新链路是否真的生效。
     IDE_LOGI(
         "dump request dispatched, flag: %d, bufLen: %u, devId: %u, session: %zu.", static_cast<int32_t>(dumpChunk.flag),
-        dumpChunk.bufLen, msgPtr->devId, handle.session);
-    // 设备号以连接为准：设备侧组装 dump 数据消息时把包头里的设备号固定填 0，多卡下算子不在 0 号设备时，
-    // 按消息里的设备号反查登记会未命中（算子任务报错），拷贝 worker 也会按 0 号设备恢复 context。
-    // 连接所属的设备号在握手时按连接登记（StoreSession），取到就用它。
-    // 进程内直调（SOC）没有连接可查：其消息由 AdumpHandleDumpRequest 经 BuildDumpChunkMsg 组装，
-    // 包头设备号同样固定为 0，此处沿用该值。即本修复只覆盖 HDC 路径，直调路径在非 0 号设备上
-    // 仍按 0 号处理（单 device 形态下 0 恰好正确；多 device 直调形态尚未启用，届时需在直调入口
-    // 按当前设备号回填 msgPtr->devId）。
-    uint32_t effectiveDevId = msgPtr->devId;
-    uint32_t sessionDevId = 0U;
-    if (!g_inSocDirectCall && GetSessionDeviceId(handle, sessionDevId)) {
-        effectiveDevId = sessionDevId;
-    }
-    if (effectiveDevId != msgPtr->devId) {
-        // 按设计必然出现（设备侧每条数据消息都把包头设备号填 0），不是异常：留 DEBUG 级痕迹即可。
-        // 用 WARN 会被现网采集，且条数与算子请求数、文件分片数同量级，会淹没真正的告警。
-        IDE_LOGD(
-            "dump msg devId(%u) replaced by the device id of its connection(%u). flag: %d, session: %zu.",
-            msgPtr->devId, effectiveDevId, static_cast<int32_t>(dumpChunk.flag), handle.session);
-    }
-    // deviceId 提示须对所有 flag 分支生效：拷贝 worker 无 context 时按此恢复设备绑定，
-    // 漏设会使 worker 端 rtMallocHost 全部失败（context is null），落盘退化为零填充。
-    DumpMemory::SetDeviceIdHint(static_cast<int32_t>(effectiveDevId));
+        dumpChunk.bufLen, deviceId, handle.session);
     switch (dumpChunk.flag) {
         case IDE_DUMP_CHECKSUPPORT:
             return HandleCheckSupport(handle, dumpChunk.dataBuf, dumpChunk.bufLen, resp);
         case IDE_DUMP_REQ_WITH_ID:
-            return HandleDumpReqWithId(effectiveDevId, dumpChunk.dataBuf, dumpChunk.bufLen, resp);
+            return HandleDumpReqWithId(deviceId, dumpChunk.dataBuf, dumpChunk.bufLen, resp);
         case IDE_DUMP_REQ_WITH_OPINFO:
-            return HandleDumpReqWithOpInfoFallback(effectiveDevId, msgPtr, dumpChunk, resp);
+            return HandleDumpReqWithOpInfoFallback(deviceId, msgPtr, dumpChunk, resp);
         case IDE_DUMP_NONE_FLAG:
         case IDE_DUMP_FILE_CHUNK:
             return HandleLegacyFileChunk(msgPtr, dumpChunk, resp);
         default:
-            // 未知 flag（对端比本包新）：按老分片容错会写坏文件（fileName 语义已不同），也无法构造应答——
-            // 记日志结束本轮收包，对端收超时/错误自会回退；不崩溃，等两侧版本对齐。
-            IDE_LOGE(
+            // 未知 flag（对端较新）：回 NOT_SUPPORT 并继续收包，不拆会话。
+            resp.status = MsgStatus::MSG_STATUS_NOT_SUPPORT;
+            IDE_LOGW(
                 "unknown dump chunk flag: %d, device(id:%u,session:%zu).", static_cast<int32_t>(dumpChunk.flag),
-                msgPtr->devId, handle.session);
-            return IDE_DAEMON_ERROR;
+                deviceId, handle.session);
     }
     return IDE_DAEMON_OK;
 }
@@ -819,7 +789,6 @@ int32_t AdxDumpReceive::HandleDumpReqWithOpInfoFallback(
 }
 
 // 老文件分片路径（现状代码平移，兼容期 4 年）：分片数据原样入 record 队列，由落盘线程写文件。
-// CC 门控已前移到 Receive 入口（IsCcDumpRestricted：仅 NORMAL 受限），此处不再重复判。
 // 应答由调用方统一发出（resp.status / resp.needSend）。
 int32_t AdxDumpReceive::HandleLegacyFileChunk(
     const SharedPtr<MsgProto>& msgPtr, const DumpChunk& dumpChunk, DumpResponse& resp)
@@ -835,28 +804,21 @@ int32_t AdxDumpReceive::HandleLegacyFileChunk(
     return IDE_DAEMON_OK;
 }
 
-// 回传分支1：CHECKSUPPORT 能力探测应答。
-// 请求 dataBuf = dumpAbility(Int64)（aicpu 报所需能力；末 8B 统一取，见 CHECKSUPPORT_BUF_LEN 注）；
-// 应答走 data 消息（SendMsgData）：status=MSG_STATUS_DUMP_SUPPORT + dataBuf=uint64 位图（裸 8B），
-// 按"请求位 ∩ 编译期支持"回填。data 形态的关键收益：老 host 对数据消息必回应答，
-// 新 aicpu 收到非 SUPPORT 形态即判"不支持"回退，不干等。
+// 回传分支1：CHECKSUPPORT 能力探测——回"请求位 ∩ 编译期支持"的 8B 位图（走 SendMsgData，自行应答）。
 int32_t AdxDumpReceive::HandleCheckSupport(
     const CommHandle& handle, const uint8_t* dataBuf, uint32_t bufLen, DumpResponse& resp)
 {
-    // 特例：CHECKSUPPORT 的应答载荷是能力位图（dataBuf），必须走 SendMsgData 而非 status 应答 →
-    // 本分支自行发送并置 needSend=false（主流程不再重复应答）。
-    // needSend 在入口即置位：任何返回路径（含坏包）都不应由主流程补发 status 应答。
+    // 应答由本分支经 SendMsgData 自行发出：入口即置 needSend=false，坏包路径也不由主流程补发 status 应答。
     resp.needSend = false;
-    if (bufLen < CHECKSUPPORT_BUF_LEN) {
-        IDE_LOGW("checksupport payload too small: %u bytes (expect %u).", bufLen, CHECKSUPPORT_BUF_LEN);
-        return IDE_DAEMON_ERROR;
-    }
-    // 请求位：dumpAbility 只取本包认识的两位，未知位不置（前向兼容：对端新 bit 留待本包升级）
+    IDE_CTRL_VALUE_FAILED(
+        bufLen >= CHECKSUPPORT_BUF_LEN, return IDE_DAEMON_ERROR,
+        "checksupport payload too small: %u bytes (expect %u).", bufLen, CHECKSUPPORT_BUF_LEN);
+
+    // 请求位：dumpAbility 只取本包前两位（后向兼容：对端新 bit 留待本包升级）
     uint64_t dumpAbility = 0;
     IDE_CTRL_VALUE_FAILED(
-        memcpy_s(&dumpAbility, sizeof(dumpAbility), dataBuf + (bufLen - sizeof(dumpAbility)), sizeof(dumpAbility)) ==
-            EOK,
-        return IDE_DAEMON_ERROR, "read dumpAbility failed");
+        memcpy_s(&dumpAbility, sizeof(dumpAbility), dataBuf, sizeof(dumpAbility)) == EOK, return IDE_DAEMON_ERROR,
+        "read dumpAbility failed, size: %zu, bufLen: %u.", sizeof(dumpAbility), bufLen);
     const uint64_t supported = DUMP_SUPPORT_BIT_REQ_WITH_ID | DUMP_SUPPORT_BIT_REQ_WITH_OPINFO;
     const uint64_t bitmap = dumpAbility & supported;
 
@@ -880,36 +842,32 @@ int32_t AdxDumpReceive::HandleCheckSupport(
 int32_t AdxDumpReceive::HandleDumpReqWithId(
     uint32_t deviceId, const uint8_t* dataBuf, uint32_t bufLen, DumpResponse& resp)
 {
-    if (bufLen < REQ_WITH_ID_BUF_LEN) {
-        IDE_LOGW("req_with_id payload too small: %u bytes (expect %u).", bufLen, REQ_WITH_ID_BUF_LEN);
-        return IDE_DAEMON_ERROR;
-    }
+    IDE_CTRL_VALUE_FAILED(
+        bufLen >= REQ_WITH_ID_BUF_LEN, return IDE_DAEMON_ERROR, "req_with_id payload too small: %u bytes (expect %u).",
+        bufLen, REQ_WITH_ID_BUF_LEN);
+
     uint32_t streamId = 0;
     uint32_t taskId = 0;
     IDE_CTRL_VALUE_FAILED(
         memcpy_s(&streamId, sizeof(streamId), dataBuf, sizeof(streamId)) == EOK, return IDE_DAEMON_ERROR,
-        "read streamId failed");
+        "read streamId failed, off: 0, size: %zu, bufLen: %u.", sizeof(streamId), bufLen);
     IDE_CTRL_VALUE_FAILED(
         memcpy_s(&taskId, sizeof(taskId), dataBuf + sizeof(streamId), sizeof(taskId)) == EOK, return IDE_DAEMON_ERROR,
-        "read taskId failed");
+        "read taskId failed, off: %zu, size: %zu, bufLen: %u.", sizeof(streamId), sizeof(taskId), bufLen);
     IDE_LOGI("req_with_id received, devId: %u, streamId: %u, taskId: %u.", deviceId, streamId, taskId);
 
     DumpOpCache::Entry entry{};
     // 反查键含 deviceId：多卡下不同设备可登记相同 (streamId, taskId)，缺设备过滤会
     // 串卡命中错误条目（错误算子描述/tensor 地址落盘）
-    const bool hitByStream = DumpOpCache::Instance().Lookup(deviceId, streamId, taskId, entry);
-    // deviceId 提示由 Dispatch 入口统一设置（对所有 flag 分支生效），此处不再重复。
-    if (!hitByStream) {
-        if (streamId != NORMALIZED_STREAM_ID || !DumpOpCache::Instance().LookupByTaskId(deviceId, taskId, entry)) {
-            IDE_LOGW("Not find dump operator, streamId: %u, taskId: %u.", streamId, taskId);
-            // 已应答错误码：aicpu 侧跳过该算子，会话继续接后续算子（应答由主流程统一发）
-            resp.status = MsgStatus::MSG_STATUS_MEMORY_ERROR;
-            return IDE_DAEMON_OK;
-        }
+    if (!DumpOpCache::Instance().Lookup(deviceId, streamId, taskId, entry)) {
+        IDE_LOGW("dump operator not found, devId: %u, streamId: %u, taskId: %u.", deviceId, streamId, taskId);
+        resp.status = MsgStatus::MSG_STATUS_MEMORY_ERROR;
+        return IDE_DAEMON_OK;
     }
+
     IDE_LOGI(
-        "req_with_id hit: op %s[%s], streamId: %u, taskId: %u, tensors: %zu.", entry.opName.c_str(),
-        entry.opType.c_str(), streamId, taskId, entry.tensorInfos.size());
+        "req_with_id hit: op %s[%s], devId: %u, streamId: %u, taskId: %u, tensors: %zu.", entry.opName.c_str(),
+        entry.opType.c_str(), deviceId, streamId, taskId, entry.tensorInfos.size());
 
     // 非 const：下方把过滤后集合 move 回 tensorInfos，免整份深拷。model/step 目录层不在这里传递，拼名直接读 entry。
     OperatorInfo opInfo = CacheEntryToOpInfo(entry);
@@ -932,17 +890,17 @@ int32_t AdxDumpReceive::HandleDumpReqWithId(
             // 全部 tensor 被 mode 排除（典型：input 时机请求在 mode=input 下对 output 请求）：整条丢弃，
             // 应答成功保会话干净（aicpu 不重发、不查错）。
             IDE_LOGI(
-                "req_with_id all tensors filtered by dump_mode, drop request. op %s[%s], streamId: %u, "
+                "req_with_id all tensors filtered by dump_mode, drop request. op %s[%s], devId: %u, streamId: %u, "
                 "taskId: %u.",
-                entry.opName.c_str(), entry.opType.c_str(), streamId, taskId);
+                entry.opName.c_str(), entry.opType.c_str(), deviceId, streamId, taskId);
             resp.status = MsgStatus::MSG_STATUS_NONE_ERROR;
             return IDE_DAEMON_OK;
         }
         opInfo.tensorInfos = std::move(modeMatched); // 原集合被 move 空，免深拷
     } else {
         IDE_LOGW(
-            "dump_mode not published yet, skip mode filter for this request. streamId: %u, taskId: %u.", streamId,
-            taskId);
+            "dump_mode not published yet, skip mode filter for this request. devId: %u, streamId: %u, taskId: %u.",
+            deviceId, streamId, taskId);
     }
     // args 槽地址 → 真实地址/size/shape。任一 tensor 解失败即放弃本次落盘并回错误码：
     // 半份数据/零填充文件对分析侧是误导，不如显式报错（原因已在解地址处 ERROR 留痕）。
@@ -1064,12 +1022,13 @@ bool AdxDumpReceive::CopyTensorsAndEnqueue(
     uint64_t protoSize = static_cast<uint64_t>(protoBuf.size());
     IDE_CTRL_VALUE_FAILED(
         memcpy_s(ctx.buffer.data(), ctx.buffer.size(), &protoSize, sizeof(protoSize)) == EOK, return false,
-        "memcpy protoSize failed");
+        "copy dump proto header failed, file: %s, bufSize: %zu.", fileName.c_str(), ctx.buffer.size());
     ctx.offset = sizeof(protoSize);
     IDE_CTRL_VALUE_FAILED(
         memcpy_s(ctx.buffer.data() + ctx.offset, ctx.buffer.size() - ctx.offset, protoBuf.data(), protoBuf.size()) ==
             EOK,
-        return false, "memcpy proto failed");
+        return false, "copy dump proto failed, file: %s, protoSize: %zu, bufSize: %zu.", fileName.c_str(),
+        protoBuf.size(), ctx.buffer.size());
     ctx.offset += protoBuf.size();
 
     // 数据段：input 原序 → output 原序（与 proto 中声明顺序一致，解析侧按序切块）
@@ -1102,13 +1061,19 @@ bool AdxDumpReceive::CopyTensorsAndEnqueue(
                 "tensor addr null (size %llu), write zero-filled placeholder. file: %s.",
                 static_cast<unsigned long long>(t.tensorSize), ctx.fileName.c_str());
             if (!AppendZeroPlaceholder(ctx, t.tensorSize, doneCount == validCount)) {
-                IDE_LOGE("append zero placeholder failed, file: %s.", ctx.fileName.c_str());
+                // 失败点已带 file/offset/size 记 ERROR，此处只补条目定位，避免重复 ERROR。
+                IDE_LOGD(
+                    "append zero placeholder failed, tensor index: %zu, type: %s, size: %zu, file: %s.", doneCount,
+                    DumpDataType::TensorTypeToSerialString(t.type).c_str(), t.tensorSize, ctx.fileName.c_str());
                 allOk = false;
             }
             continue;
         }
         if (!CopyTensorToFileChunk(t, ctx, doneCount == validCount, devId)) {
-            IDE_LOGE("copy tensor to file chunk failed, file: %s.", ctx.fileName.c_str());
+            // 同上：拷贝/占位失败点已记 ERROR，此处只补条目定位。
+            IDE_LOGD(
+                "copy tensor to file chunk failed, tensor index: %zu, type: %s, size: %zu, file: %s.", doneCount,
+                DumpDataType::TensorTypeToSerialString(t.type).c_str(), t.tensorSize, ctx.fileName.c_str());
             allOk = false;
         }
     }
@@ -1140,23 +1105,6 @@ void AdxDumpReceive::StoreSession(uint32_t deviceId, AdxCommHandle handle)
         std::lock_guard<std::mutex> lock{mutex_};
         handles_[deviceId].push_back(handle);
     }
-}
-
-// handles_ 是"设备号 -> 连接列表"，这里反向查：哪个设备的列表里有同一 session 的连接。
-// 与 StoreSession / ReleaseSession / Terminate 共用 mutex_，遍历期间表不被并发修改。
-bool AdxDumpReceive::GetSessionDeviceId(const CommHandle& handle, uint32_t& deviceId)
-{
-    deviceId = 0U;
-    const std::lock_guard<std::mutex> lock{mutex_};
-    for (const auto& mapIt : handles_) {
-        for (const auto& stored : mapIt.second) {
-            if (stored != nullptr && stored->session == handle.session) {
-                deviceId = mapIt.first;
-                return true;
-            }
-        }
-    }
-    return false;
 }
 
 void AdxDumpReceive::ReleaseSession(uint32_t deviceId, AdxCommHandle handle)

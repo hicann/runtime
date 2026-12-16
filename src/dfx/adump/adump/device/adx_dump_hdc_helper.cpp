@@ -164,16 +164,17 @@ IdeErrorT AdxDumpHdcHelper::SendPacket(const CommHandle& handle, const MsgProto&
 IdeErrorT AdxDumpHdcHelper::RecvDataResponse(const CommHandle& handle) const
 {
     IdeErrorT code = AdxMsgProto::RecvResponse(handle);
-    // 队列满不是致命错误：host 已入队失败但会话可用，按原语义原样返回给 aicpu
+    // 队列满、对端不支持本 flag 都不是致命错误：会话仍可用，按原语义原样返回给 aicpu
     IDE_CTRL_VALUE_FAILED(
-        (code == IDE_DAEMON_NONE_ERROR) || (code == IDE_DAEMON_DUMP_QUEUE_FULL), return code,
-        "recv dump data response failed, ret=%d", static_cast<int32_t>(code));
+        (code == IDE_DAEMON_NONE_ERROR) || (code == IDE_DAEMON_DUMP_QUEUE_FULL) || (code == IDE_DAEMON_NOT_SUPPORT),
+        return code, "recv dump data response failed, ret=%d", static_cast<int32_t>(code));
     IDE_LOGD("dump data process normal");
     return code;
 }
 
 // CHECKSUPPORT 应答收包与判定折叠（aicpu 只看 IdeDumpData 返回值，位图判定在此代做）。
-// 请求位从 dumpChunk.dataBuf 末 8B 读（与 host 侧 HandleCheckSupport 同口径）。
+// 请求位从 dumpChunk.dataBuf 前 8B 读（与 host 侧 HandleCheckSupport 同口径；载荷即 8B 裸
+// dumpAbility，尾部为预留扩展段）。
 IdeErrorT AdxDumpHdcHelper::RecvCheckSupportResult(const CommHandle& handle, const IdeDumpChunk& dumpChunk)
 {
     // 请求位缺失即坏探测请求：不默认 0（会让 (bitmap & 0)==0 恒过、坏请求被判成支持）。
@@ -183,9 +184,7 @@ IdeErrorT AdxDumpHdcHelper::RecvCheckSupportResult(const CommHandle& handle, con
         "checksupport request carries no ability (dataBuf: %p, bufLen: %u).",
         static_cast<const void*>(dumpChunk.dataBuf), dumpChunk.bufLen);
     uint64_t reqAbility = 0;
-    const int32_t cpy = memcpy_s(
-        &reqAbility, sizeof(reqAbility), dumpChunk.dataBuf + (dumpChunk.bufLen - sizeof(reqAbility)),
-        sizeof(reqAbility));
+    const int32_t cpy = memcpy_s(&reqAbility, sizeof(reqAbility), dumpChunk.dataBuf, sizeof(reqAbility));
     IDE_CTRL_VALUE_FAILED(cpy == EOK, return IDE_DAEMON_UNKNOW_ERROR, "read requested ability failed, err=%d", cpy);
 
     CommHandle respHandle = handle; // 本地拷贝设限时，不动调用方 handle

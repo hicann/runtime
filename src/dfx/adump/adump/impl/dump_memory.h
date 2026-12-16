@@ -97,10 +97,7 @@ private:
     static std::map<uint32_t, void*> savedCtxs_;
     // 兼容兜底：最后观测到的 context（分槽 miss 时使用，单设备等价于分槽）。
     static void* savedCtx_;
-    // 数据回传请求携带的 deviceId；worker 线程无 ctx 时据此 rtSetDevice 自恢复，
-    // 亦作为分槽 context 的查找键（拷贝任务暂不携带 deviceId，多设备并发请求的
-    // 交错窗口内 hint 为最后到达的 deviceId——完整解需任务携带 deviceId，随多卡
-    // 需求落地时补）。
+    // 设备号提示：仅图捕获路径（DumpManager）写入，供 worker 启动绑定与无 devId 的兼容路径兜底。
     static std::atomic<int32_t> g_deviceIdHint;
     // devId -> 区间列表；onceFailed 标记该 devId 已确认不支持，避免重复探测。
     static std::map<uint32_t, std::vector<PcieThroughAddrRange>> pcieThroughRanges_;

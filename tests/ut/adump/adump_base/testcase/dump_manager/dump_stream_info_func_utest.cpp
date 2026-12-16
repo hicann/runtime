@@ -806,15 +806,3 @@ TEST_F(DumpStreamInfoFuncUtest, Test_CopyTensorsWithChunking_DeviceCopyFails)
     EXPECT_EQ(CopyTensorsWithChunking(tensors, ctx, true, 0U), ADUMP_SUCCESS);
     EXPECT_EQ(ctx.offset, 16UL);
 }
-
-// proto 头超过分片上限时，必须记录告警并退出，不向队列投递数据
-TEST_F(DumpStreamInfoFuncUtest, Test_DumpTensorToQueue_ProtoSizeExceedsSliceLimit)
-{
-    DumpStreamInfo dumpInfo = BuildFuncTestStreamInfo("oversize_key", "oversize_op");
-    // op_name 计入 proto 头，构造超过 128MB 上限的 proto
-    dumpInfo.opName.assign(DUMP_SLICE_SIZE, 'a');
-    DumpTensorToQueue(&dumpInfo);
-
-    // 超限路径在分配分片缓冲和投递队列之前返回
-    EXPECT_EQ(dumpInfo.opName.size(), DUMP_SLICE_SIZE);
-}

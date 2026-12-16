@@ -716,7 +716,6 @@ TEST_F(DumpManagerUtest, Test_M4_SetDumpConfigKeepsRegisteredEntries)
     std::string validConfigData = ReadFileToString(JSON_BASE "datadump/dump_data_tensor.json");
     ASSERT_EQ(DumpManager::Instance().SetDumpConfig(validConfigData.c_str(), validConfigData.size()), ADUMP_SUCCESS);
     EXPECT_TRUE(DumpOpCache::Instance().Lookup(0U, 7U, 99U, out)); // 重开 dump 不失效既有条目
-    EXPECT_TRUE(DumpOpCache::Instance().LookupByTaskId(0U, 99U, out));
 
     DumpOpCache::Entry fresh{};
     fresh.deviceId = 0U;

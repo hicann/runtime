@@ -467,3 +467,52 @@ TEST_F(ADX_MSG_PROTO_UTEST, CreateMsgByType_MemcpyFailed)
 
     EXPECT_EQ(nullptr, AdxMsgProto::CreateMsgByType(MsgType::MSG_DATA, "data", 4));
 }
+
+// ── RecvResponse：应答消息状态 → 调用方错误码映射 ──
+// 四个 status（正常/队列满/对端不支持/未知）+ 两类失败（读失败、非 CTRL 消息）。
+// NOT_SUPPORT 是本版新增的放行位：语义是"对端不认识本 flag"，会话仍可用。
+static MsgStatus g_respRecvStatus = MsgStatus::MSG_STATUS_NONE_ERROR;
+static MsgType g_respRecvType = MsgType::MSG_CTRL;
+
+static int32_t HdcReadResponseStub(HDC_SESSION session, IdeRecvBuffT recvBuf, IdeI32Pt recvLen)
+{
+    MsgProto* msg = (MsgProto*)IdeXmalloc(sizeof(MsgProto));
+    (void)memset_s(msg, sizeof(MsgProto), 0, sizeof(MsgProto));
+    msg->msgType = g_respRecvType;
+    msg->status = g_respRecvStatus;
+    *recvBuf = msg;
+    *recvLen = sizeof(MsgProto);
+    return IDE_DAEMON_OK;
+}
+
+TEST_F(ADX_MSG_PROTO_UTEST, RecvResponse_StatusMapping)
+{
+    CommHandle handle = CreateHdcHandle();
+    MOCKER(HdcRead).stubs().will(invoke(HdcReadResponseStub));
+
+    g_respRecvType = MsgType::MSG_CTRL;
+    g_respRecvStatus = MsgStatus::MSG_STATUS_NONE_ERROR;
+    EXPECT_EQ(IDE_DAEMON_NONE_ERROR, AdxMsgProto::RecvResponse(handle));
+
+    g_respRecvStatus = MsgStatus::MSG_STATUS_CACHE_FULL_ERROR;
+    EXPECT_EQ(IDE_DAEMON_DUMP_QUEUE_FULL, AdxMsgProto::RecvResponse(handle));
+
+    g_respRecvStatus = MsgStatus::MSG_STATUS_NOT_SUPPORT;
+    EXPECT_EQ(IDE_DAEMON_NOT_SUPPORT, AdxMsgProto::RecvResponse(handle));
+
+    // 其余 status（含 DATA 类消息）不是本接口认得的应答形态
+    g_respRecvStatus = MsgStatus::MSG_STATUS_MEMORY_ERROR;
+    EXPECT_EQ(IDE_DAEMON_UNKNOW_ERROR, AdxMsgProto::RecvResponse(handle));
+
+    g_respRecvType = MsgType::MSG_DATA;
+    g_respRecvStatus = MsgStatus::MSG_STATUS_NONE_ERROR;
+    EXPECT_EQ(IDE_DAEMON_UNKNOW_ERROR, AdxMsgProto::RecvResponse(handle));
+}
+
+TEST_F(ADX_MSG_PROTO_UTEST, RecvResponse_ReadError)
+{
+    CommHandle handle = CreateHdcHandle();
+    MOCKER(HdcRead).stubs().will(returnValue(IDE_DAEMON_ERROR));
+
+    EXPECT_EQ(IDE_DAEMON_CHANNEL_ERROR, AdxMsgProto::RecvResponse(handle));
+}

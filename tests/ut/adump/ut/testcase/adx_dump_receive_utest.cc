@@ -365,6 +365,190 @@ TEST_F(ADX_DUMP_RECEIVE_TEST, Receive_QueueFullAllResponse)
     EXPECT_EQ(IDE_DAEMON_OK, adxDumpReceive.Process(handle, protoPtrs));
 }
 
+// 有状态收包桩：首包未知 flag，次包结束消息。
+// 不能用 .then(invoke()) 链——mockcpp 的 invoke 桩 isCompleted() 恒真，首个桩会被跳过。
+static int g_unknownFlagReadCount = 0;
+static int HdcReadUnknownFlagThenEndStub(HDC_SESSION session, IdeRecvBuffT recvBuf, IdeI32Pt recvLen)
+{
+    ++g_unknownFlagReadCount;
+    if (g_unknownFlagReadCount > 1) {
+        return HdcReadCtrlEndStub(session, recvBuf, recvLen);
+    }
+    const uint32_t dataLen = 16U;
+    const uint32_t totalSize = sizeof(MsgProto) + sizeof(DumpChunk) + dataLen;
+    MsgProto* msg = (MsgProto*)IdeXmalloc(totalSize);
+    (void)memset_s(msg, totalSize, 0, totalSize);
+    msg->msgType = MsgType::MSG_DATA;
+    msg->sliceLen = sizeof(DumpChunk) + dataLen;
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    chunk->bufLen = dataLen;
+    chunk->isLastChunk = 1U;
+    chunk->offset = -1;
+    chunk->flag = 99; // 本版未定义
+    (void)strcpy_s(chunk->fileName, MAX_FILE_PATH_LENGTH, "");
+    *recvBuf = msg;
+    *recvLen = totalSize;
+    return IDE_DAEMON_OK;
+}
+
+static std::vector<MsgStatus> g_respStatuses;
+static IdeErrorT RecordSendResponseStub(const CommHandle& handle, uint16_t type, uint16_t devId, MsgStatus status)
+{
+    (void)handle;
+    (void)type;
+    (void)devId;
+    g_respStatuses.push_back(status);
+    return IDE_DAEMON_NONE_ERROR;
+}
+
+// 分发层：未知 flag 按"已受理"返回 OK（而非 ERR），并把应答状态置为 NOT_SUPPORT。
+// needSend 保持 true——应答由主流程统一发出；若返回 ERR，Receive 会提前 return，应答永远发不出去。
+TEST_F(ADX_DUMP_RECEIVE_TEST, Dispatch_UnknownFlag_AcceptedWithNotSupport)
+{
+    AdxDumpReceive receiver;
+    CommHandle handle = CreateHdcHandle();
+    const uint32_t totalSize = sizeof(MsgProto) + sizeof(DumpChunk) + 16U;
+    MsgProto* msg = (MsgProto*)IdeXmalloc(totalSize);
+    (void)memset_s(msg, totalSize, 0, totalSize);
+    msg->msgType = MsgType::MSG_DATA;
+    msg->sliceLen = sizeof(DumpChunk) + 16U;
+    SharedPtr<MsgProto> msgPtr(msg, IdeXfree);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msgPtr->data);
+    chunk->bufLen = 16U;
+    chunk->flag = 99;
+    (void)strcpy_s(chunk->fileName, MAX_FILE_PATH_LENGTH, "");
+    AdxDumpReceive::DumpResponse resp;
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msgPtr, *chunk, 0U, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NOT_SUPPORT, resp.status);
+    EXPECT_TRUE(resp.needSend);
+}
+
+// 收包层：未知 flag（对端比本包新，framing 完整、只是本版不认识其语义）——
+// 必须回 NOT_SUPPORT 且继续收包，不得拆掉还完好的会话。
+TEST_F(ADX_DUMP_RECEIVE_TEST, Receive_UnknownFlag_RespondsNotSupportAndContinues)
+{
+    AdxDumpReceive adxDumpReceive;
+    adxDumpReceive.init_ = true;
+    CommHandle handle = CreateHdcHandle();
+    SharedPtr<MsgProto> protoPtrs = CreateMsgProto(MsgType::MSG_CTRL, MsgStatus::MSG_STATUS_HAND_SHAKE);
+    g_respStatuses.clear();
+    g_unknownFlagReadCount = 0;
+
+    MOCKER(AdxMsgProto::SendResponse).stubs().will(invoke(RecordSendResponseStub));
+    MOCKER(HdcRead).stubs().will(invoke(HdcReadUnknownFlagThenEndStub));
+
+    // 返回 OK 即证明 continue 生效（返回 ERR 会结束本轮并关会话）
+    EXPECT_EQ(IDE_DAEMON_OK, adxDumpReceive.Process(handle, protoPtrs));
+    ASSERT_EQ(2, g_unknownFlagReadCount); // 未知 flag 包 + 结束消息
+    ASSERT_EQ(2U, g_respStatuses.size()); // 握手应答 + 未知 flag 应答
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, g_respStatuses[0]);
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NOT_SUPPORT, g_respStatuses[1]);
+}
+
+// CHECKSUPPORT 应答载荷抓取。
+static uint64_t g_sentBitmap = 0;
+static uint32_t g_sentLen = 0;
+static MsgStatus g_sentStatus = MsgStatus::MSG_STATUS_NONE_ERROR;
+static IdeErrorT RecordSendMsgDataStub(
+    const CommHandle& handle, CmdClassT type, MsgStatus status, IdeSendBuffT data, uint32_t length)
+{
+    (void)handle;
+    (void)type;
+    g_sentStatus = status;
+    g_sentLen = length;
+    g_sentBitmap = 0;
+    if (data != nullptr && length >= sizeof(uint64_t)) {
+        (void)memcpy_s(&g_sentBitmap, sizeof(g_sentBitmap), data, sizeof(uint64_t));
+    }
+    return IDE_DAEMON_NONE_ERROR;
+}
+
+// 本版编译期支持位图（对应 adx_dump_receive.cpp 的 DUMP_SUPPORT_BIT_REQ_WITH_ID |
+// DUMP_SUPPORT_BIT_REQ_WITH_OPINFO）。生产常量在 .cpp 匿名空间，UT 无法直接引用，
+// 故在此单点镜像——新增能力位时只改这一处，断言随之演进。
+constexpr uint64_t kCompileSupportedAbility = 0x3ULL;
+
+// 能力位取首 8B：16B 载荷首尾内容不同，按末 8B 解析会回 0。
+TEST_F(ADX_DUMP_RECEIVE_TEST, HandleCheckSupport_ReadsAbilityFromFront8Bytes)
+{
+    uint8_t payload[16] = {};
+    const uint64_t requestAbility = kCompileSupportedAbility;
+    (void)memcpy_s(payload, sizeof(payload), &requestAbility, sizeof(requestAbility)); // 尾部全 0
+    CommHandle handle = CreateHdcHandle();
+    AdxDumpReceive::DumpResponse resp;
+    g_sentBitmap = 0xFFFFU;
+    g_sentLen = 0;
+
+    MOCKER(AdxMsgProto::SendMsgData).stubs().will(invoke(RecordSendMsgDataStub));
+
+    EXPECT_EQ(IDE_DAEMON_OK, AdxDumpReceive().HandleCheckSupport(handle, payload, sizeof(payload), resp));
+    EXPECT_EQ(requestAbility & kCompileSupportedAbility, g_sentBitmap); // 请求位 ∩ 编译期支持
+    EXPECT_EQ(sizeof(uint64_t), g_sentLen);                             // 应答载荷是裸 8B 位图
+    EXPECT_EQ(MsgStatus::MSG_STATUS_DUMP_SUPPORT, g_sentStatus);        // 走 data 应答而非 status 应答
+    EXPECT_FALSE(resp.needSend);                                        // 本分支已自行应答
+}
+
+// 只有尾部有能力位时回 0，反向锚定首 8B 实现。
+TEST_F(ADX_DUMP_RECEIVE_TEST, HandleCheckSupport_IgnoresTailBytes)
+{
+    uint8_t payload[16] = {};
+    const uint64_t tailAbility = kCompileSupportedAbility;
+    (void)memcpy_s(payload + sizeof(uint64_t), sizeof(tailAbility), &tailAbility, sizeof(tailAbility));
+    CommHandle handle = CreateHdcHandle();
+    AdxDumpReceive::DumpResponse resp;
+    g_sentBitmap = 0xFFFFU;
+
+    MOCKER(AdxMsgProto::SendMsgData).stubs().will(invoke(RecordSendMsgDataStub));
+
+    EXPECT_EQ(IDE_DAEMON_OK, AdxDumpReceive().HandleCheckSupport(handle, payload, sizeof(payload), resp));
+    EXPECT_EQ(0ULL, g_sentBitmap);
+}
+
+// 未知能力位不回：请求 0xFF 只回编译期支持集。
+TEST_F(ADX_DUMP_RECEIVE_TEST, HandleCheckSupport_MasksUnknownBits)
+{
+    uint8_t payload[8] = {};
+    const uint64_t requestAbility = 0xFFULL;
+    (void)memcpy_s(payload, sizeof(payload), &requestAbility, sizeof(requestAbility));
+    CommHandle handle = CreateHdcHandle();
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER(AdxMsgProto::SendMsgData).stubs().will(invoke(RecordSendMsgDataStub));
+
+    EXPECT_EQ(IDE_DAEMON_OK, AdxDumpReceive().HandleCheckSupport(handle, payload, sizeof(payload), resp));
+    EXPECT_EQ(requestAbility & kCompileSupportedAbility, g_sentBitmap);
+    EXPECT_NE(0ULL, g_sentBitmap); // 支持的位仍在（防止实现返回全 0 时用例"假通过"）
+}
+
+// 坏包：不应答且返回错误。
+TEST_F(ADX_DUMP_RECEIVE_TEST, HandleCheckSupport_PayloadTooSmall)
+{
+    uint8_t payload[4] = {1, 2, 3, 4};
+    CommHandle handle = CreateHdcHandle();
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER(AdxMsgProto::SendMsgData).expects(never());
+
+    EXPECT_EQ(IDE_DAEMON_ERROR, AdxDumpReceive().HandleCheckSupport(handle, payload, sizeof(payload), resp));
+    EXPECT_FALSE(resp.needSend);
+}
+
+// 应答发送失败：返回错误。
+TEST_F(ADX_DUMP_RECEIVE_TEST, HandleCheckSupport_SendBitmapFailed)
+{
+    uint8_t payload[8] = {};
+    const uint64_t requestAbility = kCompileSupportedAbility;
+    (void)memcpy_s(payload, sizeof(payload), &requestAbility, sizeof(requestAbility));
+    CommHandle handle = CreateHdcHandle();
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER(AdxMsgProto::SendMsgData).stubs().will(returnValue(IDE_DAEMON_CHANNEL_ERROR));
+
+    EXPECT_EQ(IDE_DAEMON_ERROR, AdxDumpReceive().HandleCheckSupport(handle, payload, sizeof(payload), resp));
+    EXPECT_FALSE(resp.needSend);
+}
+
 static int HdcReadFileNameTooLongStub(HDC_SESSION session, IdeRecvBuffT recvBuf, IdeI32Pt recvLen)
 {
     uint32_t protoHeaderLen = sizeof(MsgProto);
@@ -652,9 +836,10 @@ TEST_F(ADX_DUMP_FILE_NAME_TEST, BuildDumpFileName_FallbackToRecordPath)
 }
 
 // ---------------------------------------------------------------------------
-// dump 数据消息的设备号以连接为准
-// 设备侧组装 dump 数据消息时把包头里的设备号固定填 0；host 在握手时按连接登记了每个连接所属的设备号。
-// 以下用例让一条"消息设备号 = 0"的带 ID 请求经登记在设备 1 上的连接进入分发，看反查是否命中。
+// 分发入口的设备号由调用方传入
+// 设备侧组装 dump 数据消息时把包头里的设备号固定填 0，不可用；EP 路径由 Receive 传握手消息里的
+// 连接设备号（PrepareComponentProcess 按 HDC session 属性覆写过），SOC 直调无连接可查、传包头值。
+// 以下用例直接给 Dispatch 传设备号，看（设备号, 流号, 任务号）反查是否命中。
 // ---------------------------------------------------------------------------
 // 拷贝桩（CopyTensorData 的入参全按值，mockcpp 的 invoke 可用）：记下调用方要求的尺寸与设备号。
 // 返回值按 HOST_RT_MEMORY_GUARD -> DumpMemory::FreeHost -> rtFreeHost(free) 的释放路径配对，用 malloc 缓冲。
@@ -744,13 +929,11 @@ private:
     std::string savedPath_;
 };
 
-// 多卡：算子登记在设备 1，连接也属于设备 1，消息里的设备号是设备侧填的 0——按连接的设备号反查，命中
-TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_MsgDevIdZero_UsesDeviceOfConnection)
+// 多卡：算子登记在设备 1，传入的连接设备号也是 1，而消息包头是设备侧填的 0——按传入值反查，命中
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_UsesGivenConnectionDevId)
 {
     RegisterOp(1U, "add_op_dev1");
     AdxDumpReceive receiver;
-    CommHandle storedHandle = MakeHdcHandle(0x51);
-    receiver.StoreSession(1U, &storedHandle); // 与下面传入的句柄是不同指针、同一 session
     CommHandle handle = MakeHdcHandle(0x51);
     SharedPtr<MsgProto> msg = MakeWithIdMsg(0U);
     DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
@@ -759,38 +942,50 @@ TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_MsgDevIdZero_UsesDeviceOfConnection)
     // 命中后走 CopyTensorsAndEnqueue：无 tensor，只把文件头入队一次
     MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
 
-    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, 1U, resp));
     EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
 }
 
-// 同一条连接：设备侧已填真实设备号（与连接一致）时结果相同，不多不少
-TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_MsgDevIdMatchesConnection_SameResult)
+// 包头设备号不参与反查：哪怕写成一个登记表里不存在的值，仍按传入的设备号命中
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_PacketDevIdIgnored)
 {
     RegisterOp(1U, "add_op_dev1");
     AdxDumpReceive receiver;
-    CommHandle storedHandle = MakeHdcHandle(0x52);
-    receiver.StoreSession(1U, &storedHandle);
     CommHandle handle = MakeHdcHandle(0x52);
+    SharedPtr<MsgProto> msg = MakeWithIdMsg(5U);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, 1U, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+}
+
+// 传入设备号与包头一致（设备侧将来回填真实值）时结果不变
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_PacketDevIdEqualsGiven_SameResult)
+{
+    RegisterOp(1U, "add_op_dev1");
+    AdxDumpReceive receiver;
+    CommHandle handle = MakeHdcHandle(0x53);
     SharedPtr<MsgProto> msg = MakeWithIdMsg(1U);
     DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
     AdxDumpReceive::DumpResponse resp;
 
     MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
 
-    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, 1U, resp));
     EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
 }
 
 // 不串卡：设备 0 与设备 1 各登记一条流号、任务号相同的算子（tensor 尺寸不同）。
-// 连接属于设备 1，消息设备号是 0——被拷贝的必须是设备 1 那条（尺寸 32），且拷贝按设备 1 走。
-TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_SameKeysOnTwoDevices_TakesDeviceOfConnection)
+// 传入设备号是 1——被拷贝的必须是设备 1 那条（尺寸 32），且拷贝也按设备 1 走。
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_SameKeysOnTwoDevices_TakesGivenDevId)
 {
     RegisterOp(0U, "add_op_dev0", 16U);
     RegisterOp(1U, "add_op_dev1", 32U);
     AdxDumpReceive receiver;
-    CommHandle storedHandle = MakeHdcHandle(0x53);
-    receiver.StoreSession(1U, &storedHandle);
-    CommHandle handle = MakeHdcHandle(0x53);
+    CommHandle handle = MakeHdcHandle(0x54);
     SharedPtr<MsgProto> msg = MakeWithIdMsg(0U);
     DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
     AdxDumpReceive::DumpResponse resp;
@@ -798,7 +993,7 @@ TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_SameKeysOnTwoDevices_TakesDeviceOfCon
     MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
     MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).stubs().will(invoke(CopyCaptureStub));
 
-    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, 1U, resp));
     EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
     EXPECT_EQ(32U, g_lastCopySize); // 设备 1 的登记条目
     EXPECT_EQ(1U, g_lastCopyDevId); // 拷贝也按设备 1 走
@@ -837,24 +1032,8 @@ TEST_F(ADX_DUMP_SESSION_DEVID_TEST, CalcChunkBufferSize_ExactAndCapped)
     EXPECT_EQ(static_cast<size_t>(128U) * 1024U * 1024U, AdxDumpReceive::CalcChunkBufferSize(protoBuf, {huge, huge}));
 }
 
-// 未登记的连接（进程内直调传入的是空连接）：沿用消息里的设备号
-TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_UnknownConnection_UsesDeviceIdInMessage)
-{
-    RegisterOp(1U, "add_op_dev1");
-    AdxDumpReceive receiver; // 没有任何连接登记
-    CommHandle handle = MakeHdcHandle(0x54);
-    SharedPtr<MsgProto> msg = MakeWithIdMsg(1U);
-    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
-    AdxDumpReceive::DumpResponse resp;
-
-    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
-
-    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
-    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
-}
-
-// 未知连接 + 消息设备号为 0 + 算子只登记在设备 1：没有可用设备号，按未命中应答（修复前的行为）
-TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_UnknownConnection_MsgDevIdZero_Misses)
+// 传入设备号为 0（SOC 直调形态只能拿到包头值）而条目只登记在设备 1：按未命中应答
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_GivenDevIdZero_Misses)
 {
     RegisterOp(1U, "add_op_dev1");
     AdxDumpReceive receiver;
@@ -863,8 +1042,160 @@ TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_UnknownConnection_MsgDevIdZero_Misses
     DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
     AdxDumpReceive::DumpResponse resp;
 
-    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, 0U, resp));
     EXPECT_EQ(MsgStatus::MSG_STATUS_MEMORY_ERROR, resp.status);
+}
+
+// 分发层：flag=REQ_WITH_OPINFO 必须进分支4（proto 解析失败则回落老分片）。
+// 载荷用全 0 字节——protobuf 首字节 tag=0 非法，解析必然失败，正好锚定"回落"这一条：
+// resp 状态被回落段复位为 NONE_ERROR，且老分片路径完成入队。
+TEST_F(ADX_DUMP_RECEIVE_TEST, Dispatch_ReqWithOpInfo_RoutesToFallback)
+{
+    AdxDumpReceive receiver;
+    CommHandle handle = CreateHdcHandle();
+    const uint32_t totalSize = sizeof(MsgProto) + sizeof(DumpChunk) + 8U;
+    MsgProto* msg = (MsgProto*)IdeXmalloc(totalSize);
+    (void)memset_s(msg, totalSize, 0, totalSize);
+    msg->msgType = MsgType::MSG_DATA;
+    msg->sliceLen = sizeof(DumpChunk) + 8U;
+    SharedPtr<MsgProto> msgPtr(msg, IdeXfree);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msgPtr->data);
+    chunk->bufLen = 8U;
+    chunk->isLastChunk = 1U;
+    chunk->flag = IDE_DUMP_REQ_WITH_OPINFO;
+    (void)strcpy_s(chunk->fileName, MAX_FILE_PATH_LENGTH, "dump_opinfo_legacy");
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msgPtr, *chunk, 0U, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, resp.status);
+    EXPECT_TRUE(resp.needSend);
+}
+
+// SOC 直调老文件分片成功路径：校验 → 组包 → DispatchDirect 分发 → 入队，
+// 同步语义按应答状态折算为 OK（SOC 无应答通路，不发应答只记日志）。
+TEST_F(ADX_DUMP_RECEIVE_TEST, DispatchDirect_LegacyChunk_QueueOk)
+{
+    static uint8_t payload[4] = {1, 2, 3, 4};
+    IdeDumpChunk chunk = {};
+    chunk.fileName = const_cast<char*>("soc_direct_file_chunk");
+    chunk.dataBuf = payload;
+    chunk.bufLen = sizeof(payload);
+    chunk.flag = IDE_DUMP_FILE_CHUNK;
+    chunk.isLastChunk = 1U;
+    chunk.offset = -1;
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+
+    EXPECT_EQ(IDE_DAEMON_NONE_ERROR, AdumpHandleDumpRequest(&chunk));
+}
+
+// 非法条目（addr 空 + size>0）：走 AppendZeroPlaceholder 补零占位。
+static void RegisterOpNullAddr(uint32_t deviceId, size_t tensorSize)
+{
+    DumpOpCache::Entry entry{};
+    entry.deviceId = deviceId;
+    entry.streamId = 61U;
+    entry.taskId = 85U;
+    entry.opType = "Add";
+    entry.opName = "add_op_null_addr";
+    TensorInfo tensor{};
+    tensor.type = TensorType::INPUT;
+    tensor.tensorSize = tensorSize;
+    tensor.tensorAddr = nullptr;
+    entry.tensorInfos.emplace_back(tensor);
+    DumpOpCache::Instance().Register(entry);
+}
+
+// 占位写入恰填满分片 → 尾片冲刷失败（队列满）→ 整条请求按队列满应答。
+// tensorSize 取 16：分片缓冲 = 8B protoSize + proto + 16，占位正好顶到片尾触发带 isLast 的冲刷。
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_ZeroPlaceholderFlushFail_ReportsQueueFull)
+{
+    RegisterOpNullAddr(1U, 16U);
+    AdxDumpReceive receiver;
+    CommHandle handle = MakeHdcHandle(0x57);
+    SharedPtr<MsgProto> msg = MakeWithIdMsg(0U);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(false));
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, 1U, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_CACHE_FULL_ERROR, resp.status);
+}
+
+// 拷贝写入恰填满分片 → 尾片冲刷失败（队列满）→ 同上按队列满应答（失败点已记 ERROR，
+// 条目定位日志在此补一条）。
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, WithId_TensorFlushFail_ReportsQueueFull)
+{
+    RegisterOp(1U, "add_op_dev1", 16U);
+    AdxDumpReceive receiver;
+    CommHandle handle = MakeHdcHandle(0x58);
+    SharedPtr<MsgProto> msg = MakeWithIdMsg(0U);
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    AdxDumpReceive::DumpResponse resp;
+
+    MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).stubs().will(invoke(CopyCaptureStub));
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(false));
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, 1U, resp));
+    EXPECT_EQ(MsgStatus::MSG_STATUS_CACHE_FULL_ERROR, resp.status);
+}
+
+// 收包层锚定设备号来源：Receive 传给 Dispatch 的必须是握手消息（proto）的设备号，
+// 而不是数据包自身包头里的值（设备侧恒填 0）。这里握手设备号=1、包头=0、条目登记在
+// 设备 1——若 Receive 取包头，反查 MISS 会回 MEMORY_ERROR。
+static int g_devIdWiringReadCount = 0;
+static int HdcReadWithIdThenEndStub(HDC_SESSION session, IdeRecvBuffT recvBuf, IdeI32Pt recvLen)
+{
+    if (++g_devIdWiringReadCount > 1) {
+        return HdcReadCtrlEndStub(session, recvBuf, recvLen);
+    }
+    const uint32_t total = sizeof(MsgProto) + sizeof(DumpChunk) + 8U;
+    MsgProto* msg = (MsgProto*)IdeXmalloc(total);
+    (void)memset_s(msg, total, 0, total);
+    msg->msgType = MsgType::MSG_DATA;
+    msg->devId = 0U; // 包头：设备侧填的固定值
+    msg->sliceLen = sizeof(DumpChunk) + 8U;
+    DumpChunk* chunk = reinterpret_cast<DumpChunk*>(msg->data);
+    (void)strcpy_s(chunk->fileName, MAX_FILE_PATH_LENGTH, "dump_data_with_id");
+    chunk->bufLen = 8U;
+    chunk->isLastChunk = 1U;
+    chunk->flag = IDE_DUMP_REQ_WITH_ID;
+    const uint32_t streamId = 61U;
+    const uint32_t taskId = 85U;
+    (void)memcpy_s(chunk->dataBuf, chunk->bufLen, &streamId, sizeof(streamId));
+    (void)memcpy_s(chunk->dataBuf + sizeof(streamId), sizeof(taskId), &taskId, sizeof(taskId));
+    *recvBuf = msg;
+    *recvLen = total;
+    return IDE_DAEMON_OK;
+}
+
+TEST_F(ADX_DUMP_SESSION_DEVID_TEST, Receive_PassesHandshakeDevIdToDispatch)
+{
+    RegisterOp(1U, "add_op_dev1"); // 只登记在设备 1
+    AdxDumpReceive receiver;
+    receiver.init_ = true;
+    CommHandle handle = MakeHdcHandle(0x56);
+    // 握手消息：设备号 1（Receive 传给 Dispatch 的设备号唯一来源）
+    MsgProto* hs = (MsgProto*)IdeXmalloc(sizeof(MsgProto));
+    (void)memset_s(hs, sizeof(MsgProto), 0, sizeof(MsgProto));
+    hs->msgType = MsgType::MSG_CTRL;
+    hs->status = MsgStatus::MSG_STATUS_HAND_SHAKE;
+    hs->reqType = 1U;
+    hs->devId = 1U;
+    SharedPtr<MsgProto> handshake(hs, IdeXfree);
+    g_respStatuses.clear();
+    g_devIdWiringReadCount = 0;
+
+    MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
+    MOCKER(AdxMsgProto::SendResponse).stubs().will(invoke(RecordSendResponseStub));
+    MOCKER(HdcRead).stubs().will(invoke(HdcReadWithIdThenEndStub));
+
+    EXPECT_EQ(IDE_DAEMON_OK, receiver.Process(handle, handshake));
+    ASSERT_EQ(2U, g_respStatuses.size());                           // 握手应答 + REQ_WITH_ID 应答
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, g_respStatuses[0]);
+    EXPECT_EQ(MsgStatus::MSG_STATUS_NONE_ERROR, g_respStatuses[1]); // 反查命中（设备号取自信道握手）
 }
 
 // ---------------------------------------------------------------------------
@@ -1050,7 +1381,7 @@ protected:
         handle.session = static_cast<OptHandle>(0x61);
         MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
         MOCKER_CPP(&Adx::DumpMemory::CopyTensorData).stubs().will(invoke(CopyResolveStub));
-        ASSERT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, resp));
+        ASSERT_EQ(IDE_DAEMON_OK, receiver.Dispatch(handle, msg, *chunk, msg->devId, resp));
     }
 
 private:
