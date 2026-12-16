@@ -180,7 +180,7 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
 
 **异常算子Dump配置**，用于导出异常算子的输入输出数据、workspace信息、Tiling信息等。导出的数据用于分析AI Core Error问题，**默认不启用该Dump配置。**
 
-<!-- npu="950,A3,910b,910,310p,310b" id4 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id4 -->
 关于AI Core Error问题的信息收集及定义，详细说明请参见《[故障处理](https://gitcode.com/cann/docs/blob/master/docs/zh/troubleshooting/00_troubleshooting.md)》。
 <!-- end id4 -->
 
@@ -200,12 +200,16 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
 - dump\_scene参数支持如下取值：
     - aic\_err\_brief\_dump：表示轻量化exception dump，用于导出AI Core错误算子的输入&输出、workspace数据。
     - aic\_err\_norm\_dump：表示普通exception dump，在轻量化exception dump基础上，还会导出Shape、Data Type、Format以及属性信息。
-    <!-- npu="A3,910b" id5 -->
+    <!-- npu="960,950,A3,910b" id5 -->
     - aic\_err\_detail\_dump：在轻量化exception dump基础上，还会导出AI Core的内部存储、寄存器以及调用栈信息。
 
         配置该选项时，有以下注意事项：
 
         - 该选项仅支持以下型号，且需配套25.0.RC1或更高版本的驱动才可以使用：
+
+            Ascend 960DT系列产品
+
+            Ascend 950PR&950DT系列产品
 
             Atlas A3系列产品
 
@@ -224,10 +228,10 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
 
     dump文件存储路径的优先级如下：NPU\_COLLECT\_PATH环境变量 \> ASCEND\_WORK\_PATH环境变量 \> 配置文件中的dump\_path \> 应用程序的当前执行目录，环境变量的详细描述请参见《[环境变量参考](https://gitcode.com/cann/docs/blob/master/docs/zh/env-vars/README.md)》。
 
-<!-- npu="950,A3,910b,910,310p,310b" id6 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id6 -->
 - 若需查看导出的dump文件内容，请参见《[故障处理](https://gitcode.com/cann/docs/blob/master/docs/zh/troubleshooting/00_troubleshooting.md)》中的“故障定位工具 \> msaicerr工具使用指导 \> 解析Dump文件”章节。
 
-    <!-- npu="A3,910b" id7 -->
+    <!-- npu="960,950,A3,910b" id7 -->
     若将dump\_scene参数设置为aic\_err\_detail\_dump时，需使用msDebug工具查看导出的dump文件内容，详细方法请参见《[算子开发工具](https://hiascend.com/document/redirect/CannCommunityopdev)》。
     <!-- end id7 -->
 <!-- end id6 -->
@@ -315,32 +319,30 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
     - kernel：按kernel级别dump数据。
     - all：默认值，op和kernel级别的数据都dump。kernel是运算逻辑真正进行计算处理的实现，需要分配具体的计算设备完成计算。
 
-<!-- npu="950,A3,910b,310p,310b" id8 -->
+<!-- npu="960,950,A3,910b,310p,310b" id8 -->
 
 ### 算子Kernel调测信息Dump配置
 
 **算子Kernel调测信息Dump配置**，用于导出Ascend C算子Kernel的调测信息，便于定位算子问题。**默认不启用该Dump配置。**
 
 仅如下型号支持该配置：
-
+<!-- npu="960" id5008 -->
+- Ascend 960DT系列产品
+<!-- end id5008 -->
 <!-- npu="950" id9 -->
-Ascend 950PR&950DT系列产品
+- Ascend 950PR&950DT系列产品
 <!-- end id9 -->
-
 <!-- npu="A3" id10 -->
-Atlas A3系列产品
+- Atlas A3系列产品
 <!-- end id10 -->
-
 <!-- npu="910b" id11 -->
-Atlas A2系列产品
+- Atlas A2系列产品
 <!-- end id11 -->
-
 <!-- npu="310b" id12 -->
-Atlas 200I/500 A2推理产品
+- Atlas 200I/500 A2推理产品
 <!-- end id12 -->
-
 <!-- npu="310p" id13 -->
-Atlas推理系列产品
+- Atlas推理系列产品
 <!-- end id13 -->
 
 配置dump\_kernel\_data参数开启算子Kernel调测信息Dump功能，配置文件中的示例如下：

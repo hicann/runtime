@@ -220,7 +220,11 @@ aclError aclmdlSetDump(const char *dumpCfgPath)
 
 ### 异常算子Dump配置
 
-**异常算子Dump配置**（用于导出异常算子的输入输出数据、workspace信息、Tiling信息），导出的数据用于分析AI Core Error问题。默认不启用该Dump配置。
+**异常算子Dump配置**，用于导出异常算子的输入输出数据、workspace信息、Tiling信息等。导出的数据用于分析AI Core Error问题，**默认不启用该Dump配置。**
+
+<!-- npu="960,950,A3,910b,910,310p,310b" id12 -->
+关于AI Core Error问题的信息收集及定义，详细说明请参见《[故障处理](https://gitcode.com/cann/docs/blob/master/docs/zh/troubleshooting/00_troubleshooting.md)》。
+<!-- end id12 -->
 
 通过配置dump\_scene参数值开启异常算子Dump功能，配置文件中的示例内容如下，表示开启轻量化的exception dump：
 
@@ -238,16 +242,20 @@ aclError aclmdlSetDump(const char *dumpCfgPath)
 - dump\_scene参数支持如下取值：
     - aic\_err\_brief\_dump：表示轻量化exception dump，用于导出AI Core错误算子的输入&输出、workspace数据。
     - aic\_err\_norm\_dump：表示普通exception dump，在轻量化exception dump基础上，还会导出Shape、Data Type、Format以及属性信息。
-    <!-- npu="A3,910b" id1 -->
+    <!-- npu="960,950,A3,910b" id1 -->
     - aic\_err\_detail\_dump：在轻量化exception dump基础上，还会导出AI Core的内部存储、寄存器以及调用栈信息。
 
         配置该选项时，有以下注意事项：
 
         - 该选项仅支持以下型号，且需配套25.0.RC1或更高版本的驱动才可以使用：
 
-            Atlas A2系列产品
+            Ascend 960DT系列产品
+
+            Ascend 950PR&950DT系列产品
 
             Atlas A3系列产品
+
+            Atlas A2系列产品
 
             您可以单击[Link](https://www.hiascend.com/hardware/firmware-drivers/commercial)，在“固件与驱动”页面下载Ascend HDK  25.0.RC1或更高版本的驱动安装包，并参考相应版本的文档进行安装、升级。
 
@@ -260,14 +268,12 @@ aclError aclmdlSetDump(const char *dumpCfgPath)
 
 - dump\_path是可选参数，表示导出dump文件的存储路径。
 
-    dump文件存储路径的优先级如下：NPU\_COLLECT\_PATH环境变量 \> ASCEND\_WORK\_PATH环境变量 \> 配置文件中的dump\_path \> 应用程序的当前执行目录
-
-    环境变量的详细描述请参见《[环境变量参考](https://gitcode.com/cann/docs/blob/master/docs/zh/env-vars/README.md)》。
+    dump文件存储路径的优先级如下：NPU\_COLLECT\_PATH环境变量 \> ASCEND\_WORK\_PATH环境变量 \> 配置文件中的dump\_path \> 应用程序的当前执行目录，环境变量的详细描述请参见《[环境变量参考](https://gitcode.com/cann/docs/blob/master/docs/zh/env-vars/README.md)》。
 
 <!-- npu="960,950,A3,910b,910,310p,310b" id2 -->
 - 若需查看导出的dump文件内容，请参见《[故障处理](https://gitcode.com/cann/docs/blob/master/docs/zh/troubleshooting/00_troubleshooting.md)》中的“故障定位工具 \> msaicerr工具使用指导 \> 解析Dump文件”章节。
 
-    <!-- npu="A3,910b" id3 -->
+    <!-- npu="960,950,A3,910b" id3 -->
     若将dump\_scene参数设置为aic\_err\_detail\_dump时，需使用msDebug工具查看导出的dump文件内容，详细方法请参见《[算子开发工具](https://hiascend.com/document/redirect/CannCommunityopdev)》。
     <!-- end id3 -->
 <!-- end id2 -->
@@ -321,6 +327,7 @@ aclError aclmdlSetDump(const char *dumpCfgPath)
         ],
         "dump_path":"/home/",
         "dump_mode":"output",
+        "dump_level":"op",
         "dump_scene":"watcher"
     }
 }
@@ -346,6 +353,11 @@ aclError aclmdlSetDump(const char *dumpCfgPath)
     - 相对路径配置直接以目录名开始，例如：output。
 
 - 通过dump\_mode参数控制导出watcher\_nodes中所配置算子的哪部分数据，当前仅支持配置为output。
+
+- 通过dump_level设置dump数据级别，取值如下。默认配置下，dump数据文件会比较多，例如有一些aclnn开头的dump文件，若用户对dump性能有要求或内存资源有限时，则可以将该参数设置为op级别，以便提升dump性能、精简dump数据文件数量。
+    - op：按算子级别dump数据。算子是一个运算逻辑的表示（如加减乘除运算）。
+    - kernel：按kernel级别dump数据。
+    - all：默认值，op和kernel级别的数据都dump。kernel是运算逻辑真正进行计算处理的实现，需要分配具体的计算设备完成计算。
 
 <!-- npu="960,950,A3,910b,310p,310b" id4 -->
 ### 算子Kernel调测信息Dump配置
