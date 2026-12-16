@@ -73,8 +73,6 @@ set(libruntime_v100_task_src_files
     ${RUNTIME_CORE_DIR}/src/task/task_info/event/notify_task_v100.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/timeout_set/timeout_set_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/timeout_set/timeout_set_task_v100.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/ringbuffer_maintain/ringbuffer_maintain_task.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/ringbuffer_maintain/ringbuffer_maintain_task_v100.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/model/model_update_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/model/model_update_task_v100.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/model/model_graph_task.cc
@@ -348,23 +346,13 @@ set(libruntime_common_src_files
     ${RUNTIME_CORE_DIR}/src/dfx/fast_recover.cc
     ${RUNTIME_CORE_DIR}/src/utils/subscribe.cc
     ${RUNTIME_CORE_DIR}/src/profiler/onlineprof.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv_decoder_utils.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv_word_decoder.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv_sentence_decoder.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv_paragraph_decoder.cc
-    ${RUNTIME_CORE_DIR}/src/device/device_error_core_proc.cc
-    ${RUNTIME_CORE_DIR}/src/device/device_error_proc.cc
-    ${RUNTIME_CORE_DIR}/src/device/v100/device_error_proc.cc
+    ${RUNTIME_CORE_DIR}/src/device/device_error_stub.cc
+    ${RUNTIME_CORE_DIR}/src/device/device_msg_stub.cc
     ${RUNTIME_CORE_DIR}/src/device/stub/device_sq_cq_pool_stub.cc
-    ${RUNTIME_CORE_DIR}/src/device/device_error_update.cc
-    ${RUNTIME_CORE_DIR}/src/device/stub/device_error_update_stub.cc
     ${RUNTIME_CORE_DIR}/src/cqe/cq_adapter.cc
     ${RUNTIME_CORE_DIR}/src/cqe/tiny/stars_cq_adapter.cc
     ${RUNTIME_CORE_DIR}/src/device/sq_addr_memory_pool.cc
     ${RUNTIME_CORE_DIR}/src/utils/aicpu_scheduler_agent.cc
-    ${RUNTIME_CORE_DIR}/src/device/device_msg_handler.cc
-    ${RUNTIME_CORE_DIR}/src/device/aicpu_err_msg.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_manager.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_control.cc
     ${RUNTIME_CORE_DIR}/src/device/stub/aicpu_custom_op_priv_switch_stub.cc
@@ -527,23 +515,13 @@ set(libruntime_v100_src_files
     ${RUNTIME_CORE_DIR}/src/dfx/fast_recover.cc
     ${RUNTIME_CORE_DIR}/src/utils/subscribe.cc
     ${RUNTIME_CORE_DIR}/src/profiler/onlineprof.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv_decoder_utils.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv_word_decoder.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv_sentence_decoder.cc
-    ${RUNTIME_CORE_DIR}/src/ttlv/ttlv_paragraph_decoder.cc
-    ${RUNTIME_CORE_DIR}/src/device/device_error_core_proc.cc
-    ${RUNTIME_CORE_DIR}/src/device/device_error_proc.cc
-    ${RUNTIME_CORE_DIR}/src/device/v100/device_error_proc.cc
+    ${RUNTIME_CORE_DIR}/src/device/device_error_stub.cc
+    ${RUNTIME_CORE_DIR}/src/device/device_msg_stub.cc
     ${RUNTIME_CORE_DIR}/src/device/stub/device_sq_cq_pool_stub.cc
-    ${RUNTIME_CORE_DIR}/src/device/device_error_update.cc
-    ${RUNTIME_CORE_DIR}/src/device/stub/device_error_update_stub.cc
     ${RUNTIME_CORE_DIR}/src/cqe/cq_adapter.cc
     ${RUNTIME_CORE_DIR}/src/cqe/tiny/stars_cq_adapter.cc
     ${RUNTIME_CORE_DIR}/src/device/sq_addr_memory_pool.cc
     ${RUNTIME_CORE_DIR}/src/utils/aicpu_scheduler_agent.cc
-    ${RUNTIME_CORE_DIR}/src/device/device_msg_handler.cc
-    ${RUNTIME_CORE_DIR}/src/device/aicpu_err_msg.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_manager.cc
     ${RUNTIME_CORE_DIR}/src/aicpu_timeout/aicpu_timeout_control.cc
     ${RUNTIME_CORE_DIR}/src/device/stub/aicpu_custom_op_priv_switch_stub.cc
