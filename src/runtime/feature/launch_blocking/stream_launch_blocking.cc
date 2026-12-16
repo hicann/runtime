@@ -10,6 +10,7 @@
 #include "stream_launch_blocking.hpp"
 
 #include <new>
+#include <string>
 #include "context.hpp"
 #include "error_message_manage.hpp"
 #include "runtime.hpp"
@@ -19,6 +20,20 @@ namespace cce {
 namespace runtime {
 constexpr uint32_t LAUNCH_BLOCKING_UNSUPPORTED_STREAM_FLAGS =
     RT_STREAM_PERSISTENT | RT_STREAM_AICPU | RT_STREAM_CP_PROCESS_USE;
+
+static std::string LaunchBlockingModeToString(const uint32_t mode)
+{
+    switch (mode) {
+        case RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV:
+            return "CTRL_BY_ENV(0)";
+        case RT_STREAM_LAUNCH_BLOCKING_MODE_NON_BLOCKING:
+            return "NON_BLOCKING(1)";
+        case RT_STREAM_LAUNCH_BLOCKING_MODE_BLOCKING:
+            return "BLOCKING(2)";
+        default:
+            return RtFmtMsg("UNKNOWN(%u)", mode);
+    }
+}
 
 StreamLaunchBlocking::StreamLaunchBlocking() : mode_(RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV), nonBlockingDepth_(0U)
 {}
@@ -76,6 +91,9 @@ rtError_t StreamLaunchBlocking::SetLaunchBlockingMode(Stream* const stm, const u
     StreamLaunchBlocking* launchBlockingState = targetStm->launchBlockingState_.Value();
     if ((launchBlockingState == nullptr) && (mode == RT_STREAM_LAUNCH_BLOCKING_MODE_CTRL_BY_ENV)) {
         // The null state already represents the default mode, so no allocation is needed.
+        RT_LOG(
+            RT_LOG_DEBUG, "Set launch blocking mode, stream_id=%d, mode=%s, depth=0, launch_blocking=%d.",
+            targetStm->Id_(), LaunchBlockingModeToString(mode).c_str(), ShouldLaunchBlock(targetStm));
         return RT_ERROR_NONE;
     }
     if (launchBlockingState == nullptr) {
@@ -85,6 +103,10 @@ rtError_t StreamLaunchBlocking::SetLaunchBlockingMode(Stream* const stm, const u
         }
     }
     launchBlockingState->SetMode(mode);
+    RT_LOG(
+        RT_LOG_DEBUG, "Set launch blocking mode, stream_id=%d, mode=%s, depth=%u, launch_blocking=%d.",
+        targetStm->Id_(), LaunchBlockingModeToString(mode).c_str(), launchBlockingState->nonBlockingDepth_.Value(),
+        ShouldLaunchBlock(targetStm));
     return RT_ERROR_NONE;
 }
 
@@ -111,6 +133,10 @@ rtError_t StreamLaunchBlocking::NonBlockingLaunchBegin(Stream* const stream)
         return error;
     }
     launchBlockingState->Begin();
+    RT_LOG(
+        RT_LOG_DEBUG, "NonBlockingLaunchBegin, stream_id=%d, mode=%s, depth=%u, launch_blocking=0.", stream->Id_(),
+        LaunchBlockingModeToString(launchBlockingState->GetMode()).c_str(),
+        launchBlockingState->nonBlockingDepth_.Value());
     return RT_ERROR_NONE;
 }
 
@@ -128,8 +154,20 @@ rtError_t StreamLaunchBlocking::NonBlockingLaunchEnd(Stream* const stream)
         return RT_ERROR_INVALID_VALUE;
     }
 
-    if (isNonBlockingSectionClosed && ShouldLaunchBlock(stream)) {
-        return stream->Synchronize(false);
+    const bool synchronize = isNonBlockingSectionClosed && ShouldLaunchBlock(stream);
+    RT_LOG(
+        RT_LOG_DEBUG, "NonBlockingLaunchEnd, stream_id=%d, mode=%s, depth=%u, synchronize=%d.", stream->Id_(),
+        LaunchBlockingModeToString(launchBlockingState->GetMode()).c_str(),
+        launchBlockingState->nonBlockingDepth_.Value(), synchronize);
+    if (synchronize) {
+        const rtError_t retCode = stream->Synchronize(false);
+        if (retCode != RT_ERROR_NONE) {
+            RT_LOG_INNER_MSG(
+                RT_LOG_ERROR,
+                "Implicit synchronization triggered by NonBlockingLaunchEnd failed, stream_id=%d, retCode=%#x.",
+                stream->Id_(), retCode);
+        }
+        return retCode;
     }
     return RT_ERROR_NONE;
 }
