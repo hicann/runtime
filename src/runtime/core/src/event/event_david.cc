@@ -531,10 +531,15 @@ rtError_t DavidEvent::GetTimeStamp(uint64_t* const recTimestamp)
         RtFmtMsg(
             "Event (event_id=%d) has not been recorded. Record and synchronize the Event before querying its timestamp",
             EventId_()));
-    const uint64_t curUs = TimeStamp();
+    uint64_t curUs = UINT64_MAX;
+    DavidEventState_t recordState = DavidEventState_t::EVT_NOT_RECORDED;
+    {
+        const std::lock_guard<std::mutex> lock(recordStateMutex_);
+        recordState = GetRecordStatus();
+        curUs = TimeStamp();
+    }
     RT_LOG(RT_LOG_DEBUG, "event_id=%d, timeline=%#" PRIx64 ".", eventId_, curUs);
     if (curUs == UINT64_MAX) {
-        const DavidEventState_t recordState = GetRecordStatus();
         RT_LOG(
             RT_LOG_ERROR, "Event timestamp is invalid, event_id=%d, record_state=%u.", EventId_(),
             static_cast<uint32_t>(recordState));
