@@ -184,6 +184,8 @@ rtError_t StubGetDqsQueInfoByType(NpuDriver* drv, const uint32_t devId, const ui
 
 class TaskTestV201 : public testing::Test {
 protected:
+    static inline uint32_t savedTsCount_ = 0U;
+
     static void SetUpTestCase()
     {
         MOCKER(halGetDeviceInfo).stubs().will(invoke(halGetDeviceInfoStub));
@@ -200,6 +202,9 @@ protected:
         g_chipType = rtInstance->GetChipType();
         rtInstance->SetChipType(CHIP_MC62CM12A);
         GlobalContainer::SetRtChipType(CHIP_MC62CM12A);
+        // Runtime may have been initialized by another suite with only one TS.
+        savedTsCount_ = rtInstance->GetTsNum();
+        rtInstance->tsNum_ = 2U;
         rtInstance->SetConnectUbFlag(false);
         std::cout << "TaskTestDavid start" << std::endl;
     }
@@ -211,6 +216,7 @@ protected:
         Runtime* rtInstance = (Runtime*)Runtime::Instance();
         rtInstance->SetChipType(g_chipType);
         GlobalContainer::SetRtChipType(g_chipType);
+        rtInstance->tsNum_ = savedTsCount_;
         rtInstance->SetDisableThread(false);
         rtInstance->SetConnectUbFlag(false);
         std::cout << "TaskTestV201 end" << std::endl;
@@ -240,8 +246,8 @@ protected:
         MOCKER_CPP_VIRTUAL(driver, &Driver::SetSqHead).stubs().will(returnValue(RT_ERROR_NONE));
         MOCKER_CPP_VIRTUAL(driver, &Driver::EnableSq).stubs().will(returnValue(RT_ERROR_NONE));
 
-        rtSetDevice(0);
-        rtSetTSDevice(RT_TSV_ID);
+        ASSERT_EQ(rtSetDevice(0), RT_ERROR_NONE);
+        ASSERT_EQ(rtSetTSDevice(RT_TSV_ID), RT_ERROR_NONE);
 
         (void)rtSetSocVersion("MC62CM12AA");
         ((Runtime*)Runtime::Instance())->SetIsUserSetSocVersion(false);

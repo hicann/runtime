@@ -17,6 +17,7 @@
 #include "base.hpp"
 #include "pool.hpp"
 #include "runtime.hpp"
+#include "runtime_tsch_defines.h"
 #include "device.hpp"
 #include "gtest/gtest.h"
 #include "cmodel_driver.h"
@@ -181,6 +182,29 @@ drvError_t halGetDeviceInfo(uint32_t devId, int32_t moduleType, int32_t infoType
 
 drvError_t halTsdrvCtl(uint32_t devId, int type, void* param, size_t paramSize, void* out, size_t* outSize)
 {
+    if ((type != TSDRV_CTL_CMD_CTRL_MSG) || (param == nullptr) || (paramSize != sizeof(tsdrv_ctrl_msg))) {
+        return DRV_ERROR_NONE;
+    }
+
+    const auto* const control = static_cast<const tsdrv_ctrl_msg*>(param);
+    if ((control->msg == nullptr) || (control->msg_len != sizeof(ts_ctrl_msg_body_t))) {
+        return DRV_ERROR_NONE;
+    }
+
+    const auto* const request = static_cast<const ts_ctrl_msg_body_t*>(control->msg);
+    if (request->type != OP_QUERY_TS_STATUS) {
+        return DRV_ERROR_NONE;
+    }
+    if ((out == nullptr) || (outSize == nullptr) || (*outSize < sizeof(ts_ctrl_msg_body_t))) {
+        return DRV_ERROR_INVALID_VALUE;
+    }
+
+    ts_ctrl_msg_body_t response = {};
+    response.type = OP_QUERY_TS_STATUS;
+    // The default test device has TSC enabled.
+    response.u.query_ts_status_info.status = 1U;
+    *static_cast<ts_ctrl_msg_body_t*>(out) = response;
+    *outSize = sizeof(response);
     return DRV_ERROR_NONE;
 }
 

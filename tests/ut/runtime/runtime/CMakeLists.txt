@@ -2073,6 +2073,7 @@ add_executable(runtime_utest_task_v201
     test/main.cc
     test/platform/others/rt_utest_v201_task_singlef.cc
     test/platform/others/rt_utest_suspend_v201.cc
+    test/platform/others/rt_utest_sentinel_v201.cc
     test/platform/others/rt_utest_v201_task.cc
     test/platform/others/rt_utest_v201L_task.cc
 )

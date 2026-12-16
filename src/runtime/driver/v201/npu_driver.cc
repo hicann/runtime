@@ -18,6 +18,10 @@
 
 namespace cce {
 namespace runtime {
+
+constexpr uint32_t TS_STATUS_ENABLE = 1U;
+constexpr uint32_t TS_STATUS_DISABLE = 0U;
+
 rtError_t GetIpcNotifyVa(
     const uint32_t notifyId, Driver* const curDrv, const uint32_t deviceId, const uint32_t phyId, uint64_t& Va)
 {
@@ -69,21 +73,43 @@ rtError_t InitDrvEventThread(const uint32_t deviceId)
     return RT_GET_DRV_ERRCODE(err);
 }
 
+static rtError_t GetTsStatus(const uint32_t deviceId, const uint32_t tsId, uint32_t& tsStatus)
+{
+    ts_ctrl_msg_body_t statusIn = {};
+    ts_ctrl_msg_body_t statusAck = {};
+    size_t ackCount = sizeof(ts_ctrl_msg_body_t);
+    statusIn.type = OP_QUERY_TS_STATUS;
+    statusIn.u.query_ts_status_info.ts_id = tsId;
+
+    struct tsdrv_ctrl_msg para = {};
+    para.tsid = tsId;
+    para.msg_len = sizeof(ts_ctrl_msg_body_t);
+    para.msg = static_cast<void*>(&statusIn);
+
+    COND_RETURN_WARN(&halTsdrvCtl == nullptr, RT_ERROR_DRV_NOT_SUPPORT, "[drv api] halTsdrvCtl does not exist.");
+    const drvError_t drvRet = halTsdrvCtl(
+        deviceId, TSDRV_CTL_CMD_CTRL_MSG, static_cast<void*>(&para), sizeof(tsdrv_ctrl_msg),
+        static_cast<void*>(&statusAck), &ackCount);
+    COND_RETURN_ERROR_MSG_CALL(
+        ERR_MODULE_DRV, drvRet != DRV_ERROR_NONE, RT_GET_DRV_ERRCODE(drvRet),
+        "Call driver api halTsdrvCtl failed, device_id=%u, ts_id=%u, drvRetCode=%d.", deviceId, tsId,
+        static_cast<int32_t>(drvRet));
+    tsStatus = statusAck.u.query_ts_status_info.status;
+
+    return RT_ERROR_NONE;
+}
+
 rtError_t GetDrvSentinelMode(void)
 {
-    constexpr int32_t sentinelIndex = 11;
-    int32_t sentinelMode = 0;
-    int64_t dieNum = 0;
-    Driver* curDrv = nullptr;
-    curDrv = Runtime::Instance()->driverFactory_.GetDriver(NPU_DRIVER);
-    rtError_t err = curDrv->GetCentreNotify(sentinelIndex, &sentinelMode); /* index 11可以获取是否为哨兵模式 */
-    COND_RETURN_ERROR_MSG_INNER(err != RT_ERROR_NONE, err, "Failed to get driver sentinel mode, error=%#x.", err);
-    err = curDrv->GetDevInfo(0, MODULE_TYPE_AICORE, INFO_TYPE_DIE_NUM, &dieNum);
-    COND_RETURN_ERROR_MSG_INNER(err != RT_ERROR_NONE, err, "Failed to get die number, error=%#x.", err);
-    // 1：to lowpower  3: lowpower
-    const bool mode = ((sentinelMode == 1) || (sentinelMode == 3) || (dieNum == 0)) ? true : false;
-    Runtime::Instance()->SetSentinelMode(mode);
-    RT_LOG(RT_LOG_INFO, "Get sentinel mode info success, sentinelMode=%u, dieNum=%" PRId64, sentinelMode, dieNum);
+    uint32_t tsStatus = TS_STATUS_DISABLE;
+    const rtError_t err = GetTsStatus(0U, static_cast<uint32_t>(RT_TSC_ID), tsStatus);
+    COND_RETURN_ERROR_MSG_INNER(err != RT_ERROR_NONE, err, "Failed to get TS status, error=%#x.", err);
+    const bool sentinelMode = tsStatus != TS_STATUS_ENABLE;
+    Runtime::Instance()->SetSentinelMode(sentinelMode);
+    RT_LOG(
+        RT_LOG_INFO, "Get sentinel mode info success, tsId=%u, tsStatus=%u.", static_cast<uint32_t>(RT_TSC_ID),
+        tsStatus);
+
     return RT_ERROR_NONE;
 }
 
