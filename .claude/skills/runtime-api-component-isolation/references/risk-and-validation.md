@@ -4,7 +4,7 @@
 
 | 风险域 | 典型问题 | 必查证据 |
 |---|---|---|
-| 能力判断 | 仍创建被裁剪实现，或支持产品误返回不支持 | 平台工厂定义、初始化 UT、产品矩阵 |
+| 模块选择 | 裁剪后仍创建实例，或支持产品缺失实现 | 生成表、初始化 UT、产品矩阵 |
 | ABI | 删除 C API 源文件后导出符号缺失 | 裁剪前后 `nm -D` 集合差分、API Check |
 | 调用链 | 支持产品路由、参数或错误语义变化 | 普通产品原 UT、成功/失败路径对比 |
 | 具体依赖 | `runtime.cc` 仍有 include、`sizeof`、`new` | 源码扫描、依赖 `.d` 文件、编译结果 |
@@ -56,7 +56,7 @@ git diff --check origin/master...HEAD
 git diff --stat origin/master...HEAD
 git log --oneline origin/master..HEAD
 
-rg -n 'api_impl_xxx|ApiImplXxx|CreateImplXxx|IsImplXxxSupported' src tests
+rg -n 'api_impl_xxx|ApiImplXxx|CreateImplXxx|DestroyImplXxx' src tests
 find <target-build> -type f \
   \( -name 'api_c_xxx.cc.o' \
   -o -name 'api_impl_xxx.cc.o' \
@@ -102,3 +102,9 @@ size <baseline-lib> <target-lib>
 不根据总状态猜测原因。覆盖率失败时下载报告，定位新增未覆盖行后补异常路径 UT。
 
 只把实际结束且目标任务成功的流水线写成通过。警告、跳过和不可读日志单独记录。
+
+## 按 target 检查裁剪结果
+
+配置后在构建目录运行 `rg --no-ignore -n 'CreateImplEschedAndGet' -g runtime_api_module_table.inc`。先确认各目标表已生成，再区分支持和裁剪目标。对照链接输入及未剥离产物的 `nm -C` 输出，检查实现、工厂、析构和虚表。用 `nm -D --defined-only` 比较公开接口。
+
+固定工具链、编译参数和 strip 条件，记录各目标实际产出的 .so、.a 字节数和变化量。用 `ar t` 检查静态库成员，避免把归档体积变化当作最终链接收益。

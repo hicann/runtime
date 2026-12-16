@@ -35,7 +35,7 @@ cmodel/camodel、arch5162 等单独目标。
 
 ```bash
 rg -n \
-  -e 'ApiImplXxx|CreateImplXxx|IsImplXxxSupported' \
+  -e 'ApiImplXxx|CreateImplXxx|DestroyImplXxx' \
   -e 'sizeof\(ApiImplXxx\)|api_impl_xxx.hpp' \
   src tests
 ```
@@ -51,7 +51,7 @@ rg -n \
 
 ### 2.4 符号表
 
-从裁剪前普通/目标库提取真实导出集合，不按单一名称前缀猜测。例如 Mbuf 除 15 个 `rtMbuf*` 外还有 `rtBuffGet` 和 `rtBuffPut`。
+从裁剪前的通用库和目标库提取导出集合，逐项对照公开声明和入口文件，例如 Esched 的 9 个接口。
 
 记录符号名、类型、可见性、定义文件和裁剪后提供者。内部 C++ 方法声明不等同于公开 ABI。
 
@@ -65,8 +65,7 @@ rg -n \
 4. **收敛静态注册/全局状态**：组件由注册器或全局对象隐式拉入时，先建立可选注册边界。
 5. **拆分 API 入口文件**：目标产品需要保留少量 ABI 桩，而通用入口和具体实现耦合时，先划分平台入口。
 
-第一步不得改变调用链和产品支持。Mbuf 的具体方法是把 `NpuDriver::Mbuf*` 从
-`npu_driver_queue.cc` 移到 `npu_driver_mbuf.cc`，并让所有原 target 同时编译新文件。
+第一步保持调用链和产品支持不变。Esched 可分别检查真实驱动和驱动桩的编译输入。
 其他组件要重新分析，不能因为存在混合文件就自动照搬。
 
 ## 4. 设计第二步：工厂解耦
@@ -74,9 +73,9 @@ rg -n \
 采用如下边界：
 
 ```text
-runtime.cc
-  -> IsImplXxxSupported()
-  -> CreateImplXxxAndGet() : ApiXxx*
+target SOURCES + runtime_api_modules.cmake providers
+  -> runtime_api_module_table.inc
+  -> MakeApiModule<&Runtime::apiImplXxx_, CreateImplXxxAndGet, DestroyImplXxx>()
 
 api_impl_xxx.cc
   -> include api_impl_xxx.hpp
@@ -93,12 +92,12 @@ api_impl_xxx.cc
 
 目标平台提供：
 
-- `IsImplXxxSupported() == false`；
-- 必要时提供返回空的工厂定义，满足统一声明；
+- 从目标库的编译源列表排除真实工厂，使生成表跳过该模块。
+- 保持实现指针为空，无需额外定义返回空指针的工厂。
 - 对外 C API 不支持桩，保留原签名和 `VISIBILITY_DEFAULT`；
 - 每个公开接口的 not-support UT。
 
-目标 CMake 同时移除：通用 C API 文件、具体实现文件、专属 provider 文件。正式 target 与平台 UT target 必须一致。
+区分编译输入和桩生成输入。arch5162 仍需读取原 C API 文件生成桩。按正式库和 UT 各自的 target 核对源列表。
 
 支持产品继续使用原链路，不应经过平台不支持桩。
 

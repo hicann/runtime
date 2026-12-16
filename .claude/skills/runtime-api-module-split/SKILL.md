@@ -1,6 +1,6 @@
 ---
 name: runtime-api-module-split
-description: 规划、实施和分批上库 CANN Runtime API 大类按功能模块拆分。用于用户要求按官方对外接口文档整改某个模块、从主 Api/ApiImpl/decorator 链拆出 ApiXxx/ApiImplXxx、复用已合入 Event 批次的拆分流程、分析模块接口归属与跨模块依赖，或生成独立文档 PR、三阶段代码 PR、风险矩阵、验证计划、剩余接口路线图和 PR 描述时。
+description: 规划、实施和分批上库 CANN Runtime API 大类按功能模块拆分。用于用户要求按官方对外接口文档整改某个模块、从主 Api/ApiImpl/decorator 链拆出 ApiXxx/ApiImplXxx、复用Esched 模块的拆分流程、分析模块接口归属与跨模块依赖，或生成独立文档 PR、三阶段代码 PR、风险矩阵、验证计划、剩余接口路线图和 PR 描述时。
 ---
 
 # Runtime API 模块拆分
@@ -11,7 +11,7 @@ description: 规划、实施和分批上库 CANN Runtime API 大类按功能模�
 
 开始前确认以下三项；用户已给出时直接复述并继续，只补问缺失且无法从上下文推断的项：
 
-1. **整改模块**：例如 `Event管理`、`Stream管理`、`内存管理`。
+1. **整改模块**，例如 Esched 事件调度、Stream 管理或内存管理。
 2. **对外接口文档**：官方模块页或模块内任一接口页。若给的是叶子接口页，沿父主题/面包屑定位模块并收集该模块接口全集。
 3. **整改建议**：用户指定的接口子集、分批方式或暂缓项。未指定时，默认采用三阶段串行方案；允许只做方案分析、只整改部分接口或继续上一批剩余接口。
 
@@ -20,13 +20,13 @@ description: 规划、实施和分批上库 CANN Runtime API 大类按功能模�
 调用示例：
 
 ```text
-使用 runtime-api-module-split：模块=Event管理；文档=https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/latest/API/runtimeapi/aclcppdevg_03_0079.html；建议=先拆 IPC Event，按框架、路由、清理三阶段上库，其余接口形成后续清单；给出的网页用作参考，并结合 docs/zh/api_ref/ 下的文档进行对比验证。
+使用 runtime-api-module-split 梳理 Esched 事件调度。对照公开声明和仓内文档，按建框架、切路由、清旧链三个阶段制定计划，列出未覆盖的接口。
 ```
 
 ## 加载参考
 
 - 始终读取 [method.md](references/method.md)，按其中的方法建立接口全集、调用链和依赖边界。
-- 模块为 Event，或用户提到 Event 拆分相关 PR 时，读取 [event-batches.md](references/event-batches.md)，并在使用前刷新其中 PR 状态和最新主线接口现状。
+- 读取 [Esched 拆分案例](references/esched-batches.md)，在当前分支核对接口、模块表和路由测试。
 - 制定或执行验证时，读取 [risk-and-validation.md](references/risk-and-validation.md)。
 - 生成提交、分支或 PR 方案，以及用户明确要求上库时，读取 [submission.md](references/submission.md)。涉及 GitCode PR 时再读取仓库的 `gitcode-pr` Skill；不得自动发布评论、审批或 PR。
 
@@ -96,7 +96,7 @@ PR2、PR3、PR4 是同一“第一批接口”的三个串行代码阶段，不�
 - **暂缓整改**：与其他模块存在强依赖，拆出会同时扩大多个模块边界。
 - **无需整改**：已在目标模块链路、仅为 ACL 包装，或不满足拆分收益。
 
-必须输出未纳入接口及原因。部分接口完成拆分时，只能表述为“完成本批接口”，不能表述为“完成整个模块”。Event 管理应分别报告已合入批次、待合入批次和仍待分析批次，不能将其中任一子集视为模块全部完成。
+分别列出已合入、待合入、未纳入的接口及原因，区分本批进度和整个模块进度。
 
 ### 4. 固化行为等价契约
 
@@ -115,7 +115,7 @@ PR2、PR3、PR4 是同一“第一批接口”的三个串行代码阶段，不�
 
 默认按以下串行边界拆分；公共能力仅在确有缺口时先独立整改：
 
-1. **框架阶段**：新增 `ApiXxx`、`ApiImplXxx`、创建器、Runtime 生命周期、产品 CMake/stub 和直接 UT；不切换现有 C API 路由。检视触发的窄范围头文件/依赖清理可在本阶段合入后单独补充，但不算新的业务阶段。
+1. **框架阶段**：新增接口类、实现类和创建/销毁函数，在 runtime_api_modules.cmake 登记真实实现源文件。核对各 target 生成的模块表和直接 UT，保留原 C API 路由。
 2. **路由阶段**：只把本批 C API 入口切到 `ApiXxx`，保留主 `Api` 旧方法；增加路由证明和新旧行为等价 UT，不做旧链路删除。
 3. **清理阶段**：在新路由验证通过后，删除主 `Api`、`ApiImpl`、decorator、平台 stub 和旧 UT 中的残留；完成全矩阵验证。初始分析与方案文档由独立文档 PR 承载，不混入代码 PR。
 

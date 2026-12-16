@@ -10,7 +10,7 @@
 | 2. 工厂解耦 | 公共 Runtime 不感知具体实现，所有平台行为不变 | 基本固定 |
 | 3. 产品隔离 | 目标产品停编译组件，ABI 桩返回不支持 | 基本固定 |
 
-第一步和第二步是否可并行或独立合入，必须由依赖图证明。Mbuf 的 PR4264 与 PR4265 可独立合入，但这不是其他模块的默认结论。第三步始终依赖第二步以及第一步中确有必要的准备。
+用依赖图判断准备和工厂解耦能否分别提交。已满足的阶段记录证据，避免重复拆分。
 
 ## 2. 第一步 PR：自适应准备
 
@@ -23,18 +23,16 @@
 
 若无需改动，不创建空 PR；在方案中提供“可直接移除专属文件”的证据。
 
-Mbuf 建议分支和提交：
+以 Esched 为例，先检查驱动实现能否单独从目标产品中移除。
 
-```text
-refactor/api-mbuf-driver-split
-refactor: split NpuDriver Mbuf implementation
-```
+- [npu_driver_esched.cc](../../../../src/runtime/driver/npu_driver_esched.cc) 集中实现 Esched 驱动方法，已是独立编译单元。
+- [arch5162.cmake](../../../../src/runtime/cmake/arch5162.cmake) 选用 [npu_driver_esched_stub.cc](../../../../src/runtime/driver/npu_driver_esched_stub.cc) 满足驱动层引用。
 
-其他模块按实际障碍命名，不复用 `driver-split` 标题。
+因此，arch5162 隔离 Esched 时可以跳过驱动拆分。其他组件仅在驱动实现与必须保留的代码混编、无法单独移除时，才需要先拆分驱动文件。
 
 ## 3. 第二步 PR：工厂解耦
 
-- 包含：能力入口、抽象工厂、具体分配/日志下沉、Runtime 抽象调用和失败 UT。
+- 包含创建和销毁函数、真实工厂源文件登记、分配日志及失败回滚 UT。
 - 不包含：任何产品返回不支持、CMake 删除组件源文件、C API 桩。
 - 验收：所有原支持产品继续创建组件，普通与目标产品编译/UT/链接通过。
 - 回退：单独恢复公共 Runtime 直接创建具体实现的旧逻辑。
@@ -50,7 +48,7 @@ refactor: decouple Runtime from ApiImpl<Component>
 
 必须基于前置步骤实际合入后的最新 `origin/master`：
 
-- 包含：目标平台能力关闭、目标 CMake 删除源文件、公开 C API 桩、平台 UT 和设计文档更新。
+- 包含：目标平台能力关闭、调整目标编译源列表并保留生成桩所需的输入、公开 C API 桩、平台 UT 和设计文档更新。
 - 不包含：支持产品行为调整、无关模块裁剪、第一步/第二步已合入内容。
 - 验收：目标对象文件缺失、ABI 集合一致、not-support UT、支持产品 UT、链接和全 CI 通过。
 - 回退：优先单独回退本 PR，即可恢复目标产品组件能力；前两步可保留。
