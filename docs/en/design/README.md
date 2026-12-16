@@ -21,14 +21,14 @@ This document set introduces the CANN Runtime architecture design and **targets 
 | [modules/kernel/kernel.md](modules/kernel/kernel.md) | Kernel management, binary loading and execution |
 | [modules/event/event.md](modules/event/event.md) | Event management and synchronization mechanism |
 | [modules/model/model.md](modules/model/model.md) | Model management, model creation, stream binding, task loading, and execution |
-| [modules/snapshot/cross_process_snapshot.md](modules/snapshot/cross_process_snapshot.md) | Cross-process Snapshot, invocation methods, identity identification, and concurrency constraints |
 
 ## Feature Documents
 
 | Document | Description |
 |------|------|
 | [features/aclgraph.md](features/aclgraph.md) | ACL Graph feature, stream capture, and model construction |
-| [features/snapshot.md](features/snapshot.md) | Snapshot feature, process status save and restore |
+| [features/snapshot/snapshot.md](features/snapshot/snapshot.md) | Snapshot feature, process status save and restore |
+| [features/snapshot/cross_process_snapshot.md](features/snapshot/cross_process_snapshot.md) | Cross-process Snapshot, invocation methods, identity identification, and concurrency constraints |
 | [features/fusion.md](features/fusion.md) | Fusion feature, operator fusion execution |
 | [features/cc_mode.md](features/cc_mode.md) | CC Mode feature, data encryption and decryption transfer in confidential computing scenarios |
 

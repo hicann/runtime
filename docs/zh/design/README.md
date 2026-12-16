@@ -21,14 +21,14 @@
 | [modules/kernel/kernel.md](modules/kernel/kernel.md) | Kernel 核函数管理，二进制加载与执行 |
 | [modules/event/event.md](modules/event/event.md) | Event 事件管理，同步机制 |
 | [modules/model/model.md](modules/model/model.md) | Model 模型管理，模型创建、Stream 绑定、任务加载与执行 |
-| [modules/snapshot/cross_process_snapshot.md](modules/snapshot/cross_process_snapshot.md) | 跨进程 Snapshot，调用方式、身份识别与并发约束 |
 
 ## 特性文档
 
 | 文档 | 说明 |
 |------|------|
 | [features/aclgraph.md](features/aclgraph.md) | ACL Graph 特性，流捕获和模型构建 |
-| [features/snapshot.md](features/snapshot.md) | Snapshot 特性，进程状态保存和恢复 |
+| [features/snapshot/snapshot.md](features/snapshot/snapshot.md) | Snapshot 特性，进程状态保存和恢复 |
+| [features/snapshot/cross_process_snapshot.md](features/snapshot/cross_process_snapshot.md) | 跨进程 Snapshot，调用方式、身份识别与并发约束 |
 | [features/fusion.md](features/fusion.md) | Fusion 特性，算子融合执行 |
 | [features/cc_mode.md](features/cc_mode.md) | CC Mode 特性，机密计算场景下的数据加解密搬运 |
 
