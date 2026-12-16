@@ -61,13 +61,13 @@ rtError_t RdmaDbSendTaskInit(TaskInfo* taskInfo, const uint32_t dbIndex, const u
         }
         const uint32_t vfId = rdmaDbSend->taskDbIndex.dbIndexStars.vfId;
         const uint32_t dieId = rdmaDbSend->taskDbIndex.dbIndexStars.dieId;
-        COND_RETURN_ERROR_MSG_CALL(
-            ERR_MODULE_HCCL, vfId != 0U, RT_ERROR_INVALID_VALUE, "invalid vfId, vfId=%u, expect vfId=0", vfId);
+        COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+            vfId != 0U, RT_ERROR_INVALID_VALUE, "Delivering an RDMA Doorbell task", vfId, "dbIndex.vfId", "0");
 
         const int64_t phyDieId = taskInfo->stream->Device_()->GetPhyDieId();
-        COND_RETURN_ERROR_MSG_CALL(
-            ERR_MODULE_HCCL, static_cast<uint32_t>(phyDieId) != dieId, RT_ERROR_INVALID_VALUE,
-            "invalid dieId, dieId=%u, phyDieId=%u", dieId, static_cast<uint32_t>(phyDieId));
+        COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+            static_cast<uint32_t>(phyDieId) != dieId, RT_ERROR_INVALID_VALUE, "Delivering an RDMA Doorbell task", dieId,
+            "dbIndex.dieId", static_cast<uint32_t>(phyDieId));
     }
 
     return RT_ERROR_NONE;

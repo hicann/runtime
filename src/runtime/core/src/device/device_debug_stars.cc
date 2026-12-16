@@ -13,6 +13,7 @@
 #include "device_debug_c.hpp"
 #include "runtime.hpp"
 #include "program.hpp"
+#include <cinttypes>
 #include <map>
 #include "device.hpp"
 #include "driver_enum_desc.hpp"
@@ -61,21 +62,23 @@ rtError_t CheckMemoryParam(const rtDebugMemoryParam_t* const param)
     const auto& iter = BUFFER_SIZE.find(param->debugMemType);
     if (iter != BUFFER_SIZE.end()) {
         const bool isValid = ((param->srcAddr + param->memLen) <= iter->second);
-        COND_RETURN_ERROR(
-            (!isValid), RT_ERROR_INVALID_VALUE,
-            "The read memory boundary exceeds the hardware memory boundary of the specified memory type,"
-            " debugMemType=%s(%d), srcAddr=0x%llx, memLen=%llu, boundary=%llu.",
-            DebugMemoryTypeName(param->debugMemType), param->debugMemType, param->srcAddr, param->memLen, iter->second);
+        COND_RETURN_AND_MSG_OUTER(
+            (!isValid), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Reading AI Core local memory",
+            "srcAddr or Parameter memLen",
+            RtFmtMsg(
+                "For debugMemType=%s(%d), srcAddr (0x%" PRIx64 ") plus memLen (%" PRIu64
+                " bytes) must not exceed 0x%" PRIx64,
+                DebugMemoryTypeName(param->debugMemType), param->debugMemType, param->srcAddr, param->memLen,
+                iter->second));
     }
     if (param->debugMemType == RT_MEM_TYPE_REGISTER) {
-        COND_RETURN_ERROR(
-            (param->elementSize == 0U), RT_ERROR_INVALID_VALUE,
-            "CheckMemoryParam failed, elementSize cannot be 0, debugMemType=%s(%d), srcAddr=0x%llx, memLen=%llu.",
-            DebugMemoryTypeName(param->debugMemType), param->debugMemType, param->srcAddr, param->memLen);
-        COND_RETURN_ERROR(
-            (param->memLen % param->elementSize != 0), RT_ERROR_INVALID_VALUE,
-            "The read memory length %llu is not aligned with the register bit width %u.", param->memLen,
-            param->elementSize);
+        COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+            (param->elementSize == 0U), RT_ERROR_INVALID_VALUE, "Reading AI Core registers", param->elementSize,
+            "elementSize", "not equal to 0");
+        COND_RETURN_AND_MSG_OUTER(
+            (param->memLen % param->elementSize != 0), RT_ERROR_INVALID_VALUE, ErrorCode::EE1011,
+            "Reading AI Core registers", param->memLen, "memLen",
+            RtFmtMsg("The read length is not aligned to the register element size (%u bytes)", param->elementSize));
     }
     return RT_ERROR_NONE;
 }
@@ -84,14 +87,16 @@ rtError_t CheckMemoryParam(const rtDebugMemoryParam_t* const param)
 
 rtError_t DebugReadAICore(const rtDebugMemoryParam_t* const param, const Device* const device)
 {
-    COND_RETURN_ERROR((!device->IsCoredumpEnable()), RT_ERROR_INVALID_VALUE, "Coredump mode is disabled!");
+    COND_RETURN_AND_MSG_OUTER(
+        (!device->IsCoredumpEnable()), RT_ERROR_INVALID_VALUE, ErrorCode::EE1018,
+        "Reading AI Core registers or local memory",
+        "Core dump mode is disabled on the current device. Call the rtDebugSetDumpMode API to enable it");
     auto ret = CheckMemoryParam(param);
     ERROR_RETURN(ret, "CheckMemoryParam fail.");
     RT_LOG(
         RT_LOG_INFO,
-        "Start to DebugReadAICore, coreType=%u, coreId=%u, debugMemType=" RT_ENUM_LOG_FORMAT(
-            "%u") ", elementSize=%u, "
-                  "memLen=%llu, srcAddr=0x%llx, dstAddr=0x%llx.",
+        "Start to DebugReadAICore, coreType=%hhu, coreId=%hu, debugMemType=" RT_ENUM_LOG_FORMAT(
+            "%u") ", elementSize=%u, memLen=%llu, srcAddr=0x%llx, dstAddr=0x%llx.",
         param->coreType, param->coreId,
         RT_ENUM_LOG_VALUE(static_cast<uint32_t>(param->debugMemType), DebugMemoryTypeName(param->debugMemType)),
         param->elementSize, param->memLen, param->srcAddr, param->dstAddr);
@@ -136,10 +141,14 @@ rtError_t DebugReadAICore(const rtDebugMemoryParam_t* const param, const Device*
         rtDebugReportInfo_t reportInfo = {};
         ret = SendAndRecvDebugTask(&sendInfo, &reportInfo, device);
         COND_RETURN_ERROR(
-            ((ret != RT_ERROR_NONE) || (reportInfo.returnVal != 0U)), RT_ERROR_INVALID_VALUE,
-            "DebugReadAICore failed, retCode=%#x, reportVal=%u, coreType=%u, coreId=%u, debugMemType=%s(%u), "
-            "elementSize=%u, memLen=%llu, srcAddr=0x%llx, dstAddr=0x%llx.",
-            ret, reportInfo.returnVal, param->coreType, param->coreId, DebugMemoryTypeName(param->debugMemType),
+            ret != RT_ERROR_NONE, RT_ERROR_INVALID_VALUE, "Failed to send or receive AI Core debug task, retCode=%#x.",
+            ret);
+        COND_RETURN_AND_MSG_INNER(
+            reportInfo.returnVal != 0U, RT_ERROR_INVALID_VALUE,
+            "Failed to read AI Core data on device (device_id=%u). The device returned a nonzero debug response "
+            "(returnVal=%u, coreType=%hhu, coreId=%hu, debugMemType=%s(%u), elementSize=%u, memLen=%" PRIu64
+            ", srcAddr=0x%" PRIx64 ", dstAddr=0x%" PRIx64 ").",
+            deviceId, reportInfo.returnVal, param->coreType, param->coreId, DebugMemoryTypeName(param->debugMemType),
             static_cast<uint32_t>(param->debugMemType), memoryParam->elementSize, memoryParam->memLen,
             memoryParam->srcAddr, memoryParam->dstAddr);
 

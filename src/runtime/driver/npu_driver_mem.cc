@@ -1279,6 +1279,15 @@ rtError_t NpuDriver::DevMemAllocPolicyOffline(
     }
 
     if (memPolicy == RT_MEMORY_POLICY_HUGE1G_PAGE_ONLY) {
+        if (config->isLogError) {
+            RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+                ErrorCode::EE1006, "Allocating device memory", MemoryPolicyToString(memPolicy),
+                "The offline allocation path does not support 1 GB huge pages with this policy");
+        } else {
+            RT_LOG(
+                RT_LOG_WARNING, "Memory policy %s is not supported on this offline allocation path.",
+                MemoryPolicyToString(memPolicy).c_str());
+        }
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
 
@@ -1338,6 +1347,9 @@ rtError_t NpuDriver::DevMemAllocOffline(
         }
 
         RT_LOG(RT_LOG_INFO, "Device MbindHbm begin.");
+        COND_RETURN_AND_MSG_OUTER(
+            (&drvMbindHbm == nullptr) && config->isLogError, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1015,
+            "Binding HBM in offline mode", "The driver interface drvMbindHbm does not exist.");
         COND_RETURN_WARN(
             &drvMbindHbm == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] drvMbindHbm does not support.");
         // envType_: 0:FPGA 1:EMU 2:ESL 3:ASIC

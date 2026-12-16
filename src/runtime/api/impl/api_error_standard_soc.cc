@@ -491,14 +491,13 @@ rtError_t ApiErrorDecorator::UbDirectSend(rtUbWqeInfo_t* const wqeInfo, Stream* 
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(wqeInfo, RT_ERROR_INVALID_VALUE, "Delivering a UB Direct task");
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(wqeInfo->wqe, RT_ERROR_INVALID_VALUE, "Delivering a UB Direct task");
+    const int32_t wqeLen = wqeInfo->wqeSize == 0 ? UB_DIRECT_WQE_MIN_LEN : UB_DIRECT_WQE_MAX_LEN;
     COND_RETURN_AND_MSG_OUTER(
-        (wqeInfo->wqeSize == 0 && wqeInfo->wqePtrLen != UB_DIRECT_WQE_MIN_LEN) ||
-            (wqeInfo->wqeSize == 1 && wqeInfo->wqePtrLen != UB_DIRECT_WQE_MAX_LEN),
-        RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Delivering a UB Direct task",
+        wqeInfo->wqePtrLen != wqeLen, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Delivering a UB Direct task",
         "wqeInfo->wqePtrLen or wqeInfo->wqeSize",
         RtFmtMsg(
-            "Parameter wqeInfo->wqePtrLen %u and parameter wqeInfo->wqeSize %u do not match", wqeInfo->wqePtrLen,
-            wqeInfo->wqeSize));
+            "When wqeSize is %u, wqePtrLen must be %d bytes, but the supplied length is %u bytes", wqeInfo->wqeSize,
+            wqeLen, wqeInfo->wqePtrLen));
     return impl_->UbDirectSend(wqeInfo, stm);
 }
 

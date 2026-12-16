@@ -5232,6 +5232,12 @@ TEST_F(ApiDavidTest, test_model_kinds_task_on_david)
     error = rtModelBindStream(model, streamHandle_, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
+    uint8_t wqe[UB_DIRECT_WQE_MIN_LEN] = {};
+    rtUbWqeInfo_t wqeInfo = {};
+    wqeInfo.wqe = wqe;
+    wqeInfo.wqePtrLen = sizeof(wqe);
+    EXPECT_EQ(rtUbDirectSend(&wqeInfo, streamHandle_), ACL_ERROR_RT_INTERNAL_ERROR);
+
     error = rtEndGraphEx(model, streamHandle_, 2);
     EXPECT_EQ(error, RT_ERROR_NONE);
 

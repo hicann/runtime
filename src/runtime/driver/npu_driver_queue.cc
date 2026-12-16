@@ -349,8 +349,9 @@ rtError_t NpuDriver::MemGrpAttach(const char_t* const name, const int32_t timeou
 rtError_t NpuDriver::BufEventTrigger(const char_t* const name)
 {
     RT_LOG(RT_LOG_INFO, "BufEventTrigger begin.");
-    COND_RETURN_WARN(
-        &halBufEventReport == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halBufEventReport does not exist.");
+    COND_RETURN_AND_MSG_OUTER(
+        &halBufEventReport == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1015, "Triggering a buffer event",
+        "The driver interface halBufEventReport does not exist.");
 
     const drvError_t drvRet = halBufEventReport(name);
     if (drvRet != DRV_ERROR_NONE) {

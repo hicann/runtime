@@ -119,13 +119,12 @@ RTS_API rtError_t rtEschedQueryInfo(
     ApiEsched* const apiEschedInstance = ApiEsched::Instance();
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiEschedInstance);
 
-    if (!IS_SUPPORT_CHIP_FEATURE(
-            rtInstance->GetChipType(), RtOptionalFeatureType::RT_FEATURE_DRIVER_ESCHED_QUERY_INFO)) {
-        RT_LOG(
-            RT_LOG_ERROR, "Chip type %d does not support driver esched query info.",
-            static_cast<int32_t>(rtInstance->GetChipType()));
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
-    }
+    const rtChipType_t chipType = rtInstance->GetChipType();
+    COND_RETURN_EXT_ERRCODE_AND_MSG_OUTER(
+        !IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_DRIVER_ESCHED_QUERY_INFO),
+        RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1005,
+        RtFmtMsg(
+            "querying event scheduling information from the driver (chipType=%d)", static_cast<int32_t>(chipType)));
 
     const rtError_t ret = apiEschedInstance->EschedQueryInfo(devId, type, inPut, outPut);
     COND_RETURN_WITH_NOLOG(ret == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);

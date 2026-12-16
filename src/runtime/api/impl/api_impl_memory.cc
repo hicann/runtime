@@ -320,7 +320,10 @@ rtError_t ApiImpl::ParseMallocCfg(const rtMallocConfig_t* const cfg, rtConfigVal
                 RT_LOG(RT_LOG_ERROR, "invalid attribute %s", MallocAttrToString(cfg->attrs[i].attr));
                 RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
                     ErrorCode::EE1003, "Parsing the memory allocation configuration",
-                    MallocAttrToString(cfg->attrs[i].attr), "cfg->attrs[i].attr", "[0, 2]");
+                    MallocAttrToString(cfg->attrs[i].attr), RtFmtMsg("cfg->attrs[%zu].attr", i),
+                    RtFmtMsg(
+                        "[%d, %d]", static_cast<int>(RT_MEM_MALLOC_ATTR_RSV),
+                        static_cast<int>(RT_MEM_MALLOC_ATTR_DEVICE_ID)));
                 return RT_ERROR_INVALID_VALUE;
         }
     }
@@ -386,7 +389,7 @@ rtError_t ApiImpl::DevMalloc(
             "Failed to convert the user device ID %u to driver device ID.", cfgVal.deviceId);
         if (realDeviceId != curCtx->Device_()->Id_()) {
             RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
-                ErrorCode::EE1011, "Allocating device memory", cfgVal.deviceId, "Parameter cfg deviceId",
+                ErrorCode::EE1011, "Allocating device memory", cfgVal.deviceId, "cfg deviceId",
                 RtFmtMsg(
                     "The configured device resolves to device %u, but the current context uses device %u; "
                     "select the current context device in Parameter cfg",

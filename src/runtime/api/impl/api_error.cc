@@ -5046,7 +5046,8 @@ rtError_t ApiErrorDecorator::MemQueueReset(const int32_t devId, const uint32_t q
 
 rtError_t ApiErrorDecorator::MemQueueEnQueue(const int32_t devId, const uint32_t qid, void* const enQBuf)
 {
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(enQBuf, RT_ERROR_INVALID_VALUE, "Memory queue enqueuing");
+    COND_RETURN_AND_MSG_OUTER(
+        enQBuf == nullptr, RT_ERROR_INVALID_VALUE, ErrorCode::EE1004, "Memory queue enqueuing", "memBuf");
     int32_t realDeviceId = 0;
     if (IsHostCpuDevId(devId)) {
         realDeviceId = DEFAULT_HOSTCPU_LOGIC_DEVICE_ID;
@@ -5061,7 +5062,8 @@ rtError_t ApiErrorDecorator::MemQueueEnQueue(const int32_t devId, const uint32_t
 
 rtError_t ApiErrorDecorator::MemQueueDeQueue(const int32_t devId, const uint32_t qid, void** const deQBuf)
 {
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(deQBuf, RT_ERROR_INVALID_VALUE, "Memory queue dequeuing");
+    COND_RETURN_AND_MSG_OUTER(
+        deQBuf == nullptr, RT_ERROR_INVALID_VALUE, ErrorCode::EE1004, "Memory queue dequeuing", "memBuf");
     int32_t realDeviceId = 0;
     if (IsHostCpuDevId(devId)) {
         realDeviceId = DEFAULT_HOSTCPU_LOGIC_DEVICE_ID;

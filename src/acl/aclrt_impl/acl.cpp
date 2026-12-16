@@ -579,7 +579,7 @@ aclError aclFinalizeInternal()
         }
         const int32_t adxRet = funcs.serverUnInit();
         if (adxRet != 0) {
-            ACL_LOG_CALL_ERROR("[Generate][DumpFile]generate dump file failed in disk, adx errorCode = %d", adxRet);
+            ACL_LOG_CALL_ERROR("[Check][DumpCallback]Failed to uninitialize the dump server, errorCode = %d", adxRet);
             return ACL_ERROR_INTERNAL_ERROR;
         }
     }

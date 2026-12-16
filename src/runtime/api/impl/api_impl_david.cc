@@ -1562,9 +1562,16 @@ rtError_t ApiImplDavid::UbDirectSend(rtUbWqeInfo_t* const wqeInfo, Stream* const
 
     COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
         curStm, curCtx, RT_ERROR_STREAM_CONTEXT, "Delivering a UB Direct task");
-    COND_RETURN_ERROR_MSG_INNER(
-        curStm->GetBindFlag(), RT_ERROR_STREAM_INVALID, "UbDirectSend does not support model stream, stream_id=%d.",
-        curStm->Id_());
+    if (curStm->GetBindFlag()) {
+        const Model* const model = curStm->Model_();
+        const std::string modelInfo = (model != nullptr) ? RtFmtMsg(" (model_id=%u)", model->Id_()) : "";
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+            ErrorCode::EE1016, "Delivering a UB Direct task",
+            RtFmtMsg(
+                "Stream (stream_id=%d) is bound to a model%s. Use a stream that is not bound to a model", curStm->Id_(),
+                modelInfo.c_str()));
+        return RT_ERROR_STREAM_INVALID;
+    }
     COND_RETURN_WARN(
         curStm->IsCapturing(), RT_ERROR_FEATURE_NOT_SUPPORT, "Ub direct tasks cannot be delivered in capture mode.");
 
