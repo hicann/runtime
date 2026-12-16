@@ -427,6 +427,31 @@ set_source_files_properties(${libruntime_aclrt_impl_src_files}
         COMPILE_DEFINITIONS "OS_TYPE=0;FUNC_VISIBILITY"
 )
 
+include(${RUNTIME_CMAKE_DIR}/acl_api_stubs.cmake)
+set(ACL_IMPL_WEAK_REAL_SRC_FILES
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_impl_base.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/allocator.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/callback.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/callback_api.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/context.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/data_buffer.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/device.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/dfx.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/event.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/group.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/kernel.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/label.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/memory.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/model_ri.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/notify.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/snapshot.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/stream.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/toolchain/dump.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/types/fp16.cpp
+)
+configure_acl_impl_weak_real_sources(tiny ${ACL_IMPL_WEAK_REAL_SRC_FILES})
+
 #------------------------- runtime v100 -------------------------
 set(libruntime_v100_src_files
     ${RUNTIME_CORE_DIR}/src/common/api_enum_log.cc
@@ -712,6 +737,12 @@ macro(add_runtime_common_library target_name)
     endif()
 endmacro()
 
+generate_acl_api_stubs(
+    tiny
+    ${RUNTIME_CMAKE_DIR}/tiny_unsupported_acl_api.def
+    RUNTIME_TINY_GENERATED_ACL_STUB_SOURCE
+)
+
 #------------------------- runtime only api -------------------------
 macro(add_runtime_api_library target_name)
     add_library(${target_name} SHARED
@@ -720,6 +751,7 @@ macro(add_runtime_api_library target_name)
         ${RUNTIME_CORE_DIR}/src/profiler/prof_map_ge_model_device.cc
         ${RUNTIME_CORE_DIR}/src/plugin_manage/runtime_keeper.cc
         ${libruntime_aclrt_impl_src_files}
+        ${RUNTIME_TINY_GENERATED_ACL_STUB_SOURCE}
         $<TARGET_OBJECTS:runtime_platform_tiny>
     )
 
@@ -739,6 +771,7 @@ macro(add_runtime_api_library target_name)
         -Wfloat-equal
     )
     enable_runtime_api_weak_override(${target_name})
+    enable_acl_impl_weak_override(${target_name})
 
     target_include_directories(${target_name} PRIVATE
         ${RUNTIME_INC_DIR_TINY}

@@ -347,6 +347,28 @@ ACL_API_STUB(aclZero, ZERO)
         ):
             self.assertNotIn(name, unsupported_names)
 
+    def test_tiny_product_matches_confirmed_acl_support(self):
+        wrapper = GENERATOR.parse_wrapper(REPO_ROOT / "src/acl/aclrt_impl/acl_rt_wrapper.h")
+        product = REPO_ROOT / "src/runtime/cmake/tiny_unsupported_acl_api.def"
+        version, real_provider_count, product_entries = GENERATOR.parse_product_def(product)
+        entries = GENERATOR.select_entries(wrapper, product_entries)
+        GENERATOR.validate_real_provider_count(wrapper, entries, real_provider_count)
+
+        self.assertEqual(version, 1)
+        self.assertEqual(len(entries), 305)
+        self.assertEqual(real_provider_count, 117)
+        policies = dict(product_entries)
+        for name, policy in (
+            ("aclrtGetDeviceCount", "COUNT_ONE"),
+            ("aclrtGetRunMode", "RUN_MODE_DEVICE"),
+            ("aclrtGetSocSeries", "NULLPTR"),
+            ("aclrtMallocWithCfg", "DELEGATE_ACLRT_MALLOC"),
+            ("aclrtProfTrace", "SUCCESS_NOOP"),
+            ("aclrtStreamBatchMemOp", "RT_FEATURE_NOT_SUPPORT"),
+        ):
+            with self.subTest(api=name):
+                self.assertEqual(policies.get(name), policy)
+
     def test_stream_batch_mem_op_is_unsupported_on_arch5162(self):
         wrapper = GENERATOR.parse_wrapper(
             REPO_ROOT / "src/acl/aclrt_impl/acl_rt_wrapper.h"

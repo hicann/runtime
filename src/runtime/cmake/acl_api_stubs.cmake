@@ -19,8 +19,8 @@ set(ACL_API_STUB_WRAPPER
 )
 
 function(check_acl_api_stub_product product)
-    if(NOT "${product}" STREQUAL "arch5162")
-        message(FATAL_ERROR "ACL API generated stubs are restricted to arch5162 libruntime.so")
+    if(NOT "${product}" STREQUAL "arch5162" AND NOT "${product}" STREQUAL "tiny")
+        message(FATAL_ERROR "ACL API generated stubs are restricted to arch5162 and tiny libruntime.so")
     endif()
 endfunction()
 
