@@ -20,6 +20,9 @@ aclError aclInit(const char *configPath)
 
 ### 产品支持情况
 
+<!-- npu="960" id84309 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84309 -->
 <!-- npu="950" id3235 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3235 -->
@@ -64,7 +67,7 @@ aclError aclInit(const char *configPath)
 
 ### 约束说明
 
-<!-- npu="950,A3,910b,910,310p,310b" id1 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id1 -->
 - 一个进程内支持多次调用aclInit接口初始化，但需调用aclFinalize或aclFinalizeReference接口去初始化，支持以下场景：
     - 每次调用aclInit接口时，配置必须保持一致，否则仅首次调用的配置有效，后续调用aclInit接口可能会导致报错或配置无效。
     - 为兼容旧版本，重复调用aclInit接口会返回ACL\_ERROR\_REPEAT\_INITIALIZE错误码，您可以忽略该错误继续处理业务。
@@ -423,7 +426,7 @@ err\_msg\_mode参数取值范围：0为默认值，表示按线程级别获取�
 }
 ```
 
-<!-- npu="950,A3,910b,910,310p,310b" id15 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id15 -->
 ### 默认Device配置示例
 
 **默认Device配置**（用于配置默认的计算设备）。若同时通过[aclrtSetDevice](04_device_management.md#aclrtSetDevice)接口指定Device，则aclrtSetDevice接口优先级高。用户开启默认Device功能后，若需要显式创建Context，则需要调用[aclrtSetDevice](04_device_management.md#aclrtSetDevice)，否则可能会导致业务异常。
@@ -441,7 +444,7 @@ default\_device参数处设置Device ID，Device ID可设置为0或十进制正�
 ```
 <!-- end id15 -->
 
-<!-- npu="950,A3,910b,310b" id16 -->
+<!-- npu="960,950,A3,910b,310b" id16 -->
 ### AI Core栈空间大小配置示例
 
 **AI Core栈空间大小配置**，用于控制进程中Kernel执行时为每个AI Core分配的栈空间大小，**默认为32KB**。
@@ -464,6 +467,9 @@ aicore\_stack\_size参数处设置栈空间大小，单位Byte，取值有以下
 - aicore\_stack\_size最小值为32KB，若传入的aicore\_stack\_size小于32KB，则按默认配置32KB处理。
 - 各产品的aicore\_stack\_size最大值如下：
 
+    <!-- npu="960" id84626 -->
+    在Ascend 960DT系列产品上，aicore\_stack\_size最大值为144KB。
+    <!-- end id84626 -->
     <!-- npu="950" id20 -->
     在Ascend 950PR&950DT系列产品上，aicore\_stack\_size最大值为128KB。
     <!-- end id20 -->
@@ -487,13 +493,19 @@ aicore\_stack\_size参数处设置栈空间大小，单位Byte，取值有以下
 ```
 <!-- end id16 -->
 
-<!-- npu="950" id23 -->
+<!-- npu="960,950" id23 -->
 ### SIMT算子栈空间大小配置示例
 
 **SIMT（Single Instruction Multiple Thread）栈空间大小配置**，用于控制每个线程中SIMT算子的栈空间大小以及SIMT算子的分支（Divergence）栈空间大小，单位Byte。
 
+仅如下型号支持该配置：
+
+<!-- npu="960" id84655 -->
+Ascend 960DT系列产品
+<!-- end id84655 -->
+
 <!-- npu="950" id24 -->
-仅Ascend 950PR&950DT系列产品支持该配置。
+Ascend 950PR&950DT系列产品
 <!-- end id24 -->
 
 simt\_stack\_size参数处设置SIMT算子每个线程的栈空间大小，单位Byte。默认值为1152Byte。
@@ -514,13 +526,19 @@ simt\_stack\_size和simt\_divergence\_stack\_size的取值都必须是128的整�
 ```
 <!-- end id23 -->
 
-<!-- npu="950" id25 -->
+<!-- npu="960,950" id25 -->
 ### SIMT Printf维测空间大小配置示例
 
 SIMT（Single Instruction Multiple Thread）Printf维测空间大小配置，用于控制SIMT算子可以Printf打印的空间大小，单位Byte。
 
+仅如下型号支持该配置：
+
+<!-- npu="960" id84656 -->
+Ascend 960DT系列产品
+<!-- end id84656 -->
+
 <!-- npu="950" id26 -->
-仅Ascend 950PR&950DT系列产品支持该配置。
+Ascend 950PR&950DT系列产品
 <!-- end id26 -->
 
 simt\_printf\_fifo\_size参数处设置SIMT算子Printf维测空间大小，单位Byte。其取值都必须是8的整数倍，如果传入的不是8的整数倍，则接口内部会自动向上取整，确保其为8的整数倍。
@@ -536,13 +554,19 @@ simt\_printf\_fifo\_size配置默认值2MB，最小值是1MB，最大值64MB。
 ```
 <!-- end id25 -->
 
-<!-- npu="950,A3,910b" id27 -->
+<!-- npu="960,950,A3,910b" id27 -->
 ### SIMD Printf维测空间大小配置示例
 
-SIMD（Single Instruction Multiple Data）Printf维测空间大小配置，用于控制每个Core上SIMD算子可以Printf打印的空间大小，单位Byte。仅如下型号支持该配置：
+SIMD（Single Instruction Multiple Data）Printf维测空间大小配置，用于控制每个Core上SIMD算子可以Printf打印的空间大小，单位Byte。
+
+仅如下型号支持该配置：
+
+<!-- npu="960" id84657 -->
+Ascend 960DT系列产品
+<!-- end id84657 -->
 
 <!-- npu="950,A3,910b" id28 -->
-仅Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品支持该配置。
+Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品
 <!-- end id28 -->
 
 simd\_printf\_fifo\_size\_per\_core参数处设置SIMD算子Printf维测空间大小，单位Byte。其取值都必须是8的整数倍，如果传入的不是8的整数倍，则接口内部会自动向上取整，确保其为8的整数倍。
@@ -572,6 +596,9 @@ aclError aclFinalize()
 
 ### 产品支持情况
 
+<!-- npu="960" id84310 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84310 -->
 <!-- npu="950" id666 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id666 -->
@@ -602,7 +629,7 @@ aclError aclFinalize()
 
 去初始化函数，用于释放进程内acl接口使用的相关资源。
 
-<!-- npu="950,A3,910b,910,310p,310b" id29 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id29 -->
 对于涉及Device业务日志回传到Host的场景，本接口默认增加2000ms延时（实际最大延时可达2000ms），以确保ERROR级别和EVENT级别日志完整回传，防止丢失。您可以将ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT环境变量设置为0（命令示例：export ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT=0），来取消该默认延时。关于ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT环境变量的详细描述请参见《[环境变量参考](../env_vars/ASCEND_LOG_DEVICE_FLUSH_TIMEOUT.md)》。
 <!-- end id29 -->
 
@@ -634,6 +661,9 @@ aclError aclFinalizeReference(uint64_t *refCount)
 
 ### 产品支持情况
 
+<!-- npu="960" id84311 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84311 -->
 <!-- npu="950" id3207 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3207 -->
@@ -696,6 +726,9 @@ aclError aclInitCallbackRegister(aclRegisterCallbackType type, aclInitCallbackFu
 
 ### 产品支持情况
 
+<!-- npu="960" id84312 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84312 -->
 <!-- npu="950" id988 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id988 -->
@@ -754,6 +787,9 @@ aclError aclInitCallbackUnRegister(aclRegisterCallbackType type, aclInitCallback
 
 ### 产品支持情况
 
+<!-- npu="960" id84313 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84313 -->
 <!-- npu="950" id2444 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2444 -->
@@ -809,6 +845,9 @@ aclError aclFinalizeCallbackRegister(aclRegisterCallbackType type, aclFinalizeCa
 
 ### 产品支持情况
 
+<!-- npu="960" id84314 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84314 -->
 <!-- npu="950" id2332 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2332 -->
@@ -867,6 +906,9 @@ aclError aclFinalizeCallbackUnRegister(aclRegisterCallbackType type, aclFinalize
 
 ### 产品支持情况
 
+<!-- npu="960" id84315 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84315 -->
 <!-- npu="950" id155 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id155 -->

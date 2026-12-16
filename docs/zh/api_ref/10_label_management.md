@@ -19,6 +19,9 @@ aclError aclrtCreateLabel(aclrtLabel *label)
 
 ### 产品支持情况
 
+<!-- npu="960" id84449 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84449 -->
 <!-- npu="950" id484 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id484 -->
@@ -75,6 +78,9 @@ aclError aclrtSetLabel(aclrtLabel label, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84450 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84450 -->
 <!-- npu="950" id386 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id386 -->
@@ -130,6 +136,9 @@ aclError aclrtDestroyLabel(aclrtLabel label)
 
 ### 产品支持情况
 
+<!-- npu="960" id84451 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84451 -->
 <!-- npu="950" id2185 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2185 -->
@@ -184,6 +193,9 @@ aclError aclrtCreateLabelList(aclrtLabel *labels, size_t num, aclrtLabelList *la
 
 ### 产品支持情况
 
+<!-- npu="960" id84452 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84452 -->
 <!-- npu="950" id1611 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1611 -->
@@ -240,6 +252,9 @@ aclError aclrtDestroyLabelList(aclrtLabelList labelList)
 
 ### 产品支持情况
 
+<!-- npu="960" id84453 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84453 -->
 <!-- npu="950" id1093 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1093 -->
@@ -294,6 +309,9 @@ aclError aclrtSwitchLabelByIndex(void *ptr, uint32_t maxValue, aclrtLabelList la
 
 ### 产品支持情况
 
+<!-- npu="960" id84454 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84454 -->
 <!-- npu="950" id1233 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1233 -->

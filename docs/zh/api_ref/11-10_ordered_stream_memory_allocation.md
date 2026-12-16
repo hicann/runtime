@@ -230,6 +230,9 @@ aclError aclrtMemPoolCreate(aclrtMemPool *memPool, const aclrtMemPoolProps *pool
 
 ### 产品支持情况
 
+<!-- npu="960" id84538 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84538 -->
 <!-- npu="950" id3039 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3039 -->
@@ -287,6 +290,9 @@ aclError aclrtMemPoolDestroy(const aclrtMemPool memPool)
 
 ### 产品支持情况
 
+<!-- npu="960" id84539 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84539 -->
 <!-- npu="950" id1555 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1555 -->
@@ -343,6 +349,9 @@ aclError aclrtMemPoolSetAttr(aclrtMemPool memPool, aclrtMemPoolAttr attr, void *
 
 ### 产品支持情况
 
+<!-- npu="960" id84540 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84540 -->
 <!-- npu="950" id1485 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1485 -->
@@ -403,6 +412,9 @@ aclError aclrtMemPoolGetAttr(aclrtMemPool memPool, aclrtMemPoolAttr attr, void *
 
 ### 产品支持情况
 
+<!-- npu="960" id84541 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84541 -->
 <!-- npu="950" id1695 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1695 -->
@@ -462,6 +474,9 @@ aclError aclrtMemPoolMallocAsync(void **ptr, size_t size, aclrtMemPool memPool, 
 **须知：本接口为试验特性，后续版本可能会存在变更，不支持应用于生产环境中。**
 ### 产品支持情况
 
+<!-- npu="960" id84542 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84542 -->
 <!-- npu="950" id1569 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1569 -->
@@ -521,6 +536,9 @@ aclError aclrtMemPoolFreeAsync(void *ptr, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84543 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84543 -->
 <!-- npu="950" id512 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id512 -->
@@ -578,6 +596,9 @@ aclError aclrtMemPoolTrimTo(aclrtMemPool memPool, size_t minBytesToKeep)
 
 ### 产品支持情况
 
+<!-- npu="960" id84544 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84544 -->
 <!-- npu="950" id1030 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1030 -->
@@ -639,6 +660,9 @@ aclError aclrtMemPoolSetAccess(aclrtMemPool memPool, const aclrtMemAccessDesc *d
 
 ### 产品支持情况
 
+<!-- npu="960" id84545 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84545 -->
 <!-- npu="950" id9501 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id9501 -->
@@ -701,6 +725,9 @@ aclError aclrtMemPoolGetAccess(aclrtMemPool memPool, const aclrtMemLocation *loc
 
 ### 产品支持情况
 
+<!-- npu="960" id84546 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84546 -->
 <!-- npu="950" id9511 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id9511 -->

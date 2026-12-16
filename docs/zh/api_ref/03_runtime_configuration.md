@@ -24,6 +24,9 @@ aclError aclrtSetSysParamOpt(aclSysParamOpt opt, int64_t value)
 
 ### 产品支持情况
 
+<!-- npu="960" id84316 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84316 -->
 <!-- npu="950" id8 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id8 -->
@@ -81,6 +84,9 @@ aclError aclrtGetSysParamOpt(aclSysParamOpt opt, int64_t *value)
 
 ### 产品支持情况
 
+<!-- npu="960" id84317 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84317 -->
 <!-- npu="950" id2752 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2752 -->
@@ -138,6 +144,9 @@ aclError aclrtGetDeviceResLimit(int32_t deviceId, aclrtDevResLimitType type, uin
 
 ### 产品支持情况
 
+<!-- npu="960" id84318 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84318 -->
 <!-- npu="950" id3305 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3305 -->
@@ -196,6 +205,9 @@ aclError aclrtSetDeviceResLimit(int32_t deviceId, aclrtDevResLimitType type, uin
 
 ### 产品支持情况
 
+<!-- npu="960" id84319 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84319 -->
 <!-- npu="950" id232 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id232 -->
@@ -262,6 +274,9 @@ aclError aclrtResetDeviceResLimit(int32_t deviceId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84320 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84320 -->
 <!-- npu="950" id281 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id281 -->
@@ -316,6 +331,9 @@ aclError aclrtGetStreamResLimit(aclrtStream stream, aclrtDevResLimitType type, u
 
 ### 产品支持情况
 
+<!-- npu="960" id84321 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84321 -->
 <!-- npu="950" id3060 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3060 -->
@@ -374,6 +392,9 @@ aclError aclrtSetStreamResLimit(aclrtStream stream, aclrtDevResLimitType type, u
 
 ### 产品支持情况
 
+<!-- npu="960" id84322 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84322 -->
 <!-- npu="950" id3074 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3074 -->
@@ -434,6 +455,9 @@ aclError aclrtResetStreamResLimit(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84323 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84323 -->
 <!-- npu="950" id1674 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1674 -->
@@ -488,6 +512,9 @@ aclError aclrtUseStreamResInCurrentThread(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84324 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84324 -->
 <!-- npu="950" id1226 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1226 -->
@@ -542,6 +569,9 @@ aclError aclrtUnuseStreamResInCurrentThread(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84325 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84325 -->
 <!-- npu="950" id400 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id400 -->
@@ -596,6 +626,9 @@ aclError aclrtGetResInCurrentThread(aclrtDevResLimitType type, uint32_t *value)
 
 ### 产品支持情况
 
+<!-- npu="960" id84326 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84326 -->
 <!-- npu="950" id2913 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2913 -->

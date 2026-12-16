@@ -19,6 +19,9 @@ aclError aclrtIpcMemGetExportKey(void *devPtr, size_t size, char *key, size_t le
 
 ### 产品支持情况
 
+<!-- npu="960" id84526 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84526 -->
 <!-- npu="950" id1275 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1275 -->
@@ -118,6 +121,9 @@ aclError aclrtIpcMemSetImportPid(const char *key, int32_t *pid, size_t num)
 
 ### 产品支持情况
 
+<!-- npu="960" id84527 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84527 -->
 <!-- npu="950" id1191 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1191 -->
@@ -176,6 +182,9 @@ aclError aclrtIpcMemImportPidInterServer(const char *key, aclrtServerPid *server
 
 ### 产品支持情况
 
+<!-- npu="960" id84528 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84528 -->
 <!-- npu="950" id519 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id519 -->
@@ -236,6 +245,9 @@ aclError aclrtIpcMemImportByKey(void **devPtr, const char *key, uint64_t flags)
 
 ### 产品支持情况
 
+<!-- npu="960" id84529 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84529 -->
 <!-- npu="950" id568 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id568 -->
@@ -294,6 +306,9 @@ aclError aclrtIpcMemSetAttr(const char *key, aclrtIpcMemAttrType type, uint64_t 
 
 ### 产品支持情况
 
+<!-- npu="960" id84530 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84530 -->
 <!-- npu="950" id421 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id421 -->
@@ -328,8 +343,8 @@ aclError aclrtIpcMemSetAttr(const char *key, aclrtIpcMemAttrType type, uint64_t 
 对于Atlas A3系列产品，若需设置IPC共享内存的属性信息，在调用[aclrtIpcMemGetExportKey](#aclrtIpcMemGetExportKey)接口的进程中，需要先调用aclrtIpcMemSetAttr接口，再调用[aclrtIpcMemGetExportKey](#aclrtIpcMemGetExportKey)接口，且两个接口中的key必须保持一致。
 <!-- end id3 -->
 
-<!-- npu="950" id4 -->
-对于Ascend 950PR&950DT系列产品，若需设置IPC共享内存的属性信息，在调用[aclrtIpcMemImportByKey](#aclrtIpcMemImportByKey)接口的进程中，需要先调用aclrtIpcMemSetAttr接口，再调用[aclrtIpcMemImportByKey](#aclrtIpcMemImportByKey)接口，且两个接口中的key必须保持一致。
+<!-- npu="960,950" id4 -->
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，若需设置IPC共享内存的属性信息，在调用[aclrtIpcMemImportByKey](#aclrtIpcMemImportByKey)接口的进程中，需要先调用aclrtIpcMemSetAttr接口，再调用[aclrtIpcMemImportByKey](#aclrtIpcMemImportByKey)接口，且两个接口中的key必须保持一致。
 
 对同一个key多次调用aclrtIpcMemSetAttr接口设置attr时，以最后一次设置的attr值为准。
 <!-- end id4 -->
@@ -346,11 +361,11 @@ aclError aclrtIpcMemSetAttr(const char *key, aclrtIpcMemAttrType type, uint64_t 
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3" id7 -->
+<!-- npu="960,950,A3" id7 -->
 ### 约束说明
 
-<!-- npu="950" id5 -->
-- 对于Ascend 950PR&950DT系列产品，attr支持以下取值：
+<!-- npu="960,950" id5 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，attr支持以下取值：
     - ACL_RT_IPC_MEM_ATTR_ACCESS_LINK_UB_ONE_PORT_PATH（值为2）：UB（Unified Bus）单端口路径：FM（Full Mesh）连线方式，无层级、全点对点直连。
     - ACL_RT_IPC_MEM_ATTR_ACCESS_LINK_UB_MULTI_PORT_PATH（值为3）：UB（Unified Bus）多端口路径：CLOS连线方式，分层结构化互联。
 
@@ -379,6 +394,9 @@ aclError aclrtIpcMemClose(const char *key)
 
 ### 产品支持情况
 
+<!-- npu="960" id84531 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84531 -->
 <!-- npu="950" id1303 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1303 -->

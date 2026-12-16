@@ -58,7 +58,7 @@
 
 - **算子二进制**：编译算子源码，可得到算子二进制文件\*.o。对于CANN内置算子，可从算子二进制包（包名为Ascend-cann-\*-ops-\*.run）中获取算子二进制文件。对于自定义算子，可在编译算子、发布二进制之后获取算子二进制文件。
 
-  <!-- npu="950,A3,910b,910,310p,310b" id4 -->
+  <!-- npu="960,950,A3,910b,910,310p,310b" id4 -->
   自定义算子的开发、编译请参见《[Ascend C算子开发](https://gitcode.com/cann/asc-devkit/blob/master/docs/zh/guide/index.md)》。
   <!-- end id4 -->
   <!-- @ref: runtime/res/docs/zh/api_ref/14_Kernel_loading_and_execution_res.md#id43 -->
@@ -122,6 +122,9 @@ aclError aclrtBinaryLoadFromFile(const char* binPath, aclrtBinaryLoadOptions *op
 
 ### 产品支持情况
 
+<!-- npu="960" id84585 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84585 -->
 <!-- npu="950" id2997 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2997 -->
@@ -184,6 +187,9 @@ aclError aclrtBinaryLoadFromData(const void *data, size_t length, const aclrtBin
 
 ### 产品支持情况
 
+<!-- npu="960" id84586 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84586 -->
 <!-- npu="950" id71 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id71 -->
@@ -245,6 +251,9 @@ aclError aclrtBinaryGetFunction(const aclrtBinHandle binHandle, const char *kern
 
 ### 产品支持情况
 
+<!-- npu="960" id84587 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84587 -->
 <!-- npu="950" id3389 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3389 -->
@@ -335,6 +344,9 @@ aclError aclrtBinaryGetDevAddress(const aclrtBinHandle binHandle, void **binAddr
 
 ### 产品支持情况
 
+<!-- npu="960" id84588 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84588 -->
 <!-- npu="950" id2794 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2794 -->
@@ -391,6 +403,9 @@ aclError aclrtBinaryGetGlobal(aclrtBinHandle binHandle, const char *name, void *
 
 ### 产品支持情况
 
+<!-- npu="960" id84589 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84589 -->
 <!-- npu="950" id1723 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1723 -->
@@ -448,6 +463,9 @@ aclError aclrtBinarySetExceptionCallback(aclrtBinHandle binHandle, aclrtOpExcept
 
 ### 产品支持情况
 
+<!-- npu="960" id84590 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84590 -->
 <!-- npu="950" id274 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id274 -->
@@ -506,6 +524,9 @@ aclError aclrtGetArgsFromExceptionInfo(const aclrtExceptionInfo *info, void **de
 
 ### 产品支持情况
 
+<!-- npu="960" id84591 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84591 -->
 <!-- npu="950" id253 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id253 -->
@@ -564,6 +585,9 @@ aclError aclrtGetFuncHandleFromExceptionInfo(const aclrtExceptionInfo *info, acl
 
 ### 产品支持情况
 
+<!-- npu="960" id84592 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84592 -->
 <!-- npu="950" id2458 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2458 -->
@@ -621,6 +645,9 @@ aclError aclrtGetFunctionAddr(const void *func, void **aicAddr, void **aivAddr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84593 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84593 -->
 <!-- npu="950" id1072 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1072 -->
@@ -653,8 +680,8 @@ aclError aclrtGetFunctionAddr(const void *func, void **aicAddr, void **aivAddr)
 
 不同产品上的AI数据处理核心单元不同，关于Core的定义及详细说明，请参见[aclrtDevAttr](25-02_Enumerations.md#aclrtDevAttr)。
 
-<!-- npu="950,A3,910b" id5 -->
-对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，aicAddr返回的是Cube Core上的算子起始地址。
+<!-- npu="960,950,A3,910b" id5 -->
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，aicAddr返回的是Cube Core上的算子起始地址。
 <!-- end id5 -->
 
 ### 参数说明
@@ -683,6 +710,9 @@ aclError aclrtGetFunctionSize(const void *func, size_t *aicSize, size_t *aivSize
 
 ### 产品支持情况
 
+<!-- npu="960" id84594 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84594 -->
 <!-- npu="950" id673 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id673 -->
@@ -739,6 +769,9 @@ aclError aclrtGetFunctionName(const void *func, uint32_t maxLen, char *name)
 
 ### 产品支持情况
 
+<!-- npu="960" id84595 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84595 -->
 <!-- npu="950" id162 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id162 -->
@@ -795,6 +828,9 @@ aclError aclrtGetFunctionAttribute(const void *func, aclrtFuncAttribute attrType
 
 ### 产品支持情况
 
+<!-- npu="960" id84596 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84596 -->
 <!-- npu="950" id57 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id57 -->
@@ -851,6 +887,9 @@ aclError aclrtGetHardwareSyncAddr(void **addr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84597 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84597 -->
 <!-- npu="950" id22 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id22 -->
@@ -905,6 +944,9 @@ aclError aclrtRegisterCpuFunc(const aclrtBinHandle handle, const char *funcName,
 
 ### 产品支持情况
 
+<!-- npu="960" id84598 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84598 -->
 <!-- npu="950" id407 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id407 -->
@@ -964,6 +1006,9 @@ aclError aclrtKernelArgsInit(aclrtFuncHandle funcHandle, aclrtArgsHandle *argsHa
 
 ### 产品支持情况
 
+<!-- npu="960" id84599 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84599 -->
 <!-- npu="950" id939 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id939 -->
@@ -1023,6 +1068,9 @@ aclError aclrtKernelArgsInitByUserMem(aclrtFuncHandle funcHandle, aclrtArgsHandl
 
 ### 产品支持情况
 
+<!-- npu="960" id84600 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84600 -->
 <!-- npu="950" id631 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id631 -->
@@ -1084,6 +1132,9 @@ aclError aclrtKernelArgsGetMemSize(aclrtFuncHandle funcHandle, size_t userArgsSi
 
 ### 产品支持情况
 
+<!-- npu="960" id84601 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84601 -->
 <!-- npu="950" id1527 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1527 -->
@@ -1140,6 +1191,9 @@ aclError aclrtKernelArgsGetHandleMemSize(aclrtFuncHandle funcHandle, size_t *mem
 
 ### 产品支持情况
 
+<!-- npu="960" id84602 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84602 -->
 <!-- npu="950" id1464 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1464 -->
@@ -1195,6 +1249,9 @@ aclError aclrtKernelArgsAppend(aclrtArgsHandle argsHandle, void *param, size_t p
 
 ### 产品支持情况
 
+<!-- npu="960" id84603 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84603 -->
 <!-- npu="950" id1198 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1198 -->
@@ -1254,6 +1311,9 @@ aclError aclrtKernelArgsAppendPlaceHolder(aclrtArgsHandle argsHandle, aclrtParam
 
 ### 产品支持情况
 
+<!-- npu="960" id84604 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84604 -->
 <!-- npu="950" id2836 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2836 -->
@@ -1311,6 +1371,9 @@ aclError aclrtKernelArgsGetPlaceHolderBuffer(aclrtArgsHandle argsHandle, aclrtPa
 
 ### 产品支持情况
 
+<!-- npu="960" id84605 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84605 -->
 <!-- npu="950" id197 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id197 -->
@@ -1368,6 +1431,9 @@ aclError aclrtKernelArgsParaUpdate(aclrtArgsHandle argsHandle, aclrtParamHandle 
 
 ### 产品支持情况
 
+<!-- npu="960" id84606 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84606 -->
 <!-- npu="950" id3410 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3410 -->
@@ -1425,6 +1491,9 @@ aclError aclrtKernelArgsFinalize(aclrtArgsHandle argsHandle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84607 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84607 -->
 <!-- npu="950" id3431 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3431 -->
@@ -1479,6 +1548,9 @@ aclError aclrtLaunchKernel(aclrtFuncHandle funcHandle, uint32_t numBlocks, const
 
 ### 产品支持情况
 
+<!-- npu="960" id84608 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84608 -->
 <!-- npu="950" id3487 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3487 -->
@@ -1553,6 +1625,9 @@ aclError aclrtLaunchKernelV2(aclrtFuncHandle funcHandle, uint32_t numBlocks, con
 
 ### 产品支持情况
 
+<!-- npu="960" id84609 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84609 -->
 <!-- npu="950" id2969 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2969 -->
@@ -1616,6 +1691,9 @@ aclError aclrtLaunchKernelWithConfig(aclrtFuncHandle funcHandle, uint32_t numBlo
 
 ### 产品支持情况
 
+<!-- npu="960" id84610 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84610 -->
 <!-- npu="950" id2563 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2563 -->
@@ -1681,6 +1759,9 @@ aclError aclrtLaunchKernelWithHostArgs(aclrtFuncHandle funcHandle, uint32_t numB
 
 ### 产品支持情况
 
+<!-- npu="960" id84611 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84611 -->
 <!-- npu="950" id841 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id841 -->
@@ -1746,6 +1827,9 @@ aclError aclrtLaunchKernelWithArgsArray(void *func, uint32_t numBlocks, aclrtStr
 
 ### 产品支持情况
 
+<!-- npu="960" id84612 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84612 -->
 <!-- npu="950" id701 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id701 -->
@@ -1813,6 +1897,9 @@ aclrtBinary aclrtCreateBinary(const void *data, size_t dataLen)
 
 ### 产品支持情况
 
+<!-- npu="960" id84613 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84613 -->
 <!-- npu="950" id3403 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3403 -->
@@ -1858,7 +1945,7 @@ aclrtBinary aclrtCreateBinary(const void *data, size_t dataLen)
 
 ### 约束说明
 
-<!-- npu="950,A3,910b,910,310p,310b" id1 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id1 -->
 Ascend EP标准形态下，data参数处需申请Host上的内存。
 <!-- end id1 -->
 
@@ -1886,6 +1973,9 @@ aclError aclrtDestroyBinary(aclrtBinary binary)
 
 ### 产品支持情况
 
+<!-- npu="960" id84614 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84614 -->
 <!-- npu="950" id2241 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2241 -->
@@ -1942,6 +2032,9 @@ aclError aclrtBinaryLoad(const aclrtBinary binary, aclrtBinHandle *binHandle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84615 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84615 -->
 <!-- npu="950" id533 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id533 -->
@@ -1997,6 +2090,9 @@ aclError aclrtBinaryUnLoad(aclrtBinHandle binHandle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84616 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84616 -->
 <!-- npu="950" id2514 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2514 -->
@@ -2056,6 +2152,9 @@ aclError aclrtFunctionGetBinary(const void *func, aclrtBinHandle *binHandle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84617 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84617 -->
 <!-- npu="950" id2843 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2843 -->
@@ -2111,6 +2210,9 @@ aclError aclrtFunctionGetParamCount(const void *func, size_t *paramCount)
 
 ### 产品支持情况
 
+<!-- npu="960" id84618 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84618 -->
 <!-- npu="950" id260 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id260 -->
@@ -2168,6 +2270,9 @@ aclError aclrtFunctionGetParamInfo(const void *func, size_t paramIndex, size_t *
 
 ### 产品支持情况
 
+<!-- npu="960" id84619 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84619 -->
 <!-- npu="950" id2248 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2248 -->
@@ -2225,6 +2330,9 @@ aclError aclrtFunctionGetAvailDynUbufPerBlock(const void *func, uint32_t flags, 
 
 ### 产品支持情况
 
+<!-- npu="960" id84620 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84620 -->
 <!-- npu="950" id3263 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3263 -->
@@ -2283,6 +2391,9 @@ aclError aclrtGetFuncBySymbol(const void *symbol, aclrtFuncHandle *funcHandle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84621 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84621 -->
 <!-- npu="950" id603 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id603 -->
@@ -2346,6 +2457,9 @@ aclError aclrtLaunchSIMTKernelWithArgsArray(void *func, dim3 gridDim, dim3 block
 
 ### 产品支持情况
 
+<!-- npu="960" id84622 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84622 -->
 <!-- npu="950" id3494 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3494 -->
@@ -2414,6 +2528,9 @@ aclError aclrtLaunchSIMTKernelWithHostArgs(void *func, dim3 gridDim, dim3 blockD
 
 ### 产品支持情况
 
+<!-- npu="960" id84623 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84623 -->
 <!-- npu="950" id3501 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3501 -->
@@ -2486,6 +2603,9 @@ aclError aclrtBinaryGetFunctionCount(const aclrtBinHandle binHandle, uint32_t *c
 
 ### 产品支持情况
 
+<!-- npu="960" id84624 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84624 -->
 <!-- npu="950" id4001 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id4001 -->
@@ -2542,6 +2662,9 @@ aclError aclrtBinaryEnumerateFunctions(aclrtBinHandle const binHandle, aclrtFunc
 
 ### 产品支持情况
 
+<!-- npu="960" id84625 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84625 -->
 <!-- npu="950" id84247 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id84247 -->

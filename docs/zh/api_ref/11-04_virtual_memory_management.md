@@ -36,6 +36,9 @@ aclError aclrtMallocPhysical(aclrtDrvMemHandle *handle, size_t size, const aclrt
 
 ### 产品支持情况
 
+<!-- npu="960" id84495 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84495 -->
 <!-- npu="950" id1492 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1492 -->
@@ -114,8 +117,12 @@ aclError aclrtMallocPhysical(aclrtDrvMemHandle *handle, size_t size, const aclrt
     - ACL\_MEM\_HUGE：2MB粒度对齐的大页内存。
     - ACL\_MEM\_HUGE1G：1GB粒度对齐的大页内存，仅支持Device。
 
+        <!-- npu="960" id84701 -->
+        对于Ascend 960DT系列产品，在Device上申请此类内存时，与`ACL_HBM_MEM_HUGE1G`一样，申请的是1GB大页HBM内存。
+        <!-- end id84701 -->
+
         <!-- npu="A3,910b" id3 -->
-        仅Atlas A3系列产品、Atlas A2系列产品支持该类型。
+        Atlas A3系列产品、Atlas A2系列产品支持该类型。
         <!-- end id3 -->
 
         <!-- npu="950" id4 -->
@@ -145,8 +152,8 @@ aclError aclrtMallocPhysical(aclrtDrvMemHandle *handle, size_t size, const aclrt
     - ACL\_HBM\_MEM\_HUGE：2MB粒度对齐的大页内存。
     - ACL\_HBM\_MEM\_HUGE1G：1GB粒度对齐的大页内存，仅支持Device。
 
-        <!-- npu="950,A3,910b" id9 -->
-        Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品支持该类型。
+        <!-- npu="960,950,A3,910b" id9 -->
+        Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品支持该类型。
         <!-- end id9 -->
 
         <!-- npu="910,310p,310b" id10 -->
@@ -173,6 +180,9 @@ aclError aclrtFreePhysical(aclrtDrvMemHandle handle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84496 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84496 -->
 <!-- npu="950" id1947 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1947 -->
@@ -235,6 +245,9 @@ aclError aclrtReserveMemAddress(void **virPtr, size_t size, size_t alignment, vo
 
 ### 产品支持情况
 
+<!-- npu="960" id84497 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84497 -->
 <!-- npu="950" id1142 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1142 -->
@@ -317,6 +330,9 @@ aclError aclrtReserveMemAddressNoUCMemory(void **virPtr, size_t size, size_t ali
 
 ### 产品支持情况
 
+<!-- npu="960" id84498 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84498 -->
 <!-- npu="950" id2192 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2192 -->
@@ -379,6 +395,9 @@ aclError aclrtReleaseMemAddress(void *virPtr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84499 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84499 -->
 <!-- npu="950" id862 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id862 -->
@@ -451,6 +470,9 @@ aclError aclrtMapMem(void *virPtr, size_t size, size_t offset, aclrtDrvMemHandle
 
 ### 产品支持情况
 
+<!-- npu="960" id84500 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84500 -->
 <!-- npu="950" id498 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id498 -->
@@ -525,6 +547,9 @@ aclError aclrtMemMapNoAccess(void *virPtr, size_t size, size_t offset, aclrtDrvM
 
 ### 产品支持情况
 
+<!-- npu="960" id84501 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84501 -->
 <!-- npu="950" id27 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id27 -->
@@ -607,6 +632,9 @@ aclError aclrtUnmapMem(void *virPtr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84502 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84502 -->
 <!-- npu="950" id3354 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3354 -->
@@ -667,6 +695,9 @@ aclError aclrtMemExportToShareableHandle(aclrtDrvMemHandle handle, aclrtMemHandl
 
 ### 产品支持情况
 
+<!-- npu="960" id84503 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84503 -->
 <!-- npu="950" id1940 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1940 -->
@@ -747,7 +778,7 @@ aclError aclrtMemExportToShareableHandle(aclrtDrvMemHandle handle, aclrtMemHandl
 <!-- npu="310b" id17 -->
 - 对于Atlas 200I/500 A2推理产品，Ascend RC形态下，不支持调用本接口。
 <!-- end id17 -->
-<!-- npu="950,A3,910b,910,310p" id18 -->
+<!-- npu="960,950,A3,910b,910,310p" id18 -->
 - 支持AI Server内跨进程共享物理内存。若跨Device，则还需配合[aclrtDeviceEnablePeerAccess](04_device_management.md#aclrtDeviceEnablePeerAccess)接口使用。AI Server通常是多个Device组成的服务器形态的统称。
 <!-- end id18 -->
 <!-- npu="910b,910,310p" id19 -->
@@ -769,6 +800,9 @@ aclError aclrtMemSetPidToShareableHandle(uint64_t shareableHandle, int32_t *pid,
 
 ### 产品支持情况
 
+<!-- npu="960" id84504 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84504 -->
 <!-- npu="950" id1345 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1345 -->
@@ -827,6 +861,9 @@ aclError aclrtMemImportFromShareableHandle(uint64_t shareableHandle, int32_t dev
 
 ### 产品支持情况
 
+<!-- npu="960" id84505 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84505 -->
 <!-- npu="950" id1478 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1478 -->
@@ -892,6 +929,9 @@ aclError aclrtMemExportToShareableHandleV2(aclrtDrvMemHandle handle, uint64_t fl
 
 ### 产品支持情况
 
+<!-- npu="960" id84506 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84506 -->
 <!-- npu="950" id1646 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1646 -->
@@ -944,7 +984,7 @@ aclError aclrtMemExportToShareableHandleV2(aclrtDrvMemHandle handle, uint64_t fl
 <!-- npu="310b" id20 -->
 - 对于Atlas 200I/500 A2推理产品，Ascend RC形态下，不支持调用本接口。
 <!-- end id20 -->
-<!-- npu="950,A3,910b,910,310p" id21 -->
+<!-- npu="960,950,A3,910b,910,310p" id21 -->
 - 支持AI Server内跨进程共享物理内存，若跨Device，则还需配合[aclrtDeviceEnablePeerAccess](04_device_management.md#aclrtDeviceEnablePeerAccess)接口使用。
 <!-- end id21 -->
 <!-- npu="A3" id22 -->
@@ -969,6 +1009,9 @@ aclError aclrtMemSetPidToShareableHandleV2(void *shareableHandle, aclrtMemShared
 
 ### 产品支持情况
 
+<!-- npu="960" id84507 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84507 -->
 <!-- npu="950" id1366 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1366 -->
@@ -1030,6 +1073,9 @@ aclError aclrtMemImportFromShareableHandleV2(void *shareableHandle, aclrtMemShar
 
 ### 产品支持情况
 
+<!-- npu="960" id84508 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84508 -->
 <!-- npu="950" id827 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id827 -->
@@ -1097,6 +1143,9 @@ aclError aclrtMemGetAllocationGranularity(aclrtPhysicalMemProp *prop, aclrtMemGr
 
 ### 产品支持情况
 
+<!-- npu="960" id84509 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84509 -->
 <!-- npu="950" id995 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id995 -->
@@ -1161,6 +1210,9 @@ aclError aclrtMemSetAccess(void* virPtr, size_t size, aclrtMemAccessDesc* desc, 
 
 ### 产品支持情况
 
+<!-- npu="960" id84510 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84510 -->
 <!-- npu="950" id2703 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2703 -->
@@ -1218,6 +1270,9 @@ aclError aclrtMemGetAccess(void *virPtr, aclrtMemLocation *location, uint64_t *f
 
 ### 产品支持情况
 
+<!-- npu="960" id84511 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84511 -->
 <!-- npu="950" id2675 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2675 -->
@@ -1274,6 +1329,9 @@ aclError aclrtMemRetainAllocationHandle(void* virPtr, aclrtDrvMemHandle *handle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84512 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84512 -->
 <!-- npu="950" id2626 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2626 -->
@@ -1308,7 +1366,7 @@ aclError aclrtMemRetainAllocationHandle(void* virPtr, aclrtDrvMemHandle *handle)
 
 若调用接口时返回ACL_ERROR_RT_FEATURE_NOT_SUPPORT，这表示底层驱动不支持该特性，需将驱动包升级到26.0.RC1或更高版本。
 
-<!-- npu="950,A3,910b,910,310p,310b" id44 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id44 -->
 您可以单击[Link](https://www.hiascend.com/hardware/firmware-drivers/commercial)，在“固件与驱动”页面下载对应版本的驱动安装包，并参照其文档进行安装和升级。
 <!-- end id44 -->
 
@@ -1343,6 +1401,9 @@ aclError aclrtMemGetAllocationPropertiesFromHandle(aclrtDrvMemHandle handle, acl
 
 ### 产品支持情况
 
+<!-- npu="960" id84513 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84513 -->
 <!-- npu="950" id2437 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2437 -->
@@ -1404,6 +1465,9 @@ aclError aclrtMemGetAddressRange(void *ptr, void **pbase, size_t *psize)
 
 ### 产品支持情况
 
+<!-- npu="960" id84514 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84514 -->
 <!-- npu="950" id974 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id974 -->
@@ -1468,6 +1532,9 @@ aclError aclrtMemMapSelectedLink(void *virPtrDst, size_t size, void *virPtrSrc, 
 
 ### 产品支持情况
 
+<!-- npu="960" id84515 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84515 -->
 <!-- npu="950" id652 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id652 -->
@@ -1529,6 +1596,9 @@ aclError aclrtMemMapSetLink(aclrtDrvMemHandle handle, aclrtMemLinkType adviceLin
 
 ### 产品支持情况
 
+<!-- npu="960" id84516 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84516 -->
 <!-- npu="950" id3361 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3361 -->
@@ -1572,11 +1642,11 @@ aclError aclrtMemMapSetLink(aclrtDrvMemHandle handle, aclrtMemLinkType adviceLin
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3" id37 -->
+<!-- npu="960,950,A3" id37 -->
 ### 约束说明
 
-<!-- npu="950" id3368 -->
-- 对于Ascend 950PR&950DT系列产品，adviceLink支持以下取值：
+<!-- npu="960,950" id3368 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，adviceLink支持以下取值：
     - ACL_RT_MEM_ACCESS_UB_ONE_PORT_PATH：UB（Unified Bus）单端口路径：FM（Full Mesh）连线方式，无层级、全点对点直连。
     - ACL_RT_MEM_ACCESS_UB_MULTI_PORT_PATH：UB（Unified Bus）多端口路径：CLOS连线方式，分层结构化互联。
 <!-- end id3368 -->
@@ -1605,6 +1675,9 @@ aclError aclrtMemGetHandleForAddressRange(void *ptr, size_t size, aclrtMemRangeH
 
 ### 产品支持情况
 
+<!-- npu="960" id84517 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84517 -->
 <!-- npu="950" id3370 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3370 -->

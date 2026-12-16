@@ -30,6 +30,9 @@ aclError aclrtMemcpy(void *dst, size_t destMax, const void *src, size_t count, a
 
 ### 产品支持情况
 
+<!-- npu="960" id84478 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84478 -->
 <!-- npu="950" id1331 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1331 -->
@@ -77,10 +80,14 @@ aclError aclrtMemcpy(void *dst, size_t destMax, const void *src, size_t count, a
 ### 约束说明
 
 - 本接口会立刻进行内存复制，函数内部不会进行隐式的device同步或流同步。
-<!-- npu="950,910b,910,310p" id1 -->
+<!-- npu="960,950,910b,910,310p" id1 -->
 - 如果执行两个Device间的内存复制，需先调用[aclrtDeviceCanAccessPeer](04_device_management.md#aclrtDeviceCanAccessPeer)接口查询两个Device间是否支持数据交互、调用[aclrtDeviceEnablePeerAccess](04_device_management.md#aclrtDeviceEnablePeerAccess)接口开启两个Device间的数据交互功能，再调用本接口进行内存复制。
 
     **该约束适用以下型号：**
+
+    <!-- npu="960" id84678 -->
+    Ascend 960DT系列产品
+    <!-- end id84678 -->
 
     <!-- npu="950" id2 -->
     Ascend 950PR&950DT系列产品
@@ -113,6 +120,9 @@ aclError aclrtMemcpyAsync(void *dst, size_t destMax, const void *src, size_t cou
 
 ### 产品支持情况
 
+<!-- npu="960" id84479 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84479 -->
 <!-- npu="950" id2731 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2731 -->
@@ -162,7 +172,7 @@ aclError aclrtMemcpyAsync(void *dst, size_t destMax, const void *src, size_t cou
 
 ### 约束说明
 
-<!-- npu="950,A3,910b,910,310p,310b" id6 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id6 -->
 - Ascend EP形态下，kind设为`ACL_MEMCPY_HOST_TO_HOST`时，支持锁页内存（例如通过aclrtMallocHost接口申请的内存）、非锁页内存（通过malloc接口申请的内存）的拷贝。在该形态下执行Host内的内存拷贝时，无论Host内存是否锁页，本接口都会在内存复制任务完成后返回。该复制不支持ACL Graph捕获，也不支持在已绑定模型的Stream上执行。
 <!-- end id6 -->
 <!-- npu="310b" id7 -->
@@ -192,6 +202,9 @@ aclError aclrtMemcpyAsyncWithCondition(void *dst, size_t destMax, const void *sr
 
 ### 产品支持情况
 
+<!-- npu="960" id84480 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84480 -->
 <!-- npu="950" id3494 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3494 -->
@@ -241,7 +254,7 @@ aclError aclrtMemcpyAsyncWithCondition(void *dst, size_t destMax, const void *sr
 
 ### 约束说明
 
-<!-- npu="950,A3,910b,910,310p,310b" id9 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id9 -->
 - Ascend EP形态下，本接口不支持异步Host内的内存复制功能，若传入的kind为ACL\_MEMCPY\_HOST\_TO\_HOST时，接口返回报错ACL\_ERROR\_RT\_FEATURE\_NOT\_SUPPORT。
 <!-- end id9 -->
 <!-- npu="310b" id10 -->
@@ -266,6 +279,9 @@ aclError aclrtMemcpyBatch(void **dsts, size_t *destMaxs, void **srcs, size_t *si
 
 ### 产品支持情况
 
+<!-- npu="960" id84481 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84481 -->
 <!-- npu="950" id3382 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3382 -->
@@ -337,6 +353,9 @@ aclError aclrtMemcpyBatchAsync(void **dsts, size_t *destMaxs, void **srcs, size_
 
 ### 产品支持情况
 
+<!-- npu="960" id84482 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84482 -->
 <!-- npu="950" id2080 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2080 -->
@@ -409,6 +428,9 @@ aclError aclrtMemcpyBatchV2(void **dsts, size_t *destMaxs, void **srcs, size_t *
 
 ### 产品支持情况
 
+<!-- npu="960" id84483 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84483 -->
 <!-- npu="950" id50 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id50 -->
@@ -481,6 +503,9 @@ aclError aclrtMemcpyBatchAsyncV2(void **dsts, size_t *destMaxs, void **srcs, siz
 
 ### 产品支持情况
 
+<!-- npu="960" id84484 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84484 -->
 <!-- npu="950" id3340 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3340 -->
@@ -554,6 +579,9 @@ aclError aclrtMemcpy2d(void *dst, size_t dpitch, const void *src, size_t spitch,
 
 ### 产品支持情况
 
+<!-- npu="960" id84485 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84485 -->
 <!-- npu="950" id1779 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1779 -->
@@ -630,6 +658,9 @@ aclError aclrtMemcpy2dAsync(void *dst, size_t dpitch, const void *src, size_t sp
 
 ### 产品支持情况
 
+<!-- npu="960" id84486 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84486 -->
 <!-- npu="950" id1583 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1583 -->
@@ -683,8 +714,8 @@ aclError aclrtMemcpy2dAsync(void *dst, size_t dpitch, const void *src, size_t sp
 
 - 本接口支持ACL\_MEMCPY\_HOST\_TO\_DEVICE、ACL\_MEMCPY\_DEVICE\_TO\_HOST、ACL\_MEMCPY\_DEVICE\_TO\_DEVICE和ACL\_MEMCPY\_DEFAULT内存复制类型，且不同型号支持的类型不同。对于不支持的内存复制类型，接口返回ACL\_ERROR\_INVALID\_PARAM。
 
-  <!-- npu="950,A3,910b" id14 -->
-  其中，ACL\_MEMCPY\_DEVICE\_TO\_DEVICE类型，仅Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品支持。
+  <!-- npu="960,950,A3,910b" id14 -->
+  其中，ACL\_MEMCPY\_DEVICE\_TO\_DEVICE类型，仅Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品支持。
   <!-- end id14 -->
 
 <!-- npu="310p" id15 -->
@@ -714,6 +745,9 @@ aclError aclrtGetMemcpyDescSize(aclrtMemcpyKind kind, size_t *descSize)
 
 ### 产品支持情况
 
+<!-- npu="960" id84487 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84487 -->
 <!-- npu="950" id1814 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1814 -->
@@ -771,6 +805,9 @@ aclError aclrtSetMemcpyDesc(void *desc, aclrtMemcpyKind kind, void *srcAddr, voi
 
 ### 产品支持情况
 
+<!-- npu="960" id84488 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84488 -->
 <!-- npu="950" id1128 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1128 -->
@@ -832,6 +869,9 @@ aclError aclrtMemcpyAsyncWithDesc(void *desc, aclrtMemcpyKind kind, aclrtStream 
 
 ### 产品支持情况
 
+<!-- npu="960" id84489 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84489 -->
 <!-- npu="950" id3256 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3256 -->
@@ -896,6 +936,9 @@ aclError aclrtMemcpyAsyncWithOffset(void **dst, size_t destMax, size_t dstDataOf
 
 ### 产品支持情况
 
+<!-- npu="960" id84490 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84490 -->
 <!-- npu="950" id2983 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2983 -->
@@ -957,6 +1000,9 @@ aclError aclrtMemset(void *devPtr, size_t maxCount, int32_t value, size_t count)
 
 ### 产品支持情况
 
+<!-- npu="960" id84491 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84491 -->
 <!-- npu="950" id1996 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1996 -->
@@ -1020,6 +1066,9 @@ aclError aclrtMemsetAsync(void *devPtr, size_t maxCount, int32_t value, size_t c
 
 ### 产品支持情况
 
+<!-- npu="960" id84492 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84492 -->
 <!-- npu="950" id2059 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2059 -->
@@ -1082,6 +1131,9 @@ aclError aclrtMemsetD32(void *ptr, size_t memSize, uint32_t value, size_t N)
 
 ### 产品支持情况
 
+<!-- npu="960" id84493 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84493 -->
 <!-- npu="950" id2892 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2892 -->
@@ -1145,6 +1197,9 @@ aclError aclrtMemsetD32Async(void *ptr, size_t memSize, uint32_t value, size_t N
 
 ### 产品支持情况
 
+<!-- npu="960" id84494 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84494 -->
 <!-- npu="950" id2052 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2052 -->

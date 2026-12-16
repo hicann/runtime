@@ -19,6 +19,9 @@ aclError aclrtCmoAsync(void *src, size_t size, aclrtCmoType cmoType, aclrtStream
 
 ### 产品支持情况
 
+<!-- npu="960" id84520 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84520 -->
 <!-- npu="950" id3081 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3081 -->
@@ -76,6 +79,9 @@ aclError aclrtCmoAsyncWithBarrier(void *src, size_t size, aclrtCmoType cmoType, 
 
 ### 产品支持情况
 
+<!-- npu="960" id84521 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84521 -->
 <!-- npu="950" id3480 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id3480 -->
@@ -134,6 +140,9 @@ aclError aclrtCmoWaitBarrier(aclrtBarrierTaskInfo *taskInfo, aclrtStream stream,
 
 ### 产品支持情况
 
+<!-- npu="960" id84522 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84522 -->
 <!-- npu="950" id1086 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1086 -->
@@ -190,6 +199,9 @@ aclError aclrtCmoGetDescSize(size_t *size)
 
 ### 产品支持情况
 
+<!-- npu="960" id84523 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84523 -->
 <!-- npu="950" id2745 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2745 -->
@@ -244,6 +256,9 @@ aclError aclrtCmoSetDesc(void *cmoDesc, void *src, size_t size)
 
 ### 产品支持情况
 
+<!-- npu="960" id84524 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84524 -->
 <!-- npu="950" id925 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id925 -->
@@ -300,6 +315,9 @@ aclError aclrtCmoAsyncWithDesc(void *cmoDesc, aclrtCmoType cmoType, aclrtStream 
 
 ### 产品支持情况
 
+<!-- npu="960" id84525 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84525 -->
 <!-- npu="950" id2619 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2619 -->

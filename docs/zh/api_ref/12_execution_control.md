@@ -28,6 +28,9 @@ aclError aclrtLaunchCallback(aclrtCallback fn, void *userData, aclrtCallbackBloc
 
 ### 产品支持情况
 
+<!-- npu="960" id84553 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84553 -->
 <!-- npu="950" id2773 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2773 -->
@@ -102,6 +105,9 @@ aclError aclrtSubscribeReport(uint64_t threadId, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84554 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84554 -->
 <!-- npu="950" id2010 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2010 -->
@@ -156,7 +162,7 @@ aclError aclrtSubscribeReport(uint64_t threadId, aclrtStream stream)
 
 支持多次调用aclrtSubscribeReport接口给多个Stream（仅支持同一Device内的多个Stream）注册同一个处理回调函数的线程；为确保Stream内的任务按调用顺序执行，不支持调用aclrtSubscribeReport接口给同一个Stream注册多个处理回调函数的线程；同一个进程内，在不同的Device上注册回调函数的线程时，不能指定同一个线程ID。
 
-<!-- npu="950,A3,910b,910,310p,310b" id8 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id8 -->
 单进程内调用本接口注册的线程数量超过一定限制，则接口返回失败。考虑操作系统的线程切换性能开销，建议调用aclrtSubscribeReport接口注册的线程数量控制在32个以下（包括32）。当前支持的线程数量最大值为1024。
 <!-- end id8 -->
 
@@ -176,6 +182,9 @@ aclError aclrtProcessReport(int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84555 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84555 -->
 <!-- npu="950" id1359 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1359 -->
@@ -239,6 +248,9 @@ aclError aclrtUnSubscribeReport(uint64_t threadId, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84556 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84556 -->
 <!-- npu="950" id2143 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2143 -->
@@ -303,6 +315,9 @@ aclError aclrtGetOpTimeOutInterval(uint64_t *interval)
 
 ### 产品支持情况
 
+<!-- npu="960" id84557 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84557 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -362,6 +377,9 @@ aclError aclrtSetOpExecuteTimeOut(uint32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84558 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84558 -->
 <!-- npu="950" id547 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id547 -->
@@ -394,8 +412,8 @@ aclError aclrtSetOpExecuteTimeOut(uint32_t timeout)
 
 如果算子下发时携带了超时时间，则该超时时间优先级高于本接口设置的超时时间。
 
-<!-- npu="950,A3,910b" id10 -->
-对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，建议使用aclrtSetOpExecuteTimeOutV2接口，该接口会返回实际生效的超时时间。
+<!-- npu="960,950,A3,910b" id10 -->
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，建议调用[aclrtSetOpExecuteTimeOutV2](#aclrtSetOpExecuteTimeOutV2)，以便同时获取实际生效的超时时间。
 <!-- end id10 -->
 
 ### 参数说明
@@ -408,10 +426,13 @@ aclError aclrtSetOpExecuteTimeOut(uint32_t timeout)
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3,910b,910,310p,310b" id11 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id11 -->
 ### 约束说明
 
 - 不调用本接口，不同产品型号的AI Core算子、AI CPU算子默认超时时间不同：
+    <!-- npu="960" id84702 -->
+    - 对于Ascend 960DT系列产品，AI Core算子、AI CPU算子的默认超时时间为1091秒。
+    <!-- end id84702 -->
     <!-- npu="950" id12 -->
     - 对于Ascend 950PR&950DT系列产品，AI Core算子、AI CPU算子的默认超时时间为1091秒。
     <!-- end id12 -->
@@ -432,8 +453,8 @@ aclError aclrtSetOpExecuteTimeOut(uint32_t timeout)
     <!-- end id17 -->
 
 - 由于不同产品型号的架构差异，AI Core算子、AI CPU算子的最大超时时间有所不同：
-    <!-- npu="950,A3,910b" id18 -->
-    - 对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，AI Core算子、AI CPU算子最大超时时间为interval \* 254，单位是微秒，interval可通过aclrtGetOpTimeOutInterval接口获取。
+    <!-- npu="960,950,A3,910b" id18 -->
+    - 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，AI Core算子、AI CPU算子最大超时时间为interval \* 254，单位是微秒，interval可通过aclrtGetOpTimeOutInterval接口获取。
     <!-- end id18 -->
     <!-- npu="310b" id19 -->
     - 对于Atlas 200I/500 A2推理产品，AI Core算子、AI CPU算子最大超时时间为1091秒。
@@ -460,6 +481,9 @@ aclError aclrtSetOpExecuteTimeOutV2(uint64_t timeout,  uint64_t *actualTimeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84559 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84559 -->
 <!-- npu="950" id1254 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1254 -->
@@ -503,8 +527,8 @@ aclError aclrtSetOpExecuteTimeOutV2(uint64_t timeout,  uint64_t *actualTimeout)
 
 ### 约束说明
 
-<!-- npu="950,A3,910b" id22 -->
-对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，当调用aclrtGetOpTimeOutInterval接口获取的时间间隔小于100000微秒，并且将timeout参数值设置为0时，表示AI Core算子将永不超时。此时，actualTimeout参数输出的值为uint64\_t的最大值。
+<!-- npu="960,950,A3,910b" id22 -->
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，当调用aclrtGetOpTimeOutInterval接口获取的时间间隔小于100000微秒，并且将timeout参数值设置为0时，表示AI Core算子将永不超时。此时，actualTimeout参数输出的值为uint64\_t的最大值。
 <!-- end id22 -->
 
 <!-- npu="910,310p" id23 -->
@@ -527,6 +551,9 @@ aclError aclrtSetOpExecuteTimeOutWithMs(uint32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84560 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84560 -->
 <!-- npu="950" id1884 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id1884 -->
@@ -583,6 +610,9 @@ aclError aclrtGetOpExecuteTimeout(uint32_t *const timeoutMs)
 
 ### 产品支持情况
 
+<!-- npu="960" id84561 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84561 -->
 <!-- npu="950" id449 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id449 -->
@@ -613,8 +643,8 @@ aclError aclrtGetOpExecuteTimeout(uint32_t *const timeoutMs)
 
 获取算子执行的超时时间。
 
-<!-- npu="950,A3,910b" id24 -->
-对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，如果算子永不超时，则该参数输出的值为uint32_t的最大值。
+<!-- npu="960,950,A3,910b" id24 -->
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，如果算子永不超时，则该参数输出的值为uint32_t的最大值。
 <!-- end id24 -->
 
 ### 参数说明
@@ -641,6 +671,9 @@ aclError aclrtGetThreadLastTaskId(uint32_t *taskId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84562 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84562 -->
 <!-- npu="950" id3333 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3333 -->
@@ -695,6 +728,9 @@ aclError aclrtReduceAsync(void *dst, const void *src, uint64_t count, aclrtReduc
 
 ### 产品支持情况
 
+<!-- npu="960" id84563 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84563 -->
 <!-- npu="950" id2122 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2122 -->
@@ -745,8 +781,8 @@ aclError aclrtReduceAsync(void *dst, const void *src, uint64_t count, aclrtReduc
 
 dst、src必须跟stream所在的Device是同一个设备。
 
-<!-- npu="950" id25 -->
-Ascend 950PR&950DT系列产品支持如下数据类型：int8、int16、int32、uint32、fp16、fp32、bf16。
+<!-- npu="960,950" id25 -->
+Ascend 960DT系列产品、Ascend 950PR&950DT系列产品支持如下数据类型：int8、int16、int32、uint32、fp16、fp32、bf16。
 <!-- end id25 -->
 
 <!-- npu="A3" id26 -->
@@ -785,6 +821,9 @@ aclError aclrtLaunchHostFunc(aclrtStream stream, aclrtHostFunc fn, void *args)
 
 ### 产品支持情况
 
+<!-- npu="960" id84564 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84564 -->
 <!-- npu="950" id1975 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1975 -->
@@ -849,6 +888,9 @@ aclError aclrtRandomNumAsync(const aclrtRandomNumTaskInfo *taskInfo, const aclrt
 
 ### 产品支持情况
 
+<!-- npu="960" id84565 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84565 -->
 <!-- npu="950" id2948 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id2948 -->
@@ -905,6 +947,9 @@ aclError aclrtTaskUpdateAsync(aclrtStream taskStream, uint32_t taskId, aclrtTask
 
 ### 产品支持情况
 
+<!-- npu="960" id84566 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84566 -->
 <!-- npu="950" id3018 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3018 -->
@@ -948,10 +993,10 @@ aclError aclrtTaskUpdateAsync(aclrtStream taskStream, uint32_t taskId, aclrtTask
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950" id31 -->
+<!-- npu="960,950" id31 -->
 ### 约束说明
 
-Ascend 950PR&950DT系列产品不支持更新ACL_RT_UPDATE_RANDOM_TASK(随机数生成任务)。
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，不支持更新ACL_RT_UPDATE_RANDOM_TASK(随机数生成任务)。
 <!-- end id31 -->
 
 <br>
@@ -968,6 +1013,9 @@ aclError aclrtGetThreadLastTaskIdAndStreamId(uint32_t *taskId, uint32_t *streamI
 
 ### 产品支持情况
 
+<!-- npu="960" id84567 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84567 -->
 <!-- npu="950" id3340 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3340 -->

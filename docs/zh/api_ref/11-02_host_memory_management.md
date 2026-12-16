@@ -23,6 +23,9 @@ aclError aclrtMallocHost(void **hostPtr, size_t size)
 
 ### 产品支持情况
 
+<!-- npu="960" id84468 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84468 -->
 <!-- npu="950" id1681 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1681 -->
@@ -95,6 +98,9 @@ aclError aclrtMallocHostWithCfg(void **ptr, uint64_t size, aclrtMallocConfig *cf
 
 ### 产品支持情况
 
+<!-- npu="960" id84469 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84469 -->
 <!-- npu="950" id715 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id715 -->
@@ -157,6 +163,9 @@ aclError aclrtFreeHost(void *hostPtr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84470 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84470 -->
 <!-- npu="950" id540 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id540 -->
@@ -213,6 +222,9 @@ aclError aclrtFreeHostWithDevSync(void *hostPtr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84471 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84471 -->
 <!-- npu="950" id778 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id778 -->
@@ -269,6 +281,9 @@ aclError aclrtHostRegister(void *ptr, uint64_t size, aclrtHostRegisterType type,
 
 ### 产品支持情况
 
+<!-- npu="960" id84472 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84472 -->
 <!-- npu="950" id1576 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1576 -->
@@ -328,6 +343,9 @@ aclError aclrtHostRegisterV2(void *ptr, uint64_t size, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84473 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84473 -->
 <!-- npu="950" id1401 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1401 -->
@@ -386,6 +404,9 @@ aclError aclrtHostGetDevicePointer(void *pHost, void **pDevice, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84474 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84474 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -442,6 +463,9 @@ aclError aclrtHostMemMapCapabilities(uint32_t deviceId, aclrtHacType hacType, ac
 
 ### 产品支持情况
 
+<!-- npu="960" id84475 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84475 -->
 <!-- npu="950" id561 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id561 -->
@@ -498,6 +522,9 @@ aclError aclrtHostUnregister(void *ptr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84476 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84476 -->
 <!-- npu="950" id1898 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1898 -->
@@ -554,6 +581,9 @@ aclError aclrtHostGetDevicePointerAddrRange(aclrtAddrRange *addrRange, uint32_t 
 
 ### 产品支持情况
 
+<!-- npu="960" id84477 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84477 -->
 <!-- npu="950" id974 -->
 - Ascend 950PR系列产品：支持
 - Ascend 950DT系列产品：不支持

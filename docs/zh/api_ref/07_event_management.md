@@ -35,6 +35,9 @@ aclError aclrtCreateEvent(aclrtEvent *event)
 
 ### 产品支持情况
 
+<!-- npu="960" id84411 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84411 -->
 <!-- npu="950" id687 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id687 -->
@@ -82,8 +85,12 @@ aclError aclrtCreateEvent(aclrtEvent *event)
 - 调用本接口创建Event时，并不会实际申请Event资源，只有在调用[aclrtRecordEvent](#aclrtRecordEvent)接口时，才会进行资源申请，因此在调用[aclrtRecordEvent](#aclrtRecordEvent)时，可能会出现线程阻塞，等待Event资源的释放。
 
 - 不同型号的硬件支持的Event数量不同。
-  <!-- npu="950,A3,910b,310b" id15 -->
+  <!-- npu="960,950,A3,910b,310b" id15 -->
   - 对于以下产品型号，单个Device支持的Event最大数为65536：
+
+    <!-- npu="960" id84703 -->
+    Ascend 960DT系列产品
+    <!-- end id84703 -->
 
     <!-- npu="950" id18 -->
     Ascend 950PR&950DT系列产品
@@ -127,6 +134,9 @@ aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84412 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84412 -->
 <!-- npu="950" id2808 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2808 -->
@@ -170,11 +180,11 @@ aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag)
 
 ### 约束说明
 
-<!-- npu="950,A3,910b,310p,310b" id22 -->
+<!-- npu="960,950,A3,910b,310p,310b" id22 -->
 - 各产品型号对ACL\_EVENT\_DEVICE\_USE\_ONLY的支持情况不同：
 
-  <!-- npu="950,A3,910b" id23 -->
-  对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持该flag。
+  <!-- npu="960,950,A3,910b" id23 -->
+  对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持该flag。
   <!-- end id23 -->
 
   <!-- npu="310p" id25 -->
@@ -238,6 +248,9 @@ aclError aclrtCreateEventExWithFlag(aclrtEvent *event, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84413 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84413 -->
 <!-- npu="950" id2780 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2780 -->
@@ -339,6 +352,9 @@ aclError aclrtDestroyEvent(aclrtEvent event)
 
 ### 产品支持情况
 
+<!-- npu="960" id84414 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84414 -->
 <!-- npu="950" id1338 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1338 -->
@@ -397,6 +413,9 @@ aclError aclrtRecordEvent(aclrtEvent event, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84415 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84415 -->
 <!-- npu="950" id981 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id981 -->
@@ -461,6 +480,9 @@ aclError aclrtRecordEventWithFlag(aclrtEvent event, aclrtStream stream, uint32_t
 
 ### 产品支持情况
 
+<!-- npu="960" id84416 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84416 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -526,6 +548,9 @@ aclError aclrtResetEvent(aclrtEvent event, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84417 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84417 -->
 <!-- npu="950" id246 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id246 -->
@@ -593,6 +618,9 @@ aclError aclrtQueryEvent(aclrtEvent event, aclrtEventStatus *status)
 
 ### 产品支持情况
 
+<!-- npu="960" id84418 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84418 -->
 <!-- npu="950" id820 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id820 -->
@@ -648,6 +676,9 @@ aclError aclrtQueryEventStatus(aclrtEvent event, aclrtEventRecordedStatus *statu
 
 ### 产品支持情况
 
+<!-- npu="960" id84419 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84419 -->
 <!-- npu="950" id3095 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3095 -->
@@ -707,6 +738,9 @@ aclError aclrtQueryEventWaitStatus(aclrtEvent event, aclrtEventWaitStatus *statu
 
 ### 产品支持情况
 
+<!-- npu="960" id84420 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84420 -->
 <!-- npu="950" id225 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id225 -->
@@ -766,6 +800,9 @@ aclError aclrtSynchronizeEvent(aclrtEvent event)
 
 ### 产品支持情况
 
+<!-- npu="960" id84421 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84421 -->
 <!-- npu="950" id911 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id911 -->
@@ -820,6 +857,9 @@ aclError aclrtSynchronizeEventWithTimeout(aclrtEvent event, int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84422 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84422 -->
 <!-- npu="950" id1793 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1793 -->
@@ -877,6 +917,9 @@ aclError aclrtEventElapsedTime(float *ms, aclrtEvent startEvent, aclrtEvent endE
 
 ### 产品支持情况
 
+<!-- npu="960" id84423 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84423 -->
 <!-- npu="950" id1667 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1667 -->
@@ -942,6 +985,9 @@ aclError aclrtStreamWaitEvent(aclrtStream stream, aclrtEvent event)
 
 ### 产品支持情况
 
+<!-- npu="960" id84424 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84424 -->
 <!-- npu="950" id64 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id64 -->
@@ -1003,6 +1049,9 @@ aclError aclrtStreamWaitEventWithFlag(aclrtStream stream, aclrtEvent event, uint
 
 ### 产品支持情况
 
+<!-- npu="960" id84425 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84425 -->
 <!-- npu="950" id8 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id8 -->
@@ -1069,6 +1118,9 @@ aclError aclrtStreamWaitEventWithTimeout(aclrtStream stream, aclrtEvent event, i
 
 ### 产品支持情况
 
+<!-- npu="960" id84426 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84426 -->
 <!-- npu="950" id2129 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2129 -->
@@ -1131,6 +1183,9 @@ aclError aclrtSetOpWaitTimeout(uint32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84427 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84427 -->
 <!-- npu="950" id414 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id414 -->
@@ -1191,6 +1246,9 @@ aclError aclrtEventGetTimestamp(aclrtEvent event, uint64_t *timestamp)
 
 ### 产品支持情况
 
+<!-- npu="960" id84428 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84428 -->
 <!-- npu="950" id2409 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2409 -->
@@ -1248,6 +1306,9 @@ aclError aclrtGetEventId(aclrtEvent event, uint32_t *eventId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84429 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84429 -->
 <!-- npu="950" id127 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id127 -->
@@ -1303,6 +1364,9 @@ aclError aclrtGetEventAvailNum(uint32_t *eventCount)
 
 ### 产品支持情况
 
+<!-- npu="960" id84430 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84430 -->
 <!-- npu="950" id617 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id617 -->
@@ -1357,6 +1421,9 @@ aclError aclrtIpcGetEventHandle(aclrtEvent event, aclrtIpcEventHandle *handle)
 
 ### 产品支持情况
 
+<!-- npu="960" id84431 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84431 -->
 <!-- npu="950" id1891 -->
 - Ascend 950PR系列产品：支持
 - Ascend 950DT系列产品：不支持
@@ -1425,6 +1492,9 @@ aclError aclrtIpcOpenEventHandle(aclrtIpcEventHandle handle, aclrtEvent *event)
 
 ### 产品支持情况
 
+<!-- npu="960" id84432 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84432 -->
 <!-- npu="950" id2164 -->
 - Ascend 950PR系列产品：支持
 - Ascend 950DT系列产品：不支持

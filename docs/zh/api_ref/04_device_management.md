@@ -64,6 +64,9 @@ aclError aclrtSetDevice(int32_t deviceId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84327 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84327 -->
 <!-- npu="950" id295 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id295 -->
@@ -94,7 +97,7 @@ aclError aclrtSetDevice(int32_t deviceId)
 
 指定当前线程中用于运算的Device。在不同线程中支持调用aclrtSetDevice接口指定同一个Device用于运算。
 
-<!-- npu="950,A3,910b,910,310p,310b" id1 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id1 -->
 多Device场景下，可在进程中通过aclrtSetDevice接口切换到其它Device。
 <!-- end id1 -->
 
@@ -140,6 +143,9 @@ aclError aclrtResetDevice(int32_t deviceId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84328 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84328 -->
 <!-- npu="950" id288 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id288 -->
@@ -208,6 +214,9 @@ aclError aclrtResetDeviceForce(int32_t deviceId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84329 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84329 -->
 <!-- npu="950" id1849 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1849 -->
@@ -310,6 +319,9 @@ aclError aclrtGetDevice(int32_t *deviceId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84330 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84330 -->
 <!-- npu="950" id3242 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3242 -->
@@ -368,6 +380,9 @@ aclError aclrtGetRunMode(aclrtRunMode *runMode)
 
 ### 产品支持情况
 
+<!-- npu="960" id84331 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84331 -->
 <!-- npu="950" id596 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id596 -->
@@ -422,6 +437,9 @@ aclError aclrtSetTsDevice(aclrtTsId tsId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84332 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84332 -->
 <!-- npu="950" id3046 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3046 -->
@@ -486,6 +504,9 @@ aclError aclrtGetDeviceCount(uint32_t *count)
 
 ### 产品支持情况
 
+<!-- npu="960" id84333 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84333 -->
 <!-- npu="950" id1653 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1653 -->
@@ -540,6 +561,9 @@ aclError aclrtGetDeviceUtilizationRate(int32_t deviceId, aclrtUtilizationInfo *u
 
 ### 产品支持情况
 
+<!-- npu="960" id84334 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84334 -->
 <!-- npu="950" id393 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id393 -->
@@ -605,6 +629,9 @@ aclError aclrtQueryDeviceStatus(int32_t deviceId, aclrtDeviceStatus *deviceStatu
 
 ### 产品支持情况
 
+<!-- npu="960" id84335 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84335 -->
 <!-- npu="950" id1737 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1737 -->
@@ -660,6 +687,9 @@ const char *aclrtGetSocName()
 
 ### 产品支持情况
 
+<!-- npu="960" id84336 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84336 -->
 <!-- npu="950" id2640 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2640 -->
@@ -714,6 +744,9 @@ const char *aclrtGetSocSeries()
 
 ### 产品支持情况
 
+<!-- npu="960" id84337 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84337 -->
 <!-- npu="950" id4129 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id4129 -->
@@ -770,6 +803,9 @@ aclError aclrtSetDeviceSatMode(aclrtFloatOverflowMode mode)
 
 ### 产品支持情况
 
+<!-- npu="960" id84338 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84338 -->
 <!-- npu="950" id3004 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3004 -->
@@ -826,6 +862,9 @@ aclError aclrtGetDeviceSatMode(aclrtFloatOverflowMode *mode)
 
 ### 产品支持情况
 
+<!-- npu="960" id84339 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84339 -->
 <!-- npu="950" id1051 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1051 -->
@@ -880,6 +919,9 @@ aclError aclrtDeviceCanAccessPeer(int32_t *canAccessPeer, int32_t deviceId, int3
 
 ### 产品支持情况
 
+<!-- npu="960" id84340 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84340 -->
 <!-- npu="950" id2493 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2493 -->
@@ -946,6 +988,9 @@ aclError aclrtDeviceEnablePeerAccess(int32_t peerDeviceId, uint32_t flags)
 
 ### 产品支持情况
 
+<!-- npu="960" id84341 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84341 -->
 <!-- npu="950" id2269 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2269 -->
@@ -1011,6 +1056,9 @@ aclError aclrtDeviceDisablePeerAccess(int32_t peerDeviceId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84342 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84342 -->
 <!-- npu="950" id2962 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2962 -->
@@ -1073,6 +1121,9 @@ aclError aclrtDevicePeerAccessStatus(int32_t deviceId, int32_t peerDeviceId, int
 
 ### 产品支持情况
 
+<!-- npu="960" id84343 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84343 -->
 <!-- npu="950" id2955 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2955 -->
@@ -1133,6 +1184,9 @@ aclError aclrtGetOverflowStatus(void *outputAddr, size_t outputSize, aclrtStream
 
 ### 产品支持情况
 
+<!-- npu="960" id84344 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84344 -->
 <!-- npu="950" id1135 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1135 -->
@@ -1175,10 +1229,10 @@ aclError aclrtGetOverflowStatus(void *outputAddr, size_t outputSize, aclrtStream
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3,910b" id9 -->
+<!-- npu="960,950,A3,910b" id9 -->
 ### 约束说明
 
-对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口查询出来的溢出状态是进程级别的。
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口查询出来的溢出状态是进程级别的。
 <!-- end id9 -->
 
 <br>
@@ -1195,6 +1249,9 @@ aclError aclrtResetOverflowStatus(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84345 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84345 -->
 <!-- npu="950" id2276 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2276 -->
@@ -1235,10 +1292,10 @@ aclError aclrtResetOverflowStatus(aclrtStream stream)
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3,910b" id10 -->
+<!-- npu="960,950,A3,910b" id10 -->
 ### 约束说明
 
-对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口清除的溢出状态是进程级别的。
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口清除的溢出状态是进程级别的。
 <!-- end id10 -->
 
 <br>
@@ -1255,6 +1312,9 @@ aclError aclrtGetFloatOverflowStatus(void *outputAddr, uint64_t outputSize, aclr
 
 ### 产品支持情况
 
+<!-- npu="960" id84346 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84346 -->
 <!-- npu="950" id4101 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id4101 -->
@@ -1303,8 +1363,8 @@ aclError aclrtGetFloatOverflowStatus(void *outputAddr, uint64_t outputSize, aclr
 
 - 不支持在Stream捕获阶段调用本接口。
 - 本接口仅支持与[aclrtResetFloatOverflowStatus](#aclrtResetFloatOverflowStatus)接口配对使用。
-<!-- npu="950,A3,910b" id15 -->
-- 对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口查询出来的溢出状态是进程级别的。
+<!-- npu="960,950,A3,910b" id15 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口查询出来的溢出状态是进程级别的。
 <!-- end id15 -->
 
 <br>
@@ -1321,6 +1381,9 @@ aclError aclrtResetFloatOverflowStatus(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84347 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84347 -->
 <!-- npu="950" id4108 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id4108 -->
@@ -1366,8 +1429,8 @@ aclError aclrtResetFloatOverflowStatus(aclrtStream stream)
 ### 约束说明
 
 - 不支持在Stream捕获阶段调用本接口。
-<!-- npu="950,A3,910b" id16 -->
-- 对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口清除的溢出状态是进程级别的。
+<!-- npu="960,950,A3,910b" id16 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，调用本接口清除的溢出状态是进程级别的。
 <!-- end id16 -->
 
 <br>
@@ -1385,6 +1448,9 @@ aclError aclrtNpuGetFloatOverFlowStatus(
 
 ### 产品支持情况
 
+<!-- npu="960" id84348 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84348 -->
 <!-- npu="950" id4115 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id4115 -->
@@ -1451,6 +1517,9 @@ aclError aclrtNpuClearFloatOverFlowStatus(uint32_t checkMode, aclrtStream stream
 
 ### 产品支持情况
 
+<!-- npu="960" id84349 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84349 -->
 <!-- npu="950" id4122 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id4122 -->
@@ -1512,6 +1581,9 @@ aclError aclrtSynchronizeDevice(void)
 
 ### 产品支持情况
 
+<!-- npu="960" id84350 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84350 -->
 <!-- npu="950" id1268 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1268 -->
@@ -1564,6 +1636,9 @@ aclError aclrtSynchronizeDeviceWithTimeout(int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84351 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84351 -->
 <!-- npu="950" id2367 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2367 -->
@@ -1620,6 +1695,9 @@ aclError aclrtGetDeviceInfo(uint32_t deviceId, aclrtDevAttr attr, int64_t *value
 
 ### 产品支持情况
 
+<!-- npu="960" id84352 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84352 -->
 <!-- npu="950" id3032 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3032 -->
@@ -1676,6 +1754,9 @@ aclError aclrtDeviceGetStreamPriorityRange(int32_t *leastPriority, int32_t *grea
 
 ### 产品支持情况
 
+<!-- npu="960" id84353 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84353 -->
 <!-- npu="950" id1989 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1989 -->
@@ -1731,6 +1812,9 @@ aclError aclrtGetDeviceCapability(int32_t deviceId, aclrtDevFeatureType devFeatu
 
 ### 产品支持情况
 
+<!-- npu="960" id84354 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84354 -->
 <!-- npu="950" id1079 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1079 -->
@@ -1787,6 +1871,9 @@ aclError aclrtGetDevicesTopo(uint32_t deviceId, uint32_t otherDeviceId, uint64_t
 
 ### 产品支持情况
 
+<!-- npu="960" id84355 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84355 -->
 <!-- npu="950" id813 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id813 -->
@@ -1847,6 +1934,9 @@ aclError aclrtRegDeviceStateCallback(const char *regName, aclrtDeviceStateCallba
 
 ### 产品支持情况
 
+<!-- npu="960" id84356 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84356 -->
 <!-- npu="950" id2633 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2633 -->
@@ -1905,6 +1995,9 @@ aclError aclrtGetLogicDevIdByUserDevId(const int32_t userDevid, int32_t *const l
 
 ### 产品支持情况
 
+<!-- npu="960" id84357 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84357 -->
 <!-- npu="950" id456 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id456 -->
@@ -1970,6 +2063,9 @@ aclError aclrtGetUserDevIdByLogicDevId(const int32_t logicDevId, int32_t *const 
 
 ### 产品支持情况
 
+<!-- npu="960" id84358 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84358 -->
 <!-- npu="950" id1702 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1702 -->
@@ -2035,6 +2131,9 @@ aclError aclrtGetLogicDevIdByPhyDevId(const int32_t phyDevId, int32_t *const log
 
 ### 产品支持情况
 
+<!-- npu="960" id84359 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84359 -->
 <!-- npu="950" id1296 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1296 -->
@@ -2102,6 +2201,9 @@ aclError aclrtGetPhyDevIdByLogicDevId(const int32_t logicDevId, int32_t *const p
 
 ### 产品支持情况
 
+<!-- npu="960" id84360 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84360 -->
 <!-- npu="950" id2255 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2255 -->
@@ -2169,6 +2271,9 @@ aclError aclrtGetUserDevIdByPhyDevId(const int32_t phyDevId, int32_t *const user
 
 ### 产品支持情况
 
+<!-- npu="960" id84361 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84361 -->
 <!-- npu="950" id3326 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3326 -->
@@ -2234,6 +2339,9 @@ aclError aclrtGetPhyDevIdByUserDevId(const int32_t userDevId, int32_t *const phy
 
 ### 产品支持情况
 
+<!-- npu="960" id84362 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84362 -->
 <!-- npu="950" id575 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id575 -->
@@ -2299,6 +2407,9 @@ aclError aclrtDeviceGetUuid(int32_t deviceId, aclrtUuid *uuid)
 
 ### 产品支持情况
 
+<!-- npu="960" id84363 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84363 -->
 <!-- npu="950" id2654 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2654 -->
@@ -2354,6 +2465,9 @@ aclError aclrtDeviceGetPCIBusId(int32_t deviceId, char *pciBusId, int32_t len)
 
 ### 产品支持情况
 
+<!-- npu="960" id84364 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84364 -->
 <!-- npu="950" id3333 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3333 -->
@@ -2415,6 +2529,9 @@ aclError aclrtDeviceGetByPCIBusId(const char *pciBusId, int32_t *deviceId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84365 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84365 -->
 <!-- npu="950" id3340 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3340 -->
@@ -2474,6 +2591,9 @@ aclError aclrtDeviceGetBareTgid(int32_t *pid)
 
 ### 产品支持情况
 
+<!-- npu="960" id84366 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84366 -->
 <!-- npu="950" id855 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id855 -->
@@ -2530,6 +2650,9 @@ aclError aclrtDeviceGetHostAtomicCapabilities(uint32_t* capabilities, const aclr
 
 ### 产品支持情况
 
+<!-- npu="960" id84367 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84367 -->
 <!-- npu="950" id2262 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2262 -->
@@ -2587,6 +2710,9 @@ aclError aclrtDeviceGetP2PAtomicCapabilities(uint32_t* capabilities, const aclrt
 
 ### 产品支持情况
 
+<!-- npu="960" id84368 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84368 -->
 <!-- npu="950" id1968 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1968 -->
@@ -2641,6 +2767,9 @@ aclError aclrtDeviceSetLimit(aclrtDeviceLimit limit, size_t value)
 
 ### 产品支持情况
 
+<!-- npu="960" id84369 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84369 -->
 <!-- npu="950" id3260 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3260 -->
@@ -2710,6 +2839,9 @@ aclError aclrtDeviceGetLimit(aclrtDeviceLimit limit, size_t *value)
 
 ### 产品支持情况
 
+<!-- npu="960" id84370 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84370 -->
 <!-- npu="950" id3263 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3263 -->
@@ -2762,8 +2894,8 @@ aclError aclrtDeviceGetLimit(aclrtDeviceLimit limit, size_t *value)
 - 对于Atlas A3系列产品、Atlas A2系列产品，查询`ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE`、`ACL_RT_DEV_LIMIT_SIMT_DVG_WARP_STACK_SIZE`、`ACL_RT_DEV_LIMIT_SIMT_PRINTF_FIFO_SIZE`时返回`ACL_ERROR_RT_FEATURE_NOT_SUPPORT`。
 <!-- end id3276 -->
 
-<!-- npu="950" id3277 -->
-- 对于Ascend 950PR&950DT系列产品，查询`ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE`返回对齐后×32的值（每warp线程数），如设置256则查询返回8192；查询`ACL_RT_DEV_LIMIT_SIMT_DVG_WARP_STACK_SIZE`返回对齐后的值（不乘线程数），如设置512则查询返回512。
+<!-- npu="960,950" id3277 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，查询`ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE`返回对齐后×32的值（每warp线程数），如设置256则查询返回8192；查询`ACL_RT_DEV_LIMIT_SIMT_DVG_WARP_STACK_SIZE`返回对齐后的值（不乘线程数），如设置512则查询返回512。
 <!-- end id3277 -->
 
 <br>
@@ -2780,6 +2912,9 @@ aclError aclrtDeviceL2CacheFlush(void* rsv)
 
 ### 产品支持情况
 
+<!-- npu="960" id84371 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84371 -->
 <!-- npu="950" id3300 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3300 -->
@@ -2846,6 +2981,9 @@ aclError aclrtDeviceSetSuspendConfig(int32_t deviceId, const aclrtDeviceSuspendC
 
 ### 产品支持情况
 
+<!-- npu="960" id84372 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84372 -->
 <!-- npu="950" id5045 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id5045 -->
@@ -2922,6 +3060,9 @@ aclError aclrtDeviceGetSuspendConfig(int32_t deviceId, aclrtDeviceSuspendConfig 
 
 ### 产品支持情况
 
+<!-- npu="960" id84373 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84373 -->
 <!-- npu="950" id5053 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id5053 -->
@@ -2985,6 +3126,9 @@ aclError aclrtDeviceSuspendExecution(int32_t deviceId, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84374 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84374 -->
 <!-- npu="950" id5061 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id5061 -->
@@ -3050,6 +3194,9 @@ aclError aclrtDeviceResumeExecution(int32_t deviceId, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84375 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84375 -->
 <!-- npu="950" id5069 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id5069 -->
@@ -3111,6 +3258,9 @@ aclError aclrtSetDeviceFlags(uint32_t flags)
 
 ### 产品支持情况
 
+<!-- npu="960" id84376 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84376 -->
 <!-- npu="950" id5077 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id5077 -->
@@ -3179,6 +3329,9 @@ aclError aclrtGetDeviceFlags(uint32_t *flags)
 
 ### 产品支持情况
 
+<!-- npu="960" id84377 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84377 -->
 <!-- npu="950" id5085 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id5085 -->

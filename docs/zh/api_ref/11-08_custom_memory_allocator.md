@@ -16,6 +16,9 @@ aclError aclrtAllocatorRegister(aclrtStream stream, aclrtAllocatorDesc allocator
 
 ### 产品支持情况
 
+<!-- npu="960" id84532 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84532 -->
 <!-- npu="950" id2297 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2297 -->
@@ -84,6 +87,9 @@ aclError aclrtAllocatorGetByStream(aclrtStream stream, aclrtAllocatorDesc *alloc
 
 ### 产品支持情况
 
+<!-- npu="960" id84533 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84533 -->
 <!-- npu="950" id372 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id372 -->
@@ -144,6 +150,9 @@ aclError aclrtAllocatorUnregister(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84534 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84534 -->
 <!-- npu="950" id3186 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3186 -->

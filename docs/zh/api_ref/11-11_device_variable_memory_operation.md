@@ -19,6 +19,9 @@ aclError aclrtGetSymbolAddress(const void *symbol, void **devPtr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84547 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84547 -->
 <!-- npu="950" id1618 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1618 -->
@@ -83,6 +86,9 @@ aclError aclrtGetSymbolSize(const void *symbol, size_t *size)
 
 ### 产品支持情况
 
+<!-- npu="960" id84548 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84548 -->
 <!-- npu="950" id218 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id218 -->
@@ -143,6 +149,9 @@ aclError aclrtMemcpyFromSymbol(void *dst, size_t dstMax, const void *symbol,
 
 ### 产品支持情况
 
+<!-- npu="960" id84549 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84549 -->
 <!-- npu="950" id1247 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1247 -->
@@ -208,6 +217,9 @@ aclError aclrtMemcpyFromSymbolAsync(void *dst, size_t dstMax, const void *symbol
 
 ### 产品支持情况
 
+<!-- npu="960" id84550 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84550 -->
 <!-- npu="950" id2486 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2486 -->
@@ -276,6 +288,9 @@ aclError aclrtMemcpyToSymbol(const void *symbol, const void *src,
 
 ### 产品支持情况
 
+<!-- npu="960" id84551 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84551 -->
 <!-- npu="950" id3144 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3144 -->
@@ -340,6 +355,9 @@ aclError aclrtMemcpyToSymbolAsync(const void *symbol, const void *src,
 
 ### 产品支持情况
 
+<!-- npu="960" id84552 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84552 -->
 <!-- npu="950" id1513 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1513 -->

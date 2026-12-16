@@ -23,6 +23,9 @@ aclError aclrtCreateNotify(aclrtNotify *notify, uint64_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84433 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84433 -->
 <!-- npu="950" id2549 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2549 -->
@@ -99,6 +102,9 @@ aclError aclrtDestroyNotify(aclrtNotify notify)
 
 ### 产品支持情况
 
+<!-- npu="960" id84434 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84434 -->
 <!-- npu="950" id1660 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1660 -->
@@ -153,6 +159,9 @@ aclError aclrtRecordNotify(aclrtNotify notify, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84435 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84435 -->
 <!-- npu="950" id2577 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2577 -->
@@ -210,6 +219,9 @@ aclError aclrtWaitAndResetNotify(aclrtNotify notify, aclrtStream stream, uint32_
 
 ### 产品支持情况
 
+<!-- npu="960" id84436 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84436 -->
 <!-- npu="950" id1002 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1002 -->
@@ -266,6 +278,9 @@ aclError aclrtGetNotifyId(aclrtNotify notify, uint32_t *notifyId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84437 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84437 -->
 <!-- npu="950" id3501 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3501 -->
@@ -321,6 +336,9 @@ aclError aclrtNotifyBatchReset(aclrtNotify *notifies, size_t num)
 
 ### 产品支持情况
 
+<!-- npu="960" id84438 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84438 -->
 <!-- npu="950" id442 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id442 -->
@@ -382,6 +400,9 @@ aclError aclrtNotifyGetExportKey(aclrtNotify notify, char *key, size_t len, uint
 
 ### 产品支持情况
 
+<!-- npu="960" id84439 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84439 -->
 <!-- npu="950" id3165 -->
 - Ascend 950PR系列产品：支持
 - Ascend 950DT系列产品：不支持
@@ -476,6 +497,9 @@ aclError aclrtNotifySetImportPid(aclrtNotify notify, int32_t *pid, size_t num)
 
 ### 产品支持情况
 
+<!-- npu="960" id84440 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84440 -->
 <!-- npu="950" id1807 -->
 - Ascend 950PR系列产品：支持
 - Ascend 950DT系列产品：不支持
@@ -546,6 +570,9 @@ aclError aclrtNotifySetImportPidInterServer(aclrtNotify notify, aclrtServerPid *
 
 ### 产品支持情况
 
+<!-- npu="960" id84441 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84441 -->
 <!-- npu="950" id3270 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id3270 -->
@@ -606,6 +633,9 @@ aclError aclrtNotifyImportByKey(aclrtNotify *notify, const char *key, uint64_t f
 
 ### 产品支持情况
 
+<!-- npu="960" id84442 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84442 -->
 <!-- npu="950" id2101 -->
 - Ascend 950PR系列产品：支持
 - Ascend 950DT系列产品：不支持

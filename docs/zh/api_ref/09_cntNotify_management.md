@@ -19,6 +19,9 @@ aclError aclrtCntNotifyCreate(aclrtCntNotify *cntNotify, uint64_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84443 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84443 -->
 <!-- npu="950" id1961 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1961 -->
@@ -76,6 +79,9 @@ aclError aclrtCntNotifyRecord(aclrtCntNotify cntNotify, aclrtStream stream, aclr
 
 ### 产品支持情况
 
+<!-- npu="960" id84444 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84444 -->
 <!-- npu="950" id3123 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3123 -->
@@ -134,6 +140,9 @@ aclError aclrtCntNotifyWaitWithTimeout(aclrtCntNotify cntNotify, aclrtStream str
 
 ### 产品支持情况
 
+<!-- npu="960" id84445 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84445 -->
 <!-- npu="950" id2199 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2199 -->
@@ -190,6 +199,9 @@ aclError aclrtCntNotifyReset(aclrtCntNotify cntNotify, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84446 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84446 -->
 <!-- npu="950" id2045 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2045 -->
@@ -245,6 +257,9 @@ aclError aclrtCntNotifyGetId(aclrtCntNotify cntNotify, uint32_t *notifyId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84447 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84447 -->
 <!-- npu="950" id358 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id358 -->
@@ -300,6 +315,9 @@ aclError aclrtCntNotifyDestroy(aclrtCntNotify cntNotify)
 
 ### 产品支持情况
 
+<!-- npu="960" id84448 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84448 -->
 <!-- npu="950" id1058 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1058 -->

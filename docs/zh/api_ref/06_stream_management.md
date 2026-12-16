@@ -37,6 +37,9 @@ aclError aclrtCreateStream(aclrtStream *stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84387 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84387 -->
 <!-- npu="950" id2591 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2591 -->
@@ -119,6 +122,9 @@ aclError aclrtCreateStreamWithConfig(aclrtStream *stream, uint32_t priority, uin
 
 ### 产品支持情况
 
+<!-- npu="960" id84388 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84388 -->
 <!-- npu="950" id3137 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3137 -->
@@ -179,7 +185,7 @@ aclError aclrtCreateStreamWithConfig(aclrtStream *stream, uint32_t priority, uin
 
 - **ACL\_STREAM\_HUGE**：相比其他flag，使用该flag创建出来的Stream所能容纳的Task最大数量更大。
 
-    <!-- npu="950,A3,910b,910,310p,310b" id5 -->
+    <!-- npu="960,950,A3,910b,910,310p,310b" id5 -->
     当前版本设置该flag不生效。
     <!-- end id5 -->
     <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id24 -->
@@ -190,12 +196,16 @@ aclError aclrtCreateStreamWithConfig(aclrtStream *stream, uint32_t priority, uin
 
     宏定义：`#define ACL_STREAM_CPU_SCHEDULE 0x00000010U`
 
-    <!-- npu="950,A3,910b,310p" id6 -->
+    <!-- npu="960,950,A3,910b,310p" id6 -->
 - **ACL\_STREAM\_DEVICE\_USE\_ONLY**：表示该Stream仅在Device上调用。
 
     宏定义：`#define ACL_STREAM_DEVICE_USE_ONLY 0x00000020U`
 
     仅如下型号支持ACL\_STREAM\_DEVICE\_USE\_ONLY：
+
+    <!-- npu="960" id84667 -->
+    Ascend 960DT系列产品
+    <!-- end id84667 -->
 
     <!-- npu="950" id7 -->
     Ascend 950PR&950DT系列产品
@@ -237,6 +247,9 @@ aclError aclrtDestroyStream(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84389 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84389 -->
 <!-- npu="950" id3347 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3347 -->
@@ -297,6 +310,9 @@ aclError aclrtDestroyStreamForce(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84390 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84390 -->
 <!-- npu="950" id3522 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3522 -->
@@ -355,6 +371,9 @@ aclError aclrtSetStreamOverflowSwitch(aclrtStream stream, uint32_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84391 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84391 -->
 <!-- npu="950" id2227 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2227 -->
@@ -414,6 +433,9 @@ aclError aclrtGetStreamOverflowSwitch(aclrtStream stream, uint32_t *flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84392 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84392 -->
 <!-- npu="950" id309 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id309 -->
@@ -469,6 +491,9 @@ aclError aclrtSetStreamFailureMode(aclrtStream stream, uint64_t mode)
 
 ### 产品支持情况
 
+<!-- npu="960" id84393 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84393 -->
 <!-- npu="950" id1107 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1107 -->
@@ -513,11 +538,11 @@ aclError aclrtSetStreamFailureMode(aclrtStream stream, uint64_t mode)
 ### 约束说明
 
 - 针对指定Stream只能调用一次本接口设置任务调度模式。
-<!-- npu="950,A3,910b,910,310p,310b" id13 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id13 -->
 - 当Stream上设置了遇错即停模式，该Stream所在的Context下的其它Stream也是遇错即停 。
 <!-- end id13 -->
-<!-- npu="950,A3,910b" id11 -->
-- 对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持指定默认Stream（即stream参数传入NULL）。
+<!-- npu="960,950,A3,910b" id11 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持指定默认Stream（即stream参数传入NULL）。
 <!-- end id11 -->
 <!-- npu="910,310p,310b" id12 -->
 - 对于Atlas 200I/500 A2推理产品、Atlas推理系列产品、Atlas训练系列产品，不支持指定默认Stream（即stream参数传入NULL）。
@@ -538,6 +563,9 @@ aclError aclrtStreamQuery(aclrtStream stream, aclrtStreamStatus *status)
 
 ### 产品支持情况
 
+<!-- npu="960" id84394 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84394 -->
 <!-- npu="950" id1310 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1310 -->
@@ -597,6 +625,9 @@ aclError aclrtSynchronizeStream(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84395 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84395 -->
 <!-- npu="950" id2612 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2612 -->
@@ -655,6 +686,9 @@ aclError aclrtSynchronizeStreamWithTimeout(aclrtStream stream, int32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84396 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84396 -->
 <!-- npu="950" id1982 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1982 -->
@@ -714,6 +748,9 @@ aclError aclrtNonBlockingLaunchBegin(aclrtStream stream, uint64_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84397 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84397 -->
 <!-- npu="950" id3600 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3600 -->
@@ -796,6 +833,9 @@ aclError aclrtNonBlockingLaunchEnd(aclrtStream stream, uint64_t flag)
 
 ### 产品支持情况
 
+<!-- npu="960" id84398 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84398 -->
 <!-- npu="950" id3607 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3607 -->
@@ -872,6 +912,9 @@ aclError aclrtStreamAbort(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84399 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84399 -->
 <!-- npu="950" id946 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id946 -->
@@ -917,8 +960,8 @@ aclError aclrtStreamAbort(aclrtStream stream)
 - 不支持使用[aclmdlRIBindStream](15_model_running_instance_management.md#aclmdlRIBindStream)接口来绑定模型运行实例的Stream。
 - 如果有其它Stream依赖本接口中指定的Stream（例如通过[aclrtRecordEvent](07_event_management.md#aclrtRecordEvent)、[aclrtStreamWaitEvent](07_event_management.md#aclrtStreamWaitEvent)等接口实现两个Stream间同步等待），则其它Stream执行可能会卡住，此时您需要显式调用本接口清除其它Stream上的任务。
 - 如果调用本接口清除指定Stream上的任务时，再调用同步等待接口（例如[aclrtSynchronizeStream](#aclrtSynchronizeStream)、[aclrtSynchronizeEvent](07_event_management.md#aclrtSynchronizeEvent)等），同步等待接口会退出并返回ACL\_ERROR\_RT\_STREAM\_ABORT的报错。
-<!-- npu="950" id14 -->
-- 对于Ascend 950PR&950DT系列产品，不支持如下方式创建的Stream：调用aclrtCreateStreamWithConfig，将flag设置为ACL_STREAM_PERSISTENT。
+<!-- npu="960,950" id14 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，不支持如下方式创建的Stream：调用aclrtCreateStreamWithConfig，将flag设置为ACL_STREAM_PERSISTENT。
 <!-- end id14 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/06_stream_management_res.md#id26 -->
 
@@ -936,6 +979,9 @@ aclError aclrtStreamGetId(aclrtStream stream, int32_t *streamId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84400 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84400 -->
 <!-- npu="950" id1933 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1933 -->
@@ -991,6 +1037,9 @@ aclError aclrtGetStreamAvailableNum(uint32_t *streamCount)
 
 ### 产品支持情况
 
+<!-- npu="960" id84401 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84401 -->
 <!-- npu="950" id960 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id960 -->
@@ -1045,6 +1094,9 @@ aclError aclrtSetStreamAttribute(aclrtStream stream, aclrtStreamAttr stmAttrType
 
 ### 产品支持情况
 
+<!-- npu="960" id84402 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84402 -->
 <!-- npu="950" id1065 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1065 -->
@@ -1087,11 +1139,11 @@ aclError aclrtSetStreamAttribute(aclrtStream stream, aclrtStreamAttr stmAttrType
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3,910b,910,310p,310b" id15 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id15 -->
 ### 约束说明
 
-<!-- npu="950,A3,910b" id16 -->
-- 对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持指定默认Stream（即stream参数传入NULL）。不支持对默认Stream设置Failure Mode。
+<!-- npu="960,950,A3,910b" id16 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持指定默认Stream（即stream参数传入NULL）。不支持对默认Stream设置Failure Mode。
 <!-- end id16 -->
 <!-- npu="910,310p,310b" id17 -->
 - 对于Atlas 200I/500 A2推理产品、Atlas推理系列产品、Atlas训练系列产品，不支持指定默认Stream（即stream参数传入NULL）。
@@ -1113,6 +1165,9 @@ aclError aclrtGetStreamAttribute(aclrtStream stream, aclrtStreamAttr stmAttrType
 
 ### 产品支持情况
 
+<!-- npu="960" id84403 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84403 -->
 <!-- npu="950" id2976 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2976 -->
@@ -1155,11 +1210,11 @@ aclError aclrtGetStreamAttribute(aclrtStream stream, aclrtStreamAttr stmAttrType
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3,910b,910,310p,310b" id18 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id18 -->
 ### 约束说明
 
-<!-- npu="950,A3,910b" id19 -->
-对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持指定默认Stream（即stream参数传入NULL）。
+<!-- npu="960,950,A3,910b" id19 -->
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持指定默认Stream（即stream参数传入NULL）。
 <!-- end id19 -->
 
 <!-- npu="910,310p,310b" id20 -->
@@ -1182,6 +1237,9 @@ aclError aclrtActiveStream(aclrtStream activeStream, aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84404 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84404 -->
 <!-- npu="950" id337 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id337 -->
@@ -1239,6 +1297,9 @@ aclError aclrtSwitchStream(void *leftValue, aclrtCondition cond, void *rightValu
 
 ### 产品支持情况
 
+<!-- npu="960" id84405 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84405 -->
 <!-- npu="950" id2213 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2213 -->
@@ -1301,6 +1362,9 @@ aclError aclrtRegStreamStateCallback(const char *regName, aclrtStreamStateCallba
 
 ### 产品支持情况
 
+<!-- npu="960" id84406 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84406 -->
 <!-- npu="950" id1919 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1919 -->
@@ -1369,6 +1433,9 @@ aclError aclrtStreamStop(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84407 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84407 -->
 <!-- npu="950" id2500 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2500 -->
@@ -1429,6 +1496,9 @@ aclError aclrtPersistentTaskClean(aclrtStream stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84408 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84408 -->
 <!-- npu="950" id428 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id428 -->
@@ -1487,6 +1557,9 @@ aclError aclrtStreamGetPriority(aclrtStream stream, uint32_t *priority)
 
 ### 产品支持情况
 
+<!-- npu="960" id84409 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84409 -->
 <!-- npu="950" id3088 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3088 -->
@@ -1542,6 +1615,9 @@ aclError aclrtStreamGetFlags(aclrtStream stream, uint32_t *flags)
 
 ### 产品支持情况
 
+<!-- npu="960" id84410 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84410 -->
 <!-- npu="950" id1562 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1562 -->

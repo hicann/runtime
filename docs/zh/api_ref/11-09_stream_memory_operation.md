@@ -16,6 +16,9 @@ aclError aclrtValueWrite(void* devAddr, uint64_t value, uint32_t flag, aclrtStre
 
 ### 产品支持情况
 
+<!-- npu="960" id84535 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84535 -->
 <!-- npu="950" id2234 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2234 -->
@@ -73,6 +76,9 @@ aclError aclrtValueWait(void* devAddr, uint64_t value, uint32_t flag, aclrtStrea
 
 ### 产品支持情况
 
+<!-- npu="960" id84536 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84536 -->
 <!-- npu="950" id883 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id883 -->
@@ -130,6 +136,9 @@ aclError aclrtStreamBatchMemOp(aclrtStreamBatchMemOpParams* paramArray, size_t c
 
 ### 产品支持情况
 
+<!-- npu="960" id84537 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84537 -->
 <!-- npu="950" id5003 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id5003 -->

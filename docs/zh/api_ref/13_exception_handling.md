@@ -30,6 +30,9 @@ const char *aclGetRecentErrMsg()
 
 ### 产品支持情况
 
+<!-- npu="960" id84568 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84568 -->
 <!-- npu="950" id113 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id113 -->
@@ -90,6 +93,9 @@ aclError aclrtSetExceptionInfoCallback(aclrtExceptionInfoCallback callback)
 
 ### 产品支持情况
 
+<!-- npu="960" id84569 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84569 -->
 <!-- npu="950" id1877 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1877 -->
@@ -228,6 +234,9 @@ aclError aclrtExceptionInfoCallbackRegister(aclrtExceptionInfoCallback callback)
 
 ### 产品支持情况
 
+<!-- npu="960" id84570 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84570 -->
 <!-- npu="950" id36 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id36 -->
@@ -372,6 +381,9 @@ aclError aclrtExceptionInfoCallbackUnregister(aclrtExceptionInfoCallback callbac
 
 ### 产品支持情况
 
+<!-- npu="960" id84571 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84571 -->
 <!-- npu="950" id43 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id43 -->
@@ -466,6 +478,9 @@ uint32_t aclrtGetTaskIdFromExceptionInfo(const aclrtExceptionInfo *info)
 
 ### 产品支持情况
 
+<!-- npu="960" id84572 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84572 -->
 <!-- npu="950" id2528 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2528 -->
@@ -520,6 +535,9 @@ uint32_t aclrtGetStreamIdFromExceptionInfo(const aclrtExceptionInfo *info)
 
 ### 产品支持情况
 
+<!-- npu="960" id84573 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84573 -->
 <!-- npu="950" id3116 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3116 -->
@@ -574,6 +592,9 @@ uint32_t aclrtGetThreadIdFromExceptionInfo(const aclrtExceptionInfo *info)
 
 ### 产品支持情况
 
+<!-- npu="960" id84574 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84574 -->
 <!-- npu="950" id2017 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2017 -->
@@ -628,6 +649,9 @@ uint32_t aclrtGetDeviceIdFromExceptionInfo(const aclrtExceptionInfo *info)
 
 ### 产品支持情况
 
+<!-- npu="960" id84575 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84575 -->
 <!-- npu="950" id757 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id757 -->
@@ -682,6 +706,9 @@ uint32_t aclrtGetErrorCodeFromExceptionInfo(const aclrtExceptionInfo *info)
 
 ### 产品支持情况
 
+<!-- npu="960" id84576 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84576 -->
 <!-- npu="950" id1044 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1044 -->
@@ -736,6 +763,9 @@ aclError aclrtPeekAtLastError(aclrtLastErrLevel level)
 
 ### 产品支持情况
 
+<!-- npu="960" id84577 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84577 -->
 <!-- npu="950" id1835 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1835 -->
@@ -790,6 +820,9 @@ aclError aclrtGetLastError(aclrtLastErrLevel level)
 
 ### 产品支持情况
 
+<!-- npu="960" id84578 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84578 -->
 <!-- npu="950" id904 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id904 -->
@@ -846,6 +879,9 @@ aclError aclrtGetMemUceInfo(int32_t deviceId, aclrtMemUceInfo *memUceInfoArray, 
 
 ### 产品支持情况
 
+<!-- npu="960" id84579 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84579 -->
 <!-- npu="950" id1 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1 -->
@@ -905,6 +941,9 @@ aclError aclrtMemUceRepair(int32_t deviceId, aclrtMemUceInfo *memUceInfoArray, s
 
 ### 产品支持情况
 
+<!-- npu="960" id84580 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84580 -->
 <!-- npu="950" id8 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id8 -->
@@ -963,6 +1002,9 @@ aclError aclrtDeviceTaskAbort(int32_t deviceId, uint32_t timeout)
 
 ### 产品支持情况
 
+<!-- npu="960" id84581 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84581 -->
 <!-- npu="950" id15 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id15 -->
@@ -1024,6 +1066,9 @@ aclError aclrtGetErrorVerbose(int32_t deviceId, aclrtErrorInfo *errorInfo);
 
 ### 产品支持情况
 
+<!-- npu="960" id84582 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84582 -->
 <!-- npu="950" id22 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id22 -->
@@ -1088,6 +1133,9 @@ aclError aclrtRepairError(int32_t deviceId, const aclrtErrorInfo *errorInfo)
 
 ### 产品支持情况
 
+<!-- npu="960" id84583 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84583 -->
 <!-- npu="950" id29 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id29 -->
@@ -1143,6 +1191,9 @@ aclError aclrtSetDeviceTaskAbortCallback(const char *regName, aclrtDeviceTaskAbo
 
 ### 产品支持情况
 
+<!-- npu="960" id84584 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84584 -->
 <!-- npu="950" id379 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id379 -->

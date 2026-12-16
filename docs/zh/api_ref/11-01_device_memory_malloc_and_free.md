@@ -26,6 +26,9 @@ aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy)
 
 ### 产品支持情况
 
+<!-- npu="960" id84455 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84455 -->
 <!-- npu="950" id729 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id729 -->
@@ -56,12 +59,12 @@ aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy)
 
 在Device上分配size大小的线性内存，并通过\*devPtr返回已分配内存的指针，且内存首地址64字节对齐。使用本接口申请的内存，需要通过[aclrtFree](#aclrtFree)接口或[aclrtFreeWithDevSync](#aclrtFreeWithDevSync)接口释放内存。
 
-<!-- npu="950,A3,910b,910,310p,310b" id1 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id1 -->
 本接口分配的内存，会进行字节对齐，对齐规则各产品型号有所不同：
 <!-- end id1 -->
 
 <!-- npu="950" id2 -->
-- 对于Ascend 950PR&950DT系列产品，本接口分配的内存，会进行字节对齐，会对用户申请的size向上对齐成32字节整数倍。
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，本接口分配的内存，会进行字节对齐，会对用户申请的size向上对齐成32字节整数倍。
 <!-- end id2 -->
 <!-- npu="A3,910b,910,310p,310b" id3 -->
 - 对于以下产品型号，本接口分配的内存，会进行字节对齐，会对用户申请的size向上对齐成32字节整数倍后再多加32字节。但对于内存申请粒度为1GB的大页内存，为节省大页内存，本接口会对用户申请的size仅向上对齐成32字节整数倍，不会再增加32字节。
@@ -116,10 +119,10 @@ aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy)
 
 - 频繁调用aclrtMalloc接口申请内存、调用[aclrtFree](#aclrtFree)接口释放内存，会损耗性能，建议用户提前做内存预先分配或二次管理，避免频繁申请/释放内存。
 - 若用户需申请大块内存并自行划分、管理内存时，每段内存需同时满足以下需求，其中，len表示某段内存的大小，ALIGN\_UP\[len,k\]表示向上按k字节对齐：\(\(len-1\)/k+1\)\*k：
-    <!-- npu="950,A3,910b,910,310p,310b" id12 -->
+    <!-- npu="960,950,A3,910b,910,310p,310b" id12 -->
     - 内存大小对齐规则，各产品型号有所不同：
-        <!-- npu="950" id13 -->
-        - 对于Ascend 950PR&950DT系列产品，内存大小向上对齐成32整数倍（m=ALIGN\_UP\[len,32\]字节）。
+        <!-- npu="960,950" id13 -->
+        - 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，内存大小向上对齐成32整数倍（m=ALIGN\_UP\[len,32\]字节）。
         <!-- end id13 -->
         <!-- npu="A3,910b,910,310p,310b" id14 -->
         - 对于以下产品型号，内存大小向上对齐成32整数倍+32字节（m=ALIGN\_UP\[len,32\]+32字节）。
@@ -166,6 +169,9 @@ aclError aclrtMallocAlign32(void **devPtr, size_t size, aclrtMemMallocPolicy pol
 
 ### 产品支持情况
 
+<!-- npu="960" id84456 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84456 -->
 <!-- npu="950" id1786 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1786 -->
@@ -250,10 +256,10 @@ aclError aclrtMallocAlign32(void **devPtr, size_t size, aclrtMemMallocPolicy pol
 
 - 频繁调用aclrtMallocAlign32接口申请内存、调用[aclrtFree](11-01_device_memory_malloc_and_free.md#aclrtFree)接口释放内存，会损耗性能，建议用户提前做内存预先分配或二次管理，避免频繁申请/释放内存。
 - 若用户使用本接口申请大块内存并自行划分、管理内存时，每段内存需同时满足以下需求，其中，len表示某段内存的大小，ALIGN\_UP\[len,k\]表示向上按k字节对齐：\(\(len-1\)/k+1\)\*k：
-    <!-- npu="950,A3,910b,910,310p,310b" id30 -->
+    <!-- npu="960,950,A3,910b,910,310p,310b" id30 -->
     - 内存大小对齐规则，各产品型号有所不同：
-        <!-- npu="950" id31 -->
-        - 对于Ascend 950PR&950DT系列产品，内存大小向上对齐成32整数倍（m=ALIGN\_UP\[len,32\]字节）。
+        <!-- npu="960,950" id31 -->
+        - 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，内存大小向上对齐成32整数倍（m=ALIGN\_UP\[len,32\]字节）。
         <!-- end id31 -->
         <!-- npu="A3,910b,910,310p,310b" id32 -->
         - 对于以下产品型号，内存大小向上对齐成32整数倍+32字节（m=ALIGN\_UP\[len,32\]+32字节）。
@@ -300,6 +306,9 @@ aclError aclrtMallocCached(void **devPtr, size_t size, aclrtMemMallocPolicy poli
 
 ### 产品支持情况
 
+<!-- npu="960" id84457 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84457 -->
 <!-- npu="950" id316 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id316 -->
@@ -362,6 +371,9 @@ aclError aclrtMemFlush(void *devPtr, size_t size)
 
 ### 产品支持情况
 
+<!-- npu="960" id84458 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84458 -->
 <!-- npu="950" id2094 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2094 -->
@@ -419,6 +431,9 @@ aclError aclrtMemInvalidate(void *devPtr, size_t size)
 
 ### 产品支持情况
 
+<!-- npu="960" id84459 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84459 -->
 <!-- npu="950" id2031 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2031 -->
@@ -476,6 +491,9 @@ aclError aclrtMallocWithCfg(void **devPtr, size_t size, aclrtMemMallocPolicy pol
 
 ### 产品支持情况
 
+<!-- npu="960" id84460 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84460 -->
 <!-- npu="950" id589 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id589 -->
@@ -546,6 +564,9 @@ aclError aclrtMallocForTaskScheduler(void **devPtr, size_t size, aclrtMemMallocP
 
 ### 产品支持情况
 
+<!-- npu="960" id84461 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84461 -->
 <!-- npu="950" id2381 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2381 -->
@@ -605,6 +626,9 @@ aclError aclrtFree(void *devPtr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84462 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84462 -->
 <!-- npu="950" id323 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id323 -->
@@ -665,6 +689,9 @@ aclError aclrtFreeWithDevSync(void *devPtr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84463 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84463 -->
 <!-- npu="950" id1100 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1100 -->
@@ -721,6 +748,9 @@ aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free, size_t *total)
 
 ### 产品支持情况
 
+<!-- npu="960" id84464 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84464 -->
 <!-- npu="950" id463 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id463 -->
@@ -782,6 +812,9 @@ aclError aclrtGetMemUsageInfo(int32_t deviceId, aclrtMemUsageInfo *memUsageInfo,
 
 ### 产品支持情况
 
+<!-- npu="960" id84465 -->
+- Ascend 960DT系列产品：不支持
+<!-- end id84465 -->
 <!-- npu="950" id85 -->
 - Ascend 950PR&950DT系列产品：不支持
 <!-- end id85 -->
@@ -839,6 +872,9 @@ aclError aclrtCheckMemType(void** addrList, uint32_t size, uint32_t memType, uin
 
 ### 产品支持情况
 
+<!-- npu="960" id84466 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84466 -->
 <!-- npu="950" id2668 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2668 -->
@@ -902,6 +938,9 @@ aclError aclrtMemRegisterUbSegment(void *addr, size_t size)
 
 ### 产品支持情况
 
+<!-- npu="960" id84467 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84467 -->
 <!-- npu="950" id1201 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1201 -->

@@ -22,6 +22,9 @@ aclError aclrtCreateContext(aclrtContext *context, int32_t deviceId)
 
 ### 产品支持情况
 
+<!-- npu="960" id84378 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84378 -->
 <!-- npu="950" id330 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id330 -->
@@ -98,6 +101,9 @@ aclError aclrtDestroyContext(aclrtContext context)
 
 ### 产品支持情况
 
+<!-- npu="960" id84379 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84379 -->
 <!-- npu="950" id1954 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1954 -->
@@ -152,6 +158,9 @@ aclError aclrtSetCurrentContext(aclrtContext context)
 
 ### 产品支持情况
 
+<!-- npu="960" id84380 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84380 -->
 <!-- npu="950" id785 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id785 -->
@@ -217,6 +226,9 @@ aclError aclrtGetCurrentContext(aclrtContext *context)
 
 ### 产品支持情况
 
+<!-- npu="960" id84381 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84381 -->
 <!-- npu="950" id2829 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2829 -->
@@ -273,6 +285,9 @@ aclError aclrtCtxSetSysParamOpt(aclSysParamOpt opt, int64_t value)
 
 ### 产品支持情况
 
+<!-- npu="960" id84382 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84382 -->
 <!-- npu="950" id3053 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id3053 -->
@@ -316,6 +331,10 @@ aclError aclrtCtxSetSysParamOpt(aclSysParamOpt opt, int64_t value)
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
+### 约束说明
+
+调用本接口时，opt不支持`ACL_OPT_ENABLE_KERNEL_EARLY_START`。请调用[aclrtSetSysParamOpt](03_runtime_configuration.md#aclrtSetSysParamOpt)查询该选项。
+
 <br>
 <br>
 <br>
@@ -330,6 +349,9 @@ aclError aclrtCtxGetSysParamOpt(aclSysParamOpt opt, int64_t *value)
 
 ### 产品支持情况
 
+<!-- npu="960" id84383 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84383 -->
 <!-- npu="950" id2115 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2115 -->
@@ -373,6 +395,10 @@ aclError aclrtCtxGetSysParamOpt(aclSysParamOpt opt, int64_t *value)
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
+### 约束说明
+
+调用本接口时，opt不支持`ACL_OPT_ENABLE_KERNEL_EARLY_START`。请调用[aclrtGetSysParamOpt](03_runtime_configuration.md#aclrtGetSysParamOpt)查询该选项。
+
 <br>
 <br>
 <br>
@@ -387,6 +413,9 @@ aclError aclrtCtxGetCurrentDefaultStream(aclrtStream *stream)
 
 ### 产品支持情况
 
+<!-- npu="960" id84384 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84384 -->
 <!-- npu="950" id1499 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1499 -->
@@ -441,6 +470,9 @@ aclError aclrtGetPrimaryCtxState(int32_t deviceId, uint32_t *flags, int32_t *act
 
 ### 产品支持情况
 
+<!-- npu="960" id84385 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84385 -->
 <!-- npu="950" id2787 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2787 -->
@@ -497,6 +529,9 @@ aclError aclrtCtxGetFloatOverflowAddr(void **overflowAddr)
 
 ### 产品支持情况
 
+<!-- npu="960" id84386 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84386 -->
 <!-- npu="950" id610 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id610 -->

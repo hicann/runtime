@@ -239,6 +239,9 @@ aclError aclrtMemP2PMap(void *devPtr, size_t size, int32_t dstDevId, uint64_t fl
 
 ### 产品支持情况
 
+<!-- npu="960" id84518 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84518 -->
 <!-- npu="950" id2605 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2605 -->
@@ -297,6 +300,9 @@ aclError aclrtPointerGetAttributes(const void *ptr, aclrtPtrAttributes *attribut
 
 ### 产品支持情况
 
+<!-- npu="960" id84519 -->
+- Ascend 960DT系列产品：支持
+<!-- end id84519 -->
 <!-- npu="950" id1709 -->
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id1709 -->
