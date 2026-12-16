@@ -223,37 +223,49 @@ RUNTIME_API_STUB(rtNoop)
         self.assertEqual(
             visibility_overrides,
             {
+                "rtAicpuInfoLoad": "EXPORT",
+                "rtAicpuKernelLaunchExWithArgs": "EXPORT",
+                "rtAicpuKernelLaunchWithFlag": "EXPORT",
                 "rtBinarySetExceptionCallback": "EXPORT",
                 "rtCacheLastTaskOpInfo": "EXPORT",
+                "rtCheckArchCompatibility": "EXPORT",
                 "rtCmoAddrTaskLaunch": "EXPORT",
                 "rtCpuKernelLaunchWithFlag": "EXPORT",
+                "rtCtxGetOverflowAddr": "EXPORT",
                 "rtDebugRegister": "EXPORT",
                 "rtDebugRegisterForStream": "EXPORT",
                 "rtDebugUnRegister": "EXPORT",
                 "rtDebugUnRegisterForStream": "EXPORT",
                 "rtDevBinaryRegister": "EXPORT",
                 "rtDevBinaryUnRegister": "EXPORT",
+                "rtDumpAddrSet": "EXPORT",
                 "rtEschedSubmitEventSync": "EXPORT",
                 "rtFreeHost": "EXPORT",
-                "rtFusionLaunch": "EXPORT",
                 "rtFunctionRegister": "EXPORT",
+                "rtFusionLaunch": "EXPORT",
                 "rtGeneralCtrl": "EXPORT",
                 "rtGetBinaryDeviceBaseAddr": "EXPORT",
+                "rtGetC2cCtrlAddr": "EXPORT",
+                "rtGetDevMsg": "EXPORT",
                 "rtGetDeviceCapability": "EXPORT",
                 "rtGetDeviceCount": "EXPORT",
                 "rtGetDeviceIDs": "EXPORT",
                 "rtGetDeviceStatus": "EXPORT",
                 "rtGetFunctionByName": "EXPORT",
-                "rtGetRunMode": "EXPORT",
                 "rtGetRtCapability": "EXPORT",
+                "rtGetRunMode": "EXPORT",
                 "rtGetTaskBufferLen": "EXPORT",
-                "rtGetVisibleDeviceIdByLogicDeviceId": "EXPORT",
+                "rtKernelFusionEnd": "EXPORT",
+                "rtKernelFusionStart": "EXPORT",
                 "rtKernelGetAddrAndPrefCnt": "EXPORT",
                 "rtKernelGetAddrAndPrefCntV2": "EXPORT",
                 "rtKernelLaunch": "EXPORT",
+                "rtKernelLaunchEx": "EXPORT",
                 "rtKernelLaunchFwk": "EXPORT",
                 "rtKernelLaunchWithFlag": "EXPORT",
+                "rtKernelLaunchWithFlagV2": "EXPORT",
                 "rtKernelLaunchWithHandle": "EXPORT",
+                "rtKernelLaunchWithHandleV2": "EXPORT",
                 "rtLaunchDqsTask": "EXPORT",
                 "rtLaunchSqeUpdateTask": "EXPORT",
                 "rtMallocHost": "EXPORT",
@@ -263,6 +275,7 @@ RUNTIME_API_STUB(rtNoop)
                 "rtMbufFree": "EXPORT",
                 "rtMbufGetBuffAddr": "EXPORT",
                 "rtMbufInit": "EXPORT",
+                "rtMemGetInfo": "EXPORT",
                 "rtMemGetInfoByType": "EXPORT",
                 "rtMemGrpAddProc": "EXPORT",
                 "rtMemGrpAttach": "EXPORT",
@@ -279,27 +292,51 @@ RUNTIME_API_STUB(rtNoop)
                 "rtMemQueueInit": "EXPORT",
                 "rtMemQueueInitQS": "EXPORT",
                 "rtMemQueuePeek": "EXPORT",
+                "rtMemQueueQuery": "EXPORT",
                 "rtMemQueueQueryInfo": "EXPORT",
                 "rtMemQueueReset": "EXPORT",
+                "rtMemcpyAsyncPtr": "EXPORT",
+                "rtMemcpyAsyncWithCfg": "EXPORT",
+                "rtMemcpyEx": "EXPORT",
                 "rtMemset": "EXPORT",
                 "rtMetadataRegister": "EXPORT",
+                "rtModelBindQueue": "EXPORT",
+                "rtModelGetHcclStream": "EXPORT",
+                "rtModelGetId": "EXPORT",
+                "rtNopTask": "EXPORT",
                 "rtProfilerTraceEx": "EXPORT",
                 "rtQueryDevPid": "EXPORT",
                 "rtQueryFunctionRegistered": "EXPORT",
+                "rtRegTaskFailCallbackByModule": "EXPORT",
                 "rtRegisterAllKernel": "EXPORT",
+                "rtSetExceptionExtInfo": "EXPORT",
+                "rtSetStreamSqLock": "EXPORT",
+                "rtSetStreamSqUnlock": "EXPORT",
+                "rtSetTSDevice": "EXPORT",
+                "rtSetTaskTag": "EXPORT",
+                "rtStreamSetMode": "EXPORT",
                 "rtTaskBuild": "EXPORT",
+                "rtsCtxGetFloatOverflowAddr": "EXPORT",
+                "rtsDeviceGetInfo": "EXPORT",
+                "rtsGetHardwareSyncAddr": "EXPORT",
+                "rtsLaunchKernelWithHostArgs": "EXPORT",
+                "rtsModelGetId": "EXPORT",
+                "rtsRegDeviceStateCallback": "EXPORT",
+                "rtsRegStreamStateCallback": "EXPORT",
                 "rtsStreamGetAttribute": "EXPORT",
+                "rtsValueWait": "EXPORT",
+                "rtsValueWrite": "EXPORT",
             },
         )
         self.assertIn("rtsProfTrace", names)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
         self.assertEqual(len(catalog), 812)
-        self.assertEqual(len(names), 641)
-        self.assertEqual(len(set(catalog) - set(names)), 171)
+        self.assertEqual(len(names), 678)
+        self.assertEqual(len(set(catalog) - set(names)), 134)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            637,
+            674,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3
@@ -329,12 +366,14 @@ RUNTIME_API_STUB(rtNoop)
             "rtGetSocSpec",
             "rtGetStreamId",
             "rtGetTsMemType",
+            "rtGetVisibleDeviceIdByLogicDeviceId",
             "rtLabelDestroy",
             "rtLabelSet",
             "rtLabelSwitchByIndex",
             "rtMalloc",
             "rtMemcpy",
             "rtMemcpyAsync",
+            "rtMemGetInfoEx",
             "rtModelCreate",
             "rtModelLoadComplete",
             "rtModelUnbindStream",
@@ -358,6 +397,48 @@ RUNTIME_API_STUB(rtNoop)
             self.assertIn(api, catalog)
             self.assertNotIn(api, names)
         for api in (
+            "rtCheckArchCompatibility",
+            "rtCtxGetOverflowAddr",
+            "rtFreeHost",
+            "rtGeneralCtrl",
+            "rtKernelFusionEnd",
+            "rtKernelFusionStart",
+            "rtModelGetHcclStream",
+            "rtModelGetId",
+            "rtSetStreamSqLock",
+            "rtSetStreamSqUnlock",
+            "rtSetTSDevice",
+            "rtSetTaskTag",
+            "rtsCtxGetFloatOverflowAddr",
+            "rtsDeviceGetInfo",
+            "rtsMallocHost",
+            "rtsRegDeviceStateCallback",
+            "rtsRegStreamStateCallback",
+            "rtAicpuInfoLoad",
+            "rtAicpuKernelLaunchExWithArgs",
+            "rtAicpuKernelLaunchWithFlag",
+            "rtDumpAddrSet",
+            "rtGetC2cCtrlAddr",
+            "rtGetDevMsg",
+            "rtKernelLaunchEx",
+            "rtKernelLaunchWithFlagV2",
+            "rtKernelLaunchWithHandleV2",
+            "rtMemGetInfo",
+            "rtMemQueueQuery",
+            "rtMemcpyAsyncPtr",
+            "rtMemcpyAsyncWithCfg",
+            "rtMemcpyAsyncWithCfgV2",
+            "rtMemcpyEx",
+            "rtModelBindQueue",
+            "rtNopTask",
+            "rtRegTaskFailCallbackByModule",
+            "rtSetExceptionExtInfo",
+            "rtStreamSetMode",
+            "rtsGetHardwareSyncAddr",
+            "rtsLaunchKernelWithHostArgs",
+            "rtsModelGetId",
+            "rtsValueWait",
+            "rtsValueWrite",
             "rtBinaryLoadWithoutTilingKey",
             "rtDeviceGetHostAtomicCapabilities",
             "rtDeviceGetLimit",
@@ -380,6 +461,12 @@ RUNTIME_API_STUB(rtNoop)
         ):
             self.assertIn(api, names)
         self.assertEqual(catalog["rtsValueWrite"].policy, "FEATURE_NOT_SUPPORT")
+        self.assertEqual(catalog["rtsProfTrace"].policy, "FEATURE_NOT_SUPPORT")
+        prof_trace_source = GENERATOR.render_stub(
+            catalog["rtsProfTrace"], stub_visibility, visibility_overrides.get("rtsProfTrace")
+        )
+        self.assertNotIn("VISIBILITY_DEFAULT", prof_trace_source)
+        self.assertIn("return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;", prof_trace_source)
         self.assertNotIn("rtDeinit", names)
         self.assertNotIn("rtGetDevice", names)
         self.assertEqual(catalog["rtDeinit"].policy, "VOID_NOOP")
@@ -421,7 +508,7 @@ RUNTIME_API_STUB(rtNoop)
                 mappings.append((fields[0], fields[1]))
 
         acl_names = [acl_name for acl_name, _ in mappings]
-        self.assertEqual(len(acl_names), 251)
+        self.assertEqual(len(acl_names), 253)
         self.assertIn(("aclrtStreamBatchMemOp", "rtStreamBatchMemOp"), mappings)
         self.assertFalse(any(name.startswith("acltdt") for name in acl_names))
         self.assertEqual(len(acl_names), len(set(acl_names)))

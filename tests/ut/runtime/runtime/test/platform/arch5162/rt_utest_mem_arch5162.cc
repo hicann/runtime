@@ -160,7 +160,7 @@ TEST_F(Arch5162MemTest, CommonCopySetApiImpls_UseRealImplementations)
     EXPECT_EQ(apiImpl.MemsetAsync(nullptr, 0U, 0U, 0U, nullptr), RT_ERROR_CONTEXT_NULL);
 }
 
-TEST_F(Arch5162MemTest, UnsupportedHostMemoryApiImpls_ReturnNotSupport)
+TEST_F(Arch5162MemTest, ManagedMemAllocApiImpl_ReturnNotSupport)
 {
     ApiImpl apiImpl;
     EXPECT_EQ(apiImpl.ManagedMemAlloc(nullptr, 0U, 0U, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);

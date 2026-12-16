@@ -91,15 +91,15 @@ TEST(Arch5162ApiTest, ModelTaskUpdateApiErrorStub_NotSupport)
     EXPECT_EQ(rtModelTaskUpdate(nullptr, 0U, nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
 }
 
-TEST(Arch5162ApiTest, HcclModelStreamPublicApisBehaviors)
+TEST(Arch5162ApiTest, HcclModelStreamPublicApisReturnNotSupported)
 {
     uint32_t count = 17U;
     rtStream_t stream = static_cast<void*>(&count);
     rtModel_t model = static_cast<void*>(&count);
     EXPECT_EQ(rtModelAddHcclStream(nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(rtModelAddHcclStream(stream, model), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    EXPECT_EQ(rtModelGetHcclStream(nullptr, nullptr, nullptr), ACL_ERROR_RT_PARAM_INVALID);
-    EXPECT_EQ(rtModelGetHcclStream(model, &stream, &count), ACL_ERROR_RT_INVALID_HANDLE);
+    EXPECT_EQ(rtModelGetHcclStream(nullptr, nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtModelGetHcclStream(model, &stream, &count), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(count, 17U);
     EXPECT_EQ(stream, static_cast<void*>(&count));
     EXPECT_EQ(rtGetModelByStream(nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);

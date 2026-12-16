@@ -192,10 +192,10 @@ ACL_API_STUB(aclZero, ZERO)
         entries = GENERATOR.select_entries(wrapper, product_entries)
 
         self.assertEqual(version, 1)
-        self.assertEqual(real_provider_count, 117)
-        self.assertEqual(len(entries), 305)
+        self.assertEqual(real_provider_count, 103)
+        self.assertEqual(len(entries), 319)
         self.assertEqual(
-            sum(entry.policy == "RT_FEATURE_NOT_SUPPORT" for entry in entries), 290
+            sum(entry.policy == "RT_FEATURE_NOT_SUPPORT" for entry in entries), 304
         )
         self.assertEqual(sum(entry.policy == "NULLPTR" for entry in entries), 3)
         self.assertEqual(sum(entry.policy == "INVALID_EXCEPTION_INFO" for entry in entries), 5)
@@ -288,6 +288,25 @@ ACL_API_STUB(aclZero, ZERO)
             self.assertEqual(policies[name], "INVALID_EXCEPTION_INFO")
         unsupported_names = {entry.public_name for entry in entries}
         for name in (
+            "aclFinalizeCallbackRegister",
+            "aclFinalizeCallbackUnRegister",
+            "aclrtBinaryGetFunctionByEntry",
+            "aclrtCheckArchCompatibility",
+            "aclrtCtxGetFloatOverflowAddr",
+            "aclrtFreeHost",
+            "aclrtGetDeviceInfo",
+            "aclrtGetHardwareSyncAddr",
+            "aclrtLaunchKernelWithHostArgs",
+            "aclrtMallocHostWithCfg",
+            "aclrtRegDeviceStateCallback",
+            "aclrtRegStreamStateCallback",
+            "aclrtSetStreamFailureMode",
+            "aclrtSetTsDevice",
+            "aclrtValueWait",
+            "aclrtValueWrite",
+        ):
+            self.assertEqual(policies[name], "RT_FEATURE_NOT_SUPPORT")
+        for name in (
             "aclFloat16ToFloat",
             "aclmdlRIGetTasks",
             "aclmdlRITaskGetEnabled",
@@ -305,11 +324,19 @@ ACL_API_STUB(aclZero, ZERO)
         ):
             self.assertIn(name, unsupported_names)
         for name in (
+            "aclCreateDataBuffer",
+            "aclDataTypeSize",
+            "aclDestroyDataBuffer",
+            "aclGetDataBufferAddr",
+            "aclGetDataBufferSizeV2",
+            "aclInitCallbackRegister",
+            "aclInitCallbackUnRegister",
+            "aclrtGetMemInfo",
+            "aclrtGetThreadLastTaskIdAndStreamId",
             "aclFinalize",
             "aclGetRecentErrMsg",
             "aclInit",
             "aclmdlInitDump",
-            "aclrtBinaryGetFunctionByEntry",
             "aclrtCreateBinary",
             "aclrtDestroyBinary",
             "aclrtGetDevice",
@@ -317,7 +344,6 @@ ACL_API_STUB(aclZero, ZERO)
             "aclrtGetOpTimeOutInterval",
             "aclrtGetSocName",
             "aclrtRecordEvent",
-            "aclrtValueWrite",
         ):
             self.assertNotIn(name, unsupported_names)
 
