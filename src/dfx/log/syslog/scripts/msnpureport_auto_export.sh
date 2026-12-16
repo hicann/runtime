@@ -54,27 +54,29 @@ function check_params() {
     re='^[0-9]+$'
     if ! [[ "${TIME_INTERVAL}" =~ $re ]]; then
         print_log "ERROR" "the first param: timeInterval must be integer"
-        abnormal_exit
+        return 1
     fi
     if [ $TIME_INTERVAL -le 0 ]; then
         print_log "ERROR" "the first param: timeInterval must be greater than 0"
-        abnormal_exit
+        return 1
     fi
     if ! [[ "${LOG_ABSOLUTE_PATH_CAPACITY}" =~ $re ]]; then
         print_log "ERROR" "the second param: logAbsolutePathCapacity must be integer"
-        abnormal_exit
+        return 1
     fi
     if [ $LOG_ABSOLUTE_PATH_CAPACITY -le 1 ]; then
         print_log "ERROR" "the second param: logAbsolutePathCapacity must be greater than 1"
-        abnormal_exit
+        return 1
     fi
     if [[ "$LOG_ABSOLUTE_PATH" != /* ]]; then
         print_log "ERROR" "the third param: logAbsolutePath must be absolute path"
-        abnormal_exit
+        return 1
     fi
-    if [ ${LOG_CLEAR_FLAG} -ne 0 ] && [ ${LOG_CLEAR_FLAG} -ne 1 ]; then
-        print_log "ERROR" "the forth param: logClearFlag must be 0 or 1"
-        abnormal_exit
+    if [[ "$LOG_CLEAR_FLAG" != [01] ]]; then
+        local flag_display
+        printf -v flag_display '%q' "$LOG_CLEAR_FLAG"
+        print_log "ERROR" "the fourth param: logClearFlag must be 0 or 1, got $flag_display"
+        return 1
     fi
 }
 
@@ -343,9 +345,9 @@ function main() {
     if [[ $# -ge 4 ]]; then
         LOG_CLEAR_FLAG=$4
     fi
-    check_params
+    check_params || return 1
     prepare
     collect_log
 }
 
-main $1 $2 $3 $4
+main "$@"
