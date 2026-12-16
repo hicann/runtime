@@ -10,6 +10,7 @@
 
 #include "platform/platform_info.h"
 #include <dirent.h>
+#include <securec.h>
 #include <string.h>
 #include <unordered_set>
 #include <algorithm>
@@ -46,6 +47,13 @@ const std::string STR_VECTOR_CORE_INTRINSIC_DTYPE_MAP = "VectorCoreintrinsicDtyp
 const std::string SOC_VERSION_ASCEND910 = "Ascend910";
 const std::string SOC_VERSION_ASCEND910A = "Ascend910A";
 const std::string SOC_VERSION_KIRIN = "kirin";
+
+constexpr const char* const E20101_SOC_VERSION_REASON =
+    "The platform configuration in %s was loaded but its SoC_version does not match the requested "
+    "SoCVersion %s. Ensure the installed platform configuration matches this SoCVersion; if set via "
+    "rtSetSocVersion, use npu-smi info to query the model and set the matching SoCVersion";
+
+constexpr const char* const E20101_SOC_VERSION_REASON_FALLBACK = "No platform configuration matches this SoCVersion";
 
 enum class PlatformInfoType {
     EN_VERSION = 0,
@@ -1399,17 +1407,22 @@ uint32_t PlatformInfoManager::InitRuntimePlatformInfos(const std::string& SoCVer
 
     const auto it = platform_infos_map_.find(real_soc);
     if (it == platform_infos_map_.end()) {
-        std::string errLevel = "E20101";
-        std::vector<const char*> args_keys;
-        const char* SocVersion = SoCVersion.c_str();
-        std::vector<const char*> args_values;
-        args_keys.push_back("value");
-        args_keys.push_back("parameter");
-        args_keys.push_back("reason");
-        args_values.push_back(SocVersion);
-        args_values.push_back("SoCVersion");
-        args_values.push_back("SocVersion may be incorrect");
-        REPORT_PREDEFINED_ERRMSG_3PARAMS(errLevel.c_str(), args_keys, args_values);
+        const size_t reasonLen = strlen(E20101_SOC_VERSION_REASON) + cfg_file_real_path_.size() + real_soc.size() + 1U;
+        std::vector<char> reason(reasonLen, '\0');
+        const int32_t formatRet = snprintf_s(
+            reason.data(), reason.size(), reason.size() - 1U, E20101_SOC_VERSION_REASON, cfg_file_real_path_.c_str(),
+            real_soc.c_str());
+        const char* reasonStr = E20101_SOC_VERSION_REASON_FALLBACK;
+        if (formatRet < 0) {
+            PF_LOGW(
+                "Failed to format the E20101 reason for SoCVersion %s, ret:%d, path:%s, bufSize:%zu bytes.",
+                SoCVersion.c_str(), formatRet, cfg_file_real_path_.c_str(), reason.size());
+        } else {
+            reasonStr = reason.data();
+        }
+        std::vector<const char*> args_keys = {"value", "parameter", "reason"};
+        std::vector<const char*> args_values = {SoCVersion.c_str(), "SoCVersion", reasonStr};
+        REPORT_PREDEFINED_ERRMSG_3PARAMS("E20101", args_keys, args_values);
         PF_LOGE("Cannot find platformInfos, SocVersion: [%s].", SoCVersion.c_str());
         return PLATFORM_FAILED;
     }
