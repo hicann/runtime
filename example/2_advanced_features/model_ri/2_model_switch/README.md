@@ -15,8 +15,8 @@
 | aclmdlRIBuildEnd | √ | √ | √ |
 | aclmdlRIUnbindStream | √ | √ | √ |
 | aclmdlRIExecuteAsync | √ | √ | √ |
-| aclrtSwitchStream | √ | × | √ |
-| aclrtActiveStream | √ | × | √ |
+| aclrtSwitchStream | √ | √ | √ |
+| aclrtActiveStream | √ | √ | √ |
 
 ## 编译运行
 环境安装详情以及运行详情请见example目录下的[README](../../../README.md)。

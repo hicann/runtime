@@ -15,8 +15,8 @@ Key interfaces in this sample have the following support status on different pro
 | aclmdlRIBuildEnd | Yes | Yes | Yes |
 | aclmdlRIUnbindStream | Yes | Yes | Yes |
 | aclmdlRIExecuteAsync | Yes | Yes | Yes |
-| aclrtSwitchStream | Yes | No | Yes |
-| aclrtActiveStream | Yes | No | Yes |
+| aclrtSwitchStream | Yes | Yes | Yes |
+| aclrtActiveStream | Yes | Yes | Yes |
 
 ## Build and Run
 For environment installation details and running details, see [README](../../../README_en.md) in the example directory.
