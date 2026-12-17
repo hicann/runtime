@@ -10,6 +10,8 @@
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include <algorithm>
+#include <mutex>
+#include <thread>
 #include "osal.hpp"
 #include "notify_c.hpp"
 #include "driver/ascend_hal.h"
@@ -30,6 +32,7 @@
 #include "api_impl.hpp"
 #include "api_impl_kernel_func.hpp"
 #include "api_impl_david.hpp"
+#include "cc_manager.h"
 #include "api_impl_host_memory.hpp"
 #include "program.hpp"
 #include "context.hpp"
@@ -13894,31 +13897,30 @@ TEST_F(ApiDavidTest, HcclNormalModelRegistrationAndQueries)
     EXPECT_EQ(rtModelDestroy(model), ACL_RT_SUCCESS);
 }
 
-static void CheckPrepareCaptureNotify(Stream* stream_, rtStream_t streamHandle_, bool subscribeFirst)
+static void CheckPrepareCaptureNotify(Stream* stream_, rtStream_t streamHandle_, bool isCCMode)
 {
     MOCKER(IsUseHardwareEvent).stubs().will(returnValue(true));
     MOCKER_CPP_VIRTUAL(stream_, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(OsalFactory::CreateThread).stubs().will(invoke(CreateDavidCallbackThread));
+    RawDevice* const dev = static_cast<RawDevice*>(stream_->Device_());
+    auto& memcpyAsync = dev->devInfoProcFuncCache_.memProcFunc.memcpyAsync;
+    const auto originalMemcpyAsync = memcpyAsync;
+    const ScopeGuard restore([&]() { memcpyAsync = originalMemcpyAsync; });
+    memcpyAsync = isCCMode ? &DeviceMemcpyAsyncStub : nullptr;
+    std::mutex& submitMutex = stream_->GetHostFuncSubmitMutex();
     ASSERT_EQ(rtStreamBeginCapture(streamHandle_, RT_STREAM_CAPTURE_MODE_GLOBAL), ACL_RT_SUCCESS);
     ApiImplDavid api;
-    Device* const dev = stream_->Device_();
     uint32_t callbackCount = 0U;
-    if (subscribeFirst) {
-        ASSERT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, false), RT_ERROR_NONE);
-    }
-    Stream* sink = stream_->GetCaptureStream();
+    Stream* const sink = stream_->GetCaptureStream();
     ASSERT_NE(sink, nullptr);
     Notify* subscribed = nullptr;
-    if (subscribeFirst) {
+    if (!isCCMode) {
+        ASSERT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, false), RT_ERROR_NONE);
         ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &subscribed), RT_ERROR_NONE);
-        ASSERT_EQ(subscribed, nullptr);
-    }
-    Notify* prepared = nullptr;
-    if (subscribeFirst) {
-        EXPECT_EQ(api.EnsureCallbackNotify(stream_, prepared), RT_ERROR_NOTIFY_NULL);
-        EXPECT_EQ(prepared, nullptr);
+        EXPECT_EQ(subscribed, nullptr);
     } else {
-        ASSERT_EQ(api.EnsureCallbackNotify(stream_, prepared), RT_ERROR_NONE);
+        Notify* prepared = nullptr;
+        ASSERT_EQ(CCManager::EnsureCallbackNotify(stream_, prepared), RT_ERROR_NONE);
         ASSERT_NE(prepared, nullptr);
         ASSERT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, false), RT_ERROR_NONE);
         ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &subscribed), RT_ERROR_NONE);
@@ -13940,6 +13942,40 @@ static void CheckPrepareCaptureNotify(Stream* stream_, rtStream_t streamHandle_,
         Notify* reused = nullptr;
         ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &reused), RT_ERROR_NONE);
         EXPECT_EQ(reused, subscribed);
+
+        // The current copy keeps the original Notify while HostFunc allocation expands the capture stream.
+        MOCKER(NeedCascadeExpandStream).stubs().will(returnValue(true)).then(returnValue(false));
+        MOCKER(CondStreamActive).stubs().will(returnValue(RT_ERROR_NONE));
+        {
+            const std::lock_guard<std::mutex> lock(stream_->GetHostFuncSubmitMutex());
+            ASSERT_EQ(api.LaunchHostFunc(stream_, CountDavidHostFunc, &callbackCount, false), RT_ERROR_NONE);
+            EXPECT_EQ(&stream_->GetHostFuncSubmitMutex(), &submitMutex);
+            bool acquired = false;
+            std::thread contender([&]() {
+                const std::unique_lock<std::mutex> attempt(stream_->GetHostFuncSubmitMutex(), std::try_to_lock);
+                acquired = attempt.owns_lock();
+            });
+            contender.join();
+            EXPECT_FALSE(acquired);
+            ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &reused), RT_ERROR_NONE);
+            EXPECT_EQ(reused, prepared);
+        }
+        Stream* const expanded = stream_->GetCaptureStream();
+        ASSERT_NE(expanded, nullptr);
+        ASSERT_NE(expanded, sink);
+        EXPECT_EQ(expanded->GetSubscribeFlag(), StreamSubscribeFlag::SUBSCRIBE_RUNTIME);
+        Notify* next = nullptr;
+        ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), expanded->Id_(), &next), RT_ERROR_NONE);
+        EXPECT_EQ(next, nullptr);
+        ASSERT_EQ(CCManager::EnsureCallbackNotify(stream_, reused), RT_ERROR_NONE);
+        ASSERT_NE(reused, nullptr);
+        EXPECT_NE(reused, prepared);
+        EXPECT_NE(reused->GetNotifyId(), MAX_UINT32_NUM);
+        ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), expanded->Id_(), &next), RT_ERROR_NONE);
+        EXPECT_EQ(next, reused);
+        Notify* reusedAgain = nullptr;
+        ASSERT_EQ(CCManager::EnsureCallbackNotify(stream_, reusedAgain), RT_ERROR_NONE);
+        EXPECT_EQ(reusedAgain, reused);
     }
     rtModel_t model = nullptr;
     MOCK_CAPTURE_MODEL_LOAD_COMPLETE(streamHandle_);
@@ -13951,12 +13987,152 @@ static void CheckPrepareCaptureNotify(Stream* stream_, rtStream_t streamHandle_,
 
 TEST_F(ApiDavidTest, CcPreparesNotifyBeforeFirstCaptureCallback)
 {
+    CheckPrepareCaptureNotify(stream_, streamHandle_, true);
+}
+
+TEST_F(ApiDavidTest, NonCcNonBlockingCaptureCallbackNeedsNoNotify)
+{
     CheckPrepareCaptureNotify(stream_, streamHandle_, false);
 }
 
-TEST_F(ApiDavidTest, CcRejectsPreviouslySubscribedCaptureStreamWithNullNotify)
+TEST_F(ApiDavidTest, CcFillsNotifyForUserSubscribedCaptureStream)
 {
-    CheckPrepareCaptureNotify(stream_, streamHandle_, true);
+    MOCKER(IsUseHardwareEvent).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::Synchronize).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(OsalFactory::CreateThread).stubs().will(invoke(CreateDavidCallbackThread));
+    RawDevice* const dev = static_cast<RawDevice*>(stream_->Device_());
+    ASSERT_EQ(rtStreamBeginCapture(streamHandle_, RT_STREAM_CAPTURE_MODE_GLOBAL), ACL_RT_SUCCESS);
+    Stream* const sink = stream_->GetCaptureStream();
+    ASSERT_NE(sink, nullptr);
+    const uint64_t userTid = 0x1234U;
+    ASSERT_EQ(Runtime::Instance()->SubscribeReport(userTid, sink, nullptr), RT_ERROR_NONE);
+    ASSERT_EQ(sink->GetSubscribeFlag(), StreamSubscribeFlag::SUBSCRIBE_USER);
+    Notify* subscribed = nullptr;
+    ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &subscribed), RT_ERROR_NONE);
+    EXPECT_EQ(subscribed, nullptr);
+    Notify* prepared = nullptr;
+    ASSERT_EQ(CCManager::EnsureCallbackNotify(stream_, prepared), RT_ERROR_NONE);
+    ASSERT_NE(prepared, nullptr);
+    EXPECT_NE(prepared->GetNotifyId(), MAX_UINT32_NUM);
+    Notify* filled = nullptr;
+    ASSERT_EQ(Runtime::Instance()->GetNotifyByStreamId(dev->Id_(), sink->Id_(), &filled), RT_ERROR_NONE);
+    EXPECT_EQ(filled, prepared);
+    EXPECT_EQ(sink->GetSubscribeFlag(), StreamSubscribeFlag::SUBSCRIBE_USER);
+    rtModel_t model = nullptr;
+    MOCK_CAPTURE_MODEL_LOAD_COMPLETE(streamHandle_);
+    ASSERT_EQ(rtStreamEndCapture(streamHandle_, &model), ACL_RT_SUCCESS);
+    MOCKER_CPP(&Model::UnBindSqPerStream).stubs().will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(rtModelDestroy(model), ACL_RT_SUCCESS);
+    stream_->Context_()->DestroyContextCallBackThread();
+}
+
+TEST_F(ApiDavidTest, CcEnsureCallbackNotifyDestroysCreatedNotifyOnUpsertFailure)
+{
+    Runtime* const runtime = Runtime::Instance();
+    Stream* const stm = stream_;
+    Device* const dev = stm->Device_();
+    ASSERT_TRUE(dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_NOTIFY_ONLY));
+    CbSubscribe* const cb = runtime->GetCbSubscribe();
+    ASSERT_NE(cb, nullptr);
+    const uint32_t devId = dev->Id_();
+    const int32_t streamId = stm->Id_();
+    const uint64_t streamKey = RT_CB_SUBSCRIBE_MK_STREAM_DEV_KEY(devId, streamId);
+    const StreamSubscribeFlag originalFlag = stm->GetSubscribeFlag();
+    constexpr uint64_t threadId = 0xC0FFEE10ULL;
+    const ScopeGuard cleanup([&]() {
+        cb->subscribeMapByStreamId_.erase(streamKey);
+        stm->SetSubscribeFlag(originalFlag);
+        stm->Context_()->DestroyContextCallBackThread();
+    });
+    MOCKER(OsalFactory::CreateThread).stubs().will(invoke(CreateDavidCallbackThread));
+    cbSubscribeInfo info = {};
+    info.threadId = threadId;
+    info.stream = stm;
+    cb->subscribeMapByStreamId_[streamKey] = info;
+    stm->SetSubscribeFlag(StreamSubscribeFlag::SUBSCRIBE_USER);
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev);
+    const size_t notifyCount = rawDev->notifies_.size();
+
+    Notify* prepared = nullptr;
+    EXPECT_EQ(CCManager::EnsureCallbackNotify(stm, prepared), RT_ERROR_SUBSCRIBE_THREAD);
+    EXPECT_EQ(prepared, nullptr);
+    EXPECT_EQ(rawDev->notifies_.size(), notifyCount);
+}
+
+TEST_F(ApiDavidTest, CcEnsureCallbackNotifyDestroysRedundantNotifyForExistingThreadNotify)
+{
+    Runtime* const runtime = Runtime::Instance();
+    Stream* const stm = stream_;
+    Device* const dev = stm->Device_();
+    ASSERT_TRUE(dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_NOTIFY_ONLY));
+    CbSubscribe* const cb = runtime->GetCbSubscribe();
+    ASSERT_NE(cb, nullptr);
+    const uint32_t devId = dev->Id_();
+    const uint32_t tsId = dev->DevGetTsId();
+    const int32_t streamId = stm->Id_();
+    const uint64_t streamKey = RT_CB_SUBSCRIBE_MK_STREAM_DEV_KEY(devId, streamId);
+    const uint32_t devTsKey = RT_CB_SUBSCRIBE_MK_INFO_KEY(tsId, devId);
+    const StreamSubscribeFlag originalFlag = stm->GetSubscribeFlag();
+    constexpr uint64_t threadId = 0xC0FFEE11ULL;
+    Notify* existingNotify = nullptr;
+    ASSERT_EQ(runtime->ApiImpl_()->NotifyCreate(static_cast<int32_t>(devId), &existingNotify), RT_ERROR_NONE);
+    ASSERT_NE(existingNotify, nullptr);
+    const ScopeGuard cleanup([&]() {
+        cb->subscribeMapByStreamId_.erase(streamKey);
+        cb->subscribeMapByThreadId_.erase(threadId);
+        stm->SetSubscribeFlag(originalFlag);
+        (void)runtime->ApiImpl_()->NotifyDestroy(existingNotify);
+        stm->Context_()->DestroyContextCallBackThread();
+    });
+    MOCKER(OsalFactory::CreateThread).stubs().will(invoke(CreateDavidCallbackThread));
+    cbSubscribeInfo info = {};
+    info.threadId = threadId;
+    info.stream = stm;
+    cb->subscribeMapByStreamId_[streamKey] = info;
+    info.u.notify = existingNotify;
+    cb->subscribeMapByThreadId_[threadId][devTsKey][streamId] = info;
+    stm->SetSubscribeFlag(StreamSubscribeFlag::SUBSCRIBE_USER);
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev);
+    const size_t notifyCount = rawDev->notifies_.size();
+
+    Notify* prepared = nullptr;
+    EXPECT_EQ(CCManager::EnsureCallbackNotify(stm, prepared), RT_ERROR_NONE);
+    EXPECT_EQ(prepared, existingNotify);
+    EXPECT_EQ(cb->subscribeMapByStreamId_[streamKey].u.notify, existingNotify);
+    EXPECT_EQ(cb->subscribeMapByThreadId_[threadId][devTsKey][streamId].u.notify, existingNotify);
+    EXPECT_EQ(rawDev->notifies_.size(), notifyCount);
+}
+
+TEST_F(ApiDavidTest, CcEnsureCallbackNotifyRecoversFromSubscribeConflictWithoutNotify)
+{
+    Runtime* const runtime = Runtime::Instance();
+    Stream* const stm = stream_;
+    Device* const dev = stm->Device_();
+    ASSERT_TRUE(dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_NOTIFY_ONLY));
+    CbSubscribe* const cb = runtime->GetCbSubscribe();
+    ASSERT_NE(cb, nullptr);
+    const uint32_t devId = dev->Id_();
+    const int32_t streamId = stm->Id_();
+    const uint64_t streamKey = RT_CB_SUBSCRIBE_MK_STREAM_DEV_KEY(devId, streamId);
+    const StreamSubscribeFlag originalFlag = stm->GetSubscribeFlag();
+    ASSERT_EQ(originalFlag, StreamSubscribeFlag::SUBSCRIBE_NONE);
+    const ScopeGuard cleanup([&]() {
+        cb->subscribeMapByStreamId_.erase(streamKey);
+        stm->SetSubscribeFlag(originalFlag);
+        stm->Context_()->DestroyContextCallBackThread();
+    });
+    MOCKER(OsalFactory::CreateThread).stubs().will(invoke(CreateDavidCallbackThread));
+    cbSubscribeInfo info = {};
+    info.threadId = 0xC0FFEE13ULL;
+    info.stream = stm;
+    cb->subscribeMapByStreamId_[streamKey] = info;
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev);
+    const size_t notifyCount = rawDev->notifies_.size();
+
+    Notify* prepared = nullptr;
+    EXPECT_EQ(CCManager::EnsureCallbackNotify(stm, prepared), RT_ERROR_NOTIFY_NULL);
+    EXPECT_EQ(prepared, nullptr);
+    EXPECT_EQ(rawDev->notifies_.size(), notifyCount);
 }
 
 TEST_F(ApiDavidTest, HcclCaptureModelRegistrationAndQueries)

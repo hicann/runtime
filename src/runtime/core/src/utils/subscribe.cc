@@ -513,6 +513,59 @@ rtError_t CbSubscribe::GetNotifyByStreamId(const uint32_t devId, const int32_t s
     return RT_ERROR_NONE;
 }
 
+rtError_t CbSubscribe::UpsertNotifyByStreamId(
+    const uint32_t devId, const int32_t streamId, Notify* const newNotify, Notify** const currentNotify)
+{
+    NULL_PTR_RETURN_MSG(newNotify, RT_ERROR_INVALID_VALUE);
+    const uint64_t key = RT_CB_SUBSCRIBE_MK_STREAM_DEV_KEY(devId, streamId);
+    const std::lock_guard<std::mutex> lock(subscribeLock_);
+    auto itStream = subscribeMapByStreamId_.find(key);
+    COND_RETURN_ERROR_MSG_INNER(
+        itStream == subscribeMapByStreamId_.end(), RT_ERROR_SUBSCRIBE_STREAM,
+        "Cannot find subscription for stream (stream_id=%d, device_id=%u).", streamId, devId);
+    cbSubscribeInfo& streamInfo = itStream->second;
+    COND_RETURN_ERROR_MSG_INNER(
+        !streamInfo.stream->Device_()->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_NOTIFY_ONLY),
+        RT_ERROR_FEATURE_NOT_SUPPORT, "Cannot update notify on non-notify-only device (stream_id=%d, device_id=%u).",
+        streamId, devId);
+    const uint32_t tsId = streamInfo.stream->Device_()->DevGetTsId();
+    const uint32_t infoKey = RT_CB_SUBSCRIBE_MK_INFO_KEY(tsId, devId);
+    auto itThread = subscribeMapByThreadId_.find(streamInfo.threadId);
+    COND_RETURN_ERROR_MSG_INNER(
+        itThread == subscribeMapByThreadId_.end(), RT_ERROR_SUBSCRIBE_THREAD,
+        "Cannot find thread subscription, thread_id=%" PRIu64 ", stream_id=%d, device_id=%u.", streamInfo.threadId,
+        streamId, devId);
+    auto itDev = itThread->second.find(infoKey);
+    COND_RETURN_ERROR_MSG_INNER(
+        itDev == itThread->second.end(), RT_ERROR_SUBSCRIBE_THREAD,
+        "Cannot find device subscription, thread_id=%" PRIu64 ", stream_id=%d, device_id=%u.", streamInfo.threadId,
+        streamId, devId);
+    auto itStreamInThread = itDev->second.find(streamId);
+    COND_RETURN_ERROR_MSG_INNER(
+        itStreamInThread == itDev->second.end(), RT_ERROR_SUBSCRIBE_THREAD,
+        "Cannot find stream subscription, thread_id=%" PRIu64 ", stream_id=%d, device_id=%u.", streamInfo.threadId,
+        streamId, devId);
+    cbSubscribeInfo& threadInfo = itStreamInThread->second;
+    Notify* const existing = (streamInfo.u.notify != nullptr) ? streamInfo.u.notify : threadInfo.u.notify;
+    if (existing != nullptr) {
+        streamInfo.u.notify = existing;
+        threadInfo.u.notify = existing;
+        if (currentNotify != nullptr) {
+            *currentNotify = existing;
+        }
+        return RT_ERROR_NONE;
+    }
+    streamInfo.u.notify = newNotify;
+    threadInfo.u.notify = newNotify;
+    if (currentNotify != nullptr) {
+        *currentNotify = newNotify;
+    }
+    RT_LOG(
+        RT_LOG_INFO, "update callback subscribe notify: thread_id=%" PRIu64 ", device_id=%u, ts_id=%u, stream_id=%d.",
+        streamInfo.threadId, devId, tsId, streamId);
+    return RT_ERROR_NONE;
+}
+
 rtError_t CbSubscribe::GetCqIdByStreamId(const uint32_t devId, const int32_t streamId, uint32_t* const cqId)
 {
     const uint64_t key = RT_CB_SUBSCRIBE_MK_STREAM_DEV_KEY(devId, streamId);
