@@ -493,8 +493,8 @@ rtError_t ApiErrorDecorator::UbDirectSend(rtUbWqeInfo_t* const wqeInfo, Stream* 
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(wqeInfo->wqe, RT_ERROR_INVALID_VALUE, "Delivering a UB Direct task");
     const int32_t wqeLen = wqeInfo->wqeSize == 0 ? UB_DIRECT_WQE_MIN_LEN : UB_DIRECT_WQE_MAX_LEN;
     COND_RETURN_AND_MSG_OUTER(
-        wqeInfo->wqePtrLen != wqeLen, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Delivering a UB Direct task",
-        "wqeInfo->wqePtrLen or wqeInfo->wqeSize",
+        static_cast<int32_t>(wqeInfo->wqePtrLen) != wqeLen, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
+        "Delivering a UB Direct task", "wqeInfo->wqePtrLen or wqeInfo->wqeSize",
         RtFmtMsg(
             "When wqeSize is %u, wqePtrLen must be %d bytes, but the supplied length is %u bytes", wqeInfo->wqeSize,
             wqeLen, wqeInfo->wqePtrLen));

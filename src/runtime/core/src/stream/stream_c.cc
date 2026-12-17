@@ -649,7 +649,7 @@ rtError_t StreamUbDirectSend(rtUbWqeInfo_t* const wqeInfo, Stream* const stm)
         error, "Failed to check stream, stream_id=%d, retCode=%#x.", streamId, static_cast<uint32_t>(error));
     const uint32_t dieNum = stm->Device_()->GetDevProperties().ioDieNum;
     if (dieNum != 0U) {
-        uint32_t dieId = static_cast<uint32_t>(wqeInfo->dieId);
+        const uint32_t dieId = static_cast<uint32_t>(wqeInfo->dieId);
         COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
             (dieId >= dieNum), RT_ERROR_INVALID_VALUE, "Delivering a UB Direct task", dieId, "wqeInfo->dieId",
             "[0, " + std::to_string(dieNum) + ")");
