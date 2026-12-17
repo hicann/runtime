@@ -82,7 +82,7 @@ struct StarsOpExceptionInfo {
     uint32_t streamId;
     uint32_t sqId;
     uint32_t sqHead;
-    uint32_t taskId;
+    uint32_t taskId; // taskSn for A5
     uint32_t chipId;
     uint32_t dieId;
     uint32_t errorCode;
