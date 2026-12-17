@@ -471,6 +471,36 @@ RUNTIME_API_STUB(rtNoop)
         self.assertNotIn("rtGetDevice", names)
         self.assertEqual(catalog["rtDeinit"].policy, "VOID_NOOP")
 
+    def test_tiny_product_matches_confirmed_api_support(self):
+        catalog_version, catalog = GENERATOR.parse_catalog(
+            REPO_ROOT / "src/runtime/api/runtime_api_stub_catalog.def"
+        )
+        version, names, visibility, overrides = GENERATOR.parse_product_def(
+            REPO_ROOT / "src/runtime/cmake/tiny_unsupported_runtime_api.def"
+        )
+        tiny_stubs = set(names)
+        expected_stub_apis = {
+            "rtBinaryEnumerateFunctions",
+            "rtGetModelByStream",
+            "rtGetSocSpec",
+            "rtKernelLaunchEx",
+            "rtKernelLaunchFwk",
+            "rtModelAddHcclStream",
+            "rtNonBlockingLaunchBegin",
+            "rtNonBlockingLaunchEnd",
+        }
+        expected_real_apis = {"rtGetVisibleDeviceIdByLogicDeviceId", "rtMalloc", "rtModelGetHcclStream", "rtSetDevice"}
+
+        self.assertEqual(version, catalog_version)
+        self.assertSetEqual(tiny_stubs - catalog.keys(), set(), "tiny stub names missing from the catalog")
+        self.assertSetEqual(expected_stub_apis - tiny_stubs, set(), "missing required tiny stubs")
+        self.assertSetEqual(
+            expected_real_apis - catalog.keys(), set(), "expected tiny real APIs missing from the catalog"
+        )
+        self.assertSetEqual(expected_real_apis & tiny_stubs, set(), "unexpected stubs for tiny real APIs")
+        self.assertEqual(visibility, "CATALOG")
+        self.assertFalse(overrides, "tiny stub visibility follows the catalog")
+
     def test_stream_batch_mem_op_is_unsupported_on_tiny_and_arch5162(self):
         _, catalog = GENERATOR.parse_catalog(
             REPO_ROOT / "src/runtime/api/runtime_api_stub_catalog.def"

@@ -18,11 +18,18 @@ generate_runtime_api_stubs_at_configure(
 )
 configure_runtime_api_weak_real_sources(
     tiny
+    ${TOP_DIR}/src/runtime/api/api_c.cc
+    ${TOP_DIR}/src/runtime/api/api_c_context.cc
     ${TOP_DIR}/src/runtime/api/api_c_device.cc
+    ${TOP_DIR}/src/runtime/api/api_c_esched.cc
     ${TOP_DIR}/src/runtime/api/api_c_event.cc
-    ${TOP_DIR}/src/runtime/api/api_c_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_host_memory.cc
+    ${TOP_DIR}/src/runtime/api/api_c_mbuf.cc
+    ${TOP_DIR}/src/runtime/api/api_c_memory.cc
+    ${TOP_DIR}/src/runtime/api/api_c_model.cc
     ${TOP_DIR}/src/runtime/api/api_c_rt_config.cc
+    ${TOP_DIR}/src/runtime/api/api_c_stream.cc
+    ${TOP_DIR}/src/runtime/api/api_c_vmm.cc
 )
 
 include(${TOP_DIR}/src/runtime/cmake/runtime_api_modules.cmake)
@@ -1641,6 +1648,7 @@ add_executable(runtime_utest_tiny_stub
     test/npu_driver_stub_test.cc
     ${TOP_DIR}/tests/ut/runtime/runtime/test/rt_utest_arg_loader_utils.cc
 )
+add_dependencies(runtime_utest_tiny_stub runtime_api_stub_generator_ut)
 set_property(TARGET runtime_utest_tiny_stub PROPERTY RUNTIME_API_WEAK_PROVIDER TRUE)
 # This API-stub UT compiles its Runtime sources directly and consumes no source archive.
 set_property(TARGET runtime_utest_tiny_stub PROPERTY RUNTIME_ENUM_LOG_NAMES_DISABLED TRUE)

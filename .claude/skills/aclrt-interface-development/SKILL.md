@@ -239,9 +239,11 @@ description: 用于 Runtime 场景下新增 aclrt 接口开发，覆盖需求澄
 - 向 `src/acl/aclrt_impl/acl_rt_wrapper.h` 的 X-Macro 增加 ACL 接口时，新接口对 arch5162 默认不支持：
   必须同步加入 `src/runtime/cmake/arch5162_unsupported_acl_api.def` 并选择匹配返回类型的策略；只有产品明确
   确认支持时，才能改动 `ACL_API_REAL_PROVIDER_COUNT` 并保留真实 provider。
-- 新增 `rt` 或 `rts` C 接口时，必须同步登记到 `src/runtime/api/runtime_api_stub_catalog.def`，并默认加入
-  `src/runtime/cmake/arch5162_unsupported_runtime_api.def`；只有产品明确确认支持时，才允许不加入 arch5162
-  不支持清单，并同步更新 Runtime API 能力数量断言。
+- 新增 `rt` 或 `rts` C 接口时，必须同步登记到 `src/runtime/api/runtime_api_stub_catalog.def`。arch5162 和 tiny
+  默认将新接口加入各自的不支持清单 `src/runtime/cmake/arch5162_unsupported_runtime_api.def` 和
+  `src/runtime/cmake/tiny_unsupported_runtime_api.def`。某个产品明确确认支持该接口时，该产品保留真实实现。
+  同步更新受影响的 Runtime API 能力数量断言。
+  产品确认调整 `test_tiny_product_matches_confirmed_api_support` 已覆盖的接口支持状态后，在测试阶段同步更新该用例中对应的桩或真实实现预期。
 - 本阶段**只允许修改接口实现所需的生产代码和 `implementation_plan.md` 中列明的非测试文件**。
 - 本阶段严禁提前修改任何 UT/测试相关文件，包括但不限于 `tests/` 目录、mock/stub 文件、`docs/ut_design.md`、`docs/code_review.md`。
 
@@ -269,6 +271,7 @@ description: 用于 Runtime 场景下新增 aclrt 接口开发，覆盖需求澄
 | 18 | `src/runtime/cmake/arch5162_unsupported_acl_api.def` | arch5162 新增 ACL 接口默认不支持的产品清单 |
 | 19 | `src/runtime/api/runtime_api_stub_catalog.def` | Runtime API 生成桩签名与返回策略目录 |
 | 20 | `src/runtime/cmake/arch5162_unsupported_runtime_api.def` | arch5162 新增 Runtime API 默认不支持的产品清单 |
+| 21 | `src/runtime/cmake/tiny_unsupported_runtime_api.def` | tiny 新增 Runtime API 默认不支持的产品清单 |
 
 ### 编码实现 → 单元测试：进入标准
 

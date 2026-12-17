@@ -162,17 +162,22 @@ TEST_F(TinyStubTest, adc_profiling_is_unsupported_without_task_registration)
     EXPECT_EQ(g_taskFuncArrays[CHIP_ASCEND_031].toSqeFunc[TS_TASK_TYPE_ADCPROF], nullptr);
 }
 
-TEST_F(TinyStubTest, hccl_model_stream_public_apis_preserve_outputs_on_invalid_arguments)
+TEST_F(TinyStubTest, hccl_model_stream_public_stubs_are_unsupported)
+{
+    uint32_t modelStorage = 0U;
+    rtModel_t model = static_cast<void*>(&modelStorage);
+    EXPECT_EQ(rtModelAddHcclStream(nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtGetModelByStream(nullptr, &model), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(model, static_cast<void*>(&modelStorage));
+}
+
+TEST_F(TinyStubTest, hccl_model_get_stream_preserves_outputs_on_invalid_model)
 {
     uint32_t count = 17U;
     rtStream_t stream = static_cast<void*>(&count);
-    rtModel_t model = static_cast<void*>(&count);
-    EXPECT_EQ(rtModelAddHcclStream(nullptr, nullptr), ACL_ERROR_RT_PARAM_INVALID);
     EXPECT_EQ(rtModelGetHcclStream(nullptr, &stream, &count), ACL_ERROR_RT_PARAM_INVALID);
     EXPECT_EQ(count, 17U);
     EXPECT_EQ(stream, static_cast<void*>(&count));
-    EXPECT_EQ(rtGetModelByStream(nullptr, &model), ACL_ERROR_RT_PARAM_INVALID);
-    EXPECT_EQ(model, static_cast<void*>(&count));
 }
 
 TEST_F(TinyStubTest, hccl_model_stream_internal_capture_providers)
