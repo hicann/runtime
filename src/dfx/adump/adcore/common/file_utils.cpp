@@ -358,7 +358,7 @@ int32_t FileUtils::FileNameIsReal(const std::string& file, std::string& resultPa
     }
     // realpath 会去掉末尾分隔符（根目录除外），拼文件名前需补回
     if (!resolvedDir.empty() && resolvedDir.back() != OS_SPLIT_CHAR) {
-        resolvedDir += OS_SPLIT_STR;
+        resolvedDir += OS_SPLIT_CHAR;
     }
     resultPath = resolvedDir + namePart;
     return IDE_DAEMON_OK;
