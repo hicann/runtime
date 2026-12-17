@@ -2122,7 +2122,7 @@ aclError aclmdlRIUpdate(aclmdlRI modelRI)
 ### 约束说明
 
 - 由于Profiling不支持在模型执行过程中动态更新上报的算子参数，因此若需分析Profiling数据，必须在模型首次执行前完成所有参数的更新。
-- 若需要更新模型中Event Record类型或Host回调类型（不支持用户起线程方式）的任务信息，且任务类型在更新前后保持一致，应先调用aclmdlRITaskSetParams接口，再执行模型（对应aclmdlRIExecuteAsync接口），无需在模型执行之前调用aclmdlRIUpdate接口。若调用aclmdlRIUpdate接口，将导致模型状态异常，无法正常执行。
+- 若需要更新模型中的External Event Record、External Event Wait、内存初始化或Host回调（不支持用户起线程方式）任务的参数，且任务类型在更新前后保持一致，应先调用aclmdlRITaskSetParams接口，再调用aclmdlRIExecuteAsync接口执行模型，无需在模型执行之前调用aclmdlRIUpdate接口。若调用aclmdlRIUpdate接口，将导致模型状态异常，无法正常执行。
 - 若需要更新模型中的SIMT Kernel的任务信息，任务类型只支持修改为ACL_MODEL_RI_TASK_KERNEL（表示Cube Core 或 Vector Core上的计算任务），或者保持不变。此时，应先调用aclmdlRITaskSetParams接口，再执行模型（对应aclmdlRIExecuteAsync接口），无需在模型执行之前调用aclmdlRIUpdate接口。若调用aclmdlRIUpdate接口，将导致模型状态异常，无法正常执行。
 
 <br>

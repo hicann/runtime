@@ -227,11 +227,13 @@ typedef struct aclmdlRIEventWaitTaskParams {
 
 | 成员名称 | 描述 |
 | --- | --- |
-| event | 指定Event。类型定义请参见[aclrtEvent](25-05_Typedefs.md#aclrtEvent)。<br>设置时传入的句柄必须有效，且该Event须通过aclrtCreateEventExWithFlag接口创建，创建时的flag仅支持ACL_EVENT_SYNC或ACL_EVENT_SYNC与ACL_EVENT_TIME_LINE的组合。新Event须与被更新任务归属同一个Context。在同一个模型运行实例内，同一个Event不可同时供多个External Event Wait任务使用，也不能同时用于External Event Record和External Event Wait任务。 |
+| event | 指定Event。类型定义请参见[aclrtEvent](25-05_Typedefs.md#aclrtEvent)。<br>设置时传入的句柄必须有效，且该Event须通过aclrtCreateEventExWithFlag接口创建，创建时的flag仅支持ACL_EVENT_SYNC或ACL_EVENT_SYNC与ACL_EVENT_TIME_LINE的组合。新Event须与被更新任务属于同一个Context。同一个模型运行实例中，已用于External Event Wait或External Event Record任务的Event不能作为新Event。调用aclmdlRITaskSetParams替换等待的Event后，在下次执行模型使更新生效前，原Event仍不能用于其他External Event Wait或External Event Record任务。 |
 | eventFlag | Event flag。请参见[aclrtCreateEventExWithFlag](07_event_management.md#aclrtCreateEventExWithFlag)中的flag说明。<br>设置该参数时须与event的创建flag保持一致；更新前后Event的创建flag仅允许在ACL_EVENT_TIME_LINE位上存在差异。 |
 | waitFlag | 指定等待动作的行为。waitFlag取值如下：当waitFlag为ACL_EVENT_WAIT_DEFAULT时，表示默认标记，适用于普通场景，等价于aclrtStreamWaitEventWithTimeout接口。当waitFlag为ACL_EVENT_WAIT_EXTERNAL时，图捕获场景专用，当用户正在把Stream上的任务捕获成计算图时，带上这个flag，表示本次等待一个图之外的事件，用于实现图和外部Stream之间做同步、以及实现图和图之间做同步。<br>设置时仅支持ACL_EVENT_WAIT_EXTERNAL。 |
 
-调用aclmdlRITaskSetParams更新Event Wait任务参数时，仅支持通过aclrtStreamWaitEventWithFlag下发且flag为ACL_EVENT_WAIT_EXTERNAL、捕获时timeout为0的任务。
+调用aclmdlRITaskSetParams更新Event Wait任务参数时，还需满足以下约束：
+
+- 仅支持更新在图捕获过程中通过aclrtStreamWaitEventWithFlag接口下发的任务，且捕获时flag须为ACL_EVENT_WAIT_EXTERNAL、timeout须为0。
 
 <br>
 
@@ -459,10 +461,14 @@ typedef struct aclmdlRIMemsetTaskParams {
 
 | 成员名称 | 描述 |
 | --- | --- |
-| devPtr | 内存起始地址的指针。 |
-| value | 设置的值。返回调用内存初始化接口时传入的值。 |
-| count | 需要设置为指定值的元素个数。elementSize为1时，表示内存长度，单位Byte；elementSize为4时，表示所填充的32位无符号整数值的数量。 |
-| elementSize | 每个元素的大小，单位Byte。取值为1或4。 |
+| devPtr | 内存起始地址的指针。<br>设置时不能为nullptr，所指内存的位置类型、所属Device及内存页大小须与首次捕获时一致。 |
+| value | 内存初始化的值。查询时返回传入的完整值。<br>更新时使用该值的低8位填充每个字节。 |
+| count | 需要设置为指定值的元素个数。elementSize为1时，表示内存长度，单位Byte。elementSize为4时，表示所填充的32位无符号整数值的数量。<br>更新时以Byte为单位，取值为0表示本次执行不填充内存。<br>用户须确保从devPtr开始的可写内存长度至少为count字节。count不能超过首次捕获时为该任务预留的内存初始化容量。超出该容量时，即使参数设置成功，后续执行模型也可能失败。 |
+| elementSize | 每个元素的大小，单位Byte。<br>通过aclrtMemsetAsync下发的任务按字节填充，查询时返回1，更新时必须设为1。<br>通过aclrtMemsetD32Async下发的任务按32位无符号整数填充，查询时返回4。此类任务不支持更新参数。 |
+
+调用aclmdlRITaskGetParams查询时，返回当前任务的内存初始化参数。若已成功调用aclmdlRITaskSetParams设置参数，则返回最近一次成功设置的参数。
+
+aclmdlRITaskSetParams仅支持更新通过aclrtMemsetAsync下发的内存初始化任务的参数。
 
 <br>
 
@@ -538,8 +544,9 @@ typedef struct aclmdlRITaskParams {
 | --- | --- |
 | type | 任务类型。类型定义请参见[aclmdlRITaskType](25-02_Enumerations.md#aclmdlRITaskType)。 |
 | rsv0 | 预留参数。 |
-| taskGrp | 标识任务组的句柄。类型定义请参见[aclrtTaskGrp](25-05_Typedefs.md#aclrtTaskGrp)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
-| opInfoPtr | 算子Shape信息的地址指针。 |
+| taskGrp | 标识任务组的句柄。类型定义请参见[aclrtTaskGrp](25-05_Typedefs.md#aclrtTaskGrp)。<br>该参数作为查询接口的输出。调用aclmdlRITaskSetParams更新非算子任务（type不为ACL_MODEL_RI_TASK_KERNEL）的参数时，必须将该参数设置为nullptr。 |
+| opInfoPtr | 算子Shape信息的地址指针。<br>调用aclmdlRITaskSetParams更新Event Wait或内存初始化任务参数时，该参数必须为nullptr。 |
+| opInfoSize | 算子Shape信息的大小，单位为字节。<br>调用aclmdlRITaskSetParams更新Event Wait或内存初始化任务参数时，该参数必须为0。 |
 | rsv1 | 预留参数。 |
 | rsv2 | 预留参数。 |
 | kernelTaskParams | 算子任务的参数。类型定义请参见[aclmdlRIKernelTaskParams](#aclmdlRIKernelTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_KERNEL`并填写该成员。 |
@@ -551,7 +558,7 @@ typedef struct aclmdlRITaskParams {
 | valueWaitTaskParams | Value Wait任务（通常对应aclrtValueWait接口下发的任务）的参数。类型定义请参见[aclmdlRIValueWaitTaskParams](#aclmdlRIValueWaitTaskParams)。 |
 | memcpyTaskParams | 内存复制任务（通常对应aclrtMemcpyAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpyTaskParams](#aclmdlRIMemcpyTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_MEMCPY`并填写该成员。 |
 | memcpy2DTaskParams | 二维内存复制任务（通常对应aclrtMemcpy2dAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpy2DTaskParams](#aclmdlRIMemcpy2DTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
-| memsetTaskParams | 内存初始化任务（通常对应aclrtMemsetAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemsetTaskParams](#aclmdlRIMemsetTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
+| memsetTaskParams | 内存初始化任务（通常对应aclrtMemsetAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemsetTaskParams](#aclmdlRIMemsetTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_MEMSET`并填写该成员。 |
 | memcpyBatchTaskParams | 批量内存复制任务（通常对应aclrtMemcpyBatchAsyncV2接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpyBatchTaskParams](#aclmdlRIMemcpyBatchTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
 | hostTaskParams | Host回调任务（对应aclrtLaunchHostFunc接口下发的任务）的参数。类型定义请参见[aclmdlRIHostTaskParams](#aclmdlRIHostTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_HOST`并填写该成员。 |
 | condTaskParams | 条件任务（通常对应aclmdlRIAddCondTask接口下发的任务）的参数。类型定义请参见[aclmdlRICondTaskParams](#aclmdlRICondTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
