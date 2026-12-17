@@ -150,12 +150,12 @@ void DeviceErrorProc::ProcessReportFastRingBuffer()
         RT_LOG_CALL_MSG(
             errModule,
             "The fast ring buffer reports %s error,"
-            " device_id=%u, stream_id=%u, task_id=%u, sq_head=%u, sqe_type=%u, error_code=%#x, kernel_name=%s.",
-            errMsg, device_->Id_(), streamId, report->taskId, report->sqHead, report->sqeType, report->errorCode,
+            " device_id=%u, stream_id=%u, task_id=%hu, sq_head=%u, sqe_type=%u, error_code=%#x, kernel_name=%s.",
+            errMsg, device_->Id_(), streamId, tsk->id, report->sqHead, report->sqeType, report->errorCode,
             GetTaskKernelName(tsk).c_str());
         tsk->stream->SetErrCode(report->errorCode);
         tsk->stream->EnterFailureAbort();
-        TaskFailCallBack(streamId, report->taskId, tsk->tid, report->errorCode, device_);
+        TaskFailCallBack(streamId, tsk->id, tsk->tid, report->errorCode, device_);
         head = (head + 1U) % depth;
         ctrlInfo->head = head;
     }
