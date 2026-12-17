@@ -706,7 +706,7 @@ void CommitExternalEventRecords(ExternalEventRefreshInfo* refreshInfo)
     refreshInfo->preparedRecords.clear();
 }
 
-rtError_t CreateExternalWaitPlaceholder(
+static rtError_t CreateExternalWaitPlaceholder(
     Stream* const stm, ExternalPlaceholderSubmitter submitPlaceholder, TaskInfo** const placeholderTask)
 {
     NULL_PTR_RETURN_MSG(placeholderTask, RT_ERROR_INVALID_VALUE);
@@ -735,7 +735,7 @@ rtError_t CreateExternalWaitPlaceholder(
     return RT_ERROR_NONE;
 }
 
-rtError_t CreateExternalRecordPlaceholder(
+static rtError_t CreateExternalRecordPlaceholder(
     Stream* const stm, ExternalPlaceholderSubmitter submitPlaceholder, TaskInfo** const placeholderTask)
 {
     NULL_PTR_RETURN_MSG(placeholderTask, RT_ERROR_INVALID_VALUE);

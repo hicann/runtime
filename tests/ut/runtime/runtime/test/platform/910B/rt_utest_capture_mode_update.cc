@@ -4372,6 +4372,19 @@ TEST_F(SdmaMemcpyUpdate910BTest, PendingUpdateCleanupReleasesDmaAfterAnEarlierDe
     EXPECT_EQ(task_.u.memcpyAsyncTaskInfo.src, oldSrc_);
 }
 
+TEST_F(SdmaMemcpyUpdate910BTest, MissingCaptureInfoIsRejectedBeforePreparingCopies)
+{
+    task_.u.memcpyAsyncTaskInfo.memcpyCaptureInfo = nullptr;
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    EXPECT_EQ(PrepareMemcpyTaskUpdate(&task_, dsts, srcs, sizes), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(dsts.empty());
+    EXPECT_TRUE(srcs.empty());
+    EXPECT_TRUE(sizes.empty());
+    EXPECT_TRUE(update_.updateQueue.empty());
+}
+
 TEST_F(SdmaMemcpyUpdate910BTest, OnlineUbMemcpyIsRejectedWithoutGeneratingSqeCopies)
 {
     task_.u.memcpyAsyncTaskInfo.copyType = RT_MEMCPY_DIR_D2D_UB;

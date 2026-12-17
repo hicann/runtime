@@ -361,11 +361,12 @@ rtError_t DevMemSetAsyncByMemset(
     // 取 2 的幂保证分块后各块起始地址继承首地址的对齐（如 4 字节对齐），且整块长度为 4 的倍数，
     // 满足 D32 memset 按 32bit 字填充的语义。
     // 零长入参已由 memset 系列 C API 入口统一拦截（count==0 直接返回成功），此处不再重复判断
+    const uint64_t dstBase = RtPtrToValue(ptr);
     uint64_t doneSize = 0ULL;
     do {
         const uint64_t chunkSize = std::min(fillCount - doneSize, MEMSET_SQE_MAX_LEN);
         const rtError_t error = SendMemsetAsyncTask(
-            stm, RtPtrToPtr<char_t*, void*>(ptr) + doneSize, destMax - doneSize, fillVal, chunkSize, elementSize,
+            stm, RtValueToPtr<void*>(dstBase + doneSize), destMax - doneSize, fillVal, chunkSize, elementSize,
             captureArgs);
         ERROR_RETURN_MSG_INNER(
             error, "Memset chunk submit failed, stream_id=%d, offset=%" PRIu64 ", size=%" PRIu64 ", retCode=%#x.",

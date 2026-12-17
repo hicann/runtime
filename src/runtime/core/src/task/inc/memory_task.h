@@ -26,7 +26,7 @@ struct TaskUpdateItem;
 struct MemcpyCaptureArgs;
 struct MemcpyCaptureInfo;
 
-rtError_t RegisterMemsetCaptureTask(TaskInfo& taskInfo, MemsetCaptureArgs* captureArgs);
+rtError_t RegisterMemsetCaptureTask(TaskInfo& taskInfo, MemsetCaptureArgs* const captureArgs);
 
 rtError_t CreateUpdateInfoForSplitTask(const MemcpyCaptureInfo* const captureInfo);
 rtError_t RegisterMemcpyCaptureTask(TaskInfo* const taskInfo, MemcpyCaptureArgs* const captureArgs);
@@ -65,6 +65,9 @@ static inline const char_t* AsyncCpyMethodToString(const uint8_t copyMethod)
 rtError_t ConvertCpyType(
     TaskInfo* const taskInfo, const uint32_t cpyType, const void* const srcAddr, void* const desAddr);
 rtError_t MemcpyAsyncTaskCommonInit(TaskInfo* const taskInfo);
+void MemsetAsyncTaskInit(
+    TaskInfo* const taskInfo, void* const ptr, const uint64_t destMax, const uint32_t val, const uint64_t cnt,
+    const uint32_t elementSize = 1U);
 rtError_t MemcpyAsyncTaskInitV1(TaskInfo* const taskInfo, void* memcpyAddrInfo, const uint64_t cpySize);
 rtError_t MemcpyAsyncTaskInitV2(
     TaskInfo* const taskInfo, void* const dst, const uint64_t dstPitch, const void* const srcAddr,
