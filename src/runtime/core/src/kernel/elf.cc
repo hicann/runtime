@@ -1240,8 +1240,15 @@ static rtError_t UpdateCachedParamInfos(
         return RT_ERROR_INVALID_VALUE;
     }
 
-    metaInfo->paramInfos = std::shared_ptr<ElfParamInfo[]>(new (std::nothrow) ElfParamInfo[kernelInfo->paramCount]());
+    if (kernelInfo->paramTotalSize > UINT32_MAX) {
+        RT_LOG_OUTER_MSG_IMPL(
+            ErrorCode::EE1014, RtFmtMsg(
+                                   "The total parameter size %" PRIu64 " of kernel %s exceeds the maximum of %u bytes",
+                                   kernelInfo->paramTotalSize, kernelName, UINT32_MAX));
+        return RT_ERROR_INVALID_VALUE;
+    }
 
+    metaInfo->paramInfos = std::shared_ptr<ElfParamInfo[]>(new (std::nothrow) ElfParamInfo[kernelInfo->paramCount]());
     if (metaInfo->paramInfos == nullptr) {
         RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1013, sizeof(ElfParamInfo) * kernelInfo->paramCount, "new");
         RT_LOG(
@@ -1251,23 +1258,32 @@ static rtError_t UpdateCachedParamInfos(
     }
 
     for (const auto& cachedInfo : kernelInfo->cachedParamInfos) {
-        if (cachedInfo.info.ordinal < kernelInfo->paramCount) {
-            metaInfo->paramInfos[cachedInfo.info.ordinal] = cachedInfo;
+        const auto& info = cachedInfo.info;
+        if ((info.offset > kernelInfo->paramTotalSize) || (info.size > kernelInfo->paramTotalSize - info.offset)) {
+            RT_LOG_OUTER_MSG_IMPL(
+                ErrorCode::EE1014,
+                RtFmtMsg(
+                    "Parameter %u of kernel %s with offset %u and size %u is outside the parameter buffer of "
+                    "%" PRIu64 " bytes",
+                    info.ordinal, kernelName, info.offset, info.size, kernelInfo->paramTotalSize));
+            return RT_ERROR_INVALID_VALUE;
+        }
+        if (info.ordinal < kernelInfo->paramCount) {
+            metaInfo->paramInfos[info.ordinal] = cachedInfo;
             RT_LOG(
                 RT_LOG_INFO, "Restore cached param info: kernel_name=%s, ordinal=%u, offset=%u, size=%u.", kernelName,
-                cachedInfo.info.ordinal, cachedInfo.info.offset, cachedInfo.info.size);
+                info.ordinal, info.offset, info.size);
         } else {
             RT_LOG_OUTER_MSG_IMPL(
                 ErrorCode::EE1014,
                 RtFmtMsg(
-                    "The cached parameter ordinal %u of kernel %s is outside the valid range [0, %u)",
-                    cachedInfo.info.ordinal, kernelName, kernelInfo->paramCount));
+                    "The cached parameter ordinal %u of kernel %s is outside the valid range [0, %u)", info.ordinal,
+                    kernelName, kernelInfo->paramCount));
             RT_LOG(
                 RT_LOG_ERROR,
                 "Restore cached param info failed: kernel_name=%s, error ordinal=%u, offset=%u, size=%u, "
                 "maxParamCount=%u.",
-                kernelName, cachedInfo.info.ordinal, cachedInfo.info.offset, cachedInfo.info.size,
-                kernelInfo->paramCount);
+                kernelName, info.ordinal, info.offset, info.size, kernelInfo->paramCount);
             return RT_ERROR_INVALID_VALUE;
         }
     }

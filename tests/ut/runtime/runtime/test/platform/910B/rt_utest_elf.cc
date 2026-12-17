@@ -1264,6 +1264,47 @@ TEST_F(CloudV2ELFTest, UpdateKernelsInfo)
     kernelInfo = NULL;
 }
 
+TEST_F(CloudV2ELFTest, UpdateKernelsInfo_ParamBounds)
+{
+    rtElfData elfData = {};
+    elfData.kernel_num = 1;
+    char name[] = "test";
+    RtKernel kernel = {};
+    kernel.name = name;
+    ElfKernelInfo info = {};
+    info.hasParamSummary = true;
+    info.paramCount = 1U;
+    info.cachedParamInfos.resize(1U);
+    auto& param = info.cachedParamInfos[0].info;
+    param.size = 4U;
+    std::map<std::string, ElfKernelInfo*> kernels = {{name, &info}};
+
+    EXPECT_EQ(UpdateKernelsInfo(kernels, &kernel, &elfData), RT_ERROR_INVALID_VALUE);
+    info.paramTotalSize = 8ULL;
+    param.offset = 8U;
+    EXPECT_EQ(UpdateKernelsInfo(kernels, &kernel, &elfData), RT_ERROR_INVALID_VALUE);
+    param.offset = 5U;
+    EXPECT_EQ(UpdateKernelsInfo(kernels, &kernel, &elfData), RT_ERROR_INVALID_VALUE);
+
+    param.offset = 4U;
+    EXPECT_EQ(UpdateKernelsInfo(kernels, &kernel, &elfData), RT_ERROR_NONE);
+    EXPECT_EQ(kernel.metaInfo.paramTotalSize, 8ULL);
+
+    param.size = 0U;
+    param.offset = 9U;
+    EXPECT_EQ(UpdateKernelsInfo(kernels, &kernel, &elfData), RT_ERROR_INVALID_VALUE);
+    param.offset = 8U;
+    EXPECT_EQ(UpdateKernelsInfo(kernels, &kernel, &elfData), RT_ERROR_NONE);
+    info.paramTotalSize = 0ULL;
+    param.offset = 0U;
+    EXPECT_EQ(UpdateKernelsInfo(kernels, &kernel, &elfData), RT_ERROR_NONE);
+
+    info.paramTotalSize = UINT32_MAX;
+    EXPECT_EQ(UpdateKernelsInfo(kernels, &kernel, &elfData), RT_ERROR_NONE);
+    info.paramTotalSize = UINT32_MAX + 1ULL;
+    EXPECT_EQ(UpdateKernelsInfo(kernels, &kernel, &elfData), RT_ERROR_INVALID_VALUE);
+}
+
 TEST_F(CloudV2ELFTest, GetMetaInfo)
 {
     rtElfData* elfData = nullptr;
