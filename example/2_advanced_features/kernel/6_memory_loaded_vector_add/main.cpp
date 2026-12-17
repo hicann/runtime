@@ -8,9 +8,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <sys/stat.h>
+
+#include <cerrno>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <fstream>
+#include <limits>
 #include <vector>
 
 #include "acl/acl.h"
@@ -34,15 +39,41 @@ struct Resources {
 
 bool ReadBinary(std::vector<uint8_t>& bytes)
 {
-    std::ifstream input(kBinaryPath, std::ios::binary | std::ios::ate);
-    if (!input.is_open() || input.tellg() <= 0) {
-        ERROR_LOG("Cannot read Kernel binary: %s", kBinaryPath);
+    bytes.clear();
+    struct stat fileStat {};
+    if (stat(kBinaryPath, &fileStat) != 0) {
+        ERROR_LOG("Cannot stat Kernel binary path %s: %s", kBinaryPath, std::strerror(errno));
         return false;
     }
-    bytes.resize(static_cast<size_t>(input.tellg()));
+    if (!S_ISREG(fileStat.st_mode)) {
+        ERROR_LOG("Kernel binary path is not a regular file: %s", kBinaryPath);
+        return false;
+    }
+    std::ifstream input(kBinaryPath, std::ios::binary | std::ios::ate);
+    if (!input.is_open()) {
+        ERROR_LOG("Cannot open Kernel binary: %s", kBinaryPath);
+        return false;
+    }
+    const std::streamoff rawSize = input.tellg();
+    if (input.fail()) {
+        ERROR_LOG("Failed to query Kernel binary size for: %s", kBinaryPath);
+        return false;
+    }
+    if (rawSize <= 0 ||
+        static_cast<uint64_t>(rawSize) > static_cast<uint64_t>(std::numeric_limits<std::streamsize>::max())) {
+        ERROR_LOG(
+            "Invalid Kernel binary size (%lld bytes), expected (0, %zu] bytes: %s", static_cast<long long>(rawSize),
+            static_cast<size_t>(std::numeric_limits<std::streamsize>::max()), kBinaryPath);
+        return false;
+    }
+    bytes.resize(static_cast<size_t>(rawSize));
     input.seekg(0, std::ios::beg);
-    if (!input.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()))) {
-        ERROR_LOG("Failed to read %zu bytes from %s", bytes.size(), kBinaryPath);
+    const auto expectedSize = static_cast<std::streamsize>(bytes.size());
+    if (!input.read(reinterpret_cast<char*>(bytes.data()), expectedSize) || input.gcount() != expectedSize) {
+        ERROR_LOG(
+            "Failed to read %zu bytes (read %lld bytes) from %s", bytes.size(), static_cast<long long>(input.gcount()),
+            kBinaryPath);
+        bytes.clear();
         return false;
     }
     return true;
