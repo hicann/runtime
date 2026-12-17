@@ -27,6 +27,7 @@
 #include "logger.hpp"
 #include "npu_driver.hpp"
 #include "runtime.hpp"
+#include "subscribe.hpp"
 #include "stream.hpp"
 #include "stream_sqcq_manage.hpp"
 #include "utils.h"
@@ -506,7 +507,8 @@ rtError_t CCManager::EnsureCallbackNotify(Stream* stm, Notify*& notify)
         !target->Device_()->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_NOTIFY_ONLY),
         RT_ERROR_FEATURE_NOT_SUPPORT, "Callback notify is not supported, device_id=%u, stream_id=%d.", devId, streamId);
     Runtime* const runtime = Runtime::Instance();
-    if (target->GetSubscribeFlag() != StreamSubscribeFlag::SUBSCRIBE_NONE) {
+    const bool isSubscribed = (target->GetSubscribeFlag() != StreamSubscribeFlag::SUBSCRIBE_NONE);
+    if (isSubscribed) {
         const rtError_t ret = runtime->GetNotifyByStreamId(devId, streamId, &notify);
         ERROR_RETURN(ret, "Get callback notify failed, stream_id=%d, ret=%#x.", streamId, ret);
         if (notify != nullptr) {
@@ -517,10 +519,32 @@ rtError_t CCManager::EnsureCallbackNotify(Stream* stm, Notify*& notify)
     CHECK_CONTEXT_VALID_WITH_RETURN(ctx, RT_ERROR_CONTEXT_NULL);
     rtError_t ret = ctx->EnsureCallbackThread();
     ERROR_RETURN(ret, "Prepare callback thread failed, stream_id=%d, ret=%#x.", streamId, ret);
+    CbSubscribe* subscribe = nullptr;
+    if (isSubscribed) {
+        subscribe = runtime->GetCbSubscribe();
+        NULL_PTR_RETURN_MSG(subscribe, RT_ERROR_SUBSCRIBE_NULL);
+    }
     Api* const api = runtime->ApiImpl_();
     Notify* createdNotify = nullptr;
     ret = api->NotifyCreate(static_cast<int32_t>(devId), &createdNotify);
     ERROR_RETURN(ret, "Create callback notify failed, device_id=%u, ret=%#x.", devId, ret);
+    if (isSubscribed) {
+        ret = subscribe->UpsertNotifyByStreamId(devId, streamId, createdNotify, &notify);
+        if (ret != RT_ERROR_NONE) {
+            const rtError_t destroyRet = api->NotifyDestroy(createdNotify);
+            COND_LOG_WARN(
+                destroyRet != RT_ERROR_NONE,
+                "Destroy callback notify failed after update failure, device_id=%u, ret=%#x.", devId, destroyRet);
+            return ret;
+        }
+        if (notify != createdNotify) {
+            const rtError_t destroyRet = api->NotifyDestroy(createdNotify);
+            COND_LOG_WARN(
+                destroyRet != RT_ERROR_NONE, "Destroy redundant callback notify failed, device_id=%u, ret=%#x.", devId,
+                destroyRet);
+        }
+        return RT_ERROR_NONE;
+    }
     ret = runtime->SubscribeCallback(ctx->GetCallBackThreadId(), target, createdNotify);
     if (ret != RT_ERROR_NONE) {
         const rtError_t destroyRet = api->NotifyDestroy(createdNotify);
@@ -529,6 +553,7 @@ rtError_t CCManager::EnsureCallbackNotify(Stream* stm, Notify*& notify)
             "Destroy callback notify failed during subscribe recovery, device_id=%u, ret=%#x.", devId, destroyRet);
         COND_RETURN_ERROR(
             ret != RT_ERROR_SUBSCRIBE_STREAM, ret, "Subscribe callback failed, stream_id=%d, ret=%#x.", streamId, ret);
+        RT_LOG(RT_LOG_ERROR, "Subscribe callback failed, stream_id=%d, ret=%#x.", streamId, ret);
         ret = runtime->GetNotifyByStreamId(devId, streamId, &notify);
         ERROR_RETURN(ret, "Get existing callback notify failed, stream_id=%d, ret=%#x.", streamId, ret);
         NULL_PTR_RETURN_MSG(notify, RT_ERROR_NOTIFY_NULL);

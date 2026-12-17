@@ -977,10 +977,7 @@ public:
 
     bool IsTaskGrouping(void) const;
 
-    std::mutex& GetHostFuncSubmitMutex()
-    {
-        return (captureStream_ == nullptr) ? hostFuncSubmitMutex_ : captureStream_->hostFuncSubmitMutex_;
-    }
+    std::mutex& GetHostFuncSubmitMutex() { return hostFuncSubmitMutex_; }
 
     std::mutex& GetCaptureLock() { return captureLock_; }
 

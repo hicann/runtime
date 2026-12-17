@@ -29,7 +29,6 @@ void CCSpinWait(const std::chrono::steady_clock::time_point start);
 void XorBytesOptimized(const uint8_t* inputA, const uint8_t* inputB, uint8_t* output, size_t length);
 
 constexpr const char* CC_SYSFS_CVM_ROOT_DEFAULT = "/sys/kernel/security/cvm_guest";
-constexpr const char* CC_SYSFS_CVM_ROOT_ENV = "RT_CC_SYSFS_CVM_ROOT";
 constexpr const char* CC_SYSFS_DATA_ENCRYPT_ENABLE = "data_encrypt_enable";
 constexpr const char* CC_SYSFS_DATA_ENCRYPT_ALG = "data_encrypt_alg";
 constexpr const char* CC_SYSFS_DATA_ENCRYPT_MODE_CTR = "AES_CTR";
@@ -37,9 +36,7 @@ constexpr const char* CC_SYSFS_DATA_ENCRYPT_MODE_GCM = "AES_GCM";
 
 inline bool ReadCcSysfsNode(const char* const name, std::string& value)
 {
-    const char* const root = std::getenv(CC_SYSFS_CVM_ROOT_ENV);
-    const std::string dir = ((root != nullptr) && (root[0] != '\0')) ? root : CC_SYSFS_CVM_ROOT_DEFAULT;
-    std::ifstream node(dir + "/" + name);
+    std::ifstream node(std::string(CC_SYSFS_CVM_ROOT_DEFAULT) + "/" + name);
     return static_cast<bool>(node >> value);
 }
 

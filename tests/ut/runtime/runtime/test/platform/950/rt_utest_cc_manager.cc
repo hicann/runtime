@@ -1447,17 +1447,10 @@ TEST_F(CCManagerTest, CcSelectAivBlockDim_Cases)
 
 TEST_F(CCManagerTest, CcSysfs_UnreadableNodeFallsBackToGcm)
 {
-    // 选「原生路径」时脚本不设 RT_CC_SYSFS_CVM_ROOT，runtime 读系统默认挂载点；读不到就必须按 AES_GCM 兜底。
-    // 这里锁定输入侧口径：节点不可读时 ReadCcEncryptMode 返回 false（GetActiveCryptoAlg 据此落 GCM）。
-    const ScopeGuard restore([]() { (void)unsetenv("RT_CC_SYSFS_CVM_ROOT"); });
-    ASSERT_EQ(setenv("RT_CC_SYSFS_CVM_ROOT", "/nonexistent/cc-sysfs-ut", 1), 0);
+    // 默认挂载点不可读时必须按 AES_GCM 兜底：ReadCcEncryptMode 返回 false。
     std::string mode = "AES_CTR"; // 预置非空，排除“本来就没写”造成的假象
     EXPECT_FALSE(ReadCcEncryptMode(mode));
     EXPECT_EQ(mode, "AES_CTR");   // 读失败不改写输出参数
-
-    // 默认挂载点在 UT 环境里同样不可读 → 仍 false；两种入口都走 GCM 兜底
-    (void)unsetenv("RT_CC_SYSFS_CVM_ROOT");
-    EXPECT_FALSE(ReadCcEncryptMode(mode));
 }
 
 TEST_F(CCManagerTest, Plugin_ActiveCipher_Switch)
@@ -4268,51 +4261,6 @@ TEST_F(CCManagerTest, Manager_SubmitUbGcm_Slices)
     CCManager::DestroyStreamResource(stm);
     rtStreamDestroy(stmHandle);
     ((Runtime*)Runtime::Instance())->DeviceRelease(dev);
-}
-
-TEST_F(CCManagerTest, InitCcFeature_SysfsEnablePath)
-{
-    // 无 /dev/sev-guest 的 guest 环境：cvm_guest/data_encrypt_enable=1 同样视为 CC 模式，
-    // 且跳过设备 CC 状态查询。数据源经 RT_CC_SYSFS_CVM_ROOT 指向临时目录。
-    Runtime* const runtime = Runtime::Instance();
-    ASSERT_NE(runtime, nullptr);
-    const rtChipType_t chipType = GetCurrentChipType();
-    DevDynInfoProcFunc originalProcFunc{};
-    ASSERT_EQ(GET_DEV_INFO_PROC_FUNC(chipType, originalProcFunc), RT_ERROR_NONE);
-    DevDynInfoProcFunc testProcFunc = originalProcFunc;
-    testProcFunc.regCCFeatureProcFunc = &RegCCManagerProcFunc;
-    ASSERT_TRUE(DevInfoManage::Instance().RegDevInfoProcFunc(chipType, testProcFunc));
-    const ScopeGuard restoreProcFunc([chipType, originalProcFunc]() {
-        (void)DevInfoManage::Instance().RegDevInfoProcFunc(chipType, originalProcFunc);
-    });
-
-    char sysfsDir[] = "/tmp/cvm_guest_ut_XXXXXX";
-    ASSERT_NE(mkdtemp(sysfsDir), nullptr);
-    FILE* const enableFp = fopen((std::string(sysfsDir) + "/data_encrypt_enable").c_str(), "w");
-    ASSERT_NE(enableFp, nullptr);
-    ASSERT_EQ(fwrite("1\n", 1U, 2U, enableFp), 2U);
-    (void)fclose(enableFp);
-    ASSERT_EQ(setenv("RT_CC_SYSFS_CVM_ROOT", sysfsDir, 1), 0);
-    const ScopeGuard restoreSysfs([sysfsDir]() {
-        (void)unsetenv("RT_CC_SYSFS_CVM_ROOT");
-        (void)remove((std::string(sysfsDir) + "/data_encrypt_enable").c_str());
-        (void)rmdir(sysfsDir);
-    });
-
-    // enable=1 路径同样会做可见设备 CC ON 检查：模拟 1 个 CC ON 的可见设备
-    uint32_t deviceCount = 1U;
-    MOCKER(drvGetDevNum)
-        .expects(once())
-        .with(outBoundP(&deviceCount, sizeof(deviceCount)))
-        .will(returnValue(DRV_ERROR_NONE));
-    MOCKER(halGetDeviceInfoByBuff).expects(once()).will(invoke(QueryCcInfoStub));
-
-    // data_encrypt_enable=1：注册成功
-    ASSERT_EQ(runtime->InitCcFeature(), RT_ERROR_NONE);
-    DevDynInfoProcFunc registeredProcFunc{};
-    ASSERT_EQ(GET_DEV_INFO_PROC_FUNC(chipType, registeredProcFunc), RT_ERROR_NONE);
-    ASSERT_NE(registeredProcFunc.memProcFunc.memcpyAsync, nullptr);
-    GlobalMockObject::reset();
 }
 
 TEST_F(CCManagerTest, RawDeviceDestructor_ReleasesCcResource)

@@ -60,6 +60,9 @@ public:
     rtError_t GetGroupIdByStreamId(const uint32_t devId, const int32_t streamId, uint32_t* const groupId);
     rtError_t GetEventByStreamId(const uint32_t devId, const int32_t streamId, Event** const evt);
     rtError_t GetNotifyByStreamId(const uint32_t devId, const int32_t streamId, Notify** const notify);
+    // Only for CCManager::EnsureCallbackNotify: fill a newly created Notify into an existing subscription record.
+    rtError_t UpsertNotifyByStreamId(
+        const uint32_t devId, const int32_t streamId, Notify* const newNotify, Notify** const currentNotify);
     rtError_t GetCqIdByStreamId(const uint32_t devId, const int32_t streamId, uint32_t* const cqId);
     rtError_t GetSqIdByStreamId(const uint32_t devId, const int32_t streamId, uint32_t* const sqId);
     rtError_t GetThreadIdByStreamId(const uint32_t devId, const int32_t streamId, uint64_t* const threadId);
