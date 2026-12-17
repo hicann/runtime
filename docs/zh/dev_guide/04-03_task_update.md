@@ -15,7 +15,7 @@ Stream上的任务经捕获后生成模型运行实例，该实例通常需要�
 ## 静态更新
 
 静态更新通过aclmdlRIUpdate将aclmdlRITaskSetParams缓存的任务参数提交到模型。
-除参数更新外，可调用aclmdlRITaskDisable将支持的任务设置为disable状态，再调用aclmdlRIUpdate提交更新。被禁用的任务不再参与调度。任务在模型更新过程中被销毁后，原任务句柄失效，不能继续用于查询或设置。
+除参数更新外，可调用aclmdlRITaskDisable将支持的任务设置为disable状态，再调用aclmdlRIUpdate提交更新。被禁用的任务不再参与调度。任务在模型更新过程中被销毁后，原任务句柄失效，不能继续用于查询或设置。被禁用的任务不支持调用aclmdlRITaskEnable重新启用。
 
 静态更新支持以下源任务及类型转换：
 
@@ -26,17 +26,24 @@ Stream上的任务经捕获后生成模型运行实例，该实例通常需要�
 - Value Write任务（ACL_MODEL_RI_TASK_VALUE_WRITE）：仅支持被更新为Value Write（ACL_MODEL_RI_TASK_VALUE_WRITE）或Value Wait（ACL_MODEL_RI_TASK_VALUE_WAIT）任务。
 - Value Wait任务（ACL_MODEL_RI_TASK_VALUE_WAIT）：仅支持被更新为Value Write（ACL_MODEL_RI_TASK_VALUE_WRITE）或Value Wait（ACL_MODEL_RI_TASK_VALUE_WAIT）任务。
 
+支持禁用以下任务：
+
+- Kernel任务（ACL_MODEL_RI_TASK_KERNEL）和SIMT Kernel任务（ACL_MODEL_RI_TASK_SIMT_KERNEL）。
+- Event Record任务（ACL_MODEL_RI_TASK_EVENT_RECORD）：仅支持recordFlag为非ACL_EVENT_RECORD_EXTERNAL的任务。
+- Event Wait任务（ACL_MODEL_RI_TASK_EVENT_WAIT）：仅支持waitFlag为非ACL_EVENT_WAIT_EXTERNAL的任务。
+- Event Reset任务（ACL_MODEL_RI_TASK_EVENT_RESET）。
+- Value Write任务（ACL_MODEL_RI_TASK_VALUE_WRITE）和Value Wait任务（ACL_MODEL_RI_TASK_VALUE_WAIT）。
 
 静态更新流程如下：
 
 1. 调用aclmdlRIGetTasks获取模型运行实例中的所有任务，也可依次调用aclmdlRIGetStreams和aclmdlRIGetTasksByStream获取指定Stream中的任务。
 2. 调用aclmdlRITaskGetType查询任务类型，结合aclmdlRITaskGetSeqId或任务参数识别目标任务。
-3. 调用aclmdlRITaskGetParams获取任务当前的参数，并根据更新后的任务类型填写aclmdlRITaskParams中的type及对应参数成员。
-4. 调用aclmdlRITaskSetParams设置任务参数。
-5. 确保模型实例未处于执行状态后，调用aclmdlRIUpdate提交更新。
-6. 调用aclmdlRIExecuteAsync执行更新后的模型实例。
+3. 若需更新任务参数，调用aclmdlRITaskGetParams获取任务当前的参数，并根据更新后的任务类型填写aclmdlRITaskParams中的type及对应参数成员。仅禁用任务时可跳过此步骤。
+4. 根据需要调用aclmdlRITaskSetParams设置任务参数，或调用aclmdlRITaskDisable禁用支持的任务。
+5. 确保模型实例未处于执行状态后，调用aclmdlRIUpdate提交参数更新或禁用请求。通过静态更新移除的任务不能调用aclmdlRITaskEnable恢复，任务销毁后原句柄失效。
+6. 调用aclmdlRIExecuteAsync执行更新后的模型实例，已移除的任务不再参与执行。
 
-以下以修改Value Write任务的写入值为例，展示获取目标任务、设置参数及提交静态更新的流程。
+以下以修改Value Write任务的写入值为例，展示获取目标任务、设置参数及提交静态更新的流程。各批次执行完成后，调用aclmdlRITaskDisable和aclmdlRIUpdate移除该任务，再执行一次模型。移除后不再使用该任务的句柄。
 
 ```cpp
 #include <cstdint>
@@ -119,13 +126,28 @@ aclError UpdateValueWrite(aclmdlRI modelRI, aclrtStream executeStream,
             return ret != ACL_SUCCESS ? ret : syncRet;
         }
     }
-    return ACL_SUCCESS;
+    // 各批次执行已同步完成，设置目标任务为禁用状态。
+    ret = aclmdlRITaskDisable(task);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+    // 提交静态更新，移除目标任务；成功后不再使用原任务句柄。
+    ret = aclmdlRIUpdate(modelRI);
+    if (ret != ACL_SUCCESS) {
+        return ret;
+    }
+    // 再次执行模型，已移除的任务不再参与执行。
+    ret = aclmdlRIExecuteAsync(modelRI, executeStream);
+    aclError syncRet = aclrtSynchronizeStream(executeStream);
+    return ret != ACL_SUCCESS ? ret : syncRet;
 }
 ```
 
 ## 动态更新
 
 动态更新的任务查询和参数设置流程与静态更新相同。每个执行批次依次调用aclmdlRITaskSetParams和aclmdlRIExecuteAsync，无需调用aclmdlRIUpdate。更新仅影响后续下发的模型执行，不影响已经下发的执行。
+
+若任务已禁用，需调用aclmdlRITaskEnable成功后，再执行模型使新参数生效。
 
 动态更新支持以下源任务及类型转换：
 
@@ -137,7 +159,18 @@ aclError UpdateValueWrite(aclmdlRI modelRI, aclrtStream executeStream,
 - 内存初始化任务（ACL_MODEL_RI_TASK_MEMSET）：仅支持将通过aclrtMemsetAsync下发的任务更新为内存初始化（ACL_MODEL_RI_TASK_MEMSET）任务。
 - Host回调任务（ACL_MODEL_RI_TASK_HOST）：仅支持将通过aclrtLaunchHostFunc下发且不采用用户线程执行回调的任务更新为Host回调（ACL_MODEL_RI_TASK_HOST）任务。
 
+以下任务支持禁用和启用：
+
+- Kernel任务（ACL_MODEL_RI_TASK_KERNEL）：仅Kernel（ACL_MODEL_RI_TASK_KERNEL）或SIMT Kernel（ACL_MODEL_RI_TASK_SIMT_KERNEL）任务。
+- Event Record任务（ACL_MODEL_RI_TASK_EVENT_RECORD）：仅支持普通Event任务，不支持recordFlag为ACL_EVENT_RECORD_EXTERNAL的任务。
+- Event Wait任务（ACL_MODEL_RI_TASK_EVENT_WAIT）：仅支持普通Event任务，不支持waitFlag为ACL_EVENT_WAIT_EXTERNAL的任务。
+- Memcpy任务（ACL_MODEL_RI_TASK_MEMCPY）：仅支持通过aclrtMemcpyAsync下发的任务。
+- Host回调任务（ACL_MODEL_RI_TASK_HOST）：仅支持通过aclrtLaunchHostFunc下发且不采用用户线程执行回调的任务。
+- 内存初始化任务（ACL_MODEL_RI_TASK_MEMSET）：仅支持通过aclrtMemsetAsync下发的任务。
+
 以下以修改Memcpy任务的目标地址为例，展示获取目标任务、设置参数及执行动态更新的流程。源内存及各批次目标缓冲区须保持有效，直至对应的模型执行结束。
+
+示例中的Memcpy任务须满足上述禁用和启用的限制。对每个目标缓冲区，先禁用任务并缓存新目标地址，再执行一次模型以跳过该任务；随后启用任务并再次执行模型，应用新参数完成复制。
 
 ```cpp
 #include <cstdint>
@@ -209,11 +242,26 @@ aclError UpdateMemcpy(aclmdlRI modelRI, aclrtStream executeStream,
     }
 
     for (void *dst : outputBuffers) {
+        // 禁用目标任务，后续设置的新参数暂不应用。
+        ret = aclmdlRITaskDisable(task);
+        if (ret != ACL_SUCCESS) {
+            break;
+        }
         updated.memcpyTaskParams.dst = dst;
         ret = aclmdlRITaskSetParams(task, &updated);
         if (ret != ACL_SUCCESS) {
             break;
         }
+        // 本次模型执行跳过目标Memcpy任务，新参数保持待处理。
+        ret = aclmdlRIExecuteAsync(modelRI, executeStream);
+        if (ret != ACL_SUCCESS) {
+            break;
+        }
+        ret = aclmdlRITaskEnable(task);
+        if (ret != ACL_SUCCESS) {
+            break;
+        }
+        // 重新启用后，本次模型执行使用新目标地址完成复制。
         ret = aclmdlRIExecuteAsync(modelRI, executeStream);
         if (ret != ACL_SUCCESS) {
             break;

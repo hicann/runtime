@@ -35,6 +35,7 @@
 - [`aclError aclmdlRIKernelTaskGetAttribute(aclmdlRITask task, aclrtLaunchKernelAttrId attrId, aclrtLaunchKernelAttrValue *attrValue)`](#aclmdlRIKernelTaskGetAttribute)：查询KernelTask的属性配置。
 
 - [`aclError aclmdlRITaskDisable(aclmdlRITask task)`](#aclmdlRITaskDisable)：将指定任务设置为disable状态，表示该任务不再参与调度。
+- [`aclError aclmdlRITaskEnable(aclmdlRITask task)`](#aclmdlRITaskEnable)：将指定任务设置为enable状态，表示该任务在模型执行阶段参与调度。
 - [`aclError aclmdlRIUpdate(aclmdlRI modelRI)`](#aclmdlRIUpdate)：更新指定的模型。
 - [`aclError aclmdlRITaskGetType(aclmdlRITask task, aclmdlRITaskType *type)`](#aclmdlRITaskGetType)：获取任务类型。
 - [`aclError aclmdlRIDestroyRegisterCallback(aclmdlRI modelRI, aclrtCallback func, void *userData)`](#aclmdlRIDestroyRegisterCallback)：注册一个回调函数，该回调函数将在销毁模型运行实例时被调用。
@@ -2041,9 +2042,9 @@ aclError aclmdlRITaskDisable(aclmdlRITask task)
 
 ### 功能说明
 
-将指定任务设置为disable状态，表示该任务不再参与调度。
+将指定任务设置为disable状态（禁用），表示该任务不再参与调度。
 
-调用本接口前，先调用[aclmdlRIGetTasksByStream](#aclmdlRIGetTasksByStream)接口获取指定Stream中的所有任务。调用本接口后，需调用[aclmdlRIUpdate](#aclmdlRIUpdate)接口更新模型。
+调用本接口前，先调用[aclmdlRIGetTasksByStream](#aclmdlRIGetTasksByStream)接口获取指定Stream中的所有任务。
 
 ### 参数说明
 
@@ -2059,6 +2060,73 @@ aclError aclmdlRITaskDisable(aclmdlRITask task)
 
 - 对于同一个模型运行实例，本接口不支持并发调用。
 - 不支持将以下任务的状态设置为disable：通过aclrtRecordEventWithFlag接口下发且flag为ACL_EVENT_RECORD_EXTERNAL的任务，该任务用于实现图与外部Stream之间的同步，以及图与图之间的同步。若执行该操作，将导致模型状态异常，无法正常执行。
+
+<br>
+<br>
+<br>
+
+<a class="method_anchor" id="aclmdlRITaskEnable"></a>
+
+## aclmdlRITaskEnable
+
+```c
+aclError aclmdlRITaskEnable(aclmdlRITask task)
+```
+
+**须知：本接口为试验特性，后续版本可能会存在变更，不支持应用于生产环境中。**
+
+### 产品支持情况
+
+<!-- npu="960" id512 -->
+- Ascend 960DT系列产品：支持
+<!-- end id512 -->
+<!-- npu="950" id513 -->
+- Ascend 950PR&950DT系列产品：支持
+<!-- end id513 -->
+<!-- npu="A3" id514 -->
+- Atlas A3系列产品：支持
+<!-- end id514 -->
+<!-- npu="910b" id515 -->
+- Atlas A2系列产品：支持
+<!-- end id515 -->
+<!-- npu="310b" id516 -->
+- Atlas 200I/500 A2推理产品：不支持
+<!-- end id516 -->
+<!-- npu="310p" id517 -->
+- Atlas推理系列产品：不支持
+<!-- end id517 -->
+<!-- npu="910" id518 -->
+- Atlas训练系列产品：不支持
+<!-- end id518 -->
+<!-- npu="IPV350" id519 -->
+- IPV350：不支持
+<!-- end id519 -->
+<!-- npu="5162A" id520 -->
+- Hisilicon5162A：不支持
+<!-- end id520 -->
+<!-- @ref: runtime/res/docs/zh/api_ref/15_model_running_instance_management_res.md#id60 -->
+
+### 功能说明
+
+将指定任务设置为enable状态（启用），表示该任务在模型执行阶段参与调度。仅支持动态更新场景设置，动态更新的详细说明请参见[动态更新](../dev_guide/04-03_task_update.md#动态更新)。
+
+模型执行前多次禁用或启用同一任务，以最后一次成功的禁用或启用请求为准。重复调用不会额外执行任务，也不会清除待更新参数。
+
+动态更新场景中，任务处于禁用状态时，通过[aclmdlRITaskSetParams](#aclmdlRITaskSetParams)设置的参数会被缓存。需要在模型执行前调用[aclmdlRITaskEnable](#aclmdlRITaskEnable)接口启用该任务。
+
+### 参数说明
+
+| 参数名 | 输入/输出 | 说明 |
+| --- | :---: | --- |
+| task | 输入 | 指定任务的有效句柄，不能为NULL。类型定义请参见[aclmdlRITask](25-05_Typedefs.md#aclmdlRITask)。 |
+
+### 返回值说明
+
+返回0表示启用请求被接受，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
+
+### 约束说明
+
+- 对于同一个模型运行实例，本接口不支持并发调用。
 
 <br>
 <br>
@@ -2108,6 +2176,7 @@ aclError aclmdlRIUpdate(aclmdlRI modelRI)
 ### 功能说明
 
 更新指定的模型。
+
 
 ### 参数说明
 
@@ -2632,6 +2701,8 @@ aclError aclmdlRITaskGetEnabled(aclmdlRITask task, uint32_t *isEnabled)
 ### 功能说明
 
 查询指定任务是否处于启用状态。输出值为1表示enabled（启用），为0表示disabled（禁用）。处于enabled状态时，任务可以被调度；处于disabled状态时，任务不再参与调度。
+
+禁用或启用请求成功后，无需等待模型执行，即可查询该请求所设置的任务状态。查询结果反映最近一次成功的禁用或启用请求所设置的状态，不表示该请求已在模型执行中生效。
 
 调用本接口之前，先调用[aclmdlRIGetTasks](#aclmdlRIGetTasks)或[aclmdlRIGetTasksByStream](#aclmdlRIGetTasksByStream)接口获取任务，再根据指定任务查询其启用状态。
 

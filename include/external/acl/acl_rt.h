@@ -4197,6 +4197,18 @@ ACL_FUNC_VISIBILITY aclError aclmdlRIUpdate(aclmdlRI modelRI);
  * @retval OtherValues Failure
  */
 ACL_FUNC_VISIBILITY aclError aclmdlRITaskDisable(aclmdlRITask task);
+
+/**
+ * @ingroup AscendCL
+ * @brief Request to enable a captured task for subsequent model execution
+ * @note This API is experimental, may change in future versions, and is not supported for production use.
+ * @note This API only supports dynamic task state updates. Apply the request by executing the model.
+ * @see aclmdlRITaskDisable
+ * @see aclmdlRITaskGetEnabled
+ * @param [in] task Valid captured task handle. A task destroyed by model update must not be used.
+ * @retval ACL_SUCCESS The request is successfully accepted.
+ * @retval OtherValues Failure
+ */
 ACL_FUNC_VISIBILITY aclError aclmdlRITaskEnable(aclmdlRITask task);
 
 /**
