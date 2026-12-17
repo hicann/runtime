@@ -256,10 +256,17 @@ rtError_t StreamWithDqs::SetCtrlSpaceInputQueInfo(const rtDqsSchedCfg_t* const d
         const uint32_t qid = dqsCtrlSpace_->input_queue_ids[i];
         ret = dev->Driver_()->GetDqsQueInfo(dev->Id_(), qid, &queInfo);
         ERROR_RETURN(ret, "get dqs que info failed, ret=%#x.", static_cast<uint32_t>(ret));
-        COND_RETURN_ERROR_MSG_INNER(
-            queInfo.queType != GQM_ENTITY_TYPE, RT_ERROR_INVALID_VALUE,
-            "queInfo.queType %s(%u) is not equal to GQM_ENTITY_TYPE(%u), qid=%u.", QueueEntityTypeName(queInfo.queType),
-            static_cast<uint32_t>(queInfo.queType), static_cast<uint32_t>(GQM_ENTITY_TYPE), qid);
+        COND_PROC_RETURN_AND_MSG_OUTER(
+            queInfo.queType != GQM_ENTITY_TYPE, RT_ERROR_INVALID_VALUE, ErrorCode::EE1011,
+            RT_LOG(
+                RT_LOG_ERROR, "queInfo.queType %s(%u) is not equal to GQM_ENTITY_TYPE(%u), qid=%u.",
+                QueueEntityTypeName(queInfo.queType), static_cast<uint32_t>(queInfo.queType),
+                static_cast<uint32_t>(GQM_ENTITY_TYPE), qid),
+            "Configuring DQS scheduling", qid, RtFmtMsg("inputQueueIds[%u]", i),
+            RtFmtMsg(
+                "The actual queue entity type is %s(%u). Use an input queue of type %s(%u)",
+                QueueEntityTypeName(queInfo.queType), static_cast<uint32_t>(queInfo.queType),
+                QueueEntityTypeName(GQM_ENTITY_TYPE), static_cast<uint32_t>(GQM_ENTITY_TYPE)));
         dqsCtrlSpace_->input_queue_gqm_base_addrs[i] = queInfo.dequeOpAddr;
         RT_LOG(RT_LOG_INFO, "input queue id=%hu, gqm base=%#llx", qid, dqsCtrlSpace_->input_queue_gqm_base_addrs[i]);
     }
@@ -360,11 +367,17 @@ rtError_t StreamWithDqs::SetCtrlSpaceOutputQueInfo(const rtDqsSchedCfg_t* const 
         const uint32_t qid = dqsCtrlSpace_->output_queue_ids[i];
         ret = dev->Driver_()->GetDqsQueInfo(dev->Id_(), qid, &queInfo);
         ERROR_RETURN(ret, "get dqs que info failed, ret=%#x.", static_cast<uint32_t>(ret));
-        COND_RETURN_ERROR(
-            queInfo.queType != QMNGR_ENTITY_TYPE, RT_ERROR_INVALID_VALUE,
-            "queInfo.queType %s(%u) is not equal to QMNGR_ENTITY_TYPE(%u), qid=%u.",
-            QueueEntityTypeName(queInfo.queType), static_cast<uint32_t>(queInfo.queType),
-            static_cast<uint32_t>(QMNGR_ENTITY_TYPE), qid);
+        COND_PROC_RETURN_AND_MSG_OUTER(
+            queInfo.queType != QMNGR_ENTITY_TYPE, RT_ERROR_INVALID_VALUE, ErrorCode::EE1011,
+            RT_LOG(
+                RT_LOG_ERROR, "queInfo.queType %s(%u) is not equal to QMNGR_ENTITY_TYPE(%u), qid=%u.",
+                QueueEntityTypeName(queInfo.queType), static_cast<uint32_t>(queInfo.queType),
+                static_cast<uint32_t>(QMNGR_ENTITY_TYPE), qid),
+            "Configuring DQS scheduling", qid, RtFmtMsg("outputQueueIds[%u]", i),
+            RtFmtMsg(
+                "The actual queue entity type is %s(%u). Use an output queue of type %s(%u)",
+                QueueEntityTypeName(queInfo.queType), static_cast<uint32_t>(queInfo.queType),
+                QueueEntityTypeName(QMNGR_ENTITY_TYPE), static_cast<uint32_t>(QMNGR_ENTITY_TYPE)));
         dqsCtrlSpace_->output_qmngr_enqueue_addrs[i] = queInfo.enqueOpAddr;
         dqsCtrlSpace_->output_qmngr_ow_addrs[i] = queInfo.prodqOwAddr;
 

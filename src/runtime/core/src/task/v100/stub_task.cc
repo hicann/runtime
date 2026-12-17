@@ -144,9 +144,10 @@ rtError_t SyncGetDevMsg(
 
     // init RT_GET_DEV_ERROR_MSG task
     error = GetDevMsgTaskInit(tsk, devMemAddr, devMemSize, getDevMsgType);
-    ERROR_PROC_RETURN_MSG_INNER(error, ((void)dev->GetTaskFactory()->Recycle(tsk));
-                                , "Failed to init task, device_id=%u, stream_id=%d, task_id=%hu, retCode=%#x.",
-                                dev->Id_(), stm->Id_(), tsk->id, static_cast<uint32_t>(error));
+    COND_PROC_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, (void)dev->GetTaskFactory()->Recycle(tsk),
+        "Failed to init task, device_id=%u, stream_id=%d, task_id=%hu, retCode=%#x.", dev->Id_(), stm->Id_(), tsk->id,
+        static_cast<uint32_t>(error));
     // submit task
     error = dev->SubmitTask(tsk);
     ERROR_PROC_RETURN_MSG_INNER(error, ((void)dev->GetTaskFactory()->Recycle(tsk));

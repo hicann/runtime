@@ -1175,9 +1175,9 @@ rtError_t NpuDriver::UnbindHostPid(rtBindHostpidInfo info)
     uint32_t len_new = sizeof(infoNew);
     uint32_t len = sizeof(info);
     errno_t ret = memcpy_s(&infoNew, len_new, &info, len);
-    COND_RETURN_ERROR_MSG_CALL(
-        ERR_MODULE_SYSTEM, ret != EOK, RT_ERROR_SEC_HANDLE,
-        "Call memcpy_s failed, dst length=%u, src length=%u, retCode=%d!", len_new, len, ret);
+    COND_RETURN_ERROR(
+        ret != EOK, RT_ERROR_SEC_HANDLE, "Call memcpy_s failed, dst length=%u, src length=%u, retCode=%d!", len_new,
+        len, ret);
 
     drvRet = drvUnbindHostPid(infoNew);
     COND_RETURN_WARN(
@@ -1202,9 +1202,9 @@ rtError_t NpuDriver::BindHostPid(rtBindHostpidInfo info)
     uint32_t len_new = sizeof(infoNew);
     uint32_t len = sizeof(info);
     errno_t ret = memcpy_s(&infoNew, len_new, &info, len);
-    COND_RETURN_ERROR_MSG_CALL(
-        ERR_MODULE_SYSTEM, ret != EOK, RT_ERROR_SEC_HANDLE,
-        "Call memcpy_s failed, dst length=%u, src length=%u, retCode=%d!", len_new, len, ret);
+    COND_RETURN_ERROR(
+        ret != EOK, RT_ERROR_SEC_HANDLE, "Call memcpy_s failed, dst length=%u, src length=%u, retCode=%d!", len_new,
+        len, ret);
 
     drvRet = drvBindHostPid(infoNew);
     COND_RETURN_WARN(

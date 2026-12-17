@@ -98,11 +98,11 @@ rtError_t DeviceMsgHandler::CheckGetDevMsgCtrlValid(const rtGetDevMsgCtrlInfo_t*
         "The PID of the error message does not match, device pid=%u, host pid=%u.", ctrlInfo->pid, pid);
 
     COND_RETURN_ERROR_MSG_INNER(
-        ((ctrlInfo->bufferLen < sizeof(rtGetDevMsgCtrlInfo_t)) || (ctrlInfo->bufferLen > devMemSize_)),
+        (ctrlInfo->bufferLen < sizeof(rtGetDevMsgCtrlInfo_t)) || (ctrlInfo->bufferLen > devMemSize_),
         RT_ERROR_INVALID_VALUE,
-        "CheckGetDevMsgCtrlValid failed because value %u for parameter ctrlInfo->bufferLen is invalid, pid=%u. "
-        "Expected value: [%zu, %u].",
-        ctrlInfo->bufferLen, pid, sizeof(rtGetDevMsgCtrlInfo_t), devMemSize_);
+        "Failed to parse the device message on device (device_id=%u) for process (pid=%u). "
+        "The header reports %u bytes. Expected %zu to %u bytes.",
+        dev_->Id_(), pid, ctrlInfo->bufferLen, sizeof(rtGetDevMsgCtrlInfo_t), devMemSize_);
     return RT_ERROR_NONE;
 }
 
@@ -177,14 +177,11 @@ rtError_t DeviceErrMsgHandler::HandleMsgInHostBuf(const char_t* const msgBuff, c
 
 rtError_t DeviceStreamSnapshotHandler::HandleMsgInHostBuf(const char_t* const msgBuff, const uint32_t msgBuffSize)
 {
-    if ((msgBuffSize % sizeof(rtStreamSnapshot_t)) != 0U) {
-        RT_LOG(
-            RT_LOG_ERROR,
-            "msgBuffSize=%u (bytes) is not an integer multiple of "
-            "sizeof(rtStreamSnapshot_t)=%zu (bytes).",
-            msgBuffSize, sizeof(rtStreamSnapshot_t));
-        return RT_ERROR_INVALID_VALUE;
-    }
+    COND_RETURN_ERROR_MSG_INNER(
+        (msgBuffSize % sizeof(rtStreamSnapshot_t)) != 0U, RT_ERROR_INVALID_VALUE,
+        "Failed to parse the stream snapshot on device (device_id=%u). "
+        "The payload size is %u bytes and must be a multiple of the %zu-byte record size.",
+        dev_->Id_(), msgBuffSize, sizeof(rtStreamSnapshot_t));
 
     const auto streamSnapshots = RtPtrToPtr<const rtStreamSnapshot_t*, const char_t*>(msgBuff);
     const uint32_t streamSnapshotCount = msgBuffSize / static_cast<uint32_t>(sizeof(rtStreamSnapshot_t));

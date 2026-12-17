@@ -42,9 +42,9 @@ rtError_t RtCheckDeviceIdListValid(const uint32_t* const devIdList, const uint32
         static_cast<uint32_t>(ret));
     for (uint32_t i = 0U; i < devCnt; i++) {
         const uint32_t devId = *(devIdList + i);
-        COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
             devId >= static_cast<uint32_t>(npuDrvDevCnt), RT_ERROR_INVALID_VALUE, "Device ID verification", devId,
-            "[0, " + std::to_string(npuDrvDevCnt) + ")");
+            RtFmtMsg("devIdList[%u]", i), RtFmtMsg("[0, %d)", npuDrvDevCnt));
     }
     return RT_ERROR_NONE;
 }

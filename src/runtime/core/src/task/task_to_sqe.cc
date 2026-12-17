@@ -28,7 +28,8 @@ rtError_t ConstructSqeByTaskInput(const rtTaskInput_t* const taskInput, uint32_t
     const rtTaskBuffType_t taskBufferType = taskInput->compilerInfo.bufType;
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         (taskBufferType >= MAX_TASK) || (taskBufferType < HWTS_STATIC_TASK_DESC), RT_ERROR_INVALID_VALUE,
-        "Constructing task delivery parameters", TaskBuffTypeToString(taskBufferType), "taskBufferType",
+        "Constructing task delivery parameters", TaskBuffTypeToString(taskBufferType),
+        "taskInput->compilerInfo.bufType",
         "HWTS_STATIC_TASK_DESC(0), HWTS_DYNAMIC_TASK_DESC(1) or PARAM_TASK_INFO_DESC(2)");
 
     const rtTaskType_t type = taskInput->compilerInfo.taskType;
@@ -60,21 +61,28 @@ rtError_t ConstructSqeByTaskInput(const rtTaskInput_t* const taskInput, uint32_t
 rtError_t PreLoadPrefetchSqe::ConstructSqe(
     const rtParamBufDesc_t& paramBufDesc, rtPrefetchSqe_t* prefetchSqe, uint32_t bufferLen, uint32_t* taskLen)
 {
+    [[maybe_unused]] constexpr const char_t* funcDesc = "Constructing task delivery parameters";
     constexpr uint16_t maxDataLen = PRELOAD_PARAM_BUFFER_MAX_N;
     const uint16_t prefetchBufSize = paramBufDesc.prefetchBufSize;
     const uint16_t paramBufSize = paramBufDesc.paramBufSize;
 
-    COND_RETURN_ERROR_MSG_INNER(
-        (prefetchBufSize > maxDataLen) || (paramBufSize > maxDataLen), RT_ERROR_INVALID_VALUE,
-        "The value of prefetchBufSize %hu and paramBufSize %hu must be less than or equal to that of maxDataLen %hu.",
-        prefetchBufSize, paramBufSize, maxDataLen);
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        prefetchBufSize > maxDataLen, RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(RT_LOG_ERROR, "prefetchBufSize=%hu exceeds the maximum element count %hu.", prefetchBufSize, maxDataLen),
+        funcDesc, prefetchBufSize, "prefetchBufSize",
+        RtFmtMsg("An element count in the range [0, %u]", static_cast<uint32_t>(maxDataLen)));
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        paramBufSize > maxDataLen, RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(RT_LOG_ERROR, "paramBufSize=%hu exceeds the maximum element count %hu.", paramBufSize, maxDataLen),
+        funcDesc, paramBufSize, "paramBufSize",
+        RtFmtMsg("An element count in the range [0, %u]", static_cast<uint32_t>(maxDataLen)));
 
     const uint32_t totalSize =
         static_cast<uint32_t>((sizeof(rtPrefetchSqe_t) * prefetchBufSize) + (sizeof(rtPreLoadSqe_t)) * paramBufSize);
-
-    COND_RETURN_ERROR_MSG_INNER(
-        bufferLen < totalSize, RT_ERROR_INVALID_VALUE,
-        "The value of bufferLen %u must be greater than or equal to that of totalSize %u.", bufferLen, totalSize);
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        bufferLen < totalSize, RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(RT_LOG_ERROR, "AI Core bufferLen=%u bytes, required=%u bytes.", bufferLen, totalSize), funcDesc,
+        bufferLen, "taskInput->bufferLen", RtFmtMsg("greater than or equal to %u bytes", totalSize));
 
     for (uint16_t i = 0U; i < prefetchBufSize; i++) {
         prefetchSqe->opType = paramBufDesc.prefetchBufInfo[i].opType;
@@ -111,10 +119,11 @@ rtError_t ConstructHostFuncParamSqe(const rtTaskInput_t* const taskInput, uint32
     const uint32_t bufferLen = taskInput->bufferLen;
     const rtParamBufDesc_t& paramBufDesc = taskInput->compilerInfo.u.nanoHostFuncTask.u.paramBufDesc;
 
-    if (bufferLen < paramBufDesc.bufSize) {
-        RT_LOG(RT_LOG_ERROR, "paramBufSize [%u] is greater than bufferLen [%u].", paramBufDesc.bufSize, bufferLen);
-        return RT_ERROR_INVALID_VALUE;
-    }
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        bufferLen < paramBufDesc.bufSize, RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(RT_LOG_ERROR, "HostFunc bufferLen=%u bytes, required=%u bytes.", bufferLen, paramBufDesc.bufSize),
+        "Constructing host function parameter SQE", bufferLen, "taskInput->bufferLen",
+        RtFmtMsg("greater than or equal to %u bytes", paramBufDesc.bufSize));
 
     const errno_t ret = memcpy_s(taskInput->dataBuffer, bufferLen, paramBufDesc.bufInfo, paramBufDesc.bufSize);
     if (ret != EOK) {

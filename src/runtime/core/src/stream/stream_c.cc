@@ -508,8 +508,7 @@ rtError_t SyncGetDeviceMsg(
     ScopeGuard devErrMsgStreamRelease(streamTearDownFunc);
     // init RT_GET_DEV_ERROR_MSG task
     error = GetDevMsgTaskInit(tsk, devMemAddr, devMemSize, getDevMsgType);
-    ERROR_RETURN_MSG_INNER(
-        error, "Failed to init task, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
+    ERROR_RETURN(error, "Failed to init task, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
     error = DavidSendTask(tsk, dstStm);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to submit task, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));

@@ -185,9 +185,15 @@ rtError_t SubmitRdmaPiValueModifyTask(
 
         Stream* captureStm = stm->GetCaptureStream();
         CaptureModel* captureMdl = dynamic_cast<CaptureModel*>(captureStm->Model_());
-        COND_PROC_RETURN_ERROR(
-            captureMdl == nullptr, RT_ERROR_MODEL_NULL, (void)dev->GetTaskFactory()->Recycle(tsk),
-            "captureMdl is NULL");
+        if (captureMdl == nullptr) {
+            RT_LOG_INNER_MSG(
+                RT_LOG_ERROR,
+                "Failed to prepare an FFTS Plus RDMA PI value modification task because the capture model is null, "
+                "current stream (stream_id=%d), capture stream (stream_id=%d).",
+                stm->Id_(), captureStm->Id_());
+            (void)dev->GetTaskFactory()->Recycle(tsk);
+            return RT_ERROR_MODEL_NULL;
+        }
         captureMdl->InsertRdmaPiValueModifyInfo(captureStm->Id_(), tsk->id);
         error = dev->SubmitTask(tsk);
         if (error != RT_ERROR_NONE) {

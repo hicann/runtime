@@ -28,6 +28,8 @@
 #undef protected
 #undef private
 #include "api.hpp"
+#include "api_global_err.h"
+#include "heterogenous.h"
 #include "api_snapshot.hpp"
 #include "raw_device.hpp"
 #include "task_info.hpp"
@@ -1126,6 +1128,21 @@ TEST_F(ProfileApiTest, rtProfSetProSwitch)
 
     ProfCtrlCallbackManager::Instance().DelAllData();
     StubProfilingDelAll();
+}
+
+TEST_F(ProfileApiTest, RejectsCommandBeforeSavingOrNotifying)
+{
+    rtProfCommandHandle_t config = {};
+    config.type = PROF_COMMANDHANDLE_TYPE_START;
+    config.profSwitch = PROF_RUNTIME_PROFILE_LOG_MASK;
+    config.devNums = 1U;
+
+    MOCKER(RtIsHeterogenous).stubs().will(returnValue(false));
+    MOCKER(RtCheckDeviceIdListValid).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP(&ProfCtrlCallbackManager::SaveProfSwitchData).expects(never());
+    MOCKER_CPP(&ProfCtrlCallbackManager::Notify).expects(never());
+
+    EXPECT_EQ(rtProfSetProSwitch(&config, sizeof(config)), ACL_ERROR_RT_PARAM_INVALID);
 }
 
 TEST_F(ProfileApiTest, rtSetDeviceIdByGeModelIdx)

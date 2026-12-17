@@ -1452,9 +1452,10 @@ rtError_t rtProfSetProSwitch(void* data, uint32_t len)
         RtFmtMsg("[0, %u]", static_cast<uint32_t>(RT_PROF_MAX_DEV_NUM)));
     if (!RtIsHeterogenous()) {
         const rtError_t ret = RtCheckDeviceIdListValid(profilerConfig.devIdList, profilerConfig.devNums);
-        if (ret != RT_ERROR_NONE) {
-            return ACL_ERROR_RT_PARAM_INVALID;
-        }
+        COND_RETURN_AND_MSG_INNER(
+            ret != RT_ERROR_NONE, ACL_ERROR_RT_PARAM_INVALID,
+            "%s failed to validate devIdList, devNums=%u, retCode=%#x.", __func__, profilerConfig.devNums,
+            static_cast<uint32_t>(ret));
     }
     ProfCtrlCallbackManager::Instance().SaveProfSwitchData(&profilerConfig, len);
     // Callbacks receive writable data. Keep their changes separate from the validated command.

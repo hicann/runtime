@@ -1394,8 +1394,7 @@ rtError_t ApiImplDavid::GetDevRunningStreamSnapshotMsg(const rtGetMsgCallback ca
         ERROR_RETURN(error, "Sync get device msg failed, retCode=%#x.", static_cast<uint32_t>(error));
 
         error = devStreamSnapshotHandler.HandleMsg();
-        ERROR_RETURN_MSG_INNER(
-            error, "Failed to handle get stream snapshot msg, retCode=%#x.", static_cast<uint32_t>(error));
+        ERROR_RETURN(error, "Failed to handle get stream snapshot msg, retCode=%#x.", static_cast<uint32_t>(error));
         return RT_ERROR_NONE;
     };
     return Runtime::Instance()->ProcessForAllOpenDevice(getDevHangMsgForDev, false);

@@ -479,9 +479,9 @@ typedef enum {
 
 /**
  * @ingroup profiling_base
- * @brief set profling switch, called by profiling
+ * @brief set profiling switch, called by profiling
  * @param [in]  data  rtProfCommandHandle
- * @param [out] len   length of data
+ * @param [in]  len   length of data
  * @return RT_ERROR_NONE for ok
  * @return ACL_ERROR_RT_PARAM_INVALID for error input
  */

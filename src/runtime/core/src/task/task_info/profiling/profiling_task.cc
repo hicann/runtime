@@ -34,8 +34,8 @@ rtError_t DynamicProfilingEnableTaskInit(
     const errno_t ret = memcpy_s(
         profilingEnableTaskInfo->eventMuxConfig, static_cast<size_t>(M_PROF_EVEID_NUM), profCfg->eventId,
         static_cast<size_t>(M_PROF_EVEID_NUM));
-    COND_RETURN_ERROR_MSG_CALL(
-        ERR_MODULE_SYSTEM, ret != EOK, RT_ERROR_SEC_HANDLE,
+    COND_RETURN_ERROR(
+        ret != EOK, RT_ERROR_SEC_HANDLE,
         "Failed to call memcpy_s to copy profCfg->eventId, src=%p, dest=%p, dest_max=%u, count=%u, retCode=%#x.",
         profCfg->eventId, profilingEnableTaskInfo->eventMuxConfig, M_PROF_EVEID_NUM, M_PROF_EVEID_NUM, ret);
     profilingEnableTaskInfo->startCycle = profCfg->profStartCyc;
@@ -57,7 +57,7 @@ void ToCommandBodyForDynamicProfilingEnableTask(TaskInfo* const taskInfo, rtComm
     const errno_t ret = memcpy_s(
         command->u.profilingEnable.eventMuxConfig, static_cast<size_t>(M_PROF_EVEID_NUM),
         profilingEnableTaskInfo->eventMuxConfig, static_cast<size_t>(M_PROF_EVEID_NUM));
-    COND_AND_MSG_INNER(
+    COND_LOG_ERROR(
         ret != EOK,
         "Failed to call memcpy_s to copy profilingEnableTaskInfo->eventMuxConfig, src=%p, dest=%p,"
         " dest_max=%u, count=%u, retCode=%#x.",
@@ -120,8 +120,8 @@ rtError_t ProfilingEnableTaskInit(TaskInfo* const taskInfo, const uint64_t proce
     const errno_t ret = memcpy_s(
         profilingEnableTaskInfo->eventMuxConfig, static_cast<size_t>(M_PROF_EVEID_NUM), profCfg->eventId,
         static_cast<size_t>(M_PROF_EVEID_NUM));
-    COND_RETURN_ERROR_MSG_CALL(
-        ERR_MODULE_SYSTEM, ret != EOK, RT_ERROR_SEC_HANDLE,
+    COND_RETURN_ERROR(
+        ret != EOK, RT_ERROR_SEC_HANDLE,
         "Failed to call memcpy_s to copy profCfg->eventId, src=%p, dest=%p, dest_max=%u, count=%u, retCode=%#x.",
         profCfg->eventId, profilingEnableTaskInfo->eventMuxConfig, M_PROF_EVEID_NUM, M_PROF_EVEID_NUM, ret);
     profilingEnableTaskInfo->startCycle = profCfg->profStartCyc;
@@ -143,7 +143,7 @@ void ToCommandBodyForProfilingEnableTask(TaskInfo* const taskInfo, rtCommand_t* 
     const errno_t ret = memcpy_s(
         command->u.profilingEnable.eventMuxConfig, static_cast<size_t>(M_PROF_EVEID_NUM),
         profilingEnableTaskInfo->eventMuxConfig, static_cast<size_t>(M_PROF_EVEID_NUM));
-    COND_AND_MSG_INNER(
+    COND_LOG_ERROR(
         ret != EOK,
         "Failed to call memcpy_s to copy profilingEnableTaskInfo->eventMuxConfig, src=%p, dest=%p,"
         " dest_max=%u, count=%u, retCode=%#x.",

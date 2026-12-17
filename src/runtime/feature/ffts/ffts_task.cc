@@ -440,7 +440,12 @@ rtError_t FftsPlusTaskInit(TaskInfo* taskInfo, const rtFftsPlusTaskInfo_t* const
             taskInfo->stream->Id_(), taskInfo->id, fftsPlusTask->descAlignBuf, fftsPlusTask->descBufLen);
         error = FillFftsPlusSqe(taskInfo, fftsPlusTaskInfo->descBuf);
     } else {
-        // no op
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+            ErrorCode::EE1003, "Initializing an FFTS Plus task", RtFmtMsg("UNKNOWN(%u)", descAddrType),
+            "fftsPlusTaskInfo->descAddrType",
+            RtFmtMsg(
+                "RT_FFTS_PLUS_CTX_DESC_ADDR_TYPE_HOST(%u) or RT_FFTS_PLUS_CTX_DESC_ADDR_TYPE_DEVICE(%u)",
+                RT_FFTS_PLUS_CTX_DESC_ADDR_TYPE_HOST, RT_FFTS_PLUS_CTX_DESC_ADDR_TYPE_DEVICE));
     }
     return error;
 }

@@ -790,9 +790,10 @@ rtError_t ApiImpl::SyncGetDevMsg(
 
     // init RT_GET_DEV_ERROR_MSG task
     error = GetDevMsgTaskInit(tsk, devMemAddr, devMemSize, getDevMsgType);
-    ERROR_PROC_RETURN_MSG_INNER(error, ((void)dev->GetTaskFactory()->Recycle(tsk));
-                                , "Failed to init task, stream_id=%d, task_id=%hu, retCode=%#x.", stm->Id_(), tsk->id,
-                                static_cast<uint32_t>(error));
+    COND_PROC_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, (void)dev->GetTaskFactory()->Recycle(tsk),
+        "Failed to init task, stream_id=%d, task_id=%hu, retCode=%#x.", stm->Id_(), tsk->id,
+        static_cast<uint32_t>(error));
     // submit task
     error = dev->SubmitTask(tsk);
     ERROR_PROC_RETURN_MSG_INNER(error, ((void)dev->GetTaskFactory()->Recycle(tsk));
@@ -829,10 +830,10 @@ rtError_t ApiImpl::GetDevErrMsg(const rtGetMsgCallback callback)
 
     error =
         SyncGetDevMsg(dev, getDevErrHandler.GetDevMemAddr(), getDevErrHandler.GetDevMemSize(), RT_GET_DEV_ERROR_MSG);
-    ERROR_RETURN_MSG_INNER(error, "Sync get device msg failed, retCode=%#x.", static_cast<uint32_t>(error));
+    ERROR_RETURN(error, "Sync get device msg failed, retCode=%#x.", static_cast<uint32_t>(error));
 
     error = getDevErrHandler.HandleMsg();
-    ERROR_RETURN_MSG_INNER(error, "Failed to handle get device error msg, retCode=%#x.", static_cast<uint32_t>(error));
+    ERROR_RETURN(error, "Failed to handle get device error msg, retCode=%#x.", static_cast<uint32_t>(error));
     return RT_ERROR_NONE;
 }
 
@@ -859,8 +860,7 @@ rtError_t ApiImpl::GetDevRunningStreamSnapshotMsg(const rtGetMsgCallback callbac
         ERROR_RETURN(error, "Sync get device msg failed, retCode=%#x.", static_cast<uint32_t>(error));
 
         error = devStreamSnapshotHandler.HandleMsg();
-        ERROR_RETURN_MSG_INNER(
-            error, "Failed to handle get stream snapshot msg, retCode=%#x.", static_cast<uint32_t>(error));
+        ERROR_RETURN(error, "Failed to handle get stream snapshot msg, retCode=%#x.", static_cast<uint32_t>(error));
         return RT_ERROR_NONE;
     };
     return Runtime::Instance()->ProcessForAllOpenDevice(getDevHangMsgForDev, false);
@@ -911,9 +911,15 @@ rtError_t ApiImpl::GetDevMsg(const rtGetDevMsgType_t getMsgType, rtGetMsgCallbac
         ERROR_RETURN(error, "Failed to GetDevRunningStreamSnapshotMsg, retCode=%#x.", static_cast<uint32_t>(error));
     } else {
         // The value range of this parameter in this function is [0 - 2). Parameter 2 is used in the snapshot process.
-        RT_LOG_CALL_MSG(
-            ERR_MODULE_GE, "Unsupported get msg type=UNKNOWN(%d), range is [%d, %d)", getMsgType, RT_GET_DEV_ERROR_MSG,
-            RT_GET_DEV_PID_SNAPSHOT_MSG);
+        RT_LOG(
+            RT_LOG_ERROR, "Unsupported device message type %s. Set getMsgType to %s or %s.",
+            GetDevMsgTypeToString(getMsgType).c_str(), GetDevMsgTypeToString(RT_GET_DEV_ERROR_MSG).c_str(),
+            GetDevMsgTypeToString(RT_GET_DEV_RUNNING_STREAM_SNAPSHOT_MSG).c_str());
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+            ErrorCode::EE1003, "Obtaining device messages", GetDevMsgTypeToString(getMsgType), "getMsgType",
+            RtFmtMsg(
+                "%s or %s", GetDevMsgTypeToString(RT_GET_DEV_ERROR_MSG).c_str(),
+                GetDevMsgTypeToString(RT_GET_DEV_RUNNING_STREAM_SNAPSHOT_MSG).c_str()));
         return RT_ERROR_FEATURE_NOT_SUPPORT;
     }
     return RT_ERROR_NONE;

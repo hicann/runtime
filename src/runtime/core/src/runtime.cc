@@ -3709,8 +3709,7 @@ rtError_t Runtime::TsProfilerStart(const uint64_t profConfig, int32_t numsDev, c
         Driver* const curDrv = driverFactory_.GetDriver(NPU_DRIVER);
         NULL_PTR_RETURN_MSG(curDrv, RT_ERROR_DRV_NULL);
         const rtError_t error = curDrv->GetDeviceCount(&numsDev);
-        COND_RETURN_ERROR_MSG_INNER(
-            error != RT_ERROR_NONE, error, "Ts profiler start failed, get device count failed.");
+        COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Ts profiler start failed, get device count failed.");
         flag = true;
     }
 
@@ -4087,11 +4086,11 @@ rtError_t Runtime::ProfilerStart(
         COND_PROC((numsDev == 0), return RT_ERROR_NONE);
 
         error = RuntimeProfileLogStart(profConfig, numsDev, deviceList);
-        COND_RETURN_ERROR_MSG_INNER(
+        COND_RETURN_ERROR(
             error != RT_ERROR_NONE, error, "Runtime profiler log start failed, retCode=%#x.",
             static_cast<uint32_t>(error));
         error = TsProfilerStart(profConfig, -1, nullptr);
-        COND_RETURN_ERROR_MSG_INNER(
+        COND_RETURN_ERROR(
             error != RT_ERROR_NONE, error, "Ts profiler start failed, retCode=%#x.", static_cast<uint32_t>(error));
         profileLogModeEnable_ = true;
     } else {
@@ -4253,7 +4252,7 @@ rtError_t Runtime::TsProfilerStop(const uint64_t profConfig, int32_t numsDev, co
         Driver* const curDrv = driverFactory_.GetDriver(NPU_DRIVER);
         NULL_PTR_RETURN_MSG(curDrv, RT_ERROR_DRV_NULL);
         const rtError_t error = curDrv->GetDeviceCount(&numsDev);
-        COND_RETURN_ERROR_MSG_INNER(
+        COND_RETURN_ERROR(
             error != RT_ERROR_NONE, error, "Ts profiler stop failed, get device count failed, retCode=%#x.",
             static_cast<uint32_t>(error));
         flag = true;
@@ -4407,7 +4406,7 @@ rtError_t Runtime::RuntimeApiProfilerStop(const uint64_t profConfig, int32_t num
     NULL_PTR_RETURN_MSG(profiler_, RT_ERROR_INVALID_VALUE);
 
     error = isOperateAllDevice(&numsDev, flag);
-    COND_RETURN_ERROR_MSG_INNER(
+    COND_RETURN_ERROR(
         error != RT_ERROR_NONE, error, "Runtime api profiler stop failed, check operation failed, retCode=%#x.", error);
 
     COND_RETURN_ERROR_MSG_INNER(
@@ -4471,7 +4470,7 @@ rtError_t Runtime::RuntimeTrackProfilerStop(
 
     COND_RETURN_ERROR_MSG_INNER(
         tsNum_ > RT_MAX_TS_NUM, RT_ERROR_INVALID_VALUE,
-        "Runtime track profiler stop failed because value %u for tsNum is invalid, valid range is [1, %u].", tsNum_,
+        "Failed to stop Runtime track profiling because the TS count %u exceeds the maximum %u.", tsNum_,
         RT_MAX_TS_NUM);
     profConfLock_.Lock();
 
@@ -4542,25 +4541,21 @@ rtError_t Runtime::ProfilerStop(
         RT_LOG(RT_LOG_INFO, "ProfilerLog Stop Path");
         COND_PROC((numsDev == 0), return RT_ERROR_NONE);
         error = TsProfilerStop(profConfig, -1, nullptr);
-        COND_RETURN_ERROR_MSG_INNER(error != RT_ERROR_NONE, error, "Ts profiler stop failed, retCode=%#x.", error);
+        COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Ts profiler stop failed, retCode=%#x.", error);
         error = RuntimeProfileLogStop(profConfig, numsDev, deviceList);
-        COND_RETURN_ERROR_MSG_INNER(
-            error != RT_ERROR_NONE, error, "Runtime api profiler stop failed, retCode=%#x.", error);
+        COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Runtime api profiler stop failed, retCode=%#x.", error);
         profileLogModeEnable_ = false;
     } else {
         RT_LOG(RT_LOG_INFO, "Profiler Stop Path");
         error = RuntimeApiProfilerStop(profConfig, numsDev, deviceList);
-        COND_RETURN_ERROR_MSG_INNER(
-            error != RT_ERROR_NONE, error, "Runtime api profiler stop failed, retCode=%#x.", error);
+        COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Runtime api profiler stop failed, retCode=%#x.", error);
         if (numsDev != 0) {
             error = TsProfilerStop(profConfig, numsDev, deviceList);
-            COND_RETURN_ERROR_MSG_INNER(error != RT_ERROR_NONE, error, "Ts profiler stop failed, retCode=%#x.", error);
+            COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Ts profiler stop failed, retCode=%#x.", error);
             error = RuntimeTrackProfilerStop(profConfig, numsDev, deviceList);
-            COND_RETURN_ERROR_MSG_INNER(
-                error != RT_ERROR_NONE, error, "Runtime track profiler stop failed, retCode=%#x.", error);
+            COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Runtime track profiler stop failed, retCode=%#x.", error);
             error = AiCpuProfilerStop(profConfig, numsDev, deviceList, profSwitchHi);
-            COND_RETURN_ERROR_MSG_INNER(
-                error != RT_ERROR_NONE, error, "Aicpu profiler stop failed, retCode=%#x.", error);
+            COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Aicpu profiler stop failed, retCode=%#x.", error);
         }
     }
     kernelTable_.ResetAllKernelNameId();

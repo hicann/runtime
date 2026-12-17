@@ -215,12 +215,12 @@ static rtError_t DqsNotifyWait(Stream* const stm)
     if (queNum > 1U) {
         isCntNotify = true;
         error = DqsCountNotifyWaitCreate(streamWithDqs, createdFlag);
-        ERROR_RETURN_MSG_INNER(error, "Dqs cnt notify wait failed, retCode=%#x.", static_cast<uint32_t>(error));
+        ERROR_RETURN(error, "Dqs cnt notify wait failed, retCode=%#x.", static_cast<uint32_t>(error));
         cntNotify = RtPtrToUnConstPtr<CountNotify*>(streamWithDqs->GetDqsCountNotify());
         notifyId = cntNotify->GetCntNotifyId();
     } else {
         error = DqsNotifyWaitCreate(streamWithDqs, createdFlag);
-        ERROR_RETURN_MSG_INNER(error, "Dqs notify wait failed, retCode=%#x.", static_cast<uint32_t>(error));
+        ERROR_RETURN(error, "Dqs notify wait failed, retCode=%#x.", static_cast<uint32_t>(error));
         notify = RtPtrToUnConstPtr<Notify*>(streamWithDqs->GetDqsNotify());
         notifyId = notify->GetNotifyId();
     }
@@ -383,17 +383,17 @@ static rtError_t DqsSchedConfigCheck(const rtDqsSchedCfg_t* const cfg)
 
     // inputQueueNum check
     const uint8_t inQueNum = cfg->inputQueueNum;
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         (inQueNum <= 0U) || (inQueNum > RT_DQS_MAX_INPUT_QUEUE_NUM), RT_ERROR_INVALID_VALUE,
-        "Verifying the validity of the task scheduling configuration", inQueNum,
-        "(0, " + std::to_string(RT_DQS_MAX_INPUT_QUEUE_NUM) + "]");
+        "Verifying the validity of the task scheduling configuration", inQueNum, "inputQueueNum",
+        RtFmtMsg("(0, %u]", static_cast<uint32_t>(RT_DQS_MAX_INPUT_QUEUE_NUM)));
 
     // outputQueueNum check
     const uint8_t outQueNum = cfg->outputQueueNum;
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         (type != RT_DQS_SCHED_TYPE_DSS) && ((outQueNum <= 0U) || (outQueNum > RT_DQS_MAX_OUTPUT_QUEUE_NUM)),
         RT_ERROR_INVALID_VALUE, "Verifying the validity of the task scheduling configuration", outQueNum,
-        "(0, " + std::to_string(RT_DQS_MAX_OUTPUT_QUEUE_NUM) + "]");
+        "outputQueueNum", RtFmtMsg("(0, %u]", static_cast<uint32_t>(RT_DQS_MAX_OUTPUT_QUEUE_NUM)));
 
     return RT_ERROR_NONE;
 }
@@ -444,31 +444,43 @@ static rtError_t DqsAdspcTaskCfgCheck(const rtDqsAdspcTaskCfg_t* const cfg)
 
 static rtError_t DqsConditionCopyTaskCfgCheck(const rtDqsConditionCopyCfg_t* const cfg)
 {
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        cfg, RT_ERROR_INVALID_VALUE, "Checking the configuration validity of the DQS conditional copy task");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        cfg->condition, RT_ERROR_INVALID_VALUE, "Checking the configuration validity of the DQS conditional copy task");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        cfg->dst, RT_ERROR_INVALID_VALUE, "Checking the configuration validity of the DQS conditional copy task");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        cfg->src, RT_ERROR_INVALID_VALUE, "Checking the configuration validity of the DQS conditional copy task");
-    ZERO_RETURN_MSG(cfg->cnt);
+    [[maybe_unused]] constexpr const char_t* funcDesc =
+        "Checking the configuration validity of the DQS conditional copy task";
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(cfg, RT_ERROR_INVALID_VALUE, funcDesc);
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(cfg->condition, RT_ERROR_INVALID_VALUE, funcDesc);
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(cfg->dst, RT_ERROR_INVALID_VALUE, funcDesc);
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(cfg->src, RT_ERROR_INVALID_VALUE, funcDesc);
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        cfg->cnt == 0U, RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(RT_LOG_ERROR, "cnt is 0 bytes, but it must be a positive multiple of 8 bytes."), funcDesc, cfg->cnt,
+        "cnt", "a positive multiple of 8 bytes");
 
-    COND_RETURN_ERROR_MSG_INNER(
-        (RtPtrToValue(cfg->dst) % 8ULL) != 0ULL, RT_ERROR_INVALID_VALUE,
-        "dstAddr must be 8-byte aligned, actual dstAddr=%p", cfg->dst);
-    COND_RETURN_ERROR_MSG_INNER(
-        (RtPtrToValue(cfg->src) % 8ULL) != 0ULL, RT_ERROR_INVALID_VALUE,
-        "srcAddr must be 8-byte aligned, actual srcAddr=%p", cfg->src);
-    COND_RETURN_ERROR_MSG_INNER(
-        (cfg->cnt % 8ULL) != 0ULL, RT_ERROR_INVALID_VALUE, "cnt must be 8-byte aligned, actual cnt=%" PRIu64 " bytes",
-        cfg->cnt);
-    COND_RETURN_ERROR_MSG_INNER(
-        (cfg->cnt > cfg->destMax), RT_ERROR_INVALID_VALUE,
-        "cnt (%" PRIu64 " bytes) exceeds destination buffer capacity (%" PRIu64 " bytes)", cfg->cnt, cfg->destMax);
-    COND_RETURN_ERROR_MSG_INNER(
-        (cfg->cnt > DQS_CONDITION_COPY_SIZE_MAX), RT_ERROR_INVALID_VALUE,
-        "cnt (%" PRIu64 " bytes) exceeds maximum limit (%" PRIu64 " bytes)", cfg->cnt, DQS_CONDITION_COPY_SIZE_MAX);
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        (RtPtrToValue(cfg->dst) % 8ULL) != 0ULL, RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(RT_LOG_ERROR, "dstAddr must be 8-byte aligned, but the actual address is %p.", cfg->dst), funcDesc,
+        RtFmtMsg("%#" PRIx64, RtPtrToValue(cfg->dst)), "dst", "an 8-byte-aligned address");
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        (RtPtrToValue(cfg->src) % 8ULL) != 0ULL, RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(RT_LOG_ERROR, "srcAddr must be 8-byte aligned, but the actual address is %p.", cfg->src), funcDesc,
+        RtFmtMsg("%#" PRIx64, RtPtrToValue(cfg->src)), "src", "an 8-byte-aligned address");
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        (cfg->cnt % 8ULL) != 0ULL, RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(RT_LOG_ERROR, "cnt must be a multiple of 8 bytes, but the actual value is %" PRIu64 " bytes.", cfg->cnt),
+        funcDesc, RtFmtMsg("%" PRIu64 " bytes", cfg->cnt), "cnt", "a multiple of 8 bytes");
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        (cfg->cnt > cfg->destMax), RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(
+            RT_LOG_ERROR, "cnt (%" PRIu64 " bytes) exceeds destination buffer capacity (%" PRIu64 " bytes)", cfg->cnt,
+            cfg->destMax),
+        funcDesc, RtFmtMsg("%" PRIu64 " bytes", cfg->cnt), "cnt",
+        RtFmtMsg("at most %" PRIu64 " bytes, as specified by destMax", cfg->destMax));
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        (cfg->cnt > DQS_CONDITION_COPY_SIZE_MAX), RT_ERROR_INVALID_VALUE, ErrorCode::EE1003,
+        RT_LOG(
+            RT_LOG_ERROR, "cnt (%" PRIu64 " bytes) exceeds maximum limit (%" PRIu64 " bytes)", cfg->cnt,
+            DQS_CONDITION_COPY_SIZE_MAX),
+        funcDesc, RtFmtMsg("%" PRIu64 " bytes", cfg->cnt), "cnt",
+        RtFmtMsg("at most %" PRIu64 " bytes", DQS_CONDITION_COPY_SIZE_MAX));
 
     return RT_ERROR_NONE;
 }
@@ -553,11 +565,16 @@ rtError_t DqsLaunchTask(Stream* const stm, const rtDqsTaskCfg_t* const taskCfg)
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(stm, RT_ERROR_INVALID_VALUE, "DQS task delivery");
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(taskCfg, RT_ERROR_INVALID_VALUE, "DQS task delivery");
 
-    auto dqsLaunchTaskFuncIter = DQS_LAUNCH_TASK_FUNC_MAP.find(taskCfg->type);
-
-    COND_RETURN_ERROR(
-        (dqsLaunchTaskFuncIter == DQS_LAUNCH_TASK_FUNC_MAP.end()), RT_ERROR_INVALID_VALUE,
-        "Unsupported dqs task type: UNKNOWN(%u)", static_cast<uint32_t>(taskCfg->type));
+    const auto dqsLaunchTaskFuncIter = DQS_LAUNCH_TASK_FUNC_MAP.find(taskCfg->type);
+    if (dqsLaunchTaskFuncIter == DQS_LAUNCH_TASK_FUNC_MAP.end()) {
+        RT_LOG(RT_LOG_ERROR, "Unsupported dqs task type: UNKNOWN(%u)", static_cast<uint32_t>(taskCfg->type));
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+            ErrorCode::EE1003, "Launching a DQS task", RtFmtMsg("UNKNOWN(%u)", static_cast<uint32_t>(taskCfg->type)),
+            "taskCfg->type",
+            RtFmtMsg(
+                "[%u, %u)", static_cast<uint32_t>(RT_DQS_TASK_SCHED_CONFIG), static_cast<uint32_t>(RT_DQS_TASK_MAX)));
+        return RT_ERROR_INVALID_VALUE;
+    }
 
     return dqsLaunchTaskFuncIter->second(stm, taskCfg);
 }

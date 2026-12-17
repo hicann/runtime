@@ -7047,6 +7047,16 @@ TEST_F(ApiDavidTest, test_get_stream_timeout_snapshot_msg_failed)
     GlobalContainer::SetRtChipType(chipType);
 }
 
+TEST_F(ApiDavidTest, GetStreamSnapshotPropagatesReadbackFailure)
+{
+    ApiImplDavid apiImpl;
+    MOCKER(SyncGetDeviceMsg).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemCopySync).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+
+    EXPECT_EQ(apiImpl.GetDevMsg(RT_GET_DEV_RUNNING_STREAM_SNAPSHOT_MSG, GetErrorMessage), RT_ERROR_DRV_ERR);
+    GlobalMockObject::verify();
+}
+
 rtError_t MemcopyAsync_stub(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t cpySize, const rtMemcpyKind_t kind,
     Stream* const stm, uint64_t* const realSize, const std::shared_ptr<void>& guardMem,

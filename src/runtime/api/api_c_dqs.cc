@@ -21,7 +21,8 @@ using namespace cce::runtime;
 extern "C" {
 #endif // __cplusplus
 
-static rtError_t DqsTaskLaunch(const rtStream_t stm, const rtDqsTaskCfg_t* const taskCfg)
+VISIBILITY_DEFAULT
+rtError_t rtLaunchDqsTask(const rtStream_t stm, const rtDqsTaskCfg_t* const taskCfg)
 {
     Api* const apiInstance = Api::Instance();
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
@@ -30,12 +31,6 @@ static rtError_t DqsTaskLaunch(const rtStream_t stm, const rtDqsTaskCfg_t* const
     ERROR_RETURN_WITH_EXT_ERRCODE(ret);
 
     return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtLaunchDqsTask(const rtStream_t stm, const rtDqsTaskCfg_t* const taskCfg)
-{
-    return DqsTaskLaunch(stm, taskCfg);
 }
 
 #ifdef __cplusplus

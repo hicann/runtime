@@ -1740,7 +1740,7 @@ rtError_t rtGetSocSpec(const char* label, const char* key, char* val, const uint
 
     COND_RETURN_EXT_ERRCODE_AND_MSG_OUTER_WITH_PARAM(
         (maxLen < (result.size() + 1U)), RT_ERROR_INVALID_VALUE, maxLen,
-        "maxLen should be larger than size of query result");
+        RtFmtMsg("greater than or equal to %zu bytes, including the terminating null byte", result.size() + 1U));
 
     const errno_t rtn = memcpy_s(val, maxLen, result.c_str(), result.size() + 1U);
     if (rtn != EOK) {

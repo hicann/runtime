@@ -5775,8 +5775,8 @@ rtError_t ApiErrorDecorator::QueryProcessHostPid(
         const uint32_t drvDeviceId = *chipId;
         error = Runtime::Instance()->GetUserDevIdByDeviceId(drvDeviceId, chipId);
         ERROR_RETURN_MSG_INNER(
-            error, "Failed to convert the driver device ID %u to user device ID, retCode=%#x", drvDeviceId,
-            static_cast<uint32_t>(error));
+            error, "Failed to convert the driver device ID (device_id=%u) to the user device ID, retCode=%#x.",
+            drvDeviceId, static_cast<uint32_t>(error));
     }
     return RT_ERROR_NONE;
 }

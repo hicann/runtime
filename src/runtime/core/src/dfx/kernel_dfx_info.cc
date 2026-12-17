@@ -23,6 +23,11 @@ rtError_t KernelDfxInfo::SetKernelDfxInfoCallback(rtKernelDfxInfoType type, rtKe
         RT_LOG(
             RT_LOG_ERROR, "Failed to register dump call function, duplicate callback registration, type=%s(%d)",
             KernelDfxInfoTypeName(type), type);
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+            ErrorCode::EE1018, "Registering a kernel DFX callback",
+            RtFmtMsg(
+                "A callback is already registered for %s(%d). Register a callback only once for each type",
+                KernelDfxInfoTypeName(type), static_cast<int32_t>(type)));
         return RT_ERROR_INVALID_VALUE;
     }
     kernelDfxInfoCallbackMap_[type] = func;

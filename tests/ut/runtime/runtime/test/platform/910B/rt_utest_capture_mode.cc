@@ -569,6 +569,32 @@ TEST_F(CloudV2CaptureModelTest, CaptureModelExecutionOrderEventUsesV100Event)
     EXPECT_EQ(event, nullptr);
 }
 
+TEST_F(CloudV2CaptureModelTest, SubmitRdmaPiValueModifyTaskRecyclesTaskWhenCaptureModelIsMissing)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Device* const device = context->Device_();
+    Stream captureStream(device, 0U);
+    Stream stream(device, 0U);
+    stream.UpdateCaptureStream(&captureStream);
+    rtFftsPlusWriteValueCtx_t writeValueCtx = {};
+    writeValueCtx.contextType = RT_CTX_TYPE_WRITE_VALUE_RDMA;
+    rtFftsPlusTaskInfo_t taskInfo = {};
+    taskInfo.descBuf = &writeValueCtx;
+    taskInfo.descBufLen = sizeof(writeValueCtx);
+    taskInfo.descAddrType = RT_FFTS_PLUS_CTX_DESC_ADDR_TYPE_HOST;
+
+    TaskInfo task = {};
+    task.stream = &captureStream;
+    MOCKER_CPP(&Stream::AllocTask).stubs().will(returnValue(&task));
+    MOCKER(RdmaPiValueModifyTaskInit).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&TaskFactory::Recycle).expects(once()).with(eq(&task)).will(returnValue(0));
+    MOCKER_CPP_VIRTUAL(device, &Device::SubmitTask).expects(never());
+
+    EXPECT_EQ(SubmitRdmaPiValueModifyTask(&stream, &taskInfo, &writeValueCtx), RT_ERROR_MODEL_NULL);
+    GlobalMockObject::verify();
+}
+
 TEST_F(CloudV2CaptureModelTest, SUBMIT_RDMA_PI_VALUE_MODIFY_TASK)
 {
     Runtime* rtInstance = (Runtime*)Runtime::Instance();
