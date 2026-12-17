@@ -78,6 +78,7 @@ setenv_main() {
     remove_env "PATH" "$remove_regex"
     remove_env "LD_LIBRARY_PATH" "$remove_regex"
     remove_env "PYTHONPATH" "$remove_regex"
+    remove_env "CMAKE_PREFIX_PATH" "$remove_regex"
 
     # 判断driver包是否存在
     my_ld_library_path="$LD_LIBRARY_PATH"
