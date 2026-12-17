@@ -25,7 +25,7 @@ public:
     static rtError_t GetLaunchBlockingMode(const Stream* const stm, uint32_t* const mode);
     static rtError_t NonBlockingLaunchBegin(Stream* const stream);
     static rtError_t NonBlockingLaunchEnd(Stream* const stream);
-    static rtError_t SynchronizeIfNeeded(Stream* const stream, int32_t timeout = -1);
+    static rtError_t SynchronizeIfNeeded(Stream* const stream, const int32_t timeout = -1);
     static bool ShouldLaunchBlock(const Stream* const stm);
 
 private:
