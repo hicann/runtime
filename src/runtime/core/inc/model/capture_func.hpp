@@ -31,6 +31,8 @@ using PfnCreateContextExtension = ContextExtension* (*)(Context* ctx);
 using PfnCreateStreamExtension = StreamExtension* (*)(Stream* stm);
 using PfnCreateSubCaptureModels =
     rtError_t (*)(Context* ctx, CondHandle* condHandle, rtCondTaskParams params, Stream* stm);
+using PfnStreamAddCondTask =
+    rtError_t (*)(Context* ctx, CondHandle* condHandle, rtCondTaskParams params, Stream* stm, uint32_t flags);
 using PfnDetachCaptureEvent = void (*)(Event* event);
 using PfnSetTaskGroupErrCode = void (*)(const Stream* stm, rtError_t errorCode);
 using PfnAllocCaptureTask = rtError_t (*)(Stream* stm, tsTaskType_t taskType, uint32_t sqeNum, TaskInfo** task);
@@ -51,6 +53,7 @@ struct CaptureFunc {
     PfnCreateContextExtension createContextExtension;
     PfnCreateStreamExtension createStreamExtension;
     PfnCreateSubCaptureModels createSubCaptureModels;
+    PfnStreamAddCondTask streamAddCondTask;
     PfnDetachCaptureEvent detachCaptureEvent;
     PfnSetTaskGroupErrCode setTaskGroupErrCode;
     PfnAllocCaptureTask allocCaptureTask;

@@ -29,11 +29,13 @@
 #include "error_code.h"
 #include "stub_task.hpp"
 #include "capture_model.hpp"
+#include "logic_sq_manage.hpp"
 #include "api.hpp"
 #include <algorithm>
 #include <cinttypes>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -171,6 +173,8 @@ static TaskTypeRegisterInfo g_taskDesc[] = {
     {TS_TASK_TYPE_MODEL_SERIAL_SCHED_POSTPROC, "MODEL_SERIAL_SCHED_POST_PROC"},
     {TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT, "ENDGRAPH_NOTIFY_WAIT"},
     {TS_TASK_TYPE_SQ_EXEC_TIMES_ADDR, "SEND_SQ_EXECUTE_TIMES_ADDR"},
+    {TS_TASK_TYPE_CAPTURE_CONDITION_GOTO, "CAPTURE_CONDITION_GOTO"},
+    {TS_TASK_TYPE_CAPTURE_CONDITION_JUMP_BACK, "CAPTURE_CONDITION_JUMP_BACK"},
 };
 
 #if F_DESC("pkgStat")
@@ -977,6 +981,40 @@ void ToConstructSqe(TaskInfo* taskInfo, void* const sqe, const TaskSqeInfo& sqeI
     if (g_toSqeFunc[taskInfo->type] != nullptr) {
         g_toSqeFunc[taskInfo->type](taskInfo, sqe, sqeInfo);
     }
+}
+
+TaskInfo* GetTaskByPos(Stream* const stream, const uint32_t pos)
+{
+    uint32_t taskId = 0U;
+    if ((stream == nullptr) || (stream->GetTaskIdByPos(static_cast<uint16_t>(pos), taskId) != RT_ERROR_NONE)) {
+        return nullptr;
+    }
+    return stream->Device_()->GetTaskFactory()->GetTask(stream->Id_(), static_cast<uint16_t>(taskId));
+}
+
+rtError_t GetTaskInfoByRtsq(const Device* const dev, const uint32_t rtsqId, const uint32_t hwPos, TaskInfo*& taskInfo)
+{
+    taskInfo = nullptr;
+    LogicSqManage* const manager = dev->GetLogicSqManage();
+    if (manager == nullptr) {
+        return RT_ERROR_NOT_FOUND;
+    }
+    uint32_t streamId = UINT32_MAX;
+    uint32_t pos = 0U;
+    const rtError_t ret = manager->GetStreamIdAndPosBySqIdAndHwPos(rtsqId, hwPos, streamId, pos);
+    COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+
+    std::shared_ptr<Stream> sourceStream;
+    const rtError_t streamRet = dev->GetStreamSqCqManage()->GetStreamSharedPtrById(streamId, sourceStream);
+    COND_RETURN_ERROR(
+        (streamRet != RT_ERROR_NONE) || (sourceStream == nullptr), RT_ERROR_TASK_NULL,
+        "get source stream failed, device_id=%u, stream_id=%u.", dev->Id_(), streamId);
+
+    taskInfo = GetTaskByPos(sourceStream.get(), pos);
+    COND_RETURN_ERROR(
+        taskInfo == nullptr, RT_ERROR_TASK_NULL, "source task is missing, device_id=%u, stream_id=%u, source_pos=%u.",
+        dev->Id_(), streamId, pos);
+    return RT_ERROR_NONE;
 }
 
 TaskInfo* GetRealReportFaultTask(TaskInfo* taskInfo, const void* info)

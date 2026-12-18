@@ -38,11 +38,17 @@ inline bool& IsJsonDebugPrintActive()
 }
 
 class CaptureModel;
+struct CaptureTaskRef;
+struct StreamRange;
 struct GraphUpdateInfo;
 struct EventResource;
 struct ExternalEventRefreshLayout;
 struct ExternalEventRefreshInfo;
 using ExternalPlaceholderSubmitter = rtError_t (*)(Device* dev, TaskInfo* task);
+uint32_t GetStreamSqeNumForFlattening(Stream* const stream, const Stream* const childStream);
+rtError_t AppendConditionBranchRanges(
+    const Device* const dev, const Model* const model, const TaskInfo* const emptyBranchEntry,
+    CaptureTaskRef& branchTaskRef, std::vector<StreamRange>& ranges);
 void TaskClearForUpdate(TaskInfo* taskInfo);
 rtError_t AppendTaskUpdateCopy(
     const TaskInfo* const taskInfo, void* const hostSqeAddr, std::vector<void*>& dsts, std::vector<void*>& srcs,
@@ -66,6 +72,8 @@ rtError_t CheckCaptureModelForUpdate(const Stream* stm);
 bool IsSoftwareSqCaptureModel(const Model* const mdl);
 bool CheckCaptureModeSupport(const Context* ctx, const char* funcName);
 bool NeedReBuildSqe(const TaskInfo* const task);
+// 捕获结束后需要按最终 LogicSq 位置重构的普通 wait Task，不包含 external wait。
+bool NeedRefreshLogicSqWaitSqe(const TaskInfo* const task);
 bool IsUseHardwareEvent(Device* const dev);
 rtError_t AllocNotifyIdForSubModel(Model* const mdl, Notify* notify);
 rtError_t ReleaseNotify(Model* const mdl, Notify* notify);

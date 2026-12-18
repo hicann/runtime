@@ -60,7 +60,8 @@ void ConstructSqeForIpcNotifyRecordTask(TaskInfo* taskInfo, rtDavidSqe_t* const 
         RT_LOG_INFO,
         "ipc_notify_record: device_id=%u, stream_id=%d, task_id=%hu, task_sn=%u, sq_id=%u, writeAddrLow=0x%x, "
         "writeAddrHigh=0x%x, subType=" RT_ENUM_LOG_FORMAT("%u") ".",
-        devId, stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqId(), sqe->writeAddrLow, sqe->writeAddrHigh,
+        devId, stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqIdByPos(taskInfo->pos), sqe->writeAddrLow,
+        sqe->writeAddrHigh,
         RT_ENUM_LOG_VALUE(static_cast<uint32_t>(sqe->subType), "STARS_WRITE_VALUE_SUB_TYPE_NOTIFY_RECORD_IPC_NO_PCIE"));
 }
 

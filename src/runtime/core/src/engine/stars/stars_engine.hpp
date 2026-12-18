@@ -25,6 +25,7 @@
 
 namespace cce {
 namespace runtime {
+class LogicSq;
 // Runtime engine for STARS task processing, including sending command and receiving report for stars remove thread.
 class StarsEngine : public Engine {
 public:
@@ -57,7 +58,7 @@ public:
     rtError_t TaskReclaim(const uint32_t streamId, const bool limited, uint32_t& taskId) override;
     rtError_t TaskReclaimByStm(Stream* const stm, const bool limited, uint32_t& taskId) override;
     rtError_t TaskReclaimAllForNoRes(const bool limited, uint32_t& taskId) override;
-    rtError_t ProcLogicCqUntilEmpty(const Stream* const stm, uint32_t& taskId);
+    rtError_t ProcLogicCqUntilEmpty(const Stream* const stm, uint32_t& taskId, const LogicSq* const logicSq = nullptr);
     rtError_t TaskReclaimForSeparatedStm(Stream* const stm);
     void IsSyncTaskFinish(Stream* const stm, const uint32_t taskId) const;
 
@@ -86,6 +87,8 @@ private:
 
     rtError_t MonitorTaskReclaim(uint16_t errorStreamId);
 
+    void ProcCqeForOneStream(Stream* const stm);
+    void ProcCqeForOneLogicSq(Stream* const stm, uint32_t logicSqId);
     void ProcCqeForSinkStm(Stream* stm);
 
     void MonitorForWatchDog(Device* const dev);

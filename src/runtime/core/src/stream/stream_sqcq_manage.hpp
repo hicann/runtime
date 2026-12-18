@@ -105,7 +105,10 @@ public:
     rtError_t DeAllocStreamSqCq(const uint32_t streamId, const uint32_t normalCqId, uint32_t drvFlag);
     std::mutex* GetSqMutex(const uint32_t sqId);
     rtError_t GetSqId(const uint32_t streamId, uint32_t& sqId);
+    // 查询源 Stream ID；存在 LogicSq 绑定时，结合当前 SQ Head 解析源流。
     rtError_t GetStreamIdBySqId(const uint32_t sqId, uint32_t& streamId);
+    // pos 仅在 LogicSq 位置映射命中时有效，普通流返回 UINT32_MAX。
+    rtError_t GetStreamIdAndPosByFaultSqId(const uint32_t sqId, uint32_t& streamId, uint32_t& pos);
     void GetDefaultCqId(uint32_t* const cqId);
 
     void GetAllStreamId(std::vector<uint32_t>& streams);

@@ -894,7 +894,7 @@ rtError_t DeviceErrorProc::ProcessReportRingBuffer(
         }
         GetStreamAndTaskIdFromErrorInfo(info->errorType, rbErrorInfo, sTaskId);
         streamId = sTaskId.streamId;
-        if ((info->sqId != UINT16_MAX) && (sTaskId.streamId == UINT16_MAX)) {
+        if ((info->sqId != UINT16_MAX) && (streamId == UINT16_MAX)) {
             (void)device_->GetStreamSqCqManage()->GetStreamIdBySqId(info->sqId, streamId);
         }
 
@@ -1179,17 +1179,22 @@ rtError_t DeviceErrorProc::PrintStreamTimeoutSnapshotInfo()
     for (uint32_t i = 0U; i < streamTaskInfo->stream_num; i++) {
         (void)memset_s(errStr, sizeof(errMsg), 0U, sizeof(errMsg));
         uint32_t streamId = streamTaskInfo->detailInfo[i].stream_id;
-        const uint16_t taskId = streamTaskInfo->detailInfo[i].task_id;
+        uint32_t taskId = static_cast<uint32_t>(streamTaskInfo->detailInfo[i].task_id);
         if (streamId == UINT16_MAX) {
-            (void)device_->GetStreamSqCqManage()->GetStreamIdBySqId(streamTaskInfo->detailInfo[i].sq_id, streamId);
+            uint32_t pos = UINT32_MAX;
+            (void)device_->GetStreamSqCqManage()->GetStreamIdAndPosByFaultSqId(
+                streamTaskInfo->detailInfo[i].sq_id, streamId, pos);
+            if (device_->IsDavidPlatform() && (pos != UINT32_MAX)) {
+                taskId = pos;
+            }
         }
-        TaskInfo* tsk = GetTaskInfo(device_, streamId, static_cast<uint32_t>(taskId), true);
+        TaskInfo* tsk = GetTaskInfo(device_, streamId, taskId, true);
         if (tsk == nullptr) {
-            RT_LOG(RT_LOG_ERROR, "stream_id=%u task_id=%hu cannot find", streamId, taskId);
+            RT_LOG(RT_LOG_ERROR, "stream_id=%u task_id=%u cannot find", streamId, taskId);
             continue;
         }
         countNum = sprintf_s(
-            errStr, static_cast<size_t>(MSG_LENGTH), "stream_id=%u, task_id=%hu, taskType=%d (%s)", streamId, taskId,
+            errStr, static_cast<size_t>(MSG_LENGTH), "stream_id=%u, task_id=%u, taskType=%d (%s)", streamId, taskId,
             tsk->type, tsk->typeName);
         if ((countNum < 0) || (countNum > MSG_LENGTH)) {
             RT_LOG_INNER_MSG(RT_LOG_ERROR, "Failed to call sprintf_s, count=%d.", countNum);
@@ -1523,6 +1528,7 @@ rtError_t DeviceErrorProc::ProcessStarsDsaErrorInfo(
                 info->u.dsaErrorInfo.chipId, info->u.dsaErrorInfo.dieId, errorNumber,
                 info->u.dsaErrorInfo.info[coreIdx].chanId, info->u.dsaErrorInfo.info[coreIdx].chanErr);
         }
+        // 内嵌 SQE 头保存源 streamId/taskId，平铺复制后仍可直接定位源任务。
         TaskInfo* errTaskPtr = dev->GetTaskFactory()->GetTask(
             static_cast<int32_t>(info->u.dsaErrorInfo.sqe.sqeHeader.rt_stream_id),
             info->u.dsaErrorInfo.sqe.sqeHeader.task_id);
@@ -1569,9 +1575,13 @@ rtError_t DeviceErrorProc::ProcessStarsSqeErrorInfo(
         return RT_ERROR_NONE;
     }
 
-    TaskInfo* errTaskPtr = GetTaskInfo(
-        dev, static_cast<uint32_t>(info->u.sqeErrorInfo.streamId), static_cast<uint32_t>(info->u.sqeErrorInfo.taskId),
-        true);
+    TaskInfo* errTaskPtr = nullptr;
+    const rtError_t ret = GetTaskInfoByRtsq(dev, info->u.sqeErrorInfo.sqId, info->u.sqeErrorInfo.sqHead, errTaskPtr);
+    if (ret == RT_ERROR_NOT_FOUND) {
+        errTaskPtr = GetTaskInfo(
+            dev, static_cast<uint32_t>(info->u.sqeErrorInfo.streamId),
+            static_cast<uint32_t>(info->u.sqeErrorInfo.taskId), true);
+    }
     if (errTaskPtr != nullptr) {
         errTaskPtr->isRingbufferGet = true;
     }

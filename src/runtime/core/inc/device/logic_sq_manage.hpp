@@ -30,8 +30,14 @@ public:
     void FreeLogicSq(const uint32_t logicSqId);
     rtError_t BindRtsqToLogicSq(const uint32_t rtsqId, const uint32_t logicSqId);
     void UnbindRtsqFromLogicSq(const uint32_t rtsqId);
-    rtError_t GetLogicSqIdByRtsqId(const uint32_t rtsqId, uint32_t& logicSqId) const;
+    bool IsRtsqBoundToLogicSq(const uint32_t rtsqId) const;
+    // RT_ERROR_NOT_FOUND means the RTSQ is not registered for a LogicSq.
+    rtError_t GetStreamIdAndPosBySqIdAndHwPos(
+        const uint32_t rtsqId, const uint32_t hwPos, uint32_t& streamId, uint32_t& pos) const;
+    rtError_t GetRtsqIdByLogicSqId(const uint32_t logicSqId, uint32_t& rtsqId) const;
+    rtError_t GetSqDepthByLogicSqId(const uint32_t logicSqId, uint32_t& sqDepth) const;
     rtError_t GetLogicSqById(const uint32_t logicSqId, LogicSq*& logicSq) const;
+    bool IsExistCqe(const uint32_t logicSqId) const;
 
 private:
     Device* device_{nullptr};

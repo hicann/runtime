@@ -21,6 +21,7 @@
 #include "jetty_pool.h"
 #include "context.hpp"
 #include "stream_sqcq_manage.hpp"
+#include "stream_factory.hpp"
 #include "event.hpp"
 #include "event_task.h"
 #include "notify.hpp"
@@ -54,6 +55,7 @@
 #include "task_enum_desc.hpp"
 #include "raw_device.hpp"
 #include "kernel_utils.hpp"
+#include "runtime_task_manager.h"
 
 namespace cce {
 namespace runtime {
@@ -388,6 +390,8 @@ CaptureModel::~CaptureModel() noexcept
     }
     ReleaseExternalRefreshTable();
 
+    ReleaseLogicSqActiveTaskStream();
+
     if (executionOrderEvent_ != nullptr) {
         TryToFreeEventIdAndDestroyEvent(&executionOrderEvent_, executionOrderEvent_->EventId_(), true);
     }
@@ -440,6 +444,7 @@ CaptureModel::~CaptureModel() noexcept
     cachedAllSubModels_.clear();
 
     LogicSqManage* mgr = Context_()->Device_()->GetLogicSqManage();
+    headLogicSqs_.clear();
     for (LogicSq* sq : logicSqs_) {
         mgr->FreeLogicSq(sq->Id_());
     }
@@ -2081,6 +2086,7 @@ void CaptureModel::GetSqCqTotalNum(uint32_t& logicSqNum)
     return;
 }
 
+// 为最终 LogicSq 分配物理资源，并刷新依赖这些资源的控制任务。
 rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
 {
     COND_PROC(!IsSoftwareSqEnable(), return RT_ERROR_NONE);
@@ -2092,21 +2098,18 @@ rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
         error != RT_ERROR_NONE, error, "bind jetties for streams failed, stream_id=%d, model_id=%u, retCode=%#x.",
         exeStream->Id_(), Id_(), static_cast<uint32_t>(error));
 
-    /* model execute repeat */
     COND_PROC_RETURN_WARN(
         (sqCqArray_ != nullptr) && (sqCqNum_ != 0U), RT_ERROR_NONE, refCount_++, "sqCqNum_=%u", sqCqNum_);
-
-    const uint32_t streamNum = static_cast<uint32_t>(StreamList_().size());
-    COND_RETURN_AND_MSG_OUTER(
-        streamNum == 0U, RT_ERROR_INVALID_VALUE, ErrorCode::EE1009, std::to_string(Id_()),
-        RtFmtMsg(
-            "The current aclgraph model (model_id=%u) running instance neither contains any executable task nor "
-            "contains any executable stream",
-            Id_()));
 
     uint32_t totalSqcqNum = 0;
     const uint32_t sqcqPoolResNum = Context_()->Device_()->GetDeviceSqCqManage()->GetSqCqPoolTotalResNum();
     GetSqCqTotalNum(totalSqcqNum);
+    COND_RETURN_AND_MSG_OUTER(
+        totalSqcqNum == 0U, RT_ERROR_INVALID_VALUE, ErrorCode::EE1009, std::to_string(Id_()),
+        RtFmtMsg(
+            "The current aclgraph model (model_id=%u) running instance neither contains any executable task nor "
+            "contains any executable stream",
+            Id_()));
     COND_PROC_RETURN_AND_MSG_OUTER(
         (totalSqcqNum > RT_DEVICE_SQCQ_RES_MAX_NUM), RT_ERROR_DRV_NO_RESOURCES, ErrorCode::EE1023,
         RT_LOG(
@@ -2120,9 +2123,6 @@ rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
             "streams",
             totalSqcqNum, RT_DEVICE_SQCQ_RES_MAX_NUM));
 
-    // 阶段一：Notify申请，发送endgraph挪到了endcapture阶段
-
-    // 阶段二：SqCq申请
     uint32_t releaseSqNum = 0U;
     uint32_t releaseNtyNum = 0U;
     error = AllocAllSqCq();
@@ -2134,7 +2134,6 @@ rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
         return error;
     }
 
-    // 阶段三：LoadComplete 刷notify record与子model notify wait sqe
     error = UpdateNotifyIdAll(exeStream);
     if (error != RT_ERROR_NONE) {
         ReleaseSqCqAndNotifyId(releaseSqNum, releaseNtyNum, false);
@@ -2162,6 +2161,7 @@ rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
 
     SetModelLoadCompleteFlag(true);
     UpdateIsNeedUpdateEndGraphFlagAll();
+    // 刷新 Active 的目标 SQ ID、执行计数和寄存器地址。
     error = UpdateStreamActiveTaskFuncCallMemAll();
     if (error != RT_ERROR_NONE) {
         ReleaseSqCqAndNotifyId(releaseSqNum, releaseNtyNum, false);
@@ -2171,6 +2171,7 @@ rtError_t CaptureModel::BuildSqCq(Stream* const exeStream)
         return error;
     }
 
+    // 将 Condition、GOTO、JumpBack 的逻辑目标解析为物理跳转参数。
     error = UpdateCondTaskFuncCallMemAll();
     if (error != RT_ERROR_NONE) {
         ReleaseSqCqAndNotifyId(releaseSqNum, releaseNtyNum, false);
@@ -2318,6 +2319,7 @@ rtError_t CaptureModel::BindStreamToModel(void)
     return error;
 }
 
+// 将已申请的 SQ/CQ 绑定到 LogicSq，并登记物理 SQ 反查映射。
 rtError_t CaptureModel::BindSqCq(void)
 {
     rtError_t error = RT_ERROR_NONE;
@@ -2329,7 +2331,7 @@ rtError_t CaptureModel::BindSqCq(void)
         (sqCqNum_ != logicSqNum), RT_ERROR_INVALID_VALUE,
         "SQ/CQ numbers must be equal to logic sq numbers, sq num=%u, logic sq num=%u.", sqCqNum_, logicSqNum);
 
-    if (switchInfo_ == nullptr) {
+    if ((switchInfo_ == nullptr) && (sqCqNum_ != 0U)) {
         switchInfo_ = new (std::nothrow) struct sq_switch_stream_info[sqCqNum_]();
         COND_RETURN_AND_MSG_OUTER(
             switchInfo_ == nullptr, RT_ERROR_STREAM_NEW, ErrorCode::EE1013, sizeof(sq_switch_stream_info) * sqCqNum_,
@@ -2341,35 +2343,48 @@ rtError_t CaptureModel::BindSqCq(void)
         COND_RETURN_ERROR(
             logicSq == nullptr, RT_ERROR_INVALID_VALUE, "logic sq is null, device_id=%u, model_id=%u.", dev->Id_(),
             Id_());
-        Stream* stm = nullptr;
-        error = dev->GetStreamSqCqManage()->GetStreamById(logicSq->GetStreamId(), &stm);
-        COND_RETURN_ERROR(
-            (error != RT_ERROR_NONE) || (stm == nullptr), RT_ERROR_STREAM_NULL,
-            "Get stream by logic sq failed, device_id=%u, model_id=%u, stream_id=%u, logic_sq_id=%u, retCode=%#x.",
-            dev->Id_(), Id_(), logicSq->GetStreamId(), logicSq->Id_(), static_cast<uint32_t>(error));
+
+        if (logicSq->GetStreamId() != UINT32_MAX) {
+            Stream* stm = nullptr;
+            error = dev->GetStreamSqCqManage()->GetStreamById(logicSq->GetStreamId(), &stm);
+            COND_RETURN_ERROR(
+                (error != RT_ERROR_NONE) || (stm == nullptr), RT_ERROR_STREAM_NULL,
+                "Get stream by logic sq failed, device_id=%u, model_id=%u, stream_id=%u, logic_sq_id=%u, retCode=%#x.",
+                dev->Id_(), Id_(), logicSq->GetStreamId(), logicSq->Id_(), static_cast<uint32_t>(error));
+            stm->UpdateSqCq(&(sqCqArray_[index]));
+        }
 
         if (IsSupportDecoupling()) {
             error = BindSqPrepare(sqCqArray_[index].sqId, dev);
             COND_RETURN_ERROR(
                 (error != RT_ERROR_NONE), error,
-                "check sq status failed, device_id=%u, model_id=%u, sqId=%u, retCode=%#x.", dev->Id_(), Id_(),
-                sqCqArray_[index].sqId, static_cast<uint32_t>(error));
+                "check sq status failed, device_id=%u, model_id=%u, logic_sq_id=%u, sq_id=%u, cq_id=%u, "
+                "retCode=%#x.",
+                dev->Id_(), Id_(), logicSq->Id_(), sqCqArray_[index].sqId, sqCqArray_[index].cqId,
+                static_cast<uint32_t>(error));
+            // 新 2 包通过物理 SQ 配置资源，不使用源 Stream 身份。
+            uint32_t streamId = UINT32_MAX;
+            uint32_t pos = UINT32_MAX;
+            logicSq->GetStreamIdAndPosByHwPos(0U, streamId, pos);
+            switchInfo_[index].stream_id = streamId;
+            switchInfo_[index].ts_agent_flag = true;
+            switchInfo_[index].by_pass_stream_id_flag = true;
+        } else {
+            switchInfo_[index].stream_id = logicSq->GetStreamId();
+            switchInfo_[index].ts_agent_flag = false;
+            switchInfo_[index].by_pass_stream_id_flag = false;
         }
 
-        /* update sq cq info */
-        stm->UpdateSqCq(&(sqCqArray_[index]));
         logicSq->SetRtsqId(static_cast<uint16_t>(sqCqArray_[index].sqId));
+        logicSq->SetCqId(sqCqArray_[index].cqId);
+        // SQ/CQ 资源池分配时已完成物理 SQ 与寄存器虚拟地址的绑定及设备地址表同步。
+        logicSq->SetSqRegVirtualAddr(sqCqArray_[index].sqRegVirtualAddr);
         uint64_t sqIdTmp = logicSq->GetRtsqId();
 
-        /* prepare sq switch Info */
-        switchInfo_[index].stream_id = static_cast<uint32_t>(stm->Id_());
         switchInfo_[index].sq_id = logicSq->GetRtsqId();
         switchInfo_[index].sq_depth = logicSq->GetLogicSqDepth();
-        switchInfo_[index].ts_agent_flag = IsSupportDecoupling() ? true : false;
-        switchInfo_[index].by_pass_stream_id_flag = IsSupportDecoupling() ? true : false;
         // only for A5
         switchInfo_[index].stream_mem = logicSq->GetDeviceSqeAddr();
-        // sqIdMemAddr_ 已转移给 LogicSq（endcap 时 BuildOneLogicSq 中转移）。
         LogicSqManage* mgr = dev->GetLogicSqManage();
         // rtsqId_ 已设置，绑定到 logicSqId（供 CQE 回收路径经 report.sqId 查 logicSq）
         (void)mgr->BindRtsqToLogicSq(logicSq->GetRtsqId(), logicSq->Id_());
@@ -2383,18 +2398,18 @@ rtError_t CaptureModel::BindSqCq(void)
         }
         COND_RETURN_ERROR(
             (error != RT_ERROR_NONE), error,
-            "stream set sq id failed, device_id=%u, model_id=%u, stream_id=%u, sqId=%u, logic_sq_id=%u, retCode=%#x.",
-            dev->Id_(), Id_(), stm->Id_(), logicSq->GetRtsqId(), logicSq->Id_(), static_cast<uint32_t>(error));
+            "set logic sq id failed, device_id=%u, model_id=%u, logic_sq_id=%u, sq_id=%u, cq_id=%u, retCode=%#x.",
+            dev->Id_(), Id_(), logicSq->Id_(), logicSq->GetRtsqId(), logicSq->GetCqId(), static_cast<uint32_t>(error));
+
         index++;
         RT_LOG(
             RT_LOG_DEBUG,
-            "logic sq bind sq, device_id=%u, model_id=%u, stream_id=%d, logic_sq_id=%u, sqId=%u, sqe_num=%u, "
+            "logic sq bind sq, device_id=%u, model_id=%u, logic_sq_id=%u, sq_id=%u, cq_id=%u, sqe_num=%u, "
             "sqDepth=%u.",
-            dev->Id_(), Id_(), stm->Id_(), logicSq->Id_(), stm->GetSqId(), logicSq->GetSqeNum(),
+            dev->Id_(), Id_(), logicSq->Id_(), logicSq->GetRtsqId(), logicSq->GetCqId(), logicSq->GetSqeNum(),
             logicSq->GetLogicSqDepth());
     }
 
-    /* switch stream to sq */
     error = dev->Driver_()->SqSwitchStreamBatch(dev->Id_(), switchInfo_, sqCqNum_);
     if (error == RT_ERROR_DRV_NOT_SUPPORT) {
         RT_LOG_OUTER_MSG_IMPL(
@@ -2402,10 +2417,10 @@ rtError_t CaptureModel::BindSqCq(void)
             "The driver does not support binding streams to the SQ/CQ");
     }
     COND_RETURN_ERROR(
-        (error != RT_ERROR_NONE), error, "stream bind sq failed, device_id=%u, model_id=%u, sqNum=%u, retCode=%#x.",
+        (error != RT_ERROR_NONE), error, "logic sq bind sq failed, device_id=%u, model_id=%u, sqNum=%u, retCode=%#x.",
         dev->Id_(), Id_(), sqCqNum_, static_cast<uint32_t>(error));
 
-    RT_LOG(RT_LOG_INFO, "stream bind sq success, device_id=%u, model_id=%u, num=%u.", dev->Id_(), Id_(), sqCqNum_);
+    RT_LOG(RT_LOG_INFO, "logic sq bind sq success, device_id=%u, model_id=%u, num=%u.", dev->Id_(), Id_(), sqCqNum_);
 
     return error;
 }
@@ -2421,9 +2436,9 @@ rtError_t CaptureModel::ConfigLogicSqTail(void) const
         error = dev->Driver_()->SetSqTail(dev->Id_(), dev->DevGetTsId(), logicSq->GetRtsqId(), logicSq->GetSqeNum());
         COND_RETURN_ERROR(
             (error != RT_ERROR_NONE), error,
-            "set logic sq tail failed, device_id=%u, model_id=%u, stream_id=%u, logic_sq_id=%u, sq_id=%u, sq_tail=%u, "
+            "set logic sq tail failed, device_id=%u, model_id=%u, logic_sq_id=%u, sq_id=%u, sq_tail=%u, "
             "retCode=%#x.",
-            dev->Id_(), Id_(), logicSq->GetStreamId(), logicSq->Id_(), logicSq->GetRtsqId(), logicSq->GetSqeNum(),
+            dev->Id_(), Id_(), logicSq->Id_(), logicSq->GetRtsqId(), logicSq->GetSqeNum(),
             static_cast<uint32_t>(error));
     }
     return RT_ERROR_NONE;
@@ -2434,10 +2449,8 @@ rtError_t CaptureModel::UnBindSqCq(void)
     rtError_t error = RT_ERROR_NONE;
     Device* const dev = Context_()->Device_();
 
-    COND_RETURN_WARN((switchInfo_ == nullptr), RT_ERROR_NONE, "switch info is null");
-
-    /* unbind stream from model */
     if (!IsSupportDecoupling()) {
+        COND_RETURN_WARN((switchInfo_ == nullptr), RT_ERROR_NONE, "switch info is null");
         error = UnBindStreamToModel();
         COND_RETURN_ERROR(
             (error != RT_ERROR_NONE), error, "model unbind stream failed, device_id=%u, model_id=%u, retCode=%#x.",
@@ -2445,11 +2458,11 @@ rtError_t CaptureModel::UnBindSqCq(void)
 
         for (uint32_t index = 0U; index < sqCqNum_; index++) {
             RT_LOG(
-                RT_LOG_INFO, "stream unbind sq, device_id=%u, model_id=%u, stream_id=%d, sqId=%u.", dev->Id_(), Id_(),
+                RT_LOG_DEBUG, "stream unbind sq, device_id=%u, model_id=%u, stream_id=%d, sqId=%u.", dev->Id_(), Id_(),
                 switchInfo_[index].stream_id, switchInfo_[index].sq_id);
             switchInfo_[index].stream_id = UINT32_MAX;
-            switchInfo_[index].ts_agent_flag = IsSupportDecoupling() ? true : false;
-            switchInfo_[index].by_pass_stream_id_flag = IsSupportDecoupling() ? true : false;
+            switchInfo_[index].ts_agent_flag = false;
+            switchInfo_[index].by_pass_stream_id_flag = false;
         }
 
         /* stream unbind sq */
@@ -2459,21 +2472,29 @@ rtError_t CaptureModel::UnBindSqCq(void)
             dev->Id_(), Id_(), static_cast<uint32_t>(error));
     }
 
-    RT_LOG(RT_LOG_INFO, "stream unbind sq success, device_id=%u, model_id=%u, num=%u.", dev->Id_(), Id_(), sqCqNum_);
-
     LogicSqManage* mgr = dev->GetLogicSqManage();
     for (LogicSq* logicSq : logicSqs_) {
-        if ((logicSq != nullptr) && (logicSq->GetRtsqId() != UINT16_MAX)) {
-            mgr->UnbindRtsqFromLogicSq(logicSq->GetRtsqId());
-            logicSq->SetRtsqId(UINT16_MAX);
+        COND_PROC(logicSq == nullptr, continue);
+        const uint16_t sqId = logicSq->GetRtsqId();
+        const uint32_t cqId = logicSq->GetCqId();
+        if (sqId != UINT16_MAX) {
+            mgr->UnbindRtsqFromLogicSq(sqId);
+        }
+        logicSq->SetCqId(UINT32_MAX);
+        logicSq->SetRtsqId(UINT16_MAX);
+        logicSq->SetSqRegVirtualAddr(0ULL);
+        RT_LOG(
+            RT_LOG_DEBUG, "logic sq unbind sq, device_id=%u, model_id=%u, logic_sq_id=%u, sq_id=%u, cq_id=%u.",
+            dev->Id_(), Id_(), logicSq->Id_(), sqId, cqId);
+    }
+
+    for (auto stm : StreamList_()) {
+        if (stm->GetSqId() != UINT32_MAX) {
+            stm->ResetSqCq();
         }
     }
 
-    /* stream reset sq cq info */
-    for (auto stm : StreamList_()) {
-        stm->ResetSqCq();
-    }
-
+    RT_LOG(RT_LOG_INFO, "logic sq unbind sq success, device_id=%u, model_id=%u, num=%u.", dev->Id_(), Id_(), sqCqNum_);
     return error;
 }
 rtError_t CaptureModel::MarkStreamActiveTask(TaskInfo* streamActiveTask)
@@ -2483,6 +2504,78 @@ rtError_t CaptureModel::MarkStreamActiveTask(TaskInfo* streamActiveTask)
 
     return RT_ERROR_NONE;
 }
+
+void CaptureModel::MarkLogicSqSqeRefreshTask(TaskInfo* const task)
+{
+    if (task == nullptr) {
+        return;
+    }
+    const std::lock_guard<std::mutex> lock(logicSqSqeRefreshTaskMutex_);
+    (void)logicSqSqeRefreshTasks_.insert(task);
+}
+
+void CaptureModel::ClearLogicSqSqeRefreshTasks()
+{
+    const std::lock_guard<std::mutex> lock(logicSqSqeRefreshTaskMutex_);
+    logicSqSqeRefreshTasks_.clear();
+}
+
+rtError_t CaptureModel::RefreshLogicSqTaskSqes()
+{
+    // 避免持锁执行 SQE 构造及 Device 内存更新，刷新期间登记集合保持只读。
+    std::vector<TaskInfo*> tasks;
+    {
+        const std::lock_guard<std::mutex> lock(logicSqSqeRefreshTaskMutex_);
+        COND_PROC(logicSqSqeRefreshTasks_.empty(), return RT_ERROR_NONE);
+        tasks.assign(logicSqSqeRefreshTasks_.begin(), logicSqSqeRefreshTasks_.end());
+    }
+
+    LogicSqManage* const manager = Context_()->Device_()->GetLogicSqManage();
+    NULL_PTR_RETURN(manager, RT_ERROR_INVALID_VALUE);
+    for (TaskInfo* const task : tasks) {
+        COND_RETURN_ERROR(
+            (task == nullptr) || (task->stream == nullptr), RT_ERROR_INVALID_VALUE,
+            "Invalid logic sq refresh task, model_id=%u.", Id_());
+
+        uint32_t logicSqId = 0U;
+        uint32_t hwPos = 0U;
+        COND_RETURN_ERROR(
+            !task->stream->GetHwPosByPos(task->pos, logicSqId, hwPos), RT_ERROR_INVALID_VALUE,
+            "Get logic sq refresh position failed, model_id=%u, stream_id=%d, task_id=%u, task_pos=%u.", Id_(),
+            task->stream->Id_(), task->id, task->pos);
+
+        RT_LOG(
+            RT_LOG_DEBUG,
+            "logic sq task, model_id=%u, logic_sq_id=%u, stream_id=%d, task_id=%u, task_pos=%u, "
+            "task_type=%u, hw_pos=%u, task_sqe_num=%u.",
+            Id_(), logicSqId, task->stream->Id_(), task->id, task->pos, task->type, hwPos, GetSendSqeNum(task));
+
+        const rtError_t error = UpdateHostSqeBufferByTask(task);
+        ERROR_RETURN(
+            error,
+            "Refresh logic sq task failed, model_id=%u, logic_sq_id=%u, stream_id=%d, task_id=%u, "
+            "retCode=%#x.",
+            Id_(), logicSqId, task->stream->Id_(), task->id, static_cast<uint32_t>(error));
+    }
+    return RT_ERROR_NONE;
+}
+
+rtError_t CaptureModel::RefreshLogicSqTaskSqesAll()
+{
+    rtError_t error = RefreshLogicSqTaskSqes();
+    ERROR_RETURN(
+        error, "Refresh logic sq tasks failed, model_id=%u, retCode=%#x.", Id_(), static_cast<uint32_t>(error));
+    auto& subModels = GetAllSubCaptureModels();
+    for (CaptureModel* const subModel : subModels) {
+        NULL_PTR_RETURN(subModel, RT_ERROR_MODEL_NULL);
+        error = subModel->RefreshLogicSqTaskSqes();
+        ERROR_RETURN(
+            error, "Refresh submodel logic sq tasks failed, model_id=%u, sub_model_id=%u, retCode=%#x.", Id_(),
+            subModel->Id_(), static_cast<uint32_t>(error));
+    }
+    return RT_ERROR_NONE;
+}
+
 rtError_t CaptureModel::UpdateStreamActiveTaskFuncCallMem(void)
 {
     rtError_t error = RT_ERROR_NONE;
@@ -2498,9 +2591,16 @@ rtError_t CaptureModel::UpdateStreamActiveTaskFuncCallMem(void)
 
         COND_PROC((task->type != TS_TASK_TYPE_STREAM_ACTIVE), return RT_ERROR_TASK_BASE);
         StreamActiveTaskInfo* streamActiveTask = &(task->u.streamactiveTask);
-        COND_PROC((streamActiveTask->activeStream == nullptr), continue;);
-        error = GetActiveStreamSqId(task, streamActiveTask->activeStreamSqId);
-        COND_PROC(error != RT_ERROR_NONE, break);
+        // 已剥离的旧级联 Active 只保留 TaskInfo，不再刷新 FC。
+        if (streamActiveTask->isFlattenedOut) {
+            continue;
+        }
+        // 旧 Active 按 activeStream 解析目标，新 Active 直接使用 activeLogicSqId。
+        if (streamActiveTask->activeLogicSqId == UINT32_MAX) {
+            COND_PROC((streamActiveTask->activeStream == nullptr), continue;);
+            error = GetActiveStreamSqId(task, streamActiveTask->activeStreamSqId);
+            COND_PROC(error != RT_ERROR_NONE, break);
+        }
         error = ReConstructStreamActiveTaskFc(task);
         if (error != RT_ERROR_NONE) {
             RT_LOG(
@@ -2513,6 +2613,7 @@ rtError_t CaptureModel::UpdateStreamActiveTaskFuncCallMem(void)
     return error;
 }
 
+// 任务仍归原模型登记，遍历整个模型树刷新 Condition 及其控制任务 FC。
 rtError_t CaptureModel::UpdateCondTaskFuncCallMemAll(void)
 {
     rtError_t error = RT_ERROR_NONE;
@@ -2549,15 +2650,71 @@ rtError_t CaptureModel::UpdateCondTaskFuncCallMemAll(void)
                     streamId, taskId, static_cast<uint32_t>(error));
                 return error;
             }
+            // 控制组末项是 PH，无需重建 FC；其余 GOTO/JumpBack 按保存的引用刷新。
+            const auto& conditionInfo = taskInfo->u.captureConditionTask;
+            for (uint32_t i = 0U; i + 1U < conditionInfo.controlTaskCount; ++i) {
+                TaskInfo* const controlTask =
+                    GetCaptureConditionControlTask(cur->Context_()->Device_(), conditionInfo, i);
+                COND_RETURN_ERROR(
+                    controlTask == nullptr, RT_ERROR_INVALID_VALUE,
+                    "capture condition control task is incomplete, stream_id=%d, task_id=%hu, control_task_index=%u, "
+                    "control_task_count=%u.",
+                    streamId, taskId, i, conditionInfo.controlTaskCount);
+                error = ReConstructCaptureConditionControlTaskFc(controlTask);
+                COND_RETURN_ERROR(
+                    error != RT_ERROR_NONE, error,
+                    "reconstruct capture condition control task failed, stream_id=%d, task_id=%u, retCode=%#x.",
+                    controlTask->stream->Id_(), controlTask->id, static_cast<uint32_t>(error));
+            }
         }
     }
 
     return error;
 }
+
 void CaptureModel::ClearStreamActiveTask(void)
 {
     const std::unique_lock<std::mutex> lk(streamActiveTaskListMutex_);
     streamActiveTaskList_.clear();
+}
+
+void CaptureModel::ReleaseLogicSqActiveTaskStream(void)
+{
+    if (logicSqActiveTaskStream_ == nullptr) {
+        return;
+    }
+    {
+        const std::unique_lock<std::mutex> lk(streamActiveTaskListMutex_);
+        const Stream* const activeTaskStream = logicSqActiveTaskStream_;
+        // 专用流释放时会回收其 TaskInfo，先从模型的重建列表中移除悬空引用。
+        streamActiveTaskList_.erase(
+            std::remove_if(
+                streamActiveTaskList_.begin(), streamActiveTaskList_.end(),
+                [activeTaskStream](const TaskInfo* const task) {
+                    return (task != nullptr) && (task->stream == activeTaskStream);
+                }),
+            streamActiveTaskList_.end());
+    }
+    // 专用流由 CaptureModel 单独管理，解除归属后直接释放，不操作 Context 流列表。
+    logicSqActiveTaskStream_->SetModel(nullptr);
+    (void)Context_()->TearDownStream(logicSqActiveTaskStream_, true);
+    logicSqActiveTaskStream_ = nullptr;
+}
+
+void CaptureModel::ResetStreamActiveTaskLogicSq(void)
+{
+    // Update 会重建 LogicSq，旧的目标 LogicSq ID 和物理 SQ ID 均不可继续使用。
+    const std::unique_lock<std::mutex> lk(streamActiveTaskListMutex_);
+    for (TaskInfo* const task : streamActiveTaskList_) {
+        if ((task == nullptr) || (task->type != TS_TASK_TYPE_STREAM_ACTIVE)) {
+            continue;
+        }
+        StreamActiveTaskInfo* const activeInfo = &(task->u.streamactiveTask);
+        if (activeInfo->activeStream != nullptr) {
+            activeInfo->activeLogicSqId = UINT32_MAX;
+            activeInfo->activeStreamSqId = UINT32_MAX;
+        }
+    }
 }
 
 void CaptureModel::CaptureModelExecuteFinish(const uint32_t errCode)
@@ -2594,31 +2751,54 @@ rtError_t CaptureModel::Update(void)
 
     rtError_t error = ReleaseSqCqAndNotifyId(releaseSqNum, releaseNtyNum);
     ERROR_RETURN(error, "release sq cq failed, model_id=%d.", Id_());
-    for (Stream* stm : StreamList_()) {
-        error = stm->ReBuildDriverStreamResource();
-        ERROR_RETURN(
-            error, "free stream id and realloc stream id failed, stream_id=%d, model_id=%d.", stm->Id_(), Id_());
-        error = stm->UpdateAllPersistentTask();
-        ERROR_RETURN(error, "stream update failed, stream_id=%d, model_id=%d.", stm->Id_(), Id_());
-
-        LogicSq* logicSq = stm->GetLogicSqByPos(0U);
-        COND_PROC(logicSq == nullptr, return RT_ERROR_INVALID_VALUE);
-        const uint64_t sqIdMemAddr = logicSq->GetSqIdMemAddr();
-        stm->SetSqIdMemAddr(sqIdMemAddr);
-        logicSq->SetSqIdMemAddr(0UL);
-    }
-
+    std::vector<CaptureModel*> models;
+    models.push_back(this);
+    auto& subModels = GetAllSubCaptureModels();
+    models.insert(models.end(), subModels.begin(), subModels.end());
     LogicSqManage* const mgr = Context_()->Device_()->GetLogicSqManage();
-    for (LogicSq* logicSq : logicSqs_) {
-        COND_PROC(logicSq == nullptr, continue);
-        mgr->FreeLogicSq(logicSq->Id_());
+    for (CaptureModel* model : models) {
+        // 入口引用随旧 LogicSq 失效；各层 BuildLogicSqs 完成后重新登记。
+        model->headLogicSqs_.clear();
+        model->ReleaseLogicSqActiveTaskStream();
+        model->ResetStreamActiveTaskLogicSq();
+        for (Stream* stm : model->StreamList_()) {
+            error = stm->ReBuildDriverStreamResource();
+            ERROR_RETURN(
+                error, "free stream id and realloc stream id failed, stream_id=%d, model_id=%d.", stm->Id_(),
+                model->Id_());
+            error = stm->UpdateAllPersistentTask();
+            ERROR_RETURN(error, "stream update failed, stream_id=%d, model_id=%d.", stm->Id_(), model->Id_());
+            stm->ClearPosToHwPos();
+            stm->ClearLogicSqId();
+        }
     }
-    logicSqs_.clear();
+    // 子图任务可能位于父模型的 LogicSq，所有源流更新完成后才能释放旧 SQE。
+    for (CaptureModel* model : models) {
+        for (LogicSq* logicSq : model->logicSqs_) {
+            COND_PROC(logicSq == nullptr, continue);
+            mgr->FreeLogicSq(logicSq->Id_());
+        }
+        model->logicSqs_.clear();
+        model->SetIsSendSqe(false);
+        model->flattenedMainRanges_.clear();
+    }
+
+    // GetAllSubCaptureModels 按父到子缓存，反向重建保证父模型平铺时子模型 Range 已准备好。
+    for (auto it = subModels.rbegin(); it != subModels.rend(); ++it) {
+        CaptureModel* const subModel = *it;
+        error = subModel->BuildLogicSqs();
+        ERROR_RETURN(error, "rebuild submodel logic sq failed, model_id=%u.", subModel->Id_());
+    }
     error = BuildLogicSqs();
     ERROR_RETURN(error, "rebuild logic sq failed, device_id=%u, model_id=%d.", Context_()->Device_()->Id_(), Id_());
 
     SetIsSendSqe(false);
     updateLayout_ = CaptureUpdateLayout::STATIC;
+    error = RefreshLogicSqTaskSqesAll();
+    ERROR_RETURN(
+        error, "refresh rebuilt logic sq tasks failed, device_id=%u, model_id=%u, retCode=%#x.",
+        Context_()->Device_()->Id_(), Id_(), static_cast<uint32_t>(error));
+
     RT_LOG(
         RT_LOG_INFO, "update finish, model_id=%u, releaseSqNum=%u, releaseNtyNum=%u.", Id_(), releaseSqNum,
         releaseNtyNum);
@@ -2824,6 +3004,13 @@ rtError_t CaptureModel::RestoreForSoftwareSqForOneModels(Device* const dev)
             (error != RT_ERROR_NONE), error, "Stream UpdateSnapShotSqe failed, streamId=%d, deviceId=%u, retCode=%#x.",
             stream->Id_(), dev->Id_(), error);
     }
+    if (logicSqActiveTaskStream_ != nullptr) {
+        const rtError_t error = logicSqActiveTaskStream_->RestoreForSoftwareSq();
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error,
+            "Restore main logic sq active task stream failed, streamId=%d, deviceId=%u, retCode=%#x.",
+            logicSqActiveTaskStream_->Id_(), dev->Id_(), static_cast<uint32_t>(error));
+    }
 
     SqAddrMemoryOrder* sqAddrMemoryManage = dev->GetSqAddrMemoryManage();
     LogicSqManage* mgr = dev->GetLogicSqManage();
@@ -2837,10 +3024,21 @@ rtError_t CaptureModel::RestoreForSoftwareSqForOneModels(Device* const dev)
                 "Set logic sq id to invalid value failed, modelId=%u, logicSqId=%u, device_id=%u, retCode=%#x.", Id_(),
                 logicSq->Id_(), dev->Id_(), static_cast<uint32_t>(error));
         }
+        if (logicSq->GetExecutedTimesSvm() != nullptr) {
+            const rtError_t error =
+                dev->Driver_()->MemSetSync(logicSq->GetExecutedTimesSvm(), sizeof(uint16_t), 0xFFU, sizeof(uint16_t));
+            COND_RETURN_ERROR(
+                error != RT_ERROR_NONE, error,
+                "Set logic sq executed times to invalid value failed, modelId=%u, logicSqId=%u, device_id=%u, "
+                "retCode=%#x.",
+                Id_(), logicSq->Id_(), dev->Id_(), static_cast<uint32_t>(error));
+        }
+        logicSq->SetSqRegVirtualAddr(0ULL);
         if (logicSq->GetRtsqId() != UINT16_MAX) {
             mgr->UnbindRtsqFromLogicSq(logicSq->GetRtsqId());
             logicSq->SetRtsqId(UINT16_MAX);
         }
+        logicSq->SetCqId(UINT32_MAX);
         if (logicSq->GetDeviceSqeAddr() != nullptr) {
             const rtError_t error = sqAddrMemoryManage->FreeSqAddr(
                 RtPtrToPtr<uint64_t*>(logicSq->GetDeviceSqeAddr()), logicSq->GetSqMemOrderType());
@@ -3019,7 +3217,10 @@ void CaptureModel::RollbackAllSqCq()
 rtError_t CaptureModel::AllocSqCqAndBindInternal()
 {
     const uint32_t logicSqNum = static_cast<uint32_t>(GetLogicSqs().size());
-    COND_RETURN_ERROR(logicSqNum == 0U, RT_ERROR_INVALID_VALUE, "logic sq num is 0, model_id=%u.", Id_());
+    if (logicSqNum == 0U) {
+        sqCqNum_ = 0U;
+        return RT_ERROR_NONE;
+    }
 
     COND_RETURN_INFO(
         (sqCqArray_ != nullptr) && (sqCqNum_ != 0U), RT_ERROR_NONE, "model_id=%u, sqCqNum_=%u, logic sq num=%u", Id_(),
@@ -3150,6 +3351,10 @@ rtError_t CaptureModel::LoadCompleteAll(uint32_t loadCompltetNotifyId)
     models.insert(models.end(), subs.begin(), subs.end());
 
     for (CaptureModel* curMdl : models) {
+        // 主流已拼入父层且没有独立 LogicSq 的子模型不再单独加载。
+        if (curMdl->GetLogicSqs().empty()) {
+            continue;
+        }
         if (!curMdl->IsModelLoadComplete() || curMdl->isNeedUpdateEndGraph_) {
             curMdl->loadCompleteNotifyId_ = loadCompltetNotifyId;
             rtError_t error = curMdl->LoadComplete();
@@ -3173,11 +3378,13 @@ rtError_t CaptureModel::UpdateNotifyIdAll(Stream* const exeStream)
         error, "Failed to update notify id for each model, model_id=%u, retCode=%#x.", Id_(),
         static_cast<uint32_t>(error));
 
-    /* 更新所有条件算子后面的notify wait sqe */
-    error = UpdateCondTaskNotifyWaitSqe(exeStream);
-    ERROR_RETURN_MSG_INNER(
-        error, "update cond task notify wait sqe failed, model_id=%u, retCode=%#x.", Id_(),
-        static_cast<uint32_t>(error));
+    // 1:1 布局保留条件算子后的 NotifyWait，平铺布局不生成该 SQE。
+    if (!IsSupportDecoupling()) {
+        error = UpdateCondTaskNotifyWaitSqe(exeStream);
+        ERROR_RETURN_MSG_INNER(
+            error, "update cond task notify wait sqe failed, model_id=%u, retCode=%#x.", Id_(),
+            static_cast<uint32_t>(error));
+    }
     return RT_ERROR_NONE;
 }
 
@@ -3190,6 +3397,7 @@ rtError_t CaptureModel::UpdateNotifyIdForAllModels(Stream* const exeStream)
 
     rtError_t error = RT_ERROR_NONE;
     for (CaptureModel* curMdl : models) {
+        // 解耦后的子图其实不下发endgraph，不用更新，标记是false，兼容老2包还是要下发
         if (curMdl->isNeedUpdateEndGraph_) {
             error = curMdl->UpdateNotifyId(exeStream);
             ERROR_RETURN_MSG_INNER(
@@ -3205,35 +3413,18 @@ rtError_t CaptureModel::UpdateNotifyIdForAllModels(Stream* const exeStream)
 
 rtError_t CaptureModel::UpdateCondTaskNotifyWaitSqe(Stream* const exeStream)
 {
+    CaptureSession* const captureSession = GetCaptureSession(Context_());
+    NULL_PTR_RETURN_MSG(captureSession, RT_ERROR_CONTEXT_BASE);
     std::vector<CaptureModel*> models;
     models.push_back(this);
     auto& subs = GetAllSubCaptureModels();
     models.insert(models.end(), subs.begin(), subs.end());
 
-    rtError_t error = RT_ERROR_NONE;
     for (CaptureModel* curMdl : models) {
         for (const auto& it : curMdl->condHandleTaskMap_) {
             CondHandle* condHandle = it.second;
-            Stream* dstStream = nullptr;
-            for (Model* mdl : condHandle->GetSubCaptureModels()) {
-                CaptureModel* subModel = dynamic_cast<CaptureModel*>(mdl);
-                if (subModel != nullptr) {
-                    dstStream = subModel->GetExeStream();
-                    break;
-                }
-            }
-
-            COND_PROC(dstStream == nullptr, continue;);
-
-            int32_t streamId = 0U;
-            uint16_t taskId = 0U;
-            std::tie(streamId, taskId) = it.first;
-            COND_RETURN_ERROR(
-                dstStream->Id_() != streamId, RT_ERROR_INVALID_VALUE,
-                "stream_id=%d, sub ACL Graph exec stream_id=%d, model_id=%u.", streamId, dstStream->Id_(),
-                curMdl->Id_());
-
-            TaskInfo* taskInfo = dstStream->Device_()->GetTaskFactory()->GetTask(streamId, taskId);
+            const auto& [streamId, taskId] = it.first;
+            TaskInfo* taskInfo = curMdl->Context_()->Device_()->GetTaskFactory()->GetTask(streamId, taskId);
             COND_RETURN_ERROR(
                 taskInfo == nullptr, RT_ERROR_TASK_NULL, "stream_id=%d, submodel task_id=%u.", streamId, taskId);
             COND_RETURN_ERROR(
@@ -3241,9 +3432,7 @@ rtError_t CaptureModel::UpdateCondTaskNotifyWaitSqe(Stream* const exeStream)
                 "task type is not capture condition, stream_id=%d, task_id=%u.", streamId, taskId);
 
             taskInfo->u.captureConditionTask.notifyId = condHandle->GetSubModelNotify()->GetNotifyId();
-            CaptureSession* const captureSession = GetCaptureSession(dstStream->Context_());
-            NULL_PTR_RETURN_MSG(captureSession, RT_ERROR_CONTEXT_BASE);
-            error = captureSession->UpdateSuModelExeStreamNotifyWaitSqe(taskInfo, exeStream);
+            const rtError_t error = captureSession->UpdateSuModelExeStreamNotifyWaitSqe(taskInfo, exeStream);
             COND_RETURN_ERROR(
                 error != RT_ERROR_NONE, error,
                 "update cond task notify wait sqe failed, stream_id=%d, task_id=%u, retCode=%#x.", streamId, taskId,
@@ -3287,6 +3476,7 @@ rtError_t CaptureModel::UpdateStreamActiveTaskFuncCallMemAll()
 
 rtError_t CaptureModel::EndCaptureAdapterProc()
 {
+    // 先完成外部 Event 源 SQE 的刷新，再参与 Range 收集和复制。
     const rtError_t error = FinalizeExternalRefreshTable();
     COND_RETURN_ERROR(
         error != RT_ERROR_NONE, error, "Failed to finalize external refresh table, retCode=%#x.",
@@ -3299,75 +3489,246 @@ rtError_t CaptureModel::EndCaptureAdapterProc()
     return RT_ERROR_NONE;
 }
 
-/**
- * @brief 当前版本：仅遍历当前 model 自身的 headStreams_ + 子级联链收集级联流
- *        headStreams_ 只含 RT_HEAD_STREAM 流（capture 原始流），级联流用 RT_INVALID_FLAG 不进 headStreams_
- *        经 childCaptureStream_ 链递归收集级联流，按父→子序排布到一个 sourceGroup
- * @param sourceGroups 输出的流区间分组，外层=每次级联，内层=该次级联涉及的流区间
- * @note   Capture 阶段通过 parentCaptureStream_/childCaptureStream_ 保存分段关系，
- *         父 CaptureStream 末尾已包含级联 Active
- */
-void CaptureModel::CollectSourceStreams(std::vector<std::vector<StreamRange>>& sourceGroups) const
+// 在 Condition 处插入子模型主流 Range 和控制任务，剥离源流旧级联 Active。
+rtError_t CaptureModel::BuildFlattenedStreamRanges(Stream* const headStream, std::vector<StreamRange>& ranges)
 {
-    for (Stream* headStm : GetHeadStreamList_()) {
-        std::vector<StreamRange> ranges;
-        Stream* cur = headStm;
-        while (cur != nullptr) {
-            // software-sq下应收集stream上实际下发的sqe数量
-            // 部分任务（如endcapture阶段，在stream add流上下发的notify record）会直接下发到capture stream
-            // 不经过AllocCaptureTaskWithoutLock，captureSqeNum_没包含这部分task
-            const uint32_t sqeNum = cur->GetDelayRecycleTaskSqeNum();
-            StreamRange range;
-            range.streamId = static_cast<uint32_t>(cur->Id_());
-            range.beginPos = 0U;
-            range.num = sqeNum;
-            ranges.push_back(range);
-            const StreamCapture* const capture = StreamCapture::Get(cur);
-            cur = (capture == nullptr) ? nullptr : capture->GetChildCaptureStream(); // 递归子级联链（父→子方向）
-        }
-        sourceGroups.push_back(std::move(ranges));
-    }
-}
+    NULL_PTR_RETURN(headStream, RT_ERROR_STREAM_NULL);
+    ranges.clear();
+    // 每段只遍历已登记的条件 taskId；nextPos 是源流下一段 Range 的 SQE 起点。
+    Stream* currentStream = headStream;
+    uint32_t nextPos = 0U;
+    while (currentStream != nullptr) {
+        Stream* const sourceStream = currentStream;
+        const StreamCapture* const captureInfo = StreamCapture::Get(sourceStream);
+        Stream* const childStream = (captureInfo == nullptr) ? nullptr : captureInfo->GetChildCaptureStream();
+        const uint32_t streamSqeNum = GetStreamSqeNumForFlattening(sourceStream, childStream);
+        for (const uint16_t taskId : sourceStream->GetConditionTaskIds()) {
+            TaskInfo* const conditionTask =
+                Context_()->Device_()->GetTaskFactory()->GetTask(sourceStream->Id_(), taskId);
+            NULL_PTR_RETURN(conditionTask, RT_ERROR_TASK_NULL);
+            COND_RETURN_ERROR(
+                (conditionTask->pos < nextPos) || (conditionTask->pos >= streamSqeNum), RT_ERROR_INVALID_VALUE,
+                "invalid indexed condition position, model_id=%u, stream_id=%d, task_id=%u, pos=%u, next_pos=%u, "
+                "stream_sqe_num=%u.",
+                Id_(), sourceStream->Id_(), taskId, conditionTask->pos, nextPos, streamSqeNum);
 
-/**
- * @brief endcap 入口：为当前 model 构造 logicSqs_
- *        内部分两步：CollectSourceStreams（收集级联流）+ BuildOneLogicSq（排布 sqe + 建双向 map + 级联）
- *        完成后释放所有 stream 的 sqeBuffer_（sqe 内容已拷贝到 logicSq.hostSqeAddr_）
- * @note   非 software-sq 场景直接返回（capture 非 software-sq 不走解耦路径）
- */
-rtError_t CaptureModel::BuildLogicSqs()
-{
-    COND_PROC(!IsSoftwareSqEnable(), return RT_ERROR_NONE);
-    Device* dev = Context_()->Device_();
-    std::vector<std::vector<StreamRange>> sourceGroups;
-    CollectSourceStreams(sourceGroups);
-    for (const auto& streamRanges : sourceGroups) {
-        const rtError_t ret = BuildOneLogicSq(streamRanges, this, dev);
-        if (ret != RT_ERROR_NONE) {
-            RT_LOG(
-                RT_LOG_ERROR, "build logic sq failed, device_id=%u, retCode=%#x.", dev->Id_(),
-                static_cast<uint32_t>(ret));
-            return ret;
+            // 普通前缀与单 SQE Condition 合为一段。
+            ranges.push_back({static_cast<uint32_t>(sourceStream->Id_()), nextPos, conditionTask->pos + 1U - nextPos});
+
+            CaptureConditionTaskInfo* const conditionInfo = &(conditionTask->u.captureConditionTask);
+            CondHandle* const condHandle = conditionInfo->condHandle;
+            NULL_PTR_RETURN(condHandle, RT_ERROR_INVALID_VALUE);
+            const rtCondTaskType_t condType = condHandle->GetCondType();
+            const std::vector<Model*>& subModels = condHandle->GetSubCaptureModels();
+            // IF-ELSE/SWITCH：每个分支为 [子模型主流][GOTO]。
+            if (((condType == RT_COND_TASK_TYPE_IF) && (subModels.size() > 1U)) ||
+                (condType == RT_COND_TASK_TYPE_SWITCH)) {
+                for (uint32_t branchIndex = 0U; branchIndex < subModels.size(); ++branchIndex) {
+                    TaskInfo* const gotoTask =
+                        GetCaptureConditionControlTask(Context_()->Device_(), *conditionInfo, branchIndex);
+                    NULL_PTR_RETURN(gotoTask, RT_ERROR_TASK_NULL);
+                    const rtError_t error = AppendConditionBranchRanges(
+                        Context_()->Device_(), subModels[branchIndex], gotoTask,
+                        conditionInfo->branchTargets[branchIndex], ranges);
+                    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+                    ranges.push_back(
+                        {static_cast<uint32_t>(gotoTask->stream->Id_()), gotoTask->pos, GetSendSqeNum(gotoTask)});
+                }
+            } else {
+                // 单分支 IF/WHILE：空主流分别以 PH/JumpBack 为入口。
+                TaskInfo* const firstControlTask =
+                    GetCaptureConditionControlTask(Context_()->Device_(), *conditionInfo, 0U);
+                NULL_PTR_RETURN(firstControlTask, RT_ERROR_TASK_NULL);
+                const rtError_t error = AppendConditionBranchRanges(
+                    Context_()->Device_(), subModels[0], firstControlTask, conditionInfo->branchTargets[0], ranges);
+                COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+                if (condType == RT_COND_TASK_TYPE_WHILE) {
+                    ranges.push_back(
+                        {static_cast<uint32_t>(firstControlTask->stream->Id_()), firstControlTask->pos,
+                         GetSendSqeNum(firstControlTask)});
+                }
+            }
+            // 公共 PH 放在所有分支之后。
+            TaskInfo* const phTask = GetCaptureConditionControlTask(
+                Context_()->Device_(), *conditionInfo, conditionInfo->controlTaskCount - 1U);
+            NULL_PTR_RETURN(phTask, RT_ERROR_TASK_NULL);
+            ranges.push_back({static_cast<uint32_t>(phTask->stream->Id_()), phTask->pos, GetSendSqeNum(phTask)});
+            conditionInfo->defaultTarget = {static_cast<uint32_t>(phTask->stream->Id_()), phTask->id};
+            // 从 PH 后继续；控制任务组跨段时切换到 PH 所属源流。
+            currentStream = phTask->stream;
+            nextPos = phTask->pos + GetSendSqeNum(phTask);
         }
-    }
-    // sqe 内容已拷贝到 logicSq.hostSqeAddr_，释放 stream 的 sqeBuffer_（后续访问改用 hostSqeAddr_）
-    for (Stream* stm : StreamList_()) {
-        uint8_t* buf = stm->GetSqeBuffer();
-        if (buf != nullptr) {
-            delete[] buf;
-            stm->SetSqeBuffer(nullptr);
+        if (currentStream != sourceStream) {
+            continue;
         }
+        // 补齐当前源流的剩余区间，再处理旧级联后继。
+        COND_RETURN_ERROR(
+            nextPos > streamSqeNum, RT_ERROR_INVALID_VALUE,
+            "flatten condition end exceeds stream sqe count, model_id=%u, stream_id=%d, next_pos=%u, "
+            "stream_sqe_num=%u.",
+            Id_(), sourceStream->Id_(), nextPos, streamSqeNum);
+        if (nextPos < streamSqeNum) {
+            ranges.push_back({static_cast<uint32_t>(sourceStream->Id_()), nextPos, streamSqeNum - nextPos});
+        }
+        currentStream = childStream;
+        nextPos = 0U;
     }
     return RT_ERROR_NONE;
 }
 
-/**
- * @brief 为每个 LogicSq 分配 device SQE 内存（deviceSqeAddr_）
- *        替代原 AllocSqAddr（原为 stream 级别分配 sqAddr_，software-sq 场景 sqe 在 LogicSq 中）
- *        不做 H2D——H2D 由 SendSqe 的 StreamTaskFill 完成（驱动将 host sqe 填到 device sqe）
- *        不注册 LogicSqManage——注册推迟到 BindSqCq（此时 rtsqId_ 已设置）
- * @note   走到这里必然是 software-sq（BuildSqCq 入口已过滤）
+// 专用 Stream 管理 Active 的任务身份，SQE 直接写入 currentLogicSq[hwPos]。
+rtError_t CaptureModel::CreateLogicSqActiveTask(
+    LogicSq* const currentLogicSq, const LogicSq* const nextLogicSq, const uint32_t hwPos)
+{
+    NULL_PTR_RETURN(currentLogicSq, RT_ERROR_INVALID_VALUE);
+    NULL_PTR_RETURN(nextLogicSq, RT_ERROR_INVALID_VALUE);
+    Device* const dev = Context_()->Device_();
+    // 按需创建专用 Bind Stream，不登记为模型入口，也不单独构建 LogicSq。
+    // 由 CaptureModel 恢复和释放，不加入 Context 流列表。
+    if (logicSqActiveTaskStream_ == nullptr) {
+        Stream* stream = StreamFactory::CreateStream(dev, 0U, RT_STREAM_PERSISTENT);
+        COND_RETURN_AND_MSG_OUTER(stream == nullptr, RT_ERROR_STREAM_NEW, ErrorCode::EE1013, sizeof(Stream), "new");
+        stream->SetContext(Context_());
+        stream->SetSoftWareSqEnable();
+        const rtError_t error = stream->SetupWithoutBindSq();
+        ERROR_PROC_RETURN_MSG_INNER(error, DeleteStream(stream);
+                                    , "create main logic sq active task stream failed, model_id=%u, retCode=%d.", Id_(),
+                                    error);
+        logicSqActiveTaskStream_ = stream;
+        logicSqActiveTaskStream_->SetModel(this);
+        logicSqActiveTaskStream_->SetBindFlag(true);
+        Context_()->RemoveStream(logicSqActiveTaskStream_);
+    }
+
+    rtError_t error = RT_ERROR_NONE;
+    TaskInfo* activeTask = dev->GetTaskFactory()->Alloc(logicSqActiveTaskStream_, TS_TASK_TYPE_STREAM_ACTIVE, error);
+    NULL_PTR_RETURN_MSG(activeTask, error);
+    std::function<void()> const errRecycle = [dev, &activeTask]() { (void)dev->GetTaskFactory()->Recycle(activeTask); };
+    ScopeGuard taskErrRecycle(errRecycle);
+    Runtime::Instance()->AllocTaskSn(activeTask, activeTask->taskSn);
+    error = StreamActiveTaskInitForLogicSq(activeTask, nextLogicSq->Id_());
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    dev->GetTaskFactory()->SetSerialId(logicSqActiveTaskStream_, activeTask);
+    error = logicSqActiveTaskStream_->StarsAddTaskToStream(activeTask, 1U);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+
+    uint8_t* const sqeAddr = RtPtrToPtr<uint8_t*>(currentLogicSq->GetHostSqeAddr()) + hwPos * SQE_SIZE_UNIT;
+    TaskSqeInfo sqeInfo = {};
+    ToConstructSqe(activeTask, sqeAddr, sqeInfo);
+    currentLogicSq->SetHwPosMapping(hwPos, static_cast<uint32_t>(logicSqActiveTaskStream_->Id_()), activeTask->pos);
+    logicSqActiveTaskStream_->SetPosToHwPos(activeTask->pos, currentLogicSq->Id_(), hwPos);
+    logicSqActiveTaskStream_->InsertLogicSqId(currentLogicSq->Id_());
+    RT_LOG(
+        RT_LOG_DEBUG,
+        "fill hwpos mapping, device_id=%u, stream_id=%d, taskId=%u, pos=%u, hwPos=%u, logicSqId=%u, SqeNum=1, "
+        "streamPosStart + i=%u, next_logic_sq_id=%u.",
+        dev->Id_(), logicSqActiveTaskStream_->Id_(), static_cast<uint32_t>(activeTask->id), activeTask->pos, hwPos,
+        currentLogicSq->Id_(), activeTask->pos, nextLogicSq->Id_());
+    // 物理 SQ 分配后按 activeLogicSqId 刷新 FC。
+    (void)MarkStreamActiveTask(activeTask);
+    taskErrRecycle.ReleaseGuard();
+    return RT_ERROR_NONE;
+}
+
+// 子模型主流供父层拼接时，stripCascadeActive 为 true，剥离尾部旧级联 Active。
+void CaptureModel::CollectSourceStreamRanges(
+    Stream* const headStream, std::vector<StreamRange>& ranges, const bool stripCascadeActive) const
+{
+    ranges.clear();
+    Stream* stream = headStream;
+    while (stream != nullptr) {
+        const StreamCapture* const captureInfo = StreamCapture::Get(stream);
+        Stream* const childStream = (captureInfo == nullptr) ? nullptr : captureInfo->GetChildCaptureStream();
+        const uint32_t sqeNum = stripCascadeActive ? GetStreamSqeNumForFlattening(stream, childStream) :
+                                                     stream->GetDelayRecycleTaskSqeNum();
+        if (sqeNum != 0U) {
+            ranges.push_back({static_cast<uint32_t>(stream->Id_()), 0U, sqeNum});
+        }
+        stream = childStream;
+    }
+}
+
+rtError_t CaptureModel::BuildLogicSqs()
+{
+    flattenedMainRanges_.clear();
+    ClearLogicSqSqeRefreshTasks();
+    COND_PROC(!IsSoftwareSqEnable(), return RT_ERROR_NONE);
+    Device* const dev = Context_()->Device_();
+    const size_t logicSqCount = logicSqs_.size();
+    const size_t headCount = headLogicSqs_.size();
+    ScopeGuard rollback([&]() {
+        headLogicSqs_.resize(headCount);
+        while (logicSqs_.size() > logicSqCount) {
+            dev->GetLogicSqManage()->FreeLogicSq(logicSqs_.back()->Id_());
+            logicSqs_.pop_back();
+        }
+        ReleaseLogicSqActiveTaskStream();
+        ClearLogicSqSqeRefreshTasks();
+        flattenedMainRanges_.clear();
+    });
+    // 支持 SQ 解耦时按条件节点平铺，否则按源流与 LogicSq 的 1:1 布局构建。
+    const rtError_t error = IsSupportDecoupling() ? BuildFlattenedCaptureLogicSqs() : BuildOneToOneCaptureLogicSqs();
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    rollback.ReleaseGuard();
+    return RT_ERROR_NONE;
+}
+
+rtError_t CaptureModel::BuildOneToOneCaptureLogicSqs()
+{
+    Device* const dev = Context_()->Device_();
+    for (Stream* const headStream : GetHeadStreamList_()) {
+        const StreamCapture* const captureInfo = StreamCapture::Get(headStream);
+        std::vector<StreamRange> localRanges;
+        auto& ranges =
+            (captureInfo != nullptr && captureInfo->IsOrigCaptureStream()) ? flattenedMainRanges_ : localRanges;
+        CollectSourceStreamRanges(headStream, ranges, false);
+        const rtError_t error = BuildOneLogicSq(ranges, this, dev, false);
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "build one-to-one logic sq failed, model_id=%u, retCode=%#x.", Id_(),
+            static_cast<uint32_t>(error));
+    }
+    return RT_ERROR_NONE;
+}
+
+/*
+ * 按捕获头流检查整条级联链。平铺时在每个 Condition 后拼入分支子模型的主流区间和控制任务。
+ *
+ * | 流类型     | 条件节点 | 区间顺序 | 旧级联 Active | LogicSq 构建   |
+ * | ---------- | -------- | -------- | ------------- | -------------- |
+ * | 子模型主流 | 有       | 平铺     | 剥离          | 交给父模型拼接 |
+ * | 子模型主流 | 无       | 源流顺序 | 剥离          | 交给父模型拼接 |
+ * | 其他流     | 有       | 平铺     | 剥离          | 所属模型平铺   |
+ * | 其他流     | 无       | 源流顺序 | 保留          | 所属模型 1:1   |
+ *
+ * 其他流包括根模型主流和各模型的非主流。子模型主流的区间保存在 flattenedMainRanges_，供父模型拼接。
  */
+rtError_t CaptureModel::BuildFlattenedCaptureLogicSqs()
+{
+    Device* const dev = Context_()->Device_();
+    for (Stream* const headStream : GetHeadStreamList_()) {
+        const StreamCapture* const captureInfo = StreamCapture::Get(headStream);
+        const bool isOrigStream = (captureInfo != nullptr) && captureInfo->IsOrigCaptureStream();
+        const bool hasCondition = StreamCapture::HasConditionNode(headStream);
+        // 主流区间保存在 flattenedMainRanges_，其他流使用本轮的局部区间。
+        std::vector<StreamRange> localRanges;
+        auto& ranges = isOrigStream ? flattenedMainRanges_ : localRanges;
+        if (hasCondition) {
+            const rtError_t error = BuildFlattenedStreamRanges(headStream, ranges);
+            COND_RETURN_ERROR(
+                error != RT_ERROR_NONE, error, "flatten stream failed, model_id=%u, stream_id=%d, retCode=%#x.", Id_(),
+                headStream->Id_(), static_cast<uint32_t>(error));
+        } else {
+            CollectSourceStreamRanges(headStream, ranges, isOrigStream && IsSubCaptureModel());
+        }
+        COND_PROC(isOrigStream && IsSubCaptureModel(), continue);
+        const rtError_t error = BuildOneLogicSq(ranges, this, dev, hasCondition);
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "build logic sq failed, model_id=%u, is_flattened=%d, retCode=%#x.", Id_(),
+            hasCondition, static_cast<uint32_t>(error));
+    }
+    return RT_ERROR_NONE;
+}
+
 rtError_t CaptureModel::AllocAllLogicSqDeviceAddr(const uint32_t additionalSqeNum)
 {
     for (LogicSq* sq : logicSqs_) {

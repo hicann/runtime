@@ -90,6 +90,7 @@ void DeviceErrorProc::ProcessReportFastRingBuffer()
             report.taskId);
         return;
     }
+    streamId = static_cast<uint32_t>(tsk->stream->Id_());
     const char* errMsg = "a kernel task";
     uint8_t errModule = ERR_MODULE_TBE;
     if (tsk->type == TS_TASK_TYPE_KERNEL_AIVEC) {
@@ -106,11 +107,10 @@ void DeviceErrorProc::ProcessReportFastRingBuffer()
         errModule,
         "The fast ring buffer reports %s error,"
         " device_id=%u, stream_id=%u, task_id=%u, sqe_type=%u, error_code=%#x, kernel_name=%s.",
-        errMsg, device_->Id_(), streamId, report.taskId, report.sqeType, report.errorCode,
-        GetTaskKernelName(tsk).c_str());
+        errMsg, device_->Id_(), streamId, tsk->id, report.sqeType, report.errorCode, GetTaskKernelName(tsk).c_str());
     tsk->stream->SetErrCode(report.errorCode);
     tsk->stream->EnterFailureAbort();
-    TaskFailCallBack(streamId, report.taskId, tsk->tid, report.errorCode, device_);
+    TaskFailCallBack(streamId, tsk->id, tsk->tid, report.errorCode, device_);
     return;
 }
 

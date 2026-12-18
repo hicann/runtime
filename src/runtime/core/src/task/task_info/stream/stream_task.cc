@@ -17,6 +17,8 @@
 #include "stub_task.hpp"
 #include "error_message_manage.hpp"
 #include "task.hpp"
+#include "logic_sq.hpp"
+#include "logic_sq_manage.hpp"
 
 namespace cce {
 namespace runtime {
@@ -27,15 +29,33 @@ rtError_t InitFuncCallParaForStreamActiveTask(
     TaskInfo* taskInfo, rtStarsStreamActiveFcPara_t& fcPara, const rtChipType_t chipType)
 {
     StreamActiveTaskInfo* streamActiveTask = &(taskInfo->u.streamactiveTask);
-    const uint32_t activeStreamSqId = streamActiveTask->activeStreamSqId;
-    uint16_t* const execTimesSvm = streamActiveTask->activeStream->GetExecutedTimesSvm();
+    uint32_t activeStreamSqId = streamActiveTask->activeStreamSqId;
+    uint16_t* execTimesSvm = nullptr;
+    uint64_t sqVirtualAddr = 0ULL;
+    if (streamActiveTask->activeLogicSqId != UINT32_MAX) {
+        // 平铺主流级联 Active 直接面向 LogicSq，不从专用承载 stream 读取 SQ 属性。
+        LogicSq* logicSq = nullptr;
+        const rtError_t ret =
+            taskInfo->stream->Device_()->GetLogicSqManage()->GetLogicSqById(streamActiveTask->activeLogicSqId, logicSq);
+        COND_RETURN_ERROR(
+            (ret != RT_ERROR_NONE) || (logicSq == nullptr), RT_ERROR_INVALID_VALUE,
+            "get active logic sq failed, logic_sq_id=%u.", streamActiveTask->activeLogicSqId);
+        activeStreamSqId = logicSq->GetRtsqId();
+        execTimesSvm = logicSq->GetExecutedTimesSvm();
+        sqVirtualAddr = logicSq->GetSqRegVirtualAddr();
+        streamActiveTask->activeStreamSqId = activeStreamSqId;
+    } else {
+        COND_RETURN_ERROR(
+            streamActiveTask->activeStream == nullptr, RT_ERROR_STREAM_NULL, "active stream is null, task_id=%u.",
+            taskInfo->id);
+        execTimesSvm = streamActiveTask->activeStream->GetExecutedTimesSvm();
+        sqVirtualAddr = streamActiveTask->activeStream->GetSqRegVirtualAddr();
+    }
     fcPara.streamExecTimesAddr = RtPtrToValue<uint16_t*>(execTimesSvm);
     fcPara.sqId = activeStreamSqId;
     fcPara.dfxAddr = RtPtrToValue<void*>(streamActiveTask->dfxPtr);
 
     RT_LOG(RT_LOG_INFO, "Active streamId=%u,active sqId=%u", streamActiveTask->activeStreamId, activeStreamSqId);
-    const uint64_t sqVirtualAddr = streamActiveTask->activeStream->GetSqRegVirtualAddr();
-
     Driver* const driver = taskInfo->stream->Device_()->Driver_();
     DevProperties props;
     rtError_t error = GET_DEV_PROPERTIES(chipType, props);
@@ -51,7 +71,8 @@ rtError_t InitFuncCallParaForStreamActiveTask(
         if (props.rtsqFsmStateAddrCalMethod == RtsqFsmStateAddrCalMethod::FSM_ADDR_CALCULATE_BY_DEVICE_INFO) {
             int64_t chipId;
             int64_t dieId;
-            const uint32_t deviceId = streamActiveTask->activeStream->Device_()->Id_();
+            // 级联 Active 的目标由 LogicSq 表达，设备信息从任务所属设备获取。
+            const uint32_t deviceId = taskInfo->stream->Device_()->Id_();
             error = driver->GetDevInfo(deviceId, MODULE_TYPE_SYSTEM, INFO_TYPE_PHY_CHIP_ID, &chipId);
             COND_PROC_RETURN_AND_MSG_OUTER(
                 error == RT_ERROR_FEATURE_NOT_SUPPORT, error, ErrorCode::EE1016,

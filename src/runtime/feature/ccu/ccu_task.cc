@@ -43,14 +43,14 @@ void PrintErrorInfoForCcuLaunchTask(TaskInfo* taskInfo, const uint32_t devId)
             "CCU launch task failed, status=%#x, subStatus=%#x, device_id=%u, stream_id=%d, "
             "task_id=%hu, udie_id=%u, missionId=%hu, sq_id=%u.",
             ccuLaunchTsk->errInfo.info.status, ccuLaunchTsk->errInfo.info.subStatus, devId, reportStream->Id_(),
-            taskInfo->id, ccuLaunchTsk->dieId, ccuLaunchTsk->missionId, reportStream->GetSqId());
+            taskInfo->id, ccuLaunchTsk->dieId, ccuLaunchTsk->missionId, reportStream->GetSqIdByPos(taskInfo->pos));
     } else {
         STREAM_REPORT_ERR_MSG(
             reportStream, ERR_MODULE_HCCL,
             "CCU launch task failed, device_id=%u, stream_id=%d, "
             "task_id=%hu, udie_id=%u, missionId=%hu, sq_id=%u.",
             devId, reportStream->Id_(), taskInfo->id, ccuLaunchTsk->dieId, ccuLaunchTsk->missionId,
-            reportStream->GetSqId());
+            reportStream->GetSqIdByPos(taskInfo->pos));
     }
     return;
 }
@@ -76,7 +76,7 @@ void DoCompleteSuccessForCcuLaunchTask(TaskInfo* taskInfo, const uint32_t devId)
     RT_LOG(
         RT_LOG_INFO,
         "CCU Launch finished: device_id=%u, stream_id=%d, task_id=%hu, udie_id=%u, missionId=%hu, sq_id=%u", devId,
-        stream->Id_(), taskInfo->id, ccuLaunchTsk->dieId, ccuLaunchTsk->missionId, stream->GetSqId());
+        stream->Id_(), taskInfo->id, ccuLaunchTsk->dieId, ccuLaunchTsk->missionId, stream->GetSqIdByPos(taskInfo->pos));
 }
 
 void SetResultForCcuLaunchTask(TaskInfo* taskInfo, const rtCqReport_t& logicCq)

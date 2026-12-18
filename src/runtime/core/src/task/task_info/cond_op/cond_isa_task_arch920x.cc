@@ -20,6 +20,8 @@
 #include "stream_task.h"
 #include "error_message_manage.hpp"
 #include "arch920x.hpp"
+#include "logic_sq_manage.hpp"
+#include "logic_sq.hpp"
 
 namespace cce {
 namespace runtime {
@@ -401,13 +403,32 @@ static rtError_t PrepareSqeInfoForStreamSwitchTask(TaskInfo* taskInfo)
 static rtError_t InitFuncCallParaForStreamActiveTask(TaskInfo* taskInfo, rtStarsStreamActiveFcPara_t& fcPara)
 {
     StreamActiveTaskInfo* streamActiveTask = &(taskInfo->u.streamactiveTask);
-    const uint32_t activeStreamSqId = streamActiveTask->activeStreamSqId;
-    uint16_t* const execTimesSvm = streamActiveTask->activeStream->GetExecutedTimesSvm();
+    uint32_t activeStreamSqId = streamActiveTask->activeStreamSqId;
+    uint16_t* execTimesSvm = nullptr;
+    uint64_t sqVirtualAddr = 0ULL;
+    if (streamActiveTask->activeLogicSqId != UINT32_MAX) {
+        // 新级联 Active 直接读取目标 LogicSq 资源。
+        LogicSq* logicSq = nullptr;
+        const rtError_t ret =
+            taskInfo->stream->Device_()->GetLogicSqManage()->GetLogicSqById(streamActiveTask->activeLogicSqId, logicSq);
+        COND_RETURN_ERROR(
+            (ret != RT_ERROR_NONE) || (logicSq == nullptr), RT_ERROR_INVALID_VALUE,
+            "get active logic sq failed, logic_sq_id=%u.", streamActiveTask->activeLogicSqId);
+        activeStreamSqId = logicSq->GetRtsqId();
+        execTimesSvm = logicSq->GetExecutedTimesSvm();
+        sqVirtualAddr = logicSq->GetSqRegVirtualAddr();
+        streamActiveTask->activeStreamSqId = activeStreamSqId;
+    } else {
+        COND_RETURN_ERROR(
+            streamActiveTask->activeStream == nullptr, RT_ERROR_STREAM_NULL, "active stream is null, task_id=%u.",
+            taskInfo->id);
+        execTimesSvm = streamActiveTask->activeStream->GetExecutedTimesSvm();
+        sqVirtualAddr = streamActiveTask->activeStream->GetSqRegVirtualAddr();
+    }
     fcPara.streamExecTimesAddr = RtPtrToValue<uint16_t*>(execTimesSvm);
     fcPara.sqId = activeStreamSqId;
     fcPara.dfxAddr = RtPtrToValue<void*>(streamActiveTask->dfxPtr);
     RT_LOG(RT_LOG_INFO, "Active streamId=%u,active sqId=%u", streamActiveTask->activeStreamId, activeStreamSqId);
-    const uint64_t sqVirtualAddr = streamActiveTask->activeStream->GetSqRegVirtualAddr();
     fcPara.rtSqEnableAddr = STARS_SIMPLE_SQ_ENABLE_OFFSET + sqVirtualAddr;
     fcPara.rtSqTailAddr = DAVID_SIMPLE_SQ_TAIL_OFFSET + sqVirtualAddr;
     fcPara.rtSqHeadAddr = STARS_SIMPLE_SQ_HEAD_OFFSET + sqVirtualAddr;

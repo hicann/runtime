@@ -354,6 +354,7 @@ public:
     }
 
     uint32_t GetSqId() const { return sqId_; }
+    uint32_t GetSqIdByPos(const uint32_t pos) const;
 
     uint64_t GetSqIdMemAddr() const { return sqIdMemAddr_; }
 
@@ -855,8 +856,10 @@ public:
     void* GetDeviceSqeAddrByPos(const uint32_t pos) const;
     uint64_t GetSqIdMemAddrByPos(const uint32_t pos) const;
     LogicSq* GetLogicSqByPos(const uint32_t pos) const;
+    // 返回指定源 pos 所在的 LogicSq 及 hwPos，用于一条 stream 被平铺到多个 LogicSq 的场景。
     bool GetHwPosByPos(const uint32_t pos, uint32_t& logicSqId, uint32_t& hwPos) const;
     void SetPosToHwPos(const uint32_t pos, const uint32_t logicSqId, const uint32_t hwPos);
+    void ClearPosToHwPos() { posToHwPos_.clear(); }
 
     uint32_t GetDavinciTaskHead(void) const { return davinciTaskHead_; }
 
@@ -869,6 +872,13 @@ public:
     size_t GetDelayRecycleTaskSize(void) const { return delayRecycleTaskid_.size(); }
 
     const std::vector<uint16_t>& GetDelayRecycleTaskId(void) const { return delayRecycleTaskid_; }
+
+    // 按成功提交顺序记录本捕获流上的 Condition；写入时持有捕获锁，捕获结束后供平铺读取。
+    void AddConditionTaskId(const uint16_t taskId) { conditionTaskIds_.push_back(taskId); }
+
+    const std::vector<uint16_t>& GetConditionTaskIds() const { return conditionTaskIds_; }
+
+    bool HasConditionTasks() const { return !conditionTaskIds_.empty(); }
 
     uint8_t GetGroupId() const;
     void ResetStreamConstruct();
@@ -955,6 +965,7 @@ public:
     }
 
     uint32_t GetSqDepth(void) const { return sqDepth_; }
+    uint32_t GetSqDepthByPos(const uint32_t pos) const;
 
     void SetSqDepth(const uint32_t sqDepth) { sqDepth_ = sqDepth; }
 
@@ -1014,6 +1025,9 @@ public:
     void SetCtrlSQStream() { isCtrlSQStream_ = true; }
 
     bool IsCtrlSQStream(void) const { return isCtrlSQStream_; }
+    void InsertLogicSqId(uint32_t logicSqId);
+    void ClearLogicSqId(void);
+    std::set<uint32_t> GetLogicSqIds() const;
 
 protected:
     virtual double BuildModelDebugTraceEvent(TaskInfo* task, uint32_t flags, TraceEvent& record) const;
@@ -1117,6 +1131,8 @@ private:
     uint32_t checkTaskId_{MAX_UINT32_NUM};
     std::mutex persistentTaskMutex_;
     std::vector<uint16_t> persistentTaskid_;
+    // 仅保存实际归属本 Stream 的 Condition taskId，不包含 GOTO、JumpBack 和 PH。
+    std::vector<uint16_t> conditionTaskIds_;
     class EngineStreamObserver;
     std::vector<void*> switchNArg_;
     void* onProfDeviceAddr_;
@@ -1216,6 +1232,8 @@ private:
     bool isSlaveStream_{false}; // 是否为slave stream
     CCStreamResManage* ccStreamResource_{nullptr};
 
+    mutable std::mutex logicSqIdLock_; // 维护logic sq id列表
+    std::set<uint32_t> logicSqIds_; // aclgraph场景，记录stream都被分配到了哪些logic sq，用于回收线程遍历收cqe
 public:
     TaskResManage* taskResMang_{nullptr};
     bool isHasPcieBar_{false};

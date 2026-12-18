@@ -55,6 +55,7 @@
 #include "capture_func.hpp"
 #include "capture_adapt.hpp"
 #include "capture_model_utils.hpp"
+#include "aclgraph_cond_task.h"
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
 #include "jetty_manager.h"
@@ -89,10 +90,11 @@
 using namespace cce::runtime;
 
 namespace {
-void TinyErrorInfoUpdate(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId)
+void TinyErrorInfoUpdate(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId, const uint32_t pos)
 {
     UNUSED(errorInfo);
     UNUSED(streamId);
+    UNUSED(pos);
 }
 } // namespace
 
@@ -1295,6 +1297,10 @@ TEST_F(TinyStubTest, capture_model_sqcq_stub)
     EXPECT_EQ(captureModel.ReleaseSqCqAndNotifyId(releaseSqNum, releaseNtyNum), RT_ERROR_FEATURE_NOT_SUPPORT);
     captureModel.CaptureModelExecuteFinish(RT_ERROR_NONE);
     EXPECT_EQ(captureModel.MarkStreamActiveTask(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    captureModel.MarkLogicSqSqeRefreshTask(nullptr);
+    captureModel.ClearLogicSqSqeRefreshTasks();
+    EXPECT_EQ(captureModel.RefreshLogicSqTaskSqes(), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(captureModel.RefreshLogicSqTaskSqesAll(), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(captureModel.RestoreForSoftwareSq(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(captureModel.RestoreForSoftwareSqForOneModels(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
     captureModel.RestoreJettyForSnapshot();
@@ -1311,6 +1317,7 @@ TEST_F(TinyStubTest, capture_model_sqcq_bind_stub)
     EXPECT_EQ(captureModel.BindSqCqAndSendSqe(), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(captureModel.BindSqCq(), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(captureModel.BindStreamToModel(), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_TRUE(captureModel.GetHeadLogicSqs().empty());
     EXPECT_EQ(captureModel.UnBindSqCq(), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(captureModel.AllocSqCqProc(0), RT_ERROR_FEATURE_NOT_SUPPORT);
 }
@@ -1330,11 +1337,8 @@ TEST_F(TinyStubTest, logic_sq_stub)
     CaptureModel captureModel(RT_MODEL_NORMAL);
     EXPECT_EQ(captureModel.BuildLogicSqs(), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(captureModel.AllocAllLogicSqDeviceAddr(1U), RT_ERROR_FEATURE_NOT_SUPPORT);
-    std::vector<std::vector<StreamRange>> sourceGroups(1U);
-    captureModel.CollectSourceStreams(sourceGroups);
-    EXPECT_TRUE(sourceGroups.empty());
-
     LogicSq logicSq(nullptr);
+    EXPECT_EQ(logicSq.GetExecutedTimesSvm(), nullptr);
     uint32_t streamId = 0U;
     uint32_t pos = 0U;
     EXPECT_FALSE(logicSq.GetStreamIdAndPosByHwPos(0U, streamId, pos));
@@ -1348,15 +1352,26 @@ TEST_F(TinyStubTest, logic_sq_stub)
     manager.FreeLogicSq(0U);
     EXPECT_EQ(manager.BindRtsqToLogicSq(0U, 0U), RT_ERROR_NONE);
     manager.UnbindRtsqFromLogicSq(0U);
-    uint32_t logicSqId = 0U;
-    EXPECT_EQ(manager.GetLogicSqIdByRtsqId(0U, logicSqId), RT_ERROR_STREAM_INVALID);
+    EXPECT_FALSE(manager.IsRtsqBoundToLogicSq(0U));
+    EXPECT_EQ(manager.GetStreamIdAndPosBySqIdAndHwPos(0U, 0U, streamId, pos), RT_ERROR_NOT_FOUND);
     EXPECT_EQ(manager.GetLogicSqById(0U, managedSq), RT_ERROR_STREAM_INVALID);
+    uint32_t sqDepth = UINT32_MAX;
+    uint32_t rtsqId = UINT32_MAX;
+    EXPECT_EQ(manager.GetSqDepthByLogicSqId(0U, sqDepth), RT_ERROR_STREAM_INVALID);
+    EXPECT_EQ(manager.GetRtsqIdByLogicSqId(0U, rtsqId), RT_ERROR_STREAM_INVALID);
+    EXPECT_FALSE(manager.IsExistCqe(0U));
 
     uint32_t activeStreamSqId = 0U;
     EXPECT_EQ(GetActiveStreamSqId(nullptr, activeStreamSqId), RT_ERROR_FEATURE_NOT_SUPPORT);
     Notify* notify = nullptr;
     Context ctx(nullptr, false);
     EXPECT_EQ(ctx.GetCaptureModelEndGraphNotify(nullptr, nullptr, notify), RT_ERROR_MODEL_NULL);
+}
+
+TEST_F(TinyStubTest, capture_wait_refresh_stub)
+{
+    EXPECT_FALSE(NeedRefreshLogicSqWaitSqe(nullptr));
+    EXPECT_EQ(PostProcCaptureConditionTask(nullptr, nullptr, 0U, 0), RT_ERROR_FEATURE_NOT_SUPPORT);
 }
 
 TEST_F(TinyStubTest, stream_capture_callback_stub)

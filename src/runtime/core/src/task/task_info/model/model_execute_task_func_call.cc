@@ -199,12 +199,25 @@ rtError_t AllocFuncCallMemForModelExecuteTask(TaskInfo* const taskInfo, rtStarsM
     ModelExecuteTaskInfo* modelExecuteTaskInfo = &(taskInfo->u.modelExecuteTaskInfo);
     Model* model = modelExecuteTaskInfo->model;
 
-    std::list<Stream*> const headStmList = model->GetHeadStreamList_();
-    for (Stream* const stm : headStmList) {
-        (void)headSqArr.emplace_back(stm->GetSqId());
-        (void)streamSvmAddrArr.emplace_back(RtPtrToValue(stm->GetExecutedTimesSvm()));
-
-        RT_LOG(RT_LOG_INFO, "stream_id:%d, sq_id:%u.", stm->Id_(), stm->GetSqId());
+    auto* const captureModel = dynamic_cast<CaptureModel*>(model);
+    if ((captureModel != nullptr) && captureModel->IsSoftwareSqEnable()) {
+        // 仅激活入口，级联后继由 Active 拉起。
+        for (LogicSq* const logicSq : captureModel->GetHeadLogicSqs()) {
+            COND_RETURN_ERROR(
+                logicSq->GetRtsqId() == UINT16_MAX, RT_ERROR_INVALID_VALUE,
+                "model head logic sq is not bound, model_id=%u, logic_sq_id=%u.", model->Id_(), logicSq->Id_());
+            headSqArr.emplace_back(logicSq->GetRtsqId());
+            streamSvmAddrArr.emplace_back(RtPtrToValue(logicSq->GetExecutedTimesSvm()));
+            RT_LOG(
+                RT_LOG_DEBUG, "model_id=%u, logic_sq_id=%u, sq_id=%u.", model->Id_(), logicSq->Id_(),
+                logicSq->GetRtsqId());
+        }
+    } else {
+        for (Stream* const stm : model->GetHeadStreamList_()) {
+            headSqArr.emplace_back(stm->GetSqId());
+            streamSvmAddrArr.emplace_back(RtPtrToValue(stm->GetExecutedTimesSvm()));
+            RT_LOG(RT_LOG_DEBUG, "stream_id:%d, sq_id:%u.", stm->Id_(), stm->GetSqId());
+        }
     }
 
     const uint64_t headSqArrMax = headSqArr.size();

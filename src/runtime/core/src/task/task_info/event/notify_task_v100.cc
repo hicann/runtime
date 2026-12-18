@@ -186,9 +186,9 @@ void ConstructSqeForNotifyRecordTask(TaskInfo* taskInfo, void* const sqeBuffer, 
         RT_LOG_INFO,
         "notify_record:notify_id=%u,stream_id=%d,task_id=%hu,sq_id=%u,"
         " device_id=%u,is_ipc=%u,logical remote_device=%u,phy remote_device=%u.",
-        notifyRecord->notifyId, stream->Id_(), taskInfo->id, stream->GetSqId(), stream->Device_()->Id_(),
-        static_cast<uint32_t>(notifyRecord->uInfo.singleBitNtfyInfo.isIpc), notifyRecord->deviceId,
-        notifyRecord->phyId);
+        notifyRecord->notifyId, stream->Id_(), taskInfo->id, stream->GetSqIdByPos(taskInfo->pos),
+        stream->Device_()->Id_(), static_cast<uint32_t>(notifyRecord->uInfo.singleBitNtfyInfo.isIpc),
+        notifyRecord->deviceId, notifyRecord->phyId);
 }
 
 static void SetResultForNotifyRecordTask(TaskInfo* const taskInfo, const void* const data, const uint32_t dataSize)
@@ -231,7 +231,7 @@ static void ConstructSqeForNotifyWaitTask(TaskInfo* taskInfo, void* const sqeBuf
         RT_LOG_INFO,
         "notify_wait: notify_id=%u, stream_id=%d, task_id=%hu, sq_id=%u, device_id=%u, "
         "timeout=%us.",
-        notifyId, stream->Id_(), taskInfo->id, stream->GetSqId(), stream->Device_()->Id_(), timeout);
+        notifyId, stream->Id_(), taskInfo->id, stream->GetSqIdByPos(taskInfo->pos), stream->Device_()->Id_(), timeout);
 }
 
 void ReleaseResourceForEndGraphNotifyWaitTaskOnlModel(const TaskInfo* taskInfo) { UNUSED(taskInfo); }

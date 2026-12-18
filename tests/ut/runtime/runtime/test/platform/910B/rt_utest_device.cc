@@ -14,6 +14,7 @@
 #define private public
 #define protected public
 #include "runtime.hpp"
+#include "context.hpp"
 #include "raw_device.hpp"
 #include "stars_engine.hpp"
 #include "module.hpp"
@@ -23,6 +24,10 @@
 #include "stub_task.hpp"
 #include "davinci_kernel_task.h"
 #include "device/device_error_proc.hpp"
+#include "device/device_msg_handler.hpp"
+#include "logic_sq.hpp"
+#include "logic_sq_manage.hpp"
+#include "cq_adapter.hpp"
 #include "device.hpp"
 #include "utils/qos.hpp"
 #include "program.hpp"
@@ -796,9 +801,10 @@ TEST_F(CloudV2DeviceTest, device_error_fast_ringbuffer_resolve_stream_by_sq_id)
     report->sqHead = g_tId;
 
     Stream* stm = new Stream(device, 1);
+    stm->streamId_ = static_cast<int32_t>(g_streamId);
     TaskInfo fakeTask = {};
     fakeTask.stream = stm;
-    MOCKER_CPP(&TaskFactory::GetTask).stubs().with(mockcpp::any(), mockcpp::any()).will(returnValue(&fakeTask));
+    MOCKER_CPP(&TaskFactory::GetTask).expects(once()).with(eq(stm->Id_()), mockcpp::any()).will(returnValue(&fakeTask));
     MOCKER(TaskFailCallBack)
         .expects(once())
         .with(eq(g_streamId), mockcpp::any(), mockcpp::any(), mockcpp::any(), mockcpp::any());
@@ -3396,4 +3402,162 @@ TEST_F(CloudV2DeviceTest, StarsEngineMonitorTaskReclaimDecoupledModelWakesRecycl
     stm->SetModel(nullptr);
     ret = rtStreamDestroy(stmHandle);
     EXPECT_EQ(ret, RT_ERROR_NONE);
+}
+
+TEST_F(CloudV2DeviceTest, RingBufferBackfillsMissingSourceStreamAndKeepsTaskId)
+{
+    std::map<uint64_t, DeviceErrorProc::ErrorInfoUpdateProc> hooks;
+    UpdateDeviceErrorInfoHookFunc(hooks);
+    constexpr uint16_t sourceStreamId = 43U;
+    constexpr uint16_t sourceTaskId = 17U;
+    for (const uint64_t type :
+         {AICORE_ERROR, AIVECTOR_ERROR, SDMA_ERROR, FFTS_PLUS_AICORE_ERROR, FFTS_PLUS_AIVECTOR_ERROR,
+          FFTS_PLUS_SDMA_ERROR, AICORE_TIMEOUT_DFX, NOCORE_TIMEOUT_ERROR}) {
+        StarsDeviceErrorInfo info = {};
+        info.u.coreErrorInfo.comm.streamId = UINT16_MAX;
+        info.u.coreErrorInfo.comm.taskId = sourceTaskId;
+        hooks.at(type)(&info, sourceStreamId, 99U);
+        EXPECT_EQ(info.u.coreErrorInfo.comm.streamId, sourceStreamId);
+        EXPECT_EQ(info.u.coreErrorInfo.comm.taskId, sourceTaskId);
+        hooks.at(type)(&info, 44U, 100U);
+        EXPECT_EQ(info.u.coreErrorInfo.comm.streamId, sourceStreamId);
+    }
+    StarsDeviceErrorInfo info = {};
+    info.u.dvppErrorInfo.streamId = UINT16_MAX;
+    info.u.dvppErrorInfo.taskId = sourceTaskId;
+    hooks.at(DVPP_ERROR)(&info, sourceStreamId, 99U);
+    EXPECT_EQ(info.u.dvppErrorInfo.streamId, sourceStreamId);
+    EXPECT_EQ(info.u.dvppErrorInfo.taskId, sourceTaskId);
+    hooks.at(DVPP_ERROR)(&info, 44U, 100U);
+    EXPECT_EQ(info.u.dvppErrorInfo.streamId, sourceStreamId);
+
+    info = {};
+    info.u.sqeErrorInfo.streamId = UINT16_MAX;
+    info.u.sqeErrorInfo.taskId = sourceTaskId;
+    hooks.at(SQE_ERROR)(&info, sourceStreamId, 99U);
+    EXPECT_EQ(info.u.sqeErrorInfo.streamId, sourceStreamId);
+    EXPECT_EQ(info.u.sqeErrorInfo.taskId, sourceTaskId);
+    hooks.at(SQE_ERROR)(&info, 44U, 100U);
+    EXPECT_EQ(info.u.sqeErrorInfo.streamId, sourceStreamId);
+
+    info = {};
+    info.u.timeoutErrorInfo.streamId = UINT16_MAX;
+    info.u.timeoutErrorInfo.taskId = sourceTaskId;
+    hooks.at(WAIT_TIMEOUT_ERROR)(&info, sourceStreamId, 99U);
+    EXPECT_EQ(info.u.timeoutErrorInfo.streamId, sourceStreamId);
+    EXPECT_EQ(info.u.timeoutErrorInfo.taskId, sourceTaskId);
+    hooks.at(WAIT_TIMEOUT_ERROR)(&info, 44U, 100U);
+    EXPECT_EQ(info.u.timeoutErrorInfo.streamId, sourceStreamId);
+
+    for (const uint64_t type : {AICPU_ERROR, FFTS_PLUS_AICPU_ERROR}) {
+        info = {};
+        info.u.aicpuErrorInfo.comm.type = type;
+        info.u.aicpuErrorInfo.comm.streamId = UINT16_MAX;
+        info.u.aicpuErrorInfo.comm.taskId = sourceTaskId;
+        info.u.aicpuErrorInfo.aicpu.rspErrorInfo.streamId = UINT16_MAX;
+        hooks.at(type)(&info, sourceStreamId, 99U);
+        EXPECT_EQ(info.u.aicpuErrorInfo.comm.streamId, sourceStreamId);
+        EXPECT_EQ(info.u.aicpuErrorInfo.comm.taskId, sourceTaskId);
+        EXPECT_EQ(info.u.aicpuErrorInfo.aicpu.rspErrorInfo.streamId, type == AICPU_ERROR ? sourceStreamId : UINT16_MAX);
+        hooks.at(type)(&info, 44U, 100U);
+        EXPECT_EQ(info.u.aicpuErrorInfo.comm.streamId, sourceStreamId);
+    }
+}
+
+TEST_F(CloudV2DeviceTest, SinkCqeUsesLogicSqCqInsteadOfSourceStreamCq)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    Stream* const stream = context->DefaultStream_();
+    Device* const device = context->Device_();
+    LogicSq* logicSq = nullptr;
+    ASSERT_EQ(device->GetLogicSqManage()->CreateLogicSq(logicSq), RT_ERROR_NONE);
+    const uint32_t logicSqId = logicSq->Id_();
+    const bool softwareSq = stream->IsSoftwareSqEnable();
+    const uint32_t logicalCqId = stream->GetLogicalCqId();
+    stream->InsertLogicSqId(logicSqId);
+    stream->SetSoftWareSqEnable();
+    stream->SetNeedRecvCqeFlag(true);
+    logicSq->SetCqId(222U);
+    StarsEngine engine(device);
+    stream->SetLogicalCqId(UINT32_MAX);
+    MOCKER(RtCqRecv).expects(once()).will(
+        invoke(+[](const CqWaitInfo& waitInfo, rtCqReport_t*, uint32_t, uint32_t& count, const Device*) -> rtError_t {
+            EXPECT_EQ(waitInfo.cqId, 222U);
+            EXPECT_FALSE(waitInfo.isLogicCq);
+            count = 0U;
+            return RT_ERROR_NONE;
+        }));
+    engine.ProcCqeForSinkStm(stream);
+    EXPECT_FALSE(stream->GetNeedRecvCqeFlag());
+    stream->ClearLogicSqId();
+    stream->isSoftwareSqEnable_ = softwareSq;
+    stream->SetLogicalCqId(logicalCqId);
+    device->GetLogicSqManage()->FreeLogicSq(logicSqId);
+}
+
+TEST_F(CloudV2DeviceTest, SinkCqeSkipsMissingLogicSqWithoutPollingSourceCq)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    Stream* const stream = context->DefaultStream_();
+    const bool softwareSq = stream->IsSoftwareSqEnable();
+    stream->SetSoftWareSqEnable();
+    stream->InsertLogicSqId(UINT32_MAX);
+    stream->SetNeedRecvCqeFlag(true);
+    MOCKER(RtCqRecv).expects(never());
+    StarsEngine engine(context->Device_());
+    engine.ProcCqeForSinkStm(stream);
+    EXPECT_FALSE(stream->GetNeedRecvCqeFlag());
+    stream->ClearLogicSqId();
+    stream->isSoftwareSqEnable_ = softwareSq;
+}
+
+TEST_F(CloudV2DeviceTest, SnapshotResolvesSourceStreamAndUsesPlatformTaskIdentifier)
+{
+    Device* const device = Runtime::Instance()->CurrentContext()->Device_();
+    Stream* const stream = Runtime::Instance()->CurrentContext()->DefaultStream_();
+    const uint32_t sourceId = static_cast<uint32_t>(stream->Id_());
+    // A2 使用上报 taskId，David 使用 SQ 位置映射得到的源任务位置。
+    for (const bool david : {false, true}) {
+        const uint32_t pos = 99U;
+        const uint32_t expectedTaskId = david ? pos : 17U;
+        MOCKER_CPP(&Device::IsDavidPlatform).stubs().will(returnValue(david));
+        MOCKER_CPP(&StreamSqCqManage::GetStreamIdAndPosByFaultSqId)
+            .expects(exactly(2))
+            .with(eq(7U), outBound(sourceId), outBound(pos))
+            .will(returnValue(RT_ERROR_NONE));
+        TaskInfo task = {};
+        task.stream = stream;
+        task.type = TS_TASK_TYPE_NOP;
+        task.typeName = "NOP";
+        MOCKER(GetTaskInfo)
+            .expects(exactly(2))
+            .with(eq(static_cast<const Device*>(device)), eq(sourceId), eq(expectedTaskId), eq(true))
+            .will(returnValue(&task));
+
+        rtStreamSnapshot_t snapshot = {};
+        snapshot.streamId = UINT16_MAX;
+        snapshot.taskId = 17U;
+        snapshot.sqId = 7U;
+        DeviceStreamSnapshotHandler handler(device, nullptr);
+        const std::string message = handler.GetActiveStreamSnapshot(&snapshot, 1U);
+        EXPECT_NE(message.find("streamId=" + std::to_string(sourceId)), std::string::npos);
+        EXPECT_NE(message.find("=" + std::to_string(expectedTaskId)), std::string::npos);
+
+        RtsTimeoutStreamSnapshot timeout = {};
+        timeout.stream_num = 1U;
+        timeout.detailInfo[0].stream_id = UINT16_MAX;
+        timeout.detailInfo[0].task_id = 17U;
+        timeout.detailInfo[0].sq_id = 7U;
+        MOCKER_CPP(&DeviceErrorProc::IsPrintStreamTimeoutSnapshot).stubs().will(returnValue(true));
+        MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::MemCopySync)
+            .stubs()
+            .with(outBoundP(static_cast<void*>(&timeout), sizeof(timeout)))
+            .will(returnValue(RT_ERROR_NONE));
+        DeviceErrorProc proc(device);
+        proc.deviceRingBufferAddr_ = reinterpret_cast<char*>(&timeout);
+        EXPECT_EQ(proc.PrintStreamTimeoutSnapshotInfo(), RT_ERROR_NONE);
+        proc.deviceRingBufferAddr_ = nullptr;
+        GlobalMockObject::verify();
+        GlobalMockObject::reset();
+    }
 }

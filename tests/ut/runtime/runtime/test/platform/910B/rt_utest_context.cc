@@ -4053,6 +4053,32 @@ TEST_F(CloudV2ContextTest, StreamsRestoreDefaultAndUserStreamFailed)
     GlobalMockObject::verify();
 }
 
+TEST_F(CloudV2ContextTest, StreamsRestoreDoesNotFilterOwnedStreams)
+{
+    GlobalMockObject::verify();
+    int32_t devId = 0;
+    RefObject<Context*>* refObject = nullptr;
+    Context* ctx = GetPrimaryContext(devId, refObject);
+    ASSERT_NE(ctx, nullptr);
+
+    RestoreFailedStream stream(ctx->device_);
+    EXPECT_EQ(stream.GetSqId(), UINT32_MAX);
+    stream.SetBindFlag(true);
+    MOCKER_CPP_VIRTUAL(ctx->defaultStream_, &Stream::Restore).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(ctx->device_, &Device::IsSupportFeature).stubs().will(returnValue(false));
+    ctx->streams_.push_back(&stream);
+    EXPECT_EQ(ctx->StreamsRestore(), RT_ERROR_INVALID_VALUE);
+
+    stream.SetSoftWareSqEnable();
+    EXPECT_EQ(ctx->StreamsRestore(), RT_ERROR_INVALID_VALUE);
+
+    stream.SetBindFlag(false);
+    EXPECT_EQ(ctx->StreamsRestore(), RT_ERROR_INVALID_VALUE);
+    ctx->streams_.remove(&stream);
+    ReleasePrimaryContext(devId);
+    GlobalMockObject::verify();
+}
+
 TEST_F(CloudV2ContextTest, LabelSwitchListCreateMemSetFailed)
 {
     GlobalMockObject::verify();

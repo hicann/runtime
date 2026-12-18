@@ -121,8 +121,6 @@ protected:
 
 TEST_F(Arch5162TaskTest, StubTask)
 {
-    Construct2ndSqeForCaptureConditionTask(nullptr, nullptr);
-
     rtStarsSqe_t sqe = {};
     uint16_t eventId = GetSqeEventId(&sqe);
     EXPECT_EQ(eventId, 0U);

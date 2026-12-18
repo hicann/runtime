@@ -115,11 +115,15 @@ void DeviceErrorProc::ProcessReportFastRingBuffer()
             head * sizeof(StarsV2OpExceptionInfo));
         ConvertErrorCodeForFastReport(report);
         uint32_t streamId = report->streamId;
-        if (streamId == UINT16_MAX) {
-            (void)device_->GetStreamSqCqManage()->GetStreamIdBySqId(report->sqId, streamId);
-            report->streamId = streamId;
+        TaskInfo* tsk = nullptr;
+        const rtError_t ret = GetTaskInfoByRtsq(device_, report->sqId, report->sqHead, tsk);
+        if (ret == RT_ERROR_NOT_FOUND) {
+            if (streamId == UINT16_MAX) {
+                (void)device_->GetStreamSqCqManage()->GetStreamIdBySqId(report->sqId, streamId);
+                report->streamId = streamId;
+            }
+            tsk = GetTaskInfo(device_, streamId, report->sqHead, true);
         }
-        TaskInfo* tsk = GetTaskInfo(device_, streamId, static_cast<uint32_t>(report->sqHead), true);
         if (tsk == nullptr) {
             RT_LOG_INNER_MSG(
                 RT_LOG_ERROR,
@@ -134,6 +138,8 @@ void DeviceErrorProc::ProcessReportFastRingBuffer()
             ctrlInfo->head = head;
             continue;
         }
+        streamId = static_cast<uint32_t>(tsk->stream->Id_());
+        report->streamId = streamId;
         MapFusionTaskErrorCode(tsk, report);
         const char* errMsg = "a kernel task";
         uint8_t errModule = ERR_MODULE_TBE;

@@ -37,7 +37,7 @@ static void Construct1stSqeForCaptureConditionTask(TaskInfo* taskInfo, rtStarsSq
     PrintSqe(sqe, "CaptureConditionTask[0]:CondFirst");
 }
 
-void Construct2ndSqeForCaptureConditionTask(TaskInfo* taskInfo, rtStarsSqe_t* sqe)
+static void Construct2ndSqeForCaptureConditionTask(TaskInfo* taskInfo, rtStarsSqe_t* sqe)
 {
     // 构造第2个SQE：NotifyWait，等待子模型执行完成的notify信号
     CaptureConditionTaskInfo* condTaskInfo = &(taskInfo->u.captureConditionTask);
@@ -54,24 +54,17 @@ void Construct2ndSqeForCaptureConditionTask(TaskInfo* taskInfo, rtStarsSqe_t* sq
     PrintSqe(sqe, "CaptureConditionTask[1]:NotifyWait");
 }
 
+void ConstructStarsSqeForConditionNotifyWait(TaskInfo* taskInfo, uint8_t* const command)
+{
+    Construct2ndSqeForCaptureConditionTask(taskInfo, RtPtrToPtr<rtStarsSqe_t*>(command));
+}
+
 static void Construct3rdSqeForCaptureConditionTask(TaskInfo* taskInfo, rtStarsSqe_t* sqe)
 {
     // 构造第3个SQE：JumpBack（仅while类型），条件成立时跳回循环起始位置重新执行
     Stream* const stm = taskInfo->stream;
     CaptureConditionTaskInfo* condTaskInfo = &(taskInfo->u.captureConditionTask);
-    RtStarsCaptureWhileCondJumpBackFc fc = {};
-    constexpr uint64_t funcCallSize = static_cast<uint64_t>(sizeof(RtStarsCaptureWhileCondJumpBackFc));
-    ConstructCaptureConditionJumpBackFc(taskInfo, fc);
-
     RtStarsFunctionCallSqe& sqe2 = sqe->fuctionCallSqe;
-    const rtError_t ret = stm->Device_()->Driver_()->MemCopySync(
-        condTaskInfo->jumpBackFuncCallSvmMem, condTaskInfo->jumpBackFunCallMemSize, &fc, funcCallSize,
-        RT_MEMCPY_HOST_TO_DEVICE);
-    if (ret != RT_ERROR_NONE) {
-        sqe2.sqeHeader.type = RT_STARS_SQE_TYPE_INVALID;
-        return;
-    }
-
     sqe2.kernel_credit = RT_STARS_DEFAULT_KERNEL_CREDIT;
     sqe2.csc = 1U;
     sqe2.sqeHeader.l1_lock = 0U;
@@ -96,12 +89,34 @@ static void ConstructSqeForCaptureConditionTask(TaskInfo* taskInfo, void* const 
     rtStarsSqe_t* const command = static_cast<rtStarsSqe_t*>(sqeBuffer);
 
     Construct1stSqeForCaptureConditionTask(taskInfo, &command[0]);
-    Construct2ndSqeForCaptureConditionTask(taskInfo, &command[1]);
-
-    CaptureConditionTaskInfo* condTaskInfo = &(taskInfo->u.captureConditionTask);
-    if (condTaskInfo->condHandle->GetCondType() == RT_COND_TASK_TYPE_WHILE) {
-        Construct3rdSqeForCaptureConditionTask(taskInfo, &command[2]);
+    if (taskInfo->sqeNum > 1U) {
+        Construct2ndSqeForCaptureConditionTask(taskInfo, &command[1]);
+        if (taskInfo->sqeNum == COND_TASK_WHILE_SQE_NUM) {
+            Construct3rdSqeForCaptureConditionTask(taskInfo, &command[2]);
+        }
     }
+}
+
+static void ConstructSqeForCaptureConditionControlTask(
+    TaskInfo* taskInfo, void* const sqeBuffer, const TaskSqeInfo& sqeInfo)
+{
+    UNUSED(sqeInfo);
+    rtStarsSqe_t* const command = static_cast<rtStarsSqe_t*>(sqeBuffer);
+    RtStarsFunctionCallSqe& sqe = command->fuctionCallSqe;
+    Stream* const stm = taskInfo->stream;
+    CaptureConditionControlTaskInfo* const controlInfo = &(taskInfo->u.captureConditionControlTask);
+    sqe.kernel_credit = RT_STARS_DEFAULT_KERNEL_CREDIT;
+    sqe.csc = 1U;
+    sqe.sqeHeader.type = RT_STARS_SQE_TYPE_COND;
+    sqe.sqeHeader.wr_cqe = stm->GetStarsWrCqeFlag();
+    sqe.sqeHeader.rt_stream_id = static_cast<uint16_t>(stm->Id_());
+    sqe.sqeHeader.task_id = taskInfo->id;
+    sqe.conds_sub_type = (taskInfo->type == TS_TASK_TYPE_CAPTURE_CONDITION_GOTO) ?
+                             CONDS_SUB_TYPE_CAPTURE_MODEL_COND_GOTO :
+                             CONDS_SUB_TYPE_CAPTURE_MODEL_COND_JUMPBACK;
+    ConstructFunctionCallInstr(
+        RtPtrToValue(controlInfo->funcCallSvmMem), controlInfo->funCallMemSize / sizeof(uint32_t), sqe);
+    PrintSqe(command, taskInfo->typeName);
 }
 
 static bool AclgraphCondTaskRegister()
@@ -116,10 +131,15 @@ static bool AclgraphCondTaskRegister()
         .setResultFunc = &SetResultCommon,
         .setStarsResultFunc = &SetStarsResultCommon,
     };
+    TaskFuncSingle controlFuncs = funcs;
+    controlFuncs.toSqeFunc = &ConstructSqeForCaptureConditionControlTask;
+    controlFuncs.taskUnInitFunc = &CaptureConditionControlTaskUnInit;
 
     const auto& chips = GetV100Chips();
     for (const auto chip : chips) {
         RegTaskFunc(chip, TS_TASK_TYPE_CAPTURE_CONDITION, funcs);
+        RegTaskFunc(chip, TS_TASK_TYPE_CAPTURE_CONDITION_GOTO, controlFuncs);
+        RegTaskFunc(chip, TS_TASK_TYPE_CAPTURE_CONDITION_JUMP_BACK, controlFuncs);
     }
 
     return true;

@@ -249,8 +249,19 @@ public:
 
     rtError_t BuildLogicSqs();
     rtError_t AllocAllLogicSqDeviceAddr(const uint32_t additionalSqeNum);
+    // 在最终位置映射建立时登记需要重构的普通 wait Task。
+    void MarkLogicSqSqeRefreshTask(TaskInfo* const task);
+    // 刷新当前模型及其全部子模型中已登记的 Task SQE。
+    rtError_t RefreshLogicSqTaskSqesAll();
     std::list<LogicSq*>& GetLogicSqs() { return logicSqs_; }
-    void CollectSourceStreams(std::vector<std::vector<StreamRange>>& sourceGroups) const;
+    void AddLogicSq(LogicSq* const logicSq, const bool isHead)
+    {
+        logicSqs_.push_back(logicSq);
+        if (isHead) {
+            headLogicSqs_.push_back(logicSq);
+        }
+    }
+    const std::vector<LogicSq*>& GetHeadLogicSqs() const { return headLogicSqs_; }
 
     bool IsCaptureModelRunning(void) const { return (refCount_ != 0U); }
 
@@ -273,6 +284,8 @@ public:
     bool IsSubCaptureModel(void) const { return isSubCaptureModel_; }
 
     void SetSubCaptureModelEnable(void) { isSubCaptureModel_ = true; }
+
+    const std::vector<StreamRange>& GetFlattenedMainRanges() const { return flattenedMainRanges_; }
 
     void SetCondHandle(rtCondHandle_t condHandle) { condHandle_ = condHandle; }
 
@@ -338,6 +351,9 @@ public:
     bool IsExecuteException() const;
     void SetExecuteExceptionFlagForAllModels(bool flag);
     void ClearExecuteExceptionFlagForAllModels();
+    rtError_t BuildFlattenedStreamRanges(Stream* const headStream, std::vector<StreamRange>& ranges);
+    rtError_t CreateLogicSqActiveTask(
+        LogicSq* const currentLogicSq, const LogicSq* const nextLogicSq, const uint32_t hwPos);
 
     GraphUpdateInfo& GetGraphUpdateInfo() { return updateInfo_; }
 
@@ -354,6 +370,12 @@ protected:
     rtError_t ModelIdAlloc() override;
 
 private:
+    void CollectSourceStreamRanges(
+        Stream* const headStream, std::vector<StreamRange>& ranges, const bool stripCascadeActive) const;
+    rtError_t BuildOneToOneCaptureLogicSqs();
+    rtError_t BuildFlattenedCaptureLogicSqs();
+    void ClearLogicSqSqeRefreshTasks();
+    rtError_t RefreshLogicSqTaskSqes();
     rtError_t AllocSqCqProc(const uint32_t logicSqNum) const;
     rtError_t BindSqCq(void);
     rtError_t UnBindSqCq(void);
@@ -365,6 +387,8 @@ private:
     void ClearStreamActiveTask(void);
     void ReleaseArgsDeviceBufferBackups(bool releaseDeviceMemory);
     std::list<void*> argsDeviceBufferBackups_;
+    void ReleaseLogicSqActiveTaskStream(void);
+    void ResetStreamActiveTaskLogicSq(void);
     void FinalizeHostStateOnExit() noexcept;
     Stream* GetOriginalCaptureStream(void) const;
     rtError_t CheckExecuteReady(void) const;
@@ -472,6 +496,15 @@ private:
     uint32_t loadCompleteNotifyId_{0U};             // 用于子模型task error等异常场景
     std::list<LogicSq*> logicSqs_;                  // 归属本model；模型执行/释放随本model
     bool isExecuteException_{false};                // 模型执行是否异常
+    // 需要模型首次激活的入口，级联后继不在其中。
+    std::vector<LogicSq*> headLogicSqs_;
+    // 有序源 SQE 区间，供父层拼接；源缓冲在构建 LogicSq 前保留。
+    std::vector<StreamRange> flattenedMainRanges_;
+    // 最终 LogicSq 位置确定后，需要按 hwPos 重构的普通 wait 类任务。
+    std::mutex logicSqSqeRefreshTaskMutex_;
+    std::set<TaskInfo*> logicSqSqeRefreshTasks_;
+    // 仅管理新级联 Active 的 TaskInfo/FC，不独占 RTSQ。
+    Stream* logicSqActiveTaskStream_{nullptr};
 };
 } // namespace runtime
 } // namespace cce

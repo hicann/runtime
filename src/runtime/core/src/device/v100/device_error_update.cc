@@ -17,8 +17,64 @@
 namespace cce {
 namespace runtime {
 
-static void UpdateHcclFftsPlusTimeoutErrorInfoStreamId(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId)
+// V100 RingBuffer 的 taskId 为真实任务 ID，回填时仅修正源 Stream。
+static void UpdateDvppErrorInfoStreamId(
+    StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId, const uint32_t pos)
 {
+    UNUSED(pos);
+    if (errorInfo->u.dvppErrorInfo.streamId == UINT16_MAX) {
+        errorInfo->u.dvppErrorInfo.streamId = static_cast<uint16_t>(streamId);
+    }
+}
+
+static void UpdateSqeErrorInfoStreamId(
+    StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId, const uint32_t pos)
+{
+    UNUSED(pos);
+    if (errorInfo->u.sqeErrorInfo.streamId == UINT16_MAX) {
+        errorInfo->u.sqeErrorInfo.streamId = static_cast<uint16_t>(streamId);
+    }
+}
+
+static void UpdateWaitTimeoutErrorInfoStreamId(
+    StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId, const uint32_t pos)
+{
+    UNUSED(pos);
+    if (errorInfo->u.timeoutErrorInfo.streamId == UINT16_MAX) {
+        errorInfo->u.timeoutErrorInfo.streamId = static_cast<uint16_t>(streamId);
+    }
+}
+
+static void UpdateAicpuErrorInfoStreamId(
+    StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId, const uint32_t pos)
+{
+    UNUSED(pos);
+    if (errorInfo->u.aicpuErrorInfo.comm.streamId == UINT16_MAX) {
+        errorInfo->u.aicpuErrorInfo.comm.streamId = static_cast<uint16_t>(streamId);
+    }
+
+    const uint16_t type = errorInfo->u.aicpuErrorInfo.comm.type;
+    /* aicpu error by topic scheduler */
+    if (type == static_cast<uint16_t>(AICPU_ERROR)) {
+        if (errorInfo->u.aicpuErrorInfo.aicpu.rspErrorInfo.streamId == UINT16_MAX) {
+            errorInfo->u.aicpuErrorInfo.aicpu.rspErrorInfo.streamId = streamId;
+        }
+    }
+}
+
+static void UpdateCommErrorInfoStreamId(
+    StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId, const uint32_t pos)
+{
+    UNUSED(pos);
+    if (errorInfo->u.coreErrorInfo.comm.streamId == UINT16_MAX) {
+        errorInfo->u.coreErrorInfo.comm.streamId = static_cast<uint16_t>(streamId);
+    }
+}
+
+static void UpdateHcclFftsPlusTimeoutErrorInfoStreamId(
+    StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId, const uint32_t pos)
+{
+    UNUSED(pos);
     if (errorInfo->u.hcclFftsplusTimeoutInfo.common.streamId == UINT16_MAX) {
         errorInfo->u.hcclFftsplusTimeoutInfo.common.streamId = static_cast<uint16_t>(streamId);
     }

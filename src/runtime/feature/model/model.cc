@@ -864,6 +864,7 @@ rtError_t Model::UnBindSqPerStream(Stream* const streamIn)
     return error;
 }
 
+// 未解耦模型通过汇总错误中的 SQ ID 反查源流；解耦模型的内部故障由实际任务 CQE 定位。
 uint32_t Model::GetStreamIdBySqId(const uint16_t sqId) const
 {
     for (auto stm : StreamList_()) {
@@ -880,10 +881,6 @@ rtError_t Model::SendSqe(void)
     COND_PROC((IsSendSqe() == true), return RT_ERROR_NONE);
     const uint32_t deviceId = Context_()->Device_()->Id_();
 
-    // capture software-sq 场景：sqe 在 logicSq.hostSqeAddr_ 中，按 logicSqs_ 遍历
-    // 原 SendSqe 遍历 StreamList_() 用 stm->GetSqeBuffer() 传驱动 StreamTaskFill
-    // software-sq 场景 sqeBuffer_ 已释放，改为遍历 logicSqs_ 用 logicSq->hostSqeAddr_ 传驱动
-    // StreamTaskFill 第2参数用 streamId（非 rtsqId），驱动通过 streamId 定位 stream
     auto* capMdl = dynamic_cast<CaptureModel*>(this);
     COND_RETURN_ERROR(
         (capMdl == nullptr) || (!capMdl->IsSoftwareSqEnable()), RT_ERROR_INVALID_VALUE,
@@ -902,7 +899,7 @@ rtError_t Model::SendSqe(void)
         COND_RETURN_ERROR(
             (ret != RT_ERROR_NONE), ret,
             "fill stream task for logicSq failed. device_id=%u, logicSqId=%u, streamId=%u, sqe_num=%u, retCode=%#x.",
-            deviceId, logicSq->Id_(), logicSq->GetStreamId(), logicSq->GetSqeNum(), static_cast<uint32_t>(ret));
+            deviceId, logicSq->Id_(), streamId, logicSq->GetSqeNum(), static_cast<uint32_t>(ret));
     }
 
     SetIsSendSqe(true);

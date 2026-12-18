@@ -24,6 +24,8 @@
 namespace cce {
 namespace runtime {
 
+rtError_t SubmitCaptureControlTask(TaskInfo* const task) { return task->stream->Device_()->SubmitTask(task); }
+
 const char_t* GetUnsupportedCaptureStreamFlag(const uint32_t flags)
 {
     struct FlagDesc {

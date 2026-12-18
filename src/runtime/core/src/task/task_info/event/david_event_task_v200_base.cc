@@ -124,8 +124,8 @@ void DoCompleteSuccessForDavidEventRecordTask(TaskInfo* const taskInfo, const ui
         RT_LOG_INFO,
         "event_record: device_id=%u, stream_id=%d, task_id=%hu, sq_id=%u, event_id=%u, "
         "timestamp=%#" PRIx64,
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, stream->GetSqId(), eventRecordTaskInfo->eventId,
-        eventRecordTaskInfo->timestamp);
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, stream->GetSqIdByPos(taskInfo->pos),
+        eventRecordTaskInfo->eventId, eventRecordTaskInfo->timestamp);
 }
 
 static void ConstructDavidSqeForEventRecordTask(TaskInfo* const taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo)
@@ -166,9 +166,9 @@ static void ConstructDavidSqeForEventRecordTask(TaskInfo* const taskInfo, void* 
         RT_LOG_INFO,
         "event_record: device_id=%u, stream_id=%hu, task_id=%hu, task_sn=%u, sq_id=%u, event_id=%u, "
         "cntFlag=%u, clrFlag=%u, waitModeBit=%u, recordModeBit=%u, bitmap=%u, cntValue=%u, subType=%s, timeout=%us.",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqId(), notifySqe->notifyId,
-        notifySqe->cntFlag, notifySqe->clrFlag, notifySqe->waitModeBit, notifySqe->recordModeBit, notifySqe->bitmap,
-        notifySqe->cntValue, GetNotifySubType(notifySqe->subType), notifySqe->timeout);
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqIdByPos(taskInfo->pos),
+        notifySqe->notifyId, notifySqe->cntFlag, notifySqe->clrFlag, notifySqe->waitModeBit, notifySqe->recordModeBit,
+        notifySqe->bitmap, notifySqe->cntValue, GetNotifySubType(notifySqe->subType), notifySqe->timeout);
     UpdateDavidSqeHeadUpdate(taskInfo, sqe);
 }
 #endif
@@ -209,7 +209,8 @@ void DavidEventWaitTaskUnInit(TaskInfo* const taskInfo)
     COND_RETURN_NORMAL(eventWaitTaskInfo->event == nullptr, "event is null, device_id=%u", stream->Device_()->Id_());
     RT_LOG(
         RT_LOG_INFO, "event_wait: device_id=%u, stream_id=%d, task_id=%hu, event_id=%u, sq_id=%u",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, eventWaitTaskInfo->eventId, stream->GetSqId());
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, eventWaitTaskInfo->eventId,
+        stream->GetSqIdByPos(taskInfo->pos));
 
     DavidUpdateAndTryToDestroyEvent(taskInfo, &(eventWaitTaskInfo->event), DavidTaskMapType::TASK_MAP_TYPE_WAIT_MAP);
     ReleaseCntNotifyRes(eventWaitTaskInfo->cntRes); // 任务收尾归还引用；末位则 NotifyIdFree + delete
@@ -292,8 +293,8 @@ static void ConstructDavidSqeForEventWaitTask(TaskInfo* taskInfo, void* const sq
         "event_wait: device_id=%u, stream_id=%d, task_id=%u, task_sn=%u, sq_id=%u, event_id=%u, cntFlag=%u, "
         "clrFlag=%u, waitModeBit=" RT_ENUM_LOG_FORMAT(
             "%u") ", recordModeBit=%u, bitmap=%u, cntValue=%u, subType=%s, timeout=%us.",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqId(), notifySqe->notifyId,
-        notifySqe->cntFlag, notifySqe->clrFlag,
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqIdByPos(taskInfo->pos),
+        notifySqe->notifyId, notifySqe->cntFlag, notifySqe->clrFlag,
         RT_ENUM_LOG_VALUE(
             static_cast<uint32_t>(notifySqe->waitModeBit),
             RtCntNotifyWaitModeToString(static_cast<rtCntNotifyWaitMode_t>(notifySqe->waitModeBit))),
@@ -337,7 +338,8 @@ void DavidEventResetTaskUnInit(TaskInfo* const taskInfo)
     COND_RETURN_NORMAL(eventResetTaskInfo->event == nullptr, "event is null, device_id=%u", stream->Device_()->Id_());
     RT_LOG(
         RT_LOG_INFO, "event_reset: device_id=%u, stream_id=%d, task_id=%hu, event_id=%d, sq_id=%u,",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, eventResetTaskInfo->eventId, stream->GetSqId());
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, eventResetTaskInfo->eventId,
+        stream->GetSqIdByPos(taskInfo->pos));
     DavidUpdateAndTryToDestroyEvent(
         taskInfo, &(eventResetTaskInfo->event), DavidTaskMapType::TASK_MAP_TYPE_RECORD_RESET_MAP);
     ReleaseCntNotifyRes(eventResetTaskInfo->cntRes); // 任务收尾归还引用；末位则 NotifyIdFree + delete
@@ -385,9 +387,9 @@ static void ConstructDavidSqeForEventResetTask(TaskInfo* taskInfo, void* const s
         RT_LOG_INFO,
         "event_reset: device_id=%u, stream_id=%d, task_id=%u, task_sn=%u, sq_id=%u, event_id=%u, "
         "cntFlag=%u, clrFlag=%u, waitModeBit=%u, recordModeBit=%u, bitmap=%u, cntValue=%u, subType=%s, timeout=%us.",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqId(), notifySqe->notifyId,
-        notifySqe->cntFlag, notifySqe->clrFlag, notifySqe->waitModeBit, notifySqe->recordModeBit, notifySqe->bitmap,
-        notifySqe->cntValue, GetNotifySubType(notifySqe->subType), notifySqe->timeout);
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqIdByPos(taskInfo->pos),
+        notifySqe->notifyId, notifySqe->cntFlag, notifySqe->clrFlag, notifySqe->waitModeBit, notifySqe->recordModeBit,
+        notifySqe->bitmap, notifySqe->cntValue, GetNotifySubType(notifySqe->subType), notifySqe->timeout);
     UpdateDavidSqeHeadUpdate(taskInfo, sqe);
 }
 

@@ -19,6 +19,7 @@
 #include "david_sqe_adapter.hpp"
 #include "model_maintaince_task.h"
 #include "capture_model.hpp"
+#include "logic_sq.hpp"
 #include "runtime_task_manager.h"
 
 namespace cce {
@@ -45,7 +46,10 @@ rtError_t DavidModelMaintainceTaskInit(
     modelMaintainceTaskInfo->execTimesSvmOffset = 0x0U;
 
     if (mType == MMT_STREAM_ADD) {
-        uint16_t* const execTimesSvm = modelMaintainceTaskInfo->opStream->GetExecutedTimesSvm();
+        Stream* const opStream = modelMaintainceTaskInfo->opStream;
+        const LogicSq* const logicSq = opStream->GetLogicSqByPos(0U);
+        uint16_t* const execTimesSvm =
+            (logicSq != nullptr) ? logicSq->GetExecutedTimesSvm() : opStream->GetExecutedTimesSvm();
         modelMaintainceTaskInfo->execTimesSvmOffset = RtPtrToValue<uint16_t*>(execTimesSvm);
         if ((modelPtr != nullptr && modelPtr->GetModelType() == RT_MODEL_CAPTURE_MODEL) &&
             (dev->CheckFeatureSupport(TS_FEATURE_SQ_DYNAMIC_ENABLE_CQE))) {

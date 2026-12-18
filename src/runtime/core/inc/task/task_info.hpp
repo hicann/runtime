@@ -163,6 +163,7 @@ typedef struct tagTaskInfoStru {
         SqeUpdateTaskInfo sqeUpdateTask;
 
         CaptureConditionTaskInfo captureConditionTask;
+        CaptureConditionControlTaskInfo captureConditionControlTask;
         ModelSerialSchedTaskInfo modelSerialSchedTask;
         SqExecTimesAddrTaskInfo sqExecTimesAddrTask;
     } u;
@@ -195,6 +196,10 @@ uint32_t GetReportCount(const rtPkgDesc pkgStat[], const uint8_t profEnabled);
 bool CheckPackageState(const TaskInfo* taskInfo);
 uint32_t GetFlipTaskId(uint32_t taskId, uint16_t flipNum);
 TaskInfo* GetRealReportFaultTask(TaskInfo* taskInfo, const void* info);
+// pos 为源 Stream 的 SQE 位置，先转换为任务 ID 再查询 TaskInfo。
+TaskInfo* GetTaskByPos(Stream* const stream, const uint32_t pos);
+// hwPos 是最终 LogicSq 的 SQE 位置。只有 RTSQ 未关联 LogicSq 时才返回 RT_ERROR_NOT_FOUND。
+rtError_t GetTaskInfoByRtsq(const Device* const dev, const uint32_t rtsqId, const uint32_t hwPos, TaskInfo*& taskInfo);
 void TaskFailCallBack(
     const uint32_t streamId, const uint32_t taskId, const uint32_t threadId, const uint32_t retCode,
     const Device* const dev, bool isNeedTransTaskId = false);

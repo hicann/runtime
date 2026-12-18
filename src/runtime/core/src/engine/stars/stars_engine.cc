@@ -47,6 +47,8 @@
 #include "aicpu_timeout_manager.h"
 #include "cq_adapter.hpp"
 #include "task_info.hpp"
+#include "logic_sq.hpp"
+#include "logic_sq_manage.hpp"
 
 namespace {
 constexpr uint16_t TASK_RECLAIM_MAX_NUM = 64U;       // Max reclaim num per query.
@@ -727,7 +729,7 @@ rtError_t StarsEngine::MonitorTaskReclaim(uint16_t errorStreamId)
     return RT_ERROR_NONE;
 }
 
-rtError_t StarsEngine::ProcLogicCqUntilEmpty(const Stream* const stm, uint32_t& taskId)
+rtError_t StarsEngine::ProcLogicCqUntilEmpty(const Stream* const stm, uint32_t& taskId, const LogicSq* const logicSq)
 {
     Device* const dev = GetDevice();
     constexpr bool isFastCq = false;
@@ -739,7 +741,13 @@ rtError_t StarsEngine::ProcLogicCqUntilEmpty(const Stream* const stm, uint32_t& 
     CqWaitInfo waitInfo = {};
     waitInfo.devId = dev->Id_();
     waitInfo.tsId = dev->DevGetTsId();
-    waitInfo.cqId = (logicCqId != MAX_UINT32_NUM) ? logicCqId : stm->GetCqId();
+    if (logicCqId != MAX_UINT32_NUM) {
+        waitInfo.cqId = logicCqId;
+    } else if (logicSq != nullptr) {
+        waitInfo.cqId = logicSq->GetCqId();
+    } else {
+        waitInfo.cqId = stm->GetCqId();
+    }
     waitInfo.isFastCq = isFastCq;
     waitInfo.isLogicCq = (logicCqId != MAX_UINT32_NUM) ? true : false;
     waitInfo.timeout = RT_REPORT_WITHOUT_TIMEOUT; // get logic report without timeout
@@ -786,8 +794,10 @@ rtError_t StarsEngine::ProcLogicCqUntilEmpty(const Stream* const stm, uint32_t& 
             RT_LOG(
                 RT_LOG_INFO, "Notify: cnt=%u, idx=%u, stream_id=%hu, task_id=%u, sqeType=%u, retCode=%#x, errType=%#x.",
                 cnt, idx, report.streamId, taskId, static_cast<uint32_t>(sqeType), report.errorCode, report.errorType);
+            // V100 CQE 沿用 SQE 的源 streamId/taskId，平铺后不使用轮询 Stream 定位。
+            const uint32_t reportStreamId = report.streamId & 0x7FFFU;
             TaskInfo* const reportTask =
-                GetDevice()->GetTaskFactory()->GetTask(static_cast<int32_t>(streamId), static_cast<uint16_t>(taskId));
+                dev->GetTaskFactory()->GetTask(static_cast<int32_t>(reportStreamId), static_cast<uint16_t>(taskId));
             if (reportTask == nullptr) {
                 RT_LOG(RT_LOG_WARNING, "reportTask == nullptr");
                 ProcLogicCqReport(report, false, nullptr);
@@ -1026,6 +1036,7 @@ void StarsEngine::ProcReport(
             GetCurrentTid(),    GetDevice()->GetAtraceHandle(),         {}};
         param.u.cqReportParams = {cqId, report.errorCode, report.sqeType};
         AtraceSubmitLog(TYPE_CQ_REPORT, param);
+        // V100 CQE 携带 SQE 源任务身份，正常和异常报告均按该身份定位。
         TaskInfo* const reportTask =
             GetDevice()->GetTaskFactory()->GetTask(static_cast<int32_t>(report.streamId), report.taskId);
         RT_LOG(
@@ -1472,6 +1483,7 @@ void StarsEngine::ProcLogicCqReport(const rtCqReport_t& logicCq, const bool isSt
                                      "unknown";
     TaskInfo* faultTaskPtr = nullptr;
 
+    // 优先复用已定位任务；否则按 V100 CQE 中来自 SQE 的源任务身份查找。
     if (reportTask == nullptr) {
         reportTask = GetDevice()->GetTaskFactory()->GetTask(static_cast<int32_t>(streamId), taskId);
     }
@@ -1872,7 +1884,25 @@ void StarsEngine::RecycleThreadDo()
     device_->FreeFftsPlusArgHandleCache();
 }
 
-void StarsEngine::ProcCqeForSinkStm(Stream* const stm)
+void StarsEngine::ProcCqeForOneLogicSq(Stream* const stm, uint32_t logicSqId)
+{
+    if ((!stm->Device_()->GetLogicSqManage()->IsExistCqe(logicSqId)) && (stm->GetCqePendingCnt() == 0U) &&
+        !stm->GetNeedRecvCqeFlag()) {
+        return;
+    }
+
+    LogicSq* logicSq = nullptr;
+    const rtError_t ret = stm->Device_()->GetLogicSqManage()->GetLogicSqById(logicSqId, logicSq);
+    if (ret != RT_ERROR_NONE) {
+        RT_LOG(
+            RT_LOG_ERROR, "Get logic sq failed, logic_sq_id=%u, retCode=%#x.", logicSqId, static_cast<uint32_t>(ret));
+        return;
+    }
+    uint32_t taskId = MAX_UINT16_NUM;
+    (void)ProcLogicCqUntilEmpty(stm, taskId, logicSq);
+}
+
+void StarsEngine::ProcCqeForOneStream(Stream* const stm)
 {
     if ((!stm->IsExistCqe()) && (stm->GetCqePendingCnt() == 0U) && (stm->GetNeedRecvCqeFlag() == false)) {
         return;
@@ -1882,6 +1912,23 @@ void StarsEngine::ProcCqeForSinkStm(Stream* const stm)
     uint32_t taskId = MAX_UINT16_NUM;
     (void)ProcLogicCqUntilEmpty(stm, taskId);
 }
+
+void StarsEngine::ProcCqeForSinkStm(Stream* const stm)
+{
+    const std::set<uint32_t> logicSqIds = stm->GetLogicSqIds();
+    // 非扩流场景或者没有logic sq，则仍然按照stream的方法收cqe
+    if (!stm->IsSoftwareSqEnable() || logicSqIds.empty()) {
+        ProcCqeForOneStream(stm);
+        return;
+    }
+
+    // 一个stream可能分布到多个logic sq上，对应多个rtsq id，每个都遍历下
+    for (uint32_t logicSqId : logicSqIds) {
+        ProcCqeForOneLogicSq(stm, logicSqId);
+    }
+    stm->SetNeedRecvCqeFlag(false);
+}
+
 void StarsEngine::RecycleTaskProcessForSeparatedStm(TaskInfo* const recycleTask, const uint32_t devId)
 {
     COND_PROC(((recycleTask == nullptr)), return;);

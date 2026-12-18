@@ -79,7 +79,8 @@ public:
     using ExtProcessorFn = std::function<void(
         const DevRingBufferCtlInfo* ctlInfo, size_t elementSize, uint32_t& head, uint32_t tail, uint32_t errorType,
         const StarsDeviceErrorInfoRingBuffer* rbErrorInfo, StarsDeviceErrorInfo& mergedOut)>;
-    using ErrorInfoUpdateProc = void (*)(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId);
+    using ErrorInfoUpdateProc =
+        void (*)(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId, const uint32_t pos);
 
     // create a ringbuffer and send task to device.
     rtError_t CreateDeviceRingBufferAndSendTask();
@@ -261,11 +262,6 @@ void RegErrorProcFunc(rtChipType_t chipType, uint64_t errorType, DeviceErrorProc
 const std::map<uint64_t, DeviceErrorProc::StarsErrorInfoProc>& GetErrorProcFuncMap(rtChipType_t chipType);
 void UpdateDeviceErrorProcFunc(std::map<uint64_t, DeviceErrorProc::StarsErrorInfoProc>& funcMap);
 void UpdateDeviceErrorInfoHookFunc(std::map<uint64_t, DeviceErrorProc::ErrorInfoUpdateProc>& funcMap);
-void UpdateDvppErrorInfoStreamId(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId);
-void UpdateSqeErrorInfoStreamId(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId);
-void UpdateWaitTimeoutErrorInfoStreamId(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId);
-void UpdateAicpuErrorInfoStreamId(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId);
-void UpdateCommErrorInfoStreamId(StarsDeviceErrorInfo* const errorInfo, const uint32_t streamId);
 uint16_t GetMteErrWaitCount();
 std::string FormatRasFaultDesc(const uint32_t eventId, const std::string& eventName);
 RasEventMatch QueryRasFaultEvents(const Device* const dev, uint64_t deviceTimeMs, uint64_t windowAfterMs);

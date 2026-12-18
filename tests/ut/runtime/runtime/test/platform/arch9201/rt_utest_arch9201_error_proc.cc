@@ -481,7 +481,8 @@ TEST_F(Arch9201ErrorProcTest, ProcessStarv2OneElement_AicoreAicpuFusionError)
         extData->info[0].aicCond = 0x55667788U;
         extData->info[0].vecErrInfoT06 = vecErrInfoT06;
 
-        const std::pair<uint32_t, uint32_t> exceptionRegKey = {errorStreamId, taskSn};
+        const std::pair<uint32_t, uint32_t> exceptionRegKey = {
+            static_cast<uint32_t>(stream->GetExposedStreamId()), taskSn};
         auto& exceptionRegMap = device->GetExceptionRegMap();
         (void)exceptionRegMap.erase(exceptionRegKey);
         g_printErrCnt = 0;

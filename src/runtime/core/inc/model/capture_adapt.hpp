@@ -32,6 +32,8 @@ rtError_t WaitStreamSyncEvent(Event* event, Stream* stream);
 rtError_t CaptureStreamRecordWait(Context* ctx, Stream* recordStream, Stream* waitStream);
 TaskInfo* GetStreamTaskInfo(const Device* const dev, uint16_t streamId, uint16_t pos);
 rtError_t SendNopTask(const Context* const curCtx, Stream* const stm);
+// 共用条件控制任务组的创建流程，任务发送仍使用各平台自己的 SQE 提交接口。
+rtError_t SubmitCaptureControlTask(TaskInfo* const task);
 bool TaskTypeIsSupportTaskGroup(const TaskInfo* const task);
 void ConstructStarsSqeForNotifyRecordTask(TaskInfo* taskInfo, uint8_t* const command);
 void ConstructStarsSqeForConditionNotifyWait(TaskInfo* taskInfo, uint8_t* const command);

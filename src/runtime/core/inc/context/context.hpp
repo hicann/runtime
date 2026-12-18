@@ -159,6 +159,8 @@ public:
 
     rtError_t ModelUnbindStream(Model* const mdl, Stream* const stm);
 
+    void RemoveStream(Stream* const stm);
+
     rtError_t ModelAddStream(Model* const mdl, Stream* const stm, const uint32_t flag);
 
     rtError_t ModelDelStream(Model* const mdl, Stream* const stm);

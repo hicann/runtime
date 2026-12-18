@@ -803,6 +803,7 @@ struct RtStarsCondStoreCurModelPara {
 struct rtStarsCaptureCondFcPara_t {
     uint64_t devAddr;             // condHandle->GetDevAddr()
     uint64_t sqIdMemAddr;         // current SQ ID ， for goto_r
+    uint64_t transferTargetsAddr; // CaptureTransferTargetParam device array
     uint64_t headSqArrPtrArrAddr; // pointer array device address
     uint64_t modelSqCountArrAddr; // count array device address
     uint64_t modelCount;          // sub model count
@@ -814,6 +815,7 @@ struct rtStarsCaptureCondFcPara_t {
     uint64_t streamSvmPtrArrAddr; // streamSvm pointer array
     uint64_t deltaOffset;         // offset delta relative to RtStarsModelExeFuncCall
     uint64_t sqHeadNext;          // (IF/SWITCH= task_pos + 2, WHILE=task_pos + 3)
+    uint16_t srcRtsqId;           // Condition Task所在 LogicSq 的物理 RTSQ ID
 };
 
 // IF condition func call
@@ -887,21 +889,103 @@ struct RtStarsCaptureSwitchCondFc {
     RtStarsCondOpNop nop;
 };
 
-// while jump back condition func call
-struct RtStarsCaptureWhileCondJumpBackFc {
-    RtStarsCondOpLoadImm loadDevAddr;  // LDI R1, devAddr
-    RtStarsSetCsrJumpPc jumpPcToEnd;   // SetJumpPc offset_to_end
-    RtStarsCondOpBranch beqToSkip;     // BEQ r1 r0 offset_to_end
-
-    RtStarsCondOpLHWI lhwi;            // load sqHead
-    RtStarsCondOpLLWI llwi;
-    RtStarsCondOpLoadImm loadSqId;     // load sqIdMemAddr stream->GetSqIdMemAddr()
-
-    RtStarsCondOpImmSLLI slli;         // r4 = r4 < 16
-    RtStarsCondOpOp op;                // r3 = r3 | r4, sqId=r3[10:0], head=r3[31:16]
-    RtStarsCondOpStreamGotoR goto_pre; // modify sq head, sqe pre;
-
+// 同 SQ 仅使用 gotoTargetR；跨 SQ 使用 disable/goto/计数/active/deactive，未使用槽位填 NOP。
+struct RtStarsCaptureConditionTransferFc {
+    RtStarsCondOpLHWI lhwiTarget;
+    RtStarsCondOpLLWI llwiTarget;
+    RtStarsCondOpStreamGotoR gotoTargetR;
+    RtStarsDisableStreamI disableTargetSq;
+    RtStarsCondOpStreamGotoI gotoTarget;
+    RtStarsAddStreamActiveTimes addTargetActiveTimes;
+    RtStarsCondOpStreamActiveI activeTargetSq;
+    RtStarsCondOpStreamDeActiveI deactiveCurrentSq;
     RtStarsCondOpNop end;
+};
+
+// WHILE 尾部重新读取条件值，在 true/false 两个 Transfer 块间选择。
+struct RtStarsCaptureConditionJumpBackTransferFc {
+    RtStarsCondOpLoadImm loadDevAddr;
+    RtStarsSetCsrJumpPc jumpPcToFalse;
+    RtStarsCondOpBranch beqToFalse;
+    RtStarsCaptureConditionTransferFc trueTransfer;
+    RtStarsSetCsrJumpPc jumpPcToEnd;
+    RtStarsCondOpBranch branchToEnd;
+    RtStarsCaptureConditionTransferFc falseTransfer;
+    RtStarsCondOpNop end;
+};
+
+struct RtStarsCapCondSelectBranchFc {
+    RtStarsCondOpBranch branchFirstModel;
+    RtStarsCondOpImm setSecondTargetIndex;
+    RtStarsCondOpBranch branchSecondModel;
+};
+
+// 解析目标下标：有效子模型保存下标后进入 ModelExecute，未命中直接加载默认目标。
+struct RtStarsCaptureConditionInitialResolveFc {
+    RtStarsCondOpLoadImm loadDevAddr;
+    RtStarsCondOpImm initOrCopyTargetIndex;
+    RtStarsCondOpLHWI lhwiModelCount;
+    RtStarsCondOpLLWI llwiModelCount;
+    RtStarsSetCsrJumpPc jumpPcToStorePara;
+    RtStarsCapCondSelectBranchFc selectBranch;
+    RtStarsCondOpLHWI lhwiPhIndex;
+    RtStarsCondOpLLWI llwiPhIndex;
+    RtStarsSetCsrJumpPc jumpPcToLoadTarget;
+    RtStarsCondOpBranch branchToLoadTarget;
+};
+
+// 根据 targetIndex 从16字节目标项中加载 gotoValue、executedTimesSvm 和 targetRtsqId。
+struct RtStarsCaptureConditionLoadTargetFc {
+    RtStarsCondOpImmSLLI slliTargetIndex;
+    RtStarsCondOpLHWI lhwiTargetsAddr;
+    RtStarsCondOpLLWI llwiTargetsAddr;
+    RtStarsCondOpOp addTargetAddr;
+    RtStarsCondOpLoad loadGotoValue;
+    RtStarsCondOpLoad loadExecutedTimesSvm;
+    RtStarsCondOpImm extractTargetRtsqId;
+};
+
+// 所有分支共用的查表式 Transfer：同 RTSQ 仅 GotoR，跨 RTSQ 完成激活和源 SQ 停止。
+struct RtStarsCaptureConditionDynamicTransferFc {
+    RtStarsCondOpLHWI lhwiInvalidTarget;
+    RtStarsCondOpLLWI llwiInvalidTarget;
+    RtStarsSetCsrJumpPc jumpPcToSkipTransfer;
+    RtStarsCondOpBranch branchToSkipTransfer;
+    RtStarsCondOpLHWI lhwiSrcRtsqId;
+    RtStarsCondOpLLWI llwiSrcRtsqId;
+    RtStarsSetCsrJumpPc jumpPcToSameRtsq;
+    RtStarsCondOpBranch branchToSameRtsq;
+
+    RtStarsCondOpImmSLLI slliSqVirtualOffset;
+    RtStarsCondOpLHWI lhwiSqVirtualArr;
+    RtStarsCondOpLLWI llwiSqVirtualArr;
+    RtStarsCondOpOp addSqVirtualAddr;
+    RtStarsCondOpLoad loadSqVirtualAddr;
+    RtStarsSwitchDisableStreamI disableTargetSq;
+    RtStarsCondOpStreamGotoR moveToOtherSqHead;
+    RtStarsCondOpLoad loadExecutedTimes;
+    RtStarsCondOpImm addExecutedTimes;
+    RtStarsCondOpStore storeExecutedTimes;
+    RtStarsCondOpStreamActiveR activeTargetSq;
+    RtStarsCondOpStreamDeActiveI deactiveCurrentSq;
+    RtStarsSetCsrJumpPc jumpPcToEnd;
+    RtStarsCondOpBranch branchToEnd;
+
+    RtStarsCondOpStreamGotoR moveToCurSqHead;
+    RtStarsCondOpNop end;
+};
+
+// 固定长度 Condition FunctionCall，分支数量只影响目标参数表大小。
+struct RtStarsCaptureConditionDynamicFc {
+    RtStarsCaptureConditionInitialResolveFc firstResolve;
+    RtStarsCondOpLHWI lhwiTargetIndexAddr;
+    RtStarsCondOpLLWI llwiTargetIndexAddr;
+    RtStarsCondOpStore storeTargetIndex;
+    RtStarsCondStoreCurModelPara storeModelPara;
+    RtStarsModelExeFuncCall modelExecute;
+    RtStarsCondOpLoadImm loadTargetIndex;
+    RtStarsCaptureConditionLoadTargetFc loadTarget;
+    RtStarsCaptureConditionDynamicTransferFc transfer;
 };
 
 #pragma pack(pop)

@@ -240,6 +240,8 @@ Stream::~Stream()
         FinalizeHostStateOnExit();
         return;
     }
+
+    ClearLogicSqId();
     const auto releaseHostBuffers = [this]() {
         try {
             DELETE_A(taskPublicBuff_);
@@ -1118,12 +1120,6 @@ rtError_t Stream::SetupWithoutBindSq()
 
     /* pre alloc sq and cq */
     device_->GetDeviceSqCqManage()->PreAllocSqCq();
-    const uint64_t sqIdMemAddr = device_->AllocSqIdMemAddr();
-    COND_RETURN_ERROR(
-        (sqIdMemAddr == 0UL), RT_ERROR_MEMORY_ALLOCATION,
-        "Failed to allocate memory for sq id, device_id=%u, stream_id=%d.", device_->Id_(), Id_());
-
-    SetSqIdMemAddr(sqIdMemAddr);
     RT_LOG(
         RT_LOG_INFO,
         "stream setup end, stream_id=%d, IsTaskSink=%d, sqId=%u, cqId=%u, deviceId=%u, streamResId=%u, sqAddr=0x%llx",
@@ -1889,6 +1885,7 @@ void Stream::RecycleDelayedTasksAfterTearDown(const bool eraseProfiler)
         (void)device_->GetTaskFactory()->Recycle(recycleTask);
         delayRecycleTaskid_.pop_back();
     }
+    conditionTaskIds_.clear();
 }
 
 rtError_t Stream::UnsubscribeStreamReportOnTearDown(Runtime* const rt)
@@ -4317,6 +4314,12 @@ rtError_t Stream::StarsWaitForTask(const uint32_t taskId, const bool isNeedWaitS
         "last_task_id=%u, timeout=%dms.",
         deviceId, streamId_, taskId, finishTaskId_, lastTaskId_, timeout);
 
+    if ((Model_() != nullptr) && Model_()->IsSupportDecoupling()) {
+        // aclgraph模型流不支持同步
+        RT_LOG(RT_LOG_DEBUG, "Stream belongs to the decoupled model.");
+        return RT_ERROR_NONE;
+    }
+
     if ((!device_->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_MODEL_STREAM_DOT_SYNC)) && (GetBindFlag())) {
         return ModelWaitForTask(taskId, isNeedWaitSyncCq);
     }
@@ -4586,13 +4589,6 @@ uint64_t Stream::GetSqIdMemAddrByPos(const uint32_t pos) const
         return GetSqIdMemAddr();
     }
 
-    COND_PROC(GetSqIdMemAddr() != 0UL,
-              RT_LOG(
-                  RT_LOG_WARNING,
-                  "sqIdMemAddr should be transferred to logicSq, device_id=%u, model_id=%u, stream_id=%d, task_pos=%u, "
-                  "sqIdMemAddr=%#lx.",
-                  device_->Id_(), mdl->Id_(), Id_(), pos, GetSqIdMemAddr()););
-
     uint32_t logicSqId = 0U;
     uint32_t hwPos = 0U;
     if (!GetHwPosByPos(pos, logicSqId, hwPos)) {
@@ -4639,6 +4635,60 @@ uint32_t Stream::GetHwPosByPos(const uint32_t pos) const
     }
 
     return realPos;
+}
+
+uint32_t Stream::GetSqIdByPos(const uint32_t pos) const
+{
+    Model* mdl = Model_();
+    if ((!IsSoftwareSqEnable()) || (!GetCaptureFunc().isCaptureFinish(mdl))) {
+        return GetSqId();
+    }
+
+    uint32_t logicSqId = 0U;
+    uint32_t hwPos = 0U;
+    if (!GetHwPosByPos(pos, logicSqId, hwPos)) {
+        RT_LOG(
+            RT_LOG_WARNING, "no hwPos, device_id=%u, model_id=%u, stream_id=%d, task_pos=%u", device_->Id_(),
+            mdl->Id_(), Id_(), pos);
+        return MAX_UINT32_NUM;
+    }
+
+    uint32_t rtsqId = MAX_UINT32_NUM;
+    if ((device_->GetLogicSqManage()->GetRtsqIdByLogicSqId(logicSqId, rtsqId) != RT_ERROR_NONE)) {
+        RT_LOG(
+            RT_LOG_WARNING, "Get logicSq failed, device_id=%u, model_id=%u, stream_id=%d, task_pos=%u, logic_sq_id=%u.",
+            device_->Id_(), mdl->Id_(), Id_(), pos, logicSqId);
+        return MAX_UINT32_NUM;
+    }
+
+    return rtsqId;
+}
+
+uint32_t Stream::GetSqDepthByPos(const uint32_t pos) const
+{
+    Model* mdl = Model_();
+    if ((!IsSoftwareSqEnable()) || (!GetCaptureFunc().isCaptureFinish(mdl))) {
+        return GetSqDepth();
+    }
+
+    uint32_t logicSqId = 0U;
+    uint32_t hwPos = 0U;
+    if (!GetHwPosByPos(pos, logicSqId, hwPos)) {
+        RT_LOG(
+            RT_LOG_WARNING, "no hwPos, device_id=%u, model_id=%u, stream_id=%d, task_pos=%u", device_->Id_(),
+            mdl->Id_(), Id_(), pos);
+        return MAX_UINT32_NUM;
+    }
+
+    uint32_t sqDepth = MAX_UINT32_NUM;
+    if ((device_->GetLogicSqManage()->GetSqDepthByLogicSqId(logicSqId, sqDepth) != RT_ERROR_NONE)) {
+        RT_LOG(
+            RT_LOG_WARNING, "Get logicSq failed, device_id=%u, model_id=%u, stream_id=%d, task_pos=%u, logic_sq_id=%u.",
+            device_->Id_(), mdl->Id_(), Id_(), pos, logicSqId);
+        return MAX_UINT32_NUM;
+    }
+
+    return sqDepth;
 }
 
 rtError_t Stream::AllocLogicCq(
@@ -5140,6 +5190,7 @@ void Stream::ResetHostResourceForPersistentStream()
     ResetStreamConstruct();
     isModelComplete = false;
     delayRecycleTaskid_.clear();
+    conditionTaskIds_.clear();
     taskPersistentHead_.Set(0U);
     taskPersistentTail_.Set(0U);
     (void)memset_s(taskPersistentBuff_, sizeof(taskPersistentBuff_), 0U, sizeof(taskPersistentBuff_));
@@ -5403,6 +5454,10 @@ void Stream::LogModelDebugDotTask(TaskInfo* const task, const ModelDebugTaskCurs
     uint32_t notifyId = MAX_UINT32_NUM;
     uint64_t devAddr = MAX_UINT64_NUM;
     GetTaskEventIdOrNotifyId(task, eventId, notifyId, devAddr);
+
+    if ((task->type == TS_TASK_TYPE_STREAM_ACTIVE) && task->u.streamactiveTask.isFlattenedOut) {
+        return;
+    }
 
     if (eventId != INVALID_EVENT_ID) {
         RT_LOG_MODEL_DOT(
@@ -5742,6 +5797,10 @@ double Stream::CollectTraceEventsForModelStm(
             condition.dur = std::max(condition.dur, span);
             parent.endTs = condition.ts + condition.dur;
             parent.nextTaskTs = parent.endTs + conditionGap;
+            continue;
+        }
+        // 时序图只展示最终执行序列，过滤已被平铺替换的源级联 Active。
+        if ((task->type == TS_TASK_TYPE_STREAM_ACTIVE) && task->u.streamactiveTask.isFlattenedOut) {
             continue;
         }
 
@@ -6125,15 +6184,6 @@ rtError_t Stream::RestoreForSoftwareSq()
     // SqId_恢复默认值、cqId_恢复默认值、sqRegVirtualAddr恢复默认值
     ResetSqCq();
 
-    // 仅重置stream自身仍持有的sqIdMemAddr，典型如activeSQEStream；已转移到logicSq的地址由CaptureModel处理。
-    const uint64_t sqIdMemAddr = GetSqIdMemAddr();
-    if (sqIdMemAddr != 0UL) {
-        error = drv->MemSetSync(RtValueToPtr<void*>(sqIdMemAddr), sizeof(uint64_t), 0U, sizeof(uint64_t));
-        COND_RETURN_ERROR(
-            (error != RT_ERROR_NONE), error, "Set sq id to invalid value failed, streamId=%d, deviceId=%u, ret=%d.",
-            streamId_, deviceId, error);
-    }
-
     // sqDepth_恢复默认值
     SetSqDepth(STREAM_SQ_MAX_DEPTH);
 
@@ -6211,6 +6261,24 @@ rtError_t Stream::GetDevArgsAddr(
         RT_LOG(RT_LOG_INFO, "args[%u]:%08x", i, cmd[i]);
     }
     return error;
+}
+
+void Stream::InsertLogicSqId(uint32_t logicSqId)
+{
+    const std::lock_guard<std::mutex> logicSqIdLock(logicSqIdLock_);
+    logicSqIds_.insert(logicSqId);
+}
+
+void Stream::ClearLogicSqId(void)
+{
+    const std::lock_guard<std::mutex> logicSqIdLock(logicSqIdLock_);
+    logicSqIds_.clear();
+}
+
+std::set<uint32_t> Stream::GetLogicSqIds() const
+{
+    const std::lock_guard<std::mutex> logicSqIdLock(logicSqIdLock_);
+    return logicSqIds_;
 }
 
 } // namespace runtime

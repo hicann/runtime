@@ -75,6 +75,7 @@ static bool CaptureFuncRegister()
         .createContextExtension = nullptr,
         .createStreamExtension = nullptr,
         .createSubCaptureModels = nullptr,
+        .streamAddCondTask = nullptr,
         .detachCaptureEvent = nullptr,
         .setTaskGroupErrCode = nullptr,
         .allocCaptureTask = &AllocCaptureTaskStub,
@@ -317,6 +318,14 @@ rtError_t CaptureModel::MarkStreamActiveTask(TaskInfo* streamActiveTask)
     UNUSED(streamActiveTask);
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
+
+void CaptureModel::MarkLogicSqSqeRefreshTask(TaskInfo* const task) { UNUSED(task); }
+
+void CaptureModel::ClearLogicSqSqeRefreshTasks() {}
+
+rtError_t CaptureModel::RefreshLogicSqTaskSqes() { return RT_ERROR_FEATURE_NOT_SUPPORT; }
+
+rtError_t CaptureModel::RefreshLogicSqTaskSqesAll() { return RT_ERROR_FEATURE_NOT_SUPPORT; }
 
 rtError_t CaptureModel::RestoreForSoftwareSq(Device* const dev)
 {
@@ -574,12 +583,9 @@ rtError_t CaptureModel::AllocAllLogicSqDeviceAddr(const uint32_t additionalSqeNu
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
-void CaptureModel::CollectSourceStreams(std::vector<std::vector<StreamRange>>& sourceGroups) const
-{
-    sourceGroups.clear();
-}
-
 LogicSq::~LogicSq() noexcept {}
+
+uint16_t* LogicSq::GetExecutedTimesSvm() const { return nullptr; }
 
 bool LogicSq::GetStreamIdAndPosByHwPos(const uint32_t hwPos, uint32_t& streamId, uint32_t& pos) const
 {
@@ -628,7 +634,30 @@ rtError_t LogicSqManage::BindRtsqToLogicSq(const uint32_t rtsqId, const uint32_t
 
 void LogicSqManage::UnbindRtsqFromLogicSq(const uint32_t rtsqId) { UNUSED(rtsqId); }
 
-rtError_t LogicSqManage::GetLogicSqIdByRtsqId(const uint32_t rtsqId, uint32_t& logicSqId) const
+bool LogicSqManage::IsRtsqBoundToLogicSq(const uint32_t rtsqId) const
+{
+    UNUSED(rtsqId);
+    return false;
+}
+
+rtError_t LogicSqManage::GetStreamIdAndPosBySqIdAndHwPos(
+    const uint32_t rtsqId, const uint32_t hwPos, uint32_t& streamId, uint32_t& pos) const
+{
+    UNUSED(rtsqId);
+    UNUSED(hwPos);
+    UNUSED(streamId);
+    UNUSED(pos);
+    return RT_ERROR_NOT_FOUND;
+}
+
+rtError_t LogicSqManage::GetSqDepthByLogicSqId(const uint32_t logicSqId, uint32_t& sqDepth) const
+{
+    UNUSED(sqDepth);
+    UNUSED(logicSqId);
+    return RT_ERROR_STREAM_INVALID;
+}
+
+rtError_t LogicSqManage::GetRtsqIdByLogicSqId(const uint32_t logicSqId, uint32_t& rtsqId) const
 {
     UNUSED(rtsqId);
     UNUSED(logicSqId);
@@ -640,6 +669,12 @@ rtError_t LogicSqManage::GetLogicSqById(const uint32_t logicSqId, LogicSq*& logi
     UNUSED(logicSqId);
     UNUSED(logicSq);
     return RT_ERROR_STREAM_INVALID;
+}
+
+bool LogicSqManage::IsExistCqe(const uint32_t logicSqId) const
+{
+    UNUSED(logicSqId);
+    return false;
 }
 
 rtError_t GetActiveStreamSqId(TaskInfo* const task, uint32_t& activeStreamSqId)

@@ -698,12 +698,40 @@ struct SqeUpdateTaskInfo {
     void* updateArgHandle;
 };
 
+struct CaptureTaskRef {
+    // 捕获阶段记录逻辑任务坐标；LogicSq 构造完成后再解析为 sqId + hwPos。
+    uint32_t streamId;
+    uint32_t taskId;
+};
+
+struct CaptureTransferTargetParam {
+    // 低位为目标 RTSQ ID，高位为目标 hwPos，可直接作为 GotoR 的源操作数。
+    uint64_t gotoValue;
+    // 目标 LogicSq 的执行次数计数地址，跨 RTSQ 激活时使用。
+    uint64_t executedTimesSvm;
+};
+
 struct CaptureConditionTaskInfo {
     // === 全局属性 ===
-    CondHandle* condHandle; // 条件操作 Handle（type/size/devAddr 均可从中获取）
+    CondHandle* condHandle;        // 条件操作 Handle（type/size/devAddr 均可从中获取）
     rtModel_t* modelRIArray;
+    CaptureTaskRef* branchTargets; // 各分支平铺后入口，数组内存由 condition TaskInfo 持有
+    CaptureTaskRef defaultTarget;  // 条件不命中时的 PH 任务
+    uint32_t branchTargetCount;    // 与 CondHandle 子模型顺序一致
 
-    // === SQE[0] CondFirst：条件判断 FunctionCall ===
+    // 捕获顺序的控制任务引用：GOTO/JumpBack 在前、PH 在最后，不包含 Condition 自身。
+    // 仅保存逻辑身份；引用数组由 Condition 持有，控制任务仍由各自源 Stream 管理和回收。
+    CaptureTaskRef* controlTaskRefs;
+    uint32_t controlTaskCount;
+
+    // 非解耦组合 SQE 的 NotifyWait 和 WHILE 回跳指令。
+    uint32_t notifyId;
+    uint32_t notifyTimeout;
+    void* jumpBackBaseFuncCallSvmMem;
+    void* jumpBackFuncCallSvmMem;
+    uint64_t jumpBackFunCallMemSize;
+
+    // === 单 SQE Condition：条件判断 FunctionCall ===
     void* funcCallSvmMem;     // FunctionCall 指令设备内存地址（已对齐）
     void* baseFuncCallSvmMem; // 设备内存分配基地址（用于 free）
     void* baseFuncCallDevMem; // 设备内存分配基地址，存储条件算子各个入参，如sqlist、sqcountlist、sqsvmlist
@@ -717,15 +745,18 @@ struct CaptureConditionTaskInfo {
     void* streamSvmPtrArrSvmMem;      // 每个模型 svm list 首地址的指针数组设备内存
     void* streamSvmDataSvmMem;        // 所有模型 svm 数据设备内存
     uint32_t streamSvmDataSvmMemSize; // svm 数据大小
+    void* transferTargetsSvmMem;      // 分支入口和 PH 的 CaptureTransferTargetParam 设备数组
+    uint32_t transferTargetsSvmMemSize;
+};
 
-    // === SQE[1] NotifyWait：子模型完成通知 ===
-    uint32_t notifyId;      // notify_id
-    uint32_t notifyTimeout; // timeout
-
-    // === SQE[2] JumpBack（仅 WHILE）：跳回循环头部 ===
-    void* jumpBackFuncCallSvmMem;     // FunctionCall 指令设备内存地址
-    void* jumpBackBaseFuncCallSvmMem; // 设备内存分配基地址（用于 free）
-    uint64_t jumpBackFunCallMemSize;  // FunctionCall 指令大小
+struct CaptureConditionControlTaskInfo {
+    CondHandle* condHandle;
+    CaptureTaskRef trueTarget;  // GOTO 目标，或 WHILE 条件为真时回跳目标
+    CaptureTaskRef falseTarget; // 仅 WHILE 使用，条件为假时跳转到 PH
+    void* funcCallSvmMem;       // 对齐后的设备 FunctionCall 地址，SQE 始终引用该地址
+    void* baseFuncCallSvmMem;   // 原始申请地址，用于释放
+    uint64_t funCallMemSize;
+    uint32_t branchIndex;       // 捕获阶段保留 GOTO 所属分支下标
 };
 
 struct ModelSerialSchedTaskInfo {

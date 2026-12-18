@@ -34,8 +34,11 @@ public:
     static StreamCapture* Create(const Stream* stm);
     static StreamCapture* GetOrCreate(const Stream* stm);
     static StreamCapture* Get(const Stream* stm);
+    static bool HasConditionNode(const Stream* const stream);
 
     static rtError_t AllocTask(Stream* stm, tsTaskType_t taskType, uint32_t sqeNum, TaskInfo** task);
+    // 调用者必须已持有原始 capture stream 的 captureLock_，用于连续创建不可穿插的控制任务组。
+    static rtError_t AllocTaskWithoutLock(Stream* stm, tsTaskType_t taskType, uint32_t sqeNum, TaskInfo** task);
     static void EnterCapture(Stream* stm, const Stream* captureStream);
     static void ExitCapture(Stream* stm);
 
@@ -50,8 +53,9 @@ public:
     void CancelLastLevelCaptureStream();
     bool IsLastLevelCaptureStream() const;
     void SetParentCaptureStream(Stream* parent);
+    Stream* GetParentCaptureStream() const { return parentCaptureStream_; }
     Stream* GetChildCaptureStream() const;
-    void SetChildCaptureStream(Stream* child);
+    void SetChildCaptureStream(Stream* childStream);
     rtStreamCaptureMode GetCaptureMode() const;
     void SetCaptureMode(rtStreamCaptureMode mode);
     void ResetTaskGroup();

@@ -35,7 +35,6 @@ CondHandle::CondHandle(Model* mdl, rtCondHandleFlag_t flag)
 CondHandle::~CondHandle() noexcept
 {
     DELETE_O(subModelNotify_);
-
     for (Model* mdl : subCaptureModels_) {
         CaptureModel* subModel = dynamic_cast<CaptureModel*>(mdl);
         if (subModel == nullptr) {

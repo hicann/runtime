@@ -21,8 +21,14 @@
 #include "task_res.hpp"
 #include "task_recycle.hpp"
 #include "capture_model.hpp"
+#include "context.hpp"
+#include "device/device_error_proc.hpp"
 #include "rt_utest_stub.h"
 #include "../../common/scoped_log_level.hpp"
+#include "logic_sq.hpp"
+#include "logic_sq_manage.hpp"
+#include "cq_adapter.hpp"
+#include "task.hpp"
 #include "raw_device.hpp"
 #include "device.hpp"
 #include "stars_engine.hpp"
@@ -126,6 +132,111 @@ protected:
         std::cout << "TaskResManageTest TearDown end" << std::endl;
     }
 };
+
+TEST_F(DavidTaskRecycleTest, CaptureRecyclePollsTargetLogicSqCq)
+{
+    rtStream_t handle = nullptr;
+    ASSERT_EQ(rtStreamCreate(&handle, 0), RT_ERROR_NONE);
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(handle);
+    Device* const device = stream->Device_();
+    const bool softwareSq = stream->IsSoftwareSqEnable();
+    const uint32_t logicalCqId = stream->GetLogicalCqId();
+    LogicSq* sq = nullptr;
+    ASSERT_EQ(device->GetLogicSqManage()->CreateLogicSq(sq), RT_ERROR_NONE);
+    const uint32_t sqId = sq->Id_();
+    CaptureModel model;
+    model.context_ = stream->Context_();
+    stream->SetModel(&model);
+    stream->SetSoftWareSqEnable();
+    stream->SetLogicalCqId(UINT32_MAX);
+    stream->InsertLogicSqId(sqId);
+    sq->SetCqId(222U);
+    MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport)
+        .stubs()
+        .with(eq(TS_FEATURE_SQ_DYNAMIC_ENABLE_CQE))
+        .will(returnValue(true));
+    MOCKER_CPP(&LogicSqManage::IsExistCqe).stubs().will(returnValue(false));
+    MOCKER(RtCqRecv).expects(once()).will(
+        invoke(+[](const CqWaitInfo& waitInfo, rtCqReport_t*, uint32_t, uint32_t& count, const Device*) -> rtError_t {
+            EXPECT_EQ(waitInfo.cqId, 222U);
+            EXPECT_FALSE(waitInfo.isLogicCq);
+            count = 0U;
+            return RT_ERROR_NONE;
+        }));
+    stream->SetNeedRecvCqeFlag(false);
+    RecycleThreadDoForStarsV2(device);
+    stream->SetNeedRecvCqeFlag(true);
+    RecycleThreadDoForStarsV2(device);
+    EXPECT_FALSE(stream->GetNeedRecvCqeFlag());
+    stream->ClearLogicSqId();
+    stream->InsertLogicSqId(UINT32_MAX);
+    stream->SetNeedRecvCqeFlag(true);
+    RecycleThreadDoForStarsV2(device);
+    EXPECT_FALSE(stream->GetNeedRecvCqeFlag());
+    stream->ClearLogicSqId();
+    stream->SetModel(nullptr);
+    stream->isSoftwareSqEnable_ = softwareSq;
+    stream->SetLogicalCqId(logicalCqId);
+    device->GetLogicSqManage()->FreeLogicSq(sqId);
+    EXPECT_EQ(rtStreamDestroy(handle), RT_ERROR_NONE);
+}
+
+TEST_F(DavidTaskRecycleTest, FastRingBufferUsesMappedTaskSourceStream)
+{
+    Device* const device = Runtime::Instance()->CurrentContext()->Device_();
+    Stream stream(device, 1);
+    stream.streamId_ = 43;
+    TaskInfo task = {};
+    task.stream = &stream;
+    task.id = 17U;
+    TaskInfo* taskPtr = &task;
+    DeviceErrorProc proc(device);
+    std::vector<uint8_t> buffer(512U, 0U);
+    proc.fastRingBufferAddr_ = buffer.data();
+    auto* const control = reinterpret_cast<DevRingBufferCtlInfo*>(buffer.data());
+    control->magic = RINGBUFFER_MAGIC;
+    control->tail = 1U;
+    control->ringBufferLen = 2U; // fast ringbuffer 固定两个槽位。
+    auto* const report = reinterpret_cast<StarsOpExceptionInfo*>(
+        buffer.data() + sizeof(DevRingBufferCtlInfo) + sizeof(RingBufferElementInfo));
+    report->streamId = UINT16_MAX;
+    report->sqId = 7U;
+    report->sqHead = 99U;
+    MOCKER(GetTaskInfoByRtsq)
+        .expects(once())
+        .with(eq(static_cast<const Device*>(device)), eq(7U), eq(99U), outBound(taskPtr))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER(GetTaskInfo).expects(never());
+    MOCKER(TaskFailCallBack).expects(once()).with(eq(43U), eq(17U));
+    proc.ProcessReportFastRingBuffer();
+    EXPECT_EQ(report->streamId, 43U);
+    EXPECT_EQ(control->head, control->tail);
+
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+    // 未关联 LogicSq 的普通流仍按物理 SQ 反查 Stream，并使用上报的 SQ head 查找任务。
+    control->head = 0U;
+    report->streamId = UINT16_MAX;
+    TaskInfo* missingTask = nullptr;
+    MOCKER(GetTaskInfoByRtsq)
+        .expects(once())
+        .with(eq(static_cast<const Device*>(device)), eq(7U), eq(99U), outBound(missingTask))
+        .will(returnValue(RT_ERROR_NOT_FOUND));
+    const uint32_t sourceId = 43U;
+    MOCKER_CPP(&StreamSqCqManage::GetStreamIdBySqId)
+        .expects(once())
+        .with(eq(7U), outBound(sourceId))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER(GetTaskInfo)
+        .expects(once())
+        .with(eq(static_cast<const Device*>(device)), eq(43U), eq(99U), eq(true))
+        .will(returnValue(taskPtr));
+    MOCKER(TaskFailCallBack).expects(once()).with(eq(43U), eq(17U));
+    proc.ProcessReportFastRingBuffer();
+    EXPECT_EQ(report->streamId, 43U);
+    EXPECT_EQ(control->head, control->tail);
+    proc.fastRingBufferAddr_ = nullptr;
+}
 
 TEST_F(DavidTaskRecycleTest, TestTaskRes)
 {
@@ -1001,6 +1112,108 @@ TEST_F(DavidTaskRecycleTest, ProcReport)
     uint32_t pos = ProcReport(device, 0U, 65535, 1, &report, isFinished, hasCqeReportErr);
     EXPECT_EQ(pos, 0);
     ((Runtime*)Runtime::Instance())->DeviceRelease(device);
+}
+
+TEST_F(DavidTaskRecycleTest, CaptureCqeMapsSqHeadToSourceTask)
+{
+    rtStream_t streamHandle = nullptr;
+    ASSERT_EQ(rtStreamCreate(&streamHandle, 0), RT_ERROR_NONE);
+    const ScopeGuard streamGuard([&]() { (void)rtStreamDestroy(streamHandle); });
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(streamHandle);
+    ASSERT_NE(stream, nullptr);
+    Device* const device = stream->Device_();
+    LogicSqManage* const manager = device->GetLogicSqManage();
+    ASSERT_NE(manager, nullptr);
+    LogicSq* logicSq = nullptr;
+    ASSERT_EQ(manager->CreateLogicSq(logicSq), RT_ERROR_NONE);
+    const ScopeGuard logicSqGuard([&]() { manager->FreeLogicSq(logicSq->Id_()); });
+    constexpr uint16_t rtsqId = 200U;
+    ASSERT_EQ(manager->BindRtsqToLogicSq(rtsqId, logicSq->Id_()), RT_ERROR_NONE);
+    const ScopeGuard bindingGuard([&]() { manager->UnbindRtsqFromLogicSq(rtsqId); });
+
+    auto* const taskRes = static_cast<TaskResManageDavid*>(stream->taskResMang_);
+    ASSERT_NE(taskRes, nullptr);
+    uint32_t taskPos = 0U;
+    TaskInfo* record = nullptr;
+    ASSERT_EQ(taskRes->AllocTaskInfoAndPos(1U, taskPos, &record), RT_ERROR_NONE);
+    const ScopeGuard recordGuard([&]() { (void)taskRes->RecycleTaskInfo(taskPos, 1U); });
+    ASSERT_NE(record, nullptr);
+    record->stream = stream;
+    record->type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
+    constexpr uint16_t sourcePos = 23U;
+    ASSERT_NE(record->id, sourcePos);
+    if (stream->posToTaskIdMap_ == nullptr) {
+        ASSERT_EQ(stream->AllocPosToTaskIdMap(), RT_ERROR_NONE);
+    }
+    ASSERT_LT(sourcePos, stream->posToTaskIdMapSize_);
+    record->pos = sourcePos;
+    stream->posToTaskIdMap_[sourcePos] = record->id;
+    CaptureModel model;
+    model.context_ = Runtime::Instance()->CurrentContext();
+    stream->SetModel(&model);
+    stream->SetSoftWareSqEnable();
+    const ScopeGuard modelGuard([stream]() {
+        stream->SetModel(nullptr);
+        stream->isSoftwareSqEnable_ = false;
+    });
+    rtCqReport_t report = {};
+    report.streamId = 321U;
+    report.taskId = 17U;
+    report.sqId = rtsqId;
+    report.sqHead = 30000U;
+    logicSq->SetHwPosMapping(report.sqHead, stream->Id_(), sourcePos);
+    MOCKER_CPP(&CaptureModel::ProcessExternalRecordNormalCqe)
+        .expects(once())
+        .with(eq(record), mockcpp::any())
+        .will(ignoreReturnValue());
+    bool isFinished = false;
+    bool hasCqeReportErr = false;
+    EXPECT_EQ(ProcReport(device, 0U, UINT32_MAX, 1U, &report, isFinished, hasCqeReportErr, logicSq), RT_ERROR_NONE);
+    EXPECT_FALSE(isFinished);
+    EXPECT_FALSE(hasCqeReportErr);
+    GlobalMockObject::verify();
+}
+
+TEST_F(DavidTaskRecycleTest, CaptureCqeUsesLogicSqPhysicalCq)
+{
+    rtStream_t streamHandle = nullptr;
+    ASSERT_EQ(rtStreamCreate(&streamHandle, 0), RT_ERROR_NONE);
+    Stream* stream = rt_ut::UnwrapOrNull<Stream>(streamHandle);
+    LogicSq logicSq(stream->Device_());
+    logicSq.SetCqId(97U);
+    MOCKER_CPP(&Stream::GetLogicalCqId).stubs().will(returnValue(UINT32_MAX));
+    MOCKER_CPP(&Engine::ReportHeartBreakProcV2).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(RtCqRecv).expects(once()).will(
+        invoke(+[](const CqWaitInfo& info, rtCqReport_t*, uint32_t, uint32_t& cnt, const Device*) {
+            EXPECT_EQ(info.cqId, 97U);
+            EXPECT_FALSE(info.isLogicCq);
+            cnt = 0U;
+            return RT_ERROR_NONE;
+        }));
+    ProcLogicCqUntilEmpty(stream, &logicSq);
+    GlobalMockObject::verify();
+    EXPECT_EQ(rtStreamDestroy(streamHandle), RT_ERROR_NONE);
+}
+
+TEST_F(DavidTaskRecycleTest, CaptureCqePreservesLogicalCqProtocol)
+{
+    rtStream_t streamHandle = nullptr;
+    ASSERT_EQ(rtStreamCreate(&streamHandle, 0), RT_ERROR_NONE);
+    Stream* stream = rt_ut::UnwrapOrNull<Stream>(streamHandle);
+    LogicSq logicSq(stream->Device_());
+    logicSq.SetCqId(97U);
+    MOCKER_CPP(&Stream::GetLogicalCqId).stubs().will(returnValue(51U));
+    MOCKER_CPP(&Engine::ReportHeartBreakProcV2).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(RtCqRecv).expects(once()).will(
+        invoke(+[](const CqWaitInfo& info, rtCqReport_t*, uint32_t, uint32_t& cnt, const Device*) {
+            EXPECT_EQ(info.cqId, 51U);
+            EXPECT_TRUE(info.isLogicCq);
+            cnt = 0U;
+            return RT_ERROR_NONE;
+        }));
+    ProcLogicCqUntilEmpty(stream, &logicSq);
+    GlobalMockObject::verify();
+    EXPECT_EQ(rtStreamDestroy(streamHandle), RT_ERROR_NONE);
 }
 
 TEST_F(DavidTaskRecycleTest, ProcReportWithTaskMultiple)

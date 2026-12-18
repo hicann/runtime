@@ -36,13 +36,14 @@
 #include "stream_david.hpp"
 #include "capture_model.hpp"
 #include "cq_adapter.hpp"
+#include "logic_sq.hpp"
 
 namespace cce {
 namespace runtime {
 constexpr uint16_t TASK_QUERY_INTERVAL_NUM = 64U; // Shared memory query interval.
 
 // =================================================== static 函数区 ======================================== //
-void ProcLogicCqUntilEmpty(const Stream* const stm)
+void ProcLogicCqUntilEmpty(const Stream* const stm, const LogicSq* const logicSq)
 {
     Device* const dev = stm->Device_();
     constexpr uint32_t allocCnt = RT_MILAN_MAX_QUERY_CQE_NUM; // want get cqe num
@@ -53,7 +54,13 @@ void ProcLogicCqUntilEmpty(const Stream* const stm)
     CqWaitInfo waitInfo = {};
     waitInfo.devId = dev->Id_();
     waitInfo.tsId = dev->DevGetTsId();
-    waitInfo.cqId = (logicCqId != MAX_UINT32_NUM) ? logicCqId : stm->GetCqId();
+    if (logicCqId != MAX_UINT32_NUM) {
+        waitInfo.cqId = logicCqId;
+    } else if (logicSq != nullptr) {
+        waitInfo.cqId = logicSq->GetCqId();
+    } else {
+        waitInfo.cqId = stm->GetCqId();
+    }
     waitInfo.isFastCq = false;
     waitInfo.isLogicCq = (logicCqId != MAX_UINT32_NUM) ? true : false;
     waitInfo.timeout = RT_REPORT_WITHOUT_TIMEOUT; // get logic report without timeout
@@ -89,7 +96,7 @@ void ProcLogicCqUntilEmpty(const Stream* const stm)
         times++;
         bool isFinished = false;
         bool hasCqeReportErr = false;
-        (void)ProcReport(dev, streamId, UINT32_MAX, cnt, reportInfo, isFinished, hasCqeReportErr);
+        (void)ProcReport(dev, streamId, UINT32_MAX, cnt, reportInfo, isFinished, hasCqeReportErr, logicSq);
         if (hasCqeReportErr) {
             break;
         }
@@ -321,7 +328,24 @@ rtError_t TaskReclaimForSeparatedStm(Stream* const stm)
     return error;
 }
 
-static void ProcCqeForSinkStm(Stream* const stm)
+static void ProcCqeForOneLogicSq(Stream* const stm, uint32_t logicSqId)
+{
+    if ((!stm->Device_()->GetLogicSqManage()->IsExistCqe(logicSqId)) && (stm->GetCqePendingCnt() == 0U) &&
+        !stm->GetNeedRecvCqeFlag()) {
+        return;
+    }
+
+    LogicSq* logicSq = nullptr;
+    const rtError_t ret = stm->Device_()->GetLogicSqManage()->GetLogicSqById(logicSqId, logicSq);
+    if (ret != RT_ERROR_NONE) {
+        RT_LOG(
+            RT_LOG_ERROR, "Get logic sq failed, logic_sq_id=%u, retCode=%#x.", logicSqId, static_cast<uint32_t>(ret));
+        return;
+    }
+    ProcLogicCqUntilEmpty(stm, logicSq);
+}
+
+static void ProcCqeForOneStream(Stream* const stm)
 {
     if ((!stm->IsExistCqe()) && (stm->GetCqePendingCnt() == 0U) && (stm->GetNeedRecvCqeFlag() == false)) {
         return;
@@ -329,6 +353,22 @@ static void ProcCqeForSinkStm(Stream* const stm)
 
     stm->SetNeedRecvCqeFlag(false);
     ProcLogicCqUntilEmpty(stm);
+}
+
+static void ProcCqeForSinkStm(Stream* const stm)
+{
+    const std::set<uint32_t> logicSqIds = stm->GetLogicSqIds();
+    // 非扩流场景或者没有logic sq，则仍然按照stream的方法收cqe
+    if (!stm->IsSoftwareSqEnable() || logicSqIds.empty()) {
+        ProcCqeForOneStream(stm);
+        return;
+    }
+
+    // 一个stream可能分布到多个logic sq上，对应多个rtsq id，每个都遍历下
+    for (uint32_t logicSqId : logicSqIds) {
+        ProcCqeForOneLogicSq(stm, logicSqId);
+    }
+    stm->SetNeedRecvCqeFlag(false);
 }
 
 void RecycleThreadDoForStarsV2(Device* deviceInfo)

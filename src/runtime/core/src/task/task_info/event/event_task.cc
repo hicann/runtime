@@ -222,7 +222,7 @@ void DoCompleteSuccessForEventRecordTask(TaskInfo* const taskInfo, const uint32_
         RT_LOG_INFO,
         "event_record: device_id=%u, stream_id=%d, task_id=%hu, sq_id=%u, event_id=%d, "
         "timeline=%#" PRIx64 ", timestamp=%#" PRIx64,
-        devId, stream->Id_(), taskInfo->id, stream->GetSqId(), eventRecordTaskInfo->eventid, timeline,
+        devId, stream->Id_(), taskInfo->id, stream->GetSqIdByPos(taskInfo->pos), eventRecordTaskInfo->eventid, timeline,
         eventRecordTaskInfo->timestamp);
     TryToFreeEventIdAndDestroyEvent(&(eventRecordTaskInfo->event), eventRecordTaskInfo->eventid, false);
 
@@ -297,7 +297,7 @@ void DoCompleteSuccessForEventResetTask(TaskInfo* const taskInfo, const uint32_t
     eventResetTaskInfo->event->DeleteRecordResetFromMap(taskInfo);
     RT_LOG(
         RT_LOG_INFO, "event_reset: device_id=%u, stream_id=%d, task_id=%hu, event_id=%d, sq_id=%u,", devId,
-        stream->Id_(), taskInfo->id, eventResetTaskInfo->eventid, stream->GetSqId());
+        stream->Id_(), taskInfo->id, eventResetTaskInfo->eventid, stream->GetSqIdByPos(taskInfo->pos));
     TryToFreeEventIdAndDestroyEvent(&(eventResetTaskInfo->event), eventResetTaskInfo->eventid, false);
 }
 
@@ -364,7 +364,7 @@ void DoCompleteSuccessForEventWaitTask(TaskInfo* const taskInfo, const uint32_t 
     eventWaitTaskInfo->event->DeleteWaitFromMap(taskInfo);
     RT_LOG(
         RT_LOG_INFO, "event_wait: device_id=%u, stream_id=%d, task_id=%hu, event_id=%u, sq_id=%u", devId, stream->Id_(),
-        taskInfo->id, eventWaitTaskInfo->eventId, stream->GetSqId());
+        taskInfo->id, eventWaitTaskInfo->eventId, stream->GetSqIdByPos(taskInfo->pos));
     TryToFreeEventIdAndDestroyEvent(&(eventWaitTaskInfo->event), eventWaitTaskInfo->eventId, false);
     if (unlikely(errorCode != static_cast<uint32_t>(RT_ERROR_NONE))) {
         if (errorCode == TS_ERROR_END_OF_SEQUENCE) {

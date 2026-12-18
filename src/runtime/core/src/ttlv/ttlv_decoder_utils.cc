@@ -69,6 +69,8 @@ static std::map<uint16_t, const char_t*> g_taskType2String = {
     {TS_TASK_TYPE_GET_DEVICE_MSG, "get device message"},
     {TS_TASK_TYPE_REDUCE_ASYNC_V2, "reduce async v2"},
     {TS_TASK_TYPE_CAPTURE_CONDITION, "capture model condition"},
+    {TS_TASK_TYPE_CAPTURE_CONDITION_GOTO, "capture model condition goto"},
+    {TS_TASK_TYPE_CAPTURE_CONDITION_JUMP_BACK, "capture model condition jump back"},
 };
 
 static std::map<uint8_t, const char_t*> g_taskPhase2String = {

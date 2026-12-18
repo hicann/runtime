@@ -5112,6 +5112,7 @@ TEST_F(DavidTaskTest, InitFuncStreamSwitchTaskV1)
     EXPECT_EQ(error, RT_ERROR_NONE);
     rtStarsStreamActiveFcPara_t activeExPara = {};
     switchtask.u.streamactiveTask.activeStream = stream_;
+    switchtask.u.streamactiveTask.activeLogicSqId = UINT32_MAX;
     error = InitFuncCallParaForStreamActiveTask(&switchtask, activeExPara, CHIP_DAVID);
     EXPECT_EQ(error, RT_ERROR_DEVICE_INVALID);
     error = InitFuncCallParaForStreamActiveTask(&switchtask, activeExPara, CHIP_MINI_V3);

@@ -67,6 +67,8 @@ rtError_t StreamActiveTaskInit(TaskInfo* taskInfo, const Stream* const stm)
     streamActiveTask->activeStreamId = static_cast<uint32_t>(stm->Id_());
     streamActiveTask->activeStream = const_cast<Stream*>(stm);
     streamActiveTask->activeStreamSqId = 0U;
+    streamActiveTask->activeLogicSqId = UINT32_MAX;
+    streamActiveTask->isFlattenedOut = false;
     streamActiveTask->funcCallSvmMem = nullptr;
     streamActiveTask->baseFuncCallSvmMem = nullptr;
     streamActiveTask->dfxPtr = nullptr;

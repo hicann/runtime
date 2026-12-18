@@ -547,8 +547,7 @@ rtError_t UpdateTaskD2HSubmit(const TaskInfo* const updateTask, void* sqeAddr, S
     TaskInfo submitTask = {};
     rtError_t errorReason;
     constexpr size_t allocSize = static_cast<size_t>(GetTaskSqeBytes(1U));
-    const uint32_t sqId = updateTask->stream->GetSqId();
-    // software-sq 场景用 hwPos
+    const uint32_t sqId = updateTask->stream->GetSqIdByPos(updateTask->pos);
     uint32_t pos = updateTask->stream->GetHwPosByPos(updateTask->pos);
 
     TaskInfo* rtMemcpyAsyncTask = stm->AllocTask(&submitTask, TS_TASK_TYPE_MEMCPY, errorReason);

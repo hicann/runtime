@@ -4738,28 +4738,44 @@ TEST_F(CloudV2ExecuteUpdateTest, EnableWithoutCacheRejectsNonMemcpyWithoutChangi
     EXPECT_EQ(update.latestValidSqe, nullptr);
 }
 
-TEST_F(CloudV2ExecuteUpdateTest, MemWaitConstructionKeepsCurrentTailDuringStaticUpdate)
+TEST_F(CloudV2ExecuteUpdateTest, MemWaitUsesRebuiltPositionAfterStaticDisable)
 {
-    TaskInfo task = {};
-    task.type = TS_TASK_TYPE_CAPTURE_WAIT;
-    task.stream = kernels_[0]->stream;
-    task.pos = kernels_[0]->pos;
-    task.id = 37U;
-    task.sqeNum = MEM_WAIT_SQE_NUM;
-    capture_->SetCaptureModelStatus(RtCaptureModelStatus::UPDATING);
-    ASSERT_TRUE(task.stream->IsSoftwareSqEnable());
-    const uint32_t originalPos = task.stream->GetHwPosByPos(task.pos);
-    const uint32_t currentTail = originalPos + 4U;
-    MOCKER_CPP_VIRTUAL(task.stream, &Stream::GetCurSqPos).stubs().will(returnValue(currentTail));
-    MOCKER_CPP_VIRTUAL(task.stream, &Stream::GetTaskPosTail).stubs().will(returnValue(currentTail));
-    rtStarsSqe_t sqe = {};
-    ConstructPhSqeForMemWaitValueTask(&task, &sqe);
-    RtStarsMemWaitValueInstrFcPara fcPara = {};
-    InitFuncCallParaForMemWaitTask(&task, fcPara);
-    const uint32_t expectedPos = (currentTail + 1U) % task.stream->GetSqDepth();
-    EXPECT_EQ(sqe.phSqe.u.memWaitTask.dest_sqe_pos, expectedPos);
-    EXPECT_EQ(fcPara.sqHeadPre, expectedPos);
-    capture_->SetCaptureModelStatus(RtCaptureModelStatus::READY);
+    void* addr = AllocateBuffer();
+    ASSERT_NE(addr, nullptr);
+    BeginRecapture();
+    uint32_t args[] = {17U, 29U};
+    ASSERT_EQ(rtKernelLaunch(&function_, 1U, args, sizeof(args), nullptr, stream_), RT_ERROR_NONE);
+    ASSERT_EQ(rtsValueWait(addr, 1U, 0U, stream_), RT_ERROR_NONE);
+    std::vector<TaskInfo*> tasks;
+    EndRecapture(tasks, {RT_TASK_KERNEL, RT_TASK_VALUE_WAIT});
+    ASSERT_EQ(tasks.size(), 2U);
+    TaskInfo* const wait = tasks[1];
+    Stream* const stream = wait->stream;
+    const uint32_t originalPos = stream->GetHwPosByPos(wait->pos);
+    // 910B 的 drvMemcpy 桩只返回成功，单独保留本次更新写入的 Wait FC。
+    MOCKER_CPP_VIRTUAL(stream->Device_()->Driver_(), &Driver::MemCopySync)
+        .stubs()
+        .with(eq(wait->u.memWaitValueTask.funcCallSvmMem2))
+        .will(invoke(+[](Driver*, void* dst, uint64_t capacity, const void* src, uint64_t bytes, rtMemcpyKind_t, bool,
+                         uint32_t) {
+            return memcpy_s(dst, capacity, src, bytes) == EOK ? RT_ERROR_NONE : RT_ERROR_INVALID_VALUE;
+        }));
+    ASSERT_EQ(rtModelTaskDisable(tasks[0]), RT_ERROR_NONE);
+    ASSERT_EQ(rtModelUpdate(model_), RT_ERROR_NONE);
+
+    // 前序 Kernel 被移除，Wait 的 PH 和 FC 都应指向新位置的第二条 SQE。
+    const uint32_t hwPos = stream->GetHwPosByPos(wait->pos);
+    ASSERT_LT(hwPos, originalPos);
+    const uint32_t expectedPos = (hwPos + 1U) % stream->GetSqDepthByPos(wait->pos);
+    ASSERT_EQ(wait->sqeNum, MEM_WAIT_SQE_NUM);
+    const auto* sqes = reinterpret_cast<const rtStarsSqe_t*>(stream->GetHostSqeAddrByPos(wait->pos));
+    ASSERT_NE(sqes, nullptr);
+    EXPECT_EQ(sqes[MEM_WAIT_SQE_NUM - 1U].phSqe.u.memWaitTask.dest_sqe_pos, expectedPos);
+    ASSERT_TRUE(stream->IsSoftwareSqEnable());
+    const auto* fc = static_cast<const RtStarsMemWaitValueLastInstrFcEx*>(wait->u.memWaitValueTask.funcCallSvmMem2);
+    ASSERT_NE(fc, nullptr);
+    // LLWI 将 sqHeadPre 的低 32 位加载到 R4。
+    EXPECT_EQ(fc->llwi7.immdLow, expectedPos);
 }
 
 TEST_F(CloudV2ExecuteUpdateTest, SqePreparationHoldsUpdateLockAndLaterSettersApplyOnNextLaunch)

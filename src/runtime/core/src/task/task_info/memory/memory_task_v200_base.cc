@@ -26,6 +26,7 @@
 #include "task_execute_time.h"
 #include "stream_jetty_handler.h"
 #include "ipc_event.hpp"
+#include "capture_func.hpp"
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
 
@@ -728,6 +729,24 @@ void DavidMemWaitTaskUnInit(TaskInfo* const taskInfo)
     }
 }
 
+static uint32_t GetDavidCurTaskPosForMemWaitValueTask(TaskInfo* const taskInfo)
+{
+    Stream* const stream = taskInfo->stream;
+    // 非扩流场景或者正在捕获阶段, 取stream上当前的tail
+    uint32_t curTaskPos =
+        (stream->taskResMang_ == nullptr) ? (static_cast<Stream*>(stream))->GetCurSqPos() : taskInfo->id;
+    if (!stream->IsSoftwareSqEnable()) {
+        return curTaskPos;
+    }
+
+    // 如果捕获已经结束，则为sqe刷新流程要取taskinfo中保存的位置。
+    if (GetCaptureFunc().isCaptureFinish(stream->Model_())) {
+        curTaskPos = taskInfo->pos;
+    }
+
+    return curTaskPos;
+}
+
 void ConstructDavidSqeForMemWaitValueTask(TaskInfo* taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo)
 {
     rtDavidSqe_t* davidSqe = static_cast<rtDavidSqe_t*>(sqe);
@@ -740,17 +759,16 @@ void ConstructDavidSqeForMemWaitValueTask(TaskInfo* taskInfo, void* const sqe, c
     Stream* const stream = taskInfo->stream;
     auto props = stream->Device_()->GetDevProperties();
 
-    uint32_t taskPosTail =
-        (stream->taskResMang_ == nullptr) ? (static_cast<Stream*>(stream))->GetCurSqPos() : taskInfo->id;
+    uint32_t taskPosTail = GetDavidCurTaskPosForMemWaitValueTask(taskInfo);
     // external wait task的SQE构造在capture end阶段，其pos不能使用GetCurSqPos()，需要使用capture时已经占位的pos
-    taskPosTail =
-        (taskInfo->type == TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL) ? stream->GetHwPosByPos(taskInfo->pos) : taskPosTail;
+    taskPosTail = (taskInfo->type == TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL) ? stream->GetHwPosByPos(taskInfo->pos) :
+                                                                           stream->GetHwPosByPos(taskPosTail);
     fcPara.devAddr = memWaitValueTask->devAddr;
     fcPara.value = memWaitValueTask->value;
     fcPara.flag = memWaitValueTask->flag;
     fcPara.maxLoop = 15ULL; /* the max loop num */
-    fcPara.sqId = stream->GetSqId();
-    fcPara.sqHeadPre = (taskPosTail + 1) % stream->GetSqDepth();
+    fcPara.sqId = stream->GetSqIdByPos(taskInfo->pos);
+    fcPara.sqHeadPre = (taskPosTail + 1) % stream->GetSqDepthByPos(taskInfo->pos);
     fcPara.awSize = memWaitValueTask->awSize;
     fcPara.sqIdMemAddr = stream->GetSqIdMemAddrByPos(taskInfo->pos);
     fcPara.profSwitchAddr = stream->Device_()->GetProfSwitchAddr();
@@ -1115,9 +1133,9 @@ rtError_t ConvertAsyncDmaForTaskUpdate(TaskInfo* const taskInfo, TaskInfo* const
     AsyncDmaWqeInputInfo input;
     (void)memset_s(&input, sizeof(AsyncDmaWqeInputInfo), 0, sizeof(AsyncDmaWqeInputInfo));
     input.info.sqe_pos = updateTaskInfo->id;
-    input.info.sqId = updateTaskInfo->stream->GetSqId();
+    input.info.sqId = updateTaskInfo->stream->GetSqIdByPos(updateTaskInfo->pos);
     input.tsId = updateTaskInfo->stream->Device_()->DevGetTsId();
-    input.sqId = stream->GetSqId();
+    input.sqId = stream->GetSqIdByPos(taskInfo->pos);
     input.src = memcpyAsyncTaskInfo->src;
     input.size = memcpyAsyncTaskInfo->size;
     input.cpyType = memcpyAsyncTaskInfo->copyType;

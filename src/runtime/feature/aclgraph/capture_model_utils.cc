@@ -24,10 +24,67 @@
 #include "memory_task.h"
 #include "memcpy_c.hpp"
 #include "task.hpp"
+#include "stream_sqcq_manage.hpp"
 #include "drv/driver.hpp"
 
 namespace cce {
 namespace runtime {
+
+// 返回当前源流段参与平铺的 SQE 数量。
+// 若尾部是连接 childStream 的级联 Active，将其标记为 isFlattenedOut 并从计数中排除。
+uint32_t GetStreamSqeNumForFlattening(Stream* const stream, const Stream* const childStream)
+{
+    const uint32_t tail = stream->GetDelayRecycleTaskSqeNum();
+    if ((childStream == nullptr) || (tail == 0U)) {
+        return tail;
+    }
+    TaskInfo* const lastTask = GetTaskByPos(stream, tail - 1U);
+    if ((lastTask != nullptr) && (lastTask->type == TS_TASK_TYPE_STREAM_ACTIVE) &&
+        (lastTask->u.streamactiveTask.activeStream == childStream) &&
+        (lastTask->pos + GetSendSqeNum(lastTask) == tail)) {
+        lastTask->u.streamactiveTask.isFlattenedOut = true;
+        RT_LOG(
+            RT_LOG_INFO,
+            "Exclude cascade StreamActive from flattened SQEs, device_id=%u, stream_id=%d, "
+            "task_id=%hu, task_pos=%u, child_stream_id=%d.",
+            stream->Device_()->Id_(), stream->Id_(), lastTask->id, lastTask->pos, childStream->Id_());
+        return lastTask->pos;
+    }
+    // 其他业务 Active 保留。
+    return tail;
+}
+
+// 插入子模型主流并记录分支入口。
+rtError_t AppendConditionBranchRanges(
+    const Device* const dev, const Model* const model, const TaskInfo* const emptyBranchEntry,
+    CaptureTaskRef& branchTaskRef, std::vector<StreamRange>& ranges)
+{
+    const CaptureModel* const subModel = dynamic_cast<const CaptureModel*>(model);
+    NULL_PTR_RETURN(subModel, RT_ERROR_MODEL_NULL);
+    const auto& childRanges = subModel->GetFlattenedMainRanges();
+    // emptyBranchEntry 是子模型主流为空时直接跳到的控制任务，由调用方传入 GOTO、JumpBack 或 PH。
+    const TaskInfo* branchEntry = emptyBranchEntry;
+    if (!childRanges.empty()) {
+        const auto& firstRange = childRanges.front();
+        Stream* stream = nullptr;
+        (void)dev->GetStreamSqCqManage()->GetStreamById(firstRange.streamId, &stream);
+        branchEntry = GetTaskByPos(stream, firstRange.beginPos);
+    }
+    NULL_PTR_RETURN(branchEntry, RT_ERROR_TASK_NULL);
+    branchTaskRef = {static_cast<uint32_t>(branchEntry->stream->Id_()), branchEntry->id};
+    ranges.insert(ranges.end(), childRanges.begin(), childRanges.end());
+    RT_LOG(
+        RT_LOG_DEBUG,
+        "Append condition branch ranges, sub_model_id=%u, entry_stream_id=%u, entry_task_id=%u, "
+        "range_count=%zu.",
+        subModel->Id_(), branchTaskRef.streamId, branchTaskRef.taskId, childRanges.size());
+    for (const StreamRange& range : childRanges) {
+        RT_LOG(
+            RT_LOG_DEBUG, "Append condition branch range, sub_model_id=%u, stream_id=%u, begin_pos=%u, sqe_num=%u.",
+            subModel->Id_(), range.streamId, range.beginPos, range.num);
+    }
+    return RT_ERROR_NONE;
+}
 
 void TaskClearForUpdate(TaskInfo* taskInfo)
 {
@@ -184,7 +241,21 @@ bool NeedReBuildSqe(const TaskInfo* const task)
         (type == TS_TASK_TYPE_CAPTURE_CONDITION)) {
         return true;
     }
+    // 旧级联 Active 已被平铺剥离，更新时需重建源 SQE，后续重新布局时再剥离。
+    if ((type == TS_TASK_TYPE_STREAM_ACTIVE) && task->u.streamactiveTask.isFlattenedOut) {
+        return true;
+    }
     return false;
+}
+
+bool NeedRefreshLogicSqWaitSqe(const TaskInfo* const task)
+{
+    if (task == nullptr) {
+        return false;
+    }
+    const tsTaskType_t type = task->type;
+    return (type == TS_TASK_TYPE_MEM_WAIT_VALUE) || (type == TS_TASK_TYPE_CAPTURE_WAIT) ||
+           (type == TS_TASK_TYPE_IPC_WAIT);
 }
 
 bool IsUseHardwareEvent(Device* const dev)
@@ -865,6 +936,7 @@ rtError_t GetActiveStreamSqId(TaskInfo* const task, uint32_t& activeStreamSqId)
         RT_ERROR_INVALID_VALUE, "Get next logic sq failed, logic_sq_id=%u, next_logic_sq_id=%u.", logicSqId,
         nextLogicSqId);
     activeStreamSqId = nextLogicSq->GetRtsqId();
+    task->u.streamactiveTask.activeLogicSqId = nextLogicSqId;
 
     return RT_ERROR_NONE;
 }

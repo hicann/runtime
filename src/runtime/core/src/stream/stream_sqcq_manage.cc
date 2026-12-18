@@ -10,6 +10,7 @@
 #include "stream_sqcq_manage.hpp"
 #include "runtime.hpp"
 #include "error_message_manage.hpp"
+#include "logic_sq_manage.hpp"
 
 namespace cce {
 namespace runtime {
@@ -523,6 +524,24 @@ rtError_t StreamSqCqManage::GetSqId(const uint32_t streamId, uint32_t& sqId)
 
 rtError_t StreamSqCqManage::GetStreamIdBySqId(const uint32_t sqId, uint32_t& streamId)
 {
+    uint32_t pos = UINT32_MAX;
+    return GetStreamIdAndPosByFaultSqId(sqId, streamId, pos);
+}
+
+rtError_t StreamSqCqManage::GetStreamIdAndPosByFaultSqId(const uint32_t sqId, uint32_t& streamId, uint32_t& pos)
+{
+    pos = UINT32_MAX;
+    const LogicSqManage* const manager = device_->GetLogicSqManage();
+    if ((manager != nullptr) && manager->IsRtsqBoundToLogicSq(sqId)) {
+        // Capture SQ 可包含多个源流，按当前 SQ Head 解析源 Stream。
+        uint16_t sqHead = UINT16_MAX;
+        const rtError_t ret = device_->Driver_()->GetSqHead(device_->Id_(), device_->DevGetTsId(), sqId, sqHead);
+        COND_RETURN_WARN(
+            ret != RT_ERROR_NONE, ret, "get error sq head failed, device_id=%u, sq_id=%u, retCode=%#x.", device_->Id_(),
+            sqId, static_cast<uint32_t>(ret));
+        return manager->GetStreamIdAndPosBySqIdAndHwPos(sqId, sqHead, streamId, pos);
+    }
+
     const std::lock_guard<std::mutex> stmLock(streamMapLock_);
     const auto itor = sqIdToStreamIdMap_.find(sqId);
     if (itor == sqIdToStreamIdMap_.end()) {
@@ -816,6 +835,8 @@ rtError_t StreamSqCqManage::GetStreamSharedPtrById(const uint32_t streamId, std:
     return RT_ERROR_STREAM_NULL;
 }
 
+// 登记普通流及一对一布局的 Stream 与 SQ 关系。
+// 平铺布局另行登记 RTSQ 与 LogicSq 的关系。
 rtError_t StreamSqCqManage::BindSqToStream(const uint32_t streamId, const uint32_t sqId)
 {
     const std::lock_guard<std::mutex> stmLock(streamMapLock_);

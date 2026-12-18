@@ -58,6 +58,9 @@
 #include "../../common/scoped_log_level.hpp"
 #include "npu_driver.hpp"
 #include "rt_utest_stub.h"
+#include "logic_sq.hpp"
+#include "logic_sq_manage.hpp"
+#include "stars_engine.hpp"
 
 void ClearLastDlogRecordLine();
 bool DlogRecordContains(const std::string& keyword);
@@ -152,6 +155,119 @@ protected:
     Context* ctx_ = nullptr;
     rtChipType_t old;
 };
+
+// 这些用例只验证 LogicSq 字段，暂停回收线程，避免它在全局 feature mock 装卸时进入被替换的函数。
+class StarsLogicSqTaskTest : public StarsTaskTest {
+protected:
+    void SetUp() override
+    {
+        StarsTaskTest::SetUp();
+        engine_ = static_cast<StarsEngine*>(static_cast<RawDevice*>(dev_)->Engine_());
+        engine_->DestroyRecycleThread();
+    }
+
+    void TearDown() override
+    {
+        EXPECT_NO_THROW(GlobalMockObject::verify());
+        EXPECT_EQ(engine_->CreateRecycleThread(), RT_ERROR_NONE);
+        StarsTaskTest::TearDown();
+    }
+
+private:
+    StarsEngine* engine_ = nullptr;
+};
+
+TEST_F(StarsLogicSqTaskTest, StreamActiveLogicSqWithoutTargetStreamUsesTaskDevice)
+{
+    MOCKER_CPP_VIRTUAL(dev_, &Device::CheckFeatureSupport)
+        .stubs()
+        .with(eq(TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING))
+        .will(returnValue(false));
+    LogicSq* logicSq = nullptr;
+    const ScopeGuard cleanup([this, &logicSq]() {
+        if (logicSq != nullptr) {
+            dev_->GetLogicSqManage()->FreeLogicSq(logicSq->Id_());
+        }
+    });
+    ASSERT_EQ(dev_->GetLogicSqManage()->CreateLogicSq(logicSq), RT_ERROR_NONE);
+    ASSERT_NE(logicSq->GetExecutedTimesSvm(), nullptr);
+    constexpr uint16_t targetSqId = 123U;
+    constexpr uint64_t sqRegAddr = 0x12340000ULL;
+    logicSq->SetRtsqId(targetSqId);
+    logicSq->SetSqRegVirtualAddr(sqRegAddr);
+
+    TaskInfo task = {};
+    task.stream = stream_;
+    task.u.streamactiveTask.activeStream = nullptr;
+    task.u.streamactiveTask.activeLogicSqId = logicSq->Id_();
+    task.u.streamactiveTask.activeStreamSqId = UINT32_MAX;
+    int64_t chipId = 2;
+    int64_t dieId = 1;
+    MOCKER_CPP_VIRTUAL(dev_->Driver_(), &Driver::GetDevInfo)
+        .expects(once())
+        .with(eq(dev_->Id_()), eq(MODULE_TYPE_SYSTEM), eq(INFO_TYPE_PHY_CHIP_ID), outBoundP(&chipId))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(dev_->Driver_(), &Driver::GetDevInfo)
+        .expects(once())
+        .with(eq(dev_->Id_()), eq(MODULE_TYPE_SYSTEM), eq(INFO_TYPE_PHY_DIE_ID), outBoundP(&dieId))
+        .will(returnValue(RT_ERROR_NONE));
+
+    rtStarsStreamActiveFcPara_t fcPara = {};
+    EXPECT_EQ(InitFuncCallParaForStreamActiveTask(&task, fcPara, CHIP_910_B_93), RT_ERROR_NONE);
+    const auto& props = dev_->GetDevProperties();
+    EXPECT_EQ(fcPara.sqId, targetSqId);
+    EXPECT_EQ(task.u.streamactiveTask.activeStreamSqId, targetSqId);
+    EXPECT_EQ(fcPara.streamExecTimesAddr, RtPtrToValue(logicSq->GetExecutedTimesSvm()));
+    EXPECT_EQ(fcPara.rtSqEnableAddr, props.rtsqVirtualAddr.rtSqEnableAddr + sqRegAddr);
+    EXPECT_EQ(fcPara.rtSqTailAddr, props.rtsqVirtualAddr.rtSqTailAddr + sqRegAddr);
+    EXPECT_EQ(fcPara.rtSqHeadAddr, props.rtsqVirtualAddr.rtSqHeadAddr + sqRegAddr);
+    EXPECT_EQ(
+        fcPara.rtSqFsmStateAddr, props.rtsqVirtualAddr.rtSqFsmStateAddr + dev_->GetChipAddr() +
+                                     dev_->GetChipOffset() * static_cast<uint64_t>(chipId) +
+                                     dev_->GetDieOffset() * static_cast<uint64_t>(dieId));
+}
+
+TEST_F(StarsLogicSqTaskTest, LogicSqCounterUsesPhysicalSqPoolWhenDecouplingEnabled)
+{
+    uint16_t counters[2048] = {};
+    MOCKER_CPP_VIRTUAL(dev_, &Device::CheckFeatureSupport)
+        .stubs()
+        .with(eq(TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING))
+        .will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(dev_, &Device::GetSqExecTimesSvmBaseAddr_)
+        .stubs()
+        .will(returnValue(static_cast<void*>(counters)));
+    MOCKER_CPP_VIRTUAL(dev_->Driver_(), &Driver::DevMemFree)
+        .expects(never())
+        .with(eq(static_cast<void*>(counters + 123U)), mockcpp::any());
+
+    LogicSq logicSq(dev_);
+    ASSERT_EQ(logicSq.SetUp(1U, 32U), RT_ERROR_NONE);
+    EXPECT_EQ(logicSq.GetExecutedTimesSvm(), nullptr);
+    logicSq.SetRtsqId(123U);
+    EXPECT_EQ(logicSq.GetExecutedTimesSvm(), counters + 123U);
+    logicSq.SetRtsqId(456U);
+    EXPECT_EQ(logicSq.GetExecutedTimesSvm(), counters + 456U);
+    logicSq.SetRtsqId(UINT16_MAX);
+    EXPECT_EQ(logicSq.GetExecutedTimesSvm(), nullptr);
+}
+
+TEST_F(StarsLogicSqTaskTest, LogicSqCounterKeepsAllocationWithoutDecoupling)
+{
+    MOCKER_CPP_VIRTUAL(dev_, &Device::CheckFeatureSupport)
+        .stubs()
+        .with(eq(TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING))
+        .will(returnValue(false));
+
+    LogicSq logicSq(dev_);
+    ASSERT_EQ(logicSq.SetUp(1U, 32U), RT_ERROR_NONE);
+    uint16_t* const counter = logicSq.GetExecutedTimesSvm();
+    ASSERT_NE(counter, nullptr);
+    logicSq.SetRtsqId(123U);
+    EXPECT_EQ(logicSq.GetExecutedTimesSvm(), counter);
+    logicSq.SetRtsqId(UINT16_MAX);
+    EXPECT_EQ(logicSq.GetExecutedTimesSvm(), counter);
+}
 
 TEST_F(StarsTaskTest, CheckSqeSize)
 {

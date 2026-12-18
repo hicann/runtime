@@ -21,9 +21,17 @@
 #include "error_message_manage.hpp"
 #include "task.hpp"
 #include "stars_david.hpp"
+#include "task_david.hpp"
 
 namespace cce {
 namespace runtime {
+
+rtError_t SubmitCaptureControlTask(TaskInfo* const task)
+{
+    const rtError_t error = CheckTaskCanSend(task->stream);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    return DavidSendTask(task, task->stream);
+}
 
 const char_t* GetUnsupportedCaptureStreamFlag(const uint32_t flags)
 {

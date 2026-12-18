@@ -173,6 +173,8 @@ rtError_t StreamActiveTaskInit(TaskInfo* taskInfo, const Stream* const stm)
     streamActiveTask->activeStreamId = static_cast<uint32_t>(stm->Id_());
     streamActiveTask->activeStream = const_cast<Stream*>(stm);
     streamActiveTask->activeStreamSqId = 0U;
+    streamActiveTask->activeLogicSqId = UINT32_MAX;
+    streamActiveTask->isFlattenedOut = false;
     streamActiveTask->funcCallSvmMem = nullptr;
     streamActiveTask->baseFuncCallSvmMem = nullptr;
     streamActiveTask->dfxPtr = nullptr;
@@ -185,6 +187,25 @@ rtError_t StreamActiveTaskInit(TaskInfo* taskInfo, const Stream* const stm)
     }
 
     return RT_ERROR_NONE;
+}
+
+rtError_t StreamActiveTaskInitForLogicSq(TaskInfo* taskInfo, const uint32_t activeLogicSqId)
+{
+    StreamActiveTaskInfo* const streamActiveTask = &(taskInfo->u.streamactiveTask);
+    TaskCommonInfoInit(taskInfo);
+    taskInfo->type = TS_TASK_TYPE_STREAM_ACTIVE;
+    taskInfo->typeName = "STREAM_ACTIVE";
+    taskInfo->sqeNum = 1U;
+    streamActiveTask->activeStreamId = UINT32_MAX;
+    streamActiveTask->activeStream = nullptr;
+    streamActiveTask->activeStreamSqId = UINT32_MAX;
+    streamActiveTask->activeLogicSqId = activeLogicSqId;
+    streamActiveTask->isFlattenedOut = false;
+    streamActiveTask->funcCallSvmMem = nullptr;
+    streamActiveTask->baseFuncCallSvmMem = nullptr;
+    streamActiveTask->dfxPtr = nullptr;
+    streamActiveTask->funCallMemSize = sizeof(RtStarsStreamActiveFc);
+    return AllocFuncCallMemForStreamActiveTask(taskInfo);
 }
 
 void StreamActiveTaskUnInit(TaskInfo* const taskInfo) { (void)FreeFuncCallMemForStreamActiveTask(taskInfo); }

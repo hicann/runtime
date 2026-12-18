@@ -102,14 +102,26 @@ void LogicSqManage::UnbindRtsqFromLogicSq(const uint32_t rtsqId)
     rtsqIdToLogicSqIdMap_.erase(it);
 }
 
-rtError_t LogicSqManage::GetLogicSqIdByRtsqId(const uint32_t rtsqId, uint32_t& logicSqId) const
+bool LogicSqManage::IsRtsqBoundToLogicSq(const uint32_t rtsqId) const
 {
     const std::lock_guard<std::mutex> lk(lock_);
-    const auto it = rtsqIdToLogicSqIdMap_.find(rtsqId);
-    if (it == rtsqIdToLogicSqIdMap_.end()) {
-        return RT_ERROR_INVALID_VALUE;
+    return rtsqIdToLogicSqIdMap_.find(rtsqId) != rtsqIdToLogicSqIdMap_.end();
+}
+
+rtError_t LogicSqManage::GetStreamIdAndPosBySqIdAndHwPos(
+    const uint32_t rtsqId, const uint32_t hwPos, uint32_t& streamId, uint32_t& pos) const
+{
+    const std::lock_guard<std::mutex> lk(lock_);
+    const auto sqIt = rtsqIdToLogicSqIdMap_.find(rtsqId);
+    if (sqIt == rtsqIdToLogicSqIdMap_.end()) {
+        return RT_ERROR_NOT_FOUND;
     }
-    logicSqId = it->second;
+    const auto logicSqIt = logicSqIdToLogicSqMap_.find(sqIt->second);
+    COND_RETURN_ERROR(
+        (logicSqIt == logicSqIdToLogicSqMap_.end()) ||
+            !logicSqIt->second->GetStreamIdAndPosByHwPos(hwPos, streamId, pos),
+        RT_ERROR_INVALID_VALUE, "get source task position failed, device_id=%u, sq_id=%u, hw_pos=%u.", device_->Id_(),
+        rtsqId, hwPos);
     return RT_ERROR_NONE;
 }
 
@@ -124,5 +136,39 @@ rtError_t LogicSqManage::GetLogicSqById(const uint32_t logicSqId, LogicSq*& logi
     return RT_ERROR_NONE;
 }
 
+bool LogicSqManage::IsExistCqe(const uint32_t logicSqId) const
+{
+    const std::lock_guard<std::mutex> lk(lock_);
+    const auto iter = logicSqIdToLogicSqMap_.find(logicSqId);
+    if (iter == logicSqIdToLogicSqMap_.end()) {
+        return false;
+    }
+
+    return iter->second->IsExistCqe();
+}
+
+rtError_t LogicSqManage::GetRtsqIdByLogicSqId(const uint32_t logicSqId, uint32_t& rtsqId) const
+{
+    const std::lock_guard<std::mutex> lk(lock_);
+    const auto it = logicSqIdToLogicSqMap_.find(logicSqId);
+    if (it == logicSqIdToLogicSqMap_.end()) {
+        return RT_ERROR_INVALID_VALUE;
+    }
+    LogicSq* logicSq = it->second;
+    rtsqId = logicSq->GetRtsqId();
+    return RT_ERROR_NONE;
+}
+
+rtError_t LogicSqManage::GetSqDepthByLogicSqId(const uint32_t logicSqId, uint32_t& sqDepth) const
+{
+    const std::lock_guard<std::mutex> lk(lock_);
+    const auto it = logicSqIdToLogicSqMap_.find(logicSqId);
+    if (it == logicSqIdToLogicSqMap_.end()) {
+        return RT_ERROR_INVALID_VALUE;
+    }
+    LogicSq* logicSq = it->second;
+    sqDepth = logicSq->GetLogicSqDepth();
+    return RT_ERROR_NONE;
+}
 } // namespace runtime
 } // namespace cce

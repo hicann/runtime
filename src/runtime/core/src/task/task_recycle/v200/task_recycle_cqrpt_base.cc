@@ -34,8 +34,6 @@
 #include "engine.hpp"
 #include "task_res_da.hpp"
 #include "stream_sqcq_manage.hpp"
-#include "logic_sq.hpp"
-#include "logic_sq_manage.hpp"
 #include "inner_thread_local.hpp"
 #include "task.hpp"
 #include "model_execute_task.h"
@@ -345,7 +343,7 @@ static void SaveCurrCtxForRecycleThread(Device* const dev, uint32_t streamId)
 // ================================================== 对外出口区 ======================================== //
 rtError_t ProcReport(
     Device* const dev, uint32_t streamId, const uint32_t syncPos, const uint32_t cnt, rtCqReport_t* const logicReport,
-    bool& isFinished, bool& hasCqeReportErr)
+    bool& isFinished, bool& hasCqeReportErr, const LogicSq* const logicSq)
 {
     bool isResumeRtsq = true;
     TaskInfo* reclaimTask = nullptr;
@@ -361,6 +359,7 @@ rtError_t ProcReport(
             }
         }
         const uint32_t pos = static_cast<uint32_t>(report.sqHead);
+        // A5 CQE 的这两个字段拼成 taskSn，不是源 streamId/taskId；定位使用 sqId/sqHead。
         const uint32_t reportTaskSn =
             (static_cast<uint32_t>(report.taskId) << UINT16_BIT_NUM) | static_cast<uint32_t>(report.streamId);
         RT_LOG(
@@ -375,12 +374,16 @@ rtError_t ProcReport(
             hasCqeReportErr = true;
         }
 
-        /* 这里能判断pos和stream id的合法性，因此后续不需要再判断 */
-        TaskInfo* reportTask = GetTaskInfo(dev, streamId, pos, true);
+        TaskInfo* reportTask = nullptr;
+        if (logicSq != nullptr) {
+            (void)GetTaskInfoByRtsq(dev, report.sqId, pos, reportTask);
+        } else {
+            reportTask = GetTaskInfo(dev, streamId, pos, true);
+        }
         if (unlikely(reportTask == nullptr)) {
             RT_LOG(
-                RT_LOG_WARNING, "GetTask error, device_id=%u, stream_id=%u, pos=%hu.", dev->Id_(), streamId,
-                report.sqHead);
+                RT_LOG_WARNING, "GetTask error, device_id=%u, stream_id=%u, sq_id=%hu, sq_head=%hu.", dev->Id_(),
+                streamId, report.sqId, report.sqHead);
             ProcCqReportException(dev, report, nullptr, streamId);
             isFinished = ((report.sqHead == syncPos) && (targetTaskSn == reportTaskSn)) ? true : isFinished;
             continue;

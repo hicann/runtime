@@ -56,6 +56,10 @@ struct StreamActiveTaskInfo {
     uint64_t funCallMemSize;
     uint32_t activeStreamId;
     uint32_t activeStreamSqId;
+    // 有效时直接从目标 LogicSq 获取 sqId、executedTimesSvm 和寄存器地址。
+    uint32_t activeLogicSqId;
+    // 原主流级联 Active 已从平铺序列剥离，不再重建或输出到 DOT/JSON。
+    bool isFlattenedOut;
 };
 
 struct MemWaitValueTaskInfo {

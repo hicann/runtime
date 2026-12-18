@@ -562,9 +562,8 @@ static const char_t* AixErrClassToString(const AixErrClass aixErrClass)
 
 void ProcessCoreErrorClass(const Device* const dev, const StarsDeviceErrorInfo* const info)
 {
-    TaskInfo* errTaskPtr = GetTaskInfo(
-        dev, static_cast<uint32_t>(info->u.davidCoreErrorInfo.comm.streamId),
-        static_cast<uint32_t>(info->u.davidCoreErrorInfo.comm.taskId), true);
+    const auto& comm = info->u.davidCoreErrorInfo.comm;
+    TaskInfo* errTaskPtr = GetTaskInfo(dev, comm.streamId, comm.taskId, true);
     if (errTaskPtr != nullptr) {
         errTaskPtr->isRingbufferGet = true;
         if ((errTaskPtr->type != TS_TASK_TYPE_KERNEL_AICORE) && (errTaskPtr->type != TS_TASK_TYPE_KERNEL_AIVEC)) {
@@ -641,7 +640,7 @@ void AddExceptionRegInfo(
 
     Device* dev = errTaskPtr->stream->Device_();
     const uint32_t exceptionTaskId = Runtime::Instance()->GetExceptionTaskId(*errTaskPtr);
-    uint32_t streamId = starsInfo->u.davidCoreErrorInfo.comm.streamId;
+    uint32_t streamId = static_cast<uint32_t>(errTaskPtr->stream->GetExposedStreamId());
     RT_LOG(
         RT_LOG_ERROR, "add error register: core_id=%u, stream_id=%u, task_id=%u", regInfo.coreId, streamId,
         exceptionTaskId);
@@ -793,12 +792,11 @@ rtError_t ProcessDavidStarsCoreErrorInfo(
 {
     UNUSED(insPtr);
     const int64_t deviceTime = dev->GetDeviceCurrentTime();
-    ProcessCoreErrorClass(dev, info);
     const uint16_t type = info->u.davidCoreErrorInfo.comm.type;
 
-    TaskInfo* errTaskPtr = GetTaskInfo(
-        dev, static_cast<uint32_t>(info->u.davidCoreErrorInfo.comm.streamId),
-        static_cast<uint32_t>(info->u.davidCoreErrorInfo.comm.taskId), true);
+    const auto& comm = info->u.davidCoreErrorInfo.comm;
+    TaskInfo* errTaskPtr = GetTaskInfo(dev, comm.streamId, comm.taskId, true);
+    ProcessCoreErrorClass(dev, info);
 
     const auto aixErrClass = static_cast<AixErrClass>(info->u.coreErrorInfo.comm.flag);
     std::string rasFaultDesc = QueryAndFormatRasFaultDavid(dev, deviceTime, aixErrClass);
@@ -1067,17 +1065,23 @@ rtError_t ProcessStarsV2CoreTimeoutDfxInfo(
     for (uint16_t coreIdx = 0U; coreIdx < common.coreNum; coreIdx++) {
         StarsV2OneCoreTimeoutDfxInfo coreInfo = info->u.starsV2CoreTimeoutDfxInfo.coreInfo[coreIdx];
         uint32_t streamId = coreInfo.streamId;
-        if ((coreInfo.sqId != UINT16_MAX) && (coreInfo.streamId == UINT16_MAX)) {
+        TaskInfo* task = nullptr;
+        const rtError_t ret = GetTaskInfoByRtsq(dev, coreInfo.sqId, coreInfo.sqHead, task);
+        if (ret == RT_ERROR_NONE) {
+            streamId = static_cast<uint32_t>(task->stream->Id_());
+        } else if ((ret == RT_ERROR_NOT_FOUND) && (coreInfo.sqId != UINT16_MAX) && (coreInfo.streamId == UINT16_MAX)) {
             (void)dev->GetStreamSqCqManage()->GetStreamIdBySqId(coreInfo.sqId, streamId);
         }
         if (coreInfo.subError != 0U) {
             RT_LOG(
                 RT_LOG_ERROR,
                 "aicore task timeout dfx, show core info where subError!=0(core is currently stuck), "
-                "device_id=%u, core_id=%hu, core_type=%hu(%s), stream_id=%u, sq_id=%hu, sq_head=%hu, task_sn=%u, "
+                "device_id=%u, core_id=%hu, core_type=%hu(%s), stream_id=%u, report_stream_id=%hu, sq_id=%hu, "
+                "sq_head=%hu, task_sn=%u, "
                 "sub_error=%hu, current_pc=%#" PRIx64 ".",
                 devId, coreInfo.coreId, coreInfo.coreType, ((coreInfo.coreType == 0) ? "AIC" : "AIV"), streamId,
-                coreInfo.sqId, coreInfo.sqHead, coreInfo.taskSn, coreInfo.subError, coreInfo.currentPc);
+                coreInfo.streamId, coreInfo.sqId, coreInfo.sqHead, coreInfo.taskSn, coreInfo.subError,
+                coreInfo.currentPc);
         }
     }
     return RT_ERROR_NONE;

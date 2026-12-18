@@ -140,8 +140,8 @@ void DoCompleteSuccessForNotifyRecordTask(TaskInfo* taskInfo, const uint32_t dev
             RT_LOG_INFO,
             "[DFX_SYNC] notify record finish. notify_id=%u, stream_id=%d, task_id=%hu, sq_id=%u,"
             " device_id=%u, is_ipc=%u, remote_device=%u",
-            notifyRecord->notifyId, stream->Id_(), taskInfo->id, stream->GetSqId(), stream->Device_()->Id_(),
-            notifyRecord->uInfo.singleBitNtfyInfo.isIpc, notifyRecord->deviceId);
+            notifyRecord->notifyId, stream->Id_(), taskInfo->id, stream->GetSqIdByPos(taskInfo->pos),
+            stream->Device_()->Id_(), notifyRecord->uInfo.singleBitNtfyInfo.isIpc, notifyRecord->deviceId);
     }
     DoCompleteSuccess(taskInfo, devId);
 }
@@ -551,7 +551,7 @@ void DoCompleteSuccessForNotifyWaitTask(TaskInfo* taskInfo, const uint32_t devId
             RT_LOG_INFO,
             "[DFX_SYNC] notify wait finish. notify_id=%u, stream_id=%d, task_id=%hu, sq_id=%u,"
             " device_id=%u",
-            taskInfo->u.notifywaitTask.notifyId, stream->Id_(), taskInfo->id, stream->GetSqId(),
+            taskInfo->u.notifywaitTask.notifyId, stream->Id_(), taskInfo->id, stream->GetSqIdByPos(taskInfo->pos),
             stream->Device_()->Id_());
     }
 }
@@ -613,7 +613,8 @@ static void DoCompleteSuccessForEndGraphNotifyWaitTaskProc(
             RT_LOG_INFO,
             "[DFX_SYNC] endGraph notify wait finish. notify_id=%u, stream_id=%d, task_id=%hu, sq_id=%u, "
             "device_id=%u",
-            endGraphWaitTask->notifyId, stream->Id_(), taskInfo->id, stream->GetSqId(), stream->Device_()->Id_());
+            endGraphWaitTask->notifyId, stream->Id_(), taskInfo->id, stream->GetSqIdByPos(taskInfo->pos),
+            stream->Device_()->Id_());
         PrintDfxInfoForRdmaPiValueModifyTask(taskInfo, devId);
     }
 

@@ -27,10 +27,15 @@ static bool AclgraphCondTaskRegister()
         .setResultFunc = nullptr,
         .setStarsResultFunc = &SetStarsResultCommonForDavid,
     };
+    TaskFuncSingle controlFuncs = funcs;
+    controlFuncs.toSqeFunc = &ConstructDavidSqeForCaptureConditionControlTask;
+    controlFuncs.taskUnInitFunc = &CaptureConditionControlTaskUnInit;
 
     const auto& chips = GetDavidChips();
     for (const auto chip : chips) {
         RegTaskFunc(chip, TS_TASK_TYPE_CAPTURE_CONDITION, funcs);
+        RegTaskFunc(chip, TS_TASK_TYPE_CAPTURE_CONDITION_GOTO, controlFuncs);
+        RegTaskFunc(chip, TS_TASK_TYPE_CAPTURE_CONDITION_JUMP_BACK, controlFuncs);
     }
     return true;
 }

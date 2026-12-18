@@ -81,8 +81,8 @@ void ConstructDavidSqeForNotifyWaitTask(TaskInfo* taskInfo, void* const sqe, con
         "notify_wait: device_id=%u, stream_id=%u, task_id=%u, task_sn=%u, sq_id=%u, notify_id=%u, cntFlag=%u, "
         "clrFlag=%u, waitModeBit=" RT_ENUM_LOG_FORMAT(
             "%u") ", recordModeBit=%u, bitmap=%u, cntValue=%u, subType=%s, timeout=%us.",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqId(), notifySqe->notifyId,
-        notifySqe->cntFlag, notifySqe->clrFlag,
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqIdByPos(taskInfo->pos),
+        notifySqe->notifyId, notifySqe->cntFlag, notifySqe->clrFlag,
         RT_ENUM_LOG_VALUE(
             static_cast<uint32_t>(notifySqe->waitModeBit),
             RtCntNotifyWaitModeToString(static_cast<rtCntNotifyWaitMode_t>(notifySqe->waitModeBit))),
@@ -108,8 +108,8 @@ static void ConstructDavidSqeForNotifyResetTask(TaskInfo* const taskInfo, rtDavi
         RT_LOG_INFO,
         "notify_reset: device_id=%u, stream_id=%u, task_id=%u, task_sn=%u, sq_id=%u, notify_id=%u, "
         "clrFlag=%u, subType=%s.",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqId(), sqe->notifyId,
-        sqe->clrFlag, GetNotifySubType(sqe->subType));
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqIdByPos(taskInfo->pos),
+        sqe->notifyId, sqe->clrFlag, GetNotifySubType(sqe->subType));
 }
 
 static void ConstructDavidNotifyRecordSqe(TaskInfo* taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo)
@@ -150,9 +150,9 @@ static void ConstructDavidNotifyRecordSqe(TaskInfo* taskInfo, void* const sqe, c
         RT_LOG_INFO,
         "notify_record: device_id=%u, stream_id=%d, task_id=%u, task_sn=%u, sq_id=%u, notify_id=%u, "
         "cntFlag=%u, clrFlag=%u, waitModeBit=%u, recordModeBit=%u, bitmap=%u, cntValue=%u, subType=%s, timeout=%us.",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqId(), notifySqe->notifyId,
-        notifySqe->cntFlag, notifySqe->clrFlag, notifySqe->waitModeBit, notifySqe->recordModeBit, notifySqe->bitmap,
-        notifySqe->cntValue, GetNotifySubType(notifySqe->subType), notifySqe->timeout);
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, taskInfo->taskSn, stream->GetSqIdByPos(taskInfo->pos),
+        notifySqe->notifyId, notifySqe->cntFlag, notifySqe->clrFlag, notifySqe->waitModeBit, notifySqe->recordModeBit,
+        notifySqe->bitmap, notifySqe->cntValue, GetNotifySubType(notifySqe->subType), notifySqe->timeout);
 }
 
 void ConstructDavidSqeForNotifyRecordTask(TaskInfo* taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo)

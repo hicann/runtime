@@ -228,7 +228,9 @@ typedef enum tagTsTaskType {
     TS_TASK_TYPE_MODEL_SERIAL_SCHED_NOTIFY_WAIT = 137, /* model serial sched notify wait */
     TS_TASK_TYPE_MODEL_SERIAL_SCHED_POSTPROC = 138,    /* model serial sched postproc */
     TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT = 139,           /* model end graph notify wait */
-    TS_TASK_TYPE_RESERVED = 140,
+    TS_TASK_TYPE_CAPTURE_CONDITION_GOTO = 140,         /* capture condition branch tail goto */
+    TS_TASK_TYPE_CAPTURE_CONDITION_JUMP_BACK = 141,    /* capture while condition jump back */
+    TS_TASK_TYPE_RESERVED = 142,
 } tsTaskType_t;
 RT_ENUM_LOG_DECLARE(TsTaskTypeToString, const tsTaskType_t)
 

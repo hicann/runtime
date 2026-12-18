@@ -227,11 +227,6 @@ void ConstructStarsSqeForNotifyRecordTask(TaskInfo* taskInfo, uint8_t* const com
     ConstructSqeForNotifyRecordTask(taskInfo, command, sqeInfo);
 }
 
-void ConstructStarsSqeForConditionNotifyWait(TaskInfo* taskInfo, uint8_t* const command)
-{
-    Construct2ndSqeForCaptureConditionTask(taskInfo, RtPtrToPtr<rtStarsSqe_t*>(command));
-}
-
 rtError_t CheckTaskCanSend(const Stream* const stm)
 {
     UNUSED(stm);

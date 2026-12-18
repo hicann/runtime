@@ -59,6 +59,8 @@
 #include <cstdlib>
 #include <string>
 #include <unistd.h>
+#include "logic_sq.hpp"
+#include "cq_adapter.hpp"
 
 using namespace testing;
 using namespace cce::runtime;
@@ -1772,6 +1774,66 @@ TEST_F(CloudV2StarsEngineTest, ProcLogicCqUntilEmpty_test)
     rtError_t error = engine.ProcLogicCqUntilEmpty(stm, taskId);
     EXPECT_EQ(error, RT_ERROR_STREAM_EMPTY);
     GlobalMockObject::reset();
+}
+
+TEST_F(CloudV2StarsEngineTest, CaptureCqeUsesLogicSqPhysicalCqAndSourceTask)
+{
+    StarsEngine engine(device_);
+    LogicSq logicSq(device_);
+    logicSq.SetCqId(97U);
+    MOCKER_CPP(&Stream::GetLogicalCqId).stubs().will(returnValue(UINT32_MAX));
+    static uint32_t recvCount = 0U;
+    recvCount = 0U;
+    MOCKER(RtCqRecv)
+        .expects(exactly(2))
+        .will(invoke(+[](const CqWaitInfo& info, rtCqReport_t* reports, uint32_t, uint32_t& cnt, const Device*) {
+            EXPECT_EQ(info.cqId, 97U);
+            EXPECT_FALSE(info.isLogicCq);
+            if (recvCount++ != 0U) {
+                cnt = 0U;
+                return RT_ERROR_NONE;
+            }
+            reports[0] = {};
+            reports[0].streamId = 321U | 0x8000U;
+            reports[0].taskId = 17U;
+            cnt = 1U;
+            return RT_ERROR_NONE;
+        }));
+    MOCKER_CPP(&Engine::ReportHeartBreakProcV2).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&StarsEngine::ProcReportIsException).stubs().will(returnValue(false));
+    TaskInfo record = {};
+    record.type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
+    MOCKER_CPP(&TaskFactory::GetTask)
+        .expects(once())
+        .with(eq(321), eq(static_cast<uint16_t>(17U)))
+        .will(returnValue(&record));
+    MOCKER_CPP(&StarsEngine::ProcLogicCqReport)
+        .expects(once())
+        .with(mockcpp::any(), eq(false), eq(&record))
+        .will(ignoreReturnValue());
+    uint32_t taskId = UINT16_MAX;
+    EXPECT_EQ(engine.ProcLogicCqUntilEmpty(stream_, taskId, &logicSq), RT_ERROR_NONE);
+    EXPECT_EQ(taskId, 17U);
+    GlobalMockObject::verify();
+}
+
+TEST_F(CloudV2StarsEngineTest, CaptureCqePreservesLogicalCqProtocol)
+{
+    StarsEngine engine(device_);
+    LogicSq logicSq(device_);
+    logicSq.SetCqId(97U);
+    MOCKER_CPP(&Stream::GetLogicalCqId).stubs().will(returnValue(51U));
+    MOCKER(RtCqRecv).expects(once()).will(
+        invoke(+[](const CqWaitInfo& info, rtCqReport_t*, uint32_t, uint32_t& cnt, const Device*) {
+            EXPECT_EQ(info.cqId, 51U);
+            EXPECT_TRUE(info.isLogicCq);
+            cnt = 0U;
+            return RT_ERROR_NONE;
+        }));
+    MOCKER_CPP(&Engine::ReportHeartBreakProcV2).stubs().will(returnValue(RT_ERROR_NONE));
+    uint32_t taskId = UINT16_MAX;
+    EXPECT_EQ(engine.ProcLogicCqUntilEmpty(stream_, taskId, &logicSq), RT_ERROR_STREAM_EMPTY);
+    GlobalMockObject::verify();
 }
 
 TEST_F(CloudV2StarsEngineTest, ProcLogicCqUntilEmpty_OneLogicReport)

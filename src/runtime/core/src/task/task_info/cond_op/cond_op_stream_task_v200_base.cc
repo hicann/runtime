@@ -177,24 +177,6 @@ void Construct3rdDavidSqeForCaptureConditionTask(TaskInfo* const taskInfo, rtDav
     RtDavidStarsFunctionCallSqe& sqe = davidSqe->fuctionCallSqe;
 
     CaptureConditionTaskInfo* condTaskInfo = &(taskInfo->u.captureConditionTask);
-    RtStarsCaptureWhileCondJumpBackFc fc = {};
-    const uint64_t funcCallSize = static_cast<uint64_t>(sizeof(RtStarsCaptureWhileCondJumpBackFc));
-    ConstructCaptureConditionJumpBackFc(taskInfo, fc);
-
-    rtError_t ret = taskInfo->stream->Device_()->Driver_()->MemCopySync(
-        condTaskInfo->jumpBackFuncCallSvmMem, condTaskInfo->jumpBackFunCallMemSize, &fc, funcCallSize,
-        RT_MEMCPY_HOST_TO_DEVICE);
-    if (ret != RT_ERROR_NONE) {
-        sqe.header.type = RT_STARS_SQE_TYPE_INVALID;
-        RT_LOG_INNER_MSG(
-            RT_LOG_ERROR,
-            "Failed to call MemCopySync to copy function call mem. dest=%p, dest_max=%" PRIu64 ", count=%" PRIu64
-            ", retCode=%#x.",
-            condTaskInfo->jumpBackFuncCallSvmMem, condTaskInfo->jumpBackFunCallMemSize, funcCallSize,
-            static_cast<uint32_t>(ret));
-        return;
-    }
-
     sqe.header.type = RT_DAVID_SQE_TYPE_COND;
     sqe.condsSubType = CONDS_SUB_TYPE_CAPTURE_MODEL_COND_JUMPBACK;
     sqe.kernelCredit = RT_STARS_DEFAULT_KERNEL_CREDIT_DAVID;
@@ -213,16 +195,33 @@ void ConstructDavidSqeForCaptureConditionTask(TaskInfo* const taskInfo, void* co
 {
     UNUSED(sqeInfo);
     rtDavidSqe_t* davidSqe = static_cast<rtDavidSqe_t*>(sqe);
-    constexpr uint8_t CONDITION_SQE_INDEX_1 = 1U;
-    constexpr uint8_t CONDITION_SQE_INDEX_2 = 2U;
-
     Construct1stDavidSqeForCaptureConditionTask(taskInfo, &davidSqe[0]);
-    Construct2ndDavidSqeForCaptureConditionTask(taskInfo, &davidSqe[CONDITION_SQE_INDEX_1]);
-
-    CaptureConditionTaskInfo* condTaskInfo = &(taskInfo->u.captureConditionTask);
-    if (condTaskInfo->condHandle->GetCondType() == RT_COND_TASK_TYPE_WHILE) {
-        Construct3rdDavidSqeForCaptureConditionTask(taskInfo, &davidSqe[CONDITION_SQE_INDEX_2]);
+    if (taskInfo->sqeNum > 1U) {
+        Construct2ndDavidSqeForCaptureConditionTask(taskInfo, &davidSqe[1]);
+        if (taskInfo->sqeNum == COND_TASK_WHILE_SQE_NUM) {
+            Construct3rdDavidSqeForCaptureConditionTask(taskInfo, &davidSqe[2]);
+        }
     }
+    UpdateDavidSqeHeadUpdate(taskInfo, sqe);
+}
+
+void ConstructDavidSqeForCaptureConditionControlTask(
+    TaskInfo* const taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo)
+{
+    UNUSED(sqeInfo);
+    rtDavidSqe_t* const davidSqe = static_cast<rtDavidSqe_t*>(sqe);
+    ConstructDavidSqeForHeadCommon(taskInfo, davidSqe);
+    RtDavidStarsFunctionCallSqe& fnCallSqe = davidSqe->fuctionCallSqe;
+    CaptureConditionControlTaskInfo* const controlInfo = &(taskInfo->u.captureConditionControlTask);
+    fnCallSqe.header.type = RT_DAVID_SQE_TYPE_COND;
+    fnCallSqe.condsSubType = (taskInfo->type == TS_TASK_TYPE_CAPTURE_CONDITION_GOTO) ?
+                                 CONDS_SUB_TYPE_CAPTURE_MODEL_COND_GOTO :
+                                 CONDS_SUB_TYPE_CAPTURE_MODEL_COND_JUMPBACK;
+    fnCallSqe.kernelCredit = RT_STARS_DEFAULT_KERNEL_CREDIT_DAVID;
+    fnCallSqe.csc = 1U;
+    ConstructFunctionCallInstr(
+        RtPtrToValue(controlInfo->funcCallSvmMem), controlInfo->funCallMemSize / sizeof(uint32_t), fnCallSqe);
+    PrintDavidSqe(davidSqe, taskInfo->typeName);
     UpdateDavidSqeHeadUpdate(taskInfo, sqe);
 }
 

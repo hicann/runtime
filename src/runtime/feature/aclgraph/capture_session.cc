@@ -28,6 +28,7 @@
 #include "npu_driver.hpp"
 #include "runtime.hpp"
 #include "runtime_task_manager.h"
+#include "runtime_dump_task.h"
 #include "stream.hpp"
 #include "stream_capture.hpp"
 #include "stream_jetty_handler.h"
@@ -529,7 +530,108 @@ rtError_t CaptureSession::CreateSubCaptureModels(CondHandle* condHandle, rtCondT
     return RT_ERROR_NONE;
 }
 
-rtError_t CaptureSession::SubmitCaptureConditionTask(CondHandle* condHandle, Stream* const stm)
+// 主流、非主流共用：单分支 IF 为 [Condition, PH]，IF-ELSE/SWITCH 为 [Condition, GOTO..., PH]，
+// WHILE 为 [Condition, JumpBack, PH]。引用不含 Condition，EndCapture 再插入子模型主流。
+rtError_t CaptureSession::SubmitMainCaptureConditionTasks(CondHandle* condHandle, Stream* const stm)
+{
+    Device* const dev = stm->Device_();
+    TaskInfo* conditionTask = nullptr;
+    TaskInfo* jumpBackTask = nullptr;
+    TaskInfo* phTask = nullptr;
+    std::vector<TaskInfo*> gotoTasks;
+    // 整组提交期间禁止任务穿插；容量不足时仍可跨 CaptureStream 级联段。
+    std::unique_lock<std::mutex> captureLock(stm->GetCaptureLock());
+
+    // 已持锁，使用无锁入口申请单 SQE 任务；失败只回收当前未提交任务。
+    auto allocSubmit = [stm, dev](const tsTaskType_t type, TaskInfo*& task, const auto& initFunc) -> rtError_t {
+        rtError_t error = StreamCapture::AllocTaskWithoutLock(stm, type, 1U, &task);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        std::function<void()> const errRecycle = [dev, &task]() { (void)dev->GetTaskFactory()->Recycle(task); };
+        ScopeGuard taskErrRecycle(errRecycle);
+        error = initFunc(task);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        error = SubmitCaptureControlTask(task);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        taskErrRecycle.ReleaseGuard();
+        return RT_ERROR_NONE;
+    };
+
+    rtError_t error = allocSubmit(TS_TASK_TYPE_CAPTURE_CONDITION, conditionTask, [condHandle](TaskInfo* task) {
+        return CaptureConditionTaskInit(task, condHandle);
+    });
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "submit main capture condition task failed, stream_id=%d, retCode=%#x.",
+        stm->Id_(), error);
+    CaptureConditionTaskInfo* const conditionInfo = &(conditionTask->u.captureConditionTask);
+
+    // IF-ELSE/SWITCH 每分支创建 GOTO，WHILE 创建 JumpBack，单分支 IF 无独立出口任务。
+    const rtCondTaskType_t condType = condHandle->GetCondType();
+    const uint32_t branchCount = static_cast<uint32_t>(condHandle->GetSubCaptureModels().size());
+    if (((condType == RT_COND_TASK_TYPE_IF) && (branchCount > 1U)) || (condType == RT_COND_TASK_TYPE_SWITCH)) {
+        gotoTasks.reserve(branchCount);
+        for (uint32_t branchIndex = 0U; branchIndex < branchCount; ++branchIndex) {
+            TaskInfo* gotoTask = nullptr;
+            error =
+                allocSubmit(TS_TASK_TYPE_CAPTURE_CONDITION_GOTO, gotoTask, [condHandle, branchIndex](TaskInfo* task) {
+                    return CaptureConditionGotoTaskInit(task, condHandle, branchIndex);
+                });
+            COND_RETURN_ERROR(
+                error != RT_ERROR_NONE, error,
+                "submit capture condition goto task failed, stream_id=%d, branch=%u, retCode=%#x.", stm->Id_(),
+                branchIndex, error);
+            conditionInfo->controlTaskRefs[branchIndex] = {
+                static_cast<uint32_t>(gotoTask->stream->Id_()), static_cast<uint32_t>(gotoTask->id)};
+            gotoTasks.push_back(gotoTask);
+        }
+    } else if (condType == RT_COND_TASK_TYPE_WHILE) {
+        error = allocSubmit(TS_TASK_TYPE_CAPTURE_CONDITION_JUMP_BACK, jumpBackTask, [condHandle](TaskInfo* task) {
+            return CaptureConditionJumpBackTaskInit(task, condHandle);
+        });
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "submit capture condition jump back task failed, stream_id=%d, retCode=%#x.",
+            stm->Id_(), error);
+        conditionInfo->controlTaskRefs[0] = {
+            static_cast<uint32_t>(jumpBackTask->stream->Id_()), static_cast<uint32_t>(jumpBackTask->id)};
+    }
+
+    error = allocSubmit(TS_TASK_TYPE_NOP, phTask, [](TaskInfo* task) {
+        task->taskOwner = static_cast<uint8_t>(TaskOwner::RT_TASK_INNER);
+        return NopTaskInit(task);
+    });
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "submit capture condition PH task failed, stream_id=%d, retCode=%#x.",
+        stm->Id_(), error);
+    // PH 固定为末项；引用使用任务实际所属流，支持控制组跨级联段。
+    conditionInfo->controlTaskRefs[conditionInfo->controlTaskCount - 1U] = {
+        static_cast<uint32_t>(phTask->stream->Id_()), static_cast<uint32_t>(phTask->id)};
+
+    // 捕获时只记录 (streamId, taskId)，物理 SQ 绑定后再解析跳转参数。
+    const CaptureTaskRef phTaskRef = {static_cast<uint32_t>(phTask->stream->Id_()), static_cast<uint32_t>(phTask->id)};
+    // 各分支 GOTO 共用一个 PH。
+    for (TaskInfo* gotoTask : gotoTasks) {
+        gotoTask->u.captureConditionControlTask.trueTarget = phTaskRef;
+    }
+    if (jumpBackTask != nullptr) {
+        // WHILE：true 回到 Condition，false 进入 PH。
+        jumpBackTask->u.captureConditionControlTask.trueTarget = {
+            static_cast<uint32_t>(conditionTask->stream->Id_()), static_cast<uint32_t>(conditionTask->id)};
+        jumpBackTask->u.captureConditionControlTask.falseTarget = phTaskRef;
+    }
+
+    // 登记 Condition 的实际所属流，避免 PH 创建时级联改变当前捕获流。
+    error = PostProcCaptureConditionTask(condHandle, stm, conditionTask->id, conditionTask->stream->Id_());
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    conditionTask->stream->AddConditionTaskId(static_cast<uint16_t>(conditionTask->id));
+    if (dev->IsDavidPlatform()) {
+        SET_THREAD_TASKID_AND_STREAMID(conditionTask->stream->GetExposedStreamId(), conditionTask->taskSn);
+    } else {
+        GET_THREAD_TASKID_AND_STREAMID(conditionTask, conditionTask->stream->Id_());
+    }
+    condHandle->SetSubModelExeStream(conditionTask->stream);
+    return RT_ERROR_NONE;
+}
+
+rtError_t CaptureSession::SubmitOneToOneCaptureConditionTask(CondHandle* condHandle, Stream* const stm)
 {
     rtError_t error = RT_ERROR_NONE;
     Device* const dev = stm->Device_();
@@ -543,24 +645,37 @@ rtError_t CaptureSession::SubmitCaptureConditionTask(CondHandle* condHandle, Str
     std::function<void()> const errRecycle = [&dev, &tsk]() { (void)dev->GetTaskFactory()->Recycle(tsk); };
     ScopeGuard tskErrRecycle(errRecycle);
 
-    error = cce::runtime::CaptureConditionTaskInit(tsk, condHandle);
+    error = cce::runtime::CaptureOneToOneConditionTaskInit(tsk, condHandle);
     ERROR_RETURN(
         error,
         "Capture condition task init failed, model_id=%u, stream_id=%d, task_id=%u, condtype=%s, condsize=%u, "
         "retCode=%#x.",
         condHandle->GetParentModel()->Id_(), stm->Id_(), tsk->id,
         CondTaskTypeToString(condHandle->GetCondType()).c_str(), condHandle->GetCondSize(), error);
-    error = dev->SubmitTask(tsk);
+    error = SubmitCaptureControlTask(tsk);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to submit capture model condition task, retCode=%#x.", static_cast<uint32_t>(error));
     tskErrRecycle.ReleaseGuard();
 
-    error = PostProcCaptureConditionTask(condHandle, stm, tsk->id);
+    Notify* notify = condHandle->GetSubModelNotify();
+    for (Model* mdl : condHandle->GetSubCaptureModels()) {
+        CaptureModel* subModel = dynamic_cast<CaptureModel*>(mdl);
+        if (subModel == nullptr) {
+            continue;
+        }
+        subModel->SetEndGraphNotify(notify);
+    }
+
+    error = PostProcCaptureConditionTask(condHandle, stm, tsk->id, tsk->stream->Id_());
     ERROR_RETURN_MSG_INNER(
         error, "Failed to post proc capture condition task, stream_id=%d, task_id=%u, retCode=%#x.", stm->Id_(),
         tsk->id, static_cast<uint32_t>(error));
 
-    GET_THREAD_TASKID_AND_STREAMID(tsk, stm->AllocTaskStreamId());
+    if (dev->IsDavidPlatform()) {
+        SET_THREAD_TASKID_AND_STREAMID(tsk->stream->GetExposedStreamId(), tsk->taskSn);
+    } else {
+        GET_THREAD_TASKID_AND_STREAMID(tsk, stm->AllocTaskStreamId());
+    }
     condHandle->SetSubModelExeStream(tsk->stream);
     return RT_ERROR_NONE;
 }
@@ -575,6 +690,19 @@ rtError_t CaptureSession::StreamAddCondTask(
     };
     ScopeGuard subModelErrRecycle(errSubModelRecycle);
 
+    const rtError_t error = condHandle->GetParentModel()->IsSupportDecoupling() ?
+                                SubmitMainCaptureConditionTasks(condHandle, stm) :
+                                StreamAddOneToOneCondTask(condHandle, stm, flags);
+    ERROR_RETURN_MSG_INNER(
+        error, "Failed to submit capture condition tasks, retCode=%#x.", static_cast<uint32_t>(error));
+
+    subModelErrRecycle.ReleaseGuard();
+    return RT_ERROR_NONE;
+}
+
+rtError_t CaptureSession::StreamAddOneToOneCondTask(CondHandle* condHandle, Stream* const stm, uint32_t flags)
+{
+    UNUSED(flags);
     rtError_t error;
     Notify* notify = condHandle->GetSubModelNotify();
     if (notify == nullptr) {
@@ -589,12 +717,7 @@ rtError_t CaptureSession::StreamAddCondTask(
     Model* firstSubModel = subModels.empty() ? nullptr : subModels[0];
     notify->SetEndGraphModel(firstSubModel);
 
-    error = SubmitCaptureConditionTask(condHandle, stm);
-    ERROR_RETURN_MSG_INNER(
-        error, "Failed to submit capture condition task, retCode=%#x.", static_cast<uint32_t>(error));
-
-    subModelErrRecycle.ReleaseGuard();
-    return RT_ERROR_NONE;
+    return SubmitOneToOneCaptureConditionTask(condHandle, stm);
 }
 
 rtError_t CaptureSession::StreamAddToCaptureModelProc(Stream* const stm, Model* const captureMdl, const bool isOriginal)
@@ -1004,21 +1127,26 @@ rtError_t CaptureSession::StreamEndCapture(Stream* const stm, Model** const capt
     // 重新取一下capture 流，前面可能会在capture 流上下任务，导致级联
     captureStream = stm->GetCaptureStream();
     NULL_PTR_PROC_RETURN_ERROR(captureStream, RT_ERROR_STREAM_NULL, ClearCaptureModel(stm, captureModel));
-    error = apiObj->ModelEndGraph(captureModel, captureStream, 0U);
-    if ((error == RT_ERROR_DRV_NO_NOTIFY_RESOURCES) || (error == RT_ERROR_DRV_NO_RESOURCES)) {
-        RT_LOG_OUTER_MSG_IMPL(
-            ErrorCode::EE1023, "Alloc Notify resource",
-            RtFmtMsg(
-                "Insufficient Notify resources for ACL Graph (model_id=%u, device_id=%u). Reduce concurrent graph "
-                "executions, wait for running graphs to complete, or release unused graphs before retrying",
-                captureModel->Id_(), ctx_->Device_()->Id_()));
+    // 子模型主流拼入父条件流，由 GOTO/JumpBack/PH 返回，无需独立 EndGraph。
+    const bool skipFlattenedSubModelEndGraph =
+        captureModelTmp->IsSupportDecoupling() && captureModelTmp->IsSubCaptureModel();
+    if (!skipFlattenedSubModelEndGraph) {
+        error = apiObj->ModelEndGraph(captureModel, captureStream, 0U);
+        if ((error == RT_ERROR_DRV_NO_NOTIFY_RESOURCES) || (error == RT_ERROR_DRV_NO_RESOURCES)) {
+            RT_LOG_OUTER_MSG_IMPL(
+                ErrorCode::EE1023, "Alloc Notify resource",
+                RtFmtMsg(
+                    "Insufficient Notify resources for ACL Graph (model_id=%u, device_id=%u). Reduce concurrent graph "
+                    "executions, wait for running graphs to complete, or release unused graphs before retrying",
+                    captureModel->Id_(), ctx_->Device_()->Id_()));
+        }
+        COND_PROC_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, ClearCaptureModel(stm, captureModel),
+            "capture model end graph failed, device_id=%u, origin stream_id=%d, "
+            "capture model_id=%u, stream_id=%d, retCode=%#x.",
+            ctx_->Device_()->Id_(), stm->Id_(), captureModel->Id_(), captureStream->Id_(), error);
+        UpdateEndGraphTaskSqeType(captureStream);
     }
-    COND_PROC_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, ClearCaptureModel(stm, captureModel),
-        "capture model end graph failed, device_id=%u, origin stream_id=%d, "
-        "capture model_id=%u, stream_id=%d, retCode=%#x.",
-        ctx_->Device_()->Id_(), stm->Id_(), captureModel->Id_(), captureStream->Id_(), error);
-    UpdateEndGraphTaskSqeType(captureStream);
 
     error = captureModelTmp->EndCaptureAdapterProc();
     COND_PROC_RETURN_ERROR(
@@ -1059,6 +1187,20 @@ rtError_t CaptureSession::StreamEndCapture(Stream* const stm, Model** const capt
     (void)captureModel->ModelExecuteType();
     /* stm end capture */
     StreamCapture::ExitCapture(stm);
+
+    error = captureModelTmp->RefreshLogicSqTaskSqesAll();
+    if (error != RT_ERROR_NONE) {
+        captureModelTmp->SetCaptureModelStatus(RtCaptureModelStatus::FAULT);
+        RT_LOG(
+            RT_LOG_ERROR, "Refresh logic sq tasks failed after capture, device_id=%u, model_id=%u, retCode=%#x.",
+            ctx_->Device_()->Id_(), captureModelTmp->Id_(), static_cast<uint32_t>(error));
+        // capture信息已由上面的ExitCapture清理，不能再调用ClearCaptureModel触发重复的ExitCaptureNotify。
+        // 子模型随父模型统一销毁，根模型在此直接释放。
+        if (!captureModelTmp->IsSubCaptureModel()) {
+            (void)ctx_->ModelDestroy(captureModel);
+        }
+        return error;
+    }
     *captureMdl = captureModel;
 
     RT_LOG(
@@ -1099,6 +1241,14 @@ rtError_t CreateSubCaptureModels(
     return captureSession->CreateSubCaptureModels(condHandle, params, stm);
 }
 
+static rtError_t AddCaptureConditionTasks(
+    Context* const ctx, CondHandle* const condHandle, rtCondTaskParams params, Stream* const stm, const uint32_t flags)
+{
+    CaptureSession* const captureSession = GetCaptureSession(ctx);
+    NULL_PTR_RETURN_MSG(captureSession, RT_ERROR_CONTEXT_BASE);
+    return captureSession->StreamAddCondTask(condHandle, params, stm, flags);
+}
+
 void SetTaskGroupErrCode(const Stream* const stm, const rtError_t errorCode)
 {
     Stream* const captureStream = stm->GetCaptureStream();
@@ -1133,6 +1283,7 @@ static bool CaptureFuncRegister()
         .createContextExtension = &CreateCaptureSession,
         .createStreamExtension = &CreateStreamCapture,
         .createSubCaptureModels = &CreateSubCaptureModels,
+        .streamAddCondTask = &AddCaptureConditionTasks,
         .detachCaptureEvent = &DetachCaptureEvent,
         .setTaskGroupErrCode = &SetTaskGroupErrCode,
         .allocCaptureTask = &StreamCapture::AllocTask,

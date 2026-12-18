@@ -31,7 +31,6 @@ rtError_t CondMemWaitValue(
     const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm,
     RtStarsWriteValueSizeType writeValueSizeType = RT_STARS_WRITE_VALUE_SIZE_TYPE_64BIT);
 rtError_t StreamAddCondTask(CondHandle* condHandle, rtCondTaskParams params, Stream* const stm, uint32_t flags);
-rtError_t SubmitCaptureConditionTask(CondHandle* condHandle, Stream* const stm);
 } // namespace runtime
 } // namespace cce
 

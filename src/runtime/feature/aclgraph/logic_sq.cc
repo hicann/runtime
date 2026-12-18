@@ -12,6 +12,7 @@
 #include "sq_addr_memory_pool.hpp"
 #include "task.hpp"
 #include "device.hpp"
+#include "runtime.hpp"
 #include "securec.h"
 #include "rt_log.h"
 namespace cce {
@@ -38,6 +39,16 @@ LogicSq::~LogicSq() noexcept
             device_->FreeSqIdMemAddr(sqIdMemAddr_);
             sqIdMemAddr_ = 0UL;
         }
+
+        if ((executedTimesSvm_ != nullptr) && (device_ != nullptr)) {
+            const rtError_t error = device_->Driver_()->DevMemFree(executedTimesSvm_, device_->Id_());
+            COND_LOG_WARN(
+                error != RT_ERROR_NONE,
+                "Free logic sq executed times SVM failed, device_id=%u, logic_sq_id=%u, "
+                "retCode=%#x.",
+                device_->Id_(), Id_(), static_cast<uint32_t>(error));
+            executedTimesSvm_ = nullptr;
+        }
     } catch (...) {
         RT_LOG(RT_LOG_EVENT, "Unexpected exception in logic sq destructor.");
     }
@@ -49,12 +60,56 @@ rtError_t LogicSq::SetUp(const uint32_t logicSqId, const uint32_t reserveSqeNum)
     logicSqDepth_ = STREAM_SQ_MAX_DEPTH;
     reserveSqeNum_ = reserveSqeNum;
     rtsqId_ = UINT16_MAX; // 推迟到模型执行时（BindSqCq）填充
+    cqId_ = UINT32_MAX;
     hostSqeSize_ = logicSqDepth_ * static_cast<uint32_t>(sizeof(rtStarsSqe_t));
     auto* hostBuf = new (std::nothrow) uint8_t[hostSqeSize_];
     COND_RETURN_AND_MSG_OUTER(hostBuf == nullptr, RT_ERROR_MEMORY_ALLOCATION, ErrorCode::EE1013, hostSqeSize_, "new");
     (void)memset_s(hostBuf, hostSqeSize_, 0U, hostSqeSize_);
     hostSqeAddr_ = hostBuf;
+
+    // sqId 地址属于 LogicSq；解耦时执行计数使用设备统一计数区的物理 SQ 槽位。
+    sqIdMemAddr_ = device_->AllocSqIdMemAddr();
+    if (sqIdMemAddr_ == 0UL) {
+        DELETE_A(hostSqeAddr_);
+        return RT_ERROR_MEMORY_ALLOCATION;
+    }
+
+    isPoolMemForExecutedTimesSvm_ = device_->CheckFeatureSupport(TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING);
+    if (!isPoolMemForExecutedTimesSvm_) {
+        const rtMemType_t memType = Runtime::Instance()->GetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, sizeof(uint16_t));
+        rtError_t error = device_->Driver_()->DevMemAllocWithBackupFlag(
+            RtPtrToPtr<void**>(&executedTimesSvm_), sizeof(uint16_t), memType, device_->Id_(),
+            DevMemBackupType::SNAPSHOT_OPTIONAL_BACKUP);
+        if ((error != RT_ERROR_NONE) || (executedTimesSvm_ == nullptr)) {
+            device_->FreeSqIdMemAddr(sqIdMemAddr_);
+            sqIdMemAddr_ = 0UL;
+            DELETE_A(hostSqeAddr_);
+            return (error == RT_ERROR_NONE) ? RT_ERROR_MEMORY_ALLOCATION : error;
+        }
+        error = device_->Driver_()->MemSetSync(executedTimesSvm_, sizeof(uint16_t), 0xFFU, sizeof(uint16_t));
+        if (error != RT_ERROR_NONE) {
+            (void)device_->Driver_()->DevMemFree(executedTimesSvm_, device_->Id_());
+            executedTimesSvm_ = nullptr;
+            device_->FreeSqIdMemAddr(sqIdMemAddr_);
+            sqIdMemAddr_ = 0UL;
+            DELETE_A(hostSqeAddr_);
+            return error;
+        }
+    }
     return RT_ERROR_NONE;
+}
+
+uint16_t* LogicSq::GetExecutedTimesSvm() const
+{
+    if (!isPoolMemForExecutedTimesSvm_) {
+        return executedTimesSvm_;
+    }
+
+    void* const baseAddr = device_->GetSqExecTimesSvmBaseAddr_();
+    if ((baseAddr == nullptr) || (rtsqId_ >= (RT_SQ_EXEC_TIMES_SVM_4K / sizeof(uint16_t)))) {
+        return nullptr;
+    }
+    return RtPtrToPtr<uint16_t*>(baseAddr) + rtsqId_;
 }
 
 rtError_t LogicSq::AllocDeviceSqeAddr(const uint32_t additionalSqeNum)
@@ -113,6 +168,24 @@ bool LogicSq::GetStreamIdAndPosByHwPos(const uint32_t hwPos, uint32_t& streamId,
 void LogicSq::SetHwPosMapping(const uint32_t hwPos, const uint32_t streamId, const uint32_t pos)
 {
     hwPosToTask_[hwPos] = std::make_pair(streamId, pos);
+}
+
+bool LogicSq::IsExistCqe(void) const
+{
+    bool status = false;
+    const uint32_t sqId = GetRtsqId();
+    const uint32_t tsId = device_->DevGetTsId();
+
+    /* 支持sq和stream动态绑定 */
+    if (sqId == UINT16_MAX) {
+        return false;
+    }
+
+    const rtError_t error = device_->Driver_()->GetCqeStatus(device_->Id_(), tsId, sqId, status);
+    if (error != RT_ERROR_NONE) {
+        RT_LOG(RT_LOG_DEBUG, "Get cqe status failed, retCode=%#x.", error);
+    }
+    return status;
 }
 
 } // namespace runtime

@@ -24,6 +24,7 @@
 #include "davinci_kernel_task.h"
 #include "stars_cond_isa_helper.hpp"
 #include "inner_thread_local.hpp"
+#include "capture_func.hpp"
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
 #include "model_update_task.h"
@@ -704,12 +705,29 @@ static void ConstructLastSqeForMemWaitValueTask(
         stm->Id_(), taskInfo->id, fcPara.devAddr, fcPara.value, fcPara.sqHeadPre, fcPara.flag);
 }
 
+static uint32_t GetCurTaskPosForMemWaitValueTask(TaskInfo* const taskInfo)
+{
+    Stream* const stream = taskInfo->stream;
+    // 非扩流场景或者正在捕获阶段, 取stream上当前的tail
+    uint32_t curTaskPos = stream->GetBindFlag() ? stream->GetCurSqPos() : stream->GetTaskPosTail();
+    if (!stream->IsSoftwareSqEnable()) {
+        return curTaskPos;
+    }
+
+    // 如果捕获已经结束，则为sqe刷新流程要取taskinfo中保存的位置。
+    if (GetCaptureFunc().isCaptureFinish(stream->Model_())) {
+        curTaskPos = taskInfo->pos;
+    }
+
+    return curTaskPos;
+}
+
 void ConstructPhSqeForMemWaitValueTask(TaskInfo* const taskInfo, rtStarsSqe_t* const command)
 {
     Stream* const stream = taskInfo->stream;
-    const uint32_t taskPosTail = stream->GetBindFlag() ? stream->GetCurSqPos() : stream->GetTaskPosTail();
-    const uint32_t firstSqePos = taskPosTail;
-    const uint32_t sqDepth = stream->GetSqDepth();
+    const uint32_t taskPosTail = GetCurTaskPosForMemWaitValueTask(taskInfo);
+    const uint32_t firstSqePos = stream->GetHwPosByPos(taskPosTail);
+    const uint32_t sqDepth = stream->GetSqDepthByPos(taskInfo->pos);
 
     RtStarsPhSqe* const sqe = &(command->phSqe);
     sqe->type = RT_STARS_SQE_TYPE_PLACE_HOLDER;
@@ -734,20 +752,21 @@ void InitFuncCallParaForMemWaitTask(TaskInfo* taskInfo, RtStarsMemWaitValueInstr
 {
     MemWaitValueTaskInfo* memWaitValueTask = &taskInfo->u.memWaitValueTask;
     Stream* const stream = taskInfo->stream;
-    const uint32_t rtsqDepth = stream->GetSqDepth();
-    const uint32_t taskPosTail = stream->GetBindFlag() ? stream->GetCurSqPos() : stream->GetTaskPosTail();
+    const uint32_t rtsqDepth = stream->GetSqDepthByPos(taskInfo->pos);
+    const uint32_t taskPosTail = GetCurTaskPosForMemWaitValueTask(taskInfo);
     // external wait task的SQE构造在capture end阶段，其pos不能使用GetCurSqPos()，需要使用capture时已经占位的pos
     // external 任务，是在buildsqcq之前， 不应该装
-    const uint32_t firstSqePos =
-        (taskInfo->type == TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL) ? stream->GetHwPosByPos(taskInfo->pos) : taskPosTail;
+    const uint32_t firstSqePos = (taskInfo->type == TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL) ?
+                                     stream->GetHwPosByPos(taskInfo->pos) :
+                                     stream->GetHwPosByPos(taskPosTail);
     const uint32_t sqeNum = taskInfo->sqeNum;
-    const uint32_t sqDepth = stream->GetSqDepth();
+    const uint32_t sqDepth = stream->GetSqDepthByPos(taskInfo->pos);
 
     fcPara.devAddr = memWaitValueTask->devAddr;
     fcPara.value = memWaitValueTask->value;
     fcPara.flag = memWaitValueTask->flag;
     fcPara.maxLoop = 15ULL; /* the max loop num */
-    fcPara.sqId = stream->GetSqId();
+    fcPara.sqId = stream->GetSqIdByPos(taskInfo->pos);
     fcPara.sqIdMemAddr = stream->GetSqIdMemAddrByPos(taskInfo->pos);
     fcPara.sqHeadPre = (firstSqePos + 1U) % rtsqDepth;
     fcPara.awSize = memWaitValueTask->awSize;

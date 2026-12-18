@@ -17,6 +17,7 @@
 #include "task_info.hpp"
 #include "model_maintaince_task.h"
 #include "capture_model_enum_desc.hpp"
+#include "logic_sq.hpp"
 #include "securec.h"
 
 namespace cce {
@@ -106,7 +107,10 @@ rtError_t ModelMaintainceTaskInit(
     modelMaintainceTaskInfo->execTimesSvmOffset = 0x0U;
 
     if ((mType == MMT_STREAM_ADD) && (Runtime::Instance()->ChipIsHaveStars())) {
-        uint16_t* const execTimesSvm = modelMaintainceTaskInfo->opStream->GetExecutedTimesSvm();
+        Stream* const opStream = modelMaintainceTaskInfo->opStream;
+        const LogicSq* const logicSq = opStream->GetLogicSqByPos(0U);
+        uint16_t* const execTimesSvm =
+            (logicSq != nullptr) ? logicSq->GetExecutedTimesSvm() : opStream->GetExecutedTimesSvm();
         rtError_t error = RT_ERROR_NONE;
         if (dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_TASK_MODEL_MAINTAINCE_WITH_VA)) {
             modelMaintainceTaskInfo->execTimesSvmOffset = RtPtrToValue(execTimesSvm);

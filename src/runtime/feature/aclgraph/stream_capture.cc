@@ -133,6 +133,19 @@ StreamCapture* StreamCapture::Get(const Stream* stm)
     return (stm == nullptr) ? nullptr : dynamic_cast<StreamCapture*>(stm->GetExtension());
 }
 
+bool StreamCapture::HasConditionNode(const Stream* const stream)
+{
+    const Stream* currentStream = stream;
+    while (currentStream != nullptr) {
+        if (currentStream->HasConditionTasks()) {
+            return true;
+        }
+        const StreamCapture* const captureInfo = StreamCapture::Get(currentStream);
+        currentStream = (captureInfo == nullptr) ? nullptr : captureInfo->GetChildCaptureStream();
+    }
+    return false;
+}
+
 void StreamCapture::CacheTaskId(uint16_t taskId) { cacheCaptureTaskIds_.push_back(taskId); }
 
 const std::list<uint16_t>& StreamCapture::GetCachedTaskIds() const { return cacheCaptureTaskIds_; }
@@ -157,7 +170,7 @@ void StreamCapture::SetParentCaptureStream(Stream* parent) { parentCaptureStream
 
 Stream* StreamCapture::GetChildCaptureStream() const { return childCaptureStream_; }
 
-void StreamCapture::SetChildCaptureStream(Stream* child) { childCaptureStream_ = child; }
+void StreamCapture::SetChildCaptureStream(Stream* childStream) { childCaptureStream_ = childStream; }
 
 rtStreamCaptureMode StreamCapture::GetCaptureMode() const { return captureMode_; }
 
@@ -295,6 +308,12 @@ void StreamCapture::UpdateCascadeStreamInfo(Stream* stm, Stream* newCaptureStrea
 rtError_t StreamCapture::AllocTask(Stream* stm, tsTaskType_t taskType, uint32_t sqeNum, TaskInfo** task)
 {
     std::unique_lock<std::mutex> lock(stm->GetCaptureLock());
+    return AllocTaskWithoutLock(stm, taskType, sqeNum, task);
+}
+
+// 调用者持有 stm 的 captureLock；扩流后任务归属以返回 Task 的 stream 为准。
+rtError_t StreamCapture::AllocTaskWithoutLock(Stream* stm, tsTaskType_t taskType, uint32_t sqeNum, TaskInfo** task)
+{
     Stream* curCaptureStream = stm->GetCaptureStream();
     if (curCaptureStream == nullptr) {
         return RT_ERROR_STREAM_CAPTURE_EXIT;

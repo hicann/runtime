@@ -50,6 +50,7 @@ public:
     rtError_t StreamEndTaskUpdate(Stream* const stm) const;
     rtError_t CreateSubCaptureModels(CondHandle* condHandle, rtCondTaskParams params, Stream* const stm);
     rtError_t StreamAddCondTask(CondHandle* condHandle, rtCondTaskParams params, Stream* const stm, uint32_t flags);
+    rtError_t StreamAddOneToOneCondTask(CondHandle* condHandle, Stream* const stm, uint32_t flags);
     rtError_t UpdateEndGraphTask(Stream* const origCaptureStream, Stream* const exeStream, Notify* ntf) const;
     rtError_t UpdateSuModelExeStreamNotifyWaitSqe(TaskInfo* taskInfo, Stream* const exeStream) const;
     void UpdateEndGraphTaskSqeType(Stream* const captureStream) const;
@@ -58,7 +59,10 @@ private:
     rtError_t CheckCaptureModelIsCaptured(Model* const mdl) const;
     rtError_t CheckCaptureModelValidity(Model* const captureMdl) const;
     rtError_t AddEventToAddedCaptureStream(Stream* const oriSingleStm, CaptureModel* const captureMdl);
-    rtError_t SubmitCaptureConditionTask(CondHandle* condHandle, Stream* const stm);
+    rtError_t SetNotifyForExeModel(CaptureModel* const captureMdl);
+    // 原子提交主流或非主流的单 SQE condition、分支控制任务和 PH，供 end capture 平铺解析。
+    rtError_t SubmitMainCaptureConditionTasks(CondHandle* condHandle, Stream* const stm);
+    rtError_t SubmitOneToOneCaptureConditionTask(CondHandle* condHandle, Stream* const stm);
     bool CheckSubModelsIsEndCapture(const Stream* const captureStream) const;
     void ClearCaptureModel(Stream* const stm, Model* mdl = nullptr);
 

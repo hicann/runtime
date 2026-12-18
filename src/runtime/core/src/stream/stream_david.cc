@@ -382,6 +382,10 @@ void DavidStream::LogModelDebugDotTask(TaskInfo* const task, const ModelDebugTas
     uint64_t devAddr = MAX_UINT64_NUM;
     GetEventIdOrNotifyId(task, eventId, isCountNotify, countValue, notifyId, devAddr);
 
+    if ((task->type == TS_TASK_TYPE_STREAM_ACTIVE) && task->u.streamactiveTask.isFlattenedOut) {
+        return;
+    }
+
     if (eventId != INVALID_EVENT_ID) {
         if (isCountNotify == 1U) {
             RT_LOG_MODEL_DOT(

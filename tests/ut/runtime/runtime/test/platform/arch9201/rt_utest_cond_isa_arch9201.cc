@@ -30,6 +30,8 @@
 #include "stream_task.h"
 #include "thread_local_container.hpp"
 #include "task_info.hpp"
+#include "logic_sq.hpp"
+#include "logic_sq_manage.hpp"
 
 using namespace cce::runtime;
 
@@ -411,4 +413,36 @@ TEST_F(Arch9201CondTaskTest, ModelExecuteUsesArch9201TaskFunc)
     model->ModelRemoveStream(stream_);
     model->headStreams_.remove(stream_);
     EXPECT_EQ(rtModelDestroy(modelHandle), RT_ERROR_NONE);
+}
+
+TEST_F(Arch9201CondTaskTest, CascadeActiveRebuildUsesTargetLogicSq)
+{
+    MockDeviceMemory();
+    TaskInfo task = {};
+    task.stream = stream_;
+    ASSERT_EQ(StreamActiveTaskInit(&task, stream_), RT_ERROR_NONE);
+
+    LogicSq target(device_);
+    target.SetRtsqId(37U);
+    target.SetSqRegVirtualAddr(0x200000UL);
+    LogicSq* targetPtr = &target;
+    MOCKER_CPP(&LogicSqManage::GetLogicSqById)
+        .stubs()
+        .with(eq(11U), outBound(targetPtr))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&LogicSqManage::GetLogicSqById)
+        .stubs()
+        .with(eq(12U), mockcpp::any())
+        .will(returnValue(RT_ERROR_STREAM_INVALID));
+
+    task.u.streamactiveTask.activeLogicSqId = 11U;
+    task.u.streamactiveTask.activeStream = nullptr;
+    EXPECT_EQ(ReConstructStreamActiveTaskFc(&task), RT_ERROR_NONE);
+    EXPECT_EQ(task.u.streamactiveTask.activeStreamSqId, 37U);
+    task.u.streamactiveTask.activeLogicSqId = 12U;
+    EXPECT_EQ(ReConstructStreamActiveTaskFc(&task), RT_ERROR_INVALID_VALUE);
+    task.u.streamactiveTask.activeLogicSqId = UINT32_MAX;
+    EXPECT_EQ(ReConstructStreamActiveTaskFc(&task), RT_ERROR_STREAM_NULL);
+    task.u.streamactiveTask.activeStream = stream_;
+    StreamActiveTaskUnInit(&task);
 }

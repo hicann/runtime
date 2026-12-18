@@ -1812,6 +1812,12 @@ COMPLETE:
     return error;
 }
 
+void Context::RemoveStream(Stream* const stm)
+{
+    std::unique_lock<std::mutex> taskLock(streamLock_);
+    streams_.remove(stm);
+}
+
 rtError_t Context::ModelAddStream(Model* const mdl, Stream* const stm, const uint32_t flag)
 {
     rtError_t error;

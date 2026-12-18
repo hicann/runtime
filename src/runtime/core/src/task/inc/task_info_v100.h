@@ -83,7 +83,6 @@ rtError_t WaitAsyncCopyCompleteForUpdateTask(TaskInfo* taskInfo);
 void ConstructSqeForWriteValueTask(TaskInfo* taskInfo, void* const sqeBuffer, const TaskSqeInfo& sqeInfo);
 void ConstructSqeForCommonCmdTask(TaskInfo* const taskInfo, void* const sqeBuffer, const TaskSqeInfo& sqeInfo);
 
-void Construct2ndSqeForCaptureConditionTask(TaskInfo* taskInfo, rtStarsSqe_t* sqe);
 } // namespace runtime
 } // namespace cce
 #endif // TASK_INFO_V100_H

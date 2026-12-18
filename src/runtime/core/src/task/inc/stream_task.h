@@ -26,6 +26,8 @@ rtError_t InitFuncCallParaForStreamActiveTask(
 rtError_t AllocFuncCallMemForStreamActiveTask(TaskInfo* taskInfo);
 rtError_t PrepareSqeInfoForStreamActiveTask(TaskInfo* taskInfo);
 rtError_t StreamActiveTaskInit(TaskInfo* taskInfo, const Stream* const stm);
+// 平铺主流级联专用初始化：激活目标由 LogicSq ID 标识，不依赖业务 stream。
+rtError_t StreamActiveTaskInitForLogicSq(TaskInfo* taskInfo, const uint32_t activeLogicSqId);
 rtError_t ReConstructStreamActiveTaskFcDefault(TaskInfo* taskInfo);
 rtError_t ReConstructStreamActiveTaskFc(TaskInfo* taskInfo);
 rtError_t UpdateStreamActiveTaskFuncCallForSnapshot(TaskInfo* taskInfo);

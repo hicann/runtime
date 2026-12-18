@@ -14,6 +14,7 @@
 #include "rt_stars.h"
 namespace cce {
 namespace runtime {
+class LogicSq;
 
 // ====================不对recycle外部使用，用于recycle内部多个文件之间调用=========================//
 bool CompleteProcMultipleTaskReport(TaskInfo* const workTask, const rtCqReport_t& report);
@@ -25,7 +26,7 @@ bool ProcReportIsDvppErrorAndRetry(const rtCqReport_t& report, TaskInfo* const r
 void TryReclaimToTask(TaskInfo* workTask);
 rtError_t ProcReport(
     Device* const dev, uint32_t streamId, const uint32_t syncPos, const uint32_t cnt, rtCqReport_t* const logicReport,
-    bool& isFinished, bool& hasCqeReportErr);
+    bool& isFinished, bool& hasCqeReportErr, const LogicSq* const logicSq = nullptr);
 void ProcCqReportException(
     Device* const dev, rtCqReport_t& logicCq, TaskInfo* reportTask, uint16_t streamId,
     TaskInfo** outFaultTaskPtr = nullptr);
@@ -61,7 +62,7 @@ bool GetPublicTask(
     Stream* const stm, const uint16_t endTaskSqPos, uint16_t& delPos, TaskInfo** workTask, bool& earlyBreakFlag);
 void TryReclaimToTaskForDvppGrp(TaskInfo* workTask);
 rtError_t TaskReclaimForSeparatedStm(Stream* const stm);
-void ProcLogicCqUntilEmpty(const Stream* const stm);
+void ProcLogicCqUntilEmpty(const Stream* const stm, const LogicSq* const logicSq = nullptr);
 void RecycleLabelInfoWithModel(TaskInfo* labeltask);
 
 } // namespace runtime

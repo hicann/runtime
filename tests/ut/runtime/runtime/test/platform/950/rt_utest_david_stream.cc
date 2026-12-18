@@ -50,6 +50,9 @@
 #include "capture_model.hpp"
 #include "capture_model_utils.hpp"
 #include "stream_sqcq_manage.hpp"
+#include "device/device_error_proc.hpp"
+#include "logic_sq_manage.hpp"
+#include "logic_sq.hpp"
 #undef private
 #undef protected
 #include "uma_arg_loader.hpp"
@@ -76,7 +79,8 @@ using namespace cce::runtime;
 
 TEST(StreamSqCqManageTest, BindSqToStream_RejectsDuplicateStreamAndPreservesMappings)
 {
-    StreamSqCqManage manager(nullptr);
+    RawDevice device(0U);
+    StreamSqCqManage manager(&device);
     ASSERT_EQ(manager.BindSqToStream(1U, 10U), RT_ERROR_NONE);
 
     EXPECT_EQ(manager.BindSqToStream(1U, 11U), RT_ERROR_STREAM_DUPLICATE);
@@ -91,7 +95,8 @@ TEST(StreamSqCqManageTest, BindSqToStream_RejectsDuplicateStreamAndPreservesMapp
 
 TEST(StreamSqCqManageTest, BindSqToStream_RejectsDuplicateSqAndPreservesMappings)
 {
-    StreamSqCqManage manager(nullptr);
+    RawDevice device(0U);
+    StreamSqCqManage manager(&device);
     ASSERT_EQ(manager.BindSqToStream(1U, 10U), RT_ERROR_NONE);
 
     EXPECT_EQ(manager.BindSqToStream(2U, 10U), RT_ERROR_STREAM_DUPLICATE);
@@ -362,6 +367,132 @@ TEST(DavidStreamFailureModeTest, ResetDavidStreamConstructRestoresFailureModeAft
         EXPECT_EQ(stream.GetFailureMode(), mode);
         EXPECT_FALSE(stream.IsStopped());
     }
+}
+
+TEST_F(DavidStreamTest, UpdateErrorUsesPairedSourceStreamAndPosition)
+{
+    LogicSqManage* const manager = device_->GetLogicSqManage();
+    ASSERT_NE(manager, nullptr);
+    LogicSq* logicSq = nullptr;
+    ASSERT_EQ(manager->CreateLogicSq(logicSq), RT_ERROR_NONE);
+    const ScopeGuard logicSqGuard([&]() { manager->FreeLogicSq(logicSq->Id_()); });
+    constexpr uint16_t rtsqId = 200U;
+    constexpr uint16_t hwPos = 17U;
+    constexpr uint16_t sourcePos = 11U;
+    ASSERT_EQ(manager->BindRtsqToLogicSq(rtsqId, logicSq->Id_()), RT_ERROR_NONE);
+    const ScopeGuard bindingGuard([&]() { manager->UnbindRtsqFromLogicSq(rtsqId); });
+    logicSq->SetHwPosMapping(hwPos, static_cast<uint32_t>(stream_->Id_()), sourcePos);
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::GetSqHead)
+        .expects(exactly(6))
+        .with(mockcpp::any(), mockcpp::any(), eq(static_cast<uint32_t>(rtsqId)), outBound(hwPos), mockcpp::any())
+        .will(returnValue(RT_ERROR_NONE));
+
+    uint32_t streamId = UINT32_MAX;
+    EXPECT_EQ(device_->GetStreamSqCqManage()->GetStreamIdBySqId(rtsqId, streamId), RT_ERROR_NONE);
+    EXPECT_EQ(streamId, stream_->Id_());
+
+    DeviceErrorProc errorProc(device_);
+    RingBufferElementInfo element = {};
+    element.sqId = rtsqId;
+    StarsDeviceErrorInfo info = {};
+    auto& comm = info.u.davidCoreErrorInfo.comm;
+    for (const auto errorType : {AICORE_ERROR, AIVECTOR_ERROR}) {
+        element.errorType = errorType;
+        for (const uint16_t oldStreamId :
+             {static_cast<uint16_t>(UINT16_MAX), static_cast<uint16_t>(stream_->Id_() + 1)}) {
+            comm.streamId = oldStreamId;
+            comm.taskId = hwPos;
+            errorProc.UpdateDeviceErrorInfo(&element, &info);
+            EXPECT_EQ(comm.streamId, oldStreamId == UINT16_MAX ? stream_->Id_() : oldStreamId);
+            EXPECT_EQ(comm.taskId, sourcePos);
+        }
+    }
+
+    logicSq->hwPosToTask_.erase(hwPos);
+    comm.streamId = UINT16_MAX;
+    comm.taskId = hwPos;
+    errorProc.UpdateDeviceErrorInfo(&element, &info);
+    EXPECT_EQ(comm.streamId, UINT16_MAX);
+    EXPECT_EQ(comm.taskId, hwPos);
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+}
+
+TEST_F(DavidStreamTest, UpdateCoreErrorPreservesPositionWithoutLogicSq)
+{
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::GetSqHead).expects(never());
+    uint32_t streamId = UINT32_MAX;
+    uint32_t pos = 17U;
+    EXPECT_EQ(
+        device_->GetStreamSqCqManage()->GetStreamIdAndPosByFaultSqId(stream_->GetSqId(), streamId, pos), RT_ERROR_NONE);
+    EXPECT_EQ(streamId, stream_->Id_());
+    EXPECT_EQ(pos, UINT32_MAX);
+    DeviceErrorProc errorProc(device_);
+    RingBufferElementInfo element = {};
+    element.errorType = AICORE_ERROR;
+    element.sqId = static_cast<uint16_t>(stream_->GetSqId());
+    StarsDeviceErrorInfo info = {};
+    auto& comm = info.u.davidCoreErrorInfo.comm;
+    comm.streamId = UINT16_MAX;
+    comm.taskId = 17U;
+    errorProc.UpdateDeviceErrorInfo(&element, &info);
+    EXPECT_EQ(comm.streamId, stream_->Id_());
+    EXPECT_EQ(comm.taskId, 17U);
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+}
+
+TEST(ErrorInfoUpdateHookTest, SourcePositionIsWrittenToExistingPayloadLayouts)
+{
+    std::map<uint64_t, DeviceErrorProc::ErrorInfoUpdateProc> hooks;
+    UpdateDeviceErrorInfoHookFunc(hooks);
+    constexpr uint32_t streamId = 23U;
+    constexpr uint32_t sourcePos = 11U;
+    StarsDeviceErrorInfo info = {};
+    info.u.coreErrorInfo.comm.streamId = UINT16_MAX;
+    hooks.at(AICORE_ERROR)(&info, streamId, sourcePos);
+    EXPECT_EQ(info.u.coreErrorInfo.comm.streamId, streamId);
+    EXPECT_EQ(info.u.coreErrorInfo.comm.taskId, sourcePos);
+
+    info = {};
+    info.u.dvppErrorInfo.streamId = UINT16_MAX;
+    hooks.at(DVPP_ERROR)(&info, streamId, sourcePos);
+    EXPECT_EQ(info.u.dvppErrorInfo.streamId, streamId);
+    EXPECT_EQ(info.u.dvppErrorInfo.taskId, sourcePos);
+
+    info = {};
+    info.u.sqeErrorInfo.streamId = UINT16_MAX;
+    info.u.sqeErrorInfo.sqHead = 17U;
+    hooks.at(SQE_ERROR)(&info, streamId, sourcePos);
+    EXPECT_EQ(info.u.sqeErrorInfo.streamId, streamId);
+    EXPECT_EQ(info.u.sqeErrorInfo.taskId, sourcePos);
+    EXPECT_EQ(info.u.sqeErrorInfo.sqHead, 17U);
+
+    info = {};
+    info.u.timeoutErrorInfo.streamId = UINT16_MAX;
+    hooks.at(WAIT_TIMEOUT_ERROR)(&info, streamId, sourcePos);
+    EXPECT_EQ(info.u.timeoutErrorInfo.streamId, streamId);
+    EXPECT_EQ(info.u.timeoutErrorInfo.taskId, sourcePos);
+
+    info = {};
+    info.u.aicpuErrorInfo.comm.streamId = UINT16_MAX;
+    info.u.aicpuErrorInfo.aicpu.rspErrorInfo.streamId = UINT16_MAX;
+    info.u.aicpuErrorInfo.comm.type = AICPU_ERROR;
+    hooks.at(AICPU_ERROR)(&info, streamId, sourcePos);
+    EXPECT_EQ(info.u.aicpuErrorInfo.comm.streamId, streamId);
+    EXPECT_EQ(info.u.aicpuErrorInfo.comm.taskId, sourcePos);
+    EXPECT_EQ(info.u.aicpuErrorInfo.aicpu.rspErrorInfo.streamId, streamId);
+    EXPECT_EQ(info.u.aicpuErrorInfo.aicpu.rspErrorInfo.taskId, sourcePos);
+
+    info = {};
+    info.u.fusionKernelErrorInfo.comm.streamId = UINT16_MAX;
+    info.u.fusionKernelErrorInfo.aicInfo.comm.streamId = UINT16_MAX;
+    info.u.fusionKernelErrorInfo.aicError = 1U;
+    hooks.at(FUSION_KERNEL_ERROR)(&info, streamId, sourcePos);
+    EXPECT_EQ(info.u.fusionKernelErrorInfo.comm.streamId, streamId);
+    EXPECT_EQ(info.u.fusionKernelErrorInfo.comm.taskId, sourcePos);
+    EXPECT_EQ(info.u.fusionKernelErrorInfo.aicInfo.comm.streamId, streamId);
+    EXPECT_EQ(info.u.fusionKernelErrorInfo.aicInfo.comm.taskId, sourcePos);
 }
 
 TEST_F(DavidStreamTest, Apply_CntValue)

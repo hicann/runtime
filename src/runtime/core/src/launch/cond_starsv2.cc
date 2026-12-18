@@ -19,10 +19,8 @@
 #include "stream_david.hpp"
 #include "stream_task.h"
 #include "cond_op_stream_task.h"
-#include "aclgraph_cond_task.h"
-#include "notify.hpp"
 #include "capture_model.hpp"
-#include "cond_enum_desc.hpp"
+#include "capture_func.hpp"
 
 namespace cce {
 namespace runtime {
@@ -217,94 +215,12 @@ rtError_t CondMemWaitValue(
     return RT_ERROR_NONE;
 }
 
-rtError_t SubmitCaptureConditionTask(CondHandle* condHandle, Stream* const stm)
-{
-    const int32_t streamId = stm->Id_();
-    rtError_t error = CheckTaskCanSend(stm);
-    ERROR_RETURN_MSG_INNER(
-        error, "Failed to check whether task can be sent on stream (stream_id=%d), retCode=%#x.", streamId,
-        static_cast<uint32_t>(error));
-
-    TaskInfo* condTask = nullptr;
-    uint32_t pos = 0xFFFFU;
-    Stream* dstStm = stm;
-    const uint32_t sqeNum =
-        (condHandle->GetCondType() == RT_COND_TASK_TYPE_WHILE) ? COND_TASK_WHILE_SQE_NUM : COND_TASK_IF_SWITCH_SQE_NUM;
-    std::function<void()> const errRecycle = [&condTask, &stm, &pos, &dstStm]() {
-        TaskUnInitProc(condTask);
-        TaskRollBack(dstStm, pos);
-        stm->StreamUnLock();
-    };
-
-    stm->StreamLock();
-    condTask = stm->AllocTask(nullptr, TS_TASK_TYPE_CAPTURE_CONDITION, error, sqeNum);
-    COND_PROC_RETURN_ERROR_MSG_INNER(condTask == nullptr, error, stm->StreamUnLock();
-                                     , "Failed to alloc task, stream_id=%d, retCode=%#x.", streamId,
-                                     static_cast<uint32_t>(error));
-    ScopeGuard tskErrRecycle(errRecycle);
-    pos = condTask->id;
-    dstStm = condTask->stream;
-
-    error = CaptureConditionTaskInit(condTask, condHandle);
-    ERROR_RETURN(
-        error,
-        "Capture condition task init failed, model_id=%u, stream_id=%d, task_id=%u, condtype=%s, condsize=%u, "
-        "retCode=%#x.",
-        condHandle->GetParentModel()->Id_(), streamId, pos, CondTaskTypeToString(condHandle->GetCondType()).c_str(),
-        condHandle->GetCondSize(), error);
-
-    error = DavidSendTask(condTask, dstStm);
-    ERROR_RETURN_MSG_INNER(
-        error, "Capture model condition task submit failed, stream_id=%d, pos=%u, retCode=%#x.", streamId, pos,
-        static_cast<uint32_t>(error));
-    tskErrRecycle.ReleaseGuard();
-    stm->StreamUnLock();
-
-    error = PostProcCaptureConditionTask(condHandle, stm, condTask->id);
-    ERROR_RETURN_MSG_INNER(
-        error, "Failed to post proc capture condition task, stream_id=%d, task_id=%u, retCode=%#x.", stm->Id_(),
-        condTask->id, static_cast<uint32_t>(error));
-
-    SET_THREAD_TASKID_AND_STREAMID(dstStm->GetExposedStreamId(), condTask->taskSn);
-    condHandle->SetSubModelExeStream(condTask->stream);
-    return RT_ERROR_NONE;
-}
-
 rtError_t StreamAddCondTask(CondHandle* condHandle, rtCondTaskParams params, Stream* const stm, uint32_t flags)
 {
-    UNUSED(flags);
-    rtError_t error = RT_ERROR_NONE;
-    std::function<void()> const errSubModelRecycle = [&condHandle, &params]() {
-        condHandle->SubModelDestroy();
-        (void)memset_s(params.modelRIArray, params.size * sizeof(rtModel_t), 0x0U, params.size * sizeof(rtModel_t));
-    };
-    ScopeGuard subModelErrRecycle(errSubModelRecycle);
-
-    Notify* notify = condHandle->GetSubModelNotify();
-    if (notify == nullptr) {
-        notify = new (std::nothrow) Notify(stm->Device_()->Id_(), stm->Device_()->DevGetTsId());
-        COND_RETURN_AND_MSG_OUTER(
-            notify == nullptr, RT_ERROR_NOTIFY_NEW, ErrorCode::EE1013, std::to_string(sizeof(Notify)).c_str(), "new");
-        error = notify->SetupWithoutAllocNtyId();
-        COND_PROC_RETURN_WARN(error != RT_ERROR_NONE, error, DELETE_O(notify), "Notify setup, retCode=%#x", error);
-    }
-    condHandle->SetSubModelNotify(notify);
-
-    auto& subModels = condHandle->GetSubCaptureModels();
-    Model* firstSubModel = subModels.empty() ? nullptr : subModels[0];
-    notify->SetEndGraphModel(firstSubModel);
-
-    error = SubmitCaptureConditionTask(condHandle, stm);
-    ERROR_RETURN(
-        error,
-        "Failed to submit capture condition task, model_id=%u, stream_id=%d, condition type=%s, "
-        "condition size=%u, "
-        "retCode=%#x.",
-        condHandle->GetParentModel()->Id_(), stm->Id_(), CondTaskTypeToString(params.type).c_str(), params.size,
-        static_cast<uint32_t>(error));
-
-    subModelErrRecycle.ReleaseGuard();
-    return RT_ERROR_NONE;
+    // 通过 feature 回调复用条件任务组创建流程，避免 core 依赖 CaptureSession。
+    const auto addCondTask = GetCaptureFunc().streamAddCondTask;
+    NULL_PTR_RETURN_MSG(addCondTask, RT_ERROR_FEATURE_NOT_SUPPORT);
+    return addCondTask(stm->Context_(), condHandle, params, stm, flags);
 }
 } // namespace runtime
 } // namespace cce

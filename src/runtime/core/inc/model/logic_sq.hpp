@@ -37,6 +37,9 @@ public:
     uint16_t GetRtsqId() const { return rtsqId_; }
     void SetRtsqId(const uint16_t id) { rtsqId_ = id; }
 
+    uint32_t GetCqId() const { return cqId_; }
+    void SetCqId(const uint32_t id) { cqId_ = id; }
+
     uint8_t* GetHostSqeAddr() const { return hostSqeAddr_; }
     void SetHostSqeAddr(uint8_t* const addr) { hostSqeAddr_ = addr; }
 
@@ -71,17 +74,26 @@ public:
     uint64_t GetSqIdMemAddr() const { return sqIdMemAddr_; }
     void SetSqIdMemAddr(const uint64_t addr) { sqIdMemAddr_ = addr; }
 
+    uint16_t* GetExecutedTimesSvm() const;
+
+    uint64_t GetSqRegVirtualAddr() const { return sqRegVirtualAddr_; }
+    void SetSqRegVirtualAddr(const uint64_t addr) { sqRegVirtualAddr_ = addr; }
+
+    // 一对一布局保留源 Stream ID，供旧 2 包绑定及兼容路径使用。
+    // 平铺布局通过 hwPosToTask_ 确定任务来源，不依赖此字段。
     uint32_t GetStreamId() const { return streamId_; }
     void SetStreamId(const uint32_t id) { streamId_ = id; }
 
     bool HasActiveSqe() const { return nextLogicSqId_ != UINT32_MAX; }
     uint32_t GetNextLogicSqId() const { return nextLogicSqId_; }
     void SetNextLogicSqId(const uint32_t id) { nextLogicSqId_ = id; }
+    bool IsExistCqe(void) const;
 
 private:
     Device* device_{nullptr};
     uint32_t id_{UINT32_MAX};
     uint16_t rtsqId_{UINT16_MAX};
+    uint32_t cqId_{UINT32_MAX};
     uint8_t* hostSqeAddr_{nullptr};
     uint32_t hostSqeSize_{0U};
     void* deviceSqeAddr_{nullptr};
@@ -90,8 +102,16 @@ private:
     uint32_t sqeNum_{0U};
     uint32_t logicSqDepth_{0U};
     uint32_t reserveSqeNum_{32U};
+    // Device 端保存物理 SQ ID 的地址。
     uint64_t sqIdMemAddr_{0UL};
-    uint32_t streamId_{UINT32_MAX};
+    // 跨 SQ 激活使用的执行计数地址。
+    uint16_t* executedTimesSvm_{nullptr};
+    bool isPoolMemForExecutedTimesSvm_{false};
+    // 物理 SQ 寄存器虚拟基址。
+    uint64_t sqRegVirtualAddr_{0ULL};
+    // 旧绑定/下发接口的载体身份，不代表全部源流。
+    uint32_t streamId_{
+        UINT32_MAX}; // 兼容aclgraph解耦前的2包，logicSq:stream是1:1平铺，解耦后如果stream没有条件节点，则也是1:1
     uint32_t nextLogicSqId_{UINT32_MAX};
     std::map<uint32_t, std::pair<uint32_t, uint32_t>> hwPosToTask_; // key: hwPos, pair<streamId, pos>
     mutable std::mutex deviceSqeAddrMutex_;

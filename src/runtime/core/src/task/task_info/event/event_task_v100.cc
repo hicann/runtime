@@ -82,7 +82,8 @@ static void ConstructSqeForEventRecordTask(TaskInfo* const taskInfo, void* const
     }
     RT_LOG(
         RT_LOG_INFO, "event_record: device_id=%u, stream_id=%d, task_id=%hu, event_id=%u, sq_id=%u.",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, eventRecordTaskInfo->eventid, stream->GetSqId());
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, eventRecordTaskInfo->eventid,
+        stream->GetSqIdByPos(taskInfo->pos));
     PrintSqe(command, "EventRecordTask");
 }
 #endif
@@ -158,7 +159,8 @@ static void ConstructSqeForEventResetTask(TaskInfo* const taskInfo, void* const 
     AtraceSubmitLog(TYPE_EVENT_RESET, param);
     RT_LOG(
         RT_LOG_INFO, "event_reset: device_id=%u, stream_id=%d, task_id=%hu, sq_id=%u, event_id=%d, base=0x%llx.",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, stream->GetSqId(), eventResetTaskInfo->eventid, base);
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, stream->GetSqIdByPos(taskInfo->pos),
+        eventResetTaskInfo->eventid, base);
 }
 #endif
 
@@ -213,8 +215,8 @@ static void ConstructSqeForEventWaitTask(TaskInfo* const taskInfo, void* const s
     AtraceSubmitLog(TYPE_EVENT_WAIT, param);
     RT_LOG(
         RT_LOG_INFO, "event_wait: device_id=%u, stream_id=%d, task_id=%hu, event_id=%d, sq_id=%u, timeout=%ums.",
-        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, eventWaitTaskInfo->eventId, stream->GetSqId(),
-        eventWaitTaskInfo->timeout);
+        stream->Device_()->Id_(), stream->Id_(), taskInfo->id, eventWaitTaskInfo->eventId,
+        stream->GetSqIdByPos(taskInfo->pos), eventWaitTaskInfo->timeout);
 }
 #endif
 

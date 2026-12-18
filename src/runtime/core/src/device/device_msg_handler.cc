@@ -200,13 +200,17 @@ std::string DeviceStreamSnapshotHandler::GetActiveStreamSnapshot(
     for (uint32_t i = 0U; i < cnt; ++i) {
         auto& streamSnapshot = streamSnapshots[i];
         uint32_t streamId = streamSnapshot.streamId;
+        uint32_t taskId = streamSnapshot.taskId;
         if (streamId == UINT16_MAX) {
-            (void)dev_->GetStreamSqCqManage()->GetStreamIdBySqId(streamSnapshot.sqId, streamId);
+            uint32_t pos = UINT32_MAX;
+            (void)dev_->GetStreamSqCqManage()->GetStreamIdAndPosByFaultSqId(streamSnapshot.sqId, streamId, pos);
+            if (dev_->IsDavidPlatform() && (pos != UINT32_MAX)) {
+                taskId = pos;
+            }
         }
-        TaskInfo* tsk = GetTaskInfo(dev_, streamId, static_cast<uint32_t>(streamSnapshot.taskId), true);
+        TaskInfo* tsk = GetTaskInfo(dev_, streamId, taskId, true);
         outStream << "\t"
-                  << "[" << i << "] streamId=" << streamId << ", " << TaskIdCamelbackNaming() << "="
-                  << streamSnapshot.taskId;
+                  << "[" << i << "] streamId=" << streamId << ", " << TaskIdCamelbackNaming() << "=" << taskId;
         if (tsk == nullptr) {
             outStream << ", no task info found in runtime." << std::endl;
             continue;

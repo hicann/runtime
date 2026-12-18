@@ -28,13 +28,13 @@ void FillHwPosMapping(
 rtError_t CopySqeSegment(
     LogicSq* const logicSq, const uint32_t hwPos, Stream* const stm, const uint32_t streamPosStart,
     const uint32_t copyNum);
-void BuildOneLogicSqEndProc(LogicSq* const logicSq, const uint32_t sqeNum, CaptureModel* const targetModel);
+void BuildOneLogicSqEndProc(
+    LogicSq* const logicSq, const uint32_t sqeNum, CaptureModel* const targetModel, const bool isHead = false);
 uint32_t AdjustCopyNumForMultiSqe(Stream* const stm, const uint32_t streamPosStart, const uint32_t copyNum);
-rtError_t HandleDepthOverflow(
-    LogicSq* const curLogicSq, const uint32_t hwPosTail, CaptureModel* const targetModel, Stream* const nextStream,
-    LogicSq*& newLogicSq);
+// isFlattened：true 跨 Range 重排并重新级联；false 每个 Range 一段，保留旧 Active。
 rtError_t BuildOneLogicSq(
-    const std::vector<StreamRange>& streamRanges, CaptureModel* const targetModel, Device* const dev);
+    const std::vector<StreamRange>& streamRanges, CaptureModel* const targetModel, Device* const dev,
+    const bool isFlattened = false);
 
 } // namespace runtime
 } // namespace cce

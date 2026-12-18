@@ -10,6 +10,7 @@
 #include "logic_sq_utils.hpp"
 #include "logic_sq.hpp"
 #include "capture_model.hpp"
+#include "capture_model_utils.hpp"
 #include "context.hpp"
 #include "stream.hpp"
 #include "stream_sqcq_manage.hpp"
@@ -22,6 +23,7 @@
 #include "logic_sq_manage.hpp"
 #include "sq_addr_memory_pool.hpp"
 #include "error_message_manage.hpp"
+#include "osal.hpp"
 #include "securec.h"
 #include "rt_log.h"
 #include <algorithm>
@@ -30,28 +32,17 @@
 
 namespace cce {
 namespace runtime {
-/**
- * @brief 计算 curLogicSq 还能容纳多少个 sqe
- * @param logicSq    当前 logicSq
- * @param curHwPos   当前已排布的 sqe 数（已占用 hwPos）
- * @return 剩余可拷贝 sqe 数（0 表示已满，需级联）
- */
+// 计算到级联阈值的剩余 SQE 数，curHwPos 为下一个可写位置。
 uint32_t CalcLogicSqRemainNum(const LogicSq* const logicSq, const uint32_t curHwPos)
 {
     const uint32_t depth = logicSq->GetLogicSqDepth();
-    // 当前要求 CaptureStream 与 LogicSq 一一对应，当前 LogicSq 已有 SQE 时不再承载后续 stream。
-    return (curHwPos == 0U) ? depth : 0U;
+    const uint32_t reserveSqeNum = logicSq->GetReserveSqeNum();
+    COND_RETURN_ERROR(
+        depth <= reserveSqeNum, 0U, "invalid logic sq reserve, depth=%u, reserve=%u.", depth, reserveSqeNum);
+    const uint32_t cascadeThreshold = depth - reserveSqeNum;
+    return (curHwPos < cascadeThreshold) ? (cascadeThreshold - curHwPos) : 0U;
 }
 
-/**
- * @brief 将一段 sqe 从源 stream 的 sqeBuffer_ 批量拷贝到 logicSq 的 hostSqeAddr_
- *        按 sqe 段批量 memcpy（一段一段拷贝），不逐 task 遍历
- * @param logicSq        目标 logicSq
- * @param hwPos          目标 logicSq 中的起始 hwPos
- * @param srcStm         源 stream（持有 sqeBuffer_，capture 阶段填入的 sqe 内容）
- * @param streamPosStart 源 stream sqeBuffer_ 中的起始 pos（logicPos，capture 阶段 pos=logicPos）
- * @param copyNum        本次拷贝的 sqe 数
- */
 rtError_t AssembleHostSqe(
     LogicSq* const logicSq, const uint32_t hwPos, Stream* const srcStm, const uint32_t streamPosStart,
     const uint32_t copyNum)
@@ -75,28 +66,17 @@ rtError_t AssembleHostSqe(
             ret, strerror(ret), ss.str().c_str());
         return RT_ERROR_SEC_HANDLE;
     }
+
+    srcStm->InsertLogicSqId(logicSq->Id_());
     return RT_ERROR_NONE;
 }
 
-/**
- * @brief 按 sqe 位置批量填双向 map（不逐 task 遍历）
- *        hwPosToTask_：logicSq 中每个 hwPos → (streamId, logicPos)，供异常 CQE 反查
- *        logicPosToHwPos_：stream 中每个 logicPos → (logicSqId, hwPos)，供 task update 定位
- * @param logicSq        目标 logicSq
- * @param stm             源 stream（持有 posToTaskIdMap_，按 sqe 位置查 taskId）
- * @param hwPosStart      目标 logicSq 中的起始 hwPos
- * @param streamPosStart  源 stream 中的起始 pos
- * @param sqeNum          本次填充的 sqe 数
- * @param dev             Device（用于 TaskFactory::GetTask）
- * @note  logicPos = taskInfo->pos（权威来源，永不修改）
- *        多 sqe task 的每个 sqe 都填 hwPosToTask_，但 logicPosToHwPos_ 只记 task 首个 sqe 位置
- */
+// 逐 SQE 建立源 Stream 位置与最终 hwPos 的双向映射。
 void FillHwPosMapping(
     LogicSq* const logicSq, Stream* const stm, const uint32_t hwPosStart, const uint32_t streamPosStart,
     const uint32_t sqeNum)
 {
     for (uint32_t i = 0U; i < sqeNum; ++i) {
-        // 经 posToTaskIdMap_ 按 sqe 位置查 taskId
         uint32_t taskId = 0U;
         const rtError_t ret = stm->GetTaskIdByPos(static_cast<uint16_t>(streamPosStart + i), taskId);
         if (ret != RT_ERROR_NONE) {
@@ -105,7 +85,6 @@ void FillHwPosMapping(
                 streamPosStart + i);
             continue;
         }
-        // 经 TaskFactory 取 TaskInfo，logicPos = taskInfo->pos
         TaskInfo* taskInfo = stm->Device_()->GetTaskFactory()->GetTask(stm->Id_(), static_cast<uint16_t>(taskId));
         if (taskInfo == nullptr) {
             RT_LOG(
@@ -121,21 +100,18 @@ void FillHwPosMapping(
             "streamPosStart + i=%u.",
             stm->Device_()->Id_(), stm->Id_(), taskId, pos, hwPosStart + i, logicSq->Id_(), GetSendSqeNum(taskInfo),
             streamPosStart + i);
-        // hwPosToTask_：logicSq 的每个 hwPos 都映射到 (stm->Id_(), pos)
-        logicSq->SetHwPosMapping(hwPosStart + i, static_cast<uint32_t>(stm->Id_()), pos);
+        logicSq->SetHwPosMapping(hwPosStart + i, static_cast<uint32_t>(stm->Id_()), streamPosStart + i);
+        stm->SetPosToHwPos(streamPosStart + i, logicSq->Id_(), hwPosStart + i);
 
-        // logicPosToHwPos_：只记 task 起始 hwPos（多 sqe task 的首个 sqe 位置）
-        if ((GetSendSqeNum(taskInfo) != 1U) && ((streamPosStart + i) != taskInfo->pos)) {
-            continue;
+        // 多 SQE Task 的每个位置都会建立映射，仅在 Task 起点登记一次重构任务。
+        if (((streamPosStart + i) == taskInfo->pos) && NeedRefreshLogicSqWaitSqe(taskInfo)) {
+            CaptureModel* const captureModel = dynamic_cast<CaptureModel*>(stm->Model_());
+            captureModel->MarkLogicSqSqeRefreshTask(taskInfo);
         }
-
-        stm->SetPosToHwPos(pos, logicSq->Id_(), hwPosStart + i);
     }
 }
 
-/**
- * @brief 拷贝一段 sqe 到 logicSq 的 hostSqeAddr_ + 填双向 map
- */
+// 批量复制 Host SQE，并建立双向位置映射。
 rtError_t CopySqeSegment(
     LogicSq* const logicSq, const uint32_t hwPos, Stream* const stm, const uint32_t streamPosStart,
     const uint32_t copyNum)
@@ -150,32 +126,14 @@ rtError_t CopySqeSegment(
     return RT_ERROR_NONE;
 }
 
-/**
- * @brief 收尾 logicSq：设置 sqeNum + push 到 targetModel->logicSqs_
- *        不在此处注册 LogicSqManage——endcap 时 rtsqId_ 尚为 UINT32_MAX（stream 未分配 sqId），
- *        注册推迟到模型执行时 BindSqCq（此时 stream 已 UpdateSqCq 分配真实 sqId）
- * @param logicSq     待收尾的 logicSq
- * @param sqeNum      该 logicSq 的合法 sqe 数（含 active sqe 若有）
- * @param targetModel logicSqs_ 归属 model
- */
-void BuildOneLogicSqEndProc(LogicSq* const logicSq, const uint32_t sqeNum, CaptureModel* const targetModel)
+void BuildOneLogicSqEndProc(
+    LogicSq* const logicSq, const uint32_t sqeNum, CaptureModel* const targetModel, const bool isHead)
 {
     logicSq->SetSqeNum(sqeNum);
-    targetModel->GetLogicSqs().push_back(logicSq);
+    targetModel->AddLogicSq(logicSq, isHead);
 }
 
-/**
- * @brief 多 sqe 边界检查：检查本次拷贝末尾 sqe 是否落在多 sqe task 中间
- *        若是，截断 copyNum 到该 task 开始前（整个多 sqe task 移到下一 logicSq）
- * @param stm             源 stream
- * @param streamPosStart  本次拷贝在源 stream 中的起始位置
- * @param copyNum         本次计划拷贝的 sqe 数
- * @param dev             Device
- * @return  调整后的 copyNum, 若末尾 sqe 不是该 task 的最后一个 sqe（边界落在多 sqe task 中间）, 整个多 sqe task
- * 放到当前logicSq
- * @note    仅当 copyNum == logicSqRemaining（logicSq 快满）时调用此函数
- *          copyNum < logicSqRemaining 时 stream 剩余 sqe 全部能放下，末尾必是 task 最后一个 sqe，无需检查
- */
+// 将切分点延伸到完整 Task 末尾，允许使用部分预留区。
 uint32_t AdjustCopyNumForMultiSqe(Stream* const stm, const uint32_t streamPosStart, const uint32_t copyNum)
 {
     RT_LOG(
@@ -186,7 +144,6 @@ uint32_t AdjustCopyNumForMultiSqe(Stream* const stm, const uint32_t streamPosSta
         return 0U;
     }
 
-    // 查末尾 sqe 对应的 taskId（经 posToTaskIdMap_）
     const uint32_t boundaryPos = streamPosStart + copyNum - 1U;
     uint32_t boundaryTaskId = 0U;
     const rtError_t ret = stm->GetTaskIdByPos(static_cast<uint16_t>(boundaryPos), boundaryTaskId);
@@ -200,112 +157,130 @@ uint32_t AdjustCopyNumForMultiSqe(Stream* const stm, const uint32_t streamPosSta
         boundaryTask == nullptr, 0U, "Get task info failed, device_id=%u, stream_id=%d, task_id=%u, task_pos=%u.",
         stm->Device_()->Id_(), stm->Id_(), boundaryTaskId, boundaryPos);
 
-    // 该 task 占用的 sqe 总数
     const uint32_t boundaryTaskSqeNum = GetSendSqeNum(boundaryTask);
 
-    // 若末尾 sqe 不是该 task 的最后一个 sqe（边界落在多 sqe task 中间）, 整个多 sqe task 放到当前logicSq
     return boundaryTaskSqeNum + boundaryTask->pos - streamPosStart;
 }
 
-/**
- * @brief 深度超限处理：当前 logicSq 末尾已包含级联 active sqe，收尾当前 logicSq 并创建下一级 logicSq
- */
-rtError_t HandleDepthOverflow(
-    LogicSq* const curLogicSq, const uint32_t hwPosTail, CaptureModel* const targetModel, Stream* const nextStream,
-    LogicSq*& newLogicSq)
+// 平铺和 1:1 构建期间，非空 Range 引用的源流均由捕获模型持有并保持登记。
+// 每个 Range 独立构建，保留源 Active 并连接旧级联。
+static rtError_t BuildOneToOneLogicSqs(
+    const std::vector<StreamRange>& streamRanges, CaptureModel* const targetModel, Device* const dev)
 {
-    COND_RETURN_ERROR(
-        hwPosTail == 0U, RT_ERROR_INVALID_VALUE, "Invalid logic sq active hw pos, device_id=%u, nextStreamId=%d.",
-        nextStream->Device_()->Id_(), nextStream->Id_());
+    LogicSqManage* const manager = dev->GetLogicSqManage();
+    rtError_t ret = RT_ERROR_NONE;
+    LogicSq* previousSq = nullptr;
+    for (const StreamRange& range : streamRanges) {
+        COND_PROC(range.num == 0U, continue);
+        Stream* stm = nullptr;
+        (void)dev->GetStreamSqCqManage()->GetStreamById(range.streamId, &stm);
 
-    LogicSq* newSq = nullptr;
-    rtError_t error = nextStream->Device_()->GetLogicSqManage()->CreateLogicSq(newSq);
-    COND_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, "create logic sq failed, device_id=%u, retCode=%#x.",
-        nextStream->Device_()->Id_(), static_cast<uint32_t>(error));
-    newSq->SetStreamId(static_cast<uint32_t>(nextStream->Id_()));
-
-    curLogicSq->SetNextLogicSqId(newSq->Id_());
-    BuildOneLogicSqEndProc(curLogicSq, hwPosTail, targetModel);
-    newLogicSq = newSq;
+        LogicSq* logicSq = nullptr;
+        ret = manager->CreateLogicSq(logicSq);
+        COND_RETURN_ERROR(
+            ret != RT_ERROR_NONE, ret, "create logic sq failed, device_id=%u, retCode=%#x.", dev->Id_(),
+            static_cast<uint32_t>(ret));
+        ScopeGuard rollback([manager, logicSq]() { manager->FreeLogicSq(logicSq->Id_()); });
+        // 保留源 Stream ID 供旧 2 包绑定流程使用；新 2 包一对一构建时，也与源 Stream 对应。
+        logicSq->SetStreamId(range.streamId);
+        COND_RETURN_ERROR(
+            range.num > logicSq->GetLogicSqDepth(), RT_ERROR_STREAM_FULL,
+            "source stream exceeds logic sq depth, stream_id=%u, sqe_num=%u, depth=%u.", range.streamId, range.num,
+            logicSq->GetLogicSqDepth());
+        ret = CopySqeSegment(logicSq, 0U, stm, range.beginPos, range.num);
+        COND_RETURN_ERROR(
+            ret != RT_ERROR_NONE, ret, "copy source stream sqe failed, device_id=%u, retCode=%#x.", dev->Id_(),
+            static_cast<uint32_t>(ret));
+        BuildOneLogicSqEndProc(logicSq, range.num, targetModel, previousSq == nullptr);
+        if (previousSq != nullptr) {
+            previousSq->SetNextLogicSqId(logicSq->Id_());
+        }
+        previousSq = logicSq;
+        rollback.ReleaseGuard();
+    }
     return RT_ERROR_NONE;
 }
 
-/**
- * @brief 顶层入口：遍历一次级联涉及的所有流，按 sqe 段批量拷贝到 logicSq
- *        级联 active sqe 已在 capture 下发切分时写入父 stream，Build 阶段只识别并串联已有 active
- * @param streamRanges  本次级联涉及的流区间，每个区间由 {streamId, beginPos, num} 描述
- * @param targetModel   logicSqs_ 归属 model
- * @param dev           Device
- * @return RT_ERROR_NONE 或错误码
- * @note  生成的所有 logicSq 统一 push 到 targetModel->logicSqs_
- */
-rtError_t BuildOneLogicSq(
+// 跨 Range 连续复制，达到阈值且仍有 SQE 时创建级联。
+static rtError_t BuildFlattenedLogicSqs(
     const std::vector<StreamRange>& streamRanges, CaptureModel* const targetModel, Device* const dev)
 {
-    COND_PROC(streamRanges.empty(), return RT_ERROR_NONE);
+    LogicSqManage* const manager = dev->GetLogicSqManage();
+    rtError_t ret = RT_ERROR_NONE;
     LogicSq* curLogicSq = nullptr;
-    rtError_t error = dev->GetLogicSqManage()->CreateLogicSq(curLogicSq);
-    COND_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, "create logic sq failed, device_id=%u, retCode=%#x.", dev->Id_(),
-        static_cast<uint32_t>(error));
-    curLogicSq->SetStreamId(streamRanges[0].streamId); // 用首条流的 streamId（供 SendSqe 的 StreamTaskFill 使用）
-    uint32_t curHwPos = 0U; // 当前 logicSq 中已排布的 sqe 数（即下一个可写 hwPos）
-    for (const auto& range : streamRanges) {
+    bool isHeadSq = true;
+    uint32_t nextHwPos = 0U;
+    ScopeGuard rollback([manager, &curLogicSq]() {
+        if (curLogicSq != nullptr) {
+            manager->FreeLogicSq(curLogicSq->Id_());
+        }
+    });
+    for (const StreamRange& range : streamRanges) {
+        COND_PROC(range.num == 0U, continue);
         Stream* stm = nullptr;
         (void)dev->GetStreamSqCqManage()->GetStreamById(range.streamId, &stm);
-        COND_PROC(
-            stm == nullptr,
-            RT_LOG(RT_LOG_WARNING, "get stream by id failed, device_id=%u, streamId=%u.", dev->Id_(), range.streamId);
-            continue);
 
-        // sqIdMemAddr 所有权转移：LogicSq 首次关联 stream 时从该 stream 转移,
-        // capture 阶段 stream 在 SetupWithoutBindSq 中分配 sqIdMemAddr，endcap 时转移给 LogicSq,
-        // SQE 中固化的 sqIdMemAddr 地址不变（硬件运行时 load 行为不变，无需刷新 SQE）
-        if ((curLogicSq->GetSqIdMemAddr() == 0UL) && (stm->GetSqIdMemAddr() != 0UL)) {
-            curLogicSq->SetSqIdMemAddr(stm->GetSqIdMemAddr());
-            stm->SetSqIdMemAddr(0UL);              // stream 不再持有（析构时跳过释放）
-        }
-        const uint32_t streamSqeTotal = range.num; // 该区间参与排布的 sqe 总数
-        uint32_t streamSqeCopied = 0U;             // 该区间已拷贝到 logicSq 的 sqe 数量
+        const uint32_t streamSqeTotal = range.num;
+        uint32_t streamSqeCopied = 0U;
         while (streamSqeCopied < streamSqeTotal) {
-            // 计算 curLogicSq 还能放多少个 sqe
-            const uint32_t logicSqRemaining = CalcLogicSqRemainNum(curLogicSq, curHwPos);
-            if (logicSqRemaining == 0) {
-                // active 任务已在 capture 下发级联切分时写入父 stream，Build 阶段只设置 logicSq 串联信息。
+            if ((curLogicSq == nullptr) ||
+                (nextHwPos >= curLogicSq->GetLogicSqDepth() - curLogicSq->GetReserveSqeNum())) {
                 LogicSq* newSq = nullptr;
-                const rtError_t ret = HandleDepthOverflow(curLogicSq, curHwPos, targetModel, stm, newSq);
-                COND_PROC_RETURN_ERROR(
-                    ret != RT_ERROR_NONE, ret, dev->GetLogicSqManage()->FreeLogicSq(curLogicSq->Id_()),
-                    "handle depth overflow failed, device_id=%u, retCode=%#x.", dev->Id_(), static_cast<uint32_t>(ret));
-                curLogicSq = newSq;
-                curHwPos = 0U;
-                if ((curLogicSq->GetSqIdMemAddr() == 0UL) && (stm->GetSqIdMemAddr() != 0UL)) {
-                    curLogicSq->SetSqIdMemAddr(stm->GetSqIdMemAddr());
-                    stm->SetSqIdMemAddr(0UL); // stream 不再持有（析构时跳过释放）
+                ret = manager->CreateLogicSq(newSq);
+                COND_RETURN_ERROR(
+                    ret != RT_ERROR_NONE, ret, "create logic sq failed, device_id=%u, retCode=%#x.", dev->Id_(),
+                    static_cast<uint32_t>(ret));
+                ScopeGuard newSqRollback([manager, newSq]() { manager->FreeLogicSq(newSq->Id_()); });
+                if (curLogicSq != nullptr) {
+                    ret = targetModel->CreateLogicSqActiveTask(curLogicSq, newSq, nextHwPos);
+                    COND_RETURN_ERROR(
+                        ret != RT_ERROR_NONE, ret, "create logic sq active task failed, device_id=%u, retCode=%#x.",
+                        dev->Id_(), static_cast<uint32_t>(ret));
+                    curLogicSq->SetNextLogicSqId(newSq->Id_());
+                    BuildOneLogicSqEndProc(curLogicSq, nextHwPos + 1U, targetModel, isHeadSq);
+                    isHeadSq = false;
                 }
-                continue;                     // 不推进 streamSqeCopied，重新计算 logicSqRemaining
+                curLogicSq = newSq;
+                nextHwPos = 0U;
+                newSqRollback.ReleaseGuard();
             }
-            // 本次拷贝 sqe 数 = min(logicSq 剩余容量, stream 剩余未拷贝 sqe 数)
+
+            // 按剩余容量复制，切分点需对齐完整 Task 边界。
+            const uint32_t logicSqRemaining = CalcLogicSqRemainNum(curLogicSq, nextHwPos);
+            COND_RETURN_ERROR(
+                logicSqRemaining == 0U, RT_ERROR_STREAM_FULL,
+                "flattened logic sq has no remaining space, logic_sq_id=%u, hw_pos=%u, depth=%u, reserve=%u.",
+                curLogicSq->Id_(), nextHwPos, curLogicSq->GetLogicSqDepth(), curLogicSq->GetReserveSqeNum());
             uint32_t copyNum = std::min(logicSqRemaining, streamSqeTotal - streamSqeCopied);
-            // 多 sqe 边界检查：仅当 copyNum == logicSqRemaining（logicSq 快满）时才需要检查
             const uint32_t streamPosStart = range.beginPos + streamSqeCopied;
             if (copyNum == logicSqRemaining) {
                 copyNum = AdjustCopyNumForMultiSqe(stm, streamPosStart, copyNum);
             }
 
-            // 拷贝一段 sqe（批量 memcpy）+ 填 hwPosToTask_/logicPosToHwPos_ map
-            const rtError_t ret = CopySqeSegment(curLogicSq, curHwPos, stm, streamPosStart, copyNum);
-            COND_PROC_RETURN_ERROR(
-                ret != RT_ERROR_NONE, ret, dev->GetLogicSqManage()->FreeLogicSq(curLogicSq->Id_()),
-                "copy sqe failed, device_id=%u, retCode=%#x.", dev->Id_(), static_cast<uint32_t>(ret));
-            curHwPos += copyNum;        // logicSq 写指针前移
-            streamSqeCopied += copyNum; // stream 读指针前移
+            ret = CopySqeSegment(curLogicSq, nextHwPos, stm, streamPosStart, copyNum);
+            COND_RETURN_ERROR(
+                ret != RT_ERROR_NONE, ret, "copy sqe failed, device_id=%u, retCode=%#x.", dev->Id_(),
+                static_cast<uint32_t>(ret));
+            nextHwPos += copyNum;
+            streamSqeCopied += copyNum;
         }
     }
-    // 收尾最后一个 logicSq
-    BuildOneLogicSqEndProc(curLogicSq, curHwPos, targetModel);
+    // 最后一段无需级联 Active。
+    if (curLogicSq != nullptr) {
+        BuildOneLogicSqEndProc(curLogicSq, nextHwPos, targetModel, isHeadSq);
+    }
+    rollback.ReleaseGuard();
     return RT_ERROR_NONE;
+}
+
+rtError_t BuildOneLogicSq(
+    const std::vector<StreamRange>& streamRanges, CaptureModel* const targetModel, Device* const dev,
+    const bool isFlattened)
+{
+    if (isFlattened) {
+        return BuildFlattenedLogicSqs(streamRanges, targetModel, dev);
+    }
+    return BuildOneToOneLogicSqs(streamRanges, targetModel, dev);
 }
 
 } // namespace runtime

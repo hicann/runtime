@@ -115,6 +115,12 @@ bool NeedReBuildSqe(const TaskInfo* const task)
     return false;
 }
 
+bool NeedRefreshLogicSqWaitSqe(const TaskInfo* const task)
+{
+    UNUSED(task);
+    return false;
+}
+
 bool IsUseHardwareEvent(Device* const dev)
 {
     UNUSED(dev);
@@ -153,11 +159,6 @@ bool IsTaskBelongToSubCaptureMdl(const TaskInfo* const task)
     UNUSED(task);
     return false;
 }
-void Construct2ndSqeForCaptureConditionTask(TaskInfo* taskInfo, rtStarsSqe_t* sqe)
-{
-    UNUSED(taskInfo);
-    UNUSED(sqe);
-}
 void ConstructSqeForCaptureConditionTask(TaskInfo* taskInfo, void* const sqeBuffer, const TaskSqeInfo& sqeInfo)
 {
     UNUSED(taskInfo);
@@ -182,11 +183,13 @@ bool IsUbDmaWithSubModel(
     UNUSED(desAddr);
     return false;
 }
-rtError_t PostProcCaptureConditionTask(CondHandle* condHandle, Stream* const stm, const uint16_t taskId)
+rtError_t PostProcCaptureConditionTask(
+    CondHandle* condHandle, Stream* const stm, const uint16_t taskId, const int32_t conditionStreamId)
 {
     UNUSED(condHandle);
     UNUSED(stm);
     UNUSED(taskId);
+    UNUSED(conditionStreamId);
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 rtError_t CheckCondTaskParamsSize(rtCondTaskParams params)

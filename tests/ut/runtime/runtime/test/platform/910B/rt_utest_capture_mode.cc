@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -33,6 +33,7 @@
 #include "model.hpp"
 #include "model_c.hpp"
 #include "capture_model.hpp"
+#include "capture_adapt.hpp"
 #include "runtime/feature/aclgraph/stream_capture.hpp"
 #include "cond_handle/cond_handle.hpp"
 #include "rt_unwrap.h"
@@ -48,6 +49,7 @@
 #include "task_info.hpp"
 #include "event_task.h"
 #include "memory_task.h"
+#include "task_info_v100.h"
 #include "ffts_task.h"
 #include "device/device_error_proc.hpp"
 #include "program.hpp"
@@ -66,7 +68,15 @@
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
 #include "sq_addr_memory_pool.hpp"
+#include "logic_sq_utils.hpp"
+#include "buffer_allocator.hpp"
 #include "stream_jetty_handler.h"
+#include "model_execute_task.h"
+#include "aclgraph_cond_task.h"
+#include "task_launch_c.hpp"
+#include "memcpy_c.hpp"
+#include "stars_cond_isa_define.hpp"
+#include "stars_cond_isa_helper.hpp"
 #undef private
 #undef protected
 #include "api.hpp"
@@ -109,6 +119,9 @@ rtError_t StubCreateNotifyForCondHandle(Context* ctx, Notify** notify, uint32_t 
 
 class CloudV2CaptureModelTest : public testing::Test {
 protected:
+    void CheckFlattenedLogicSqBuild(
+        const std::vector<std::vector<uint32_t>>& taskSqeNums, const std::vector<uint32_t>& expectedPayloads);
+
     static void SetUpTestCase() {}
 
     static void TearDownTestCase() {}
@@ -1936,6 +1949,12 @@ TEST_F(CloudV2CaptureModelTest, capture_activestream)
 
 class CloudV2CondHandleTest : public testing::Test {
 protected:
+    bool supportDecoupling_ = true;
+    void CheckNonMainConditionFlattening(
+        rtCondTaskType_t type, uint32_t branchCount, bool nested = false, bool cascadeBeforeCondition = false);
+    void CheckIndexedRangesAcrossCaptureCascade(rtCondTaskType_t type, uint32_t branchCount);
+    void CheckChildMemWaitUpdate(bool cascade = false);
+
     static void SetUpTestCase() {}
     static void TearDownTestCase() {}
 
@@ -1957,7 +1976,7 @@ protected:
         previousCapability_ = device_->tschCapability_;
         previousCapabilityLen_ = device_->tschCapaLen_;
         previousCapabilityDepth_ = device_->tschCapaDepth_;
-        const uint32_t requiredLen = TS_FEATURE_AICORE_SYNC_MATCH_CHECK / ONE_BYTE_BITS + 1U;
+        const uint32_t requiredLen = TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING / ONE_BYTE_BITS + 1U;
         const bool hasCapability = previousCapability_ != nullptr && previousCapabilityDepth_ != 0U;
         const uint32_t depth = hasCapability ? previousCapabilityDepth_ : requiredLen;
         capability_.resize(std::max(previousCapabilityLen_, std::min(requiredLen, depth)), 0U);
@@ -1965,7 +1984,7 @@ protected:
             std::copy_n(previousCapability_, previousCapabilityLen_, capability_.begin());
         } else {
             // Preserve the legacy feature results when no TSCH capability table is installed.
-            for (uint32_t feature = 0U; feature <= TS_FEATURE_AICORE_SYNC_MATCH_CHECK; ++feature) {
+            for (uint32_t feature = 0U; feature <= TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING; ++feature) {
                 if (device_->CheckFeatureSupport(feature)) {
                     capability_[feature / ONE_BYTE_BITS] |= 1U << (feature % ONE_BYTE_BITS);
                 }
@@ -1976,27 +1995,22 @@ protected:
             capability_[(feature / ONE_BYTE_BITS) % depth] |= 1U << (feature % ONE_BYTE_BITS);
         }
         // Use real feature queries, including those made by the background recycler.
+        const uint32_t decouplingByte = (TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING / ONE_BYTE_BITS) % depth;
+        const uint8_t decouplingBit = 1U << (TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING % ONE_BYTE_BITS);
+        if (supportDecoupling_) {
+            capability_[decouplingByte] |= decouplingBit;
+        } else {
+            capability_[decouplingByte] &= ~decouplingBit;
+        }
         device_->tschCapability_ = capability_.data();
         device_->tschCapaLen_ = static_cast<uint32_t>(capability_.size());
         device_->tschCapaDepth_ = depth;
         engine->CreateRecycleThread();
-        Device* device = ((Runtime*)Runtime::Instance())->DeviceRetain(0, 0);
-        MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport)
+        const uint32_t pcieBar = RT_CAPABILITY_SUPPORT;
+        MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::CheckSupportPcieBarCopy)
             .stubs()
-            .with(eq(TS_FEATURE_SOFTWARE_SQ_ENABLE))
-            .will(returnValue(true));
-        MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport)
-            .stubs()
-            .with(eq(TS_FEATURE_ACLGRAPH_COND_OP))
-            .will(returnValue(true));
-        MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport)
-            .stubs()
-            .with(eq(TS_FEATURE_SQ_DYNAMIC_ENABLE_CQE))
-            .will(returnValue(true));
-        MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport)
-            .stubs()
-            .with(eq(TS_FEATURE_SUPPORT_ACLGRAPH_DECOUPLING))
-            .will(returnValue(true));
+            .with(mockcpp::any(), outBound(pcieBar), mockcpp::any())
+            .will(returnValue(RT_ERROR_NONE));
         MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
     }
 
@@ -2013,6 +2027,881 @@ protected:
         GlobalMockObject::verify();
     }
 };
+
+constexpr uint32_t RANGE_TEST_CAPTURE_CASCADE_THRESHOLD = 8U;
+
+static bool NeedShortCaptureCascadeForRanges(Stream* stream)
+{
+    return stream->GetCaptureSqeNum() >= RANGE_TEST_CAPTURE_CASCADE_THRESHOLD;
+}
+
+class CloudV2OneToOneCondTest : public CloudV2CondHandleTest {
+protected:
+    void SetUp() override
+    {
+        supportDecoupling_ = false;
+        CloudV2CondHandleTest::SetUp();
+    }
+
+    void CheckLayout(rtCondTaskType_t type, uint32_t branches, bool cascade = false);
+};
+
+void CloudV2CondHandleTest::CheckChildMemWaitUpdate(bool cascade)
+{
+    // 驱动桩按指定 ID 重分配时不恢复位图，保留占用以免辅助流复用仍存活的源流 ID。
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::StreamIdReservedFree).stubs().will(returnValue(RT_ERROR_NONE));
+    rtStream_t stream = nullptr;
+    rtStream_t childStream = nullptr;
+    rtModel_t graph = nullptr;
+    void* data = nullptr;
+    const ScopeGuard cleanup([&]() {
+        if (graph != nullptr) {
+            (void)rtModelDestroy(graph);
+        }
+        if (childStream != nullptr) {
+            (void)rtStreamDestroy(childStream);
+        }
+        if (stream != nullptr) {
+            (void)rtStreamDestroy(stream);
+        }
+        if (data != nullptr) {
+            (void)rtFree(data);
+        }
+    });
+    MOCKER_CPP(&Context::CreateNotify).stubs().will(invoke(StubCreateNotifyForCondHandle));
+    ASSERT_EQ(rtMalloc(&data, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreate(&childStream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+    rtStreamCaptureStatus status;
+    ASSERT_EQ(rtStreamGetCaptureInfo(stream, &status, &graph), RT_ERROR_NONE);
+    rtCondHandle_t handle = nullptr;
+    ASSERT_EQ(rtModelCondHandleCreate(graph, 0U, static_cast<rtCondHandleFlag_t>(0), &handle), RT_ERROR_NONE);
+    rtModel_t child = nullptr;
+    rtCondTaskParams params = {};
+    params.handle = handle;
+    params.type = RT_COND_TASK_TYPE_IF;
+    params.size = 1U;
+    params.modelRIArray = &child;
+    ASSERT_EQ(rtStreamAddCondTask(params, stream, 0U), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCaptureToModel(childStream, child, RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+    if (cascade) {
+        for (uint32_t i = 0U; i < 33000U; ++i) {
+            ASSERT_EQ(rtsValueWrite(data, i, 0U, childStream), RT_ERROR_NONE);
+        }
+    }
+    ASSERT_EQ(rtsValueWait(data, 1U, 1U, childStream), RT_ERROR_NONE);
+    Stream* const childCapture = rt_ut::UnwrapOrNull<Stream>(childStream)->GetCaptureStream();
+    TaskInfo* const childWait = device_->GetTaskFactory()->GetTask(childCapture->Id_(), childCapture->GetLastTaskId());
+    ASSERT_NE(childWait, nullptr);
+    ASSERT_EQ(rtsValueWrite(data, 3U, 0U, childStream), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamEndCapture(childStream, &child), RT_ERROR_NONE);
+    ASSERT_EQ(rtsValueWait(data, 1U, 1U, stream), RT_ERROR_NONE);
+    Stream* const parentCapture = rt_ut::UnwrapOrNull<Stream>(stream)->GetCaptureStream();
+    TaskInfo* const parentWait =
+        device_->GetTaskFactory()->GetTask(parentCapture->Id_(), parentCapture->GetLastTaskId());
+    ASSERT_NE(parentWait, nullptr);
+    ASSERT_EQ(rtStreamEndCapture(stream, &graph), RT_ERROR_NONE);
+    auto* const model = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(graph));
+
+    for (uint32_t update = 0U; update < 2U; ++update) {
+        LogicSq* const childSq = childCapture->GetLogicSqByPos(childWait->pos);
+        ASSERT_NE(childSq, nullptr);
+        EXPECT_EQ(
+            std::find(model->GetLogicSqs().begin(), model->GetLogicSqs().end(), childSq) != model->GetLogicSqs().end(),
+            supportDecoupling_);
+        if (cascade) {
+            ASSERT_GT(model->GetLogicSqs().size(), 1U);
+        }
+        // 只更新父图 wait；子图保留的 ValueWrite 必须仍能从旧 LogicSq 读取 SQE。
+        rtTaskParams taskParams = {};
+        ASSERT_EQ(rtModelTaskGetParams(parentWait, &taskParams), RT_ERROR_NONE);
+        taskParams.valueWaitTaskParams.value = update + 2U;
+        ASSERT_EQ(rtModelTaskSetParams(parentWait, &taskParams), RT_ERROR_NONE);
+        ASSERT_EQ(rtModelUpdate(graph), RT_ERROR_NONE);
+        ASSERT_NE(childCapture->GetHostSqeAddrByPos(childWait->pos), nullptr);
+        EXPECT_EQ(childWait->u.memWaitValueTask.value, 1U);
+        EXPECT_EQ(parentWait->u.memWaitValueTask.value, update + 2U);
+    }
+}
+
+TEST_F(CloudV2CondHandleTest, UpdatePreservesFlattenedChildMemWait) { CheckChildMemWaitUpdate(); }
+TEST_F(CloudV2CondHandleTest, UpdatePreservesCascadedChildMemWait) { CheckChildMemWaitUpdate(true); }
+TEST_F(CloudV2OneToOneCondTest, UpdatePreservesIndependentChildMemWait) { CheckChildMemWaitUpdate(); }
+
+TEST_F(CloudV2CaptureModelTest, FlattenedNotifyRefreshSkipsConditionNotifyWait)
+{
+    CaptureModel model;
+    model.context_ = Runtime::Instance()->CurrentContext();
+    model.SetSupportDecouplingEnable();
+    MOCKER_CPP(&CaptureModel::UpdateNotifyIdForAllModels).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&CaptureModel::UpdateCondTaskNotifyWaitSqe).expects(never());
+    EXPECT_EQ(model.UpdateNotifyIdAll(nullptr), RT_ERROR_NONE);
+}
+
+void CloudV2OneToOneCondTest::CheckLayout(rtCondTaskType_t type, uint32_t branches, bool cascade)
+{
+    if (cascade) {
+        MOCKER(NeedCascadeExpandStream).stubs().will(invoke(NeedShortCaptureCascadeForRanges));
+    }
+    rtStream_t stream = nullptr;
+    rtStream_t childStream = nullptr;
+    rtModel_t graph = nullptr;
+    void* data = nullptr;
+    const ScopeGuard cleanup([&]() {
+        if (graph != nullptr) {
+            (void)rtModelDestroy(graph);
+        }
+        if (childStream != nullptr) {
+            (void)rtStreamDestroy(childStream);
+        }
+        if (stream != nullptr) {
+            (void)rtStreamDestroy(stream);
+        }
+        if (data != nullptr) {
+            (void)rtFree(data);
+        }
+    });
+    ASSERT_EQ(rtMalloc(&data, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreate(&childStream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+    rtStreamCaptureStatus status;
+    ASSERT_EQ(rtStreamGetCaptureInfo(stream, &status, &graph), RT_ERROR_NONE);
+    auto* const model = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(graph));
+    ASSERT_FALSE(model->IsSupportDecoupling());
+    Stream* const head = rt_ut::UnwrapOrNull<Stream>(stream)->GetCaptureStream();
+    if (cascade) {
+        for (uint32_t i = 0U; i < RANGE_TEST_CAPTURE_CASCADE_THRESHOLD; ++i) {
+            ASSERT_EQ(rtMemsetAsync(data, 64U, i, 64U, stream), RT_ERROR_NONE);
+        }
+    }
+    rtCondHandle_t handle = nullptr;
+    ASSERT_EQ(rtModelCondHandleCreate(graph, 0U, static_cast<rtCondHandleFlag_t>(0), &handle), RT_ERROR_NONE);
+    std::vector<rtModel_t> children(branches, nullptr);
+    rtCondTaskParams params = {};
+    params.handle = handle;
+    params.type = type;
+    params.size = branches;
+    params.modelRIArray = children.data();
+    ASSERT_EQ(rtStreamAddCondTask(params, stream, 0U), RT_ERROR_NONE);
+    ASSERT_EQ(model->condHandleTaskMap_.size(), 1U);
+    const auto& entry = *model->condHandleTaskMap_.begin();
+    TaskInfo* const task = device_->GetTaskFactory()->GetTask(std::get<0>(entry.first), std::get<1>(entry.first));
+    ASSERT_NE(task, nullptr);
+    CondHandle* const condition = entry.second;
+    ASSERT_NE(condition->GetSubModelNotify(), nullptr);
+    EXPECT_EQ(task->sqeNum, type == RT_COND_TASK_TYPE_WHILE ? 3U : 2U);
+    EXPECT_EQ(task->u.captureConditionTask.controlTaskCount, 0U);
+    EXPECT_EQ(task->u.captureConditionTask.branchTargets, nullptr);
+    if (cascade) {
+        EXPECT_NE(task->stream, head);
+    }
+    for (uint32_t i = 0U; i < branches; ++i) {
+        ASSERT_EQ(
+            rtStreamBeginCaptureToModel(childStream, children[i], RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+        // 最后一条分支为空业务子图，也必须保留 EndGraph 和独立入口。
+        if (i + 1U < branches) {
+            ASSERT_EQ(rtMemsetAsync(data, 64U, i + 1U, 64U, childStream), RT_ERROR_NONE);
+        }
+        ASSERT_EQ(rtStreamEndCapture(childStream, &children[i]), RT_ERROR_NONE);
+        auto* const child = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(children[i]));
+        EXPECT_FALSE(child->IsSupportDecoupling());
+        ASSERT_EQ(child->GetLogicSqs().size(), 1U);
+        ASSERT_EQ(child->GetHeadLogicSqs().size(), 1U);
+        EXPECT_EQ(child->GetEndGraphNotify(), condition->GetSubModelNotify());
+        Stream* const childCapture = child->GetOriginalCaptureStream();
+        TaskInfo* const endTask =
+            device_->GetTaskFactory()->GetTask(childCapture->Id_(), childCapture->GetLastTaskId());
+        ASSERT_NE(endTask, nullptr);
+        EXPECT_EQ(endTask->type, TS_TASK_TYPE_NOTIFY_RECORD);
+        EXPECT_EQ(endTask->u.notifyrecordTask.uPtr.notify, condition->GetSubModelNotify());
+    }
+    ASSERT_EQ(rtStreamEndCapture(stream, &graph), RT_ERROR_NONE);
+    // 本用例聚焦条件后的 NotifyWait；EndGraph Record 由原有路径处理。
+    MOCKER_CPP(&CaptureModel::UpdateNotifyIdForAllModels).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(MemcopyAsync)
+        .stubs()
+        .will(invoke(
+            +[](void* dst, uint64_t destMax, const void* src, uint64_t size, rtMemcpyKind_t, Stream*, uint64_t*,
+                const std::shared_ptr<void>&, const rtTaskCfgInfo_t*, const rtD2DAddrCfgInfo_t*,
+                MemcpyCaptureArgs*) -> rtError_t {
+                return (memcpy_s(dst, destMax, src, size) == EOK) ? RT_ERROR_NONE : RT_ERROR_SEC_HANDLE;
+            }));
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemCopySync)
+        .stubs()
+        .will(invoke(
+            +[](Driver*, void* dst, uint64_t destMax, const void* src, uint64_t size, rtMemcpyKind_t, bool,
+                uint32_t) -> rtError_t {
+                return (memcpy_s(dst, destMax, src, size) == EOK) ? RT_ERROR_NONE : RT_ERROR_SEC_HANDLE;
+            }));
+
+    for (uint32_t update = 0U; update < 2U; ++update) {
+        EXPECT_EQ(model->GetLogicSqs().size(), cascade ? 2U : 1U);
+        LogicSq* const source = task->stream->GetLogicSqByPos(task->pos);
+        ASSERT_NE(source, nullptr);
+        EXPECT_EQ(source->GetStreamId(), static_cast<uint32_t>(task->stream->Id_()));
+        EXPECT_EQ(task->stream->GetHwPosByPos(task->pos), task->pos);
+        for (uint32_t i = 0U; i < task->sqeNum; ++i) {
+            EXPECT_EQ(task->stream->GetLogicSqByPos(task->pos + i), source);
+            EXPECT_EQ(task->stream->GetHwPosByPos(task->pos + i), task->pos + i);
+        }
+        if (cascade) {
+            LogicSq* const first = head->GetLogicSqByPos(0U);
+            ASSERT_NE(first, nullptr);
+            EXPECT_NE(first, source);
+            EXPECT_EQ(first->GetNextLogicSqId(), source->Id_());
+            EXPECT_EQ(model->GetHeadLogicSqs().size(), 1U);
+            const auto* const sqes = reinterpret_cast<const rtStarsSqe_t*>(first->GetHostSqeAddr());
+            const auto* const original = reinterpret_cast<const rtStarsSqe_t*>(head->GetSqeBuffer());
+            EXPECT_EQ(memcmp(sqes, original, first->GetSqeNum() * SQE_SIZE_UNIT), 0);
+        }
+        source->SetRtsqId(100U + update);
+        ASSERT_EQ(source->AllocDeviceSqeAddr(0U), RT_ERROR_NONE);
+        // 模拟绑定时已下发的条件 SQE，刷新只应改动其中的 NotifyWait。
+        std::vector<uint8_t> original(task->sqeNum * SQE_SIZE_UNIT);
+        memcpy(original.data(), task->stream->GetHostSqeAddrByPos(task->pos), original.size());
+        memcpy(task->stream->GetDeviceSqeAddrByPos(task->pos), original.data(), original.size());
+        condition->GetSubModelNotify()->notifyid_ = 40U + update;
+        for (uint32_t i = 0U; i < branches; ++i) {
+            auto* const child = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(children[i]));
+            ASSERT_EQ(child->GetHeadLogicSqs().size(), 1U);
+            LogicSq* const childSq = child->GetHeadLogicSqs()[0];
+            EXPECT_NE(childSq, source);
+            childSq->SetRtsqId(200U + i + update);
+        }
+        ASSERT_EQ(model->UpdateNotifyIdAll(rt_ut::UnwrapOrNull<Stream>(stream)), RT_ERROR_NONE);
+        ASSERT_EQ(ReConstructCaptureConditionTaskFc(task, condition), RT_ERROR_NONE);
+        const auto& info = task->u.captureConditionTask;
+        ASSERT_NE(info.transferTargetsSvmMem, nullptr);
+        EXPECT_EQ(info.transferTargetsSvmMemSize, sizeof(CaptureTransferTargetParam));
+        const auto* const targets = static_cast<const CaptureTransferTargetParam*>(info.transferTargetsSvmMem);
+        const uint32_t nextPos = (task->pos + task->sqeNum) % source->GetLogicSqDepth();
+        EXPECT_EQ(
+            targets[0].gotoValue, static_cast<uint64_t>(source->GetRtsqId()) | (static_cast<uint64_t>(nextPos) << 16U));
+        EXPECT_EQ(info.funCallMemSize, sizeof(RtStarsCaptureConditionDynamicFc));
+        const auto* const conditionFc = static_cast<const RtStarsCaptureConditionDynamicFc*>(info.funcCallSvmMem);
+        EXPECT_EQ(conditionFc->transfer.lhwiInvalidTarget.immd, 0x7FFFU);
+        EXPECT_EQ(conditionFc->transfer.llwiInvalidTarget.immdHigh, 0x1FFFFU);
+        EXPECT_EQ(conditionFc->transfer.llwiInvalidTarget.immdLow, UINT32_MAX);
+        EXPECT_EQ(conditionFc->firstResolve.llwiPhIndex.immdLow, 0U);
+        EXPECT_EQ(conditionFc->firstResolve.llwiModelCount.immdLow, branches);
+        const uint64_t endOffset = (offsetof(RtStarsCaptureConditionDynamicFc, transfer) +
+                                    offsetof(RtStarsCaptureConditionDynamicTransferFc, end)) /
+                                   sizeof(uint32_t);
+        EXPECT_EQ(conditionFc->modelExecute.scanSq.llwi3.immdLow, endOffset >> 4U);
+        EXPECT_EQ(conditionFc->modelExecute.scanSq.bgeu.jumpInstrOffset, endOffset & 0xFU);
+        const auto* const counts = static_cast<const uint64_t*>(info.modelSqCountArrSvmMem);
+        const auto* const ids = static_cast<const uint64_t*>(info.headSqArrDataSvmMem);
+        for (uint32_t i = 0U; i < branches; ++i) {
+            EXPECT_EQ(counts[i], 1U);
+            EXPECT_EQ(ids[i], 200U + i + update);
+        }
+        const auto* const sqes = reinterpret_cast<const rtStarsSqe_t*>(task->stream->GetDeviceSqeAddrByPos(task->pos));
+        EXPECT_EQ(sqes[1U].notifySqe.header.type, RT_STARS_SQE_TYPE_NOTIFY_WAIT);
+        EXPECT_EQ(sqes[1U].notifySqe.notify_id, 40U + update);
+        EXPECT_EQ(sqes[1U].notifySqe.header.task_id, task->id);
+        EXPECT_EQ(memcmp(&sqes[0U], original.data(), SQE_SIZE_UNIT), 0);
+        if (task->sqeNum == 3U) {
+            EXPECT_EQ(memcmp(&sqes[2U], original.data() + 2U * SQE_SIZE_UNIT, SQE_SIZE_UNIT), 0);
+        }
+        EXPECT_EQ(memcmp(task->stream->GetHostSqeAddrByPos(task->pos), original.data(), original.size()), 0);
+        if (type == RT_COND_TASK_TYPE_WHILE) {
+            const auto* const fc =
+                static_cast<const RtStarsCaptureConditionJumpBackTransferFc*>(info.jumpBackFuncCallSvmMem);
+            EXPECT_EQ(info.jumpBackFunCallMemSize, sizeof(*fc));
+            EXPECT_EQ(fc->trueTransfer.llwiTarget.immdLow, source->GetRtsqId() | (task->pos << 16U));
+            RtStarsCaptureConditionTransferFc fallthrough = {};
+            auto* instructions = reinterpret_cast<RtStarsCondOpNop*>(&fallthrough);
+            for (size_t i = 0U; i < sizeof(fallthrough) / sizeof(RtStarsCondOpNop); ++i) {
+                ConstructNop(instructions[i]);
+            }
+            EXPECT_EQ(memcmp(&fc->falseTransfer, &fallthrough, sizeof(fallthrough)), 0);
+        }
+        if (update == 0U) {
+            ASSERT_EQ(rtModelUpdate(graph), RT_ERROR_NONE);
+        }
+    }
+}
+
+TEST_F(CloudV2OneToOneCondTest, IfElseKeepsChildQueuesAndRefreshesNotify) { CheckLayout(RT_COND_TASK_TYPE_IF, 2U); }
+
+TEST_F(CloudV2OneToOneCondTest, IfKeepsEmptyChildQueue) { CheckLayout(RT_COND_TASK_TYPE_IF, 1U); }
+TEST_F(CloudV2OneToOneCondTest, SwitchKeepsChildQueues) { CheckLayout(RT_COND_TASK_TYPE_SWITCH, 3U); }
+TEST_F(CloudV2OneToOneCondTest, WhileRefreshesJumpBack) { CheckLayout(RT_COND_TASK_TYPE_WHILE, 1U); }
+TEST_F(CloudV2OneToOneCondTest, WhileAfterCascadePreservesSourceActive)
+{
+    CheckLayout(RT_COND_TASK_TYPE_WHILE, 1U, true);
+}
+
+TEST_F(CloudV2OneToOneCondTest, NonMainNestedConditionsKeepIndependentQueues)
+{
+    rtStream_t streams[4] = {};
+    rtEvent_t forkEvent = nullptr;
+    rtEvent_t joinEvent = nullptr;
+    rtModel_t graph = nullptr;
+    const ScopeGuard cleanup([&]() {
+        if (graph != nullptr) {
+            (void)rtModelDestroy(graph);
+        }
+        for (const auto stream : streams) {
+            if (stream != nullptr) {
+                (void)rtStreamDestroy(stream);
+            }
+        }
+        if (forkEvent != nullptr) {
+            (void)rtEventDestroy(forkEvent);
+        }
+        if (joinEvent != nullptr) {
+            (void)rtEventDestroy(joinEvent);
+        }
+    });
+    for (auto& stream : streams) {
+        ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    }
+    ASSERT_EQ(rtEventCreateExWithFlag(&forkEvent, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&joinEvent, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCapture(streams[0], RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventRecord(forkEvent, streams[0]), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamWaitEvent(streams[1], forkEvent), RT_ERROR_NONE);
+    rtStreamCaptureStatus status;
+    ASSERT_EQ(rtStreamGetCaptureInfo(streams[0], &status, &graph), RT_ERROR_NONE);
+
+    rtModel_t models[3] = {graph, nullptr, nullptr};
+    CondHandle* conditions[2] = {};
+    for (uint32_t level = 0U; level < 2U; ++level) {
+        rtCondHandle_t handle = nullptr;
+        ASSERT_EQ(
+            rtModelCondHandleCreate(models[level], 0U, static_cast<rtCondHandleFlag_t>(0), &handle), RT_ERROR_NONE);
+        rtCondTaskParams params = {};
+        params.handle = handle;
+        params.type = level == 0U ? RT_COND_TASK_TYPE_IF : RT_COND_TASK_TYPE_WHILE;
+        params.size = 1U;
+        params.modelRIArray = &models[level + 1U];
+        ASSERT_EQ(rtStreamAddCondTask(params, streams[level + 1U], 0U), RT_ERROR_NONE);
+        auto* const model = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(models[level]));
+        ASSERT_EQ(model->condHandleTaskMap_.size(), 1U);
+        conditions[level] = model->condHandleTaskMap_.begin()->second;
+        ASSERT_EQ(
+            rtStreamBeginCaptureToModel(streams[level + 2U], models[level + 1U], RT_STREAM_CAPTURE_MODE_THREAD_LOCAL),
+            RT_ERROR_NONE);
+    }
+    ASSERT_EQ(rtStreamEndCapture(streams[3], &models[2]), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamEndCapture(streams[2], &models[1]), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventRecord(joinEvent, streams[1]), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamWaitEvent(streams[0], joinEvent), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamEndCapture(streams[0], &graph), RT_ERROR_NONE);
+
+    for (uint32_t update = 0U; update < 2U; ++update) {
+        std::set<LogicSq*> queues;
+        for (uint32_t level = 0U; level < 3U; ++level) {
+            auto* const model = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(models[level]));
+            EXPECT_FALSE(model->IsSupportDecoupling());
+            EXPECT_EQ(model->GetLogicSqs().size(), level == 0U ? 2U : 1U);
+            EXPECT_EQ(model->GetHeadLogicSqs().size(), level == 0U ? 2U : 1U);
+            for (auto* const queue : model->GetHeadLogicSqs()) {
+                EXPECT_TRUE(queues.insert(queue).second);
+                EXPECT_NE(queue->GetStreamId(), UINT32_MAX);
+            }
+            if (level != 0U) {
+                EXPECT_EQ(model->GetEndGraphNotify(), conditions[level - 1U]->GetSubModelNotify());
+            }
+        }
+        EXPECT_EQ(queues.size(), 4U);
+        EXPECT_NE(conditions[0]->GetSubModelNotify(), conditions[1]->GetSubModelNotify());
+        if (update == 0U) {
+            ASSERT_EQ(rtModelUpdate(graph), RT_ERROR_NONE);
+        }
+    }
+}
+
+// 从真实捕获入口构造隐式非主流条件，验证子图主流延迟构建、当前层合并和双向位置映射。
+void CloudV2CondHandleTest::CheckNonMainConditionFlattening(
+    const rtCondTaskType_t type, const uint32_t branchCount, const bool nested, const bool cascadeBeforeCondition)
+{
+    if (cascadeBeforeCondition) {
+        MOCKER(NeedCascadeExpandStream).stubs().will(invoke(NeedShortCaptureCascadeForRanges));
+    }
+    rtContext_t context = nullptr;
+    ASSERT_EQ(rtCtxCreate(&context, 0, 0), RT_ERROR_NONE);
+    rtStream_t mainStream = nullptr;
+    rtStream_t nonMainStream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&mainStream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreate(&nonMainStream, 0), RT_ERROR_NONE);
+    rtEvent_t forkEvent = nullptr;
+    rtEvent_t joinEvent = nullptr;
+    ASSERT_EQ(rtEventCreateExWithFlag(&forkEvent, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&joinEvent, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    void* data = nullptr;
+    ASSERT_EQ(rtMalloc(&data, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_NONE);
+
+    ASSERT_EQ(rtStreamBeginCapture(mainStream, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventRecord(forkEvent, mainStream), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamWaitEvent(nonMainStream, forkEvent), RT_ERROR_NONE);
+    Stream* const mainCapture = rt_ut::UnwrapOrNull<Stream>(mainStream)->GetCaptureStream();
+    Stream* const nonMainCapture = rt_ut::UnwrapOrNull<Stream>(nonMainStream)->GetCaptureStream();
+    ASSERT_NE(nonMainCapture, nullptr);
+    ASSERT_FALSE(StreamCapture::Get(nonMainCapture)->IsOrigCaptureStream());
+    EXPECT_FALSE(nonMainCapture->HasConditionTasks());
+    if (cascadeBeforeCondition) {
+        for (uint32_t i = 0U; i < RANGE_TEST_CAPTURE_CASCADE_THRESHOLD; ++i) {
+            ASSERT_EQ(rtMemsetAsync(data, 64U, 1U, 64U, nonMainStream), RT_ERROR_NONE);
+        }
+    }
+    rtStreamCaptureStatus status;
+    rtModel_t parentHandle = nullptr;
+    ASSERT_EQ(rtStreamGetCaptureInfo(mainStream, &status, &parentHandle), RT_ERROR_NONE);
+    auto* const parent = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(parentHandle));
+
+    rtCondHandle_t condition = nullptr;
+    ASSERT_EQ(rtModelCondHandleCreate(parentHandle, 0U, static_cast<rtCondHandleFlag_t>(0), &condition), RT_ERROR_NONE);
+    std::vector<rtModel_t> children(branchCount, nullptr);
+    rtCondTaskParams params = {};
+    params.handle = condition;
+    params.type = type;
+    params.size = branchCount;
+    params.modelRIArray = children.data();
+    ASSERT_EQ(rtStreamAddCondTask(params, nonMainStream, 0U), RT_ERROR_NONE);
+    ASSERT_EQ(parent->condHandleTaskMap_.size(), 1U);
+    const auto& conditionKey = parent->condHandleTaskMap_.begin()->first;
+    TaskInfo* const conditionTask =
+        nonMainCapture->Device_()->GetTaskFactory()->GetTask(std::get<0>(conditionKey), std::get<1>(conditionKey));
+    ASSERT_NE(conditionTask, nullptr);
+    EXPECT_TRUE(conditionTask->stream->HasConditionTasks());
+    EXPECT_EQ(conditionTask->stream->GetConditionTaskIds(), std::vector<uint16_t>({conditionTask->id}));
+    if (cascadeBeforeCondition) {
+        EXPECT_NE(conditionTask->stream, nonMainCapture);
+        EXPECT_FALSE(nonMainCapture->HasConditionTasks());
+    }
+    EXPECT_FALSE(mainCapture->HasConditionTasks());
+    EXPECT_FALSE(rt_ut::UnwrapOrNull<Stream>(nonMainStream)->HasConditionTasks());
+    ASSERT_EQ(conditionTask->sqeNum, 1U);
+    ASSERT_EQ(conditionTask->u.captureConditionTask.branchTargetCount, branchCount);
+    ASSERT_NE(conditionTask->u.captureConditionTask.branchTargets, nullptr);
+
+    std::vector<rtStream_t> childStreams;
+    std::vector<Stream*> childCaptures;
+    Stream* grandchildCapture = nullptr;
+    for (uint32_t i = 0U; i < branchCount; ++i) {
+        rtStream_t childStream = nullptr;
+        ASSERT_EQ(rtStreamCreate(&childStream, 0), RT_ERROR_NONE);
+        childStreams.push_back(childStream);
+        auto* const child = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(children[i]));
+        // 创建条件分支时已登记子模型身份，主流统一交给父条件所在流拼接。
+        ASSERT_TRUE(child->IsSubCaptureModel());
+        ASSERT_EQ(
+            rtStreamBeginCaptureToModel(childStream, children[i], RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+        childCaptures.push_back(rt_ut::UnwrapOrNull<Stream>(childStream)->GetCaptureStream());
+        ASSERT_EQ(rtMemsetAsync(data, 64U, i + 1U, 64U, childStream), RT_ERROR_NONE);
+        if (nested && (i == 0U)) {
+            rtCondHandle_t innerCondition = nullptr;
+            ASSERT_EQ(
+                rtModelCondHandleCreate(children[i], 0U, static_cast<rtCondHandleFlag_t>(0), &innerCondition),
+                RT_ERROR_NONE);
+            rtModel_t grandchild = nullptr;
+            rtCondTaskParams innerParams = {};
+            innerParams.handle = innerCondition;
+            innerParams.type = RT_COND_TASK_TYPE_IF;
+            innerParams.size = 1U;
+            innerParams.modelRIArray = &grandchild;
+            ASSERT_EQ(rtStreamAddCondTask(innerParams, childStream, 0U), RT_ERROR_NONE);
+            rtStream_t grandchildStream = nullptr;
+            ASSERT_EQ(rtStreamCreate(&grandchildStream, 0), RT_ERROR_NONE);
+            childStreams.push_back(grandchildStream);
+            ASSERT_EQ(
+                rtStreamBeginCaptureToModel(grandchildStream, grandchild, RT_STREAM_CAPTURE_MODE_THREAD_LOCAL),
+                RT_ERROR_NONE);
+            grandchildCapture = rt_ut::UnwrapOrNull<Stream>(grandchildStream)->GetCaptureStream();
+            ASSERT_EQ(rtMemsetAsync(data, 64U, 7U, 64U, grandchildStream), RT_ERROR_NONE);
+            ASSERT_EQ(rtStreamEndCapture(grandchildStream, &grandchild), RT_ERROR_NONE);
+        }
+        rtModel_t result = nullptr;
+        ASSERT_EQ(rtStreamEndCapture(childStream, &result), RT_ERROR_NONE);
+        EXPECT_TRUE(child->GetLogicSqs().empty());
+        EXPECT_FALSE(child->GetFlattenedMainRanges().empty());
+        EXPECT_NE(childCaptures.back()->GetSqeBuffer(), nullptr);
+        EXPECT_TRUE(child->GetHeadLogicSqs().empty()); // 被父条件消费的主流不再作为独立模型入口。
+    }
+
+    ASSERT_EQ(rtEventRecord(joinEvent, nonMainStream), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamWaitEvent(mainStream, joinEvent), RT_ERROR_NONE);
+    MOCKER_CPP(&Context::CreateNotify).stubs().will(invoke(StubCreateNotifyForCondHandle));
+    ASSERT_EQ(rtStreamEndCapture(mainStream, &parentHandle), RT_ERROR_NONE);
+    // 无深度溢出时仅保留主流和合并后的非主流两条 LogicSq，不再为分支主流重复建 SQ。
+    ASSERT_EQ(parent->GetLogicSqs().size(), 2U);
+    LogicSq* const nonMainSq = conditionTask->stream->GetLogicSqByPos(conditionTask->pos);
+    ASSERT_NE(nonMainSq, nullptr);
+    EXPECT_NE(mainCapture->GetLogicSqByPos(0U), nonMainSq);
+    const auto& parentHeads = parent->GetHeadLogicSqs();
+    ASSERT_EQ(parentHeads.size(), 2U);
+    EXPECT_NE(std::find(parentHeads.begin(), parentHeads.end(), nonMainSq), parentHeads.end());
+    EXPECT_NE(std::find(parentHeads.begin(), parentHeads.end(), mainCapture->GetLogicSqByPos(0U)), parentHeads.end());
+    for (Stream* const childCapture : childCaptures) {
+        EXPECT_EQ(childCapture->GetLogicSqByPos(0U), nonMainSq);
+        const uint32_t hwPos = childCapture->GetHwPosByPos(0U);
+        uint32_t sourceStreamId = UINT32_MAX;
+        uint32_t sourcePos = UINT32_MAX;
+        ASSERT_TRUE(nonMainSq->GetStreamIdAndPosByHwPos(hwPos, sourceStreamId, sourcePos));
+        EXPECT_EQ(sourceStreamId, static_cast<uint32_t>(childCapture->Id_()));
+        EXPECT_EQ(sourcePos, 0U);
+    }
+    if (nested) {
+        ASSERT_NE(grandchildCapture, nullptr);
+        EXPECT_EQ(grandchildCapture->GetLogicSqByPos(0U), nonMainSq);
+    }
+    EXPECT_NE(conditionTask->u.captureConditionTask.defaultTarget.taskId, UINT32_MAX);
+    for (const StreamRange& range : parent->GetFlattenedMainRanges()) {
+        EXPECT_EQ(range.streamId, static_cast<uint32_t>(mainCapture->Id_()));
+    }
+
+    ASSERT_EQ(rtModelDestroy(parentHandle), RT_ERROR_NONE);
+    for (rtStream_t childStream : childStreams) {
+        EXPECT_EQ(rtStreamDestroy(childStream), RT_ERROR_NONE);
+    }
+    EXPECT_EQ(rtEventDestroy(forkEvent), RT_ERROR_NONE);
+    EXPECT_EQ(rtEventDestroy(joinEvent), RT_ERROR_NONE);
+    EXPECT_EQ(rtStreamDestroy(nonMainStream), RT_ERROR_NONE);
+    EXPECT_EQ(rtStreamDestroy(mainStream), RT_ERROR_NONE);
+    EXPECT_EQ(rtFree(data), RT_ERROR_NONE);
+    EXPECT_EQ(rtCtxDestroy(context), RT_ERROR_NONE);
+}
+
+TEST_F(CloudV2CondHandleTest, NonMainIfFlattensAndBuildsLogicSqAtParentEndCapture)
+{
+    CheckNonMainConditionFlattening(RT_COND_TASK_TYPE_IF, 2U);
+}
+
+TEST_F(CloudV2CondHandleTest, NonMainSwitchFlattensAndBuildsLogicSqAtParentEndCapture)
+{
+    CheckNonMainConditionFlattening(RT_COND_TASK_TYPE_SWITCH, 3U);
+}
+
+TEST_F(CloudV2CondHandleTest, NonMainWhileFlattensAndBuildsLogicSqAtParentEndCapture)
+{
+    CheckNonMainConditionFlattening(RT_COND_TASK_TYPE_WHILE, 1U);
+}
+
+TEST_F(CloudV2CondHandleTest, NonMainConditionConsumesPreparedNestedRanges)
+{
+    CheckNonMainConditionFlattening(RT_COND_TASK_TYPE_IF, 2U, true);
+}
+
+TEST_F(CloudV2CondHandleTest, NonMainConditionInCascadeSuccessorStillFlattens)
+{
+    CheckNonMainConditionFlattening(RT_COND_TASK_TYPE_IF, 2U, false, true);
+}
+
+TEST_F(CloudV2CondHandleTest, TaskQueriesHideConditionControlTasks)
+{
+    rtContext_t context = nullptr;
+    ASSERT_EQ(rtCtxCreate(&context, 0, 0), RT_ERROR_NONE);
+    void* data = nullptr;
+    ASSERT_EQ(rtMalloc(&data, 256U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_NONE);
+    MOCKER_CPP(&Context::CreateNotify).stubs().will(invoke(StubCreateNotifyForCondHandle));
+    const struct {
+        rtCondTaskType_t type;
+        uint32_t branches;
+    } cases[] = {
+        {RT_COND_TASK_TYPE_IF, 1U},
+        {RT_COND_TASK_TYPE_IF, 2U},
+        {RT_COND_TASK_TYPE_SWITCH, 3U},
+        {RT_COND_TASK_TYPE_WHILE, 1U}};
+
+    for (const auto& testCase : cases) {
+        SCOPED_TRACE(::testing::Message() << "type=" << testCase.type << ", branches=" << testCase.branches);
+        rtStream_t stream = nullptr;
+        ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+        ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+        rtStreamCaptureStatus status = RT_STREAM_CAPTURE_STATUS_NONE;
+        rtModel_t model = nullptr;
+        ASSERT_EQ(rtStreamGetCaptureInfo(stream, &status, &model), RT_ERROR_NONE);
+        rtCondHandle_t condition = nullptr;
+        ASSERT_EQ(rtModelCondHandleCreate(model, 0U, static_cast<rtCondHandleFlag_t>(0), &condition), RT_ERROR_NONE);
+        std::vector<rtModel_t> children(testCase.branches, nullptr);
+        rtCondTaskParams params = {};
+        params.handle = condition;
+        params.type = testCase.type;
+        params.size = testCase.branches;
+        params.modelRIArray = children.data();
+        ASSERT_EQ(rtStreamAddCondTask(params, stream, 0U), RT_ERROR_NONE);
+        std::vector<rtStream_t> childStreams(testCase.branches, nullptr);
+        for (uint32_t i = 0U; i < testCase.branches; ++i) {
+            ASSERT_EQ(rtStreamCreate(&childStreams[i], 0), RT_ERROR_NONE);
+            ASSERT_EQ(
+                rtStreamBeginCaptureToModel(childStreams[i], children[i], RT_STREAM_CAPTURE_MODE_THREAD_LOCAL),
+                RT_ERROR_NONE);
+            ASSERT_EQ(rtMemsetAsync(data, 256U, i + 1U, 256U, childStreams[i]), RT_ERROR_NONE);
+            ASSERT_EQ(rtStreamEndCapture(childStreams[i], &children[i]), RT_ERROR_NONE);
+        }
+        ASSERT_EQ(rtStreamEndCapture(stream, &model), RT_ERROR_NONE);
+
+        // 平铺改变物理布局，父模型及其流仍只对用户暴露一个 Condition。
+        uint32_t streamCount = 0U;
+        ASSERT_EQ(rtModelGetStreams(model, nullptr, &streamCount), RT_ERROR_NONE);
+        ASSERT_EQ(streamCount, 1U);
+        rtStream_t captureStream = nullptr;
+        ASSERT_EQ(rtModelGetStreams(model, &captureStream, &streamCount), RT_ERROR_NONE);
+        uint32_t count = 0U;
+        ASSERT_EQ(rtModelGetTasks(model, nullptr, &count), RT_ERROR_NONE);
+        EXPECT_EQ(count, 1U);
+        rtTask_t tasks[8] = {};
+        count = 8U;
+        ASSERT_EQ(rtModelGetTasks(model, tasks, &count), RT_ERROR_NONE);
+        EXPECT_EQ(count, 1U);
+        rtTask_t conditionTask = tasks[0];
+        rtTaskType type = RT_TASK_DEFAULT;
+        ASSERT_EQ(rtTaskGetType(conditionTask, &type), RT_ERROR_NONE);
+        EXPECT_EQ(type, RT_TASK_COND);
+        ASSERT_EQ(rtStreamGetTasks(captureStream, nullptr, &count), RT_ERROR_NONE);
+        EXPECT_EQ(count, 1U);
+        count = 8U;
+        ASSERT_EQ(rtStreamGetTasks(captureStream, tasks, &count), RT_ERROR_NONE);
+        EXPECT_EQ(count, 1U);
+        EXPECT_EQ(tasks[0], conditionTask);
+        EXPECT_EQ(tasks[1], nullptr);
+
+        // 隐藏的是辅助跳转和 PH，子模型自身的业务任务仍可查询。
+        for (rtModel_t child : children) {
+            ASSERT_EQ(rtModelGetTasks(child, nullptr, &count), RT_ERROR_NONE);
+            EXPECT_EQ(count, 1U);
+            count = 8U;
+            ASSERT_EQ(rtModelGetTasks(child, tasks, &count), RT_ERROR_NONE);
+            EXPECT_EQ(count, 1U);
+            EXPECT_NE(tasks[0], conditionTask);
+        }
+        ASSERT_EQ(rtModelDestroy(model), RT_ERROR_NONE);
+        for (rtStream_t childStream : childStreams) {
+            EXPECT_EQ(rtStreamDestroy(childStream), RT_ERROR_NONE);
+        }
+        EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+    }
+    EXPECT_EQ(rtFree(data), RT_ERROR_NONE);
+    EXPECT_EQ(rtCtxDestroy(context), RT_ERROR_NONE);
+}
+
+TEST_F(CloudV2CondHandleTest, ConditionTaskIdsFollowSubmissionOrderOnCaptureStream)
+{
+    rtContext_t context = nullptr;
+    ASSERT_EQ(rtCtxCreate(&context, 0, 0), RT_ERROR_NONE);
+    rtStream_t stream = nullptr;
+    rtStream_t childStream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreate(&childStream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+    Stream* const originalStream = rt_ut::UnwrapOrNull<Stream>(stream);
+    Stream* const captureStream = originalStream->GetCaptureStream();
+    ASSERT_NE(captureStream, nullptr);
+    EXPECT_FALSE(captureStream->HasConditionTasks());
+
+    rtStreamCaptureStatus status = RT_STREAM_CAPTURE_STATUS_NONE;
+    rtModel_t parentModel = nullptr;
+    ASSERT_EQ(rtStreamGetCaptureInfo(stream, &status, &parentModel), RT_ERROR_NONE);
+    std::vector<uint16_t> expectedTaskIds;
+    for (uint32_t i = 0U; i < 2U; ++i) {
+        rtCondHandle_t condition = nullptr;
+        ASSERT_EQ(
+            rtModelCondHandleCreate(parentModel, 0U, static_cast<rtCondHandleFlag_t>(0), &condition), RT_ERROR_NONE);
+        rtModel_t childModel = nullptr;
+        rtCondTaskParams params = {};
+        params.handle = condition;
+        params.type = RT_COND_TASK_TYPE_IF;
+        params.size = 1U;
+        params.modelRIArray = &childModel;
+        ASSERT_EQ(rtStreamAddCondTask(params, stream, 0U), RT_ERROR_NONE);
+        const auto& taskIds = captureStream->GetConditionTaskIds();
+        ASSERT_EQ(taskIds.size(), i + 1U);
+        TaskInfo* const task =
+            captureStream->Device_()->GetTaskFactory()->GetTask(captureStream->Id_(), taskIds.back());
+        ASSERT_NE(task, nullptr);
+        EXPECT_EQ(task->type, TS_TASK_TYPE_CAPTURE_CONDITION);
+        EXPECT_EQ(task->u.captureConditionTask.condHandle, rt_ut::UnwrapOrNull<CondHandle>(condition));
+        expectedTaskIds.push_back(task->id);
+        EXPECT_EQ(taskIds, expectedTaskIds);
+        EXPECT_FALSE(originalStream->HasConditionTasks());
+        ASSERT_EQ(
+            rtStreamBeginCaptureToModel(childStream, childModel, RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+        ASSERT_EQ(rtStreamEndCapture(childStream, &childModel), RT_ERROR_NONE);
+    }
+
+    MOCKER_CPP(&Context::CreateNotify).stubs().will(invoke(StubCreateNotifyForCondHandle));
+    ASSERT_EQ(rtStreamEndCapture(stream, &parentModel), RT_ERROR_NONE);
+    EXPECT_TRUE(captureStream->HasConditionTasks());
+    EXPECT_EQ(captureStream->GetConditionTaskIds(), expectedTaskIds);
+    EXPECT_EQ(rtModelDestroy(parentModel), RT_ERROR_NONE);
+    EXPECT_EQ(rtStreamDestroy(childStream), RT_ERROR_NONE);
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+    EXPECT_EQ(rtCtxDestroy(context), RT_ERROR_NONE);
+}
+
+// 缩小捕获期扩流阈值，首个 Condition 放在首段最后一个槽位，控制组最多跨两段，最终布局仍使用正常深度。
+void CloudV2CondHandleTest::CheckIndexedRangesAcrossCaptureCascade(
+    const rtCondTaskType_t type, const uint32_t branchCount)
+{
+    MOCKER(NeedCascadeExpandStream).stubs().will(invoke(NeedShortCaptureCascadeForRanges));
+    MOCKER_CPP(&Context::CreateNotify).stubs().will(invoke(StubCreateNotifyForCondHandle));
+    rtContext_t context = nullptr;
+    ASSERT_EQ(rtCtxCreate(&context, 0, 0), RT_ERROR_NONE);
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    void* data = nullptr;
+    ASSERT_EQ(rtMalloc(&data, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+    Stream* const mainHead = rt_ut::UnwrapOrNull<Stream>(stream)->GetCaptureStream();
+    std::vector<Stream*> sourceHeads{mainHead};
+    std::vector<rtStream_t> childStreams;
+    rtStreamCaptureStatus status = RT_STREAM_CAPTURE_STATUS_NONE;
+    rtModel_t model = nullptr;
+    ASSERT_EQ(rtStreamGetCaptureInfo(stream, &status, &model), RT_ERROR_NONE);
+    auto* const captureModel = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(model));
+
+    for (uint32_t task = 0U; task < RANGE_TEST_CAPTURE_CASCADE_THRESHOLD - 1U; ++task) {
+        ASSERT_EQ(rtMemsetAsync(data, 64U, 1U, 64U, stream), RT_ERROR_NONE);
+    }
+    // 同一父流链连续包含两个条件节点；普通前后缀不能漏掉，也不能重复加入已处理的控制任务。
+    for (uint32_t index = 0U; index < 2U; ++index) {
+        rtCondHandle_t condition = nullptr;
+        ASSERT_EQ(rtModelCondHandleCreate(model, 0U, static_cast<rtCondHandleFlag_t>(0), &condition), RT_ERROR_NONE);
+        std::vector<rtModel_t> children(branchCount, nullptr);
+        rtCondTaskParams params = {};
+        params.handle = condition;
+        params.type = type;
+        params.size = branchCount;
+        params.modelRIArray = children.data();
+        ASSERT_EQ(rtStreamAddCondTask(params, stream, 0U), RT_ERROR_NONE);
+
+        // 在任何子图或父图 EndCapture 之前核对：引用已完整记录，且来自实际任务所属 Stream。
+        TaskInfo* conditionTask = nullptr;
+        for (const auto& entry : captureModel->GetCondHandleTaskMap()) {
+            if (entry.second == rt_ut::UnwrapOrNull<CondHandle>(condition)) {
+                conditionTask =
+                    mainHead->Device_()->GetTaskFactory()->GetTask(std::get<0>(entry.first), std::get<1>(entry.first));
+                break;
+            }
+        }
+        ASSERT_NE(conditionTask, nullptr);
+        Stream* const conditionSource = conditionTask->stream;
+        const auto& conditionInfo = conditionTask->u.captureConditionTask;
+        ASSERT_NE(conditionInfo.controlTaskRefs, nullptr);
+        const uint32_t expectedControlCount = (type == RT_COND_TASK_TYPE_WHILE)                   ? 2U :
+                                              (type == RT_COND_TASK_TYPE_IF && branchCount == 1U) ? 1U :
+                                                                                                    branchCount + 1U;
+        ASSERT_EQ(conditionInfo.controlTaskCount, expectedControlCount);
+        std::vector<TaskInfo*> capturedControls;
+        for (Stream* source = conditionSource; source != nullptr;) {
+            Stream* const child = StreamCapture::Get(source)->GetChildCaptureStream();
+            for (const uint16_t taskId : source->GetDelayRecycleTaskId()) {
+                TaskInfo* const task = source->Device_()->GetTaskFactory()->GetTask(source->Id_(), taskId);
+                ASSERT_NE(task, nullptr);
+                if (((source == conditionSource) && (task->pos <= conditionTask->pos)) ||
+                    ((task->type == TS_TASK_TYPE_STREAM_ACTIVE) && (task->u.streamactiveTask.activeStream == child))) {
+                    continue;
+                }
+                capturedControls.push_back(task);
+            }
+            source = child;
+        }
+        ASSERT_EQ(capturedControls.size(), expectedControlCount);
+        Stream* const phSource = capturedControls.back()->stream;
+        ASSERT_TRUE(
+            (phSource == conditionSource) ||
+            (phSource == StreamCapture::Get(conditionSource)->GetChildCaptureStream()));
+        for (uint32_t controlIndex = 0U; controlIndex < expectedControlCount; ++controlIndex) {
+            TaskInfo* const controlTask = capturedControls[controlIndex];
+            const auto& ref = conditionInfo.controlTaskRefs[controlIndex];
+            EXPECT_EQ(ref.streamId, static_cast<uint32_t>(controlTask->stream->Id_()));
+            EXPECT_EQ(ref.taskId, static_cast<uint32_t>(controlTask->id));
+            const tsTaskType_t expectedType =
+                (controlIndex + 1U == expectedControlCount) ? TS_TASK_TYPE_NOP :
+                (type == RT_COND_TASK_TYPE_WHILE)           ? TS_TASK_TYPE_CAPTURE_CONDITION_JUMP_BACK :
+                                                              TS_TASK_TYPE_CAPTURE_CONDITION_GOTO;
+            EXPECT_EQ(controlTask->type, expectedType);
+        }
+        for (rtModel_t child : children) {
+            rtStream_t childStream = nullptr;
+            ASSERT_EQ(rtStreamCreate(&childStream, 0), RT_ERROR_NONE);
+            childStreams.push_back(childStream);
+            ASSERT_EQ(
+                rtStreamBeginCaptureToModel(childStream, child, RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+            sourceHeads.push_back(rt_ut::UnwrapOrNull<Stream>(childStream)->GetCaptureStream());
+            for (uint32_t task = 0U; task < RANGE_TEST_CAPTURE_CASCADE_THRESHOLD + 1U; ++task) {
+                ASSERT_EQ(rtMemsetAsync(data, 64U, 2U, 64U, childStream), RT_ERROR_NONE);
+            }
+            ASSERT_EQ(rtStreamEndCapture(childStream, &child), RT_ERROR_NONE);
+        }
+        for (uint32_t task = 0U; task < 3U; ++task) {
+            ASSERT_EQ(rtMemsetAsync(data, 64U, 3U, 64U, stream), RT_ERROR_NONE);
+        }
+    }
+    ASSERT_EQ(rtStreamEndCapture(stream, &model), RT_ERROR_NONE);
+    ASSERT_EQ(captureModel->GetLogicSqs().size(), 1U);
+
+    // 独立核对源任务覆盖：每个业务/控制 SQE 恰好出现一次，旧 Active 不出现，源任务相对顺序不变。
+    std::map<std::pair<uint32_t, uint32_t>, uint32_t> coverage;
+    for (const StreamRange& range : captureModel->GetFlattenedMainRanges()) {
+        for (uint32_t pos = range.beginPos; pos < range.beginPos + range.num; ++pos) {
+            ++coverage[std::make_pair(range.streamId, pos)];
+        }
+    }
+    uint32_t expectedSqeNum = 0U;
+    uint32_t oldActiveCount = 0U;
+    for (Stream* head : sourceHeads) {
+        uint32_t previousEnd = 0U;
+        for (Stream* source = head; source != nullptr;) {
+            const StreamCapture* const capture = StreamCapture::Get(source);
+            Stream* const child = capture->GetChildCaptureStream();
+            for (uint16_t taskId : source->GetDelayRecycleTaskId()) {
+                TaskInfo* const task = source->Device_()->GetTaskFactory()->GetTask(source->Id_(), taskId);
+                ASSERT_NE(task, nullptr);
+                const bool oldActive = (task->type == TS_TASK_TYPE_STREAM_ACTIVE) &&
+                                       (task->u.streamactiveTask.activeStream == child) && (child != nullptr);
+                const uint32_t sqeNum = GetSendSqeNum(task);
+                for (uint32_t pos = task->pos; pos < task->pos + sqeNum; ++pos) {
+                    EXPECT_EQ(coverage[std::make_pair(static_cast<uint32_t>(source->Id_()), pos)], oldActive ? 0U : 1U);
+                }
+                if (oldActive) {
+                    EXPECT_TRUE(task->u.streamactiveTask.isFlattenedOut);
+                    ++oldActiveCount;
+                    continue;
+                }
+                EXPECT_EQ(source->GetLogicSqByPos(task->pos), captureModel->GetLogicSqs().front());
+                const uint32_t hwPos = source->GetHwPosByPos(task->pos);
+                EXPECT_GE(hwPos, previousEnd);
+                previousEnd = hwPos + sqeNum;
+                expectedSqeNum += sqeNum;
+            }
+            source = child;
+        }
+    }
+    EXPECT_GT(oldActiveCount, sourceHeads.size());
+    EXPECT_EQ(captureModel->GetLogicSqs().front()->GetSqeNum(), expectedSqeNum);
+    EXPECT_EQ(rtModelDestroy(model), RT_ERROR_NONE);
+    for (rtStream_t childStream : childStreams) {
+        EXPECT_EQ(rtStreamDestroy(childStream), RT_ERROR_NONE);
+    }
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+    EXPECT_EQ(rtFree(data), RT_ERROR_NONE);
+    EXPECT_EQ(rtCtxDestroy(context), RT_ERROR_NONE);
+}
+
+TEST_F(CloudV2CondHandleTest, IndexedIfRangesAcrossCaptureCascade)
+{
+    CheckIndexedRangesAcrossCaptureCascade(RT_COND_TASK_TYPE_IF, 1U);
+}
+
+TEST_F(CloudV2CondHandleTest, IndexedIfElseRangesAcrossCaptureCascade)
+{
+    CheckIndexedRangesAcrossCaptureCascade(RT_COND_TASK_TYPE_IF, 2U);
+}
+
+TEST_F(CloudV2CondHandleTest, IndexedSwitchRangesAcrossCaptureCascade)
+{
+    CheckIndexedRangesAcrossCaptureCascade(RT_COND_TASK_TYPE_SWITCH, 5U);
+}
+
+TEST_F(CloudV2CondHandleTest, IndexedWhileRangesAcrossCaptureCascade)
+{
+    CheckIndexedRangesAcrossCaptureCascade(RT_COND_TASK_TYPE_WHILE, 1U);
+}
 
 TEST_F(CloudV2CondHandleTest, CondHandleWhileE2E)
 {
@@ -2107,8 +2996,8 @@ TEST_F(CloudV2CondHandleTest, CondHandleWhileE2E)
     std::vector<TraceEvent> debugRecords;
     EXPECT_FLOAT_EQ(
         debugModel->StreamList_().front()->CollectTraceEventsForModelStm(debugRecords, debugModel->Id_(), 10.0F, 0U),
-        19.5F);
-    ASSERT_EQ(debugRecords.size(), 4U);
+        25.5F);
+    ASSERT_EQ(debugRecords.size(), 5U);
     EXPECT_EQ(debugRecords[0].name, "CONDITIONAL_NODE_" + std::to_string(RtPtrToValue(condDevPtr)));
     for (const TraceEvent& record : debugRecords) {
         EXPECT_EQ(
@@ -2120,14 +3009,23 @@ TEST_F(CloudV2CondHandleTest, CondHandleWhileE2E)
     EXPECT_EQ(debugRecords[0].args.subGraphIdList, std::to_string(rt_ut::UnwrapOrNull<Model>(subModels[0])->Id_()));
     EXPECT_EQ(debugRecords[0].args.parentGraphId, MAX_UINT32_NUM);
     EXPECT_EQ(debugRecords[1].args.parentGraphId, debugModel->Id_());
-    EXPECT_EQ(debugRecords[2].args.parentGraphId, debugModel->Id_());
+    // 平铺后的回跳、占位和图结束通知属于父图；子图只保留捕获的写任务。
+    EXPECT_EQ(debugRecords[2].args.taskType, "CAPTURE_CONDITION_JUMP_BACK");
+    EXPECT_EQ(debugRecords[3].args.taskType, "NOP");
+    EXPECT_EQ(debugRecords[4].args.taskType, "NOTIFY_RECORD");
+    for (size_t i = 2U; i < debugRecords.size(); ++i) {
+        EXPECT_EQ(debugRecords[i].args.modelId, debugModel->Id_());
+        EXPECT_EQ(debugRecords[i].args.parentGraphId, MAX_UINT32_NUM);
+    }
     const nlohmann::json childJson = nlohmann::json::parse(Stream::TraceEventToJson(debugRecords[1]));
     EXPECT_EQ(childJson["args"]["Parent model id"].get<uint32_t>(), debugModel->Id_());
     EXPECT_FLOAT_EQ(debugRecords[0].ts, 10.0F);
-    EXPECT_FLOAT_EQ(debugRecords[0].dur, 14.5F);
+    EXPECT_FLOAT_EQ(debugRecords[0].dur, 9.5F);
     EXPECT_FLOAT_EQ(debugRecords[1].ts, 10.0F);
     EXPECT_EQ(debugRecords[1].args.modelId, rt_ut::UnwrapOrNull<Model>(subModels[0])->Id_());
-    EXPECT_FLOAT_EQ(debugRecords[3].ts, 25.0F);
+    EXPECT_FLOAT_EQ(debugRecords[2].ts, 20.0F);
+    EXPECT_FLOAT_EQ(debugRecords[3].ts, 30.0F);
+    EXPECT_FLOAT_EQ(debugRecords[4].ts, 31.0F);
 
     rtStream_t exeStream;
     ret = rtStreamCreate(&exeStream, 0);
@@ -2424,7 +3322,11 @@ TEST_F(CloudV2CondHandleTest, CondHandleIfSizeOneE2E)
     ASSERT_EQ(debugRecords.size(), 3U);
     const std::string expectedSubGraph = std::to_string(rt_ut::UnwrapOrNull<Model>(subModels[0])->Id_());
     EXPECT_EQ(debugRecords[0].args.subGraphIdList, expectedSubGraph);
-    EXPECT_EQ(debugRecords[1].args.parentGraphId, debugModel->Id_());
+    // 空子图没有任务轨迹，后续占位及结束通知都在父图上。
+    EXPECT_EQ(debugRecords[1].args.taskType, "NOP");
+    EXPECT_EQ(debugRecords[2].args.taskType, "NOTIFY_RECORD");
+    EXPECT_EQ(debugRecords[1].args.modelId, debugModel->Id_());
+    EXPECT_EQ(debugRecords[1].args.parentGraphId, MAX_UINT32_NUM);
     const nlohmann::json conditionJson = nlohmann::json::parse(Stream::TraceEventToJson(debugRecords[0]));
     EXPECT_EQ(conditionJson["args"].value("Sub model id", std::string{}), expectedSubGraph);
     EXPECT_EQ(conditionJson["args"].value("Conditional node size", 0U), 1U);
@@ -2530,8 +3432,8 @@ TEST_F(CloudV2CondHandleTest, CondHandleSwitchE2E)
     std::vector<TraceEvent> debugRecords;
     EXPECT_FLOAT_EQ(
         debugModel->StreamList_().front()->CollectTraceEventsForModelStm(debugRecords, debugModel->Id_(), 10.0F, 0U),
-        9.5F);
-    ASSERT_EQ(debugRecords.size(), switchSize + 2U);
+        36.0F);
+    ASSERT_EQ(debugRecords.size(), switchSize + 3U);
     EXPECT_EQ(debugRecords[0].name, "CONDITIONAL_NODE_" + std::to_string(RtPtrToValue(condDevPtr)));
     for (const TraceEvent& record : debugRecords) {
         EXPECT_EQ(
@@ -2552,14 +3454,18 @@ TEST_F(CloudV2CondHandleTest, CondHandleSwitchE2E)
     EXPECT_EQ(conditionJson["args"].value("Sub model id", std::string{}), expectedSubGraphs);
     EXPECT_EQ(conditionJson["args"].value("Conditional node types", std::string{}), "SWITCH");
     EXPECT_EQ(conditionJson["args"].count("Parent model id"), 0U);
-    EXPECT_FLOAT_EQ(debugRecords[0].dur, 4.5F);
+    EXPECT_FLOAT_EQ(debugRecords[0].dur, 0.0F);
+    // 三个空分支各有一个父图 GOTO，随后是公共占位和图结束通知。
     for (uint32_t i = 0U; i < switchSize; ++i) {
-        EXPECT_EQ(debugRecords[i + 1U].args.modelId, rt_ut::UnwrapOrNull<Model>(subModels[i])->Id_());
-        EXPECT_FLOAT_EQ(debugRecords[i + 1U].ts, 10.0F);
-        EXPECT_FLOAT_EQ(debugRecords[i + 1U].dur, 4.5F);
-        EXPECT_EQ(debugRecords[i + 1U].args.parentGraphId, debugModel->Id_());
+        EXPECT_EQ(debugRecords[i + 1U].args.taskType, "CAPTURE_CONDITION_GOTO");
+        EXPECT_EQ(debugRecords[i + 1U].args.modelId, debugModel->Id_());
+        EXPECT_FLOAT_EQ(debugRecords[i + 1U].ts, 10.5F + 10.0F * i);
+        EXPECT_FLOAT_EQ(debugRecords[i + 1U].dur, 9.5F);
+        EXPECT_EQ(debugRecords[i + 1U].args.parentGraphId, MAX_UINT32_NUM);
     }
-    EXPECT_FLOAT_EQ(debugRecords.back().ts, 15.0F);
+    EXPECT_EQ(debugRecords[switchSize + 1U].args.taskType, "NOP");
+    EXPECT_EQ(debugRecords.back().args.taskType, "NOTIFY_RECORD");
+    EXPECT_FLOAT_EQ(debugRecords.back().ts, 41.5F);
 
     rtStream_t exeStream;
     ret = rtStreamCreate(&exeStream, 0);
@@ -2796,16 +3702,18 @@ TEST_F(CloudV2CondHandleTest, CondHandleDebugJsonNestedIf)
     std::vector<TraceEvent> records;
     const float duration =
         parentModel->StreamList_().front()->CollectTraceEventsForModelStm(records, parentModel->Id_(), 100.0F, 0U);
-    ASSERT_EQ(records.size(), 11U);
-    EXPECT_FLOAT_EQ(duration, 64.5F);
-    const float expectedTs[] = {100.0F, 110.0F, 110.0F, 120.0F, 120.0F, 130.0F, 140.0F, 145.0F, 110.0F, 150.0F, 160.0F};
-    const float expectedDur[] = {9.5F, 39.5F, 9.5F, 24.5F, 9.5F, 9.5F, 4.5F, 4.5F, 4.5F, 9.5F, 4.5F};
+    ASSERT_EQ(records.size(), 12U);
+    EXPECT_FLOAT_EQ(duration, 76.5F);
+    // 嵌套子图结束后回到 true 分支的占位，再经过父图 GOTO 和公共占位。
+    const float expectedTs[] = {100.0F, 110.0F, 110.0F, 120.0F, 120.0F, 130.0F,
+                                140.0F, 141.0F, 151.0F, 161.0F, 162.0F, 172.0F};
+    const float expectedDur[] = {9.5F, 30.5F, 9.5F, 19.5F, 9.5F, 9.5F, 0.5F, 9.5F, 9.5F, 0.5F, 9.5F, 4.5F};
     const uint32_t expectedModels[] = {parentModel->Id_(), parentModel->Id_(), trueModel->Id_(),   trueModel->Id_(),
-                                       nestedModel->Id_(), nestedModel->Id_(), nestedModel->Id_(), trueModel->Id_(),
-                                       falseModel->Id_(),  parentModel->Id_(), parentModel->Id_()};
-    const uint32_t expectedParents[] = {MAX_UINT32_NUM,     MAX_UINT32_NUM,   parentModel->Id_(), parentModel->Id_(),
-                                        trueModel->Id_(),   trueModel->Id_(), trueModel->Id_(),   parentModel->Id_(),
-                                        parentModel->Id_(), MAX_UINT32_NUM,   MAX_UINT32_NUM};
+                                       nestedModel->Id_(), nestedModel->Id_(), trueModel->Id_(),   parentModel->Id_(),
+                                       parentModel->Id_(), parentModel->Id_(), parentModel->Id_(), parentModel->Id_()};
+    const uint32_t expectedParents[] = {MAX_UINT32_NUM,   MAX_UINT32_NUM,   parentModel->Id_(), parentModel->Id_(),
+                                        trueModel->Id_(), trueModel->Id_(), parentModel->Id_(), MAX_UINT32_NUM,
+                                        MAX_UINT32_NUM,   MAX_UINT32_NUM,   MAX_UINT32_NUM,     MAX_UINT32_NUM};
     for (size_t i = 0U; i < records.size(); ++i) {
         EXPECT_EQ(records[i].args.parentGraphId, expectedParents[i]);
         EXPECT_FLOAT_EQ(records[i].ts, expectedTs[i]);
@@ -2831,7 +3739,11 @@ TEST_F(CloudV2CondHandleTest, CondHandleDebugJsonNestedIf)
     EXPECT_TRUE(records[0].args.subGraphIdList.empty());
     EXPECT_TRUE(records[2].args.subGraphIdList.empty());
     EXPECT_EQ(records[0].args.taskType, "MEM_WRITE_VALUE");
-    EXPECT_EQ(records[6].args.taskType, "NOTIFY_RECORD");
+    EXPECT_EQ(records[6].args.taskType, "NOP");
+    EXPECT_EQ(records[7].args.taskType, "CAPTURE_CONDITION_GOTO");
+    EXPECT_EQ(records[8].args.taskType, "CAPTURE_CONDITION_GOTO");
+    EXPECT_EQ(records[9].args.taskType, "NOP");
+    EXPECT_EQ(records.back().args.taskType, "NOTIFY_RECORD");
 
     const char* path = "/tmp/rt_cond_debug_nested_910b.json";
     const std::string nestedDotBegin =
@@ -2876,8 +3788,8 @@ TEST_F(CloudV2CondHandleTest, CondHandleDebugJsonNestedIf)
             taskRecords.push_back(record);
         }
     }
-    ASSERT_EQ(sortRecords.size(), 4U);
-    const size_t streamRecordIndices[] = {0U, 2U, 4U, 8U};
+    ASSERT_EQ(sortRecords.size(), 3U);
+    const size_t streamRecordIndices[] = {0U, 2U, 4U};
     for (size_t i = 0U; i < sortRecords.size(); ++i) {
         EXPECT_EQ(sortRecords[i]["name"].get<std::string>(), "thread_sort_index");
         EXPECT_EQ(sortRecords[i]["pid"].get<std::string>(), records[streamRecordIndices[i]].pid);
@@ -2934,14 +3846,14 @@ TEST_F(CloudV2CondHandleTest, CondHandleDebugJsonNestedIf)
         EXPECT_EQ(childRecord["args"]["Parent model id"].get<uint32_t>(), expectedParent);
         ++childTaskCount;
     }
-    EXPECT_EQ(childTaskCount, 6U);
+    EXPECT_EQ(childTaskCount, 5U);
 
     const double largeStartTs = 100000001.5;
     std::vector<TraceEvent> largeRecords;
     EXPECT_DOUBLE_EQ(
         parentModel->StreamList_().front()->CollectTraceEventsForModelStm(
             largeRecords, parentModel->Id_(), largeStartTs, 0U),
-        64.5);
+        76.5);
     ASSERT_EQ(largeRecords.size(), records.size());
     for (size_t i = 0U; i < largeRecords.size(); ++i) {
         const double expected = largeStartTs + static_cast<double>(expectedTs[i]) - 100.0;
@@ -3121,22 +4033,25 @@ TEST_F(CloudV2CondHandleTest, CondHandleDebugJsonMultipleStreamsUsesMaxSpan)
     secondModel->ModelPushFrontStream(secondStream);
     secondStream->SetModel(secondModel);
 
-    ASSERT_EQ(records.size(), 9U);
-    EXPECT_DOUBLE_EQ(duration, 49.5);
+    ASSERT_EQ(records.size(), 10U);
+    EXPECT_DOUBLE_EQ(duration, 65.5);
     EXPECT_EQ(records[0].args.conditionalNodeType, "IF");
     EXPECT_EQ(records[0].args.conditionalNodeSize, 2U);
-    // The two streams span 34.5 and 14.5; the condition takes MAX, not their sum.
+    // The two streams span 29.5 and 9.5; the condition takes MAX, not their sum.
     EXPECT_DOUBLE_EQ(records[0].ts, 10.0);
-    EXPECT_DOUBLE_EQ(records[0].dur, 34.5);
-    const double expectedTs[] = {10.0, 10.0, 20.0, 30.0, 40.0, 10.0, 20.0, 45.0, 55.0};
-    const double expectedDur[] = {34.5, 9.5, 9.5, 9.5, 4.5, 9.5, 4.5, 9.5, 4.5};
+    EXPECT_DOUBLE_EQ(records[0].dur, 29.5);
+    const double expectedTs[] = {10.0, 10.0, 20.0, 30.0, 10.0, 40.0, 50.0, 60.0, 61.0, 71.0};
+    const double expectedDur[] = {29.5, 9.5, 9.5, 9.5, 9.5, 9.5, 9.5, 0.5, 9.5, 4.5};
     for (size_t i = 0U; i < records.size(); ++i) {
         EXPECT_DOUBLE_EQ(records[i].ts, expectedTs[i]);
         EXPECT_DOUBLE_EQ(records[i].dur, expectedDur[i]);
-        EXPECT_EQ(records[i].args.modelId, (i >= 1U && i <= 6U) ? firstModel->Id_() : parentModel->Id_());
+        EXPECT_EQ(records[i].args.modelId, (i >= 1U && i <= 4U) ? firstModel->Id_() : parentModel->Id_());
     }
     EXPECT_EQ(records[1].args.streamId, secondStream->Id_());
-    EXPECT_EQ(records[5].args.streamId, firstStream->Id_());
+    EXPECT_EQ(records[4].args.streamId, firstStream->Id_());
+    EXPECT_EQ(records[5].args.taskType, "CAPTURE_CONDITION_GOTO");
+    EXPECT_EQ(records[6].args.taskType, "CAPTURE_CONDITION_GOTO");
+    EXPECT_EQ(records[7].args.taskType, "NOP");
 
     // A parent stream and its child tracks form one group before the next parent stream.
     secondModel->ModelRemoveStream(secondStream);
@@ -3164,7 +4079,7 @@ TEST_F(CloudV2CondHandleTest, CondHandleDebugJsonMultipleStreamsUsesMaxSpan)
         }
     }
     ASSERT_EQ(sortRecords.size(), 3U);
-    ASSERT_EQ(taskRecords.size(), 9U);
+    ASSERT_EQ(taskRecords.size(), 10U);
     const int32_t sortedStreamIds[] = {
         parentModel->StreamList_().front()->Id_(), firstStream->Id_(), secondStream->Id_()};
     const uint32_t sortedModelIds[] = {parentModel->Id_(), firstModel->Id_(), parentModel->Id_()};
@@ -3178,7 +4093,7 @@ TEST_F(CloudV2CondHandleTest, CondHandleDebugJsonMultipleStreamsUsesMaxSpan)
     }
     // DFS still emits child tasks before the second parent stream's tasks.
     EXPECT_EQ(taskRecords[1]["args"]["Stream Id"].get<int32_t>(), firstStream->Id_());
-    EXPECT_EQ(taskRecords[5]["args"]["Stream Id"].get<int32_t>(), secondStream->Id_());
+    EXPECT_EQ(taskRecords[7]["args"]["Stream Id"].get<int32_t>(), secondStream->Id_());
 
     EXPECT_EQ(rtModelDestroy(parent), RT_ERROR_NONE);
     for (uint32_t i = 0U; i < 3U; ++i) {
@@ -3429,6 +4344,12 @@ TEST_F(CloudV2CaptureModelTest, execute_failure_after_end_graph_wait_does_not_re
     ASSERT_EQ(rtStreamBeginCapture(captureStream, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
     ASSERT_EQ(rtStreamEndCapture(captureStream, &model), RT_ERROR_NONE);
 
+    // 先检查回收前的引用交接，避免后台已完成 EndGraph wait 回收而使计数提前归零。
+    auto* const device = static_cast<RawDevice*>(Runtime::Instance()->CurrentContext()->Device_());
+    auto* const engine = static_cast<StarsEngine*>(device->Engine_());
+    engine->DestroyRecycleThread();
+    ScopeGuard restartRecycler([engine]() { engine->CreateRecycleThread(); });
+
     MOCKER(ModelSerialSchedPostProc).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
     EXPECT_EQ(rtModelExecute(model, executeStream, 0), ACL_ERROR_RT_PARAM_INVALID);
 
@@ -3436,6 +4357,8 @@ TEST_F(CloudV2CaptureModelTest, execute_failure_after_end_graph_wait_does_not_re
     ASSERT_NE(captureModel, nullptr);
     EXPECT_EQ(captureModel->refCount_, 1U);
 
+    engine->CreateRecycleThread();
+    restartRecycler.ReleaseGuard();
     EXPECT_EQ(rtStreamSynchronize(executeStream), RT_ERROR_NONE);
     captureModel->CaptureModelExecuteFinish(RT_ERROR_NONE);
     EXPECT_EQ(captureModel->refCount_, 0U);
@@ -3617,14 +4540,13 @@ TEST_F(CloudV2CaptureModelTest, cascade_stream)
     ret = rtStreamEndCapture(stream, &model);
     EXPECT_EQ(ret, RT_ERROR_NONE);
 
-    MOCKER_CPP(&CaptureModel::UpdateNotifyIdAll).stubs().will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP(&CaptureModel::UpdateStreamActiveTaskFuncCallMemAll).stubs().will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP(&CaptureModel::UpdateCondTaskFuncCallMemAll).stubs().will(returnValue(RT_ERROR_NONE));
-    ret = rtModelExecute(model, streamExe, 0);
-    EXPECT_EQ(ret, RT_ERROR_NONE);
-
+    // 本用例完全 mock SubmitTask，只模拟捕获计数触发扩流，不会生成真实源 SQE/入口位置映射。
+    // 捕获结束可以成功，但没有最终 LogicSq 的模型应在执行资源检查时被拒绝。
     CaptureModel* captureMdl = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(model));
-    captureMdl->CaptureModelExecuteFinish(RT_ERROR_NONE);
+    EXPECT_TRUE(captureMdl->GetLogicSqs().empty());
+    ret = rtModelExecute(model, streamExe, 0);
+    EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
+
     const std::list<Stream*> modelStreams(captureMdl->StreamList_());
     for (Stream* const modelStream : modelStreams) {
         ASSERT_EQ(curCtx->ModelDelStream(captureMdl, modelStream), RT_ERROR_NONE);
@@ -4384,7 +5306,7 @@ TEST_F(CloudV2CaptureModelTest, BuildSqCqStreamResourceCapacityExceeded)
     Stream exeStream(static_cast<Device*>(nullptr), 0U);
     exeStream.streamId_ = 1;
     exeStream.SetContext(ctx);
-    model.streams_.push_back(&exeStream);
+    // 源 Stream 列表为空时仍按实际 LogicSq 数量检查资源容量。
     LogicSq logicSq(device);
     for (uint32_t i = 0U; i <= RT_DEVICE_SQCQ_RES_MAX_NUM; ++i) {
         model.logicSqs_.push_back(&logicSq);
@@ -4404,9 +5326,27 @@ TEST_F(CloudV2CaptureModelTest, BuildSqCqStreamResourceCapacityExceeded)
         TEST_DEVICE_ID)));
     ClearLastDlogRecordLine();
 
-    model.streams_.clear();
     model.logicSqs_.clear();
     GlobalMockObject::verify();
+}
+
+TEST_F(CloudV2CaptureModelTest, BuildSqCqRejectsSourceStreamsWithoutLogicSqs)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(ctx, nullptr);
+    CaptureModel model;
+    model.context_ = ctx;
+    model.SetSoftwareSqEnable();
+    Stream exeStream(static_cast<Device*>(nullptr), 0U);
+    exeStream.streamId_ = 1;
+    exeStream.SetContext(ctx);
+    model.streams_.push_back(&exeStream);
+    MOCKER_CPP(&CaptureModel::BindJettyForUbdma).stubs().will(returnValue(RT_ERROR_NONE));
+
+    // 登记了源 Stream 不等于存在最终执行队列，应在申请 SQ/CQ 前拦截。
+    EXPECT_EQ(model.BuildSqCq(&exeStream), RT_ERROR_INVALID_VALUE);
+
+    model.streams_.clear();
 }
 
 TEST_F(CloudV2CaptureModelTest, LogicSqHwPosMapping)
@@ -4429,12 +5369,13 @@ TEST_F(CloudV2CaptureModelTest, LogicSqHwPosMapping)
     LogicSq* managedSq = nullptr;
     ASSERT_EQ(manager.CreateLogicSq(managedSq), RT_ERROR_NONE);
     ASSERT_NE(managedSq, nullptr);
-    uint32_t logicSqId = 0U;
+    managedSq->SetHwPosMapping(1U, 2U, 3U);
     EXPECT_EQ(manager.BindRtsqToLogicSq(4U, managedSq->Id_()), RT_ERROR_NONE);
-    EXPECT_EQ(manager.GetLogicSqIdByRtsqId(4U, logicSqId), RT_ERROR_NONE);
-    EXPECT_EQ(logicSqId, managedSq->Id_());
+    EXPECT_EQ(manager.GetStreamIdAndPosBySqIdAndHwPos(4U, 1U, streamId, pos), RT_ERROR_NONE);
+    EXPECT_EQ(streamId, 2U);
+    EXPECT_EQ(pos, 3U);
     manager.UnbindRtsqFromLogicSq(4U);
-    EXPECT_EQ(manager.GetLogicSqIdByRtsqId(4U, logicSqId), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(manager.GetStreamIdAndPosBySqIdAndHwPos(4U, 1U, streamId, pos), RT_ERROR_NOT_FOUND);
     manager.FreeLogicSq(managedSq->Id_());
 }
 
@@ -4554,6 +5495,30 @@ TEST_F(CloudV2CaptureModelTest, RollbackAllSqCqReleasesRootAndSubModels)
     EXPECT_EQ(rootModel.cachedAllSubModels_.size(), 1U);
 }
 
+TEST_F(CloudV2CaptureModelTest, ModelUpdateResetsSqeSendStateForRootAndSubModel)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    CaptureModel subModel;
+    CaptureModel rootModel;
+    subModel.context_ = context;
+    rootModel.context_ = context;
+    rootModel.cachedAllSubModels_.push_back(&subModel);
+    LogicSqManage* const manager = context->Device_()->GetLogicSqManage();
+
+    for (CaptureModel* model : {&rootModel, &subModel}) {
+        model->SetSoftwareSqEnable();
+        LogicSq* logicSq = nullptr;
+        ASSERT_EQ(manager->CreateLogicSq(logicSq), RT_ERROR_NONE);
+        model->logicSqs_.push_back(logicSq);
+        model->SetIsSendSqe(true);
+    }
+
+    ASSERT_EQ(rootModel.Update(), RT_ERROR_NONE);
+    EXPECT_FALSE(rootModel.IsSendSqe());
+    EXPECT_FALSE(subModel.IsSendSqe());
+}
+
 TEST_F(CloudV2CaptureModelTest, AllocSqCqAndBindInternalRollsBackWhenSqAddrAllocationFails)
 {
     Context* const context = Runtime::Instance()->CurrentContext();
@@ -4630,4 +5595,873 @@ TEST_F(CloudV2CaptureModelTest, TryRecycleResourceSkipsRunningCaptureModel)
     EXPECT_EQ(releaseSqNum, 0U);
     EXPECT_EQ(releaseNtyNum, 0U);
     GlobalMockObject::verify();
+}
+
+TEST_F(CloudV2CaptureModelTest, CaptureStreamLeavesSqIdMemoryToLogicSq)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    Device* const dev = ctx->Device_();
+    CaptureModel model;
+    model.context_ = ctx;
+    model.SetSoftwareSqEnable();
+    Stream* source = nullptr;
+    LogicSq* sq = nullptr;
+    const ScopeGuard cleanup([&]() {
+        if (sq != nullptr) {
+            dev->GetLogicSqManage()->FreeLogicSq(sq->Id_());
+        }
+        if (source != nullptr) {
+            source->SetModel(nullptr);
+            (void)ctx->StreamDestroy(source, true);
+        }
+    });
+    ASSERT_EQ(ctx->StreamCreate(0U, RT_STREAM_PERSISTENT, &source, nullptr, true), RT_ERROR_NONE);
+    ASSERT_TRUE(source->IsSoftwareSqEnable());
+    EXPECT_EQ(source->GetSqIdMemAddr(), 0UL);
+    EXPECT_EQ(source->GetSqIdMemAddrByPos(0U), 0UL);
+    ASSERT_EQ(dev->GetLogicSqManage()->CreateLogicSq(sq), RT_ERROR_NONE);
+    EXPECT_NE(sq->GetSqIdMemAddr(), 0UL);
+    EXPECT_EQ(source->GetSqIdMemAddr(), 0UL);
+    source->SetModel(&model);
+    source->SetPosToHwPos(0U, sq->Id_(), 0U);
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
+    EXPECT_EQ(source->GetSqIdMemAddrByPos(0U), sq->GetSqIdMemAddr());
+
+    TaskInfo task = {};
+    task.stream = source;
+    task.type = TS_TASK_TYPE_MEM_WAIT_VALUE;
+    task.sqeNum = 1U;
+    RtStarsMemWaitValueInstrFcPara fcPara = {};
+    InitFuncCallParaForMemWaitTask(&task, fcPara);
+    EXPECT_EQ(fcPara.sqIdMemAddr, sq->GetSqIdMemAddr());
+}
+
+TEST_F(CloudV2CaptureModelTest, CaptureStreamRejectsMissingLogicSqPosition)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    CaptureModel model;
+    model.context_ = context;
+    model.SetSoftwareSqEnable();
+    model.SetCaptureModelStatus(RtCaptureModelStatus::READY);
+    Stream stream(context->Device_(), 0);
+    stream.SetSoftWareSqEnable();
+    stream.SetModel(&model);
+    EXPECT_EQ(stream.GetSqIdByPos(17U), UINT32_MAX);
+    EXPECT_EQ(stream.GetSqDepthByPos(17U), UINT32_MAX);
+    stream.SetPosToHwPos(17U, UINT32_MAX, 0U);
+    EXPECT_EQ(stream.GetSqIdByPos(17U), UINT32_MAX);
+    EXPECT_EQ(stream.GetSqDepthByPos(17U), UINT32_MAX);
+    stream.SetModel(nullptr);
+}
+
+TEST_F(CloudV2CaptureModelTest, LogicSqCounterAllocationFailureReleasesSqId)
+{
+    Device* const device = Runtime::Instance()->CurrentContext()->Device_();
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+    MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport).stubs().will(returnValue(false));
+    MOCKER_CPP_VIRTUAL(device, &Device::AllocSqIdMemAddr).stubs().will(returnValue(123UL));
+    MOCKER_CPP_VIRTUAL(device, &Device::FreeSqIdMemAddr).expects(once()).with(eq(123UL));
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::DevMemAllocWithBackupFlag)
+        .stubs()
+        .will(returnValue(RT_ERROR_DRV_NO_RESOURCES));
+    LogicSq sq(device);
+    EXPECT_EQ(sq.SetUp(0U, 0U), RT_ERROR_DRV_NO_RESOURCES);
+    EXPECT_EQ(sq.GetSqIdMemAddr(), 0UL);
+    EXPECT_EQ(sq.GetExecutedTimesSvm(), nullptr);
+    EXPECT_EQ(sq.hostSqeAddr_, nullptr);
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+}
+
+TEST_F(CloudV2CaptureModelTest, LogicSqCounterResetFailureRollsBackAllocations)
+{
+    Device* const device = Runtime::Instance()->CurrentContext()->Device_();
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+    MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport).stubs().will(returnValue(false));
+    MOCKER_CPP_VIRTUAL(device, &Device::AllocSqIdMemAddr).stubs().will(returnValue(123UL));
+    MOCKER_CPP_VIRTUAL(device, &Device::FreeSqIdMemAddr).expects(once()).with(eq(123UL));
+    uint16_t counter = 0U;
+    void* address = &counter;
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::DevMemAllocWithBackupFlag)
+        .stubs()
+        .with(outBoundP(&address, sizeof(address)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::MemSetSync).stubs().will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::DevMemFree)
+        .expects(once())
+        .with(eq(address))
+        .will(returnValue(RT_ERROR_NONE));
+    LogicSq sq(device);
+    EXPECT_EQ(sq.SetUp(0U, 0U), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(sq.GetSqIdMemAddr(), 0UL);
+    EXPECT_EQ(sq.GetExecutedTimesSvm(), nullptr);
+    EXPECT_EQ(sq.hostSqeAddr_, nullptr);
+    GlobalMockObject::verify();
+    GlobalMockObject::reset();
+}
+
+TEST_F(CloudV2CaptureModelTest, BuildLogicSqsReturnsPoolEntriesOnFailure)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    auto* const dev = static_cast<RawDevice*>(ctx->Device_());
+    CaptureModel model;
+    model.context_ = ctx;
+    model.SetSoftwareSqEnable();
+    BufferAllocator pool(sizeof(uint64_t), 2U, 2U, BufferAllocator::LINEAR);
+    BufferAllocator* const savedPool = dev->sqIdMemAddrPool_;
+    dev->sqIdMemAddrPool_ = &pool;
+    std::vector<Stream*> sources;
+    const size_t initialSqCount = dev->GetLogicSqManage()->logicSqIdToLogicSqMap_.size();
+    const ScopeGuard cleanup([&]() {
+        model.headStreams_.clear();
+        model.headLogicSqs_.clear();
+        for (LogicSq* const sq : model.GetLogicSqs()) {
+            dev->GetLogicSqManage()->FreeLogicSq(sq->Id_());
+        }
+        model.GetLogicSqs().clear();
+        for (Stream* const stream : sources) {
+            (void)ctx->StreamDestroy(stream, true);
+        }
+        dev->sqIdMemAddrPool_ = savedPool;
+    });
+    for (uint32_t i = 0U; i < 3U; ++i) {
+        Stream* source = nullptr;
+        ASSERT_EQ(ctx->StreamCreate(0U, RT_STREAM_PERSISTENT, &source, nullptr, true), RT_ERROR_NONE);
+        sources.push_back(source);
+        source->SetBindFlag(true);
+        rtError_t error = RT_ERROR_NONE;
+        TaskInfo* const task = dev->GetTaskFactory()->Alloc(source, TS_TASK_TYPE_NOP, error);
+        ASSERT_NE(task, nullptr);
+        TaskCommonInfoInit(task);
+        task->type = TS_TASK_TYPE_NOP;
+        task->sqeNum = 1U;
+        dev->GetTaskFactory()->SetSerialId(source, task);
+        ASSERT_EQ(source->StarsAddTaskToStream(task, 1U), RT_ERROR_NONE);
+        model.headStreams_.push_back(source);
+    }
+
+    EXPECT_EQ(model.BuildLogicSqs(), RT_ERROR_MEMORY_ALLOCATION);
+    EXPECT_TRUE(model.GetLogicSqs().empty());
+    EXPECT_TRUE(model.GetHeadLogicSqs().empty());
+    EXPECT_EQ(dev->GetLogicSqManage()->logicSqIdToLogicSqMap_.size(), initialSqCount);
+    // 构建失败后两个池条目都应归还。
+    const uint64_t firstAddr = dev->AllocSqIdMemAddr();
+    const uint64_t secondAddr = dev->AllocSqIdMemAddr();
+    EXPECT_NE(firstAddr, 0UL);
+    EXPECT_NE(secondAddr, 0UL);
+    if (firstAddr != 0UL) {
+        dev->FreeSqIdMemAddr(firstAddr);
+    }
+    if (secondAddr != 0UL) {
+        dev->FreeSqIdMemAddr(secondAddr);
+    }
+}
+
+TEST_F(CloudV2CaptureModelTest, HeadLogicSqsAreRegisteredWithBuiltSegments)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    Device* const dev = ctx->Device_();
+    CaptureModel model;
+    model.context_ = ctx;
+    model.SetSoftwareSqEnable();
+    Stream head(static_cast<Device*>(nullptr), 0U);
+    head.device_ = dev;
+    head.streamId_ = 30000;
+    LogicSq* entry = nullptr;
+    LogicSq* next = nullptr;
+    LogicSq* parallel = nullptr;
+    const ScopeGuard cleanup([&]() {
+        model.headLogicSqs_.clear();
+        model.logicSqs_.clear();
+        model.headStreams_.clear();
+        if (entry != nullptr) {
+            dev->GetLogicSqManage()->FreeLogicSq(entry->Id_());
+        }
+        if (next != nullptr) {
+            dev->GetLogicSqManage()->FreeLogicSq(next->Id_());
+        }
+        if (parallel != nullptr) {
+            dev->GetLogicSqManage()->FreeLogicSq(parallel->Id_());
+        }
+        head.device_ = nullptr;
+    });
+    ASSERT_EQ(dev->GetLogicSqManage()->CreateLogicSq(entry), RT_ERROR_NONE);
+    ASSERT_EQ(dev->GetLogicSqManage()->CreateLogicSq(next), RT_ERROR_NONE);
+    ASSERT_EQ(dev->GetLogicSqManage()->CreateLogicSq(parallel), RT_ERROR_NONE);
+    entry->SetStreamId(30000U);
+    next->SetStreamId(30000U); // 两段旧载体相同，不能据此将后继段也标成入口。
+    parallel->SetStreamId(30000U);
+    entry->SetNextLogicSqId(next->Id_());
+    // 最终布局包含两条独立执行链：entry -> next，以及 parallel；空 Range 无可执行 SQE。
+    // 收尾时直接登记入口身份，不依赖模型列表顺序或源 Head Stream 的首任务位置。
+    head.SetPosToHwPos(0U, next->Id_(), 5U);
+    model.headStreams_ = {&head};
+    BuildOneLogicSqEndProc(next, 10U, &model, false);
+    BuildOneLogicSqEndProc(entry, 10U, &model, true);
+    BuildOneLogicSqEndProc(parallel, 5U, &model, true);
+    // 构建入口会跳过空 Range，不会为它调用收尾登记。
+    ASSERT_EQ(BuildOneLogicSq({{30000U, 0U, 0U}}, &model, dev, true), RT_ERROR_NONE);
+    const auto& heads = model.GetHeadLogicSqs();
+    ASSERT_EQ(heads.size(), 2U);
+    EXPECT_EQ(heads.front(), entry);
+    EXPECT_EQ(heads.back(), parallel);
+
+    // 后续消费只读取已登记入口，不访问 Head Stream 或源位置映射。
+    head.ClearPosToHwPos();
+    model.headStreams_.clear();
+    ASSERT_EQ(heads.size(), 2U);
+    EXPECT_EQ(heads[0], entry);
+    EXPECT_EQ(heads[1], parallel);
+
+    // FC 中应写入口 LogicSq 的资源，而非源流中的旧 SQ ID；后继段不能进入初始激活数组。
+    entry->SetRtsqId(111U);
+    next->SetRtsqId(112U);
+    parallel->SetRtsqId(113U);
+    TaskInfo task = {};
+    task.stream = ctx->DefaultStream_();
+    task.u.modelExecuteTaskInfo.model = &model;
+    rtStarsModelExeFuncCallPara_t para = {};
+    EXPECT_EQ(AllocFuncCallMemForModelExecuteTask(&task, para), RT_ERROR_NONE);
+    EXPECT_EQ(para.headSqArrMax, 2U);
+    EXPECT_EQ(para.streamSvmArrMax, 2U);
+    ASSERT_NE(model.GetFuncCallHostMem(), nullptr);
+    const uint64_t* const data = static_cast<const uint64_t*>(model.GetFuncCallHostMem());
+    EXPECT_EQ(data[0], 111U);
+    EXPECT_EQ(data[1], 113U);
+    EXPECT_EQ(data[2], RtPtrToValue(entry->GetExecutedTimesSvm()));
+    EXPECT_EQ(data[3], RtPtrToValue(parallel->GetExecutedTimesSvm()));
+    EXPECT_EQ(FreeFuncCallHostMemAndSvmMem(&task), RT_ERROR_NONE);
+
+    // Condition 的参数表也消费同一份入口集合：即使源 Head Stream 已清空，仍有两个入口。
+    // next 是级联后继，空 Range 无业务 SQE，均不能进入激活表；另一个子模型没有独立入口。
+    model.SetSupportDecouplingEnable();
+    CaptureModel emptyChild;
+    emptyChild.context_ = ctx;
+    CondHandle condition(&model, static_cast<rtCondHandleFlag_t>(0));
+    condition.SetCondType(RT_COND_TASK_TYPE_IF);
+    condition.PushBackSubModel(&model);
+    condition.PushBackSubModel(&emptyChild);
+    TaskInfo conditionTask = {};
+    conditionTask.stream = ctx->DefaultStream_();
+    const ScopeGuard conditionCleanup([&]() {
+        CaptureConditionTaskUnInit(&conditionTask);
+        EXPECT_EQ(conditionTask.u.captureConditionTask.controlTaskRefs, nullptr);
+        EXPECT_EQ(conditionTask.u.captureConditionTask.controlTaskCount, 0U);
+        condition.GetSubCaptureModels().clear(); // 子模型为本例栈对象，不交由 CondHandle 销毁。
+    });
+    MOCKER_CPP_VIRTUAL(dev->Driver_(), &Driver::MemCopySync)
+        .stubs()
+        .will(invoke(
+            +[](Driver*, void* dst, uint64_t destMax, const void* src, uint64_t size, rtMemcpyKind_t, bool,
+                uint32_t) -> rtError_t {
+                return (memcpy_s(dst, destMax, src, size) == EOK) ? RT_ERROR_NONE : RT_ERROR_SEC_HANDLE;
+            }));
+    ASSERT_EQ(CaptureConditionTaskInit(&conditionTask, &condition), RT_ERROR_NONE);
+    ASSERT_EQ(conditionTask.u.captureConditionTask.controlTaskCount, 3U);
+    ASSERT_NE(conditionTask.u.captureConditionTask.controlTaskRefs, nullptr);
+    EXPECT_EQ(conditionTask.u.captureConditionTask.funCallMemSize, sizeof(RtStarsCaptureConditionDynamicFc));
+    for (uint32_t i = 0U; i < conditionTask.u.captureConditionTask.controlTaskCount; ++i) {
+        EXPECT_EQ(conditionTask.u.captureConditionTask.controlTaskRefs[i].streamId, UINT32_MAX);
+        EXPECT_EQ(conditionTask.u.captureConditionTask.controlTaskRefs[i].taskId, UINT32_MAX);
+    }
+    EXPECT_EQ(ReConstructCaptureConditionTaskFc(&conditionTask, &condition), RT_ERROR_INVALID_VALUE);
+    const auto& conditionInfo = conditionTask.u.captureConditionTask;
+    ASSERT_NE(conditionInfo.modelSqCountArrSvmMem, nullptr);
+    const uint64_t* const counts = static_cast<const uint64_t*>(conditionInfo.modelSqCountArrSvmMem);
+    EXPECT_EQ(counts[0], 2U);
+    EXPECT_EQ(counts[1], 0U);
+    EXPECT_EQ(conditionInfo.headSqArrDataSvmMemSize, 2U * sizeof(uint64_t));
+    EXPECT_EQ(conditionInfo.streamSvmDataSvmMemSize, 2U * sizeof(uint64_t));
+    EXPECT_EQ(conditionInfo.transferTargetsSvmMemSize, 3U * sizeof(CaptureTransferTargetParam));
+    const uint64_t* const sqIds = static_cast<const uint64_t*>(conditionInfo.headSqArrDataSvmMem);
+    EXPECT_EQ(sqIds[0], 111U);
+    EXPECT_EQ(sqIds[1], 113U);
+    const uint64_t* const counters = static_cast<const uint64_t*>(conditionInfo.streamSvmDataSvmMem);
+    EXPECT_EQ(counters[0], RtPtrToValue(entry->GetExecutedTimesSvm()));
+    EXPECT_EQ(counters[1], RtPtrToValue(parallel->GetExecutedTimesSvm()));
+
+    // 所有子模型都无独立入口时，仅分配一项存储占位，实际激活数量仍然为零。
+    model.headLogicSqs_.clear();
+    EXPECT_EQ(ReConstructCaptureConditionTaskFc(&conditionTask, &condition), RT_ERROR_INVALID_VALUE);
+    const uint64_t* const emptyCounts = static_cast<const uint64_t*>(conditionInfo.modelSqCountArrSvmMem);
+    EXPECT_EQ(emptyCounts[0], 0U);
+    EXPECT_EQ(emptyCounts[1], 0U);
+    EXPECT_EQ(conditionInfo.headSqArrDataSvmMemSize, sizeof(uint64_t));
+    EXPECT_EQ(conditionInfo.streamSvmDataSvmMemSize, sizeof(uint64_t));
+    EXPECT_EQ(*static_cast<const uint64_t*>(conditionInfo.headSqArrDataSvmMem), 0U);
+    EXPECT_EQ(*static_cast<const uint64_t*>(conditionInfo.streamSvmDataSvmMem), 0U);
+}
+
+TEST_F(CloudV2CaptureModelTest, OrdinaryNonMainStreamPreservesCascadeOnUpdate)
+{
+    rtStream_t mainStream = nullptr;
+    rtStream_t nonMainStream = nullptr;
+    rtEvent_t forkEvent = nullptr;
+    rtEvent_t joinEvent = nullptr;
+    rtModel_t modelHandle = nullptr;
+    void* data = nullptr;
+    const ScopeGuard cleanup([&]() {
+        if (modelHandle != nullptr) {
+            (void)rtModelDestroy(modelHandle);
+        }
+        if (forkEvent != nullptr) {
+            (void)rtEventDestroy(forkEvent);
+        }
+        if (joinEvent != nullptr) {
+            (void)rtEventDestroy(joinEvent);
+        }
+        if (nonMainStream != nullptr) {
+            (void)rtStreamDestroy(nonMainStream);
+        }
+        if (mainStream != nullptr) {
+            (void)rtStreamDestroy(mainStream);
+        }
+        if (data != nullptr) {
+            (void)rtFree(data);
+        }
+    });
+    MOCKER_CPP(&Context::CreateNotify).stubs().will(invoke(StubCreateNotifyForCondHandle));
+    MOCKER(NeedCascadeExpandStream).stubs().will(invoke(NeedShortCaptureCascadeForRanges));
+    ASSERT_EQ(rtStreamCreate(&mainStream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreate(&nonMainStream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&forkEvent, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventCreateExWithFlag(&joinEvent, RT_EVENT_DDSYNC_NS), RT_ERROR_NONE);
+    ASSERT_EQ(rtMalloc(&data, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCapture(mainStream, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+    ASSERT_EQ(rtEventRecord(forkEvent, mainStream), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamWaitEvent(nonMainStream, forkEvent), RT_ERROR_NONE);
+    Stream* const mainCapture = rt_ut::UnwrapOrNull<Stream>(mainStream)->GetCaptureStream();
+    Stream* const nonMainCapture = rt_ut::UnwrapOrNull<Stream>(nonMainStream)->GetCaptureStream();
+    ASSERT_NE(mainCapture, nullptr);
+    ASSERT_NE(nonMainCapture, nullptr);
+    for (uint32_t i = 0U; i < RANGE_TEST_CAPTURE_CASCADE_THRESHOLD + 4U; ++i) {
+        ASSERT_EQ(rtMemsetAsync(data, 64U, 7U, 64U, nonMainStream), RT_ERROR_NONE);
+    }
+    ASSERT_EQ(rtEventRecord(joinEvent, nonMainStream), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamWaitEvent(mainStream, joinEvent), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamEndCapture(mainStream, &modelHandle), RT_ERROR_NONE);
+    auto* const model = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(modelHandle));
+    ASSERT_TRUE(model->condHandleTaskMap_.empty());
+
+    std::vector<Stream*> sources{mainCapture};
+    for (Stream* stream = nonMainCapture; stream != nullptr;) {
+        sources.push_back(stream);
+        stream = StreamCapture::Get(stream)->GetChildCaptureStream();
+    }
+    ASSERT_GT(sources.size(), 2U);
+    // 两条独立链各自构建；每个旧源段独立生成 LogicSq，Update 后仍保留旧 Active。
+    for (uint32_t rebuild = 0U; rebuild < 2U; ++rebuild) {
+        ASSERT_EQ(model->GetLogicSqs().size(), sources.size());
+        ASSERT_EQ(model->GetHeadLogicSqs().size(), 2U);
+        EXPECT_EQ(model->logicSqActiveTaskStream_, nullptr);
+        EXPECT_NE(mainCapture->GetLogicSqByPos(0U), nonMainCapture->GetLogicSqByPos(0U));
+        for (Stream* const source : sources) {
+            ASSERT_NE(source->GetSqeBuffer(), nullptr);
+            LogicSq* const logicSq = source->GetLogicSqByPos(0U);
+            ASSERT_NE(logicSq, nullptr);
+            const bool isHead = (source == mainCapture) || (source == nonMainCapture);
+            EXPECT_EQ(
+                std::find(model->GetHeadLogicSqs().begin(), model->GetHeadLogicSqs().end(), logicSq) !=
+                    model->GetHeadLogicSqs().end(),
+                isHead);
+            const uint32_t sourceSqeNum = source->GetDelayRecycleTaskSqeNum();
+            ASSERT_GT(sourceSqeNum, 0U);
+            EXPECT_EQ(logicSq->GetSqeNum(), sourceSqeNum);
+            for (uint32_t pos = 0U; pos < sourceSqeNum; ++pos) {
+                uint32_t logicSqId = UINT32_MAX;
+                uint32_t hwPos = UINT32_MAX;
+                ASSERT_TRUE(source->GetHwPosByPos(pos, logicSqId, hwPos));
+                EXPECT_EQ(logicSqId, logicSq->Id_());
+                EXPECT_EQ(hwPos, pos);
+                uint32_t sourceId = UINT32_MAX;
+                uint32_t sourcePos = UINT32_MAX;
+                ASSERT_TRUE(logicSq->GetStreamIdAndPosByHwPos(hwPos, sourceId, sourcePos));
+                EXPECT_EQ(sourceId, static_cast<uint32_t>(source->Id_()));
+                EXPECT_EQ(sourcePos, pos);
+            }
+            Stream* const child = StreamCapture::Get(source)->GetChildCaptureStream();
+            if (child != nullptr) {
+                EXPECT_EQ(logicSq->GetNextLogicSqId(), child->GetLogicSqByPos(0U)->Id_());
+                TaskInfo* const activeTask = source->Device_()->GetTaskFactory()->GetTask(
+                    source->Id_(), static_cast<uint16_t>(source->GetLastTaskId()));
+                ASSERT_NE(activeTask, nullptr);
+                ASSERT_EQ(activeTask->type, TS_TASK_TYPE_STREAM_ACTIVE);
+                EXPECT_FALSE(activeTask->u.streamactiveTask.isFlattenedOut);
+            }
+        }
+        if (rebuild == 0U) {
+            ASSERT_EQ(rtModelUpdate(modelHandle), RT_ERROR_NONE);
+        }
+    }
+}
+
+TEST_F(CloudV2CaptureModelTest, RootMainWithoutConditionPreservesCascadeOnUpdate)
+{
+    // 捕获期形成旧级联；根主流没有 Condition，应保留源分段和旧 Active，而非重新切段。
+    MOCKER(NeedCascadeExpandStream).stubs().will(invoke(NeedShortCaptureCascadeForRanges));
+    MOCKER_CPP(&CaptureModel::CreateLogicSqActiveTask).expects(never());
+    rtStream_t stream = nullptr;
+    rtModel_t modelHandle = nullptr;
+    void* data = nullptr;
+    const ScopeGuard cleanup([&]() {
+        if (modelHandle != nullptr) {
+            (void)rtModelDestroy(modelHandle);
+        }
+        if (stream != nullptr) {
+            (void)rtStreamDestroy(stream);
+        }
+        if (data != nullptr) {
+            (void)rtFree(data);
+        }
+    });
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtMalloc(&data, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+    Stream* const captureStream = rt_ut::UnwrapOrNull<Stream>(stream)->GetCaptureStream();
+    ASSERT_NE(captureStream, nullptr);
+    for (uint32_t i = 0U; i < 12U; ++i) {
+        ASSERT_EQ(rtMemsetAsync(data, 64U, 7U, 64U, stream), RT_ERROR_NONE);
+    }
+    ASSERT_EQ(rtStreamEndCapture(stream, &modelHandle), RT_ERROR_NONE);
+    auto* const model = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(modelHandle));
+    ASSERT_TRUE(model->IsSoftwareSqEnable());
+    ASSERT_TRUE(model->condHandleTaskMap_.empty());
+    std::vector<Stream*> sources;
+    for (Stream* source = captureStream; source != nullptr;) {
+        sources.push_back(source);
+        source = StreamCapture::Get(source)->GetChildCaptureStream();
+    }
+    ASSERT_GT(sources.size(), 1U);
+
+    // EndCapture 和每次 Update 都保留一对一布局、旧 Active 和双向映射，只登记首段为入口。
+    for (uint32_t rebuild = 0U; rebuild < 3U; ++rebuild) {
+        const auto& heads = model->GetHeadLogicSqs();
+        ASSERT_EQ(model->GetLogicSqs().size(), sources.size());
+        ASSERT_EQ(heads.size(), 1U);
+        EXPECT_EQ(heads.front(), captureStream->GetLogicSqByPos(0U));
+        EXPECT_NE(std::find(model->logicSqs_.begin(), model->logicSqs_.end(), heads.front()), model->logicSqs_.end());
+        EXPECT_EQ(model->logicSqActiveTaskStream_, nullptr);
+        const auto& ranges = model->GetFlattenedMainRanges();
+        ASSERT_EQ(ranges.size(), sources.size());
+        for (size_t index = 0U; index < sources.size(); ++index) {
+            Stream* const source = sources[index];
+            LogicSq* const logicSq = source->GetLogicSqByPos(0U);
+            ASSERT_NE(logicSq, nullptr);
+            const uint32_t sqeNum = source->GetDelayRecycleTaskSqeNum();
+            EXPECT_EQ(ranges[index].streamId, static_cast<uint32_t>(source->Id_()));
+            EXPECT_EQ(ranges[index].beginPos, 0U);
+            EXPECT_EQ(ranges[index].num, sqeNum);
+            EXPECT_EQ(logicSq->GetSqeNum(), sqeNum);
+            ASSERT_NE(source->GetSqeBuffer(), nullptr);
+            EXPECT_EQ(memcmp(logicSq->GetHostSqeAddr(), source->GetSqeBuffer(), sqeNum * SQE_SIZE_UNIT), 0);
+            for (const uint16_t taskId : source->GetDelayRecycleTaskId()) {
+                TaskInfo* const task = source->Device_()->GetTaskFactory()->GetTask(source->Id_(), taskId);
+                ASSERT_NE(task, nullptr);
+                uint32_t logicSqId = UINT32_MAX;
+                uint32_t hwPos = UINT32_MAX;
+                ASSERT_TRUE(source->GetHwPosByPos(task->pos, logicSqId, hwPos));
+                EXPECT_EQ(logicSqId, logicSq->Id_());
+                EXPECT_EQ(hwPos, task->pos);
+                uint32_t sourceId = UINT32_MAX;
+                uint32_t sourcePos = UINT32_MAX;
+                ASSERT_TRUE(logicSq->GetStreamIdAndPosByHwPos(hwPos, sourceId, sourcePos));
+                EXPECT_EQ(sourceId, static_cast<uint32_t>(source->Id_()));
+                EXPECT_EQ(sourcePos, task->pos);
+            }
+            if (index + 1U < sources.size()) {
+                EXPECT_EQ(logicSq->GetNextLogicSqId(), sources[index + 1U]->GetLogicSqByPos(0U)->Id_());
+                TaskInfo* const activeTask = source->Device_()->GetTaskFactory()->GetTask(
+                    source->Id_(), static_cast<uint16_t>(source->GetLastTaskId()));
+                ASSERT_NE(activeTask, nullptr);
+                ASSERT_EQ(activeTask->type, TS_TASK_TYPE_STREAM_ACTIVE);
+                EXPECT_FALSE(activeTask->u.streamactiveTask.isFlattenedOut);
+            }
+        }
+        if (rebuild < 2U) {
+            ASSERT_EQ(rtModelUpdate(modelHandle), RT_ERROR_NONE);
+        }
+    }
+}
+
+void CloudV2CaptureModelTest::CheckFlattenedLogicSqBuild(
+    const std::vector<std::vector<uint32_t>>& taskSqeNums, const std::vector<uint32_t>& expectedPayloads)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    Device* const dev = ctx->Device_();
+    CaptureModel model;
+    model.context_ = ctx;
+    model.SetSoftwareSqEnable();
+    std::vector<Stream*> sources;
+    const ScopeGuard cleanup([&]() {
+        model.ReleaseLogicSqActiveTaskStream();
+        model.headLogicSqs_.clear();
+        for (LogicSq* const sq : model.GetLogicSqs()) {
+            dev->GetLogicSqManage()->FreeLogicSq(sq->Id_());
+        }
+        model.GetLogicSqs().clear();
+        for (Stream* const source : sources) {
+            (void)ctx->StreamDestroy(source, true);
+        }
+    });
+    const uint32_t reserve = CAPTURE_TASK_RESERVED_NUM + dev->GetDevProperties().expandStreamRsvTaskNum;
+    constexpr uint32_t threshold = 4U;
+    MOCKER_CPP(&LogicSq::GetLogicSqDepth).stubs().will(returnValue(reserve + threshold));
+    MOCKER(GetSendSqeNum).stubs().will(invoke(+[](TaskInfo* task) { return static_cast<uint32_t>(task->sqeNum); }));
+
+    std::vector<StreamRange> ranges{{UINT32_MAX, 0U, 0U}};
+    std::vector<TaskInfo*> expectedTasks;
+    std::vector<uint8_t> expectedSqes;
+    uint8_t pattern = 1U;
+    for (const auto& sourceTaskSqeNums : taskSqeNums) {
+        Stream* source = nullptr;
+        ASSERT_EQ(ctx->StreamCreate(0U, RT_STREAM_PERSISTENT, &source, nullptr, true), RT_ERROR_NONE);
+        sources.push_back(source);
+        source->SetBindFlag(true);
+        uint32_t sqeNum = 0U;
+        for (const uint32_t taskSqeNum : sourceTaskSqeNums) {
+            rtError_t error = RT_ERROR_NONE;
+            TaskInfo* const task = dev->GetTaskFactory()->Alloc(source, TS_TASK_TYPE_NOP, error);
+            ASSERT_NE(task, nullptr);
+            TaskCommonInfoInit(task);
+            task->type = TS_TASK_TYPE_NOP;
+            task->sqeNum = taskSqeNum;
+            dev->GetTaskFactory()->SetSerialId(source, task);
+            ASSERT_EQ(source->StarsAddTaskToStream(task, taskSqeNum), RT_ERROR_NONE);
+            expectedTasks.insert(expectedTasks.end(), taskSqeNum, task);
+            sqeNum += taskSqeNum;
+        }
+        ASSERT_NE(source->GetSqeBuffer(), nullptr);
+        for (uint32_t pos = 0U; pos < sqeNum; ++pos) {
+            ASSERT_EQ(
+                memset_s(source->GetSqeBuffer() + pos * SQE_SIZE_UNIT, SQE_SIZE_UNIT, pattern, SQE_SIZE_UNIT), EOK);
+            expectedSqes.insert(expectedSqes.end(), SQE_SIZE_UNIT, pattern++);
+        }
+        ranges.push_back({static_cast<uint32_t>(source->Id_()), 0U, sqeNum});
+        ranges.push_back({UINT32_MAX, 0U, 0U});
+    }
+
+    ASSERT_EQ(BuildOneLogicSq(ranges, &model, dev, true), RT_ERROR_NONE);
+    ASSERT_EQ(model.GetLogicSqs().size(), expectedPayloads.size());
+    const std::vector<LogicSq*> logicSqs(model.GetLogicSqs().begin(), model.GetLogicSqs().end());
+    ASSERT_EQ(model.GetHeadLogicSqs().size(), 1U);
+    EXPECT_EQ(model.GetHeadLogicSqs().front(), model.GetLogicSqs().front());
+    size_t copied = 0U;
+    for (size_t index = 0U; index < expectedPayloads.size(); ++index) {
+        LogicSq* const sq = logicSqs[index];
+        const uint32_t payload = expectedPayloads[index];
+        const bool hasNext = index + 1U < expectedPayloads.size();
+        EXPECT_EQ(sq->GetSqeNum(), payload + static_cast<uint32_t>(hasNext));
+        ASSERT_LT(copied, expectedTasks.size());
+        // 平铺 SQ 可包含多个源流，源流身份由每个 SQE 的映射提供。
+        EXPECT_EQ(sq->GetStreamId(), UINT32_MAX);
+        EXPECT_EQ(
+            memcmp(sq->GetHostSqeAddr(), expectedSqes.data() + copied * SQE_SIZE_UNIT, payload * SQE_SIZE_UNIT), 0);
+        for (uint32_t hwPos = 0U; hwPos < payload; ++hwPos) {
+            ASSERT_LT(copied + hwPos, expectedTasks.size());
+            TaskInfo* const task = expectedTasks[copied + hwPos];
+            uint32_t sourceId = UINT32_MAX;
+            uint32_t sourcePos = UINT32_MAX;
+            ASSERT_TRUE(sq->GetStreamIdAndPosByHwPos(hwPos, sourceId, sourcePos));
+            EXPECT_EQ(sourceId, static_cast<uint32_t>(task->stream->Id_()));
+            uint32_t mappedSqId = UINT32_MAX;
+            uint32_t mappedHwPos = UINT32_MAX;
+            ASSERT_TRUE(task->stream->GetHwPosByPos(sourcePos, mappedSqId, mappedHwPos));
+            EXPECT_EQ(mappedSqId, sq->Id_());
+            EXPECT_EQ(mappedHwPos, hwPos);
+            uint32_t logicSqId = UINT32_MAX;
+            uint32_t taskHwPos = UINT32_MAX;
+            ASSERT_TRUE(task->stream->GetHwPosByPos(task->pos, logicSqId, taskHwPos));
+            EXPECT_EQ(logicSqId, sq->Id_());
+            EXPECT_LE(taskHwPos, hwPos);
+            EXPECT_LE(taskHwPos + task->sqeNum, payload);
+            EXPECT_EQ(sourcePos, task->pos + hwPos - taskHwPos);
+        }
+        if (hasNext) {
+            LogicSq* const next = logicSqs[index + 1U];
+            EXPECT_EQ(sq->GetNextLogicSqId(), next->Id_());
+            ASSERT_NE(model.logicSqActiveTaskStream_, nullptr);
+            uint32_t streamId = UINT32_MAX;
+            uint32_t pos = UINT32_MAX;
+            ASSERT_TRUE(sq->GetStreamIdAndPosByHwPos(payload, streamId, pos));
+            EXPECT_EQ(streamId, static_cast<uint32_t>(model.logicSqActiveTaskStream_->Id_()));
+            uint32_t taskId = UINT32_MAX;
+            ASSERT_EQ(model.logicSqActiveTaskStream_->GetTaskIdByPos(pos, taskId), RT_ERROR_NONE);
+            TaskInfo* const active = dev->GetTaskFactory()->GetTask(static_cast<int32_t>(streamId), taskId);
+            ASSERT_NE(active, nullptr);
+            EXPECT_EQ(active->type, TS_TASK_TYPE_STREAM_ACTIVE);
+            EXPECT_EQ(active->u.streamactiveTask.activeLogicSqId, next->Id_());
+        } else {
+            EXPECT_FALSE(sq->HasActiveSqe());
+        }
+        copied += payload;
+    }
+    EXPECT_EQ(copied, expectedTasks.size());
+    if (expectedPayloads.size() == 1U) {
+        EXPECT_EQ(model.logicSqActiveTaskStream_, nullptr);
+    } else {
+        EXPECT_EQ(model.logicSqActiveTaskStream_->GetDelayRecycleTaskId().size(), expectedPayloads.size() - 1U);
+    }
+}
+
+TEST_F(CloudV2CaptureModelTest, FlattenedFinalThresholdDoesNotCreateEmptyCascade)
+{
+    CheckFlattenedLogicSqBuild({{1U, 1U, 1U, 1U}}, {4U});
+}
+
+TEST_F(CloudV2CaptureModelTest, CascadeActiveStreamOwnedAndRestoredByCaptureModel)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    Device* const dev = ctx->Device_();
+    CaptureModel model;
+    model.context_ = ctx;
+    model.SetSoftwareSqEnable();
+    const size_t contextStreamCount = ctx->StreamList_().size();
+    LogicSq* current = nullptr;
+    LogicSq* next = nullptr;
+    ASSERT_EQ(dev->GetLogicSqManage()->CreateLogicSq(current), RT_ERROR_NONE);
+    model.logicSqs_.push_back(current);
+    ASSERT_EQ(dev->GetLogicSqManage()->CreateLogicSq(next), RT_ERROR_NONE);
+    model.logicSqs_.push_back(next);
+
+    ASSERT_EQ(model.CreateLogicSqActiveTask(current, next, 0U), RT_ERROR_NONE);
+    Stream* const activeStream = model.logicSqActiveTaskStream_;
+    ASSERT_NE(activeStream, nullptr);
+    EXPECT_EQ(activeStream->Model_(), &model);
+    EXPECT_TRUE(activeStream->IsSoftwareSqEnable());
+    EXPECT_TRUE(activeStream->GetBindFlag());
+    EXPECT_EQ(activeStream->GetSqId(), UINT32_MAX);
+    EXPECT_EQ(ctx->StreamList_().size(), contextStreamCount);
+    const auto contextStreams = ctx->StreamList_();
+    EXPECT_EQ(std::find(contextStreams.begin(), contextStreams.end(), activeStream), contextStreams.end());
+    EXPECT_TRUE(model.StreamList_().empty());
+
+    // Context 恢复不应触及专用流，捕获模型通过软件流恢复入口处理它。
+    MOCKER_CPP(&Stream::RestoreForSoftwareSq).expects(once()).will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(ctx->StreamsRestore(), RT_ERROR_NONE);
+    EXPECT_EQ(model.RestoreForSoftwareSqForOneModels(dev), RT_ERROR_NONE);
+    model.ReleaseLogicSqActiveTaskStream();
+    EXPECT_EQ(model.logicSqActiveTaskStream_, nullptr);
+    EXPECT_TRUE(model.streamActiveTaskList_.empty());
+    EXPECT_EQ(ctx->StreamList_().size(), contextStreamCount);
+}
+
+TEST_F(CloudV2CaptureModelTest, CascadeActiveStreamSetupFailureLeavesNoOwner)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    CaptureModel model;
+    model.context_ = ctx;
+    const size_t contextStreamCount = ctx->StreamList_().size();
+    LogicSq current(ctx->Device_());
+    LogicSq next(ctx->Device_());
+    MOCKER_CPP(&Stream::AllocExecutedTimesSvm).expects(once()).will(returnValue(RT_ERROR_DRV_NO_RESOURCES));
+    EXPECT_EQ(model.CreateLogicSqActiveTask(&current, &next, 0U), RT_ERROR_DRV_NO_RESOURCES);
+    EXPECT_EQ(model.logicSqActiveTaskStream_, nullptr);
+    EXPECT_TRUE(model.streamActiveTaskList_.empty());
+    EXPECT_EQ(ctx->StreamList_().size(), contextStreamCount);
+}
+
+TEST_F(CloudV2CaptureModelTest, FlattenedCascadeAtNextRangeUsesActualSource)
+{
+    CheckFlattenedLogicSqBuild({{1U, 1U, 1U, 1U}, {1U, 1U}}, {4U, 2U});
+}
+
+TEST_F(CloudV2CaptureModelTest, FlattenedCascadeKeepsMultiSqeTaskTogether)
+{
+    CheckFlattenedLogicSqBuild({{1U, 1U, 3U, 1U, 1U, 1U, 1U}}, {5U, 4U});
+}
+
+TEST_F(CloudV2CaptureModelTest, FlattenedRangesShareLogicSqUntilThreshold)
+{
+    CheckFlattenedLogicSqBuild({{1U, 1U}, {1U, 1U, 1U, 1U}}, {4U, 2U});
+}
+
+TEST_F(CloudV2CaptureModelTest, RdmaSinkKeepsModelCounterAfterFlattenAndUpdate)
+{
+    Device* const dev = Runtime::Instance()->CurrentContext()->Device_();
+    const uint32_t pcieBar = RT_CAPABILITY_SUPPORT;
+    MOCKER_CPP_VIRTUAL(dev->Driver_(), &Driver::CheckSupportPcieBarCopy)
+        .stubs()
+        .with(mockcpp::any(), outBound(pcieBar), mockcpp::any())
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(dev, &Device::CheckFeatureSupport)
+        .stubs()
+        .with(eq(TS_FEATURE_ACLGRAPH_COND_OP))
+        .will(returnValue(true));
+    MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
+    const uint32_t testDepth = CAPTURE_TASK_RESERVED_NUM + dev->GetDevProperties().expandStreamRsvTaskNum + 2U;
+    MOCKER_CPP(&LogicSq::GetLogicSqDepth).stubs().will(returnValue(testDepth));
+    MOCKER_CPP(&CaptureModel::CreateLogicSqActiveTask).stubs().will(returnValue(RT_ERROR_NONE));
+    rtStream_t stream = nullptr;
+    rtStream_t childStream = nullptr;
+    rtModel_t modelHandle = nullptr;
+    const ScopeGuard cleanup([&modelHandle, &stream, &childStream]() {
+        if (modelHandle != nullptr) {
+            (void)rtModelDestroy(modelHandle);
+        }
+        if (stream != nullptr) {
+            (void)rtStreamDestroy(stream);
+        }
+        if (childStream != nullptr) {
+            (void)rtStreamDestroy(childStream);
+        }
+    });
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+    Stream* const source = rt_ut::UnwrapOrNull<Stream>(stream)->GetCaptureStream();
+    ASSERT_NE(source, nullptr);
+    Model* const sourceModel = source->Model_();
+    ASSERT_NE(sourceModel, nullptr);
+    ASSERT_NE(sourceModel->GetExecutedTimesSvm(), nullptr);
+    const uint64_t modelCounter = RtPtrToValue(sourceModel->GetExecutedTimesSvm());
+    rtRdmaDbIndex_t dbIndex = {};
+    rtRdmaDbInfo_t dbInfo = {};
+    dbIndex.dbIndexStars.sqDepthBitWidth = 6U;
+    dbInfo.cmd.sqProducerIdx = 5U;
+    ASSERT_EQ(RdmaDbSend(dbIndex.value, dbInfo.value, source), RT_ERROR_NONE);
+    ASSERT_EQ(RdmaDbSend(dbIndex.value, dbInfo.value, source), RT_ERROR_NONE);
+    ASSERT_EQ(source->GetDelayRecycleTaskSqeNum(), 4U);
+    const auto* const initialSqe = reinterpret_cast<const rtStarsSqe_t*>(source->GetSqeBuffer());
+    EXPECT_EQ(initialSqe[0].rdmaSinkSqe1.lhu.immdAddrLow, modelCounter & MASK_32_BIT);
+    EXPECT_EQ(initialSqe[0].rdmaSinkSqe1.lhu.immdAddrHigh, modelCounter >> UINT32_BIT_NUM);
+    // 最新基线仅对含条件任务的执行链重新平铺；追加空 IF 保留前面两对 RDMA 的源位置。
+    rtStreamCaptureStatus status = RT_STREAM_CAPTURE_STATUS_NONE;
+    rtModel_t captureModel = nullptr;
+    ASSERT_EQ(rtStreamGetCaptureInfo(stream, &status, &captureModel), RT_ERROR_NONE);
+    rtCondHandle_t condition = nullptr;
+    ASSERT_EQ(rtModelCondHandleCreate(captureModel, 0U, static_cast<rtCondHandleFlag_t>(0), &condition), RT_ERROR_NONE);
+    rtModel_t childModel = nullptr;
+    rtCondTaskParams params = {};
+    params.handle = condition;
+    params.type = RT_COND_TASK_TYPE_IF;
+    params.size = 1U;
+    params.modelRIArray = &childModel;
+    ASSERT_EQ(rtStreamAddCondTask(params, stream, 0U), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamCreate(&childStream, 0), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCaptureToModel(childStream, childModel, RT_STREAM_CAPTURE_MODE_THREAD_LOCAL), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamEndCapture(childStream, &childModel), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamEndCapture(stream, &modelHandle), RT_ERROR_NONE);
+    auto* const model = static_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(modelHandle));
+    MOCKER_CPP(&Model::SendSqe).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&CaptureModel::BindSqCq).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&CaptureModel::BindStreamToModel).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&CaptureModel::ConfigLogicSqTail).stubs().will(returnValue(RT_ERROR_NONE));
+    for (uint32_t rebuild = 0U; rebuild < 2U; ++rebuild) {
+        ASSERT_EQ(model->BindSqCqAndSendSqe(), RT_ERROR_NONE);
+        // EndCapture 还会追加收尾任务；这里只约束两对 RDMA 所在的执行段。
+        ASSERT_GE(model->GetLogicSqs().size(), 2U);
+        EXPECT_NE(source->GetLogicSqByPos(0U), source->GetLogicSqByPos(2U));
+        for (uint32_t pos : {0U, 2U}) {
+            LogicSq* const logicSq = source->GetLogicSqByPos(pos);
+            ASSERT_NE(logicSq, nullptr);
+            EXPECT_EQ(source->GetLogicSqByPos(pos + 1U), logicSq);
+            uint32_t logicSqId = UINT32_MAX;
+            uint32_t hwPos = UINT32_MAX;
+            ASSERT_TRUE(source->GetHwPosByPos(pos, logicSqId, hwPos));
+            const auto* const sqes = reinterpret_cast<const rtStarsSqe_t*>(logicSq->GetHostSqeAddr());
+            const auto& first = sqes[hwPos].rdmaSinkSqe1;
+            const auto& second = sqes[hwPos + 1U].rdmaSinkSqe2;
+            EXPECT_NE(RtPtrToValue(logicSq->GetExecutedTimesSvm()), modelCounter);
+            EXPECT_EQ(first.lhu.immdAddrLow, modelCounter & MASK_32_BIT);
+            EXPECT_EQ(first.lhu.immdAddrHigh, modelCounter >> UINT32_BIT_NUM);
+            EXPECT_EQ(first.slli1.shamt, 6U);
+            EXPECT_EQ(first.addi.immd, 5U);
+            EXPECT_EQ(first.sqeHeader.l1_lock, 1U);
+            EXPECT_EQ(first.sqeHeader.l1_unlock, 0U);
+            EXPECT_EQ(first.csc, 1U);
+            EXPECT_EQ(second.sqeHeader.l1_lock, 0U);
+            EXPECT_EQ(second.sqeHeader.l1_unlock, 1U);
+            EXPECT_EQ(second.csc, 0U);
+            EXPECT_EQ(CopySqeSegment(logicSq, hwPos, source, pos, 2U), RT_ERROR_NONE);
+            EXPECT_EQ(first.lhu.immdAddrLow, modelCounter & MASK_32_BIT);
+            EXPECT_EQ(first.lhu.immdAddrHigh, modelCounter >> UINT32_BIT_NUM);
+            ASSERT_EQ(model->BindSqCqAndSendSqe(), RT_ERROR_NONE);
+            EXPECT_EQ(first.lhu.immdAddrLow, modelCounter & MASK_32_BIT);
+            EXPECT_EQ(first.lhu.immdAddrHigh, modelCounter >> UINT32_BIT_NUM);
+        }
+        if (rebuild == 0U) {
+            ASSERT_EQ(rtModelUpdate(modelHandle), RT_ERROR_NONE);
+        }
+    }
+}
+
+TEST_F(CloudV2CaptureModelTest, LoadCompleteKeepsStreamTailForNonSoftwareSq)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    Device* const dev = ctx->Device_();
+    Stream* const source = ctx->DefaultStream_();
+    CaptureModel model;
+    model.context_ = ctx;
+    model.streams_.push_back(source);
+    auto* const rawDevice = static_cast<RawDevice*>(dev);
+    const uint32_t featureIndex =
+        static_cast<uint32_t>(RtOptionalFeatureType::RT_FEATURE_MODEL_STREAM_LOAD_COMPLETE_TO_RTSQ);
+    const bool oldFeature = rawDevice->featureSet_[featureIndex];
+    rawDevice->featureSet_[featureIndex] = true;
+    const ScopeGuard cleanup([&]() {
+        model.streams_.clear();
+        rawDevice->featureSet_[featureIndex] = oldFeature;
+    });
+    EXPECT_FALSE(model.IsSoftwareSqEnable());
+    MOCKER_CPP_VIRTUAL(source, &Stream::Synchronize).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(dev->Driver_(), &Driver::GetSqTail)
+        .expects(once())
+        .with(mockcpp::any(), mockcpp::any(), eq(source->GetSqId()), mockcpp::any())
+        .will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
+    EXPECT_EQ(model.LoadCompleteByStreamPostp(source), RT_ERROR_NONE);
+    EXPECT_TRUE(model.IsModelLoadComplete());
+}
+
+TEST_F(CloudV2CaptureModelTest, LoadCompleteSyncFailureKeepsLoadingState)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    Device* const dev = ctx->Device_();
+    CaptureModel model;
+    model.context_ = ctx;
+    model.SetSoftwareSqEnable();
+    model.SetFirstExecute(false);
+    Stream* const source = ctx->DefaultStream_();
+    MOCKER_CPP_VIRTUAL(source, &Stream::Synchronize).expects(once()).will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
+    MOCKER_CPP_VIRTUAL(dev->Driver_(), &Driver::GetSqTail).expects(never());
+    EXPECT_EQ(model.LoadCompleteByStreamPostp(source), RT_ERROR_DRV_NOT_SUPPORT);
+    EXPECT_FALSE(model.IsModelLoadComplete());
+    EXPECT_FALSE(model.GetFirstExecute());
+}
+
+TEST_F(CloudV2CaptureModelTest, LogicSqTracksCqThroughBindUnbindAndRestore)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    Device* const dev = ctx->Device_();
+    CaptureModel model;
+    model.context_ = ctx;
+    model.SetSoftwareSqEnable();
+    LogicSq* logicSq = nullptr;
+    const ScopeGuard cleanup([&]() {
+        model.logicSqs_.clear();
+        model.sqCqNum_ = 0U;
+        DELETE_A(model.sqCqArray_);
+        if (logicSq != nullptr) {
+            dev->GetLogicSqManage()->FreeLogicSq(logicSq->Id_());
+        }
+    });
+    ASSERT_EQ(dev->GetLogicSqManage()->CreateLogicSq(logicSq), RT_ERROR_NONE);
+    EXPECT_EQ(logicSq->GetCqId(), UINT32_MAX);
+    logicSq->SetStreamId(static_cast<uint32_t>(ctx->DefaultStream_()->Id_()));
+    model.logicSqs_.push_back(logicSq);
+    model.sqCqArray_ = new rtDeviceSqCqInfo_t[1U]{{111U, 222U, 0ULL}};
+    model.sqCqNum_ = 1U;
+    MOCKER_CPP(&Stream::UpdateSqCq).stubs();
+    MOCKER_CPP_VIRTUAL(dev->Driver_(), &Driver::SqSwitchStreamBatch).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(dev->Driver_(), &Driver::GetSqRegVirtualAddrBySqid).stubs().will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(model.BindSqCq(), RT_ERROR_NONE);
+    EXPECT_EQ(logicSq->GetRtsqId(), 111U);
+    EXPECT_EQ(logicSq->GetCqId(), 222U);
+    EXPECT_EQ(model.UnBindSqCq(), RT_ERROR_NONE);
+    EXPECT_EQ(logicSq->GetRtsqId(), UINT16_MAX);
+    EXPECT_EQ(logicSq->GetCqId(), UINT32_MAX);
+
+    logicSq->SetCqId(333U);
+    EXPECT_EQ(model.RestoreForSoftwareSqForOneModels(dev), RT_ERROR_NONE);
+    EXPECT_EQ(logicSq->GetCqId(), UINT32_MAX);
 }

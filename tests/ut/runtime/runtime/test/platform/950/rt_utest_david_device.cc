@@ -32,6 +32,9 @@
 #include "npu_driver.hpp"
 #include "ctrl_res_pool.hpp"
 #include "stream_sqcq_manage.hpp"
+#include "logic_sq_manage.hpp"
+#include "logic_sq.hpp"
+#include "task_res_da.hpp"
 #include "davinci_kernel_task.h"
 #include "api_impl.hpp"
 #include "aicpu_err_msg.hpp"
@@ -244,6 +247,73 @@ TEST_F(DeviceTestDavid, ProcessReportRingBuffer_Test)
     delete errorProc;
     ((Runtime*)Runtime::Instance())->DeviceRelease(device);
     rtDeviceReset(1);
+}
+
+TEST_F(DeviceTestDavid, SqeErrorUsesSourcePositionFromLogicSq)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Device* const device = context->Device_();
+    LogicSqManage* const manager = device->GetLogicSqManage();
+    ASSERT_NE(manager, nullptr);
+
+    rtStream_t handle = nullptr;
+    ASSERT_EQ(rtStreamCreate(&handle, 0), RT_ERROR_NONE);
+    const ScopeGuard streamGuard([&handle]() { (void)rtStreamDestroy(handle); });
+    Stream* const stream = rt_ut::UnwrapOrNull<Stream>(handle);
+    ASSERT_NE(stream, nullptr);
+    if (stream->posToTaskIdMap_ == nullptr) {
+        ASSERT_EQ(stream->AllocPosToTaskIdMap(), RT_ERROR_NONE);
+    }
+    auto* const taskRes = static_cast<TaskResManageDavid*>(stream->taskResMang_);
+    ASSERT_NE(taskRes, nullptr);
+    uint32_t taskPos = 0U;
+    TaskInfo* task = nullptr;
+    ASSERT_EQ(taskRes->AllocTaskInfoAndPos(1U, taskPos, &task), RT_ERROR_NONE);
+    const ScopeGuard taskGuard([taskRes, taskPos]() { (void)taskRes->RecycleTaskInfo(taskPos, 1U); });
+    ASSERT_NE(task, nullptr);
+    task->stream = stream;
+
+    LogicSq* logicSq = nullptr;
+    ASSERT_EQ(manager->CreateLogicSq(logicSq), RT_ERROR_NONE);
+    ASSERT_NE(logicSq, nullptr);
+    const ScopeGuard logicSqGuard([manager, logicSq]() { manager->FreeLogicSq(logicSq->Id_()); });
+    constexpr uint16_t rtsqId = 200U;
+    constexpr uint16_t hwPos = 17U;
+    constexpr uint16_t sourcePos = 11U;
+    ASSERT_LT(sourcePos, stream->posToTaskIdMapSize_);
+    task->pos = sourcePos;
+    stream->posToTaskIdMap_[sourcePos] = task->id;
+    ASSERT_EQ(manager->BindRtsqToLogicSq(rtsqId, logicSq->Id_()), RT_ERROR_NONE);
+    logicSq->SetHwPosMapping(hwPos, static_cast<uint32_t>(stream->Id_()), sourcePos);
+
+    StarsDeviceErrorInfo info = {};
+    RingBufferElementInfo element = {};
+    element.errorType = SQE_ERROR;
+    element.sqId = rtsqId;
+    DeviceErrorProc errorProc(device);
+    auto& sqeError = info.u.sqeErrorInfo;
+    sqeError.sqId = rtsqId;
+    sqeError.sqHead = hwPos;
+    // The handler must find the task using the RTSQ ID and head when the source fields are unavailable.
+    sqeError.streamId = UINT16_MAX;
+    sqeError.taskId = UINT16_MAX;
+    stream->SetSoftWareSqEnable();
+    const ScopeGuard softwareSqGuard([stream]() { stream->isSoftwareSqEnable_ = false; });
+    errorProc.ProcessStarsRingBufferErrorInfo(&element, false, &info);
+    EXPECT_NE(task->isRingbufferGet, 0U);
+    EXPECT_EQ(sqeError.sqHead, hwPos);
+
+    task->isRingbufferGet = 0U;
+    sqeError.sqHead = hwPos + 1U;
+    sqeError.streamId = static_cast<uint16_t>(stream->Id_());
+    sqeError.taskId = sourcePos;
+    errorProc.ProcessStarsRingBufferErrorInfo(&element, false, &info);
+    EXPECT_EQ(task->isRingbufferGet, 0U);
+
+    manager->UnbindRtsqFromLogicSq(rtsqId);
+    errorProc.ProcessStarsRingBufferErrorInfo(&element, false, &info);
+    EXPECT_NE(task->isRingbufferGet, 0U);
 }
 
 TEST_F(DeviceTestDavid, AllocSqRegVirtualAddr)
