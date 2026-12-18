@@ -85,6 +85,7 @@ private:
     std::unordered_map<uint16_t, std::vector<std::pair<uint32_t, std::string>>> reportTypeInfoMapVec_;
     std::unordered_map<uint16_t, std::vector<std::pair<uint32_t, std::string>>> reportDataFormatMapVec_;
     std::unordered_map<uint16_t, uint32_t> indexMap_;
+    std::unordered_map<uint16_t, uint32_t> failedStartIndexMap_;
     std::vector<Msprof::Engine::MsprofReporter> reporters_;
     std::vector<Msprof::Engine::MsprofReporter> adprofReporters_;
 };
