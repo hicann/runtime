@@ -1,4 +1,4 @@
-# EE4004 Profiling\_Enable\_Errors
+# EE4004 Internal\_Error\_Enable\_Profiling
 
 ## 错误信息
 

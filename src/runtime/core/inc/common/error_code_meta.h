@@ -127,7 +127,7 @@
       "Value %s for environment variable %s is invalid. "                                                          \
       "Expected value: %s. ErrorCode=EE2002.\n",                                                                   \
       DLOG_ERROR)                                                                                                  \
-    /* EE4002 - Model_Unbinding_Errors */                                                                          \
+    /* EE4002 - Resource_Error_Unbind_Stream */                                                                    \
     X(EE4002, "EE4002", ("extend_info"), "Failed to unbind the stream from the model. %s ErrorCode=EE4002.\n",     \
       DLOG_ERROR)                                                                                                  \
     /* EZ2001 - Execution_Error (RAS Fault) */                                                                     \

@@ -52,10 +52,10 @@
 
 - [EE2002 Config\_Error\_Invalid\_Environment\_Variable](EE2002-Config_Error_Invalid_Environment_Variable.md)  
 
-- [EE4001 Model\_Binding\_Errors](EE4001-Model_Binding_Errors.md)  
+- [EE4001 Resource\_Error\_Bind\_Stream](EE4001-Resource_Error_Bind_Stream.md)  
 
-- [EE4002 Model\_Unbinding\_Errors](EE4002-Model_Unbinding_Errors.md)  
+- [EE4002 Resource\_Error\_Unbind\_Stream](EE4002-Resource_Error_Unbind_Stream.md)  
 
-- [EE4004 Profiling\_Enable\_Errors](EE4004-Profiling_Enable_Errors.md)  
+- [EE4004 Internal\_Error\_Enable\_Profiling](EE4004-Internal_Error_Enable_Profiling.md)  
 
 - [WE0001 Not\_Supported](WE0001-Not_Supported.md)  

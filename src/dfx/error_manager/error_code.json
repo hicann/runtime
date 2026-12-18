@@ -713,7 +713,7 @@
     },
     {
       "errClass": "RTS Errors",
-      "errTitle": "Model_Binding_Errors",
+      "errTitle": "Resource_Error_Bind_Stream",
       "ErrCode": "EE4001",
       "ErrMessage": "Failed to bind the stream to the model. %s",
       "Arglist": "extend_info",
@@ -724,7 +724,7 @@
     },
     {
       "errClass": "RTS Errors",
-      "errTitle": "Model_Unbinding_Errors",
+      "errTitle": "Resource_Error_Unbind_Stream",
       "ErrCode": "EE4002",
       "ErrMessage": "Failed to unbind the stream from the model. %s",
       "Arglist": "extend_info",
@@ -735,7 +735,7 @@
     },
     {
       "errClass": "RTS Errors",
-      "errTitle": "Profiling_Enable_Errors",
+      "errTitle": "Internal_Error_Enable_Profiling",
       "ErrCode": "EE4004",
       "ErrMessage": "Failed to enable profiling. %s",
       "Arglist": "extend_info",

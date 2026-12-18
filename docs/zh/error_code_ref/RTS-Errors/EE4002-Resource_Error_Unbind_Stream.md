@@ -1,4 +1,4 @@
-# EE4002 Model\_Unbinding\_Errors
+# EE4002 Resource\_Error\_Unbind\_Stream
 
 ## 错误信息
 

@@ -1,4 +1,4 @@
-# EE4001 Model\_Binding\_Errors
+# EE4001 Resource\_Error\_Bind\_Stream
 
 ## 错误信息
 
