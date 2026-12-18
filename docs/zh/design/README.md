@@ -56,7 +56,8 @@
 ```
 runtime/
 ├── api/                    # API 接口层
-│   ├── api.hpp             # Runtime API 定义
+│   ├── inc/
+│   │   └── api.hpp         # Runtime API 定义
 │   ├── api_c_*.cc          # C 语言接口实现
 │   └── impl/               # API 内部实现
 ├── core/

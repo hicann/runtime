@@ -30,7 +30,7 @@ For the complete example code, see [Link](https://gitcode.com/cann/runtime/tree/
     void *ptrA = nullptr;
 
     aclrtSetDevice(0);  // Process A uses Device 0.
-    aclrtMalloc(&ptrA, size);
+    aclrtMalloc(&ptrA, size, ACL_MEM_MALLOC_HUGE_FIRST);
 
     aclrtIpcMemGetExportKey(ptrA, size, key, keyLen, ACL_RT_IPC_MEM_EXPORT_FLAG_DISABLE_PID_VALIDATION);
 

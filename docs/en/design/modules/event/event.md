@@ -249,7 +249,7 @@ flowchart TD
 **Flow step description**:
 
 - **WaitSendCheck** is the key decision point. If the Event status is EVT_RECORDED and the Event is not reset, return success directly without delivering a hardware task. This is the DavidEvent optimization: when Record is complete, Wait only needs to check the status and does not insert an extra SQE.
-- If the Event is not recorded and the flag is not EXTERNAL/DDSYNC_NS, return `ACL_ERROR_RT_INVALID_VALUE` because you cannot wait for an Event that is not recorded.
+- If the Event is not recorded and the flag is not EXTERNAL/DDSYNC_NS, return `ACL_ERROR_RT_PARAM_INVALID` because you cannot wait for an Event that is not recorded.
 - Otherwise, deliver a Wait task to hardware and wait for CntNotifyId to complete through the SQE.
 
 ### 4.3 IPC Event Record Flow (StarsV2)

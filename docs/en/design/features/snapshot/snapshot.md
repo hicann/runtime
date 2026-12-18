@@ -264,7 +264,7 @@ flowchart TD
 - **Thread synchronization**: Waits for all registered background threads to enter the blocked state to ensure state consistency
 - **Error handling**: If the current state is not RUNNING or the wait times out, returns an error code
 
-Key file location: `src/runtime/api/impl/api_impl_snapshot.cc`
+Key file location: `src/runtime/feature/snapshot/api_impl_snapshot.cc`
 
 #### Process Backup Flow
 
@@ -292,7 +292,7 @@ flowchart TD
 - **Postprocessing stage**: Triggers the BACKUP_POST callback and switches the process state to BACKED_UP
 
 Key file locations:
-- `src/runtime/api/impl/api_impl_snapshot.cc`
+- `src/runtime/feature/snapshot/api_impl_snapshot.cc`
 - `src/runtime/feature/snapshot/snapshot_process_helper.cc`
 
 #### Process Restore Flow
@@ -329,7 +329,7 @@ flowchart TD
 - **Postprocessing stage**: Triggers the RESTORE_POST callback and switches the process state to LOCKED
 
 Key file locations:
-- `src/runtime/api/impl/api_impl_snapshot.cc`
+- `src/runtime/feature/snapshot/api_impl_snapshot.cc`
 - `src/runtime/feature/snapshot/snapshot_process_helper.cc`
 
 #### Compatibility and Memory Tag Policy
@@ -500,7 +500,7 @@ Key file locations:
 | NpuDriver | Driver-side process resource backup and restore and memory tag conversion | `driver/npu_driver.hpp` |
 | DevMemAllocWithBackupFlag | General fast path entry (the backup tag is passed explicitly through the positional `type` parameter; internal runtime memory uses required / optional as needed, and aclrt related interfaces pass `SNAPSHOT_NO_BACKUP`) | `core/inc/drv/driver.hpp` |
 | DevMemAllocWithFlag | Regular interface (used when the config has non-default members): the caller sets the config first, then builds the flag through `NpuDriver::BuildDevMemAllocFlag(deviceId, &config)`, and passes it together with the config explicitly | `core/inc/drv/driver.hpp` |
-| ApiImpl | API implementation and flow coordination | `api/impl/api_impl_snapshot.cc` |
+| ApiImpl | API implementation and flow coordination | `feature/snapshot/api_impl_snapshot.cc` |
 | TaskHandlers | Task type handlers | `feature/snapshot/device_snapshot.hpp` |
 
 ### 4.4 Core Data Structures
@@ -735,7 +735,7 @@ Locking requires waiting for all background threads to enter the blocked state:
 | API header file | `pkg_inc/runtime/rts/rts_snapshot.h` | External interface definitions and state enumeration |
 | ACL implementation | `src/acl/aclrt_impl/snapshot.cpp` | ACL layer interface encapsulation |
 | Runtime API | `src/runtime/api/api_c_snapshot.cc` | C API implementation |
-| API implementation | `src/runtime/api/impl/api_impl_snapshot.cc` | SnapShotProcess interface implementation |
+| API implementation | `src/runtime/feature/snapshot/api_impl_snapshot.cc` | SnapShotProcess interface implementation |
 | State management | `src/runtime/core/inc/common/global_state_manager.hpp` | GlobalStateManager class definition |
 | State management implementation | `src/runtime/core/src/common/global_state_manager.cc` | Process state management implementation |
 | Callback management | `src/runtime/feature/snapshot/snapshot_callback_manager.hpp` | SnapshotCallbackManager class definition |

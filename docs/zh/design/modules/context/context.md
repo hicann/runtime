@@ -972,7 +972,7 @@ classDiagram
 | Runtime C API | `src/runtime/api/api_c.cc` | Context C层转调入口 |
 | RTS C API | `src/runtime/api/api_c_context.cc` | Context RTS转调入口 |
 | Device C API | `src/runtime/api/api_c_device.cc` | Device设置与复位的Runtime实现，以及默认Context生命周期联动 |
-| API抽象 | `src/runtime/api/api.hpp` | Context相关虚接口定义 |
+| API抽象 | `src/runtime/api/inc/api.hpp` | Context相关虚接口定义 |
 | ApiError | `src/runtime/api/impl/api_error.cc` | Context API参数校验、空指针校验和资源绑定关系校验 |
 | Profiling装饰器 | `src/runtime/core/src/profiler/api_profile_decorator.cc`、`src/runtime/core/src/profiler/api_profile_log_decorator.cc` | Context API Profiling记录 |
 | ApiImpl | `src/runtime/api/impl/api_impl.cc` | Context创建、销毁、线程绑定实现 |

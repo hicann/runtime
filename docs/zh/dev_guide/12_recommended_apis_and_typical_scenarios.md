@@ -297,7 +297,7 @@ aclError aclrtCreateStreamWithConfig(aclrtStream *stream, uint32_t priority, uin
 | 参数 | 说明 |
 |------|------|
 | `stream` | 输出，Stream的指针 |
-| `priority` | 输入，优先级，预留参数暂不支持设置 |
+| `priority` | 输入，Stream优先级，数字越小优先级越高，取值范围0~7 |
 | `flag` | 输入，Stream的flag，支持位或组合 |
 
 ### Flag说明
@@ -422,7 +422,7 @@ aclrtDestroyStream(stream);
 
 - `ACL_STREAM_FAST_LAUNCH` 预申请内部资源会增加内存消耗，Stream数量较多时需关注总内存占用。
 - `ACL_STREAM_FAST_SYNC` 主动轮询会增加CPU占用，多Stream并发场景下需注意CPU资源竞争。
-- `priority` 参数当前为预留参数，暂不支持设置；Stream优先级默认为最高。
+- `priority` 取值范围为0~7，数字越小优先级越高，调用本接口时必须显式传入。如无需指定优先级，可调用 `aclrtCreateStream`，该接口创建的Stream优先级默认为最高。
 - 销毁Stream前需调用 `aclrtSynchronizeStream` 确保任务完成。
 
 ## aclrtLaunchHostFunc

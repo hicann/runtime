@@ -249,7 +249,7 @@ flowchart TD
 **流程步骤说明**：
 
 - **WaitSendCheck** 是关键决策点：若 Event 状态为 EVT_RECORDED 且未 Reset，直接返回成功不下硬件任务。这是 DavidEvent 的优化：当 Record 已完成，Wait 只需检查状态，无需插入额外 SQE
-- 若 Event 未 Record 且 Flag 不是 EXTERNAL/DDSYNC_NS，返回 `ACL_ERROR_RT_INVALID_VALUE`，因为不能 Wait 一个未 Record 的 Event
+- 若 Event 未 Record 且 Flag 不是 EXTERNAL/DDSYNC_NS，返回 `ACL_ERROR_RT_PARAM_INVALID`，因为不能 Wait 一个未 Record 的 Event
 - 否则下发 Wait 任务到硬件，通过 SQE 等待 CntNotifyId 完成
 
 ### 4.3 IPC Event Record 流程（StarsV2）

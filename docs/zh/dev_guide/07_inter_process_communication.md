@@ -28,7 +28,7 @@
     void *ptrA = nullptr;
 
     aclrtSetDevice(0);  // 进程A使用Device 0
-    aclrtMalloc(&ptrA, size);
+    aclrtMalloc(&ptrA, size, ACL_MEM_MALLOC_HUGE_FIRST);
 
     aclrtIpcMemGetExportKey(ptrA, size, key, keyLen, ACL_RT_IPC_MEM_EXPORT_FLAG_DISABLE_PID_VALIDATION);
 

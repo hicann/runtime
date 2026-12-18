@@ -16,7 +16,7 @@
   ```cpp
   aclrtStream stream;
   aclrtCreateStream(&stream);  // Create a stream
-  aclrtLaunchKernel(stream, ...);  // Submit a kernel task
+  aclrtLaunchKernel(funcHandle, numBlocks, argsData, argsSize, stream);  // Submit a kernel task
   aclrtSynchronizeStream(stream);  // Wait for completion
   ```
 
@@ -26,8 +26,8 @@
   aclrtCreateStream(&stream1);
   aclrtCreateStream(&stream2);
   // Execute tasks in parallel on different streams
-  aclrtLaunchKernel(stream1, kernel1, ...);
-  aclrtLaunchKernel(stream2, kernel2, ...);
+  aclrtLaunchKernel(kernel1, numBlocks, argsData1, argsSize1, stream1);
+  aclrtLaunchKernel(kernel2, numBlocks, argsData2, argsSize2, stream2);
   ```
 
 - **Scenario 3**: Create a stream with configuration
@@ -235,7 +235,7 @@ TaskInfo* Stream::AllocTask(
 }
 
 // 2. Fill TaskInfo (using an AICore task as an example)
-// File location: src/runtime/core/src/task/task_info.hpp
+// File location: src/runtime/core/inc/task/task_info.hpp
 TaskInfo* taskInfo = stream->AllocTask(nullptr, TS_TASK_TYPE_KERNEL_AICORE, error, 1U);
 taskInfo->type = TS_TASK_TYPE_KERNEL_AICORE;
 taskInfo->typeName = "AICoreKernel";

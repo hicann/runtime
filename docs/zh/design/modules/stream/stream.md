@@ -16,7 +16,7 @@
   ```cpp
   aclrtStream stream;
   aclrtCreateStream(&stream);  // 创建流
-  aclrtLaunchKernel(stream, ...);  // 提交内核任务
+  aclrtLaunchKernel(funcHandle, numBlocks, argsData, argsSize, stream);  // 提交内核任务
   aclrtSynchronizeStream(stream);  // 等待完成
   ```
 
@@ -26,8 +26,8 @@
   aclrtCreateStream(&stream1);
   aclrtCreateStream(&stream2);
   // 在不同流上并行执行任务
-  aclrtLaunchKernel(stream1, kernel1, ...);
-  aclrtLaunchKernel(stream2, kernel2, ...);
+  aclrtLaunchKernel(kernel1, numBlocks, argsData1, argsSize1, stream1);
+  aclrtLaunchKernel(kernel2, numBlocks, argsData2, argsSize2, stream2);
   ```
 
 - **场景三**：带配置创建流
@@ -235,7 +235,7 @@ TaskInfo* Stream::AllocTask(
 }
 
 // 2. 填充 TaskInfo（以 AICore 任务为例）
-// 文件位置：src/runtime/core/src/task/task_info.hpp
+// 文件位置：src/runtime/core/inc/task/task_info.hpp
 TaskInfo* taskInfo = stream->AllocTask(nullptr, TS_TASK_TYPE_KERNEL_AICORE, error, 1U);
 taskInfo->type = TS_TASK_TYPE_KERNEL_AICORE;
 taskInfo->typeName = "AICoreKernel";

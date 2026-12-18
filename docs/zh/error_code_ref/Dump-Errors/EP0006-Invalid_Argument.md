@@ -5,7 +5,7 @@
 报错格式如下，占位符%s的含义依次为接口名、参数名、报错原因：
 
 ```text
-%s failed. Value %s for parameter %s is invalid. Reason: %s.
+%s failed. Value %s for parameter %s is invalid. Reason: %s
 ```
 
 报错示例如下：

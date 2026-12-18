@@ -14,7 +14,7 @@ Example of the error code:
 // Process A: allocates memory and exports the IPC key.
 void *ptrA = nullptr;
 aclrtSetDevice(0);
-aclrtMalloc(&ptrA, 1024);  // Allocate 1024 bytes of memory.
+aclrtMalloc(&ptrA, 1024, ACL_MEM_MALLOC_HUGE_FIRST);  // Allocate 1024 bytes of memory.
 
 char key[65];
 aclrtIpcMemGetExportKey(ptrA, 1024, key, 65, ACL_RT_IPC_MEM_EXPORT_FLAG_DISABLE_PID_VALIDATION);

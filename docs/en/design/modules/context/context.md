@@ -972,7 +972,7 @@ classDiagram
 | Runtime C API | `src/runtime/api/api_c.cc` | Context C layer forwarding entry |
 | RTS C API | `src/runtime/api/api_c_context.cc` | Context RTS forwarding entry |
 | Device C API | `src/runtime/api/api_c_device.cc` | Runtime implementation of Device set and reset, and default Context lifecycle linkage |
-| API abstraction | `src/runtime/api/api.hpp` | Context-related virtual interface definitions |
+| API abstraction | `src/runtime/api/inc/api.hpp` | Context-related virtual interface definitions |
 | ApiError | `src/runtime/api/impl/api_error.cc` | Context API parameter validation, null pointer validation, and resource binding relationship validation |
 | Profiling decorator | `src/runtime/core/src/profiler/api_profile_decorator.cc`, `src/runtime/core/src/profiler/api_profile_log_decorator.cc` | Context API Profiling records |
 | ApiImpl | `src/runtime/api/impl/api_impl.cc` | Context creation, destruction, and thread binding implementation |

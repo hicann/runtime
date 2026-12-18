@@ -12,7 +12,7 @@
 // 进程A：分配内存并导出IPC key
 void *ptrA = nullptr;
 aclrtSetDevice(0);
-aclrtMalloc(&ptrA, 1024);  // 分配1024字节内存
+aclrtMalloc(&ptrA, 1024, ACL_MEM_MALLOC_HUGE_FIRST);  // 分配1024字节内存
 
 char key[65];
 aclrtIpcMemGetExportKey(ptrA, 1024, key, 65, ACL_RT_IPC_MEM_EXPORT_FLAG_DISABLE_PID_VALIDATION);

@@ -299,7 +299,7 @@ Creates a stream and supports configuring capabilities such as fast task dispatc
 | Parameter | Description |
 |------|------|
 | `stream` | Output, which indicates the pointer to the stream. |
-| `priority` | Input, which indicates the priority. This is a reserved parameter and cannot be set currently. |
+| `priority` | Input, which indicates the stream priority. A smaller value indicates a higher priority. The value range is 0 to 7. |
 | `flag` | Input, which indicates the stream flag. It supports bitwise OR combination. |
 
 ### Flag Description
@@ -424,7 +424,7 @@ aclrtDestroyStream(stream);
 
 - `ACL_STREAM_FAST_LAUNCH` pre-requests internal resources, which increases memory consumption. When there are many streams, pay attention to the total memory usage.
 - `ACL_STREAM_FAST_SYNC` proactively polls tasks, which increases CPU usage. In multi-stream concurrent scenarios, pay attention to CPU resource competition.
-- The `priority` parameter is currently reserved and cannot be set. The stream priority defaults to the highest.
+- The value range of `priority` is 0 to 7. A smaller value indicates a higher priority. You must explicitly pass this parameter when calling this API. If you do not need to specify a priority, call `aclrtCreateStream`, which creates a stream with the highest priority by default.
 - Before destroying a stream, call `aclrtSynchronizeStream` to ensure task completion.
 
 ## aclrtLaunchHostFunc

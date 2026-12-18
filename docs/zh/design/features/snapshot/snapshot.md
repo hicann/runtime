@@ -264,7 +264,7 @@ flowchart TD
 - **线程同步**：等待所有注册的后台线程进入阻塞状态，确保状态一致性
 - **错误处理**：若当前状态非 RUNNING 或等待超时，则返回错误码
 
-关键文件位置：`src/runtime/api/impl/api_impl_snapshot.cc`
+关键文件位置：`src/runtime/feature/snapshot/api_impl_snapshot.cc`
 
 #### 进程备份流程
 
@@ -292,7 +292,7 @@ flowchart TD
 - **后处理阶段**：触发 BACKUP_POST 回调，将进程状态切换为 BACKED_UP
 
 关键文件位置：
-- `src/runtime/api/impl/api_impl_snapshot.cc`
+- `src/runtime/feature/snapshot/api_impl_snapshot.cc`
 - `src/runtime/feature/snapshot/snapshot_process_helper.cc`
 
 #### 进程恢复流程
@@ -329,7 +329,7 @@ flowchart TD
 - **后处理阶段**：触发 RESTORE_POST 回调，将进程状态切换为 LOCKED
 
 关键文件位置：
-- `src/runtime/api/impl/api_impl_snapshot.cc`
+- `src/runtime/feature/snapshot/api_impl_snapshot.cc`
 - `src/runtime/feature/snapshot/snapshot_process_helper.cc`
 
 #### 兼容性与内存标签策略
@@ -500,7 +500,7 @@ DeviceSnapshot --> TaskHandlers
 | NpuDriver | 驱动侧进程资源备份/恢复和内存标签转换 | `driver/npu_driver.hpp` |
 | DevMemAllocWithBackupFlag | 通用快速通道入口（备份标签 `type` 位置参数显式传入；Runtime 内部内存按需 required / optional，aclrt 相关接口传入 `SNAPSHOT_NO_BACKUP`） | `core/inc/drv/driver.hpp` |
 | DevMemAllocWithFlag | 常规接口（config 存在非默认成员时使用）：调用方先设置 config，再经 `NpuDriver::BuildDevMemAllocFlag(deviceId, &config)` 构建 flag，连同 config 一起显式传入 | `core/inc/drv/driver.hpp` |
-| ApiImpl | API 实现与流程协调 | `api/impl/api_impl_snapshot.cc` |
+| ApiImpl | API 实现与流程协调 | `feature/snapshot/api_impl_snapshot.cc` |
 | TaskHandlers | 任务类型处理器 | `feature/snapshot/device_snapshot.hpp` |
 
 ### 4.4 核心数据结构
@@ -735,7 +735,7 @@ API 层通过 `GLOBAL_STATE_WAIT_IF_LOCKED()` 宏实现阻塞：
 | API 头文件 | `pkg_inc/runtime/rts/rts_snapshot.h` | 对外接口定义、状态枚举 |
 | ACL 实现 | `src/acl/aclrt_impl/snapshot.cpp` | ACL 层接口封装 |
 | Runtime API | `src/runtime/api/api_c_snapshot.cc` | C API 实现 |
-| API 实现 | `src/runtime/api/impl/api_impl_snapshot.cc` | SnapShotProcess 接口实现 |
+| API 实现 | `src/runtime/feature/snapshot/api_impl_snapshot.cc` | SnapShotProcess 接口实现 |
 | 状态管理 | `src/runtime/core/inc/common/global_state_manager.hpp` | GlobalStateManager 类定义 |
 | 状态管理实现 | `src/runtime/core/src/common/global_state_manager.cc` | 进程状态管理实现 |
 | 回调管理 | `src/runtime/feature/snapshot/snapshot_callback_manager.hpp` | SnapshotCallbackManager 类定义 |

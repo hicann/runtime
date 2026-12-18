@@ -56,7 +56,8 @@ This document set introduces the CANN Runtime architecture design and **targets 
 ```
 runtime/
 ├── api/                    # API interface layer
-│   ├── api.hpp             # Runtime API definitions
+│   ├── inc/
+│   │   └── api.hpp         # Runtime API definitions
 │   ├── api_c_*.cc          # C language interface implementation
 │   └── impl/               # API internal implementation
 ├── core/
