@@ -1068,6 +1068,37 @@ protected:
     std::unique_ptr<CaptureModel> model_;
 };
 
+TEST_F(DavidDynamicTaskEnabledTest, HostFuncTogglesRemainSupportedWithConditionalNode)
+{
+    ASSERT_EQ(CallbackLaunchTaskInit(&task_, nullptr, nullptr, false, 17), RT_ERROR_NONE);
+    ToConstructSqe(&task_, &host_, TaskSqeInfo{0ULL, 0ULL});
+    CondHandle condition(model_.get(), static_cast<rtCondHandleFlag_t>(0));
+    ScopeGuard clearConditions([this]() { model_->condHandleTaskMap_.clear(); });
+    ASSERT_EQ(model_->StoreCondHandleTaskInfo(stream_->Id_(), UINT16_MAX, &condition), RT_ERROR_NONE);
+    ASSERT_EQ(model_->GetCondHandleTaskMap().size(), 1U);
+
+    CheckRoundTrip();
+
+    EXPECT_EQ(model_->GetCondHandleTaskMap().size(), 1U);
+}
+
+TEST_F(DavidDynamicTaskEnabledTest, ConditionalNodeRejectsToggleRequestsWithoutChangingModel)
+{
+    task_.type = TS_TASK_TYPE_CAPTURE_CONDITION;
+    task_.typeName = "CONDITIONAL_NODE";
+    task_.taskOwner = static_cast<uint8_t>(TaskOwner::RT_TASK_USER);
+    const auto status = model_->GetCaptureModelStatus();
+    ApiImpl api;
+    EXPECT_FALSE(model_->SupportsFixedTask(&task_));
+
+    EXPECT_EQ(api.ModelTaskDisable(&task_), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(api.ModelTaskEnable(&task_), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(task_.isEnabled);
+    EXPECT_EQ(task_.updateInfo, nullptr);
+    EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
+    EXPECT_EQ(model_->GetCaptureModelStatus(), status);
+}
+
 TEST_F(DavidDynamicTaskEnabledTest, MemsetRequestsPreserveSqesAndRejectStaticUpdate)
 {
     MemsetAsyncTaskInit(&task_, reinterpret_cast<void*>(0x12340000ULL), 64U, 0xA5U, 64U, 1U);

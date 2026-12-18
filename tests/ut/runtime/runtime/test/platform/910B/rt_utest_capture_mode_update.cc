@@ -35,6 +35,7 @@
 #include "runtime.hpp"
 #include "model.hpp"
 #include "capture_model.hpp"
+#include "cond_handle/cond_handle.hpp"
 #include "raw_device.hpp"
 #include "module.hpp"
 #include "notify.hpp"
@@ -585,6 +586,55 @@ TEST_F(CloudV2TaskEnabledRequestTest, ExecuteAppliesDisableAndRestoresEnabledSqe
     ASSERT_EQ(model_->PrepareGraphUpdateProc(execute), RT_ERROR_NONE);
     EXPECT_TRUE(tasks_[0]->isEnabled);
     EXPECT_EQ(memcmp(original.data(), sqe, bytes), 0);
+}
+
+TEST_F(CloudV2TaskEnabledRequestTest, KernelTogglesRemainSupportedWithConditionalNode)
+{
+    BuildExecutionSq();
+    TaskInfo* const task = tasks_[0];
+    CondHandle condition(model_, static_cast<rtCondHandleFlag_t>(0));
+    ScopeGuard clearConditions([this]() { model_->condHandleTaskMap_.clear(); });
+    ASSERT_EQ(model_->StoreCondHandleTaskInfo(task->stream->Id_(), UINT16_MAX, &condition), RT_ERROR_NONE);
+    ASSERT_EQ(model_->GetCondHandleTaskMap().size(), 1U);
+    const auto* host = task->stream->GetHostSqeAddrByPos(task->pos);
+    ASSERT_NE(host, nullptr);
+    const size_t bytes = GetTaskSqeBytes(task->sqeNum);
+    const std::vector<uint8_t> original(host, host + bytes);
+    const uint32_t launchCount = model_->GetGraphUpdateInfo().launchCnt;
+    MOCKER(BatchSendH2DAsyncTask).expects(exactly(2)).will(returnValue(RT_ERROR_NONE));
+
+    ASSERT_EQ(rtModelTaskDisable(task), RT_ERROR_NONE);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(rt_ut::UnwrapOrNull<Stream>(stream_)), RT_ERROR_NONE);
+    EXPECT_FALSE(task->isEnabled);
+    const auto* sqe = reinterpret_cast<const rtStarsSqe_t*>(host);
+    EXPECT_EQ(sqe->phSqe.task_type, TS_TASK_TYPE_NOP);
+    EXPECT_EQ(model_->GetGraphUpdateInfo().launchCnt, launchCount + 1U);
+
+    ASSERT_EQ(rtModelTaskEnable(task), RT_ERROR_NONE);
+    ASSERT_EQ(model_->PrepareGraphUpdateProc(rt_ut::UnwrapOrNull<Stream>(stream_)), RT_ERROR_NONE);
+    EXPECT_TRUE(task->isEnabled);
+    EXPECT_EQ(memcmp(host, original.data(), bytes), 0);
+    EXPECT_EQ(model_->GetGraphUpdateInfo().launchCnt, launchCount + 2U);
+    EXPECT_EQ(model_->GetCondHandleTaskMap().size(), 1U);
+}
+
+TEST_F(CloudV2TaskEnabledRequestTest, ConditionalNodeRejectsToggleRequestsWithoutChangingModel)
+{
+    TaskInfo task{};
+    task.stream = tasks_[0]->stream;
+    task.type = TS_TASK_TYPE_CAPTURE_CONDITION;
+    task.typeName = "CONDITIONAL_NODE";
+    task.taskOwner = static_cast<uint8_t>(TaskOwner::RT_TASK_USER);
+    task.isEnabled = 1U;
+    const auto status = model_->GetCaptureModelStatus();
+    EXPECT_FALSE(model_->SupportsFixedTask(&task));
+
+    EXPECT_EQ(api_.ModelTaskDisable(&task), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(api_.ModelTaskEnable(&task), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(task.isEnabled);
+    EXPECT_EQ(task.updateInfo, nullptr);
+    EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
+    EXPECT_EQ(model_->GetCaptureModelStatus(), status);
 }
 
 TEST_F(CloudV2TaskEnabledRequestTest, AivAndMixKernelsRestoreThroughPublicRequests)

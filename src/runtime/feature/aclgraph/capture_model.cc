@@ -1269,7 +1269,7 @@ rtError_t CaptureModel::CheckUpdateTask() const
         if (enabledChanged) {
             COND_RETURN_AND_MSG_OUTER(
                 !SupportsFixedTask(taskInfo) || !taskInfo->stream->IsSoftwareSqEnable() || !taskGroupList_.empty() ||
-                    !condHandleTaskMap_.empty() || IsSubCaptureModel(),
+                    IsSubCaptureModel(),
                 RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017, "Updating task parameters", "modelRI",
                 RtFmtMsg(
                     "Dynamic task state updates are not supported for this task on the current platform, "
