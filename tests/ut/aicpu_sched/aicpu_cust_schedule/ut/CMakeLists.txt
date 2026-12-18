@@ -64,6 +64,7 @@ set(LOCAL_C_INCLUDES
     ${SRC_PATH}/stub/proc_mgr
     ${SRC_PATH}/stub
     ${SRC_PATH}
+    ${AICPU_SCHED_PATH}/aicpu_dump_transport
     ${AICPU_SCHED_PATH}/aicpu_processer
     ${AICPU_SCHED_PATH}/aicpu_sharder
     ${AICPU_SCHED_PATH}/aicpu_prof

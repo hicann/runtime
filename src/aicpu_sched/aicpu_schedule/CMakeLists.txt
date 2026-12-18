@@ -240,6 +240,7 @@ SET(commom_inc_path
     ${CMAKE_CURRENT_SOURCE_DIR}/../aicpu_processer
     ${CMAKE_CURRENT_SOURCE_DIR}/../aicpu_sharder
     ${CMAKE_CURRENT_SOURCE_DIR}/../aicpu_prof
+    ${CMAKE_CURRENT_SOURCE_DIR}/../aicpu_dump_transport
     ${CMAKE_CURRENT_SOURCE_DIR}/../extern_include
     ${CMAKE_CURRENT_SOURCE_DIR}/..
     ${RUNTIME_DIR}/pkg_inc/aicpu_sched/common
@@ -283,6 +284,7 @@ SET(commom_inc_path
     ${CMAKE_CURRENT_SOURCE_DIR}/../aicpu_processer
     ${CMAKE_CURRENT_SOURCE_DIR}/../aicpu_sharder
     ${CMAKE_CURRENT_SOURCE_DIR}/../aicpu_prof
+    ${CMAKE_CURRENT_SOURCE_DIR}/../aicpu_dump_transport
     ${CMAKE_CURRENT_SOURCE_DIR}/../extern_include
     ${CMAKE_CURRENT_SOURCE_DIR}/..
     ${RUNTIME_DIR}/pkg_inc/runtime/runtime

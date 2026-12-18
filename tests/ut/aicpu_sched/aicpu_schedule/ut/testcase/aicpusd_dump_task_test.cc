@@ -9,11 +9,16 @@
  */
 
 #include <dlfcn.h>
+#include <limits>
+#include <string>
+#include <utility>
+#include <vector>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "Eigen/Dense"
 #define private public
 #define protected public
+#include "dump_transport_proto_adapter.h"
 #include "dump_task.h"
 #undef protected
 #undef private
@@ -71,6 +76,118 @@ uint64_t GetTidGake()
     static uint64_t tid = 0;
     tid++;
     return tid;
+}
+
+std::vector<uint8_t> BuildDumpTransportPayload(
+    const aicpu::dump::DumpTransTaskType taskType,
+    const aicpu::dump::DumpTransAddressType inputAddressType = aicpu::dump::DumpTransAddressType::kRaw,
+    const aicpu::dump::DumpTransAddressType outputAddressType = aicpu::dump::DumpTransAddressType::kRaw,
+    const bool useExplicitDefaultPresence = false)
+{
+    aicpu::dump::DumpTransportInfo transportInfo;
+    aicpu::dump::DumpTransModelInfo model;
+    model.SetDumpPath("dump_path");
+    if (useExplicitDefaultPresence) {
+        model.SetModelName("");
+        model.SetModelId(0U);
+        model.SetStepIdAddr(0U);
+        model.SetIterationsPerLoopAddr(0U);
+        model.SetLoopCondAddr(0U);
+    } else {
+        model.SetModelName("model0");
+        model.SetModelId(3U);
+    }
+    model.SetFlag(0x01U);
+    model.SetDumpStep("0");
+    model.SetDumpData(aicpu::dump::DumpTransDumpData::kTensor);
+    transportInfo.SetModel(std::move(model));
+
+    aicpu::dump::DumpTransTaskInfo task;
+    task.SetTaskId(5U);
+    task.SetStreamId(7U);
+    task.SetOpName("tlv_op");
+    task.SetOpType("TlvOp");
+    task.SetEndGraph(false);
+    task.SetTaskType(taskType);
+    task.SetContextId(11U);
+    task.SetThreadId(13U);
+
+    aicpu::dump::DumpTransInputInfo input;
+    input.SetDataType(7);
+    input.SetFormat(1);
+    input.SetShape(std::vector<uint64_t>{2U, 2U});
+    input.SetOriginShape(std::vector<uint64_t>{2U, 2U});
+    input.SetAddress(0x1000U);
+    input.SetSize(16U);
+    input.SetAddrType(inputAddressType);
+    input.SetOffset(0U);
+    task.AddInput(std::move(input));
+
+    aicpu::dump::DumpTransOutputInfo output;
+    output.SetDataType(7);
+    output.SetFormat(1);
+    output.SetShape(std::vector<uint64_t>{2U, 2U});
+    output.SetOriginShape(std::vector<uint64_t>{2U, 2U});
+    output.SetAddress(0x2000U);
+    output.SetSize(16U);
+    output.SetAddrType(outputAddressType);
+    output.SetOffset(4U);
+    output.SetOriginalName("origin_output");
+    output.SetOriginalOutputIndex(1);
+    output.SetOriginalOutputDataType(7);
+    output.SetOriginalOutputFormat(1);
+    aicpu::dump::DumpTransDimRangeInfo dimRange;
+    dimRange.SetDimStart(0U);
+    dimRange.SetDimEnd(1U);
+    output.AddDimRange(std::move(dimRange));
+    task.AddOutput(std::move(output));
+
+    aicpu::dump::DumpTransWorkspaceInfo workspace;
+    workspace.SetType(aicpu::dump::DumpTransWorkspaceType::kLog);
+    workspace.SetDataAddr(0x3000U);
+    workspace.SetSize(32U);
+    task.AddWorkspace(std::move(workspace));
+
+    aicpu::dump::DumpTransBufferInfo buffer;
+    buffer.SetType(aicpu::dump::DumpTransBufferType::kL1);
+    buffer.SetAddress(0x4000U);
+    buffer.SetSize(64U);
+    task.AddBuffer(std::move(buffer));
+
+    aicpu::dump::DumpTransAttrInfo attr;
+    attr.SetName("attr_name");
+    attr.SetValue("attr_value");
+    task.AddAttr(std::move(attr));
+
+    aicpu::dump::DumpTransContextInfo context;
+    context.SetContextId(11U);
+    context.SetThreadId(13U);
+    aicpu::dump::DumpTransAddrSizeInfo contextInput;
+    contextInput.SetAddress(0x5000U);
+    contextInput.SetSize(8U);
+    context.AddInput(std::move(contextInput));
+    aicpu::dump::DumpTransAddrSizeInfo contextOutput;
+    contextOutput.SetAddress(0x6000U);
+    contextOutput.SetSize(8U);
+    context.AddOutput(std::move(contextOutput));
+    task.AddContext(std::move(context));
+    transportInfo.AddTask(std::move(task));
+
+    std::vector<uint8_t> bufferData;
+    EXPECT_EQ(transportInfo.Serialize(bufferData), aicpu::dump::DumpTransStatus::kOk);
+    return bufferData;
+}
+
+std::string BytesToHex(const std::vector<uint8_t>& bytes)
+{
+    constexpr char kHexDigits[] = "0123456789ABCDEF";
+    std::string result;
+    result.reserve(bytes.size() * 2U);
+    for (const uint8_t value : bytes) {
+        result.push_back(kHexDigits[value >> 4U]);
+        result.push_back(kHexDigits[value & 0x0FU]);
+    }
+    return result;
 }
 
 } // namespace
@@ -695,6 +812,337 @@ TEST_F(AicpuDumpTaskTest, LoadOpMappingInfoSuccess02)
 
     OpDumpTaskManager taskManager;
     const int32_t ret = taskManager.LoadOpMappingInfo(opMappingInfoStr.c_str(), opMappingInfoStr.length());
+    EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportPayloadDecodeSuccess)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(aicpu::dump::DumpTransTaskType::kAiCore);
+    aicpu::dump::OpMappingInfo opMappingInfo;
+
+    const bool ret = dump_transport_detail::DecodeTlvPayload(payload.data(), payload.size(), &opMappingInfo);
+
+    EXPECT_TRUE(ret);
+    EXPECT_EQ(opMappingInfo.dump_path(), "dump_path");
+    EXPECT_EQ(opMappingInfo.model_name(), "model0");
+    EXPECT_EQ(opMappingInfo.model_id(), 3U);
+    EXPECT_EQ(opMappingInfo.flag(), 0x01U);
+    ASSERT_EQ(opMappingInfo.task_size(), 1);
+    const auto& task = opMappingInfo.task(0);
+    EXPECT_EQ(task.task_id(), 5U);
+    EXPECT_EQ(task.stream_id(), 7U);
+    EXPECT_EQ(task.op().op_name(), "tlv_op");
+    EXPECT_EQ(task.tasktype(), aicpu::dump::Task::AICORE);
+    ASSERT_EQ(task.input_size(), 1);
+    EXPECT_EQ(task.input(0).shape().dim(0), 2U);
+    EXPECT_EQ(task.input(0).addr_type(), aicpu::dump::RAW_ADDR);
+    ASSERT_EQ(task.output_size(), 1);
+    EXPECT_EQ(task.output(0).original_name(), "origin_output");
+    EXPECT_EQ(task.output(0).dim_range_size(), 1);
+    EXPECT_EQ(task.output(0).dim_range(0).dim_end(), 1U);
+    ASSERT_EQ(task.space_size(), 1);
+    EXPECT_EQ(task.space(0).data_addr(), 0x3000U);
+    ASSERT_EQ(task.buffer_size(), 1);
+    EXPECT_EQ(task.buffer(0).buffer_type(), aicpu::dump::L1);
+    ASSERT_EQ(task.attr_size(), 1);
+    EXPECT_EQ(task.attr(0).name(), "attr_name");
+    ASSERT_EQ(task.context_size(), 1);
+    EXPECT_EQ(task.context(0).input(0).address(), 0x5000U);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportSerializeMatchesGoldenBytes)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(
+        aicpu::dump::DumpTransTaskType::kAiCore, aicpu::dump::DumpTransAddressType::kRaw,
+        aicpu::dump::DumpTransAddressType::kRaw, true);
+    const std::string expected =
+        "01544C5601001000240100000200000001002701010964756D705F7061746802010003010100040101000501010006010100"
+        "07010101080101300200E6010102010502020107030206746C765F6F70040205546C764F700702010B0802010D10001F0110"
+        "010E0210010203100204040410028020051001100610020404071001021100460111010E0211010203110204040411028040"
+        "05110D6F726967696E5F6F7574707574061101020711010E08110102091101100A110204040B1101020C1101041800040218"
+        "010112000902120280600312012013000A02130380800103130140140019011409617474725F6E616D6502140A617474725F"
+        "76616C75651500220115010B0215010D16000A01160380A0010216010817000A01160380C00102160108";
+
+    EXPECT_EQ(BytesToHex(payload), expected);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportExplicitPresenceRoundTrip)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(
+        aicpu::dump::DumpTransTaskType::kAiCore, aicpu::dump::DumpTransAddressType::kRaw,
+        aicpu::dump::DumpTransAddressType::kRaw, true);
+    aicpu::dump::DumpTransportInfo decoded;
+
+    ASSERT_EQ(decoded.Deserialize(payload.data(), payload.size()), aicpu::dump::DumpTransStatus::kOk);
+    const aicpu::dump::DumpTransModelInfo& model = decoded.GetModel();
+    EXPECT_TRUE(model.HasModelName());
+    EXPECT_TRUE(model.HasModelId());
+    EXPECT_TRUE(model.HasStepIdAddr());
+    EXPECT_TRUE(model.HasIterationsPerLoopAddr());
+    EXPECT_TRUE(model.HasLoopCondAddr());
+    EXPECT_TRUE(model.GetModelName().empty());
+    EXPECT_EQ(model.GetModelId(), 0U);
+    EXPECT_EQ(model.GetStepIdAddr(), 0U);
+    EXPECT_EQ(model.GetIterationsPerLoopAddr(), 0U);
+    EXPECT_EQ(model.GetLoopCondAddr(), 0U);
+
+    std::vector<uint8_t> reencoded;
+    ASSERT_EQ(decoded.Serialize(reencoded), aicpu::dump::DumpTransStatus::kOk);
+    EXPECT_EQ(reencoded, payload);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportDeserializeFailureDoesNotModifyOutput)
+{
+    aicpu::dump::DumpTransportInfo decoded;
+    aicpu::dump::DumpTransModelInfo originalModel;
+    originalModel.SetDumpPath("before_failure");
+    decoded.SetModel(std::move(originalModel));
+    aicpu::dump::DumpTransTaskInfo originalTask;
+    originalTask.SetTaskId(99U);
+    decoded.AddTask(std::move(originalTask));
+    std::vector<uint8_t> invalidPayload = BuildDumpTransportPayload(aicpu::dump::DumpTransTaskType::kAiCore);
+    invalidPayload.pop_back();
+
+    EXPECT_EQ(
+        decoded.Deserialize(invalidPayload.data(), invalidPayload.size()),
+        aicpu::dump::DumpTransStatus::kInvalidFormat);
+    EXPECT_EQ(decoded.GetModel().GetDumpPath(), "before_failure");
+    ASSERT_EQ(decoded.GetTaskCount(), 1U);
+    const aicpu::dump::DumpTransTaskInfo* task = nullptr;
+    ASSERT_EQ(decoded.GetTask(0U, task), aicpu::dump::DumpTransStatus::kOk);
+    ASSERT_NE(task, nullptr);
+    EXPECT_EQ(task->GetTaskId(), 99U);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportZigZagBoundaryRoundTrip)
+{
+    constexpr int64_t values[] = {0, -1, 1, std::numeric_limits<int64_t>::min(), std::numeric_limits<int64_t>::max()};
+    for (const int64_t value : values) {
+        EXPECT_EQ(aicpu::wire::ZigZagDecode(aicpu::wire::ZigZagEncode(value)), value);
+    }
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportEnumMappingsPreserveValues)
+{
+    aicpu::dump::AddressType addressType = aicpu::dump::TRADITIONAL_ADDR;
+    EXPECT_TRUE(
+        dump_transport_detail::ConvertAddressType(aicpu::dump::DumpTransAddressType::kTraditional, addressType));
+    EXPECT_EQ(addressType, aicpu::dump::TRADITIONAL_ADDR);
+    EXPECT_TRUE(dump_transport_detail::ConvertAddressType(aicpu::dump::DumpTransAddressType::kNoTiling, addressType));
+    EXPECT_EQ(addressType, aicpu::dump::NOTILING_ADDR);
+    EXPECT_TRUE(dump_transport_detail::ConvertAddressType(aicpu::dump::DumpTransAddressType::kRaw, addressType));
+    EXPECT_EQ(addressType, aicpu::dump::RAW_ADDR);
+    EXPECT_TRUE(dump_transport_detail::ConvertAddressType(aicpu::dump::DumpTransAddressType::kNanoIo, addressType));
+    EXPECT_EQ(addressType, aicpu::dump::NANO_IO_ADDR);
+    EXPECT_TRUE(dump_transport_detail::ConvertAddressType(aicpu::dump::DumpTransAddressType::kNanoWeight, addressType));
+    EXPECT_EQ(addressType, aicpu::dump::NANO_WEIGHT_ADDR);
+    EXPECT_TRUE(dump_transport_detail::ConvertAddressType(aicpu::dump::DumpTransAddressType::kNanoWork, addressType));
+    EXPECT_EQ(addressType, aicpu::dump::NANO_WORK_ADDR);
+    const aicpu::dump::DumpTransAddressType invalidAddressType = static_cast<aicpu::dump::DumpTransAddressType>(6U);
+    EXPECT_FALSE(dump_transport_detail::ConvertAddressType(invalidAddressType, addressType));
+
+    aicpu::dump::DumpData dumpData = aicpu::dump::TENSOR_DUMP_DATA;
+    EXPECT_TRUE(dump_transport_detail::ConvertDumpData(aicpu::dump::DumpTransDumpData::kTensor, dumpData));
+    EXPECT_EQ(dumpData, aicpu::dump::TENSOR_DUMP_DATA);
+    EXPECT_TRUE(dump_transport_detail::ConvertDumpData(aicpu::dump::DumpTransDumpData::kStats, dumpData));
+    EXPECT_EQ(dumpData, aicpu::dump::STATS_DUMP_DATA);
+    const aicpu::dump::DumpTransDumpData invalidDumpData = static_cast<aicpu::dump::DumpTransDumpData>(2U);
+    EXPECT_FALSE(dump_transport_detail::ConvertDumpData(invalidDumpData, dumpData));
+
+    aicpu::dump::Task::TaskType taskType = aicpu::dump::Task::AICORE;
+    EXPECT_TRUE(dump_transport_detail::ConvertTaskType(aicpu::dump::DumpTransTaskType::kAiCore, taskType));
+    EXPECT_EQ(taskType, aicpu::dump::Task::AICORE);
+    EXPECT_TRUE(dump_transport_detail::ConvertTaskType(aicpu::dump::DumpTransTaskType::kAiCpu, taskType));
+    EXPECT_EQ(taskType, aicpu::dump::Task::AICPU);
+    EXPECT_TRUE(dump_transport_detail::ConvertTaskType(aicpu::dump::DumpTransTaskType::kDebug, taskType));
+    EXPECT_EQ(taskType, aicpu::dump::Task::DEBUG);
+    EXPECT_TRUE(dump_transport_detail::ConvertTaskType(aicpu::dump::DumpTransTaskType::kSdma, taskType));
+    EXPECT_EQ(taskType, aicpu::dump::Task::SDMA);
+    EXPECT_TRUE(dump_transport_detail::ConvertTaskType(aicpu::dump::DumpTransTaskType::kFftsPlus, taskType));
+    EXPECT_EQ(taskType, aicpu::dump::Task::FFTSPLUS);
+    EXPECT_TRUE(dump_transport_detail::ConvertTaskType(aicpu::dump::DumpTransTaskType::kDsa, taskType));
+    EXPECT_EQ(taskType, aicpu::dump::Task::DSA);
+    const aicpu::dump::DumpTransTaskType invalidTaskType = static_cast<aicpu::dump::DumpTransTaskType>(6U);
+    EXPECT_FALSE(dump_transport_detail::ConvertTaskType(invalidTaskType, taskType));
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportSchemaDecodesAllEnumValues)
+{
+    constexpr aicpu::dump::DumpTransDumpData dumpDataValues[] = {
+        aicpu::dump::DumpTransDumpData::kTensor, aicpu::dump::DumpTransDumpData::kStats};
+    for (size_t i = 0U; i < (sizeof(dumpDataValues) / sizeof(dumpDataValues[0])); ++i) {
+        aicpu::dump::DumpTransDumpData value = aicpu::dump::DumpTransDumpData::kTensor;
+        EXPECT_EQ(
+            aicpu::dump::DumpWireSchema::DecodeEnumValue(static_cast<uint64_t>(i), value),
+            aicpu::dump::DumpTransStatus::kOk);
+        EXPECT_EQ(value, dumpDataValues[i]);
+    }
+
+    constexpr aicpu::dump::DumpTransTaskType taskTypeValues[] = {
+        aicpu::dump::DumpTransTaskType::kAiCore,   aicpu::dump::DumpTransTaskType::kAiCpu,
+        aicpu::dump::DumpTransTaskType::kDebug,    aicpu::dump::DumpTransTaskType::kSdma,
+        aicpu::dump::DumpTransTaskType::kFftsPlus, aicpu::dump::DumpTransTaskType::kDsa};
+    for (size_t i = 0U; i < (sizeof(taskTypeValues) / sizeof(taskTypeValues[0])); ++i) {
+        aicpu::dump::DumpTransTaskType value = aicpu::dump::DumpTransTaskType::kAiCore;
+        EXPECT_EQ(
+            aicpu::dump::DumpWireSchema::DecodeEnumValue(static_cast<uint64_t>(i), value),
+            aicpu::dump::DumpTransStatus::kOk);
+        EXPECT_EQ(value, taskTypeValues[i]);
+    }
+
+    constexpr aicpu::dump::DumpTransAddressType addressTypeValues[] = {
+        aicpu::dump::DumpTransAddressType::kTraditional, aicpu::dump::DumpTransAddressType::kNoTiling,
+        aicpu::dump::DumpTransAddressType::kRaw,         aicpu::dump::DumpTransAddressType::kNanoIo,
+        aicpu::dump::DumpTransAddressType::kNanoWeight,  aicpu::dump::DumpTransAddressType::kNanoWork};
+    for (size_t i = 0U; i < (sizeof(addressTypeValues) / sizeof(addressTypeValues[0])); ++i) {
+        aicpu::dump::DumpTransAddressType value = aicpu::dump::DumpTransAddressType::kTraditional;
+        EXPECT_EQ(
+            aicpu::dump::DumpWireSchema::DecodeEnumValue(static_cast<uint64_t>(i), value),
+            aicpu::dump::DumpTransStatus::kOk);
+        EXPECT_EQ(value, addressTypeValues[i]);
+    }
+
+    aicpu::dump::DumpTransDumpData dumpData = aicpu::dump::DumpTransDumpData::kTensor;
+    aicpu::dump::DumpTransTaskType taskType = aicpu::dump::DumpTransTaskType::kAiCore;
+    aicpu::dump::DumpTransAddressType addressType = aicpu::dump::DumpTransAddressType::kTraditional;
+    aicpu::dump::DumpTransWorkspaceType workspaceType = aicpu::dump::DumpTransWorkspaceType::kLog;
+    aicpu::dump::DumpTransBufferType bufferType = aicpu::dump::DumpTransBufferType::kL1;
+    EXPECT_EQ(aicpu::dump::DumpWireSchema::DecodeEnumValue(0U, workspaceType), aicpu::dump::DumpTransStatus::kOk);
+    EXPECT_EQ(aicpu::dump::DumpWireSchema::DecodeEnumValue(0U, bufferType), aicpu::dump::DumpTransStatus::kOk);
+    EXPECT_EQ(aicpu::dump::DumpWireSchema::DecodeEnumValue(2U, dumpData), aicpu::dump::DumpTransStatus::kInvalidFormat);
+    EXPECT_EQ(aicpu::dump::DumpWireSchema::DecodeEnumValue(6U, taskType), aicpu::dump::DumpTransStatus::kInvalidFormat);
+    EXPECT_EQ(
+        aicpu::dump::DumpWireSchema::DecodeEnumValue(6U, addressType), aicpu::dump::DumpTransStatus::kInvalidFormat);
+    EXPECT_EQ(
+        aicpu::dump::DumpWireSchema::DecodeEnumValue(1U, workspaceType), aicpu::dump::DumpTransStatus::kInvalidFormat);
+    EXPECT_EQ(
+        aicpu::dump::DumpWireSchema::DecodeEnumValue(1U, bufferType), aicpu::dump::DumpTransStatus::kInvalidFormat);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportAdapterRejectsNullArguments)
+{
+    aicpu::dump::DumpTransInputInfo input;
+    aicpu::dump::DumpTransModelInfo model;
+    aicpu::dump::DumpTransTaskInfo task;
+    aicpu::dump::OpMappingInfo output;
+    const uint8_t shortPayload[] = {0x01U, 0x54U, 0x4CU};
+
+    EXPECT_FALSE(dump_transport_detail::CopyTensorInfo(input, static_cast<aicpu::dump::Input*>(nullptr)));
+    EXPECT_FALSE(dump_transport_detail::CopyModel(model, nullptr));
+    EXPECT_FALSE(dump_transport_detail::CopyTask(task, nullptr));
+    EXPECT_FALSE(dump_transport_detail::DecodeTlvPayload(nullptr, 0U, &output));
+    EXPECT_FALSE(dump_transport_detail::IsTlvPayload(nullptr, 0U));
+    EXPECT_FALSE(dump_transport_detail::IsTlvPayload(shortPayload, sizeof(shortPayload)));
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportPayloadDecodeAcceptsUpperBoundEnumValues)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(
+        aicpu::dump::DumpTransTaskType::kDsa, aicpu::dump::DumpTransAddressType::kNanoWork,
+        aicpu::dump::DumpTransAddressType::kNanoWork);
+    aicpu::dump::OpMappingInfo opMappingInfo;
+
+    const bool ret = dump_transport_detail::DecodeTlvPayload(payload.data(), payload.size(), &opMappingInfo);
+
+    ASSERT_TRUE(ret);
+    ASSERT_EQ(opMappingInfo.task_size(), 1);
+    const auto& task = opMappingInfo.task(0);
+    EXPECT_EQ(task.tasktype(), aicpu::dump::Task::DSA);
+    ASSERT_EQ(task.input_size(), 1);
+    EXPECT_EQ(task.input(0).addr_type(), aicpu::dump::NANO_WORK_ADDR);
+    ASSERT_EQ(task.output_size(), 1);
+    EXPECT_EQ(task.output(0).addr_type(), aicpu::dump::NANO_WORK_ADDR);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportPayloadDecodeRejectsTaskTypeAboveUpperBound)
+{
+    const auto invalidTaskType =
+        static_cast<aicpu::dump::DumpTransTaskType>(static_cast<uint32_t>(aicpu::dump::DumpTransTaskType::kDsa) + 1U);
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(invalidTaskType);
+    aicpu::dump::OpMappingInfo opMappingInfo;
+
+    const bool ret = dump_transport_detail::DecodeTlvPayload(payload.data(), payload.size(), &opMappingInfo);
+
+    EXPECT_FALSE(ret);
+    EXPECT_EQ(opMappingInfo.task_size(), 0);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportPayloadDecodeRejectsAddressTypeAboveUpperBound)
+{
+    const auto invalidAddressType = static_cast<aicpu::dump::DumpTransAddressType>(
+        static_cast<uint32_t>(aicpu::dump::DumpTransAddressType::kNanoWork) + 1U);
+    const std::vector<uint8_t> payload =
+        BuildDumpTransportPayload(aicpu::dump::DumpTransTaskType::kAiCore, invalidAddressType);
+    aicpu::dump::OpMappingInfo opMappingInfo;
+
+    const bool ret = dump_transport_detail::DecodeTlvPayload(payload.data(), payload.size(), &opMappingInfo);
+
+    EXPECT_FALSE(ret);
+    EXPECT_EQ(opMappingInfo.task_size(), 0);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportPayloadDecodeRejectsOutputAddressTypeAboveUpperBound)
+{
+    const auto invalidAddressType = static_cast<aicpu::dump::DumpTransAddressType>(
+        static_cast<uint32_t>(aicpu::dump::DumpTransAddressType::kNanoWork) + 1U);
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(
+        aicpu::dump::DumpTransTaskType::kAiCore, aicpu::dump::DumpTransAddressType::kRaw, invalidAddressType);
+    aicpu::dump::OpMappingInfo opMappingInfo;
+
+    const bool ret = dump_transport_detail::DecodeTlvPayload(payload.data(), payload.size(), &opMappingInfo);
+
+    EXPECT_FALSE(ret);
+    EXPECT_EQ(opMappingInfo.task_size(), 0);
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportPayloadDecodeRejectsNullOutput)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(aicpu::dump::DumpTransTaskType::kAiCore);
+
+    EXPECT_FALSE(dump_transport_detail::DecodeTlvPayload(payload.data(), payload.size(), nullptr));
+}
+
+TEST_F(AicpuDumpTaskTest, DumpTransportPayloadDetectionSuccess)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(aicpu::dump::DumpTransTaskType::kAiCore);
+
+    EXPECT_TRUE(dump_transport_detail::IsTlvPayload(payload.data(), payload.size()));
+}
+
+TEST_F(AicpuDumpTaskTest, LoadOpMappingInfoTlvPayloadSuccess)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(aicpu::dump::DumpTransTaskType::kAiCore);
+    OpDumpTaskManager taskManager;
+
+    const int32_t ret = taskManager.LoadOpMappingInfo(
+        reinterpret_cast<const char_t*>(payload.data()), static_cast<uint32_t>(payload.size()));
+
+    EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+    EXPECT_FALSE(taskManager.dumpTaskMap_.empty());
+    taskManager.ClearResource();
+}
+
+TEST_F(AicpuDumpTaskTest, LoadOpMappingInfoInvalidTlvPayloadFailed)
+{
+    std::vector<uint8_t> payload = {0x01U, 0x54U, 0x4CU, 0x56U};
+    OpDumpTaskManager taskManager;
+
+    const int32_t ret = taskManager.LoadOpMappingInfo(
+        reinterpret_cast<const char_t*>(payload.data()), static_cast<uint32_t>(payload.size()));
+
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_DUMP_FAILED);
+    EXPECT_TRUE(taskManager.dumpTaskMap_.empty());
+}
+
+TEST_F(AicpuDumpTaskTest, DumpOpInfoForUnknowShapeTlvPayloadSuccess)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload(aicpu::dump::DumpTransTaskType::kAiCore);
+    OpDumpTaskManager& taskManager = OpDumpTaskManager::GetInstance();
+    MOCKER_CPP(&OpDumpTaskManager::DoDump).stubs().will(returnValue(AICPU_SCHEDULE_OK));
+
+    const int32_t ret = taskManager.DumpOpInfoForUnknowShape(
+        reinterpret_cast<uint64_t>(payload.data()), static_cast<uint64_t>(payload.size()));
+
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
 }
 

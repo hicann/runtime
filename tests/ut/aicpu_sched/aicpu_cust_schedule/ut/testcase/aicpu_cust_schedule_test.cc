@@ -14,11 +14,13 @@
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <dlfcn.h>
+#include <utility>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "slog.h"
 #include "tsd.h"
 #include "securec.h"
+#include "dump_transport_info.h"
 #define private public
 #include "aicpusd_status.h"
 #include "aicpu_pulse.h"
@@ -73,6 +75,32 @@ int pthread_create_fail(pthread_t*, const pthread_attr_t*, void* (*)(void*), voi
 
 constexpr uint64_t CHIP_ADC = 2U;
 constexpr uint64_t CHIP_ASCEND_910B = 5U;
+
+std::vector<uint8_t> BuildDumpTransportPayload()
+{
+    aicpu::dump::DumpTransportInfo transportInfo;
+    aicpu::dump::DumpTransModelInfo model;
+    model.SetDumpPath("dump_path");
+    model.SetModelName("model0");
+    model.SetModelId(3U);
+    model.SetFlag(0x01U);
+    model.SetDumpStep("0");
+    model.SetDumpData(aicpu::dump::DumpTransDumpData::kTensor);
+    transportInfo.SetModel(std::move(model));
+
+    aicpu::dump::DumpTransTaskInfo task;
+    task.SetTaskId(5U);
+    task.SetStreamId(7U);
+    task.SetOpName("tlv_op");
+    task.SetOpType("TlvOp");
+    task.SetTaskType(aicpu::dump::DumpTransTaskType::kAiCore);
+    transportInfo.AddTask(std::move(task));
+
+    std::vector<uint8_t> payload;
+    EXPECT_EQ(transportInfo.Serialize(payload), aicpu::dump::DumpTransStatus::kOk);
+    return payload;
+}
+
 drvError_t halGetDeviceInfoFake1(uint32_t devId, int32_t moduleType, int32_t infoType, int64_t* value)
 {
     if (moduleType == 1 && infoType == 3) {
@@ -985,6 +1013,32 @@ TEST_F(AICPUCustScheduleTEST, SingleOpOrUnknownShapeOpDumpTest)
     ret = dumpTaskMgr.DumpOpInfoForUnknowShape(0, opMappingInfoLen);
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_DUMP_FAILED);
 }
+
+TEST_F(AICPUCustScheduleTEST, LoadOpMappingInfoTlvPayloadSuccess)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload();
+    OpDumpTaskManager taskManager;
+
+    const int32_t ret = taskManager.LoadOpMappingInfo(
+        reinterpret_cast<const char_t*>(payload.data()), static_cast<uint32_t>(payload.size()));
+
+    EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+    EXPECT_FALSE(taskManager.dumpTaskMap_.empty());
+    taskManager.ClearResource();
+}
+
+TEST_F(AICPUCustScheduleTEST, DumpOpInfoForUnknowShapeTlvPayloadSuccess)
+{
+    const std::vector<uint8_t> payload = BuildDumpTransportPayload();
+    const OpDumpTaskManager& taskManager = OpDumpTaskManager::GetInstance();
+    MOCKER_CPP(&OpDumpTaskManager::DoDump).stubs().will(returnValue(AICPU_SCHEDULE_OK));
+
+    const int32_t ret = taskManager.DumpOpInfoForUnknowShape(
+        reinterpret_cast<uint64_t>(payload.data()), static_cast<uint64_t>(payload.size()));
+
+    EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+}
+
 namespace AicpuSchedule {
 bool StubCheckOverflow1(int32_t& result)
 {

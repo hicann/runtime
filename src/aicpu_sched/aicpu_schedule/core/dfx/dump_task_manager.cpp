@@ -10,6 +10,7 @@
 #include "dump_task.h"
 
 #include <algorithm>
+#include <limits>
 #include <regex>
 #include <sstream>
 #include <vector>
@@ -24,6 +25,7 @@
 #include "metadef_types.h"
 #include "aicpusd_hal_interface_ref.h"
 #include "aicpusd_common.h"
+#include "dump_transport_proto_adapter.h"
 
 namespace AicpuSchedule {
 const size_t INTERNAL_STEP_SIZE = 2U;
@@ -298,8 +300,16 @@ int32_t OpDumpTaskManager::LoadOpMappingInfo(
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     aicpu::dump::OpMappingInfo opMappingInfo;
-    const std::string protoInfo(infoAddr, static_cast<uint64_t>(len));
-    const bool parseRet = opMappingInfo.ParseFromString(protoInfo);
+    bool parseRet = false;
+    const auto* const payload = PtrToPtr<const char_t, const uint8_t>(infoAddr);
+    // 通过载荷头部的 TLV 魔术字判断编码格式
+    const bool isTlvPayload = dump_transport_detail::IsTlvPayload(payload, static_cast<size_t>(len));
+    if (isTlvPayload) {
+        parseRet = dump_transport_detail::DecodeTlvPayload(payload, static_cast<size_t>(len), &opMappingInfo);
+    } else {
+        const std::string protoInfo(infoAddr, static_cast<uint64_t>(len));
+        parseRet = opMappingInfo.ParseFromString(protoInfo);
+    }
     if (!parseRet) {
         aicpusd_err("parse op mapping info failed");
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
@@ -422,8 +432,22 @@ int32_t OpDumpTaskManager::DumpOpInfoForUnknowShape(
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     aicpu::dump::OpMappingInfo opMappingInfo;
-    const std::string protoInfo(PtrToPtr<const void, const char_t>(ValueToPtr(opMappingInfoAddr)), opMappingInfoLen);
-    const bool parseRet = opMappingInfo.ParseFromString(protoInfo);
+    if (opMappingInfoLen > static_cast<uint64_t>(std::numeric_limits<size_t>::max())) {
+        aicpusd_err("op mapping info size[%llu] exceeds size_t", opMappingInfoLen);
+        return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
+    }
+    const auto* const infoAddr = PtrToPtr<const void, const char_t>(ValueToPtr(opMappingInfoAddr));
+    const auto* const payload = PtrToPtr<const char_t, const uint8_t>(infoAddr);
+    const auto payloadSize = static_cast<size_t>(opMappingInfoLen);
+    // 通过载荷头部的 TLV 魔术字判断编码格式
+    const bool isTlvPayload = dump_transport_detail::IsTlvPayload(payload, payloadSize);
+    bool parseRet = false;
+    if (isTlvPayload) {
+        parseRet = dump_transport_detail::DecodeTlvPayload(payload, payloadSize, &opMappingInfo);
+    } else {
+        const std::string protoInfo(infoAddr, opMappingInfoLen);
+        parseRet = opMappingInfo.ParseFromString(protoInfo);
+    }
     if (!parseRet) {
         aicpusd_err("parse op mapping info failed, size[%u]", opMappingInfoLen);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;

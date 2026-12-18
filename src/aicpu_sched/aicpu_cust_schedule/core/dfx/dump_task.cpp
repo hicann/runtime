@@ -18,6 +18,7 @@
 #include "aicpusd_drv_manager.h"
 #include "aicpusd_status.h"
 #include "common/aicpusd_util.h"
+#include "dump_transport_proto_adapter.h"
 #include "securec.h"
 #include "metadef_types.h"
 
@@ -890,8 +891,16 @@ int32_t OpDumpTaskManager::LoadOpMappingInfo(const char_t* const infoAddr, const
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     aicpu::dump::OpMappingInfo opMappingInfo;
-    const std::string protoInfo(infoAddr, static_cast<unsigned long>(len));
-    const bool parseRet = opMappingInfo.ParseFromString(protoInfo);
+    const auto* const payload = PtrToPtr<const char_t, const uint8_t>(infoAddr);
+    // 通过载荷头部的 TLV 魔术字判断编码格式
+    const bool isTlvPayload = dump_transport_detail::IsTlvPayload(payload, static_cast<size_t>(len));
+    bool parseRet = false;
+    if (isTlvPayload) {
+        parseRet = dump_transport_detail::DecodeTlvPayload(payload, static_cast<size_t>(len), &opMappingInfo);
+    } else {
+        const std::string protoInfo(infoAddr, static_cast<unsigned long>(len));
+        parseRet = opMappingInfo.ParseFromString(protoInfo);
+    }
     if (!parseRet) {
         aicpusd_err("parse op mapping info failed");
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
@@ -955,8 +964,18 @@ int32_t OpDumpTaskManager::DumpOpInfoForUnknowShape(
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     aicpu::dump::OpMappingInfo opMappingInfo;
-    const std::string protoInfo(PtrToPtr<const void, const char_t>(ValueToPtr(opMappingInfoAddr)), opMappingInfoLen);
-    const bool parseRet = opMappingInfo.ParseFromString(protoInfo);
+    const auto* const infoAddr = PtrToPtr<const void, const char_t>(ValueToPtr(opMappingInfoAddr));
+    const auto* const payload = PtrToPtr<const char_t, const uint8_t>(infoAddr);
+    const auto payloadSize = static_cast<size_t>(opMappingInfoLen);
+    // 通过载荷头部的 TLV 魔术字判断编码格式
+    const bool isTlvPayload = dump_transport_detail::IsTlvPayload(payload, payloadSize);
+    bool parseRet = false;
+    if (isTlvPayload) {
+        parseRet = dump_transport_detail::DecodeTlvPayload(payload, payloadSize, &opMappingInfo);
+    } else {
+        const std::string protoInfo(infoAddr, opMappingInfoLen);
+        parseRet = opMappingInfo.ParseFromString(protoInfo);
+    }
     if (!parseRet) {
         aicpusd_err("parse op mapping info failed, size[%u]", opMappingInfoLen);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
