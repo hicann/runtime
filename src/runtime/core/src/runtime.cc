@@ -3525,6 +3525,18 @@ Device* Runtime::GetDevice(const uint32_t devId, const uint32_t tsId, bool polli
     return refObj.GetVal(polling);
 }
 
+void Runtime::DestroyPrintfThreads()
+{
+    for (auto& deviceRefs : devices_) {
+        for (auto& refObj : deviceRefs) {
+            Device* const dev = refObj.GetVal(false);
+            if (dev != nullptr) {
+                dev->DestroyPrintfThread();
+            }
+        }
+    }
+}
+
 void Runtime::DeviceRelease(Device* dev, const bool isForceReset)
 {
     COND_RETURN_VOID_WARN(dev == nullptr, "ptr device is NULL!");

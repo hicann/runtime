@@ -1370,6 +1370,49 @@ TEST_F(RuntimeTest, RuntimeDestructorDoesNotDlcloseTsdClientOnExit)
     }
 }
 
+TEST_F(RuntimeTest, DestroyPrintfThreadsStopsEachLiveDevice)
+{
+    Runtime runtime;
+    RawDevice firstDevice(0U);
+    RawDevice secondDevice(1U);
+    ExitMockEngine firstEngine(&firstDevice);
+    ExitMockEngine secondEngine(&secondDevice);
+    firstDevice.engine_ = &firstEngine;
+    secondDevice.engine_ = &secondEngine;
+    runtime.devices_[0U][0U].SetVal(&firstDevice);
+    runtime.devices_[1U][0U].SetVal(&secondDevice);
+
+    MOCKER_CPP(&Engine::DestroyPrintfThread).expects(exactly(2));
+    runtime.DestroyPrintfThreads();
+
+    runtime.devices_[0U][0U].ResetVal();
+    runtime.devices_[1U][0U].ResetVal();
+    firstDevice.engine_ = nullptr;
+    secondDevice.engine_ = nullptr;
+}
+
+TEST_F(RuntimeTest, ThreadExitStopsPrintfAndJoinsCallbackThread)
+{
+    Runtime* const runtime = Runtime::Instance();
+    ASSERT_NE(runtime, nullptr);
+    ThreadGuard* const threadGuard = runtime->GetThreadGuard();
+    ASSERT_NE(threadGuard, nullptr);
+    ASSERT_EQ(GlobalStateManager::GetInstance().GetCurrentState(), RT_PROCESS_STATE_RUNNING);
+
+    const bool monitorStatus = threadGuard->GetMonitorStatus();
+    ScopeGuard restoreMonitorStatus([threadGuard, monitorStatus]() { threadGuard->SetMonitorStatus(monitorStatus); });
+    MOCKER_CPP(&Runtime::DestroyPrintfThreads).expects(once()).will(invoke(+[](Runtime* currentRuntime) {
+        EXPECT_FALSE(currentRuntime->GetThreadGuard()->GetMonitorStatus());
+    }));
+    const mmThread callbackTid = static_cast<mmThread>(42U);
+    MOCKER_CPP(&ThreadGuard::GetAllThreadTid)
+        .expects(once())
+        .will(returnValue(std::vector<std::pair<mmThread, std::string>>{{callbackTid, "THREAD_CALLBACK"}}));
+    MOCKER(mmJoinTask).expects(once()).will(returnValue(EN_OK));
+
+    ThreadGuard::ThreadExit();
+}
+
 TEST_F(RuntimeTest, PrepareProcessExitNoThrowDetachesReferencesWithoutDeletingRuntimeRegistries)
 {
     Runtime* const runtimeInstance = static_cast<Runtime*>(Runtime::Instance());

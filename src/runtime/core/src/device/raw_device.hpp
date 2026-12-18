@@ -506,6 +506,12 @@ public:
     rtError_t ParseSimdPrintInfoWithLock() override;
     void WaitForParsePrintf() override;
     void WakeUpPrintf() override;
+    void DestroyPrintfThread() override
+    {
+        if (engine_ != nullptr) {
+            engine_->DestroyPrintfThread();
+        }
+    }
     rtError_t GetPrintSimdAddress(uint64_t* const addr) override;
     rtError_t GetPrintFifoAddrAndCreateThread(uint64_t* const addr, const uint32_t model) override;
 
