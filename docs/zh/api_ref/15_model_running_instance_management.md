@@ -1583,7 +1583,7 @@ aclError aclmdlRIGetStreams(aclmdlRI modelRI, aclrtStream *streams, uint32_t *nu
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: | --- |
 | modelRI | 输入 | 模型运行实例。类型定义请参见[aclmdlRI](25-05_Typedefs.md#aclmdlRI)。 |
-| streams | 输入&输出 | 若streams传入空指针，表示获取模型运行实例关联的Stream数量，该数量通过numStreams参数返回。<br>若streams是一个数组，其大小为numStreams，则表示用于存放模型运行实例关联的所有Stream。类型定义请参见[aclrtStream](25-05_Typedefs.md#aclrtStream)。 |
+| streams | 输入&输出 | 若streams传入空指针，表示获取模型运行实例关联的Stream数量，该数量通过numStreams参数返回。<br>若streams是一个数组，其大小为numStreams，则表示用于存放模型运行实例关联的所有Stream。类型定义请参见[aclrtStream](25-05_Typedefs.md#aclrtStream)。<br>仅能将streams数组返回的Stream句柄传入[aclmdlRIGetTasksByStream](#aclmdlRIGetTasksByStream)接口，获取指定Stream中的所有任务。 |
 | numStreams | 输入&输出 | 作为输入时，表示streams数组大小。<br>作为输出时，表示模型运行实例关联的Stream的数量。 |
 
 ### 返回值说明
