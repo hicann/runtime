@@ -232,8 +232,8 @@ The third-party open-source software dependencies for runtime compilation are as
 |---|---|---|
 | abseil-cpp | 20230802.1 | [abseil-cpp-20230802.1.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/abseil-cpp/abseil-cpp-20230802.1.tar.gz) |
 | abseil-cpp_patch | 20230802.1-h0 | [patch/backport-CVE-2025-0838.patch](https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1-h0/backport-CVE-2025-0838.patch) |
-| acl-compat (x86_64) | 9.3.0 | [acl-compat_9.3.0_linux-x86_64.tar.gz](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/20261112_newest/acl-compat_9.3.0_linux-x86_64.tar.gz) |
-| acl-compat (aarch64) | 9.3.0 | [acl-compat_9.3.0_linux-aarch64.tar.gz](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/20261112_newest/acl-compat_9.3.0_linux-aarch64.tar.gz) |
+| acl-compat (x86_64) | 9.3.0 | [acl-compat_9.3.0_linux-x86_64.tar.gz](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/20261216_newest/acl-compat_9.3.0_linux-x86_64.tar.gz) |
+| acl-compat (aarch64) | 9.3.0 | [acl-compat_9.3.0_linux-aarch64.tar.gz](https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/20261216_newest/acl-compat_9.3.0_linux-aarch64.tar.gz) |
 | boost | 1.87.0 | [boost_1_87_0.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/boost/boost_1_87_0.tar.gz) |
 | eigen | 5.0.0 | [eigen-5.0.0.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/eigen/eigen-5.0.0.tar.gz) |
 | googletest | 1.14.0 | [googletest-1.14.0.tar.gz](https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/googletest/googletest-1.14.0.tar.gz) |

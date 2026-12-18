@@ -49,8 +49,8 @@ DOWNLOAD_LIST=(
     "${OBS_URL}/abseil-cpp/abseil-cpp-20230802.1.tar.gz 987ce98f02eefbaf930d6e38ab16aa05737234d7afbab2d5c4ea7adbe50c28ed abseil-cpp-20230802.1.tar.gz"
     "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1-h0/backport-CVE-2025-0838.patch a4e4ef6fc4f4c1ed871a3472c5e650068aaadaad2adfef2c8ccb00918bb36d8c patch/backport-CVE-2025-0838.patch"
     # ACL digests were computed from the HTTPS archives; acl_compat.cmake has no hash.
-    "https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/20261112_newest/acl-compat_9.3.0_linux-x86_64.tar.gz 6430383075b32d0163842d84f57d547547ad2cc32062d3d6b5c02dea050c7882 acl-compat_9.3.0_linux-x86_64.tar.gz"
-    "https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/20261112_newest/acl-compat_9.3.0_linux-aarch64.tar.gz c101a40b55e3412899920fbd3bb464e5e0308619bb013119916a379d1cf0028a acl-compat_9.3.0_linux-aarch64.tar.gz"
+    "https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/20261216_newest/acl-compat_9.3.0_linux-x86_64.tar.gz e4ea1cfc2220fc168d31eb437a3d3e4237b159ad6014c2f00224cd3458f9f9f8 acl-compat_9.3.0_linux-x86_64.tar.gz"
+    "https://ascend-cann.obs.cn-north-4.myhuaweicloud.com/CANN/20261216_newest/acl-compat_9.3.0_linux-aarch64.tar.gz 0ddab6287cfdf90bfaf12e4a64b6eef6e58e434b3e09516aca6ed4dcd2506ec3 acl-compat_9.3.0_linux-aarch64.tar.gz"
     "${OBS_URL}/boost/boost_1_87_0.tar.gz f55c340aa49763b1925ccf02b2e83f35fdcf634c9d5164a2acb87540173c741d boost_1_87_0.tar.gz"
     "${OBS_URL}/eigen/eigen-5.0.0.tar.gz 93f7f0462988b934e632a9fba58af55192ffceae38e8f46233f4f62cb1e79370 eigen-5.0.0.tar.gz"
     "${OBS_URL}/googletest/googletest-1.14.0.tar.gz 8ad598c73ad796e0d8280b082cebd82a630d73e73cd3c70057938a6501bba5d7 googletest-1.14.0.tar.gz"
