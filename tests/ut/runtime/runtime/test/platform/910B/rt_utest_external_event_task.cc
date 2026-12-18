@@ -297,6 +297,22 @@ TEST_F(ExternalEventTaskTest910B, ExternalEventItemsOrderedByTaskKey)
     EXPECT_EQ(waitIter->second, secondEvent);
 }
 
+TEST_F(ExternalEventTaskTest910B, QueryWaitStatusRejectsExternalWaitFlag)
+{
+    rtEvent_t event = nullptr;
+    ASSERT_EQ(rtEventCreate(&event), RT_ERROR_NONE);
+    Event* eventObj = rt_ut::UnwrapOrNull<Event>(event);
+    ASSERT_NE(eventObj, nullptr);
+
+    // Exercise the wait flag check independently of the rejection for new-mode events.
+    eventObj->SetWaitFlag(RT_EVENT_WAIT_EXTERNAL);
+    rtEventWaitStatus_t status = EVENT_STATUS_NOT_READY;
+    EXPECT_EQ(rtEventQueryWaitStatus(event, &status), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(status, EVENT_STATUS_NOT_READY);
+
+    EXPECT_EQ(rtEventDestroy(event), RT_ERROR_NONE);
+}
+
 TEST_F(ExternalEventTaskTest910B, ExternalWaitPlaceholderMaterializesMemWaitResourceAtFinalize)
 {
     MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
@@ -328,6 +344,9 @@ TEST_F(ExternalEventTaskTest910B, ExternalWaitPlaceholderMaterializesMemWaitReso
 
     rtModel_t modelHandle = nullptr;
     ASSERT_EQ(rtStreamEndCapture(stream, &modelHandle), RT_ERROR_NONE);
+    rtEventWaitStatus_t status = EVENT_STATUS_NOT_READY;
+    EXPECT_EQ(rtEventQueryWaitStatus(event, &status), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(status, EVENT_STATUS_NOT_READY);
     EXPECT_EQ(waitTask->type, TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL);
     EXPECT_EQ(waitTask->sqeNum, MEM_WAIT_V2_SQE_NUM);
     EXPECT_EQ(waitTask->updateInfo, nullptr);
