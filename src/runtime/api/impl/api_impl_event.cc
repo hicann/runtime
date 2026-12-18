@@ -12,6 +12,7 @@
 
 #include <string>
 #include "api_impl_event.hpp"
+#include "runtime/rt_inner_event.h"
 
 #include "event.hpp"
 #include "device.hpp"
@@ -97,6 +98,9 @@ rtError_t ApiImplEvent::EventQueryWaitStatus(Event* const evt, rtEventWaitStatus
     if (evtCaptureError != RT_ERROR_NONE) {
         return evtCaptureError;
     }
+    COND_RETURN_WARN(
+        evt->GetWaitFlag() == RT_EVENT_WAIT_EXTERNAL, RT_ERROR_FEATURE_NOT_SUPPORT,
+        "Events used with ACL_EVENT_WAIT_EXTERNAL do not support querying wait status.");
     COND_RETURN_WARN(
         evt->IsNewMode(), RT_ERROR_FEATURE_NOT_SUPPORT, "The current mode is not supported, mode=%d",
         static_cast<int32_t>(evt->IsNewMode()));
