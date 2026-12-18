@@ -970,10 +970,8 @@ rtError_t DeviceErrorProc::ReportRingBuffer(uint16_t* errorStreamId)
     return RT_ERROR_TASK_MONITOR;
 }
 
-void ConvertErrorCodeForFastReport(StarsOpExceptionInfo* report)
+static void ConvertErrorCodeForFastReportImpl(const uint32_t sqeType, uint32_t& errorCode)
 {
-    const uint32_t sqeType = report->sqeType;
-    const uint32_t errorCode = report->errorCode;
     // 定义映射表 [任务类型][原错误码] -> 新错误码
     std::unordered_map<uint32_t, std::unordered_map<uint32_t, uint32_t>> errorMap;
     GetFastRingBufferErrorMap(errorMap);
@@ -982,9 +980,19 @@ void ConvertErrorCodeForFastReport(StarsOpExceptionInfo* report)
     if (taskIt != errorMap.end()) {
         auto errorIt = taskIt->second.find(errorCode);
         if (errorIt != taskIt->second.end()) {
-            report->errorCode = errorIt->second;
+            errorCode = errorIt->second;
         }
     }
+}
+
+void ConvertErrorCodeForFastReport(StarsOpExceptionInfo* report)
+{
+    ConvertErrorCodeForFastReportImpl(report->sqeType, report->errorCode);
+}
+
+void ConvertErrorCodeForFastReport(StarsV2OpExceptionInfo* report)
+{
+    ConvertErrorCodeForFastReportImpl(report->sqeType, report->errorCode);
 }
 
 rtError_t DeviceErrorProc::ProcCleanRingbuffer()

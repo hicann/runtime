@@ -103,7 +103,7 @@ public:
     // read ringbuffer for watchDog.
     rtError_t ReportRingBuffer(uint16_t* errorStreamId);
     void ProcessReportFastRingBuffer();
-    void MapFusionTaskErrorCode(const TaskInfo* tsk, StarsOpExceptionInfo* report) const;
+    void MapFusionTaskErrorCode(const TaskInfo* tsk, StarsV2OpExceptionInfo* report) const;
 
     rtError_t ProcCleanRingbuffer();
     void ProcClearFastRingBuffer() const;
@@ -269,8 +269,9 @@ void UpdateCommErrorInfoStreamId(StarsDeviceErrorInfo* const errorInfo, const ui
 uint16_t GetMteErrWaitCount();
 std::string FormatRasFaultDesc(const uint32_t eventId, const std::string& eventName);
 RasEventMatch QueryRasFaultEvents(const Device* const dev, uint64_t deviceTimeMs, uint64_t windowAfterMs);
-void ConvertErrorCodeForFastReport(StarsOpExceptionInfo* report);
 void GetFastRingBufferErrorMap(std::unordered_map<uint32_t, std::unordered_map<uint32_t, uint32_t>>& errorMap);
+void ConvertErrorCodeForFastReport(StarsOpExceptionInfo* report);
+void ConvertErrorCodeForFastReport(StarsV2OpExceptionInfo* report);
 void InitFastRingBuffer(void* fastRingBufferAddr);
 
 std::string GetTaskKernelName(const TaskInfo* task);

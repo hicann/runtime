@@ -63,7 +63,7 @@ static bool g_registerDavidErrorProc = RegisterDavidErrorProcFunc();
 
 uint16_t GetMteErrWaitCount() { return RAS_QUERY_MAX_COUNT; }
 
-void DeviceErrorProc::MapFusionTaskErrorCode(const TaskInfo* tsk, StarsOpExceptionInfo* report) const
+void DeviceErrorProc::MapFusionTaskErrorCode(const TaskInfo* tsk, StarsV2OpExceptionInfo* report) const
 {
     if ((tsk->type != TS_TASK_TYPE_FUSION_KERNEL) || (report->sqeType != RT_DAVID_SQE_TYPE_FUSION)) {
         return;
@@ -82,7 +82,7 @@ void DeviceErrorProc::MapFusionTaskErrorCode(const TaskInfo* tsk, StarsOpExcepti
     }
 }
 
-// fast ringbuffer(4k): DevRingBufferCtlInfo + RingBufferElementInfo + StarsOpExceptionInfo
+// fast ringbuffer(4k): DevRingBufferCtlInfo + RingBufferElementInfo + StarsV2OpExceptionInfo
 void DeviceErrorProc::ProcessReportFastRingBuffer()
 {
     COND_RETURN_VOID(device_ == nullptr, "device_ can not be nullptr.");
@@ -110,9 +110,9 @@ void DeviceErrorProc::ProcessReportFastRingBuffer()
     }
     while (head != tail) {
         RT_LOG(RT_LOG_DEBUG, "fast ring buffer depth=[%u], head=[%u], tail=[%u].", depth, head, tail);
-        StarsOpExceptionInfo* report = RtValueToPtr<StarsOpExceptionInfo*>(
+        StarsV2OpExceptionInfo* report = RtValueToPtr<StarsV2OpExceptionInfo*>(
             RtPtrToValue(fastRingBufferAddr_) + sizeof(DevRingBufferCtlInfo) + sizeof(RingBufferElementInfo) +
-            head * sizeof(StarsOpExceptionInfo));
+            head * sizeof(StarsV2OpExceptionInfo));
         ConvertErrorCodeForFastReport(report);
         uint32_t streamId = report->streamId;
         if (streamId == UINT16_MAX) {
@@ -124,12 +124,12 @@ void DeviceErrorProc::ProcessReportFastRingBuffer()
             RT_LOG_INNER_MSG(
                 RT_LOG_ERROR,
                 "The fast ring buffer reports an error,"
-                " device_id=%u, stream_id=%u, task_id=%u, sq_head=%u, sqe_type=%u, error_code=%#x, "
+                " device_id=%u, stream_id=%u, task_sn=%u, sq_head=%u, sqe_type=%u, error_code=%#x, "
                 "kernel_name=none.",
-                device_->Id_(), streamId, report->taskId, report->sqHead, report->sqeType, report->errorCode);
+                device_->Id_(), streamId, report->taskSn, report->sqHead, report->sqeType, report->errorCode);
             RT_LOG(
-                RT_LOG_ERROR, "The task has been recycled, stream_id=%u, sq_id=%u, task_id=%u.", streamId, report->sqId,
-                report->taskId);
+                RT_LOG_ERROR, "The task has been recycled, stream_id=%u, sq_id=%u, task_sn=%u.", streamId, report->sqId,
+                report->taskSn);
             head = (head + 1U) % depth;
             ctrlInfo->head = head;
             continue;

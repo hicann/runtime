@@ -46,12 +46,6 @@
 using namespace testing;
 using namespace cce::runtime;
 
-namespace cce {
-namespace runtime {
-void ConvertErrorCodeForFastReport(StarsOpExceptionInfo* report);
-}
-} // namespace cce
-
 class CloudV2DeviceTest : public testing::Test {
 protected:
     static void SetUpTestCase() {}

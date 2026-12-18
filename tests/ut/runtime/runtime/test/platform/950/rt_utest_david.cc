@@ -6722,12 +6722,12 @@ TEST_F(DavidTaskTest, ProcessReportFastRingBuffer_with_valid_task)
     ctrlInfo->tail = 1U;
     ctrlInfo->ringBufferLen = 2U;
 
-    StarsOpExceptionInfo* starsReport = RtValueToPtr<StarsOpExceptionInfo*>(
+    StarsV2OpExceptionInfo* starsReport = RtValueToPtr<StarsV2OpExceptionInfo*>(
         RtPtrToValue(buffer.get()) + sizeof(DevRingBufferCtlInfo) + sizeof(RingBufferElementInfo));
     starsReport->sqeType = RT_DAVID_SQE_TYPE_AIC;
     starsReport->streamId = 0U;
     starsReport->sqHead = 0U;
-    starsReport->taskId = 0U;
+    starsReport->taskSn = 0U;
     starsReport->errorCode = TS_ERROR_TASK_EXCEPTION;
 
     TaskInfo taskInfo;
@@ -6748,6 +6748,39 @@ TEST_F(DavidTaskTest, ProcessReportFastRingBuffer_with_valid_task)
     GlobalMockObject::verify();
 }
 
+// fast ringbuffer 反查任务已被回收：打印 task_sn 定位日志并推进 head，不上报回调。
+TEST_F(DavidTaskTest, ProcessReportFastRingBuffer_task_recycled)
+{
+    DeviceErrorProc* errorProc = new DeviceErrorProc(dev_);
+    std::unique_ptr<char[]> buffer(new (std::nothrow) char[4096]);
+    memset_s(buffer.get(), 4096, 0, 4096);
+
+    DevRingBufferCtlInfo* ctrlInfo = RtPtrToPtr<DevRingBufferCtlInfo*>(buffer.get());
+    ctrlInfo->magic = RINGBUFFER_MAGIC;
+    ctrlInfo->head = 0U;
+    ctrlInfo->tail = 1U;
+    ctrlInfo->ringBufferLen = 2U;
+
+    StarsV2OpExceptionInfo* starsReport = RtValueToPtr<StarsV2OpExceptionInfo*>(
+        RtPtrToValue(buffer.get()) + sizeof(DevRingBufferCtlInfo) + sizeof(RingBufferElementInfo));
+    starsReport->sqeType = RT_DAVID_SQE_TYPE_AIC;
+    starsReport->streamId = 0U;
+    starsReport->sqHead = 3U;
+    starsReport->taskSn = 7U;
+    starsReport->errorCode = TS_ERROR_TASK_EXCEPTION;
+
+    errorProc->fastRingBufferAddr_ = buffer.get();
+    MOCKER(GetTaskInfo).stubs().will(returnValue(static_cast<TaskInfo*>(nullptr)));
+    MOCKER(TaskFailCallBack).expects(never());
+    errorProc->ProcessReportFastRingBuffer();
+
+    EXPECT_EQ(ctrlInfo->head, 1U);
+
+    errorProc->fastRingBufferAddr_ = nullptr;
+    delete errorProc;
+    GlobalMockObject::verify();
+}
+
 TEST_F(DavidTaskTest, MapFusionTaskErrorCode_guard_non_fusion_task_type)
 {
     DeviceErrorProc* errorProc = new DeviceErrorProc(dev_);
@@ -6757,7 +6790,7 @@ TEST_F(DavidTaskTest, MapFusionTaskErrorCode_guard_non_fusion_task_type)
     taskInfo.tid = 1U;
     InitByStream(&taskInfo, stream_);
 
-    StarsOpExceptionInfo report = {};
+    StarsV2OpExceptionInfo report = {};
     report.sqeType = RT_DAVID_SQE_TYPE_FUSION;
     report.errorCode = TS_ERROR_TASK_EXCEPTION;
 
@@ -6777,7 +6810,7 @@ TEST_F(DavidTaskTest, MapFusionTaskErrorCode_guard_non_fusion_sqe_type)
     taskInfo.tid = 1U;
     InitByStream(&taskInfo, stream_);
 
-    StarsOpExceptionInfo report = {};
+    StarsV2OpExceptionInfo report = {};
     report.sqeType = RT_DAVID_SQE_TYPE_AIC;
     report.errorCode = TS_ERROR_TASK_EXCEPTION;
 
@@ -6798,7 +6831,7 @@ TEST_F(DavidTaskTest, MapFusionTaskErrorCode_aicore_exception)
     taskInfo.u.fusionKernelTask.sqeSubType = (1U << 2);
     InitByStream(&taskInfo, stream_);
 
-    StarsOpExceptionInfo report = {};
+    StarsV2OpExceptionInfo report = {};
     report.sqeType = RT_DAVID_SQE_TYPE_FUSION;
     report.errorCode = TS_ERROR_TASK_EXCEPTION;
 
@@ -6819,7 +6852,7 @@ TEST_F(DavidTaskTest, MapFusionTaskErrorCode_aicore_timeout)
     taskInfo.u.fusionKernelTask.sqeSubType = (1U << 2);
     InitByStream(&taskInfo, stream_);
 
-    StarsOpExceptionInfo report = {};
+    StarsV2OpExceptionInfo report = {};
     report.sqeType = RT_DAVID_SQE_TYPE_FUSION;
     report.errorCode = TS_ERROR_TASK_TIMEOUT;
 
@@ -6840,7 +6873,7 @@ TEST_F(DavidTaskTest, MapFusionTaskErrorCode_ccu_exception)
     taskInfo.u.fusionKernelTask.sqeSubType = 0x18U;
     InitByStream(&taskInfo, stream_);
 
-    StarsOpExceptionInfo report = {};
+    StarsV2OpExceptionInfo report = {};
     report.sqeType = RT_DAVID_SQE_TYPE_FUSION;
     report.errorCode = TS_ERROR_TASK_EXCEPTION;
 
@@ -6861,7 +6894,7 @@ TEST_F(DavidTaskTest, MapFusionTaskErrorCode_ccu_timeout)
     taskInfo.u.fusionKernelTask.sqeSubType = 0x18U;
     InitByStream(&taskInfo, stream_);
 
-    StarsOpExceptionInfo report = {};
+    StarsV2OpExceptionInfo report = {};
     report.sqeType = RT_DAVID_SQE_TYPE_FUSION;
     report.errorCode = TS_ERROR_TASK_TIMEOUT;
 
@@ -6882,7 +6915,7 @@ TEST_F(DavidTaskTest, MapFusionTaskErrorCode_aicpu_exception)
     taskInfo.u.fusionKernelTask.sqeSubType = 0x01U;
     InitByStream(&taskInfo, stream_);
 
-    StarsOpExceptionInfo report = {};
+    StarsV2OpExceptionInfo report = {};
     report.sqeType = RT_DAVID_SQE_TYPE_FUSION;
     report.errorCode = TS_ERROR_TASK_EXCEPTION;
 
@@ -6903,7 +6936,7 @@ TEST_F(DavidTaskTest, MapFusionTaskErrorCode_aicpu_timeout)
     taskInfo.u.fusionKernelTask.sqeSubType = 0x01U;
     InitByStream(&taskInfo, stream_);
 
-    StarsOpExceptionInfo report = {};
+    StarsV2OpExceptionInfo report = {};
     report.sqeType = RT_DAVID_SQE_TYPE_FUSION;
     report.errorCode = TS_ERROR_TASK_TIMEOUT;
 
@@ -6924,7 +6957,7 @@ TEST_F(DavidTaskTest, MapFusionTaskErrorCode_no_matching_sub_task)
     taskInfo.u.fusionKernelTask.sqeSubType = 0x02U;
     InitByStream(&taskInfo, stream_);
 
-    StarsOpExceptionInfo report = {};
+    StarsV2OpExceptionInfo report = {};
     report.sqeType = RT_DAVID_SQE_TYPE_FUSION;
     report.errorCode = TS_ERROR_TASK_EXCEPTION;
 
