@@ -1077,7 +1077,7 @@ aclError aclrtActiveStream(aclrtStream activeStream, aclrtStream stream)
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id337 -->
 <!-- npu="A3" id338 -->
-- Atlas A3系列产品：不支持
+- Atlas A3系列产品：支持
 <!-- end id338 -->
 <!-- npu="910b" id339 -->
 - Atlas A2系列产品：支持
@@ -1128,7 +1128,7 @@ aclError aclrtSwitchStream(void *leftValue, aclrtCondition cond, void *rightValu
 - Ascend 950PR&950DT系列产品：支持
 <!-- end id2213 -->
 <!-- npu="A3" id2214 -->
-- Atlas A3系列产品：不支持
+- Atlas A3系列产品：支持
 <!-- end id2214 -->
 <!-- npu="910b" id2215 -->
 - Atlas A2系列产品：支持
