@@ -582,8 +582,8 @@ int32_t DevprofDrvAicpu::SendAddtionalInfo()
         uint64_t reportEndTime = analysis::dvvp::common::utils::Utils::GetClockMonotonicRaw();
         aicpuAdditionalBuffer_.BatchPopBufferIndexShift(outPtr, outSize);
         uint64_t allEndTime = analysis::dvvp::common::utils::Utils::GetClockMonotonicRaw();
-        MSPROF_LOGI(
-            "#%u: report str2id data success, report cost: %llu ns, all cost: %llu ns, data size: %zu", times,
+        MSPROF_LOGD(
+            "#%u: report str2id data success, report cost: %llu ns, all cost: %llu ns, data size: %zu bytes", times,
             (reportEndTime - reportStartTime), (allEndTime - allStartTime), outSize);
         times++;
     }
@@ -730,8 +730,8 @@ void DevprofDrvAicpu::RunNormalMode()
         uint64_t reportEndTime = analysis::dvvp::common::utils::Utils::GetClockMonotonicRaw();
         aicpuAdditionalBuffer_.BatchPopBufferIndexShift(outPtr, outSize);
         uint64_t allEndTime = analysis::dvvp::common::utils::Utils::GetClockMonotonicRaw();
-        MSPROF_LOGI(
-            "report data success, report cost: %llu ns, all cost: %llu ns, data size: %zu",
+        MSPROF_LOGD(
+            "Reported data, ret: %d, report cost: %llu ns, all cost: %llu ns, data size: %zu bytes.", ret,
             (reportEndTime - reportStartTime), (allEndTime - allStartTime), outSize);
     }
     // send str2id keys to host if not null

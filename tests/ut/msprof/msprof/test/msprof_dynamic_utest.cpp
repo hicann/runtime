@@ -760,6 +760,26 @@ TEST_F(MSPROF_DYNAMIC_SERVER_UTEST, DynProfMgr_IsProfStarted)
     EXPECT_EQ(true, DynProfMgr::instance()->IsProfStarted());
 }
 
+TEST_F(MSPROF_DYNAMIC_SERVER_UTEST, DynProfMgr_SaveDevicesInfo_BeforeStartWillBeDropped)
+{
+    auto dynProfMgr = DynProfMgr::instance();
+    auto dynProfSrvBak = dynProfMgr->dynProfSrv_;
+    auto dynProfThreadBak = dynProfMgr->dynProfThread_;
+    dynProfMgr->dynProfSrv_ = nullptr;
+    dynProfMgr->dynProfThread_ = nullptr;
+
+    dynProfMgr->SaveDevicesInfo(1, 0, true);
+    dynProfMgr->SaveDevicesInfoSecurity(1, 2, true);
+
+    dynProfMgr->dynProfSrv_ = std::make_shared<DynProfServer>();
+    dynProfMgr->SaveDevicesInfo(1, 1, true);
+    EXPECT_EQ(1, dynProfMgr->dynProfSrv_->devicesInfo_.size());
+    EXPECT_EQ(1, dynProfMgr->dynProfSrv_->devicesInfo_.count(1));
+
+    dynProfMgr->dynProfSrv_ = dynProfSrvBak;
+    dynProfMgr->dynProfThread_ = dynProfThreadBak;
+}
+
 class DYNAMIC_THREAD_UTEST : public testing::Test {
 protected:
     virtual void SetUp() {}

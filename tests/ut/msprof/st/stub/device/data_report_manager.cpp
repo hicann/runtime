@@ -9,6 +9,7 @@
  */
 #include "data_report_manager.h"
 #include <algorithm>
+#include <thread>
 #include <unistd.h>
 #include "prof_common.h"
 #include "prof_acl_api.h"
@@ -25,6 +26,9 @@ DataReportManager& DataReportManager::GetInstance()
 
 int32_t DataReportManager::SimulateReport()
 {
+    MSPROF_LOGI(
+        "SimulateReport enter, module count: %zu, msprofTx: %d, thread: %llu.", modules_.size(), msprofTx_ ? 1 : 0,
+        static_cast<unsigned long long>(std::hash<std::thread::id>{}(std::this_thread::get_id())));
     if (msprofTx_) {
         ProcessMsprofTxSwitch();
     }
@@ -123,7 +127,9 @@ int32_t DataReportManager::ProcessAclSwitch(void* const data, const uint32_t len
         [this](uint64_t profSwitch, uint32_t type) {
             if (((profSwitch & PROF_ACL_API) != 0U) && (type == 1U)) {
                 this->modules_.emplace_back(REPORT_MODULE_MAP.at("Acl"));
-                MSPROF_EVENT("modules_ insert, Acl.");
+                MSPROF_EVENT(
+                    "modules_ insert Acl, module count: %zu, thread: %llu.", this->modules_.size(),
+                    static_cast<unsigned long long>(std::hash<std::thread::id>{}(std::this_thread::get_id())));
             }
             return REPORT_SUCCESS;
         },

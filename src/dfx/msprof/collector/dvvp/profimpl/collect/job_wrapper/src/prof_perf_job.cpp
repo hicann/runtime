@@ -109,27 +109,31 @@ void PerfExtraTask::PerfScriptTask()
     size_t size = perfDataFiles.size();
     std::string retFileName;
     const size_t lastOne = 1;
+    size_t processedCount = 0;
 
     for (; (size > lastOne) && (i < (size - lastOne)); i++) {
-        MSPROF_LOGI("PerfExtraTask file: %s", perfDataFiles[i].c_str());
         ResolvePerfRecordData(perfDataFiles[i]);
         retFileName = perfDataFiles[i] + MSVP_PROF_PERF_RET_FILE_SUFFIX;
         StoreData(retFileName);
 
         (void)::remove(perfDataFiles[i].c_str());
         (void)::remove(retFileName.c_str());
+        processedCount++;
     }
 
     if (IsQuit()) {
         for (; i < size; i++) {
-            MSPROF_LOGI("PerfExtraTask file: %s", perfDataFiles[i].c_str());
             ResolvePerfRecordData(perfDataFiles[i]);
             retFileName = perfDataFiles[i] + MSVP_PROF_PERF_RET_FILE_SUFFIX;
             StoreData(retFileName);
 
             (void)::remove(perfDataFiles[i].c_str());
             (void)::remove(retFileName.c_str());
+            processedCount++;
         }
+    }
+    if (processedCount > 0) {
+        MSPROF_LOGI("PerfExtraTask processed perf data files, count: %zu.", processedCount);
     }
 }
 
@@ -550,6 +554,8 @@ void ProfAicpuHscbJob::SendData() const
     SHARED_PTR_ALIA<char> buf;
     MSVP_MAKE_SHARED_ARRAY(buf, char, PERF_DATA_BUFF_SIZE_M, return);
     const std::string perfRetName = "data/aicpu.hscb.data";
+    uint64_t totalChunkCount = 0;
+    uint64_t totalDataSize = 0;
     while (ifs.good()) {
         (void)memset_s(buf.get(), PERF_DATA_BUFF_SIZE_M, 0, PERF_DATA_BUFF_SIZE_M);
         ifs.read(buf.get(), PERF_DATA_BUFF_SIZE_M - 1);
@@ -562,12 +568,16 @@ void ProfAicpuHscbJob::SendData() const
             collectionJobCfg_->comParams->jobCtx->job_id, collectionJobCfg_->comParams->jobCtx->dev_id);
         fileChunk->chunkModule = FileChunkDataModule::PROFILING_IS_FROM_DEVICE;
         if (AdprofCollectorProxy::instance()->AdprofStarted()) {
-            MSPROF_LOGI("Begin to send data of perf stat, datasize: %zu.", fileChunk->chunkSize);
             AdprofCollectorProxy::instance()->Report(fileChunk);
         }
+        totalChunkCount++;
+        totalDataSize += fileChunk->chunkSize;
     }
 
     ifs.close();
+    MSPROF_LOGI(
+        "Send data of perf stat finished, chunk count: %llu, total data size: %llu bytes.", totalChunkCount,
+        totalDataSize);
     (void)::remove(canonicalizedPath.c_str());
     MSPROF_LOGI("Success to remove hscb data: %s.", canonicalizedPath.c_str());
 }

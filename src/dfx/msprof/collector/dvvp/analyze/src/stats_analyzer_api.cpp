@@ -345,8 +345,9 @@ void StatsAnalyzerApi::WriteTotalTimeData(std::ofstream& file, const std::map<ui
         file << ",";
         file << (static_cast<float>(iter->second.totalTime) / hostFreq); // syscnt * (1 / ghz) = ns
         file << std::endl;
-        MSPROF_LOGI(
-            "Write thread: %u, total time: %llu, to acl_api_total_time.csv.", iter->first, iter->second.totalTime);
+        MSPROF_LOGD(
+            "Write thread: %u, total time: %llu cycle, to acl_api_total_time.csv.", iter->first,
+            iter->second.totalTime);
     }
 }
 
@@ -437,9 +438,9 @@ void StatsAnalyzerApi::WriteStatisticsData(
             file << ",";
             file << innerIt->second.apiCount;
             file << std::endl;
-            MSPROF_LOGI(
-                "Write thread: %u, name: %s, type: %s, max cnt: %llu, min cnt: %llu, all cnt: %llu, "
-                "count: %u, cpu freq: %f to acl_api_statistics.csv.",
+            MSPROF_LOGD(
+                "Write thread: %u, name: %s, type: %s, max time: %llu cycle, min time: %llu cycle, total time: %llu "
+                "cycle, count: %u, cpu freq: %f GHz to acl_api_statistics.csv.",
                 iter->first, name.c_str(), type.c_str(), innerIt->second.apiMaxTime, innerIt->second.apiMinTime,
                 innerIt->second.apiTime, innerIt->second.apiCount, hostFreq);
         }

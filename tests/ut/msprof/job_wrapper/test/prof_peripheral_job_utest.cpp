@@ -39,6 +39,7 @@
 #include "prof_perf_job.h"
 #include "channel_job.h"
 #include "uploader_mgr.h"
+#include "adprof_collector_proxy.h"
 
 using namespace analysis::dvvp::common::error;
 using namespace analysis::dvvp::message;
@@ -807,6 +808,56 @@ TEST_F(JOB_WRAPPER_PROF_HSCB_JOB_TEST, AicpuHscbSendData)
     MOCKER(analysis::dvvp::common::utils::Utils::CanonicalizePath).stubs().will(returnValue(work_path));
     EXPECT_EQ(PROFILING_FAILED, profAicpuHscb->GetAicpuHscbCmd(0, events, profHscb));
     EXPECT_EQ(PROFILING_FAILED, profAicpuHscb->GetAicpuHscbCmd(0, events, profHscb));
+}
+
+TEST_F(JOB_WRAPPER_PROF_HSCB_JOB_TEST, AicpuHscbSendDataWhenAdprofStarted)
+{
+    GlobalMockObject::verify();
+
+    const std::string workDir = "/tmp/jw_hscb_adprof_" + std::to_string(getpid());
+    ASSERT_EQ(0, mkdir(workDir.c_str(), 0700));
+    const std::string hscbDataFile = workDir + "/hscb.data.0";
+    const std::string hscbData = "hscb-data";
+    {
+        std::ofstream ofs(hscbDataFile);
+        ASSERT_TRUE(ofs.is_open());
+        ofs << hscbData;
+    }
+
+    std::vector<std::shared_ptr<analysis::dvvp::ProfileFileChunk>> reportedChunks;
+    auto reportFunc = [&reportedChunks](std::shared_ptr<analysis::dvvp::ProfileFileChunk> chunk) -> int32_t {
+        reportedChunks.push_back(chunk);
+        return PROFILING_SUCCESS;
+    };
+    auto adprofStartedFunc = []() -> bool { return true; };
+    ASSERT_EQ(PROFILING_SUCCESS, AdprofCollectorProxy::instance()->BindFunction(reportFunc, adprofStartedFunc));
+
+    collectionJobCfg_->comParams->devId = 0;
+    collectionJobCfg_->comParams->params->cpu_profiling = "on";
+    collectionJobCfg_->comParams->jobCtx->tag = "tag";
+    collectionJobCfg_->jobParams.dataPath = workDir + "/hscb.data";
+    auto profAicpuHscb = std::make_shared<Analysis::Dvvp::JobWrapper::ProfAicpuHscbJob>();
+    profAicpuHscb->collectionJobCfg_ = collectionJobCfg_;
+    profAicpuHscb->SendData();
+
+    ASSERT_EQ(PROFILING_SUCCESS, AdprofCollectorProxy::instance()->BindFunction(nullptr, nullptr));
+    EXPECT_FALSE(AdprofCollectorProxy::instance()->AdprofStarted());
+
+    ASSERT_GE(reportedChunks.size(), 2u);
+    const std::string retFileName = "data/aicpu.hscb.data.tag";
+    EXPECT_EQ(retFileName, reportedChunks[0]->fileName);
+    EXPECT_NE(std::string::npos, reportedChunks[0]->chunk.find("HscbStartMono:"));
+    EXPECT_EQ(reportedChunks[0]->chunk.size(), reportedChunks[0]->chunkSize);
+    EXPECT_EQ(retFileName, reportedChunks[1]->fileName);
+    EXPECT_EQ(hscbData, reportedChunks[1]->chunk);
+    EXPECT_EQ(hscbData.size(), reportedChunks[1]->chunkSize);
+    EXPECT_EQ(static_cast<size_t>(-1), reportedChunks[1]->offset);
+    EXPECT_EQ(
+        static_cast<int32_t>(analysis::dvvp::common::config::PROFILING_IS_FROM_DEVICE), reportedChunks[1]->chunkModule);
+    // the reported data file is consumed by SendData
+    EXPECT_FALSE(analysis::dvvp::common::utils::Utils::IsFileExist(hscbDataFile));
+
+    EXPECT_EQ(0, rmdir(workDir.c_str()));
 }
 
 TEST_F(JOB_WRAPPER_PROF_HSCB_JOB_TEST, AicpuHscbProcess)
