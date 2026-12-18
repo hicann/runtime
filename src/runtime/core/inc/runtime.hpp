@@ -289,6 +289,7 @@ public:
     rtError_t ControlSchedGate(const uint32_t deviceId, const bool resume);
     void DeviceRelease(Device* dev, const bool isForceReset = false);
     Device* GetDevice(const uint32_t devId, const uint32_t tsId, bool polling = true);
+    void DestroyPrintfThreads();
 
     rtError_t ProfilerStop(
         const uint64_t profConfig, const int32_t numsDev, uint32_t* const deviceList,

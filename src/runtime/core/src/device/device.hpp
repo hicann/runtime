@@ -449,6 +449,7 @@ public:
     virtual rtError_t ParseSimdPrintInfoWithLock() = 0;
     virtual void WaitForParsePrintf() = 0;
     virtual void WakeUpPrintf() = 0;
+    virtual void DestroyPrintfThread() = 0;
     virtual rtError_t GetPrintSimdAddress(uint64_t* const addr) = 0;
     virtual rtError_t GetPrintFifoAddrAndCreateThread(uint64_t* const addr, const uint32_t model) = 0;
     virtual rtError_t InitAicpuPrintInfo() = 0;

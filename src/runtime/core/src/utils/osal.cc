@@ -336,7 +336,7 @@ size_t OsalFactory::GetThreadObjectSize() { return sizeof(LocalThread); }
 void ThreadGuard::ThreadExit()
 {
     RT_LOG(RT_LOG_INFO, "ThreadExit start.");
-    const Runtime* const interRuntime = Runtime::Instance();
+    Runtime* const interRuntime = Runtime::Instance();
     if (interRuntime == nullptr) {
         RT_LOG(RT_LOG_WARNING, "Runtime::Instance does not exist.");
         return;
@@ -345,6 +345,7 @@ void ThreadGuard::ThreadExit()
     GlobalStateManager::GetInstance().ForceUnlocked();
 
     interRuntime->GetThreadGuard()->SetMonitorStatus(false);
+    interRuntime->DestroyPrintfThreads();
     auto allThreadTid = interRuntime->GetThreadGuard()->GetAllThreadTid();
     for (auto itr : allThreadTid) {
         if ((itr.second == "MONITOR_0") || (itr.second == "MONITOR_1") || (itr.second == "THREAD_CALLBACK")) {

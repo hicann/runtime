@@ -221,6 +221,7 @@ public:
     virtual void RecycleThreadDo(void);
 
     rtError_t CreatePrintfThread(void);
+    void DestroyPrintfThread(void);
     bool isEnablePrintfThread(void);
     void ProcessObserver(const uint32_t deviceId, TaskInfo* const task, rtTsCommand_t* const command) const;
 
@@ -284,7 +285,6 @@ protected:
     }
     void ReportStatusOomProc(const rtError_t error, const uint32_t deviceId) const;
     void PrintfRun();
-    void DestroyPrintfThread(void);
 
     EngineObserver* observers_[EngineConstExpr::MAX_OBSERVER_NUM];
     uint32_t observerNum_;
