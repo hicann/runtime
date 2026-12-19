@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "local_socket.h"
+#include <cstring>
 #include "errno/error_code.h"
 #include "msprof_dlog.h"
 #include "utils/utils.h"
@@ -19,22 +20,51 @@ namespace socket {
 using namespace analysis::dvvp::common::error;
 using namespace analysis::dvvp::common::utils;
 
-sockaddr_un LocalSocket::GetUnixSockAddr(const std::string& key)
+int32_t LocalSocket::GetUnixSockAddr(const std::string& key, sockaddr_un& sockAddr, socklen_t& addrLen)
 {
-    sockaddr_un sockAddr;
     (void)memset_s(&sockAddr, sizeof(sockAddr), 0, sizeof(sockAddr));
+    addrLen = 0;
+    // sun_path[0] == '\0' 在 AF_UNIX 里表示 abstract 命名空间套接字：它没有对应的文件 inode，
+    // Create() 里的 chmod 0600 对它无效，本机任意用户都能连上来。这里显式要求 key 是文件系统路径
+    // 空串与「首字节是 NUL」是两种完全不同的输入，分开打文案，排障时不用回猜
+    if (key.empty()) {
+        MSPROF_LOGE("local socket path is empty");
+        return PROFILING_FAILED;
+    }
+    if (key[0] == '\0') {
+        MSPROF_LOGE(
+            "local socket path starts with a NUL byte, it would become an abstract socket, size=%zu", key.size());
+        return PROFILING_FAILED;
+    }
+    if (key.size() > sizeof(sockAddr.sun_path) - 1) {
+        MSPROF_LOGE(
+            "local socket path too long: %zu bytes, max %zu bytes, path=%s", key.size(), sizeof(sockAddr.sun_path) - 1,
+            key.c_str());
+        return PROFILING_FAILED;
+    }
     auto ret = strcpy_s(sockAddr.sun_path, sizeof(sockAddr.sun_path), key.c_str());
     if (ret != EOK) {
-        MSPROF_LOGE("local socket path copy failed");
+        // 拷贝失败时 securec 会把 sun_path[0] 置成 '\0'，继续用这个地址会退化成 abstract 套接字，
+        // 所以失败必须返回错误，不能只打日志
+        MSPROF_LOGE("local socket path copy failed, ret=%d, path=%s", ret, key.c_str());
+        return PROFILING_FAILED;
     }
     sockAddr.sun_family = PF_LOCAL;
-    return sockAddr;
+    // 地址长度按实际写入 sun_path 的路径长度算。原来用 key.size() 拼 addrlen，
+    // 路径超长时 addrlen 会超过 sizeof(sockaddr_un)，bind/connect 直接 EINVAL 失败，日志里看不出原因
+    addrLen = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + strlen(sockAddr.sun_path) + 1);
+    return PROFILING_SUCCESS;
 }
 
 int32_t LocalSocket::Create(const std::string& key, int32_t backlog)
 {
     if (key.empty()) {
         MSPROF_LOGE("key is empty");
+        return PROFILING_FAILED;
+    }
+    sockaddr_un sockAddr{};
+    socklen_t addrLen = 0;
+    if (GetUnixSockAddr(key, sockAddr, addrLen) != PROFILING_SUCCESS) {
         return PROFILING_FAILED;
     }
     auto fd = OsalSocket(PF_LOCAL, SOCK_STREAM, 0);
@@ -44,9 +74,7 @@ int32_t LocalSocket::Create(const std::string& key, int32_t backlog)
     }
 
     OsalUnlink(key.c_str());
-    auto sockAddr = GetUnixSockAddr(key);
-    auto ret =
-        OsalBind(fd, reinterpret_cast<OsalSockAddr*>(&sockAddr), offsetof(sockaddr_un, sun_path) + 1 + key.size());
+    auto ret = OsalBind(fd, reinterpret_cast<OsalSockAddr*>(&sockAddr), addrLen);
     if (ret != OSAL_EN_OK) {
         if (OsalGetErrorCode() == EADDRINUSE) { // Address already in use
             Close(fd);
@@ -112,9 +140,12 @@ int32_t LocalSocket::Connect(int32_t fd, const std::string& key)
         MSPROF_LOGE("fd:%d or key:%s invalid", fd, key.c_str());
         return PROFILING_FAILED;
     }
-    auto sockAddr = GetUnixSockAddr(key);
-    if (OsalConnect(fd, reinterpret_cast<OsalSockAddr*>(&sockAddr), offsetof(sockaddr_un, sun_path) + 1 + key.size()) !=
-        OSAL_EN_OK) {
+    sockaddr_un sockAddr{};
+    socklen_t addrLen = 0;
+    if (GetUnixSockAddr(key, sockAddr, addrLen) != PROFILING_SUCCESS) {
+        return PROFILING_FAILED;
+    }
+    if (OsalConnect(fd, reinterpret_cast<OsalSockAddr*>(&sockAddr), addrLen) != OSAL_EN_OK) {
         MSPROF_LOGW("Unable to connect local socket %d to %s with return code %s", fd, key.c_str(), Utils::GetErrno());
         return PROFILING_FAILED;
     }

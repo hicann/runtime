@@ -12,6 +12,8 @@
 
 #include <cerrno>
 #include <string>
+#include <sys/socket.h>
+#include <sys/types.h>
 #include <sys/un.h>
 
 namespace analysis {
@@ -126,7 +128,18 @@ public:
     static void Close(int32_t& fd);
 
 private:
-    static sockaddr_un GetUnixSockAddr(const std::string& key);
+    /**
+     * @brief build a filesystem-path AF_UNIX address from key
+     * @param [in] key: socket path
+     * @param [out] sockAddr: address to fill in
+     * @param [out] addrLen: length of the address actually filled in
+     *
+     * @return
+     *      PROFILING_SUCCESS(0): success
+     *      PROFILING_FAILED(-1): key is empty or starts with '\0', key.size() exceeds sun_path
+     *                            capacity (sizeof(sun_path) - 1), or strcpy_s failed
+     */
+    static int32_t GetUnixSockAddr(const std::string& key, sockaddr_un& sockAddr, socklen_t& addrLen);
 };
 } // namespace socket
 } // namespace common
