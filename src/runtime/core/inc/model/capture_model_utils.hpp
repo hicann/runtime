@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #define RT_LOG_MODEL_DOT(format, ...)                    \
@@ -69,6 +70,7 @@ rtError_t CheckCaptureModelSupportExternalEvent(const Device* const dev, const b
 rtError_t CheckCaptureModelSupportSoftwareSq(const Device* const dev);
 rtError_t CheckCaptureModelSupportCondOp(Device* const dev);
 rtError_t CheckCaptureModelForUpdate(const Stream* stm);
+std::string GetUserTaskTypeDescription(const TaskInfo* task);
 bool IsSoftwareSqCaptureModel(const Model* const mdl);
 bool CheckCaptureModeSupport(const Context* ctx, const char* funcName);
 bool NeedReBuildSqe(const TaskInfo* const task);

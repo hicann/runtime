@@ -146,6 +146,13 @@ rtError_t ConstructFixedNopSqe(TaskInfo* task, rtStarsSqe_t& sqe)
 
 } // namespace
 
+std::string GetUserTaskTypeDescription(const TaskInfo* task)
+{
+    rtTaskType taskType = RT_TASK_DEFAULT;
+    (void)ConvertTaskType(task, &taskType);
+    return TaskTypeToString(taskType);
+}
+
 constexpr uint8_t RT_MODEL_CAPTURE_EXECUTE_DEFAULT = 0U; /* async and with timeout */
 constexpr uint8_t RT_MODEL_CAPTURE_EXECUTE_ASYNC = 1U;   /* async */
 
@@ -284,7 +291,7 @@ rtError_t CaptureModel::RequestTaskEnabled(TaskInfo* task, bool enabled)
 {
     const char_t* const operation = enabled ? "Enabling a captured task" : "Disabling a captured task";
     COND_RETURN_AND_MSG_OUTER(
-        !CanUpdate(), RT_ERROR_MODEL_UPDATE_FAILED, ErrorCode::EE1017, operation, "modelRI",
+        !CanUpdate(), RT_ERROR_MODEL_UPDATE_FAILED, ErrorCode::EE1016, operation,
         RtFmtMsg(
             "The model must be ready or updating before changing a task state, model_id=%u, status=%s", Id_(),
             CaptureModelStatusToString(GetCaptureModelStatus()).c_str()));
@@ -303,18 +310,19 @@ rtError_t CaptureModel::RequestTaskEnabled(TaskInfo* task, bool enabled)
         (task->type != TS_TASK_TYPE_HOSTFUNC_CALLBACK) && (task->type != TS_TASK_TYPE_MEMSET) &&
         (task->type != TS_TASK_TYPE_MEM_WAIT_VALUE) && (task->type != TS_TASK_TYPE_MEM_WRITE_VALUE)) {
         RT_LOG_OUTER_MSG_IMPL(
-            ErrorCode::EE1017, operation, "taskType",
+            ErrorCode::EE1017, operation, "task",
             RtFmtMsg(
                 "The current task type cannot be enabled or disabled, model_id=%u, stream_id=%d, task_id=%hu, "
-                "task_type=%d.",
-                Id_(), task->stream->Id_(), task->id, static_cast<int32_t>(task->type)));
+                "task_type=%s, internal_task_type=%s(%d)",
+                Id_(), task->stream->Id_(), task->id, GetUserTaskTypeDescription(task).c_str(),
+                GetTaskDescByType(task->type), static_cast<int32_t>(task->type)));
         return RT_ERROR_INVALID_VALUE;
     }
     if (enabled && (updateLayout_ == CaptureUpdateLayout::STATIC)) {
         SetCaptureModelStatus(RtCaptureModelStatus::FAULT);
         RT_LOG_OUTER_MSG_IMPL(
-            ErrorCode::EE1017, operation, "modelRI",
-            RtFmtMsg("Static model updates do not support the Enable interface, model_id=%u.", Id_()));
+            ErrorCode::EE1016, operation,
+            RtFmtMsg("Static model updates do not support the Enable interface, model_id=%u", Id_()));
         return RT_ERROR_INVALID_VALUE;
     }
     const bool paramsPending = task->updateFlag == static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
@@ -355,13 +363,15 @@ rtError_t CaptureModel::PrepareCompactTaskUpdates(bool& hasWork)
             const bool cannotDisable = !isSupportedTaskType || (task->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL);
             COND_PROC(cannotDisable, SetCaptureModelStatus(RtCaptureModelStatus::FAULT));
             COND_RETURN_AND_MSG_OUTER(
-                cannotDisable, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Updating the capture model", "taskType",
+                cannotDisable, RT_ERROR_INVALID_VALUE, ErrorCode::EE1016, "Updating the capture model",
                 RtFmtMsg(
                     "Task type %s%s does not support static Disable. Supported task types are "
                     "TASK_KERNEL(1), TASK_SIMT_KERNEL(15), TASK_EVENT_RECORD(2) (excluding external event record), "
-                    "TASK_EVENT_WAIT(3), TASK_EVENT_RESET(4), TASK_VALUE_WRITE(5), and TASK_VALUE_WAIT(6)",
+                    "TASK_EVENT_WAIT(3), TASK_EVENT_RESET(4), TASK_VALUE_WRITE(5), and TASK_VALUE_WAIT(6), "
+                    "model_id=%u, stream_id=%d, task_id=%hu",
                     TaskTypeToString(taskType).c_str(),
-                    task->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL ? " (external event record)" : ""));
+                    task->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL ? " (external event record)" : "", Id_(),
+                    task->stream->Id_(), task->id));
         }
     }
     return RT_ERROR_NONE;
@@ -1269,8 +1279,9 @@ rtError_t CaptureModel::CheckUpdateTask() const
                 "ValueWait/ValueWrite task state changes require static update. "
                 "Call aclmdlRIUpdate before selecting dynamic update. "
                 "If the model already uses dynamic update, recreate the model and use static update, "
-                "model_id=%u, stream_id=%d, task_id=%hu, task_type=%d",
-                Id_(), taskInfo->stream->Id_(), taskInfo->id, static_cast<int32_t>(taskInfo->type)));
+                "model_id=%u, stream_id=%d, task_id=%hu, task_type=%s, internal_task_type=%s(%d)",
+                Id_(), taskInfo->stream->Id_(), taskInfo->id, GetUserTaskTypeDescription(taskInfo).c_str(),
+                GetTaskDescByType(taskInfo->type), static_cast<int32_t>(taskInfo->type)));
         if (enabledChanged) {
             COND_RETURN_AND_MSG_OUTER(
                 !SupportsFixedTask(taskInfo) || !taskInfo->stream->IsSoftwareSqEnable() || !taskGroupList_.empty() ||
@@ -1278,8 +1289,9 @@ rtError_t CaptureModel::CheckUpdateTask() const
                 RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017, "Updating task parameters", "modelRI",
                 RtFmtMsg(
                     "Dynamic task state updates are not supported for this task on the current platform, "
-                    "model_id=%u, stream_id=%d, task_id=%hu, task_type=%d, chip_type=%d",
-                    Id_(), taskInfo->stream->Id_(), taskInfo->id, static_cast<int32_t>(taskInfo->type),
+                    "model_id=%u, stream_id=%d, task_id=%hu, task_type=%s, internal_task_type=%s(%d), chip_type=%d",
+                    Id_(), taskInfo->stream->Id_(), taskInfo->id, GetUserTaskTypeDescription(taskInfo).c_str(),
+                    GetTaskDescByType(taskInfo->type), static_cast<int32_t>(taskInfo->type),
                     static_cast<int32_t>(taskInfo->stream->Device_()->GetChipType())));
         }
         // Disabled tasks keep parameter requests pending until they become enabled.

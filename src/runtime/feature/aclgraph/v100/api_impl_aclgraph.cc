@@ -246,7 +246,7 @@ rtError_t ApiImpl::ModelTaskDisable(rtTask_t task)
     const std::lock_guard<std::mutex> graphUpdateLock(captureModel->GetGraphUpdateInfo().updateMutex);
     if (!captureModel->CanUpdate()) {
         RT_LOG_OUTER_MSG_IMPL(
-            ErrorCode::EE1017, "Checking whether the capture model is updatable", "modelRI",
+            ErrorCode::EE1016, "Checking whether the capture model is updatable",
             RtFmtMsg(
                 "The model must be ready or updating before changing a task state, model_id=%u, status=%s",
                 captureModel->Id_(), CaptureModelStatusToString(captureModel->GetCaptureModelStatus()).c_str()));

@@ -23,6 +23,7 @@
 #include <map>
 #include <string>
 #include "gtest/gtest.h"
+#include "../../common/rt_utest_errmsg_helper.hpp"
 #include "mockcpp/mockcpp.hpp"
 #include "nlohmann/json.hpp"
 #define private public
@@ -55,6 +56,7 @@
 #include "device_error_proc.hpp"
 #undef private
 #undef protected
+#include "../../common/rt_utest_task_state_errmsg_fixture.hpp"
 #include "event_c.hpp"
 #include "notify_c.hpp"
 #include "stream_c.hpp"
@@ -1129,6 +1131,23 @@ TEST_F(DavidDynamicTaskEnabledTest, MemsetRequestsPreserveSqesAndRejectStaticUpd
     EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.size(), 1U);
     EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
     EXPECT_EQ(model_->GetUpdateLayout(), CaptureUpdateLayout::UNSELECTED);
+}
+
+TEST_F(RtUtestTaskStateErrmsgFixture, NativeMemsetAdmissionErrorReportsUserAndInternalTypes)
+{
+    MemsetAsyncTaskInit(&task_, reinterpret_cast<void*>(0x12340000ULL), 64U, 0xA5U, 64U, 1U);
+    EXPECT_EQ(GetUserTaskTypeDescription(&task_), "TASK_MEMSET(9)");
+    ApiImpl api;
+    ASSERT_EQ(api.ModelTaskDisable(&task_), RT_ERROR_NONE);
+    ASSERT_FALSE(stream_.IsSoftwareSqEnable());
+    ut::ClearErrMsgIfEnabled();
+    EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
+    ut::ExpectErrMsgFieldsIfEnabled(
+        "EE1017", {"task_type=TASK_MEMSET(9), internal_task_type=unknown(32)"}, {"..", "EE9999"});
+    EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.count(&task_), 1U);
+    EXPECT_FALSE(task_.updateInfo->latestEnabled);
+    EXPECT_TRUE(task_.isEnabled);
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::UPDATING);
 }
 
 TEST_F(DavidDynamicTaskEnabledTest, MemsetTypeAdmissionLeavesResourceChecksToPreparation)

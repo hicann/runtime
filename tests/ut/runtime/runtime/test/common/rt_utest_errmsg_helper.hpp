@@ -10,6 +10,7 @@
 #ifndef RT_UTEST_ERRMSG_HELPER_HPP
 #define RT_UTEST_ERRMSG_HELPER_HPP
 
+#include <initializer_list>
 #include <string>
 #include "gtest/gtest.h"
 #if !defined(CFG_DEV_PLATFORM_PC) && !defined(WIN32)
@@ -44,6 +45,27 @@ inline void ExpectNoErrMsgIfEnabled()
 {
 #if !defined(CFG_DEV_PLATFORM_PC) && !defined(WIN32)
     EXPECT_TRUE(ErrorManager::GetInstance().GetErrorMessage().empty());
+#endif
+}
+
+inline void ExpectErrMsgFieldsIfEnabled(
+    const std::string& code, std::initializer_list<std::string> expected,
+    std::initializer_list<std::string> unexpected = {})
+{
+#if !defined(CFG_DEV_PLATFORM_PC) && !defined(WIN32)
+    const std::string actual = ErrorManager::GetInstance().GetErrorMessage();
+    testing::Test::RecordProperty("errmsg", actual);
+    EXPECT_NE(actual.find(code), std::string::npos) << actual;
+    for (const auto& field : expected) {
+        EXPECT_NE(actual.find(field), std::string::npos) << actual;
+    }
+    for (const auto& field : unexpected) {
+        EXPECT_EQ(actual.find(field), std::string::npos) << actual;
+    }
+#else
+    (void)code;
+    (void)expected;
+    (void)unexpected;
 #endif
 }
 } // namespace ut

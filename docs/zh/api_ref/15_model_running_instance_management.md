@@ -2578,7 +2578,7 @@ aclError aclmdlRIAddCondTask(aclmdlRICondTaskParams params, aclrtStream stream, 
 | --- | --- |
 | 条件子图 | [aclmdlRIExecute](#aclmdlRIExecute)、[aclmdlRIExecuteAsync](#aclmdlRIExecuteAsync)、[aclmdlRIDestroy](#aclmdlRIDestroy)、[aclmdlRIAbort](#aclmdlRIAbort)、[aclmdlRIUpdate](#aclmdlRIUpdate)、[aclmdlRIDestroyRegisterCallback](#aclmdlRIDestroyRegisterCallback)、[aclmdlRIDestroyUnregisterCallback](#aclmdlRIDestroyUnregisterCallback) |
 | 条件子图关联的Stream | [aclrtSetLabel](10_label_management.md#aclrtSetLabel)、[aclrtSwitchLabelByIndex](10_label_management.md#aclrtSwitchLabelByIndex)、[aclrtPersistentTaskClean](06_stream_management.md#aclrtPersistentTaskClean) |
-| 条件子图中的任务 | [aclmdlRITaskSetParams](#aclmdlRITaskSetParams)、[aclmdlRITaskDisable](#aclmdlRITaskDisable) |
+| 条件子图中的任务 | [aclmdlRITaskSetParams](#aclmdlRITaskSetParams)、[aclmdlRITaskDisable](#aclmdlRITaskDisable)、[aclmdlRITaskEnable](#aclmdlRITaskEnable) |
 
 <br>
 <br>
