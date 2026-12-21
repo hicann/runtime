@@ -1038,15 +1038,15 @@ rtError_t ProcessStarsV2CoreTimeoutDfxInfo(
     }
     StarsErrorCommonInfo common = info->u.starsV2CoreTimeoutDfxInfo.comm;
     const uint32_t devId = dev->Id_();
-    const uint16_t streamId = common.streamId;
+    const uint16_t stmId = common.streamId;
     const uint16_t taskId = common.taskId;
     RT_LOG(
         RT_LOG_ERROR,
         "kernel task timeout due to no available cores, device_id=%u, stream_id=%hu, task_id=%hu, "
         "serial number is %" PRIu64 ", non-idle core_num=%hu.",
-        devId, streamId, taskId, errorNumber, common.coreNum);
+        devId, stmId, taskId, errorNumber, common.coreNum);
 
-    TaskInfo* errTaskPtr = GetTaskInfo(dev, static_cast<uint32_t>(streamId), static_cast<uint32_t>(taskId), true);
+    TaskInfo* errTaskPtr = GetTaskInfo(dev, static_cast<uint32_t>(stmId), static_cast<uint32_t>(taskId), true);
     if (errTaskPtr != nullptr) {
         errTaskPtr->isRingbufferGet = true;
     }
