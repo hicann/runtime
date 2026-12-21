@@ -16,8 +16,8 @@
 extern "C" {
 #endif // __cplusplus
 
-void DumpMemory(uintptr_t addr, size_t size);
-void DumpStackToFile(uintptr_t addr, size_t size);
+void DumpMemory(uintptr_t addr, size_t size, uint32_t uid, uint32_t gid);
+void DumpStackToFile(uintptr_t addr, size_t size, uint32_t uid, uint32_t gid);
 
 #ifdef __cplusplus
 }

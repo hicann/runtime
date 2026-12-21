@@ -235,7 +235,12 @@ STATIC TraStatus ScdProcessCreateFile(const ScdProcessArgs* args, const char* su
         return TRACE_FAILURE;
     }
 
-    int32_t fileFd = open(realPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    int32_t fileFd;
+    if ((args->uid == 0U) && (args->gid == 0U)) {
+        fileFd = open(realPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    } else {
+        fileFd = TraceOpenWithOwner(realPath, O_RDWR | O_TRUNC, 0640, args->uid, args->gid);
+    }
     if (fileFd < 0) {
         SCD_DLOG_ERR("open \"%s\" failed, fd=%d.", realPath, fileFd);
         return TRACE_FAILURE;

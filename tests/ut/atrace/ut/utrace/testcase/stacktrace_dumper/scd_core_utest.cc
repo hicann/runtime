@@ -15,9 +15,14 @@
 #include "scd_process.h"
 #include "stacktrace_err_code.h"
 #include "stacktrace_logger.h"
+#include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 
 extern "C" {
 int32_t ScdCoreMain(int32_t argc, const char** argv);
+TraStatus ScdInitLogCat(const ScdProcessArgs* args);
+void ScdReleaseLogCat(const ScdProcessArgs* args);
 }
 
 class ScdCoreUtest : public testing::Test {
@@ -78,4 +83,36 @@ TEST_F(ScdCoreUtest, TestScdCoreMain)
     ret = ScdCoreMain(argc, argv);
     EXPECT_EQ(SCD_ERR_CODE_DUMP_INFO, ret);
     GlobalMockObject::verify();
+}
+
+TEST_F(ScdCoreUtest, TestScdCoreReleaseLogCatUsesArgsOwner)
+{
+    // The logcat output must keep the owner resolved by the crashing process
+    // (passed via ScdProcessArgs) instead of the dumper process's own
+    // getuid()/getgid(). This exercises the real release path: ScdInitLogCat
+    // stores args->uid/gid together with the output path, and ScdReleaseLogCat
+    // writes the logcat with that owner. Non-root runners use the process
+    // itself so fchown succeeds; a root runner (uid/gid 0) uses 1000 so the
+    // expected owner differs from getuid()/getgid() and a regression back to
+    // the dumper process's own ids fails the assertions below.
+    const uint32_t ownedUid = (getuid() != 0) ? (uint32_t)getuid() : 1000U;
+    const uint32_t ownedGid = (getegid() != 0) ? (uint32_t)getegid() : 1000U;
+    char fileName[256] = {"stackcore_tracer_11_49324_python3.8_20241107094559638058"};
+    ScdProcessArgs args = {0};
+    args.handleType = SCD_DUMP_THREADS_TXT;
+    args.uid = ownedUid;
+    args.gid = ownedGid;
+    ASSERT_EQ(EOK, strncpy_s(args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR)));
+    ASSERT_EQ(EOK, strncpy_s(args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName)));
+
+    ASSERT_EQ(TRACE_SUCCESS, ScdInitLogCat(&args));
+
+    ScdReleaseLogCat(&args);
+
+    const std::string txtPath = std::string(LLT_TEST_DIR) + "/" + fileName + ".txt";
+    struct stat st = {};
+    ASSERT_EQ(0, stat(txtPath.c_str(), &st));
+    EXPECT_EQ(ownedUid, static_cast<uint32_t>(st.st_uid));
+    EXPECT_EQ(ownedGid, static_cast<uint32_t>(st.st_gid));
+    EXPECT_EQ(static_cast<mode_t>(0640), st.st_mode & 0777);
 }

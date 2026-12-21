@@ -12,6 +12,7 @@
 #include "adiag_print.h"
 #include "adiag_utils.h"
 #include "trace_types.h"
+#include <unistd.h>
 
 STATIC int32_t g_timeDst; // daylight saving time
 
@@ -36,32 +37,79 @@ int32_t TraceChmod(const char* dirPath, uint32_t mode) { return chmod(dirPath, m
 
 int32_t TraceChown(const char* dirPath, uint32_t uid, uint32_t gid) { return chown(dirPath, uid, gid); }
 
-TraStatus TraceMkdir(const char* dirPath, uint32_t mode, uint32_t uid, uint32_t gid)
+STATIC TraStatus TraceConvergeOwner(const char* path, uint32_t mode, uint32_t uid, uint32_t gid)
 {
-    ADIAG_CHK_NULL_PTR(dirPath, return TRACE_INVALID_PTR);
+    ADIAG_CHK_NULL_PTR(path, return TRACE_INVALID_PTR);
 
-    if (access(dirPath, F_OK) != 0) {
-        if (mkdir(dirPath, mode) != 0 && errno != EEXIST) {
+    if (TraceAccess(path, F_OK) != 0) {
+        if (mkdir(path, mode) != 0 && errno != EEXIST) {
             return TRACE_MKDIR_FAIL;
         }
-        if (TraceChmod(dirPath, mode) != 0) {
+        if (TraceChmod(path, mode) != 0) {
             return TRACE_CHMOD_FAIL;
         }
-        if (TraceChown(dirPath, uid, gid) != 0) {
+        if (TraceChown(path, uid, gid) != 0) {
             return TRACE_CHOWN_FAIL;
         }
+        return TRACE_SUCCESS;
     }
 
+    // Keep the owner and permission bits of an existing directory unchanged.
+    // Converge the owning group only: chown with uid (uid_t)-1 leaves the
+    // owner untouched (root must not rewrite the owner of directories it
+    // shares with other users), and the convergence is best-effort, log
+    // writing continues when the file system does not support chown.
+    if (TraceChown(path, (uint32_t)-1, gid) != 0) {
+        ADIAG_WAR(
+            "chown existing path %s to gid=%u failed, owner kept unchanged, strerror=%s.", path, gid,
+            strerror(AdiagGetErrorCode()));
+    }
     return TRACE_SUCCESS;
+}
+
+TraStatus TraceMkdir(const char* dirPath, uint32_t mode, uint32_t uid, uint32_t gid)
+{
+    return TraceConvergeOwner(dirPath, mode, uid, gid);
 }
 
 int32_t TraceRmdir(const char* pathName) { return mmRmdir(pathName); }
 
-int32_t TraceOpen(const char* filePath, int32_t flag, uint32_t mode)
+int32_t TraceOpenWithOwner(const char* filePath, int32_t flag, uint32_t mode, uint32_t uid, uint32_t gid)
 {
-    int32_t fd = open(filePath, flag, mode);
-    if (fd >= 0) {
-        (void)fchmod(fd, mode);
+    bool newFile = TraceAccess(filePath, F_OK) != 0;
+    // Always pass the mode argument: callers may include O_CREAT in flag, and a
+    // two-argument open() with O_CREAT is rejected by the glibc fortify runtime
+    // check ("invalid open call: O_CREAT or O_TMPFILE without mode"). For an
+    // existing file O_CREAT is a no-op and mode is ignored by the kernel, so the
+    // strict/best-effort semantics below stay unchanged.
+    int32_t fd = open(filePath, (int32_t)O_CREAT | flag, mode);
+    if (fd < 0) {
+        return fd;
+    }
+    errno = 0;
+    if (fchmod(fd, mode) != 0) {
+        if (!newFile) {
+            ADIAG_WAR(
+                "fchmod existing file %s to mode=%o failed, strerror=%s.", filePath, mode,
+                strerror(AdiagGetErrorCode()));
+            return fd;
+        }
+        (void)close(fd);
+        return -1;
+    }
+    errno = 0;
+    // New file: set the requested owner strictly. Existing file: converge the
+    // owning group only, uid (uid_t)-1 keeps the file owner unchanged, aligned
+    // with the directory-only convergence above.
+    if (fchown(fd, newFile ? (uid_t)uid : (uid_t)-1, gid) != 0) {
+        if (!newFile) {
+            ADIAG_WAR(
+                "fchown existing file %s to gid=%u failed, owner kept unchanged, strerror=%s.", filePath, gid,
+                strerror(AdiagGetErrorCode()));
+            return fd;
+        }
+        (void)close(fd);
+        return -1;
     }
     return fd;
 }

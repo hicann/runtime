@@ -14,6 +14,7 @@
 #include <fstream>
 #include <signal.h>
 #include <string>
+#include <unistd.h>
 #include "stacktrace_exec.h"
 #include "stacktrace_safe_recorder.h"
 #include "stacktrace_err_code.h"
@@ -33,7 +34,7 @@ static void CheckFileContains(const char* filePath, const char* content)
     EXPECT_NE(std::string::npos, log.find(content)) << "missing log content: " << content << ", file: " << filePath;
 }
 
-static void SetLogPath(const char* name) { StacktraceLogSetPathSuffix(LLT_TEST_DIR, name, ".log"); }
+static void SetLogPath(const char* name) { StacktraceLogSetPathSuffix(LLT_TEST_DIR, name, ".log", getuid(), getgid()); }
 
 static void SaveAndCheckLogContains(const char* name, const char* content)
 {

@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+
 #include "stacktrace_unwind_dfx.h"
 #include <fcntl.h>
 #include "stacktrace_logger.h"
@@ -17,10 +18,14 @@
 #define TMP_DUMP_ELF_PATH "/tmp/elf_%zu.bin"
 #define MAX_FILE_PATH_LENGTH 100U
 #ifdef ENABLE_DUMP_DFX_INFO
-static void DumpToFile(const char* filePath, uintptr_t addr, size_t size)
+static void DumpToFile(const char* filePath, uintptr_t addr, size_t size, uint32_t uid, uint32_t gid)
 {
 #define TRACE_FILE_MODE 0640U
-    int32_t fd = TraceOpen(filePath, (uint32_t)O_CREAT | (uint32_t)O_WRONLY | (uint32_t)O_APPEND, TRACE_FILE_MODE);
+    // Dump with the owner resolved by the crashing process (passed via
+    // ThreadArgument) instead of the dumper process's own ids, aligned with
+    // scd_process.c and stacktrace_logger.c.
+    int32_t fd = TraceOpenWithOwner(
+        filePath, (uint32_t)O_CREAT | (uint32_t)O_WRONLY | (uint32_t)O_APPEND, TRACE_FILE_MODE, uid, gid);
     if (fd == -1) {
         return;
     }
@@ -30,21 +35,25 @@ static void DumpToFile(const char* filePath, uintptr_t addr, size_t size)
 }
 #endif
 
-void DumpStackToFile(uintptr_t addr, size_t size)
+void DumpStackToFile(uintptr_t addr, size_t size, uint32_t uid, uint32_t gid)
 {
 #ifndef ENABLE_DUMP_DFX_INFO
     (void)addr;
     (void)size;
+    (void)uid;
+    (void)gid;
 #else
-    DumpToFile(TMP_DUMP_STACK_PATH, addr, size);
+    DumpToFile(TMP_DUMP_STACK_PATH, addr, size, uid, gid);
 #endif
 }
 
-void DumpMemory(uintptr_t addr, size_t size)
+void DumpMemory(uintptr_t addr, size_t size, uint32_t uid, uint32_t gid)
 {
 #ifndef ENABLE_DUMP_DFX_INFO
     (void)addr;
     (void)size;
+    (void)uid;
+    (void)gid;
 #else
     static size_t cnt = 0;
     static uintptr_t addrList[20] = {0};
@@ -61,7 +70,7 @@ void DumpMemory(uintptr_t addr, size_t size)
         LOGE("snprintf_s elf path failed, strerr=%s", strerror(AdiagGetErrorCode()));
         return;
     }
-    DumpToFile(filePath, addr, size);
+    DumpToFile(filePath, addr, size, uid, gid);
     LOGI("write elf to %s , size : %zu", filePath, size);
 #endif
 }
