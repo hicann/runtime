@@ -557,11 +557,15 @@ typedef enum aclplatformNpuArch {
     DAV_3510 = 3510,
     DAV_5102 = 5102,
     DAV_5162 = 5162,
+    DAV_9201 = 9201,
     DAV_RESV = 0xFFFF
 } aclplatformNpuArch;
 ```
 
 产品型号和NPU架构版本的对应关系如下所示：
+<!-- npu="960" id9201 -->
+- Ascend 960DT系列产品：9201
+<!-- end id9201 -->
 <!-- npu="950" id6 -->
 - Ascend 950PR&950DT系列产品：3510
 <!-- end id6 -->
