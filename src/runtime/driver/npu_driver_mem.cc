@@ -2330,6 +2330,7 @@ rtError_t NpuDriver::PtrGetAttributes(const void* const ptr, rtPtrAttributes_t* 
 rtError_t NpuDriver::PtrGetAttributesEnhanced(
     const void* const ptr, rtPtrAttributes_t* const attributes, const uint32_t devId)
 {
+#ifndef CFG_DEV_PLATFORM_PC
     // Slow path: halMemGetAddrAttr crosses the runtime/HAL boundary, so it is only queried when the caller really
     // needs hostPtr/devicePtr (aclrtPointerGetAttributes). Falls back to the old API when the HAL lacks it, leaving
     // both mapped pointers null.
@@ -2361,6 +2362,10 @@ rtError_t NpuDriver::PtrGetAttributesEnhanced(
             addrAttrOut.devId);
         return RT_ERROR_NONE;
     }
+#else
+    // The PC/cmodel build provides no halMemGetAddrAttr, so it always falls back to the old query.
+    UNUSED(devId);
+#endif
 
     return PtrGetAttributes(ptr, attributes);
 }
