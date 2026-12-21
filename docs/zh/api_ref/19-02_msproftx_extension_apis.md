@@ -10,8 +10,8 @@
 - [`aclError aclprofPop()`](#aclprofPop)：msproftx用于记录事件发生的时间跨度的结束时间。
 - [`aclError aclprofRangeStart(void *stamp, uint32_t *rangeId)`](#aclprofRangeStart)：msproftx用于记录事件发生的时间跨度的开始时间。
 - [`aclError aclprofRangeStop(uint32_t rangeId)`](#aclprofRangeStop)：msproftx用于记录事件发生的时间跨度的结束时间。
-- [`aclError aclprofRangePushEx(aclprofEventAttributes *attr)`](#aclprofRangePushEx)：在Torch场景下，msproftx上报Tensor信息。
-- [`aclError aclprofRangePop()`](#aclprofRangePop)：在Torch场景下，msproftx上报Tensor信息。
+- [`aclError aclprofRangePushEx(aclprofEventAttributes *attr)`](#aclprofRangePushEx)：在Torch场景下，msproftx缓存待上报的Tensor信息，并记录上报起始时间。
+- [`aclError aclprofRangePop()`](#aclprofRangePop)：在Torch场景下，msproftx上报aclprofRangePushEx缓存的Tensor信息。
 - [`void aclprofDestroyStamp(void *stamp)`](#aclprofDestroyStamp)：释放msproftx事件标记。
 - [`uint64_t aclprofStr2Id(const char *message)`](#aclprofStr2Id)：msproftx用于将字符串转化为哈希ID。
 
@@ -561,9 +561,9 @@ aclError aclprofRangePushEx(aclprofEventAttributes *attr)
 
 ### 功能说明
 
-在aclrt和<<<>>>场景下，用户在算子加载接口前先调用aclprofRangePushEx，后调用aclprofRangePop接口，完成Profiling数据的上报。
+在aclrt和<<<>>>场景下，用于标记一次Profiling数据上报的起始位置。调用此接口后，Profiling判断messageType为MESSAGE\_TYPE\_TENSOR\_INFO时，缓存attr中的Tensor信息，并记录当前时间戳，作为后续aclprofRangePop上报Tensor信息的时间范围起点。
 
-调用此接口后，Profiling判断messageType为MESSAGE\_TYPE\_TENSOR\_INFO时，缓存Tensor信息。
+此接口与aclprofRangePop接口配对使用，在算子加载接口前调用。
 
 ### 参数说明
 
@@ -577,7 +577,12 @@ aclError aclprofRangePushEx(aclprofEventAttributes *attr)
 
 ### 约束说明
 
-与[aclprofRangePop](#aclprofRangePop)接口配对使用，先调用aclprofRangePushEx接口再调用aclprofRangePop接口。
+- 与[aclprofRangePop](#aclprofRangePop)接口配对使用，先调用aclprofRangePushEx接口再调用aclprofRangePop接口。
+- `attr`中的`version`应设置为`ACL_PROF_EVENT_ATTR_VERSION`的取值，`size`应设置为`aclprofEventAttributes`结构体的大小，`messageType`应设置为`ACL_PROF_MESSAGE_TYPE_TENSOR_INFO`。
+- `message.tensorInfo`指向的`aclprofTensorInfo`中，`opNameId`和`opTypeId`应分别填写通过[aclprofStr2Id](#aclprofStr2Id)接口获取的算子名称ID和算子类型ID；`resv`为预留字段，应设置为0；`tensorNum`表示`aclprofTensorInfo`中的Tensor个数，单次上报的Tensor数量应满足Profiling上报要求；`kernelType`为预留字段，固定设置为0；`blockNums`应填写算子下发时的block数量；`stream`应填写算子下发使用的stream。
+- 每个`aclprofTensor`的`type`取值应参考[aclprofTensor](25-02_Enumerations.md#aclprofEventAttributes)结构体中的字段说明，0表示input，1表示output；`format`和`dataType`应分别参考[aclFormat](25-02_Enumerations.md#aclFormat)和[aclDataType](25-02_Enumerations.md#aclDataType)中定义的合法枚举值。
+- 每个`aclprofTensor`的`shapeDim`表示`shape`数组中的有效维度个数，其取值范围及`shape`数组的长度要求参见[aclprofTensor](25-02_Enumerations.md#aclprofEventAttributes)和`ACL_PROF_TENSOR_DATA_SHAPE_LEN`的定义；接口只上报`shape`数组的前`shapeDim`个维度。
+- 上述消息属性、Tensor信息及Tensor数据的正确性由用户自行保证，接口不会对这些字段进行校验。
 
 <br>
 <br>
@@ -624,9 +629,9 @@ aclError aclprofRangePop()
 
 ### 功能说明
 
-在aclrt和<<<>>>场景下，用户在算子加载接口前先调用aclprofRangePushEx，后调用aclprofRangePop接口，完成Profiling数据的上报。
+在aclrt和<<<>>>场景下，用于完成一次Profiling数据上报。调用此接口后，Profiling获取当前时间戳，并上报aclprofRangePushEx缓存的Tensor信息，算子的Tensor信息将关联到此次Profiling采集结果中。
 
-调用此接口后，Profiling上报缓存的Tensor信息。
+此接口与aclprofRangePushEx接口配对使用，在算子加载接口后调用。
 
 ### 返回值说明
 
