@@ -93,10 +93,12 @@ TprtDevice::~TprtDevice()
 
 uint32_t TprtDevice::TprtDeviceStop()
 {
-    uint32_t sqCqId = 0U;
-    for (auto it = sqHandleMap_.begin(); it != sqHandleMap_.end();) {
-        sqCqId = it->first;
-        it++;
+    if (timer_ != nullptr) {
+        timer_->Stop();
+    }
+    std::vector<uint32_t> sqCqIds;
+    GetAllSqHandleId(sqCqIds);
+    for (const auto sqCqId : sqCqIds) {
         (void)TprtSqCqDeAlloc(sqCqId, sqCqId);
     }
     return TPRT_SUCCESS;
@@ -324,7 +326,7 @@ void TprtDevice::ProcessWaitingTask(uint32_t sqId, TprtSqHandle* sqHandle)
 
 uint32_t TprtDevice::TprtGetSqHandleSharedPtrById(const uint32_t sqId, std::shared_ptr<TprtSqHandle>& sharedSqHandle)
 {
-    const std::lock_guard<std::mutex> stmLock(sqHandleMapLock_);
+    const std::lock_guard<std::mutex> stmLock(sqCqWorkerMapLock_);
     const auto it = sqHandleMap_.find(sqId);
     if (it != sqHandleMap_.end()) {
         sharedSqHandle = it->second->GetSharedPtr();
@@ -335,7 +337,7 @@ uint32_t TprtDevice::TprtGetSqHandleSharedPtrById(const uint32_t sqId, std::shar
 
 void TprtDevice::GetAllSqHandleId(std::vector<uint32_t>& SqHandleIdList)
 {
-    const std::lock_guard<std::mutex> stmLock(sqHandleMapLock_);
+    const std::lock_guard<std::mutex> stmLock(sqCqWorkerMapLock_);
     for (const auto& item : sqHandleMap_) {
         SqHandleIdList.emplace_back(item.first);
     }

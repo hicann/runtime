@@ -43,7 +43,6 @@ private:
     std::unordered_map<uint32_t, TprtCqHandle*> cqHandleMap_;
     std::unordered_map<TprtSqHandle*, std::shared_ptr<TprtWorker>> workerMap_;
     TprtTimer* timer_;
-    std::mutex sqHandleMapLock_;
 
     void ProcessWaitingTask(uint32_t sqId, TprtSqHandle* sqHandle);
     uint32_t CheckDuplicateSqCqId(uint32_t sqId, uint32_t cqId);
