@@ -1827,11 +1827,13 @@ static void DfxFailed_SetupArgs(
 static void DfxFailed_RunErrorScenarios(
     rtExceptionInfo& exceptionInfo, uint64_t (&args)[9], const uint64_t& atomicIndex)
 {
-    // atomicIndex check failed
-    uint64_t atomicIndexErr = atomicIndex | 0x040000000;
+    // atomicIndex check failed：翻转 flipNum 位构造与有效 atomicIndex 不同的值，不改变 buffer id
+    uint64_t atomicIndexErr = atomicIndex ^ 0x040000000ULL;
     args[8] = atomicIndexErr;
     int32_t ret = DumpManager::Instance().DumpExceptionInfo(exceptionInfo);
     EXPECT_EQ(ret, ADUMP_FAILED);
+
+    args[8] = atomicIndex;
 
     // space check failed
     uint32_t offset = static_cast<uint32_t>(atomicIndex & 0x0FFFFFF);
@@ -1845,7 +1847,7 @@ static void DfxFailed_RunErrorScenarios(
     EXPECT_EQ(ret, ADUMP_FAILED);
 
     // offset check failed
-    atomicIndexErr = atomicIndex + DYNAMIC_RING_CHUNK_SIZE;
+    atomicIndexErr = (atomicIndex & ~0x0FFFFFFULL) | DYNAMIC_RING_CHUNK_SIZE;
     args[8] = atomicIndexErr;
     ret = DumpManager::Instance().DumpExceptionInfo(exceptionInfo);
     EXPECT_EQ(ret, ADUMP_FAILED);

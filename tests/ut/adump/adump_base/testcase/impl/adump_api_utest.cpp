@@ -482,7 +482,7 @@ TEST_F(AdumpApiUtest, Test_ArgsException_AdumpGetDFXInfoAddr)
     // 低位偏移可反解出当前游标，这里以它作为本用例的基线。
     auto CursorFromIndex = [](uint64_t index, uint64_t chunkSize) {
         const uint64_t flipNum = (index >> FLIP_NUM_SHIFT_BITS) & FLIP_NUM_MASK;
-        const uint64_t offset = index & 0xFFFFFFULL; // 偏移量 < 2^19，低 24 位足够且不含 MAGIC 高位
+        const uint64_t offset = index & 0xFFFFFFULL; // 偏移量 < 2^20，低 24 位足够且不含 MAGIC 高位
         return flipNum * chunkSize + offset;
     };
 
