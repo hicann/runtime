@@ -374,6 +374,9 @@ int32_t AdxRecvMsg(AdxCommHandle handle, IdeStrBufAddrT data, uint32_t* len, uin
 static int32_t AdxServerCommProcess(
     AdxHdcServiceType type, AdxTlvConReq req, AdxStringBuffer result, uint32_t length, uint32_t timeout)
 {
+    if ((result != nullptr) && (length > 0)) {
+        (void)memset_s(result, length, 0, length);
+    }
     if (req == nullptr) {
         IDE_LOGE("invalid input, tlv struct is null");
         return IDE_DAEMON_ERROR;
@@ -410,7 +413,6 @@ static int32_t AdxServerCommProcess(
         IDE_LOGI(
             "AdxDevCommShortLink, result wait timeout:%u ms, cmpt=%d, cmd=%d, devId=%d", timeout,
             static_cast<int32_t>(req->type), static_cast<int32_t>(ide->type), ide->dev_id);
-        (void)memset_s(result, length, 0, length);
         ret = AdxSendMsgToServerByType(type, ide, result, length, static_cast<int32_t>(timeout));
     }
     IDE_XFREE_AND_SET_NULL(ide);
@@ -430,7 +432,7 @@ int32_t AdxDevCommShortLink(
     AdxHdcServiceType type, AdxTlvConReq req, AdxStringBuffer result, uint32_t length, uint32_t timeout)
 {
     int32_t ret = AdxServerCommProcess(type, req, result, length, timeout);
-    if ((ret != IDE_DAEMON_OK) && (result != nullptr) && (strlen(result) == 0)) {
+    if ((ret != IDE_DAEMON_OK) && (result != nullptr) && (length > 0) && (result[0] == '\0')) {
         const std::string value = "get result data from server failed";
         int32_t err = strncpy_s(result, length, value.c_str(), value.length());
         if (err != EOK) {

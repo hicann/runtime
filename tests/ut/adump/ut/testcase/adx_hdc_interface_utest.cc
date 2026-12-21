@@ -638,3 +638,21 @@ TEST_F(ADX_HDC_INTERFACE_UTEST, AdxDevCommShortLinkFail)
     IDE_XFREE_AND_SET_NULL(req);
     GlobalMockObject::reset();
 }
+
+TEST_F(ADX_HDC_INTERFACE_UTEST, AdxDevCommShortLink_InvalidRequestInitializesResult)
+{
+    constexpr uint32_t messageLen = 128;
+    char message[messageLen];
+    (void)memset(message, 'x', sizeof(message));
+
+    EXPECT_EQ(IDE_DAEMON_ERROR, AdxDevCommShortLink(HDC_SERVICE_TYPE_IDE_FILE_TRANS, nullptr, message, messageLen, 10));
+    EXPECT_STREQ("get result data from server failed", message);
+}
+
+TEST_F(ADX_HDC_INTERFACE_UTEST, AdxDevCommShortLink_ZeroLengthResult)
+{
+    char message = 'x';
+
+    EXPECT_EQ(IDE_DAEMON_ERROR, AdxDevCommShortLink(HDC_SERVICE_TYPE_IDE_FILE_TRANS, nullptr, &message, 0, 10));
+    EXPECT_EQ('x', message);
+}

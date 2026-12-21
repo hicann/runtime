@@ -194,12 +194,15 @@ MsgCode AdxMsgProto::SendFile(const CommHandle& handle, CmdClassT type, uint16_t
     msg = nullptr;
     mmSsize_t fileLength = mmLseek(fd, 0L, SEEK_END);
     IDE_CTRL_VALUE_FAILED(fileLength >= 0, return IDE_DAEMON_UNKNOW_ERROR, "lseek end failed");
+    IDE_CTRL_VALUE_FAILED(
+        static_cast<uint64_t>(fileLength) <= UINT32_MAX, return IDE_DAEMON_INVALID_PARAM_ERROR,
+        "file length(%lld bytes) exceeds uint32 max", static_cast<long long>(fileLength));
 
     mmSsize_t pos = mmLseek(fd, 0L, SEEK_SET);
     IDE_CTRL_VALUE_FAILED(pos >= 0, return IDE_DAEMON_UNKNOW_ERROR, "lseek set failed");
     mmSsize_t resLen = fileLength;
     sendDataMsgPtr->status = MsgStatus::MSG_STATUS_FILE_LOAD;
-    sendDataMsgPtr->totalLen = fileLength;
+    sendDataMsgPtr->totalLen = static_cast<uint32_t>(fileLength);
     sendDataMsgPtr->offset = 0;
 
     if (resLen == 0) {
@@ -212,21 +215,27 @@ MsgCode AdxMsgProto::SendFile(const CommHandle& handle, CmdClassT type, uint16_t
     }
 
     while (resLen > 0) {
-        mmSsize_t readLen =
-            static_cast<uint32_t>(resLen) > MAX_PROTO_FILE_BUFFER_SIZE ? MAX_PROTO_FILE_BUFFER_SIZE : resLen;
+        const mmSsize_t readLen =
+            resLen > static_cast<mmSsize_t>(MAX_PROTO_FILE_BUFFER_SIZE) ? MAX_PROTO_FILE_BUFFER_SIZE : resLen;
         mmSsize_t len = mmRead(fd, sendDataMsgPtr->data, readLen);
         char errBuf[MAX_ERRSTR_LEN + 1] = {0};
         IDE_CTRL_VALUE_FAILED(
-            len >= 0, return IDE_DAEMON_UNKNOW_ERROR, "read file failed : info [%s]",
-            mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN));
-        if (len > 0 && len <= readLen) {
-            sendDataMsgPtr->sliceLen = (uint32_t)len;
-            int32_t ret = AdxCommOptManager::Instance().Write(
-                handle, sendDataMsgPtr.get(), sendDataMsgPtr->sliceLen + sizeof(MsgProto), COMM_OPT_BLOCK);
-            IDE_CTRL_VALUE_FAILED(
-                ret == IDE_DAEMON_OK, return IDE_DAEMON_CHANNEL_ERROR,
-                "hand shake failed ret %d, please check server is alive", ret);
-        }
+            len >= 0, return IDE_DAEMON_UNKNOW_ERROR, "read file failed, returned length(%lld bytes), info [%s]",
+            static_cast<long long>(len), mmGetErrorFormatMessage(mmGetErrorCode(), errBuf, MAX_ERRSTR_LEN));
+        IDE_CTRL_VALUE_FAILED(
+            len > 0, return IDE_DAEMON_UNKNOW_ERROR,
+            "read file returned zero bytes, expected in (0, %lld] bytes, file may have been truncated",
+            static_cast<long long>(readLen));
+        IDE_CTRL_VALUE_FAILED(
+            len <= readLen, return IDE_DAEMON_UNKNOW_ERROR,
+            "read file returned invalid length(%lld bytes), expected at most %lld bytes", static_cast<long long>(len),
+            static_cast<long long>(readLen));
+        sendDataMsgPtr->sliceLen = static_cast<uint32_t>(len);
+        int32_t ret = AdxCommOptManager::Instance().Write(
+            handle, sendDataMsgPtr.get(), sendDataMsgPtr->sliceLen + sizeof(MsgProto), COMM_OPT_BLOCK);
+        IDE_CTRL_VALUE_FAILED(
+            ret == IDE_DAEMON_OK, return IDE_DAEMON_CHANNEL_ERROR,
+            "hand shake failed ret %d, please check server is alive", ret);
         sendDataMsgPtr->offset += (uint32_t)len;
         resLen -= len;
     }
@@ -353,6 +362,14 @@ MsgCode AdxMsgProto::RecvResponse(const CommHandle& handle)
     int32_t length = 0;
     int32_t ret = AdxCommOptManager::Instance().Read(handle, (IdeRecvBuffT)&recvBuf, length, COMM_OPT_BLOCK);
     if (ret != IDE_DAEMON_OK || recvBuf == nullptr) {
+        return IDE_DAEMON_CHANNEL_ERROR;
+    }
+
+    if (length < static_cast<int32_t>(sizeof(MsgProto))) {
+        IDE_LOGE(
+            "receive response length(%d bytes) is invalid, expected >= sizeof(MsgProto)(%zu bytes)", length,
+            sizeof(MsgProto));
+        IDE_XFREE_AND_SET_NULL(recvBuf);
         return IDE_DAEMON_CHANNEL_ERROR;
     }
 

@@ -450,6 +450,25 @@ TEST_F(ADX_MSG_PROTO_UTEST, SendFile)
     EXPECT_EQ(IDE_DAEMON_CHANNEL_ERROR, AdxMsgProto::SendFile(handle, IDE_FILE_GETD_REQ, 0, 1));
 }
 
+TEST_F(ADX_MSG_PROTO_UTEST, SendFile_RejectsLengthAboveUint32)
+{
+    CommHandle handle = ADX_COMMOPT_INVALID_HANDLE(OptType::COMM_LOCAL);
+
+    MOCKER(mmLseek).stubs().will(returnValue(static_cast<long>(UINT32_MAX) + 1L));
+
+    EXPECT_EQ(IDE_DAEMON_INVALID_PARAM_ERROR, AdxMsgProto::SendFile(handle, IDE_FILE_GETD_REQ, 0, 1));
+}
+
+TEST_F(ADX_MSG_PROTO_UTEST, SendFile_ReadReturnsZero)
+{
+    CommHandle handle = ADX_COMMOPT_INVALID_HANDLE(OptType::COMM_LOCAL);
+
+    MOCKER(mmLseek).stubs().will(returnValue(static_cast<long>(1000))).then(returnValue(static_cast<long>(0)));
+    MOCKER(mmRead).expects(exactly(1)).will(returnValue(static_cast<mmSsize_t>(0)));
+
+    EXPECT_EQ(IDE_DAEMON_UNKNOW_ERROR, AdxMsgProto::SendFile(handle, IDE_FILE_GETD_REQ, 0, 1));
+}
+
 TEST_F(ADX_MSG_PROTO_UTEST, RecvFileWriteNoProgress)
 {
     CommHandle handle = CreateHdcHandle();
@@ -485,6 +504,14 @@ static int32_t HdcReadResponseStub(HDC_SESSION session, IdeRecvBuffT recvBuf, Id
     return IDE_DAEMON_OK;
 }
 
+static int32_t HdcReadShortResponseStub(HDC_SESSION session, IdeRecvBuffT recvBuf, IdeI32Pt recvLen)
+{
+    IdeStringBuffer msg = static_cast<IdeStringBuffer>(IdeXmalloc(1));
+    *recvBuf = msg;
+    *recvLen = 1;
+    return IDE_DAEMON_OK;
+}
+
 TEST_F(ADX_MSG_PROTO_UTEST, RecvResponse_StatusMapping)
 {
     CommHandle handle = CreateHdcHandle();
@@ -513,6 +540,14 @@ TEST_F(ADX_MSG_PROTO_UTEST, RecvResponse_ReadError)
 {
     CommHandle handle = CreateHdcHandle();
     MOCKER(HdcRead).stubs().will(returnValue(IDE_DAEMON_ERROR));
+
+    EXPECT_EQ(IDE_DAEMON_CHANNEL_ERROR, AdxMsgProto::RecvResponse(handle));
+}
+
+TEST_F(ADX_MSG_PROTO_UTEST, RecvResponse_ShortPacket)
+{
+    CommHandle handle = CreateHdcHandle();
+    MOCKER(HdcRead).stubs().will(invoke(HdcReadShortResponseStub));
 
     EXPECT_EQ(IDE_DAEMON_CHANNEL_ERROR, AdxMsgProto::RecvResponse(handle));
 }
