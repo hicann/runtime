@@ -123,7 +123,7 @@ typedef struct {
  * @return RT_ERROR_NONE for ok
  * @return RT_ERROR_INVALID_VALUE for error input
  */
-RTS_API rtError_t rtLaunchDqsTask(const rtStream_t stm, const rtDqsTaskCfg_t* const taskCfg) RTS_WEAK;
+RTS_API rtError_t rtLaunchDqsTask(rtStream_t const stm, const rtDqsTaskCfg_t* const taskCfg) RTS_WEAK;
 
 #if defined(__cplusplus)
 }

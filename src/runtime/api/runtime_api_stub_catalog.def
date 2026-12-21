@@ -567,7 +567,7 @@ RUNTIME_API(standard_soc, rtError_t, rtFuncGetSize,
     (func, aicSize, aivSize), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(dqs, rtError_t, rtLaunchDqsTask,
-    (const rtStream_t stm, const rtDqsTaskCfg_t* const taskCfg),
+    (rtStream_t const stm, const rtDqsTaskCfg_t* const taskCfg),
     (stm, taskCfg), FEATURE_NOT_SUPPORT, EXPORT)
 
 RUNTIME_API(standard_soc, rtError_t, rtsNotifySetImportPid,

@@ -1173,8 +1173,8 @@ rtError_t NpuDriver::UnbindHostPid(rtBindHostpidInfo info)
 
     struct drvBindHostpidInfo infoNew = {};
     uint32_t len_new = sizeof(infoNew);
-    uint32_t len = sizeof(info);
-    errno_t ret = memcpy_s(&infoNew, len_new, &info, len);
+    constexpr uint32_t len = sizeof(info);
+    const errno_t ret = memcpy_s(&infoNew, len_new, &info, len);
     COND_RETURN_ERROR(
         ret != EOK, RT_ERROR_SEC_HANDLE, "Call memcpy_s failed, dst length=%u, src length=%u, retCode=%d!", len_new,
         len, ret);
@@ -1200,8 +1200,8 @@ rtError_t NpuDriver::BindHostPid(rtBindHostpidInfo info)
 
     struct drvBindHostpidInfo infoNew = {};
     uint32_t len_new = sizeof(infoNew);
-    uint32_t len = sizeof(info);
-    errno_t ret = memcpy_s(&infoNew, len_new, &info, len);
+    constexpr uint32_t len = sizeof(info);
+    const errno_t ret = memcpy_s(&infoNew, len_new, &info, len);
     COND_RETURN_ERROR(
         ret != EOK, RT_ERROR_SEC_HANDLE, "Call memcpy_s failed, dst length=%u, src length=%u, retCode=%d!", len_new,
         len, ret);
