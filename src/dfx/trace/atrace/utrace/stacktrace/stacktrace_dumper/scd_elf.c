@@ -20,6 +20,16 @@
 #define SCD_ELF_SH_NAME_LENGTH 128U
 #define SCD_UINTPTR_MAX ((uintptr_t)(-1))
 #define SCD_PF_X ((uint32_t)(PF_X))
+// ELF 程序头/节头数量上界：SHN_LORESERVE(0xff00) 起为保留/扩展编号区（真实数量存于节头 0，本实现不支持），
+// 正常共享库即使 -ffunction-sections 也远小于该值；表项越界由 ScdElfCheckTableRange 兜底
+#define SCD_ELF_MAX_PHNUM SHN_LORESERVE
+#define SCD_ELF_MAX_SHNUM SHN_LORESERVE
+
+#if defined(__LP64__)
+#define SCD_ELF_NATIVE_CLASS ELFCLASS64
+#else
+#define SCD_ELF_NATIVE_CLASS ELFCLASS32
+#endif
 
 uintptr_t ScdElfGetLoadBias(const ScdElf* elf) { return elf->loadBias; }
 
@@ -130,11 +140,25 @@ STATIC TraStatus ScdElfParseProgramHeaders(ScdElf* elf, ElfW(Ehdr) * ehdr)
                 }
                 break;
             case PT_GNU_EH_FRAME:
+                // p_offset/p_memsz 来自不可信文件，必须限制在实际映射范围内，否则后续按其遍历会越界
+                // 越界时跳过采集并继续解析其余段，可恢复分支使用 WARN
+                if ((phdr->p_offset > elf->memory->size) || (phdr->p_memsz > elf->memory->size - phdr->p_offset)) {
+                    SCD_DLOG_WAR(
+                        "eh_frame_hdr out of memory range, p_offset=%lu, p_memsz=%lu bytes, memory size=%zu bytes.",
+                        (unsigned long)phdr->p_offset, (unsigned long)phdr->p_memsz, elf->memory->size);
+                    break;
+                }
                 elf->ehFrameHdrOffset = phdr->p_offset;
                 elf->ehFrameHdrSize = phdr->p_memsz;
                 elf->ehFrameHdrLoadBias = phdr->p_vaddr - phdr->p_offset;
                 break;
             case PT_DYNAMIC:
+                if ((phdr->p_offset > elf->memory->size) || (phdr->p_memsz > elf->memory->size - phdr->p_offset)) {
+                    SCD_DLOG_WAR(
+                        "dynamic out of memory range, p_offset=%lu, p_memsz=%lu bytes, memory size=%zu bytes.",
+                        (unsigned long)phdr->p_offset, (unsigned long)phdr->p_memsz, elf->memory->size);
+                    break;
+                }
                 elf->dynamicOffset = phdr->p_offset;
                 elf->dynamicSize = phdr->p_memsz;
                 break;
@@ -179,6 +203,17 @@ STATIC TraStatus ScdElfHandleDynsym(ScdElf* elf, ElfW(Ehdr) * ehdr, ElfW(Shdr) *
     if (shdr->sh_link >= ehdr->e_shnum) {
         return TRACE_SUCCESS;
     }
+    // sh_entsize/sh_size 来自不可信文件：entsize 为 0 或与 Sym 大小不一致时，
+    // ScdElfGetFunctionInfo 的 offset += symEntrySize 遍历会错位或死循环（sh_size 非零时永不终止）
+    if ((shdr->sh_entsize != sizeof(ElfW(Sym))) || (shdr->sh_size % shdr->sh_entsize != 0) ||
+        (shdr->sh_offset > elf->memory->size) || (shdr->sh_size > elf->memory->size - shdr->sh_offset)) {
+        SCD_DLOG_ERR(
+            "invalid symbol table, sh_offset=%lu, sh_size=%lu bytes, memory size=%zu bytes, sh_entsize=%lu "
+            "(expect %zu bytes).",
+            (unsigned long)shdr->sh_offset, (unsigned long)shdr->sh_size, elf->memory->size,
+            (unsigned long)shdr->sh_entsize, sizeof(ElfW(Sym)));
+        return TRACE_FAILURE;
+    }
     ElfW(Shdr)* strShdr = (ElfW(Shdr)*)ScdMemoryGetAddr(
         elf->memory, ehdr->e_shoff + (uintptr_t)shdr->sh_link * (uintptr_t)ehdr->e_shentsize, sizeof(ElfW(Shdr)));
     SCD_CHK_PTR_ACTION(strShdr, return TRACE_FAILURE);
@@ -213,6 +248,14 @@ STATIC TraStatus ScdElfHandleProgbits(ScdElf* elf, ElfW(Shdr) * shdr, size_t sec
     if (ScdMemoryReadString(elf->memory, secOffset + shdr->sh_name, name, sizeof(name)) == 0) {
         SCD_DLOG_ERR("read memory failed, get SHT_PROGBITS section failed.");
         return TRACE_FAILURE;
+    }
+    // sh_offset/sh_size 来自不可信文件，必须限制在实际映射范围内
+    if ((shdr->sh_offset > elf->memory->size) || (shdr->sh_size > elf->memory->size - shdr->sh_offset)) {
+        // 可恢复分支：跳过本 section 继续解析，与本 PR 其他同类分支一致使用 WARN
+        SCD_DLOG_WAR(
+            "section %s out of memory range, sh_offset=%lu, sh_size=%lu bytes, memory size=%zu bytes.", name,
+            (unsigned long)shdr->sh_offset, (unsigned long)shdr->sh_size, elf->memory->size);
+        return TRACE_SUCCESS;
     }
     if (strcmp(name, ".eh_frame") == 0) {
         elf->ehFrameOffset = shdr->sh_offset;
@@ -270,6 +313,21 @@ STATIC TraStatus ScdElfParseSectionHeaders(ScdElf* elf, ElfW(Ehdr) * ehdr)
     return TRACE_SUCCESS;
 }
 
+// EI_CLASS 取值转可读名称，用于日志定位（ELFCLASSNONE=0/ELFCLASS32=1/ELFCLASS64=2，其余为垃圾数据）
+STATIC const char* ScdElfClassName(uint8_t eiClass)
+{
+    switch (eiClass) {
+        case ELFCLASSNONE:
+            return "ELFCLASSNONE";
+        case ELFCLASS32:
+            return "ELFCLASS32";
+        case ELFCLASS64:
+            return "ELFCLASS64";
+        default:
+            return "UNKNOWN";
+    }
+}
+
 STATIC TraStatus ScdElfCheckValid(ElfW(Ehdr) * ehdr)
 {
     // check magic
@@ -278,6 +336,71 @@ STATIC TraStatus ScdElfCheckValid(ElfW(Ehdr) * ehdr)
         return TRACE_FAILURE;
     }
 
+    // EI_CLASS 必须与本机位数一致，否则按本机结构体解析会错位读取
+    if (ehdr->e_ident[EI_CLASS] != SCD_ELF_NATIVE_CLASS) {
+        SCD_DLOG_ERR(
+            "elf class mismatch, ei_class=%s(%u), expect=%s(%u).", ScdElfClassName(ehdr->e_ident[EI_CLASS]),
+            ehdr->e_ident[EI_CLASS], ScdElfClassName(SCD_ELF_NATIVE_CLASS), SCD_ELF_NATIVE_CLASS);
+        return TRACE_FAILURE;
+    }
+
+    // 程序头表遍历按 sizeof(Phdr) 步进，e_phentsize 不一致会错位解析
+    if ((ehdr->e_phnum != 0) && (ehdr->e_phentsize != sizeof(ElfW(Phdr)))) {
+        SCD_DLOG_ERR("invalid e_phentsize=%u bytes, expect=%zu bytes.", ehdr->e_phentsize, sizeof(ElfW(Phdr)));
+        return TRACE_FAILURE;
+    }
+    // 节头表遍历按 sizeof(Shdr) 步进，e_shentsize 不一致会错位解析
+    if ((ehdr->e_shnum != 0) && (ehdr->e_shentsize != sizeof(ElfW(Shdr)))) {
+        SCD_DLOG_ERR("invalid e_shentsize=%u bytes, expect=%zu bytes.", ehdr->e_shentsize, sizeof(ElfW(Shdr)));
+        return TRACE_FAILURE;
+    }
+    // PN_XNUM 仅是程序头数的扩展哨兵（真实数量存放在节头 0），按固定字段无法安全解析，直接拒绝
+    if (ehdr->e_phnum == PN_XNUM) {
+        SCD_DLOG_ERR("unexpected PN_XNUM, e_phnum=%u.", ehdr->e_phnum);
+        return TRACE_FAILURE;
+    }
+    // e_shnum 的扩展哨兵是 0：e_shnum == 0 且 e_shoff != 0 表示真实节数存放在节头 0 的 sh_size，
+    // 本实现不支持扩展计数，直接拒绝；e_shnum == 0 且 e_shoff == 0 表示确无节头表，正常通过
+    if ((ehdr->e_shnum == 0) && (ehdr->e_shoff != 0)) {
+        SCD_DLOG_ERR(
+            "extended section count is not supported, e_shnum=0, e_shoff=%llu bytes.",
+            (unsigned long long)ehdr->e_shoff);
+        return TRACE_FAILURE;
+    }
+    if ((ehdr->e_phnum > SCD_ELF_MAX_PHNUM) || (ehdr->e_shnum > SCD_ELF_MAX_SHNUM)) {
+        SCD_DLOG_ERR(
+            "phnum/shnum out of range, e_phnum=%u (max %u), e_shnum=%u (max %u).", ehdr->e_phnum, SCD_ELF_MAX_PHNUM,
+            ehdr->e_shnum, SCD_ELF_MAX_SHNUM);
+        return TRACE_FAILURE;
+    }
+    if (ehdr->e_shstrndx != SHN_UNDEF && ehdr->e_shstrndx >= ehdr->e_shnum) {
+        SCD_DLOG_ERR("invalid e_shstrndx=%u, e_shnum=%u.", ehdr->e_shstrndx, ehdr->e_shnum);
+        return TRACE_FAILURE;
+    }
+
+    return TRACE_SUCCESS;
+}
+
+/*
+ * 回绕安全校验表项范围：off + count * entSize 必须整体落在 [0, memory->size] 内。
+ * 直接用 off + count * entSize 比较在 64 位下会回绕绕过检查。
+ */
+STATIC TraStatus ScdElfCheckTableRange(const ScdMemory* memory, uintptr_t off, uint64_t count, size_t entSize)
+{
+    if (count == 0) {
+        return TRACE_SUCCESS; // 无表项时不校验偏移
+    }
+    if (off > memory->size) {
+        SCD_DLOG_ERR("table offset out of range, off=%lu, memory size=%zu bytes.", (unsigned long)off, memory->size);
+        return TRACE_FAILURE;
+    }
+    size_t avail = memory->size - off;
+    if ((entSize == 0) || (count > avail / entSize)) {
+        SCD_DLOG_ERR(
+            "table entry out of range, off=%lu, count=%llu, entSize=%zu bytes, available=%zu bytes.",
+            (unsigned long)off, (unsigned long long)count, entSize, avail);
+        return TRACE_FAILURE;
+    }
     return TRACE_SUCCESS;
 }
 
@@ -288,6 +411,16 @@ STATIC TraStatus ScdElfParse(ScdElf* elf)
     SCD_CHK_PTR_ACTION(ehdr, return TRACE_FAILURE);
 
     TraStatus ret = ScdElfCheckValid(ehdr);
+    if (ret != TRACE_SUCCESS) {
+        return TRACE_FAILURE;
+    }
+
+    // e_phoff/e_shoff 来自不可信文件，回绕安全校验表范围，防止回绕指针绕过后续边界检查
+    ret = ScdElfCheckTableRange(elf->memory, ehdr->e_phoff, ehdr->e_phnum, ehdr->e_phentsize);
+    if (ret != TRACE_SUCCESS) {
+        return TRACE_FAILURE;
+    }
+    ret = ScdElfCheckTableRange(elf->memory, ehdr->e_shoff, ehdr->e_shnum, ehdr->e_shentsize);
     if (ret != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }

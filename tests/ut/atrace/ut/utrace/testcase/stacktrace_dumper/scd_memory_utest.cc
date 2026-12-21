@@ -324,3 +324,54 @@ TEST_F(ScdMemoryUtest, TestScdMemoryReadString_Failed)
     EXPECT_EQ(0, ScdMemoryReadString(&memory, addr, NULL, size));
     EXPECT_EQ(0, ScdMemoryReadString(&memory, addr, buf, 1));
 }
+
+// 缺陷用例：ScdMemoryGetAddr 使用 offset+size 溢出式比较，64 位回绕可绕过边界检查返回越界指针
+TEST_F(ScdMemoryUtest, TestScdMemoryGetAddrWraparound)
+{
+    uint8_t buf[128] = {0};
+    ScdMemory memory;
+    ScdMemoryInitLocal(&memory);
+    memory.data = (uintptr_t)buf;
+    memory.size = sizeof(buf);
+
+    // 正常范围
+    EXPECT_EQ((void*)(memory.data + 72), ScdMemoryGetAddr(&memory, 72, 56));
+    // 末尾正好可用
+    EXPECT_EQ((void*)(memory.data + 128), ScdMemoryGetAddr(&memory, 128, 0));
+    // 常规越界
+    EXPECT_EQ((void*)NULL, ScdMemoryGetAddr(&memory, 73, 56));
+    EXPECT_EQ((void*)NULL, ScdMemoryGetAddr(&memory, 128, 1));
+    EXPECT_EQ((void*)NULL, ScdMemoryGetAddr(&memory, 129, 0));
+    // 回绕绕过：offset + size 无符号回绕后落在范围内，必须返回 NULL 而不是 data+offset
+    EXPECT_EQ((void*)NULL, ScdMemoryGetAddr(&memory, (uintptr_t)0 - 7, 8));
+    EXPECT_EQ((void*)NULL, ScdMemoryGetAddr(&memory, (uintptr_t)0 - 56, 56));
+    EXPECT_EQ((void*)NULL, ScdMemoryGetAddr(&memory, (uintptr_t)0 - 1, 1));
+    // size 本身回绕
+    EXPECT_EQ((void*)NULL, ScdMemoryGetAddr(&memory, 0, (size_t)-1));
+    // memory 为空
+    EXPECT_EQ((void*)NULL, ScdMemoryGetAddr(NULL, 0, 1));
+}
+
+// 检视意见复现用例：ScdMemoryRead 只校验读取起始地址时，起始合法但长度越过映射末尾仍会越界读；
+// 修复后必须按回绕安全比较拒绝"起始地址在末尾、读取长度跨界"的请求
+TEST_F(ScdMemoryUtest, TestScdMemoryReadTailCrossRangeRejected)
+{
+    uint8_t buf[128] = {0};
+    ScdMemory memory;
+    ScdMemoryInitLocal(&memory);
+    memory.data = (uintptr_t)buf;
+    memory.size = sizeof(buf);
+    uint8_t dst[8] = {0};
+
+    // 正常范围：末尾 1 字节读 1 字节
+    EXPECT_EQ(1, ScdMemoryRead(&memory, memory.data + 127, dst, 1));
+    // 末尾跨界：起始在最后一个字节但请求 8 字节，必须拒绝而不是读到越界内存
+    EXPECT_EQ(0, ScdMemoryRead(&memory, memory.data + 127, dst, sizeof(dst)));
+    EXPECT_EQ(0, ScdMemoryRead(&memory, memory.data + 124, dst, sizeof(dst)));
+    // 起始越界：低于映射起始（无符号减法回绕）与越过映射末尾
+    EXPECT_EQ(0, ScdMemoryRead(&memory, memory.data - 1, dst, sizeof(dst)));
+    EXPECT_EQ(0, ScdMemoryRead(&memory, memory.data + 128, dst, sizeof(dst)));
+    EXPECT_EQ(0, ScdMemoryRead(&memory, memory.data + 128, dst, 0));
+    // 正常范围：起始 0 读 8 字节
+    EXPECT_EQ(8, ScdMemoryRead(&memory, memory.data, dst, sizeof(dst)));
+}

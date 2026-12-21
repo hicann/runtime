@@ -22,6 +22,8 @@
 #include "scd_frames.h"
 #include "scd_frame.h"
 #include <string>
+#include <unistd.h>
+#include <fcntl.h>
 
 extern "C" {
 TraStatus ScdProcessInit(ScdProcess** process, ScdProcessArgs* args);
@@ -523,4 +525,367 @@ TEST_F(ScdProcessUtest, TestScdSectionStackRecord)
     free(readPoint);
     ScdThreadsUninit(&tmpProcess->thds);
     free(tmpProcess);
+}
+
+// 缺陷用例：ScdLayoutRead 未校验 fileSize>=sizeof(ScdProcess)，任意 16 字节 .bin 强转 ScdProcess* 后深偏移读全部越界
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreShortFileRejected)
+{
+    const char binPath[] = LLT_TEST_DIR "/stackcore_short.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    const char data[16] = "0123456789abcde";
+    EXPECT_EQ(16, ScdUtilWrite(fd, data, sizeof(data)));
+    close(fd);
+
+    // 修复后：文件小于 ScdProcess 结构体，解析必须失败而不是越界读堆
+    TraStatus ret = ScdProcessParseCore(binPath, strlen(binPath));
+    EXPECT_EQ(TRACE_FAILURE, ret);
+    (void)remove(binPath);
+}
+
+// 缺陷用例：.bin 内 shdr 字段（offset/num/entSize/totalSize）来自不可信文件，
+// 必须先做范围校验再用于指针运算，恶意段应被跳过而不是越界读
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreMaliciousShdrSanitized)
+{
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(sizeof(ScdProcess));
+    EXPECT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, sizeof(ScdProcess), 0, sizeof(ScdProcess));
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_1_1_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+
+    // 恶意 section：offset 超出文件、num 超大，修复前 ScdSectionStackRecord 会做 pro+0x100000 越界读
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_STACK, strlen(SCD_SECTION_STACK));
+    tmpProcess->shdr[0].type = SCD_SHDR_TYPE_LIST;
+    tmpProcess->shdr[0].offset = 0x100000; // 远超 sizeof(ScdProcess)
+    tmpProcess->shdr[0].num = 0x1000;
+    tmpProcess->shdr[0].entSize = (uint32_t)sizeof(ScdFrame);
+    tmpProcess->shdr[0].totalSize = tmpProcess->shdr[0].num * tmpProcess->shdr[0].entSize;
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_1_1_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(sizeof(ScdProcess), ScdUtilWrite(fd, tmpProcess, sizeof(ScdProcess)));
+    close(fd);
+
+    // 修复后：恶意 shdr 被判非法跳过，解析优雅完成；修复前此处越界读可能 SIGSEGV
+    TraStatus ret = ScdProcessParseCore(binPath, strlen(binPath));
+    EXPECT_EQ(TRACE_SUCCESS, ret);
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
+}
+
+// 正常路径：范围内合法 section（文件包含 header 区外的有效数据）应被正常渲染
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreValidSectionRecorded)
+{
+    const size_t extraBytes = 8U;
+    const size_t fileSize = sizeof(ScdProcess) + extraBytes;
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(fileSize);
+    EXPECT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, fileSize, 0, fileSize);
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_2_2_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_MAPS, strlen(SCD_SECTION_MAPS));
+    tmpProcess->shdr[0].type = SCD_SHDR_TYPE_FD;
+    tmpProcess->shdr[0].offset = (uint32_t)sizeof(ScdProcess);
+    tmpProcess->shdr[0].num = 1;
+    tmpProcess->shdr[0].entSize = (uint32_t)extraBytes;
+    tmpProcess->shdr[0].totalSize = (uint32_t)extraBytes;
+    const char payload[8] = "mapdata";
+    (void)memcpy_s((char*)tmpProcess + sizeof(ScdProcess), extraBytes, payload, extraBytes);
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_2_2_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(fileSize, ScdUtilWrite(fd, tmpProcess, fileSize));
+    close(fd);
+
+    TraStatus ret = ScdProcessParseCore(binPath, strlen(binPath));
+    EXPECT_EQ(TRACE_SUCCESS, ret);
+
+    // 仅校验返回值不足以覆盖"合法段被误判丢弃"（ScdProcessRecordTxt 恒返回 SUCCESS），
+    // 回读渲染结果确认段内容确实被写出
+    char txtPath[256] = LLT_TEST_DIR "/stackcore_tracer_2_2_ut_2026.txt";
+    int32_t txtFd = open(txtPath, O_RDONLY);
+    EXPECT_GE(txtFd, 0);
+    char txtBuf[4096] = {0};
+    ssize_t readLen = read(txtFd, txtBuf, sizeof(txtBuf) - 1U);
+    close(txtFd);
+    EXPECT_GT(readLen, 0);
+    EXPECT_NE((char*)NULL, strstr(txtBuf, "mapdata"));
+    (void)remove(binPath);
+    (void)remove(txtPath);
+    AdiagFree(tmpProcess);
+}
+
+// 评审意见(P2)复现用例：段名为 "[stack]" 但 type=FD、entSize=1 的恶意段可绕过校验，
+// ScdSectionStackRecord 会按 ScdFrame 解析 1 字节数据造成越界读；修复后该段必须被跳过
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreStackNamedFdSectionSanitized)
+{
+    const size_t extraBytes = 8U;
+    const size_t fileSize = sizeof(ScdProcess) + extraBytes;
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(fileSize);
+    EXPECT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, fileSize, 0, fileSize);
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_3_3_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+
+    // name="[stack]" 但 type=FD 且 entSize=1：修复前通过校验后按 ScdFrame 越界读
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_STACK, strlen(SCD_SECTION_STACK));
+    tmpProcess->shdr[0].type = SCD_SHDR_TYPE_FD;
+    tmpProcess->shdr[0].offset = (uint32_t)sizeof(ScdProcess);
+    tmpProcess->shdr[0].num = 1;
+    tmpProcess->shdr[0].entSize = 1; // 远小于 sizeof(ScdFrame)
+    tmpProcess->shdr[0].totalSize = 1;
+    const char payload[9] = "stackdat";
+    (void)memcpy_s((char*)tmpProcess + sizeof(ScdProcess), extraBytes, payload, extraBytes);
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_3_3_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(fileSize, ScdUtilWrite(fd, tmpProcess, fileSize));
+    close(fd);
+
+    // 修复后：该段被判非法跳过，解析不崩溃且优雅完成
+    TraStatus ret = ScdProcessParseCore(binPath, strlen(binPath));
+    EXPECT_EQ(TRACE_SUCCESS, ret);
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
+}
+
+/*
+ * ScdSectionCheckValid 各失败分支的覆盖用例：
+ * 构造含非法 shdr 字段的 .bin（文件大小合法），ScdLayoutSanitize 必须将非法段置 use=false 跳过，
+ * 解析整体仍优雅完成（TRACE_SUCCESS），而不是按恶意字段做指针运算。
+ */
+// 分支：offset < sizeof(ScdProcess)
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreSectionOffsetBelowHeaderRejected)
+{
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(sizeof(ScdProcess));
+    ASSERT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, sizeof(ScdProcess), 0, sizeof(ScdProcess));
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_4_1_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_MAPS, strlen(SCD_SECTION_MAPS));
+    tmpProcess->shdr[0].type = SCD_SHDR_TYPE_FD;
+    tmpProcess->shdr[0].offset = 0; // < sizeof(ScdProcess)
+    tmpProcess->shdr[0].num = 1;
+    tmpProcess->shdr[0].entSize = 8;
+    tmpProcess->shdr[0].totalSize = 8;
+
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_4_1_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(sizeof(ScdProcess), ScdUtilWrite(fd, tmpProcess, sizeof(ScdProcess)));
+    close(fd);
+
+    EXPECT_EQ(TRACE_SUCCESS, ScdProcessParseCore(binPath, strlen(binPath)));
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
+}
+
+// 分支：entSize == 0
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreSectionEntSizeZeroRejected)
+{
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(sizeof(ScdProcess));
+    ASSERT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, sizeof(ScdProcess), 0, sizeof(ScdProcess));
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_4_2_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_MAPS, strlen(SCD_SECTION_MAPS));
+    tmpProcess->shdr[0].type = SCD_SHDR_TYPE_FD;
+    tmpProcess->shdr[0].offset = (uint32_t)sizeof(ScdProcess);
+    tmpProcess->shdr[0].num = 1;
+    tmpProcess->shdr[0].entSize = 0; // 零步长
+    tmpProcess->shdr[0].totalSize = 0;
+
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_4_2_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(sizeof(ScdProcess), ScdUtilWrite(fd, tmpProcess, sizeof(ScdProcess)));
+    close(fd);
+
+    EXPECT_EQ(TRACE_SUCCESS, ScdProcessParseCore(binPath, strlen(binPath)));
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
+}
+
+// 分支：num * entSize != totalSize
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreSectionSizeInconsistentRejected)
+{
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(sizeof(ScdProcess));
+    ASSERT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, sizeof(ScdProcess), 0, sizeof(ScdProcess));
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_4_3_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_MAPS, strlen(SCD_SECTION_MAPS));
+    tmpProcess->shdr[0].type = SCD_SHDR_TYPE_FD;
+    tmpProcess->shdr[0].offset = (uint32_t)sizeof(ScdProcess);
+    tmpProcess->shdr[0].num = 2;
+    tmpProcess->shdr[0].entSize = 8;
+    tmpProcess->shdr[0].totalSize = 8; // 2 * 8 != 8
+
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_4_3_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(sizeof(ScdProcess), ScdUtilWrite(fd, tmpProcess, sizeof(ScdProcess)));
+    close(fd);
+
+    EXPECT_EQ(TRACE_SUCCESS, ScdProcessParseCore(binPath, strlen(binPath)));
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
+}
+
+// 分支：LIST 段 entSize != sizeof(ScdFrame)
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreListEntSizeMismatchRejected)
+{
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(sizeof(ScdProcess));
+    ASSERT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, sizeof(ScdProcess), 0, sizeof(ScdProcess));
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_4_4_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_MAPS, strlen(SCD_SECTION_MAPS));
+    tmpProcess->shdr[0].type = SCD_SHDR_TYPE_LIST;
+    tmpProcess->shdr[0].offset = (uint32_t)sizeof(ScdProcess);
+    tmpProcess->shdr[0].num = 1;
+    tmpProcess->shdr[0].entSize = 8; // != sizeof(ScdFrame)
+    tmpProcess->shdr[0].totalSize = 8;
+
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_4_4_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(sizeof(ScdProcess), ScdUtilWrite(fd, tmpProcess, sizeof(ScdProcess)));
+    close(fd);
+
+    EXPECT_EQ(TRACE_SUCCESS, ScdProcessParseCore(binPath, strlen(binPath)));
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
+}
+
+// 分支：FD 段 num != 1
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreFdNumNotOneRejected)
+{
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(sizeof(ScdProcess));
+    ASSERT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, sizeof(ScdProcess), 0, sizeof(ScdProcess));
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_4_5_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_MAPS, strlen(SCD_SECTION_MAPS));
+    tmpProcess->shdr[0].type = SCD_SHDR_TYPE_FD;
+    tmpProcess->shdr[0].offset = (uint32_t)sizeof(ScdProcess);
+    tmpProcess->shdr[0].num = 2; // FD 段恒为单条目
+    tmpProcess->shdr[0].entSize = 8;
+    tmpProcess->shdr[0].totalSize = 16;
+
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_4_5_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(sizeof(ScdProcess), ScdUtilWrite(fd, tmpProcess, sizeof(ScdProcess)));
+    close(fd);
+
+    EXPECT_EQ(TRACE_SUCCESS, ScdProcessParseCore(binPath, strlen(binPath)));
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
+}
+
+// 分支：type 既非 LIST 也非 FD
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreSectionTypeInvalidRejected)
+{
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(sizeof(ScdProcess));
+    ASSERT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, sizeof(ScdProcess), 0, sizeof(ScdProcess));
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_4_6_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_MAPS, strlen(SCD_SECTION_MAPS));
+    tmpProcess->shdr[0].type = (ScdShdrType)99; // 未支持的段类型
+    tmpProcess->shdr[0].offset = (uint32_t)sizeof(ScdProcess);
+    tmpProcess->shdr[0].num = 1;
+    tmpProcess->shdr[0].entSize = 8;
+    tmpProcess->shdr[0].totalSize = 8;
+
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_4_6_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(sizeof(ScdProcess), ScdUtilWrite(fd, tmpProcess, sizeof(ScdProcess)));
+    close(fd);
+
+    EXPECT_EQ(TRACE_SUCCESS, ScdProcessParseCore(binPath, strlen(binPath)));
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
+}
+
+// 分支：totalSize 超出文件内 offset 之后的剩余空间
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreSectionSizeOutOfFileRejected)
+{
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(sizeof(ScdProcess));
+    ASSERT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, sizeof(ScdProcess), 0, sizeof(ScdProcess));
+    tmpProcess->shdrUsed = true;
+    const char fileName[32] = "stackcore_tracer_4_7_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+    tmpProcess->shdr[0].use = true;
+    (void)strncpy_s(tmpProcess->shdr[0].name, SCD_SECTION_NAME_LEN, SCD_SECTION_MAPS, strlen(SCD_SECTION_MAPS));
+    tmpProcess->shdr[0].type = SCD_SHDR_TYPE_FD;
+    // 文件仅含 ScdProcess 本体：offset == fileSize，totalSize 无处安放
+    tmpProcess->shdr[0].offset = (uint32_t)sizeof(ScdProcess);
+    tmpProcess->shdr[0].num = 1;
+    tmpProcess->shdr[0].entSize = 8;
+    tmpProcess->shdr[0].totalSize = 8;
+
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_4_7_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(sizeof(ScdProcess), ScdUtilWrite(fd, tmpProcess, sizeof(ScdProcess)));
+    close(fd);
+
+    EXPECT_EQ(TRACE_SUCCESS, ScdProcessParseCore(binPath, strlen(binPath)));
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
+}
+
+// 分支：shdrUsed 为假时复位 thds/maps 链表，防止渲染遍历文件内野指针链表
+TEST_F(ScdProcessUtest, TestScdProcessParseCoreNoShdrUsedResetsLists)
+{
+    ScdProcess* tmpProcess = (ScdProcess*)AdiagMalloc(sizeof(ScdProcess));
+    ASSERT_NE((ScdProcess*)0, tmpProcess);
+    (void)memset_s(tmpProcess, sizeof(ScdProcess), 0, sizeof(ScdProcess));
+    // 不设置 shdrUsed / shdr[].use：sanitize 结束时必须复位链表
+    const char fileName[32] = "stackcore_tracer_4_8_ut_2026";
+    (void)strncpy_s(tmpProcess->args.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    (void)strncpy_s(tmpProcess->args.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+
+    char binPath[256] = LLT_TEST_DIR "/stackcore_tracer_4_8_ut_2026.bin";
+    int32_t fd = open(binPath, O_CREAT | O_RDWR | O_TRUNC, 0640);
+    EXPECT_GE(fd, 0);
+    EXPECT_EQ(sizeof(ScdProcess), ScdUtilWrite(fd, tmpProcess, sizeof(ScdProcess)));
+    close(fd);
+
+    EXPECT_EQ(TRACE_SUCCESS, ScdProcessParseCore(binPath, strlen(binPath)));
+    (void)remove(binPath);
+    AdiagFree(tmpProcess);
 }

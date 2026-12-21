@@ -13,6 +13,7 @@
 #include "scd_thread.h"
 #include "scd_frame.h"
 #include "adiag_utils.h"
+#include "adiag_list.h"
 #include "trace_system_api.h"
 #include "scd_log.h"
 
@@ -317,6 +318,15 @@ STATIC TraStatus ScdSectionProcRecord(int32_t fd, const ScdSection* shdr, const 
 
 STATIC TraStatus ScdSectionStackRecord(int32_t fd, const ScdSection* shdr, const ScdProcess* pro)
 {
+    // 渲染派发按段名（ScdSectionRecordByName 的 strncmp），不区分 type：
+    // 名为 "[stack]" 但 type != LIST 或 entSize != sizeof(ScdFrame) 的段不能按 ScdFrame 数组解析，否则越界读
+    if ((shdr->type != SCD_SHDR_TYPE_LIST) || (shdr->entSize != (uint32_t)sizeof(ScdFrame))) {
+        SCD_DLOG_WAR(
+            "section %s is not a valid stack section, type=%d (expect LIST=%d), entSize=%u bytes (expect %zu bytes), "
+            "skip it.",
+            shdr->name, (int32_t)shdr->type, (int32_t)SCD_SHDR_TYPE_LIST, shdr->entSize, sizeof(ScdFrame));
+        return TRACE_SUCCESS;
+    }
     uint32_t frameNum = shdr->num;
     int32_t threadIdx = 0;
     int32_t tid = -1;
@@ -424,6 +434,104 @@ TraStatus ScdLayoutWrite(int32_t fd, ScdProcess* pro)
     return TRACE_SUCCESS;
 }
 
+/*
+ * 校验来自 .bin 文件的 section 头字段。
+ * 写入侧约定：section 数据区从 sizeof(ScdProcess) 开始；LIST 段 entSize 固定为 sizeof(ScdFrame)；
+ * FD 恒为单条目。字段不满足约定即视为非法，禁止用于指针运算。
+ */
+STATIC TraStatus ScdSectionCheckValid(const ScdSection* shdr, size_t fileSize)
+{
+    // 可恢复的输入校验错误：调用方仅置 use=false 跳过本段，解析流程不中止，按规范使用 WARNING
+    if (shdr->offset < sizeof(ScdProcess)) {
+        SCD_DLOG_WAR("invalid section offset=%u bytes, expect >= %zu bytes.", shdr->offset, sizeof(ScdProcess));
+        return TRACE_FAILURE;
+    }
+    if (shdr->entSize == 0) {
+        SCD_DLOG_WAR("invalid section entSize=%u bytes, expect > 0.", shdr->entSize);
+        return TRACE_FAILURE;
+    }
+    if ((uint64_t)shdr->num * shdr->entSize != (uint64_t)shdr->totalSize) {
+        SCD_DLOG_WAR(
+            "inconsistent section size, num=%u, entSize=%u bytes, totalSize=%u bytes.", shdr->num, shdr->entSize,
+            shdr->totalSize);
+        return TRACE_FAILURE;
+    }
+    if (shdr->type == SCD_SHDR_TYPE_LIST) {
+        if (shdr->entSize != sizeof(ScdFrame)) {
+            SCD_DLOG_WAR("invalid list section entSize=%u bytes, expect=%zu bytes.", shdr->entSize, sizeof(ScdFrame));
+            return TRACE_FAILURE;
+        }
+    } else if (shdr->type == SCD_SHDR_TYPE_FD) {
+        if (shdr->num != 1) {
+            SCD_DLOG_WAR("invalid fd section num=%u, expect=1.", shdr->num);
+            return TRACE_FAILURE;
+        }
+    } else {
+        SCD_DLOG_WAR(
+            "invalid section type=%d, expect LIST(%d) or FD(%d).", (int32_t)shdr->type, (int32_t)SCD_SHDR_TYPE_LIST,
+            (int32_t)SCD_SHDR_TYPE_FD);
+        return TRACE_FAILURE;
+    }
+    if ((size_t)shdr->offset > fileSize) {
+        SCD_DLOG_WAR("section offset=%u bytes out of file size=%zu bytes.", shdr->offset, fileSize);
+        return TRACE_FAILURE;
+    }
+    if ((size_t)shdr->totalSize > fileSize - shdr->offset) {
+        SCD_DLOG_WAR(
+            "section size=%u bytes out of file size=%zu bytes at offset=%u bytes.", shdr->totalSize, fileSize,
+            shdr->offset);
+        return TRACE_FAILURE;
+    }
+    return TRACE_SUCCESS;
+}
+
+/*
+ * .bin 文件内容整体不可信，读取后必须净化：
+ * 1. 字符串字段强制 NUL 终止，防止 strlen/%s 越界读；
+ * 2. shdr 字段做范围校验，非法段置 use=false 跳过，防止文件字段直接用于指针运算；
+ * 3. shdrUsed 为假时渲染会遍历 thds/maps 链表，文件内链表指针指向原转储进程地址，
+ *    直接遍历必为野指针，复位为空链表防护。
+ */
+STATIC void ScdLayoutSanitize(ScdProcess* pro, size_t fileSize)
+{
+    pro->pname[SCD_PNAME_LEN - 1U] = '\0';
+    pro->args.filePath[SCD_MAX_FILEPATH_LEN] = '\0';
+    pro->args.fileName[SCD_MAX_FILENAME_LEN] = '\0';
+    for (uint32_t i = 0; i < SCD_MAX_SHDR_NUM; i++) {
+        ScdSection* shdr = &pro->shdr[i];
+        shdr->name[SCD_SECTION_NAME_LEN - 1U] = '\0';
+        if (!shdr->use) {
+            continue;
+        }
+        if (ScdSectionCheckValid(shdr, fileSize) != TRACE_SUCCESS) {
+            SCD_DLOG_WAR("section[%u] %s is invalid, skip it.", i, shdr->name);
+            shdr->use = false;
+            continue;
+        }
+        // 渲染侧按段名派发：名为 "[stack]" 的段必须满足 LIST 契约，否则渲染会按 ScdFrame 越界解析
+        if ((strncmp(shdr->name, SCD_SECTION_STACK, SCD_SECTION_NAME_LEN) == 0) &&
+            ((shdr->type != SCD_SHDR_TYPE_LIST) || (shdr->entSize != (uint32_t)sizeof(ScdFrame)))) {
+            SCD_DLOG_WAR(
+                "section[%u] %s violates stack section contract, type=%d (expect LIST=%d), entSize=%u bytes "
+                "(expect %zu bytes), skip it.",
+                i, shdr->name, (int32_t)shdr->type, (int32_t)SCD_SHDR_TYPE_LIST, shdr->entSize, sizeof(ScdFrame));
+            shdr->use = false;
+            continue;
+        }
+        if (shdr->type == SCD_SHDR_TYPE_LIST) {
+            ScdFrame* frames = (ScdFrame*)((uintptr_t)pro + shdr->offset);
+            for (uint32_t j = 0; j < shdr->num; j++) {
+                frames[j].soName[SCD_DL_NAME_LENGTH - 1U] = '\0';
+                frames[j].funcName[SCD_FUNC_NAME_LENGTH - 1U] = '\0';
+            }
+        }
+    }
+    if (!pro->shdrUsed) {
+        (void)AdiagListInit(&pro->thds.thdList);
+        (void)AdiagListInit(&pro->maps.mapList);
+    }
+}
+
 TraStatus ScdLayoutRead(ScdProcess** pro, const char* filePath)
 {
     // open bin
@@ -440,6 +548,13 @@ TraStatus ScdLayoutRead(ScdProcess** pro, const char* filePath)
         return TRACE_FAILURE;
     }
     size_t fileSize = (size_t)ret;
+    // 文件小于 ScdProcess 结构体时，后续任何结构体字段访问都会越界，直接拒绝
+    if (fileSize < sizeof(ScdProcess)) {
+        SCD_DLOG_ERR(
+            "bin file %s size=%zu bytes is smaller than ScdProcess=%zu bytes.", filePath, fileSize, sizeof(ScdProcess));
+        (void)close(fd);
+        return TRACE_FAILURE;
+    }
     void* buffer = AdiagMalloc(fileSize);
     if (buffer == NULL) {
         SCD_DLOG_ERR("malloc failed.");
@@ -458,5 +573,6 @@ TraStatus ScdLayoutRead(ScdProcess** pro, const char* filePath)
 
     (void)close(fd);
     *pro = (ScdProcess*)buffer;
+    ScdLayoutSanitize(*pro, fileSize);
     return TRACE_SUCCESS;
 }

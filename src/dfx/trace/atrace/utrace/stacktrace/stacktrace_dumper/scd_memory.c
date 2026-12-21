@@ -39,10 +39,14 @@ size_t ScdMemoryRead(ScdMemory* memory, uintptr_t addr, void* dst, size_t size)
     if (memory == NULL) {
         return SCD_MEMORY_HANDLE.read(addr, dst, size);
     }
-    if (addr < memory->data || addr >= memory->data + memory->size) {
+    // 回绕安全比较：起始地址在映射内但读取长度越过映射末尾时也必须拒绝（末尾跨界读）；
+    // addr < data 时无符号减法回绕为大值，由 offset > size 分支拦截
+    size_t offset = addr - memory->data;
+    if ((offset > memory->size) || (size > memory->size - offset)) {
         SCD_DLOG_ERR(
-            "Invalid address, addr 0x%llx out of memory range[0x%llx, 0x%llx],", addr, memory->data,
-            memory->data + memory->size);
+            "read memory failed, read size is out of memory range, addr=%llx, size=%zu bytes, range=[%llx, %llx).",
+            (unsigned long long)addr, size, (unsigned long long)(uintptr_t)memory->data,
+            (unsigned long long)(uintptr_t)(memory->data + memory->size));
         return 0;
     }
     return memory->handlers.read(addr, dst, size);
@@ -50,9 +54,14 @@ size_t ScdMemoryRead(ScdMemory* memory, uintptr_t addr, void* dst, size_t size)
 
 void* ScdMemoryGetAddr(ScdMemory* memory, uintptr_t offset, size_t size)
 {
-    if (offset + size > memory->size) {
+    if (memory == NULL) {
+        SCD_DLOG_ERR("read memory failed, memory is null, offset=%lu, size=%zu bytes.", (unsigned long)offset, size);
+        return NULL;
+    }
+    // 回绕安全比较：offset + size 在 64 位下可能回绕成小值绕过上界检查，需分别比较
+    if ((offset > memory->size) || (size > memory->size - offset)) {
         SCD_DLOG_ERR(
-            "read memory failed, read size is out of memory range, offset=%lu, size=%zu, memory size=%zu.",
+            "read memory failed, read size is out of memory range, offset=%lu, size=%zu bytes, memory size=%zu bytes.",
             (unsigned long)offset, size, memory->size);
         return NULL;
     }

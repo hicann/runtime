@@ -465,11 +465,29 @@ STATIC TraStatus TraceCallstackParse(
 
 STATIC FdeEntry* TraceSearchFdeOffsetTable(ScdDwarf* dwarf, uintptr_t tblStatAddr, uintptr_t pc)
 {
+    // fdeCount 来自不可信的 p_memsz/sh_size，必须收敛到映射区内实际可容纳的条目数，否则二分访问越界
+    if (dwarf->memory == NULL) {
+        SCD_DLOG_ERR("dwarf memory is null, fde table addr=%llx.", (unsigned long long)tblStatAddr);
+        return NULL;
+    }
+    if ((tblStatAddr < dwarf->memory->data) || (tblStatAddr >= dwarf->memory->data + dwarf->memory->size)) {
+        SCD_DLOG_ERR(
+            "fde table addr out of memory range, tblStatAddr=%llx, range=[%llx, %llx).",
+            (unsigned long long)tblStatAddr, (unsigned long long)(uintptr_t)dwarf->memory->data,
+            (unsigned long long)(uintptr_t)(dwarf->memory->data + dwarf->memory->size));
+        return NULL;
+    }
+    size_t tblOffset = tblStatAddr - dwarf->memory->data;
+    size_t maxEntries = (dwarf->memory->size - tblOffset) / sizeof(FdeEntry);
+    size_t right = (dwarf->fdeCount < maxEntries) ? dwarf->fdeCount : maxEntries;
+    if (right == 0) {
+        SCD_DLOG_ERR("fde table is empty, fdeCount=%zu, maxEntries=%zu.", dwarf->fdeCount, maxEntries);
+        return NULL;
+    }
     // pc may be smaller than enFrameAddr
     uintptr_t enFrameAddr = dwarf->memory->data + dwarf->ehFrameHdrOffset;
     FdeEntry* fdeItem = (FdeEntry*)tblStatAddr;
     size_t left = 0;
-    size_t right = dwarf->fdeCount;
     size_t mid = (left + right) >> 1;
     uintptr_t midLocAddr = 0;
     SCD_DLOG_DBG("search pc 0x%llx", pc);
@@ -507,10 +525,24 @@ STATIC FdeEntry* TraceSearchFdeOffsetTable(ScdDwarf* dwarf, uintptr_t tblStatAdd
  */
 TraStatus ScdDwarfStep(ScdDwarf* dwarf, ScdRegs* regs, const ScdDwarfStepArgs* args, uintptr_t pc, uintptr_t* nextPc)
 {
+    // 入口防御：后续日志与解析都会解引用 dwarf->memory，异常调用必须优雅失败而不是崩溃
+    if ((dwarf == NULL) || (dwarf->memory == NULL)) {
+        SCD_DLOG_ERR("scd dwarf step failed, dwarf or memory is null.");
+        return TRACE_FAILURE;
+    }
     FDECtrlBlock ctrlBlock;
     TraceFrameRegStateInfo frameRegState = {0};
     SCD_DLOG_INF("scd dwarf step with pc 0x%llx", pc);
     SCD_DLOG_INF("[eh_frame_hdr addr] : %llx, size %zu bytes", dwarf->memory->data, dwarf->memory->size);
+    // ehFrameHdrOffset 上游已限制在映射范围内，此处再防御一次异常调用：
+    // TraceParseFrameHdrAddr 无条件读取 4 字节头（version/ehframeptrEnc/fdeCountEnc/tabEnc），
+    // 越界判据必须按实际读取长度收紧，offset 落在末尾 1~3 字节时读取仍会越过映射末尾
+    if ((dwarf->ehFrameHdrOffset >= dwarf->memory->size) || (dwarf->memory->size - dwarf->ehFrameHdrOffset < 4U)) {
+        SCD_DLOG_ERR(
+            "ehFrameHdrOffset out of range, offset=%llu, size=%zu bytes, need 4 bytes at least.",
+            (unsigned long long)dwarf->ehFrameHdrOffset, dwarf->memory->size);
+        return TRACE_FAILURE;
+    }
     TraceUnwindEhFrameHdrInfo ehFrameHdrInfo;
     if (TraceParseFrameHdrAddr(dwarf, &ehFrameHdrInfo) != TRACE_SUCCESS) {
         return TRACE_FAILURE;
@@ -520,8 +552,20 @@ TraStatus ScdDwarfStep(ScdDwarf* dwarf, ScdRegs* regs, const ScdDwarfStepArgs* a
         SCD_DLOG_INF("has search table");
         uintptr_t ehFramrHdrAddr = dwarf->memory->data + dwarf->ehFrameHdrOffset;
         FdeEntry* entry = TraceSearchFdeOffsetTable(dwarf, ehFrameHdrInfo.tblStatAddr, pc);
+        // TraceSearchFdeOffsetTable 在 fdeCount==0 或表地址越界时返回 NULL，必须判空避免崩溃转储流程内解引用
+        SCD_CHK_PTR_ACTION(entry, return TRACE_FAILURE);
         uintptr_t tmpAddr = GetAddrByOffset(ehFramrHdrAddr, entry->fdeTableOffset);
         SCD_CHK_EXPR_ACTION(tmpAddr == 0, return TRACE_FAILURE, "invalid offset %d", entry->fdeTableOffset);
+        // fdeTableOffset 来自不可信表项，换算出的 unwind 入口必须落在映射区内：
+        // 该地址随后会被 TraceParseFde 按指针解引用 TraceEhFrameFde，越界即造成野地址读；
+        // 正/负偏移经 GetAddrByOffset 换算后，此处对结果做绝对范围比较可同时拦截越界与回绕
+        if ((tmpAddr < dwarf->memory->data) || (tmpAddr >= dwarf->memory->data + dwarf->memory->size)) {
+            SCD_DLOG_ERR(
+                "unwind entry out of memory range, addr=%llx, range=[%llx, %llx).", (unsigned long long)tmpAddr,
+                (unsigned long long)(uintptr_t)dwarf->memory->data,
+                (unsigned long long)(uintptr_t)(dwarf->memory->data + dwarf->memory->size));
+            return TRACE_FAILURE;
+        }
         ctrlBlock.unwindEntryAddr = tmpAddr;
         tmpAddr = GetAddrByOffset(ehFramrHdrAddr, entry->initLocOffset);
         SCD_CHK_EXPR_ACTION(tmpAddr == 0, return TRACE_FAILURE, "invalid offset %d", entry->initLocOffset);
