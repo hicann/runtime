@@ -220,15 +220,16 @@ void UploaderDumper::AddToUploader(SHARED_PTR_ALIA<analysis::dvvp::ProfileFileCh
     analysis::dvvp::transport::UploaderMgr::instance()->GetUploader(devId, uploader);
     if (uploader == nullptr) {
         MSPROF_LOGW(
-            "UploaderDumper::AddToUploader, get uploader[%s] unsuccessfully, fileName:%s, chunkLen:%zu", devId.c_str(),
-            module_.c_str(), message->chunkSize);
+            "UploaderDumper::AddToUploader, failed to get uploader[%s], module:%s,"
+            " fileName:%s, chunkLen:%zu bytes",
+            devId.c_str(), module_.c_str(), message->fileName.c_str(), message->chunkSize);
         return;
     }
     int32_t ret = analysis::dvvp::transport::UploaderMgr::instance()->UploadData(devId, message);
     if (ret != PROFILING_SUCCESS) {
         MSPROF_LOGE(
-            "UploaderDumper::AddToUploader, UploadData failed, fileName:%s, chunkLen:%zu bytes", module_.c_str(),
-            message->chunkSize);
+            "UploaderDumper::AddToUploader, UploadData failed, ret:%d, fileName:%s, chunkLen:%zu bytes", ret,
+            message->fileName.c_str(), message->chunkSize);
     }
 }
 } // namespace Engine

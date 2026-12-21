@@ -95,7 +95,7 @@ int32_t AcpManager::InitAcpUploader()
     SHARED_PTR_ALIA<Uploader> uploader = nullptr;
     UploaderMgr::instance()->GetUploader(params_->devices, uploader);
     if (uploader != nullptr) {
-        MSPROF_LOGI("Device %d has already created uploader.", params_->devices.c_str());
+        MSPROF_LOGI("An uploader has already been created for device %s.", params_->devices.c_str());
         return PROFILING_SUCCESS;
     }
 

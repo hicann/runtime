@@ -465,7 +465,9 @@ bool FileSlice::FileSliceFlush()
             }
             int64_t fileSize = Utils::GetFileSize(absolutePath);
             if (fileSize < 0) {
-                MSPROF_LOGE("[fileSize:%d error", fileSize);
+                MSPROF_LOGE(
+                    "[FileSliceFlush] Failed to get size of file %s, ret: %" PRId64 ".", absolutePath.c_str(),
+                    fileSize);
             }
             if (!(CreateDoneFile(
                     absolutePath, std::to_string(fileSize), std::to_string(chunkStartTime_[absolutePath]),
@@ -510,7 +512,9 @@ int32_t FileSlice::FileSliceFlushByJobID(const std::string& jobIDRelative, const
             MSPROF_LOGI("[FileSliceFlushByJobID]create done file for:%s", Utils::BaseName(absolutePath).c_str());
             const int64_t fileSize = Utils::GetFileSize(absolutePath);
             if (fileSize < 0) {
-                MSPROF_LOGE("[fileSize:%d error", fileSize);
+                MSPROF_LOGE(
+                    "[FileSliceFlushByJobID] Failed to get size of file %s, ret: %" PRId64 ".", absolutePath.c_str(),
+                    fileSize);
             }
             if (!(CreateDoneFile(
                     absolutePath, std::to_string(fileSize), std::to_string(chunkStartTime_[absolutePath]),

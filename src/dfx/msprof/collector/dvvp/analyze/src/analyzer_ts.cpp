@@ -139,9 +139,10 @@ void AnalyzerTs::ParseTsKeypointData(const T* tsData)
 {
     if (tsData->head.bufSize != sizeof(T) || tsData->timestamp == 0) {
         MSPROF_LOGE(
-            "keypoint op error. bufSize %" PRIu64 " bytes, struct_len %u, "
-            "indexId %" PRIu64 ", taskId %u, streamId %u, timestamp %" PRIu64,
-            tsData->head.bufSize, sizeof(T), tsData->indexId, tsData->taskId, tsData->streamId, tsData->timestamp);
+            "keypoint op error. bufSize %u bytes, struct_len %zu bytes, "
+            "indexId %" PRIu64 ", taskId %u, streamId %u, timestamp %" PRIu64 " cycle",
+            static_cast<uint32_t>(tsData->head.bufSize), sizeof(T), tsData->indexId, tsData->taskId, tsData->streamId,
+            tsData->timestamp);
         return;
     }
 

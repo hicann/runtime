@@ -228,8 +228,9 @@ void OpAnalyzerPmu::HandleBlockPmu(const T* data)
 void OpAnalyzerPmu::PrintStats() const
 {
     MSPROF_EVENT(
-        "total_size_pmu, stars_bytes: %u, ffts_sub_bytes: %u, ffts_block_bytes: %u, log info size: %zu."
-        "sub task info size: %zu, block info size: %zu.",
+        "total_size_pmu, stars_bytes: %" PRIu64 ", ffts_sub_bytes: %" PRIu64 ", ffts_block_bytes: %" PRIu64
+        ", log info entries: %zu, "
+        "sub task info entries: %zu, block info entries: %zu.",
         starsBytes_, fftsSubBytes_, fftsBlockBytes_, logInfo_.size(), subTaskInfo_.size(), blockInfo_.size());
 }
 

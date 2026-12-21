@@ -364,6 +364,21 @@ TEST_F(COMMON_FILE_SLICE_TEST, FileSliceFlush)
     EXPECT_EQ(true, ret);
 }
 
+TEST_F(COMMON_FILE_SLICE_TEST, FileSliceFlushGetFileSizeFailed)
+{
+    std::string dir = "/home/test";
+    FileSlice wfTransport(128, dir, "500MB");
+    wfTransport.Init();
+    std::string fileName = "test.log";
+    wfTransport.GetSliceKey(dir, fileName);
+
+    MOCKER_CPP(&analysis::dvvp::transport::FileSlice::CreateDoneFile).stubs().will(returnValue(true));
+    MOCKER(analysis::dvvp::common::utils::Utils::IsFileExist).stubs().will(returnValue(true));
+    MOCKER(analysis::dvvp::common::utils::Utils::GetFileSize).stubs().will(returnValue(static_cast<int64_t>(-1)));
+
+    EXPECT_TRUE(wfTransport.FileSliceFlush());
+}
+
 TEST_F(COMMON_FILE_SLICE_TEST, FileSliceFlushPolymorphism)
 {
     std::string dir = "/home/test/1234";
@@ -394,6 +409,23 @@ TEST_F(COMMON_FILE_SLICE_TEST, FileSliceFlushPolymorphism)
     EXPECT_EQ(PROFILING_FAILED, ret);
     ret = wfTransport.FileSliceFlushByJobID(jobIDRelative, devID);
     EXPECT_EQ(PROFILING_SUCCESS, ret);
+}
+
+TEST_F(COMMON_FILE_SLICE_TEST, FileSliceFlushByJobIDGetFileSizeFailed)
+{
+    std::string dir = "/home/test/1234";
+    FileSlice wfTransport(128, dir, "500MB");
+    wfTransport.Init();
+
+    const std::string devID = "0";
+    std::string fileSliceName = "." + devID + ".slice_";
+    wfTransport.GetSliceKey(dir, fileSliceName);
+
+    MOCKER_CPP(&analysis::dvvp::transport::FileSlice::CreateDoneFile).stubs().will(returnValue(true));
+    MOCKER(analysis::dvvp::common::utils::Utils::IsFileExist).stubs().will(returnValue(true));
+    MOCKER(analysis::dvvp::common::utils::Utils::GetFileSize).stubs().will(returnValue(static_cast<int64_t>(-1)));
+
+    EXPECT_EQ(PROFILING_SUCCESS, wfTransport.FileSliceFlushByJobID("1234", devID));
 }
 
 TEST_F(COMMON_FILE_SLICE_TEST, WriteCtrlDataToFile)

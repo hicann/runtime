@@ -123,6 +123,13 @@ TEST_F(HalProfUtest, HalProfChannelStartBase)
     EXPECT_EQ(PROFILING_SUCCESS, HalProfChannelStart(0, 0, para));
 }
 
+TEST_F(HalProfUtest, HalProfChannelStopBase)
+{
+    MOCKER(prof_stop).stubs().will(returnValue(PROF_ERROR)).then(returnValue(PROF_OK));
+    EXPECT_EQ(PROFILING_FAILED, HalProfChannelStop(0, 0));
+    EXPECT_EQ(PROFILING_SUCCESS, HalProfChannelStop(0, 0));
+}
+
 TEST_F(HalProfUtest, HalProfChannelPollBase)
 {
     ChannelPollInfo info[10] = {};

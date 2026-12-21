@@ -10,6 +10,7 @@
 
 #include "prof_timer.h"
 #include <algorithm>
+#include <cinttypes>
 #include <cstdio>
 #include <cctype>
 #include <string>
@@ -276,10 +277,10 @@ void ProcTimerHandler::SendData(CONST_UNSIGNED_CHAR_PTR buf, uint32_t size)
 
 void ProcTimerHandler::FlushBuf()
 {
-    MSPROF_LOGI("FlushBuf %s, the total index :%lu", retFileName_.c_str(), index_);
+    MSPROF_LOGI("FlushBuf %s, the total index :%" PRIu32, retFileName_.c_str(), index_);
 
     const size_t usedSize = buf_.GetUsedSize();
-    MSPROF_LOGI("FlushBuf, isInited_:%d, bufUsedSize:%d", isInited_ ? 1 : 0, usedSize);
+    MSPROF_LOGI("FlushBuf, isInited_:%d, bufUsedSize:%zu bytes", isInited_ ? 1 : 0, usedSize);
     if (isInited_ && usedSize > 0) {
         SendData(buf_.GetBuffer(), usedSize);
         MSPROF_LOGI("FlushBuf running %d", static_cast<int32_t>(usedSize));

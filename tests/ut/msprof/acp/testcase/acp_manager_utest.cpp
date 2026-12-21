@@ -18,7 +18,9 @@
 #include "prof_params.h"
 #include "acp_pipe_transfer.h"
 #include "op_transport.h"
+#define private public
 #include "acp_manager.h"
+#undef private
 #include "config_manager.h"
 
 using namespace analysis::dvvp::common::error;
@@ -333,6 +335,11 @@ TEST_F(ACP_MANAGER_UTEST, AcpManagerTest)
         .then(returnValue(PROFILING_SUCCESS))
         .then(returnValue(PROFILING_FAILED))
         .then(returnValue(PROFILING_SUCCESS));
+    auto uploader = std::make_shared<Uploader>(nullptr);
+    UploaderMgr::instance()->AddUploader("0", uploader);
+    EXPECT_EQ(PROFILING_SUCCESS, AcpManager::instance()->InitAcpUploader());
+    UploaderMgr::instance()->DelAllUploader();
+
     AcpManager::instance()->SetKernelReplayMetrics(2);
     AcpManager::instance()->SetKernelReplayMetrics(2);
     AcpManager::instance()->SetKernelReplayMetrics(2);

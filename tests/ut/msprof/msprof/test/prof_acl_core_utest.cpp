@@ -3040,6 +3040,22 @@ TEST_F(MSPROF_ACL_CORE_UTEST, AddToUploaderGetUploaderFailed)
     EXPECT_EQ(hwts->chunkModule, 1);
 }
 
+TEST_F(MSPROF_ACL_CORE_UTEST, AddToUploaderUploadDataFailed)
+{
+    GlobalMockObject::verify();
+    auto dumper = std::make_shared<Msprof::Engine::UploaderDumper>("Framework");
+    auto hwts = std::make_shared<analysis::dvvp::ProfileFileChunk>();
+    hwts->fileName = "hwts.data.failed";
+    hwts->chunkSize = 1;
+    hwts->extraInfo = "0.0";
+
+    auto uploader = std::make_shared<analysis::dvvp::transport::Uploader>(nullptr);
+    analysis::dvvp::transport::UploaderMgr::instance()->AddUploader("0", uploader);
+    dumper->AddToUploader(hwts);
+    analysis::dvvp::transport::UploaderMgr::instance()->DelAllUploader();
+    EXPECT_EQ(hwts->chunkModule, 1);
+}
+
 TEST_F(MSPROF_ACL_CORE_UTEST, Analyzer_TsDataPostProc)
 {
     GlobalMockObject::verify();

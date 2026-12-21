@@ -289,7 +289,8 @@ int32_t MsprofTxManager::MarkEx(CONST_CHAR_PTR msg, size_t msgLen, aclrtStream s
     }
     FUNRET_CHECK_EXPR_ACTION(
         msgLen > static_cast<size_t>(MAX_MESSAGE_LEN - 1) || msgLen < 1, return PROFILING_FAILED,
-        "[MarkEx]The length of input message should be in range of 1~%zu.", static_cast<size_t>(MAX_MESSAGE_LEN - 1));
+        "[MarkEx] The length of input message %zu bytes is invalid, should be in range of 1~%zu bytes.", msgLen,
+        static_cast<size_t>(MAX_MESSAGE_LEN - 1));
     // create MsprofTxInfo info
     MsprofTxInfo info;
     info.infoType = 1;
@@ -322,10 +323,10 @@ int32_t MsprofTxManager::MarkExPoint(aclrtStream stream, MsprofTxInfo& info)
     uint64_t markId = GetTxEventId();
     const int32_t ret = rtProfilerTraceExFunc_(markId, MARKEX_MODEL_ID, MARKEX_TAG_ID, static_cast<void*>(stream));
     FUNRET_CHECK_EXPR_ACTION(
-        ret != PROFILING_SUCCESS, return PROFILING_FAILED, "[MarkEx]Failed to call rtProfilerTraceEx, mark index: %u.",
-        markId);
+        ret != PROFILING_SUCCESS, return PROFILING_FAILED,
+        "[MarkEx] Failed to call rtProfilerTraceEx, ret: %d, mark index: %" PRIu64 ".", ret, markId);
     info.value.stampInfo.markId = markId;
-    MSPROF_LOGI("[MarkEx]Success to mark ex point in device, index: %u.", markId);
+    MSPROF_LOGI("[MarkEx] Successfully marked ex point in device, index: %" PRIu64 ".", markId);
     return PROFILING_SUCCESS;
 }
 

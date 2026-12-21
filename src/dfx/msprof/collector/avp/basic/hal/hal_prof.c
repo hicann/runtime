@@ -16,7 +16,7 @@ int32_t HalProfChannelStop(uint32_t deviceId, uint32_t channelId)
 {
     int32_t ret = prof_stop(deviceId, channelId);
     if (ret != PROF_OK) {
-        MSPROF_LOGE("Failed to stop profiling channel[%u] of device[%u], ret=%d.", deviceId, channelId, ret);
+        MSPROF_LOGE("Failed to stop profiling channel[%u] of device[%u], ret=%d.", channelId, deviceId, ret);
         return PROFILING_FAILED;
     }
 
@@ -28,7 +28,7 @@ int32_t HalProfChannelStart(uint32_t deviceId, uint32_t channelId, ChannelStartP
 {
     int32_t ret = prof_drv_start(deviceId, channelId, para);
     if (ret != PROF_OK) {
-        MSPROF_LOGE("Failed to start profiling channel[%u] of device[%u], ret=%d.", deviceId, channelId, ret);
+        MSPROF_LOGE("Failed to start profiling channel[%u] of device[%u], ret=%d.", channelId, deviceId, ret);
         return PROFILING_FAILED;
     }
 

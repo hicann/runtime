@@ -576,13 +576,13 @@ static int32_t CreateProfTimeField(char* timeField, size_t timeFieldLen)
     }
 
     int32_t ret = snprintf_s(
-        timeField, timeFieldLen, timeFieldLen - 1U, "%04d%02d%02d%02d%02d%02d%03d", sysTime.wYear, sysTime.wMonth,
+        timeField, timeFieldLen, timeFieldLen - 1U, "%04d%02d%02d%02d%02d%02d%03" PRId64, sysTime.wYear, sysTime.wMonth,
         sysTime.wDay, sysTime.wHour, sysTime.wMinute, sysTime.wSecond, sysTime.wMilliseconds);
     if (ret == -1) {
         MSPROF_LOGE(
-            "Format time failed, timeField: %s, year: %d, month: %d, day: %d, hour: %d, minute: %d"
-            "second: %d, milli second: %lld.",
-            timeField, sysTime.wYear, sysTime.wMonth, sysTime.wDay, sysTime.wHour, sysTime.wMinute, sysTime.wSecond,
+            "Format time failed, year: %d, month: %d, day: %d, hour: %d, minute: %d, "
+            "second: %d, millisecond: %" PRId64 ".",
+            sysTime.wYear, sysTime.wMonth, sysTime.wDay, sysTime.wHour, sysTime.wMinute, sysTime.wSecond,
             sysTime.wMilliseconds);
         return PROFILING_FAILED;
     }
