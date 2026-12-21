@@ -111,21 +111,12 @@ resolve_rts_bin() {
 
 run_once() {
   local rts_bin="$1"
-  local rts_dir
-  shift
+  local library_path="$2"
+  shift 2
   local args=("$@")
-  local extra_ld_library_path=""
-
-  rts_dir="$(cd "$(dirname "${rts_bin}")" && pwd)"
-  extra_ld_library_path="$(find "${RTS_LIB_ROOT:-${rts_dir}}" -type f -name '*.so*' -printf '%h\n' 2>/dev/null | sort -u | paste -sd ':' -)"
-
-  if [[ -n "${extra_ld_library_path}" ]]; then
-    extra_ld_library_path="${extra_ld_library_path}:"
-  fi
 
   echo "execute: ${rts_bin} ${args[*]}"
-  LD_LIBRARY_PATH="${rts_dir}:${extra_ld_library_path}${SCRIPT_DIR}:${SCRIPT_DIR}/lib:${LD_LIBRARY_PATH:-}" \
-    "${rts_bin}" "${args[@]}"
+  LD_LIBRARY_PATH="${library_path}" "${rts_bin}" "${args[@]}"
   local rc=$?
 
   if [[ ${rc} -ne 0 ]]; then
@@ -140,6 +131,7 @@ main() {
   local total_count=0
   local param_file="${PARAM_FILE}"
   local rts_bin_path=""
+  local rts_dir extra_ld_library_path library_path
 
   resolve_rts_package_url || exit 1
   rts_bin_path="$(resolve_rts_bin)" || exit 1
@@ -154,7 +146,17 @@ main() {
     exit 1
   fi
 
+  rts_dir="$(cd "$(dirname "${rts_bin_path}")" && pwd)"
+  extra_ld_library_path="$(find "${RTS_LIB_ROOT:-${rts_dir}}" -type f -name '*.so*' -printf '%h\n' 2>/dev/null | sort -u | paste -sd ':' -)"
+
+  if [[ -n "${extra_ld_library_path}" ]]; then
+    extra_ld_library_path="${extra_ld_library_path}:"
+  fi
+
+  library_path="${rts_dir}:${extra_ld_library_path}${SCRIPT_DIR}:${SCRIPT_DIR}/lib:${LD_LIBRARY_PATH:-}"
+
   while IFS= read -r line || [[ -n "${line}" ]]; do
+    line=${line%$'\r'}
     if [[ -z "${line//[[:space:]]/}" ]]; then
       continue
     fi
@@ -164,7 +166,8 @@ main() {
     fi
 
     total_count=$((total_count + 1))
-    run_once "${rts_bin_path}" "${line}"
+    # The runner must not consume subsequent entries from the case list.
+    run_once "${rts_bin_path}" "${library_path}" "${line}" < /dev/null
     if [[ $? -ne 0 ]]; then
       fail_count=$((fail_count + 1))
     fi
