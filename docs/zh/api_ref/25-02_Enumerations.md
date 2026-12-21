@@ -110,7 +110,7 @@ typedef enum {
 
 ```c
 typedef enum aclCANNPackageName {
-    ACL_PKG_NAME_CANN, 
+    ACL_PKG_NAME_CANN,
     ACL_PKG_NAME_RUNTIME,
     ACL_PKG_NAME_COMPILER,
     ACL_PKG_NAME_HCCL,
@@ -149,14 +149,14 @@ typedef enum {
     ACL_INT4 = 29,
     ACL_UINT1 = 30,
     ACL_COMPLEX32 = 33,
-    ACL_HIFLOAT8 = 34,      
-    ACL_FLOAT8_E5M2 = 35,   
-    ACL_FLOAT8_E4M3FN = 36, 
-    ACL_FLOAT8_E8M0 = 37,   
-    ACL_FLOAT6_E3M2 = 38,   
-    ACL_FLOAT6_E2M3 = 39,   
-    ACL_FLOAT4_E2M1 = 40,   
-    ACL_FLOAT4_E1M2 = 41,   
+    ACL_HIFLOAT8 = 34,
+    ACL_FLOAT8_E5M2 = 35,
+    ACL_FLOAT8_E4M3FN = 36,
+    ACL_FLOAT8_E8M0 = 37,
+    ACL_FLOAT6_E3M2 = 38,
+    ACL_FLOAT6_E2M3 = 39,
+    ACL_FLOAT4_E2M1 = 40,
+    ACL_FLOAT4_E1M2 = 41,
     ACL_HIFLOAT4 = 42,
     ACL_HIFLOAT4_SCALE = 43,
 } aclDataType;
@@ -292,9 +292,9 @@ typedef enum {
     ACL_FORMAT_NCL = 47,
     ACL_FORMAT_FRACTAL_NZ_C0_16 = 50,
     ACL_FORMAT_FRACTAL_NZ_C0_32 = 51,
-    ACL_FORMAT_FRACTAL_NZ_C0_2 = 52, 
-    ACL_FORMAT_FRACTAL_NZ_C0_4 = 53, 
-    ACL_FORMAT_FRACTAL_NZ_C0_8 = 54, 
+    ACL_FORMAT_FRACTAL_NZ_C0_2 = 52,
+    ACL_FORMAT_FRACTAL_NZ_C0_4 = 53,
+    ACL_FORMAT_FRACTAL_NZ_C0_8 = 54,
 } aclFormat;
 ```
 
@@ -618,7 +618,7 @@ Ascend 950PR&950DT系列产品：不支持ACL\_AICORE\_L2\_CACHE、ACL\_AICORE\_
 ```c
 typedef enum {
     ACL_PROF_ARGS_MIN                   = 0,
-    ACL_PROF_STORAGE_LIMIT              = 1, 
+    ACL_PROF_STORAGE_LIMIT              = 1,
     ACL_PROF_SYS_HARDWARE_MEM_FREQ      = 3,
     ACL_PROF_LLC_MODE                   = 4,
     ACL_PROF_SYS_IO_FREQ                = 5,
@@ -628,7 +628,6 @@ typedef enum {
     ACL_PROF_HOST_SYS_USAGE             = 9,
     ACL_PROF_HOST_SYS_USAGE_FREQ        = 10,
     ACL_PROF_LOW_POWER_FREQ             = 11,
-    ACL_PROF_SYS_MEM_SERVICEFLOW        = 12,
     ACL_PROF_SYS_CPU_FREQ               = 13,
     ACL_PROF_OPTYPE                     = 14,
     ACL_PROF_NTS_METRICS                = 15,
@@ -650,15 +649,15 @@ Atlas 200I/500 A2推理产品：不支持ACL\_PROF\_SYS\_INTERCONNECTION\_FREQ�
 <!-- end id89 -->
 
 <!-- npu="910" id90 -->
-Atlas训练系列产品：不支持ACL\_PROF\_OPTYPE。
+Atlas训练系列产品：不支持ACL\_PROF\_OPTYPE和ACL\_PROF\_NTS\_METRICS。
 <!-- end id90 -->
 
 <!-- npu="910b" id91 -->
-Atlas A2系列产品：不支持ACL\_PROF\_OPTYPE。
+Atlas A2系列产品：不支持ACL\_PROF\_OPTYPE和ACL\_PROF\_NTS\_METRICS。
 <!-- end id91 -->
 
 <!-- npu="A3" id92 -->
-Atlas A3系列产品：不支持ACL\_PROF\_OPTYPE。
+Atlas A3系列产品：不支持ACL\_PROF\_OPTYPE和ACL\_PROF\_NTS\_METRICS。
 <!-- end id92 -->
 
 枚举项说明如下：
@@ -702,7 +701,7 @@ Atlas A3系列产品：不支持ACL\_PROF\_OPTYPE。
 ## aclprofEventAttributes
 
 ```c
-typedef struct { 
+typedef struct {
     uint16_t version;
     uint16_t size;
     uint32_t messageType;   // ACL_PROF_MESSAGE_TYPE_TENSOR_INFO
@@ -711,7 +710,7 @@ typedef struct {
     } message;
 } aclprofEventAttributes;
 
-typedef struct { 
+typedef struct {
     uint64_t opNameId;      // 通过uint64_t aclprofStr2Id(const char *message)转化
     uint64_t opTypeId;
     uint32_t resv;
@@ -796,7 +795,7 @@ typedef enum aclrtAtomicOperation {
     /* 以上选项是基于SIMT（Single Instruction Multiple Thread）编程的原子操作 */
     /* 以下选项是基于SIMD（Single Instruction Multiple Data）编程的原子操作 */
 
-    ACL_RT_ATOMIC_OPERATION_DMA_ADD = 30,          // 原子加操作，对应Ascend C的SetAtomicAdd接口         
+    ACL_RT_ATOMIC_OPERATION_DMA_ADD = 30,          // 原子加操作，对应Ascend C的SetAtomicAdd接口
     ACL_RT_ATOMIC_OPERATION_DMA_MIN = 31,          // 原子求最小值操作，对应Ascend C的SetAtomicMin接口
     ACL_RT_ATOMIC_OPERATION_DMA_MAX = 32,          // 原子求最大值操作，对应Ascend C的SetAtomicMax接口
     ACL_RT_ATOMIC_OPERATION_SIMD_SCALAR_ADD = 40,  // 原子加操作，对应Ascend C的AtomicAdd接口
@@ -895,9 +894,9 @@ typedef enum {
 ## aclrtCompareDataType
 
 ```c
-typedef enum { 
-    ACL_RT_SWITCH_INT32 = 0, 
-    ACL_RT_SWITCH_INT64 = 1, 
+typedef enum {
+    ACL_RT_SWITCH_INT32 = 0,
+    ACL_RT_SWITCH_INT64 = 1,
 } aclrtCompareDataType;
 ```
 
@@ -908,13 +907,13 @@ typedef enum {
 ## aclrtCondition
 
 ```c
-typedef enum { 
-    ACL_RT_EQUAL = 0, 
-    ACL_RT_NOT_EQUAL, 
-    ACL_RT_GREATER, 
-    ACL_RT_GREATER_OR_EQUAL, 
-    ACL_RT_LESS, 
-    ACL_RT_LESS_OR_EQUAL 
+typedef enum {
+    ACL_RT_EQUAL = 0,
+    ACL_RT_NOT_EQUAL,
+    ACL_RT_GREATER,
+    ACL_RT_GREATER_OR_EQUAL,
+    ACL_RT_LESS,
+    ACL_RT_LESS_OR_EQUAL
 } aclrtCondition;
 ```
 
@@ -927,11 +926,11 @@ typedef enum {
 ### 定义
 
 ```c
-typedef enum { 
-    ACL_DEV_ATTR_AICPU_CORE_NUM  = 1, 
-    ACL_DEV_ATTR_AICORE_CORE_NUM = 101, 
+typedef enum {
+    ACL_DEV_ATTR_AICPU_CORE_NUM  = 1,
+    ACL_DEV_ATTR_AICORE_CORE_NUM = 101,
     ACL_DEV_ATTR_CUBE_CORE_NUM = 102,
-    ACL_DEV_ATTR_VECTOR_CORE_NUM = 201,      
+    ACL_DEV_ATTR_VECTOR_CORE_NUM = 201,
     ACL_DEV_ATTR_WARP_SIZE = 202,
     ACL_DEV_ATTR_MAX_THREAD_PER_VECTOR_CORE,
     ACL_DEV_ATTR_UBUF_PER_VECTOR_CORE,
@@ -950,7 +949,7 @@ typedef enum {
     ACL_DEV_ATTR_PHY_CHIP_ID = 402U,
     ACL_DEV_ATTR_SUPER_POD_DEVICE_ID = 403U,
     ACL_DEV_ATTR_SUPER_POD_SERVER_ID = 404U,
-    ACL_DEV_ATTR_SUPER_POD_ID = 405U, 
+    ACL_DEV_ATTR_SUPER_POD_ID = 405U,
     ACL_DEV_ATTR_CUST_OP_PRIVILEGE = 406U,
     ACL_DEV_ATTR_MAINBOARD_ID = 407U,
     ACL_DEV_ATTR_HD_CONNECT_TYPE = 408U,
@@ -1225,7 +1224,7 @@ typedef enum {
 
 - 当AI数据处理核心单元是AI Core：
     - 在AI Core内，Cube和Vector共用一个Scalar调度单元。
-        
+
         <!-- npu="910" id37 -->
         此处以Atlas训练系列产品为例。
         <!-- end id37 -->
@@ -1259,7 +1258,7 @@ typedef enum {
 ## aclrtDevFeatureType
 
 ```c
-typedef enum { 
+typedef enum {
     ACL_FEATURE_TSCPU_TASK_UPDATE_SUPPORT_AIC_AIV = 1, // 更新AI Core算子的计算任务
     ACL_FEATURE_SYSTEM_MEMQ_EVENT_CROSS_DEV      = 21, // 跨设备发送队列事件消息
 } aclrtDevFeatureType;
@@ -1286,7 +1285,7 @@ typedef enum aclrtDeviceStatus {
 ## aclrtDevResLimitType
 
 ```c
-typedef enum { 
+typedef enum {
     ACL_RT_DEV_RES_CUBE_CORE = 0,   // AI Core或Cube Core
     ACL_RT_DEV_RES_VECTOR_CORE,     // Vector Core
 } aclrtDevResLimitType;
@@ -1333,7 +1332,7 @@ typedef enum {
 ## aclrtEngineType
 
 ```c
-typedef enum { 
+typedef enum {
     ACL_RT_ENGINE_TYPE_AIC = 0,  // AI Core
     ACL_RT_ENGINE_TYPE_AIV,      // Vector Core
 } aclrtEngineType;
@@ -1427,7 +1426,7 @@ typedef enum {
     uint16_t aicratio = ratioArr[1];   // 表示Cube Core的比例
     uint16_t aivratio = ratioArr[0];   // 表示Vector Core的比例
     ```
- 
+
     该属性在各产品型号上支持的情况不同，如下：
 
     <!-- npu="950" id51 -->
@@ -1612,7 +1611,7 @@ typedef enum {
 
 ```c
 typedef enum {
-    ACL_RT_MEM_ACCESS_FLAGS_NONE = 0x0,      // 该地址范围不可访问 
+    ACL_RT_MEM_ACCESS_FLAGS_NONE = 0x0,      // 该地址范围不可访问
     ACL_RT_MEM_ACCESS_FLAGS_READ = 0x1,      // 地址范围可读
     ACL_RT_MEM_ACCESS_FLAGS_READWRITE = 0x3, // 地址范围可读可写
 } aclrtMemAccessFlags;
@@ -1684,9 +1683,9 @@ typedef enum aclrtMemcpyKind {
     ACL_MEMCPY_DEVICE_TO_HOST,   // Device到Host的内存复制
     ACL_MEMCPY_DEVICE_TO_DEVICE, // Device内或两个Device间的内存复制
     ACL_MEMCPY_DEFAULT,          // 由系统根据源、目的内存地址自行判断拷贝方向
-    ACL_MEMCPY_HOST_TO_BUF_TO_DEVICE,   // Host到Device的内存复制，但Host内存会暂存在Runtime管理的缓存中，内存复制接口调用成功后，就可以释放Host内存 
-    ACL_MEMCPY_INNER_DEVICE_TO_DEVICE,  // Device内的内存复制 
-    ACL_MEMCPY_INTER_DEVICE_TO_DEVICE,  // 两个Device之间的内存复制 
+    ACL_MEMCPY_HOST_TO_BUF_TO_DEVICE,   // Host到Device的内存复制，但Host内存会暂存在Runtime管理的缓存中，内存复制接口调用成功后，就可以释放Host内存
+    ACL_MEMCPY_INNER_DEVICE_TO_DEVICE,  // Device内的内存复制
+    ACL_MEMCPY_INTER_DEVICE_TO_DEVICE,  // 两个Device之间的内存复制
 } aclrtMemcpyKind;
 ```
 
@@ -1780,7 +1779,7 @@ typedef enum aclrtMemMallocPolicy {
     ACL_MEM_MALLOC_HUGE_FIRST_P2P,
     ACL_MEM_MALLOC_HUGE_ONLY_P2P,
     ACL_MEM_MALLOC_NORMAL_ONLY_P2P,
-    ACL_MEM_MALLOC_HUGE1G_ONLY, 
+    ACL_MEM_MALLOC_HUGE1G_ONLY,
     ACL_MEM_MALLOC_HUGE1G_ONLY_P2P,
     ACL_MEM_TYPE_LOW_BAND_WIDTH   = 0x0100U,
     ACL_MEM_TYPE_HIGH_BAND_WIDTH  = 0x1000U,
@@ -2130,7 +2129,7 @@ typedef enum aclrtMemPoolAttr{
 
 ```c
 typedef enum aclrtMemSharedHandleType {
-    ACL_MEM_SHARE_HANDLE_TYPE_DEFAULT = 0x1,  
+    ACL_MEM_SHARE_HANDLE_TYPE_DEFAULT = 0x1,
     ACL_MEM_SHARE_HANDLE_TYPE_FABRIC = 0x2,
 } aclrtMemSharedHandleType;
 ```
@@ -2154,7 +2153,7 @@ typedef enum aclrtMemSharedHandleType {
 ## aclrtRandomNumFuncType
 
 ```c
-typedef enum { 
+typedef enum {
     ACL_RT_RANDOM_NUM_FUNC_TYPE_DROPOUT_BITMASK = 0,   // Dropout bitmask
     ACL_RT_RANDOM_NUM_FUNC_TYPE_UNIFORM_DIS,           // 均匀分布
     ACL_RT_RANDOM_NUM_FUNC_TYPE_NORMAL_DIS,            // 正态分布
@@ -2169,10 +2168,10 @@ typedef enum {
 ## aclrtReduceKind
 
 ```c
-typedef enum { 
-    ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM   = 10, 
-    ACL_RT_MEMCPY_SDMA_AUTOMATIC_MAX   = 11, 
-    ACL_RT_MEMCPY_SDMA_AUTOMATIC_MIN   = 12, 
+typedef enum {
+    ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM   = 10,
+    ACL_RT_MEMCPY_SDMA_AUTOMATIC_MAX   = 11,
+    ACL_RT_MEMCPY_SDMA_AUTOMATIC_MIN   = 12,
     ACL_RT_MEMCPY_SDMA_AUTOMATIC_EQUAL = 13,
 } aclrtReduceKind;
 ```
@@ -2229,11 +2228,11 @@ typedef enum {
 ## aclrtStreamAttr
 
 ```c
-typedef enum { 
+typedef enum {
     ACL_STREAM_ATTR_FAILURE_MODE         = 1,
     ACL_STREAM_ATTR_FLOAT_OVERFLOW_CHECK = 2,
-    ACL_STREAM_ATTR_USER_CUSTOM_TAG      = 3, 
-    ACL_STREAM_ATTR_CACHE_OP_INFO        = 4, 
+    ACL_STREAM_ATTR_USER_CUSTOM_TAG      = 3,
+    ACL_STREAM_ATTR_CACHE_OP_INFO        = 4,
     ACL_STREAM_ATTR_PRIORITY             = 5,
     ACL_STREAM_LAUNCH_BLOCKING_MODE           = 6,
 } aclrtStreamAttr;
@@ -2268,8 +2267,8 @@ typedef enum {
 
 ```c
 typedef enum {
-    ACL_RT_STREAM_WORK_ADDR_PTR = 0, 
-    ACL_RT_STREAM_WORK_SIZE, 
+    ACL_RT_STREAM_WORK_ADDR_PTR = 0,
+    ACL_RT_STREAM_WORK_SIZE,
     ACL_RT_STREAM_FLAG,
     ACL_RT_STREAM_PRIORITY,
 } aclrtStreamConfigAttr;
@@ -2305,9 +2304,9 @@ typedef enum aclrtStreamStatus {
 ## aclrtUpdateTaskAttrId
 
 ```c
-typedef enum { 
-    ACL_RT_UPDATE_RANDOM_TASK = 1, 
-    ACL_RT_UPDATE_AIC_AIV_TASK,     
+typedef enum {
+    ACL_RT_UPDATE_RANDOM_TASK = 1,
+    ACL_RT_UPDATE_AIC_AIV_TASK,
 } aclrtUpdateTaskAttrId;
 ```
 
@@ -2331,7 +2330,7 @@ Atlas推理系列产品不支持随机数生成任务。
 ## aclSysParamOpt
 
 ```c
-typedef enum { 
+typedef enum {
     ACL_OPT_DETERMINISTIC = 0,
     ACL_OPT_ENABLE_DEBUG_KERNEL = 1,
     ACL_OPT_STRONG_CONSISTENCY = 2,
