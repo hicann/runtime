@@ -492,6 +492,7 @@ rtError_t ModelBackup(const int32_t devId, const bool allCompatible)
 {
     ContextDataManage& ctxMan = ContextDataManage::Instance();
     const ReadProtect rp(&ctxMan.GetSetRwLock());
+    uint32_t skipCnt = 0U;
     for (Context* const ctx : ctxMan.GetSetObj()) {
         if (!ContextManage::IsActiveContextOnDevice(ctx, devId)) {
             continue;
@@ -510,6 +511,7 @@ rtError_t ModelBackup(const int32_t devId, const bool allCompatible)
                     mdl->GetModelExecutorType());
             }
             if (IsSoftwareSqCaptureModel(mdl) || mdl->IsAutoSplitSq()) {
+                skipCnt++;
                 continue;
             }
             if (!mdl->IsModelLoadComplete()) {
@@ -526,6 +528,12 @@ rtError_t ModelBackup(const int32_t devId, const bool allCompatible)
         mdlLock.Unlock();
     }
 
+    if (skipCnt > 0U) {
+        RT_LOG(
+            RT_LOG_WARNING_EVENT,
+            "Skip backup for %u models (software SQ capture model or auto split SQ model), devId=%d.", skipCnt, devId);
+    }
+
     if (allCompatible) {
         return RT_ERROR_NONE;
     }
@@ -538,6 +546,7 @@ rtError_t ModelRestore(const int32_t devId)
 {
     ContextDataManage& ctxMan = ContextDataManage::Instance();
     const ReadProtect rp(&ctxMan.GetSetRwLock());
+    uint32_t skipCnt = 0U;
     // loop ctx
     for (Context* const ctx : ctxMan.GetSetObj()) {
         if (!ContextManage::IsActiveContextOnDevice(ctx, devId)) {
@@ -555,6 +564,7 @@ rtError_t ModelRestore(const int32_t devId)
                     true, RT_ERROR_FEATURE_NOT_SUPPORT, "Models with the AICPU executor type cannot be restored.");
             }
             if (IsSoftwareSqCaptureModel(mdl) || mdl->IsAutoSplitSq()) {
+                skipCnt++;
                 continue;
             }
             const rtError_t ret = mdl->ReBuild();
@@ -564,6 +574,11 @@ rtError_t ModelRestore(const int32_t devId)
             }
         }
         modelLock.Unlock();
+    }
+    if (skipCnt > 0U) {
+        RT_LOG(
+            RT_LOG_WARNING_EVENT,
+            "Skip restore for %u models (software SQ capture model or auto split SQ model), devId=%d.", skipCnt, devId);
     }
     return RT_ERROR_NONE;
 }
