@@ -67,7 +67,7 @@ bool GetPublicTask(
     if (error != RT_ERROR_NONE) {
         // 当异常只有：1、空队列  2、已经取到最大值时，都是正常情况，不需要做异常处理
         RT_LOG(
-            RT_LOG_INFO, "public task proc down, stream_id=%u, endTaskSqPos=%hu, delPos=%hu, retCode=%#x.", streamId,
+            RT_LOG_DEBUG, "public task proc down, stream_id=%u, endTaskSqPos=%hu, delPos=%hu, retCode=%#x.", streamId,
             endTaskSqPos, delPos, error);
         if (error == RT_ERROR_INVALID_VALUE) {
             earlyBreakFlag = true;

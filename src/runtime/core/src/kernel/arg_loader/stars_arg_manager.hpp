@@ -152,7 +152,7 @@ private:
             RT_LOG(RT_LOG_ERROR, "Load args failed, size=%u, device_id=%u, stream_id=%d.", size, devId, stmId);
             return error;
         }
-        RT_LOG(RT_LOG_INFO, "Load args success, size=%u, device_id=%u, stream_id=%d.", size, devId, stmId);
+        RT_LOG(RT_LOG_DEBUG, "Load args success, size=%u, device_id=%u, stream_id=%d.", size, devId, stmId);
         return RT_ERROR_NONE;
     }
 

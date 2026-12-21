@@ -1174,7 +1174,7 @@ rtError_t DavidStream::JudgeHeadTailPos(rtEventStatus_t* const status, uint16_t 
     }
 
     RT_LOG(
-        RT_LOG_INFO, "device_id=%u, status=" RT_ENUM_LOG_FORMAT("%d") ", stream_id=%d, pos=%u", device_->Id_(),
+        RT_LOG_DEBUG, "device_id=%u, status=" RT_ENUM_LOG_FORMAT("%d") ", stream_id=%d, pos=%u", device_->Id_(),
         RT_ENUM_LOG_VALUE(static_cast<int32_t>(*status), RtEventStatusToString(*status)), streamId_, eventPos);
     return RT_ERROR_NONE;
 }

@@ -87,7 +87,7 @@ void ConstructDavidMemcpySqe(TaskInfo* const taskInfo, rtDavidSqe_t* const david
     sqe->srcSubStreamId = 1U;
     sqe->u.strideMode0.dstSubStreamId = 1U;
     RT_LOG(
-        RT_LOG_INFO, "ConstructDavidMemcpySqe, type=" RT_ENUM_LOG_FORMAT("%d") ", dstSubStreamId=%u.",
+        RT_LOG_DEBUG, "ConstructDavidMemcpySqe, type=" RT_ENUM_LOG_FORMAT("%d") ", dstSubStreamId=%u.",
         RT_ENUM_LOG_VALUE(static_cast<int32_t>(taskInfo->type), RT_ENUM_LOG_NAME(taskInfo->typeName)),
         static_cast<uint32_t>(sqe->u.strideMode0.dstSubStreamId));
     sqe->u.strideMode0.lengthMove = static_cast<uint32_t>(memcpyAsyncTaskInfo->size);

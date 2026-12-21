@@ -578,9 +578,10 @@ rtError_t DavidSendTask(TaskInfo* taskInfo, Stream* const stm)
     if (drvRet != DRV_ERROR_NONE) {
         DRV_ERROR_PROCESS(
             drvRet,
-            "Call driver api halSqTaskSend failed, drvRetCode=%d, device_id=%u, stream_id=%d, "
-            "tryCount=%u.",
-            static_cast<int32_t>(drvRet), devId, stm->Id_(), tryCount);
+            "Call driver api halSqTaskSend failed, drvRetCode=%d, device_id=%u, ts_id=%u, sq_id=%u, "
+            "stream_id=%d, task_id=%hu, flip_num=%u, task_sn=%u, task_type=%u(%s), tryCount=%u.",
+            static_cast<int32_t>(drvRet), devId, tsId, sqId, stm->Id_(), taskInfo->id, stm->GetTaskIdFlipNum(),
+            taskInfo->taskSn, static_cast<uint32_t>(taskInfo->type), GetTaskDescByType(taskInfo->type), tryCount);
     }
     if (drvRet == DRV_ERROR_NONE) {
         if (isOperator) {
