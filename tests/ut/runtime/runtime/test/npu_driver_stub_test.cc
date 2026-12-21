@@ -131,3 +131,12 @@ TEST_F(NpuDriverStubTest, EschedStubsNotSupport)
     EXPECT_EQ(
         NpuDriver::EschedQueryInfo(0U, RT_QUERY_TYPE_LOCAL_GRP_ID, &input, &output), RT_ERROR_FEATURE_NOT_SUPPORT);
 }
+
+TEST_F(NpuDriverStubTest, StreamMemPoolFreeSyncNotSupport)
+{
+    NpuDriver driver;
+    int32_t buffer = 0;
+
+    EXPECT_EQ(driver.StreamMemPoolFreeSync(&buffer), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(driver.StreamMemPoolFreeSync(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+}

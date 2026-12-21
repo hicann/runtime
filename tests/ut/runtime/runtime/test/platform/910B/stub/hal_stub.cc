@@ -1799,6 +1799,8 @@ drvError_t halMemPoolAsyncConfig(soma_mem_pool_t pool, uint64_t va, uint64_t siz
     return DRV_ERROR_NONE;
 }
 
+drvError_t halMemPoolFreeSync(void* pp) { return DRV_ERROR_NONE; }
+
 DVresult halMemManagedPrefetch(DVdeviceptr devPtr, size_t size, struct drv_uvm_location location, unsigned int flags)
 {
     return DRV_ERROR_NONE;

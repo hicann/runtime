@@ -339,7 +339,7 @@ rtError_t ApiImplSoma::MemPoolTrimImplicit(Device* const device, bool includeGra
 
 bool ApiImplSoma::InMemPoolRegion(void* const ptr) { return SomaApi::InMemPoolRegion(ptr); }
 
-rtError_t ApiImplSoma::MemPoolFreeSync(void* const ptr) { return SomaApi::FreeToMemPool(ptr, true); }
+rtError_t ApiImplSoma::MemPoolFreeSync(void* const ptr) { return SomaApi::MemPoolFreeSync(ptr); }
 
 } // namespace runtime
 } // namespace cce

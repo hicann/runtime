@@ -613,6 +613,8 @@ drvError_t halMemAdvise(DVdeviceptr ptr, size_t count, unsigned int advise, DVde
 
 drvError_t halMemFree(void* pp) { return DRV_ERROR_NONE; }
 
+drvError_t halMemPoolFreeSync(void* pp) { return DRV_ERROR_NONE; }
+
 int halMbufSetDataLen(Mbuf* mbuf, uint64_t len) { return DRV_ERROR_NONE; }
 
 int halMbufGetDataLen(Mbuf* mbuf, uint64_t* len) { return DRV_ERROR_NONE; }

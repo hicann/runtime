@@ -10,6 +10,7 @@
 #include "../../rt_utest_api.hpp"
 #include "platform_manager_v2.h"
 #include "rt_unwrap.h"
+#include "runtime_task_manager.h"
 #include "soma_driver.hpp"
 
 namespace {
@@ -45,6 +46,7 @@ protected:
         (void)rtDeviceReset(0);
         Runtime::Instance()->SetChipType(oldChipType);
         GlobalContainer::SetRtChipType(oldChipType);
+        RefreshTaskFuncPointer(oldChipType);
         GlobalMockObject::verify();
     }
 
@@ -1881,5 +1883,200 @@ TEST_F(CloudV2ApiTestSOMA, rt_malloc_from_mempool_by_event_reuse_fail)
     EXPECT_EQ(ret, RT_ERROR_NONE);
     ret = rtMemPoolDestroy(memPoolId);
     EXPECT_EQ(ret, RT_ERROR_NONE);
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rt_free_soma_ptr_sync_free_success)
+{
+    rtError_t error;
+    rtStream_t stream1 = nullptr;
+    error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024);
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPoolId = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1, .devId = 0, .handleType = RT_MEM_HANDLE_TYPE_POSIX, .maxSize = (10UL << 30), .reserve = 0};
+    error = rtMemPoolCreate(&memPoolId, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    const size_t size = (2UL * 1024 * 1024);
+    void* ptr = nullptr;
+    const int32_t stmId = 0;
+    ReuseFlag flag = ReuseFlag::REUSE_FLAG_NONE;
+    error = SomaApi::AllocFromMemPool(&ptr, size, memPoolId, stmId, flag);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_NE(SomaApi::GetAllocSize(ptr), 0UL);
+
+    error = rtFree(ptr);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(SomaApi::GetAllocSize(ptr), 0UL);
+
+    error = rtMemPoolDestroy(memPoolId);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rt_free_soma_ptr_sync_free_driver_fail)
+{
+    rtError_t error;
+    rtStream_t stream1 = nullptr;
+    error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024);
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPoolId = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1, .devId = 0, .handleType = RT_MEM_HANDLE_TYPE_POSIX, .maxSize = (10UL << 30), .reserve = 0};
+    error = rtMemPoolCreate(&memPoolId, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    const size_t size = (2UL * 1024 * 1024);
+    void* ptr = nullptr;
+    const int32_t stmId = 0;
+    ReuseFlag flag = ReuseFlag::REUSE_FLAG_NONE;
+    error = SomaApi::AllocFromMemPool(&ptr, size, memPoolId, stmId, flag);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::StreamMemPoolFreeSync)
+        .stubs()
+        .will(returnValue(RT_ERROR_MEMORY_ALLOCATION));
+
+    error = rtFree(ptr);
+    EXPECT_NE(error, RT_ERROR_NONE);
+    EXPECT_NE(SomaApi::GetAllocSize(ptr), 0UL);
+
+    error = rtMemPoolDestroy(memPoolId);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, rt_free_soma_ptr_sync_free_hal_fail)
+{
+    rtError_t error;
+    rtStream_t stream1 = nullptr;
+    error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024);
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPoolId = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1, .devId = 0, .handleType = RT_MEM_HANDLE_TYPE_POSIX, .maxSize = (10UL << 30), .reserve = 0};
+    error = rtMemPoolCreate(&memPoolId, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    const size_t size = (2UL * 1024 * 1024);
+    void* ptr = nullptr;
+    const int32_t stmId = 0;
+    ReuseFlag flag = ReuseFlag::REUSE_FLAG_NONE;
+    error = SomaApi::AllocFromMemPool(&ptr, size, memPoolId, stmId, flag);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    MOCKER_CPP(&halMemPoolFreeSync).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    error = rtFree(ptr);
+    EXPECT_NE(error, RT_ERROR_NONE);
+    EXPECT_NE(SomaApi::GetAllocSize(ptr), 0UL);
+
+    error = rtMemPoolDestroy(memPoolId);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    delete device;
+}
+
+TEST_F(CloudV2ApiTestSOMA, soma_mem_pool_free_sync_null_ptr)
+{
+    // Make the hal call fail so an unexpected call would change the result.
+    MOCKER_CPP(&halMemPoolFreeSync).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    rtError_t error = SomaApi::MemPoolFreeSync(nullptr);
+    EXPECT_EQ(error, RT_ERROR_MEM_POOL_NULL);
+}
+
+TEST_F(CloudV2ApiTestSOMA, soma_mem_pool_free_sync_ptr_not_in_pool)
+{
+    // Make the hal call fail so an unexpected call would change the result.
+    MOCKER_CPP(&halMemPoolFreeSync).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
+
+    void* ptr = reinterpret_cast<void*>(0x1234UL);
+    rtError_t error = SomaApi::MemPoolFreeSync(ptr);
+    EXPECT_EQ(error, RT_ERROR_POOL_PTR_NOTFOUND);
+}
+
+TEST_F(CloudV2ApiTestSOMA, soma_mem_pool_free_sync_no_ledger_skip_hal)
+{
+    rtError_t error;
+    rtStream_t stream1 = nullptr;
+    error = rtStreamCreate(&stream1, 0);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    RawDevice* device = new RawDevice(0);
+    device->Init();
+    size_t totalSize = (16UL * 1024 * 1024 * 1024);
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::MemGetInfoEx)
+        .stubs()
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
+        .will(returnValue(RT_ERROR_NONE));
+
+    MOCKER_CPP_VIRTUAL(*device, &RawDevice::CheckFeatureSupport).stubs().with(mockcpp::any()).will(returnValue(true));
+
+    rtMemPool_t memPoolId = nullptr;
+    rtMemPoolProps poolProps = {
+        .side = 1, .devId = 0, .handleType = RT_MEM_HANDLE_TYPE_POSIX, .maxSize = (10UL << 30), .reserve = 0};
+    error = rtMemPoolCreate(&memPoolId, &poolProps);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    const size_t size = (2UL * 1024 * 1024);
+    void* ptr = nullptr;
+    const int32_t stmId = 0;
+    ReuseFlag flag = ReuseFlag::REUSE_FLAG_NONE;
+    error = SomaApi::AllocFromMemPool(&ptr, size, memPoolId, stmId, flag);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+
+    error = rtFree(ptr);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    EXPECT_EQ(SomaApi::GetAllocSize(ptr), 0UL);
+
+    // Make the hal call fail so an unexpected call would change the result.
+    MOCKER_CPP(&halMemPoolFreeSync).stubs().will(returnValue(DRV_ERROR_INVALID_VALUE));
+    error = SomaApi::MemPoolFreeSync(ptr);
+    EXPECT_EQ(error, RT_ERROR_POOL_PTR_NOTFOUND);
+
+    error = rtMemPoolDestroy(memPoolId);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    error = rtStreamDestroy(stream1);
+    EXPECT_EQ(error, RT_ERROR_NONE);
     delete device;
 }

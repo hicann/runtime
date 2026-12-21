@@ -20,6 +20,7 @@ drvError_t __attribute__((weak)) halMemPoolSetAttr(soma_mem_pool_t pool, soma_me
 drvError_t __attribute__((weak)) halMemPoolGetAttr(soma_mem_pool_t pool, soma_mem_pool_attr attr, void* value);
 drvError_t __attribute__((weak)) halMemPoolMalloc(soma_mem_pool_t pool, uint64_t va, uint64_t size, int32_t policy);
 drvError_t __attribute__((weak)) halMemPoolFree(soma_mem_pool_t pool, uint64_t va, uint64_t size, int32_t policy);
+drvError_t __attribute__((weak)) halMemPoolFreeSync(void* pp);
 drvError_t __attribute__((weak))
 halMemPoolAsyncConfig(soma_mem_pool_t pool, uint64_t va, uint64_t size, halMemPoolConfig_t config);
 drvError_t __attribute__((weak))

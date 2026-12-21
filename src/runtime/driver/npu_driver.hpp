@@ -793,6 +793,7 @@ public:
         const uint32_t deviceId, const uint64_t poolId, const uint64_t size, bool isGraphPool,
         uint64_t& outVa) override;
     rtError_t StreamMemPoolDestroy(const uint32_t deviceId, const uint64_t poolId) override;
+    rtError_t StreamMemPoolFreeSync(void* const pp) override;
     rtError_t StreamMemPoolSetAttr(
         const uint32_t deviceId, const uint64_t poolId, const rtMemPoolAttr attr, void* value) override;
     rtError_t StreamMemPoolGetAttr(

@@ -455,6 +455,29 @@ rtError_t SomaApi::FreeToMemPool(void* ptr, bool forceFree)
     return RT_ERROR_NONE;
 }
 
+rtError_t SomaApi::MemPoolFreeSync(void* const ptr)
+{
+    COND_RETURN_ERROR(ptr == nullptr, RT_ERROR_MEM_POOL_NULL, "Unable to free null pointer.");
+    const std::shared_ptr<SegmentManager> curMemPool = SomaApi::FindMemPoolByPtr(ptr);
+    COND_RETURN_ERROR(
+        curMemPool == nullptr, RT_ERROR_POOL_PTR_NOTFOUND,
+        "Unable to locate which memory pool the pointer is in, ptr=%#" PRIx64 ".", RtPtrToValue(ptr));
+
+    const uint64_t va = RtPtrToValue(ptr);
+    COND_RETURN_ERROR(
+        curMemPool->GetAllocSize(va) == 0ULL, RT_ERROR_POOL_PTR_NOTFOUND,
+        "Unable to free ptr=%#" PRIx64 ", no active allocation found in memPool.", va);
+
+    Driver* const driver = Runtime::Instance()->driverFactory_.GetDriver(NPU_DRIVER);
+    COND_RETURN_ERROR(driver == nullptr, RT_ERROR_DRV_NULL, "Failed to get NPU driver.");
+    rtError_t error = driver->StreamMemPoolFreeSync(ptr);
+    ERROR_RETURN(error, "Failed to free SOMA physical memory, ptr=%#" PRIx64 ".", va);
+
+    error = curMemPool->SegmentFree(va, true);
+    ERROR_RETURN(error, "Failed to free SOMA segment, ptr=%#" PRIx64 ".", va);
+    return RT_ERROR_NONE;
+}
+
 void SomaApi::MemPoolAsyncConfig(rtMemPool_t memPool, uint64_t va, uint64_t size, SomaAsyncConfigType cfgType)
 {
     SegmentManager* mempool = RtPtrToPtr<SegmentManager*>(memPool);

@@ -640,6 +640,7 @@ public:
     virtual rtError_t StreamMemPoolCreate(
         const uint32_t deviceId, const uint64_t poolId, const uint64_t size, bool isGraphPool, uint64_t& outVa) = 0;
     virtual rtError_t StreamMemPoolDestroy(const uint32_t deviceId, const uint64_t poolId) = 0;
+    virtual rtError_t StreamMemPoolFreeSync(void* const pp) = 0;
     virtual rtError_t AsyncDmaJettyCreate(
         const uint32_t devId, const uint32_t piType, const uint32_t depth, const uint32_t dir,
         uint64_t* const handle) = 0;

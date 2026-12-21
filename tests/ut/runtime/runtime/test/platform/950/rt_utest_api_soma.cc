@@ -336,9 +336,9 @@ TEST_F(ApiTestSoma950, rt_sync_alloc_and_async_free_failed)
     delete device;
 }
 
-drvError_t halMemFreeNormalStub(void* pp)
+drvError_t halMemPoolFreeSyncNormalStub(void* pp)
 {
-    RT_LOG(RT_LOG_DEBUG, "halMemFree Normal ptr=%" PRIx64 ".", RtPtrToValue(pp));
+    RT_LOG(RT_LOG_DEBUG, "halMemPoolFreeSync Normal ptr=%" PRIx64 ".", RtPtrToValue(pp));
     return DRV_ERROR_NONE;
 }
 
@@ -376,7 +376,10 @@ TEST_F(ApiTestSoma950, rt_async_alloc_and_sync_free)
     // Allocate without freeing: no cached candidates, so implicit trim does not call the driver.
     rtStreamSynchronize(streamId);
 
-    MOCKER_CPP(&halMemFree).stubs().will(returnValue(DRV_ERROR_NONE)).then(invoke(halMemFreeNormalStub));
+    MOCKER_CPP(&halMemPoolFreeSync)
+        .stubs()
+        .will(returnValue(DRV_ERROR_NONE))
+        .then(invoke(halMemPoolFreeSyncNormalStub));
 
     ret = rtFree(ptr);
     ASSERT_EQ(ret, RT_ERROR_NONE);

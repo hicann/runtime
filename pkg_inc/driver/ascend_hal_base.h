@@ -5943,6 +5943,16 @@ DLLEXPORT DV_ONLINE drvError_t halMemPoolFree(soma_mem_pool_t pool, uint64_t va,
 
 /**
  * @ingroup driver
+ * @brief Synchronously release SOMA memory resources in the HAL layer, and the memory resources
+ *        are returned to the memory space
+ * @attention pp must be an address in the SOMA address range
+ * @param [in]  pp: address of the memory to be released
+ * @return   0 for success, others for fail
+ */
+DLLEXPORT DV_ONLINE drvError_t halMemPoolFreeSync(void* pp);
+
+/**
+ * @ingroup driver
  * @brief trigger the memory pool shrinking (legacy protocol)
  * @attention null
  * @param [in]  pool: pool info

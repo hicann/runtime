@@ -2465,11 +2465,6 @@ rtError_t ApiImpl::DevFree(void* const devPtr)
 {
     // The tool relies on INFO-level logs to analyze memory usage.
     RT_LOG(RT_LOG_INFO, "device free mem=0x%llx", RtPtrToPtr<uint64_t*>(devPtr));
-    Context* const curCtx = CurrentContext(false);
-    const rtError_t error = DevFreeStatic(devPtr, curCtx);
-    if (error != RT_ERROR_NONE) {
-        return error;
-    }
     ApiSoma* const soma = Runtime::Instance()->ApiSoma_();
     if ((soma != nullptr) && soma->InMemPoolRegion(devPtr)) {
         RT_LOG(
@@ -2477,6 +2472,8 @@ rtError_t ApiImpl::DevFree(void* const devPtr)
             RtPtrToValue(devPtr));
         return soma->MemPoolFreeSync(devPtr);
     }
+    Context* const curCtx = CurrentContext(false);
+    const rtError_t error = DevFreeStatic(devPtr, curCtx);
     return error;
 }
 

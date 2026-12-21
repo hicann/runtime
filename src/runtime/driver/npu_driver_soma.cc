@@ -64,6 +64,16 @@ rtError_t NpuDriver::StreamMemPoolDestroy(const uint32_t deviceId, const uint64_
     return RT_ERROR_NONE;
 }
 
+rtError_t NpuDriver::StreamMemPoolFreeSync(void* const pp)
+{
+    COND_RETURN_WARN(
+        &halMemPoolFreeSync == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halMemPoolFreeSync does not exist");
+    const drvError_t drvRet = halMemPoolFreeSync(pp);
+    DRV_PROCESS_ERROR_RETURN(
+        drvRet, "Call driver api halMemPoolFreeSync failed, drvRetCode=%d.", static_cast<int32_t>(drvRet));
+    return RT_ERROR_NONE;
+}
+
 rtError_t NpuDriver::StreamMemPoolAsyncConfig(
     const uint32_t deviceId, const uint64_t poolId, const uint64_t va, const uint64_t size,
     const halMemPoolConfig_t config)

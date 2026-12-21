@@ -3984,9 +3984,9 @@ TEST_F(ApiImplTest, DevFreePropagatesPoolFreeResultForPoolPointer)
     auto* const driver = context->Device_()->Driver_();
     uint32_t storage = 0U;
     void* const ptr = &storage;
-    MOCKER_CPP_VIRTUAL(driver, &Driver::DevMemFree).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::DevMemFree).expects(never()).will(returnValue(RT_ERROR_NONE));
     MOCKER(&SomaApi::InMemPoolRegion).expects(once()).with(eq(ptr)).will(returnValue(true));
-    MOCKER(&SomaApi::FreeToMemPool).expects(once()).with(eq(ptr), eq(true)).will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER(&SomaApi::MemPoolFreeSync).expects(once()).with(eq(ptr)).will(returnValue(RT_ERROR_DRV_ERR));
 
     ApiImpl impl;
     EXPECT_EQ(impl.DevFree(ptr), RT_ERROR_DRV_ERR);
