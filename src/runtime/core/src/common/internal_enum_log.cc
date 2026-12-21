@@ -22,7 +22,7 @@
 #include "../../inc/printf.hpp"
 #include "../../inc/runtime.hpp"
 #include "../../inc_c/fast_recover.hpp"
-#include "../../inc/sqe/v100/stars_sqe.hpp"
+#include "stars_sqe.hpp"
 #include "../../inc/sqe/v200_base/stars_david.hpp"
 #include "../../inc/stars/stars_base.hpp"
 #include "../../inc/task/task_base.hpp"
@@ -361,29 +361,6 @@
     X(OP_ENABLE_AICORE_SYNC_CHECK, "OP_ENABLE_AICORE_SYNC_CHECK")             \
     X(OP_QUERY_TS_STATUS, "OP_QUERY_TS_STATUS")                               \
     X(OP_INVALID, "UNKNOWN")
-
-#define RT_STARS_SQE_TYPE_META(X)                       \
-    X(RT_STARS_SQE_TYPE_FFTS, "FFTS")                   \
-    X(RT_STARS_SQE_TYPE_AICPU, "AICPU")                 \
-    X(RT_STARS_SQE_TYPE_PLACE_HOLDER, "PLACE_HOLDER")   \
-    X(RT_STARS_SQE_TYPE_EVENT_RECORD, "EVENT_RECORD")   \
-    X(RT_STARS_SQE_TYPE_EVENT_WAIT, "EVENT_WAIT")       \
-    X(RT_STARS_SQE_TYPE_NOTIFY_RECORD, "NOTIFY_RECORD") \
-    X(RT_STARS_SQE_TYPE_NOTIFY_WAIT, "NOTIFY_WAIT")     \
-    X(RT_STARS_SQE_TYPE_WRITE_VALUE, "WRITE_VALUE")     \
-    X(RT_STARS_SQE_TYPE_SDMA, "SDMA")                   \
-    X(RT_STARS_SQE_TYPE_VPC, "VPC")                     \
-    X(RT_STARS_SQE_TYPE_JPEGE, "JPEGE")                 \
-    X(RT_STARS_SQE_TYPE_JPEGD, "JPEGD")                 \
-    X(RT_STARS_SQE_TYPE_DSA, "DSA")                     \
-    X(RT_STARS_SQE_TYPE_ROCCE, "ROCCE")                 \
-    X(RT_STARS_SQE_TYPE_PCIE_DMA, "PCIE_DMA")           \
-    X(RT_STARS_SQE_TYPE_RESV, "UNKNOWN")                \
-    X(RT_STARS_SQE_TYPE_CDQM, "CDQM")                   \
-    X(RT_STARS_SQE_TYPE_COND, "COND")                   \
-    X(RT_STARS_SQE_TYPE_END, "UNKNOWN")                 \
-    X(RT_STARS_SQE_TYPE_INVALID, "UNKNOWN")             \
-    X(RT_STARS_SQE_TYPE_VIR_TYPE, "VIR_TYPE")
 
 #define RT_DAVID_SQE_TYPE_META(X)                       \
     X(RT_DAVID_SQE_TYPE_AIC, "AIC")                     \

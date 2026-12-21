@@ -125,17 +125,14 @@ def enum_members(source, anchor):
     return [item[0] for item in _enum_items(source, anchor)]
 
 
-def _check_direction_alias(source):
+def _check_zero_alias(source, table, first, second):
     # This pre-existing exclusion must not hide a newly distinct value.
     # Review any expression change explicitly instead of evaluating arbitrary C++.
-    items = _enum_items(source, "RT_MEMCPY_DIR_H2H")
+    items = _enum_items(source, first)
     initializers = {item[0]: item[1:] for item in items}
-    for symbol in ("RT_MEMCPY_DIR_H2H", "RT_MEMCPY_DIR_H2D"):
+    for symbol in (first, second):
         if initializers.get(symbol) != ["=", "0"]:
-            raise SyncError(
-                "RT_MEMCPY_DIRECTION_META: alias exception needs re-review: "
-                + symbol + " must remain explicitly zero"
-            )
+            raise SyncError(f"{table}: alias exception needs re-review: {symbol} must remain explicitly zero")
 
 
 def _check_prof_task_begin_alias(source):
@@ -205,11 +202,23 @@ def check_members(table, expected, actual, ignored=()):
         )
 
 
+V100_SQE_HEADER = "src/runtime/core/inc/sqe/v100/stars_sqe.hpp"
+ARCH5162_SQE_HEADER = "src/runtime/core/inc/sqe/arch5162/stars_sqe.hpp"
+
+
+def metadata_domain(path, macro):
+    # Only these mutually exclusive platform headers may define the same SQE table.
+    if path == ARCH5162_SQE_HEADER and macro == "RT_STARS_SQE_TYPE_META":
+        return "RT_STARS_SQE_TYPE_META_ARCH5162"
+    return macro
+
+
 # Each entry is (owner header, a unique enum locator, explicitly excluded symbols).
 # Exclusions must be exact names with a reason; never exclude by suffix or value.
 # H2H and H2D are the same existing zero-valued task direction; the switch
 # uses H2D, as verified by TaskEnumLogTest.DirectionAliasesAndHolesPreserveCarrierWidth.
 # PROF_TASK_TYPE_BEGIN shares the value of PROF_TASK_TYPE_KERNEL_SIMT.
+# On arch5162, FFTS and KS_AIC are both zero and the switch uses KS_AIC.
 # Only these exact aliases are excluded; new aliases still need review.
 DOMAINS = {
     "ACL_MEMCPY_KIND_LOG_META": ("include/external/acl/acl_rt.h", "ACL_MEMCPY_HOST_TO_HOST", ()),
@@ -251,7 +260,8 @@ DOMAINS = {
     "RT_PRINT_DUMP_TYPE_META": ("src/runtime/core/inc/printf.hpp", "DUMP_DEFAULT", ()),
     "RT_KERNEL_MIX_TYPE_META": ("src/runtime/core/inc/runtime.hpp", "NO_MIX", ()),
     "RT_TASK_TIME_UNIT_META": ("src/runtime/core/inc/runtime.hpp", "RT_TIME_UNIT_TYPE_S", ()),
-    "RT_STARS_SQE_TYPE_META": ("src/runtime/core/inc/sqe/v100/stars_sqe.hpp", "RT_STARS_SQE_TYPE_FFTS", ()),
+    "RT_STARS_SQE_TYPE_META": (V100_SQE_HEADER, "RT_STARS_SQE_TYPE_FFTS", ()),
+    "RT_STARS_SQE_TYPE_META_ARCH5162": (ARCH5162_SQE_HEADER, "RT_STARS_SQE_TYPE_KS_AIC", ("RT_STARS_SQE_TYPE_FFTS",)),
     "RT_DAVID_SQE_TYPE_META": ("src/runtime/core/inc/sqe/v200_base/stars_david.hpp", "RT_DAVID_SQE_TYPE_AIC", ()),
     "RT_STARS_INTERRUPT_DIRECTION_META": ("src/runtime/core/inc/stars/stars_base.hpp", "RT_STARS_SQE_INT_DIR_NO", ()),
     "RT_AICPU_TOPIC_TYPE_META": ("src/runtime/core/inc/stars/stars_base.hpp", "TOPIC_TYPE_DEVICE_AICPU_ONLY", ()),
@@ -302,10 +312,12 @@ DOMAINS = {
 }
 
 
-# Scan the former source-local mapping location to catch accidental reintroduction.
+# Also scan mappings outside the common enum log sources.
 LOCAL_METADATA_SOURCES = (
     "src/runtime/core/src/task/task_info/cond_op/cond_op_stream_task_base.cc",
     "src/runtime/api/acl/acl_api_enum_log.cc",
+    V100_SQE_HEADER,
+    ARCH5162_SQE_HEADER,
 )
 
 
@@ -332,7 +344,8 @@ def check_repository(root, overrides=None):
 
     tables = {}
     for path in metadata_sources(root):
-        for table, symbols in metadata_tables(read(path)).items():
+        for macro, symbols in metadata_tables(read(path)).items():
+            table = metadata_domain(path, macro)
             if table in tables:
                 raise SyncError(f"duplicate metadata table across sources: {table}")
             tables[table] = symbols
@@ -345,7 +358,9 @@ def check_repository(root, overrides=None):
     for table, (path, anchor, ignored) in DOMAINS.items():
         try:
             if table == "RT_MEMCPY_DIRECTION_META":
-                _check_direction_alias(read(path))
+                _check_zero_alias(read(path), table, "RT_MEMCPY_DIR_H2H", "RT_MEMCPY_DIR_H2D")
+            elif table == "RT_STARS_SQE_TYPE_META_ARCH5162":
+                _check_zero_alias(read(path), table, "RT_STARS_SQE_TYPE_KS_AIC", "RT_STARS_SQE_TYPE_FFTS")
             elif table == "RT_PROF_TASK_TYPE_META":
                 _check_prof_task_begin_alias(read(path))
             check_members(table, enum_members(read(path), anchor), tables[table], ignored)

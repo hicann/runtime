@@ -26,7 +26,9 @@ if ("${PRODUCT}" STREQUAL "ascend031")
     include(${RUNTIME_CMAKE_DIR}/tiny.cmake)
 elseif("${PRODUCT}" STREQUAL "ascend5162")
     runtime_platform_arch5162_obj(runtime_platform_arch5162)
-    target_compile_definitions(runtime_platform_arch5162 PRIVATE RUNTIME_ENABLE_ENUM_LOG_NAMES=0)
+    target_compile_definitions(runtime_platform_arch5162 PRIVATE
+        RUNTIME_ENABLE_ENUM_LOG_NAMES=$<BOOL:${RUNTIME_ENABLE_ENUM_LOG_NAMES}>
+    )
     include(${RUNTIME_CMAKE_DIR}/arch5162.cmake)
 else()
     runtime_platform_others_obj(runtime_platform_others)

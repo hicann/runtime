@@ -298,7 +298,6 @@ set(libruntime_other_files
     ${libruntime_profile_src_files}
 )
 
-# arch5162 omits enum name mappings; disabled helpers return empty text.
 set(libruntime_src_files
     ${RUNTIME_CORE_DIR}/src/common/enum_desc.cc
     ${RUNTIME_CORE_DIR}/src/common/api_enum_desc.cc
@@ -479,9 +478,15 @@ macro(add_runtime_library target_name)
         $<TARGET_OBJECTS:runtime_platform_arch5162>
     )
 
-    # Keep enum names disabled in the 5162 library.
+    target_sources(${target_name} PRIVATE
+        ${RUNTIME_CORE_DIR}/src/common/api_enum_log.cc
+        ${RUNTIME_CORE_DIR}/src/common/internal_enum_log.cc
+        ${RUNTIME_CORE_DIR}/src/common/callback_enum_log.cc
+        ${RUNTIME_CORE_DIR}/src/common/runtime_enum_log.cc
+        ${RUNTIME_API_DIR}/acl/acl_api_enum_log.cc
+    )
     target_compile_definitions(${target_name} PRIVATE
-        RUNTIME_ENABLE_ENUM_LOG_NAMES=0
+        RUNTIME_ENABLE_ENUM_LOG_NAMES=$<BOOL:${RUNTIME_ENABLE_ENUM_LOG_NAMES}>
     )
 
     target_compile_definitions(${target_name} PRIVATE

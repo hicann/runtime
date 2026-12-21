@@ -220,18 +220,22 @@ class RepositoryMetadataTest(unittest.TestCase):
     def setUpClass(cls):
         cls.sources = {}
         cls.owners = {}
+        cls.macros = {}
         for relative in sync.metadata_sources(ROOT):
             source = (ROOT / relative).read_text(encoding="utf-8")
             cls.sources[relative] = source
-            for table in sync.metadata_tables(source):
+            for macro in sync.metadata_tables(source):
+                table = sync.metadata_domain(relative, macro)
                 if table in cls.owners:
                     raise AssertionError("duplicate actual metadata table: " + table)
                 cls.owners[table] = relative
+                cls.macros[table] = macro
 
     def table_block(self, table):
         """Locate an actual macro definition only to edit the mutation input."""
         source = self.sources[self.owners[table]]
-        match = re.search(r"(?m)^[ \t]*#[ \t]*define[ \t]+" + re.escape(table) + r"\b[^\n]*(?:\n|$)", source)
+        macro = re.escape(self.macros[table])
+        match = re.search(r"(?m)^[ \t]*#[ \t]*define[ \t]+" + macro + r"\b[^\n]*(?:\n|$)", source)
         self.assertIsNotNone(match, table)
         end = match.end()
         line = match[0]
@@ -246,7 +250,8 @@ class RepositoryMetadataTest(unittest.TestCase):
     def missing_row_source(self, table):
         source, start, end = self.table_block(table)
         block = source[start:end]
-        symbols = sync.metadata_tables(block)[table]
+        macro = self.macros[table]
+        symbols = sync.metadata_tables(block)[macro]
         # Every current table has a complete single-line row. Requiring one
         # avoids implementing a second C++ parser just to create a mutation.
         for symbol in symbols:
@@ -254,7 +259,7 @@ class RepositoryMetadataTest(unittest.TestCase):
             if row is not None:
                 mutated_block = block[:row.start()] + block[row.end():]
                 self.assertEqual(
-                    sync.metadata_tables(mutated_block)[table], [name for name in symbols if name != symbol]
+                    sync.metadata_tables(mutated_block)[macro], [name for name in symbols if name != symbol]
                 )
                 return symbol, source[:start] + mutated_block + source[end:]
         self.fail("no complete row available for mutation: " + table)
@@ -301,6 +306,16 @@ class RepositoryMetadataTest(unittest.TestCase):
             with self.subTest(table=table):
                 path, symbol, mutated = self.added_member_source(table)
                 with self.assertRaisesRegex(sync.SyncError, re.escape(table) + r".*" + re.escape(symbol)):
+                    sync.check_repository(ROOT, {path: mutated})
+
+    def test_arch5162_sqe_alias_requires_both_explicit_zero_values(self):
+        path = sync.ARCH5162_SQE_HEADER
+        source = self.sources[path]
+        for symbol in ("RT_STARS_SQE_TYPE_KS_AIC", "RT_STARS_SQE_TYPE_FFTS"):
+            with self.subTest(symbol=symbol):
+                mutated, changes = re.subn(r"\b" + symbol + r"\s*=\s*0\b", symbol + " = 42", source)
+                self.assertEqual(changes, 1)
+                with self.assertRaisesRegex(sync.SyncError, "RT_STARS_SQE_TYPE_META.*alias exception.*" + symbol):
                     sync.check_repository(ROOT, {path: mutated})
 
     def test_existing_alias_exclusion_requires_the_original_same_value_relationship(self):

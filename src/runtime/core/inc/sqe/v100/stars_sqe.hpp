@@ -527,4 +527,27 @@ union rtStarsSqe_t final {
 
 } // namespace runtime
 } // namespace cce
+#define RT_STARS_SQE_TYPE_META(X)                       \
+    X(RT_STARS_SQE_TYPE_FFTS, "FFTS")                   \
+    X(RT_STARS_SQE_TYPE_AICPU, "AICPU")                 \
+    X(RT_STARS_SQE_TYPE_PLACE_HOLDER, "PLACE_HOLDER")   \
+    X(RT_STARS_SQE_TYPE_EVENT_RECORD, "EVENT_RECORD")   \
+    X(RT_STARS_SQE_TYPE_EVENT_WAIT, "EVENT_WAIT")       \
+    X(RT_STARS_SQE_TYPE_NOTIFY_RECORD, "NOTIFY_RECORD") \
+    X(RT_STARS_SQE_TYPE_NOTIFY_WAIT, "NOTIFY_WAIT")     \
+    X(RT_STARS_SQE_TYPE_WRITE_VALUE, "WRITE_VALUE")     \
+    X(RT_STARS_SQE_TYPE_SDMA, "SDMA")                   \
+    X(RT_STARS_SQE_TYPE_VPC, "VPC")                     \
+    X(RT_STARS_SQE_TYPE_JPEGE, "JPEGE")                 \
+    X(RT_STARS_SQE_TYPE_JPEGD, "JPEGD")                 \
+    X(RT_STARS_SQE_TYPE_DSA, "DSA")                     \
+    X(RT_STARS_SQE_TYPE_ROCCE, "ROCCE")                 \
+    X(RT_STARS_SQE_TYPE_PCIE_DMA, "PCIE_DMA")           \
+    X(RT_STARS_SQE_TYPE_RESV, "UNKNOWN")                \
+    X(RT_STARS_SQE_TYPE_CDQM, "CDQM")                   \
+    X(RT_STARS_SQE_TYPE_COND, "COND")                   \
+    X(RT_STARS_SQE_TYPE_END, "UNKNOWN")                 \
+    X(RT_STARS_SQE_TYPE_INVALID, "UNKNOWN")             \
+    X(RT_STARS_SQE_TYPE_VIR_TYPE, "VIR_TYPE")
+
 #endif // CCE_RUNTIME_STARS_SQE_HPP
