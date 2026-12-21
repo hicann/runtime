@@ -180,6 +180,7 @@ checkopts() {
 check_changed_files() {
   local changed_files="$1"
   local skip_build=true
+  local has_path=false
 
   # if no changed files provided, return false (don't skip build)
   if [ -z "$changed_files" ]; then
@@ -190,6 +191,9 @@ check_changed_files() {
   for file in $changed_files; do
     # remove leading/trailing spaces and quotes
     file=$(echo "$file" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;s/^"//;s/"$//')
+
+    [ -n "$file" ] || continue
+    has_path=true
 
     # check if file is README.md (case insensitive)
     if echo "$file" | grep -qi "^README\.md$"; then
@@ -246,7 +250,7 @@ check_changed_files() {
     break
   done
 
-  if [ "$skip_build" = true ]; then
+  if [ "$has_path" = true ] && [ "$skip_build" = true ]; then
     echo "[INFO] Changed files only contain docs/, docs/guidelines/, example/, tests/, .claude/, .opencode/ or markdown files, skipping build."
     echo "[INFO] Changed files: $changed_files"
     return 0
