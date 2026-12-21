@@ -131,7 +131,7 @@ int32_t OperatorKernelCommon::CopyMbufHeadInfo(
         return AICPU_SCHEDULE_ERROR_MALLOC_MEM_FAIL_THROUGH_DRV;
     }
     if (srcHeadSize == 0U) {
-        aicpusd_err("Failed to get size.");
+        aicpusd_err("srcHeadSize[%u bytes] is invalid, it must be greater than 0.", srcHeadSize);
         return AICPU_SCHEDULE_ERROR_MALLOC_MEM_FAIL_THROUGH_DRV;
     }
 
@@ -200,7 +200,10 @@ int32_t OperatorKernelCommon::DoUpdateDataPtr(FusionInfo& info, const int32_t fu
     uint64_t totalOffset = info.lastDataOffset;
     for (int32_t i = info.lastFusionOffset; i < fusionOffset; ++i) {
         if (totalOffset > info.dataSize - sizeof(RuntimeTensorDesc)) {
-            aicpusd_err("Fusion size is invalid, must <= data size[%lu].", info.dataSize);
+            aicpusd_err(
+                "Fusion size is invalid, totalOffset[%lu bytes] must be <= data size[%lu bytes] - "
+                "sizeof(RuntimeTensorDesc)[%zu bytes].",
+                totalOffset, info.dataSize, sizeof(RuntimeTensorDesc));
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
         auto tensorDesc = PtrToPtr<uint8_t, RuntimeTensorDesc>(baseAddr + totalOffset);
@@ -217,8 +220,9 @@ int32_t OperatorKernelCommon::DoUpdateDataPtr(FusionInfo& info, const int32_t fu
     aicpusd_info("Fusion offset index = %d, total offset byte size = %lu.", fusionOffset, totalOffset);
     if (totalOffset > info.dataSize - sizeof(RuntimeTensorDesc)) {
         aicpusd_err(
-            "Fusion offset[%lu] is invalid, must <= data size[%lu] - %zu.", totalOffset, info.dataSize,
-            sizeof(RuntimeTensorDesc));
+            "Fusion offset[%lu bytes] is invalid, must be <= data size[%lu bytes] - sizeof(RuntimeTensorDesc)[%zu "
+            "bytes].",
+            totalOffset, info.dataSize, sizeof(RuntimeTensorDesc));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     dataPtr = PtrToPtr<uint8_t, void>(baseAddr + totalOffset);

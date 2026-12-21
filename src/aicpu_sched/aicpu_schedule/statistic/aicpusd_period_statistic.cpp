@@ -9,6 +9,7 @@
  */
 #include "aicpusd_period_statistic.h"
 
+#include <string>
 #include <errno.h>
 #include <cstdio>
 #include "aicpusd_util.h"
@@ -51,7 +52,7 @@ void AicpuSdPeriodStatistic::StopStatistic()
 void AicpuSdPeriodStatistic::DoStatistic() noexcept
 {
     if (SetThreadAffinity() != AICPU_SCHEDULE_OK) {
-        aicpusd_run_warn("stat thread bind core nok.");
+        aicpusd_run_warn("stat thread bind core not ok.");
         return;
     }
     constexpr uint64_t procMemPeriod = PROC_MEM_PERIOD * SECOND_TO_MS / STATISTIC_LOOP_PERIOD;
@@ -114,10 +115,12 @@ int32_t AicpuSdPeriodStatistic::SetThreadAffinity() const
     }
     const pthread_t threadId = pthread_self();
     cpu_set_t cpuset;
+    std::string cpuIdList;
     for (const auto cpuId : ccpuIds) {
         CPU_SET(cpuId, &cpuset);
-        aicpusd_info("prepare bind threadId=%lu to cpuId=%u", threadId, static_cast<uint32_t>(cpuId));
+        cpuIdList += std::to_string(cpuId) + " ";
     }
+    aicpusd_info("prepare to bind threadId=%lu to cpuIds[%s]", threadId, cpuIdList.c_str());
     const int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
     if (ret != 0) {
         aicpusd_run_warn("aicpu bind tid by self, res[%d], reason[%s].", ret, strerror(errno));

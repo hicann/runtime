@@ -9,6 +9,7 @@
  */
 #include "aicpu_cust_sd_dump_process.h"
 
+#include <string>
 #include <string.h>
 #include <sched.h>
 #include <semaphore.h>
@@ -111,10 +112,12 @@ int32_t AicpuCustDumpProcess::SetDataDumpThreadAffinity() const
         pthread_t threadId = pthread_self();
         cpu_set_t cpuset;
         CPU_ZERO(&cpuset);
+        std::string cpuIdList;
         for (const auto cpuId : ccpuIds) {
             CPU_SET(cpuId, &cpuset);
-            aicpusd_info("prepare bind threadId=%lu to cpuId=%u", threadId, static_cast<uint32_t>(cpuId));
+            cpuIdList += std::to_string(cpuId) + " ";
         }
+        aicpusd_info("prepare to bind threadId=%lu to cpuIds[%s]", threadId, cpuIdList.c_str());
         const int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
         if (ret != 0) {
             aicpusd_run_warn(
@@ -139,16 +142,17 @@ void AicpuCustDumpProcess::StartProcessEvent()
         return;
     }
 
-    if (SetDataDumpThreadAffinity() != AICPU_SCHEDULE_OK) {
-        aicpusd_err("datadump thread bind core failed");
+    const int32_t affinityRet = SetDataDumpThreadAffinity();
+    if (affinityRet != AICPU_SCHEDULE_OK) {
+        aicpusd_err("datadump thread bind core failed, ret[%d]", affinityRet);
         sem_post(&workerSme_);
         return;
     }
     ret = halEschedSubscribeEvent(deviceId_, DATA_DUMP_GRUOP_ID, DATA_DUMP_THREAD_INDEX, DATA_DUMP_EVENT_MASK);
     if (ret != DRV_ERROR_NONE) {
         aicpusd_err(
-            "halEschedSubscribeEvent failed, deviceId[%u], groupId[%u], threadIndex[%u]", deviceId_, DATA_DUMP_GRUOP_ID,
-            DATA_DUMP_THREAD_INDEX);
+            "halEschedSubscribeEvent failed, ret[%d], deviceId[%u], groupId[%u], threadIndex[%u]", ret, deviceId_,
+            DATA_DUMP_GRUOP_ID, DATA_DUMP_THREAD_INDEX);
         sem_post(&workerSme_);
         return;
     }
@@ -209,8 +213,9 @@ int32_t AicpuCustDumpProcess::ProcessDumpMessage(const event_info& drvEventInfo)
             }
         } else {
             aicpusd_err(
-                "threadindex:%u, basestreamid:%u, basetaskid:%u, infostreamId:%u, infotaskId:%u", threadIndex,
-                waitCondVec_[threadIndex].streamId, waitCondVec_[threadIndex].taskId, streamId, taskId);
+                "Dump info check failed, stream id or task id mismatch, threadindex:%u, basestreamid:%u, "
+                "basetaskid:%u, infostreamId:%u, infotaskId:%u",
+                threadIndex, waitCondVec_[threadIndex].streamId, waitCondVec_[threadIndex].taskId, streamId, taskId);
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
     } else {

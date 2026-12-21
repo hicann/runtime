@@ -11,6 +11,8 @@
 #include "aicpusd_model_execute.h"
 
 #include <algorithm>
+#include <cinttypes>
+#include <string>
 #include <stack>
 #include <cstring>
 
@@ -552,13 +554,13 @@ int32_t AicpuModel::ModelClearInput()
     const uint32_t deviceId = AicpuDrvManager::GetInstance().GetDeviceId();
     auto clearRet = ModelClearInputQueues(inputQueueIds_, deviceId);
     if (clearRet != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Failed to clear input queues");
+        aicpusd_err("Model[%u] failed to clear input queues, ret[%d].", modelId_, clearRet);
         return clearRet;
     }
 
     clearRet = ModelClearInputQueues(inputMsgQueueIds_, deviceId);
     if (clearRet != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Failed to clear input msg queues");
+        aicpusd_err("Model[%u] failed to clear input msg queues, ret[%d].", modelId_, clearRet);
         return clearRet;
     }
 
@@ -1022,6 +1024,8 @@ int32_t AicpuModel::LoadQueueInfo(const AicpuModelInfo* const modelInfo)
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
     int32_t ret = AICPU_SCHEDULE_OK;
+    std::string inputQueueList;
+    std::string outputQueueList;
     for (int32_t i = 0; i < static_cast<int32_t>(modelInfo->queueSize); i++) {
         if (infoPtr[i].flag == static_cast<uint32_t>(QueueDirectionFlag::QUEUE_CLIENT_INPUT_FLAG) ||
             infoPtr[i].flag == static_cast<uint32_t>(QueueDirectionFlag::QUEUE_CLIENT_OUTPUT_FLAG)) {
@@ -1049,7 +1053,7 @@ int32_t AicpuModel::LoadQueueInfo(const AicpuModelInfo* const modelInfo)
             }
             ret = AicpuDrvManager::GetInstance().SubscribeQueueNotEmptyEvent(infoPtr[i].queueID);
             (void)inputQueueIds_.insert(infoPtr[i].queueID);
-            aicpusd_run_info("Load model, model[%u], input queue[%u].", modelId_, infoPtr[i].queueID);
+            inputQueueList += std::to_string(infoPtr[i].queueID) + " ";
         } else if (infoPtr[i].flag == static_cast<uint32_t>(QueueDirectionFlag::QUEUE_OUTPUT_FLAG)) {
             drvRet = halQueueAttach(deviceId, infoPtr[i].queueID, 0);
             if (drvRet != DRV_ERROR_NONE) {
@@ -1058,9 +1062,15 @@ int32_t AicpuModel::LoadQueueInfo(const AicpuModelInfo* const modelInfo)
             }
             ret = AicpuDrvManager::GetInstance().SubscribeQueueNotFullEvent(infoPtr[i].queueID);
             (void)outputQueueIds_.insert(infoPtr[i].queueID);
-            aicpusd_run_info("Load model, model[%u], output queue[%u].", modelId_, infoPtr[i].queueID);
+            outputQueueList += std::to_string(infoPtr[i].queueID) + " ";
         } else {
-            aicpusd_err("queue[%u] flag[%u] is unknown.", infoPtr[i].queueID, infoPtr[i].flag);
+            aicpusd_err(
+                "queue[%u] flag[UNKNOWN(%u)], valid flags are [QUEUE_INPUT_FLAG(%u), QUEUE_OUTPUT_FLAG(%u), "
+                "QUEUE_CLIENT_INPUT_FLAG(%u), QUEUE_CLIENT_OUTPUT_FLAG(%u)].",
+                infoPtr[i].queueID, infoPtr[i].flag, static_cast<uint32_t>(QueueDirectionFlag::QUEUE_INPUT_FLAG),
+                static_cast<uint32_t>(QueueDirectionFlag::QUEUE_OUTPUT_FLAG),
+                static_cast<uint32_t>(QueueDirectionFlag::QUEUE_CLIENT_INPUT_FLAG),
+                static_cast<uint32_t>(QueueDirectionFlag::QUEUE_CLIENT_OUTPUT_FLAG));
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
 
@@ -1072,6 +1082,9 @@ int32_t AicpuModel::LoadQueueInfo(const AicpuModelInfo* const modelInfo)
         queueEventSubscribedInfo_.emplace_back(infoPtr[i]);
     }
     inputsIsDequeue_.resize(inputQueueIds_.size(), false);
+    aicpusd_run_info(
+        "Load model, model[%u], input queues[%s], output queues[%s]", modelId_, inputQueueList.c_str(),
+        outputQueueList.c_str());
     aicpusd_info("LoadQueueInfo for model[%u] end.", modelId_);
     return AICPU_SCHEDULE_OK;
 }
@@ -1106,7 +1119,13 @@ void AicpuModel::ClearLoadInfo()
             } else if (itQueueInfo.flag == static_cast<uint32_t>(QueueDirectionFlag::QUEUE_OUTPUT_FLAG)) {
                 (void)AicpuDrvManager::GetInstance().UnSubscribeQueueNotFullEvent(itQueueInfo.queueID);
             } else {
-                aicpusd_err("queue[%u] flag[%u] is unknown.", itQueueInfo.queueID, itQueueInfo.flag);
+                aicpusd_err(
+                    "queue[%u] flag[UNKNOWN(%u)], valid flags are [QUEUE_INPUT_FLAG(%u), QUEUE_OUTPUT_FLAG(%u), "
+                    "QUEUE_CLIENT_INPUT_FLAG(%u), QUEUE_CLIENT_OUTPUT_FLAG(%u)].",
+                    itQueueInfo.queueID, itQueueInfo.flag, static_cast<uint32_t>(QueueDirectionFlag::QUEUE_INPUT_FLAG),
+                    static_cast<uint32_t>(QueueDirectionFlag::QUEUE_OUTPUT_FLAG),
+                    static_cast<uint32_t>(QueueDirectionFlag::QUEUE_CLIENT_INPUT_FLAG),
+                    static_cast<uint32_t>(QueueDirectionFlag::QUEUE_CLIENT_OUTPUT_FLAG));
             }
         }
         queueEventSubscribedInfo_.clear();
@@ -1181,7 +1200,7 @@ GatherResult AicpuModel::SelectGatheredMbuf(Mbuf*** const mbufPptr, const int32_
     const auto ret = GatherDequedMbuf(mbufPptr, mbufKey, timeOut, cacheNum);
     if (ret != GatherResult::UN_SELECTED) {
         aicpusd_info(
-            "[%u:%u] is selected in Model[%u], ret is %d", mbufKey.first, mbufKey.second, modelId_,
+            "[%" PRIu64 ":%u] is selected in Model[%u], ret is %d", mbufKey.first, mbufKey.second, modelId_,
             static_cast<int32_t>(ret));
         ClearDequedMbuf(mbufKey.first, mbufKey.second);
     }
@@ -1234,7 +1253,9 @@ GatherResult AicpuModel::GatherDequedMbuf(
         mbufKey.first = countOutKey.first;
         mbufKey.second = countOutKey.second;
         if (gatheredMbuf_[mbufKey.first][mbufKey.second].Consume(mbufPptr, gatheredMbufCntList_)) {
-            aicpusd_info("pass [%u:%u] for count[%u] > cache[%u]", mbufKey.first, mbufKey.second, count, cacheNum);
+            aicpusd_info(
+                "pass [%" PRIu64 ":%u] for count[%" PRIu64 "] > cache[%u]", mbufKey.first, mbufKey.second, count,
+                cacheNum);
             return GatherResult::FAKE_SELECTED;
         }
     }
@@ -1242,7 +1263,7 @@ GatherResult AicpuModel::GatherDequedMbuf(
         mbufKey.first = timeOutKey.first;
         mbufKey.second = timeOutKey.second;
         if (gatheredMbuf_[mbufKey.first][mbufKey.second].Consume(mbufPptr, gatheredMbufCntList_)) {
-            aicpusd_info("pass [%u:%u] for timeout[%d] ms", mbufKey.first, mbufKey.second, timeOutMs);
+            aicpusd_info("pass [%" PRIu64 ":%u] for timeout[%d] ms", mbufKey.first, mbufKey.second, timeOutMs);
             return GatherResult::FAKE_SELECTED;
         }
     }
@@ -1295,13 +1316,18 @@ bool AicpuModel::IsTableLocked(const uint32_t tableId) { return tableLocked_.fin
 
 void AicpuModel::ClearAllLockedTable()
 {
+    std::string lockedTableInfo;
     for (auto iter = tableLocked_.begin(); iter != tableLocked_.end(); iter++) {
-        aicpusd_run_info("Model[%u] has locked table[%u] %u times.", modelId_, iter->first, iter->second);
+        lockedTableInfo +=
+            "table[" + std::to_string(iter->first) + "] locked[" + std::to_string(iter->second) + "] times ";
         for (uint32_t i = 0U; i < iter->second; i++) {
             TableLockManager::GetInstance().UnLockTable(iter->first);
         }
     }
     tableLocked_.clear();
+    if (!lockedTableInfo.empty()) {
+        aicpusd_run_info("Model[%u] has locked tables: %s", modelId_, lockedTableInfo.c_str());
+    }
     if (tableTryLock_ != INVALID_TABLE_ID) {
         aicpusd_run_info("Model[%u] was trying to lock table[%d]", modelId_, tableTryLock_);
         tableTryLock_ = INVALID_TABLE_ID;
@@ -1331,9 +1357,9 @@ size_t AicpuModel::GetCurDequeIndex(const size_t qCnt)
             qIndex = index;
             minCnt = curCnt;
         }
-        aicpusd_info(
-            "update modelId:%u, qIndex:%zu, cnt:%llu, index:%zu, curCnt:%zu", modelId_, qIndex, minCnt, index, curCnt);
     }
+    aicpusd_info(
+        "GetCurDequeIndex result, modelId:%u, qCnt:%zu, qIndex:%zu, minCnt:%zu", modelId_, qCnt, qIndex, minCnt);
     return qIndex;
 }
 
@@ -1370,7 +1396,10 @@ int32_t AicpuModel::ProcessDataException(const uint64_t transId, const uint32_t 
     }
 
     aicpusd_err(
-        "Model[%u] failed to process data exception of transid[%lu] for type[%u] is invalid.", modelId_, transId, type);
+        "Model[%u] failed to process data exception of transid[%lu] for type[%u] is invalid, valid types are "
+        "[ADD(%u), EXPIRE(%u)].",
+        modelId_, transId, type, static_cast<uint32_t>(ExceptionAction::ADD),
+        static_cast<uint32_t>(ExceptionAction::EXPIRE));
     return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
 }
 
@@ -1393,12 +1422,16 @@ void AicpuModel::GetExcptionTransIdsToClear(std::vector<int64_t>& excptionTransI
 void AicpuModel::UpdateExcptionTransIdsStatus(const std::vector<int64_t> excptionTransIdsCleared)
 {
     std::unique_lock<std::mutex> lockForAsyncTask(mutexForExceptionTrans_);
+    std::string clearedTransIds;
     for (const auto transId : excptionTransIdsCleared) {
         auto iter = exceptionTranses_.find(transId);
         if (iter != exceptionTranses_.end()) {
-            aicpusd_info("update transId[%lu] to cleared in model[%u]", transId, modelId_);
+            clearedTransIds += std::to_string(transId) + " ";
             iter->second = true;
         }
+    }
+    if (!clearedTransIds.empty()) {
+        aicpusd_info("update transIds[%s] to cleared in model[%u]", clearedTransIds.c_str(), modelId_);
     }
 }
 
@@ -1436,6 +1469,7 @@ bool QueueMbufStore::Consume(Mbuf*** mbufPptr, std::map<size_t, uint64_t>& gCntL
         aicpusd_err("QueueMbufStore has not been initialized");
         return false;
     }
+    std::string consumeInfo;
     for (size_t arrIndex = 0U; arrIndex < queuesLists_.size(); ++arrIndex) {
         if (!queuesLists_[arrIndex].empty()) {
             *mbufPptr[arrIndex] = queuesLists_[arrIndex].front();
@@ -1443,12 +1477,15 @@ bool QueueMbufStore::Consume(Mbuf*** mbufPptr, std::map<size_t, uint64_t>& gCntL
             if (gCntList[arrIndex] > 0) {
                 gCntList[arrIndex]--;
             }
-            aicpusd_info(
-                "consume mbuf index:%zu, queue list size:%zu, buf cnt map cnt:%llu", arrIndex,
-                queuesLists_[arrIndex].size(), gCntList[arrIndex]);
+            consumeInfo += "index:" + std::to_string(arrIndex) +
+                           ", queue list size:" + std::to_string(queuesLists_[arrIndex].size()) +
+                           ", buf cnt map cnt:" + std::to_string(gCntList[arrIndex]) + "; ";
         } else {
             *mbufPptr[arrIndex] = nullptr;
         }
+    }
+    if (!consumeInfo.empty()) {
+        aicpusd_info("consume mbuf: %s", consumeInfo.c_str());
     }
     return true;
 }

@@ -156,18 +156,20 @@ void ThreadPool::Work(const size_t threadIndex, const uint32_t deviceId, const A
     context.hostPid = AicpuDrvManager::GetInstance().GetHostPid();
     context.vfId = AicpuDrvManager::GetInstance().GetVfId();
     context.deviceId = deviceId;
-    if (aicpu::aicpuSetContext(&context) != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Set aicpu context failed, deviceId[%u], thread[%zu].", deviceId, threadIndex);
+    const auto aicpuRet = aicpu::aicpuSetContext(&context);
+    if (aicpuRet != aicpu::AICPU_ERROR_NONE) {
+        aicpusd_err(
+            "Set aicpu context failed, aicpuRet[%d], deviceId[%u], thread[%zu].", aicpuRet, deviceId, threadIndex);
         AicpuSchedule::ThreadPool::Instance().PostSem(threadIndex);
         return;
     }
     aicpusd_info(
-        "halEschedSubscribeEvent success, deviceId[%u], groupId[%u], threadIndex[%zu] eventBitmap[%llu].", deviceId,
+        "halEschedSubscribeEvent success, deviceId[%u], groupId[%u], threadIndex[%zu] eventBitmap[%u].", deviceId,
         CP_DEFAULT_GROUP_ID, threadIndex, CP_EVENT_MASK);
     DeployContext deployCtx = DeployContext::DEVICE;
     const StatusCode ctxRet = GetAicpuDeployContext(deployCtx);
     if (ctxRet != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Get current deploy ctx failed.");
+        aicpusd_err("Get current deploy ctx failed, ret[%d].", ctxRet);
         return;
     }
 
@@ -183,9 +185,8 @@ void ThreadPool::Work(const size_t threadIndex, const uint32_t deviceId, const A
         halEschedSubscribeEvent(deviceId, CP_DEFAULT_GROUP_ID, static_cast<uint32_t>(threadIndex), CP_EVENT_MASK);
     if (ret != DRV_ERROR_NONE) {
         aicpusd_err(
-            "halEschedSubscribeEvent failed, deviceId[%u], groupId[%u], threadIndex[%zu] "
-            "eventBitmap[%llu].",
-            deviceId, CP_DEFAULT_GROUP_ID, threadIndex, CP_EVENT_MASK);
+            "halEschedSubscribeEvent failed, ret[%d], deviceId[%u], groupId[%u], threadIndex[%zu] eventBitmap[%u].",
+            ret, deviceId, CP_DEFAULT_GROUP_ID, threadIndex, CP_EVENT_MASK);
         AicpuSchedule::ThreadPool::Instance().PostSem(threadIndex);
         return;
     }
@@ -193,7 +194,7 @@ void ThreadPool::Work(const size_t threadIndex, const uint32_t deviceId, const A
     AicpuSchedule::ThreadPool::Instance().PostSem(threadIndex);
 
     AicpuSchedule::AicpuEventManager::GetInstance().LoopProcess(static_cast<uint32_t>(threadIndex));
-    aicpusd_info("Aicpu device[%u]:thread[%u] stopped.", deviceId, threadIndex);
+    aicpusd_info("Aicpu device[%u]:thread[%zu] stopped.", deviceId, threadIndex);
 }
 
 int32_t ThreadPool::WriteTidForAffinity(const size_t threadIndex)

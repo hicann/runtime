@@ -14,6 +14,7 @@
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <dlfcn.h>
+#include <stdexcept>
 #include <utility>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -531,6 +532,23 @@ TEST_F(AICPUCustScheduleTEST, ComputeProcessStart_InitTaskMonitorContext_ERR)
     EXPECT_EQ(ret, static_cast<int32_t>(ComputProcessRetCode::CP_RET_COMMON_ERROR));
 }
 
+TEST_F(AICPUCustScheduleTEST, ComputeProcessStart_InitTaskMonitorContext_Succ)
+{
+    // aicpuNum_ > 0 且 InitTaskMonitorContext 成功：覆盖 monitor 初始化成功后继续启动的分支
+    MOCKER_CPP(&AicpuCustDumpProcess::InitDumpProcess).stubs().will(returnValue(0));
+    MOCKER_CPP(&ThreadPool::CreateWorker).stubs().will(returnValue(0));
+    MOCKER(drvHdcGetCapacity).stubs().will(invoke(drvHdcGetCapacityPCIE));
+    MOCKER(InitTaskMonitorContext).expects(once()).with(eq(1U)).will(returnValue(0));
+    AicpuSchedule::AicpuDrvManager& drvMgr = AicpuSchedule::AicpuDrvManager::GetInstance();
+    // 用例结束时恢复单例成员，避免影响后续用例
+    const uint32_t savedAicpuNum = drvMgr.aicpuNum_;
+    const ScopeGuard restoreGuard([&drvMgr, savedAicpuNum]() { drvMgr.aicpuNum_ = savedAicpuNum; });
+    drvMgr.aicpuNum_ = 1U;
+    int ret =
+        ComputeProcess::GetInstance().Start(0, 100, PROFILING_OPEN, 100, 0, aicpu::AicpuRunMode::PROCESS_PCIE_MODE);
+    EXPECT_EQ(ret, static_cast<int32_t>(ComputProcessRetCode::CP_RET_SUCCESS));
+}
+
 TEST_F(AICPUCustScheduleTEST, ComputeProcessStartBindSinlingFail)
 {
     MOCKER_CPP(&AicpuCustDumpProcess::LoopProcessEvent).stubs().will(returnValue(0));
@@ -705,6 +723,31 @@ TEST_F(AICPUCustScheduleTEST, CheckBindHostPid004)
     drvMgr.hostPid_ = 2;
     int32_t bindPidRet = drvMgr.CheckBindHostPid();
     EXPECT_EQ(bindPidRet, AICPU_SCHEDULE_ERROR_DRV_ERR);
+}
+
+TEST_F(AICPUCustScheduleTEST, CheckBindHostPid004_LogEnabled)
+{
+    // hostpid 不匹配分支，开启日志以覆盖错误日志（含期望 hostpid）的格式化输出
+    AicpuDrvManager& drvMgr = AicpuDrvManager::GetInstance();
+    // 用例结束时恢复单例成员，避免影响后续用例
+    const pid_t savedHostPid = drvMgr.hostPid_;
+    const ScopeGuard restoreGuard([&drvMgr, savedHostPid]() { drvMgr.hostPid_ = savedHostPid; });
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
+    MOCKER(drvQueryProcessHostPid).stubs().will(invoke(drvQueryProcessHostPidFake1));
+    drvMgr.hostPid_ = 2;
+    int32_t bindPidRet = drvMgr.CheckBindHostPid();
+    EXPECT_EQ(bindPidRet, AICPU_SCHEDULE_ERROR_DRV_ERR);
+}
+
+namespace {
+void CustomSigHandlerForTest(int) {}
+} // namespace
+
+TEST_F(AICPUCustScheduleTEST, AicpuUtil_SigHandlerName)
+{
+    EXPECT_STREQ(AicpuUtil::SigHandlerName(SIG_DFL), "SIG_DFL");
+    EXPECT_STREQ(AicpuUtil::SigHandlerName(SIG_IGN), "SIG_IGN");
+    EXPECT_STREQ(AicpuUtil::SigHandlerName(CustomSigHandlerForTest), "custom");
 }
 
 TEST_F(AICPUCustScheduleTEST, CheckBindHostPid005)
@@ -913,14 +956,35 @@ TEST_F(AICPUCustScheduleTEST, DumpDataFailTEST)
         opDumpTaskMgr.LoadOpMappingInfo(opMappingInfoStr.c_str(), opMappingInfoStr.length()),
         AICPU_SCHEDULE_ERROR_DUMP_FAILED);
 
+    // dump step is not numeric or range format: cover the invalid step log with expected format
+    opMappingInfo.set_dump_step("abc");
+    opMappingInfo.SerializeToString(&opMappingInfoStr);
+    EXPECT_EQ(
+        opDumpTaskMgr.LoadOpMappingInfo(opMappingInfoStr.c_str(), opMappingInfoStr.length()),
+        AICPU_SCHEDULE_ERROR_DUMP_FAILED);
+
     // unload model
     opMappingInfo.set_flag(0x00);
     opMappingInfo.SerializeToString(&opMappingInfoStr);
     opDumpTaskMgr.LoadOpMappingInfo(opMappingInfoStr.c_str(), opMappingInfoStr.length());
-    // Flag invalid
+    // Flag invalid (enable log to cover the info log formatting)
+    MOCKER(CheckLogLevel).stubs().will(returnValue(1));
     opMappingInfo.set_flag(0x02);
-    opDumpTaskMgr.LoadOpMappingInfo(opMappingInfoStr.c_str(), opMappingInfoStr.length());
+    opMappingInfo.SerializeToString(&opMappingInfoStr);
+    EXPECT_EQ(
+        opDumpTaskMgr.LoadOpMappingInfo(opMappingInfoStr.c_str(), opMappingInfoStr.length()),
+        AICPU_SCHEDULE_ERROR_DUMP_FAILED);
 }
+
+TEST_F(AICPUCustScheduleTEST, GetDumpStepFromString_MatchAndInsertThrows_ReturnsFalse)
+{
+    // MatchAndInsert 抛出非 out_of_range 的异常：覆盖 catch (...) 分支
+    OpDumpTaskManager& opDumpTaskMgr = OpDumpTaskManager::GetInstance();
+    DumpStep dumpStep;
+    MOCKER_CPP(&OpDumpTaskManager::MatchAndInsert).stubs().will(throws(std::runtime_error("mock exception")));
+    EXPECT_FALSE(opDumpTaskMgr.GetDumpStepFromString("0", dumpStep));
+}
+
 namespace aicpu {
 
 #pragma pack(push, 1)
@@ -1271,6 +1335,21 @@ TEST_F(AICPUCustScheduleTEST, ProcessCtrlEventTestMsg)
     sqePtr->u.aicpu_msg_version.magic_num = 0x5A5B;
     ret = AicpuEventManager::GetInstance().ProcessEvent(eventInfo, 0);
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INVALID_MAGIC_NUM);
+}
+
+TEST_F(AICPUCustScheduleTEST, ProcessCtrlEventTestMsgInvalidVersion)
+{
+    // magic num 合法但 version 不在 allVersion 中：覆盖非法版本日志分支（日志输出版本与合法版本集合）
+    event_info eventInfo = {};
+    eventInfo.comm.event_id = EVENT_TS_CTRL_MSG;
+    eventInfo.priv.msg_len = sizeof(TsAicpuSqe);
+    TsAicpuSqe* sqePtr = reinterpret_cast<TsAicpuSqe*>(eventInfo.priv.msg);
+    sqePtr->cmd_type = AICPU_MSG_VERSION;
+    sqePtr->u.aicpu_msg_version.magic_num = 0x5A5A;
+    sqePtr->u.aicpu_msg_version.version = 99U;
+    MOCKER_CPP(tsDevSendMsgAsync).stubs().will(returnValue(0));
+    int32_t ret = AicpuEventManager::GetInstance().ProcessEvent(eventInfo, 0);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
 }
 
 TEST_F(AICPUCustScheduleTEST, ProcessDataDumpInfoLoad_succ)

@@ -131,16 +131,17 @@ void AicpuSdCustDumpProcess::StartProcessEvent()
         return;
     }
 
-    if (SetDataDumpThreadAffinity() != AICPU_SCHEDULE_OK) {
-        aicpusd_err("datadump thread bind core failed.");
+    const int32_t affinityRet = SetDataDumpThreadAffinity();
+    if (affinityRet != AICPU_SCHEDULE_OK) {
+        aicpusd_err("datadump thread bind core failed, ret[%d].", affinityRet);
         sem_post(&workerSme_);
         return;
     }
     ret = halEschedSubscribeEvent(deviceId_, DATA_DUMP_GRUOP_ID, DATA_DUMP_THREAD_INDEX, DATA_DUMP_EVENT_MASK);
     if (ret != DRV_ERROR_NONE) {
         aicpusd_err(
-            "halEschedSubscribeEvent failed, deviceId[%u], groupId[%u], threadIndex[%u]", deviceId_, DATA_DUMP_GRUOP_ID,
-            DATA_DUMP_THREAD_INDEX);
+            "halEschedSubscribeEvent failed, ret[%d], deviceId[%u], groupId[%u], threadIndex[%u]", ret, deviceId_,
+            DATA_DUMP_GRUOP_ID, DATA_DUMP_THREAD_INDEX);
         sem_post(&workerSme_);
         return;
     }
@@ -239,8 +240,8 @@ int32_t AicpuSdCustDumpProcess::DoCustDatadumpTask(const event_info& drvEventInf
     const int32_t dumpRet = opDumpTaskMgr.DumpOpInfo(streamId, taskId, INVALID_VAL, INVALID_VAL);
     if (dumpRet != AICPU_SCHEDULE_OK) {
         aicpusd_err(
-            "cust data dump error streamid:%u, taskid:%u, threadindex:%u, custpid:%d", streamId, taskId, threadIndex,
-            custPid);
+            "cust data dump error streamid:%u, taskid:%u, threadindex:%u, custpid:%d, ret:%d", streamId, taskId,
+            threadIndex, custPid, dumpRet);
     }
     event_summary dataDumpEvent = {};
     AICPUDumpCustInfo rspInfo;
@@ -381,13 +382,13 @@ int32_t AicpuSdCustDumpProcess::CreateUdfDatadumpThread(const char_t* msg, const
     int32_t ret = 0;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed.");
+        aicpusd_err("Get current aicpu ctx failed, status[%d].", static_cast<int32_t>(status));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     const uint32_t deviceId = AicpuDrvManager::GetInstance().GetDeviceId();
     ret = InitCustDumpProcess(deviceId, static_cast<aicpu::AicpuRunMode>(runMode));
     if (ret != 0) {
-        aicpusd_err("InitCustDumpProcess failed.");
+        aicpusd_err("InitCustDumpProcess failed, deviceId[%u], ret[%d].", deviceId, ret);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     struct event_proc_result rsp = {};

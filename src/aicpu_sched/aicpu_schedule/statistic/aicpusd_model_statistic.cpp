@@ -9,6 +9,7 @@
  */
 #include "aicpusd_model_statistic.h"
 
+#include <cinttypes>
 #include <sstream>
 namespace AicpuSchedule {
 std::string AicpuSdModelStatistic::FormatShapeToString(const std::vector<int64_t>& shape) const
@@ -137,20 +138,26 @@ void AicpuSdModelStatistic::StatNNModelInput(
     for (size_t index = 0; index < curMinSize; index++) {
         const int64_t dimNum = curStatVec[index].shape[0];
         if ((dimNum < 0) || (dimNum > MAX_DIM_SIZE)) {
-            aicpusd_err("invalid shape dimNum[%lld] at index[%zu], modelId[%u], skip.", dimNum, index, modelId);
+            aicpusd_err(
+                "invalid shape dimNum[%" PRId64 "] at index[%zu], modelId[%u], valid range is [0, %" PRId64 "], skip.",
+                dimNum, index, modelId, MAX_DIM_SIZE);
             continue;
         }
         UpdateStatVecInfo(delVec[index], totalSizeList[index], &(curStatVec[index].shape[0]));
         aicpusd_info(
-            "index:%zu max size:%llu, min size:%llu, min shape size:%zu, max shape size:%zu", index,
-            delVec[index].maxSize, delVec[index].minSize, delVec[index].minShape.size(), delVec[index].maxShape.size());
+            "index:%zu max size:%" PRIu64 " bytes, min size:%" PRIu64 " bytes, min shape size:%zu, max shape size:%zu",
+            index, delVec[index].maxSize, delVec[index].minSize, delVec[index].minShape.size(),
+            delVec[index].maxShape.size());
     }
 
     if (delVecSize < curVecSize) {
         for (size_t i = curMinSize; i < curVecSize; i++) {
             const int64_t dimNum = curStatVec[i].shape[0];
             if ((dimNum < 0) || (dimNum > MAX_DIM_SIZE)) {
-                aicpusd_err("invalid shape dimNum[%lld] at index[%zu], modelId[%u], skip.", dimNum, i, modelId);
+                aicpusd_err(
+                    "invalid shape dimNum[%" PRId64 "] at index[%zu], modelId[%u], valid range is [0, %" PRId64
+                    "], skip.",
+                    dimNum, i, modelId, MAX_DIM_SIZE);
                 continue;
             }
             AddNewDataToStatVec(delVec, totalSizeList[i], &(curStatVec[i].shape[0]));
@@ -214,8 +221,9 @@ void AicpuSdModelStatistic::StatNNModelOutput(
     if (curIndex < curDelSize) {
         UpdateStatVecInfo(delVec[curIndex], dataSize, &(tensorDesc->shape[0]));
         aicpusd_info(
-            "max size:%llu, min size:%llu, min shape size:%zu, max shape size:%zu", delVec[curIndex].maxSize,
-            delVec[curIndex].minSize, delVec[curIndex].minShape.size(), delVec[curIndex].maxShape.size());
+            "max size:%" PRIu64 " bytes, min size:%" PRIu64 " bytes, min shape size:%zu, max shape size:%zu",
+            delVec[curIndex].maxSize, delVec[curIndex].minSize, delVec[curIndex].minShape.size(),
+            delVec[curIndex].maxShape.size());
     } else if (curIndex == curDelSize) {
         AddNewDataToStatVec(delVec, dataSize, &(tensorDesc->shape[0]));
     } else {

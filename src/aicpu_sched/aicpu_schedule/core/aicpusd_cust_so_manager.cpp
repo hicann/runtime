@@ -9,6 +9,7 @@
  */
 #include "aicpusd_cust_so_manager.h"
 
+#include <string>
 #include <fstream>
 #include <cstring>
 #include <dirent.h>
@@ -109,7 +110,8 @@ int32_t AicpuCustSoManager::CheckAndCreateSoFile(const LoadOpFromBufArgs* const 
     // check so buf len
     const uint32_t soBufLen = static_cast<uint32_t>(args->kernelSoBufLen);
     if (soBufLen == 0U) {
-        aicpusd_err("BatchLoadOpFromBuf kernel input param soBufLen must > 0");
+        aicpusd_err(
+            "BatchLoadOpFromBuf kernel input param soBufLen[%u bytes] is invalid, must be greater than 0.", soBufLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     // check so name
@@ -142,7 +144,10 @@ int32_t AicpuCustSoManager::CheckAndDeleteSoFile(const LoadOpFromBufArgs* const 
 {
     // check init result
     if (!CheckCustSoPath()) {
-        aicpusd_err("Check cust so path fail");
+        aicpusd_err(
+            "Check cust so path failed, custSoDirName[%s] is empty, soRootPath[%s], please check log of "
+            "init method.",
+            custSoDirName_.c_str(), custSoRootPath_.c_str());
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -473,7 +478,8 @@ int32_t AicpuCustSoManager::CheckSoFullPathValid(const std::string& soFullPath) 
     }
 
     if (realpath(realFilePath.data(), path.get()) == nullptr) {
-        aicpusd_err("Format to realpath failed:%s, path:%s", realFilePath.c_str(), path.get());
+        aicpusd_err(
+            "Format to realpath failed:%s, path:%s, reason:%s", realFilePath.c_str(), path.get(), strerror(errno));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     // path after realpath
@@ -648,20 +654,24 @@ void HashCalculator::UpdateCache()
         return;
     }
 
+    std::string readFileList;
     for (const auto& file_name : file_names) {
         const std::string filePath = soRootPath_ + CP_CUSTOM_SO_LIB_NAME + file_name;
         if (IsFileInCache(filePath)) {
             continue;
         }
 
-        aicpusd_info("Start to read so %s", filePath.c_str());
         FileHashInfo hashInfo = {};
         ret = GenerateFileHashInfo(filePath, hashInfo);
         if (ret != AICPU_SCHEDULE_OK) {
             aicpusd_err("Get file hash info failed, filePath=%s", filePath.c_str());
         } else {
+            readFileList += file_name + " ";
             AddHashInfoToCache(hashInfo);
         }
+    }
+    if (!readFileList.empty()) {
+        aicpusd_info("Read so files from dir to calculate hash, so files[%s]", readFileList.c_str());
     }
 }
 
@@ -714,7 +724,8 @@ void HashCalculator::AddHashInfoToCache(const FileHashInfo& hashInfo)
 {
     cache_.emplace_back(hashInfo);
     aicpusd_info(
-        "Add file %s to cache, size=%lu, hash=%lu", hashInfo.filePath.c_str(), hashInfo.fileSize, hashInfo.hashValue);
+        "Add file %s to cache, size=%lu bytes, hash=%lu", hashInfo.filePath.c_str(), hashInfo.fileSize,
+        hashInfo.hashValue);
 }
 
 bool HashCalculator::IsFileInCache(const std::string& filePath) const

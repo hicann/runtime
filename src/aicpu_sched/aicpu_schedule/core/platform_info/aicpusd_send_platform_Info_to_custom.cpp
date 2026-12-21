@@ -107,7 +107,7 @@ int32_t AicpuSdLoadPlatformInfoProcess::SendMsgToMain(const void* const msg, con
     const int32_t semWaitRet = sem_wait(&loadPlatformInfoProcessSem_);
     if (semWaitRet == -1) {
         sem_destroy(&loadPlatformInfoProcessSem_);
-        aicpusd_err("workerSme wait failed, %s", strerror(errno));
+        aicpusd_err("loadPlatformInfoProcessSem wait failed, %s", strerror(errno));
         return AICPU_SCHEDULE_ERROR_INIT_FAILED;
     }
     sem_destroy(&loadPlatformInfoProcessSem_);

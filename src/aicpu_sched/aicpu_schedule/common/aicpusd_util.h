@@ -13,6 +13,7 @@
 
 #include <atomic>
 #include <functional>
+#include <cinttypes>
 #include <cstring>
 #include <regex.h>
 #include <csignal>
@@ -140,14 +141,18 @@ public:
         for (int64_t i = 0; i < dimSize; i++) {
             const int64_t dim = shape[i];
             if (dim < 0) {
-                aicpusd_err("Shape[%lld] value[%lld] is invalid, must be >= 0.", i, dim);
+                aicpusd_err("Shape[%" PRId64 "] value[%" PRId64 "] is invalid, must be >= 0.", i, dim);
+                return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
+            }
+            // Check the upper bound by division before multiplying to avoid signed integer overflow
+            if ((dim != 0) && (num > (INT64_MAX / dim))) {
+                aicpusd_err(
+                    "Shape total element num is invalid, index[%" PRId64 "], partial[%" PRId64 "], dim[%" PRId64
+                    "], product must be <= INT64_MAX[%" PRId64 "].",
+                    i, num, dim, static_cast<int64_t>(INT64_MAX));
                 return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
             }
             num = (num * dim);
-            if (num < 0) {
-                aicpusd_err("Shape total element num is invalid, must be < INT64_MAX.");
-                return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
-            }
         }
         elementNum = num;
         return AICPU_SCHEDULE_OK;

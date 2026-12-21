@@ -10,6 +10,7 @@
 
 #include "operator_kernel_zero_cpy.h"
 
+#include <string>
 #include "aicpusd_status.h"
 #include "operator_kernel_common.h"
 
@@ -92,6 +93,7 @@ int32_t OperatorKernelZeroCpyV2::DoCompute(AddrMapInfoV2& mapInfo, const RunCont
     }
 
     std::unordered_map<uint64_t, FusionInfo> fusionMap;
+    std::string noTilingInfo;
     for (uint32_t i = 0U; i < mapInfo.addrNum; i++) {
         void* srcDataPtr = nullptr;
         auto result = OperatorKernelCommon::GetMbufDataPtr(srcAddrList[i], &srcDataPtr);
@@ -137,8 +139,10 @@ int32_t OperatorKernelZeroCpyV2::DoCompute(AddrMapInfoV2& mapInfo, const RunCont
         } else {
         }
 
-        aicpusd_info("Zero cpy task success, addr index[%u], is notiling[%d].", i, isNoTilingList[i]);
+        noTilingInfo += std::to_string(i) + ":" + std::to_string(isNoTilingList[i]) + " ";
     }
+    aicpusd_info(
+        "Zero cpy task success, addr num[%u], addr index: is notiling[%s].", mapInfo.addrNum, noTilingInfo.c_str());
     return AICPU_SCHEDULE_OK;
 }
 
@@ -154,10 +158,13 @@ int32_t OperatorKernelZeroCpyV2::ResolveFusionOffsets(
         aicpusd_err("The fusion offset list is null");
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
+    std::string fusionOffsetInfo;
     for (uint32_t i = 0; i < addrNum; ++i) {
         fusionOffsets[i] = fusionOffsetList[i];
-        aicpusd_info("Get fusion offset success, index = %u, fusion offset = %d.", i, fusionOffsetList[i]);
+        fusionOffsetInfo += std::to_string(i) + ":" + std::to_string(fusionOffsetList[i]) + " ";
     }
+    aicpusd_info(
+        "Get fusion offset success, addrNum[%u], index: fusion offset[%s].", addrNum, fusionOffsetInfo.c_str());
     return AICPU_SCHEDULE_OK;
 }
 

@@ -156,7 +156,7 @@ int32_t AicpuMonitor::InitMonitor(const uint32_t devId, const bool isOnline)
     InitAsyncOpTimer();
 
     aicpusd_run_info(
-        "Init aicpu monitor successfully, taskTimeout=%lus, tickFreq=%lu.", taskTimeout_, aicpu::GetSystemTickFreq());
+        "Init aicpu monitor successfully, taskTimeout=%lus, tickFreq=%luHz.", taskTimeout_, aicpu::GetSystemTickFreq());
     return AICPU_SCHEDULE_OK;
 }
 
@@ -234,7 +234,7 @@ int32_t AicpuMonitor::SetModelTimeoutFlag()
         const uint64_t modelTimeout = std::stoul(timeoutFlag);
         const uint64_t frep = aicpu::GetSystemTickFreq();
         if (AicpuUtil::IsUint64MulOverflow(modelTimeout, frep)) {
-            aicpusd_err("Overflow occurred when set model timeout, timeout=%lus, freq=%lu.", modelTimeout, frep);
+            aicpusd_err("Overflow occurred when setting model timeout, timeout=%lus, freq=%luHz.", modelTimeout, frep);
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
         modelTimeoutTick_ = modelTimeout * frep;
@@ -299,7 +299,7 @@ void AicpuMonitor::SetOpTimerStartTime(const aicpu::TimerHandle timerId, const u
     if ((opTimeoutFlag_) && (online_)) {
         std::shared_ptr<TaskTimer> taskTimerPtr = std::make_shared<TaskTimer>(aicpu::GetSystemTick(), true);
         if (taskTimerPtr == nullptr) {
-            aicpusd_err("alloc taskTimerPtr fail");
+            aicpusd_err("Failed to alloc taskTimerPtr");
             return;
         }
         taskTimerPtr->SetTimeTick(timeInS);
@@ -354,13 +354,19 @@ void AicpuMonitor::Work(AicpuMonitor* const monitor)
         if ((count % MONITOR_SUPPLYENQUE_COUNT == 0) && (FeatureCtrl::ShouldMonitorWork()) &&
             (!FeatureCtrl::ShouldSkipSupplyEvent())) {
             EventWaitManager::AnyQueNotEmptyWaitManager().GetWaitingEvent(eventWaitIds);
+            // Only the models whose event was submitted successfully are recorded in the summary
+            std::string suppliedModels;
             for (const auto waitId : eventWaitIds) {
                 subEventInfo.modelId = waitId;
                 const drvError_t ret = halEschedSubmitEvent(monitor->deviceId_, &eventInfoSummary);
                 if (ret != DRV_ERROR_NONE) {
-                    aicpusd_err("Failed to supply enqueue event for model[%u]. ret is %d.", waitId, ret);
+                    aicpusd_err("Failed to supply enqueue event for model[%zu]. ret is %d.", waitId, ret);
+                } else {
+                    suppliedModels += std::to_string(waitId) + " ";
                 }
-                aicpusd_info("supply enqueue event for model[%u].", waitId);
+            }
+            if (!suppliedModels.empty()) {
+                aicpusd_info("Supply enqueue event for models[%s].", suppliedModels.c_str());
             }
             eventWaitIds.clear();
         }
@@ -375,7 +381,7 @@ void AicpuMonitor::Work(AicpuMonitor* const monitor)
 int32_t AicpuMonitor::Run()
 {
     if (done_) {
-        aicpusd_err("Fail to run monitor for it has been stopped");
+        aicpusd_err("Failed to run monitor because it has been stopped");
         return AICPU_SCHEDULE_ERROR_COMMON_ERROR;
     }
     int32_t semRet = sem_init(&sem_, 0, 0U);
@@ -433,12 +439,13 @@ void AicpuMonitor::SetOpExecuteTimeOut(const uint32_t timeOutEn, const uint32_t 
         taskTimeoutTick_ = opExecuteTimeOut * aicpu::GetSystemTickFreq();
         taskTimeoutFlag_ = true;
         aicpusd_run_info(
-            "Get enable op execute timeout config from ts. timeout[%u]s tickFrequency[%lu]", tsOpTimeOut_.load(),
-            taskTimeoutTick_.load());
+            "Get enable op execute timeout config from ts. timeout[%u]s taskTimeoutTick[%lu] ticks",
+            tsOpTimeOut_.load(), taskTimeoutTick_.load());
     } else {
         tsTimeoutEnable_ = false;
         (void)SetTaskTimeoutFlag();
-        aicpusd_run_info("Get disable op execute timeout config from ts. tickFrequency[%lu]", taskTimeoutTick_.load());
+        aicpusd_run_info(
+            "Get disable op execute timeout config from ts. taskTimeoutTick[%lu] ticks", taskTimeoutTick_.load());
     }
 }
 

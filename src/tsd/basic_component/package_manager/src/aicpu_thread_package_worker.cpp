@@ -55,7 +55,7 @@ TSD_StatusT AicpuThreadPackageWorker::LoadPackage(const std::string& packagePath
 
     ret = MoveOriginPackageToDecompressDir();
     if (ret != TSD_OK) {
-        TSD_ERROR("Move package to decompress dir failed");
+        TSD_ERROR("Move package to decompress dir failed, ret=%u, path=%s", ret, originPackagePath_.realPath.c_str());
         return ret;
     }
 
@@ -149,7 +149,7 @@ bool AicpuThreadPackageWorker::IsNeedLoadPackage()
     uint64_t savedCheckCode = 0UL;
     TSD_StatusT ret = GetSavedCheckCodeShared(savedCheckCode);
     if (ret != TSD_OK) {
-        TSD_ERROR("Get shared check code failed, will not decompress package");
+        TSD_ERROR("Get shared check code failed, will not decompress package, ret=%u", ret);
         return false;
     }
 
@@ -160,7 +160,7 @@ bool AicpuThreadPackageWorker::IsNeedLoadPackage()
 
     ret = GetSavedCheckCodeUnshared(savedCheckCode);
     if (ret != TSD_OK) {
-        TSD_ERROR("Get unshared check code failed, will not decompress package");
+        TSD_ERROR("Get unshared check code failed, will not decompress package, ret=%u", ret);
         return false;
     }
 

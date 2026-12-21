@@ -5499,6 +5499,37 @@ TEST_F(AICPUScheduleTEST, AicpuUtil_NumElementsFail1)
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
 }
 
+TEST_F(AICPUScheduleTEST, AicpuUtil_NumElementsFail2_TotalNumOverflow)
+{
+    // 各维相乘溢出：覆盖日志输出维度索引与两个乘数的分支
+    const int64_t shape[] = {INT64_MAX, 2};
+    const int64_t dimSize = 2;
+    int64_t elementNum = 1;
+    int32_t ret = AicpuUtil::NumElements(shape, dimSize, elementNum);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+}
+
+TEST_F(AICPUScheduleTEST, AicpuUtil_NumElements_Boundary)
+{
+    int64_t elementNum = 0;
+    // 单维 INT64_MAX 是合法上界
+    const int64_t shape1[] = {INT64_MAX, 1};
+    EXPECT_EQ(AicpuUtil::NumElements(shape1, 2, elementNum), AICPU_SCHEDULE_OK);
+    EXPECT_EQ(elementNum, INT64_MAX);
+    // 任一维为 0 时元素总数为 0，且后续维度不应误报溢出
+    const int64_t shape2[] = {0, INT64_MAX};
+    EXPECT_EQ(AicpuUtil::NumElements(shape2, 2, elementNum), AICPU_SCHEDULE_OK);
+    EXPECT_EQ(elementNum, 0);
+    // 乘积为 2 的 64 次方（回绕后为 0）同样必须被拒绝
+    const int64_t shape3[] = {1LL << 62, 4};
+    EXPECT_EQ(AicpuUtil::NumElements(shape3, 2, elementNum), AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+    const int64_t shape4[] = {1LL << 32, 1LL << 31};
+    EXPECT_EQ(AicpuUtil::NumElements(shape4, 2, elementNum), AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+    // 负维度被拒绝
+    const int64_t shape5[] = {4, -1};
+    EXPECT_EQ(AicpuUtil::NumElements(shape5, 2, elementNum), AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+}
+
 TEST_F(AICPUScheduleTEST, AicpuUtil_CalcDataSizeByShape_Fail0)
 {
     const int64_t* const shape = nullptr;
@@ -6085,6 +6116,20 @@ TEST_F(AICPUScheduleTEST, UT_CreateUdfDatadumpThread)
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_DUMP_FAILED);
 }
 
+TEST_F(AICPUScheduleTEST, UT_CreateUdfDatadumpThread_InitCustDumpProcessFail)
+{
+    char b[128] = {0};
+    // GetAicpuRunMode 失败：覆盖日志输出 status 的分支
+    MOCKER(aicpu::GetAicpuRunMode).stubs().will(returnValue(1));
+    auto ret = AicpuSdCustDumpProcess::GetInstance().CreateUdfDatadumpThread(b, 128);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+    GlobalMockObject::verify();
+    // InitCustDumpProcess 失败：覆盖日志输出 deviceId 与 ret 的分支
+    MOCKER_CPP(&AicpuSdCustDumpProcess::InitCustDumpProcess).stubs().will(returnValue(1));
+    ret = AicpuSdCustDumpProcess::GetInstance().CreateUdfDatadumpThread(b, 128);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+}
+
 TEST_F(AICPUScheduleTEST, UT_CreateDatadumpThread)
 {
     MOCKER_CPP(&AicpuSdCustDumpProcess::InitCustDumpProcess).stubs().will(returnValue(1));
@@ -6146,4 +6191,26 @@ TEST_F(AICPUScheduleTEST, CpuMsqRescueRestoresIdle)
     MOCKER_CPP(&MessageQueue::WaitMsqInfoOnce).stubs().will(invoke(WaitMsqInfoOnceFake));
     EXPECT_EQ(AicpuEventManager::GetInstance().DoOnceMsq(0U, 0U, 0), AICPU_SCHEDULE_OK);
     EXPECT_EQ(AicpuGetIdleCpuCnt(), 4U);
+}
+
+TEST_F(AICPUScheduleTEST, ProcessSetTimeoutEventFail03_TickFreqZero)
+{
+    // op execute timeout 为 0（非法）且系统 tick 频率为 0：覆盖非法超时参数日志分支
+    event_info eventInfo = {};
+    eventInfo.comm.event_id = EVENT_TS_CTRL_MSG;
+    eventInfo.priv.msg_len = sizeof(TsAicpuSqe);
+
+    TsAicpuSqe* ctrlMsg = reinterpret_cast<TsAicpuSqe*>(eventInfo.priv.msg);
+    ctrlMsg->tid = 5;
+    ctrlMsg->ts_id = 1;
+    ctrlMsg->cmd_type = AICPU_TIMEOUT_CONFIG;
+    ctrlMsg->u.ts_to_aicpu_timeout_cfg.op_execute_timeout_en = 1;
+    ctrlMsg->u.ts_to_aicpu_timeout_cfg.op_execute_timeout = 0;
+    ctrlMsg->u.ts_to_aicpu_timeout_cfg.op_wait_timeout_en = 0;
+    ctrlMsg->u.ts_to_aicpu_timeout_cfg.op_wait_timeout = 0;
+
+    MOCKER(tsDevSendMsgAsync).stubs().will(invoke(tsDevSendMsgAsyncFail));
+    MOCKER_CPP(&aicpu::GetSystemTickFreq).stubs().will(returnValue(0UL));
+    int ret = AicpuEventManager::GetInstance().ProcessHWTSControlEvent(eventInfo);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
 }

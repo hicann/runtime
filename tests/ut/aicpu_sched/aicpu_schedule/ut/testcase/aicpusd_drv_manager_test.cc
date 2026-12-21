@@ -242,6 +242,20 @@ TEST_F(AICPUDrvManagerTEST, InitDrvSchedModule_fail3)
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INIT_FAILED);
 }
 
+TEST_F(AICPUDrvManagerTEST, InitDrvSchedModule_fail_deployCtx)
+{
+    // GetAicpuDeployContext 失败：覆盖日志输出 status 的分支
+    const uint32_t groupId = CP_DEFAULT_GROUP_ID;
+    MOCKER(GetAicpuDeployContext).stubs().will(returnValue(1));
+
+    std::vector<uint32_t> deviceVec;
+    deviceVec.push_back(1);
+    AicpuDrvManager::GetInstance().InitDrvMgr(deviceVec, 3200, 0, false);
+
+    int32_t ret = AicpuDrvManager::GetInstance().InitDrvSchedModule(groupId, eventPriority);
+    EXPECT_EQ(ret, 1);
+}
+
 TEST_F(AICPUDrvManagerTEST, InitDrvSchedModule_fail4)
 {
     const uint32_t groupId = CP_DEFAULT_GROUP_ID;

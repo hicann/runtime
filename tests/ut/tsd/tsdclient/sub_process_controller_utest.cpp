@@ -470,3 +470,29 @@ TEST_F(SubProcessControllerTest, ExecuteClosePidList_InvalidParams_ReturnsIntern
             &closeList[0], 0U, UT_MAX_PROCESS_PID_CNT + 1U),
         TSD_INTERNAL_ERROR);
 }
+
+TEST_F(SubProcessControllerTest, SendCommonOpenMsg_ConstructMsgFails_ReturnsInternalError)
+{
+    // 构造 open 消息失败：覆盖日志输出 ret 的分支
+    ProcOpenArgs openArg = {};
+    openArg.procType = TSD_SUB_PROC_HCCP;
+    MOCKER_CPP(&HdcMessageBuilder::BuildCommonOpen)
+        .stubs()
+        .will(returnValue(static_cast<TSD_StatusT>(TSD_INTERNAL_ERROR)));
+    ProcessModeManager processModeManager(deviceId, 0);
+    auto ret = processModeManager.GetSubProcessController().SendCommonOpenMsg(&openArg);
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    GlobalMockObject::verify();
+}
+
+TEST_F(SubProcessControllerTest, SendCommonOpenMsg_SendFails_ReturnsInternalError)
+{
+    // 设备通道发送失败：覆盖日志输出 ret 的分支
+    ProcOpenArgs openArg = {};
+    openArg.procType = TSD_SUB_PROC_HCCP;
+    ProcessModeManager processModeManager(deviceId, 0);
+    auto stub = InjectStubComm(processModeManager, deviceId);
+    stub->commSendMsgRet_ = TSD_INTERNAL_ERROR;
+    auto ret = processModeManager.GetSubProcessController().SendCommonOpenMsg(&openArg);
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+}

@@ -9,6 +9,7 @@
  */
 #include "aicpu_cust_sd_mc2_maintenance_thread.h"
 #include <cstring>
+#include <string>
 #include <sched.h>
 #include <semaphore.h>
 #include "aicpusd_drv_manager.h"
@@ -152,18 +153,22 @@ int32_t AicpuCustMc2MaintenanceThread::SetCustMc2MaintenanceThreadAffinity()
         return AICPU_SCHEDULE_OK;
     }
     if (AicpuUtil::IsEnvValEqual(ENV_NAME_PROCMGR_AICPU_CPUSET, "1")) {
-        aicpusd_err("the chip is not supported, please check. type[%u]", type_);
+        aicpusd_err(
+            "Cannot set MC2 thread affinity when env[%s] is 1, expected value is unset or a value other than 1, "
+            "type[%u]",
+            ENV_NAME_PROCMGR_AICPU_CPUSET.c_str(), type_);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     } else {
         pthread_t threadId = pthread_self();
         threadId_ = GetTid();
         cpu_set_t cpuset;
         CPU_ZERO(&cpuset);
+        std::string cpuIdList;
         for (const auto cpuId : ccpuIds) {
             CPU_SET(cpuId, &cpuset);
-            aicpusd_info(
-                "prepare bind threadId=%lu to cpuId=%u, type=%u", threadId, static_cast<uint32_t>(cpuId), type_);
+            cpuIdList += std::to_string(cpuId) + " ";
         }
+        aicpusd_info("prepare to bind threadId=%lu to cpuIds[%s], type=%u", threadId, cpuIdList.c_str(), type_);
         const int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
         if (ret != 0) {
             aicpusd_err("aicpu bind tid by self, res[%d], error[%s]. type[%u]", ret, strerror(errno), type_);

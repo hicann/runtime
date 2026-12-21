@@ -76,8 +76,10 @@ TSD_StatusT ThreadModeManager::Open(const uint32_t rankSize)
         return TSD_CLT_OPEN_FAILED;
     }
     (void)OpenTfSo(vfId_);
-    if (StartCallAICPU() != TSD_OK) {
-        TSD_ERROR("[ThreadModeManager] failed call aicpu.");
+    const TSD_StatusT startAicpuRet = StartCallAICPU();
+    if (startAicpuRet != TSD_OK) {
+        TSD_ERROR(
+            "[ThreadModeManager] Failed to call aicpu, logicDeviceId[%u], ret[%u]", logicDeviceId_, startAicpuRet);
         return TSD_CLT_OPEN_FAILED;
     }
     return TSD_OK;
@@ -414,13 +416,13 @@ TSD_StatusT ThreadModeManager::ProcessOpenSubProc(ProcOpenArgs* openArgs)
 
     std::vector<std::string> extParamList;
     char_t* argv[SUB_PROC_PARAM_LIST_MAX_COUNT + 1] = {nullptr};
+    std::string extParamInfo;
     for (uint64_t index = 0; index < openArgs->extParamCnt; index++) {
         extParamList.emplace_back(openArgs->extParamList[index].paramInfo, openArgs->extParamList[index].paramLen);
-        TSD_INFO(
-            "index:%llu, extra parameters:%s, len:%llu", index, extParamList[index].c_str(),
-            openArgs->extParamList[index].paramLen);
+        extParamInfo += extParamList[index] + " ";
         argv[index] = const_cast<char*>(extParamList[index].c_str());
     }
+    TSD_INFO("extra parameters cnt:%" PRIu64 ", extra parameters[%s]", openArgs->extParamCnt, extParamInfo.c_str());
     const int32_t result = (*startAdprof_)(static_cast<int32_t>(openArgs->extParamCnt), (const char*)(&argv[0]));
     if (result != 0) {
         TSD_ERROR("[ThreadModeManager] failed call startAdprof logicDeviceId_=%u, result=%d", logicDeviceId_, result);

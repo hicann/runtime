@@ -112,6 +112,49 @@ TEST_F(AicpuMonitorTEST, PublicFuncTest_2)
     monitor.StopMonitor();
 }
 
+namespace {
+AicpuMonitor* g_workMonitor = nullptr;
+int UsecSleepSetDone(useconds_t usec)
+{
+    (void)usec;
+    // 执行完一轮循环后置位 done_，使 Work 退出
+    if (g_workMonitor != nullptr) {
+        g_workMonitor->done_ = true;
+    }
+    return 0;
+}
+} // namespace
+
+TEST_F(AicpuMonitorTEST, Work_SupplyEnqueueEventForWaitingModels)
+{
+    setenv("AICPU_TASK_TIMEOUT", "1", 1);
+    setenv("AICPU_MODEL_TIMEOUT", "1", 1);
+    AicpuMonitor monitor;
+    MOCKER(aicpu::GetSystemTickFreq).stubs().will(returnValue(1));
+    EXPECT_EQ(monitor.InitMonitor(0, true), 0);
+    unsetenv("AICPU_TASK_TIMEOUT");
+    unsetenv("AICPU_MODEL_TIMEOUT");
+
+    // 两个模型处于等待状态：第一个提交失败、第二个提交成功，汇总日志只记录提交成功的模型
+    bool needWait = false;
+    EventWaitManager::AnyQueNotEmptyWaitManager().WaitEvent(1U, 0U, needWait);
+    EventWaitManager::AnyQueNotEmptyWaitManager().WaitEvent(2U, 0U, needWait);
+    MOCKER(halEschedSubmitEvent).stubs().will(returnValue(DRV_ERROR_NO_DEVICE)).then(returnValue(DRV_ERROR_NONE));
+    MOCKER_CPP(&FeatureCtrl::ShouldMonitorWork).stubs().will(returnValue(true));
+    g_workMonitor = &monitor;
+    const ScopeGuard resetGuard([]() {
+        g_workMonitor = nullptr;
+        EventWaitManager::AnyQueNotEmptyWaitManager().ResetEventState(1U);
+        EventWaitManager::AnyQueNotEmptyWaitManager().ResetEventState(2U);
+    });
+    MOCKER(usleep).stubs().will(invoke(UsecSleepSetDone));
+    ASSERT_EQ(sem_init(&monitor.sem_, 0, 0), 0);
+    monitor.done_ = false;
+    AicpuMonitor::Work(&monitor);
+    EXPECT_TRUE(monitor.done_);
+    (void)sem_destroy(&monitor.sem_);
+}
+
 TEST_F(AicpuMonitorTEST, Run_sem_init_fail)
 {
     setenv("AICPU_TASK_TIMEOUT", "1", 1);

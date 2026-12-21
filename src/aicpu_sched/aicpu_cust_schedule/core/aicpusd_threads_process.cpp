@@ -71,9 +71,13 @@ int32_t ComputeProcess::Start(
     aicpuPid_ = aicpuPid;
     vfId_ = vfId;
 
-    if ((aicpuNum_ > 0U) && (aicpu::InitTaskMonitorContext(aicpuNum_) != aicpu::AICPU_ERROR_NONE)) {
-        aicpusd_err("Init task monitor context failed");
-        return static_cast<int32_t>(ComputProcessRetCode::CP_RET_COMMON_ERROR);
+    int32_t monitorRet = aicpu::AICPU_ERROR_NONE;
+    if (aicpuNum_ > 0U) {
+        monitorRet = aicpu::InitTaskMonitorContext(aicpuNum_);
+        if (monitorRet != aicpu::AICPU_ERROR_NONE) {
+            aicpusd_err("Init task monitor context failed, aicpuNum[%u], ret[%d]", aicpuNum_, monitorRet);
+            return static_cast<int32_t>(ComputProcessRetCode::CP_RET_COMMON_ERROR);
+        }
     }
     if (runMode_ == aicpu::AicpuRunMode::PROCESS_PCIE_MODE) {
         if (&halMemBindSibling == nullptr) {
@@ -112,7 +116,7 @@ int32_t ComputeProcess::Start(
     aicpu::SetCustAicpuSdFlag(true);
     const uint32_t ret = RegisterScheduleTask();
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Register aicpu split and random kernel scheduler failed.");
+        aicpusd_err("Register aicpu split and random kernel scheduler failed, ret[%u].", ret);
         return static_cast<int32_t>(ret);
     }
 

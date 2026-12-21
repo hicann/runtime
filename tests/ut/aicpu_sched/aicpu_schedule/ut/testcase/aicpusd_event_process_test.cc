@@ -504,3 +504,39 @@ TEST_F(AicpuEventProcessTEST, ProcessMsgVersionEvent_ResponseFail_ReturnsInnerEr
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
     GlobalMockObject::verify();
 }
+
+// 覆盖 ProcessMsgVersionEvent 中 version 非法分支：version 不在 allVersion 中
+TEST_F(AicpuEventProcessTEST, ProcessMsgVersionEvent_InvalidVersion_ReturnsInnerError)
+{
+    TsAicpuSqe ctrlMsg = {};
+    ctrlMsg.cmd_type = AICPU_MSG_VERSION;
+    ctrlMsg.u.aicpu_msg_version.magic_num = 0x5A5A;
+    ctrlMsg.u.aicpu_msg_version.version = 99U;
+    AicpuSqeAdapter aicpuSqeAdapter(ctrlMsg, 1);
+
+    auto ret = AicpuEventProcess::GetInstance().ProcessMsgVersionEvent(aicpuSqeAdapter);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+    GlobalMockObject::verify();
+}
+
+// 覆盖 ProcessLoadOpMappingEvent 中 GetAicpuRunMode 失败分支
+TEST_F(AicpuEventProcessTEST, ProcessLoadOpMappingEvent_GetRunModeFail_ReturnsInnerError)
+{
+    TsAicpuSqe ctrlMsg = {};
+    ctrlMsg.cmd_type = AICPU_DATADUMP_LOADINFO;
+    AicpuSqeAdapter aicpuSqeAdapter(ctrlMsg, 1);
+    MOCKER_CPP(
+        &OpDumpTaskManager::LoadOpMappingInfo, int32_t(OpDumpTaskManager::*)(const char_t* const, const uint32_t))
+        .stubs()
+        .will(returnValue(0));
+    MOCKER_CPP(
+        &OpDumpTaskManager::LoadOpMappingInfo,
+        int32_t(OpDumpTaskManager::*)(const char_t* const, const uint32_t, AicpuSqeAdapter&))
+        .stubs()
+        .will(returnValue(0));
+    MOCKER(aicpu::GetAicpuRunMode).stubs().will(returnValue(1));
+
+    auto ret = AicpuEventProcess::GetInstance().ProcessLoadOpMappingEvent(aicpuSqeAdapter);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+    GlobalMockObject::verify();
+}

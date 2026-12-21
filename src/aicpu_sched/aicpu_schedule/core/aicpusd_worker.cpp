@@ -128,7 +128,7 @@ int32_t ThreadPool::CreateWorker(const AicpuSchedMode schedMode)
     // so use aicpuNum as the per-device count to keep deviceVecInx at 0 for every worker.
     const size_t aicpuNumPerDev = hasAicpu_ ? AicpuDrvManager::GetInstance().GetAicpuNumPerDevice() : aicpuNum;
     if (aicpuNumPerDev == 0) {
-        aicpusd_err("aicpu Number error, %lu", aicpuNumPerDev);
+        aicpusd_err("aicpu Number error, aicpuNumPerDev=%lu, expected >= 1", aicpuNumPerDev);
         (void)signal(SIGCHLD, oldHandler);
         return AICPU_SCHEDULE_ERROR_INIT_FAILED;
     }

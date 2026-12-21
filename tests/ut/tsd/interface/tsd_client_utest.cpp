@@ -352,6 +352,18 @@ TEST_F(TsdClientTest, TsdFileLoadAndUnload_RuntimePackage_ReturnOk)
     EXPECT_EQ(ret, tsd::TSD_OK);
 }
 
+TEST_F(TsdClientTest, TsdFileUnLoad_RemoveFileOnDeviceFails_ReturnsError)
+{
+    // 覆盖 TsdFileUnLoad 失败分支：日志输出 ret 与 deviceId
+    MOCKER_CPP_VIRTUAL(*manager_, &ProcessModeManager::RemoveFileOnDevice)
+        .stubs()
+        .will(returnValue(static_cast<TSD_StatusT>(TSD_INTERNAL_ERROR)));
+
+    const std::string filepath = "/home/test/Ascend-runtime_device-minios.tar.gz";
+    const tsd::TSD_StatusT ret = TsdFileUnLoad(0U, filepath.c_str(), filepath.size());
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+}
+
 TEST_F(TsdClientTest, TsdFileLoadAndUnload_DshapePackage_ReturnOk)
 {
     // TsdFileLoad 及 TsdFileUnLoad 接口已经在日落计划中，已经不建议外部使用

@@ -125,7 +125,7 @@ void TsdProcessController::LogOpenProcessDuration(
     TSD_RUN_INFO(
         "[TsdClient][deviceId=%u] [sessionId=%u] start hccp and computer process success,"
         "phase4:[%zu]ms send open message to device,"
-        "phase5:[%zu]ms receive open message to device,"
+        "phase5:[%zu]ms receive open message from device,"
         "phase6:[%zu]ms process for adc on host,"
         "whole duration:[%zu]ms",
         sharedCtx_.logicDeviceId, commAgent_.GetSessionId(),
@@ -472,8 +472,9 @@ TSD_StatusT TsdProcessController::ProcessQueueForAdc()
 {
     if ((sharedCtx_.platInfoMode != static_cast<uint32_t>(ModeType::OFFLINE)) || !sharedCtx_.isAdcEnv) {
         TSD_RUN_INFO(
-            "[TsdClient] it is unnecessary for current mode[%u] to grant queue auth to aicpusd",
-            static_cast<uint32_t>(ModeType::OFFLINE));
+            "[TsdClient] Skipping queue authorization for aicpusd (mode[%u], isAdcEnv[%u]). Only offline ADC mode "
+            "requires it.",
+            sharedCtx_.platInfoMode, static_cast<uint32_t>(sharedCtx_.isAdcEnv));
         return TSD_OK;
     }
     const auto ret = SyncQueueAuthority();
@@ -540,7 +541,7 @@ TSD_StatusT TsdProcessController::SyncQueueAuthority() const
         TSD_ERROR("[TsdClient] halQueueInit error, drvRet[%d]", drvRet);
         return TSD_INTERNAL_ERROR;
     }
-    TSD_RUN_INFO("[TsdClient]Interface halQueueInit success.");
+    TSD_RUN_INFO("[TsdClient] Interface halQueueInit success.");
     pid_t aicpuPid = -1;
     const auto ret = GetAicpusdPid(aicpuPid);
     if ((aicpuPid == -1) || (ret != TSD_OK)) {
@@ -592,7 +593,8 @@ TSD_StatusT TsdProcessController::GetAicpusdPid(pid_t& aicpusdPid) const
         return TSD_OK;
     }
     if ((drvRet != DRV_ERROR_NONE) || (aicpusdPid == -1)) {
-        TSD_ERROR("[TsdClient]Get aicpusd pid failed, result[%d]", drvRet);
+        TSD_ERROR(
+            "[TsdClient] Get aicpusd pid failed, aicpusdPid[%d], result[%d]", static_cast<int32_t>(aicpusdPid), drvRet);
         return TSD_INTERNAL_ERROR;
     }
     TSD_RUN_INFO(

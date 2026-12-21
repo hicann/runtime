@@ -10,6 +10,7 @@
 
 #include "aicpusd_queue_event_process.h"
 
+#include <cinttypes>
 #include "aicpusd_hal_interface_ref.h"
 #include "aicpusd_monitor.h"
 #include "aicpusd_feature_ctrl.h"
@@ -172,7 +173,8 @@ int32_t AicpuQueueEventProcess::AddCallback(uint64_t userData, std::shared_ptr<C
         return AICPU_SCHEDULE_ERROR_ADD_CALLBACK_FAILED;
     }
     aicpusd_info(
-        "Successfully added callback, subevent_id[%d], userData[%llu].", callback->event.comm.subevent_id, userData);
+        "Successfully added callback, subevent_id[%u], userData[%" PRIu64 "].", callback->event.comm.subevent_id,
+        userData);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -557,7 +559,7 @@ int32_t AicpuQueueEventProcess::CopyResult(const std::shared_ptr<CallbackMsg>& c
     }
 
     if (static_cast<uint64_t>(routeHead->length) != mbufSize) {
-        aicpusd_err("RouteHead size[%u], but mbuf size[%lu].", routeHead->length, mbufSize);
+        aicpusd_err("RouteHead size[%u bytes], but mbuf size[%lu bytes].", routeHead->length, mbufSize);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -625,7 +627,7 @@ int32_t AicpuQueueEventProcess::AllocMbufAndEnqueue(
             (void)halMbufFree(*buff);
             *buff = nullptr;
         }
-        aicpusd_err("Failed to alloc mbuf, size[%u], ret[%d].", size, drvRet);
+        aicpusd_err("Failed to alloc mbuf, size[%zu bytes], ret[%d].", size, drvRet);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     bool enqueueSuccess = false;
@@ -637,7 +639,7 @@ int32_t AicpuQueueEventProcess::AllocMbufAndEnqueue(
     });
     drvRet = halMbufSetDataLen(*buff, static_cast<uint64_t>(size));
     if (drvRet != DRV_ERROR_NONE) {
-        aicpusd_err("Failed to set data len[%zu] for mbuf, ret[%d]", size, drvRet);
+        aicpusd_err("Failed to set data len[%zu bytes] for mbuf, ret[%d]", size, drvRet);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
 
@@ -779,7 +781,7 @@ int32_t AicpuQueueEventProcess::GetOrCreateGroup(std::string& outGroupName)
     std::map<std::string, GroupShareAttr> grpInfos;
     const int32_t ret = AicpuDrvManager::GetInstance().QueryProcBuffInfo(curPid_, grpInfos);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Fail to get group info of master aicpusd[%d]", curPid_);
+        aicpusd_err("Fail to get group info of master aicpusd[%d], ret[%d]", curPid_, ret);
         return ret;
     }
 
@@ -797,7 +799,7 @@ int32_t AicpuQueueEventProcess::ShareGroupWithProcess(const std::string& groupNa
     std::map<std::string, GroupShareAttr> grpInfos;
     const int32_t ret = AicpuDrvManager::GetInstance().QueryProcBuffInfo(pid, grpInfos);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Fail to get group info of master aicpusd[%d]", pid);
+        aicpusd_err("Fail to get group info of master aicpusd[%d], ret[%d]", pid, ret);
         return ret;
     }
 
@@ -867,7 +869,7 @@ int32_t AicpuQueueEventProcess::AttachQueue(const event_info& event)
         return ret;
     }
     if (type_ != CpType::SLAVE) {
-        aicpusd_warn("Current process is not slave, not need to attach queue.");
+        aicpusd_warn("Current process is not slave, no need to attach queue.");
         return AICPU_SCHEDULE_OK;
     }
     const char_t* msg = nullptr;
@@ -947,7 +949,7 @@ int32_t AicpuQueueEventProcess::ProxyCreateGroup(const event_info& event)
     const ProxyMsgCreateGroup* const createGroupMsg = PtrToPtr<const char_t, const ProxyMsgCreateGroup>(msg);
     const char_t* const groupName = createGroupMsg->groupName;
     if ((!grpName_.empty())) {
-        aicpusd_info("Aicpusd[%d] already created group[%s].", curPid_, grpName_.c_str());
+        aicpusd_run_warn("Aicpusd[%d] already created group[%s], cannot create again.", curPid_, grpName_.c_str());
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -1073,13 +1075,14 @@ int32_t AicpuQueueEventProcess::ProxyCopyQMbuf(const event_info& event) const
     }
 
     if (destLen < dataLen) {
-        aicpusd_err("Fail to copy for destLen[%u] < mbufLen[%u]", destLen, dataLen);
+        aicpusd_err("Fail to copy for destLen[%u bytes] < mbufLen[%" PRIu64 " bytes]", destLen, dataLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
     const errno_t eRet = memcpy_s(destAddr, destLen, data, dataLen);
     if (eRet != EOK) {
-        aicpusd_err("Data copy failed. dstAddrLen[%lu], dataSize[%lu], ret[%d]", destLen, dataLen, eRet);
+        aicpusd_err(
+            "Data copy failed. dstAddrLen[%u bytes], dataSize[%" PRIu64 " bytes], ret[%d]", destLen, dataLen, eRet);
         return AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR;
     }
 

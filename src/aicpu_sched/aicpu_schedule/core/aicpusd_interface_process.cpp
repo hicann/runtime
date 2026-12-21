@@ -140,7 +140,7 @@ int32_t AicpuScheduleInterface::LoadModelWithEvent(const void* const ptr) const
     }
 
     if (modelCfgs.empty()) {
-        aicpusd_err("Invalid modelCfg");
+        aicpusd_err("Invalid modelCfg, modelCfgs is empty, expect at least one model config.");
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     return LoadProcess(&curAicpuModelInfo, &modelCfgs[0U]);
@@ -601,7 +601,7 @@ int32_t AicpuScheduleInterface::GetCurrentRunMode(const bool isOnline)
 int32_t AicpuScheduleInterface::DettachDeviceInDestroy(const std::vector<uint32_t>& deviceVec) const
 {
     if (SubModuleInterface::GetInstance().GetStartFlag()) {
-        aicpusd_run_info("sub module no need to detach device, main module do it");
+        aicpusd_run_info("Sub module does not need to detach device, main module does it");
         return AICPU_SCHEDULE_OK;
     }
 

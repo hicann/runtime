@@ -9,6 +9,7 @@
  */
 
 #include "hwts_kernel_model_control.h"
+#include <string>
 #include "aicpu_sched/common/aicpu_task_struct.h"
 #include "aicpusd_monitor.h"
 #include "aicpusd_msg_send.h"
@@ -123,16 +124,21 @@ int32_t ModelStopTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
         return AICPU_SCHEDULE_FAIL;
     }
 
+    std::string stoppedModels;
     for (uint32_t i = 0U; i < modelIdNum; ++i) {
         const int32_t ret = AicpuScheduleInterface::GetInstance().Stop(modelIds[i]);
         if (ret != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Stop model[%u] failed in ts kernel, ret[%d].", modelIds[i], ret);
+            aicpusd_err(
+                "Stop model[%u] failed in ts kernel, model index[%u], ret[%d], stopped modelIds[%s].", modelIds[i], i,
+                ret, stoppedModels.c_str());
             return AICPU_SCHEDULE_FAIL;
         }
-        aicpusd_info("Stop model[%u] success in ts kernel", modelIds[i]);
+        stoppedModels += std::to_string(modelIds[i]) + " ";
     }
 
-    aicpusd_run_info("Finish to process ts kernel ModelStop event, [%u] model had been processed.", modelIdNum);
+    aicpusd_run_info(
+        "Finish to process ts kernel ModelStop event, [%u] model had been processed, stopped modelIds[%s].", modelIdNum,
+        stoppedModels.c_str());
     return AICPU_SCHEDULE_OK;
 }
 
@@ -148,24 +154,30 @@ int32_t ModelClearAndRestartTsKernel::Compute(const aicpu::HwtsTsKernel& tsKerne
         return AICPU_SCHEDULE_FAIL;
     }
 
+    std::string processedModels;
     for (uint32_t i = 0U; i < modelIdNum; ++i) {
         int32_t ret = AicpuScheduleInterface::GetInstance().ClearInput(modelIds[i]);
         if (ret != AICPU_SCHEDULE_OK) {
-            aicpusd_err("ClearInput model[%u] failed, ret[%d].", modelIds[i], ret);
+            aicpusd_err(
+                "ClearInput model[%u] failed, model index[%u], ret[%d], processed modelIds[%s].", modelIds[i], i, ret,
+                processedModels.c_str());
             return AICPU_SCHEDULE_FAIL;
         }
-        aicpusd_info("ClearInput model[%u] success", modelIds[i]);
 
         ret = AicpuScheduleInterface::GetInstance().Restart(modelIds[i]);
         if (ret != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Restart model[%u] failed in ts kernel, ret[%d].", modelIds[i], ret);
+            aicpusd_err(
+                "Restart model[%u] failed in ts kernel, model index[%u], ret[%d], processed modelIds[%s].", modelIds[i],
+                i, ret, processedModels.c_str());
             return AICPU_SCHEDULE_FAIL;
         }
-        aicpusd_info("Restart model[%u] success in ts kernel", modelIds[i]);
+        processedModels += std::to_string(modelIds[i]) + " ";
     }
 
     aicpusd_run_info(
-        "Finish to process ts kernel ModelClearInputAndRestart event, [%u] model had been processed.", modelIdNum);
+        "Finish to process ts kernel ModelClearInputAndRestart event, [%u] model had been processed, cleared and "
+        "restarted modelIds[%s].",
+        modelIdNum, processedModels.c_str());
     return AICPU_SCHEDULE_OK;
 }
 

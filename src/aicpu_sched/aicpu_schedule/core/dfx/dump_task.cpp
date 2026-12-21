@@ -10,6 +10,8 @@
 #include "dump_task.h"
 
 #include <algorithm>
+#include <cinttypes>
+#include <string>
 #include <regex>
 #include <sstream>
 #include <vector>
@@ -253,6 +255,7 @@ StatusCode OpDumpTask::UpdatePreProcessFftsPlusInputAndOutput(const aicpu::dump:
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     inputTotalSize_ = 0;
+    std::string inputSizeList;
     for (uint32_t j = 0U; j < inputFromContextSize; ++j) {
         const auto& itemInput = inputFromContext.at(j);
         uint64_t dataAddr = itemInput.address();
@@ -262,7 +265,7 @@ StatusCode OpDumpTask::UpdatePreProcessFftsPlusInputAndOutput(const aicpu::dump:
         inputsBaseAddr_[j] = dataAddr;
         inputsSize_[j] = size;
         inputTotalSize_ += size;
-        aicpusd_info("size=%llu bytes", size);
+        inputSizeList += std::to_string(j) + ":" + std::to_string(size) + " bytes ";
     }
     const auto& outputFromContext = item.output();
     uint32_t outputFromContextSize = static_cast<uint32_t>(outputFromContext.size());
@@ -273,6 +276,7 @@ StatusCode OpDumpTask::UpdatePreProcessFftsPlusInputAndOutput(const aicpu::dump:
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     outputTotalSize_ = 0;
+    std::string outputSizeList;
     for (uint32_t j = 0U; j < outputFromContextSize; ++j) {
         const auto& itemOutput = outputFromContext.at(j);
         uint64_t dataAddr = itemOutput.address();
@@ -282,11 +286,12 @@ StatusCode OpDumpTask::UpdatePreProcessFftsPlusInputAndOutput(const aicpu::dump:
         outputsBaseAddr_[j] = dataAddr;
         outputSize_[j] = size;
         outputTotalSize_ += size;
-        aicpusd_info("size=%llu bytes", size);
+        outputSizeList += std::to_string(j) + ":" + std::to_string(size) + " bytes ";
     }
     aicpusd_info(
-        "PreProcessFFTSPLUSInputAndOutput inputTotalSize=%llu bytes, outputTotalSize=%llu bytes", inputTotalSize_,
-        outputTotalSize_);
+        "PreProcessFFTSPLUSInputAndOutput inputTotalSize=%" PRIu64 " bytes, outputTotalSize=%" PRIu64
+        " bytes, input sizes[index:size][%s], output sizes[index:size][%s]",
+        inputTotalSize_, outputTotalSize_, inputSizeList.c_str(), outputSizeList.c_str());
     return AICPU_SCHEDULE_OK;
 }
 
@@ -411,8 +416,8 @@ StatusCode OpDumpTask::ProcessInputDump(
             const errno_t eRet = memcpy_s(buff_.get() + offset_, emptyBufferSize, ValueToPtr(srcAddr), actSize);
             if (eRet != EOK) {
                 aicpusd_err(
-                    "op name[%s], input[%d] memcpy failed, dstSize[%llu], srcSize[%llu]", opName_.c_str(), i,
-                    emptyBufferSize, actSize);
+                    "op name[%s], input[%d] memcpy failed, dstSize=%" PRIu64 " bytes, srcSize=%" PRIu64 " bytes",
+                    opName_.c_str(), i, emptyBufferSize, actSize);
                 return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
             }
             aicpusd_info(
@@ -644,7 +649,7 @@ StatusCode OpDumpTask::Dump(
             ideDumpChunk.isLastChunk);
         IdeErrorT ideState = IdeDumpData(ideSession, &ideDumpChunk);
         if (ideState != IDE_DAEMON_NONE_ERROR) {
-            aicpusd_run_info("Dump data not success, ret[%d].", ideState);
+            aicpusd_run_info("Dump data is not successful, ret[%d].", ideState);
             ideSession = DumpSessionManager::GetInstance().ReacquireSession(hostPid_, deviceId_);
             if (ideSession == nullptr) {
                 aicpusd_err("op name[%s], reacquire ide session failed.", opName_.c_str());
@@ -830,7 +835,11 @@ StatusCode OpDumpTask::ProcessDumpOpInfo(const TaskInfoExt& dumpTaskInfo, const 
             dumpRet = ProcessDumpStatistic(dumpTaskInfo, dumpFilePath);
             break;
         default:
-            aicpusd_err("Fail to dump for unknown dump mode[%d].", static_cast<int32_t>(dumpMode_));
+            aicpusd_err(
+                "Fail to dump for unknown dump mode[UNKNOWN(%d)], valid modes are [TENSOR_DUMP_DATA(%d), "
+                "STATS_DUMP_DATA(%d)].",
+                static_cast<int32_t>(dumpMode_), static_cast<int32_t>(DumpMode::TENSOR_DUMP_DATA),
+                static_cast<int32_t>(DumpMode::STATS_DUMP_DATA));
             dumpRet = AICPU_SCHEDULE_ERROR_DUMP_FAILED;
             break;
     }
@@ -839,8 +848,9 @@ StatusCode OpDumpTask::ProcessDumpOpInfo(const TaskInfoExt& dumpTaskInfo, const 
         const std::string& dumpModeName = ::aicpu::dump::DumpData_Name(dumpMode_);
         if (dumpModeName.empty()) {
             aicpusd_err(
-                "Dump failed. ret=%d, dumpMode=%d, threadId=%u, dumpFilePath=%s", static_cast<int32_t>(dumpRet),
-                static_cast<int32_t>(dumpMode_), dumpTaskInfo.threadId_, dumpFilePath.c_str());
+                "Dump failed. ret=%d, dumpMode=UNKNOWN(%d), threadId=%u, dumpFilePath=%s",
+                static_cast<int32_t>(dumpRet), static_cast<int32_t>(dumpMode_), dumpTaskInfo.threadId_,
+                dumpFilePath.c_str());
         } else {
             aicpusd_err(
                 "Dump failed. ret=%d, dumpMode=%s(%d), threadId=%u, dumpFilePath=%s", static_cast<int32_t>(dumpRet),
@@ -919,7 +929,8 @@ StatusCode OpDumpTask::ProcessDumpTensor(const std::string& dumpFilePath)
     }
     // for memory statistic
     aicpusd_memory_log(
-        "op name[%s], MallocMemory, func=new, size=%llu, purpose=data dump buffer", opName_.c_str(), buffSize_);
+        "op name[%s], MallocMemory, func=new, size=%" PRIu64 " bytes, purpose=data dump buffer", opName_.c_str(),
+        buffSize_);
     uint64_t* const sizePtr = PtrToPtr<char_t, uint64_t>(buff_.get());
     *sizePtr = baseDumpData_.ByteSizeLong();
     offset_ = sizeof(uint64_t);
@@ -1247,21 +1258,27 @@ StatusCode OpDumpTask::ProcessDumpStats(const std::string& dumpFilePath)
     oss << "Input/Output,Index,Data Size,Data Type,Format,Shape,Max Value,Min Value,"
         << "Avg Value,Count,Nan Count,Negative Inf Count,Positive Inf Count\n";
 
+    uint64_t inputTotalSize = 0U;
     for (int64_t i = 0; i < baseDumpData_.input_size(); ++i) {
         const auto input = baseDumpData_.input(i);
-        aicpusd_info("Input[%u], data_type[%llu], size[%llu]", i, input.data_type(), input.size());
+        inputTotalSize += static_cast<uint64_t>(input.size());
         oss << "Input," << i << "," << input.size() << "," << GetDataTypeStr(input.data_type()) << ","
             << GetDataFormatStr(input.format()) << "," << GenerateDataDimInfo(input.shape()) << ","
             << GenerateDataStatsInfo(input.address(), input.size(), input.data_type()) << "\n";
     }
 
+    uint64_t outputTotalSize = 0U;
     for (int64_t i = 0; i < baseDumpData_.output_size(); ++i) {
         const auto output = baseDumpData_.output(i);
-        aicpusd_info("output[%u], data_type[%llu], size[%llu]", i, output.data_type(), output.size());
+        outputTotalSize += static_cast<uint64_t>(output.size());
         oss << "Output," << i << "," << output.size() << "," << GetDataTypeStr(output.data_type()) << ","
             << GetDataFormatStr(output.format()) << "," << GenerateDataDimInfo(output.shape()) << ","
             << GenerateDataStatsInfo(output.address(), output.size(), output.data_type()) << "\n";
     }
+    aicpusd_info(
+        "ProcessDumpStats input num[%d], input total size=%" PRIu64 " bytes, output num[%d], output total size=%" PRIu64
+        " bytes",
+        baseDumpData_.input_size(), inputTotalSize, baseDumpData_.output_size(), outputTotalSize);
 
     const std::string statsFilePath = dumpFilePath + ".csv";
     return DoDumpStats(statsFilePath, oss.str());
@@ -1455,8 +1472,8 @@ void OpDumpTask::GetKfcDumpInfo(std::shared_ptr<KfcDumpInfo> dumpInfo)
         inputKfcDumpInfo.origin_shape = inputsOriginShape_[i];
         dumpInfo->inputDumpInfo.push_back(inputKfcDumpInfo);
         aicpusd_info(
-            "Dump input info for kfc op: index[%d], data_type[%d], format[%d], address[%ld], size[%ld], shape[%s], "
-            "origin_shape[%s]",
+            "Dump input info for kfc op: index[%d], data_type[%d], format[%d], address[%ld], size[%ld bytes], "
+            "shape[%s], origin_shape[%s]",
             dumpInfo->inputDumpInfo[i].index, dumpInfo->inputDumpInfo[i].data_type, dumpInfo->inputDumpInfo[i].format,
             dumpInfo->inputDumpInfo[i].address, dumpInfo->inputDumpInfo[i].size,
             ShapeDebugString(dumpInfo->inputDumpInfo[i].shape).c_str(),
@@ -1473,8 +1490,8 @@ void OpDumpTask::GetKfcDumpInfo(std::shared_ptr<KfcDumpInfo> dumpInfo)
         outputKfcDumpInfo.origin_shape = outputsOriginShape_[i];
         dumpInfo->outputDumpInfo.push_back(outputKfcDumpInfo);
         aicpusd_info(
-            "Dump output info for kfc op: index[%d], data_type[%d], format[%d], address[%ld], size[%ld], shape[%s], "
-            "origin_shape[%s].",
+            "Dump output info for kfc op: index[%d], data_type[%d], format[%d], address[%ld], size[%ld bytes], "
+            "shape[%s], origin_shape[%s].",
             dumpInfo->outputDumpInfo[i].index, dumpInfo->outputDumpInfo[i].data_type,
             dumpInfo->outputDumpInfo[i].format, dumpInfo->outputDumpInfo[i].address, dumpInfo->outputDumpInfo[i].size,
             ShapeDebugString(dumpInfo->outputDumpInfo[i].shape).c_str(),

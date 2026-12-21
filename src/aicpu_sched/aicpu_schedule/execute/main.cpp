@@ -173,7 +173,7 @@ void RegQueueScheduleModuleCallBack()
     startCallBackInfo.eventType = TSD_EVENT_START_QS_MODULE;
     int32_t ret = RegEventMsgCallBackFunc(&startCallBackInfo);
     if (ret != 0) {
-        aicpusd_err("reg StartQueueScheduleModule failed");
+        aicpusd_err("reg StartQueueScheduleModule failed, ret[%d]", ret);
         (void)dlclose(g_qslibHandle);
         g_qslibHandle = nullptr;
         return;
@@ -196,7 +196,7 @@ void RegQueueScheduleModuleCallBack()
     ret = RegEventMsgCallBackFunc(&stopCallBackInfo);
     if (ret != 0) {
         UnRegEventMsgCallBackFunc(TSD_EVENT_START_QS_MODULE);
-        aicpusd_err("reg StopQueueScheduleModule failed");
+        aicpusd_err("reg StopQueueScheduleModule failed, ret[%d]", ret);
         (void)dlclose(g_qslibHandle);
         g_qslibHandle = nullptr;
         return;
@@ -213,7 +213,7 @@ void RegCreateMc2MantenanceThreadCallBack()
     createMc2MantenanceThreadInfo.eventType = TSD_EVENT_START_MC2_THREAD;
     int32_t ret = RegEventMsgCallBackFunc(&createMc2MantenanceThreadInfo);
     if (ret != 0) {
-        aicpusd_err("reg Create Mc2 Maintenance Thread failed");
+        aicpusd_err("reg Create Mc2 Maintenance Thread failed, ret[%d]", ret);
         return;
     }
 }
@@ -225,7 +225,7 @@ void RegCreateDatadumpThreadCallBack()
     createDatadumpThreadInfo.eventType = TSD_EVENT_START_UDF_DATADUMP_THREAD;
     int32_t ret = RegEventMsgCallBackFunc(&createDatadumpThreadInfo);
     if (ret != 0) {
-        aicpusd_err("reg Create datadump Thread failed");
+        aicpusd_err("reg Create datadump Thread failed, ret[%d]", ret);
         return;
     }
 }
@@ -237,7 +237,7 @@ void RegCustProcessLoadPlatformCallBack()
     sendLoadPlatformInfoToCustInfo.eventType = TSD_EVENT_LOAD_PLATFORM_TO_CUST;
     int32_t ret = RegEventMsgCallBackFunc(&sendLoadPlatformInfoToCustInfo);
     if (ret != 0) {
-        aicpusd_err("reg send load platform to cust failed");
+        aicpusd_err("reg send load platform to cust failed, ret[%d]", ret);
         return;
     }
 }

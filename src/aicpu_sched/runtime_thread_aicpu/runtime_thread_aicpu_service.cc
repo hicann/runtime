@@ -118,8 +118,8 @@ RuntimeThreadAicpuStatus RuntimeThreadAicpuService::AllocateCallbackChannel()
     input.grpId = groupId_;
 
     aicpusd_info(
-        "Allocate callback SQ/CQ start, device_id=%u, ts_id=%u, group_id=%u, sqe_size=%u, cqe_size=%u.", deviceId_,
-        tsId_, groupId_, input.sqeSize, input.cqeSize);
+        "Allocate callback SQ/CQ start, device_id=%u, ts_id=%u, group_id=%u, sqe_size=%u bytes, cqe_size=%u bytes.",
+        deviceId_, tsId_, groupId_, input.sqeSize, input.cqeSize);
     halSqCqOutputInfo output = {};
     const drvError_t driverError = halSqCqAllocate(deviceId_, &input, &output);
     if (driverError != DRV_ERROR_NONE) {

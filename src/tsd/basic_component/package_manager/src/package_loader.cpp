@@ -264,7 +264,9 @@ TSD_StatusT PackageLoader::LoadCannHsPkgToDevice(const std::string& pkgPureName,
     }
 
     if (static_cast<uint32_t>(ctx_.pkgRspCode) != 0U) {
-        TSD_ERROR("host and device check code compare failed, package:%s", pkgPureName.c_str());
+        TSD_ERROR(
+            "host and device check code compare failed, package:%s, hostHash:%s, deviceRspCode:%u", pkgPureName.c_str(),
+            hostHash.c_str(), static_cast<uint32_t>(ctx_.pkgRspCode));
         return TSD_INTERNAL_ERROR;
     }
 
@@ -369,7 +371,7 @@ bool PackageLoader::IsOkToLoadFileToDevice(const char_t* const fileName, const u
     }
     try {
         std::string loadFile(fileName, fileNameLen);
-        TSD_RUN_INFO("loadfile name:%s", loadFile.c_str());
+        TSD_RUN_INFO("load file name:%s", loadFile.c_str());
     } catch (std::exception& e) {
         TSD_ERROR("input fileName is invalid reason:%s", e.what());
         return false;
@@ -528,7 +530,9 @@ void PackageLoader::ReportSinkPkgRspError(const std::string& pkgPureName)
     if (!reportedFlag) {
         REPORT_INPUT_ERROR("E39011", std::vector<std::string>{"package_name"}, std::vector<std::string>{pkgPureName});
     }
-    TSD_ERROR("host and device checkcode compare failed package:%s", pkgPureName.c_str());
+    TSD_ERROR(
+        "host and device check code compare failed, package:%s, hostHash:%s, deviceRspCode:%u", pkgPureName.c_str(),
+        hashStore_.GetHostCommonSinkPackHashValue(pkgPureName).c_str(), static_cast<uint32_t>(ctx_.pkgRspCode));
 }
 
 TSD_StatusT PackageLoader::LoadPackageToDeviceByConfig()

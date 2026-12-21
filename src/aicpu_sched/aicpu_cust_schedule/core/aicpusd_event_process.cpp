@@ -11,6 +11,7 @@
 #include "aicpusd_event_process.h"
 
 #include <iomanip>
+#include <string>
 #ifndef _AOSCORE_
 #endif
 #include "ascend_hal.h"
@@ -151,7 +152,7 @@ int32_t AicpuEventProcess::AICPUEventBindSdPid(const event_info_priv& privEventI
     }
     if (drvRet != DRV_ERROR_NONE) {
         aicpusd_err(
-            "Failed to halMemBindSibling, hostpid=%d, aicpuSdPid=%d, deviceId=%u, ret=%d.\n", hostPid, info->pid,
+            "Failed to halMemBindSibling, hostpid=%d, aicpuSdPid=%d, deviceId=%u, ret=%d.", hostPid, info->pid,
             deviceId, drvRet);
         return drvRet;
     }
@@ -219,12 +220,16 @@ int32_t AicpuEventProcess::ProcessMsgVersionEvent(AicpuSqeAdapter& aicpuSqeAdapt
     aicpuSqeAdapter.GetAicpuMsgVersionInfo(info);
     int32_t ret = AICPU_SCHEDULE_OK;
     if (info.magic_num != VALID_MAGIC_NUM) {
-        aicpusd_err("Magic num[%u] is not valid.", info.magic_num);
+        aicpusd_err("Magic num[%hu] is not valid, expected magic num[%hu].", info.magic_num, VALID_MAGIC_NUM);
         return AICPU_SCHEDULE_ERROR_INVALID_MAGIC_NUM;
     } else {
         uint16_t version = info.version;
         if (allVersion.find(version) == allVersion.end()) {
-            aicpusd_err("Version is incorrect, version[%hu]", version);
+            std::string validVersions;
+            for (const auto validVersion : allVersion) {
+                validVersions += std::to_string(static_cast<uint32_t>(validVersion)) + " ";
+            }
+            aicpusd_err("Version is incorrect, version[%hu], valid versions are [%s].", version, validVersions.c_str());
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
         FeatureCtrl::SetTsMsgVersion(version);

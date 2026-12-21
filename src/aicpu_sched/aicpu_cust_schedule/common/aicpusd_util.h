@@ -13,6 +13,7 @@
 
 #include <signal.h>
 #include <sys/wait.h>
+#include <cinttypes>
 #include <functional>
 #include <string.h>
 #include "aicpusd_status.h"
@@ -114,6 +115,24 @@ public:
 
     /**
      * @ingroup AicpuUtil
+     * @brief describe a signal handler by its semantic name. A signal handler is a function pointer
+     *        and must not be printed as a pointer or an integer.
+     * @param [in] handler : the signal handler to describe.
+     * @return "SIG_DFL", "SIG_IGN" or "custom"
+     */
+    static const char_t* SigHandlerName(const sighandler_t handler)
+    {
+        if (handler == SIG_DFL) {
+            return "SIG_DFL";
+        }
+        if (handler == SIG_IGN) {
+            return "SIG_IGN";
+        }
+        return "custom";
+    }
+
+    /**
+     * @ingroup AicpuUtil
      * @brief it is used to check exception by read FPSR Register.
      * @param [out] result : exception type.
      * @return has any exception, true if has
@@ -123,7 +142,7 @@ public:
 #if (defined __ARM_ARCH) || (defined PLATFORM_AARCH64)
         int64_t regContent;
         __asm volatile("MRS %0, FPSR" : "=r"(regContent) : : "memory");
-        aicpusd_info("Custom Scheduler Read FPSR:[%d].", regContent);
+        aicpusd_info("Custom Scheduler Read FPSR:[%" PRId64 "].", regContent);
         if ((regContent & (1 << 3)) != 0) { // UFC(3)
             result = AICPU_SCHEDULE_ERROR_UNDERFLOW;
             return true;

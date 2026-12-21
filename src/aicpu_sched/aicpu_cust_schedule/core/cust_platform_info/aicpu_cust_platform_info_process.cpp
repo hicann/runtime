@@ -9,6 +9,7 @@
  */
 #include "aicpu_cust_platform_info_process.h"
 
+#include <cinttypes>
 #include <dlfcn.h>
 #include <semaphore.h>
 #include "aicpusd_drv_manager.h"
@@ -60,7 +61,9 @@ int32_t AicpuCustomSdLoadPlatformInfoProcess::ProcessLoadPlatform(const uint8_t*
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     if (info->platformInfo == 0LU || info->length == 0LU) {
-        aicpusd_err("info->platformInfo is nullptr or info->length is %llu", info->length);
+        aicpusd_err(
+            "info->platformInfo is nullptr or info->length is 0, platformInfo[%" PRIu64 "], length[%" PRIu64 " bytes]",
+            info->platformInfo, info->length);
     }
     aicpusd_info(
         "func:%s process, info[%llu], length[%llu], pid[%u]", CUSTOM_EXTEND_SO_PLATFORM_FUNC_NAME.c_str(),
@@ -86,7 +89,7 @@ int32_t AicpuCustomSdLoadPlatformInfoProcess::DoSubmitEventSync(
 {
     uint32_t headLen = sizeof(struct event_sync_msg);
     if (len < headLen) {
-        aicpusd_err("len[%u], headLen[%u].", len, headLen);
+        aicpusd_err("Check msg length failed, len[%u bytes] is less than headLen[%u bytes].", len, headLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     struct event_sync_msg msgHead = {};

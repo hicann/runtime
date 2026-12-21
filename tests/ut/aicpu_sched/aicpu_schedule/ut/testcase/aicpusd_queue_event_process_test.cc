@@ -665,6 +665,24 @@ TEST_F(AicpusdQueueEventProcessTest, QueryQueueFailed_004)
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_DRV_ERR);
 }
 
+TEST_F(AicpusdQueueEventProcessTest, QueryQueueFailed_004_halMbufAlloc)
+{
+    // halMbufAlloc 失败：覆盖 alloc mbuf 失败日志分支（日志输出 size 与 ret）
+    GlobalMockObject::verify();
+    AicpuQueueEventProcess::GetInstance().initPipeline_ = BindQueueInitStatus::INITED;
+    event_info event = {{EVENT_QS_MSG}, {0}};
+    event.comm.event_id = EVENT_QS_MSG;
+    event.comm.subevent_id = ACL_QUERY_QUEUE;
+    QueueRouteList queueRouteList = {1, reinterpret_cast<uintptr_t>(routeListMsgbuff)};
+    uint32_t msgLen = sizeof(QueueRouteList);
+    event.priv.msg_len = msgLen;
+    int retMem = memcpy_s(event.priv.msg, msgLen, &queueRouteList, msgLen);
+    EXPECT_EQ(retMem, EOK);
+    MOCKER(halMbufAlloc).stubs().will(returnValue(static_cast<int32_t>(DRV_ERROR_NO_DEVICE)));
+    auto ret = AicpuEventManager::GetInstance().ProcessEvent(event, 0);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_DRV_ERR);
+}
+
 TEST_F(AicpusdQueueEventProcessTest, QueryQueueFailed_005)
 {
     AicpuQueueEventProcess::GetInstance().initPipeline_ = BindQueueInitStatus::INITED;

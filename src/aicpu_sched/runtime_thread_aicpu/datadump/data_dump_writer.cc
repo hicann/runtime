@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cinttypes>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -217,8 +218,9 @@ RuntimeThreadAicpuStatus GetDumpFileName(const OpDumpInfo& op, std::string& file
         if (fixedLength >= MAX_DUMP_FILE_NAME_LENGTH) {
             aicpusd_err(
                 "Generate DataDump file name failed because fixed fields are too long, stream_id=%u, task_id=%u, "
-                "fixed_length=%zu.",
-                static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), fixedLength);
+                "fixed_length=%zu, max_length=%zu.",
+                static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), fixedLength,
+                MAX_DUMP_FILE_NAME_LENGTH);
             return RuntimeThreadAicpuStatus::INVALID_PARAM;
         }
         opName.resize((MAX_DUMP_FILE_NAME_LENGTH - 1U) - fixedLength);
@@ -710,10 +712,13 @@ RuntimeThreadAicpuStatus DumpTensor(const OpDumpInfo& op, const OpDataView& data
         ((inputHeadLength + outputHeadLength) >
          (std::numeric_limits<uint64_t>::max() - sizeof(uint32_t) - sizeof(uint32_t)))) {
         aicpusd_err(
-            "Write DataDump tensor file failed because descriptor length overflows, stream_id=%u, task_id=%u, "
-            "input_head_length=%llu, output_head_length=%llu.",
-            static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId),
-            static_cast<unsigned long long>(inputHeadLength), static_cast<unsigned long long>(outputHeadLength));
+            "Write DataDump tensor file failed because descriptor length overflows, path=%s, stream_id=%u, "
+            "task_id=%u, "
+            "input_head_length=%" PRIu64 " bytes, output_head_length=%" PRIu64 " bytes, max_total_head_length=%" PRIu64
+            " bytes.",
+            filePath.c_str(), static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId),
+            inputHeadLength, outputHeadLength,
+            std::numeric_limits<uint64_t>::max() - sizeof(uint32_t) - sizeof(uint32_t));
         return RuntimeThreadAicpuStatus::DATADUMP_TENSOR_INVALID;
     }
     const uint64_t dataHeadLength = inputHeadLength + outputHeadLength + sizeof(uint32_t) + sizeof(uint32_t);
@@ -802,9 +807,10 @@ RuntimeThreadAicpuStatus DataDumpWriter::DumpOp(const OpDumpInfo& op) const
             default:
                 aicpusd_err(
                     "Dump DataDump op failed because output type is invalid, stream_id=%u, task_id=%u, "
-                    "dump_output_type=%llu.",
+                    "dump_output_type=UNKNOWN(%" PRIu64 "), valid types are [STATS(%" PRIu64 "), TENSOR(%" PRIu64 ")].",
                     static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId),
-                    static_cast<unsigned long long>(op.config->dumpOutputType));
+                    static_cast<uint64_t>(op.config->dumpOutputType), static_cast<uint64_t>(DumpOutputType::STATS),
+                    static_cast<uint64_t>(DumpOutputType::TENSOR));
                 return RuntimeThreadAicpuStatus::INVALID_PARAM;
         }
         if (status == RuntimeThreadAicpuStatus::OK) {

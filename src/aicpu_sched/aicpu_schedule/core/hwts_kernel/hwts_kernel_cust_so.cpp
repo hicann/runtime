@@ -95,7 +95,9 @@ int32_t CustomOpPrivSwitchTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelI
     }
     args->retCode = static_cast<uint8_t>(CustomOpPrivRetCode::DEFAULT_ERROR);
     if (args->switchFlag > CUSTOM_OP_PRIV_SWITCH_ENABLE) {
-        aicpusd_err("Invalid CustomOpPrivSwitch switchFlag[%u].", static_cast<uint32_t>(args->switchFlag));
+        aicpusd_err(
+            "Invalid CustomOpPrivSwitch switchFlag[%u], valid range is [0, %u].",
+            static_cast<uint32_t>(args->switchFlag), static_cast<uint32_t>(CUSTOM_OP_PRIV_SWITCH_ENABLE));
         return AICPU_SCHEDULE_FAIL;
     }
 
@@ -293,7 +295,7 @@ int32_t CustOperationCommon::AicpuNotifyLoadSoEventToCustCtrlCpu(
         event.subevent_id = AICPU_SUB_EVENT_OPEN_CUSTOM_SO;
         event.msg = PtrToPtr<TsdSubEventInfo, char_t>(&info);
         event.msg_len = static_cast<uint32_t>(sizeof(TsdSubEventInfo));
-        aicpusd_info("msg[%s], msglen[%u]", event.msg, event.msg_len);
+        aicpusd_info("msg[%p], msglen[%u bytes]", static_cast<const void*>(event.msg), event.msg_len);
         const drvError_t ret = halEschedSubmitEvent(deviceId, &event);
         if (ret != DRV_ERROR_NONE) {
             aicpusd_run_warn(

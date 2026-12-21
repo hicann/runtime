@@ -25,7 +25,7 @@ int32_t OperatorKernelCheckInputTensorDesc::Compute(const AicpuTaskInfo& kernelT
     // check whether the data is empty.
     const auto model = AicpuModelManager::GetInstance().GetModel(taskContext.modelId);
     if ((model != nullptr) && (model->GetNullDataFlag())) {
-        aicpusd_info("null data, no need check static shape");
+        aicpusd_info("null data, no need to check static shape");
         return AICPU_SCHEDULE_OK;
     }
     ShapeValidationInfo* allTensorDesc = PtrToPtr<void, ShapeValidationInfo>(ValueToPtr(kernelTaskInfo.paraBase));
@@ -44,7 +44,7 @@ int32_t OperatorKernelCheckInputTensorDesc::Compute(const AicpuTaskInfo& kernelT
     const int32_t result = AicpuModelManager::GetInstance().GetModelConfigShape(taskContext.modelId, tensorDescArr);
     if ((result != AICPU_SCHEDULE_OK) || tensorDescArr.empty()) {
         // check aicpu model has tensor info
-        aicpusd_warn("aicpumodel task has not tensordesc, no need check");
+        aicpusd_warn("aicpumodel task has no tensordesc, no need to check");
         return AICPU_SCHEDULE_OK;
     }
 

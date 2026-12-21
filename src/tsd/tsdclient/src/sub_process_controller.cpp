@@ -53,19 +53,27 @@ bool SubProcessController::SetCommonOpenParamList(MessageContext& ctx, const Pro
             TSD_INFO("filePath:%s", filePath.c_str());
         }
         if ((procArgs->procType == TSD_SUB_PROC_BUILTIN_UDF) || (procArgs->procType == TSD_SUB_PROC_UDF)) {
+            std::string envList;
             for (uint64_t index = 0; index < procArgs->envCnt; index++) {
                 const std::string envName(procArgs->envParaList[index].envName, procArgs->envParaList[index].nameLen);
                 const std::string envValue(
                     procArgs->envParaList[index].envValue, procArgs->envParaList[index].valueLen);
-                TSD_INFO("input envName:%s, envValue:%s", envName.c_str(), envValue.c_str());
+                envList += envName + "=" + envValue + " ";
                 ctx.subProcEnvList.emplace_back(envName, envValue);
             }
+            if (!envList.empty()) {
+                TSD_INFO("input envCnt:%" PRIu64 ", env list[envName=envValue][%s]", procArgs->envCnt, envList.c_str());
+            }
         }
+        std::string extParamList;
         for (uint64_t cnt = 0; cnt < procArgs->extParamCnt; cnt++) {
             const std::string extParam(procArgs->extParamList[cnt].paramInfo, procArgs->extParamList[cnt].paramLen);
-            TSD_INFO(
-                "cnt:%llu, extra parameters:%s, len:%llu", cnt, extParam.c_str(), procArgs->extParamList[cnt].paramLen);
+            extParamList += extParam + " ";
             ctx.subProcExtParamList.push_back(extParam);
+        }
+        if (!extParamList.empty()) {
+            TSD_INFO(
+                "input extParamCnt:%" PRIu64 ", extra parameters[%s]", procArgs->extParamCnt, extParamList.c_str());
         }
     } catch (std::exception& e) {
         TSD_ERROR("input str is invalid reason:%s", e.what());
@@ -98,13 +106,14 @@ TSD_StatusT SubProcessController::ConstructCommonOpenMsg(HDCMessage& hdcMsg, con
 TSD_StatusT SubProcessController::SendCommonOpenMsg(const ProcOpenArgs* procArgs)
 {
     HDCMessage hdcMsg;
-    if (ConstructCommonOpenMsg(hdcMsg, procArgs) != TSD_OK) {
-        TSD_ERROR("construct open msg error");
+    const TSD_StatusT constructRet = ConstructCommonOpenMsg(hdcMsg, procArgs);
+    if (constructRet != TSD_OK) {
+        TSD_ERROR("construct open msg failed, ret=%u", constructRet);
         return TSD_INTERNAL_ERROR;
     }
     const TSD_StatusT ret = commAgent_.SendMsg(hdcMsg);
     if (ret != TSD_OK) {
-        TSD_ERROR("send msg to device error");
+        TSD_ERROR("send msg to device failed, ret=%u", ret);
         return TSD_INTERNAL_ERROR;
     }
     return TSD_OK;
@@ -188,7 +197,10 @@ TSD_StatusT SubProcessController::CloseSubProc(const pid_t closePid)
 TSD_StatusT SubProcessController::GetSubProcStatus(ProcStatusInfo* pidInfo, const uint32_t arrayLen)
 {
     if ((pidInfo == nullptr) || (arrayLen == 0U)) {
-        TSD_ERROR("input param is invalid in GetSubProcStatus");
+        TSD_ERROR(
+            "input param is invalid in GetSubProcStatus, pidInfo is null:%u, arrayLen:%u, arrayLen must be greater "
+            "than 0",
+            static_cast<uint32_t>(pidInfo == nullptr), arrayLen);
         return TSD_INTERNAL_ERROR;
     }
 
@@ -325,20 +337,23 @@ TSD_StatusT SubProcessController::CloseSubProcList(const ProcStatusParam* closeL
     const uint32_t loopCnt = listSize / CLOSE_PID_PER_LOOP;
     const uint32_t reserveCnt = listSize % CLOSE_PID_PER_LOOP;
     for (uint32_t cnt = 0U; cnt < loopCnt; cnt++) {
-        if (ExecuteClosePidList(closeList, cnt * CLOSE_PID_PER_LOOP, CLOSE_PID_PER_LOOP) != TSD_OK) {
-            TSD_ERROR("ExecuteClosePidList failed cnt:%u", cnt);
+        const uint32_t startIndex = cnt * CLOSE_PID_PER_LOOP;
+        if (ExecuteClosePidList(closeList, startIndex, CLOSE_PID_PER_LOOP) != TSD_OK) {
+            TSD_ERROR("ExecuteClosePidList failed, startIndex:%u, pidCnt:%u", startIndex, CLOSE_PID_PER_LOOP);
             return TSD_INTERNAL_ERROR;
         }
-        TSD_RUN_INFO("ExecuteClosePidList success cnt:%u", cnt);
     }
 
     if (reserveCnt > 0U) {
-        if (ExecuteClosePidList(closeList, loopCnt * CLOSE_PID_PER_LOOP, reserveCnt) != TSD_OK) {
-            TSD_ERROR("ExecuteClosePidList failed reserveCnt:%u", reserveCnt);
+        const uint32_t startIndex = loopCnt * CLOSE_PID_PER_LOOP;
+        if (ExecuteClosePidList(closeList, startIndex, reserveCnt) != TSD_OK) {
+            TSD_ERROR("ExecuteClosePidList failed, startIndex:%u, pidCnt:%u", startIndex, reserveCnt);
             return TSD_INTERNAL_ERROR;
         }
-        TSD_RUN_INFO("ExecuteClosePidList success reserveCnt:%u", reserveCnt);
     }
+    // The summary is printed after all batches (including the tail batch) have succeeded
+    TSD_RUN_INFO(
+        "ExecuteClosePidList success, total pidCnt:%u, batchCnt:%u, tailBatchCnt:%u", listSize, loopCnt, reserveCnt);
     return TSD_OK;
 }
 
@@ -358,18 +373,20 @@ TSD_StatusT SubProcessController::ExecuteClosePidList(
     MessageContext ctx = tsdCtrl_.BuildBaseMessageContext();
     ctx.subProcPidList.reserve(static_cast<size_t>(pidCnt));
     ctx.subProcTypeList.reserve(static_cast<size_t>(pidCnt));
+    std::string closeSubProcList;
     for (uint32_t index = 0U; index < pidCnt; index++) {
         const uint32_t curPid = static_cast<uint32_t>(closeList[index + startIndex].pid);
         const uint32_t curType = static_cast<uint32_t>(closeList[index + startIndex].procType);
         ctx.subProcPidList.push_back(curPid);
         ctx.subProcTypeList.push_back(curType);
-        TSD_INFO("add close subproc:%d, proctype:%u", closeList[index + startIndex].pid, curType);
+        closeSubProcList += std::to_string(closeList[index + startIndex].pid) + ":" + std::to_string(curType) + " ";
         if (tsdCtrl_.IsStartedHccp() && (closeList[index + startIndex].procType == SubProcType::TSD_SUB_PROC_HCCP) &&
             (curPid == tsdCtrl_.GetHccpPid())) {
             tsdCtrl_.SetStartedHccp(false);
             tsdCtrl_.SetHccpPid(0);
         }
     }
+    TSD_INFO("add close subproc list[pid:proctype][%s], pidCnt:%u", closeSubProcList.c_str(), pidCnt);
     const TSD_StatusT buildRet = HdcMessageBuilder::BuildCloseSubProcList(msg, ctx);
     TSD_CHECK(buildRet == TSD_OK, buildRet, "build TSD_CLOSE_SUB_PROC_LIST msg failed.");
     TSD_StatusT ret = commAgent_.SendMsg(msg);

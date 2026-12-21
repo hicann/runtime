@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <string>
 #include <regex>
 #include <sstream>
 #include <vector>
@@ -106,9 +107,11 @@ int32_t OpDumpTaskManager::Load(const aicpu::dump::OpMappingInfo& opMappingInfo,
         std::set<TaskInfo> tasksInfo;
         const std::lock_guard<std::mutex> mapLock(dumpTaskMapMtx_);
         int32_t ret = AICPU_SCHEDULE_OK;
+        aicpusd_info("Load Dump data is %d", static_cast<int32_t>(opMappingInfo.dump_data()));
+        std::string taskList;
         for (int32_t i = 0; i < opMappingInfo.task_size(); ++i) {
             aicpu::dump::Task task = opMappingInfo.task(i);
-            aicpusd_info("Get load dump data from proto task id[%u], stream id[%u]", task.task_id(), task.stream_id());
+            taskList += std::to_string(task.task_id()) + ":" + std::to_string(task.stream_id()) + " ";
             AicpuSqeAdapter::AicpuOpMappingDumpTaskInfo opmappingInfo(
                 task.task_id(), task.stream_id(), taskId, streamId);
             const bool isOpMappingDumpTaskInfoVaild = aicpuSqeAdapter.IsOpMappingDumpTaskInfoVaild(opmappingInfo);
@@ -140,7 +143,6 @@ int32_t OpDumpTaskManager::Load(const aicpu::dump::OpMappingInfo& opMappingInfo,
                         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
                     }
                     DumpMode dumpMode = opMappingInfo.dump_data();
-                    aicpusd_info("Load Dump data is %d", static_cast<int32_t>(dumpMode));
                     ret = opDumpTaskPtr->PreProcessOpMappingInfo(task, dumpPath, optionalParam, dumpStep, dumpMode);
                     if (ret != AICPU_SCHEDULE_OK) {
                         // when error occur, ge call unload op mapping info
@@ -173,7 +175,6 @@ int32_t OpDumpTaskManager::Load(const aicpu::dump::OpMappingInfo& opMappingInfo,
                     return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
                 }
                 DumpMode dumpMode = opMappingInfo.dump_data();
-                aicpusd_info("Load Dump data is %d", static_cast<int32_t>(dumpMode));
                 ret = opDumpTaskPtr->PreProcessOpMappingInfo(task, dumpPath, optionalParam, dumpStep, dumpMode);
                 if (ret != AICPU_SCHEDULE_OK) {
                     // when error occur, ge call unload op mapping info
@@ -188,6 +189,9 @@ int32_t OpDumpTaskManager::Load(const aicpu::dump::OpMappingInfo& opMappingInfo,
                 (void)tasksInfo.insert(taskInfo);
             }
         }
+        aicpusd_info(
+            "Get load dump data from proto, task num[%d], tasks[taskId:streamId][%s]", opMappingInfo.task_size(),
+            taskList.c_str());
         if (optionalParam.hasModelId) {
             const auto iter = modelIdToTask_.find(optionalParam.modelId);
             if (iter == modelIdToTask_.end()) {
@@ -548,8 +552,9 @@ int32_t OpDumpTaskManager::GetAndClearOverflowStatus(
         static_cast<void*>(&queryResult), &queryResultCount);
     if (drvRet != DRV_ERROR_NONE) {
         aicpusd_err(
-            "The device id is %u, stream id is %u, op type is %u, return result is %d.", deviceId, streamId, opType,
-            static_cast<int32_t>(drvRet));
+            "Query stream overflow status failed, halTsdrvCtl return result is %d, device id is %u, stream id is %u, "
+            "op type is %u.",
+            static_cast<int32_t>(drvRet), deviceId, streamId, opType);
         return static_cast<int32_t>(drvRet);
     }
     *status = queryResult.u.query_stream_overflow_status.status;
@@ -924,19 +929,19 @@ int32_t OpDumpTaskManager::GetDumpOpTaskDataforKfc(const KfcDumpTask& taskKey, K
 int32_t OpDumpTaskManager::DumpOpTaskDataforKfc(const KfcDumpTask& taskKey, void* dumpData, uint32_t length) const
 {
     aicpusd_info(
-        "dump op task data for kfc, length [%u], streamId[%u], taskId[%u], index[%u]", length, taskKey.streamId_,
+        "dump op task data for kfc, length [%u bytes], streamId[%u], taskId[%u], index[%u]", length, taskKey.streamId_,
         taskKey.taskId_, taskKey.index_);
     // dumpData 是否为空在上层调用处保证
     const auto iter = kfcDumpTaskMap_.find(taskKey);
     if (iter == kfcDumpTaskMap_.end()) {
         aicpusd_err(
-            "Failed to get dump info for kfc. length [%u], streamId[%u], taskId[%u], index[%u].", length,
+            "Failed to get dump info for kfc. length [%u bytes], streamId[%u], taskId[%u], index[%u].", length,
             taskKey.streamId_, taskKey.taskId_, taskKey.index_);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     if (iter->second == nullptr) {
         aicpusd_err(
-            "Get dump task failed. length [%u], streamId[%u], taskId[%u], index[%u]", length, taskKey.streamId_,
+            "Get dump task failed. length [%u bytes], streamId[%u], taskId[%u], index[%u]", length, taskKey.streamId_,
             taskKey.taskId_, taskKey.index_);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }

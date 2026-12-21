@@ -9,6 +9,7 @@
  */
 
 #include "aicpusd_interface.h"
+#include <string>
 #include "aicpusd_util.h"
 #include "profiling_adp.h"
 #include "core/aicpusd_interface_process.h"
@@ -344,15 +345,19 @@ int32_t AICPUModelStop(const ReDeployConfig* const ptr)
         aicpusd_err("AICPUModelStop modelIds is null");
         return AICPU_SCHEDULE_FAIL;
     }
+    std::string stoppedModels;
     for (uint32_t i = 0U; i < modelIdNum; ++i) {
         const int32_t ret = AicpuSchedule::AicpuScheduleInterface::GetInstance().Stop(modelIds[i]);
         if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
-            aicpusd_err("Stop model[%u] failed, ret[%d].", modelIds[i], ret);
+            aicpusd_err(
+                "Stop model[%u] failed, model index[%u], ret[%d], stopped modelIds[%s].", modelIds[i], i, ret,
+                stoppedModels.c_str());
             return AICPU_SCHEDULE_FAIL;
         }
-        aicpusd_info("Stop model[%u] success", modelIds[i]);
+        stoppedModels += std::to_string(modelIds[i]) + " ";
     }
-    aicpusd_run_info("Finished stop model, %u models had been processed.", modelIdNum);
+    aicpusd_run_info(
+        "Finished stop model, %u models had been processed, stopped modelIds[%s].", modelIdNum, stoppedModels.c_str());
     return AICPU_SCHEDULE_SUCCESS;
 }
 
@@ -374,22 +379,28 @@ int32_t AICPUModelClearInputAndRestart(const ReDeployConfig* const ptr)
         aicpusd_err("AICPUModelClearInputAndRestart modelIds is null");
         return AICPU_SCHEDULE_FAIL;
     }
+    std::string processedModels;
     for (uint32_t i = 0U; i < modelIdNum; ++i) {
         int32_t ret = AicpuSchedule::AicpuScheduleInterface::GetInstance().ClearInput(modelIds[i]);
         if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
-            aicpusd_err("Clear model[%u] failed, ret[%d].", modelIds[i], ret);
+            aicpusd_err(
+                "Clear model[%u] failed, model index[%u], ret[%d], processed modelIds[%s].", modelIds[i], i, ret,
+                processedModels.c_str());
             return AICPU_SCHEDULE_FAIL;
         }
-        aicpusd_info("Clear model[%u] success", modelIds[i]);
 
         ret = AicpuSchedule::AicpuScheduleInterface::GetInstance().Restart(modelIds[i]);
         if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
-            aicpusd_err("Restart model[%u] failed, ret[%d].", modelIds[i], ret);
+            aicpusd_err(
+                "Restart model[%u] failed, model index[%u], ret[%d], processed modelIds[%s].", modelIds[i], i, ret,
+                processedModels.c_str());
             return AICPU_SCHEDULE_FAIL;
         }
-        aicpusd_info("Restart model[%u] success", modelIds[i]);
+        processedModels += std::to_string(modelIds[i]) + " ";
     }
-    aicpusd_run_info("Finished ClearInputAndRestart, %u models had been processed.", modelIdNum);
+    aicpusd_run_info(
+        "Finished ClearInputAndRestart, %u models had been processed, processed modelIds[%s].", modelIdNum,
+        processedModels.c_str());
     return AICPU_SCHEDULE_SUCCESS;
 }
 

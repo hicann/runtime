@@ -62,7 +62,13 @@ void AicpuModelErrProc::ProcessLogBuffCfgMsg(const aicpu::AicpuConfigMsg& cfgInf
             break;
 
         default:
-            aicpusd_err("Invalid msgType of ProcessLogBuffCfgMsg, msgType[%d].", msgType);
+            aicpusd_err(
+                "Invalid msgType of ProcessLogBuffCfgMsg, msgType[%u], valid msgTypes are [BUF_FREE(%u), "
+                "BUF_RESET(%u), BUF_SET_ADDR(%u)].",
+                static_cast<uint32_t>(msgType),
+                static_cast<uint32_t>(aicpu::AicpuConfigMsgType::AICPU_CONFIG_MSG_TYPE_BUF_FREE),
+                static_cast<uint32_t>(aicpu::AicpuConfigMsgType::AICPU_CONFIG_MSG_TYPE_BUF_RESET),
+                static_cast<uint32_t>(aicpu::AicpuConfigMsgType::AICPU_CONFIG_MSG_TYPE_BUF_SET_ADDR));
             break;
     }
 
@@ -230,8 +236,9 @@ void AicpuModelErrProc::RecordAicoreOpErrLog(
     reportInfo.taskId = info.task_id;
     reportInfo.modelId = static_cast<uint32_t>(info.model_id);
     reportInfo.tsId = tsId;
-    if (ReportErrLog(reportInfo, aicpuSqeAdapter) != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Failed to report AicoreErrLog, offset[%u].", offset);
+    const uint32_t reportRet = ReportErrLog(reportInfo, aicpuSqeAdapter);
+    if (reportRet != AICPU_SCHEDULE_OK) {
+        aicpusd_err("Failed to report AicoreErrLog, offset[%u], ret[%u].", offset, reportRet);
         SetUnitLogEmpy(tsId, offset);
     }
 
@@ -297,8 +304,9 @@ void AicpuModelErrProc::RecordAicpuOpErrLog(
     reportInfo.taskId = kernelTaskInfo.taskID;
     reportInfo.modelId = taskContext.modelId;
     reportInfo.tsId = tsId;
-    if (ReportErrLog(reportInfo) != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Failed to report AicpuErrLog, offset[%u].", offset);
+    const uint32_t reportRet = ReportErrLog(reportInfo);
+    if (reportRet != AICPU_SCHEDULE_OK) {
+        aicpusd_err("Failed to report AicpuErrLog, offset[%u], ret[%u].", offset, reportRet);
         SetUnitLogEmpy(tsId, offset);
     }
     return;

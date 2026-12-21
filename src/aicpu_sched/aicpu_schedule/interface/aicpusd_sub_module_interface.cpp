@@ -10,6 +10,7 @@
 
 #include <fstream>
 #include <algorithm>
+#include <string>
 #include "profiling_adp.h"
 #include "aicpusd_util.h"
 #include "aicpusd_status.h"
@@ -189,23 +190,29 @@ bool SubModuleInterface::AttachHostGroup(const ArgsParser& startParas)
 
     const uint32_t grpNameNum = startParas.GetGrpNameNum();
     if ((grpNameNum == 0U) || (grpNameList.size() == 0UL)) {
-        aicpusd_info("There is no group need to be attached");
+        aicpusd_info("There is no group that needs to be attached");
         return true;
     }
 
     if (static_cast<uint32_t>(grpNameList.size()) > grpNameNum) {
-        aicpusd_err("Aicpu start failed. Wrong parameters of groupNum[%d] with empty group name", grpNameNum);
+        aicpusd_err(
+            "Aicpu start failed. group name list size[%zu] exceeds groupNum[%u], expect size <= groupNum.",
+            grpNameList.size(), grpNameNum);
         return false;
     }
 
+    std::string attachedGroups;
     for (const std::string& iter : grpNameList) {
         const auto drvRet = halGrpAttach(iter.c_str(), -1);
         if (drvRet != DRV_ERROR_NONE) {
-            aicpusd_err("halGrpAttach group[%s] failed. ret[%d]", iter.c_str(), drvRet);
+            aicpusd_err(
+                "halGrpAttach group[%s] failed. ret[%d], attached groups[%s]", iter.c_str(), drvRet,
+                attachedGroups.c_str());
             return false;
         }
-        aicpusd_run_info("halGrpAttach group[%s] success.", iter.c_str());
+        attachedGroups += iter + " ";
     }
+    aicpusd_run_info("halGrpAttach groups[%s] success.", attachedGroups.c_str());
 
     return true;
 }

@@ -371,8 +371,9 @@ int32_t SingleHcclWait(HcclRequest request)
 
     if ((compCount != COUNT_ONE) || (compIndices[0U] != INDEX_ZERO) || (compStatus[0U].error != RET_SUCCESS)) {
         aicpusd_err(
-            "Something returned by HcclWaitSome is illegal, compCount[%d], compIndices[%d], status_error[%d]",
-            compCount, compIndices[0U], compStatus[0U].error);
+            "Something returned by HcclWaitSome is illegal, compCount[%d] expect[%d], compIndices[%d] expect[%d], "
+            "status_error[%d] expect[%d]",
+            compCount, COUNT_ONE, compIndices[0U], static_cast<int32_t>(INDEX_ZERO), compStatus[0U].error, RET_SUCCESS);
         return RET_FAILED;
     }
 

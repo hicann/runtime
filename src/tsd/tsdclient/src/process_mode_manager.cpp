@@ -249,8 +249,9 @@ TSD_StatusT ProcessModeManager::OpenNetService(const NetServiceOpenArgs* args)
 {
     if (!capabilityMgr_.IsSupportCommonInterface(TSD_SUPPORT_MUL_HCCP)) {
         TSD_RUN_INFO("current package does not support opening net service with args");
-        if (tsdCtrl_.Open(DEFAULT_NET_SERVICE) != TSD_OK) {
-            TSD_ERROR("open default net service failed");
+        const TSD_StatusT openRet = tsdCtrl_.Open(DEFAULT_NET_SERVICE);
+        if (openRet != TSD_OK) {
+            TSD_ERROR("open default net service failed, ret[%u]", openRet);
             return TSD_OPEN_DEFAULT_NET_SERVICE_FAILED;
         } else {
             return TSD_OK;

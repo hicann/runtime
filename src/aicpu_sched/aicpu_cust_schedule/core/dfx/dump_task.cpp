@@ -553,8 +553,8 @@ StatusCode OpDumpTask::DumpOpInfo(const uint32_t streamId, const uint32_t taskId
 
     if ((baseDumpData_.ByteSizeLong() > static_cast<uint64_t>(INT_MAX)) || (baseDumpData_.ByteSizeLong() == 0U)) {
         aicpusd_err(
-            "op name[%s], dump data size[%zuB] should be in [1B, 2GB)].", opName_.c_str(),
-            baseDumpData_.ByteSizeLong());
+            "op name[%s], dump data size[%zu bytes] should be in range [1 byte, %d bytes].", opName_.c_str(),
+            baseDumpData_.ByteSizeLong(), INT_MAX);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     aicpusd_info("op name[%s], proto buffer total bytes[%llu]", opName_.c_str(), baseDumpData_.ByteSizeLong());
@@ -910,7 +910,7 @@ int32_t OpDumpTaskManager::LoadOpMappingInfo(const char_t* const infoAddr, const
     } else if (opMappingInfo.flag() == 0x00U) {
         return Unload(opMappingInfo);
     } else {
-        aicpusd_info("Flag [%d] invalid, allow [0x00, 0x01]", opMappingInfo.flag());
+        aicpusd_run_warn("Flag [%d] is invalid, allowed values are [0x00, 0x01]", opMappingInfo.flag());
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     return AICPU_SCHEDULE_OK;
@@ -1118,7 +1118,7 @@ bool OpDumpTaskManager::MatchAndInsert(const std::string& step, DumpStep& tmpDum
             tmpDumpStep.intervalStep.push_back(std::move(intervalStep));
         }
     } else {
-        aicpusd_err("invalid step[%s], please check.", step.c_str());
+        aicpusd_err("invalid step[%s], expected format like \"0|5-10\", please check.", step.c_str());
         return false;
     }
     return true;
@@ -1141,7 +1141,7 @@ bool OpDumpTaskManager::GetDumpStepFromString(const std::string& str, DumpStep& 
                 e.what());
             return false;
         } catch (...) {
-            aicpusd_err("invalid step[%s], please check.", step.c_str());
+            aicpusd_err("invalid step[%s], expected format like \"0|5-10\", please check.", step.c_str());
             return false;
         }
     }

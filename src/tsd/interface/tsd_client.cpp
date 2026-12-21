@@ -269,7 +269,9 @@ uint32_t TsdFileUnLoad(const uint32_t logicDeviceId, const char_t* filePath, con
     TSD_CHECK_NULLPTR(clientManager, tsd::TSD_INTERNAL_ERROR, "Get ClientManager failed for TsdFileUnLoad.");
     const tsd::TSD_StatusT ret = clientManager->RemoveFileOnDevice(filePath, pathLen);
     if (ret != tsd::TSD_OK) {
-        TSD_ERROR("TsdFileUnLoad failed");
+        TSD_ERROR(
+            "TsdFileUnLoad failed, ret[%u], deviceId[%u], filePath[%s]", ret, logicDeviceId,
+            (filePath != nullptr) ? filePath : "");
     }
     return ret;
 }

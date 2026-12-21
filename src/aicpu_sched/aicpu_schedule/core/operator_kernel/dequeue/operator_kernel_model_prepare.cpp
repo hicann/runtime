@@ -266,7 +266,7 @@ int32_t OperatorKernelModelPrepare::CopyDequeueDataPtrToInputAddr(
                 *(PtrAdd<const uint32_t>(inputIndexList, msgInfo.inputAddrNum, addrIndex)))]);
         } else {
             aicpusd_err(
-                "Prepare dequeue mbuf index out of range, index:[%u], inputIndexList[addrIndex]:[%zu], "
+                "Prepare dequeue mbuf index out of range, index:[%zu], inputIndexList[addrIndex]:[%u], "
                 "number of mbuf is:[%zu].",
                 addrIndex, inputIndexList[addrIndex], inputsData.size());
             ret = AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;

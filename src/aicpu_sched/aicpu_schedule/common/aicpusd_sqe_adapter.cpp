@@ -906,7 +906,7 @@ int32_t AicpuSqeAdapter::ResponseToTs(
     aicpusd_info("Begin sending an HWTS response.");
     if (FeatureCtrl::GetAicpuSchedMode() == SCHED_MODE_MSGQ) {
         MessageQueue::SendResponse(hwtsResp.result, hwtsResp.status);
-        aicpusd_info("Finished to response use hwtsResp, result[%u], status[%u].", hwtsResp.result, hwtsResp.status);
+        aicpusd_info("Finished responding using hwtsResp, result[%u], status[%u].", hwtsResp.result, hwtsResp.status);
     }
     const drvError_t ret = halEschedAckEvent(
         devId, eventId, subeventId, PtrToPtr<hwts_response_t, char_t>(&hwtsResp),

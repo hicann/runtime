@@ -323,6 +323,39 @@ TEST_F(AiCPUSharderUt, ParallelForHashNullptr)
     }
 }
 
+TEST_F(AiCPUSharderUt, ParallelForHashInvalidTotal)
+{
+    // total <= 0：覆盖非法参数日志分支（日志输出 total 与 work 是否为空）
+    SharderNonBlock::GetInstance().Register(
+        coreNum_, randomKernelScheduler, splitKernelScheduler, splitKernelGetProcesser);
+    const auto worker = [this](int64_t total, int64_t cur) {
+        for (int64_t i = cur; i < total; ++i) {
+            data_[i] = defaultFillData_;
+        }
+    };
+    SharderNonBlock::GetInstance().ParallelForHash(0, coreNum_, worker);
+    for (uint32_t i = 0U; i < dataLen_; ++i) {
+        EXPECT_EQ(data_[i], 0);
+    }
+}
+
+TEST_F(AiCPUSharderUt, ParallelForInvalidParam)
+{
+    // total <= 0 或 work 为空：覆盖非法参数日志分支（日志输出 total 与 work 是否为空）
+    SharderNonBlock::GetInstance().Register(
+        coreNum_, randomKernelScheduler, splitKernelScheduler, splitKernelGetProcesser);
+    const auto worker = [this](int64_t start, int64_t end) {
+        for (int64_t i = start; i < end; ++i) {
+            data_[i] = defaultFillData_;
+        }
+    };
+    SharderNonBlock::GetInstance().ParallelFor(0, 1, worker);
+    SharderNonBlock::GetInstance().ParallelFor(dataLen_, 1, nullptr);
+    for (uint32_t i = 0U; i < dataLen_; ++i) {
+        EXPECT_EQ(data_[i], 0);
+    }
+}
+
 TEST_F(AiCPUSharderUt, ParallelForHashSplitSchedulerFail)
 {
     const SplitKernelScheduler splitKernelScheduler = [](const uint32_t parallelId, const int64_t shardNum,

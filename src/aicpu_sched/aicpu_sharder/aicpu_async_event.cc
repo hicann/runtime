@@ -9,7 +9,9 @@
  */
 
 #include "aicpu_async_event.h"
+#include <cinttypes>
 #include <map>
+#include <string>
 #include <mutex>
 #include "aicpu_sharder_log.h"
 #include "aicpu_context.h"
@@ -314,14 +316,19 @@ void AsyncEventManager::ProcessOpEvent(const uint32_t eventId, const uint32_t su
         }
         opMapCopy = iter->second;
     }
+    AICPUE_LOGI("AsyncEventManager ProcessOpEvent begin to call callbacks, op count[%zu].", opMapCopy.size());
     for (auto& kv : opMapCopy) {
+        // Log the current op right before its callback runs, so that a callback which blocks or
+        // exits abnormally can be located from the last log
         const auto& opInfo = kv.first;
-        EventProcessCallBack taskCb = kv.second;
         AICPUE_LOGI(
-            "AsyncEventManager ProcessOpEvent for streamId[%u], taskId[%lu], threadIndex[%u]", opInfo.streamId,
-            opInfo.taskId, opInfo.threadIndex);
+            "AsyncEventManager ProcessOpEvent begin to call op callback, streamId[%u], taskId[%" PRIu64
+            "], threadIndex[%u]",
+            opInfo.streamId, opInfo.taskId, opInfo.threadIndex);
+        EventProcessCallBack taskCb = kv.second;
         taskCb(param);
     }
+    AICPUE_LOGI("AsyncEventManager ProcessOpEvent callbacks have been called, op count[%zu].", opMapCopy.size());
     AICPUE_LOGI("AsyncEventManager ProcessOpEvent eventId = %u, subEventId = %u end!", eventId, subEventId);
     return;
 }

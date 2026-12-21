@@ -92,7 +92,7 @@ TSD_StatusT PackageCheckCodeService::GetDeviceCheckCodeOnce(const HDCMessage& ms
 {
     auto ret = commAgent_.SendMsg(msg);
     if (ret != TSD_OK) {
-        TSD_ERROR("Send check_code search message failed.");
+        TSD_ERROR("Send check_code search message failed, ret=%u.", ret);
         return ret;
     }
 
@@ -155,15 +155,17 @@ TSD_StatusT PackageCheckCodeService::GetDeviceCheckCode()
         ctx_.hostCheckCode[static_cast<uint32_t>(TsdLoadPackageType::TSD_PKG_TYPE_AICPU_EXTEND_KERNEL)];
     ctx.ascendcppCheckCode = ctx_.hostCheckCode[static_cast<uint32_t>(TsdLoadPackageType::TSD_PKG_TYPE_ASCENDCPP)];
     HDCMessage msg;
-    if (HdcMessageBuilder::BuildCheckPackage(msg, ctx) != TSD_OK) {
-        TSD_ERROR("build check package msg failed");
+    const TSD_StatusT buildRet = HdcMessageBuilder::BuildCheckPackage(msg, ctx);
+    if (buildRet != TSD_OK) {
+        TSD_ERROR("build check package msg failed, ret=%u", buildRet);
         return TSD_INTERNAL_ERROR;
     }
     SetHostCheckCode(msg, TsdLoadPackageType::TSD_PKG_TYPE_AICPU_KERNEL);
     SetHostCheckCode(msg, TsdLoadPackageType::TSD_PKG_TYPE_AICPU_EXTEND_KERNEL);
     SetHostCheckCode(msg, TsdLoadPackageType::TSD_PKG_TYPE_ASCENDCPP);
-    if (this->GetDeviceCheckCodeOnce(msg) != TSD_OK) {
-        TSD_ERROR("get check code once failed.");
+    const TSD_StatusT onceRet = this->GetDeviceCheckCodeOnce(msg);
+    if (onceRet != TSD_OK) {
+        TSD_ERROR("get check code once failed, ret=%u.", onceRet);
         return TSD_INTERNAL_ERROR;
     }
     this->GetDeviceCheckCodeRetrySupport();
@@ -191,8 +193,9 @@ TSD_StatusT PackageCheckCodeService::GetDeviceCheckCodeRetry(const HDCMessage& m
         return ret;
     }
     const ScopeGuard destroySessionGuard([this]() { this->commAgent_.ReleaseDeviceConnection(); });
-    if (this->GetDeviceCheckCodeOnce(msg) != TSD_OK) {
-        TSD_ERROR("get check code once failed.");
+    const TSD_StatusT onceRet = this->GetDeviceCheckCodeOnce(msg);
+    if (onceRet != TSD_OK) {
+        TSD_ERROR("get check code once failed, ret=%u.", onceRet);
         return TSD_INTERNAL_ERROR;
     }
     return TSD_OK;
@@ -227,7 +230,7 @@ TSD_StatusT PackageCheckCodeService::GetDeviceHsPkgCheckCode(
 {
     TSD_StatusT ret = this->InitTsdClient();
     if (ret != TSD_OK) {
-        TSD_ERROR("InitTsdClient failed");
+        TSD_ERROR("InitTsdClient failed, ret=%u", ret);
         return TSD_INTERNAL_ERROR;
     }
     HDCMessage msg;
@@ -235,14 +238,17 @@ TSD_StatusT PackageCheckCodeService::GetDeviceHsPkgCheckCode(
     ctx.msgType = static_cast<uint32_t>(msgType);
     ctx.checkCode = checkCode;
     ctx.beforeSendPkg = beforeSendFlag;
-    if (HdcMessageBuilder::BuildPackageCheckCode(msg, ctx) != TSD_OK) {
-        TSD_ERROR("build package check code msg failed");
+    const TSD_StatusT buildRet = HdcMessageBuilder::BuildPackageCheckCode(msg, ctx);
+    if (buildRet != TSD_OK) {
+        TSD_ERROR(
+            "build package check code msg failed, ret=%u, msgType:%s(%u)", buildRet,
+            HDCMessage::MsgType_Name(msgType).c_str(), static_cast<uint32_t>(msgType));
         return TSD_INTERNAL_ERROR;
     }
     ret = commAgent_.SendMsg(msg);
     if (ret != TSD_OK) {
         TSD_ERROR(
-            "Send runtime checkcode failed msgType:%s(%u).", HDCMessage::MsgType_Name(msgType).c_str(),
+            "Send runtime checkcode failed, ret=%u, msgType:%s(%u).", ret, HDCMessage::MsgType_Name(msgType).c_str(),
             static_cast<uint32_t>(msgType));
         commAgent_.ReleaseDeviceConnection();
         return TSD_INTERNAL_ERROR;
@@ -256,8 +262,8 @@ TSD_StatusT PackageCheckCodeService::GetDeviceHsPkgCheckCode(
             TSD_RUN_INFO("Package check-code response unavailable; send the package to the server.");
         } else {
             TSD_ERROR(
-                "Package check-code response failed, msgType:%s(%u).", HDCMessage::MsgType_Name(msgType).c_str(),
-                static_cast<uint32_t>(msgType));
+                "Package check-code response failed, ret=%u, msgType:%s(%u).", ret,
+                HDCMessage::MsgType_Name(msgType).c_str(), static_cast<uint32_t>(msgType));
             return TSD_INTERNAL_ERROR;
         }
     }
@@ -270,7 +276,7 @@ TSD_StatusT PackageCheckCodeService::GetCannHsPkgCheckCode(
 {
     TSD_StatusT ret = this->InitTsdClient();
     if (ret != TSD_OK) {
-        TSD_ERROR("InitTsdClient failed");
+        TSD_ERROR("InitTsdClient failed, ret=%u", ret);
         return TSD_INTERNAL_ERROR;
     }
 
@@ -281,13 +287,14 @@ TSD_StatusT PackageCheckCodeService::GetCannHsPkgCheckCode(
     ctx.packageType = static_cast<uint32_t>(TsdLoadPackageType::TSD_PKG_TYPE_COMMON_SINK);
     ctx.packageName = pkgPureName;
     ctx.hashCode = hostPkgHash;
-    if (HdcMessageBuilder::BuildCannHsCheckCode(msg, ctx) != TSD_OK) {
-        TSD_ERROR("build cann hs check code msg failed");
+    const TSD_StatusT buildRet = HdcMessageBuilder::BuildCannHsCheckCode(msg, ctx);
+    if (buildRet != TSD_OK) {
+        TSD_ERROR("build cann hs check code msg failed, ret=%u, packageName[%s]", buildRet, pkgPureName.c_str());
         return TSD_INTERNAL_ERROR;
     }
     ret = commAgent_.SendMsg(msg);
     if (ret != TSD_OK) {
-        TSD_ERROR("Send cann hs check code failed");
+        TSD_ERROR("Send cann hs check code failed, ret=%u", ret);
         return TSD_INTERNAL_ERROR;
     }
 
@@ -296,7 +303,7 @@ TSD_StatusT PackageCheckCodeService::GetCannHsPkgCheckCode(
         commAgent_.GetSessionId(), pkgPureName.c_str());
     ret = this->WaitPkgRsp(DRIVER_EXTEND_MAX_PROCESS_TIME * 1000U);
     if (ret != TSD_OK) {
-        TSD_ERROR("Wait response for package %s failed", pkgPureName.c_str());
+        TSD_ERROR("Wait response for package %s failed, ret=%u", pkgPureName.c_str(), ret);
         return TSD_INTERNAL_ERROR;
     }
     TSD_RUN_INFO("Get check code for package %s success", pkgPureName.c_str());

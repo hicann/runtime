@@ -379,6 +379,23 @@ TEST_F(AICPUScheduleInterfaceTEST, DettachDeviceInDestory_success)
     EXPECT_EQ(AicpuScheduleInterface::GetInstance().DettachDeviceInDestroy(deviceVec), AICPU_SCHEDULE_OK);
 }
 
+TEST_F(AICPUScheduleInterfaceTEST, DettachDeviceInDestory_subModuleStarted)
+{
+    // 子模块已启动时无需由本模块 detach：覆盖对应 run_info 日志分支
+    MOCKER_CPP(&SubModuleInterface::GetStartFlag).stubs().will(returnValue(true));
+    std::vector<uint32_t> deviceVec = {1U};
+    EXPECT_EQ(AicpuScheduleInterface::GetInstance().DettachDeviceInDestroy(deviceVec), AICPU_SCHEDULE_OK);
+}
+
+TEST_F(AICPUScheduleInterfaceTEST, LoadModelWithEvent_EmptyModelCfg_ReturnsParamInvalid)
+{
+    // TransModelInfo 成功但 modelCfgs 为空：覆盖 Invalid modelCfg 日志分支
+    MOCKER_CPP(&AicpuModelManager::TransModelInfo).stubs().will(returnValue(static_cast<int32_t>(AICPU_SCHEDULE_OK)));
+    AicpuModelInfo modelInfo = {};
+    EXPECT_EQ(
+        AicpuScheduleInterface::GetInstance().LoadModelWithEvent(&modelInfo), AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+}
+
 TEST_F(AICPUScheduleInterfaceTEST, ExecuteProcess_failed1)
 {
     AicpuModel* aicpuModel = nullptr;

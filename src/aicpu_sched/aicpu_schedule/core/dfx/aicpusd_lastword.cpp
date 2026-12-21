@@ -40,11 +40,17 @@ void AicpusdLastword::RegLastwordCallback(
 void AicpusdLastword::LastwordCallback()
 {
     std::lock_guard<std::mutex> lk(lastwordMux_);
-    aicpusd_run_info("Call lastword callback, count[%zu].", lastwords_.size());
+    std::string callbackMarks;
     for (auto it : lastwords_) {
-        aicpusd_run_info("callback[%u][%s].", it.first, it.second.first.c_str());
+        callbackMarks += "callback[" + std::to_string(it.first) + "][" + it.second.first + "] ";
+    }
+    // Print the callback list before any callback runs, so that a callback which blocks or exits
+    // abnormally can still be located from the log
+    aicpusd_run_info("Call lastword callback, count[%zu], callbacks[%s].", lastwords_.size(), callbackMarks.c_str());
+    for (auto it : lastwords_) {
         it.second.second();
     }
+    aicpusd_run_info("Lastword callbacks have been called, count[%zu].", lastwords_.size());
 }
 } // namespace AicpuSchedule
 

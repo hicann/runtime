@@ -90,19 +90,19 @@ Mbuf* BufManager::MallocAndGuardBufU64(const uint64_t allocSize, const uint32_t 
 {
     Mbuf* mbuf = MallocBufU64(allocSize);
     if (mbuf == nullptr) {
-        aicpusd_err("Failed to alloc mbuf for model[%u], size[%lu].", modelId, allocSize);
+        aicpusd_err("Failed to alloc mbuf for model[%u], size=%lu bytes.", modelId, allocSize);
         return nullptr;
     }
     const int32_t guardRet = GuardBuf(mbuf, modelId);
     if (guardRet != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Failed to guard mbuf for model[%u], size[%lu], ret[%d].", modelId, allocSize, guardRet);
+        aicpusd_err("Failed to guard mbuf for model[%u], size=%lu bytes, ret[%d].", modelId, allocSize, guardRet);
         const int32_t drvRet = halMbufFree(mbuf);
         if (drvRet != DRV_ERROR_NONE) {
             aicpusd_err("free by driver failed, ret[%d].", drvRet);
         }
         mbuf = nullptr;
     } else {
-        aicpusd_info("Malloc and guard mbuf for model[%u], size[%lu].", modelId, allocSize);
+        aicpusd_info("Malloc and guard mbuf for model[%u], size=%lu bytes.", modelId, allocSize);
     }
     return mbuf;
 }
@@ -112,7 +112,7 @@ int32_t BufManager::MallocAndAppend(
 {
     mbuf = MallocBuf(sizeList[idx]);
     if (mbuf == nullptr) {
-        aicpusd_err("Failed to alloc mbuf for model[%u], size[%u].", modelId, sizeList[idx]);
+        aicpusd_err("Failed to alloc mbuf for model[%u], size=%u bytes.", modelId, sizeList[idx]);
         AicpuMonitor::GetInstance().SendKillMsgToTsd();
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
@@ -176,7 +176,7 @@ int32_t BufManager::MallocAndGuardBufList(
         if (!isLinkMbuf) {
             mbuf = MallocAndGuardBuf(sizeList[i], modelId);
             if (mbuf == nullptr) {
-                aicpusd_err("Failed to alloc mbuf, dataSize[%u], modelId[%u].", sizeList[i], modelId);
+                aicpusd_err("Failed to alloc mbuf, dataSize=%u bytes, modelId[%u].", sizeList[i], modelId);
                 return AICPU_SCHEDULE_ERROR_FROM_DRV;
             }
         } else {

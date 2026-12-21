@@ -376,3 +376,120 @@ TEST_F(PackageCheckCodeServiceComponentTest, GetDeviceHsPkgCheckCode_SendFail_Re
     EXPECT_FALSE(processModeManager.commAgent_.IsInit());
     GlobalMockObject::verify();
 }
+
+TEST_F(PackageCheckCodeServiceComponentTest, GetDeviceCheckCode_WhenBuildMsgFails_ReturnsInternalError)
+{
+    // 覆盖 BuildCheckPackage 失败分支：日志输出 buildRet
+    ProcessModeManager processModeManager(deviceId, 0);
+    auto stub = InjectPackageStubComm(processModeManager, deviceId);
+    processModeManager.GetPackageManager().ctx_.aicpuPackageExistInDevice = false;
+    MOCKER_CPP(&TsdProcessController::InitTsdClient).stubs().will(returnValue(tsd::TSD_OK));
+    MOCKER_CPP(&VersionVerify::SpecialFeatureCheck).stubs().will(returnValue(true));
+    MOCKER_CPP(&HdcMessageBuilder::BuildCheckPackage)
+        .stubs()
+        .will(returnValue(static_cast<TSD_StatusT>(TSD_INTERNAL_ERROR)));
+
+    auto ret = processModeManager.GetPackageManager().checkCodeSvc_.GetDeviceCheckCode();
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    EXPECT_EQ(processModeManager.commAgent_.devCommClient_, nullptr);
+    EXPECT_EQ(stub->sendCount_, 0);
+    GlobalMockObject::verify();
+}
+
+TEST_F(PackageCheckCodeServiceComponentTest, GetDeviceCheckCode_WhenSendMsgFails_ReturnsInternalError)
+{
+    // 覆盖 GetDeviceCheckCodeOnce 中 SendMsg 失败分支：日志输出 ret
+    ProcessModeManager processModeManager(deviceId, 0);
+    auto stub = InjectPackageStubComm(processModeManager, deviceId);
+    stub->commSendMsgRet_ = tsd::TSD_INTERNAL_ERROR;
+    processModeManager.GetPackageManager().ctx_.aicpuPackageExistInDevice = false;
+    MOCKER_CPP(&TsdProcessController::InitTsdClient).stubs().will(returnValue(tsd::TSD_OK));
+    MOCKER_CPP(&VersionVerify::SpecialFeatureCheck).stubs().will(returnValue(true));
+    MOCKER(IsAsanMmSysEnv).stubs().will(returnValue(false));
+
+    auto ret = processModeManager.GetPackageManager().checkCodeSvc_.GetDeviceCheckCode();
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    EXPECT_EQ(processModeManager.commAgent_.devCommClient_, nullptr);
+    EXPECT_EQ(stub->sendCount_, 1);
+    GlobalMockObject::verify();
+}
+
+TEST_F(PackageCheckCodeServiceComponentTest, GetDeviceHsPkgCheckCode_InitTsdClientFails_ReturnsInternalError)
+{
+    // 覆盖 GetDeviceHsPkgCheckCode 中 InitTsdClient 失败分支：日志输出 ret
+    ProcessModeManager processModeManager(deviceId, PROCESS_MODE);
+    processModeManager.commAgent_.devCommClient_ = DeviceComm::GetInstance(deviceId, DeviceCommType::HDC);
+    MOCKER_CPP(&PackageCheckCodeService::InitTsdClient).stubs().will(returnValue(100U));
+
+    const auto ret = processModeManager.GetPackageManager().checkCodeSvc_.GetDeviceHsPkgCheckCode(
+        0U, HDCMessage::INIT, false, processModeManager.GetTsdController().BuildBaseMessageContext());
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    GlobalMockObject::verify();
+}
+
+TEST_F(PackageCheckCodeServiceComponentTest, GetDeviceHsPkgCheckCode_BuildMsgFails_ReturnsInternalError)
+{
+    // 覆盖 GetDeviceHsPkgCheckCode 中 BuildPackageCheckCode 失败分支：日志输出 buildRet
+    ProcessModeManager processModeManager(deviceId, PROCESS_MODE);
+    auto stub = InjectPackageStubComm(processModeManager, deviceId);
+    MOCKER_CPP(&TsdProcessController::InitTsdClient).stubs().will(returnValue(tsd::TSD_OK));
+    MOCKER_CPP(&HdcMessageBuilder::BuildPackageCheckCode)
+        .stubs()
+        .will(returnValue(static_cast<TSD_StatusT>(TSD_INTERNAL_ERROR)));
+
+    const auto ret = processModeManager.GetPackageManager().checkCodeSvc_.GetDeviceHsPkgCheckCode(
+        0U, HDCMessage::INIT, false, processModeManager.GetTsdController().BuildBaseMessageContext());
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    EXPECT_EQ(stub->sendCount_, 0);
+    GlobalMockObject::verify();
+}
+
+TEST_F(PackageCheckCodeServiceComponentTest, GetCannHsPkgCheckCode_BuildMsgFails_ReturnsInternalError)
+{
+    // 覆盖 GetCannHsPkgCheckCode 中 BuildCannHsCheckCode 失败分支：日志输出 buildRet
+    ProcessModeManager processModeManager(deviceId, PROCESS_MODE);
+    auto stub = InjectPackageStubComm(processModeManager, deviceId);
+    MOCKER_CPP(&TsdProcessController::InitTsdClient).stubs().will(returnValue(tsd::TSD_OK));
+    MOCKER_CPP(&HdcMessageBuilder::BuildCannHsCheckCode)
+        .stubs()
+        .will(returnValue(static_cast<TSD_StatusT>(TSD_INTERNAL_ERROR)));
+
+    const auto ret = processModeManager.GetPackageManager().checkCodeSvc_.GetCannHsPkgCheckCode(
+        "cann-custom-kernels.tar.gz", "0123456789abcdef",
+        processModeManager.GetTsdController().BuildBaseMessageContext());
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    EXPECT_EQ(stub->sendCount_, 0);
+    GlobalMockObject::verify();
+}
+
+TEST_F(PackageCheckCodeServiceComponentTest, GetCannHsPkgCheckCode_SendFail_ReturnsInternalError)
+{
+    // 覆盖 GetCannHsPkgCheckCode 中 SendMsg 失败分支：日志输出 ret
+    ProcessModeManager processModeManager(deviceId, PROCESS_MODE);
+    auto stub = InjectPackageStubComm(processModeManager, deviceId);
+    stub->commSendMsgRet_ = tsd::TSD_INTERNAL_ERROR;
+    MOCKER_CPP(&TsdProcessController::InitTsdClient).stubs().will(returnValue(tsd::TSD_OK));
+
+    const auto ret = processModeManager.GetPackageManager().checkCodeSvc_.GetCannHsPkgCheckCode(
+        "cann-custom-kernels.tar.gz", "0123456789abcdef",
+        processModeManager.GetTsdController().BuildBaseMessageContext());
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    EXPECT_EQ(stub->sendCount_, 1);
+    GlobalMockObject::verify();
+}
+
+TEST_F(PackageCheckCodeServiceComponentTest, GetCannHsPkgCheckCode_WaitRspFail_ReturnsInternalError)
+{
+    // 覆盖 GetCannHsPkgCheckCode 中 WaitPkgRsp 失败分支：日志输出 ret
+    ProcessModeManager processModeManager(deviceId, PROCESS_MODE);
+    auto stub = InjectPackageStubComm(processModeManager, deviceId);
+    stub->commRecvDataRet_ = tsd::TSD_INTERNAL_ERROR;
+    MOCKER_CPP(&TsdProcessController::InitTsdClient).stubs().will(returnValue(tsd::TSD_OK));
+
+    const auto ret = processModeManager.GetPackageManager().checkCodeSvc_.GetCannHsPkgCheckCode(
+        "cann-custom-kernels.tar.gz", "0123456789abcdef",
+        processModeManager.GetTsdController().BuildBaseMessageContext());
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    EXPECT_EQ(stub->recvCount_, 1);
+    GlobalMockObject::verify();
+}

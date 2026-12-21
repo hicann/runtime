@@ -101,7 +101,10 @@ int32_t SetAicpuDfxTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
         aicpusd_info("Set dfx info for custom_aicpusd, infoAddr is %lu.", dfxInfo->infoAddr);
         return SetDfxInfoToCustomSd(dfxInfo->infoAddr);
     } else {
-        aicpusd_err("dfx info cpType[%u] is invalid", dfxInfo->cpType);
+        aicpusd_err(
+            "dfx info cpType[%u] is invalid, valid cpType should be AICPUSD(%u) or CUSTOM_AICPUSD(%u).",
+            static_cast<uint32_t>(dfxInfo->cpType), static_cast<uint32_t>(DfxCpType::AICPUSD),
+            static_cast<uint32_t>(DfxCpType::CUSTOM_AICPUSD));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 }

@@ -9,7 +9,10 @@
  */
 
 #include "aicpusd_event_process.h"
+#include <algorithm>
+#include <cinttypes>
 #include <iomanip>
+#include <string>
 #include <vector>
 #include <securec.h>
 #include <memory>
@@ -403,7 +406,14 @@ int32_t AicpuEventProcess::ProcessSetTimeoutEvent(AicpuSqeAdapter& aicpuSqeAdapt
     }
 
     if (!validTimeoutParam) {
-        aicpusd_err("Invalid op execute timeout[%u s] when enable[%u].", excTimeoutVal, excTimeoutEnable);
+        // The timeout is carried in a uint32_t field and must not overflow when multiplied by the tick frequency
+        const uint64_t sysTickFreq = aicpu::GetSystemTickFreq();
+        const uint64_t maxTimeoutVal = (sysTickFreq == 0ULL) ?
+                                           static_cast<uint64_t>(UINT32_MAX) :
+                                           std::min(static_cast<uint64_t>(UINT32_MAX), UINT64_MAX / sysTickFreq);
+        aicpusd_err(
+            "Invalid op execute timeout[%u s] when enable[%u], valid range is [1, %" PRIu64 "] s.", excTimeoutVal,
+            excTimeoutEnable, maxTimeoutVal);
         ret = static_cast<uint32_t>(AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
     }
 
@@ -426,12 +436,16 @@ int32_t AicpuEventProcess::ProcessMsgVersionEvent(AicpuSqeAdapter& aicpuSqeAdapt
     aicpuSqeAdapter.GetAicpuMsgVersionInfo(info);
     int32_t ret = AICPU_SCHEDULE_OK;
     if (info.magic_num != VALID_MAGIC_NUM) {
-        aicpusd_err("Magic num[%hu] is not valid.", info.magic_num);
+        aicpusd_err("Magic num[%hu] is not valid, expected magic num[%hu].", info.magic_num, VALID_MAGIC_NUM);
         return AICPU_SCHEDULE_ERROR_INVALID_MAGIC_NUM;
     } else {
         uint16_t version = info.version;
         if (allVersion.find(version) == allVersion.end()) {
-            aicpusd_err("Version is incorrect, version[%hu]", version);
+            std::string validVersions;
+            for (const auto validVersion : allVersion) {
+                validVersions += std::to_string(static_cast<uint32_t>(validVersion)) + " ";
+            }
+            aicpusd_err("Version is incorrect, version[%hu], valid versions are [%s].", version, validVersions.c_str());
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
         FeatureCtrl::SetTsMsgVersion(version);
@@ -530,9 +544,11 @@ int32_t AicpuEventProcess::ProcessDumpFFTSPlusDataEvent(AicpuSqeAdapter& aicpuSq
 
     if (!validDumpParam) {
         aicpusd_err(
-            "Invalid dump FFTSPlus param, stream id[%hu], task id[%hu], stream id1[%hu], task id1[%hu], "
+            "Invalid dump FFTSPlus param, at least one group of (stream id, task id) must not be INVALID_VAL[%u], "
+            "stream id[%hu], task id[%hu], stream id1[%hu], task id1[%hu], "
             "context id[%hu], thread id[%u].",
-            info.i.stream_id, info.i.task_id, info.i.stream_id1, info.i.task_id1, info.i.context_id, info.i.thread_id);
+            INVALID_VAL, info.i.stream_id, info.i.task_id, info.i.stream_id1, info.i.task_id1, info.i.context_id,
+            info.i.thread_id);
         ret = AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
 
@@ -566,7 +582,7 @@ int32_t AicpuEventProcess::ProcessLoadOpMappingEvent(AicpuSqeAdapter& aicpuSqeAd
     uint32_t runMode;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed.");
+        aicpusd_err("Get current aicpu ctx failed, status[%d].", static_cast<int32_t>(status));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     const uint32_t deviceId = AicpuSchedule::AicpuDrvManager::GetInstance().GetDeviceId();
@@ -615,7 +631,7 @@ int32_t AicpuEventProcess::ProcessAICPUEvent(const event_info& drvEventInfo)
     }
     // Failed to execute the task , it needs to handle error.
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("failed to process aicpu event, eventId[%d].", drvEventId);
+        aicpusd_err("failed to process aicpu event, eventId[%d], ret[%d].", drvEventId, ret);
         return ret;
     }
     aicpusd_info("Successfully processed AICPU event, eventId[%d]", drvEventId);
@@ -645,8 +661,8 @@ int32_t AicpuEventProcess::ProcessQueueNotEmptyEvent(const uint32_t queueId) con
     const auto model = AicpuModelManager::GetInstance().GetModelByStreamId(waitStreamId);
     if (model == nullptr) {
         aicpusd_err(
-            "Queue[%u] non-empty event recover execute stream[%u] failed, as find modelId failed.", queueId,
-            waitStreamId);
+            "Queue[%u] non-empty event recover execute stream[%u] failed, as the model was not found by stream id.",
+            queueId, waitStreamId);
         return AICPU_SCHEDULE_ERROR_STREAM_NOT_FOUND;
     }
     aicpusd_info("Begin to recover execute stream[%u].", waitStreamId);
@@ -691,8 +707,8 @@ int32_t AicpuEventProcess::ProcessQueueNotFullEvent(const uint32_t queueId) cons
     const auto model = AicpuModelManager::GetInstance().GetModelByStreamId(waitStreamId);
     if (model == nullptr) {
         aicpusd_err(
-            "Queue[%u] not full event recover execute stream[%u] failed, as find modelId failed.", queueId,
-            waitStreamId);
+            "Queue[%u] not full event recover execute stream[%u] failed, as the model was not found by stream id.",
+            queueId, waitStreamId);
         return AICPU_SCHEDULE_ERROR_STREAM_NOT_FOUND;
     }
 
@@ -860,7 +876,7 @@ int32_t AicpuEventProcess::SendLoadPlatformFromBufMsgRsp(
     const int32_t resultCode, AicpuSqeAdapter& aicpuSqeAdapter) const
 {
     // send response information to ts.
-    aicpusd_info("Begin send response information using tsDevSendMsgAsync function load ret[%d]", resultCode);
+    aicpusd_info("Begin to send response information using tsDevSendMsgAsync function, load ret[%d]", resultCode);
     const int32_t ret = aicpuSqeAdapter.AicpuInfoLoadResponseToTs(resultCode);
     aicpusd_info("Finished sending the platform-load response, ret[%d].", ret);
     return ret;

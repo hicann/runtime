@@ -307,7 +307,7 @@ void ClientManager::SplitString(const std::string& str, std::vector<std::string>
     while (end != std::string::npos) {
         std::string substr = str.substr(start, end - start);
         if (!IsNumeric(substr)) {
-            TSD_WARN("[TsdClient] invalid device id [%s]", substr.c_str());
+            TSD_WARN("[TsdClient] invalid device id [%s], expected a numeric value", substr.c_str());
             return;
         }
         result.push_back(substr);
@@ -317,7 +317,7 @@ void ClientManager::SplitString(const std::string& str, std::vector<std::string>
 
     std::string substr = str.substr(start);
     if (!IsNumeric(substr)) {
-        TSD_WARN("[TsdClient] invalid device id [%s]", substr.c_str());
+        TSD_WARN("[TsdClient] invalid device id [%s], expected a numeric value", substr.c_str());
         return;
     }
     result.push_back(substr);

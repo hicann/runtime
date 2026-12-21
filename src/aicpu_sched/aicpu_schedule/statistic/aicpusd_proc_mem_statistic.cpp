@@ -10,6 +10,7 @@
 
 #include "aicpusd_proc_mem_statistic.h"
 
+#include <cinttypes>
 #include <string>
 #include <fstream>
 #include "aicpusd_util.h"
@@ -119,8 +120,8 @@ bool AicpuSdProcMemStatistic::GetXsMemInfoFromFile(uint64_t& xsMemValue)
     const int32_t ret = sscanf_s(summaryStr.c_str(), "summary: %llu %llu", &allocSize, &realSize);
     if (ret < XSMEM_VALUE_CNT) {
         aicpusd_warn(
-            "read summaryStr:%s failed, ret:%d, allocsize:%llu, real size:%llu", summaryStr.c_str(), ret, allocSize,
-            realSize);
+            "Cannot read summaryStr:%s, ret:%d, allocsize:%" PRIu64 " B, real size:%" PRIu64 " B", summaryStr.c_str(),
+            ret, allocSize, realSize);
         return false;
     }
 

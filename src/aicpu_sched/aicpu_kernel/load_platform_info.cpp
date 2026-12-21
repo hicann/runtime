@@ -9,6 +9,7 @@
  */
 
 #include "load_platform_info.h"
+#include <cinttypes>
 #include "utils/aicpu_kernel_log.h"
 #include "utils/aicpu_kernel_status.h"
 #include "type_def.h"
@@ -74,7 +75,10 @@ int32_t PlatformRebuild::ProcessPlatformInfoMsg(const uint64_t info_args, const 
     char* input_data_info = PtrToPtr<void, char>(ValueToPtr(platform_args->input_data_info));
     KERNEL_CHECK_FALSE(platform_infos->Init(), KERNEL_STATUS_INNER_ERROR, "Fe platformInfo init failed");
     if (!(platform_infos->LoadFromBuffer(input_data_info, platform_args->input_data_len))) {
-        KERNEL_LOG_ERROR("Deserialization failed");
+        KERNEL_LOG_ERROR(
+            "Deserialization of platform info from buffer failed, input_data_info:0x%" PRIx64
+            ", input_data_len:%" PRIu64 " bytes",
+            platform_args->input_data_info, platform_args->input_data_len);
         return KERNEL_STATUS_INNER_ERROR;
     }
     KERNEL_LOG_INFO("The platform info has been loaded successfully.");

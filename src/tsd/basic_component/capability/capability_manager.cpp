@@ -496,8 +496,10 @@ TSD_StatusT CapabilityManager::CapabilityGet(const int32_t type, const uint64_t 
     }
     if (!IsOkToGetCapability(type)) {
         TSD_ERROR(
-            "[CapabilityManager] startCp[%u],type[%d],sessionid[%u]", static_cast<uint32_t>(tsdStartCp_), type,
-            commAgent_.GetSessionId());
+            "[CapabilityManager] CapabilityGet is rejected because cp is not started, device comm is not ready or "
+            "capability type is unsupported, startCp[%u], type[%d], sessionid[%u], deviceCommReady[%d]",
+            static_cast<uint32_t>(tsdStartCp_), type, commAgent_.GetSessionId(),
+            static_cast<int32_t>(commAgent_.GetDeviceComm() != nullptr));
         return TSD_CLT_OPEN_FAILED;
     }
     if (UseStoredCapabityInfo(type, ptr)) {

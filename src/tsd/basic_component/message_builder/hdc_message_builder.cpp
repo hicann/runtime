@@ -184,7 +184,9 @@ TSD_StatusT HdcMessageBuilder::BuildCannHsCheckCode(HDCMessage& msg, const Messa
     msg.set_package_type(ctx.packageType);
     SinkPackageHashCodeInfo* const pkgHostInfo = msg.add_package_hash_code_list();
     if (pkgHostInfo == nullptr) {
-        TSD_ERROR("add package hash code list error");
+        TSD_ERROR(
+            "Add package hash code list failed, packageName[%s], hashCode[%s]", ctx.packageName.c_str(),
+            ctx.hashCode.c_str());
         return TSD_INTERNAL_ERROR;
     }
     pkgHostInfo->set_package_name(ctx.packageName);
@@ -230,7 +232,7 @@ TSD_StatusT HdcMessageBuilder::BuildCommonOpen(HDCMessage& msg, const MessageCon
     for (const std::pair<std::string, std::string>& env : ctx.subProcEnvList) {
         EnvPara* const evnParam = subProcessInfo->add_env_list();
         if (evnParam == nullptr) {
-            TSD_ERROR("add env list error");
+            TSD_ERROR("Add env list failed, envName[%s]", env.first.c_str());
             return TSD_INTERNAL_ERROR;
         }
         evnParam->set_env_name(env.first);
@@ -293,7 +295,9 @@ TSD_StatusT HdcMessageBuilder::BuildNormalCheckCode(HDCMessage& msg, const Messa
     msg.set_type(HDCMessage::TSD_GET_DEVICE_PACKAGE_CHECKCODE_NORMAL);
     SinkPackageHashCodeInfo* const pkgHostInfo = msg.add_package_hash_code_list();
     if (pkgHostInfo == nullptr) {
-        TSD_ERROR("add package hash code list error");
+        TSD_ERROR(
+            "Add package hash code list failed, packageName[%s], hashCode[%s]", ctx.packageName.c_str(),
+            ctx.hashCode.c_str());
         return TSD_INTERNAL_ERROR;
     }
     pkgHostInfo->set_package_name(ctx.packageName);
@@ -301,7 +305,9 @@ TSD_StatusT HdcMessageBuilder::BuildNormalCheckCode(HDCMessage& msg, const Messa
     if (!HostPluginVersionEmpty(ctx.hostPluginVersion)) {
         PluginPackageVersionInfo* const info = msg.add_host_plugin_versions();
         if (info == nullptr) {
-            TSD_ERROR("add host plugin versions error");
+            TSD_ERROR(
+                "Add host plugin versions failed, packageName[%s], version[%s]", ctx.packageName.c_str(),
+                ctx.hostPluginVersion.version.c_str());
             return TSD_INTERNAL_ERROR;
         }
         info->set_package_name(ctx.packageName);

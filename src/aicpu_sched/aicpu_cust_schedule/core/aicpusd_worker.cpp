@@ -90,7 +90,7 @@ int32_t ThreadPool::CreateWorker()
     }
     int32_t ret = AICPU_SCHEDULE_OK;
     const sighandler_t oldHandler = signal(SIGCHLD, SIG_DFL);
-    aicpusd_info("Set SIGCHLD to %d, old sighandler[%d]", SIG_DFL, oldHandler);
+    aicpusd_info("Set SIGCHLD to SIG_DFL, old sighandler[%s]", AicpuUtil::SigHandlerName(oldHandler));
     GetExpandedSysCalls(SYSCALL_WHITE_LIST);
     for (size_t threadIndex = 0UL; threadIndex < workerNum; ++threadIndex) {
         ret = CreateOneWorker(static_cast<uint32_t>(threadIndex));
@@ -112,7 +112,7 @@ int32_t ThreadPool::CreateWorker()
             return AICPU_SCHEDULE_ERROR_INIT_FAILED;
         }
     }
-    aicpusd_info("set SIGCHLD to old sighandler[%d]", oldHandler);
+    aicpusd_info("set SIGCHLD to old sighandler[%s]", AicpuUtil::SigHandlerName(oldHandler));
     (void)signal(SIGCHLD, oldHandler);
     // GetInstance is not null, checked in InitAICPUScheduler
     ret = AicpuSchedule::AicpuMonitor::GetInstance().Run();
@@ -254,7 +254,8 @@ void ThreadPool::Work(const uint32_t threadIndex)
     aicpu::SetUniqueVfId(AicpuDrvManager::GetInstance().GetUniqueVfId());
     const auto aicpuRet = aicpu::aicpuSetContext(&context);
     if (aicpuRet != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Set aicpu context failed, deviceId[%u], thread[%u].", deviceId, threadIndex);
+        aicpusd_err(
+            "Set aicpu context failed, aicpuRet[%d], deviceId[%u], thread[%u].", aicpuRet, deviceId, threadIndex);
         AicpuSchedule::ThreadPool::Instance().PostSem(threadIndex);
         return;
     }
@@ -262,13 +263,13 @@ void ThreadPool::Work(const uint32_t threadIndex)
     const auto ret = halEschedSubscribeEvent(deviceId, DEFAULT_GROUP_ID, threadIndex, EVENT_MASK);
     if (ret != static_cast<int32_t>(DRV_ERROR_NONE)) {
         aicpusd_err(
-            "halEschedSubscribeEvent failed, deviceId[%u], groupId[%u], threadIndex[%u] eventBitmap[%llu].", deviceId,
-            DEFAULT_GROUP_ID, threadIndex, EVENT_MASK);
+            "halEschedSubscribeEvent failed, ret[%d], deviceId[%u], groupId[%u], threadIndex[%u] eventBitmap[%u].", ret,
+            deviceId, DEFAULT_GROUP_ID, threadIndex, EVENT_MASK);
         AicpuSchedule::ThreadPool::Instance().PostSem(threadIndex);
         return;
     }
     aicpusd_info(
-        "halEschedSubscribeEvent success, deviceId[%u], groupId[%u], threadIndex[%u] eventBitmap[%llu].", deviceId,
+        "halEschedSubscribeEvent success, deviceId[%u], groupId[%u], threadIndex[%u] eventBitmap[%u].", deviceId,
         DEFAULT_GROUP_ID, threadIndex, EVENT_MASK);
     if (AicpuSchedule::ThreadPool::Instance().SetAffinity(static_cast<size_t>(threadIndex), deviceId) !=
         AICPU_SCHEDULE_OK) {
@@ -344,6 +345,7 @@ int32_t ThreadPool::AddPidToTask(const size_t threadIndex)
             }
             aicpusd_info("halBindCgroup success");
         } else {
+            aicpusd_err("halBindCgroup is not supported in current device, threadIndex[%zu]", threadIndex);
             return AICPU_SCHEDULE_ERROR_INIT_FAILED;
         }
     } else {
@@ -389,9 +391,12 @@ int32_t ThreadPool::SetAffinityByPm(const size_t threadIndex)
 
 int32_t ThreadPool::SetAffinityBySelf(const size_t threadIndex)
 {
-    if (hasAicpu_ && (AddPidToTask(threadIndex) != AICPU_SCHEDULE_OK)) {
-        aicpusd_err("AddPidToTask failed");
-        return AICPU_SCHEDULE_ERROR_INIT_FAILED;
+    if (hasAicpu_) {
+        const int32_t addPidRet = AddPidToTask(threadIndex);
+        if (addPidRet != AICPU_SCHEDULE_OK) {
+            aicpusd_err("AddPidToTask failed, threadIndex[%zu], ret[%d]", threadIndex, addPidRet);
+            return AICPU_SCHEDULE_ERROR_INIT_FAILED;
+        }
     }
 
     cpu_set_t mask;

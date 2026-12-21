@@ -169,3 +169,38 @@ TEST_F(OperatorKernelCommonTest, DoUpdateDataPtr_FAIL_InvalidOffset)
     info.lastDataOffset = 20U;
     EXPECT_EQ(OperatorKernelCommon::DoUpdateDataPtr(info, 1, dataPtr), AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
 }
+
+namespace {
+int halMbufGetPrivInfoZeroSize(Mbuf* mbuf, void** priv, unsigned int* size)
+{
+    static char destHead[1] = {0};
+    *priv = destHead;
+    *size = 0U;
+    return DRV_ERROR_NONE;
+}
+} // namespace
+
+TEST_F(OperatorKernelCommonTest, Model_CopyMbufHeadInfo_Error4_SrcHeadSizeZero)
+{
+    // srcHeadSize 为 0：覆盖非法头长度日志分支
+    MOCKER(halMbufGetPrivInfo).stubs().will(invoke(halMbufGetPrivInfoZeroSize));
+
+    char src[mbufHeadSize] = {0};
+    void* srcHeaderBuf = (void*)src;
+    uint32_t srcHeadSize = 0U;
+    void* destMbuf = (void*)src;
+
+    int ret = OperatorKernelCommon::CopyMbufHeadInfo(srcHeaderBuf, srcHeadSize, (Mbuf*)destMbuf);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_MALLOC_MEM_FAIL_THROUGH_DRV);
+}
+
+TEST_F(OperatorKernelCommonTest, DoUpdateDataPtr_FAIL_TotalOffsetExceedsDataSize)
+{
+    // totalOffset 超过 data size - sizeof(RuntimeTensorDesc)：覆盖 fusion size 非法日志分支
+    void* dataPtr = nullptr;
+    FusionInfo info = {};
+    info.dataSize = sizeof(RuntimeTensorDesc) + 1U;
+    info.lastFusionOffset = 0;
+    info.lastDataOffset = sizeof(RuntimeTensorDesc) + 1U;
+    EXPECT_EQ(OperatorKernelCommon::DoUpdateDataPtr(info, 1, dataPtr), AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+}

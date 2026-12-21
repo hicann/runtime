@@ -335,6 +335,17 @@ TEST_F(ProfilingAdpUt, BuildProfMiAdditionalData_Test_SegmentWithoutColonRejecte
     EXPECT_EQ(reportData.dataLen, 0U);
 }
 
+TEST_F(ProfilingAdpUt, BuildProfMiAdditionalData_Test_SegmentCountMismatch)
+{
+    // 字段数量与期望不一致（每段均有冒号但段数不足）：覆盖 data.size() != TOTAL_LEN 日志分支
+    const std::string sendData = "Node:GetNext_dequeue_wait, queue size:6";
+    MsprofAdditionalInfo reportData = {};
+    reportData.dataLen = 100U; // preset non-zero to verify reset behavior
+    ProfilingAdp::GetInstance().reportCallback_ = nullptr;
+    ProfilingAdp::GetInstance().BuildProfMiAdditionalData(sendData, reportData);
+    EXPECT_EQ(reportData.dataLen, 0U);
+}
+
 TEST_F(ProfilingAdpUt, ReleaseProfilingWithAdditionalFlagFail)
 {
     ProfilingAdp::GetInstance().reportCallback_ = nullptr;

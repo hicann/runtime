@@ -9,6 +9,7 @@
  */
 #include "aicpusd_event_manager.h"
 #include <algorithm>
+#include <cinttypes>
 #include <cstdint>
 #include <securec.h>
 #include <unistd.h>
@@ -585,7 +586,7 @@ void AicpuEventManager::GetStreamIdAndTaskIdFromEvent(
     const hwts_ts_kernel& tsKernel, uint32_t& streamId, uint64_t& taskId, uint32_t subevent_id) const
 {
     uint32_t tmpStreamId = 0U;
-    aicpusd_info("Get stream id[%u] and task id[%u] from hwts.", tsKernel.streamID, tsKernel.taskID);
+    aicpusd_info("Get stream id[%u] and task id[%" PRIu64 "] from hwts.", tsKernel.streamID, tsKernel.taskID);
     tmpStreamId = static_cast<uint32_t>(tsKernel.streamID);
     if (subevent_id != EVENT_FFTS_PLUS_MSG) {
         taskId = static_cast<uint32_t>(tsKernel.taskID);
@@ -596,7 +597,7 @@ void AicpuEventManager::GetStreamIdAndTaskIdFromEvent(
     } else {
         streamId = INVALID_VAL;
     }
-    aicpusd_info("Get stream id[%u] and task id[%u] in version[%hu].", streamId, taskId, version);
+    aicpusd_info("Get stream id[%u] and task id[%" PRIu64 "] in version[%hu].", streamId, taskId, version);
     return;
 }
 /**
@@ -1178,7 +1179,11 @@ int32_t AicpuEventManager::FillEventCommInfo(const AicpuTopicMailbox& mb, event_
 int32_t AicpuEventManager::FillEventPrivHwtsInfo(const AicpuTopicMailbox& mb, event_info& eventInfo) const
 {
     if (mb.pid == 0U) {
-        aicpusd_run_info("Received a rescue AICPU op; start sending the response.");
+        aicpusd_run_info(
+            "Received a rescue AICPU op (pid is 0); start sending the response, topicId[%u], kernelType[%u], "
+            "streamId[%u], taskId[%u], mailboxId[%u], gid[%u]",
+            static_cast<uint32_t>(mb.topicId), static_cast<uint32_t>(mb.kernelType), static_cast<uint32_t>(mb.streamId),
+            static_cast<uint32_t>(mb.taskId), static_cast<uint32_t>(mb.mailboxId), static_cast<uint32_t>(mb.gid));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 

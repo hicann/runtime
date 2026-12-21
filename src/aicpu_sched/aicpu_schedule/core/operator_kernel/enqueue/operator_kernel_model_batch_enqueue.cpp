@@ -22,7 +22,7 @@ const std::string KERNEL_MODEL_BATCH_ENQUEUE = "modelBatchEnqueue";
 int32_t OperatorKernelModelBatchEnqueue::Compute(const AicpuTaskInfo& kernelTaskInfo, const RunContext& taskContext)
 {
     aicpusd_info(
-        "Start ModelBatchEnque. modelId=%u, streamId=%u, taskId=%u.", taskContext.modelId, kernelTaskInfo.streamID,
+        "Start ModelBatchEnqueue. modelId=%u, streamId=%u, taskId=%u.", taskContext.modelId, kernelTaskInfo.streamID,
         kernelTaskInfo.taskID);
     if (kernelTaskInfo.paraBase == 0UL) {
         aicpusd_err("kernelTaskInfo.paraBase is null");

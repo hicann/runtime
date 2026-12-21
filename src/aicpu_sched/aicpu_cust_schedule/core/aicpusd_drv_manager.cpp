@@ -242,8 +242,8 @@ int32_t AicpuDrvManager::CheckBindHostPid() const
         ret = drvQueryProcessHostPid(pid, nullptr, nullptr, &hostpid, &cpType);
         if ((i % QUERY_BIND_HOST_PID_LOG_INTERVAL) == 0U) {
             aicpusd_run_info(
-                "Query process host pid end, ret=%d, hostpid=%u, expect=%u, cpType=%u", static_cast<int32_t>(ret),
-                hostpid, hostPid_, cpType);
+                "Query process host pid end, ret=%d, hostpid=%u, expect=%d, cpType=%u", static_cast<int32_t>(ret),
+                hostpid, static_cast<int32_t>(hostPid_), cpType);
         }
         if (ret == DRV_ERROR_NO_PROCESS) {
             aicpusd_info("call drvQueryProcessHostPid try again");
@@ -256,19 +256,20 @@ int32_t AicpuDrvManager::CheckBindHostPid() const
             return AICPU_SCHEDULE_ERROR_DRV_ERR;
         }
 
-        aicpusd_info("call drvQueryProcessHostPid result, hostpid[%d], cpType[%d]", hostpid, cpType);
+        aicpusd_info("call drvQueryProcessHostPid result, hostpid[%u], cpType[%u]", hostpid, cpType);
         if (hostPid_ == static_cast<pid_t>(hostpid)) {
-            aicpusd_run_info("call drvQueryProcessHostPid success, hostpid[%d], cpType[%d]", hostpid, cpType);
+            aicpusd_run_info("call drvQueryProcessHostPid success, hostpid[%u], cpType[%u]", hostpid, cpType);
             return AICPU_SCHEDULE_OK;
         } else {
             aicpusd_err(
-                "CheckBindHostPid failed, hostpid not right. ret[%d], pid[%d], hostpid[%d], cpType[%d]",
-                static_cast<int32_t>(ret), pid, hostpid, cpType);
+                "CheckBindHostPid failed, hostpid not right. ret[%d], pid[%d], hostpid[%u], expect hostpid[%d], "
+                "cpType[%u]",
+                static_cast<int32_t>(ret), pid, hostpid, static_cast<int32_t>(hostPid_), cpType);
             return AICPU_SCHEDULE_ERROR_DRV_ERR;
         }
     }
     aicpusd_err(
-        "CheckBindHostPid failed, try timeout. ret[%d], pid[%d], hostpid[%d], cpType[%d]", static_cast<int32_t>(ret),
+        "CheckBindHostPid failed, try timeout. ret[%d], pid[%d], hostpid[%u], cpType[%u]", static_cast<int32_t>(ret),
         pid, hostpid, cpType);
     return AICPU_SCHEDULE_ERROR_DRV_ERR;
 }

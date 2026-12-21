@@ -266,3 +266,37 @@ TEST_F(AicpuThreadPackageWorkerTest, ExtendPostProcess_CopyFails_PropagatesError
     const TSD_StatusT ret = inst.PostProcessPackage();
     EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
 }
+
+TEST_F(AicpuThreadPackageWorkerTest, LoadPackage_MakeDecompressDirFails_ReturnsInternalError)
+{
+    // 覆盖 MoveOriginPackageToDecompressDir 失败分支：日志输出 ret、path 与 reason
+    AicpuThreadPackageWorker inst({0U, 0U});
+    const std::string path = "/home/test";
+    const std::string name = "Ascend-aicpu_syskernels.tar.gz";
+    MOCKER_CPP_VIRTUAL(inst, &AicpuThreadPackageWorker::IsNeedLoadPackage).expects(once()).will(returnValue(true));
+    MOCKER_CPP(&PackageWorkerUtils::MakeDirectory)
+        .expects(once())
+        .will(returnValue(static_cast<TSD_StatusT>(TSD_INTERNAL_ERROR)));
+    MOCKER_CPP_VIRTUAL(inst, &AicpuThreadPackageWorker::PostProcessPackage).expects(never());
+
+    const auto ret = inst.LoadPackage(path, name);
+
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+}
+
+TEST_F(AicpuThreadPackageWorkerTest, IsNeedLoadPackage_SharedOkButUnsharedFails_ReturnsFalse)
+{
+    // 共享校验码获取成功、非共享校验码获取失败：覆盖日志输出 ret 与 reason 的分支
+    AicpuThreadPackageWorker inst({0U, 0U});
+    inst.SetOriginPackageSize(100);
+    uint64_t savedCheckCode = 7U;
+    MOCKER_CPP(&AicpuThreadPackageWorker::GetSavedCheckCodeShared)
+        .stubs()
+        .with(outBound(savedCheckCode))
+        .will(returnValue(static_cast<TSD_StatusT>(TSD_OK)));
+    MOCKER_CPP(&AicpuThreadPackageWorker::GetSavedCheckCodeUnshared)
+        .stubs()
+        .will(returnValue(static_cast<TSD_StatusT>(TSD_INTERNAL_ERROR)));
+
+    EXPECT_FALSE(inst.IsNeedLoadPackage());
+}

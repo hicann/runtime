@@ -254,8 +254,6 @@ std::vector<std::string> PackageEnvInfo::ScanAndMatchPackages(
 
     std::vector<std::string> packages;
     for (const std::string& fileName : files) {
-        TSD_INFO(
-            "[TsdClient][deviceId=%u] check file[%s], packageType[%u]", logicDeviceId_, fileName.c_str(), packageType);
         if (ValidateStr(fileName.c_str(), packagePattern_[packageType].c_str())) {
             TSD_INFO(
                 "[TsdClient][deviceId=%u] find package[%s] in path[%s], packageType[%u]", logicDeviceId_,
@@ -263,6 +261,9 @@ std::vector<std::string> PackageEnvInfo::ScanAndMatchPackages(
             packages.emplace_back(fileName);
         }
     }
+    TSD_INFO(
+        "[TsdClient][deviceId=%u] check files in path[%s] end, fileCount[%d], matchedCount[%zu], packageType[%u]",
+        logicDeviceId_, pkgPath.c_str(), fileCount, packages.size(), packageType);
     return packages;
 }
 

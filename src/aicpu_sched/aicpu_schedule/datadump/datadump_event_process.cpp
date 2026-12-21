@@ -153,7 +153,7 @@ int32_t AicpuEventProcess::SendDumpResponceInfo(AicpuSqeAdapter& adapter, const 
 {
     aicpusd_info("Begin to send response information using tsDevSendMsgAsync function.");
     auto ret = adapter.AicpuDumpResponseToTs(dumpRet);
-    aicpusd_info("Finished to send dump report information, ret[%d].", ret);
+    aicpusd_info("Finished sending dump report information, ret[%d].", ret);
     if (ret != AICPU_SCHEDULE_OK) {
         aicpusd_err("Failed to respond to info, ret[%d]", ret);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
@@ -179,7 +179,7 @@ int32_t AicpuEventProcess::ProcessLoadOpMappingEvent(AicpuSqeAdapter& aicpuSqeAd
     // send response information to ts.
     aicpusd_info("Begin to send response information using tsDevSendMsgAsync function; load ret[%d].", ret);
     ret = aicpuSqeAdapter.AicpuDataDumpLoadResponseToTs(ret);
-    aicpusd_info("Finished to send dump load info report info, ret[%d].", ret);
+    aicpusd_info("Finished sending dump load info report info, ret[%d].", ret);
 
     if (ret != AICPU_SCHEDULE_OK) {
         aicpusd_err("Failed to respond to info, ret[%d]", ret);

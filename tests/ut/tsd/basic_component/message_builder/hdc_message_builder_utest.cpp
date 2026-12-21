@@ -880,3 +880,53 @@ TEST_F(HdcMessageBuilderTest, BuildNormalCheckCode_EmptyPackageNameAndHash)
 }
 
 // ===== SetProcSignPid 间接覆盖：withSign=true / false 两路已在 BuildOpen / BuildClose 中分别命中 =====
+
+// ===== Protobuf 追加字段返回空指针（故障注入） =====
+// msg.add_xxx() 是 pb.h 中生成的内联成员函数，UT 以 -O0 编译时调用点不会内联，
+// 这里 mock 这几个生成接口使其返回空指针，用于覆盖对应的失败分支
+TEST_F(HdcMessageBuilderTest, BuildCannHsCheckCode_AddPackageHashCodeListReturnsNull_ReturnsInternalError)
+{
+    MOCKER_CPP(&HDCMessage::add_package_hash_code_list)
+        .stubs()
+        .will(returnValue(static_cast<SinkPackageHashCodeInfo*>(nullptr)));
+    MessageContext ctx = MakeSeededContext();
+    ctx.packageName = "cann-hcomm-compat.tar.gz";
+    ctx.hashCode = "hash-1234";
+    HDCMessage msg;
+    EXPECT_EQ(HdcMessageBuilder::BuildCannHsCheckCode(msg, ctx), TSD_INTERNAL_ERROR);
+}
+
+TEST_F(HdcMessageBuilderTest, BuildCommonOpen_AddEnvListReturnsNull_ReturnsInternalError)
+{
+    MOCKER_CPP(&HelperSubProcess::add_env_list).stubs().will(returnValue(static_cast<EnvPara*>(nullptr)));
+    MessageContext ctx = MakeSeededContext();
+    ctx.subProcEnvList = {{"K", "V"}};
+    HDCMessage msg;
+    EXPECT_EQ(HdcMessageBuilder::BuildCommonOpen(msg, ctx), TSD_INTERNAL_ERROR);
+}
+
+TEST_F(HdcMessageBuilderTest, BuildNormalCheckCode_AddPackageHashCodeListReturnsNull_ReturnsInternalError)
+{
+    MOCKER_CPP(&HDCMessage::add_package_hash_code_list)
+        .stubs()
+        .will(returnValue(static_cast<SinkPackageHashCodeInfo*>(nullptr)));
+    MessageContext ctx = MakeSeededContext();
+    ctx.packageName = "cann-hcomm-compat.tar.gz";
+    ctx.hashCode = "hash-1234";
+    HDCMessage msg;
+    EXPECT_EQ(HdcMessageBuilder::BuildNormalCheckCode(msg, ctx), TSD_INTERNAL_ERROR);
+}
+
+TEST_F(HdcMessageBuilderTest, BuildNormalCheckCode_AddHostPluginVersionsReturnsNull_ReturnsInternalError)
+{
+    MOCKER_CPP(&HDCMessage::add_host_plugin_versions)
+        .stubs()
+        .will(returnValue(static_cast<PluginPackageVersionInfo*>(nullptr)));
+    MessageContext ctx = MakeSeededContext();
+    ctx.packageName = "cann-hcomm-compat.tar.gz";
+    ctx.hashCode = "hash-1234";
+    ctx.hostPluginVersion.version = "1.0";
+    ctx.hostPluginVersion.timestamp = "20250101";
+    HDCMessage msg;
+    EXPECT_EQ(HdcMessageBuilder::BuildNormalCheckCode(msg, ctx), TSD_INTERNAL_ERROR);
+}

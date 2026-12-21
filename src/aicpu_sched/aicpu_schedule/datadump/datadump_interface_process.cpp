@@ -107,7 +107,7 @@ int32_t AicpuScheduleInterface::InitAICPUScheduler(
     // get aicpu run mode
     const int32_t getRet = GetCurrentRunMode(isOnline);
     if (getRet != AICPU_SCHEDULE_OK) {
-        aicpusd_err("getRet is not ok:%d", getRet);
+        aicpusd_err("Failed to get current run mode, ret:%d", getRet);
         return getRet;
     }
     if (AicpuDrvManager::GetInstance().InitDrvMgr(deviceVec, hostPid, vfId, true, runMode_, hostProcName) !=
@@ -159,7 +159,9 @@ int32_t AicpuScheduleInterface::GetCurrentRunMode(const bool isOnline)
         aicpusd_run_info("Current aicpu mode is offline (call by api).");
         return AICPU_SCHEDULE_OK;
     }
-    aicpusd_err("Datadump only supports thread mode.");
+    aicpusd_err(
+        "Datadump only supports thread mode, current isOnline[%d], expected isOnline[0].",
+        static_cast<int32_t>(isOnline));
     return AICPU_SCHEDULE_ERROR_INIT_CP_FAILED;
 }
 

@@ -106,7 +106,7 @@ int32_t AicpuMonitor::InitAicpuMonitor(const uint32_t deviceId, const bool onlin
     }
 
     aicpusd_run_info(
-        "Init aicpu monitor success, taskTimeout=%lus, tickFreq=%lu", taskTimeout_, aicpu::GetSystemTickFreq());
+        "Init aicpu monitor success, taskTimeout=%lus, tickFreq=%luHz", taskTimeout_, aicpu::GetSystemTickFreq());
     return AICPU_SCHEDULE_OK;
 }
 

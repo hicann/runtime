@@ -80,8 +80,9 @@ uint32_t OperatorKernelModelPrepareNonZeroCopyInput::DoCompute(
         }
         if (srcDataLen < sizeof(RuntimeTensorDesc)) {
             aicpusd_err(
-                "The mbuf datalen is less than tensor desc. modelId[%u], srcDataLen[%lu], addrNum[%u]",
-                taskContext.modelId, srcDataLen, i);
+                "The mbuf datalen is less than tensor desc. modelId[%u], srcDataLen[%lu bytes], required[%zu bytes], "
+                "addrNum[%u]",
+                taskContext.modelId, srcDataLen, sizeof(RuntimeTensorDesc), i);
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
 
@@ -95,8 +96,8 @@ uint32_t OperatorKernelModelPrepareNonZeroCopyInput::DoCompute(
 
         if (srcDataLen < (sizeof(RuntimeTensorDesc) + totalOffset + dataSize)) {
             aicpusd_err(
-                "The mbuf datalen is invalid. modelId[%u], srcDataLen[%lu], addrNum[%u], "
-                "dataSize[%u], totalOffset[%lu].",
+                "The mbuf datalen is invalid. modelId[%u], srcDataLen[%lu bytes], addrNum[%u], "
+                "dataSize[%u bytes], totalOffset[%lu bytes].",
                 taskContext.modelId, srcDataLen, i, dataSize, totalOffset);
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }

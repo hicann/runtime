@@ -285,7 +285,7 @@ void AicpuDrvManager::InitSocType(const uint32_t deviceId)
     int64_t hardwareVersion = 0L;
     const int32_t ret = AicpuGetDeviceInfo(deviceId, MODULE_TYPE_SYSTEM, INFO_TYPE_VERSION, &hardwareVersion);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Get device info failed, deviceId=%u", deviceId);
+        aicpusd_err("Get device info failed, deviceId=%u, ret=%d", deviceId, ret);
         return;
     }
 
@@ -384,7 +384,7 @@ int32_t AicpuDrvManager::InitDrvSchedModule(const uint32_t grpId, const std::map
         const StatusCode status = GetAicpuDeployContext(deployCtx);
         if (status != AICPU_SCHEDULE_OK) {
             (void)DettachAllDevice(i);
-            aicpusd_err("Get current deploy ctx failed.");
+            aicpusd_err("Get current deploy ctx failed, status[%d].", status);
             return status;
         }
         const uint32_t aicpuNum = GetAicpuNumPerDevice();
@@ -556,11 +556,14 @@ int32_t AicpuDrvManager::CheckBindHostPid() const
         ret = drvQueryProcessHostPid(pid, nullptr, nullptr, &hostpid, &cpType);
         if ((i % QUERY_BIND_HOST_PID_LOG_INTERVAL) == 0U) {
             aicpusd_run_info(
-                "Query process host pid end, ret=%d, hostpid=%u, expect=%u, cpType=%u", static_cast<int32_t>(ret),
-                hostpid, hostPid_, cpType);
+                "Query process host pid end, ret=%d, hostpid=%u, expect=%d, cpType=%u", static_cast<int32_t>(ret),
+                hostpid, static_cast<int32_t>(hostPid_), cpType);
         }
         if (ret == DRV_ERROR_NO_PROCESS) {
-            aicpusd_info("call drvQueryProcessHostPid try again");
+            if ((i % QUERY_BIND_HOST_PID_LOG_INTERVAL) == 0U) {
+                aicpusd_info(
+                    "call drvQueryProcessHostPid try again, ret[%d], tryTimes[%u]", static_cast<int32_t>(ret), i);
+            }
             (void)usleep(QUERY_BIND_HOST_PID_INTERVBALE);
             continue;
         }
@@ -570,19 +573,19 @@ int32_t AicpuDrvManager::CheckBindHostPid() const
             return AICPU_SCHEDULE_ERROR_DRV_ERR;
         }
 
-        aicpusd_info("call drvQueryProcessHostPid result, hostpid[%d], cpType[%d]", hostpid, cpType);
+        aicpusd_info("call drvQueryProcessHostPid result, hostpid[%u], cpType[%u]", hostpid, cpType);
         if (hostPid_ == static_cast<pid_t>(hostpid)) {
-            aicpusd_run_info("call drvQueryProcessHostPid successfully, hostpid[%d], cpType[%d].", hostpid, cpType);
+            aicpusd_run_info("call drvQueryProcessHostPid successfully, hostpid[%u], cpType[%u].", hostpid, cpType);
             return AICPU_SCHEDULE_OK;
         } else {
             aicpusd_err(
-                "CheckBindHostPid failed, hostpid not right. ret[%d], pid[%d], hostpid[%d], cpType[%d]",
+                "CheckBindHostPid failed, hostpid not right. ret[%d], pid[%d], hostpid[%u], cpType[%u]",
                 static_cast<int32_t>(ret), pid, hostpid, cpType);
             return AICPU_SCHEDULE_ERROR_DRV_ERR;
         }
     }
     aicpusd_err(
-        "CheckBindHostPid failed, try timeout. ret[%d], pid[%d], hostpid[%d], cpType[%d]", static_cast<int32_t>(ret),
+        "CheckBindHostPid failed, try timeout. ret[%d], pid[%d], hostpid[%u], cpType[%u]", static_cast<int32_t>(ret),
         pid, hostpid, cpType);
     return AICPU_SCHEDULE_ERROR_DRV_ERR;
 }
@@ -595,7 +598,7 @@ uint32_t AicpuDrvManager::GetAicpuNum() const
 
 std::vector<uint32_t> AicpuDrvManager::GetDeviceList() const
 {
-    aicpusd_info("Get device list");
+    aicpusd_info("Get device list, deviceNum[%zu]", deviceVec_.size());
     return deviceVec_;
 }
 

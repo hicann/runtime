@@ -9,6 +9,7 @@
  */
 #include "aicpusd_event_manager.h"
 
+#include <cinttypes>
 #include <string>
 #include <securec.h>
 #include <sstream>
@@ -92,7 +93,7 @@ void AicpuEventManager::GetStreamIdAndTaskIdFromEvent(
     const hwts_ts_kernel& tsKernel, uint32_t& streamId, uint64_t& taskId, uint32_t subevent_id) const
 {
     uint32_t tmpStreamId = 0U;
-    aicpusd_info("Get stream id[%u] and task id[%u] from hwts.", tsKernel.streamID, tsKernel.taskID);
+    aicpusd_info("Get stream id[%u] and task id[%" PRIu64 "] from hwts.", tsKernel.streamID, tsKernel.taskID);
     tmpStreamId = static_cast<uint32_t>(tsKernel.streamID);
     if (subevent_id != EVENT_FFTS_PLUS_MSG) {
         taskId = static_cast<uint32_t>(tsKernel.taskID);
@@ -103,7 +104,7 @@ void AicpuEventManager::GetStreamIdAndTaskIdFromEvent(
     } else {
         streamId = INVALID_VAL;
     }
-    aicpusd_info("Get stream id[%u] and task id[%u] in version[%hu].", streamId, taskId, version);
+    aicpusd_info("Get stream id[%u] and task id[%" PRIu64 "] in version[%hu].", streamId, taskId, version);
     return;
 }
 /**
@@ -513,7 +514,7 @@ void AicpuEventManager::LoopProcess(const uint32_t threadIndex)
     while (runningFlag_) {
         DoOnce(threadIndex);
     }
-    aicpusd_info("The loop of getting event is exit in thread[%u].", threadIndex);
+    aicpusd_info("The loop of getting event has exited in thread[%u].", threadIndex);
 }
 
 void AicpuEventManager::SetRunningFlag(const bool runningFlag) { runningFlag_ = runningFlag; }

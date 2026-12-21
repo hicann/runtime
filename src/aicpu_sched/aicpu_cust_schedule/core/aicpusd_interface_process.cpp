@@ -9,6 +9,7 @@
  */
 #include <sys/file.h>
 #include <sys/ioctl.h>
+#include <string>
 #include "aicpusd_interface_process.h"
 #include <unistd.h>
 #include "ascend_hal.h"
@@ -289,10 +290,12 @@ void AicpuScheduleInterface::SetCustAicpuMainThreadAffinity(const AicpuSchedule:
     std::vector<uint32_t> cpuIds = startParams.GetControlCpuList();
     cpu_set_t cpuset;
     CPU_ZERO(&cpuset);
+    std::string cpuIdList;
     for (const auto cpuId : cpuIds) {
         CPU_SET(cpuId, &cpuset);
-        aicpusd_info("prepare bind threadId=%lu to cpuId=%u", threadId, static_cast<uint32_t>(cpuId));
+        cpuIdList += std::to_string(cpuId) + " ";
     }
+    aicpusd_info("prepare to bind threadId=%lu to cpuIds[%s]", threadId, cpuIdList.c_str());
     aicpusd_run_info("begin call pthread_setaffinity_np threadId=%lu", threadId);
     // 设置线程亲和性
     int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
@@ -306,18 +309,20 @@ void AicpuScheduleInterface::SetCustAicpuMainThreadAffinity(const AicpuSchedule:
         aicpusd_err("BindCpu threadId=%lu get affinity failed, ret=%d", threadId, ret);
         return;
     }
+    cpuIdList.clear();
     for (int32_t cpuId = 0; cpuId < CPU_SETSIZE; cpuId++) {
         if (CPU_ISSET(cpuId, &cpuset) != 0) {
-            aicpusd_info("BindCpu threadId=%lu to cpuId=%d success", threadId, static_cast<int32_t>(cpuId));
+            cpuIdList += std::to_string(cpuId) + " ";
         }
     }
+    aicpusd_info("BindCpu threadId=%lu to cpuIds[%s] success", threadId, cpuIdList.c_str());
 }
 
 bool AicpuScheduleInterface::AttachHostGroup(
     const std::vector<std::string>& groupNameVec, const uint32_t grpNameNum) const
 {
     if (grpNameNum == 0U) {
-        aicpusd_info("There is not group need to be attached");
+        aicpusd_info("There is no group that needs to be attached");
         return true;
     }
     if (groupNameVec.empty()) {
@@ -378,7 +383,7 @@ void RegCreateCustMc2MaintenanceThreadCallBack()
     createCustMc2MaintenanceThreadInfo.eventType = TSD_EVENT_START_MC2_THREAD;
     int32_t ret = RegEventMsgCallBackFunc(&createCustMc2MaintenanceThreadInfo);
     if (ret != 0) {
-        aicpusd_err("Reg create cust mc2 maintenance thread failed");
+        aicpusd_err("Reg create cust mc2 maintenance thread failed, ret=%d", ret);
         return;
     }
 }

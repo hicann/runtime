@@ -10,6 +10,7 @@
 
 #include "operator_kernel_prepare_dynamic_input_output.h"
 
+#include <string>
 #include "aicpusd_status.h"
 #include "aicpusd_model_execute.h"
 #include "aicpusd_resource_manager.h"
@@ -141,14 +142,17 @@ int32_t PrepareDynamicInputOutputBase::PrepareReqMsg(
     // CalculateReqMsgSize
     size_t reqMsgSize = 0U;
     const uint32_t* const inputDynamicFlags = PtrToPtr<void, uint32_t>(ValueToPtr(param->inputDynamicFlagsAddr));
+    std::string inputDynamicFlagInfo;
     for (size_t i = 0U; i < static_cast<size_t>(param->inputsNum); ++i) {
-        aicpusd_info("inputDynamicFlags[%zu] is %u.", i, inputDynamicFlags[i]);
+        inputDynamicFlagInfo += std::to_string(i) + ":" + std::to_string(inputDynamicFlags[i]) + " ";
         if (inputDynamicFlags[i] > 0U) {
             reqMsgSize += sizeof(RuntimeTensorDesc);
         } else {
             reqMsgSize += sizeof(uint64_t);
         }
     }
+    aicpusd_info(
+        "PrepareReqMsg input num[%u], index: inputDynamicFlag[%s].", param->inputsNum, inputDynamicFlagInfo.c_str());
     reqMsgSize += sizeof(uint64_t) * static_cast<size_t>(param->outputsNum);
     // AllocReqMbuf
     Mbuf* reqMbuf =
@@ -187,6 +191,7 @@ int32_t PrepareDynamicInputOutputBase::PrepareReqMsg(
     }
 
     const uint32_t* const srcFusionOffsets = PtrToPtr<void, uint32_t>(ValueToPtr(param->inputFusionOffsetsAddr));
+    std::string updatedAddrInfo;
     for (size_t i = 0U; i < static_cast<size_t>(param->inputsNum); ++i) {
         Mbuf* const inputMbuf = *(reinterpret_cast<Mbuf**>(inputPptrs[i]));
         void* dataPtr = nullptr;
@@ -204,7 +209,7 @@ int32_t PrepareDynamicInputOutputBase::PrepareReqMsg(
                 aicpusd_err("Failed to update the[%zu]th data addr. fusion offset = %d.", i, srcFusionOffsets[i]);
                 return ret;
             }
-            aicpusd_info("Successfully updated the[%zu]th data addr. fusion offset = %d.", i, srcFusionOffsets[i]);
+            updatedAddrInfo += std::to_string(i) + ":" + std::to_string(srcFusionOffsets[i]) + " ";
         }
 
         if (inputDynamicFlags[i] > 0U) {
@@ -221,6 +226,9 @@ int32_t PrepareDynamicInputOutputBase::PrepareReqMsg(
             *dataAddr = static_cast<uint64_t>(PtrToValue(dataPtr) + sizeof(RuntimeTensorDesc));
             reqCursor += sizeof(uint64_t);
         }
+    }
+    if (!updatedAddrInfo.empty()) {
+        aicpusd_info("Successfully updated data addr, index: fusion offset[%s].", updatedAddrInfo.c_str());
     }
 
     const int64_t* const outputTensorSizes = PtrToPtr<void, int64_t>(ValueToPtr(param->outputTensorSizesAddr));

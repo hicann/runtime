@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "aicpusd_mc2_maintenance_thread.h"
+#include <string>
 #include <string.h>
 #include <sched.h>
 #include <semaphore.h>
@@ -153,11 +154,12 @@ int32_t AicpuMc2MaintenanceThread::SetMc2MantenanceThreadAffinity()
         pthread_t threadId = pthread_self();
         threadId_ = GetTid();
         cpu_set_t cpuset;
+        std::string cpuIdList;
         for (const auto cpuId : ccpuIds) {
             CPU_SET(cpuId, &cpuset);
-            aicpusd_info(
-                "prepare bind threadId=%lu to cpuId=%u, type=%u", threadId, static_cast<uint32_t>(cpuId), type_);
+            cpuIdList += std::to_string(cpuId) + " ";
         }
+        aicpusd_info("prepare to bind threadId=%lu to cpuIds[%s], type=%u", threadId, cpuIdList.c_str(), type_);
         const int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
         if (ret != 0) {
             aicpusd_err("aicpu bind tid by self, res[%d], error[%s], type[%u].", ret, strerror(errno), type_);

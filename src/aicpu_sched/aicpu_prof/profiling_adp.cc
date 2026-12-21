@@ -683,7 +683,8 @@ void ProfilingAdp::BuildProfMiAdditionalData(const std::string& sendData, Msprof
         posComma = tmpSendData.find(",");
     }
     if (data.size() != TOTAL_LEN) {
-        AICPU_LOG_ERROR("Data format is not as expected.");
+        AICPU_LOG_ERROR(
+            "Data format is not as expected, data segment num[%zu], expected segment num[%d].", data.size(), TOTAL_LEN);
         reportData.dataLen = 0;
         return;
     }

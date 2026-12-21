@@ -32,7 +32,7 @@ TSD_StatusT AicpuPackageProcess::CheckPackageName(const std::string& soInstallPa
     std::string srcPkgName("");
     TSD_StatusT ret = GetSrcPackageName(packageName, srcPkgName);
     if (ret != TSD_OK) {
-        TSD_ERROR("Get src package name failed");
+        TSD_ERROR("Get src package name failed, packageName=%s, ret=%u", packageName.c_str(), ret);
         return ret;
     }
 

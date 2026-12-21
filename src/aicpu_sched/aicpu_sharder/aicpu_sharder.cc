@@ -19,6 +19,7 @@
 #include <cstring>
 #include <algorithm>
 #include <cerrno>
+#include <cinttypes>
 
 #include "aicpu_sharder_log.h"
 #include "aicpu_context.h"
@@ -87,9 +88,10 @@ void SharderNonBlock::ParallelFor(const int64_t total, const int64_t perUnitSize
         parallelId = parallelId_.load();
     }
 
-    AICPUE_LOGI("In parallel for. parallelId=%u, total=%ld, perUnitSize=%ld", parallelId, total, perUnitSize);
+    AICPUE_LOGI(
+        "In parallel for. parallelId=%u, total=%" PRId64 ", perUnitSize=%" PRId64 "", parallelId, total, perUnitSize);
     if ((total <= 0) || (work == nullptr)) {
-        AICPUE_LOGE("Invalid param. parallelId=%u, total=%ld", parallelId, total);
+        AICPUE_LOGE("Invalid param. parallelId=%u, total=%" PRId64 "", parallelId, total);
         return;
     }
 
@@ -113,7 +115,8 @@ void SharderNonBlock::ParallelFor(const int64_t total, const int64_t perUnitSize
     // There is no need to submit an event if shardNum is 1
     if (shardNum == 1) {
         AICPUE_LOGI(
-            "Executes on the current thread because shardNum is 1. parallelId=%u, total=%ld, perUnitSize=%ld",
+            "Executes on the current thread because shardNum is 1. parallelId=%u, total=%" PRId64
+            ", perUnitSize=%" PRId64 "",
             parallelId, total, perUnitSize);
         work(0, total);
         return;
@@ -128,7 +131,8 @@ void SharderNonBlock::ExecuteParallelFor(
     const uint32_t parallelId)
 {
     AICPUE_LOGI(
-        "Op parallel process start. parallelId=%u, shardNum=%ld, blockSize=%ld", parallelId, shardNum, blockSize);
+        "Op parallel process start. parallelId=%u, shardNum=%" PRId64 ", blockSize=%" PRId64 "", parallelId, shardNum,
+        blockSize);
 
     std::atomic<int64_t> cpuNumCounter(shardNum);
     sem_t aicpuSem;
@@ -149,12 +153,13 @@ void SharderNonBlock::ExecuteParallelFor(
             // In order to ensure that user's work function exception does not affect multithread services,
             // exception capture is needed. Exception type is not cared here, and error log is printed.
             AICPUE_LOGI(
-                "Start call work func. parallelId=%u, shardNum=%ld, taskIndex=%u", parallelId, shardNum, taskIndex);
+                "Start call work func. parallelId=%u, shardNum=%" PRId64 ", taskIndex=%u", parallelId, shardNum,
+                taskIndex);
             try {
                 work(start, limit);
             } catch (std::exception& e) {
                 AICPUE_LOGE(
-                    "Exception occurred in work func. parallelId=%u, shardNum=%ld, taskIndex=%u, "
+                    "Exception occurred in work func. parallelId=%u, shardNum=%" PRId64 ", taskIndex=%u, "
                     "exception=%s",
                     parallelId, shardNum, taskIndex, e.what());
             }
@@ -164,7 +169,8 @@ void SharderNonBlock::ExecuteParallelFor(
                 AICPUE_LOGE("sem_post error with message: %s", strerror(errno));
             }
             AICPUE_LOGI(
-                "End call work func. parallelId=%u, shardNum=%ld, taskIndex=%u", parallelId, shardNum, taskIndex);
+                "End call work func. parallelId=%u, shardNum=%" PRId64 ", taskIndex=%u", parallelId, shardNum,
+                taskIndex);
         };
 
         taskQueue.push(aicpuClosure);
@@ -210,7 +216,7 @@ void SharderNonBlock::DoTaskItself(
             std::string opname("");
             (void)GetOpname(GetAicpuThreadIndex(), opname);
             AICPUE_RUN_LOGW(
-                "Get event num has exceeded %u. parallelId=%u, cpuNumCounter=%ld, shardNum=%ld, "
+                "Get event num has exceeded %u. parallelId=%u, cpuNumCounter=%" PRId64 ", shardNum=%" PRId64 ", "
                 "opName=%s",
                 GET_EVENT_LIMITED_NUM, parallelId, cpuNumCounter.load(), shardNum, opname.c_str());
         }
@@ -220,7 +226,9 @@ void SharderNonBlock::DoTaskItself(
 void SharderNonBlock::ExecuteParallelForHash(
     const int64_t total, const int64_t cpuNums, const SharderWork& work, const uint32_t parallelId)
 {
-    AICPUE_LOGI("Op hash parallel process start. parallelId=%u, total=%ld, cpuNums=%ld", parallelId, total, cpuNums);
+    AICPUE_LOGI(
+        "Op hash parallel process start. parallelId=%u, total=%" PRId64 ", cpuNums=%" PRId64 "", parallelId, total,
+        cpuNums);
 
     std::atomic<int64_t> cpuNumCounter(cpuNums);
     sem_t aicpuSem;
@@ -235,7 +243,7 @@ void SharderNonBlock::ExecuteParallelForHash(
         const Closure aicpuClosure = [&aicpuSem, &work, &cpuNumCounter, total, cur, parallelId]() {
             cpuNumCounter--;
             AICPUE_LOGI(
-                "Start call work func. parallelId=%u, cur=%ld, cpuNumCounter=%ld", parallelId, cur,
+                "Start call work func. parallelId=%u, cur=%" PRId64 ", cpuNumCounter=%" PRId64 "", parallelId, cur,
                 cpuNumCounter.load());
             work(total, cur);
 
@@ -282,7 +290,9 @@ void SharderNonBlock::ParallelForHash(const int64_t total, const int64_t cpuNums
     }
 
     if ((total <= 0) || (work == nullptr)) {
-        AICPUE_LOGE("invalid param: total<=0 or work is nullptr");
+        AICPUE_LOGE(
+            "invalid param: total=%" PRId64 " (should be > 0) or work is nullptr[%d]", total,
+            static_cast<int32_t>(work == nullptr));
         return;
     }
 

@@ -97,7 +97,6 @@ TSD_StatusT PackageProcessConfig::ParseConfigDataFromFile(const std::string& pkg
     std::string inputLine;
     size_t itCnt = 0;
     while (getline(inFile, inputLine) && itCnt < MAX_CONFIG_NUM) {
-        TSD_INFO("read config data current line:%s", inputLine.c_str());
         std::string packageName;
         const size_t pos = inputLine.find(PACKAGE_CONFIG_NAME);
         if (pos != std::string::npos) {
@@ -118,6 +117,7 @@ TSD_StatusT PackageProcessConfig::ParseConfigDataFromFile(const std::string& pkg
             itCnt++;
         }
     }
+    TSD_INFO("read config data end, package count[%zu], config file:%s", itCnt, conFile.c_str());
     finishParse_ = true;
     return TSD_OK;
 }
@@ -127,7 +127,7 @@ bool PackageProcessConfig::ParseSinglePara(
 {
     const std::size_t pos = inputLine.find(":");
     if (pos == std::string::npos) {
-        TSD_ERROR("invalid config line:%s", inputLine.c_str());
+        TSD_ERROR("invalid config line:%s, expected format is \"key:value\"", inputLine.c_str());
         return false;
     }
     std::string key = inputLine.substr(0, pos);
@@ -136,7 +136,13 @@ bool PackageProcessConfig::ParseSinglePara(
     Trim(value);
     const auto iter = configParaParseFuncMap_.find(key);
     if (iter == configParaParseFuncMap_.end()) {
-        TSD_ERROR("invalid config item:%s, line:%s", key.c_str(), inputLine.c_str());
+        std::string validItems;
+        for (const auto& configItem : configParaParseFuncMap_) {
+            validItems += configItem.first + " ";
+        }
+        TSD_ERROR(
+            "invalid config item:%s, line:%s, valid items are [%s]", key.c_str(), inputLine.c_str(),
+            validItems.c_str());
         return false;
     }
     if ((this->*(iter->second))(value, tempNode)) {
@@ -153,7 +159,13 @@ bool PackageProcessConfig::ParseInstallPath(const std::string& para, PackConfDet
         (void)TransStrToInt(para, result);
         tempNode.decDstDir = static_cast<DeviceInstallPath>(result);
     } else {
-        TSD_ERROR("invalid installPath:%s", para.c_str());
+        TSD_ERROR(
+            "invalid installPath:%s, expected one of [RUNTIME_PATH(%d), OM_PATH(%d), AICPU_KERNELS_PATH(%d), "
+            "COMPAT_PLUGIN_PATH(%d)]",
+            para.c_str(), static_cast<int32_t>(DeviceInstallPath::RUNTIME_PATH),
+            static_cast<int32_t>(DeviceInstallPath::OM_PATH),
+            static_cast<int32_t>(DeviceInstallPath::AICPU_KERNELS_PATH),
+            static_cast<int32_t>(DeviceInstallPath::COMPAT_PLUGIN_PATH));
         return false;
     }
     return true;

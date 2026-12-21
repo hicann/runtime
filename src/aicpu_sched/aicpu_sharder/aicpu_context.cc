@@ -196,7 +196,7 @@ const aicpuProfContext_t& aicpuGetProfContext() { return g_curProfCtx; }
 status_t InitTaskMonitorContext(uint32_t aicpuCoreCnt)
 {
     if (aicpuCoreCnt == 0U) {
-        AICPUE_LOGE("invalid aicpu core count[%u]", aicpuCoreCnt);
+        AICPUE_LOGE("invalid aicpu core count[%u], it should be greater than 0", aicpuCoreCnt);
         return AICPU_ERROR_FAILED;
     }
     AICPUE_LOGI("aicpu core count[%u]", aicpuCoreCnt);
@@ -446,7 +446,7 @@ void SetStreamDvppBuffBychlType(const AicpuDvppChlType chlType, const uint64_t b
     if (iter != g_streamAndChannelMap[chlType].end()) {
         iter->second.dvppBuff = buff;
         iter->second.dvppBuffLen = buffLen;
-        AICPUE_LOGI("Set dvpp len [%lu], stream [%u].", buffLen, streamId);
+        AICPUE_LOGI("Set dvpp len [%lu bytes], stream [%u].", buffLen, streamId);
     }
     (void)pthread_rwlock_unlock(&g_streamAndChannelMapLock[chlType]);
     return;
@@ -467,7 +467,7 @@ void SetStreamDvppBuffByStreamId(
     if (iter != g_streamAndChannelMap[chlType].end()) {
         iter->second.dvppBuff = buff;
         iter->second.dvppBuffLen = buffLen;
-        AICPUE_LOGI("Set dvpp len [%lu], stream [%u].", buffLen, streamId);
+        AICPUE_LOGI("Set dvpp len [%lu bytes], stream [%u].", buffLen, streamId);
     }
     (void)pthread_rwlock_unlock(&g_streamAndChannelMapLock[chlType]);
     return;
@@ -494,7 +494,7 @@ void GetDvppBufAndLenBychlType(const AicpuDvppChlType chlType, uint8_t** buff, u
     if (iter != g_streamAndChannelMap[chlType].end()) {
         *buff = iter->second.dvppBuff;
         *buffLen = iter->second.dvppBuffLen;
-        AICPUE_LOGI("Get dvpp len [%lu], stream [%u].", *buffLen, streamId);
+        AICPUE_LOGI("Get dvpp len [%lu bytes], stream [%u].", *buffLen, streamId);
     }
     (void)pthread_rwlock_unlock(&g_streamAndChannelMapLock[chlType]);
     return;

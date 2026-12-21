@@ -10,10 +10,12 @@
 
 #include "operator_kernel_post_process_dynamic_output.h"
 
+#include <string>
 #include "aicpusd_status.h"
 #include "aicpusd_model_execute.h"
 #include "aicpusd_resource_manager.h"
 #include "operator_kernel_common.h"
+#include "common/aicpusd_util.h"
 
 namespace AicpuSchedule {
 namespace {
@@ -61,10 +63,11 @@ int32_t OperatorKernelPostProcessDynamicOutput::CopyTensorDesc(
 
     void* customBuf = nullptr;
     uint32_t customBufSize = 0U;
+    std::string dynamicFlagInfo;
     for (size_t index = 0U; index < param->outputsNum; ++index) {
-        aicpusd_info("dynamicFlags[%zu] is %u.", index, dynamicFlags[index]);
+        dynamicFlagInfo += std::to_string(index) + ":" + std::to_string(dynamicFlags[index]) + " ";
         if (outputPptrs[index] == 0U) {
-            aicpusd_err("the [%zu]th outputMbufPtr is null", index);
+            aicpusd_err("the [%zu]th outputMbufPtr is null, dynamicFlag[%u].", index, dynamicFlags[index]);
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
 
@@ -74,6 +77,8 @@ int32_t OperatorKernelPostProcessDynamicOutput::CopyTensorDesc(
             const auto ret =
                 AllocatedOutput(param, outputMbuf, dynamicFlags[index], index, &dynamicSrcDesc, &staticSrcDesc);
             if (ret != AICPU_SCHEDULE_OK) {
+                aicpusd_err(
+                    "AllocatedOutput failed, index[%zu], dynamicFlag[%u], ret[%d].", index, dynamicFlags[index], ret);
                 return ret;
             }
             continue;
@@ -83,16 +88,23 @@ int32_t OperatorKernelPostProcessDynamicOutput::CopyTensorDesc(
             const auto getHeadRet = GetMbufHeadFromResp(
                 reinterpret_cast<Mbuf**>(param->respMsgMbufAddr), taskContext, &customBuf, &customBufSize);
             if (getHeadRet != AICPU_SCHEDULE_OK) {
+                aicpusd_err(
+                    "GetMbufHeadFromResp failed, index[%zu], dynamicFlag[%u], ret[%d].", index, dynamicFlags[index],
+                    getHeadRet);
                 return getHeadRet;
             }
             const auto ret = PostProcessForOutputToAllocate(
                 param, reinterpret_cast<Mbuf**>(outputPptrs[index]), index, &dynamicSrcDesc, customBuf, customBufSize,
                 taskContext);
             if (ret != AICPU_SCHEDULE_OK) {
+                aicpusd_err(
+                    "PostProcessForOutputToAllocate failed, index[%zu], dynamicFlag[%u], ret[%d].", index,
+                    dynamicFlags[index], ret);
                 return ret;
             }
         }
     }
+    aicpusd_info("CopyTensorDesc output num[%u], index: dynamicFlag[%s].", param->outputsNum, dynamicFlagInfo.c_str());
     return AICPU_SCHEDULE_OK;
 }
 

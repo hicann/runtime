@@ -100,7 +100,7 @@ aeStatus_t SingleSoManager::Init(const std::string& guardDirName, const std::str
 aeStatus_t SingleSoManager::CheckSoFile(const std::string& guardDirName, const std::string& soFile)
 {
     if (guardDirName.empty()) {
-        AE_INFO_LOG(AE_MODULE_ID, "guardDirName is empty, no need check");
+        AE_INFO_LOG(AE_MODULE_ID, "guardDirName is empty, no need to check");
         return AE_STATUS_SUCCESS;
     }
 
@@ -577,7 +577,8 @@ aeStatus_t MultiSoManager::CreateSingleSoMgr(
     // This thread get the lock and create the new single so Manager
     SingleSoManager* const newSSoMngr = new (std::nothrow) SingleSoManager();
     AE_MEMORY_LOG(
-        AE_MODULE_ID, "MallocMemory, func=new, size=%zu, purpose=SingleSoManager object", sizeof(SingleSoManager));
+        AE_MODULE_ID, "MallocMemory, func=new, size=%zu bytes, purpose=SingleSoManager object",
+        sizeof(SingleSoManager));
     if (newSSoMngr == nullptr) {
         AE_ERR_LOG(AE_MODULE_ID, "Create newSSoMngr ptr failed");
         return AE_STATUS_INNER_ERROR;

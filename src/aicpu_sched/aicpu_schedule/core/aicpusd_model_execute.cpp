@@ -10,6 +10,7 @@
 
 #include "aicpusd_model_execute.h"
 #include <algorithm>
+#include <string>
 #include <stack>
 #include <cstring>
 #include "aicpusd_resource_manager.h"
@@ -473,19 +474,23 @@ StatusCode AicpuModelManager::SetPidPriority(const AicpuPriInfo& cfg, const std:
     aicpusd_info(
         "[AicpuModelEschedPriority] Begin to set pid priority vect size[%u], pidPriority[%d], input[%d]",
         deviceVec.size(), curPidPri_, cfg.pidPriority);
+    std::string successDeviceList;
     for (size_t i = 0U; i < deviceVec.size(); i++) {
         if (cfg.pidPriority < curPidPri_ || curPidPri_ == INVALID_ESCAPE_PRI_VALUE) {
             const auto ret = halEschedSetPidPriority(deviceVec[i], static_cast<SCHEDULE_PRIORITY>(cfg.pidPriority));
             if (ret != DRV_ERROR_NONE) {
                 aicpusd_err(
-                    "[AicpuModelEschedPriority]Failed to set priority [%d], deviceid[%u], result[%d].", cfg.pidPriority,
-                    deviceVec[i], ret);
+                    "[AicpuModelEschedPriority] Failed to set priority [%d], device index[%zu], deviceid[%u], "
+                    "result[%d], set devices[%s].",
+                    cfg.pidPriority, i, deviceVec[i], ret, successDeviceList.c_str());
                 return AICPU_SCHEDULE_ERROR_DRV_ERR;
             }
-            aicpusd_info(
-                "[AicpuModelEschedPriority] set pid priority success Index[%u], deviceid[%u]", i, deviceVec[i]);
+            successDeviceList += std::to_string(deviceVec[i]) + " ";
             curPidPri_ = cfg.pidPriority;
         }
+    }
+    if (!successDeviceList.empty()) {
+        aicpusd_info("[AicpuModelEschedPriority] set pid priority success, devices[%s]", successDeviceList.c_str());
     }
     aicpusd_info("[AicpuModelEschedPriority] end to set pid priority pidPriority[%d]", curPidPri_);
     return AICPU_SCHEDULE_OK;
@@ -505,28 +510,36 @@ StatusCode AicpuModelManager::SetEventPriority(const AicpuPriInfo& cfg, const st
     aicpusd_info(
         "[AicpuModelEschedPriority] Begin to set event priority vecSize[%u], eventPri[%d], input[%d]", deviceVec.size(),
         curEventPri_, cfg.eventPriority);
+    std::string emptyToNotEmptyDeviceList;
+    std::string fullToNotFullDeviceList;
     for (size_t i = 0U; i < deviceVec.size(); i++) {
         auto ret = halEschedSetEventPriority(
             deviceVec[i], EVENT_QUEUE_EMPTY_TO_NOT_EMPTY, static_cast<SCHEDULE_PRIORITY>(cfg.eventPriority));
         if (ret != DRV_ERROR_NONE) {
-            aicpusd_err("[AicpuModelEschedPriority] failed to set EVENT_QUEUE_EMPTY_TO_NOT_EMPTY ret[%d].", ret);
+            aicpusd_err(
+                "[AicpuModelEschedPriority] failed to set EVENT_QUEUE_EMPTY_TO_NOT_EMPTY, device index[%zu], "
+                "deviceid[%u], ret[%d], set devices[%s].",
+                i, deviceVec[i], ret, emptyToNotEmptyDeviceList.c_str());
             return AICPU_SCHEDULE_ERROR_DRV_ERR;
         }
-        aicpusd_info(
-            "[AicpuModelEschedPriority] set EVENT_QUEUE_EMPTY_TO_NOT_EMPTY priority success Index[%u], "
-            "deviceid[%u]",
-            i, deviceVec[i]);
+        emptyToNotEmptyDeviceList += std::to_string(deviceVec[i]) + " ";
         ret = halEschedSetEventPriority(
             deviceVec[i], EVENT_QUEUE_FULL_TO_NOT_FULL, static_cast<SCHEDULE_PRIORITY>(cfg.eventPriority));
         if (ret != DRV_ERROR_NONE) {
-            aicpusd_err("[AicpuModelEschedPriority] failed to set EVENT_QUEUE_FULL_TO_NOT_FULL ret[%d].", ret);
+            aicpusd_err(
+                "[AicpuModelEschedPriority] failed to set EVENT_QUEUE_FULL_TO_NOT_FULL, device index[%zu], "
+                "deviceid[%u], ret[%d], set devices[%s].",
+                i, deviceVec[i], ret, fullToNotFullDeviceList.c_str());
             return AICPU_SCHEDULE_ERROR_DRV_ERR;
         }
-        aicpusd_info(
-            "[AicpuModelEschedPriority] set EVENT_QUEUE_FULL_TO_NOT_FULL priority success Index[%u], "
-            "deviceid[%u]",
-            i, deviceVec[i]);
+        fullToNotFullDeviceList += std::to_string(deviceVec[i]) + " ";
     }
+    aicpusd_info(
+        "[AicpuModelEschedPriority] set EVENT_QUEUE_EMPTY_TO_NOT_EMPTY priority success, devices[%s]",
+        emptyToNotEmptyDeviceList.c_str());
+    aicpusd_info(
+        "[AicpuModelEschedPriority] set EVENT_QUEUE_FULL_TO_NOT_FULL priority success, devices[%s]",
+        fullToNotFullDeviceList.c_str());
     curEventPri_ = cfg.eventPriority;
     aicpusd_info("[AicpuModelEschedPriority] end to set event priority eventPri[%d]", curEventPri_);
     return AICPU_SCHEDULE_OK;
@@ -539,7 +552,7 @@ StatusCode AicpuModelManager::ProcessModelPriorityMsg(const AicpuPriInfo& cfg, c
         // checkcode error in process mode is msg error return fail
         if (isProcessMode) {
             aicpusd_err(
-                "[AicpuModelEschedPriority] the msg checkcode is error, actual[%x], expected[%x]", cfg.checkHead,
+                "[AicpuModelEschedPriority] the msg checkcode is incorrect, actual[%x], expected[%x]", cfg.checkHead,
                 PRIORITY_MSG_CHECKCODE);
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         } else {
