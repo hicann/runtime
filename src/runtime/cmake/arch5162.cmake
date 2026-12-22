@@ -84,9 +84,9 @@ set(ACL_IMPL_WEAK_REAL_SRC_FILES
 set(libruntime_v100_task_src_files
     ${RUNTIME_CORE_DIR}/src/task/task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/dump/dump_task_arch5162.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/barrier/barrier_task_arch5162.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/cmo/cmo_task_arch5162.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/random_num_task_arch5162.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/barrier/barrier_task_stub.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/cmo/cmo_task_stub.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/random_num_task_stub.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/task_manager.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/cond_op_label_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/cond_op_manager.cc

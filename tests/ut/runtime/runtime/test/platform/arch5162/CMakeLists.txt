@@ -28,9 +28,9 @@ generate_acl_api_stubs(
 set(runtimeut_src_task_list
     ${TOP_DIR}/src/runtime/core/src/task/task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/dump_task_arch5162.cc
-    ${TOP_DIR}/src/runtime/core/src/task/task_info/barrier/barrier_task_arch5162.cc
-    ${TOP_DIR}/src/runtime/core/src/task/task_info/cmo/cmo_task_arch5162.cc
-    ${TOP_DIR}/src/runtime/core/src/task/task_info/random_num_task_arch5162.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/barrier/barrier_task_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/cmo/cmo_task_stub.cc
+    ${TOP_DIR}/src/runtime/core/src/task/task_info/random_num_task_stub.cc
     ${TOP_DIR}/src/runtime/core/src/task/arch5162/task_execute_time.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/task_manager.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/cond_op/cond_op_label_task.cc

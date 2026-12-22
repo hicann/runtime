@@ -61,11 +61,9 @@ set(libruntime_v100_task_src_files
     ${RUNTIME_CORE_DIR}/src/task/task_execute_time.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/common/common_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/common/common_task_v100.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/random_num_task.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/barrier/barrier_task.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/barrier/barrier_task_v100.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/cmo/cmo_task.cc
-    ${RUNTIME_CORE_DIR}/src/task/task_info/cmo/cmo_task_v100.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/random_num_task_stub.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/barrier/barrier_task_stub.cc
+    ${RUNTIME_CORE_DIR}/src/task/task_info/cmo/cmo_task_stub.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/model/model_maintaince_task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/model/model_maintaince_task_v100.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/event/notify_task.cc
@@ -277,12 +275,7 @@ set(libruntime_common_src_files
     ${RUNTIME_API_DIR}/acl/acl_api_error.cc
     ${RUNTIME_API_DIR}/impl/api_impl.cc
     ${RUNTIME_API_DIR}/impl/api_impl_cpu.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_kernel_args.cc
     ${RUNTIME_API_DIR}/impl/api_impl_memory.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_host_memory.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_vmm.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_mbuf.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_esched.cc
     ${RUNTIME_CORE_DIR}/src/launch/cond_stars.cc
     ${RUNTIME_CORE_DIR}/src/launch/label_common.cc
     ${RUNTIME_CORE_DIR}/src/launch/label_stars.cc
@@ -295,8 +288,7 @@ set(libruntime_common_src_files
     # for V100
     ${RUNTIME_API_DIR}/impl/api_impl_creator.cc
     ${RUNTIME_API_DIR}/impl/v100/api_impl_creator_c.cc
-    ${RUNTIME_CORE_DIR}/src/device/ctrl_msg.cc
-    ${RUNTIME_CORE_DIR}/src/device/ctrl_sq.cc
+    ${RUNTIME_CORE_DIR}/src/device/ctrl_sq_stub.cc
 
     ${RUNTIME_CORE_DIR}/src/device/device.cc
     ${RUNTIME_CORE_DIR}/src/device/device_debug_common.cc
@@ -316,7 +308,7 @@ set(libruntime_common_src_files
     ${RUNTIME_CORE_DIR}/src/pool/h2d_copy_mgr.cc
     ${RUNTIME_CORE_DIR}/src/pool/memory_list.cc
     ${RUNTIME_CORE_DIR}/src/pool/memory_pool.cc
-    ${RUNTIME_CORE_DIR}/src/pool/memory_pool_manager.cc
+    ${RUNTIME_CORE_DIR}/src/pool/memory_pool_stub.cc
     ${RUNTIME_FEATURE_DIR}/model/model.cc
     ${RUNTIME_FEATURE_DIR}/model/model_stars.cc
     ${RUNTIME_FEATURE_DIR}/model/model_rebuild.cc
@@ -361,7 +353,6 @@ set(libruntime_common_src_files
     ${RUNTIME_CORE_DIR}/src/engine/engine.cc
     ${RUNTIME_CORE_DIR}/src/engine/hwts/package_rebuilder.cc
     ${RUNTIME_CORE_DIR}/src/engine/stars/stars_engine.cc
-    ${RUNTIME_CORE_DIR}/src/task/ctrl_res_pool.cpp
     ${RUNTIME_CORE_DIR}/src/task/host_task.cc
     ${RUNTIME_CORE_DIR}/src/task/stars_cond_isa_helper.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/stars_cond_isa_construct_common.cc
@@ -462,15 +453,10 @@ set(libruntime_v100_src_files
     ${RUNTIME_API_DIR}/impl/api_decorator.cc
     ${RUNTIME_API_DIR}/impl/api_impl.cc
     ${RUNTIME_API_DIR}/impl/api_impl_cpu.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_kernel_args.cc
     ${RUNTIME_API_DIR}/impl/api_impl_memory.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_host_memory.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_vmm.cc
     ${RUNTIME_API_DIR}/impl/api_error.cc
     ${RUNTIME_API_DIR}/acl/acl_api_error.cc
     ${RUNTIME_API_DIR}/impl/api_impl_creator.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_mbuf.cc
-    ${RUNTIME_API_DIR}/impl/api_impl_esched.cc
     ${RUNTIME_CORE_DIR}/src/dfx/kernel_dfx_info.cc
     ${RUNTIME_CORE_DIR}/src/dfx/aicpu_dfx_stub.cc
     ${RUNTIME_CORE_DIR}/src/uvm/uvm_callback.cc
@@ -487,8 +473,7 @@ set(libruntime_v100_src_files
     ${RUNTIME_CORE_DIR}/src/device/raw_device_adpt_comm.cc
     ${RUNTIME_CORE_DIR}/src/device/device_sched_gate_stub.cc
     ${RUNTIME_CORE_DIR}/src/device/dev_simt_stack_checker.cc
-    ${RUNTIME_CORE_DIR}/src/device/ctrl_msg.cc
-    ${RUNTIME_CORE_DIR}/src/device/ctrl_sq.cc
+    ${RUNTIME_CORE_DIR}/src/device/ctrl_sq_stub.cc
     ${RUNTIME_DIR}/src/runtime/driver/driver.cc
     ${RUNTIME_DIR}/src/runtime/driver/v100/npu_driver.cc
     ${RUNTIME_CORE_DIR}/src/pool/bitmap.cc
@@ -498,7 +483,7 @@ set(libruntime_v100_src_files
     ${RUNTIME_CORE_DIR}/src/pool/h2d_copy_mgr.cc
     ${RUNTIME_CORE_DIR}/src/pool/memory_list.cc
     ${RUNTIME_CORE_DIR}/src/pool/memory_pool.cc
-    ${RUNTIME_CORE_DIR}/src/pool/memory_pool_manager.cc
+    ${RUNTIME_CORE_DIR}/src/pool/memory_pool_stub.cc
     ${RUNTIME_FEATURE_DIR}/model/model.cc
     ${RUNTIME_FEATURE_DIR}/model/model_stars.cc
     ${RUNTIME_FEATURE_DIR}/model/model_rebuild.cc
@@ -555,7 +540,6 @@ set(libruntime_v100_src_files
     ${RUNTIME_CORE_DIR}/src/engine/engine.cc
     ${RUNTIME_CORE_DIR}/src/engine/hwts/package_rebuilder.cc
     ${RUNTIME_CORE_DIR}/src/engine/stars/stars_engine.cc
-    ${RUNTIME_CORE_DIR}/src/task/ctrl_res_pool.cpp
     ${RUNTIME_CORE_DIR}/src/task/host_task.cc
     ${RUNTIME_CORE_DIR}/src/task/stars_cond_isa_helper.cc
     ${RUNTIME_CORE_DIR}/src/task/task_info/cond_op/stars_cond_isa_construct_common.cc
@@ -834,7 +818,6 @@ macro(add_runtime_v100_library target_name)
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mbuf.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_res.cc
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
         ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_common.cpp
@@ -921,7 +904,6 @@ add_library(static_runtime STATIC
     ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
     ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
     ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
-    ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mbuf.cc
     ${RUNTIME_DIR}/src/runtime/driver/npu_driver_res.cc
     ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
     ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_common.cpp
