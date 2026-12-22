@@ -410,3 +410,73 @@ TEST_F(OperatorKernelPrepareDynamicInputOutputTest, ModelPrepareDynamicInputOutp
     taskT.paraBase = PtrToValue(&param);
     EXPECT_EQ(kernel_.Compute(taskT, runContextT), AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
 }
+
+TEST_F(OperatorKernelPrepareDynamicInputOutputTest, AllocateAndInitOutput_fail_copyHead)
+{
+    MOCKER(halMbufAllocEx).stubs().will(invoke(halMbufAllocFakeByAlloc));
+    MOCKER(halMbufFree).stubs().will(invoke(halMbufFreeFakeByFree));
+    MOCKER(halMbufGetPrivInfo).stubs().will(invoke(halMbufGetPrivInfoFake2));
+    MOCKER_CPP(&OperatorKernelCommon::CopyMbufHeadInfo)
+        .expects(once())
+        .will(returnValue(AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR));
+
+    PrepareDynamicInputOutputKernelArgs param = {};
+    std::vector<Mbuf*> mbufVec;
+    param.inputsNum = 1U;
+    char placeHolder[1500U] = {};
+    Mbuf* mbuf = reinterpret_cast<Mbuf*>(&placeHolder[0U]);
+    Mbuf** mbufPtr = &mbuf;
+    std::vector<uint64_t> inputMbufAddrs;
+    inputMbufAddrs.emplace_back(PtrToValue(mbufPtr));
+    param.inputMbufAddrsAddr = PtrToValue(inputMbufAddrs.data());
+
+    param.outputsNum = 1U;
+    std::vector<int64_t> outputSizes;
+    outputSizes.emplace_back(16);
+    param.outputTensorSizesAddr = PtrToValue(outputSizes.data());
+
+    std::vector<uint64_t> outputMbufAddrs;
+    Mbuf* outputMbuf0 = nullptr;
+    outputMbufAddrs.emplace_back(PtrToValue(&outputMbuf0));
+    param.outputMbufAddrsAddr = PtrToValue(outputMbufAddrs.data());
+
+    EXPECT_EQ(
+        kernel_.AllocateAndInitOutput(&param, runContextT, mbufVec, false), AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR);
+    EXPECT_EQ(mbufVec.size(), 1U);
+    EXPECT_EQ(outputMbuf0, nullptr);
+    EXPECT_EQ(BufManager::GetInstance().modelBufs_[modelId].size(), 1U);
+}
+
+TEST_F(OperatorKernelPrepareDynamicInputOutputTest, PrepareReqMsg_fail_copyHead)
+{
+    MOCKER(halMbufAllocEx).stubs().will(invoke(halMbufAllocFakeByAlloc));
+    MOCKER(halMbufFree).stubs().will(invoke(halMbufFreeFakeByFree));
+    MOCKER(halMbufGetPrivInfo).stubs().will(invoke(halMbufGetPrivInfoFake2));
+    MOCKER(halMbufGetBuffAddr).stubs().will(invoke(halMbufGetBuffAddrFake));
+    MOCKER_CPP(&OperatorKernelCommon::CopyMbufHeadInfo)
+        .expects(once())
+        .will(returnValue(AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR));
+
+    char placeHolder[1500U] = {};
+    Mbuf* mbuf = reinterpret_cast<Mbuf*>(&placeHolder[0U]);
+    Mbuf** mbufPtr = &mbuf;
+
+    PrepareDynamicInputOutputKernelArgs param = {};
+    param.inputsNum = 1U;
+    std::vector<uint32_t> dynamicFlags;
+    dynamicFlags.emplace_back(0U);
+    param.inputDynamicFlagsAddr = PtrToValue(dynamicFlags.data());
+    std::vector<uint64_t> inputMbufAddrs;
+    inputMbufAddrs.emplace_back(PtrToValue(mbufPtr));
+    param.inputMbufAddrsAddr = PtrToValue(inputMbufAddrs.data());
+
+    param.outputsNum = 0U;
+    Mbuf* reqMbuf = nullptr;
+    param.reqMsgMbufAddr = PtrToValue(&reqMbuf);
+
+    std::vector<Mbuf*> mbufVec;
+    EXPECT_EQ(kernel_.PrepareReqMsg(&param, runContextT, mbufVec, false), AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR);
+    EXPECT_EQ(mbufVec.size(), 1U);
+    EXPECT_EQ(reqMbuf, nullptr);
+    EXPECT_EQ(BufManager::GetInstance().modelBufs_[modelId].size(), 1U);
+}

@@ -97,7 +97,7 @@ std::shared_ptr<MbufHeadMsg> OperatorKernelCommon::BackupHeadMsg(
 
     const auto cpyRet = memcpy_s(backupMsg.get(), sizeof(MbufHeadMsg), msg, sizeof(MbufHeadMsg));
     if (cpyRet != EOK) {
-        aicpusd_warn("Memcpy headmsg failed, cpyLen[%zu], ret=[%d].", sizeof(MbufHeadMsg), cpyRet);
+        aicpusd_warn("Memcpy headmsg failed, cpyLen[%zu bytes], ret=[%d].", sizeof(MbufHeadMsg), cpyRet);
         return nullptr;
     }
     return backupMsg;
@@ -107,11 +107,11 @@ int32_t OperatorKernelCommon::CopyMbufHeadInfo(
     const void* const srcHeaderBuf, const uint32_t srcHeadSize, Mbuf* destMbuf)
 {
     if (srcHeaderBuf == nullptr) {
-        aicpusd_err("malloc srcHeaderBuf is nullptr.");
+        aicpusd_err("Allocating srcHeaderBuf failed, result is nullptr.");
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     if (destMbuf == nullptr) {
-        aicpusd_err("malloc destMbuf is nullptr.");
+        aicpusd_err("Allocating destMbuf failed, result is nullptr.");
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -127,7 +127,7 @@ int32_t OperatorKernelCommon::CopyMbufHeadInfo(
         return AICPU_SCHEDULE_ERROR_MALLOC_MEM_FAIL_THROUGH_DRV;
     }
     if (srcHeadSize != destHeadSize) {
-        aicpusd_err("the src head size[%u] is not equal to the dest size[%u].", srcHeadSize, destHeadSize);
+        aicpusd_err("the src head size[%u bytes] is not equal to the dest size[%u bytes].", srcHeadSize, destHeadSize);
         return AICPU_SCHEDULE_ERROR_MALLOC_MEM_FAIL_THROUGH_DRV;
     }
     if (srcHeadSize == 0U) {
@@ -138,7 +138,7 @@ int32_t OperatorKernelCommon::CopyMbufHeadInfo(
     const errno_t eRet =
         memcpy_s(destHeaderBuf, static_cast<uint64_t>(destHeadSize), srcHeaderBuf, static_cast<uint64_t>(srcHeadSize));
     if (eRet != EOK) {
-        aicpusd_err("Failed to memcpy, ret[%d].", eRet);
+        aicpusd_err("Failed to copy memory, ret[%d].", eRet);
         return AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR;
     }
     return AICPU_SCHEDULE_OK;
@@ -178,7 +178,7 @@ int32_t OperatorKernelCommon::UpdateDataPtr(
         return ret;
     }
     if (dataSize < sizeof(RuntimeTensorDesc)) {
-        aicpusd_err("Mbuf data size[%lu] is invalid, must >= %zu.", dataSize, sizeof(RuntimeTensorDesc));
+        aicpusd_err("Mbuf data size[%lu bytes] is invalid, must >= %zu bytes.", dataSize, sizeof(RuntimeTensorDesc));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     FusionInfo info = {};
@@ -263,7 +263,7 @@ int32_t OperatorKernelCommon::ParseTensorDescAndCalcDataSize(
     const int32_t ret =
         AicpuUtil::CalcDataSizeByShape(&(srcTensorDesc->shape[1]), srcTensorDesc->shape[0], srcTensorDesc->dtype, size);
     if ((ret != AICPU_SCHEDULE_OK) || (size < 0) || (size > static_cast<int64_t>(UINT32_MAX))) {
-        aicpusd_err("Get data size by shape failed, ret[%d], size[%lld]", ret, size);
+        aicpusd_err("Get data size by shape failed, ret[%d], size[%lld bytes]", ret, size);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     dataSize = static_cast<uint32_t>(size);
@@ -281,8 +281,8 @@ int32_t OperatorKernelCommon::GetMbufAddrAndSize(
     auto ret = halMbufGetBuffSize(mbuf, dataLenPtr);
     if ((ret != static_cast<int32_t>(DRV_ERROR_NONE)) || (*dataLenPtr < dataLenThreshold)) {
         aicpusd_err(
-            "Fail to get buff size for mbuf, model:[%u], ret=[%d], dataLen[%lu] vs dataLenThreshold[%lu]", modelId, ret,
-            *dataLenPtr, dataLenThreshold);
+            "Failed to get buff size for mbuf, model:[%u], ret=[%d], dataLen[%lu bytes] vs dataLenThreshold[%lu bytes]",
+            modelId, ret, *dataLenPtr, dataLenThreshold);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
 

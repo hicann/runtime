@@ -91,7 +91,7 @@ void TsAicpuMsgInfoAdapter::GetAicpuDataDumpInfoLoad(AicpuDataDumpInfoLoad& info
 {
     TsToAicpuDataDumpInfoloadMsg tmpinfo = aicpuMsgInfo_.u.ts_to_aicpu_datadump_info_load;
     aicpusd_info(
-        "Dump load request: address=%p length=%u task=%u stream=%u.", tmpinfo.dumpinfoPtr, tmpinfo.length,
+        "Dump load request: address=%p length=%u bytes task=%u stream=%u.", tmpinfo.dumpinfoPtr, tmpinfo.length,
         tmpinfo.task_id, tmpinfo.stream_id);
     info.dumpinfoPtr = tmpinfo.dumpinfoPtr;
     info.length = tmpinfo.length;
@@ -245,7 +245,7 @@ int32_t TsAicpuMsgInfoAdapter::ErrorMsgResponseToTs(ErrMsgRspInfo& rspInfo)
     msgInfo.u.aicpu_resp.stream_id = static_cast<uint16_t>(rspInfo.stream_id);
     msgInfo.u.aicpu_resp.task_id = rspInfo.task_id;
     aicpusd_info(
-        "Error response: message_type=%u result=%u response_stream=%u response_task=%u", msgInfo.cmd_type,
+        "Aic response: message_type=%u result=%u response_stream=%u response_task=%u", msgInfo.cmd_type,
         rspInfo.err_code, rspInfo.stream_id, rspInfo.task_id);
     return ResponseToTs(
         msgInfo, rspInfo.model_id, AicpuDrvManager::GetInstance().GetDeviceId(), static_cast<uint32_t>(msgInfo.ts_id));
@@ -292,7 +292,7 @@ void TsAicpuMsgInfoAdapter::GetAicpuInfoLoad(AicpuInfoLoad& info)
 {
     TsToAicpuInfoLoadMsg tmpinfo = aicpuMsgInfo_.u.ts_to_aicpu_info_load;
     aicpusd_info(
-        "Info load request: address=%p length=%u stream=%u task=%u", tmpinfo.aicpu_info_ptr, tmpinfo.length,
+        "Info load request: address=%p length=%u bytes stream=%u task=%u", tmpinfo.aicpu_info_ptr, tmpinfo.length,
         tmpinfo.stream_id, tmpinfo.task_id);
     info.aicpuInfoPtr = tmpinfo.aicpu_info_ptr;
     info.length = tmpinfo.length;
@@ -323,7 +323,7 @@ int32_t TsAicpuMsgInfoAdapter::AicpuInfoLoadResponseToTs(const int32_t result)
 // err report
 void TsAicpuMsgInfoAdapter::GetAicErrReportInfo(AicErrReportInfo& info)
 {
-    aicpusd_info("Get AIC error report.");
+    aicpusd_info("Get AIC report message.");
     info.u.aicErrorMsg = aicpuMsgInfo_.u.aic_err_msg;
     return;
 }

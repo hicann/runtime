@@ -90,7 +90,7 @@ int32_t AicpuEventProcess::AICPUEventActiveAicpuStream(const AICPUSubEventInfo& 
 {
     const uint32_t modelId = subEventInfo.modelId;
     const uint32_t streamId = subEventInfo.para.streamInfo.streamId;
-    aicpusd_info("Begin to active aicpu stream, model[%u] streamId[%u]", modelId, streamId);
+    aicpusd_info("Begin to activate aicpu stream, model[%u] streamId[%u]", modelId, streamId);
 
     const auto model = AicpuModelManager::GetInstance().GetModel(modelId);
     if (model == nullptr) {
@@ -120,10 +120,10 @@ int32_t AicpuEventProcess::AICPUEventExecuteModel(const AICPUSubEventInfo& subEv
     // execute the model
     const int32_t ret = model->ModelExecute();
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Model[%u] execute failed, ret[%d]", modelId, ret);
+        aicpusd_err("Model[%u] execution failed, ret[%d]", modelId, ret);
         return ret;
     }
-    aicpusd_info("Finish to execute model[%u]", modelId);
+    aicpusd_info("Finished executing model[%u]", modelId);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -143,7 +143,7 @@ int32_t AicpuEventProcess::AICPUEventRepeatModel(const AICPUSubEventInfo& subEve
         aicpusd_err("Model[%u] repeat failed, ret[%d].", modelId, ret);
         return ret;
     }
-    aicpusd_info("Finished to execute repeat model[%u]", modelId);
+    aicpusd_info("Finished executing repeat model[%u]", modelId);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -221,7 +221,7 @@ int32_t AicpuEventProcess::AICPUEventEndGraph(const AICPUSubEventInfo& subEventI
     int32_t ret = AICPU_SCHEDULE_OK;
     if ((result == 0U) || (model->AbnormalEnabled())) {
         if (result != 0) {
-            aicpusd_err("modelId[%u] execute fail, result[%u]", modelId, result);
+            aicpusd_err("modelId[%u] execution failed, result[%u]", modelId, result);
             model->SetModelRetCode(static_cast<int32_t>(result));
         }
         ret = HwTsKernelCommon::ProcessEndGraph(modelId);
@@ -286,7 +286,7 @@ int32_t AicpuEventProcess::AICPUEventSupplyEnque(const AICPUSubEventInfo& subEve
     const uint32_t modelId = subEventInfo.modelId;
     const auto model = AicpuModelManager::GetInstance().GetModel(modelId);
     if (model == nullptr) {
-        aicpusd_err("Fail to find model[%u]", modelId);
+        aicpusd_err("Failed to find model[%u]", modelId);
         return AICPU_SCHEDULE_ERROR_STREAM_NOT_FOUND;
     }
 
@@ -453,7 +453,7 @@ int32_t AicpuEventProcess::ProcessMsgVersionEvent(AicpuSqeAdapter& aicpuSqeAdapt
     }
     aicpusd_info("Begin to send response msg version.");
     int32_t rspRet = aicpuSqeAdapter.AicpuMsgVersionResponseToTs(ret);
-    aicpusd_info("Finished to send response msg version information, ret[%d].", rspRet);
+    aicpusd_info("Finished sending response msg version information, ret[%d].", rspRet);
     if (rspRet != AICPU_SCHEDULE_OK) {
         aicpusd_err("Failed to respond to info, rspRet[%d]", rspRet);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
@@ -560,7 +560,7 @@ int32_t AicpuEventProcess::SendDumpResponceInfo(AicpuSqeAdapter& adapter, const 
     // send response information to ts.
     aicpusd_info("Begin to send response information using tsDevSendMsgAsync function.");
     const int32_t ret = adapter.AicpuDumpResponseToTs(dumpRet);
-    aicpusd_info("Finished to send dump report information, ret[%d].", ret);
+    aicpusd_info("Finished sending dump report information, ret[%d].", ret);
     return ret;
 }
 
@@ -582,7 +582,7 @@ int32_t AicpuEventProcess::ProcessLoadOpMappingEvent(AicpuSqeAdapter& aicpuSqeAd
     uint32_t runMode;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed, status[%d].", static_cast<int32_t>(status));
+        aicpusd_err("Get current aicpu context failed, status[%d].", static_cast<int32_t>(status));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     const uint32_t deviceId = AicpuSchedule::AicpuDrvManager::GetInstance().GetDeviceId();
@@ -591,7 +591,7 @@ int32_t AicpuEventProcess::ProcessLoadOpMappingEvent(AicpuSqeAdapter& aicpuSqeAd
     // send response information to ts.
     aicpusd_info("Begin to send response information using tsDevSendMsgAsync function; load ret[%d].", ret);
     ret = aicpuSqeAdapter.AicpuDataDumpLoadResponseToTs(ret);
-    aicpusd_info("Finished to send dump load info report info, ret[%d].", ret);
+    aicpusd_info("Finished sending dump load info report info, ret[%d].", ret);
     return ret;
 }
 
@@ -604,7 +604,8 @@ int32_t AicpuEventProcess::ProcessLoadOpMappingEvent(AicpuSqeAdapter& aicpuSqeAd
 int32_t AicpuEventProcess::ProcessAICPUEvent(const event_info& drvEventInfo)
 {
     if (static_cast<size_t>(drvEventInfo.priv.msg_len) != sizeof(AICPUSubEventInfo)) {
-        aicpusd_err("The len[%u] is not correct[%zu].", drvEventInfo.priv.msg_len, sizeof(AICPUSubEventInfo));
+        aicpusd_err(
+            "The len[%u bytes] is not correct[%zu bytes].", drvEventInfo.priv.msg_len, sizeof(AICPUSubEventInfo));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     // for the msg is address of array, it is not a nullptr.
@@ -653,7 +654,7 @@ int32_t AicpuEventProcess::ProcessQueueNotEmptyEvent(const uint32_t queueId) con
         }
     }
     if (!hasWait) {
-        aicpusd_info("Queue[%u] non-empty event don't need to recover execute stream.", queueId);
+        aicpusd_info("Queue[%u] non-empty event does not need to recover execute stream.", queueId);
         // Execute the asynchronous operator that registers the event.
         (void)aicpu::AsyncEventManager::GetInstance().ProcessEvent(EVENT_QUEUE_EMPTY_TO_NOT_EMPTY, queueId);
         return AICPU_SCHEDULE_OK;
@@ -683,13 +684,13 @@ int32_t AicpuEventProcess::ProcessEnqueueEvent(const event_info& drvEventInfo) c
     const uint32_t drvSubeventId = drvEventInfo.comm.subevent_id;
     aicpusd_info("ProcessEnqueue by eventId[%u] subeventId[%u] begin", drvEventId, drvSubeventId);
     if (&aicpu::DoEventCallback == nullptr) {
-        aicpusd_info("Cannot find DoEventCallback symbol, skip event process");
+        aicpusd_info("Cannot find DoEventCallback symbol, skip event processing");
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     void* const param = PtrToPtr<event_info, void>(const_cast<event_info*>(&drvEventInfo));
     const auto ret = aicpu::DoEventCallback(drvEventId, drvSubeventId, param);
     aicpusd_info(
-        "Finish to call ProcessEnqueue by eventId:[%u] subeventId:[%u] end, ret:[%d]", drvEventId, drvSubeventId, ret);
+        "Finished calling ProcessEnqueue by eventId:[%u] subeventId:[%u], ret:[%d]", drvEventId, drvSubeventId, ret);
     return ret;
 }
 
@@ -699,7 +700,7 @@ int32_t AicpuEventProcess::ProcessQueueNotFullEvent(const uint32_t queueId) cons
     uint32_t waitStreamId = INVALID_NUMBER;
     EventWaitManager::QueueNotFullWaitManager().Event(static_cast<const size_t>(queueId), hasWait, waitStreamId);
     if (!hasWait) {
-        aicpusd_info("Queue[%u] not full event don't need to recover execute stream.", queueId);
+        aicpusd_info("Queue[%u] not full event does not need to recover execute stream.", queueId);
         // Execute the asynchronous operator that registers the event.
         (void)aicpu::AsyncEventManager::GetInstance().ProcessEvent(EVENT_QUEUE_FULL_TO_NOT_FULL, queueId);
         return AICPU_SCHEDULE_OK;
@@ -744,7 +745,7 @@ int32_t AicpuEventProcess::ProcessResponseInfo(
     const int32_t transedResult = AicpuSchedule::AicpuUtil::TransformInnerErrCode(static_cast<int32_t>(resultCode));
     const int32_t ret = adapter.AicpuModelOperateResponseToTs(transedResult, subEvent);
     // send response information to ts.
-    aicpusd_info("Finished to send response information, ret[%d].", ret);
+    aicpusd_info("Finished sending response information, ret[%d].", ret);
     return ret;
 }
 
@@ -778,7 +779,7 @@ int32_t AicpuEventProcess::ExecuteTsKernelTask(
         try {
             profMsg = std::make_shared<aicpu::ProfMessage>("AICPU");
         } catch (...) {
-            aicpusd_err("make shared for ProfMessage failed.");
+            aicpusd_err("Creating shared object for ProfMessage failed.");
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
         (void)aicpu::SetProfHandle(profMsg);
@@ -896,7 +897,7 @@ int32_t AicpuEventProcess::ProcessLoadPlatformFromBuf(AicpuSqeAdapter& aicpuSqeA
     aicpusd_info("platform buf:0x%x, len:%u", info.aicpuInfoPtr, info.length);
     const int32_t ret = funcPtr(info.aicpuInfoPtr, info.length);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("func:%s process failed,ret:%u", EXTEND_SO_PLATFORM_FUNC_NAME.c_str(), ret);
+        aicpusd_err("func:%s process failed, ret:%u", EXTEND_SO_PLATFORM_FUNC_NAME.c_str(), ret);
     }
     return SendLoadPlatformFromBufMsgRsp(ret, aicpuSqeAdapter);
 }

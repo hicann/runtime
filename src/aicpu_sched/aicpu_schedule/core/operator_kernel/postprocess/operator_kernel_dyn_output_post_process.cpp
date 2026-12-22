@@ -70,7 +70,7 @@ int32_t OperatorKernelDynOutputPostProcess::DoCompute(
     *outMBuf = BufManager::GetInstance().MallocAndGuardBuf(
         dataSize + static_cast<uint32_t>(sizeof(RuntimeTensorDesc)), taskContext.modelId);
     if (*outMBuf == nullptr) {
-        aicpusd_err("Failed to alloc mbuf, dataSize[%u], modelId[%u].", dataSize, taskContext.modelId);
+        aicpusd_err("Failed to allocate mbuf, dataSize[%u bytes], modelId[%u].", dataSize, taskContext.modelId);
         AicpuMonitor::GetInstance().SendKillMsgToTsd();
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
@@ -85,7 +85,7 @@ int32_t OperatorKernelDynOutputPostProcess::DoCompute(
     }
     const int32_t ret = OperatorKernelCommon::CopyMbufHeadInfo(inputHeaderBuf, inputHeadSize, *outMBuf);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Failed copy mbuf head info, ret[%d].", ret);
+        aicpusd_err("Failed to copy mbuf head info, ret[%d].", ret);
         return ret;
     }
     // copy tensor desc and data buffer
@@ -106,7 +106,7 @@ int32_t OperatorKernelDynOutputPostProcess::CopyTensorDescAndDataBuf(
 
     errno_t eRet = memcpy_s(basePtr, static_cast<size_t>(dstdataSize), srcTensorDesc, sizeof(RuntimeTensorDesc));
     if (eRet != EOK) {
-        aicpusd_err("Failed to memcpy_s for tensor description, ret[%d].", eRet);
+        aicpusd_err("Failed to copy tensor description with memcpy_s, ret[%d].", eRet);
         return AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR;
     }
     if (srcDataSize != 0U) {
@@ -115,7 +115,7 @@ int32_t OperatorKernelDynOutputPostProcess::CopyTensorDescAndDataBuf(
             dataPtr, static_cast<size_t>(dstdataSize) - sizeof(RuntimeTensorDesc),
             reinterpret_cast<void*>(static_cast<uintptr_t>(srcTensorDesc->dataAddr)), static_cast<size_t>(srcDataSize));
         if (eRet != EOK) {
-            aicpusd_err("Failed to memcpy_s for data buffer, ret[%d].", eRet);
+            aicpusd_err("Failed to copy data buffer with memcpy_s, ret[%d].", eRet);
             return AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR;
         }
     }

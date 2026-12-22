@@ -44,12 +44,12 @@ AicpuSdCustDumpProcess::AicpuSdCustDumpProcess() : deviceId_(0U), runningFlag_(f
 int32_t AicpuSdCustDumpProcess::InitCustDumpProcess(const uint32_t deviceId, const aicpu::AicpuRunMode runMode)
 {
     if (runMode != aicpu::AicpuRunMode::PROCESS_PCIE_MODE) {
-        aicpusd_info("not pcie mode no need this thread");
+        aicpusd_info("Not in pcie mode, no need for this thread");
         return AICPU_SCHEDULE_OK;
     }
     const std::lock_guard<std::mutex> lk(initMutex_);
     if (initFlag_) {
-        aicpusd_info("already init before");
+        aicpusd_info("already initialized before");
         return AICPU_SCHEDULE_OK;
     }
     initFlag_ = true;
@@ -103,7 +103,7 @@ int32_t AicpuSdCustDumpProcess::SetDataDumpThreadAffinity() const
         pthread_t threadId = pthread_self();
         cpu_set_t cpuset;
         CPU_ZERO(&cpuset);
-        aicpusd_info("prepare bind threadId=%lu to %zu cpus", threadId, ccpuIds.size());
+        aicpusd_info("Prepare to bind threadId=%lu to %zu cpus", threadId, ccpuIds.size());
         for (const auto cpuId : ccpuIds) {
             CPU_SET(cpuId, &cpuset);
         }
@@ -113,7 +113,7 @@ int32_t AicpuSdCustDumpProcess::SetDataDumpThreadAffinity() const
                 "Binding datadump thread to control CPU was not successful, will run in aicpu. ret=%d, reason=%s", ret,
                 strerror(errno));
         } else {
-            aicpusd_run_info("aicpu bind by self success");
+            aicpusd_run_info("Aicpu thread bound by itself successfully");
         }
     }
 
@@ -194,12 +194,12 @@ void AicpuSdCustDumpProcess::UnitCustDataDumpProcess()
     aicpusd_info("UnitCustDataDumpProcess start");
     const std::lock_guard<std::mutex> lk(initMutex_);
     if (!initFlag_) {
-        aicpusd_info("already uninit no need uninit");
+        aicpusd_info("already uninit, no need to uninit again");
         return;
     }
     runningFlag_ = false;
     initFlag_ = false;
-    aicpusd_info("sem post finish");
+    aicpusd_info("sem post finished");
     if (msgThread_.joinable()) {
         msgThread_.join();
     }
@@ -209,7 +209,8 @@ void AicpuSdCustDumpProcess::UnitCustDataDumpProcess()
 int32_t AicpuSdCustDumpProcess::DoCustDatadumpTask(const event_info& drvEventInfo) const
 {
     if (static_cast<size_t>(drvEventInfo.priv.msg_len) != sizeof(AICPUDumpCustInfo)) {
-        aicpusd_err("The len[%u] is not correct[%zu].", drvEventInfo.priv.msg_len, sizeof(AICPUDumpCustInfo));
+        aicpusd_err(
+            "The len[%u bytes] is not correct[%zu bytes].", drvEventInfo.priv.msg_len, sizeof(AICPUDumpCustInfo));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     if (drvEventInfo.comm.subevent_id != static_cast<uint32_t>(AICPU_SUB_EVENT_REPORT_CUST_DUMPDATA)) {
@@ -263,7 +264,7 @@ int32_t AicpuSdCustDumpProcess::DoCustDatadumpTask(const event_info& drvEventInf
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     aicpusd_info(
-        "sendback dump event to streamid[%u], taskid[%u], custpid[%d], devId[%u]", streamId, taskId, custPid, devId);
+        "Send back dump event to streamid[%u], taskid[%u], custpid[%d], devId[%u]", streamId, taskId, custPid, devId);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -272,13 +273,15 @@ int32_t AicpuSdCustDumpProcess::DoUdfDatadumpSubmitEventSync(
 {
     uint32_t headLen = sizeof(struct event_sync_msg);
     if ((msg == nullptr) || (rsp == nullptr) || (len < headLen)) {
-        aicpusd_err("Check msg failed: msg or rsp is null, or len[%u] is less than headLen[%u].", len, headLen);
+        aicpusd_err(
+            "Check msg failed: msg is null[%d], rsp is null[%d], len[%u bytes], headLen[%u bytes].",
+            (msg == nullptr) ? 1 : 0, (rsp == nullptr) ? 1 : 0, len, headLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     struct event_sync_msg msgHead = {};
     auto ret = memcpy_s(&msgHead, headLen, msg, headLen);
     if (ret != 0) {
-        aicpusd_err("Memcpy failed. ret[%d], size[%u].", ret, headLen);
+        aicpusd_err("Memcpy failed. ret[%d], size[%u bytes].", ret, headLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     struct event_summary backEvent = {};
@@ -299,8 +302,8 @@ int32_t AicpuSdCustDumpProcess::DoUdfDatadumpSubmitEventSync(
         backEvent.msg_len, deviceId);
     if (ret != 0) {
         aicpusd_err(
-            "halEschedSubmitEvent, ret=%d. dst[%d],pid[%d],"
-            " grpId[%d], eventId[%d], subeventId[%d], msgLen[%d], deviceId[%u]",
+            "halEschedSubmitEvent, ret=%d. dst[%d], pid[%d], grpId[%d], eventId[%d], subeventId[%d], msgLen[%d], "
+            "deviceId[%u]",
             ret, backEvent.dst_engine, backEvent.pid, backEvent.grp_id, backEvent.event_id, backEvent.subevent_id,
             backEvent.msg_len, deviceId);
         return ret;
@@ -311,11 +314,12 @@ int32_t AicpuSdCustDumpProcess::DoUdfDatadumpTask(const event_info& drvEventInfo
 {
     uint32_t headLen = sizeof(struct event_sync_msg);
     aicpusd_info(
-        "event id[%u], headLen[%u], msg len[%zu] udfInfo len[%zu]", drvEventInfo.comm.subevent_id, headLen,
-        static_cast<size_t>(drvEventInfo.priv.msg_len), sizeof(AICPUDumpUdfInfo));
+        "event id[%u], headLen[%u bytes], msg len[%zu bytes] udfInfo len[%zu bytes]", drvEventInfo.comm.subevent_id,
+        headLen, static_cast<size_t>(drvEventInfo.priv.msg_len), sizeof(AICPUDumpUdfInfo));
     if (static_cast<size_t>(drvEventInfo.priv.msg_len) != (sizeof(AICPUDumpUdfInfo) + headLen)) {
         aicpusd_err(
-            "The len[%u] is not correct[%zu + %u].", drvEventInfo.priv.msg_len, sizeof(AICPUDumpUdfInfo), headLen);
+            "The len[%u bytes] is not correct[%zu bytes + %u bytes].", drvEventInfo.priv.msg_len,
+            sizeof(AICPUDumpUdfInfo), headLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     if (!IsValidUdf(drvEventInfo.comm.host_pid)) {
@@ -327,7 +331,7 @@ int32_t AicpuSdCustDumpProcess::DoUdfDatadumpTask(const event_info& drvEventInfo
     int32_t rLen = drvEventInfo.priv.msg_len - headLen;
     int32_t ret = memcpy_s(msg, len, (drvEventInfo.priv.msg + headLen), rLen);
     if (ret != 0) {
-        aicpusd_err("Memcpy failed. ret[%d] len[%d], rlen[%d]", ret, len, rLen);
+        aicpusd_err("Memcpy failed. ret[%d] len[%d bytes], rlen[%d bytes]", ret, len, rLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -382,7 +386,7 @@ int32_t AicpuSdCustDumpProcess::CreateUdfDatadumpThread(const char_t* msg, const
     int32_t ret = 0;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed, status[%d].", static_cast<int32_t>(status));
+        aicpusd_err("Get current aicpu context failed, status[%d].", static_cast<int32_t>(status));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     const uint32_t deviceId = AicpuDrvManager::GetInstance().GetDeviceId();
@@ -440,7 +444,7 @@ int32_t CreateDatadumpThread(const struct TsdSubEventInfo* const msg)
     char message[EVENT_MAX_MSG_LEN] = {};
     auto ret = memcpy_s(message, EVENT_MAX_MSG_LEN, msg, sizeof(struct TsdSubEventInfo));
     if (ret != 0) {
-        aicpusd_err("Memcpy failed. ret[%d], size[%zu].", ret, sizeof(struct TsdSubEventInfo));
+        aicpusd_err("Memcpy failed. ret[%d], size[%zu bytes].", ret, sizeof(struct TsdSubEventInfo));
         return AicpuSchedule::AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     return AicpuSchedule::AicpuSdCustDumpProcess::GetInstance().CreateUdfDatadumpThread(message, EVENT_MAX_MSG_LEN);

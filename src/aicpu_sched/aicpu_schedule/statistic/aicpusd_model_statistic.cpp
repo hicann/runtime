@@ -76,7 +76,7 @@ void AicpuSdModelStatistic::StatNNModelExecTime(const uint32_t modelId)
         "enter curMax(us):%llu, curMin(us):%llu", modelStatArray_[modelId].maxExecTime,
         modelStatArray_[modelId].minExecTime);
     if (!modelStatArray_[modelId].useFlag) {
-        aicpusd_info("only stat static model, dynamic model no need stat");
+        aicpusd_info("Statistics are only collected for static models; dynamic models do not need statistics.");
         return;
     }
     modelStatArray_[modelId].totalCnt++;
@@ -116,8 +116,8 @@ void AicpuSdModelStatistic::AddNewDataToStatVec(
     tempNode.maxSize = totalSize;
     tempNode.maxShape.assign(&(shapes[1]), &(shapes[1]) + shapes[0]);
     aicpusd_info(
-        "max size:%llu, min size:%llu, min shape size:%zu, max shape size:%zu", tempNode.maxSize, tempNode.minSize,
-        tempNode.minShape.size(), tempNode.maxShape.size());
+        "max size:%llu bytes, min size:%llu bytes, min shape size:%zu, max shape size:%zu", tempNode.maxSize,
+        tempNode.minSize, tempNode.minShape.size(), tempNode.maxShape.size());
     delVec.emplace_back(tempNode);
 }
 
@@ -214,7 +214,7 @@ void AicpuSdModelStatistic::StatNNModelOutput(
     const int32_t ret =
         AicpuUtil::CalcDataSizeByShape(&(tensorDesc->shape[1]), dimNum, tensorDesc->dtype, curTotalSize);
     if ((ret != AICPU_SCHEDULE_OK) || (curTotalSize < 0)) {
-        aicpusd_warn("cannot get size from tensordesc, ret[%d], size[%lld]", ret, curTotalSize);
+        aicpusd_warn("cannot get size from tensordesc, ret[%d], size[%lld bytes]", ret, curTotalSize);
         return;
     }
     const uint64_t dataSize = static_cast<uint64_t>(curTotalSize);

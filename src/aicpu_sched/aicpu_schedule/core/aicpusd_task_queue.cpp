@@ -49,7 +49,7 @@ bool TaskMap::PopTask(const AICPUSharderTaskInfo& taskInfo, aicpu::Closure& clos
 
     auto& taskQueue = iter->second;
     if (taskQueue.empty()) {
-        aicpusd_run_warn("Pop task queue from empty. parallelId=%u", taskInfo.parallelId);
+        aicpusd_run_warn("Pop task from empty queue. parallelId=%u", taskInfo.parallelId);
         return false;
     }
 
@@ -103,7 +103,7 @@ bool TaskQueue::Dequeue(aicpu::Closure& closure)
 {
     const std::lock_guard<std::mutex> queLock(mtxQue_);
     if (taskQueue_.empty()) {
-        aicpusd_err("Dequeue from empty");
+        aicpusd_err("Dequeue from empty queue");
         return false;
     }
     closure = taskQueue_.front();

@@ -114,3 +114,28 @@ TEST_F(OperatorKernelActiveEntryStreamTest, ModelActiveEntryStreamTaskKernel_exe
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
     ModelStreamManager::GetInstance().UnReg(1, streams);
 }
+
+TEST_F(OperatorKernelActiveEntryStreamTest, ModelActiveEntryStreamTaskKernel_StreamBusyByOtherThread)
+{
+    const uint32_t regModelId = 7;
+    const uint32_t streamId = 97;
+    StreamInfo stream = {};
+    stream.streamID = streamId;
+    stream.streamFlag = AICPU_STREAM_INDEX;
+    std::vector<StreamInfo> streams;
+    streams.push_back(stream);
+    ModelStreamManager::GetInstance().Reg(regModelId, streams);
+    MOCKER_CPP(&AicpuModel::GetModelRetCode).stubs().will(returnValue(0));
+    MOCKER_CPP(&AicpuModel::AbnormalEnabled).stubs().will(returnValue(false));
+    MOCKER_CPP(&AicpuModel::GetNullDataFlag).stubs().will(returnValue(false));
+    AicpuModel model;
+    MOCKER_CPP(&AicpuModelManager::GetModel).stubs().will(returnValue(&model));
+    MOCKER_CPP(&OperatorKernelCommon::SendAICPUSubEvent)
+        .expects(once())
+        .will(returnValue(AICPU_SCHEDULE_ERROR_INVALID_EVENT_SUBMIT));
+    RunContext runContextTLocal = {
+        .modelId = regModelId, .modelTsId = 1, .streamId = streamId, .pending = false, .executeInline = false};
+    int ret = kernel_.DoCompute(streamId, runContextTLocal);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INVALID_EVENT_SUBMIT);
+    ModelStreamManager::GetInstance().UnReg(regModelId, streams);
+}

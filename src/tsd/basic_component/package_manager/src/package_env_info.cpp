@@ -110,8 +110,8 @@ std::string PackageEnvInfo::GetCurHostMutexFile(bool useCannPath) const
     const int64_t devOsId = masterId % SUPPORT_MAX_DEVICE_PER_HOST;
     mutexFile = MUTEX_FILE_PREFIX + std::to_string(devOsId) + ".cfg";
     TSD_RUN_INFO(
-        "get masterId:%lld, logicDeviceId:%u, physicalDeviceId[%u],devOsId:%lld, mutexFile:%s, maxcount:%lld", masterId,
-        logicDeviceId_, phyId, devOsId, mutexFile.c_str(), SUPPORT_MAX_DEVICE_PER_HOST);
+        "get masterId:%lld, logicDeviceId:%u, physicalDeviceId[%u], devOsId:%lld, mutexFile:%s, maxcount:%lld",
+        masterId, logicDeviceId_, phyId, devOsId, mutexFile.c_str(), SUPPORT_MAX_DEVICE_PER_HOST);
     return mutexFile;
 }
 
@@ -186,7 +186,7 @@ bool PackageEnvInfo::GetPackagePath(std::string& packagePath, const uint32_t pac
     }
     std::string title = "";
     if (!GetPackageTitle(title)) {
-        TSD_RUN_INFO("[TsdClient][deviceId=%u] skip load aicpu opkernel packages", logicDeviceId_);
+        TSD_RUN_INFO("[TsdClient][deviceId=%u] skip loading aicpu opkernel packages", logicDeviceId_);
         return false;
     }
 
@@ -208,8 +208,8 @@ bool PackageEnvInfo::CheckPackageExistsOnce(const uint32_t packageType)
     std::string pkgPath;
     if (!GetPackagePath(pkgPath, packageType)) {
         TSD_INFO(
-            "[TsdClient][deviceId=%u] Package path is invalid, skip load package file, packageType[%u]", logicDeviceId_,
-            packageType);
+            "[TsdClient][deviceId=%u] Package path is invalid, skip loading package file, packageType[%u]",
+            logicDeviceId_, packageType);
         return false;
     }
     if ((mmAccess(pkgPath.c_str()) != EN_OK) || (mmIsDir(pkgPath.c_str()) != EN_OK)) {
@@ -223,7 +223,8 @@ bool PackageEnvInfo::CheckPackageExistsOnce(const uint32_t packageType)
     packageName_[packageType] = "";
     if (packages.size() != 1U) {
         TSD_RUN_INFO(
-            "[TsdClient][deviceId=%u] pkg size[%zu] in path[%s] must be only one, skip send package, packageType[%u]",
+            "[TsdClient][deviceId=%u] pkg size[%zu] in path[%s] must be only one, skip sending package, "
+            "packageType[%u]",
             logicDeviceId_, packages.size(), pkgPath.c_str(), packageType);
         return false;
     }

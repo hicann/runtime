@@ -64,7 +64,7 @@ TdtDevicePushData(const std::string& channelName, std::vector<DataItem>& items)
 {
     (void)channelName;
     (void)items;
-    aicpusd_err("Not support tdt channel");
+    aicpusd_err("tdt channel[%s] is not supported.", channelName.c_str());
     return 1;
 }
 } // namespace tdt

@@ -538,3 +538,63 @@ TEST_F(ProfilingAdpUt, SendProfModelMessageWithOldChannelFail)
     const int32_t ret = prof.ReportProfModelMessage();
     EXPECT_EQ(ret, 0);
 }
+
+namespace {
+void* dlsymProfApiFake(void* handle, const char* symbol)
+{
+    (void)handle;
+    (void)symbol;
+    return (void*)1;
+}
+} // namespace
+
+TEST_F(ProfilingAdpUt, LoadSoProfApiSoSuccess)
+{
+    // dlopen libprofapi.so 成功且找到 MsprofReportBatchAdditionalInfo：覆盖 "Load profiling so successfully. [1]"
+    // 日志分支
+    auto profSoManager = ProfSoManager::GetInstance();
+    profSoManager->soHandle_ = nullptr;
+    profSoManager->UnloadSo();
+    MOCKER(dlopen).stubs().will(returnValue((void*)1));
+    MOCKER(dlsym).stubs().will(invoke(dlsymProfApiFake));
+    MOCKER(dlclose).stubs().will(returnValue(0));
+    profSoManager->LoadSo();
+    EXPECT_EQ(profSoManager->soHandle_, (void*)1);
+    EXPECT_TRUE(ProfilingAdp::GetInstance().IsProfApiSo());
+    EXPECT_NE(profSoManager->GetFunc("MsprofInit"), nullptr);
+    EXPECT_NE(profSoManager->GetFunc("MsprofReportAdditionalInfo"), nullptr);
+    // 用例结束时恢复状态，避免影响其他用例
+    ProfilingAdp::GetInstance().SetNewSoFlag(false);
+    profSoManager->UnloadSo();
+    EXPECT_EQ(profSoManager->soHandle_, nullptr);
+}
+
+TEST_F(ProfilingAdpUt, SetMsprofReporterCallbackTest)
+{
+    // 首次设置上报回调：覆盖 "Start to set reporter callback function" 日志分支
+    ProfilingAdp& profilingAdp = ProfilingAdp::GetInstance();
+    const MsprofReporterCallback savedCallback = profilingAdp.reportCallback_;
+    EXPECT_EQ(SetMsprofReporterCallback(ReportCallbackImp), static_cast<int32_t>(ProfStatusCode::PROFILINE_SUCCESS));
+    EXPECT_EQ(profilingAdp.GetMsprofReporterCallback(), static_cast<MsprofReporterCallback>(ReportCallbackImp));
+    // 用例结束时恢复状态，避免影响其他用例
+    profilingAdp.reportCallback_ = savedCallback;
+}
+
+TEST_F(ProfilingAdpUt, ProfMessageMemsetFailedTest)
+{
+    // memset_s 失败：覆盖构造函数中 "memset failed, ret:%d" 日志分支（tag 非 AICPU/DP，析构时不触发上报）
+    MOCKER(memset_s).stubs().will(returnValue(-1));
+    ProfMessage prof("UT_MEMSET_FAILED");
+    EXPECT_STREQ(prof.tag_, "UT_MEMSET_FAILED");
+}
+
+TEST_F(ProfilingAdpUt, SendReportInvalidTest)
+{
+    // initFlag_ 为 false（report 无效）：覆盖 "Report is invalid." 日志分支，直接返回成功且不上报
+    ProfilingAdp& profilingAdp = ProfilingAdp::GetInstance();
+    const bool savedInitFlag = profilingAdp.initFlag_;
+    profilingAdp.initFlag_ = false;
+    EXPECT_EQ(profilingAdp.Send("ut_send_data", "AICPU"), static_cast<int32_t>(ProfStatusCode::PROFILINE_SUCCESS));
+    // 用例结束时恢复状态，避免影响其他用例
+    profilingAdp.initFlag_ = savedInitFlag;
+}

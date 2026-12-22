@@ -121,7 +121,7 @@ int32_t AicpuMonitor::InitMonitor(const uint32_t devId, const bool isOnline)
     aicpusd_info("Begin to init aicpu monitor.");
     online_ = isOnline;
     if (!online_) {
-        aicpusd_info("End to init aicpu monitor, offline mode");
+        aicpusd_info("Finished initializing aicpu monitor, offline mode");
         return AICPU_SCHEDULE_OK;
     }
     deviceId_ = devId;
@@ -185,7 +185,7 @@ void AicpuMonitor::SendKillMsgToTsd() const
 
     // thread node ppid is not tsd, don't need to destroy
     if (!online_) {
-        aicpusd_run_info("offline mode no need send msg to tsd");
+        aicpusd_run_info("offline mode, no need to send msg to tsd");
         return;
     }
     const int32_t ret = TsdDestroy(
@@ -225,11 +225,11 @@ int32_t AicpuMonitor::SetModelTimeoutFlag()
     std::string timeoutFlag;
     const bool ret = AicpuUtil::GetEnvVal(ENV_NAME_AICPU_MODEL_TIMEOUT, timeoutFlag);
     if (!ret) {
-        aicpusd_run_info("Not set aicpu model timeout. Env is not set.");
+        aicpusd_run_info("Aicpu model timeout is not set. Env is not set.");
         return AICPU_SCHEDULE_OK;
     }
 
-    aicpusd_run_info("Get model timeout is %ss", timeoutFlag.c_str());
+    aicpusd_run_info("Get model timeout: %ss", timeoutFlag.c_str());
     try {
         const uint64_t modelTimeout = std::stoul(timeoutFlag);
         const uint64_t frep = aicpu::GetSystemTickFreq();
@@ -477,8 +477,8 @@ void AicpuMonitor::HandleTaskTimeout()
                 oss << ", " << MonitorDebug::MonitorDebugString(monitorTaskInfo_[static_cast<uint64_t>(i)]);
             }
             aicpusd_err(
-                "%s, nowTick:%llu, startTick:%llu, timeOut:%llu, tickFreq:%llu.", oss.str().c_str(), nowTick, startTick,
-                taskTimeoutTick_.load(), aicpu::GetSystemTickFreq());
+                "%s, nowTick:%llu, startTick:%llu, timeOut:%llu ticks, tickFreq:%lluHz.", oss.str().c_str(), nowTick,
+                startTick, taskTimeoutTick_.load(), aicpu::GetSystemTickFreq());
             aicpusd_run_info("%s", ComputeProcess::GetInstance().DebugString().c_str());
             SendKillMsgToTsd();
             return;
@@ -518,8 +518,8 @@ void AicpuMonitor::HandleOpTimeout()
                 std::ostringstream oss;
                 oss << "Op timeout occurred, timer id[" << timerId << "]";
                 aicpusd_err(
-                    "%s, nowTick:%llu, startTick:%llu, timeOut:%llu, tickFreq:%llu.", oss.str().c_str(), nowTick,
-                    startTick, taskTimeoutTick_.load(), aicpu::GetSystemTickFreq());
+                    "%s, nowTick:%llu, startTick:%llu, timeOut:%llu ticks, tickFreq:%lluHz.", oss.str().c_str(),
+                    nowTick, startTick, taskTimeoutTick_.load(), aicpu::GetSystemTickFreq());
                 aicpu::AicpuTimer::GetInstance().CallTimeoutCallback(timerId);
             }
         }

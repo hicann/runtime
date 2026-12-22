@@ -40,7 +40,7 @@ ThreadPool& ThreadPool::Instance()
     return threadPoolInstance;
 }
 
-ThreadPool::ThreadPool() : semInitedNum_(0UL) { aicpusd_run_info("ThreadPool"); }
+ThreadPool::ThreadPool() : semInitedNum_(0UL) { aicpusd_run_info("ThreadPool created."); }
 
 ThreadPool::~ThreadPool() { Clear(); }
 
@@ -169,7 +169,7 @@ void ThreadPool::Work(const size_t threadIndex, const uint32_t deviceId, const A
     DeployContext deployCtx = DeployContext::DEVICE;
     const StatusCode ctxRet = GetAicpuDeployContext(deployCtx);
     if (ctxRet != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Get current deploy ctx failed, ret[%d].", ctxRet);
+        aicpusd_err("Get current deploy context failed, ret[%d].", ctxRet);
         return;
     }
 
@@ -200,7 +200,7 @@ void ThreadPool::Work(const size_t threadIndex, const uint32_t deviceId, const A
 int32_t ThreadPool::WriteTidForAffinity(const size_t threadIndex)
 {
     if (threadIndex >= threadStatusList_.size()) {
-        aicpusd_err("threadIndex[%zu], out of rank[0, %zu]", threadIndex, threadStatusList_.size());
+        aicpusd_err("threadIndex[%zu], out of range[0, %zu]", threadIndex, threadStatusList_.size());
         return AICPU_SCHEDULE_ERROR_INIT_FAILED;
     }
 
@@ -269,7 +269,7 @@ int32_t ThreadPool::SetAffinityBySelf(const size_t threadIndex, const uint32_t d
     if ((FeatureCtrl::IsVfModeCheckedByDeviceId(deviceId)) && (&halGetVdevNum != nullptr)) {
         int32_t result = halGetVdevNum(&devNum);
         if (result != 0) {
-            aicpusd_err("halGetVdevNum, failed result[%d]", result);
+            aicpusd_err("halGetVdevNum failed, result[%d]", result);
             return AICPU_SCHEDULE_ERROR_FROM_DRV;
         }
     }
@@ -308,7 +308,7 @@ int32_t ThreadPool::SetAffinity(const size_t threadIndex, const uint32_t deviceI
         aicpusd_run_info("aicpu bind tid by pm, index[%zu], deviceId[%u].", threadIndex, deviceId);
     } else {
         res = SetAffinityBySelf(threadIndex, deviceId);
-        aicpusd_run_info("aicpu bind tid by self, index[%zu], deviceId[%u], res[%d].", threadIndex, deviceId, res);
+        aicpusd_run_info("aicpu binds tid by itself, index[%zu], deviceId[%u], res[%d].", threadIndex, deviceId, res);
     }
     return res;
 }

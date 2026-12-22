@@ -93,8 +93,8 @@ void AicpuSqeAdapter::GetAicpuDataDumpInfoLoadV0(AicpuDataDumpInfoLoad& info)
 {
     TsToAicpuDataDumpInfoLoad tmpinfo = sqe_.u.ts_to_aicpu_datadumploadinfo;
     aicpusd_info(
-        "Get aicpu data dump load info: dumpinfoPtr[%llu], length[%u], task_id[%u],stream_id[%u].", tmpinfo.dumpinfoPtr,
-        tmpinfo.length, tmpinfo.task_id, tmpinfo.stream_id);
+        "Get aicpu data dump load info: dumpinfoPtr[%llu], length[%u bytes], task_id[%u], stream_id[%u].",
+        tmpinfo.dumpinfoPtr, tmpinfo.length, tmpinfo.task_id, tmpinfo.stream_id);
     info.dumpinfoPtr = tmpinfo.dumpinfoPtr;
     info.length = tmpinfo.length;
     info.task_id = tmpinfo.task_id;
@@ -105,8 +105,8 @@ void AicpuSqeAdapter::GetAicpuDataDumpInfoLoadV1(AicpuDataDumpInfoLoad& info)
 {
     TsToAicpuDataDumpInfoloadMsg tmpinfo = msg_Info_.u.ts_to_aicpu_datadump_info_load;
     aicpusd_info(
-        "Get aicpu data dump load info: dumpinfoPtr[%llu], length[%u], task_id[%u],stream_id[%u].", tmpinfo.dumpinfoPtr,
-        tmpinfo.length, tmpinfo.task_id, tmpinfo.stream_id);
+        "Get aicpu data dump load info: dumpinfoPtr[%llu], length[%u bytes], task_id[%u], stream_id[%u].",
+        tmpinfo.dumpinfoPtr, tmpinfo.length, tmpinfo.task_id, tmpinfo.stream_id);
     info.dumpinfoPtr = tmpinfo.dumpinfoPtr;
     info.length = tmpinfo.length;
     info.task_id = tmpinfo.task_id;
@@ -136,7 +136,7 @@ int32_t AicpuSqeAdapter::AicpuDataDumpLoadResponseToTsV1(const int32_t ret)
     msgInfo.u.aicpu_resp.stream_id = msg_Info_.u.ts_to_aicpu_datadump_info_load.stream_id;
     msgInfo.u.aicpu_resp.task_id = msg_Info_.u.ts_to_aicpu_datadump_info_load.task_id;
     aicpusd_info(
-        "Aicpu data dump load response info: cmd_type[%u], ret[%u], streamid[%u], taskid[%u].", msgInfo.cmd_type, ret,
+        "Aicpu data dump load response info: cmd_type[%u], ret[%d], streamid[%u], taskid[%u].", msgInfo.cmd_type, ret,
         msgInfo.u.aicpu_resp.stream_id, msgInfo.u.aicpu_resp.task_id);
     return ResponseToTs(msgInfo, 0U, AicpuDrvManager::GetInstance().GetDeviceId(), msgInfo.ts_id);
 }
@@ -155,7 +155,7 @@ int32_t AicpuSqeAdapter::AicpuDataDumpLoadResponseToTsV0(const int32_t ret)
     aicpuSqe.u.aicpu_dump_resp.stream_id = sqe_.u.ts_to_aicpu_datadumploadinfo.stream_id;
     aicpuSqe.u.aicpu_dump_resp.reserved = STARS_DATADUMP_LOAD_INFO;
     aicpusd_info(
-        "Aicpu data dump load response info: cmd_type[%u], ret[%u], streamid[%u], taskid[%u].", aicpuSqe.cmd_type, ret,
+        "Aicpu data dump load response info: cmd_type[%u], ret[%d], streamid[%u], taskid[%u].", aicpuSqe.cmd_type, ret,
         aicpuSqe.u.aicpu_dump_resp.stream_id, aicpuSqe.u.aicpu_dump_resp.task_id);
     return ResponseToTs(aicpuSqe, 0U, AicpuDrvManager::GetInstance().GetDeviceId(), aicpuSqe.ts_id);
 }
@@ -173,7 +173,7 @@ int32_t AicpuSqeAdapter::AicpuDataDumpLoadResponseToTs(const int32_t ret)
 int32_t AicpuSqeAdapter::ResponseToTs(
     TsAicpuSqe& aicpuSqe, unsigned int handleId, unsigned int devId, unsigned int tsId)
 {
-    aicpusd_info("Begin to response use TsAicpuSqe.");
+    aicpusd_info("Begin to respond using TsAicpuSqe.");
     const auto ret = tsDevSendMsgAsync(
         devId, static_cast<uint32_t>(tsId), PtrToPtr<TsAicpuSqe, char_t>(&aicpuSqe),
         static_cast<uint32_t>(sizeof(TsAicpuSqe)), handleId);
@@ -182,14 +182,14 @@ int32_t AicpuSqeAdapter::ResponseToTs(
         "Response to ts use "
         "tsDevSendMsgAsync failed, ret[%d]",
         ret);
-    aicpusd_info("Finished to response use TsAicpuSqe.");
+    aicpusd_info("Finished responding using TsAicpuSqe.");
     return AICPU_SCHEDULE_OK;
 }
 
 int32_t AicpuSqeAdapter::ResponseToTs(
     TsAicpuMsgInfo& aicpuMsgInfo, unsigned int handleId, unsigned int devId, unsigned int tsId)
 {
-    aicpusd_info("Begin to response use TsAicpuMsgInfo.");
+    aicpusd_info("Begin to respond using TsAicpuMsgInfo.");
     const auto ret = tsDevSendMsgAsync(
         devId, static_cast<uint32_t>(tsId), PtrToPtr<TsAicpuMsgInfo, char_t>(&aicpuMsgInfo),
         static_cast<uint32_t>(sizeof(TsAicpuMsgInfo)), handleId);
@@ -198,13 +198,13 @@ int32_t AicpuSqeAdapter::ResponseToTs(
         "Response to ts use "
         "tsDevSendMsgAsync failed, ret[%d]",
         ret);
-    aicpusd_info("Finished to response use TsAicpuMsgInfo.");
+    aicpusd_info("Finished responding using TsAicpuMsgInfo.");
     return AICPU_SCHEDULE_OK;
 }
 
 int32_t AicpuSqeAdapter::ResponseToTs(hwts_response_t& hwtsResp, uint32_t devId, EVENT_ID eventId, uint32_t subeventId)
 {
-    aicpusd_info("Begin to response use hwtsResp.");
+    aicpusd_info("Begin to respond using hwtsResp.");
     const drvError_t ret = halEschedAckEvent(
         devId, eventId, subeventId, PtrToPtr<hwts_response_t, char_t>(&hwtsResp),
         static_cast<uint32_t>(sizeof(hwts_response_t)));
@@ -213,7 +213,7 @@ int32_t AicpuSqeAdapter::ResponseToTs(hwts_response_t& hwtsResp, uint32_t devId,
         "Response to ts use "
         "halEschedAckEvent failed, ret[%d]",
         ret);
-    aicpusd_info("Finished to response use hwtsResp.");
+    aicpusd_info("Finished responding using hwtsResp.");
     return AICPU_SCHEDULE_OK;
 }
 } // namespace AicpuSchedule

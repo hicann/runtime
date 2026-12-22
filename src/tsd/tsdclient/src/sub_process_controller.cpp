@@ -39,7 +39,7 @@ bool SubProcessController::SetCommonOpenParamList(MessageContext& ctx, const Pro
 {
     if ((procArgs->envCnt > PROCESS_OPEN_MAX_ENV_CNT) || (procArgs->extParamCnt > PROCESS_OPEN_MAX_EXT_PARAM_CNT)) {
         TSD_ERROR(
-            "input param error envCnt:%" PRIu64 ", valid range [0, %" PRIu64 "], extParamCnt:%" PRIu64
+            "input param is invalid, envCnt:%" PRIu64 ", valid range [0, %" PRIu64 "], extParamCnt:%" PRIu64
             ", valid range [0, %" PRIu64 "]",
             procArgs->envCnt, PROCESS_OPEN_MAX_ENV_CNT, procArgs->extParamCnt, PROCESS_OPEN_MAX_EXT_PARAM_CNT);
         return false;
@@ -190,7 +190,7 @@ TSD_StatusT SubProcessController::CloseSubProc(const pid_t closePid)
     }
     ret = tsdCtrl_.WaitRsp(0U);
     TSD_CHECK(ret == TSD_OK, ret, "Wait close response from device failed.");
-    TSD_RUN_INFO("leave ProcessCloseSubProc subpid:%u", closePid);
+    TSD_RUN_INFO("leave ProcessCloseSubProc subpid:%d", closePid);
     return TSD_OK;
 }
 
@@ -282,7 +282,7 @@ TSD_StatusT SubProcessController::RemoveFileOnDevice(const char_t* const filePat
             return TSD_INTERNAL_ERROR;
         }
         if (dstPath.find("..") != std::string::npos) {
-            TSD_ERROR("input path:%s is error", dstPath.c_str());
+            TSD_ERROR("input path:%s is invalid", dstPath.c_str());
             return TSD_INTERNAL_ERROR;
         }
     } catch (std::exception& e) {
@@ -320,7 +320,7 @@ TSD_StatusT SubProcessController::CloseSubProcList(const ProcStatusParam* closeL
         return TSD_INTERNAL_ERROR;
     }
     if (commAgent_.GetDeviceComm() == nullptr) {
-        TSD_RUN_INFO("device comm client is null, skip close sub proc list");
+        TSD_RUN_INFO("device comm client is null, skip closing sub proc list");
         return TSD_HDC_CLIENT_CLOSED_EXTERNAL;
     }
     if (TSD_BITMAP_GET(capabilityMgr_.GetTsdSupportLevel(), TSD_SUPPORT_CLOSE_LIST_BIT) == 0U) {

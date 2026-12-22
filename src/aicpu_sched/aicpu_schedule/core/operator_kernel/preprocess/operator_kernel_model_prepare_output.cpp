@@ -44,9 +44,10 @@ int32_t OperatorKernelPrepareOutputBase::PrepareOutput(
     if (tensorDesc != nullptr) {
         if ((UINT32_MAX - static_cast<uint32_t>(sizeof(RuntimeTensorDesc))) < outputInfo.dataSize) {
             aicpusd_err(
-                "PrepareOutput param is invalid, output data size[%u] + sizeof(RuntimeTensorDesc)[%zu] "
-                "will overflow.",
-                outputInfo.dataSize, sizeof(RuntimeTensorDesc));
+                "PrepareOutput param is invalid, output data size[%u bytes] + sizeof(RuntimeTensorDesc)[%zu bytes] "
+                "will overflow, max data size[%u bytes].",
+                outputInfo.dataSize, sizeof(RuntimeTensorDesc),
+                UINT32_MAX - static_cast<uint32_t>(sizeof(RuntimeTensorDesc)));
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
         *outMBuf = BufManager::GetInstance().MallocAndGuardBuf(
@@ -58,7 +59,8 @@ int32_t OperatorKernelPrepareOutputBase::PrepareOutput(
     }
 
     if (*outMBuf == nullptr) {
-        aicpusd_err("Failed to alloc mbuf, dataSize[%u], modelId[%u].", outputInfo.dataSize, taskContext.modelId);
+        aicpusd_err(
+            "Failed to allocate mbuf, dataSize[%u bytes], modelId[%u].", outputInfo.dataSize, taskContext.modelId);
         AicpuMonitor::GetInstance().SendKillMsgToTsd();
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
@@ -117,7 +119,7 @@ int32_t OperatorKernelPrepareOutputBase::PrepareOutputNonZeroCpy(
         dataPtr, static_cast<size_t>(outputInfo.dataSize), ValueToPtr(outputInfo.srcPtr),
         static_cast<size_t>(outputInfo.dataSize));
     if (eRet != EOK) {
-        aicpusd_err("Failed to memcpy, ret[%d].", eRet);
+        aicpusd_err("Failed to copy memory, ret[%d].", eRet);
         return AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR;
     }
     return AICPU_SCHEDULE_OK;

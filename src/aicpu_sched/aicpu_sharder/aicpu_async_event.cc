@@ -194,7 +194,8 @@ void AsyncEventManager::UnregEventCb(const uint32_t eventId, const uint32_t subE
     info.subEventId = subEventId;
     const auto iter = g_asyncTaskMap.find(info);
     if (iter == g_asyncTaskMap.end()) {
-        AICPUE_LOGW("AsyncEventManager pass call UnregEventCb with eventId[%u], subEventId[%u]", eventId, subEventId);
+        AICPUE_LOGW(
+            "AsyncEventManager skips calling UnregEventCb with eventId[%u], subEventId[%u]", eventId, subEventId);
         for (auto& kv : g_asyncTaskMap) {
             AICPUE_LOGI("UnregEventCb show: eventId[%u], subEventId[%u]", kv.first.eventId, kv.first.subEventId);
         }
@@ -252,8 +253,8 @@ bool AsyncEventManager::RegOpEventCb(
         const auto iter = opMap.find(opInfo);
         if (iter != opMap.end()) {
             AICPUE_LOGE(
-                "AsyncEventManager RegOpEventCb failed for streamId[%u], taskId[%lu], threadIndex[%u]"
-                " has been registered on eventId[%u], subeventId[%u].",
+                "AsyncEventManager RegOpEventCb failed because streamId[%u], taskId[%lu], threadIndex[%u] have been "
+                "registered on eventId[%u], subeventId[%u].",
                 opInfo.streamId, opInfo.taskId, opInfo.threadIndex, eventId, subEventId);
             return false;
         }
@@ -275,7 +276,8 @@ void AsyncEventManager::UnregOpEventCb(const uint32_t eventId, const uint32_t su
     info.subEventId = subEventId;
     auto iter = g_opAsyncTaskMap.find(info);
     if (iter == g_opAsyncTaskMap.end()) {
-        AICPUE_LOGW("AsyncEventManager pass call UnregOpEventCb with eventId[%u], subEventId[%u]", eventId, subEventId);
+        AICPUE_LOGW(
+            "AsyncEventManager skips calling UnregOpEventCb with eventId[%u], subEventId[%u]", eventId, subEventId);
         return;
     }
 
@@ -286,7 +288,7 @@ void AsyncEventManager::UnregOpEventCb(const uint32_t eventId, const uint32_t su
     const auto opIter = opMap.find(opInfo);
     if (opIter == opMap.end()) {
         AICPUE_LOGW(
-            "AsyncEventManager pass call UnregOpEventCb with streamId[%u], taskId[%lu], threadIndex[%u].",
+            "AsyncEventManager skips calling UnregOpEventCb with streamId[%u], taskId[%lu], threadIndex[%u].",
             opInfo.streamId, opInfo.taskId, opInfo.threadIndex);
         return;
     }
@@ -295,8 +297,8 @@ void AsyncEventManager::UnregOpEventCb(const uint32_t eventId, const uint32_t su
         (void)g_opAsyncTaskMap.erase(iter);
     }
     AICPUE_LOGI(
-        "AsyncEventManager UnregEventCb success, eventId[%u], subEventId[%u], streamId[%u], taskId[%lu],"
-        " threadIndex[%u].",
+        "AsyncEventManager UnregOpEventCb success, eventId[%u], subEventId[%u], streamId[%u], taskId[%lu], "
+        "threadIndex[%u].",
         eventId, subEventId, opInfo.streamId, opInfo.taskId, opInfo.threadIndex);
 }
 

@@ -452,8 +452,8 @@ TSD_StatusT CapabilityManager::WaitRspForCapability(const uint32_t timeout, cons
     const TSD_StatusT ret = commAgent_.RecvData(ignoreRecvErr, timeout);
     if (ret != TSD_OK) {
         if (!ignoreRecvErr) {
-            TSD_ERROR("tsd client wait capability response fail, ret=%u", static_cast<uint32_t>(ret));
-            TSD_REPORT_INNER_ERROR("tsd client wait capability response fail, ret=%u", static_cast<uint32_t>(ret));
+            TSD_ERROR("tsd client wait capability response failed, ret=%u", static_cast<uint32_t>(ret));
+            TSD_REPORT_INNER_ERROR("tsd client wait capability response failed, ret=%u", static_cast<uint32_t>(ret));
         }
         return TSD_CLT_OPEN_FAILED;
     }
@@ -565,7 +565,7 @@ void CapabilityManager::HandlePidQosRsp(const HDCMessage& msg)
     const uint32_t deviceId = msg.device_id();
     const HDCMessage::MsgType msgType = msg.type();
     TSD_RUN_INFO(
-        "[TsdClient] PidQosMsgProc recvMsg realDeviceId[%u] msgType[%u] localDevId[%u] rspCode[%u],pidqos[%lld]",
+        "[TsdClient] PidQosMsgProc recvMsg realDeviceId[%u] msgType[%u] localDevId[%u] rspCode[%u], pidqos[%lld]",
         realDeviceId, static_cast<uint32_t>(msgType), deviceId, msg.tsd_rsp_code(), pidQos_);
 }
 

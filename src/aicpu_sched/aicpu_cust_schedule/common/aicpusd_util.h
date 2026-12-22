@@ -142,7 +142,7 @@ public:
 #if (defined __ARM_ARCH) || (defined PLATFORM_AARCH64)
         int64_t regContent;
         __asm volatile("MRS %0, FPSR" : "=r"(regContent) : : "memory");
-        aicpusd_info("Custom Scheduler Read FPSR:[%" PRId64 "].", regContent);
+        aicpusd_info("Custom scheduler read FPSR:[%" PRId64 "].", regContent);
         if ((regContent & (1 << 3)) != 0) { // UFC(3)
             result = AICPU_SCHEDULE_ERROR_UNDERFLOW;
             return true;
@@ -164,7 +164,7 @@ public:
     static void ResetFpsr()
     {
 #if (defined __ARM_ARCH) || (defined PLATFORM_AARCH64)
-        aicpusd_info("Custom Scheduler Reset FPSR.");
+        aicpusd_info("Custom scheduler reset FPSR.");
         __asm volatile("BIC x0, x0, #0xffffffff \n\t"
                        "MSR FPSR, x0" ::
                            : "x0");

@@ -46,7 +46,7 @@ TsdProcessController::TsdProcessController(
 TSD_StatusT TsdProcessController::Open(const uint32_t rankSize)
 {
     if (sharedCtx_.isAdcEnv) {
-        TSD_INFO("skip to start aicpu-sd process.");
+        TSD_INFO("Skip starting aicpu-sd process.");
         return TSD_OPEN_NOT_SUPPORT_FOR_ADC;
     }
     return OpenProcess(rankSize);
@@ -123,11 +123,9 @@ void TsdProcessController::LogOpenProcessDuration(
     const TimePoint& finOpen) const
 {
     TSD_RUN_INFO(
-        "[TsdClient][deviceId=%u] [sessionId=%u] start hccp and computer process success,"
-        "phase4:[%zu]ms send open message to device,"
-        "phase5:[%zu]ms receive open message from device,"
-        "phase6:[%zu]ms process for adc on host,"
-        "whole duration:[%zu]ms",
+        "[TsdClient][deviceId=%u] [sessionId=%u] start hccp and computer process success, phase4:[%ld]ms send open "
+        "message to device, phase5:[%ld]ms receive open message from device, phase6:[%ld]ms process for adc on host, "
+        "whole duration:[%ld]ms",
         sharedCtx_.logicDeviceId, commAgent_.GetSessionId(),
         std::chrono::duration_cast<std::chrono::milliseconds>(finSendOpenMsg - beginOpen).count(),
         std::chrono::duration_cast<std::chrono::milliseconds>(finRecvRsp - finSendOpenMsg).count(),
@@ -162,7 +160,7 @@ TSD_StatusT TsdProcessController::Close(uint32_t flag)
         ret = WaitRsp(0U, false, true);
         TSD_CHECK(ret == TSD_OK, ret, "Wait close response from device failed.");
         TSD_RUN_INFO(
-            "[TsdClient][logicDeviceId_=%u] has recv close hccp and computer process response",
+            "[TsdClient][logicDeviceId_=%u] received close response from hccp and computer process",
             sharedCtx_.logicDeviceId);
     } else {
         TSD_RUN_INFO("Enable quick tsd close, close will only be executed in host.");
@@ -286,8 +284,9 @@ TSD_StatusT TsdProcessController::SendOpenMsg(const uint32_t rankSize, const Tsd
 {
     SetRankSize(rankSize);
     HDCMessage hdcMsg;
-    if (ConstructOpenMsg(hdcMsg, startInfo) != TSD_OK) {
-        TSD_ERROR("ConstructOpenMsg open msg error");
+    const TSD_StatusT openMsgRet = ConstructOpenMsg(hdcMsg, startInfo);
+    if (openMsgRet != TSD_OK) {
+        TSD_ERROR("Construct open msg failed, ret[%d]", static_cast<int32_t>(openMsgRet));
         return TSD_CLT_OPEN_FAILED;
     }
     if (startInfo.startQs_) {
@@ -389,7 +388,7 @@ TSD_StatusT TsdProcessController::GetHdcConctStatus(int32_t& hdcSessStat)
 TSD_StatusT TsdProcessController::InitQs(const InitFlowGwInfo* const initInfo)
 {
     TSD_RUN_INFO(
-        "[ProcessModeManager][logicDeviceId_=%u] begin to prepare send open message", sharedCtx_.logicDeviceId);
+        "[ProcessModeManager][logicDeviceId_=%u] begin to prepare to send open message", sharedCtx_.logicDeviceId);
     if (initInfo == nullptr) {
         TSD_ERROR("TsdInitQs failed, initInfo is nullptr.");
         return tsd::TSD_INTERNAL_ERROR;
@@ -397,7 +396,7 @@ TSD_StatusT TsdProcessController::InitQs(const InitFlowGwInfo* const initInfo)
 
     const char_t* const groupName = initInfo->groupName;
     if (tsdStartStatus_.startQs_) {
-        TSD_INFO("[ProcessModeManager] QS has opened already, no need open again");
+        TSD_INFO("[ProcessModeManager] QS has opened already, no need to open again");
         return TSD_OK;
     }
     TSD_StatusT ret = InitTsdClient();
@@ -441,7 +440,7 @@ bool TsdProcessController::CheckNeedToOpen(const uint32_t rankSize, TsdStartStat
     const auto& startStatus = GetTsdStartStatus();
     if (rankSize <= HCCP_START_RANK_SIZE) {
         if (startStatus.startCp_) {
-            TSD_INFO("[TsdClient] cp has already opened, no need open again");
+            TSD_INFO("[TsdClient] cp has already opened, no need to open again");
             return false;
         } else {
             startInfo.startHccp_ = false;
@@ -449,7 +448,7 @@ bool TsdProcessController::CheckNeedToOpen(const uint32_t rankSize, TsdStartStat
         }
     } else {
         if ((startStatus.startCp_) && (startStatus.startHccp_)) {
-            TSD_INFO("[TsdClient] hccp and cp have already opened, no need open again");
+            TSD_INFO("[TsdClient] hccp and cp have already opened, no need to open again");
             return false;
         }
         startInfo.startCp_ = true;
@@ -482,10 +481,10 @@ TSD_StatusT TsdProcessController::ProcessQueueForAdc()
         constexpr uint32_t flag = 0;
         const auto closeRet = Close(flag);
         if (closeRet != TSD_OK) {
-            TSD_RUN_WARN("[TsdClient]Sync queue authority failed, call close failed!");
+            TSD_RUN_WARN("[TsdClient] Synchronizing queue authorization failed, call close failed!");
             return closeRet;
         }
-        TSD_RUN_WARN("[TsdClient]Sync queue authority failed, call close success!");
+        TSD_RUN_WARN("[TsdClient] Synchronizing queue authorization failed, call close success!");
         return ret;
     }
     return TSD_OK;
@@ -502,7 +501,7 @@ TSD_StatusT TsdProcessController::ProcessQueueGrant(
     }
     if ((outLen % sizeof(queueInfoList->queQueryQuesOfProcInfo[0U])) != 0U) {
         TSD_ERROR(
-            "[TsdClient] QueueInfo outbuff size[%d] is invalid, must be a multiple of %zu", outLen,
+            "[TsdClient] QueueInfo outbuff size[%u bytes] is invalid, must be a multiple of %zu bytes", outLen,
             sizeof(queueInfoList->queQueryQuesOfProcInfo[0U]));
         return TSD_INTERNAL_ERROR;
     }
@@ -550,7 +549,7 @@ TSD_StatusT TsdProcessController::SyncQueueAuthority() const
     pid_t srcPid = drvDeviceGetBareTgid();
     std::unique_ptr<QueueQueryOutput> queueInfoListPtr(new (std::nothrow) QueueQueryOutput());
     if (queueInfoListPtr == nullptr) {
-        TSD_ERROR("[TsdClient] fail to alloc queueInfoListPtr");
+        TSD_ERROR("[TsdClient] failed to allocate queueInfoListPtr");
         return TSD_INTERNAL_ERROR;
     }
     QueueQueryOutput* queueInfoList = queueInfoListPtr.get();
@@ -567,7 +566,7 @@ TSD_StatusT TsdProcessController::SyncQueueAuthority() const
         return TSD_OK;
     }
     if (drvRet != DRV_ERROR_NONE) {
-        TSD_ERROR("[TsdClient] halQueueQuery execute failed, ret[%d]", drvRet);
+        TSD_ERROR("[TsdClient] halQueueQuery execution failed, ret[%d]", drvRet);
         return TSD_INTERNAL_ERROR;
     }
 

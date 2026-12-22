@@ -55,7 +55,7 @@ void SharderNonBlock::Schedule(const Closure& aicpuClosure)
     const uint32_t ret = randomKernelScheduler_(aicpuClosure);
     if (ret != 0U) {
         aicpuClosure();
-        AICPUE_LOGE("Schedule random kernel event failed, do it by self. ret=%u", ret);
+        AICPUE_LOGE("Schedule random kernel event failed, do it by itself. ret=%u", ret);
     }
 
     return;
@@ -96,7 +96,7 @@ void SharderNonBlock::ParallelFor(const int64_t total, const int64_t perUnitSize
     }
 
     if ((splitKernelScheduler_ == nullptr) || (splitKernelGetProcesser_ == nullptr) || (cpuCoreNum_ <= 1U)) {
-        AICPUE_LOGI("Work itself all. parallelId=%u, cpuCoreNum=%u", parallelId, cpuCoreNum_);
+        AICPUE_LOGI("Do all work itself. parallelId=%u, cpuCoreNum=%u", parallelId, cpuCoreNum_);
         work(0, total);
         return;
     }
@@ -153,7 +153,7 @@ void SharderNonBlock::ExecuteParallelFor(
             // In order to ensure that user's work function exception does not affect multithread services,
             // exception capture is needed. Exception type is not cared here, and error log is printed.
             AICPUE_LOGI(
-                "Start call work func. parallelId=%u, shardNum=%" PRId64 ", taskIndex=%u", parallelId, shardNum,
+                "Start to call work func. parallelId=%u, shardNum=%" PRId64 ", taskIndex=%u", parallelId, shardNum,
                 taskIndex);
             try {
                 work(start, limit);
@@ -166,10 +166,10 @@ void SharderNonBlock::ExecuteParallelFor(
 
             const int32_t semPostRet = sem_post(&aicpuSem);
             if (semPostRet == -1) {
-                AICPUE_LOGE("sem_post error with message: %s", strerror(errno));
+                AICPUE_LOGE("sem_post failed, reason[%s]", strerror(errno));
             }
             AICPUE_LOGI(
-                "End call work func. parallelId=%u, shardNum=%" PRId64 ", taskIndex=%u", parallelId, shardNum,
+                "Finished calling work func. parallelId=%u, shardNum=%" PRId64 ", taskIndex=%u", parallelId, shardNum,
                 taskIndex);
         };
 
@@ -243,13 +243,13 @@ void SharderNonBlock::ExecuteParallelForHash(
         const Closure aicpuClosure = [&aicpuSem, &work, &cpuNumCounter, total, cur, parallelId]() {
             cpuNumCounter--;
             AICPUE_LOGI(
-                "Start call work func. parallelId=%u, cur=%" PRId64 ", cpuNumCounter=%" PRId64 "", parallelId, cur,
+                "Start to call work func. parallelId=%u, cur=%" PRId64 ", cpuNumCounter=%" PRId64 "", parallelId, cur,
                 cpuNumCounter.load());
             work(total, cur);
 
             const int32_t semPostRet = sem_post(&aicpuSem);
             if (semPostRet == -1) {
-                AICPUE_LOGE("sem_post error with message: %s", strerror(errno));
+                AICPUE_LOGE("sem_post failed, reason[%s]", strerror(errno));
             }
         };
 
@@ -297,7 +297,7 @@ void SharderNonBlock::ParallelForHash(const int64_t total, const int64_t cpuNums
     }
 
     if ((splitKernelScheduler_ == nullptr) || (splitKernelGetProcesser_ == nullptr) || (cpuCoreNum_ <= 1U)) {
-        AICPUE_LOGE("schedule is nullptr or cpu core num is not enough");
+        AICPUE_LOGE("schedule is nullptr or cpu core num is insufficient, cpuCoreNum[%u], expect > 1", cpuCoreNum_);
         return;
     }
 

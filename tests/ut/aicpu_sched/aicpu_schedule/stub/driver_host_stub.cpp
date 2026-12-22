@@ -51,6 +51,8 @@ int halMbufSetDataLen(Mbuf* mbuf, uint64_t len) { return DRV_ERROR_NONE; }
 
 int halMbufChainAppend(Mbuf* mbufChainHead, Mbuf* mbuf) { return DRV_ERROR_NONE; }
 
+int halMbufFree(Mbuf* mbuf) { return DRV_ERROR_NONE; }
+
 drvError_t halEschedSetEventPriority(unsigned int devId, EVENT_ID eventId, SCHEDULE_PRIORITY priority)
 {
     return DRV_ERROR_NONE;

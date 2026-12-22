@@ -50,7 +50,7 @@ int32_t AicpuCustomSdLoadPlatformInfoProcess::ProcessLoadPlatform(const uint8_t*
     int32_t rLen = infoLen - headLen;
     ret = memcpy_s(msg, len, (msgInfo + headLen), rLen);
     if (ret != 0) {
-        aicpusd_err("Memcpy failed. ret[%d] len[%d], rlen[%d]", ret, len, rLen);
+        aicpusd_err("Memcpy failed. ret[%d] len[%d bytes], rlen[%d bytes]", ret, len, rLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     const AICPULoadPlatformCustInfo* const info = PtrToPtr<const uint8_t, const AICPULoadPlatformCustInfo>(msg);
@@ -66,12 +66,12 @@ int32_t AicpuCustomSdLoadPlatformInfoProcess::ProcessLoadPlatform(const uint8_t*
             info->platformInfo, info->length);
     }
     aicpusd_info(
-        "func:%s process, info[%llu], length[%llu], pid[%u]", CUSTOM_EXTEND_SO_PLATFORM_FUNC_NAME.c_str(),
+        "func:%s process, info[%llu], length[%llu bytes], pid[%u]", CUSTOM_EXTEND_SO_PLATFORM_FUNC_NAME.c_str(),
         info->platformInfo, info->length, info->aicpuPid);
     ret = funcPtr(info->platformInfo, info->length);
     if (ret != AICPU_SCHEDULE_OK) {
         aicpusd_err(
-            "func:%s process failed, ret:%u, info[%llu], length[%llu], pid[%u]",
+            "func:%s process failed, ret:%d, info[%llu], length[%llu bytes], pid[%u]",
             CUSTOM_EXTEND_SO_PLATFORM_FUNC_NAME.c_str(), ret, info->platformInfo, info->length, info->aicpuPid);
     }
     struct event_proc_result rsp = {};
@@ -95,7 +95,7 @@ int32_t AicpuCustomSdLoadPlatformInfoProcess::DoSubmitEventSync(
     struct event_sync_msg msgHead = {};
     auto ret = memcpy_s(&msgHead, headLen, msg, headLen);
     if (ret != 0) {
-        aicpusd_err("Memcpy failed. ret[%d], size[%u].", ret, headLen);
+        aicpusd_err("Memcpy failed. ret[%d], size[%u bytes].", ret, headLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     struct event_summary backEvent = {};
@@ -111,13 +111,13 @@ int32_t AicpuCustomSdLoadPlatformInfoProcess::DoSubmitEventSync(
     const uint32_t deviceId = AicpuDrvManager::GetInstance().GetDeviceId();
     ret = halEschedSubmitEvent(deviceId, &backEvent);
     aicpusd_info(
-        "backEvent dst[%d], pid[%d], grpId[%d], eventId[%d], subeventId[%d], msgLen[%d], deviceId[%u]",
+        "backEvent dst[%u], pid[%d], grpId[%u], eventId[%d], subeventId[%u], msgLen[%u], deviceId[%u]",
         backEvent.dst_engine, backEvent.pid, backEvent.grp_id, backEvent.event_id, backEvent.subevent_id,
         backEvent.msg_len, deviceId);
     if (ret != 0) {
         aicpusd_err(
-            "halEschedSubmitEvent, ret=%d. dst[%d],pid[%d],"
-            " grpId[%d], eventId[%d], subeventId[%d], msgLen[%d], deviceId[%u]",
+            "halEschedSubmitEvent, ret=%d. dst[%u], pid[%d], grpId[%u], eventId[%d], subeventId[%u], msgLen[%u], "
+            "deviceId[%u]",
             ret, backEvent.dst_engine, backEvent.pid, backEvent.grp_id, backEvent.event_id, backEvent.subevent_id,
             backEvent.msg_len, deviceId);
         return ret;
@@ -134,7 +134,7 @@ int32_t CustProcessLoadPlatform(const struct event_info* const msg)
     uint8_t message[EVENT_MAX_MSG_LEN] = {};
     auto ret = memcpy_s(message, EVENT_MAX_MSG_LEN, msg->priv.msg, msg->priv.msg_len);
     if (ret != 0) {
-        aicpusd_err("Memcpy failed. ret[%d], size[%u].", ret, msg->priv.msg_len);
+        aicpusd_err("Memcpy failed. ret[%d], size[%u bytes].", ret, msg->priv.msg_len);
         return AicpuSchedule::AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     return AicpuSchedule::AicpuCustomSdLoadPlatformInfoProcess::GetInstance().ProcessLoadPlatform(

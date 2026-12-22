@@ -78,7 +78,7 @@ void TsAicpuSqeAdapter::GetAicpuDataDumpInfoLoad(AicpuDataDumpInfoLoad& info)
 {
     TsToAicpuDataDumpInfoLoad tmpinfo = aicpuSqe_.u.ts_to_aicpu_datadumploadinfo;
     aicpusd_info(
-        "Dump load request: address=%p length=%u task=%u stream=%u.", tmpinfo.dumpinfoPtr, tmpinfo.length,
+        "Dump load request: address=%p length=%u bytes task=%u stream=%u.", tmpinfo.dumpinfoPtr, tmpinfo.length,
         tmpinfo.task_id, tmpinfo.stream_id);
     info.dumpinfoPtr = tmpinfo.dumpinfoPtr;
     info.length = tmpinfo.length;
@@ -248,7 +248,7 @@ int32_t TsAicpuSqeAdapter::ErrorMsgResponseToTs(ErrMsgRspInfo& rspInfo)
     aicpuSqe.u.aicpu_err_msg_report.task_id = static_cast<uint16_t>(rspInfo.task_id);
     aicpuSqe.u.aicpu_err_msg_report.offset = static_cast<uint16_t>(rspInfo.offset);
     aicpusd_info(
-        "Error response: message_type=%u result=%u response_stream=%u response_task=%u", aicpuSqe.cmd_type,
+        "Aic response: message_type=%u result=%u response_stream=%u response_task=%u", aicpuSqe.cmd_type,
         rspInfo.err_code, rspInfo.stream_id, rspInfo.task_id);
     return ResponseToTs(
         aicpuSqe, rspInfo.model_id, AicpuDrvManager::GetInstance().GetDeviceId(),
@@ -289,7 +289,7 @@ void TsAicpuSqeAdapter::GetAicpuInfoLoad(AicpuInfoLoad& info)
 {
     TsToAicpuInfoLoad tmpinfo = aicpuSqe_.u.ts_to_aicpu_info;
     aicpusd_info(
-        "Info load request: address=%p length=%u stream=%u task=%u", tmpinfo.aicpuInfoPtr, tmpinfo.length,
+        "Info load request: address=%p length=%u bytes stream=%u task=%u", tmpinfo.aicpuInfoPtr, tmpinfo.length,
         tmpinfo.stream_id, tmpinfo.task_id);
     info.aicpuInfoPtr = tmpinfo.aicpuInfoPtr;
     info.length = tmpinfo.length;
@@ -319,7 +319,7 @@ int32_t TsAicpuSqeAdapter::AicpuInfoLoadResponseToTs(const int32_t result)
 
 void TsAicpuSqeAdapter::GetAicErrReportInfo(AicErrReportInfo& info)
 {
-    aicpusd_info("Get AIC error report info.");
+    aicpusd_info("Get AIC report info.");
     info.u.aicError = aicpuSqe_.u.ts_to_aicpu_aic_err_report;
     return;
 }

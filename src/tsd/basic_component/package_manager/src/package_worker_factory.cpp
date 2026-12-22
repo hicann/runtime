@@ -35,7 +35,7 @@ bool PackageWorkerFactory::RegisterPackageWorkerCreator(
     }
 
     creatorMap_[type] = func;
-    TSD_RUN_INFO("Register[%u] package worker was created successfully", static_cast<uint32_t>(type));
+    TSD_RUN_INFO("Package worker[%u] was created successfully", static_cast<uint32_t>(type));
     return true;
 }
 
@@ -53,7 +53,7 @@ std::shared_ptr<BasePackageWorker> PackageWorkerFactory::CreatePackageWorker(
     const std::shared_ptr<BasePackageWorker> inst = iter->second(paras);
     if (inst == nullptr) {
         TSD_ERROR(
-            "Create package worker failed by nullptr, type=%s(%u)", GetEnumName(type).c_str(),
+            "Create package worker failed, worker is nullptr, type=%s(%u)", GetEnumName(type).c_str(),
             static_cast<uint32_t>(type));
         return nullptr;
     }

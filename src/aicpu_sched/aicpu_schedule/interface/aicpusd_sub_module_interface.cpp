@@ -61,7 +61,7 @@ int32_t SubModuleInterface::StartAicpuSchedulerModule(const struct TsdSubEventIn
     aicpusd_run_info("Aicpu schedule start success, LD_LIBRARY_PATH=%s.", libPath.c_str());
 
     if (!AttachHostGroup(startParas)) {
-        aicpusd_err("AttachHostGroup execute failed.");
+        aicpusd_err("Failed to execute AttachHostGroup.");
         ReportErrMsgToTsd(AICPU_SCHEDULE_ERROR_DRV_ERR);
         return -1;
     }
@@ -70,7 +70,7 @@ int32_t SubModuleInterface::StartAicpuSchedulerModule(const struct TsdSubEventIn
 
     const int32_t rspRet = SendSubModuleRsponse(TSD_EVENT_START_AICPU_SD_MODULE_RSP);
     if (rspRet != 0) {
-        aicpusd_err("Aicpu startup response return not ok, error code[%d].", rspRet);
+        aicpusd_err("Aicpu startup response returned failure, error code[%d].", rspRet);
         return -1;
     }
 
@@ -93,7 +93,7 @@ int32_t SubModuleInterface::StopAicpuSchedulerModule(const struct TsdSubEventInf
     aicpusd_run_info("Aicpu schedule stopped.");
     const int32_t rspRet = SendSubModuleRsponse(TSD_EVENT_STOP_AICPU_SD_MODULE_RSP);
     if (rspRet != 0) {
-        aicpusd_err("Aicpu stop response return not ok, error code[%d].", rspRet);
+        aicpusd_err("Aicpu stop response returned failure, error code[%d].", rspRet);
         return -1;
     }
 

@@ -110,7 +110,7 @@ int32_t PrepareDynamicInputOutputBase::AllocateAndInitOutput(
         }
 
         if (hostAllocDynamicOutput && (outputTensorSizes[outputIndex] == 0)) {
-            aicpusd_info("Skip allocating mbuf for output[%zu] because its size is 0.", outputIndex);
+            aicpusd_info("Skip allocating mbuf for output[%zu] because its size is 0 bytes.", outputIndex);
             *(reinterpret_cast<Mbuf**>(outputPptrs[outputIndex])) = nullptr;
             continue;
         }
@@ -127,7 +127,9 @@ int32_t PrepareDynamicInputOutputBase::AllocateAndInitOutput(
 
         const auto copyRet = OperatorKernelCommon::CopyMbufHeadInfo(customBuf, customBufSize, mbuf);
         if (copyRet != AICPU_SCHEDULE_OK) {
-            aicpusd_err("model[%u] copy head fail for [%zu]th output.", taskContext.modelId, outputIndex);
+            aicpusd_err(
+                "model[%u] failed to copy head for [%zu]th output, ret[%d].", taskContext.modelId, outputIndex,
+                copyRet);
             return copyRet;
         }
         *(reinterpret_cast<Mbuf**>(outputPptrs[outputIndex])) = mbuf;
@@ -184,7 +186,7 @@ int32_t PrepareDynamicInputOutputBase::PrepareReqMsg(
 
         const auto copyRet = OperatorKernelCommon::CopyMbufHeadInfo(customBuf, customBufSize, reqMbuf);
         if (copyRet != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Copy head fail for reqMbuf, ret is %d.", copyRet);
+            aicpusd_err("Failed to copy head for reqMbuf, ret is %d.", copyRet);
             return copyRet;
         }
         (void)UpdateReqMsgHead(reqMbuf, inputPptrs, param->inputsNum, taskContext);
@@ -270,8 +272,8 @@ int32_t PrepareDynamicInputOutputBase::UpdateReqMsgHead(
     const auto ret = halMbufGetPrivInfo(reqMbuf, &headBuf, &headSize);
     if ((ret != DRV_ERROR_NONE) || (headBuf == nullptr) || (static_cast<size_t>(headSize) < sizeof(MbufHeadMsg))) {
         aicpusd_err(
-            "Skip %s. modelId=%u, headSize=%u, baseSize=%lu", __func__, taskContext.modelId, headSize,
-            sizeof(MbufHeadMsg));
+            "Skip %s. modelId=%u, ret[%d], headBuf is null[%d], headSize=%u bytes, baseSize=%zu bytes", __func__,
+            taskContext.modelId, ret, (headBuf == nullptr) ? 1 : 0, headSize, sizeof(MbufHeadMsg));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     MbufHeadMsg* const msg = PtrToPtr<uint8_t, MbufHeadMsg>(PtrAdd<uint8_t>(

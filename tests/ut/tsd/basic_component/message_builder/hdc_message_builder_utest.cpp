@@ -930,3 +930,22 @@ TEST_F(HdcMessageBuilderTest, BuildNormalCheckCode_AddHostPluginVersionsReturnsN
     HDCMessage msg;
     EXPECT_EQ(HdcMessageBuilder::BuildNormalCheckCode(msg, ctx), TSD_INTERNAL_ERROR);
 }
+
+// ===== Protobuf 消息字段 mutable_* 返回空指针（故障注入） =====
+TEST_F(HdcMessageBuilderTest, BuildOpen_MutableLogLevelReturnsNull_ReturnsInternalError)
+{
+    MOCKER_CPP(&HDCMessage::mutable_log_level).stubs().will(returnValue(static_cast<tsd::LogLevel*>(nullptr)));
+    MessageContext ctx = MakeSeededContext();
+    HDCMessage msg;
+    EXPECT_EQ(HdcMessageBuilder::BuildOpen(msg, ctx), TSD_INTERNAL_ERROR);
+}
+
+TEST_F(HdcMessageBuilderTest, BuildOpen_MutableAscendAicpuPathReturnsNull_ReturnsInternalError)
+{
+    MOCKER_CPP(&HDCMessage::mutable_ascend_aicpu_path)
+        .stubs()
+        .will(returnValue(static_cast<tsd::AscendAicpuPath*>(nullptr)));
+    MessageContext ctx = MakeSeededContext();
+    HDCMessage msg;
+    EXPECT_EQ(HdcMessageBuilder::BuildOpen(msg, ctx), TSD_INTERNAL_ERROR);
+}

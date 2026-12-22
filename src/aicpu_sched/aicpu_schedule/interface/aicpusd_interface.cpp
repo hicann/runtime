@@ -35,9 +35,9 @@ extern "C" {
  */
 int32_t AICPUModelLoad(void* ptr)
 {
-    aicpusd_info("Begin store task information of model.");
+    aicpusd_info("Begin to store task information of model.");
     const int32_t ret = AicpuSchedule::AicpuScheduleInterface::GetInstance().LoadProcess(ptr);
-    aicpusd_info("Finished store task information of model, ret[%d].", ret);
+    aicpusd_info("Finished storing task information of model, ret[%d].", ret);
     if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
         return AICPU_SCHEDULE_FAIL;
     }
@@ -51,9 +51,9 @@ int32_t AICPUModelLoad(void* ptr)
  */
 int32_t AICPUModelDestroy(uint32_t modelId)
 {
-    aicpusd_info("Begin destroy task information of modelId[%u].", modelId);
+    aicpusd_info("Begin to destroy task information of modelId[%u].", modelId);
     const int32_t ret = AicpuSchedule::AicpuScheduleInterface::GetInstance().Destroy(modelId);
-    aicpusd_info("Finished destroy task information of modelId[%u], ret[%d].", modelId, ret);
+    aicpusd_info("Finished destroying task information of modelId[%u], ret[%d].", modelId, ret);
     if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
         return AICPU_SCHEDULE_FAIL;
     }
@@ -67,9 +67,9 @@ int32_t AICPUModelDestroy(uint32_t modelId)
  */
 int32_t AICPUModelExecute(uint32_t modelId)
 {
-    aicpusd_info("Begin execute task information of modelId[%u].", modelId);
+    aicpusd_info("Begin to execute task information of modelId[%u].", modelId);
     const int32_t ret = AicpuSchedule::AicpuEventManager::GetInstance().ExecuteProcess(modelId);
-    aicpusd_info("Finished execute task information of modelId[%u], ret[%d].", modelId, ret);
+    aicpusd_info("Finished executing task information of modelId[%u], ret[%d].", modelId, ret);
     if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
         return AICPU_SCHEDULE_FAIL;
     }
@@ -105,7 +105,7 @@ int32_t AICPUExecuteTask(struct event_info* drvEventInfo, struct event_ack* drvE
 int32_t AICPUPreOpenKernels(const char* soName)
 {
     if (soName == nullptr) {
-        aicpusd_err("So name is null. Please check!");
+        aicpusd_err("So name is null, please check the input.");
         return AicpuSchedule::AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -114,7 +114,7 @@ int32_t AICPUPreOpenKernels(const char* soName)
     const char* soNames[loadSoNum] = {soName};
     const aeStatus_t ret = aeBatchLoadKernelSo(aicpu::KERNEL_TYPE_AICPU, loadSoNum, &soNames[0U]);
     if (ret != AE_STATUS_SUCCESS) {
-        aicpusd_err("Failed to preload aicpu so %s. Please check.", soName);
+        aicpusd_err("Failed to preload aicpu so %s, please check the so file.", soName);
         return ret;
     }
     aicpusd_run_info("Preload so %s Successfully.", soName);
@@ -131,7 +131,7 @@ int32_t AICPUPreOpenKernels(const char* soName)
 int32_t InitAICPUScheduler(const uint32_t deviceId, const pid_t hostPid, const ProfilingMode profilingMode)
 {
     if (AicpuSchedule::AicpuScheduleInterface::GetInstance().IsInitialized(deviceId)) {
-        aicpusd_run_info("Aicpu Schedule is already init");
+        aicpusd_run_info("Aicpu Schedule is already initialized");
         return AicpuSchedule::AICPU_SCHEDULE_OK;
     }
 
@@ -156,7 +156,7 @@ int32_t InitAICPUScheduler(const uint32_t deviceId, const pid_t hostPid, const P
     auto deployContext = AicpuSchedule::DeployContext::DEVICE;
     const int32_t status = AicpuSchedule::GetAicpuDeployContext(deployContext);
     if (status != AicpuSchedule::AICPU_SCHEDULE_OK) {
-        aicpusd_err("Get current deploy ctx failed.");
+        aicpusd_err("Get current deploy context failed, ret[%d].", status);
         return status;
     }
     process_sign pidSign;
@@ -269,7 +269,7 @@ int32_t InitCpuScheduler(const CpuSchedInitParam* const initParam)
     aicpusd_run_info("InitAICPUScheduler in heterogeneous mode.");
     AicpuSchedule::SetCpuMode(true);
     if (initParam == nullptr) {
-        aicpusd_err("Init Param is null. Please check!");
+        aicpusd_err("Init parameter is null, please check the input.");
         return AICPU_SCHEDULE_FAIL;
     }
     return InitAICPUScheduler(initParam->deviceId, initParam->hostPid, initParam->profilingMode);
@@ -297,7 +297,7 @@ int32_t AicpuLoadModelWithQ(void* ptr)
 {
     aicpusd_info("Begin to load model with queue.");
     const int32_t ret = AicpuSchedule::AicpuScheduleInterface::GetInstance().LoadModelWithQueue(ptr);
-    aicpusd_info("Finished load model with queue, ret[%d].", ret);
+    aicpusd_info("Finished loading model with queue, ret[%d].", ret);
     if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
         return AICPU_SCHEDULE_FAIL;
     }
@@ -308,7 +308,7 @@ int32_t AicpuLoadModel(void* ptr)
 {
     aicpusd_info("Begin to load model with event.");
     const int32_t ret = AicpuSchedule::AicpuScheduleInterface::GetInstance().LoadModelWithEvent(ptr);
-    aicpusd_info("Finished load model with event, ret[%d].", ret);
+    aicpusd_info("Finished loading model with event, ret[%d].", ret);
     if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
         return AICPU_SCHEDULE_FAIL;
     }
@@ -334,7 +334,7 @@ void RegLastwordCallback(const std::string mark, std::function<void()> callback,
  */
 int32_t AICPUModelStop(const ReDeployConfig* const ptr)
 {
-    aicpusd_run_info("Begin stop model.");
+    aicpusd_run_info("Begin to stop model.");
     if (ptr == nullptr) {
         aicpusd_err("AICPUModelStop ptr is null");
         return AICPU_SCHEDULE_FAIL;
@@ -357,7 +357,8 @@ int32_t AICPUModelStop(const ReDeployConfig* const ptr)
         stoppedModels += std::to_string(modelIds[i]) + " ";
     }
     aicpusd_run_info(
-        "Finished stop model, %u models had been processed, stopped modelIds[%s].", modelIdNum, stoppedModels.c_str());
+        "Finished stopping model, %u models had been processed, stopped modelIds[%s].", modelIdNum,
+        stoppedModels.c_str());
     return AICPU_SCHEDULE_SUCCESS;
 }
 
@@ -368,7 +369,7 @@ int32_t AICPUModelStop(const ReDeployConfig* const ptr)
  */
 int32_t AICPUModelClearInputAndRestart(const ReDeployConfig* const ptr)
 {
-    aicpusd_run_info("Begin ClearInputAndRestart model.");
+    aicpusd_run_info("Begin to run ClearInputAndRestart model.");
     if (ptr == nullptr) {
         aicpusd_err("AICPUModelClearInputAndRestart ptr is null");
         return AICPU_SCHEDULE_FAIL;
@@ -411,7 +412,7 @@ int32_t AICPUModelClearInputAndRestart(const ReDeployConfig* const ptr)
  */
 int32_t CheckKernelSupported(const CheckKernelSupportedConfig* const cfgPtr)
 {
-    aicpusd_run_info("begin run CheckKernelSupported model.");
+    aicpusd_run_info("Begin to run CheckKernelSupported model.");
     if (cfgPtr == nullptr) {
         aicpusd_err("CheckKernelSupported cfgPtr is null");
         return AICPU_SCHEDULE_FAIL;
@@ -421,7 +422,8 @@ int32_t CheckKernelSupported(const CheckKernelSupportedConfig* const cfgPtr)
     uint32_t* resultAddr = PtrToPtr<void, uint32_t>(ValueToPtr(cfgPtr->checkResultAddr));
     if ((kernelName == nullptr) || (kernelNameLen == 0) || (resultAddr == nullptr)) {
         aicpusd_err(
-            "CheckKernelSupportedConfig params error, kernelName is %s, kernelNameLen[%u], resultAddr is %s",
+            "CheckKernelSupportedConfig parameters are invalid, expect kernelName not null, kernelNameLen > 0 and "
+            "resultAddr not null, kernelName is %s, kernelNameLen[%u], resultAddr is %s",
             (kernelName == nullptr) ? "null" : "not null", kernelNameLen,
             (resultAddr == nullptr) ? "null" : "not null");
         return AICPU_SCHEDULE_FAIL;
@@ -431,7 +433,7 @@ int32_t CheckKernelSupported(const CheckKernelSupportedConfig* const cfgPtr)
     const int32_t retCode =
         AicpuSchedule::AicpuScheduleInterface::GetInstance().CheckKernelSupported(operatorKernelName);
     *resultAddr = static_cast<uint32_t>(retCode);
-    aicpusd_run_info("finished run CheckKernelSupported model retCode[%d].", retCode);
+    aicpusd_run_info("Finished running CheckKernelSupported model, retCode[%d].", retCode);
     return AICPU_SCHEDULE_SUCCESS;
 }
 

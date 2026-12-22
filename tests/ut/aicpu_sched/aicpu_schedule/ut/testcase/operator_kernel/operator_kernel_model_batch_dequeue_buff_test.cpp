@@ -445,3 +445,14 @@ TEST_F(OperatorKernelModelBatchDequeueBuffTest, AlignBatchDequeueBuff_AlignTimes
     int32_t ret = kernel_.AlignBatchDequeueBuff(batchDeqBuffInfo, runContextT);
     EXPECT_EQ(ret, -1);
 }
+
+TEST_F(OperatorKernelModelBatchDequeueBuffTest, ModelAttachAndDequeueBuff_AttachQueueFail)
+{
+    MOCKER(halQueueAttach).expects(once()).will(returnValue(DRV_ERROR_INNER_ERR));
+    MOCKER_CPP(&OperatorKernelModelBatchDequeueBuff::ModelDequeueBuffTaskKernel).expects(never());
+    char tmpBuf[128] = {0};
+    Mbuf* mbuf = (Mbuf*)tmpBuf;
+    BufEnQueueBuffInfo queue{1, 0, (uint64_t)&mbuf};
+    int32_t ret = kernel_.ModelAttachAndDequeueBuff(queue, runContextT);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_FROM_DRV);
+}

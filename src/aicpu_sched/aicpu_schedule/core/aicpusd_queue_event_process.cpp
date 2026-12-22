@@ -57,7 +57,7 @@ int32_t AicpuQueueEventProcess::DoProcessDrvMsg(const event_info& event, bool& n
             event_info* const eventToDrv = const_cast<event_info*>(&event);
             const int32_t drvRet = halEventProc(AicpuDrvManager::GetInstance().GetDeviceId(), eventToDrv);
             if (drvRet != DRV_ERROR_NONE) {
-                aicpusd_err("Call halEventProc failed, subevent_id=[%u],ret=[%d]", event.comm.subevent_id, drvRet);
+                aicpusd_err("Call halEventProc failed, subevent_id=[%u], ret=[%d]", event.comm.subevent_id, drvRet);
                 return drvRet;
             }
             break;
@@ -83,7 +83,7 @@ int32_t AicpuQueueEventProcess::ProcessDrvMsg(const event_info& event)
         }
     }
     aicpusd_debug(
-        "End to process drv event. eventId=%u, subEventId=%u, hostPid=%d, grpId=%u", event.comm.event_id,
+        "Finished processing drv event. eventId=%u, subEventId=%u, hostPid=%d, grpId=%u", event.comm.event_id,
         event.comm.subevent_id, event.comm.host_pid, event.comm.grp_id);
     return ret;
 }
@@ -377,7 +377,8 @@ int32_t AicpuQueueEventProcess::CheckAndInitParamWithMbuf(
     const uint32_t routeSize =
         static_cast<uint32_t>(sizeof(bqs::QsRouteHead) + (routeHead->routeNum * sizeof(bqs::QueueRoute)));
     if (routeHead->length < routeSize) {
-        aicpusd_err("The event_info msg QsRouteHead.length[%u] < routeSize[%u].", routeHead->length, routeSize);
+        aicpusd_err(
+            "The event_info msg QsRouteHead.length[%u bytes] < routeSize[%u bytes].", routeHead->length, routeSize);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     return AICPU_SCHEDULE_OK;
@@ -461,7 +462,9 @@ int32_t AicpuQueueEventProcess::ParseQueueEventMessage(
         offset = sizeof(event_sync_msg);
     }
     if (event.priv.msg_len != (msgSize + offset)) {
-        aicpusd_err("The len[%u] is not equal to sizeof(msg)[%zu] + [%zu].", event.priv.msg_len, msgSize, offset);
+        aicpusd_err(
+            "The len[%u bytes] is not equal to sizeof(msg)[%zu bytes] + [%zu bytes].", event.priv.msg_len, msgSize,
+            offset);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     msg = &(event.priv.msg[offset]);
@@ -510,7 +513,7 @@ int32_t AicpuQueueEventProcess::ProcessQsRetWithMbuf(
     const auto drvRet = halQueueDeQueue(
         AicpuDrvManager::GetInstance().GetDeviceId(), pipelineQueueId_, PtrToPtr<Mbuf*, void*>(&resultMbuf));
     if ((drvRet != DRV_ERROR_NONE) || (resultMbuf == nullptr)) {
-        aicpusd_err("Dequeue from pipelineQ[%u] fail, ret is %d", pipelineQueueId_, static_cast<int32_t>(drvRet));
+        aicpusd_err("Dequeue from pipelineQ[%u] failed, ret is %d", pipelineQueueId_, static_cast<int32_t>(drvRet));
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     callback->buff = resultMbuf;
@@ -566,7 +569,7 @@ int32_t AicpuQueueEventProcess::CopyResult(const std::shared_ptr<CallbackMsg>& c
     const errno_t memRet =
         memcpy_s(routeHead, static_cast<size_t>(routeHead->length), mbufData, static_cast<size_t>(mbufSize));
     if (memRet != EOK) {
-        aicpusd_err("Memcpy size[%u] failed, ret[%d]", routeHead->length, memRet);
+        aicpusd_err("Memcpy size[%u bytes] failed, ret[%d]", routeHead->length, memRet);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -627,7 +630,7 @@ int32_t AicpuQueueEventProcess::AllocMbufAndEnqueue(
             (void)halMbufFree(*buff);
             *buff = nullptr;
         }
-        aicpusd_err("Failed to alloc mbuf, size[%zu bytes], ret[%d].", size, drvRet);
+        aicpusd_err("Failed to allocate mbuf, size[%zu bytes], ret[%d].", size, drvRet);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     bool enqueueSuccess = false;
@@ -652,7 +655,7 @@ int32_t AicpuQueueEventProcess::AllocMbufAndEnqueue(
 
     const errno_t ret = memcpy_s(mbufData, size, data, size);
     if (ret != EOK) {
-        aicpusd_err("Memcpy size=[%zu] failed, ret=[%d]", size, ret);
+        aicpusd_err("Memcpy size=[%zu bytes] failed, ret=[%d]", size, ret);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -781,7 +784,7 @@ int32_t AicpuQueueEventProcess::GetOrCreateGroup(std::string& outGroupName)
     std::map<std::string, GroupShareAttr> grpInfos;
     const int32_t ret = AicpuDrvManager::GetInstance().QueryProcBuffInfo(curPid_, grpInfos);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Fail to get group info of master aicpusd[%d], ret[%d]", curPid_, ret);
+        aicpusd_err("Failed to get group info of master aicpusd[%d], ret[%d]", curPid_, ret);
         return ret;
     }
 
@@ -799,7 +802,7 @@ int32_t AicpuQueueEventProcess::ShareGroupWithProcess(const std::string& groupNa
     std::map<std::string, GroupShareAttr> grpInfos;
     const int32_t ret = AicpuDrvManager::GetInstance().QueryProcBuffInfo(pid, grpInfos);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Fail to get group info of master aicpusd[%d], ret[%d]", pid, ret);
+        aicpusd_err("Failed to get group info of master aicpusd[%d], ret[%d]", pid, ret);
         return ret;
     }
 
@@ -854,7 +857,7 @@ int32_t AicpuQueueEventProcess::GrantQueue(const event_info& event)
         halQueueGrant(grantPara->devid, static_cast<int32_t>(grantPara->qid), grantPara->pid, grantPara->attr);
     if (drvRet != DRV_ERROR_NONE) {
         aicpusd_err(
-            "Fail to add queue[%d] authority for aicpusd[%d], result[%d].", grantPara->qid, grantPara->pid, drvRet);
+            "Failed to add queue[%d] authority for aicpusd[%d], result[%d].", grantPara->qid, grantPara->pid, drvRet);
         return drvRet;
     }
     aicpusd_info("Add queue[%d] auth for aicpusd[%d] success.", grantPara->qid, grantPara->pid);
@@ -885,7 +888,7 @@ int32_t AicpuQueueEventProcess::AttachQueue(const event_info& event)
     }
     drvRet = halQueueAttach(AicpuDrvManager::GetInstance().GetDeviceId(), attachPara->qid, 0);
     if (drvRet != DRV_ERROR_NONE) {
-        aicpusd_err("Fail to attach queue[%u], result[%d]", attachPara->qid, drvRet);
+        aicpusd_err("Failed to attach queue[%u], result[%d]", attachPara->qid, drvRet);
         return drvRet;
     }
     return AICPU_SCHEDULE_OK;
@@ -990,7 +993,8 @@ int32_t AicpuQueueEventProcess::ProxyAllocMbuf(const event_info& event, Mbuf** m
     Mbuf* mbuf = nullptr;
     ret = halMbufAlloc(mbufLen, &mbuf);
     if ((ret != static_cast<int32_t>(DRV_ERROR_NONE)) || (mbuf == nullptr)) {
-        aicpusd_err("Failed to alloc mbuf, size[%llu bytes], ret=[%d].", static_cast<unsigned long long>(mbufLen), ret);
+        aicpusd_err(
+            "Failed to allocate mbuf, size[%llu bytes], ret=[%d].", static_cast<unsigned long long>(mbufLen), ret);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
 
@@ -1022,7 +1026,7 @@ int32_t AicpuQueueEventProcess::ProxyFreeMbuf(const event_info& event) const
 
     ret = halMbufFree(mbuf);
     if (ret != static_cast<int32_t>(DRV_ERROR_NONE)) {
-        aicpusd_err("Fail to free mbuf, ret is %d", ret);
+        aicpusd_err("Failed to free mbuf, ret is %d", ret);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     aicpusd_info("Proxy free mbuf success.");
@@ -1045,7 +1049,7 @@ int32_t AicpuQueueEventProcess::ProxyCopyQMbuf(const event_info& event) const
     const auto drvRet =
         halQueueDeQueue(AicpuDrvManager::GetInstance().GetDeviceId(), queueId, PtrToPtr<Mbuf*, void*>(&mbuf));
     if ((drvRet != DRV_ERROR_NONE) || (mbuf == nullptr)) {
-        aicpusd_err("Fail to dequeue Mbuf from queue[%u], ret is %d", queueId, static_cast<int32_t>(drvRet));
+        aicpusd_err("Failed to dequeue Mbuf from queue[%u], ret is %d", queueId, static_cast<int32_t>(drvRet));
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
 
@@ -1075,7 +1079,7 @@ int32_t AicpuQueueEventProcess::ProxyCopyQMbuf(const event_info& event) const
     }
 
     if (destLen < dataLen) {
-        aicpusd_err("Fail to copy for destLen[%u bytes] < mbufLen[%" PRIu64 " bytes]", destLen, dataLen);
+        aicpusd_err("Failed to copy because destLen[%u bytes] < mbufLen[%" PRIu64 " bytes]", destLen, dataLen);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 

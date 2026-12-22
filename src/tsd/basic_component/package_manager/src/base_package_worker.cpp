@@ -41,7 +41,7 @@ void BasePackageWorker::DefaultPreProcessPackage(const std::string& packagePath,
     // calc and set the package original size
     const uint64_t packageSize = PackageWorkerUtils::GetFileSize(originPackagePath_.realPath);
     if (packageSize == 0UL) {
-        TSD_RUN_WARN("Origin package size is 0, path=%s", originPackagePath_.realPath.c_str());
+        TSD_RUN_WARN("Origin package size is 0 bytes, path=%s", originPackagePath_.realPath.c_str());
     }
     SetOriginPackageSize(packageSize);
 
@@ -52,7 +52,7 @@ bool BasePackageWorker::IsNeedLoadPackage()
 {
     const size_t fileSize = GetOriginPackageSize();
     if (fileSize == GetCheckCode()) {
-        TSD_RUN_INFO("No need load package, packageSize=%lu, checkCode=%lu", fileSize, GetCheckCode());
+        TSD_RUN_INFO("No need to load package, packageSize=%lu bytes, checkCode=%lu", fileSize, GetCheckCode());
         return false;
     }
 
@@ -87,13 +87,13 @@ TSD_StatusT BasePackageWorker::MoveOriginPackageToDecompressDir() const
 TSD_StatusT BasePackageWorker::DecompressPackage() const
 {
     const std::string cmd = GetDecompressPackageCmd();
-    TSD_INFO("Start decompress package, cmd=%s", cmd.c_str());
+    TSD_INFO("Start to decompress package, cmd=%s", cmd.c_str());
     const int32_t ret = PackSystem(cmd.c_str());
     if (ret != 0) {
         TSD_RUN_WARN("Decompress package failed, ret=%d, cmd=%s, reason=%s", ret, cmd.c_str(), strerror(errno));
     }
 
-    TSD_INFO("End decompress package, ret=%d, cmd=%s", ret, cmd.c_str());
+    TSD_INFO("Finished decompressing package, ret=%d, cmd=%s", ret, cmd.c_str());
 
     return TSD_OK;
 }

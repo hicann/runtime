@@ -55,6 +55,7 @@
 #include "aicpusd_so_manager.h"
 #include "aicpusd_cust_dump_process.h"
 #include "aicpusd_common.h"
+#include "aicpusd_context.h"
 
 #undef private
 using namespace AicpuSchedule;
@@ -891,8 +892,29 @@ TEST_F(AiCPUThreadDatadumpUt, WorkTest_DoDumpBySwitchBitmap)
     switchBitMap = 4UL;
     ret = opDumpTaskMgr.DoDumpBySwitchBitmap(opMappingInfo, optionalParam, switchBitMap);
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
-    // 测试场景：溢出检测且stream设置为溢出状态和清理溢出状态
+    //  测试场景：溢出检测且stream设置为溢出状态和清理溢出状态
     MOCKER_CPP(&halTsdrvCtl).stubs().will(invoke(halTsdrvCtlStub));
     ret = opDumpTaskMgr.DoDumpBySwitchBitmap(opMappingInfo, optionalParam, switchBitMap);
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+}
+
+TEST_F(AiCPUThreadDatadumpUt, InitAICPUDatadump_GetDeployContextFailed)
+{
+    // GetAicpuDeployContext 失败：覆盖 "Get current deploy context failed." 分支
+    MOCKER(GetAicpuDeployContext)
+        .stubs()
+        .with(outBound(DeployContext::DEVICE))
+        .will(returnValue(AICPU_SCHEDULE_ERROR_INNER_ERROR));
+    int32_t ret = InitAICPUDatadump(0U, 0);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+}
+
+TEST_F(AiCPUThreadDatadumpUt, SetAffinityBySelf_GetVdevNumFailed)
+{
+    // halGetVdevNum 失败：覆盖 "halGetVdevNum failed, result[%d]" 分支
+    MOCKER_CPP(&ThreadPool::WriteTidForAffinity).stubs().will(returnValue(0));
+    MOCKER_CPP(&halGetVdevNum).stubs().will(returnValue(1));
+    ThreadPool tp;
+    tp.threadStatusList_ = std::move(std::vector<ThreadStatus>(1, ThreadStatus::THREAD_INIT));
+    EXPECT_EQ(tp.SetAffinityBySelf(0, 32), AICPU_SCHEDULE_ERROR_FROM_DRV);
 }

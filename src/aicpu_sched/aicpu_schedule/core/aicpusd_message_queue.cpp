@@ -169,7 +169,7 @@ int32_t MessageQueue::InitMessageQueueForThread(const size_t threadIndex) const
 int32_t MessageQueue::ResetMessageQueueStatus(const size_t threadIndex) const
 {
     // MSQ{0-7}_STATUS_EL0
-    aicpusd_info("Start reset message queue status");
+    aicpusd_info("Start to reset message queue status");
     int32_t ret = AICPU_SCHEDULE_OK;
     MsqStatus msqStatus = {};
     if (isEnableHardThread_) {
@@ -181,7 +181,8 @@ int32_t MessageQueue::ResetMessageQueueStatus(const size_t threadIndex) const
         msqStatus = ReadMsqT0Status();
     }
 
-    aicpusd_info("End reset message queue status, ret=%d, valid=%u, comp=%u", ret, msqStatus.valid, msqStatus.comp);
+    aicpusd_info(
+        "Finished resetting message queue status, ret=%d, valid=%u, comp=%u", ret, msqStatus.valid, msqStatus.comp);
 
     return ret;
 }
@@ -289,8 +290,8 @@ void MessageQueue::SetCQE(const uint32_t errCode, const uint32_t status)
         cqeStatus);
     *cqeAddr_ = ((errCode << 16U) | (cqeStatus));
     aicpusd_info(
-        "End to set cqe, va=%p, errCode=%u, status=%u, cqeStatus=%u", static_cast<void*>(cqeAddr_), errCode, status,
-        cqeStatus);
+        "Finished setting cqe, va=%p, errCode=%u, status=%u, cqeStatus=%u", static_cast<void*>(cqeAddr_), errCode,
+        status, cqeStatus);
 }
 
 bool MessageQueue::WaitMsqInfoOnce(MsqDatas& datas)
@@ -301,9 +302,9 @@ bool MessageQueue::WaitMsqInfoOnce(MsqDatas& datas)
         return false;
     }
 
-    aicpusd_info("Begin to read message queue datas, size=%u", status.size);
+    aicpusd_info("Begin to read message queue data, size=%u bytes", status.size);
     readMsqDataFunc_(status.size, datas);
-    aicpusd_info("End to read message queue datas, size=%u", status.size);
+    aicpusd_info("Finished reading message queue data, size=%u bytes", status.size);
 
     return true;
 }

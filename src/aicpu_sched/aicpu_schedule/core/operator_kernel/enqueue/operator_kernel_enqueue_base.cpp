@@ -66,7 +66,8 @@ int32_t OperatorKernelEnqueueBase::EnqueueTask(BufEnQueueInfo& bufInfo, const Ru
             const auto guardRet = modelPtr->UnGardModelBuf(*mBufPptr);
             if (guardRet != AICPU_SCHEDULE_OK) {
                 aicpusd_warn(
-                    "BufManager unguard enqueued failed, modelId[%u], drvRet[%d].", taskContext.modelId, guardRet);
+                    "BufManager unguard enqueued mbuf failed, modelId[%u], guardRet[%d].", taskContext.modelId,
+                    guardRet);
             }
             break;
         } else if (drvRet == DRV_ERROR_QUEUE_FULL) {

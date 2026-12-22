@@ -139,7 +139,7 @@ int32_t OpDumpTaskManager::Load(const aicpu::dump::OpMappingInfo& opMappingInfo,
                     aicpusd_memory_log(
                         "MallocMemory, func=new, size=%zu Bytes, purpose=data dumper", sizeof(OpDumpTask));
                     if (opDumpTaskPtr == nullptr) {
-                        aicpusd_err("malloc memory for OpDumpTask object failed in Load with fftsplus task");
+                        aicpusd_err("Allocating memory for OpDumpTask object failed in Load with fftsplus task");
                         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
                     }
                     DumpMode dumpMode = opMappingInfo.dump_data();
@@ -171,7 +171,7 @@ int32_t OpDumpTaskManager::Load(const aicpu::dump::OpMappingInfo& opMappingInfo,
                 }
                 aicpusd_memory_log("MallocMemory, func=new, size=%zu Bytes, purpose=data dumper", sizeof(OpDumpTask));
                 if (opDumpTaskPtr == nullptr) {
-                    aicpusd_err("malloc memory for OpDumpTask object failed in Load");
+                    aicpusd_err("Allocating memory for OpDumpTask object failed in Load");
                     return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
                 }
                 DumpMode dumpMode = opMappingInfo.dump_data();
@@ -298,7 +298,7 @@ int32_t OpDumpTaskManager::LoadOpMappingInfo(
         streamId = info.stream_id;
         taskId = info.task_id;
     }
-    aicpusd_info("Load op mapping info from ts, size[%u], streamId[%u], taskId[%u]", len, streamId, taskId);
+    aicpusd_info("Load op mapping info from ts, size[%u bytes], streamId[%u], taskId[%u]", len, streamId, taskId);
     if (infoAddr == nullptr) {
         aicpusd_err("op mapping info addr is null");
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
@@ -373,8 +373,7 @@ int32_t OpDumpTaskManager::DumpOpInfo(TaskInfoExt& dumpTaskInfo, const DumpFileN
         int32_t ret = AICPU_SCHEDULE_OK;
         dumpTaskMapMtx_.unlock();
         aicpusd_run_info(
-            "require to dump op info, stream id=%u, task id=%u, context id=%u, "
-            "thread id=%u, task number=%zu",
+            "Need to dump op info, stream id=%u, task id=%u, context id=%u, thread id=%u, task number=%zu",
             dumpTaskInfo.streamId_, dumpTaskInfo.taskId_, dumpTaskInfo.contextId_, dumpTaskInfo.threadId_,
             opDumptasks.size());
         uint32_t indexId = 0;
@@ -392,8 +391,8 @@ int32_t OpDumpTaskManager::DumpOpInfo(TaskInfoExt& dumpTaskInfo, const DumpFileN
             auto endTime = std::chrono::steady_clock::now();
             double drUs = std::chrono::duration<double, std::micro>(endTime - startTime).count();
             aicpusd_run_info(
-                "end of dump op info, result=%d, stream id=%u, task id=%u, "
-                "context id=%u, thread id=%u, op name=%s, cost time is [%.2lf]us",
+                "end of dumping op info, result=%d, stream id=%u, task id=%u, context id=%u, thread id=%u, op "
+                "name=%s, cost time is [%.2lf]us",
                 ret, dumpTaskInfo.streamId_, dumpTaskInfo.taskId_, dumpTaskInfo.contextId_, dumpTaskInfo.threadId_,
                 item->GetOpName().c_str(), drUs);
             UNUSED(drUs);
@@ -423,14 +422,15 @@ static bool CheckAndGetDumpBitmap(MappingInfoOptionalParam& optionalParam, uint6
         return false;
     }
     switchBitMap = *(optionalParam.dumpSwitchAddr);
-    aicpusd_info("Get op mapping info dump bitmap is [%llx].", switchBitMap);
+    aicpusd_info("Op mapping info dump bitmap is [%llx].", switchBitMap);
     return true;
 }
 
 int32_t OpDumpTaskManager::DumpOpInfoForUnknowShape(
     const uint64_t opMappingInfoAddr, const uint64_t opMappingInfoLen) const
 {
-    aicpusd_info("load op mapping info from dump task, value[%llu], size[%llu]", opMappingInfoAddr, opMappingInfoLen);
+    aicpusd_info(
+        "load op mapping info from dump task, value[%llu], size[%llu bytes]", opMappingInfoAddr, opMappingInfoLen);
     if (opMappingInfoAddr == 0U) {
         aicpusd_err("op mapping info addr is null");
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
@@ -453,7 +453,7 @@ int32_t OpDumpTaskManager::DumpOpInfoForUnknowShape(
         parseRet = opMappingInfo.ParseFromString(protoInfo);
     }
     if (!parseRet) {
-        aicpusd_err("parse op mapping info failed, size[%u]", opMappingInfoLen);
+        aicpusd_err("parse op mapping info failed, size[%u bytes]", opMappingInfoLen);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     MappingInfoOptionalParam optionalParam;
@@ -493,7 +493,7 @@ int32_t OpDumpTaskManager::DoDump(
     }
     aicpusd_memory_log("MallocMemory, func=new, size=%zu Bytes, purpose=data dumper", sizeof(OpDumpTask));
     if (opDumpTaskPtr == nullptr) {
-        aicpusd_err("malloc memory for OpDumpTask object failed in DoDump");
+        aicpusd_err("Allocating memory for OpDumpTask object failed in DoDump");
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     const aicpu::dump::Task task = opMappingInfo.task(0);
@@ -522,8 +522,8 @@ int32_t OpDumpTaskManager::DoDump(
     auto endTime = std::chrono::steady_clock::now();
     double drUs = std::chrono::duration<double, std::micro>(endTime - startTime).count();
     aicpusd_run_info(
-        "end of dump op info, result=%d, op name=%s, cost time is [%.2lf]us", ret, opDumpTaskPtr->GetOpName().c_str(),
-        drUs);
+        "end of dumping op info, result=%d, op name=%s, cost time is [%.2lf]us", ret,
+        opDumpTaskPtr->GetOpName().c_str(), drUs);
     UNUSED(drUs);
     opDumpTaskPtr->ClearBaseDumpData();
     const_cast<OpDumpTaskManager*>(this)->ClearKfcDumpTaskInfo(kfcDumpTaskinfo);
@@ -590,9 +590,8 @@ int32_t OpDumpTaskManager::DoDumpBySwitchBitmap(
     if ((switchBitMap == 0UL) ||
         ((switchBitMap & OVERFLOW_DUMP_BIT) != 0UL && ((&halTsdrvCtl == nullptr) || (&drvDeviceOpen == nullptr)))) {
         aicpusd_run_info(
-            "Get op mapping info dump bitmap is [%llx], halTsdrvCtl available is [%d], drvDeviceOpen available is "
-            "[%d].",
-            switchBitMap, &halTsdrvCtl == nullptr, &drvDeviceOpen == nullptr);
+            "Op mapping info dump bitmap is [%llx], halTsdrvCtl is null[%d], drvDeviceOpen is null[%d].", switchBitMap,
+            &halTsdrvCtl == nullptr, &drvDeviceOpen == nullptr);
         return AICPU_SCHEDULE_OK;
     }
     DumpMode dumpMode = DumpMode::TENSOR_DUMP_DATA;
@@ -626,7 +625,7 @@ int32_t OpDumpTaskManager::DoDumpBySwitchBitmap(
         }
         aicpusd_memory_log("MallocMemory, func=new, size=%zu Bytes, purpose=data dumper.", sizeof(OpDumpTask));
         if (opDumpTaskPtr == nullptr) {
-            aicpusd_err("Malloc memory for OpDumpTask object failed.");
+            aicpusd_err("Allocating memory for OpDumpTask object failed.");
             return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
         }
         if ((switchBitMap & OVERFLOW_DUMP_BIT) != 0UL) {
@@ -635,7 +634,7 @@ int32_t OpDumpTaskManager::DoDumpBySwitchBitmap(
                 GetAndClearOverflowStatus(deviceId, task.stream_id(), OP_QUERY_OVERFLOW, &overflowStatus);
             if (getRet != AICPU_SCHEDULE_OK) {
                 aicpusd_err(
-                    "Query overflow status interface returned: ret is %d, device id is %u, stream id is %u.", getRet,
+                    "Querying overflow status interface returned: ret is %d, device id is %u, stream id is %u.", getRet,
                     deviceId, task.stream_id());
                 return AICPU_SCHEDULE_ERROR_FROM_DRV;
             }
@@ -647,7 +646,7 @@ int32_t OpDumpTaskManager::DoDumpBySwitchBitmap(
             }
         }
         aicpusd_info(
-            "Dump the parameter information : single or unknown shape flag[false], has step id[%u], task id[%u], "
+            "Dump the parameter information: single or unknown shape flag[false], has step id[%u], task id[%u], "
             "stream id[%u], dump mode[%d].",
             static_cast<uint32_t>(optionalParam.hasStepId), task.task_id(), task.stream_id(),
             static_cast<int32_t>(dumpMode));
@@ -672,7 +671,7 @@ int32_t OpDumpTaskManager::DoDumpBySwitchBitmap(
         auto endTime = std::chrono::steady_clock::now();
         const double drUs = std::chrono::duration<double, std::micro>(endTime - startTime).count();
         aicpusd_run_info(
-            "End of dump operation information: result is %d, op name is %s, cost time is [%.2lf]us.", ret,
+            "end of dumping operation information: result is %d, op name is %s, cost time is [%.2lf]us.", ret,
             opDumpTaskPtr->GetOpName().c_str(), drUs);
         UNUSED(drUs);
         opDumpTaskPtr->ClearBaseDumpData();
@@ -796,7 +795,7 @@ bool OpDumpTaskManager::GetDumpStepFromString(const std::string& str, DumpStep& 
 void OpDumpTaskManager::ClearResource()
 {
     const std::lock_guard<std::mutex> mapLock(dumpTaskMapMtx_);
-    aicpusd_run_info("clear all resource of data dump");
+    aicpusd_run_info("clear all resources of data dump");
     dumpTaskMap_.clear();
     modelIdToTask_.clear();
     kfcDumpTaskMap_.clear();
@@ -813,20 +812,20 @@ void OpDumpTaskManager::ClearKfcDumpTaskInfo(const KfcDumpTask& kfcTaskinfo)
     if (kfcDumpTaskMap_.find(kfcTaskinfo) != kfcDumpTaskMap_.end()) {
         (void)kfcDumpTaskMap_.erase(kfcTaskinfo);
         aicpusd_info(
-            "erase key of dump task map : streamId[%u], taskId[%u], index[%u]", kfcTaskinfo.streamId_,
+            "erase key of dump task map: streamId[%u], taskId[%u], index[%u]", kfcTaskinfo.streamId_,
             kfcTaskinfo.taskId_, kfcTaskinfo.index_);
     }
     if (kfcDumpInfoMap_.find(kfcTaskinfo) != kfcDumpInfoMap_.end()) {
         (void)kfcDumpInfoMap_.erase(kfcTaskinfo);
         aicpusd_info(
-            "erase key of dump info map : streamId[%u], taskId[%u], index[%u]", kfcTaskinfo.streamId_,
+            "erase key of dump info map: streamId[%u], taskId[%u], index[%u]", kfcTaskinfo.streamId_,
             kfcTaskinfo.taskId_, kfcTaskinfo.index_);
     }
     TaskInfo taskInfo(kfcTaskinfo.streamId_, kfcTaskinfo.taskId_);
     if (custDumpTaskMap_.find(taskInfo) != custDumpTaskMap_.end()) {
         (void)custDumpTaskMap_.erase(taskInfo);
         aicpusd_info(
-            "erase key of cust dump task map : streamId[%u], taskId[%u], index[%u]", kfcTaskinfo.streamId_,
+            "erase key of cust dump task map: streamId[%u], taskId[%u], index[%u]", kfcTaskinfo.streamId_,
             kfcTaskinfo.taskId_, kfcTaskinfo.index_);
     }
     return;
@@ -843,7 +842,7 @@ bool OpDumpTaskManager::IsCustDumpTask(const uint32_t streamId, const uint32_t t
         aicpusd_info("Cannot find dump task [streamId:%u, taskId:%u] in cust dump task map.", streamId, taskId);
         return false;
     }
-    aicpusd_info("Get dump task [streamId:%u, taskId:%u] flag is [%d].", streamId, taskId, iter->second);
+    aicpusd_info("Dump task [streamId:%u, taskId:%u] flag is [%d].", streamId, taskId, iter->second);
     return iter->second;
 }
 
@@ -914,7 +913,7 @@ int32_t OpDumpTaskManager::GetDumpOpTaskDataforKfc(const KfcDumpTask& taskKey, K
         return ret;
     }
     if (kfcDumpInfoPtr == nullptr) {
-        aicpusd_err("malloc memory for KfcDumpInfo object failed");
+        aicpusd_err("Allocating memory for KfcDumpInfo object failed");
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     iter->second->GetKfcDumpInfo(kfcDumpInfoPtr);
@@ -954,7 +953,7 @@ int32_t OpDumpTaskManager::DumpOpTaskDataforKfc(const KfcDumpTask& taskKey, void
     IDE_SESSION ideSession = DumpSessionManager::GetInstance().GetSession(hostPid, deviceId);
     if (ideSession == nullptr) {
         aicpusd_err(
-            "op name[%s], call IdeDumpStart failed, path[%s]. length [%u], streamId[%u], taskId[%u], index[%u]",
+            "op name[%s], call IdeDumpStart failed, path[%s]. length [%u bytes], streamId[%u], taskId[%u], index[%u]",
             opName.c_str(), dumpFilePath.c_str(), length, taskKey.streamId_, taskKey.taskId_, taskKey.index_);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }

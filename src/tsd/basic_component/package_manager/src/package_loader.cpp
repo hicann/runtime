@@ -114,7 +114,7 @@ TSD_StatusT PackageLoader::LoadSysOpKernel()
     }
 
     if (envInfo_.GetPlatInfoMode() == static_cast<uint32_t>(ModeType::OFFLINE)) {
-        TSD_RUN_INFO("[TsdClient]in process offline mode, ignore send any package!");
+        TSD_RUN_INFO("[TsdClient] in process offline mode, skip sending any package.");
         return TSD_OK;
     }
 
@@ -205,7 +205,7 @@ TSD_StatusT PackageLoader::LoadHsPkgToDevice(
     }
     if (checkCode != checkCodeSvc_.GetPeerCheckCode(static_cast<uint32_t>(pkgType))) {
         TSD_ERROR(
-            "check code verify failed, checkCode:%u, peerCheckCode:%u", checkCode,
+            "check code verification failed, checkCode:%u, peerCheckCode:%u", checkCode,
             checkCodeSvc_.GetPeerCheckCode(static_cast<uint32_t>(pkgType)));
         return TSD_INTERNAL_ERROR;
     }
@@ -254,7 +254,7 @@ TSD_StatusT PackageLoader::LoadCannHsPkgToDevice(const std::string& pkgPureName,
     const std::string hostHash = CalFileSha256HashValue(orgFile);
     hashStore_.SetHostCommonSinkPackHashValue(pkgPureName, hostHash);
     if (hashStore_.IsCommonSinkHostAndDevicePkgSame(pkgPureName)) {
-        TSD_INFO("current package:%s is same as device, skip load", pkgPureName.c_str());
+        TSD_INFO("current package:%s is the same as device, skip loading", pkgPureName.c_str());
         return TSD_OK;
     }
 
@@ -265,8 +265,8 @@ TSD_StatusT PackageLoader::LoadCannHsPkgToDevice(const std::string& pkgPureName,
 
     if (static_cast<uint32_t>(ctx_.pkgRspCode) != 0U) {
         TSD_ERROR(
-            "host and device check code compare failed, package:%s, hostHash:%s, deviceRspCode:%u", pkgPureName.c_str(),
-            hostHash.c_str(), static_cast<uint32_t>(ctx_.pkgRspCode));
+            "host and device check code comparison failed, package:%s, hostHash:%s, deviceRspCode:%u",
+            pkgPureName.c_str(), hostHash.c_str(), static_cast<uint32_t>(ctx_.pkgRspCode));
         return TSD_INTERNAL_ERROR;
     }
 
@@ -347,7 +347,7 @@ TSD_StatusT PackageLoader::LoadFileToDevice(
         return TSD_INTERNAL_ERROR;
     }
     const std::string loadFile(fileName, fileNameLen);
-    TSD_RUN_INFO("begin load file:%s", loadFile.c_str());
+    TSD_RUN_INFO("Begin to load file:%s", loadFile.c_str());
     if (loadFile == RUNTIME_PKG_NAME) {
         return this->LoadRuntimePkgToDevice(baseCtx);
     } else if (loadFile == DSHAPE_PKG_NAME) {
@@ -396,7 +396,9 @@ TSD_StatusT PackageLoader::LoadPackageConfigInfoToDevice(const bool hasPluginVer
 
     TSD_StatusT ret = checkCodeSvc_.InitTsdClient();
     if (ret != TSD_OK) {
-        TSD_ERROR("[TsdClient][deviceId_=%u] InitTsdClient failed, ret[%d]", envInfo_.GetLogicDeviceId(), ret);
+        TSD_ERROR(
+            "[TsdClient][deviceId_=%u] InitTsdClient failed, ret[%d]", envInfo_.GetLogicDeviceId(),
+            static_cast<int32_t>(ret));
         return TSD_INTERNAL_ERROR;
     }
     TSD_CHECK_NULLPTR(commAgent_.GetDeviceComm(), TSD_INSTANCE_NOT_FOUND, "devCommClient is null");
@@ -472,13 +474,15 @@ TSD_StatusT PackageLoader::LoadSinglePackageToDevice(
     TSD_RUN_INFO("begin to load package:%s to device:%u", pkgPureName.c_str(), envInfo_.GetLogicDeviceId());
     if ((!detail.loadAsPerSocFlag) && (!this->SupportLoadPkg(pkgPureName))) {
         TSD_RUN_INFO(
-            "current package:%s does not need to load to device:%u", pkgPureName.c_str(), envInfo_.GetLogicDeviceId());
+            "current package:%s does not need to be loaded to device:%u", pkgPureName.c_str(),
+            envInfo_.GetLogicDeviceId());
         return TSD_OK;
     }
     if ((pkgPureName == "cann-hcomm-compat.tar.gz") && (envInfo_.GetPlatInfoChipType() == tsd::CHIP_ASCEND_910B) &&
         (!capabilityMgr_.IsSupportCommonInterface(TSD_SUPPORT_CANN_HCOMM_COMPAT_910B))) {
         TSD_RUN_INFO(
-            "device does not support cann-hcomm-compat package, skip load to device:%u", envInfo_.GetLogicDeviceId());
+            "device does not support cann-hcomm-compat package, skip loading to device:%u",
+            envInfo_.GetLogicDeviceId());
         return TSD_OK;
     }
     if (pkgConInst->GetPkgHostAndDeviceDstPath(pkgPureName, orgFile, dstFile, commAgent_.GetProcSign().tgid) !=
@@ -492,11 +496,11 @@ TSD_StatusT PackageLoader::LoadSinglePackageToDevice(
     const std::string hostPkgHash = CalFileSha256HashValue(orgFile);
     hashStore_.SetHostCommonSinkPackHashValue(pkgPureName, hostPkgHash);
     if (pluginVersion_.IsCompatPluginPackage(detail) && !pluginVersion_.ShouldLoadCompatPluginPkg(pkgPureName)) {
-        TSD_RUN_INFO("skip load compat plugin package:%s by version/strategy check", pkgPureName.c_str());
+        TSD_RUN_INFO("skip loading compat plugin package:%s by version/strategy check", pkgPureName.c_str());
         return TSD_OK;
     }
     if (!pluginVersion_.IsCompatPluginPackage(detail) && hashStore_.IsCommonSinkHostAndDevicePkgSame(pkgPureName)) {
-        TSD_RUN_INFO("current package:%s is same as device, skip load", pkgPureName.c_str());
+        TSD_RUN_INFO("current package:%s is the same as device, skip loading", pkgPureName.c_str());
         return TSD_OK;
     }
     if (sender_.CompareAndSendCommonSinkPkg(pkgPureName, hostPkgHash, peerNode, orgFile, dstFile) != TSD_OK) {
@@ -531,7 +535,7 @@ void PackageLoader::ReportSinkPkgRspError(const std::string& pkgPureName)
         REPORT_INPUT_ERROR("E39011", std::vector<std::string>{"package_name"}, std::vector<std::string>{pkgPureName});
     }
     TSD_ERROR(
-        "host and device check code compare failed, package:%s, hostHash:%s, deviceRspCode:%u", pkgPureName.c_str(),
+        "host and device check code comparison failed, package:%s, hostHash:%s, deviceRspCode:%u", pkgPureName.c_str(),
         hashStore_.GetHostCommonSinkPackHashValue(pkgPureName).c_str(), static_cast<uint32_t>(ctx_.pkgRspCode));
 }
 

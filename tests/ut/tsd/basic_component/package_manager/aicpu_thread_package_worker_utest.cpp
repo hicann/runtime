@@ -300,3 +300,48 @@ TEST_F(AicpuThreadPackageWorkerTest, IsNeedLoadPackage_SharedOkButUnsharedFails_
 
     EXPECT_FALSE(inst.IsNeedLoadPackage());
 }
+
+TEST_F(AicpuThreadPackageWorkerTest, LoadPackage_NoNeedToDecompress_ReturnsOkWithoutDecompressing)
+{
+    // IsNeedLoadPackage 返回 false：覆盖日志 "No need to decompress package." 的分支
+    AicpuThreadPackageWorker inst({0U, 0U});
+    const std::string path = "/home/test";
+    const std::string name = "Ascend-aicpu_syskernels.tar.gz";
+    MOCKER_CPP_VIRTUAL(inst, &AicpuThreadPackageWorker::IsNeedLoadPackage).expects(once()).will(returnValue(false));
+    MOCKER_CPP(&PackageWorkerUtils::VerifyPackage).expects(never());
+    MOCKER(PackSystem).expects(never());
+    MOCKER_CPP_VIRTUAL(inst, &AicpuThreadPackageWorker::PostProcessPackage).expects(never());
+
+    const auto ret = inst.LoadPackage(path, name);
+
+    EXPECT_EQ(ret, TSD_OK);
+    EXPECT_EQ(inst.fd_, -1);
+}
+
+TEST_F(AicpuThreadPackageWorkerTest, SetDecompressPackagePath_HomeEnvEmpty_LeavesDecompressPathEmpty)
+{
+    // HOME 环境变量为空：覆盖日志 "Env %s is empty" 的分支
+    // SetUp 中的 getenv 桩优先匹配，需先重置全局 mock，再让 getenv 返回空串
+    GlobalMockObject::reset();
+    const char_t* emptyHome = "";
+    MOCKER(getenv).stubs().will(returnValue(const_cast<char_t*>(emptyHome)));
+    AicpuThreadPackageWorker inst({0U, 0U});
+
+    inst.SetDecompressPackagePath();
+
+    EXPECT_TRUE(inst.decomPackagePath_.path.empty());
+    EXPECT_TRUE(inst.decomPackagePath_.realPath.empty());
+}
+
+TEST_F(AicpuThreadPackageWorkerTest, ReadCheckCode_MemsetFails_ReturnsInternalError)
+{
+    // 读校验码时 memset_s 失败：覆盖日志 "Memset failed when reading check code, ret=%d" 的分支
+    AicpuThreadPackageWorker inst({0U, 0U});
+    uint64_t savedCheckCode = 0U;
+    MOCKER(memset_s).stubs().will(returnValue(-1));
+
+    const auto ret = inst.ReadCheckCode(savedCheckCode);
+
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    EXPECT_EQ(savedCheckCode, 0U);
+}

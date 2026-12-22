@@ -32,14 +32,14 @@ int32_t OperatorKernelModelRepeat::Compute(const AicpuTaskInfo& kernelTaskInfo, 
     }
     if (*modelIdPtr != taskContext.modelId) {
         aicpusd_warn(
-            "ModelRepeat kernelTaskInfo modelId[%u] is diff with context, modelId[%u], streamId[%u], taskId[%u]",
+            "ModelRepeat kernelTaskInfo modelId[%u] is different from context, modelId[%u], streamId[%u], taskId[%u]",
             *modelIdPtr, taskContext.modelId, taskContext.streamId, kernelTaskInfo.taskID);
     }
     ResetStaticNNModelOutputIndex(taskContext.modelId);
     const auto model = AicpuModelManager::GetInstance().GetModel(taskContext.modelId);
     if ((model != nullptr) && (model->GetModelRetCode() != 0) && (model->AbnormalNeedBreak())) {
         aicpusd_err(
-            "Model execute failed, need to break. modelId=%u, modelRetCode=%d.", taskContext.modelId,
+            "Model execution failed, need to break. modelId=%u, modelRetCode=%d.", taskContext.modelId,
             model->GetModelRetCode());
         return AICPU_SCHEDULE_ERROR_TASK_EXECUTE_FAILED;
     }

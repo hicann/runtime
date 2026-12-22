@@ -59,7 +59,7 @@ int32_t OperatorKernelDequeueBase::DequeueTask(
                     return AICPU_SCHEDULE_OK;
                 }
             } else {
-                aicpusd_info("no need pending");
+                aicpusd_info("no need to set pending");
                 return AICPU_SCHEDULE_OK;
             }
         } else {
@@ -90,7 +90,7 @@ void OperatorKernelDequeueBase::ProcessMbufHeadInDequeueTask(
 {
     if ((headBuf == nullptr) || (static_cast<size_t>(headSize) < sizeof(MbufHeadMsg))) {
         aicpusd_debug(
-            "Skip process mbuf head msg. modelId=%u, headSize=%u, baseSize=%lu", modelId, headSize,
+            "Skip processing mbuf head msg. modelId=%u, headSize=%u bytes, baseSize=%zu bytes", modelId, headSize,
             sizeof(MbufHeadMsg));
         return;
     }
@@ -134,7 +134,7 @@ void OperatorKernelDequeueBase::SetModelNullData(const uint32_t modelId, const M
     if ((headMsg->dataFlag & MBUF_HEAD_DATA_FLAG_MASK) == static_cast<uint8_t>(DataFlag::DFLOW_NULL_DATA_FLAG)) {
         const auto model = AicpuModelManager::GetInstance().GetModel(modelId);
         if (model == nullptr) {
-            aicpusd_debug("Skip process mbuf head msg, model is null. modelId=%u", modelId);
+            aicpusd_debug("Skip processing mbuf head msg, model is null. modelId=%u", modelId);
             return;
         }
 
@@ -148,7 +148,7 @@ void OperatorKernelDequeueBase::SetModelRetCode(const uint32_t modelId, const Mb
 {
     const auto model = AicpuModelManager::GetInstance().GetModel(modelId);
     if (model == nullptr) {
-        aicpusd_debug("Skip process mbuf head msg, model is null. modelId=%u", modelId);
+        aicpusd_debug("Skip processing mbuf head msg, model is null. modelId=%u", modelId);
         return;
     }
 
@@ -169,7 +169,7 @@ void OperatorKernelDequeueBase::SetMbufStepId(const uint32_t modelId, MbufHeadMs
 {
     const auto model = AicpuModelManager::GetInstance().GetModel(modelId);
     if (model == nullptr) {
-        aicpusd_debug("Skip process mbuf head msg, model is null. modelId=%u", modelId);
+        aicpusd_debug("Skip processing mbuf head msg, model is null. modelId=%u", modelId);
         return;
     }
 
@@ -205,7 +205,7 @@ int32_t OperatorKernelDequeueBase::AlignTimestamp(
         (void)halMbufGetPrivInfo(*mbufpPtr, &headBuf, &headSize);
         if (headBuf == nullptr || static_cast<size_t>(headSize) < sizeof(MbufHeadMsg)) {
             aicpusd_err(
-                "Mbuf head size[%u] is invalid, should not be less than sizeof(MbufHeadMsg)=%zu.", headSize,
+                "Mbuf head size[%u bytes] is invalid, should not be less than sizeof(MbufHeadMsg)=%zu bytes.", headSize,
                 sizeof(MbufHeadMsg));
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }

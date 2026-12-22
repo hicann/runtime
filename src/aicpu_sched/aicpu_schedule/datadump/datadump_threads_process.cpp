@@ -80,7 +80,7 @@ int32_t ComputeProcess::Start(
         return ret;
     }
     aicpusd_info(
-        "Aicpu scheduler start successfully, deviceId[%u], hostpid[%d], profilingMode[%u], runMode[%u].",
+        "Aicpu scheduler started successfully, deviceId[%u], hostpid[%d], profilingMode[%u], runMode[%u].",
         deviceVec_[FIRST_INDEX], hostPid, profilMode, runMode_);
     return AICPU_SCHEDULE_OK;
 }

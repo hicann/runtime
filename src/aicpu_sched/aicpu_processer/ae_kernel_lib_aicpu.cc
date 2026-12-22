@@ -260,7 +260,7 @@ void AIKernelsLibAiCpu::DeleteSoInWhiteList(const std::string& soName)
     auto iter = soWhiteList_.find(soName);
     if (iter != soWhiteList_.end()) {
         soWhiteList_.erase(iter);
-        AE_INFO_LOG(AE_MODULE_ID, "erase so:%s in white list", soName.c_str());
+        AE_INFO_LOG(AE_MODULE_ID, "erase so:%s from white list", soName.c_str());
     } else {
         AE_INFO_LOG(AE_MODULE_ID, "so:%s not in white list", soName.c_str());
     }
@@ -278,7 +278,7 @@ aeStatus_t AIKernelsLibAiCpu::AddSoInWhiteList(const std::string& soName)
     auto iter = soWhiteList_.find(soName);
     if (iter == soWhiteList_.end()) {
         soWhiteList_[soName] = soName;
-        AE_INFO_LOG(AE_MODULE_ID, "add so:%s in white list, list size:%zu", soName.c_str(), soWhiteList_.size());
+        AE_INFO_LOG(AE_MODULE_ID, "add so:%s to white list, list size:%zu", soName.c_str(), soWhiteList_.size());
     } else {
         AE_INFO_LOG(AE_MODULE_ID, "so:%s already in white list, size:%zu", soName.c_str(), soWhiteList_.size());
     }

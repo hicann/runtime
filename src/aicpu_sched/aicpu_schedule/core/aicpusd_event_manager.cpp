@@ -150,7 +150,7 @@ void AicpuEventManager::InitEventFunc(const AicpuSchedMode aicpuSchedMode)
 void AicpuEventManager::InitLastwordCallback()
 {
     auto lastwordCallback = [this]() {
-        aicpusd_run_info("Event sd stat:");
+        aicpusd_run_info("Event sd statistics:");
         auto accumulate = [](const uint64_t stat[MAX_AICPU_THREAD_NUM][EVENT_MAX_NUM], int eventId) {
             uint64_t sum = 0;
             for (uint32_t i = 0; i < MAX_AICPU_THREAD_NUM; i++) {
@@ -162,12 +162,12 @@ void AicpuEventManager::InitLastwordCallback()
         uint64_t eventTotal;
         for (uint32_t i = 0; i < EVENT_MAX_NUM; i++) {
             eventTotal = accumulate(this->recvEventStat_, i);
-            aicpusd_run_info("---Recv event id[%d]: %llu", i, eventTotal);
+            aicpusd_run_info("Recv event id[%d], total[%llu]", i, eventTotal);
         }
 
         for (uint32_t i = 0; i < EVENT_MAX_NUM; i++) {
             eventTotal = accumulate(this->procEventStat_, i);
-            aicpusd_run_info("---Proc event id[%d]: %llu", i, eventTotal);
+            aicpusd_run_info("Proc event id[%d], total[%llu]", i, eventTotal);
         }
     };
     AicpusdLastword::GetInstance().RegLastwordCallback("aicpu sd event mng", lastwordCallback, cancelLastword_);
@@ -358,7 +358,7 @@ int32_t AicpuEventManager::TsControlTaskAbort(const AicpuSqeAdapter::AicpuModelO
         return AICPU_SCHEDULE_ERROR_MODEL_NOT_FOUND;
     }
     const auto ret = model->ModelAbort();
-    aicpusd_info("End to process abort task for modelId[%u] from ts, ret[%d].", modelId, ret);
+    aicpusd_info("Finished processing abort task for modelId[%u] from ts, ret[%d].", modelId, ret);
     return ret;
 }
 
@@ -555,7 +555,7 @@ void AicpuEventManager::PrintAicErrReportInfo(const AicpuSqeAdapter::AicErrRepor
         oss << "aivmap"
             << "[" << i << "] : " << std::bitset<BIT_8>(aicAivErrMsg.bitmap[i]).to_string() << ",";
     }
-    aicpusd_info("Bit map is : %s", oss.str().c_str());
+    aicpusd_info("Bit map is: %s", oss.str().c_str());
     return;
 }
 
@@ -675,11 +675,11 @@ int32_t AicpuEventManager::ExecuteHWTSKFCEventTask(
     uint64_t tickBeforeRun = 0LLU;
     (void)aicpu::SetTaskAndStreamId(taskId, streamId);
     if (profFlag) {
-        aicpusd_info("Profiling is open, start malloc.");
+        aicpusd_info("Profiling is open, start allocating memory.");
         try {
             profMsg = std::make_shared<aicpu::ProfMessage>("AICPU");
         } catch (std::exception& threadException) {
-            aicpusd_err("make shared for ProfMessage failed. Exception[%s]", threadException.what());
+            aicpusd_err("Creating shared object for ProfMessage failed. Exception[%s]", threadException.what());
             return TASK_FAIL;
         }
         (void)aicpu::SetProfHandle(profMsg);
@@ -768,8 +768,8 @@ int32_t AicpuEventManager::ProcessHWTSKernelEvent(const event_info& drvEventInfo
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     aicpusd_info(
-        "End send ack to Ts, kernelType[%u], deviceId[%u], subevent_id[%u], mailboxId[%u], "
-        "serialNo[%lu], streamId[%u], taskId[%lu], result[%d], originResult[%d], status[%d].",
+        "Finished sending ack to Ts, kernelType[%u], deviceId[%u], subevent_id[%u], mailboxId[%u], serialNo[%lu], "
+        "streamId[%u], taskId[%lu], result[%d], originResult[%d], status[%d].",
         kernelType, deviceId, drvSubeventId, mailboxId, serialNo, streamId, taskId, hwtsResp.result, ret,
         hwtsResp.status);
     return AICPU_SCHEDULE_OK;
@@ -792,7 +792,7 @@ int32_t AicpuEventManager::ExecuteHWTSEventTask(
         static_cast<uint64_t>(drvEventInfo.comm.sched_timestamp), static_cast<uint64_t>(streamId), taskId);
     hwtsResp.status = (ret == AICPU_SCHEDULE_OK) ? static_cast<uint32_t>(TASK_SUCC) : static_cast<uint32_t>(TASK_FAIL);
     if ((dataDumpEnableMode == 1U) && (ret == AICPU_SCHEDULE_OK)) {
-        aicpusd_info("Datadump. Begin Dump Self.");
+        aicpusd_info("Datadump. Begin to dump data in current process.");
         TaskInfoExt dumpTaskInfo(streamId, static_cast<uint32_t>(taskId));
         const DumpFileName fileName(streamId, static_cast<uint32_t>(taskId));
         const int32_t dumpRet = AicpuSchedule::OpDumpTaskManager::GetInstance().DumpOpInfo(dumpTaskInfo, fileName);
@@ -965,8 +965,8 @@ int32_t AicpuEventManager::ProcTsCtrlEvent(const event_info& drvEventInfo, const
     (void)threadIndex;
     const int32_t ret = ProcessHWTSControlEvent(drvEventInfo);
     aicpusd_info(
-        "Finish to process CTRL event, eventid[%u], threadIndex[%u], ret[%d].", drvEventInfo.comm.event_id, threadIndex,
-        ret);
+        "Finished processing CTRL event, eventid[%u], threadIndex[%u], ret[%d].", drvEventInfo.comm.event_id,
+        threadIndex, ret);
     return ret;
 }
 
@@ -976,7 +976,7 @@ int32_t AicpuEventManager::ProcQueueEmptyToNotEmptyEvent(const event_info& drvEv
     const uint32_t queueId = drvEventInfo.comm.subevent_id;
     const int32_t ret = AicpuEventProcess::GetInstance().ProcessQueueNotEmptyEvent(queueId);
     aicpusd_info(
-        "Finish to process non-empty event, queueId[%u], threadIndex[%u], ret[%d].", queueId, threadIndex, ret);
+        "Finished processing non-empty event, queueId[%u], threadIndex[%u], ret[%d].", queueId, threadIndex, ret);
     return ret;
 }
 
@@ -985,7 +985,8 @@ int32_t AicpuEventManager::ProcQueueFullToNotFullEvent(const event_info& drvEven
     (void)threadIndex;
     const uint32_t queueId = drvEventInfo.comm.subevent_id;
     const int32_t ret = AicpuEventProcess::GetInstance().ProcessQueueNotFullEvent(queueId);
-    aicpusd_info("Finish to process not full event, queueId[%u], threadIndex[%u], ret[%d].", queueId, threadIndex, ret);
+    aicpusd_info(
+        "Finished processing not full event, queueId[%u], threadIndex[%u], ret[%d].", queueId, threadIndex, ret);
     return ret;
 }
 
@@ -1011,7 +1012,7 @@ int32_t AicpuEventManager::ProcOnPreprocessEvent(const event_info& drvEventInfo,
     }
     DataPreprocess::TaskQueueMgr::GetInstance().OnPreprocessEvent(static_cast<uint32_t>(drvEventInfo.comm.event_id));
     aicpusd_info(
-        "Finish to process queue enqueue event, event id[%d], threadIndex[%u]", drvEventInfo.comm.event_id,
+        "Finished processing queue enqueue event, event id[%d], threadIndex[%u]", drvEventInfo.comm.event_id,
         threadIndex);
     return AICPU_SCHEDULE_OK;
 }
@@ -1028,7 +1029,7 @@ int32_t AicpuEventManager::ProcQsEvent(const event_info& drvEventInfo, const uin
     (void)threadIndex;
     const int32_t ret = AicpuQueueEventProcess::GetInstance().ProcessQsMsg(drvEventInfo);
     aicpusd_info(
-        "Finish to process queue event qs, event id[%d], threadIndex[%u], ret[%d]", drvEventInfo.comm.event_id,
+        "Finished processing queue event qs, event id[%d], threadIndex[%u], ret[%d]", drvEventInfo.comm.event_id,
         threadIndex, ret);
     return ret;
 }

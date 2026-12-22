@@ -64,7 +64,7 @@ int32_t CreateQueueTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     }
 
     if (static_cast<size_t>(paramHead->length) != len) {
-        aicpusd_err("Create queue param length[%u] should be [%zu]", paramHead->length, len);
+        aicpusd_err("Create queue param length[%u bytes] should be [%zu bytes]", paramHead->length, len);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -84,7 +84,7 @@ int32_t CreateQueueTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     const auto memcpyRet = memcpy_s(
         queAttr.name, static_cast<size_t>(QUEUE_MAX_STR_LEN), queueName, static_cast<size_t>(QUEUE_MAX_STR_LEN));
     if (memcpyRet != EOK) {
-        aicpusd_err("Memcpy_s failed, ret=%d.", memcpyRet);
+        aicpusd_err("memcpy_s failed, ret=%d.", memcpyRet);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -102,7 +102,7 @@ int32_t CreateQueueTsKernel::CreateGrp() const
     std::map<std::string, GroupShareAttr> buffGrpInfo;
     const auto ret = AicpuDrvManager::GetInstance().QueryProcBuffInfo(static_cast<uint32_t>(curPid), buffGrpInfo);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Fail to get group info of master aicpusd[%d]", curPid);
+        aicpusd_err("Failed to get group info of master aicpusd[%d], ret[%d].", curPid, ret);
         return ret;
     }
     // 0 group need to create group
@@ -192,13 +192,13 @@ int32_t CreateQueueTsKernel::ResubscribeF2NF(const uint32_t deviceId, const uint
 {
     int32_t queueStatus = halQueueUnsubF2NFEvent(deviceId, queueId);
     if ((queueStatus != DRV_ERROR_NONE) && (queueStatus != DRV_ERROR_NOT_EXIST)) {
-        aicpusd_err("Unsub F2NF event for queue[%u] failed, ret[%d].", queueId, queueStatus);
+        aicpusd_err("Unsubscribe F2NF event for queue[%u] failed, ret[%d].", queueId, queueStatus);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
 
     queueStatus = halQueueSubF2NFEvent(deviceId, queueId, 0U);
     if (queueStatus != DRV_ERROR_NONE) {
-        aicpusd_err("Sub F2NF event for queue[%u] failed, ret=%d.", queueId, queueStatus);
+        aicpusd_err("Subscribe F2NF event for queue[%u] failed, ret=%d.", queueId, queueStatus);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     return AICPU_SCHEDULE_OK;
@@ -218,7 +218,7 @@ int32_t DestroyQueueTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     }
 
     if (paramHead->length != len) {
-        aicpusd_err("Destroy queue param length[%u] should be [%lu]", paramHead->length, len);
+        aicpusd_err("Destroy queue param length[%u bytes] should be [%lu bytes]", paramHead->length, len);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -240,7 +240,7 @@ int32_t DestroyQueueTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
 
     ret = halQueueDestroy(deviceId, queueId);
     if (ret != DRV_ERROR_NONE) {
-        aicpusd_err("Destroy queue[%u] error, ret[%d]", queueId, ret);
+        aicpusd_err("Failed to destroy queue[%u], ret[%d]", queueId, ret);
         eventRet = AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
 

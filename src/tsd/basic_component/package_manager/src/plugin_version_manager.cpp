@@ -63,7 +63,8 @@ bool PluginVersionManager::ShouldLoadCompatPluginPkg(const std::string& pkgPureN
     }
     if (strategy == PluginUpdateStrategy::PLUGIN_FORCE_UPDATE) {
         TSD_RUN_INFO(
-            "plugin update strategy is PLUGIN_FORCE_UPDATE, fallback to checkcode compare pkg:%s", pkgPureName.c_str());
+            "plugin update strategy is PLUGIN_FORCE_UPDATE, fallback to checkcode comparison pkg:%s",
+            pkgPureName.c_str());
         return !hashStore_.IsCommonSinkHostAndDevicePkgSame(pkgPureName);
     }
     return CompareHostDeviceCompatPluginVersion(pkgPureName);
@@ -75,7 +76,7 @@ bool PluginVersionManager::CompareHostDeviceCompatPluginVersion(const std::strin
     const auto itDev = devicePluginVersions_.find(pkgPureName);
     const PluginPkgVersion deviceInfo = (itDev != devicePluginVersions_.end()) ? itDev->second : PluginPkgVersion{};
     if (deviceInfo.version.empty()) {
-        TSD_RUN_INFO("device plugin pkg:%s version unavailable, fallback to checkcode compare", pkgPureName.c_str());
+        TSD_RUN_INFO("device plugin pkg:%s version unavailable, fallback to checkcode comparison", pkgPureName.c_str());
         return !hashStore_.IsCommonSinkHostAndDevicePkgSame(pkgPureName);
     }
     if (hostInfo.Empty()) {

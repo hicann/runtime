@@ -308,3 +308,35 @@ TEST_F(AicpuEventProcessManagerTest, ProcessEventTest_ProcRandomKernelEvent)
     int32_t ret = AicpuEventManager::GetInstance().ProcRandomKernelEvent(eventInfo, 0);
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
 }
+
+TEST_F(AicpuEventProcessManagerTest, ExecuteHWTSEventTaskDatadumpTest)
+{
+    // 任务执行成功且 dataDumpEnableMode == 1：覆盖 "Datadump. Begin to dump data in current process." 日志分支
+    MOCKER_CPP(&AicpuEventProcess::ExecuteTsKernelTask).stubs().will(returnValue(AICPU_SCHEDULE_OK));
+    MOCKER_CPP(&AicpuCustDumpProcess::BeginDatadumpTask).stubs().will(returnValue(AICPU_SCHEDULE_OK));
+    event_info drvEventInfo = {};
+    const EventInfoForExecute executeEventInfo = {
+        .threadIndex = 0U, .streamId = 1U, .taskId = 2U, .dataDumpEnableMode = 1U, .serialNo = 3U, .mailboxId = 4U};
+    aicpu::HwtsTsKernel aicpufwKernelInfo = {};
+    hwts_response_t hwtsResponse = {};
+    const int32_t ret = AicpuEventManager::GetInstance().ExecuteHWTSEventTask(
+        executeEventInfo, aicpufwKernelInfo, drvEventInfo, hwtsResponse);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+    EXPECT_EQ(hwtsResponse.status, static_cast<uint32_t>(TASK_SUCC));
+}
+
+TEST_F(AicpuEventProcessManagerTest, ExecuteHWTSEventTaskDatadumpFailedTest)
+{
+    // 任务执行成功且 dataDumpEnableMode == 1，但 datadump 任务下发失败：返回 datadump 错误码
+    MOCKER_CPP(&AicpuEventProcess::ExecuteTsKernelTask).stubs().will(returnValue(AICPU_SCHEDULE_OK));
+    MOCKER_CPP(&AicpuCustDumpProcess::BeginDatadumpTask).stubs().will(returnValue(AICPU_SCHEDULE_ERROR_INNER_ERROR));
+    event_info drvEventInfo = {};
+    const EventInfoForExecute executeEventInfo = {
+        .threadIndex = 0U, .streamId = 1U, .taskId = 2U, .dataDumpEnableMode = 1U, .serialNo = 3U, .mailboxId = 4U};
+    aicpu::HwtsTsKernel aicpufwKernelInfo = {};
+    hwts_response_t hwtsResponse = {};
+    const int32_t ret = AicpuEventManager::GetInstance().ExecuteHWTSEventTask(
+        executeEventInfo, aicpufwKernelInfo, drvEventInfo, hwtsResponse);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+    EXPECT_EQ(hwtsResponse.status, static_cast<uint32_t>(TASK_SUCC));
+}

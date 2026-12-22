@@ -117,7 +117,7 @@ aeStatus_t SingleSoManager::CheckSoFile(const std::string& guardDirName, const s
 
     const auto eRet = memset_s(path.get(), PATH_MAX, 0, PATH_MAX);
     if (eRet != EOK) {
-        AE_RUN_WARN_LOG(AE_MODULE_ID, "Mem set error, ret=%d", eRet);
+        AE_RUN_WARN_LOG(AE_MODULE_ID, "Set memory failed, ret=%d", eRet);
         return AE_STATUS_OPEN_SO_FAILED;
     }
 
@@ -184,7 +184,7 @@ aeStatus_t SingleSoManager::OpenSo(const std::string& soFile, void** const retHa
 
     const auto eRet = memset_s(path.get(), PATH_MAX, 0, PATH_MAX);
     if (eRet != EOK) {
-        AE_RUN_WARN_LOG(AE_MODULE_ID, "Mem set error, ret=%d", eRet);
+        AE_RUN_WARN_LOG(AE_MODULE_ID, "Set memory failed, ret=%d", eRet);
         return AE_STATUS_OPEN_SO_FAILED;
     }
 
@@ -210,7 +210,7 @@ aeStatus_t SingleSoManager::GetFunc(void* const soHandle, const char_t* const fu
 {
     void* const theFuncAddr = dlsym(soHandle, funcName);
     if (static_cast<bool>(unlikely((theFuncAddr == nullptr)))) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get funcAddr %s from handle is NULL: %s", funcName, dlerror());
+        AE_ERR_LOG(AE_MODULE_ID, "Failed to get funcAddr %s from handle: %s", funcName, dlerror());
         return AE_STATUS_GET_KERNEL_NAME_FAILED;
     }
     *retFuncAddr = theFuncAddr;
@@ -221,7 +221,7 @@ aeStatus_t SingleSoManager::GetApi(
     const char_t* const soNamePtr, const char_t* const funcName, void** const funcAddrPtr)
 {
     if (static_cast<bool>(unlikely((soHandle_ == nullptr)))) {
-        AE_RUN_WARN_LOG(AE_MODULE_ID, "soHandle_ is null, should be Init first.");
+        AE_RUN_WARN_LOG(AE_MODULE_ID, "soHandle_ is null, should be initialized first.");
         return AE_STATUS_INNER_ERROR;
     }
 
@@ -274,7 +274,7 @@ aeStatus_t SingleSoManager::GetApi(
         return retGetFunc;
     }
 
-    AE_ERR_LOG(AE_MODULE_ID, "Open so failed when get api, soFile[%s], ret[%u].", soFile, retOpenSo);
+    AE_ERR_LOG(AE_MODULE_ID, "Open so failed when getting api, soFile[%s], ret[%u].", soFile, retOpenSo);
     return retOpenSo;
 }
 
@@ -401,7 +401,7 @@ aeStatus_t MultiSoManager::GetInnerSoPath(const std::string& soName, std::string
     uint32_t runMode;
     aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get current aicpu ctx failed.");
+        AE_ERR_LOG(AE_MODULE_ID, "Get current aicpu context failed, status=%d.", static_cast<int32_t>(status));
         return AE_STATUS_INNER_ERROR;
     }
 
@@ -427,13 +427,14 @@ aeStatus_t MultiSoManager::GetInnerSoPath(const std::string& soName, std::string
         if (GetThreadModeSoPath(soPath) == AE_STATUS_SUCCESS) {
             return AE_STATUS_SUCCESS;
         }
-        AE_RUN_WARN_LOG(AE_MODULE_ID, "thread mode home path invalid use default path [%s].", soPath.c_str());
+        AE_RUN_WARN_LOG(AE_MODULE_ID, "thread mode home path is invalid, use default path [%s].", soPath.c_str());
     }
     // get aicpu context
     aicpu::aicpuContext_t currentAicpuCtx;
     status = aicpu::aicpuGetContext(&currentAicpuCtx);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get current ctx failed in GetInnerSoPath.");
+        AE_ERR_LOG(
+            AE_MODULE_ID, "Get current context failed in GetInnerSoPath, status=%d.", static_cast<int32_t>(status));
         return AE_STATUS_INNER_ERROR;
     }
     // libtf_kernels.so and libaicpu_kernels.so and libcpu_kernels.so and libpt_kernels.so path from context
@@ -448,7 +449,7 @@ aeStatus_t MultiSoManager::BuildCustSoPath(std::string& soPath, const uint32_t u
     uint32_t runMode;
     const aicpu::status_t statusMode = aicpu::GetAicpuRunMode(runMode);
     if (statusMode != aicpu::AICPU_ERROR_NONE) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get current aicpu ctx failed.");
+        AE_ERR_LOG(AE_MODULE_ID, "Get current aicpu context failed, status=%d.", static_cast<int32_t>(statusMode));
         return AE_STATUS_INNER_ERROR;
     }
     // dc
@@ -491,7 +492,8 @@ aeStatus_t MultiSoManager::GetCustSoPath(std::string& soPath) const
     aicpu::aicpuContext_t currentAicpuCtx;
     const aicpu::status_t status = aicpu::aicpuGetContext(&currentAicpuCtx);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get current ctx failed in GetCustSoPath.");
+        AE_ERR_LOG(
+            AE_MODULE_ID, "Get current context failed in GetCustSoPath, status=%d.", static_cast<int32_t>(status));
         return AE_STATUS_INNER_ERROR;
     }
     const uint32_t uniqueVfId = aicpu::GetUniqueVfId();
@@ -561,7 +563,9 @@ aeStatus_t MultiSoManager::CreateSingleSoMgr(
 {
     // check so name
     if (soName.find_first_not_of(PATTERN_FOR_SO_NAME) != std::string::npos) {
-        AE_ERR_LOG(AE_MODULE_ID, "So name %s is invalid. Please check!", soName.c_str());
+        AE_ERR_LOG(
+            AE_MODULE_ID, "So name %s is invalid, expected pattern[%s], please check the so name configuration.",
+            soName.c_str(), PATTERN_FOR_SO_NAME);
         return AE_STATUS_BAD_PARAM;
     }
     // get so real path
@@ -573,7 +577,7 @@ aeStatus_t MultiSoManager::CreateSingleSoMgr(
     }
     std::string soFile(realSoPath);
     (void)soFile.append(soName);
-    AE_INFO_LOG(AE_MODULE_ID, "soname[%s]", soFile.c_str());
+    AE_INFO_LOG(AE_MODULE_ID, "Begin to load so, soFile[%s]", soFile.c_str());
     // This thread get the lock and create the new single so Manager
     SingleSoManager* const newSSoMngr = new (std::nothrow) SingleSoManager();
     AE_MEMORY_LOG(
@@ -639,7 +643,8 @@ aeStatus_t MultiSoManager::GetSoInHostPidPath(
     aicpu::aicpuContext_t currentAicpuCtx;
     const aicpu::status_t status = aicpu::aicpuGetContext(&currentAicpuCtx);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get current ctx failed in GetSoInHostPidPath.");
+        AE_ERR_LOG(
+            AE_MODULE_ID, "Get current context failed in GetSoInHostPidPath, status=%d.", static_cast<int32_t>(status));
         return AE_STATUS_INNER_ERROR;
     }
     oriPath.append(std::to_string(currentAicpuCtx.hostPid))

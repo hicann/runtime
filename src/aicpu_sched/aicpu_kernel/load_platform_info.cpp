@@ -50,7 +50,8 @@ PlatformRebuild& PlatformRebuild::GetInstance()
 int32_t PlatformRebuild::ProcessPlatformInfoMsg(const uint64_t info_args, const uint32_t info_len)
 {
     if (info_len != static_cast<uint32_t>(sizeof(PlatformInfoArgs))) {
-        KERNEL_LOG_ERROR("The length of args is invalid, input:%u, base:%zu", info_len, sizeof(PlatformInfoArgs));
+        KERNEL_LOG_ERROR(
+            "The length of args is invalid, input:%u bytes, base:%zu bytes", info_len, sizeof(PlatformInfoArgs));
         return KERNEL_STATUS_PARAM_INVALID;
     }
     const PlatformInfoArgs* const platform_args = PtrToPtr<void, PlatformInfoArgs>(ValueToPtr(info_args));
@@ -58,7 +59,8 @@ int32_t PlatformRebuild::ProcessPlatformInfoMsg(const uint64_t info_args, const 
     if ((platform_args->input_data_info == 0UL) || (platform_args->input_data_len == 0UL) ||
         (platform_args->platform_instance == 0UL)) {
         KERNEL_LOG_ERROR(
-            "input args is invalid: input_data_info:0x%llx, input_data_len:%llu, platform_instance:0x%llx",
+            "input args are invalid: input_data_info:0x%llx, input_data_len:%llu bytes, platform_instance:0x%llx, "
+            "expected to be non-zero.",
             static_cast<unsigned long long>(platform_args->input_data_info),
             static_cast<unsigned long long>(platform_args->input_data_len),
             static_cast<unsigned long long>(platform_args->platform_instance));
@@ -66,7 +68,7 @@ int32_t PlatformRebuild::ProcessPlatformInfoMsg(const uint64_t info_args, const 
     }
 
     KERNEL_LOG_INFO(
-        "input param: input_data_info:0x%llx, input_data_len:%llu, platform_instance:0x%llx",
+        "input param: input_data_info:0x%llx, input_data_len:%llu bytes, platform_instance:0x%llx",
         static_cast<unsigned long long>(platform_args->input_data_info),
         static_cast<unsigned long long>(platform_args->input_data_len),
         static_cast<unsigned long long>(platform_args->platform_instance));

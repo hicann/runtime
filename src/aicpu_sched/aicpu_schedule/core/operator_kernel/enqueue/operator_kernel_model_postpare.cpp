@@ -31,8 +31,8 @@ int32_t OperatorKernelModelPostpare::Compute(const AicpuTaskInfo& kernelTaskInfo
     }
     if (postpareInfo->aicpuPareInfoSize != sizeof(AicpuPostpareInfo)) {
         aicpusd_err(
-            "Failed to check AicpuPostpareInfo size. msgInfo.aicpuPareInfoSize is [%u], "
-            "calc AicpuPostpareInfo is [%zu].",
+            "Failed to check AicpuPostpareInfo size. msgInfo.aicpuPareInfoSize is [%u bytes], calculated "
+            "AicpuPostpareInfo size is [%zu bytes].",
             postpareInfo->aicpuPareInfoSize, sizeof(AicpuPostpareInfo));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }

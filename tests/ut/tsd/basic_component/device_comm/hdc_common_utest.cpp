@@ -348,3 +348,39 @@ TEST_F(HdcCommonTest, GetHdcAttrStatus_DriverQueryFails_PreservesOutput)
     EXPECT_EQ(ret, TSD_HDC_SESSION_STATUS_GET_FAILED);
     EXPECT_EQ(hdcSessStat, 77);
 }
+
+namespace {
+// 4 字节对齐的消息缓冲区，首 4 字节为消息头记录的长度 currMsgSize
+uint32_t g_lengthMismatchMsgBuf[16] = {0};
+
+// 模拟驱动返回的接收长度 receivedLenEachTime(=64) 与消息头长度 currMsgSize(=32) 不一致
+drvError_t DrvHdcGetMsgBufferLengthMismatchStub(struct drvHdcMsg* msg, int index, char** pBuf, int* pLen)
+{
+    (void)msg;
+    (void)index;
+    *pBuf = reinterpret_cast<char*>(g_lengthMismatchMsgBuf);
+    *pLen = static_cast<int>(sizeof(g_lengthMismatchMsgBuf));
+    g_lengthMismatchMsgBuf[0] = 32U;
+    return DRV_ERROR_NONE;
+}
+} // namespace
+
+// 覆盖 RecvHdcDefaultMsg 中 "length mismatch" 分支：
+// halHdcRecv 成功，但 drvHdcGetMsgBuffer 返回的长度与消息头长度不一致
+TEST_F(HdcCommonTest, RecvHdcDefaultMsg_LengthMismatchBetweenRecvLenAndMsgHead)
+{
+    HdcCommon hdcCommon;
+    hdcCommon.InitMsgSize();
+    HDC_SESSION session = reinterpret_cast<HDC_SESSION>(0x1);
+    drvHdcMsg drvMsg;
+    char_t* buffer = nullptr;
+    uint32_t bufferLengthOut = 0U;
+
+    MOCKER(&halHdcRecv).expects(exactly(1)).will(returnValue(DRV_ERROR_NONE));
+    MOCKER(&drvHdcGetMsgBuffer).expects(exactly(1)).will(invoke(DrvHdcGetMsgBufferLengthMismatchStub));
+
+    TSD_StatusT ret = hdcCommon.RecvHdcDefaultMsg(session, &drvMsg, buffer, bufferLengthOut, 1000U);
+    EXPECT_EQ(ret, TSD_HDC_RECV_MSG_ERROR);
+    EXPECT_EQ(buffer, reinterpret_cast<char_t*>(g_lengthMismatchMsgBuf));
+    EXPECT_EQ(bufferLengthOut, 0U);
+}

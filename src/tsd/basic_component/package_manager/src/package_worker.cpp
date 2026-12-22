@@ -50,8 +50,8 @@ TSD_StatusT PackageWorker::LoadPackage(
     const std::shared_ptr<BasePackageWorker> packageWorker = GetPackageWorker(type);
     if (packageWorker == nullptr) {
         TSD_ERROR(
-            "Get package worker inst failed by nullptr, type=%s(%u), path=%s, fileName=%s", GetEnumName(type).c_str(),
-            static_cast<uint32_t>(type), path.c_str(), fileName.c_str());
+            "Get package worker inst failed, inst is nullptr, type=%s(%u), path=%s, fileName=%s",
+            GetEnumName(type).c_str(), static_cast<uint32_t>(type), path.c_str(), fileName.c_str());
         return TSD_INSTANCE_NOT_FOUND;
     }
 
@@ -70,7 +70,7 @@ TSD_StatusT PackageWorker::UnloadPackage(const PackageWorkerType type)
     const std::shared_ptr<BasePackageWorker> packageWorker = GetPackageWorker(type);
     if (packageWorker == nullptr) {
         TSD_ERROR(
-            "Get package worker inst failed by nullptr, type=%s(%u)", GetEnumName(type).c_str(),
+            "Get package worker inst failed, inst is nullptr, type=%s(%u)", GetEnumName(type).c_str(),
             static_cast<uint32_t>(type));
         return TSD_INSTANCE_NOT_FOUND;
     }
@@ -89,7 +89,7 @@ uint64_t PackageWorker::GetPackageCheckCode(const PackageWorkerType type)
     const std::shared_ptr<BasePackageWorker> packageWorker = GetPackageWorker(type);
     if (packageWorker == nullptr) {
         TSD_ERROR(
-            "Get package worker inst failed by nullptr, type=%s(%u)", GetEnumName(type).c_str(),
+            "Get package worker inst failed, inst is nullptr, type=%s(%u)", GetEnumName(type).c_str(),
             static_cast<uint32_t>(type));
         return 0UL;
     }
@@ -102,7 +102,7 @@ void PackageWorker::ClearPackageCheckCode(const PackageWorkerType type)
     const std::shared_ptr<BasePackageWorker> packageWorker = GetPackageWorker(type);
     if (packageWorker == nullptr) {
         TSD_ERROR(
-            "Get package worker inst failed by nullptr, type=%s(%u)", GetEnumName(type).c_str(),
+            "Get package worker inst failed, inst is nullptr, type=%s(%u)", GetEnumName(type).c_str(),
             static_cast<uint32_t>(type));
         return;
     }

@@ -44,12 +44,12 @@ TSD_StatusT AicpuThreadPackageWorker::LoadPackage(const std::string& packagePath
 
     if (!IsNeedLoadPackage()) {
         SetDecompressTimeToNow();
-        TSD_INFO("No need decompress package.");
+        TSD_INFO("No need to decompress package.");
         return TSD_OK;
     }
 
     TSD_RUN_INFO(
-        "Start load package, originPkg=%s, decomPkg=%s, checkCode=%lu, pkgSize=%lu bytes",
+        "Start to load package, originPkg=%s, decomPkg=%s, checkCode=%lu, pkgSize=%lu bytes",
         originPackagePath_.realPath.c_str(), decomPackagePath_.realPath.c_str(), GetCheckCode(),
         GetOriginPackageSize());
 
@@ -104,7 +104,7 @@ void AicpuThreadPackageWorker::SetDecompressPackagePath()
     std::string pathEnv("");
     GetScheduleEnv(ENV_NAME_HOME.c_str(), pathEnv);
     if (pathEnv.empty()) {
-        TSD_ERROR("Get env %s is empty", ENV_NAME_HOME.c_str());
+        TSD_ERROR("Env %s is empty, expected a non-empty valid path", ENV_NAME_HOME.c_str());
         return;
     }
 
@@ -221,7 +221,7 @@ TSD_StatusT AicpuThreadPackageWorker::ReadCheckCode(uint64_t& savedCheckCode) co
     const int32_t eRet = memset_s(
         &buf[0], sizeof(char_t) * (VERIFY_FILE_CONTENT_LEN + 1U), 0, sizeof(char_t) * (VERIFY_FILE_CONTENT_LEN + 1U));
     if (eRet != 0) {
-        TSD_ERROR("Memset failed in read check code, ret=%d", eRet);
+        TSD_ERROR("Memset failed when reading check code, ret=%d", eRet);
         return TSD_INTERNAL_ERROR;
     }
 

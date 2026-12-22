@@ -169,7 +169,9 @@ int32_t AicpuCustSoManager::CheckAndDeleteSoFile(const LoadOpFromBufArgs* const 
     const std::string realSoName(
         static_cast<const char_t*>(ValueToPtr(args->kernelSoName)), static_cast<size_t>(soNameLen));
     if (realSoName.find_first_not_of(CP_PATTERN_FOR_SO_NAME) != std::string::npos) {
-        aicpusd_err("Cust so name %s is invalid. Please check!", realSoName.c_str());
+        aicpusd_err(
+            "Cust so name %s is invalid, expected pattern[%s], please check the so name configuration.",
+            realSoName.c_str(), CP_PATTERN_FOR_SO_NAME);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -217,7 +219,9 @@ int32_t AicpuCustSoManager::CreateSoFile(const FileInfo& fileInfo)
     // check so name
     const std::string kernelSo(fileInfo.name);
     if (kernelSo.find_first_not_of(CP_PATTERN_FOR_SO_NAME) != std::string::npos) {
-        aicpusd_err("Cust so name %s is invalid. Please check!", kernelSo.c_str());
+        aicpusd_err(
+            "Cust so name %s is invalid, expected pattern[%s], please check the so name configuration.",
+            kernelSo.c_str(), CP_PATTERN_FOR_SO_NAME);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -242,7 +246,7 @@ int32_t AicpuCustSoManager::DoCreateSoFile(const FileInfo& fileInfo)
     const std::lock_guard<std::mutex> soFileLock(soFileMutex_);
     const std::string softLinkPath = custSoDirName_ + fileInfo.name;
     if (runMode_ != aicpu::AicpuRunMode::PROCESS_PCIE_MODE) {
-        aicpusd_info("Aicpu is not process mode, only write file. path=%s", softLinkPath.c_str());
+        aicpusd_info("Aicpu is not in process mode, only write file. path=%s", softLinkPath.c_str());
         const FileInfo newFileInfo = {.data = fileInfo.data, .size = fileInfo.size, .name = softLinkPath};
         return WriteBufToSoFile(newFileInfo, GetPathForCustAicpuSoftLink());
     }
@@ -291,28 +295,28 @@ int32_t AicpuCustSoManager::WriteBufToSoFile(const FileInfo& fileInfo, const std
     try {
         std::ofstream soFile(soName, std::ios::out | std::ios::binary);
         if (!soFile) {
-            aicpusd_err("Fail to open file:%s. reason=%s", soName.c_str(), strerror(errno));
+            aicpusd_err("Failed to open file:%s. reason=%s", soName.c_str(), strerror(errno));
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
         const ScopeGuard fileGuard([&soFile]() { soFile.close(); });
         (void)soFile.write(fileInfo.data, static_cast<std::streamsize>(fileInfo.size));
         if (!soFile.good()) {
             aicpusd_err(
-                "Fail to write file:%s, length:%zu bytes, eof=%d, bad=%d, fail=%d, "
-                "reason=%s. please check host so size",
+                "Failed to write file:%s, length:%zu bytes, eof=%d, bad=%d, fail=%d, reason=%s. please check host so "
+                "size",
                 soName.c_str(), fileInfo.size, soFile.eof(), soFile.bad(), soFile.fail(), strerror(errno));
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
         soFile.flush();
         if (!soFile.good()) {
             aicpusd_err(
-                "Fail to flush file:%s, length:%zu bytes, eof=%d, bad=%d, fail=%d, "
-                "reason=%s. please check host so size",
+                "Failed to flush file:%s, length:%zu bytes, eof=%d, bad=%d, fail=%d, reason=%s. please check host so "
+                "size",
                 soName.c_str(), fileInfo.size, soFile.eof(), soFile.bad(), soFile.fail(), strerror(errno));
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
     } catch (const std::ofstream::failure& err) {
-        aicpusd_err("Fail to write file:%s, err=%s, reason=%s.", soName.c_str(), err.what(), strerror(errno));
+        aicpusd_err("Failed to write file:%s, err=%s, reason=%s.", soName.c_str(), err.what(), strerror(errno));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     // change so file permissions to 640
@@ -542,7 +546,7 @@ bool AicpuCustSoManager::CheckDirEmpty(const std::string& dirName) const
                 (void)closedir(dirHandle);
                 return false;
             } else {
-                aicpusd_run_info("Exist hidden file %s in dir:%s.", ent->d_name, dirName.c_str());
+                aicpusd_run_info("Hidden file %s exists in dir:%s.", ent->d_name, dirName.c_str());
             }
         }
     }
@@ -631,7 +635,7 @@ bool HashCalculator::GetSameFileInfo(const FileInfo& fileInfo, FileHashInfo& exi
     const uint64_t hashValue = GetQuickHash(fileInfo.data, fileInfo.size);
     if (GetSameHashFileFromCache(hashValue, existedFileHashInfo)) {
         aicpusd_info(
-            "The file is the same as an existing file after hash compare, so=%s, hash=%lu", fileInfo.name.c_str(),
+            "The file is the same as an existing file after hash comparison, so=%s, hash=%lu", fileInfo.name.c_str(),
             hashValue);
         return true;
     }
@@ -691,7 +695,7 @@ int32_t HashCalculator::GenerateFileHashInfo(const std::string& filePath, FileHa
 {
     if (!IsFileExist(filePath) || !IsRegularFile(filePath)) {
         aicpusd_err(
-            "The file is not a regular file or not exist, filePath=%s, exist=%d", filePath.c_str(),
+            "The file is not a regular file or does not exist, filePath=%s, exist=%d", filePath.c_str(),
             static_cast<int32_t>(IsFileExist(filePath)));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
@@ -823,7 +827,8 @@ void CustSoFileLock::InitFileLocker(const std::string& filePath)
 {
     locker_ = open(filePath.c_str(), O_RDONLY);
     if (locker_ < 0) {
-        aicpusd_run_warn("Open file locker may not exist, path=%s, reason=%s", filePath.c_str(), strerror(errno));
+        aicpusd_run_warn(
+            "Failed to open file locker, it may not exist, path=%s, reason=%s", filePath.c_str(), strerror(errno));
     }
 
     aicpusd_info("Init cust so file locker success, path=%s, fd=%d", filePath.c_str(), locker_);

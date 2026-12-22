@@ -22,7 +22,7 @@ public:
     explicit AicpuThreadPackageWorker(const PackageWorkerParas paras)
         : BasePackageWorker(paras), verifyFileName_(""), verifyFilePath_(""), soInstallRootPath_(""), fd_(-1)
     {
-        TSD_RUN_INFO("Start init %s. %s", __func__, paras.DebugString().c_str());
+        TSD_RUN_INFO("Start to init %s. %s", __func__, paras.DebugString().c_str());
         verifyFileName_ = VERIFY_FILE_NAME;
     };
     virtual ~AicpuThreadPackageWorker() override = default;
@@ -56,7 +56,7 @@ class ExtendThreadPackageWorker final : public AicpuThreadPackageWorker {
 public:
     explicit ExtendThreadPackageWorker(const PackageWorkerParas paras) : AicpuThreadPackageWorker(paras)
     {
-        TSD_RUN_INFO("Start init %s. %s", __func__, paras.DebugString().c_str());
+        TSD_RUN_INFO("Start to init %s. %s", __func__, paras.DebugString().c_str());
         verifyFileName_ = EXTEND_VERIFY_FILE_NAME;
     };
     ~ExtendThreadPackageWorker() override = default;

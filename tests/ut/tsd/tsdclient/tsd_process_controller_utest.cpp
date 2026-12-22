@@ -787,3 +787,33 @@ TEST_F(TsdProcessControllerTest, BuildWaitRspErrReport_RspCodeFailWithErrMsg)
     EXPECT_NE(report.find("device internal error"), std::string::npos);
     EXPECT_NE(report.find("stack trace here"), std::string::npos);
 }
+
+TEST_F(TsdProcessControllerTest, SendOpenMsg_ConstructOpenMsgFails_ReturnsOpenFailed)
+{
+    ProcessModeManager processModeManager(deviceId, 0);
+    MOCKER_CPP(&HdcMessageBuilder::BuildOpen).stubs().will(returnValue(static_cast<TSD_StatusT>(TSD_INTERNAL_ERROR)));
+    TsdStartStatusInfo startInfo = {true, true, false};
+
+    const auto ret = processModeManager.tsdCtrl_.SendOpenMsg(1U, startInfo);
+
+    EXPECT_EQ(ret, TSD_CLT_OPEN_FAILED);
+    GlobalMockObject::verify();
+}
+
+TEST_F(TsdProcessControllerTest, ProcessQueueForAdc_AuthoritySyncFailsAndCloseFails_ReturnsCloseFailed)
+{
+    MOCKER_CPP(&ClientManager::IsAdcEnv).stubs().will(returnValue(true));
+    MOCKER_CPP(&ClientManager::GetPlatInfoMode).stubs().will(returnValue(static_cast<uint32_t>(ModeType::OFFLINE)));
+    ProcessModeManager processModeManager(deviceId, 0);
+    auto stub = InjectStubComm(processModeManager, deviceId);
+    stub->commSendMsgRet_ = TSD_INTERNAL_ERROR;
+    MOCKER_CPP(&TsdProcessController::SyncQueueAuthority)
+        .stubs()
+        .will(returnValue(static_cast<TSD_StatusT>(TSD_INTERNAL_ERROR)));
+
+    const auto ret = processModeManager.tsdCtrl_.ProcessQueueForAdc();
+
+    EXPECT_EQ(ret, TSD_CLT_CLOSE_FAILED);
+    EXPECT_EQ(stub->sendMsgCount_, 1);
+    EXPECT_NE(processModeManager.commAgent_.devCommClient_, nullptr);
+}

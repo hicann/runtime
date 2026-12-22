@@ -50,7 +50,7 @@ void ComputeProcess::UpdateProfilingSetting(uint32_t flag)
         aicpu::UpdateMode(profilingMode == PROFILING_OPEN);
     }
     aicpusd_info(
-        "Update aicpu profiling mode success, flag[%u], profilingMode[%u], kernelFlag[%d],", flag, profilingMode,
+        "Update aicpu profiling mode successfully, flag[%u], profilingMode[%d], kernelFlag[%d].", flag, profilingMode,
         kernelFlag);
 }
 
@@ -128,8 +128,8 @@ int32_t ComputeProcess::Start(
     AicpuCustDumpProcess::GetInstance().InitDumpProcess(
         deviceId, static_cast<uint32_t>(AicpuSchedule::ThreadPool::GetWorkerNum()));
     aicpusd_info(
-        "Aicpu custom scheduler start succeed, deviceId[%u], hostpid[%d], profilingMode[%u], runMode[%d].", deviceId,
-        hostPid, profilingMode, runMode_);
+        "Aicpu custom scheduler started successfully, deviceId[%u], hostpid[%d], profilingMode[%u], runMode[%u].",
+        deviceId, hostPid, profilingMode, runMode_);
     return static_cast<int32_t>(ComputProcessRetCode::CP_RET_SUCCESS);
 }
 
@@ -245,8 +245,7 @@ uint32_t ComputeProcess::SubmitBatchSplitKernelEventDc(const AICPUSharderTaskInf
     for (uint32_t i = 0U; i < remainNum; ++i) {
         if (!DoSplitKernelTask(taskInfo)) {
             aicpusd_err(
-                "Run single task failed after batch submit fail, parallelId=%u, submitNum=%u, "
-                "remainNum=%u, i=%u",
+                "Run single task failed after batch submit failed, parallelId=%u, submitNum=%u, remainNum=%u, i=%u",
                 taskInfo.parallelId, submitNum, remainNum, i);
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }

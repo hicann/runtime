@@ -19,6 +19,7 @@
 #include "tsd_util_func.h"
 #include "tsd_sha256.h"
 #include "common_util_func.h"
+#include "securec.h"
 
 using namespace tsd;
 using namespace std;
@@ -479,4 +480,12 @@ TEST_F(TsdUtilFuncTest, CheckRealPath_PathTooLong_ReturnsFalse)
     string longPath(static_cast<size_t>(PATH_MAX), 'a');
     bool ret = CheckRealPath(longPath);
     EXPECT_EQ(ret, false);
+}
+
+TEST_F(TsdUtilFuncTest, CheckRealPath_MemsetFails_ReturnsFalse)
+{
+    // memset_s 失败：覆盖日志 "Memory set operation failed, ret= [%d]" 的分支
+    MOCKER(memset_s).stubs().will(returnValue(-1));
+
+    EXPECT_FALSE(CheckRealPath("/tmp"));
 }

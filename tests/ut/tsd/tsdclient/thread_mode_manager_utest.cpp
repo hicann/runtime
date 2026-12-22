@@ -651,3 +651,39 @@ TEST_F(ThreadManagerTest, LoadSysOpKernel_ExtendPackageFails_ReturnsError)
     ret = ThreadModeManager.LoadSysOpKernel();
     EXPECT_NE(ret, tsd::TSD_OK);
 }
+
+TEST_F(ThreadManagerTest, Close_SchedulerNotStarted_ReturnsOk)
+{
+    ThreadModeManager manager(deviceId);
+    ASSERT_EQ(manager.handle_, nullptr);
+
+    EXPECT_EQ(manager.Close(0U), TSD_OK);
+
+    EXPECT_EQ(manager.handle_, nullptr);
+}
+
+TEST_F(ThreadManagerTest, OpenTfSo_AccessDenied_HandleRemainsNull)
+{
+    const uint32_t vfId = 1U;
+    ThreadModeManager manager(deviceId);
+    char home[] = "/tmp";
+    MOCKER(mmSysGetEnv).stubs().will(returnValue(static_cast<char*>(home)));
+    MOCKER(access).stubs().will(returnValue(-1));
+
+    manager.OpenTfSo(vfId);
+
+    EXPECT_EQ(manager.tfSoHandle_, nullptr);
+}
+
+TEST_F(ThreadManagerTest, StartCallAICPU_SchedulerSymbolMissing_ReturnsInternalError)
+{
+    ThreadModeManager manager(deviceId);
+    MOCKER(mmDlsym).stubs().will(returnValue((void*)0));
+
+    EXPECT_EQ(manager.StartCallAICPU(), TSD_INTERNAL_ERROR);
+    EXPECT_NE(manager.handle_, nullptr);
+    EXPECT_EQ(manager.startAicpu_, nullptr);
+
+    manager.Destroy();
+    EXPECT_EQ(manager.handle_, nullptr);
+}

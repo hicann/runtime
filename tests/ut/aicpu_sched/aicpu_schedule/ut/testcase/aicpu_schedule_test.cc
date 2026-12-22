@@ -18,6 +18,7 @@
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sstream>
+#include <stdexcept>
 #include <dlfcn.h>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -3292,6 +3293,19 @@ TEST_F(AICPUScheduleTEST, ComputeProcessStart_MemorySvmDevice)
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
 }
 
+TEST_F(AICPUScheduleTEST, ComputeProcessStart_MemorySvmDeviceFailed)
+{
+    // halMemInitSvmDevice 失败：覆盖 "Init svm device memory failed, ret=%d." 分支
+    ComputeProcess::GetInstance().pidSign_ = "123";
+    MOCKER(halMemInitSvmDevice).stubs().will(returnValue(1));
+    MOCKER(drvHdcGetCapacity).stubs().will(invoke(drvHdcGetCapacityPCIE));
+    std::string ch = "000000000000000000000000000000000000000000000000";
+    std::vector<uint32_t> deviceVec;
+    deviceVec.push_back(1);
+    int ret = ComputeProcess::GetInstance().Start(deviceVec, 100, ch, PROFILING_OPEN, 0, aicpu::PROCESS_PCIE_MODE);
+    EXPECT_NE(ret, AICPU_SCHEDULE_OK);
+}
+
 TEST_F(AICPUScheduleTEST, ComputeProcessStart_InitTaskMonitorContext_ERR)
 {
     MOCKER(halMemInitSvmDevice).stubs().will(returnValue(0));
@@ -6212,5 +6226,72 @@ TEST_F(AICPUScheduleTEST, ProcessSetTimeoutEventFail03_TickFreqZero)
     MOCKER(tsDevSendMsgAsync).stubs().will(invoke(tsDevSendMsgAsyncFail));
     MOCKER_CPP(&aicpu::GetSystemTickFreq).stubs().will(returnValue(0UL));
     int ret = AicpuEventManager::GetInstance().ProcessHWTSControlEvent(eventInfo);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+}
+
+TEST_F(AICPUScheduleTEST, FeatureCtrl_InitMsqEnableStatus_GetSchedModeFailed)
+{
+    // halGetDeviceInfo 返回非 NOT_SUPPORT 的错误码：覆盖 "Failed to get aicpu schedule mode" 告警分支
+    MOCKER(halGetDeviceInfo).stubs().will(returnValue(DRV_ERROR_INNER_ERR));
+    FeatureCtrl::Init(0, 0U);
+    EXPECT_EQ(FeatureCtrl::GetAicpuSchedMode(), SCHED_MODE_INTERRUPT);
+}
+
+TEST_F(AICPUScheduleTEST, ScopeGuard_DestructorCallbackThrows)
+{
+    // 退出回调抛出 std::exception：覆盖析构函数中的异常捕获日志分支
+    bool invoked = false;
+    {
+        const ScopeGuard guard([&invoked]() {
+            invoked = true;
+            throw std::runtime_error("scope guard exit callback error");
+        });
+    }
+    EXPECT_TRUE(invoked);
+}
+
+TEST_F(AICPUScheduleTEST, AicpuUtil_BiggerMemCpy_MemcpyFailedInLoop)
+{
+    // srcLen 超过 SECUREC_MEM_MAX_LEN，首个分片 memcpy_s 失败：覆盖循环内的 "memcpy_s failed" 分支
+    // memcpy_s 已被打桩，不会真正访问 dstAddr/srcAddr 指向的内存
+    uint8_t buf[16] = {};
+    const size_t hugeLen = static_cast<size_t>(SECUREC_MEM_MAX_LEN) + 1UL;
+    MOCKER(memcpy_s).stubs().will(returnValue(1));
+    const bool ret = AicpuUtil::BiggerMemCpy(buf, hugeLen, buf, hugeLen);
+    EXPECT_FALSE(ret);
+}
+
+TEST_F(AICPUScheduleTEST, AicpuUtil_BiggerMemCpy_TailMemcpyFailed)
+{
+    // srcLen 未超过 SECUREC_MEM_MAX_LEN，尾部 memcpy_s 失败：覆盖 "memcpy_s failed, size is" 分支
+    uint8_t buf[16] = {};
+    MOCKER(memcpy_s).stubs().will(returnValue(1));
+    const bool ret = AicpuUtil::BiggerMemCpy(buf, sizeof(buf), buf, 4U);
+    EXPECT_FALSE(ret);
+}
+
+TEST_F(AICPUScheduleTEST, Ut_SendLoadPlatformInfoMessageToCustSync_MemsetFailed)
+{
+    // memset_s 失败仅打印告警不返回：覆盖 "Failed to set memory" 分支及发送成功分支
+    uint8_t msg[16] = {};
+    MOCKER(memset_s).stubs().will(returnValue(-1));
+    int32_t ret = AicpuSdLoadPlatformInfoProcess::GetInstance().SendLoadPlatformInfoMessageToCustSync(msg, sizeof(msg));
+    EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+}
+
+TEST_F(AICPUScheduleTEST, Ut_SendLoadPlatformInfoMessageToCustSync_MemcpyFailed)
+{
+    // memcpy_s 失败：覆盖 "Failed to copy memory" 分支
+    uint8_t msg[16] = {};
+    MOCKER(memcpy_s).stubs().will(returnValue(-1));
+    int32_t ret = AicpuSdLoadPlatformInfoProcess::GetInstance().SendLoadPlatformInfoMessageToCustSync(msg, sizeof(msg));
+    EXPECT_EQ(ret, -1);
+}
+
+TEST_F(AICPUScheduleTEST, Ut_SendLoadPlatformInfoMessageToCustSync_Success)
+{
+    // memset_s/memcpy_s 均成功，halEschedSubmitEventSync 由桩返回成功：覆盖 "Send platform info msg success" 分支
+    uint8_t msg[16] = {};
+    int32_t ret = AicpuSdLoadPlatformInfoProcess::GetInstance().SendLoadPlatformInfoMessageToCustSync(msg, sizeof(msg));
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
 }

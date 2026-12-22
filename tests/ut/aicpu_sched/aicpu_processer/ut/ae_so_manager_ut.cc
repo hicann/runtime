@@ -23,6 +23,7 @@
 #include "aicpu_context.h"
 #include "aicpu_event_struct.h"
 #include "ae_kernel_lib_manager.hpp"
+#include "ae_kernel_lib_aicpu.hpp"
 #undef private
 
 using namespace aicpu;
@@ -672,6 +673,50 @@ TEST_F(SoManagerUTest, MultiSoManager_CreateSingleSoMgr_InvalidSoName_ReturnsBad
     SingleSoManager* sinsoMgr = nullptr;
     aeStatus_t ret = soMngr_.CreateSingleSoMgr(aicpu::KERNEL_TYPE_AICPU, "lib test.so", sinsoMgr);
     EXPECT_EQ(AE_STATUS_BAD_PARAM, ret);
+}
+
+TEST_F(SoManagerUTest, MultiSoManager_GetInnerSoPath_HomeInvalidUseDefaultPath)
+{
+    // thread 模式下 HOME 路径无效（getenv 失败）：覆盖 "thread mode home path is invalid, use default path" 日志分支
+    MultiSoManager multiSoManager;
+    std::string soName = "libut_kernels.so";
+    std::string soPath = "";
+    MOCKER(aicpu::GetAicpuRunMode).stubs().will(invoke(GetAicpuRunModeStub));
+    MOCKER(getenv).stubs().will(invoke(GetHomeEnvFail));
+    const auto ret = multiSoManager.GetInnerSoPath(soName, soPath);
+    EXPECT_EQ(ret, AE_STATUS_SUCCESS);
+    EXPECT_FALSE(soPath.empty());
+}
+
+TEST_F(SoManagerUTest, AIKernelsLibManger_DeleteSoInWhiteListEraseExistingSo)
+{
+    // 先加入白名单再删除：覆盖 "erase so:%s from white list" 日志分支
+    const char_t* const soName = "libut_white_list_erase.so";
+    cce::AIKernelsLibAiCpu* const aicpuLib = cce::AIKernelsLibAiCpu::GetInstance();
+    ASSERT_NE(aicpuLib, nullptr);
+    ASSERT_EQ(aicpuLib->AddSoInWhiteList(soName), AE_STATUS_SUCCESS);
+    EXPECT_EQ(aicpuLib->soWhiteList_.count(soName), 1U);
+    cce::AIKernelsLibManger::DelteSoInWhiteList(soName);
+    EXPECT_EQ(aicpuLib->soWhiteList_.count(soName), 0U);
+}
+
+TEST_F(SoManagerUTest, AIKernelsLibManger_AddSoInWhiteList_GetKernelLibFailed)
+{
+    // GetInstance 返回空：覆盖 "Failed to get kernelLib" 日志分支
+    MOCKER(cce::AIKernelsLibAiCpu::GetInstance)
+        .stubs()
+        .will(returnValue(static_cast<cce::AIKernelsLibAiCpu*>(nullptr)));
+    EXPECT_EQ(cce::AIKernelsLibManger::AddSoInWhiteList("libut.so"), AE_STATUS_INNER_ERROR);
+}
+
+TEST_F(SoManagerUTest, AIKernelsLibManger_DelteSoInWhiteList_GetKernelLibFailed)
+{
+    // GetInstance 返回空：覆盖 "Failed to get kernelLib" 日志分支
+    MOCKER(cce::AIKernelsLibAiCpu::GetInstance)
+        .stubs()
+        .will(returnValue(static_cast<cce::AIKernelsLibAiCpu*>(nullptr)));
+    cce::AIKernelsLibManger::DelteSoInWhiteList("libut.so");
+    SUCCEED() << "DelteSoInWhiteList should return directly when kernelLib is null";
 }
 } // namespace ut
 } // namespace aicpu

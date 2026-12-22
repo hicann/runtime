@@ -15,7 +15,7 @@ int32_t AicpuGetOpTaskInfo(const KfcDumpTask& taskKey, KfcDumpInfo** ptr)
 {
     if (ptr == nullptr) {
         aicpusd_err(
-            "Get op task info ptr is null! streamId[%u], taskId[%u], index[%u].", taskKey.streamId_, taskKey.taskId_,
+            "Failed to get op task info ptr, streamId[%u], taskId[%u], index[%u].", taskKey.streamId_, taskKey.taskId_,
             taskKey.index_);
         return AicpuSchedule::AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
@@ -56,7 +56,7 @@ int32_t AicpuDumpOpTaskData(const KfcDumpTask& taskKey, void* dumpPtr, uint32_t 
         return ret;
     }
     aicpusd_info(
-        "Dump op task data success, streamId[%u], taskId[%u], index[%u] length[%u].", taskKey.streamId_,
+        "Dump op task data success, streamId[%u], taskId[%u], index[%u] length[%u bytes].", taskKey.streamId_,
         taskKey.taskId_, taskKey.index_, length);
     return ret;
 }

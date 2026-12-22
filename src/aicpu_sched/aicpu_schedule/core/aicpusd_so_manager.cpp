@@ -40,7 +40,7 @@ bool AicpuSoManager::OpenSo(const std::string& soFile)
 
     const auto eRet = memset_s(path.get(), PATH_MAX, 0, PATH_MAX);
     if (eRet != EOK) {
-        aicpusd_err("Mem set error, ret=%d", eRet);
+        aicpusd_err("Setting memory failed, ret=%d", eRet);
         return false;
     }
 

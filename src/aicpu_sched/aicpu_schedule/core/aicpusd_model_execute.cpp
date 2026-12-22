@@ -151,7 +151,7 @@ StatusCode AicpuModelManager::TransModelInfo(
     // transform stream and task info
     const ModelStreamInfo* const streams = curModelInfo->streams;
     if (streams == nullptr) {
-        aicpusd_err("Streams of model info is nullptr.");
+        aicpusd_err("Streams of model info are nullptr.");
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     for (size_t streamIndex = 0UL; streamIndex < curModelInfo->aicpuStreamNum; streamIndex++) {
@@ -161,7 +161,7 @@ StatusCode AicpuModelManager::TransModelInfo(
         const uint16_t taskNum = stream.taskNum;
         const ModelTaskInfo* const tasks = stream.tasks;
         if ((taskNum > 0) && (tasks == nullptr)) {
-            aicpusd_err("Tasks of stream info is nullptr.");
+            aicpusd_err("Tasks of stream info are nullptr.");
             return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }
         for (size_t taskIndex = 0UL; taskIndex < taskNum; taskIndex++) {
@@ -282,7 +282,9 @@ StatusCode AicpuModelManager::CheckModelConfigShape(
     }
     const int64_t shapeSize = static_cast<int64_t>(tlvLen) / static_cast<int64_t>(sizeof(int64_t));
     if ((tlvLen % sizeof(int64_t) != 0) || (shapeSize > MAX_DIM_SIZE)) {
-        aicpusd_err("shape info is invalid, please check. tlv len[%u], shape size[%u]", tlvLen, shapeSize);
+        aicpusd_err(
+            "shape info is invalid. tlv len[%u bytes], shape size[%lld], max shape size[%lld]", tlvLen,
+            static_cast<long long>(shapeSize), static_cast<long long>(MAX_DIM_SIZE));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -414,13 +416,13 @@ StatusCode AicpuModelManager::ProcessModelConfigMsg(const AicpuModelConfig& cfg)
         const auto ret = halQueueSet(0U, QUEUE_SET_WORK_MODE, &inPutParam);
         if (ret != DRV_ERROR_NONE) {
             aicpusd_err(
-                "Fail to set work mode for queue[%d], ret is %d.", cfg.inputMsgQueue, static_cast<int32_t>(ret));
+                "Failed to set work mode for queue[%d], ret is %d.", cfg.inputMsgQueue, static_cast<int32_t>(ret));
             return AICPU_SCHEDULE_ERROR_FROM_DRV;
         }
         const auto subscribeRet =
             AicpuDrvManager::GetInstance().SubscribeQueueNotEmptyEvent(static_cast<uint32_t>(cfg.inputMsgQueue));
         if (subscribeRet != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Fail to subscribe queue[%d] not empty event.", cfg.inputMsgQueue);
+            aicpusd_err("Failed to subscribe queue[%d] not empty event, ret[%d].", cfg.inputMsgQueue, subscribeRet);
             return subscribeRet;
         }
         aicpusd_info("SubscribeQueueNotEmptyEvent for queue[%d]", cfg.inputMsgQueue);
@@ -430,7 +432,7 @@ StatusCode AicpuModelManager::ProcessModelConfigMsg(const AicpuModelConfig& cfg)
         const auto subscribeRet =
             AicpuDrvManager::GetInstance().SubscribeQueueNotFullEvent(static_cast<uint32_t>(cfg.outputMsgQueue));
         if (subscribeRet != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Fail to subscribe queue[%d] not full event.", cfg.outputMsgQueue);
+            aicpusd_err("Failed to subscribe queue[%d] not full event, ret[%d].", cfg.outputMsgQueue, subscribeRet);
             return subscribeRet;
         }
         aicpusd_info("SubscribeQueueNotFullEvent for queue[%d]", cfg.outputMsgQueue);
@@ -442,8 +444,7 @@ StatusCode AicpuModelManager::ProcessModelConfigMsg(const AicpuModelConfig& cfg)
 StatusCode AicpuModelManager::ProcessModelShapeConfigMsg(const AicpuModelShapeConfig& cfg)
 {
     aicpusd_info(
-        "Begin to process model config, version[%d], model_id[%u], extend_model_id[%u], "
-        "tensor info length[%u]",
+        "Begin to process model config, version[%d], model_id[%u], extend_model_id[%u], tensor info length[%u bytes]",
         cfg.version, cfg.runtimeModelId, cfg.geModelId, cfg.tensortlvLen);
     if (cfg.runtimeModelId >= MAX_MODEL_COUNT) {
         aicpusd_err("Invalid model id[%u] of model config, must < [%u].", cfg.runtimeModelId, MAX_MODEL_COUNT);
@@ -453,7 +454,7 @@ StatusCode AicpuModelManager::ProcessModelShapeConfigMsg(const AicpuModelShapeCo
     if (cfg.tensortlvLen != 0) {
         const StatusCode ret = ParseModelConfigTensorDesc(cfg);
         if (ret != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Save Model Config TensorDesc failed");
+            aicpusd_err("Save model config tensorDesc failed, modelId[%u], ret[%d].", cfg.runtimeModelId, ret);
             return ret;
         }
     }
@@ -492,7 +493,7 @@ StatusCode AicpuModelManager::SetPidPriority(const AicpuPriInfo& cfg, const std:
     if (!successDeviceList.empty()) {
         aicpusd_info("[AicpuModelEschedPriority] set pid priority success, devices[%s]", successDeviceList.c_str());
     }
-    aicpusd_info("[AicpuModelEschedPriority] end to set pid priority pidPriority[%d]", curPidPri_);
+    aicpusd_info("[AicpuModelEschedPriority] finished setting pid priority, pidPriority[%d]", curPidPri_);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -541,7 +542,7 @@ StatusCode AicpuModelManager::SetEventPriority(const AicpuPriInfo& cfg, const st
         "[AicpuModelEschedPriority] set EVENT_QUEUE_FULL_TO_NOT_FULL priority success, devices[%s]",
         fullToNotFullDeviceList.c_str());
     curEventPri_ = cfg.eventPriority;
-    aicpusd_info("[AicpuModelEschedPriority] end to set event priority eventPri[%d]", curEventPri_);
+    aicpusd_info("[AicpuModelEschedPriority] finished setting event priority, eventPri[%d]", curEventPri_);
     return AICPU_SCHEDULE_OK;
 }
 

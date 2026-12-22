@@ -28,7 +28,7 @@ constexpr uint32_t CMS_IMG_DESC_LEN = 256U;
 
 TSD_StatusT PackageVerify::VerifyPackage() const
 {
-    TSD_INFO("Start verify package, path=%s", pkgPath_.c_str());
+    TSD_INFO("Start to verify package, path=%s", pkgPath_.c_str());
 
     TSD_StatusT ret = IsPackageValid();
     if (ret != TSD_OK) {
@@ -48,7 +48,7 @@ TSD_StatusT PackageVerify::VerifyPackage() const
         return TSD_VERIFY_OPP_FAIL;
     }
 
-    TSD_INFO("End verify package, ret=%u, path=%s", ret, pkgPath_.c_str());
+    TSD_INFO("Finished verifying package, ret=%u, path=%s", ret, pkgPath_.c_str());
 
     return TSD_OK;
 }
@@ -192,8 +192,8 @@ TSD_StatusT PackageVerify::GetPkgCodeLen(const std::string& srcPath, uint32_t& m
     const int64_t fileLen = ftell(fp);
     if (fileLen <= static_cast<int64_t>(CMS_IMG_DESC_LEN + CMS_HEAD_FIX_PACKET_LEN)) {
         TSD_ERROR(
-            "[CMSCBB_VERIFY] file length invalid. path[%s], len[%lld], expect > %lld", srcPath.c_str(), fileLen,
-            static_cast<int64_t>(CMS_IMG_DESC_LEN + CMS_HEAD_FIX_PACKET_LEN));
+            "[CMSCBB_VERIFY] file length invalid. path[%s], len[%lld bytes], expect > %lld bytes", srcPath.c_str(),
+            static_cast<long long>(fileLen), static_cast<long long>(CMS_IMG_DESC_LEN + CMS_HEAD_FIX_PACKET_LEN));
         return static_cast<uint32_t>(TSD_START_FAIL);
     }
     rewind(fp);
@@ -204,7 +204,7 @@ TSD_StatusT PackageVerify::GetPkgCodeLen(const std::string& srcPath, uint32_t& m
     }
     SeImageHead* const pktHeader = pktHeaderPtr.get();
     if (pktHeader == nullptr) {
-        TSD_ERROR("[CMSCBB_VERIFY] malloc failed");
+        TSD_ERROR("[CMSCBB_VERIFY] Memory allocation failed");
         return static_cast<uint32_t>(TSD_START_FAIL);
     }
 
@@ -217,7 +217,7 @@ TSD_StatusT PackageVerify::GetPkgCodeLen(const std::string& srcPath, uint32_t& m
     }
     mixCodeLen = pktHeader->uwLCodeLen;
     if (mixCodeLen <= CMS_IMG_DESC_LEN) {
-        TSD_ERROR("[CMSCBB_VERIFY] invalid code length:%u, expect > %u", mixCodeLen, CMS_IMG_DESC_LEN);
+        TSD_ERROR("[CMSCBB_VERIFY] invalid code length:%u bytes, expect > %u bytes", mixCodeLen, CMS_IMG_DESC_LEN);
         return static_cast<uint32_t>(TSD_START_FAIL);
     }
     mixCodeLen = mixCodeLen - CMS_IMG_DESC_LEN;
@@ -227,7 +227,7 @@ TSD_StatusT PackageVerify::GetPkgCodeLen(const std::string& srcPath, uint32_t& m
 
 TSD_StatusT PackageVerify::ProcessSendStepVerify(const std::string& srcPath, const uint32_t codeLen) const
 {
-    TSD_INFO("[CMSCBB_VERIFY] verify code len[%u] start", codeLen);
+    TSD_INFO("[CMSCBB_VERIFY] verify code len[%u bytes] start", codeLen);
     FILE* fp = fopen(srcPath.c_str(), "r");
     if (fp == nullptr) {
         TSD_ERROR("[CMSCBB_VERIFY] fopen failed. path[%s]", srcPath.c_str());
@@ -270,7 +270,7 @@ TSD_StatusT PackageVerify::ProcessSendStepVerify(const std::string& srcPath, con
 TSD_StatusT PackageVerify::ReWriteAicpuPackage(
     const uint8_t* const buf, const uint32_t len, const std::string& srcPath) const
 {
-    TSD_INFO("[CMSCBB_VERIFY] start write new file");
+    TSD_INFO("[CMSCBB_VERIFY] start to write new file");
     FILE* fp = fopen(srcPath.c_str(), "w");
     if (fp == nullptr) {
         TSD_ERROR("[CMSCBB_VERIFY] fopen failed. path[%s]", srcPath.c_str());
@@ -284,7 +284,7 @@ TSD_StatusT PackageVerify::ReWriteAicpuPackage(
             srcPath.c_str(), len, writeRet, errno);
         return static_cast<uint32_t>(TSD_START_FAIL);
     }
-    TSD_INFO("[CMSCBB_VERIFY] end write new file:%s, len:%u", srcPath.c_str(), len);
+    TSD_INFO("[CMSCBB_VERIFY] finished writing new file:%s, len:%u bytes", srcPath.c_str(), len);
     return TSD_OK;
 }
 

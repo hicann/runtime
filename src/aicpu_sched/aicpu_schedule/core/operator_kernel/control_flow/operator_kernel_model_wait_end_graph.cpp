@@ -34,8 +34,8 @@ int32_t OperatorKernelModelWaitEndGraph::Compute(const AicpuTaskInfo& kernelTask
     const uint32_t modelId = *modelIdPtr;
     if (*modelIdPtr != taskContext.modelId) {
         aicpusd_warn(
-            "ModelWaitEndGraph kernelTaskInfo modelId[%u] is diff with context, "
-            "modelId[%u], streamId[%u], taskId[%u]",
+            "ModelWaitEndGraph kernelTaskInfo modelId[%u] is different from context, modelId[%u], streamId[%u], "
+            "taskId[%u]",
             modelId, taskContext.modelId, taskContext.streamId, kernelTaskInfo.taskID);
     }
 

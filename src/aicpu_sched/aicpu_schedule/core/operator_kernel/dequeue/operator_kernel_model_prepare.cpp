@@ -33,8 +33,8 @@ int32_t OperatorKernelModelPrepare::Compute(const AicpuTaskInfo& kernelTaskInfo,
     }
     if (prepareInfo->aicpuPareInfoSize != sizeof(AicpuPrepareInfo)) {
         aicpusd_err(
-            "Failed check AicpuPrepareInfo size. msgInfo.aicpuPareInfoSize is [%u], "
-            "calc AicpuPrepareInfo is [%zu].",
+            "Failed to check AicpuPrepareInfo size. msgInfo.aicpuPareInfoSize is [%u bytes], calculated "
+            "AicpuPrepareInfo size is [%zu bytes].",
             prepareInfo->aicpuPareInfoSize, sizeof(AicpuPrepareInfo));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
@@ -58,8 +58,8 @@ int32_t OperatorKernelModelPrepare::Compute(const AicpuTaskInfo& kernelTaskInfo,
     }
     if (prepareInfo->inQueueNum > prepareInfo->inputAddrNum) {
         aicpusd_err(
-            "Failed check AicpuPrepareInfo, inQueueNum[%u] is bigger than inputAddrNum[%u].", prepareInfo->inQueueNum,
-            prepareInfo->inputAddrNum);
+            "Failed to check AicpuPrepareInfo, inQueueNum[%u] is bigger than inputAddrNum[%u].",
+            prepareInfo->inQueueNum, prepareInfo->inputAddrNum);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     if ((prepareInfo->outQueueNum != ONLY_ONE_QUEUE) && (prepareInfo->outQueueNum != prepareInfo->outputMbufNum)) {
@@ -166,7 +166,7 @@ int32_t OperatorKernelModelPrepare::DoCompute(AicpuPrepareInfo& msgInfo, const R
         return ret;
     }
     if (taskContext.pending) {
-        aicpusd_info("Model stream pending on.");
+        aicpusd_info("Model stream is set to pending.");
         return ret;
     }
     g_aicpuProfiler.SetModelStart();
@@ -217,7 +217,7 @@ int32_t OperatorKernelModelPrepare::DequeueMbufList(
             return ret;
         }
         if (taskContext.pending) {
-            aicpusd_info("Model stream pending on.");
+            aicpusd_info("Model stream is set to pending.");
             return ret;
         }
 
@@ -299,7 +299,9 @@ int32_t OperatorKernelModelPrepare::AllocOutputMbufList(
         }
     } else {
         aicpusd_err(
-            "error outputMbufNum. outputMbufNum:%u, outQueueNum:%u.", msgInfo.outputMbufNum, msgInfo.outQueueNum);
+            "Invalid outputMbufNum, expect outputMbufNum == outQueueNum or outQueueNum == 1. outputMbufNum:%u, "
+            "outQueueNum:%u.",
+            msgInfo.outputMbufNum, msgInfo.outQueueNum);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     g_aicpuProfiler.SetPrepareOutEnd();
@@ -357,7 +359,7 @@ int32_t OperatorKernelModelPrepare::GetDataPtrsFromMbufs(
         }
     } else {
         aicpusd_err(
-            "error GetDataPtrsFromMbufs. outputMbufNum:%u, outQueueNum:%u.", msgInfo.outputMbufNum,
+            "GetDataPtrsFromMbufs failed. outputMbufNum:%u, outQueueNum:%u.", msgInfo.outputMbufNum,
             msgInfo.outQueueNum);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
@@ -406,8 +408,9 @@ int32_t OperatorKernelModelPrepare::BuildEnqueueMbufPtrList(
         return AICPU_SCHEDULE_OK;
     }
     aicpusd_err(
-        "BuildEnqueueMbufPtrList:error outputMbufNum. outputMbufNum:%u, outQueueNum:%u.", msgInfo.outputMbufNum,
-        msgInfo.outQueueNum);
+        "BuildEnqueueMbufPtrList: invalid outputMbufNum, expect outputMbufNum == outQueueNum or outQueueNum == 1. "
+        "outputMbufNum:%u, outQueueNum:%u.",
+        msgInfo.outputMbufNum, msgInfo.outQueueNum);
     return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
 }
 
@@ -430,7 +433,7 @@ int32_t OperatorKernelModelPrepare::GetMbufListDataPtr(
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
     if (dataMbuf == nullptr) {
-        aicpusd_err("Mbuf get from mbuflist is nullptr, ret[%d].", drvRet);
+        aicpusd_err("Mbuf got from mbuflist is nullptr, ret[%d].", drvRet);
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
 

@@ -330,3 +330,48 @@ TEST_F(AicpusdMessageQueueTest, InitCqeAddrLargeThreadIndexPrintFullSize)
 
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
 }
+
+namespace {
+// 返回"有消息"状态的 msq 实现：msq operator 桩固定返回 valid=0，无法走到 WaitMsqInfoOnce 的读数据分支
+class MsqImplWithValidMsg : public MsqImpl {
+public:
+    int32_t ResetMsqT0Status() const override { return AICPU_SCHEDULE_OK; }
+    int32_t ResetMsqT1Status() const override { return AICPU_SCHEDULE_OK; }
+    MsqStatus ReadMsqT0Status() const override
+    {
+        MsqStatus status = {};
+        status.valid = 1U;
+        status.size = 4U; // 0b100：128bit 消息
+        return status;
+    }
+    MsqStatus ReadMsqT1Status() const override { return ReadMsqT0Status(); }
+    void ReadMsqT0Data(const uint32_t msgSize, MsqDatas& datas) const override
+    {
+        datas = {};
+        datas.data0 = static_cast<uint64_t>(msgSize);
+    }
+    void ReadMsqT1Data(const uint32_t msgSize, MsqDatas& datas) const override { ReadMsqT0Data(msgSize, datas); }
+    void SendMsqT0Response() const override {}
+    void SendMsqT1Response() const override {}
+};
+} // namespace
+
+TEST_F(AicpusdMessageQueueTest, WaitMsqInfoOnce_ReadMessageSuccess)
+{
+    // 状态寄存器 valid=1：覆盖 "Begin to read message queue data" 与 "Finished reading" 两条日志分支
+    MessageQueue inst;
+    const uint32_t deviceId = 1;
+    const std::vector<uint32_t> aicpuPhyIds = {1, 2, 3, 4};
+    MOCKER(halResAddrMap).stubs().will(invoke(halResAddrMapFake));
+    EXPECT_EQ(inst.InitMessageQueue(deviceId, aicpuPhyIds), AICPU_SCHEDULE_OK);
+    EXPECT_EQ(inst.InitMessageQueueForThread(0), AICPU_SCHEDULE_OK);
+
+    const std::shared_ptr<MsqImpl> realImpl = MessageQueue::impl_;
+    MessageQueue::impl_ = std::make_shared<MsqImplWithValidMsg>();
+    MsqDatas datas = {};
+    const bool ret = MessageQueue::WaitMsqInfoOnce(datas);
+    MessageQueue::impl_ = realImpl;
+
+    EXPECT_TRUE(ret);
+    EXPECT_EQ(datas.data0, 4U);
+}

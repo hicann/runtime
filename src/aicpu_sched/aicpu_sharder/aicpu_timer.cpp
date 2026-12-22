@@ -34,7 +34,7 @@ void AicpuTimer::RegistMonitorFunc(const StartMonitorFunc& startFunc, const Stop
 TimerStatus AicpuTimer::StartTimer(TimerHandle& timerHandle, const TimeoutCallback& callback, const uint32_t timeInS)
 {
     if (!isSupportTimer_) {
-        AICPUE_LOGI("No need start timer");
+        AICPUE_LOGI("No need to start timer");
         return TimerStatus::AICPU_TIMER_SUCCESS;
     }
 
@@ -71,7 +71,7 @@ TimerStatus AicpuTimer::StartTimer(TimerHandle& timerHandle, const TimeoutCallba
 TimerStatus AicpuTimer::StopTimer(const TimerHandle timerHandle)
 {
     if ((!isSupportTimer_) && (timeoutCbkMap_.empty())) {
-        AICPUE_LOGI("No need stop timer");
+        AICPUE_LOGI("No need to stop timer");
         return TimerStatus::AICPU_TIMER_SUCCESS;
     }
 
@@ -141,7 +141,7 @@ TimerStatus AicpuTimer::UnregistTimeoutCallback(const TimerHandle timerHandle)
 TimerStatus AicpuTimer::StartTimerInMonitor(const TimerHandle timerHandle, const uint32_t timeInS) const
 {
     if (startTimerFunc_ == nullptr) {
-        AICPUE_LOGE("Start op timer failed by nullptr.");
+        AICPUE_LOGE("Start op timer failed because the start timer function is nullptr.");
         return TimerStatus::AICPU_TIMER_FAILED;
     }
 
@@ -153,7 +153,7 @@ TimerStatus AicpuTimer::StartTimerInMonitor(const TimerHandle timerHandle, const
 TimerStatus AicpuTimer::StopTimerInMonitor(const TimerHandle timerHandle) const
 {
     if (stopTimerFunc_ == nullptr) {
-        AICPUE_LOGE("Stop op timer failed by nullptr");
+        AICPUE_LOGE("Stop op timer failed because the stop timer function is nullptr");
         return TimerStatus::AICPU_TIMER_FAILED;
     }
 

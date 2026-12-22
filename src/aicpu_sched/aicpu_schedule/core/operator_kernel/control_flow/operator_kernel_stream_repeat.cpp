@@ -34,14 +34,16 @@ int32_t OperatorKernelStreamRepeat::Compute(const AicpuTaskInfo& kernelTaskInfo,
 
     if ((repeatStreamInfo->modelId != taskContext.modelId) || (repeatStreamInfo->streamId != taskContext.streamId)) {
         aicpusd_warn(
-            "Model repeat stream is diff with context. rptModelId=%u, modelId=%u, rptStreamId=%u, streamId=%u",
+            "Model repeat stream is different from context. rptModelId=%u, modelId=%u, rptStreamId=%u, streamId=%u",
             repeatStreamInfo->modelId, taskContext.modelId, repeatStreamInfo->streamId, taskContext.streamId);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
     const AicpuModel* model = AicpuModelManager::GetInstance().GetModel(taskContext.modelId);
     if ((model != nullptr) && (model->GetModelRetCode() != 0) && (model->AbnormalNeedBreak())) {
-        aicpusd_err("Model stream repeat failed, model execute failed. modelId=%u.", taskContext.modelId);
+        aicpusd_err(
+            "Model stream repeat failed because the model execution failed, modelId=%u, modelRetCode=%d.",
+            taskContext.modelId, model->GetModelRetCode());
         return AICPU_SCHEDULE_ERROR_TASK_EXECUTE_FAILED;
     }
     *(const_cast<int32_t*>(&taskContext.gotoTaskIndex)) = 0;

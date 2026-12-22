@@ -39,10 +39,10 @@ int32_t OperatorKernelRegister::RunOperatorKernel(const AicpuTaskInfo& kernelTas
         taskContext.streamId);
     const int32_t ret = kernel->Compute(kernelTaskInfo, taskContext);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Operator kernel compute error, ret=%d, kernelName=%s", ret, kernelName);
+        aicpusd_err("Operator kernel computation error, ret=%d, kernelName=%s", ret, kernelName);
     }
     aicpusd_info(
-        "End to process kernelName[%s] modelId[%u] streamId[%u] result[%d].", kernelName, taskContext.modelId,
+        "Finished processing kernelName[%s] modelId[%u] streamId[%u] result[%d].", kernelName, taskContext.modelId,
         taskContext.streamId, ret);
 
     return ret;
@@ -52,11 +52,11 @@ int32_t OperatorKernelRegister::CheckOperatorKernelSupported(const std::string& 
 {
     std::shared_ptr<OperatorKernel> kernel = GetOperatorKernel(kernelName);
     if (kernel == nullptr) {
-        aicpusd_warn("Finish to process, kernel[%s] is not supported.", kernelName.c_str());
+        aicpusd_warn("Finished processing, kernel[%s] is not supported.", kernelName.c_str());
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
-    aicpusd_info("Finish to process, kernel[%s] supported", kernelName.c_str());
+    aicpusd_info("Finished processing, kernel[%s] is supported", kernelName.c_str());
     return AICPU_SCHEDULE_OK;
 }
 
@@ -80,7 +80,7 @@ void OperatorKernelRegister::Register(const std::string& type, const KernelCreat
     std::unique_lock<std::mutex> lock(kernelInstMapMutex_);
     std::map<std::string, std::shared_ptr<OperatorKernel>>::const_iterator iter = kernelInstMap_.find(type);
     if (iter != kernelInstMap_.end()) {
-        aicpusd_run_warn("Register[%s] creator already exists.", type.c_str());
+        aicpusd_run_warn("Kernel[%s] creator already exists.", type.c_str());
         return;
     }
 

@@ -328,4 +328,36 @@ TEST_F(BufManagerUTEST, InitBufManagerSuccess)
     EXPECT_EQ(BufManager::GetInstance().buffConfig_.cfg[0].cfg_id, 0);
 }
 
+TEST_F(BufManagerUTEST, MallocBufU64_HalBuffInitFailed)
+{
+    // halBuffInit 失败：覆盖 "Failed to execute halBuffInit" 分支
+    MOCKER(halBuffInit).stubs().will(returnValue(static_cast<int32_t>(DRV_ERROR_INNER_ERR)));
+    EXPECT_EQ(BufManager::GetInstance().MallocBufU64(64U), nullptr);
+}
+
+TEST_F(BufManagerUTEST, MallocAndGuardBufList_ChainAppendAndFreeFailed)
+{
+    // 链表模式下第二个 mbuf 追加失败，且 driver 释放失败：覆盖 MallocAndAppend 中释放失败日志分支
+    MOCKER(halMbufAllocEx).stubs().will(invoke(halMbufAllocFake));
+    MOCKER(halMbufChainAppend).stubs().will(returnValue(static_cast<int32_t>(DRV_ERROR_INNER_ERR)));
+    MOCKER(halMbufFree).stubs().will(invoke(halMbufFreeErrorFake));
+    uint32_t sizeList[2] = {10U, 10U};
+    Mbuf* mbufStore[2] = {nullptr, nullptr};
+    const int32_t ret = BufManager::GetInstance().MallocAndGuardBufList(sizeList, 2U, 0U, true, mbufStore);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_FROM_DRV);
+    // 第一个 mbuf 已被守护并存放，第二个在追加失败时已释放
+    EXPECT_EQ(BufManager::GetInstance().modelBufs_[0].size(), 1U);
+    EXPECT_NE(mbufStore[0], nullptr);
+    EXPECT_EQ(mbufStore[1], nullptr);
+}
+
+TEST_F(BufManagerUTEST, MallocAndGuardBufList_SizeListIsNull)
+{
+    // sizeList 为空指针：覆盖 "sizeList is nullptr." 分支
+    Mbuf* mbufStore[1] = {nullptr};
+    const int32_t ret = BufManager::GetInstance().MallocAndGuardBufList(nullptr, 1U, 0U, false, mbufStore);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+    EXPECT_EQ(mbufStore[0], nullptr);
+}
+
 } // namespace AicpuSchedule

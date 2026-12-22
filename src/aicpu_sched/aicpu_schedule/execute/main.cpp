@@ -173,7 +173,7 @@ void RegQueueScheduleModuleCallBack()
     startCallBackInfo.eventType = TSD_EVENT_START_QS_MODULE;
     int32_t ret = RegEventMsgCallBackFunc(&startCallBackInfo);
     if (ret != 0) {
-        aicpusd_err("reg StartQueueScheduleModule failed, ret[%d]", ret);
+        aicpusd_err("Failed to register StartQueueScheduleModule callback, ret[%d]", ret);
         (void)dlclose(g_qslibHandle);
         g_qslibHandle = nullptr;
         return;
@@ -196,7 +196,7 @@ void RegQueueScheduleModuleCallBack()
     ret = RegEventMsgCallBackFunc(&stopCallBackInfo);
     if (ret != 0) {
         UnRegEventMsgCallBackFunc(TSD_EVENT_START_QS_MODULE);
-        aicpusd_err("reg StopQueueScheduleModule failed, ret[%d]", ret);
+        aicpusd_err("Failed to register StopQueueScheduleModule callback, ret[%d]", ret);
         (void)dlclose(g_qslibHandle);
         g_qslibHandle = nullptr;
         return;
@@ -213,7 +213,7 @@ void RegCreateMc2MantenanceThreadCallBack()
     createMc2MantenanceThreadInfo.eventType = TSD_EVENT_START_MC2_THREAD;
     int32_t ret = RegEventMsgCallBackFunc(&createMc2MantenanceThreadInfo);
     if (ret != 0) {
-        aicpusd_err("reg Create Mc2 Maintenance Thread failed, ret[%d]", ret);
+        aicpusd_err("Failed to register callback for creating mc2 maintenance thread, ret[%d]", ret);
         return;
     }
 }
@@ -225,7 +225,7 @@ void RegCreateDatadumpThreadCallBack()
     createDatadumpThreadInfo.eventType = TSD_EVENT_START_UDF_DATADUMP_THREAD;
     int32_t ret = RegEventMsgCallBackFunc(&createDatadumpThreadInfo);
     if (ret != 0) {
-        aicpusd_err("reg Create datadump Thread failed, ret[%d]", ret);
+        aicpusd_err("Failed to register callback for creating datadump thread, ret[%d]", ret);
         return;
     }
 }
@@ -237,7 +237,7 @@ void RegCustProcessLoadPlatformCallBack()
     sendLoadPlatformInfoToCustInfo.eventType = TSD_EVENT_LOAD_PLATFORM_TO_CUST;
     int32_t ret = RegEventMsgCallBackFunc(&sendLoadPlatformInfoToCustInfo);
     if (ret != 0) {
-        aicpusd_err("reg send load platform to cust failed, ret[%d]", ret);
+        aicpusd_err("Failed to register callback for sending load platform to cust, ret[%d]", ret);
         return;
     }
 }
@@ -264,7 +264,7 @@ void StopQsSubModuleInAicpu(const uint32_t deviceId, const uint32_t hostPid, con
     }
     const int32_t ret = stopQsFunc(&eventInfo);
     if (ret != 0) {
-        aicpusd_err("StopQueueScheduleModule fail");
+        aicpusd_err("StopQueueScheduleModule failed, ret[%d]", ret);
     }
     UnRegEventMsgCallBackFunc(TSD_EVENT_START_QS_MODULE);
     UnRegEventMsgCallBackFunc(TSD_EVENT_STOP_QS_MODULE);
@@ -277,7 +277,7 @@ bool SendVfMsgToDrv(const uint32_t cmd, const uint32_t deviceId, const uint32_t 
     if (FeatureCtrl::IsVfMode(deviceId, vfId)) {
         const int32_t fd = open("/dev/qos", O_RDWR);
         if (fd < 0) {
-            aicpusd_warn("no such file. error[%s],errno[%d]", strerror(errno), errno);
+            aicpusd_warn("Failed to open /dev/qos, error[%s], errno[%d]", strerror(errno), errno);
             return false;
         }
         VfMsgInfo vfMsg;
@@ -285,7 +285,7 @@ bool SendVfMsgToDrv(const uint32_t cmd, const uint32_t deviceId, const uint32_t 
         vfMsg.vfId = vfId;
         const auto ret = ioctl(fd, cmd, PtrToPtr<VfMsgInfo, void>(&vfMsg));
         if (ret != 0) {
-            aicpusd_warn("ioctl failed, error[%s],errno[%d]", strerror(errno), errno);
+            aicpusd_warn("ioctl failed, error[%s], errno[%d]", strerror(errno), errno);
             (void)close(fd);
             return false;
         }
@@ -355,18 +355,18 @@ int32_t ComputeProcessMain(int32_t argc, char* argv[])
 
         std::string libPath = "";
         (void)AicpuSchedule::AicpuUtil::GetEnvVal(AicpuSchedule::ENV_NAME_LD_LIBRARY_PATH, libPath);
-        aicpusd_run_info("Aicpu schedule start successfully, LD_LIBRARY_PATH=%s", libPath.c_str());
+        aicpusd_run_info("Aicpu schedule started successfully, LD_LIBRARY_PATH=%s", libPath.c_str());
 
         // start attach and init process.
         // Attach group before send success to make sure aicpusd own the authority to access mbuff send by RTS
         if (!AicpuSchedule::AttachHostGroup(startParams.GetGrpNameList(), startParams.GetGrpNameNum())) {
-            aicpusd_err("AttachHostGroup execute failed.");
+            aicpusd_err("Failed to execute AttachHostGroup.");
             AicpuSchedule::ReportErrorMsg(
                 AicpuSchedule::AICPU_SCHEDULE_ERROR_DRV_ERR, deviceId, static_cast<uint32_t>(pid), vfId);
             return -1;
         }
 
-        aicpusd_run_info("Aicpu schedule attach and init successfully.");
+        aicpusd_run_info("Aicpu schedule attached and initialized successfully.");
         // send pid qos to tsd current send default value 0 to tsd
         AicpuSchedule::SendPidQosMsgToTsd(
             static_cast<uint32_t>(PRIORITY_LEVEL1), deviceId, static_cast<uint32_t>(pid), vfId);
@@ -379,21 +379,21 @@ int32_t ComputeProcessMain(int32_t argc, char* argv[])
 
         const int32_t rspRet = StartupResponse(deviceVec[0U], TSD_COMPUTE, static_cast<uint32_t>(pid), vfId);
         if (rspRet != AicpuSchedule::SUCCESS_VALUE) {
-            aicpusd_err("Aicpu startup response return not ok, error code[%d].", rspRet);
+            aicpusd_err("Aicpu startup response returned failure, error code[%d].", rspRet);
             AicpuSchedule::CloseQslibHandle();
             return -1;
         }
-        aicpusd_run_info("Aicpu startup response return successfully.");
+        aicpusd_run_info("Aicpu startup response returned successfully.");
 
         (void)AicpuSchedule::SendVfMsgToDrv(VM_QOS_PROCESS_STARTUP, deviceId, vfId);
 
         // wait for shutdown
         const int32_t waitRet = WaitForShutDown(deviceVec[0U]);
         if (waitRet != AicpuSchedule::SUCCESS_VALUE) {
-            aicpusd_err("wait for shut down return not ok, error code[%d].", waitRet);
+            aicpusd_err("Waiting for shutdown failed, error code[%d].", waitRet);
             ret = -1;
         } else {
-            aicpusd_info("wait for shut down return successfully.");
+            aicpusd_info("Waiting for shutdown finished successfully.");
             ret = 0;
         }
 
@@ -406,7 +406,7 @@ int32_t ComputeProcessMain(int32_t argc, char* argv[])
         DlogFlushAicpu();
         return ret;
     } catch (const std::exception& e) {
-        aicpusd_err("Execute main failed, reason=%s", e.what());
+        aicpusd_err("Executing main failed, reason=%s", e.what());
         return -1;
     }
 }

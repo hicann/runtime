@@ -653,3 +653,39 @@ TEST_F(CapabilityManagerTest, IsSupportCommonSink_EmptyHostPathAndInterfaceSuppo
 
     EXPECT_TRUE(processModeManager.capabilityMgr_.IsSupportCommonSink());
 }
+
+// ===== WaitRspForCapability：RecvData 失败且 ignoreRecvErr=false =====
+
+// commAgent_ 未初始化设备通信，DeviceCommAgent::RecvData 返回 TSD_INSTANCE_NOT_INITIALED
+TEST_F(CapabilityManagerTest, WaitRspForCapability_NoCommClient_NotIgnoreRecvErr_ReturnsOpenFailed)
+{
+    ProcessModeManager pm(deviceId, 0);
+
+    EXPECT_EQ(pm.capabilityMgr_.WaitRspForCapability(1000U, false), TSD_CLT_OPEN_FAILED);
+}
+
+// 设备通信接收失败，走真实的 DeviceCommAgent::RecvData -> CommRecvData 链路
+TEST_F(CapabilityManagerTest, WaitRspForCapability_RecvError_NotIgnoreRecvErr_ReturnsOpenFailed)
+{
+    ProcessModeManager pm(deviceId, 0);
+    auto comm = InjectStubComm(pm, deviceId);
+    comm->recvResult = TSD_HDC_RECV_MSG_ERROR;
+
+    EXPECT_EQ(pm.capabilityMgr_.WaitRspForCapability(1000U, false), TSD_CLT_OPEN_FAILED);
+    EXPECT_EQ(comm->recvCount, 1U);
+    EXPECT_EQ(comm->receivedTimeout, 1000U);
+}
+
+// TSD_CAPABILITY_PIDQOS 的 waitIgnoreFail=false，经 WaitCapabilityRsp 间接触发错误分支
+TEST_F(CapabilityManagerTest, WaitCapabilityRsp_PidQos_RecvErrorNotIgnored_ReturnsOpenFailed)
+{
+    ProcessModeManager pm(deviceId, 0);
+    auto comm = InjectStubComm(pm, deviceId);
+    comm->recvResult = TSD_HDC_RECV_MSG_ERROR;
+    uint64_t result = 0xA5A5UL;
+    const uint64_t ptr = reinterpret_cast<uint64_t>(&result);
+
+    EXPECT_EQ(pm.capabilityMgr_.WaitCapabilityRsp(TSD_CAPABILITY_PIDQOS, ptr), TSD_CLT_OPEN_FAILED);
+    EXPECT_EQ(comm->recvCount, 1U);
+    EXPECT_EQ(result, 0xA5A5UL);
+}

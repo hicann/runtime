@@ -75,7 +75,7 @@ int32_t AicpuMonitor::InitAicpuMonitor(const uint32_t deviceId, const bool onlin
     aicpusd_info("Begin to init aicpu monitor");
     online_ = online;
     if (!online_) {
-        aicpusd_info("End to init aicpu monitor, offline mode");
+        aicpusd_info("Finished initializing aicpu monitor, offline mode");
         return AICPU_SCHEDULE_OK;
     }
     deviceId_ = deviceId;
@@ -178,7 +178,7 @@ void AicpuMonitor::Work(AicpuMonitor* const monitor)
 int32_t AicpuMonitor::Run()
 {
     if (done_) {
-        aicpusd_err("Fail to run monitor for it has been stopped");
+        aicpusd_err("Failed to run monitor for it has been stopped");
         return AICPU_SCHEDULE_ERROR_COMMON_ERROR;
     }
     int32_t semRet = sem_init(&sem_, 0, 0U);

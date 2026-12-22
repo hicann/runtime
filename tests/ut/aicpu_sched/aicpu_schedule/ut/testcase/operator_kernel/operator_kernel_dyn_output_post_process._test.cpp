@@ -14,6 +14,7 @@
 #include "aicpusd_model.h"
 #include "aicpusd_resource_manager.h"
 #include "operator_kernel_dyn_output_post_process.h"
+#include "operator_kernel_common.h"
 #undef private
 #include "aicpusd_model_execute.h"
 #include "operator_kernel_stub.h"
@@ -137,4 +138,65 @@ TEST_F(OperatorKernelDynOutputPostProcessTest, CopyTensorDescAndDataBufMemcpyFai
     MOCKER(memcpy_s).stubs().will(returnValue(0)).then(returnValue(1));
     int ret = kernel_.CopyTensorDescAndDataBuf(&srcTensorDesc, srcDataSize, outMBuf, dstdataSize);
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR);
+}
+
+TEST_F(OperatorKernelDynOutputPostProcessTest, ModelDynOutputPostProcess_AllocMbufFail)
+{
+    constexpr int64_t dtInt32 = 3;
+    AicpuTaskInfo taskT = {};
+    taskT.taskID = 1;
+    int32_t srcVal = 1;
+    RuntimeTensorDesc srcDesc = {};
+    srcDesc.dataAddr = (uint64_t)&srcVal;
+    srcDesc.dtype = dtInt32;
+    srcDesc.shape[0] = 1;
+    srcDesc.shape[1] = 1;
+    int32_t dstVal = 1;
+    Mbuf* inMbuf = (Mbuf*)&srcVal;
+    Mbuf* outMbuf = (Mbuf*)&dstVal;
+    ProcessOutputInfo process = {};
+    process.dataSize = sizeof(int32_t);
+    process.outMBuf = (uint64_t)&outMbuf;
+    process.srcPtr = (uint64_t)&srcDesc;
+    process.inMBuf = (uint64_t)&inMbuf;
+    taskT.paraBase = (uint64_t)&process;
+    AicpuModel fakeModel;
+    MOCKER_CPP(&AicpuModelManager::GetModel).stubs().will(returnValue(&fakeModel));
+    MOCKER_CPP(&BufManager::MallocAndGuardBuf).expects(once()).will(returnValue(static_cast<Mbuf*>(nullptr)));
+    int ret = kernel_.Compute(taskT, runContextT);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_FROM_DRV);
+    EXPECT_EQ(outMbuf, nullptr);
+}
+
+TEST_F(OperatorKernelDynOutputPostProcessTest, ModelDynOutputPostProcess_CopyMbufHeadInfoFail)
+{
+    constexpr int64_t dtInt32 = 3;
+    MOCKER(halMbufGetPrivInfo).stubs().will(invoke(halMbufGetPrivInfoFake));
+    MOCK_MBUF_ALLOCK_FAKE()
+    AicpuTaskInfo taskT = {};
+    taskT.taskID = 1;
+    int32_t srcVal = 1;
+    RuntimeTensorDesc srcDesc = {};
+    srcDesc.dataAddr = (uint64_t)&srcVal;
+    srcDesc.dtype = dtInt32;
+    srcDesc.shape[0] = 1;
+    srcDesc.shape[1] = 1;
+    int32_t dstVal = 1;
+    Mbuf* inMbuf = (Mbuf*)&srcVal;
+    Mbuf* outMbuf = (Mbuf*)&dstVal;
+    ProcessOutputInfo process = {};
+    process.dataSize = sizeof(int32_t);
+    process.outMBuf = (uint64_t)&outMbuf;
+    process.srcPtr = (uint64_t)&srcDesc;
+    process.inMBuf = (uint64_t)&inMbuf;
+    taskT.paraBase = (uint64_t)&process;
+    AicpuModel fakeModel;
+    MOCKER_CPP(&AicpuModelManager::GetModel).stubs().will(returnValue(&fakeModel));
+    MOCKER_CPP(&OperatorKernelCommon::CopyMbufHeadInfo)
+        .expects(once())
+        .will(returnValue(AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR));
+    int ret = kernel_.Compute(taskT, runContextT);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR);
+    EXPECT_NE(outMbuf, nullptr);
+    EXPECT_EQ(BufManager::GetInstance().modelBufs_[modelId].size(), calcGuardBufSize(false));
 }

@@ -496,3 +496,25 @@ TEST_F(SubProcessControllerTest, SendCommonOpenMsg_SendFails_ReturnsInternalErro
     auto ret = processModeManager.GetSubProcessController().SendCommonOpenMsg(&openArg);
     EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
 }
+
+TEST_F(SubProcessControllerTest, RemoveFileOnDevice_PathContainsParentDir_ReturnsInternalError)
+{
+    const std::string filePath = "/home/../tmp/aicpu_kernels";
+    MOCKER(tsd::CheckValidatePath).stubs().will(returnValue(true));
+    ProcessModeManager processModeManager(deviceId, 0);
+    auto ret = processModeManager.GetSubProcessController().RemoveFileOnDevice(filePath.c_str(), filePath.size());
+    EXPECT_EQ(ret, TSD_INTERNAL_ERROR);
+    GlobalMockObject::verify();
+}
+
+TEST_F(SubProcessControllerTest, CloseSubProcList_DeviceCommNull_SkipsClosingAndReturnsClosedExternally)
+{
+    ProcessModeManager processModeManager(deviceId, 0);
+    EXPECT_EQ(processModeManager.commAgent_.devCommClient_, nullptr);
+    ProcStatusParam closeList[1] = {};
+    closeList[0].pid = static_cast<pid_t>(1000);
+    closeList[0].procType = TSD_SUB_PROC_UDF;
+    auto ret = processModeManager.GetSubProcessController().CloseSubProcList(&closeList[0], 1U);
+    EXPECT_EQ(ret, TSD_HDC_CLIENT_CLOSED_EXTERNAL);
+    EXPECT_EQ(processModeManager.commAgent_.devCommClient_, nullptr);
+}

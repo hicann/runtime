@@ -311,8 +311,8 @@ void AicpuSqeAdapter::GetAicpuDataDumpInfoV1(AicpuDataDumpInfo& info)
         case TS_AICPU_DEBUG_DATADUMP_REPORT: {
             TsToAicpuDebugDataDumpMsg tmpInfo = msg_Info_.u.ts_to_aicpu_debug_datadump;
             aicpusd_info(
-                "Debug data dump info : dump_task_id[%u], debug_dump_task_id[%u], dump_stream_id[%u], "
-                "is_model[%u], dumptype[%u], reserved[%u].",
+                "Debug data dump info: dump_task_id[%u], debug_dump_task_id[%u], dump_stream_id[%u], is_model[%u], "
+                "dump type[%u], reserved[%u].",
                 tmpInfo.dump_task_id, tmpInfo.debug_dump_task_id, tmpInfo.dump_stream_id, tmpInfo.is_model,
                 tmpInfo.dump_type, tmpInfo.rsv);
             info.is_debug = true;
@@ -326,8 +326,7 @@ void AicpuSqeAdapter::GetAicpuDataDumpInfoV1(AicpuDataDumpInfo& info)
         case TS_AICPU_NORMAL_DATADUMP_REPORT: {
             TsToAicpuNormalDataDumpMsg tmpInfo = msg_Info_.u.ts_to_aicpu_normal_datadump;
             aicpusd_info(
-                "Data dump info : dump_task_id[%u], dump_stream_id[%u], "
-                "is_model[%u], dumptype[%u], reserved[%u].",
+                "Data dump info: dump_task_id[%u], dump_stream_id[%u], is_model[%u], dump type[%u], reserved[%u].",
                 tmpInfo.dump_task_id, tmpInfo.dump_stream_id, tmpInfo.is_model, tmpInfo.dump_type, tmpInfo.rsv);
             info.is_debug = false;
             info.dump_task_id = tmpInfo.dump_task_id;
@@ -457,7 +456,7 @@ int32_t AicpuSqeAdapter::AicpuDumpResponseToTs(const int32_t ret)
 
 void AicpuSqeAdapter::GetAicpuDumpFFTSPlusDataInfo(AicpuDumpFFTSPlusDataInfo& info)
 {
-    aicpusd_info("Get aicpu dump FFTSPlus data Info.");
+    aicpusd_info("Get aicpu dump FFTSPlus data info.");
     info.i = sqe_.u.ts_to_aicpu_ffts_plus_datadump;
     return;
 }
@@ -466,8 +465,8 @@ void AicpuSqeAdapter::GetAicpuDataDumpInfoLoadV0(AicpuDataDumpInfoLoad& info)
 {
     TsToAicpuDataDumpInfoLoad tmpinfo = sqe_.u.ts_to_aicpu_datadumploadinfo;
     aicpusd_info(
-        "Get aicpu data dump load info: dumpinfoPtr[%llu], length[%u], task_id[%u],stream_id[%u].", tmpinfo.dumpinfoPtr,
-        tmpinfo.length, tmpinfo.task_id, tmpinfo.stream_id);
+        "Get aicpu data dump load info: dumpinfoPtr[%llu], length[%u bytes], task_id[%u], stream_id[%u].",
+        tmpinfo.dumpinfoPtr, tmpinfo.length, tmpinfo.task_id, tmpinfo.stream_id);
     info.dumpinfoPtr = tmpinfo.dumpinfoPtr;
     info.length = tmpinfo.length;
     info.task_id = tmpinfo.task_id;
@@ -478,8 +477,8 @@ void AicpuSqeAdapter::GetAicpuDataDumpInfoLoadV1(AicpuDataDumpInfoLoad& info)
 {
     TsToAicpuDataDumpInfoloadMsg tmpinfo = msg_Info_.u.ts_to_aicpu_datadump_info_load;
     aicpusd_info(
-        "Get aicpu data dump load info: dumpinfoPtr[%llu], length[%u], task_id[%u],stream_id[%u].", tmpinfo.dumpinfoPtr,
-        tmpinfo.length, tmpinfo.task_id, tmpinfo.stream_id);
+        "Get aicpu data dump load info: dumpinfoPtr[%llu], length[%u bytes], task_id[%u], stream_id[%u].",
+        tmpinfo.dumpinfoPtr, tmpinfo.length, tmpinfo.task_id, tmpinfo.stream_id);
     info.dumpinfoPtr = tmpinfo.dumpinfoPtr;
     info.length = tmpinfo.length;
     info.task_id = tmpinfo.task_id;
@@ -558,7 +557,7 @@ void AicpuSqeAdapter::GetAicpuInfoLoadV0(AicpuInfoLoad& info)
 {
     TsToAicpuInfoLoad tmpinfo = sqe_.u.ts_to_aicpu_info;
     aicpusd_info(
-        "Get aicpu info: aicpuInfoPtr[%p], length[%u], stream_id[%u], task_id[%u]", tmpinfo.aicpuInfoPtr,
+        "Get aicpu info: aicpuInfoPtr[%p], length[%u bytes], stream_id[%u], task_id[%u]", tmpinfo.aicpuInfoPtr,
         tmpinfo.length, tmpinfo.stream_id, tmpinfo.task_id);
     info.aicpuInfoPtr = tmpinfo.aicpuInfoPtr;
     info.length = tmpinfo.length;
@@ -570,7 +569,7 @@ void AicpuSqeAdapter::GetAicpuInfoLoadV1(AicpuInfoLoad& info)
 {
     TsToAicpuInfoLoadMsg tmpinfo = msg_Info_.u.ts_to_aicpu_info_load;
     aicpusd_info(
-        "Get aicpu common info: aicpuInfoPtr[%p], length[%u], stream_id[%u], task_id[%u]", tmpinfo.aicpu_info_ptr,
+        "Get aicpu common info: aicpuInfoPtr[%p], length[%u bytes], stream_id[%u], task_id[%u]", tmpinfo.aicpu_info_ptr,
         tmpinfo.length, tmpinfo.stream_id, tmpinfo.task_id);
     info.aicpuInfoPtr = tmpinfo.aicpu_info_ptr;
     info.length = tmpinfo.length;
@@ -591,23 +590,23 @@ void AicpuSqeAdapter::GetAicpuInfoLoad(AicpuInfoLoad& info)
 
 void AicpuSqeAdapter::GetAicErrReportInfoV0(AicErrReportInfo& info)
 {
-    aicpusd_info("Info is aic error.");
+    aicpusd_info("Report info is an aic report message.");
     info.u.aicError = sqe_.u.ts_to_aicpu_aic_err_report;
     return;
 }
 
 void AicpuSqeAdapter::GetAicErrReportInfoV1(AicErrReportInfo& info)
 {
-    aicpusd_info("Info is aic error msg.");
+    aicpusd_info("Report info is an aic report message.");
     info.u.aicErrorMsg = msg_Info_.u.aic_err_msg;
     return;
 }
 
 void AicpuSqeAdapter::GetAicErrReportInfo(AicErrReportInfo& info)
 {
-    aicpusd_info("Get aic err report Info.");
+    aicpusd_info("Get aic report info.");
     if (getAicErrReportInfoFuncMap_.find(version_) == getAicErrReportInfoFuncMap_.end()) {
-        aicpusd_err("The version[%hu] does not have a corresponding get aic error.", version_);
+        aicpusd_err("The version[%hu] does not have a corresponding get aic exception report function.", version_);
         return;
     }
     return (this->*getAicErrReportInfoFuncMap_[version_])(info);
@@ -626,7 +625,7 @@ int32_t AicpuSqeAdapter::ErrorMsgResponseToTsV0(ErrMsgRspInfo& rspInfo)
     aicpuSqe.u.aicpu_err_msg_report.task_id = static_cast<uint16_t>(rspInfo.task_id);
     aicpuSqe.u.aicpu_err_msg_report.offset = static_cast<uint16_t>(rspInfo.offset);
     aicpusd_info(
-        "Error msg response info: cmd_type[%u], result_code[%u], rsp stream id[%u], rsp task id[%u]", aicpuSqe.cmd_type,
+        "Aic msg response info: cmd_type[%u], result_code[%u], rsp stream id[%u], rsp task id[%u]", aicpuSqe.cmd_type,
         rspInfo.err_code, rspInfo.stream_id, rspInfo.task_id);
     return ResponseToTs(aicpuSqe, rspInfo.model_id, AicpuDrvManager::GetInstance().GetDeviceId(), aicpuSqe.ts_id);
 }
@@ -643,14 +642,14 @@ int32_t AicpuSqeAdapter::ErrorMsgResponseToTsV1(ErrMsgRspInfo& rspInfo)
     msgInfo.u.aicpu_resp.stream_id = static_cast<uint16_t>(rspInfo.stream_id);
     msgInfo.u.aicpu_resp.task_id = rspInfo.task_id;
     aicpusd_info(
-        "Error msg response info: cmd_type[%u], result_code[%u], rsp stream id[%u], rsp task id[%u]", msgInfo.cmd_type,
+        "Aic msg response info: cmd_type[%u], result_code[%u], rsp stream id[%u], rsp task id[%u]", msgInfo.cmd_type,
         rspInfo.err_code, rspInfo.stream_id, rspInfo.task_id);
     return ResponseToTs(msgInfo, rspInfo.model_id, AicpuDrvManager::GetInstance().GetDeviceId(), msgInfo.ts_id);
 }
 
 int32_t AicpuSqeAdapter::AicpuSqeAdapter::ErrorMsgResponseToTs(ErrMsgRspInfo& rspInfo)
 {
-    aicpusd_info("Error msg response to ts.");
+    aicpusd_info("Respond aic msg to ts.");
     if (getErrorMsgRspFuncMap_.find(version_) == getErrorMsgRspFuncMap_.end()) {
         aicpusd_err("The version[%hu] does not have a corresponding get error msg response Function.", version_);
         return AICPU_SCHEDULE_ERROR_NOT_FOUND_FUNCTION;
@@ -725,8 +724,8 @@ int32_t AicpuSqeAdapter::AicpuRecordResponseToTsV0(AicpuRecordInfo& info)
     aicpuSqe.u.aicpu_record.ret_code = info.ret_code;
     const bool retSucc = info.ret_code == 0U ? true : false;
     aicpusd_info(
-        "Record response to ts : pid[%u], cmd type[%u], vf_id[%u], tid[%u], ts_id[%u], record type[%u], "
-        "record_id[%u], fault_task_id[%u], fault_stream_id[%u], ret[%u]",
+        "Record response to ts: pid[%u], cmd type[%u], vf_id[%u], tid[%u], ts_id[%u], record type[%u], record_id[%u], "
+        "fault_task_id[%u], fault_stream_id[%u], ret[%u]",
         aicpuSqe.pid, aicpuSqe.cmd_type, aicpuSqe.vf_id, aicpuSqe.tid, aicpuSqe.ts_id,
         aicpuSqe.u.aicpu_record.record_type, aicpuSqe.u.aicpu_record.record_id, aicpuSqe.u.aicpu_record.fault_task_id,
         aicpuSqe.u.aicpu_record.fault_stream_id, aicpuSqe.u.aicpu_record.ret_code);
@@ -757,8 +756,8 @@ int32_t AicpuSqeAdapter::AicpuRecordResponseToTsV1(AicpuRecordInfo& info)
     msgInfo.u.aicpu_record.fault_task_id = info.fault_task_id;
     uint32_t handleId = info.ret_code == 0 ? MSG_EVENT_SUB_EVENTID_RECORD : 0U;
     aicpusd_info(
-        "Record response to ts : pid[%u], cmd type[%u], vf_id[%u], tid[%u], ts_id[%u], record type[%u], "
-        "record_id[%u], fault_task_id[%u], ret[%u], handle id[%u]",
+        "Record response to ts: pid[%u], cmd type[%u], vf_id[%u], tid[%u], ts_id[%u], record type[%u], record_id[%u], "
+        "fault_task_id[%u], ret[%u], handle id[%u]",
         msgInfo.pid, msgInfo.cmd_type, msgInfo.vf_id, msgInfo.tid, msgInfo.ts_id, msgInfo.u.aicpu_record.record_type,
         msgInfo.u.aicpu_record.record_id, msgInfo.u.aicpu_record.fault_task_id, msgInfo.u.aicpu_record.ret_code,
         handleId);
@@ -783,7 +782,7 @@ int32_t AicpuSqeAdapter::AicpuTimeOutConfigResponseToTsV0(const int32_t ret)
     aicpuSqe.tid = tid_;
     aicpuSqe.ts_id = ts_id_;
     aicpuSqe.u.aicpu_timeout_cfg_resp.result = ret;
-    aicpusd_info("Aicpu time out config response info: cmd_type[%u], ret[%u].", aicpuSqe.cmd_type, ret);
+    aicpusd_info("Aicpu timeout config response info: cmd_type[%u], ret[%u].", aicpuSqe.cmd_type, ret);
     return ResponseToTs(aicpuSqe, 0U, AicpuDrvManager::GetInstance().GetDeviceId(), aicpuSqe.ts_id);
 }
 
@@ -799,8 +798,8 @@ int32_t AicpuSqeAdapter::AicpuTimeOutConfigResponseToTsV1(const int32_t ret)
     msgInfo.u.aicpu_resp.stream_id = INVALID_VALUE16;
     msgInfo.u.aicpu_resp.task_id = INVALID_VALUE32;
     aicpusd_info(
-        "Aicpu time out config response info: cmd_type[%u], ret[%u], stream id[%u], task id[%u].", msgInfo.cmd_type,
-        ret, INVALID_VALUE16, INVALID_VALUE32);
+        "Aicpu timeout config response info: cmd_type[%u], ret[%u], stream id[%u], task id[%u].", msgInfo.cmd_type, ret,
+        INVALID_VALUE16, INVALID_VALUE32);
     return ResponseToTs(msgInfo, 0U, AicpuDrvManager::GetInstance().GetDeviceId(), msgInfo.ts_id);
 }
 
@@ -808,7 +807,7 @@ int32_t AicpuSqeAdapter::AicpuTimeOutConfigResponseToTs(const int32_t ret)
 {
     aicpusd_info("Aicpu timeout config response to ts.");
     if (getTimeOutConfigRspFuncMap_.find(version_) == getTimeOutConfigRspFuncMap_.end()) {
-        aicpusd_err("The version[%hu] does not have a corresponding get time out config response Function.", version_);
+        aicpusd_err("The version[%hu] does not have a corresponding get timeout config response function.", version_);
         return AICPU_SCHEDULE_ERROR_NOT_FOUND_FUNCTION;
     }
     return (this->*getTimeOutConfigRspFuncMap_[version_])(ret);

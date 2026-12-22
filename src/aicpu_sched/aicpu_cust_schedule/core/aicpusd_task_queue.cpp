@@ -92,7 +92,7 @@ bool TaskQueue::Enqueue(const aicpu::Closure& closure)
 {
     const std::lock_guard<std::mutex> queLock(mtxQue_);
     if (taskQueue_.size() >= MAX_TASK_QUEUE_SIZE) {
-        aicpusd_err("Queue is too large, currentSize[%zu], maxSize[%zu]", taskQueue_.size(), MAX_TASK_QUEUE_SIZE);
+        aicpusd_err("Queue is too large, currentSize[%zu], maxSize[%u]", taskQueue_.size(), MAX_TASK_QUEUE_SIZE);
         return false;
     }
     taskQueue_.push(closure);

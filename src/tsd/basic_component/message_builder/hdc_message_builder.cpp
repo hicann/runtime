@@ -80,7 +80,7 @@ TSD_StatusT HdcMessageBuilder::BuildOpen(HDCMessage& hdcMsg, const MessageContex
     SetDeviceIds(hdcMsg, ctx);
     LogLevel* const level = hdcMsg.mutable_log_level();
     if (level == nullptr) {
-        TSD_ERROR("mutable log level error");
+        TSD_ERROR("Get mutable log level failed.");
         return TSD_INTERNAL_ERROR;
     }
     level->set_log_level(ctx.logLevel);
@@ -108,7 +108,7 @@ TSD_StatusT HdcMessageBuilder::BuildOpen(HDCMessage& hdcMsg, const MessageContex
     GetEnvFromMmSys(MM_ENV_ASCEND_AICPU_PATH, "ASCEND_AICPU_PATH", aicpuPath);
     AscendAicpuPath* const ascendAicpuPath = hdcMsg.mutable_ascend_aicpu_path();
     if (ascendAicpuPath == nullptr) {
-        TSD_ERROR("mutable ascend aicpu path error");
+        TSD_ERROR("Get mutable ascend aicpu path failed.");
         return TSD_INTERNAL_ERROR;
     }
     ascendAicpuPath->set_ascend_aicpu_path(aicpuPath);

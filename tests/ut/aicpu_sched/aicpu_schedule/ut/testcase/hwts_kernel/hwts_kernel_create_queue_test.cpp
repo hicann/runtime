@@ -194,3 +194,51 @@ TEST_F(CreateQueueKernelTest, SubscribeEvent_failed4)
     int32_t ret = kernel_.SubscribeEvent(0, 0);
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_DRV_ERR);
 }
+
+TEST_F(CreateQueueKernelTest, TsKernelCreateQueue_ParamLengthMismatch)
+{
+    aicpu::HwtsTsKernel tsKernelInfo;
+    aicpu::HwtsCceKernel cceKernel;
+    const uint32_t len = sizeof(aicpu::AicpuParamHead) + sizeof(uint64_t) + QUEUE_MAX_STR_LEN + sizeof(uint32_t);
+    char args[len] = {};
+    aicpu::AicpuParamHead* paramHead = reinterpret_cast<aicpu::AicpuParamHead*>(args);
+    paramHead->length = len - 1U;
+    cceKernel.paramBase = (uint64_t)args;
+    tsKernelInfo.kernelBase.cceKernel = cceKernel;
+    int ret = kernel_.Compute(tsKernelInfo);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+}
+
+TEST_F(CreateQueueKernelTest, TsKernelCreateQueue_MemcpyFail)
+{
+    MOCKER_CPP(&CreateQueueTsKernel::CreateGrp).stubs().will(returnValue(AICPU_SCHEDULE_OK));
+    aicpu::HwtsTsKernel tsKernelInfo;
+    aicpu::HwtsCceKernel cceKernel;
+    const uint32_t len = sizeof(aicpu::AicpuParamHead) + sizeof(uint64_t) + QUEUE_MAX_STR_LEN + sizeof(uint32_t);
+    char args[len] = {};
+    aicpu::AicpuParamHead* paramHead = reinterpret_cast<aicpu::AicpuParamHead*>(args);
+    paramHead->length = len;
+    char* p = args + sizeof(aicpu::AicpuParamHead);
+    uint64_t* qidAddr = (uint64_t*)p;
+    uint32_t qid = 1;
+    *qidAddr = (uint64_t)&qid;
+    p += sizeof(uint64_t);
+    memcpy(p, "test_queue", 10);
+    p += QUEUE_MAX_STR_LEN;
+    uint32_t* qDepth = (uint32_t*)p;
+    *qDepth = 8;
+    cceKernel.paramBase = (uint64_t)args;
+    tsKernelInfo.kernelBase.cceKernel = cceKernel;
+    MOCKER(memcpy_s).stubs().will(returnValue(1));
+    int ret = kernel_.Compute(tsKernelInfo);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+}
+
+TEST_F(CreateQueueKernelTest, TsKernelCreateGrp_QueryProcBuffInfoFail)
+{
+    MOCKER_CPP(&AicpuDrvManager::QueryProcBuffInfo)
+        .stubs()
+        .will(returnValue(static_cast<int32_t>(AICPU_SCHEDULE_ERROR_INNER_ERROR)));
+    int32_t ret = kernel_.CreateGrp();
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+}

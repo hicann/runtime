@@ -16,6 +16,7 @@
 #include "aicpu_task_struct.h"
 #include "aicpusd_resource_manager.h"
 #include "hwts_kernel_model_process.h"
+#include "hwts_kernel_register.h"
 #undef private
 #include "aicpusd_context.h"
 #include "aicpusd_model_execute.h"
@@ -36,6 +37,30 @@ TEST_F(ModelConfigKernelTest, TsKernelModelConfig_failed)
     cceKernel.paramBase = 0;
     tsKernelInfo.kernelBase.cceKernel = cceKernel;
     int ret = kernel_.Compute(tsKernelInfo);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+}
+
+TEST_F(ModelConfigKernelTest, TsKernelModelConfig_paramLengthMismatch)
+{
+    aicpu::HwtsTsKernel tsKernelInfo;
+    aicpu::HwtsCceKernel cceKernel;
+    const uint32_t len = sizeof(aicpu::AicpuParamHead) + sizeof(AicpuModelConfig);
+    char args[len] = {};
+    aicpu::AicpuParamHead* paramHead = reinterpret_cast<aicpu::AicpuParamHead*>(args);
+    paramHead->length = len - 1U;
+    cceKernel.paramBase = (uint64_t)args;
+    tsKernelInfo.kernelBase.cceKernel = cceKernel;
+    int ret = kernel_.Compute(tsKernelInfo);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+}
+
+TEST_F(ModelConfigKernelTest, RunTsKernelTaskProcess_ModelConfigComputeFailed)
+{
+    aicpu::HwtsTsKernel tsKernelInfo;
+    aicpu::HwtsCceKernel cceKernel;
+    cceKernel.paramBase = 0;
+    tsKernelInfo.kernelBase.cceKernel = cceKernel;
+    const int32_t ret = HwTsKernelRegister::Instance().RunTsKernelTaskProcess(tsKernelInfo, "AicpuModelConfig");
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
 }
 

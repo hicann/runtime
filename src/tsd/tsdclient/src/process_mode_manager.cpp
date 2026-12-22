@@ -175,7 +175,7 @@ void ProcessModeManager::GetLogLevel()
         ParseModuleLogLevel(envModuleLogLevel);
     }
     logLevel_ = eventLevelString + "0" + logLevelString;
-    TSD_INFO("[TsdClient] Get Log Level[%s]", logLevel_.c_str());
+    TSD_INFO("[TsdClient] Get log level[%s]", logLevel_.c_str());
     SyncSharedCtxLogLevels();
 }
 

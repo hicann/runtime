@@ -348,3 +348,52 @@ TEST(AicpusdStubCoverageTest, CoreProfilerPathsAreCallable)
     Hiva::SetMarkerMode(0U);
     AicpusdSetHiperfAccessResult(-1);
 }
+
+TEST(AicpusdStubCoverageTest, MBufferPoolInitCreatePoolFail)
+{
+    // halBuffCreatePool 失败：覆盖 "Failed to create pool" 分支
+    MBufferPool pool;
+    MOCKER(halBuffCreatePool).stubs().will(returnValue(static_cast<int32_t>(DRV_ERROR_INNER_ERR)));
+    EXPECT_EQ(pool.Init(1U, 64U, false), static_cast<int32_t>(DRV_ERROR_INNER_ERR));
+    GlobalMockObject::verify();
+    pool.UnInit();
+}
+
+TEST(AicpusdStubCoverageTest, MBufferPoolInitGetInfoFail)
+{
+    // 注册内存时 halBuffGetInfo 失败：覆盖 "halBuffGetInfo failed" 分支，Init 仍返回成功
+    MBufferPool pool;
+    MOCKER(halBuffCreatePool).stubs().will(invoke(FakeCreatePoolOk));
+    MOCKER(halBuffGetInfo).stubs().will(returnValue(static_cast<int32_t>(DRV_ERROR_INNER_ERR)));
+    EXPECT_EQ(pool.Init(1U, 64U, true), RET_SUCCESS);
+    GlobalMockObject::verify();
+    pool.UnInit();
+}
+
+TEST(AicpusdStubCoverageTest, MBufferPoolUnInitUnregisterAndDeletePoolFail)
+{
+    // 先注册内存成功（isRegister_ 置位），随后 so 未加载导致注销失败、halBuffDeletePool 失败
+    MBufferPool pool;
+    HcclSoManager::GetInstance()->UnloadSo();
+    MOCKER(halBuffCreatePool).stubs().will(invoke(FakeCreatePoolOk));
+    MOCKER_CPP(&StubHcclRegisterGlobalMemory).stubs().will(returnValue(HCCL_SUCCESS));
+    EXPECT_EQ(pool.Init(1U, 64U, true), RET_SUCCESS);
+    GlobalMockObject::verify();
+
+    // 覆盖 "Failed to unregister memory" 与 "Failed to delete pool" 两条分支
+    MOCKER(halBuffDeletePool).stubs().will(returnValue(static_cast<int32_t>(DRV_ERROR_INNER_ERR)));
+    pool.UnInit();
+    GlobalMockObject::verify();
+    // 删除池失败后句柄仍被持有，再执行一次 UnInit 完成清理
+    pool.UnInit();
+    HcclSoManager::GetInstance()->UnloadSo();
+}
+
+TEST(AicpusdStubCoverageTest, MBufferPoolFreeFail)
+{
+    // halMbufFree 失败：覆盖 "Failed to free" 分支
+    MBufferPool pool;
+    MOCKER(halMbufFree).stubs().will(returnValue(static_cast<int32_t>(DRV_ERROR_INNER_ERR)));
+    EXPECT_EQ(pool.Free(reinterpret_cast<Mbuf*>(0x1)), static_cast<int32_t>(DRV_ERROR_INNER_ERR));
+    GlobalMockObject::verify();
+}

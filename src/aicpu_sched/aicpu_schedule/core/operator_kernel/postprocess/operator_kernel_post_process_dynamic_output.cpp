@@ -181,15 +181,16 @@ int32_t OperatorKernelPostProcessDynamicOutput::PostprocessSetDataLen(
         const auto getSizeRet = halMbufGetBuffSize(outputMbuf, &outputMbufLen);
         if ((getSizeRet != static_cast<int32_t>(DRV_ERROR_NONE)) || (outputMbufLen < sizeof(RuntimeTensorDesc))) {
             aicpusd_err(
-                "Fail to get buff size for [%zu]th mbuf, ret=[%d], outputMbufLen[%lu]", index, getSizeRet,
+                "Failed to get buff size for [%zu]th mbuf, ret=[%d], outputMbufLen[%lu bytes]", index, getSizeRet,
                 outputMbufLen);
         }
         if (outputMbufLen >= sizeof(RuntimeTensorDesc)) {
             outputMbufLen -= sizeof(RuntimeTensorDesc);
         }
         aicpusd_err(
-            "set [%zu]th mbuf's datalen to %lu fail, mbuf's len is %lu, dataSize is %lu, ret is %d", index, mbufLen,
-            outputMbufLen, runtimeTensorDesc->dataSize, setLenRet);
+            "Failed to set [%zu]th mbuf's datalen to %lu bytes, mbuf's len is %lu bytes, dataSize is %lu bytes, ret "
+            "is %d",
+            index, mbufLen, outputMbufLen, runtimeTensorDesc->dataSize, setLenRet);
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
     aicpusd_info("set [%zu]th mbuf's datalen to %lu success.", index, mbufLen);
@@ -243,7 +244,7 @@ int32_t OperatorKernelPostProcessDynamicOutput::MakeupDynamicOutputMbuf(
     const uint64_t allocSize = runtimeTensorDesc->dataSize + static_cast<uint64_t>(sizeof(RuntimeTensorDesc));
     Mbuf* mbuf = BufManager::GetInstance().MallocAndGuardBufU64(static_cast<uint64_t>(allocSize), taskContext.modelId);
     if (mbuf == nullptr) {
-        aicpusd_err("model[%u] alloc mbuf fail, size: %zu bytes.", taskContext.modelId, allocSize);
+        aicpusd_err("Failed to allocate mbuf for model[%u], size: %zu bytes.", taskContext.modelId, allocSize);
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
 
@@ -263,7 +264,7 @@ int32_t OperatorKernelPostProcessDynamicOutput::MakeupDynamicOutputMbuf(
 
     const auto copyRet = OperatorKernelCommon::CopyMbufHeadInfo(customBuf, customBufSize, mbuf);
     if (copyRet != AICPU_SCHEDULE_OK) {
-        aicpusd_err("model[%u] copy head fail for [%zu]th output.", taskContext.modelId, index);
+        aicpusd_err("model[%u] failed to copy head for [%zu]th output, ret[%d].", taskContext.modelId, index, copyRet);
         return copyRet;
     }
 

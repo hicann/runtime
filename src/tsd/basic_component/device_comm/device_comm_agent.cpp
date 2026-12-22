@@ -35,7 +35,7 @@ TSD_StatusT DeviceCommAgent::InitTsdClient(bool isAdcEnv)
         static_cast<uint32_t>(procSign_.tgid));
 
     if (logicDeviceId_ >= MAX_DEVNUM_PER_HOST) {
-        TSD_ERROR("[TsdClient] deviceId[%u] is not supported, not in [0-127] exit open function", logicDeviceId_);
+        TSD_ERROR("[TsdClient] deviceId[%u] is not supported, not in [0-127], exit open function", logicDeviceId_);
         return TSD_DEVICEID_ERROR;
     }
     TSD_RUN_INFO("[TsdClient] deviceId[%u] begin to init hdc client", logicDeviceId_);

@@ -96,7 +96,7 @@ int32_t AicpuScheduleInterface::InitAICPUScheduler(
 {
     const std::unique_lock<std::mutex> lockForInit(mutexForInit_);
     if (initFlag_) {
-        aicpusd_warn("Aicpu schedule is already init.");
+        aicpusd_warn("Aicpu schedule is already initialized.");
         return AICPU_SCHEDULE_OK;
     }
     noThreadFlag_ = false;
@@ -119,7 +119,7 @@ int32_t AicpuScheduleInterface::InitAICPUScheduler(
     DeployContext deployCtx = DeployContext::DEVICE;
     const StatusCode status = GetAicpuDeployContext(deployCtx);
     if (status != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Get current deploy ctx failed.");
+        aicpusd_err("Get current deploy context failed, ret[%d].", status);
         return status;
     }
     const bool cpuMode = GetCpuMode();
@@ -156,7 +156,7 @@ int32_t AicpuScheduleInterface::GetCurrentRunMode(const bool isOnline)
 {
     if (!isOnline) {
         runMode_ = aicpu::AicpuRunMode::THREAD_MODE;
-        aicpusd_run_info("Current aicpu mode is offline (call by api).");
+        aicpusd_run_info("Current aicpu mode is offline (called by api).");
         return AICPU_SCHEDULE_OK;
     }
     aicpusd_err(

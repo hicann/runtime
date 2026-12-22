@@ -102,7 +102,7 @@ int32_t AicpuCustMc2MaintenanceThread::InitCustMc2MaintenanceProcess(
     uint32_t runMode;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed. type[%u]", type_);
+        aicpusd_err("Get current aicpu context failed, status[%d]. type[%u]", static_cast<int32_t>(status), type_);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     if (runMode != aicpu::AicpuRunMode::PROCESS_PCIE_MODE) {
@@ -111,7 +111,7 @@ int32_t AicpuCustMc2MaintenanceThread::InitCustMc2MaintenanceProcess(
     }
     const std::lock_guard<std::mutex> lk(initMutex_);
     if (initFlag_) {
-        aicpusd_info("the thread is already init, threadId[%llu], type[%u]", threadId_, type_);
+        aicpusd_info("the thread is already initialized, threadId[%llu], type[%u]", threadId_, type_);
         return AICPU_SCHEDULE_THREAD_ALREADY_EXISTS;
     }
     int32_t ret = 0;
@@ -171,10 +171,11 @@ int32_t AicpuCustMc2MaintenanceThread::SetCustMc2MaintenanceThreadAffinity()
         aicpusd_info("prepare to bind threadId=%lu to cpuIds[%s], type=%u", threadId, cpuIdList.c_str(), type_);
         const int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
         if (ret != 0) {
-            aicpusd_err("aicpu bind tid by self, res[%d], error[%s]. type[%u]", ret, strerror(errno), type_);
+            aicpusd_err(
+                "aicpu failed to bind tid by itself, res[%d], error[%s]. type[%u]", ret, strerror(errno), type_);
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         } else {
-            aicpusd_run_info("aicpu bind by self success. type[%u]", type_);
+            aicpusd_run_info("Aicpu thread bound by itself successfully. type[%u]", type_);
             return AICPU_SCHEDULE_OK;
         }
     }
@@ -278,7 +279,7 @@ int32_t CreateCustMc2MaintenanceThread(const struct TsdSubEventInfo* const msg)
     aicpusd_info("aicpu create ctrl thread type[%u]", type);
     int32_t ret = AicpuSchedule::AicpuCustMc2MaintenanceThread::GetInstance(type).CreateCustMc2MaintenanceThread();
     if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
-        aicpusd_err("Create Cust Mc2 Maintenance Thread failed, ret[%d], type[%u]", ret, type);
+        aicpusd_err("Create cust mc2 maintenance thread failed, ret[%d], type[%u]", ret, type);
         return ret;
     }
     return AicpuSchedule::AICPU_SCHEDULE_OK;

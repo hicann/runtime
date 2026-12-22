@@ -196,12 +196,12 @@ bool CheckRealPath(const std::string& inputPath)
 
     const auto eRet = memset_s(path.get(), PATH_MAX, 0, PATH_MAX);
     if (eRet != EOK) {
-        TSD_RUN_WARN("Mem set error, ret= [%d]", eRet);
+        TSD_RUN_WARN("Memory set operation failed, ret= [%d]", eRet);
         return false;
     }
 
     if (realpath(inputPath.data(), path.get()) == nullptr) {
-        TSD_RUN_WARN("Format to realpath failed, inputPath is [%s]", inputPath.c_str());
+        TSD_RUN_WARN("Failed to format to realpath, inputPath is [%s]", inputPath.c_str());
         return false;
     }
     std::string normalizedPath(path.get());

@@ -1103,6 +1103,16 @@ TEST_F(AICPUCustScheduleTEST, DumpOpInfoForUnknowShapeTlvPayloadSuccess)
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
 }
 
+TEST_F(AICPUCustScheduleTEST, DumpOpInfoForUnknowShapeParseInvalidProtoFailed)
+{
+    // 传入非法字节流（非 TLV 魔术字；tag 声明的字段长度超出实际数据，protobuf 截断解析失败）：覆盖反序列化失败日志分支
+    const uint8_t invalidPayload[] = {0x0AU, 0x10U, 0x01U, 0x02U};
+    const OpDumpTaskManager& taskManager = OpDumpTaskManager::GetInstance();
+    const int32_t ret = taskManager.DumpOpInfoForUnknowShape(
+        reinterpret_cast<uint64_t>(invalidPayload), static_cast<uint64_t>(sizeof(invalidPayload)));
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_DUMP_FAILED);
+}
+
 namespace AicpuSchedule {
 bool StubCheckOverflow1(int32_t& result)
 {
@@ -1849,6 +1859,34 @@ TEST_F(AICPUCustScheduleTEST, OpDumpTaskDumpPathBranchTest)
     EXPECT_NE(debugPath.find("type_n_a_m_e.op_n_a_m_eDebug.44.33.200"), std::string::npos);
 }
 
+TEST_F(AICPUCustScheduleTEST, OpDumpTaskDumpIdeSessionNullTest)
+{
+    // ideSession 为空：覆盖 "ide session is null" 日志分支
+    OpDumpTask task(0, 0);
+    int32_t data[4] = {1, 2, 3, 4};
+    const int32_t ret = task.Dump("/tmp/cust_dump_ut", reinterpret_cast<char_t*>(data), sizeof(data), nullptr, true);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_DUMP_FAILED);
+}
+
+TEST_F(AICPUCustScheduleTEST, OpDumpTaskProcessOpBufferDumpMemcpyFailedTest)
+{
+    // op buffer 数据拷贝时 memcpy_s 失败：覆盖 "op buffer[%d] memcpy failed" 日志分支
+    OpDumpTask task(0, 0);
+    ::toolkit::dumpdata::DumpData dumpData;
+    ::toolkit::dumpdata::OpBuffer* opBuffer = dumpData.add_buffer();
+    ASSERT_NE(opBuffer, nullptr);
+    opBuffer->set_buffer_type(::toolkit::dumpdata::BufferType::L1);
+    int32_t data[4] = {1, 2, 3, 4};
+    opBuffer->set_size(sizeof(data));
+    task.opBufferAddr_.push_back(reinterpret_cast<uint64_t>(&data[0]));
+    task.buffSize_ = sizeof(data) * 2U;
+    task.offset_ = 0U;
+    task.buff_.reset(new char_t[task.buffSize_]);
+    MOCKER(memcpy_s).stubs().will(returnValue(1));
+    const int32_t ret = task.ProcessOpBufferDump(dumpData, "/tmp/cust_dump_ut", nullptr);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_DUMP_FAILED);
+}
+
 // 此用例请务必保证最后执行，可能影响其余用例的正常运行
 TEST_F(AICPUCustScheduleTEST, MainTestWithVf)
 {
@@ -2242,6 +2280,35 @@ TEST_F(AICPUCustScheduleTEST, GetCcpuInfo_failed)
     int32_t ret = AicpuSchedule::AicpuDrvManager::GetInstance().GetCcpuInfo(1);
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INIT_FAILED);
 }
+
+namespace {
+drvError_t halGetDeviceInfoBitmapMismatch(uint32_t devId, int32_t moduleType, int32_t infoType, int64_t* value)
+{
+    (void)devId;
+    (void)moduleType;
+    (void)infoType;
+    // core num 为 3，而 occupy bitmap 为 0b11（仅 2 个置位），两者不一致
+    if (value != nullptr) {
+        *value = 3;
+    }
+    return DRV_ERROR_NONE;
+}
+} // namespace
+
+TEST_F(AICPUCustScheduleTEST, GetNormalAicpuInfoBitmapInvalidTest)
+{
+    // aicpuNum 与 occupy bitmap 置位数不一致：覆盖 "aicpunum bitmap is invalid" 日志分支
+    AicpuDrvManager& drvMgr = AicpuDrvManager::GetInstance();
+    const uint32_t savedAicpuNum = drvMgr.aicpuNum_;
+    const std::vector<uint32_t> savedAicpuIdVec = drvMgr.aicpuIdVec_;
+    MOCKER(halGetDeviceInfo).stubs().will(invoke(halGetDeviceInfoBitmapMismatch));
+    const int32_t ret = drvMgr.GetNormalAicpuInfo(0U);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INIT_FAILED);
+    EXPECT_EQ(drvMgr.aicpuIdVec_.size(), 2U);
+    // 用例结束时恢复单例成员，避免影响后续用例
+    drvMgr.aicpuNum_ = savedAicpuNum;
+    drvMgr.aicpuIdVec_ = savedAicpuIdVec;
+}
 TEST_F(AICPUCustScheduleTEST, UnitDataDumpProcess)
 {
     AicpuCustDumpProcess::GetInstance().initFlag_ = false;
@@ -2359,6 +2426,15 @@ TEST_F(AICPUCustScheduleTEST, ProcessLoadPlatform)
     uint8_t msg[128] = {};
     int32_t ret = AicpuCustomSdLoadPlatformInfoProcess::GetInstance().ProcessLoadPlatform(msg, 128);
     EXPECT_EQ(ret, AICPU_SCHEDULE_OK);
+}
+
+TEST_F(AICPUCustScheduleTEST, ProcessLoadPlatformMemcpyFailed)
+{
+    // memcpy_s 失败：覆盖 "Memcpy failed. ret[%d] len[%d bytes], rlen[%d bytes]" 日志分支
+    uint8_t msg[128] = {};
+    MOCKER(memcpy_s).stubs().will(returnValue(1));
+    int32_t ret = AicpuCustomSdLoadPlatformInfoProcess::GetInstance().ProcessLoadPlatform(msg, 128);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
 }
 
 TEST_F(AICPUCustScheduleTEST, DoSubmitEventSync)

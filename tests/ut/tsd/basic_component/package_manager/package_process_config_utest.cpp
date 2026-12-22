@@ -172,6 +172,17 @@ TEST_F(PackageProcessConfigTest, ParseConfigDataFromFile_EmptyPackageName_Return
     EXPECT_EQ(ret, TSD_START_FAIL);
 }
 
+TEST_F(PackageProcessConfigTest, ParseConfigDataFromFile_OpenFileFailed_ReturnsStartFail)
+{
+    // access 被桩为成功但文件不存在：ifstream 打开失败，覆盖 "open file:%s failed" 分支
+    MOCKER(access).stubs().will(returnValue(0));
+    PackageProcessConfig* pkgConf = PackageProcessConfig::GetInstance();
+    const std::string missingFile = configFile_ + ".missing";
+    MOCKER_CPP(&PackageProcessConfig::GetHostFilePath).stubs().will(returnValue(missingFile));
+    auto ret = pkgConf->ParseConfigDataFromFile("Ascend");
+    EXPECT_EQ(ret, TSD_START_FAIL);
+}
+
 TEST_F(PackageProcessConfigTest, ParseConfigDataFromFile_HostConfigStoreRejects_ReturnsStartFail)
 {
     MOCKER(access).stubs().will(returnValue(0));
@@ -463,4 +474,24 @@ TEST_F(PackageProcessConfigTest, ConstructPkgConfigMsg_NormalAndCompatEntries_Se
     EXPECT_EQ(msg.host_plugin_versions(0).version(), "8.5.0");
     EXPECT_EQ(msg.host_plugin_versions(0).timestamp(), "20260806_120000000");
     EXPECT_EQ(msg.package_config_hash_code(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+}
+
+TEST_F(PackageProcessConfigTest, ParseConfigDataFromFile_SecondCall_AlreadyParsed_SkipsParsing)
+{
+    // 第二次调用时 finishParse_ 已为 true：覆盖日志 "config already set, skip parsing" 的分支
+    MOCKER(access).stubs().will(returnValue(0));
+    ASSERT_TRUE(WriteConfigFile2(configFile_));
+    PackageProcessConfig* pkgConf = PackageProcessConfig::GetInstance();
+    MOCKER_CPP(&PackageProcessConfig::GetHostFilePath).stubs().will(returnValue(configFile_));
+    ASSERT_EQ(pkgConf->ParseConfigDataFromFile("Ascend"), TSD_OK);
+    ASSERT_TRUE(pkgConf->finishParse_);
+    ASSERT_EQ(pkgConf->configMap_.size(), 1U);
+
+    // 第二次调用前将配置文件改为非法内容；若未跳过解析，将返回 TSD_START_FAIL 并清空 configMap_
+    ASSERT_TRUE(WriteConfigFile(configFile_, std::vector<std::string>{"name:"}));
+    const auto ret = pkgConf->ParseConfigDataFromFile("Ascend");
+
+    EXPECT_EQ(ret, TSD_OK);
+    EXPECT_TRUE(pkgConf->finishParse_);
+    EXPECT_EQ(pkgConf->configMap_.size(), 1U);
 }

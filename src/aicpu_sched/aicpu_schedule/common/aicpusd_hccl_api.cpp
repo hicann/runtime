@@ -151,7 +151,7 @@ void HcclSoManager::UnLoadHcclSo()
         (void)dlclose(hcclSoHandle_);
         hcclSoHandle_ = nullptr;
     }
-    aicpusd_info("Unload libhccl.so successfully");
+    aicpusd_info("Unload libhccl_heterog.so successfully");
 }
 void HcclSoManager::UnloadSo()
 {
@@ -181,7 +181,7 @@ int32_t MBufferPool::Init(const uint32_t blockNum, const uint32_t blockSize, con
     attr.align = BUFF_POOL_ALIGN;
     const auto ret = halBuffCreatePool(&attr, &mp_);
     if (ret != RET_SUCCESS) {
-        aicpusd_err("Fail to create pool, ret is %d", ret);
+        aicpusd_err("Failed to create pool, ret is %d", ret);
         return ret;
     }
 
@@ -207,7 +207,7 @@ int32_t MBufferPool::Init(const uint32_t blockNum, const uint32_t blockSize, con
             aicpusd_info("Successfully registered memory[%lu] bytes", poolSize_);
         }
     } else {
-        aicpusd_run_warn("halBuffGetInfo not success, ret is %d", poolInfoRet);
+        aicpusd_run_warn("halBuffGetInfo failed, ret is %d", poolInfoRet);
     }
     aicpusd_info("create pool success, blockSize: %u bytes, blockNum: %u", blockSize, blockNum);
     return RET_SUCCESS;
@@ -223,7 +223,7 @@ void MBufferPool::UnInit()
     if (isRegister_) {
         const auto res = StubHcclUnregisterGlobalMemory(poolAddr_);
         if (res != HCCL_SUCCESS) {
-            aicpusd_err("Fail to unregister memory, res is %d.", static_cast<int32_t>(res));
+            aicpusd_err("Failed to unregister memory, res is %d.", static_cast<int32_t>(res));
         } else {
             isRegister_ = false;
         }
@@ -231,7 +231,7 @@ void MBufferPool::UnInit()
 
     const auto ret = halBuffDeletePool(mp_);
     if (ret != RET_SUCCESS) {
-        aicpusd_err("Fail to delete pool, ret is %d", ret);
+        aicpusd_err("Failed to delete pool, ret is %d", ret);
         return;
     }
     mp_ = nullptr;
@@ -258,7 +258,7 @@ int32_t MBufferPool::Free(Mbuf* mbuf)
 {
     const auto ret = halMbufFree(mbuf);
     if (ret != RET_SUCCESS) {
-        aicpusd_err("Fail to free, ret is %d", ret);
+        aicpusd_err("Failed to free, ret is %d", ret);
     } else {
         std::lock_guard<std::mutex> lockForMbufSet(mutexForMbufSet_);
         mbufsAllocated_.erase(mbuf);
@@ -365,13 +365,13 @@ int32_t SingleHcclWait(HcclRequest request)
     }
 
     if (testRet != HCCL_SUCCESS) {
-        aicpusd_err("Fail to call HcclWaitSome, ret is %d", static_cast<int32_t>(testRet));
+        aicpusd_err("Failed to call HcclWaitSome, ret is %d", static_cast<int32_t>(testRet));
         return RET_FAILED;
     }
 
     if ((compCount != COUNT_ONE) || (compIndices[0U] != INDEX_ZERO) || (compStatus[0U].error != RET_SUCCESS)) {
         aicpusd_err(
-            "Something returned by HcclWaitSome is illegal, compCount[%d] expect[%d], compIndices[%d] expect[%d], "
+            "HcclWaitSome returned an unexpected result, compCount[%d] expect[%d], compIndices[%d] expect[%d], "
             "status_error[%d] expect[%d]",
             compCount, COUNT_ONE, compIndices[0U], static_cast<int32_t>(INDEX_ZERO), compStatus[0U].error, RET_SUCCESS);
         return RET_FAILED;

@@ -94,8 +94,8 @@ int32_t AicpuEventManager::ProcTsCtrlEvent(const event_info& drvEventInfo, const
     (void)threadIndex;
     const int32_t ret = ProcessHWTSControlEvent(drvEventInfo);
     aicpusd_info(
-        "Finish to process CTRL event, eventid[%u], threadIndex[%u], ret[%d].", drvEventInfo.comm.event_id, threadIndex,
-        ret);
+        "Finished processing CTRL event, eventid[%u], threadIndex[%u], ret[%d].", drvEventInfo.comm.event_id,
+        threadIndex, ret);
     return ret;
 }
 /**

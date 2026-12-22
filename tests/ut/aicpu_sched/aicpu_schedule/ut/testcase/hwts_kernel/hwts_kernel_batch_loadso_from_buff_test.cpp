@@ -1059,3 +1059,33 @@ TEST_F(BatchLoadSoFromBuffKernelTest, TsKernelBatchLoadOpFromBuf_fail0)
     free(p);
     EXPECT_EQ(retStatus, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
 }
+
+TEST_F(BatchLoadSoFromBuffKernelTest, TsKernelBatchLoadOpFromBuf_GetAicpuRunModeFail)
+{
+    (void)AicpuCustSoManager::GetInstance().InitAicpuCustSoManager(
+        aicpu::AicpuRunMode::THREAD_MODE, SCHED_MODE_INTERRUPT);
+    aicpu::SetHaveCustPid(false);
+    (void)FeatureCtrl::SetCustomOpPrivilegeEnabled(false);
+    MOCKER_CPP(&AicpuCustSoManager::CheckAndCreateSoFile).stubs().will(returnValue((int32_t)AICPU_SCHEDULE_OK));
+    MOCKER(aicpu::GetAicpuRunMode).expects(once()).will(returnValue(1));
+    MOCKER_CPP(&CustOperationCommon::StartCustProcess).expects(never());
+
+    aicpu::HwtsTsKernel tsKernelInfo;
+    aicpu::HwtsCceKernel cceKernel;
+    char kernel_name[] = "batchLoadsoFrombuf";
+    uint64_t kernel_name_addr = reinterpret_cast<uint64_t>(reinterpret_cast<uintptr_t>(kernel_name));
+    cceKernel.kernelName = kernel_name_addr;
+
+    struct LoadOpFromBufArgs custSoInfo = {};
+    BatchLoadOpFromBufArgs batchLoadOpFromBufArgs = {};
+    batchLoadOpFromBufArgs.soNum = 1U;
+    batchLoadOpFromBufArgs.opInfoArgs = reinterpret_cast<uint64_t>(reinterpret_cast<uintptr_t>(&custSoInfo));
+
+    uint64_t paramBase = reinterpret_cast<uint64_t>(reinterpret_cast<uintptr_t>(&batchLoadOpFromBufArgs));
+    cceKernel.paramBase = paramBase;
+    tsKernelInfo.kernelType = 2;
+    tsKernelInfo.kernelBase.cceKernel = cceKernel;
+
+    int retStatus = kernel_.Compute(tsKernelInfo);
+    EXPECT_EQ(retStatus, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+}

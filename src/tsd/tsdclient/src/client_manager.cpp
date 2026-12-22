@@ -214,7 +214,7 @@ TSD_StatusT ClientManager::SetRunMode(const std::string& valueStr)
     if (valueStr == "THREAD_MODE") {
         g_runningMode = RunningMode::THREAD_MODE;
     }
-    TSD_RUN_INFO("[TsdClient] set run mode success. runmode[%u]", g_runningMode);
+    TSD_RUN_INFO("[TsdClient] set run mode success. runmode[%u]", static_cast<uint32_t>(g_runningMode));
     return tsd::TSD_OK;
 }
 
@@ -222,7 +222,7 @@ TSD_StatusT ClientManager::SetAicpuSchedMode(const uint32_t schedMode)
 {
     if (schedMode >= AICPU_SCHED_MODE_INVALID) {
         TSD_RUN_WARN(
-            "[TsdClient] Invalid aicpu sched mode use interrupt mode. in=%u, max=%u", schedMode,
+            "[TsdClient] Invalid aicpu sched mode, use interrupt mode. in=%u, max=%u", schedMode,
             static_cast<uint32_t>(AICPU_SCHED_MODE_INVALID));
         aicpuSchedMode_ = AICPU_SCHED_MODE_INTERRUPT;
         return tsd::TSD_OK;

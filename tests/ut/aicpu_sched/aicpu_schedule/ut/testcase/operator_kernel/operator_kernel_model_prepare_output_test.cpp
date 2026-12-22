@@ -269,3 +269,17 @@ TEST_F(OperatorKernelModelPrepareOutputTest, ModelPrepareOutWithTensorDesc_Succe
     // MarkStaticNNOutPutIndex is called after all parameter checks
     EXPECT_EQ(markModel.GetCurStaticNNModelOutputIndex(), 1U);
 }
+
+TEST_F(OperatorKernelModelPrepareOutputTest, ModelPrepareOutputNonZeroCpy_MemcpyFail)
+{
+    MOCKER(halMbufGetBuffAddr).stubs().will(invoke(halMbufGetBuffAddrFake));
+    MOCKER(memcpy_s).stubs().will(returnValue(1));
+    char srcVal[16] = {0};
+    char dstVal[mbufDataOffSet + sizeof(srcVal)] = {0};
+    ProcessOutputInfo outputInfoT = {};
+    outputInfoT.srcPtr = (uint64_t)&srcVal;
+    outputInfoT.dataSize = sizeof(srcVal);
+    Mbuf* outMbuf = (Mbuf*)dstVal;
+    int ret = baseKernel_.PrepareOutputNonZeroCpy(outputInfoT, outMbuf, nullptr);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR);
+}

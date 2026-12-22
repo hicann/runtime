@@ -246,7 +246,7 @@ RuntimeThreadAicpuStatus ResolveMemoryRegion(
     const uint64_t maxAddress = static_cast<uint64_t>(std::numeric_limits<uintptr_t>::max());
     if ((memory.address == 0U) || (memory.address > maxAddress) || (memory.size > (maxAddress - memory.address))) {
         aicpusd_err(
-            "Resolve DataDump tensor address failed, stream_id=%u, task_id=%u, side=%s, index=%zu, size=%llu.",
+            "Resolve DataDump tensor address failed, stream_id=%u, task_id=%u, side=%s, index=%zu, size=%llu bytes.",
             static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), side, index,
             static_cast<unsigned long long>(memory.size));
         return RuntimeThreadAicpuStatus::DATADUMP_ADDRESS_INVALID;
@@ -570,7 +570,7 @@ RuntimeThreadAicpuStatus ValidateTensor(
         return RuntimeThreadAicpuStatus::OK;
     }
     aicpusd_err(
-        "Invalid DataDump tensor, stream_id=%u, task_id=%u, side=%s, index=%zu, address_valid=%u, size=%llu.",
+        "Invalid DataDump tensor, stream_id=%u, task_id=%u, side=%s, index=%zu, address_valid=%u, size=%llu bytes.",
         static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), side, index,
         static_cast<uint32_t>(baseAddress != nullptr), static_cast<unsigned long long>(tensor.memory.size));
     return RuntimeThreadAicpuStatus::DATADUMP_TENSOR_INVALID;
@@ -591,7 +591,7 @@ RuntimeThreadAicpuStatus AppendStatsRows(const OpDumpInfo& op, const OpDataView&
             if (status != RuntimeThreadAicpuStatus::OK) {
                 aicpusd_err(
                     "Generate input DataDump statistics failed, stream_id=%u, task_id=%u, index=%zu, data_type=%d, "
-                    "size=%llu, status=%u.",
+                    "size=%llu bytes, status=%u.",
                     static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), index,
                     input.dataType, static_cast<unsigned long long>(input.memory.size), static_cast<uint32_t>(status));
                 return status;
@@ -613,7 +613,7 @@ RuntimeThreadAicpuStatus AppendStatsRows(const OpDumpInfo& op, const OpDataView&
             if (status != RuntimeThreadAicpuStatus::OK) {
                 aicpusd_err(
                     "Generate output DataDump statistics failed, stream_id=%u, task_id=%u, index=%zu, data_type=%d, "
-                    "size=%llu, status=%u.",
+                    "size=%llu bytes, status=%u.",
                     static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), index,
                     tensorOutput.dataType, static_cast<unsigned long long>(tensorOutput.memory.size),
                     static_cast<uint32_t>(status));
@@ -646,8 +646,8 @@ RuntimeThreadAicpuStatus DumpStats(const OpDumpInfo& op, const OpDataView& dataV
         file.close();
         RemoveIncompleteFile(filePath);
         aicpusd_err(
-            "Write DataDump statistics file failed, path=%s, size=%zu, errno=%d.", filePath.c_str(), contents.size(),
-            writeError);
+            "Write DataDump statistics file failed, path=%s, size=%zu bytes, errno=%d.", filePath.c_str(),
+            contents.size(), writeError);
         return RuntimeThreadAicpuStatus::DATADUMP_WRITE_FILE_FAILED;
     }
     return FinishDumpFile(file, filePath);
@@ -695,8 +695,8 @@ RuntimeThreadAicpuStatus AbortTensorWrite(
     file.close();
     RemoveIncompleteFile(filePath);
     aicpusd_err(
-        "Write DataDump tensor file failed, path=%s, part=%s, index=%zu, size=%llu, errno=%d.", filePath.c_str(), part,
-        index, static_cast<unsigned long long>(size), writeError);
+        "Write DataDump tensor file failed, path=%s, part=%s, index=%zu, size=%llu bytes, errno=%d.", filePath.c_str(),
+        part, index, static_cast<unsigned long long>(size), writeError);
     return RuntimeThreadAicpuStatus::DATADUMP_WRITE_FILE_FAILED;
 }
 

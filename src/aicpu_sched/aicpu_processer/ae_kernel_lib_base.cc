@@ -17,7 +17,7 @@ aeStatus_t AIKernelsLibBase::Init()
     const aicpu::status_t status = aicpu::GetAicpuRunMode(tempRunMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
         runMode_ = aicpu::PROCESS_PCIE_MODE;
-        AE_RUN_WARN_LOG(AE_MODULE_ID, "Get current aicpu ctx failed. Default run mode is %u.", runMode_);
+        AE_RUN_WARN_LOG(AE_MODULE_ID, "Get current aicpu context failed. Default run mode is %u.", runMode_);
     }
     runMode_ = static_cast<aicpu::AicpuRunMode>(tempRunMode);
     return soMngr_.Init();

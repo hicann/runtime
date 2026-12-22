@@ -59,11 +59,18 @@ TSD_StatusT HdcClient::InitPre()
     if (isClientClose_) {
         uint32_t tryNum = 0U;
         const drvHdcServiceType drvType = HDC_SERVICE_TYPE_TSD;
-        while ((drvHdcClientCreate(
-                   &hdcClient_, static_cast<int32_t>(HDC_CLIENT_DEFAULT_MAX_SESSION_NUM), drvType,
-                   static_cast<int32_t>(HDC_RESERVE_VALUE))) != DRV_ERROR_NONE) {
+        drvError_t hdcRet = DRV_ERROR_NONE;
+        while (true) {
+            hdcRet = drvHdcClientCreate(
+                &hdcClient_, static_cast<int32_t>(HDC_CLIENT_DEFAULT_MAX_SESSION_NUM), drvType,
+                static_cast<int32_t>(HDC_RESERVE_VALUE));
+            if (hdcRet == DRV_ERROR_NONE) {
+                break;
+            }
             if (tryNum >= HDC_CLIENT_RETRY_MAX_NUM) {
-                TSD_ERROR("deviceId=%u,drvtype=%u,hdcclient failed", deviceId_, drvType);
+                TSD_ERROR(
+                    "deviceId=%u, drvtype=%d, hdc client failed, ret=%d", deviceId_, static_cast<int32_t>(drvType),
+                    static_cast<int32_t>(hdcRet));
                 return TSD_HDC_CLIENT_INIT_ERROR;
             }
             ++tryNum;
@@ -86,7 +93,7 @@ TSD_StatusT HdcClient::CommInit(const uint32_t clientPid, const bool isAdcEnv)
     TSD_CHECK(tdtRet == TSD_OK, tdtRet, "hdc client init pre failed");
     tdtRet = hdcCommon_.InitMsgSize();
     if (tdtRet != TSD_OK) {
-        TSD_ERROR("initMsgSize() fail");
+        TSD_ERROR("initMsgSize() failed, ret=%d", static_cast<int32_t>(tdtRet));
         return TSD_HDC_CLIENT_INIT_ERROR;
     }
     hdcCommon_.SetAdcEnv(isAdcEnv);
@@ -118,7 +125,7 @@ TSD_StatusT HdcClient::CommRecvData(const uint32_t sessionId, const bool ignoreR
             TSD_RUN_INFO("recv msg result:%u is not TSD_OK", recvResult);
         } else {
             TSD_CHECK_NO_RETURN_RUNINFO_LOG(
-                recvResult != TSD_HDC_SERVER_CLIENT_SOCKET_CLOSED, "recv no msg by socket closed");
+                recvResult != TSD_HDC_SERVER_CLIENT_SOCKET_CLOSED, "recv no msg because socket is closed");
             TSD_CHECK_NO_RETURN(
                 recvResult == TSD_HDC_SERVER_CLIENT_SOCKET_CLOSED, "[deviceId=%u][sessionId=%u] recv msg failed",
                 deviceId_, sessionId);
@@ -216,7 +223,7 @@ TSD_StatusT HdcClient::CheckHdcConnection(const uint32_t& sessionId)
     inspector->SetVersionInfo(hdcMsg);
     const TSD_StatusT ret = CommSendMsg(sessionId, hdcMsg);
     if (ret != TSD_OK) {
-        TSD_ERROR("CommSendMsg Failed, SendPidMsg sessionId=%u", sessionId);
+        TSD_ERROR("CommSendMsg failed, SendPidMsg sessionId=%u, ret=%d", sessionId, static_cast<int32_t>(ret));
         return ret;
     }
     TSD_StatusT recvResult = TSD_OK;
@@ -228,7 +235,7 @@ TSD_StatusT HdcClient::CheckHdcConnection(const uint32_t& sessionId)
 
     if (recvResult != TSD_OK) {
         TSD_CHECK_NO_RETURN_RUNINFO_LOG(
-            recvResult != TSD_HDC_SERVER_CLIENT_SOCKET_CLOSED, "recv no msg by socket closed");
+            recvResult != TSD_HDC_SERVER_CLIENT_SOCKET_CLOSED, "recv no msg because socket is closed");
         TSD_CHECK_NO_RETURN(
             recvResult == TSD_HDC_SERVER_CLIENT_SOCKET_CLOSED, "[deviceId=%u][sessionId=%u] recv msg failed", deviceId_,
             sessionId);
@@ -241,7 +248,7 @@ TSD_StatusT HdcClient::CheckHdcConnection(const uint32_t& sessionId)
     TSD_CHECK(
         inspector->PeerVersionCheck(hdcMsg.version_info()), TSD_HDC_RECV_MSG_ERROR,
         "client and server version is inconsistent, you need to update your software");
-    TSD_RUN_INFO("Service create hdc successfully.");
+    TSD_RUN_INFO("Create hdc service successfully.");
     return TSD_OK;
 }
 
@@ -261,7 +268,7 @@ TSD_StatusT HdcClient::GetHdcSession(const uint32_t sessionId, HDC_SESSION& sess
     }
     const auto iter = hdcClientSessionMap_.find(localSessionId);
     if (iter == hdcClientSessionMap_.end()) {
-        TSD_RUN_INFO("[TsdEVENT] HdcClient::GetHdcSession(): the %d session does not exist", localSessionId);
+        TSD_RUN_INFO("[TsdEVENT] HdcClient::GetHdcSession(): the %u session does not exist", localSessionId);
         return TSD_HDC_SESSION_DO_NOT_EXIST;
     }
     session = hdcClientSessionMap_[localSessionId];
@@ -285,7 +292,7 @@ TSD_StatusT HdcClient::CommGetVersionVerify(const uint32_t sessionId, std::share
 
     const auto iter = hdcClientVerifyMap_.find(localSessionId);
     if (iter == hdcClientVerifyMap_.end()) {
-        TSD_RUN_INFO("HdcClient::CommGetVersionVerify(): the %u VersionVerify does not exist", localSessionId);
+        TSD_RUN_INFO("HdcClient::CommGetVersionVerify(): VersionVerify[%u] does not exist", localSessionId);
         return TSD_HDC_SESSION_DO_NOT_EXIST;
     }
     inspector = iter->second;
@@ -379,7 +386,7 @@ void HdcClient::DestroyClient()
     TSD_INFO("begin drvHdcClientDestroy");
     const hdcError_t retVal = drvHdcClientDestroy(hdcClient_);
     if (retVal != DRV_ERROR_NONE) {
-        TSD_ERROR("drvHdcClientDestroy() return %d", retVal);
+        TSD_ERROR("drvHdcClientDestroy() returned %d", retVal);
     }
     TSD_INFO("end drvHdcClientDestroy");
     isClientClose_ = true;
@@ -423,7 +430,7 @@ TSD_StatusT HdcClient::CommSendMsg(const uint32_t sessionId, const HDCMessage& m
     HDC_SESSION session = nullptr;
     const TSD_StatusT ret = GetHdcSession(sessionId, session);
     if (ret != TSD_OK) {
-        TSD_RUN_WARN("GetHdcSession was not successful, ret[%d]", ret);
+        TSD_RUN_WARN("GetHdcSession was not successful, ret[%u]", ret);
         return TSD_HDC_SEND_MSG_ERROR;
     }
     std::shared_ptr<VersionVerify> inspector = nullptr;
@@ -448,7 +455,7 @@ TSD_StatusT HdcClient::RecvMsg(const uint32_t sessionId, HDCMessage& msg, const 
     HDC_SESSION session = nullptr;
     const TSD_StatusT ret = GetHdcSession(sessionId, session);
     if (ret != TSD_OK) {
-        TSD_RUN_WARN("[TsdEVENT] GetHdcSession was not successful, ret[%d]", ret);
+        TSD_RUN_WARN("[TsdEVENT] GetHdcSession was not successful, ret[%u]", ret);
         return TSD_HDC_RECV_MSG_ERROR;
     }
 

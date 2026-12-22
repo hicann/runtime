@@ -130,9 +130,9 @@ int32_t OperatorKernelZeroCpyV2::DoCompute(AddrMapInfoV2& mapInfo, const RunCont
             const uint64_t baseAddr = PtrToValue(srcDataPtr);
             if ((UINT64_MAX - baseAddr) < static_cast<uint64_t>(skipSize)) {
                 aicpusd_err(
-                    "AddrMapInfoV2 extendInfo skip size[%u] + baseAddr will overflow, modelId[%u], "
-                    "streamId[%u].",
-                    skipSize, taskContext.modelId, taskContext.streamId);
+                    "AddrMapInfoV2 extendInfo skip size[%u bytes] + baseAddr[0x%llx] will overflow, limit[UINT64_MAX], "
+                    "modelId[%u], streamId[%u].",
+                    skipSize, static_cast<unsigned long long>(baseAddr), taskContext.modelId, taskContext.streamId);
                 return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
             }
             *dstPtr = ValueToPtr(baseAddr + static_cast<uint64_t>(skipSize));
@@ -178,7 +178,7 @@ int32_t OperatorKernelZeroCpyV2::UpdateDataPtrExtend(
         const int32_t ret = OperatorKernelCommon::GetMbufDataSize(mbufAddr, dataSize);
         if ((ret != AICPU_SCHEDULE_OK) || (dataSize < sizeof(RuntimeTensorDesc))) {
             aicpusd_err(
-                "Failed to get mbuf data size, ret = %d, dataSize[%lu] vs threshold[%zu]", ret, dataSize,
+                "Failed to get mbuf data size, ret = %d, dataSize[%lu bytes] vs threshold[%zu bytes]", ret, dataSize,
                 sizeof(RuntimeTensorDesc));
             return (ret != AICPU_SCHEDULE_OK) ? ret : AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
         }

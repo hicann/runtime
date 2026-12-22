@@ -493,3 +493,21 @@ TEST_F(PackageCheckCodeServiceComponentTest, GetCannHsPkgCheckCode_WaitRspFail_R
     EXPECT_EQ(stub->recvCount_, 1);
     GlobalMockObject::verify();
 }
+
+TEST_F(PackageCheckCodeServiceComponentTest, SaveDeviceCheckCode_CannHsResponse_HashListEmpty_SkipsStoringHash)
+{
+    // 消息中 hash 列表为空：覆盖日志 "Get package hash size from msg failed, the size is empty" 的分支
+    HDCMessage msg;
+    msg.set_type(HDCMessage::TSD_GET_DEVICE_CANN_HS_CHECKCODE_RSP);
+    msg.set_tsd_rsp_code(0);
+    ProcessModeManager processModeManager(deviceId, 0);
+    auto& packageManager = processModeManager.GetPackageManager();
+    packageManager.ctx_.pkgRspCode = ResponseCode::FAIL;
+    ASSERT_TRUE(packageManager.hashStore_.GetPkgDeviceHashValue().empty());
+
+    packageManager.SaveDeviceCheckCode(msg);
+
+    // 提前返回：不应写入 hash，也不应根据 tsd_rsp_code 更新响应码
+    EXPECT_TRUE(packageManager.hashStore_.GetPkgDeviceHashValue().empty());
+    EXPECT_EQ(static_cast<uint32_t>(packageManager.ctx_.pkgRspCode), static_cast<uint32_t>(ResponseCode::FAIL));
+}

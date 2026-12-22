@@ -996,3 +996,43 @@ TEST_F(AICPUScheduleInterfaceTEST, CheckTsKernelSupportedFailed)
     int32_t ret = HwTsKernelRegister::Instance().CheckTsKernelSupported("test");
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
 }
+
+TEST_F(AICPUScheduleInterfaceTEST, InitAICPUScheduler_GetDeployContextFailed)
+{
+    // GetAicpuDeployContext 失败：覆盖 "Get current deploy context failed." 分支
+    pid_t hostPid = 0;
+    const char* pidSign = "test";
+    const bool isOnline = true;
+    AicpuScheduleInterface::GetInstance().UpdateOrInsertStartFlag(0U, false);
+    MOCKER(GetAicpuDeployContext)
+        .stubs()
+        .with(outBound(DeployContext::DEVICE))
+        .will(returnValue(AICPU_SCHEDULE_ERROR_INNER_ERROR));
+    std::vector<uint32_t> deviceVec;
+    deviceVec.push_back(0);
+    int ret = AicpuScheduleInterface::GetInstance().InitAICPUScheduler(
+        deviceVec, hostPid, pidSign, PROFILING_CLOSE, 0, isOnline);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
+}
+
+TEST_F(AICPUScheduleInterfaceTEST, Destroy_SendDestroyMsgToTsFailed)
+{
+    // tsDevSendMsgAsync 失败：覆盖 "Failed to send destroy model" 分支
+    AicpuModel model;
+    model.modelTsId_ = 1U; // 小于 AICPU_SCHEDULE_TS_ID，才会向 ts 发送 destroy 消息
+    MOCKER_CPP(&AicpuModelManager::GetModel).stubs().will(returnValue(&model));
+    MOCKER_CPP(&AicpuModel::ModelDestroy).stubs().will(returnValue(AICPU_SCHEDULE_OK));
+    MOCKER(tsDevSendMsgAsync).stubs().will(returnValue(-1));
+    EXPECT_EQ(AicpuScheduleInterface::GetInstance().Destroy(0U), AICPU_SCHEDULE_OK);
+}
+
+TEST_F(AICPUScheduleInterfaceTEST, Destroy_SendDestroyMsgToTsSuccess)
+{
+    // tsDevSendMsgAsync 成功：覆盖 "Successfully sent destroy model" 分支
+    AicpuModel model;
+    model.modelTsId_ = 1U; // 小于 AICPU_SCHEDULE_TS_ID，才会向 ts 发送 destroy 消息
+    MOCKER_CPP(&AicpuModelManager::GetModel).stubs().will(returnValue(&model));
+    MOCKER_CPP(&AicpuModel::ModelDestroy).stubs().will(returnValue(AICPU_SCHEDULE_OK));
+    MOCKER(tsDevSendMsgAsync).stubs().will(returnValue(0));
+    EXPECT_EQ(AicpuScheduleInterface::GetInstance().Destroy(0U), AICPU_SCHEDULE_OK);
+}

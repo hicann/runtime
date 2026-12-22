@@ -397,3 +397,56 @@ TEST_F(AICPUModelErrProcTEST, ReportErrLogFail)
     const auto ret = AicpuModelErrProc::GetInstance().ReportErrLog(info);
     EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_INNER_ERROR);
 }
+
+TEST_F(AICPUModelErrProcTEST, RecordAicpuOpErrLogCopyOpNameFail)
+{
+    // 复制 opName 失败：覆盖 "Failed to copy opName" 分支，错误日志缓冲区保持未被写入
+    AicpuModel model;
+    model.modelTsId_ = 0;
+    MOCKER_CPP(&AicpuModelManager::GetModel).stubs().will(returnValue(&model));
+
+    RunContext ctx = {.modelId = 0};
+    AicpuTaskInfo taskInfo = {};
+    const char* kernelName = "testKernel";
+    taskInfo.kernelName = PtrToValue(kernelName);
+    const uint32_t resultCode = 1U;
+
+    AicpuModelErrProc modelErrProc;
+    const uint32_t buffLen = 1024;
+    std::unique_ptr<char[]> buff(new (std::nothrow) char[buffLen]());
+    ASSERT_NE(buff, nullptr);
+    memset(buff.get(), 0, buffLen);
+    modelErrProc.SetLogBuffAddr(0, PtrToValue(buff.get()), buffLen);
+    ASSERT_EQ(modelErrProc.isBuffValid_[0], true);
+
+    MOCKER(memcpy_s).stubs().will(returnValue(-1));
+    modelErrProc.RecordAicpuOpErrLog(ctx, taskInfo, resultCode);
+    EXPECT_EQ(buff[0], 0);
+}
+
+TEST_F(AICPUModelErrProcTEST, RecordAicpuOpErrLogCopyErrDescFail)
+{
+    // 复制 opName 成功、复制 errDesc 失败：覆盖 "Failed to copy errDesc" 分支
+    AicpuModel model;
+    model.modelTsId_ = 0;
+    MOCKER_CPP(&AicpuModelManager::GetModel).stubs().will(returnValue(&model));
+
+    RunContext ctx = {.modelId = 0};
+    AicpuTaskInfo taskInfo = {};
+    const char* kernelName = "testKernel";
+    taskInfo.kernelName = PtrToValue(kernelName);
+    const uint32_t resultCode = 1U;
+
+    AicpuModelErrProc modelErrProc;
+    const uint32_t buffLen = 1024;
+    std::unique_ptr<char[]> buff(new (std::nothrow) char[buffLen]());
+    ASSERT_NE(buff, nullptr);
+    memset(buff.get(), 0, buffLen);
+    modelErrProc.SetLogBuffAddr(0, PtrToValue(buff.get()), buffLen);
+    ASSERT_EQ(modelErrProc.isBuffValid_[0], true);
+
+    // 第一次 memcpy_s（opName）返回成功，第二次（errDesc）返回失败
+    MOCKER(memcpy_s).stubs().will(returnValue(0)).then(returnValue(-1));
+    modelErrProc.RecordAicpuOpErrLog(ctx, taskInfo, resultCode);
+    EXPECT_EQ(buff[0], 0);
+}

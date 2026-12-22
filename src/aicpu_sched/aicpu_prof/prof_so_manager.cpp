@@ -64,7 +64,7 @@ void ProfSoManager::LoadSo()
         "MsprofReportAdditionalInfo",
     };
     InitFunctionMap(funcName);
-    AICPU_LOG_INFO("Load profiling so successfully. [%u]", isProfApiSo);
+    AICPU_LOG_INFO("Load profiling so successfully. [%d]", isProfApiSo);
 }
 
 void ProfSoManager::InitFunctionMap(const std::vector<std::string>& funcName)

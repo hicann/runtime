@@ -52,7 +52,7 @@ void VersionVerify::SetVersionInfo(HDCMessage& msg) const
             serializedFeatures = serializedFeatures + feature;
             fl->add_feature(feature);
         }
-        TSD_INFO("send feature_info:{msgType:%u, features:{%s}}", iter.first, serializedFeatures.c_str());
+        TSD_INFO("send feature_info:{msgType:%d, features:{%s}}", iter.first, serializedFeatures.c_str());
     }
 }
 

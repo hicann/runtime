@@ -41,7 +41,7 @@ void FeatureCtrl::Init(const int64_t hardwareVersion, const uint32_t deviceId)
         if ((drvRet == DRV_ERROR_NONE) &&
             (strncmp(&socVersion[0U], "Ascend910_93", strnlen("Ascend910_93", SOC_VERSION_LEN)) == 0)) {
             aicpuFeatureDoubleDieProduct_ = true;
-            aicpusd_info("set isDoubleDieProduct_");
+            aicpusd_info("aicpuFeatureDoubleDieProduct_ is set to true.");
         }
     }
 }

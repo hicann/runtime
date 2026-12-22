@@ -47,7 +47,7 @@ int32_t InitAICPUDatadump(const uint32_t deviceId, const pid_t hostPid)
     auto deployContext = AicpuSchedule::DeployContext::DEVICE;
     const int32_t status = AicpuSchedule::GetAicpuDeployContext(deployContext);
     if (status != AicpuSchedule::AICPU_SCHEDULE_OK) {
-        aicpusd_err("Get current deploy ctx failed.");
+        aicpusd_err("Get current deploy context failed, ret[%d].", status);
         return status;
     }
     process_sign pidSign;

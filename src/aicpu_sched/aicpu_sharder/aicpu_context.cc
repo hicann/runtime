@@ -235,8 +235,8 @@ status_t SetOpname(const std::string& opname)
     }
     // maintenance function, if failed just print event log
     AICPUE_RUN_LOGW(
-        "set op name[%s] failed, thread index[%u] should be less than total aicpu core count[%u],"
-        " and ops name array addr cannot null",
+        "set op name[%s] failed, thread index[%u] should be less than total aicpu core count[%u], and ops name array "
+        "addr cannot be null",
         opname.c_str(), g_threadIndex, g_aicpuCoreCnt);
     return AICPU_ERROR_NONE;
 }
@@ -250,8 +250,8 @@ status_t GetOpname(uint32_t threadIndex, std::string& opname)
     opname = "null";
     // maintenance function, if failed just print event log
     AICPUE_RUN_LOGW(
-        "get op name failed, thread index[%u] should be less than total aicpu core count[%u],"
-        " and ops name array addr cannot null",
+        "get op name failed, thread index[%u] should be less than total aicpu core count[%u], and ops name array addr "
+        "cannot be null",
         g_threadIndex, g_aicpuCoreCnt);
     return AICPU_ERROR_NONE;
 }
@@ -396,8 +396,7 @@ status_t UnRegisterCallback(const uint32_t eventId, const uint32_t subeventId)
     const auto iter = g_funcMap.find(eventId);
     if (iter == g_funcMap.end()) {
         AICPUE_RUN_LOGW(
-            "skip unregister event callback function, cannot find callback function by eventId[%u] "
-            "subeventId[%u]",
+            "skip unregistering event callback function, cannot find callback function by eventId[%u] subeventId[%u]",
             eventId, subeventId);
         return AICPU_ERROR_NONE;
     }
@@ -406,8 +405,7 @@ status_t UnRegisterCallback(const uint32_t eventId, const uint32_t subeventId)
     const auto subIter = subMap.find(subeventId);
     if (subIter == subMap.end()) {
         AICPUE_RUN_LOGW(
-            "skip unregister event callback function, cannot find callback function by eventId[%u] "
-            "subeventId[%u]",
+            "skip unregistering event callback function, cannot find callback function by eventId[%u] subeventId[%u]",
             eventId, subeventId);
         return AICPU_ERROR_NONE;
     }

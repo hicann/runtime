@@ -108,7 +108,8 @@ int32_t ThreadPool::CreateWorker()
         }
         if (threadStatus_[threadIndex] != ThreadStatus::THREAD_RUNNING) {
             (void)signal(SIGCHLD, oldHandler);
-            aicpusd_err("create thread[%zu] failed, status[%d]", threadIndex, threadStatus_[threadIndex]);
+            aicpusd_err(
+                "create thread[%zu] failed, status[%d]", threadIndex, static_cast<int32_t>(threadStatus_[threadIndex]));
             return AICPU_SCHEDULE_ERROR_INIT_FAILED;
         }
     }
@@ -126,7 +127,7 @@ int32_t ThreadPool::CreateWorker()
 
 int32_t ThreadPool::CreateOneWorker(const uint32_t threadIndex)
 {
-    aicpusd_info("CreateOneWorker index[%d]", threadIndex);
+    aicpusd_info("CreateOneWorker index[%u]", threadIndex);
     try {
         std::thread th(&ThreadPool::Work, threadIndex);
         workers_.emplace_back(std::move(th));
@@ -235,7 +236,7 @@ int32_t ThreadPool::SecureCompute(const uint32_t threadIndex)
     ret = seccomp_load(ctx);
     if (ret != 0) {
         threadStatus_[static_cast<size_t>(threadIndex)] = ThreadStatus::THREAD_EXIT;
-        aicpusd_err("Execute seccomp_load failed, thread threadIndex[%u], ret[%d].", threadIndex, ret);
+        aicpusd_err("Failed to execute seccomp_load, thread threadIndex[%u], ret[%d].", threadIndex, ret);
         return AICPU_SCHEDULE_ERROR_COMMON_ERROR;
     }
     threadStatus_[static_cast<size_t>(threadIndex)] = ThreadStatus::THREAD_RUNNING;
@@ -299,14 +300,14 @@ uint32_t ThreadPool::GetNoAicpuCcpuPhysIndex(const size_t threadIndex) const
     }
     const uint32_t physIndex = AicpuDrvManager::GetInstance().GetCcpuPhysIndex(ccpuLogIndex);
     aicpusd_info(
-        "no aicpu worker[%zu] bind to ctrlcpu logIndex[%u], physIndex[%u]", threadIndex, ccpuLogIndex, physIndex);
+        "no aicpu worker[%zu] is bound to ctrlcpu logIndex[%u], physIndex[%u]", threadIndex, ccpuLogIndex, physIndex);
     return physIndex;
 }
 
 int32_t ThreadPool::WriteTidForAffinity(const size_t threadIndex)
 {
     if (threadIndex >= threadStatus_.size()) {
-        aicpusd_err("threadIndex[%zu], out of rank[0, %zu]", threadIndex, threadStatus_.size());
+        aicpusd_err("threadIndex[%zu], out of range[0, %zu]", threadIndex, threadStatus_.size());
         return AICPU_SCHEDULE_ERROR_INIT_FAILED;
     }
 
@@ -377,8 +378,8 @@ int32_t ThreadPool::SetAffinityByPm(const size_t threadIndex)
     if (ret != 0U) {
         threadStatus_[threadIndex] = ThreadStatus::THREAD_EXIT;
         aicpusd_err(
-            "set affinity failed ret[%d], aicpu logical threadIndex[%zu], "
-            "aicpu physical threadIndex[%u],tid[%u], device id[%u]",
+            "set affinity failed ret[%u], aicpu logical threadIndex[%zu], aicpu physical threadIndex[%u], tid[%d], "
+            "device id[%u]",
             ret, threadIndex, physIndex, tid, AicpuDrvManager::GetInstance().GetDeviceId());
         return AICPU_SCHEDULE_ERROR_INIT_FAILED;
     }
@@ -407,7 +408,7 @@ int32_t ThreadPool::SetAffinityBySelf(const size_t threadIndex)
     if (hasAicpu_ && (&halGetVdevNum != nullptr)) {
         int32_t result = halGetVdevNum(&devNum);
         if (result != 0) {
-            aicpusd_err("custom halGetVdevNum, failed result[%d]", result);
+            aicpusd_err("custom halGetVdevNum failed, result[%d]", result);
             return AICPU_SCHEDULE_ERROR_INIT_FAILED;
         }
     }
@@ -434,14 +435,14 @@ int32_t ThreadPool::SetAffinityBySelf(const size_t threadIndex)
     if (ret != 0) {
         threadStatus_[threadIndex] = ThreadStatus::THREAD_EXIT;
         aicpusd_err(
-            "set affinity failed ret[%d], aicpu logical threadIndex[%u], aicpu physical threadIndex[%u], "
-            "device id[%u]",
+            "set affinity failed ret[%d], aicpu logical threadIndex[%zu], aicpu physical threadIndex[%u], device "
+            "id[%u]",
             ret, threadIndex, physIndex, AicpuDrvManager::GetInstance().GetDeviceId());
         return AICPU_SCHEDULE_ERROR_INIT_FAILED;
     }
     threadStatus_[threadIndex] = ThreadStatus::THREAD_RUNNING;
     aicpusd_info(
-        "set affinity success, aicpu logical threadIndex[%u], aicpu physical threadIndex[%u], device id[%u]",
+        "set affinity success, aicpu logical threadIndex[%zu], aicpu physical threadIndex[%u], device id[%u]",
         threadIndex, physIndex, AicpuDrvManager::GetInstance().GetDeviceId());
     return AICPU_SCHEDULE_OK;
 }
@@ -464,7 +465,7 @@ int32_t ThreadPool::SetAffinity(const size_t threadIndex, const uint32_t deviceI
     } else {
         res = SetAffinityBySelf(threadIndex);
         aicpusd_run_info(
-            "aicpu bind tid by self, cpuSetFlag:[%s], threadIndex[%zu], deviceId[%u], res[%d].", cpuSetFlag.c_str(),
+            "aicpu binds tid by itself, cpuSetFlag:[%s], threadIndex[%zu], deviceId[%u], res[%d].", cpuSetFlag.c_str(),
             threadIndex, AicpuDrvManager::GetInstance().GetDeviceId(), res);
     }
     return res;

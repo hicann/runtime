@@ -368,3 +368,57 @@ TEST_F(AiCPUSharderUt, ParallelForHashSplitSchedulerFail)
         EXPECT_EQ(data_[i], 0);
     }
 }
+
+TEST_F(AiCPUSharderUt, ParallelForDoAllWorkItself)
+{
+    // splitKernelScheduler_ 为空：覆盖 "Do all work itself" 日志分支，work 在当前线程一次性执行
+    SharderNonBlock::GetInstance().Register(coreNum_, randomKernelScheduler, nullptr, splitKernelGetProcesser);
+    const auto worker = [this](int64_t start, int64_t end) {
+        for (int64_t i = start; i < end; ++i) {
+            data_[i] = defaultFillData_;
+        }
+    };
+    ParallelFor(dataLen_, 1, worker);
+    for (uint32_t i = 0U; i < dataLen_; ++i) {
+        EXPECT_EQ(data_[i], defaultFillData_);
+    }
+    // 用例结束时恢复注册信息，避免影响后续用例
+    SharderNonBlock::GetInstance().Register(
+        coreNum_, randomKernelScheduler, splitKernelScheduler, splitKernelGetProcesser);
+}
+
+TEST_F(AiCPUSharderUt, ParallelForCpuCoreNumInsufficientDoAllWorkItself)
+{
+    // cpuCoreNum_ <= 1：覆盖 "Do all work itself" 日志分支，work 在当前线程一次性执行
+    SharderNonBlock::GetInstance().Register(1U, randomKernelScheduler, splitKernelScheduler, splitKernelGetProcesser);
+    const auto worker = [this](int64_t start, int64_t end) {
+        for (int64_t i = start; i < end; ++i) {
+            data_[i] = defaultFillData_;
+        }
+    };
+    ParallelFor(dataLen_, 1, worker);
+    for (uint32_t i = 0U; i < dataLen_; ++i) {
+        EXPECT_EQ(data_[i], defaultFillData_);
+    }
+    // 用例结束时恢复注册信息，避免影响后续用例
+    SharderNonBlock::GetInstance().Register(
+        coreNum_, randomKernelScheduler, splitKernelScheduler, splitKernelGetProcesser);
+}
+
+TEST_F(AiCPUSharderUt, ParallelForSemPostFail)
+{
+    // 子任务 sem_post 失败：覆盖 "sem_post failed" 日志分支；sem_wait 同步 stub 失败避免阻塞
+    SharderNonBlock::GetInstance().Register(
+        coreNum_, randomKernelScheduler, splitKernelScheduler, splitKernelGetProcesser);
+    const auto worker = [this](int64_t start, int64_t end) {
+        for (int64_t i = start; i < end; ++i) {
+            data_[i] = defaultFillData_;
+        }
+    };
+    MOCKER(sem_post).stubs().will(returnValue(-1));
+    MOCKER(sem_wait).stubs().will(returnValue(-1));
+    ParallelFor(dataLen_, 1, worker);
+    for (uint32_t i = 0U; i < dataLen_; ++i) {
+        EXPECT_EQ(data_[i], defaultFillData_);
+    }
+}

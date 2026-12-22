@@ -63,7 +63,7 @@ void ComputeProcess::LoadKernelSo()
             const uint32_t loadSoCnt = 3U;
             const char_t* soNames[loadSoCnt] = {"libtf_kernels.so", "libaicpu_kernels.so", "libcpu_kernels.so"};
             (void)aeBatchLoadKernelSo(static_cast<uint32_t>(aicpu::KERNEL_TYPE_AICPU), loadSoCnt, &(soNames[0]));
-            aicpusd_run_info("End to preload aicpu so.");
+            aicpusd_run_info("Finished preloading aicpu so.");
         } catch (...) {
             // do nothing
         }
@@ -73,7 +73,7 @@ void ComputeProcess::LoadKernelSo()
 void ComputeProcess::LoadExtendKernelSo()
 {
     if (!FeatureCtrl::ShouldLoadExtendKernelSo()) {
-        aicpusd_info("no need load extend kernels so");
+        aicpusd_info("no need to load extend kernels so");
         return;
     }
 
@@ -83,7 +83,7 @@ void ComputeProcess::LoadExtendKernelSo()
         const uint32_t loadSoCnt = 2U;
         const char_t* soNames[loadSoCnt] = {"libaicpu_extend_kernels.so", "librt_aicpu_kernels.so"};
         (void)aeBatchLoadKernelSo(static_cast<uint32_t>(aicpu::KERNEL_TYPE_AICPU), loadSoCnt, &(soNames[0]));
-        aicpusd_run_info("End to preload extend kernel so.");
+        aicpusd_run_info("Finished preloading extend kernel so.");
     } catch (...) {
         // do nothing
     }
@@ -119,7 +119,7 @@ int32_t ComputeProcess::Start(
     if (runMode_ == aicpu::AicpuRunMode::PROCESS_PCIE_MODE) {
         ret = MemorySvmDevice();
         if (ret != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Memory svm device failed, ret=%d.", ret);
+            aicpusd_err("Init svm device memory failed, ret=%d.", ret);
             return ret;
         }
     }
@@ -215,7 +215,7 @@ int32_t ComputeProcess::StartTdtServer()
             }
         } else {
             isStartTdtFlag_ = false;
-            aicpusd_info("Not need to start tdt server.");
+            aicpusd_info("No need to start tdt server.");
             return AICPU_SCHEDULE_OK;
         }
     }
@@ -380,8 +380,7 @@ uint32_t ComputeProcess::SubmitBatchSplitKernelEventDc(const AICPUSharderTaskInf
     for (uint32_t i = 0U; i < remainNum; ++i) {
         if (!DoSplitKernelTask(taskInfo)) {
             aicpusd_err(
-                "Run single task failed after batch submit fail, parallelId=%u, submitNum=%u, "
-                "remainNum=%u, i=%u",
+                "Run single task failed after batch submit failed, parallelId=%u, submitNum=%u, remainNum=%u, i=%u",
                 taskInfo.parallelId, submitNum, remainNum, i);
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
@@ -478,7 +477,7 @@ int32_t ComputeProcess::MemorySvmDevice()
         }
         const drvError_t drvRet = halMemInitSvmDevice(hostPid_, vfId_, deviceVec_[i]);
         if (drvRet != DRV_ERROR_NONE) {
-            aicpusd_err("Drv mem init svm device[%u] failed ret[%d].", deviceVec_[i], drvRet);
+            aicpusd_err("Drv mem init svm device[%u] failed, ret[%d].", deviceVec_[i], drvRet);
             return AICPU_SCHEDULE_ERROR_DRV_ERR;
         }
     }

@@ -104,8 +104,8 @@ int32_t CustomOpPrivSwitchTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelI
     const uint32_t uniqueVfId = AicpuDrvManager::GetInstance().GetUniqueVfId();
     if (args->switchFlag == 0U) {
         aicpusd_run_info(
-            "Finish to process kernel CustomOpPrivSwitchTsKernel event. uniqueVfId[%u], switchFlag[0], "
-            "signature verification skipped, customOpPrivSwitchEnabled[0], retCode[%u].",
+            "Finished processing kernel CustomOpPrivSwitchTsKernel event. uniqueVfId[%u], switchFlag[0], signature "
+            "verification skipped, customOpPrivSwitchEnabled[0], retCode[%u].",
             uniqueVfId, static_cast<uint32_t>(args->retCode));
         return AICPU_SCHEDULE_OK;
     }
@@ -116,7 +116,7 @@ int32_t CustomOpPrivSwitchTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelI
     const CustomOpPrivRetCode result = customOpPrivSwitchEnabled ? CustomOpPrivRetCode::PRIVILEGE_ENABLED : failureCode;
     args->retCode = static_cast<uint8_t>(result);
     aicpusd_run_info(
-        "Finish to process kernel CustomOpPrivSwitchTsKernel event. uniqueVfId[%u], switchFlag[%u], "
+        "Finished processing kernel CustomOpPrivSwitchTsKernel event. uniqueVfId[%u], switchFlag[%u], "
         "signatureVerificationDisabled[%u], customOpPrivSwitchEnabled[%u], retCode[%u].",
         uniqueVfId, static_cast<uint32_t>(args->switchFlag), static_cast<uint32_t>(isVerificationDisabled),
         static_cast<uint32_t>(customOpPrivSwitchEnabled), static_cast<uint32_t>(args->retCode));
@@ -155,7 +155,7 @@ int32_t CustOperationCommon::GetGroupNameInfo(std::vector<std::string>& groupNam
     std::map<std::string, GroupShareAttr> buffGrpInfo = {};
     const int32_t ret = AicpuDrvManager::GetInstance().QueryProcBuffInfo(static_cast<uint32_t>(curPid), buffGrpInfo);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Fail to get group info of aicpusd[%d]", curPid);
+        aicpusd_err("Failed to get group info of aicpusd[%d]", curPid);
         return ret;
     }
 
@@ -163,7 +163,7 @@ int32_t CustOperationCommon::GetGroupNameInfo(std::vector<std::string>& groupNam
         if (groupInfo.second.admin == 1U) {
             groupNameList.emplace_back(groupInfo.first);
             groupNameStr = groupNameStr + groupInfo.first + ",";
-            aicpusd_info("Get aicpusd buff group[%s] succ.", groupInfo.first.c_str());
+            aicpusd_info("Get aicpusd buff group[%s] success.", groupInfo.first.c_str());
         }
     }
 
@@ -233,9 +233,10 @@ int32_t CustOperationCommon::StartCustProcess(const uint32_t loadLibNum, const c
         if (SendCtrlCpuMsg(
                 custAicpuPid, static_cast<uint32_t>(TsdSubEventType::TSD_EVENT_STOP_SUB_PROCESS_WAIT), nullptr, 0U) !=
             AICPU_SCHEDULE_OK) {
-            aicpusd_run_info("SendCtrlCpuMsg send to custaicpu failed");
+            aicpusd_run_info("SendCtrlCpuMsg send to custaicpu was not successful, custAicpuPid[%d]", custAicpuPid);
+        } else {
+            aicpusd_run_info("SendCtrlCpuMsg Send to custaicpu success, custAicpuPid[%d]", custAicpuPid);
         }
-        aicpusd_run_info("SendCtrlCpuMsg Send to custaicpu success");
         (void)StopWaitForCustAicpu();
         aicpusd_run_info("wait custaicpu attach group success");
     }
@@ -260,7 +261,7 @@ int32_t CustOperationCommon::StartCustProcess(const uint32_t loadLibNum, const c
         }
     }
 
-    aicpusd_run_info("StartCustProcess end");
+    aicpusd_run_info("StartCustProcess end, custAicpuPid[%d]", custAicpuPid);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -353,7 +354,8 @@ int32_t LoadOpFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
 {
     aicpusd_run_info("Begin to process ts kernel loadOpFromBuf");
     if (!AicpuCustSoManager::GetInstance().IsSupportCustAicpu()) {
-        aicpusd_err("Cust aicpu scheduler is not supported in message queue mode in LoadOpFromBuffTsKernel compute.");
+        aicpusd_err(
+            "Cust aicpu scheduler is not supported in message queue mode in LoadOpFromBuffTsKernel computation.");
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -389,7 +391,7 @@ int32_t LoadOpFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     uint32_t runMode;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed, status=%d.", status);
+        aicpusd_err("Get current aicpu context failed, status=%d.", status);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -409,7 +411,7 @@ int32_t LoadOpFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
         }
     }
 
-    aicpusd_run_info("End to process ts LoadOpFromBuf event.");
+    aicpusd_run_info("Finished processing ts LoadOpFromBuf event.");
     return AICPU_SCHEDULE_OK;
 }
 
@@ -420,7 +422,7 @@ int32_t BatchLoadSoFromBuffTsKernel::TryToStartCustProcess(
     uint32_t runMode = 0U;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed, status=%d.", status);
+        aicpusd_err("Get current aicpu context failed, status=%d.", status);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -440,7 +442,7 @@ int32_t BatchLoadSoFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernel
     aicpusd_info("Begin to process ts kernel BatchLoadOpFromBuf event.");
     if (!AicpuCustSoManager::GetInstance().IsSupportCustAicpu()) {
         aicpusd_err(
-            "Cust aicpu scheduler is not supported in message queue mode in BatchLoadSoFromBuffTsKernel compute.");
+            "Cust aicpu scheduler is not supported in message queue mode in BatchLoadSoFromBuffTsKernel computation.");
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -470,7 +472,7 @@ int32_t BatchLoadSoFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernel
     aicpusd_info("BatchLoadOpFromBuf soNum is %u.", soNum);
     const std::unique_ptr<const char_t*[]> soNames(new (std::nothrow) const char_t*[soNum]);
     if (soNames == nullptr) {
-        aicpusd_err("BatchLoadOpFromBuf kernel malloc for so names array failed, so number[%u]", soNum);
+        aicpusd_err("Allocating memory for so names array failed in BatchLoadOpFromBuf kernel, so number[%u]", soNum);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -505,7 +507,7 @@ int32_t BatchLoadSoFromBuffTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernel
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
-    aicpusd_info("End to process ts BatchLoadOpFromBuf event.");
+    aicpusd_info("Finished processing ts BatchLoadOpFromBuf event.");
     return AICPU_SCHEDULE_OK;
 }
 
@@ -513,7 +515,7 @@ int32_t DeleteCustOpTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
 {
     aicpusd_info("Begin to process ts kernel deleteCustOp event.");
     if (!AicpuCustSoManager::GetInstance().IsSupportCustAicpu()) {
-        aicpusd_err("Cust aicpu scheduler is not supported in message queue mode in DeleteCustOpTsKernel compute.");
+        aicpusd_err("Cust aicpu scheduler is not supported in message queue mode in DeleteCustOpTsKernel computation.");
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -543,7 +545,7 @@ int32_t DeleteCustOpTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
 
     // After delete so, check whether dir is empty
     (void)AicpuCustSoManager::GetInstance().CheckAndDeleteCustSoDir();
-    aicpusd_info("End to process ts deleteCustOp event.");
+    aicpusd_info("Finished processing ts deleteCustOp event.");
     return AICPU_SCHEDULE_OK;
 }
 

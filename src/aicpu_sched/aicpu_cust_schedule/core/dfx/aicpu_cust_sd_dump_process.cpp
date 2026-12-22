@@ -45,11 +45,11 @@ int32_t AicpuCustDumpProcess::InitDumpProcess(const uint32_t deviceId, const uin
     uint32_t runMode;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed.");
+        aicpusd_err("Get current aicpu context failed, status=%d.", static_cast<int32_t>(status));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     if (runMode != aicpu::AicpuRunMode::PROCESS_PCIE_MODE) {
-        aicpusd_info("not pcie mode no need this thread");
+        aicpusd_info("Not in pcie mode, no need for this thread");
         return AICPU_SCHEDULE_OK;
     }
     if ((initFlag_) || (workCnt == 0U)) {
@@ -96,13 +96,13 @@ int32_t AicpuCustDumpProcess::SetDataDumpThreadAffinity() const
         auto ret = ProcMgrBindThread(tid, ccpuIds);
         uint32_t tryTimes = 0;
         while ((ret != 0U) && (tryTimes <= 1)) {
-            aicpusd_warn("set affinity failed ret[%d], will try again", ret);
+            aicpusd_warn("set affinity failed ret[%u], will try again", ret);
             (void)usleep(SLEEP_USECS);
             ret = ProcMgrBindThread(tid, ccpuIds);
             tryTimes++;
         }
         if (ret != 0) {
-            aicpusd_err("aicpu bind tid by pm res[%d].", ret);
+            aicpusd_err("aicpu bind tid by pm res[%u].", ret);
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         } else {
             aicpusd_run_info("aicpu bind by pm success");
@@ -124,7 +124,7 @@ int32_t AicpuCustDumpProcess::SetDataDumpThreadAffinity() const
                 "Binding datadump thread to control CPU was not successful, will run in aicpu. ret=%d, reason=%s", ret,
                 strerror(errno));
         } else {
-            aicpusd_run_info("aicpu bind by self success");
+            aicpusd_run_info("Aicpu thread bound by itself successfully");
         }
     }
 
@@ -187,7 +187,8 @@ int32_t AicpuCustDumpProcess::InitWaitConVec(const uint32_t workCnt)
 int32_t AicpuCustDumpProcess::ProcessDumpMessage(const event_info& drvEventInfo)
 {
     if (static_cast<size_t>(drvEventInfo.priv.msg_len) != sizeof(AICPUDumpCustInfo)) {
-        aicpusd_err("The len[%u] is not correct[%zu].", drvEventInfo.priv.msg_len, sizeof(AICPUDumpCustInfo));
+        aicpusd_err(
+            "The len[%u bytes] is not correct[%zu bytes].", drvEventInfo.priv.msg_len, sizeof(AICPUDumpCustInfo));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     const AICPUDumpCustInfo* const info = PtrToPtr<const char_t, const AICPUDumpCustInfo>(drvEventInfo.priv.msg);
@@ -200,7 +201,7 @@ int32_t AicpuCustDumpProcess::ProcessDumpMessage(const event_info& drvEventInfo)
     uint32_t threadIndex = info->threadIndex;
     uint32_t streamId = info->streamId;
     uint32_t taskId = info->taskId;
-    aicpusd_info("Begin dump info, threadindex:%u, streamid:%u, taskid:%u.", threadIndex, streamId, taskId);
+    aicpusd_info("Begin to dump info, threadindex:%u, streamid:%u, taskid:%u.", threadIndex, streamId, taskId);
     if (waitCondVec_.size() > threadIndex) {
         if ((waitCondVec_[threadIndex].streamId == streamId) && (waitCondVec_[threadIndex].taskId == taskId)) {
             waitCondVec_[threadIndex].dumpRet = info->retCode;
@@ -234,7 +235,8 @@ int32_t AicpuCustDumpProcess::AICPUEventSetDfxInfo(const event_info& drvEventInf
     aicpusd_info("Begin to process set dfx info event.");
     const auto& privEventInfo = drvEventInfo.priv;
     if (privEventInfo.msg_len != sizeof(AicpuDfxInfoReq)) {
-        aicpusd_err("The event msg len[%u] is not correct[%zu].", privEventInfo.msg_len, sizeof(AicpuDfxInfoReq));
+        aicpusd_err(
+            "The event msg len[%u bytes] is not correct[%zu bytes].", privEventInfo.msg_len, sizeof(AicpuDfxInfoReq));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -274,7 +276,10 @@ int32_t AicpuCustDumpProcess::ActiveTheBlockThread(const event_info& drvEventInf
     if (drvEventId == AICPU_SUB_EVENT_SET_DFX_INFO) {
         return AICPUEventSetDfxInfo(drvEventInfo);
     }
-    aicpusd_err("invalid Subevent Id [%u]", static_cast<uint32_t>(drvEventId));
+    aicpusd_err(
+        "Invalid subevent id[%u], supported ids are [%u], [%u] and [%u].", static_cast<uint32_t>(drvEventId),
+        static_cast<uint32_t>(AICPU_SUB_EVENT_REPORT_CUST_DUMPDATA),
+        static_cast<uint32_t>(AICPU_SUB_EVENT_CUST_LOAD_PLATFORM), static_cast<uint32_t>(AICPU_SUB_EVENT_SET_DFX_INFO));
     return AICPU_SCHEDULE_OK;
 }
 int32_t AicpuCustDumpProcess::ProcessMessage(const int32_t timeout)
@@ -322,7 +327,7 @@ void AicpuCustDumpProcess::UnitDataDumpProcess()
     aicpusd_info("UnitDataDumpProcess start");
     const std::lock_guard<std::mutex> lk(initMutex_);
     if (!initFlag_) {
-        aicpusd_info("already uninit no need uninit");
+        aicpusd_info("already uninit, no need to uninit again");
         return;
     }
     initFlag_ = false;

@@ -70,3 +70,11 @@ TEST_F(AICPUScheduleOpenTEST, Check_A3_feature)
     EXPECT_TRUE(FeatureCtrl::IsBindPidByHal());
     EXPECT_TRUE(FeatureCtrl::IsDoubleDieProduct());
 }
+
+TEST_F(AICPUScheduleOpenTEST, Init_FailedToGetAicpuScheduleMode)
+{
+    // halGetDeviceInfo 返回非 NOT_SUPPORT 的错误码：覆盖 "Failed to get aicpu schedule mode" 告警分支
+    MOCKER(halGetDeviceInfo).stubs().will(returnValue(DRV_ERROR_INNER_ERR));
+    FeatureCtrl::Init(0, 0U);
+    EXPECT_EQ(FeatureCtrl::GetAicpuSchedMode(), SCHED_MODE_INTERRUPT);
+}

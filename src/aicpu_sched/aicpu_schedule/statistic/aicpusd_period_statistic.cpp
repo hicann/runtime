@@ -38,7 +38,7 @@ void AicpuSdPeriodStatistic::StopStatistic()
     aicpusd_info("StopStatistic start");
     const std::lock_guard<std::mutex> lk(initMutex_);
     if (!initFlag_) {
-        aicpusd_info("already uninit no need uninit");
+        aicpusd_info("already uninit, no need to uninit again");
         return;
     }
     runningFlag_ = false;
@@ -52,7 +52,7 @@ void AicpuSdPeriodStatistic::StopStatistic()
 void AicpuSdPeriodStatistic::DoStatistic() noexcept
 {
     if (SetThreadAffinity() != AICPU_SCHEDULE_OK) {
-        aicpusd_run_warn("stat thread bind core not ok.");
+        aicpusd_run_warn("Binding stat thread to core failed.");
         return;
     }
     constexpr uint64_t procMemPeriod = PROC_MEM_PERIOD * SECOND_TO_MS / STATISTIC_LOOP_PERIOD;
@@ -70,7 +70,7 @@ void AicpuSdPeriodStatistic::DoStatistic() noexcept
 void AicpuSdPeriodStatistic::PrintOutStatisticInfo(const aicpu::AicpuRunMode runMode)
 {
     if (runMode == aicpu::AicpuRunMode::PROCESS_SOCKET_MODE || (AicpuUtil::IsFpga())) {
-        aicpusd_info("socket mode no need this statistic");
+        aicpusd_info("In socket mode, no need for this statistic");
         return;
     }
     procMemInfo_.PrintOutProcMemInfo(hostPid_);
@@ -80,12 +80,12 @@ void AicpuSdPeriodStatistic::InitStatistic(
     const uint32_t deviceId, const uint32_t hostPid, const aicpu::AicpuRunMode runMode)
 {
     if ((runMode == aicpu::AicpuRunMode::PROCESS_SOCKET_MODE) || (AicpuUtil::IsFpga())) {
-        aicpusd_info("socket or fpga mode no need this statistic");
+        aicpusd_info("In socket or fpga mode, no need for this statistic");
         return;
     }
     const std::lock_guard<std::mutex> lk(initMutex_);
     if (initFlag_) {
-        aicpusd_info("already init before");
+        aicpusd_info("already initialized before");
         return;
     }
     deviceId_ = deviceId;
@@ -110,7 +110,7 @@ int32_t AicpuSdPeriodStatistic::SetThreadAffinity() const
 {
     std::vector<uint32_t> ccpuIds = AicpuDrvManager::GetInstance().GetCcpuList();
     if (ccpuIds.empty()) {
-        aicpusd_run_info("ccpu list is empty no need bind core");
+        aicpusd_run_info("ccpu list is empty, no need to bind core");
         return AICPU_SCHEDULE_OK;
     }
     const pthread_t threadId = pthread_self();
@@ -123,10 +123,10 @@ int32_t AicpuSdPeriodStatistic::SetThreadAffinity() const
     aicpusd_info("prepare to bind threadId=%lu to cpuIds[%s]", threadId, cpuIdList.c_str());
     const int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
     if (ret != 0) {
-        aicpusd_run_warn("aicpu bind tid by self, res[%d], reason[%s].", ret, strerror(errno));
+        aicpusd_run_warn("aicpu failed to bind tid by itself, res[%d], reason[%s].", ret, strerror(errno));
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     } else {
-        aicpusd_run_info("aicpu bind by self success");
+        aicpusd_run_info("Aicpu thread bound by itself successfully");
         return AICPU_SCHEDULE_OK;
     }
 }

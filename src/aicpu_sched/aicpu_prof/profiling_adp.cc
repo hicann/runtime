@@ -167,7 +167,7 @@ void SetProfilingFlagForKFC(const uint32_t flag)
     ProfilingAdp::GetInstance().SetAicpuProfilingFlagForKFC(flag);
     const int32_t retInit = ProfilingAdp::GetInstance().ProfilingModeOpenProcess();
     AICPU_LOG_WHEN(
-        retInit != static_cast<int32_t>(ProfStatusCode::PROFILINE_SUCCESS), "Failed init profiling(%d).", retInit);
+        retInit != static_cast<int32_t>(ProfStatusCode::PROFILINE_SUCCESS), "Failed to init profiling(%d).", retInit);
 }
 void LoadProfilingLib()
 {
@@ -195,9 +195,9 @@ void SendToProfilingForSimplify(const char_t* const sendData, const std::string&
     if (g_profFlag) {
         const int32_t ret = ProfilingAdp::GetInstance().Send(sendData, mark);
         AICPU_LOG_WHEN(
-            ret != static_cast<int32_t>(ProfStatusCode::PROFILINE_SUCCESS), "Failed send profiling data, ret[%d].",
+            ret != static_cast<int32_t>(ProfStatusCode::PROFILINE_SUCCESS), "Failed to send profiling data, ret[%d].",
             ret);
-        AICPU_LOG_INFO("End of report profiling data");
+        AICPU_LOG_INFO("End of reporting profiling data");
     }
 }
 } // namespace
@@ -225,7 +225,7 @@ void UpdateMode(const bool mode)
 
 void UpdateModelMode(const bool mode)
 {
-    AICPU_LOG_INFO("UpdateModelMode:module[%s].", mode ? "OPEN" : "CLOSE");
+    AICPU_LOG_INFO("UpdateModelMode:mode[%s].", mode ? "OPEN" : "CLOSE");
     g_modelProfFlag = mode;
 }
 
@@ -251,7 +251,7 @@ int32_t SetProfHandle(const std::shared_ptr<ProfMessage> profMsg)
 
 int32_t SetMsprofReporterCallback(MsprofReporterCallback reportCallback)
 {
-    AICPU_LOG_INFO("Start set reporter callback function");
+    AICPU_LOG_INFO("Start to set reporter callback function");
     ProfilingAdp::GetInstance().SetReportCallbackValid(true, reportCallback);
     return static_cast<int32_t>(ProfStatusCode::PROFILINE_SUCCESS);
 }
@@ -279,14 +279,14 @@ ProfMessage::ProfMessage(const char_t* tag) : std::basic_ostringstream<char_t>()
 {
     const auto ret = memset_s(&sendData_, sizeof(sendData_), 0x00, sizeof(sendData_));
     if (ret != EOK) {
-        AICPU_LOG_ERROR("memset error ret:%d", ret);
+        AICPU_LOG_ERROR("memset failed, ret:%d", ret);
     }
     AICPU_LOG_INFO("sendData_ is initialized");
     const std::string mark = tag;
     if (mark == "DP") {
         (void)SetTimeStamp(NowMicros());
     } else {
-        AICPU_LOG_INFO("mark is [%s].", mark.c_str());
+        AICPU_LOG_INFO("Tag mark is [%s].", mark.c_str());
     }
 }
 
@@ -318,7 +318,7 @@ Return Value  : NA
 void ProfilingAdp::SetReportCallbackValid(bool flag, MsprofReporterCallback profReportCallback)
 {
     (void)flag;
-    AICPU_LOG_INFO("Start enable reporter callback.");
+    AICPU_LOG_INFO("Start to enable reporter callback.");
     reportCallback_ = profReportCallback;
 }
 
@@ -360,7 +360,8 @@ int32_t ProfilingAdp::SendProcess(ReporterData& data)
             ;
         } else {
             AICPU_LOG_INFO(
-                "Start to report profiling data using AdprofReportData, tag=%s, len=%zu.", data.tag, data.dataLen);
+                "Start to report profiling data using AdprofReportData, tag=%s, len=%zu bytes.", data.tag,
+                data.dataLen);
             ret = AdprofReportDataFunc(&data, static_cast<uint32_t>(sizeof(data)));
         }
     }
@@ -655,8 +656,8 @@ void ProfilingAdp::BuildProfDpAdditionalData(const MsprofDpProfData& sendData, M
 
     reportData.dataLen = sizeof(MsprofAicpuDpAdditionalData);
     AICPU_LOG_INFO(
-        "dp prof message details: action[%s], source[%s], index[%llu], size[%llu], dataLen[%u].", data->action,
-        data->source, data->index, data->size, reportData.dataLen);
+        "dp prof message details: action[%s], source[%s], index[%llu], size[%llu bytes], dataLen[%u bytes].",
+        data->action, data->source, data->index, data->size, reportData.dataLen);
 }
 
 void ProfilingAdp::BuildProfMiAdditionalData(const std::string& sendData, MsprofAdditionalInfo& reportData) const
@@ -761,7 +762,7 @@ Return Value  : PROFILINE_SUCCESS - send success
 int32_t ProfilingAdp::Send(const char_t* const sendData, std::string mark)
 {
     if (!GetReportValid()) {
-        AICPU_LOG_WARN("Report invalid.");
+        AICPU_LOG_WARN("Report is invalid.");
         return static_cast<int32_t>(ProfStatusCode::PROFILINE_SUCCESS);
     }
 

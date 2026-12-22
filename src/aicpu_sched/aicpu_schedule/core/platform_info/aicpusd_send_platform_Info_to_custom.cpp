@@ -55,12 +55,12 @@ int32_t AicpuSdLoadPlatformInfoProcess::SendLoadPlatformInfoMessageToCustSync(
     uint8_t eventMsg[EVENT_MAX_MSG_LEN] = {};
     auto eRet = memset_s(eventMsg, drvEvent.msg_len, 0, drvEvent.msg_len);
     if (eRet != EOK) {
-        aicpusd_run_warn("Mem set error, ret=%d", eRet);
+        aicpusd_run_warn("Failed to set memory, ret=%d", eRet);
     }
     eRet =
         memcpy_s(eventMsg + sizeof(struct event_sync_msg), EVENT_MAX_MSG_LEN - sizeof(struct event_sync_msg), msg, len);
     if (eRet != EOK) {
-        aicpusd_err("Fail to memcpy, ret=[%d].", eRet);
+        aicpusd_err("Failed to copy memory, ret=[%d].", eRet);
         return eRet;
     }
     drvEvent.msg = PtrToPtr<uint8_t, char_t>(eventMsg);
@@ -71,7 +71,7 @@ int32_t AicpuSdLoadPlatformInfoProcess::SendLoadPlatformInfoMessageToCustSync(
             "halEschedSubmitEventSync failed, ret:%d, devid:%u, aicpuCustomPid:%u", ret, deviceId, aicpuCustomPid);
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
-    aicpusd_info("send Platform Info msg success, devid:%u, aicpuCustomPid:%u", deviceId, aicpuCustomPid);
+    aicpusd_info("Send platform info msg success, devid:%u, aicpuCustomPid:%u", deviceId, aicpuCustomPid);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -80,7 +80,7 @@ int32_t AicpuSdLoadPlatformInfoProcess::SendMsgToMain(const void* const msg, con
     TsdSubEventInfo msgInfo = {};
     auto eRet = memcpy_s(&msgInfo, sizeof(TsdSubEventInfo), msg, len);
     if (eRet != EOK) {
-        aicpusd_err("Fail to memcpy, ret=[%d].", eRet);
+        aicpusd_err("Failed to copy memory, ret=[%d].", eRet);
         return eRet;
     }
     event_summary eventInfo = {};
@@ -123,7 +123,7 @@ int32_t SendLoadPlatformInfoToCust(const struct TsdSubEventInfo* const msg)
         []() { AicpuSchedule::AicpuSdLoadPlatformInfoProcess::GetInstance().LoadPlatformInfoSemPost(); });
     auto ret = memcpy_s(message, EVENT_MAX_MSG_LEN, msg, len);
     if (ret != 0) {
-        aicpusd_err("Memcpy failed. ret[%d], size[%u].", ret, len);
+        aicpusd_err("Memcpy failed. ret[%d], size[%u bytes].", ret, len);
         return AicpuSchedule::AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     return AicpuSchedule::AicpuSdLoadPlatformInfoProcess::GetInstance().SendLoadPlatformInfoMessageToCustSync(

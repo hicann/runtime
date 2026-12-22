@@ -84,7 +84,7 @@ TSD_StatusT PackageSender::SendMsgAndHostPackage(
         return TSD_INTERNAL_ERROR;
     }
     if (compareCallBack()) {
-        TSD_INFO("host check and compare to device, no need to load package");
+        TSD_INFO("host check and comparison with device, no need to load package");
         return TSD_OK;
     }
 
@@ -142,13 +142,15 @@ TSD_StatusT PackageSender::SendAICPUPackage(const int32_t peerNode, const std::s
     constexpr uint32_t packageType = static_cast<uint32_t>(TsdLoadPackageType::TSD_PKG_TYPE_AICPU_KERNEL);
     if (envInfo_.GetPackageNameRef(packageType).empty()) {
         TSD_RUN_INFO(
-            "[TsdClient][deviceId_=%u] aicpu package does not exist, skip send package", envInfo_.GetLogicDeviceId());
+            "[TsdClient][deviceId_=%u] aicpu package does not exist, skip sending package",
+            envInfo_.GetLogicDeviceId());
         return TSD_OK;
     }
 
     if (ctx_.hostCheckCode[packageType] == ctx_.peerCheckCode[packageType]) {
         TSD_RUN_INFO(
-            "[TsdClient][deviceId_=%u] the checksum of host package[%u] is the same as device[%u], skip send package.",
+            "[TsdClient][deviceId_=%u] the checksum of host package[%u] is the same as device[%u], skip sending "
+            "package.",
             envInfo_.GetLogicDeviceId(), ctx_.hostCheckCode[packageType], ctx_.peerCheckCode[packageType]);
         return TSD_OK;
     }
@@ -170,7 +172,7 @@ TSD_StatusT PackageSender::SendAICPUPackage(const int32_t peerNode, const std::s
         auto aicpuPkgCompareMethd = [this, packageType]() {
             if (ctx_.hostCheckCode[packageType] == ctx_.peerCheckCode[packageType]) {
                 TSD_INFO(
-                    "[TsdClient] after lock, the checksum of aicpu package[%u] is same as device[%u], skip send",
+                    "[TsdClient] after lock, the checksum of aicpu package[%u] is the same as device[%u], skip sending",
                     ctx_.hostCheckCode[packageType], ctx_.peerCheckCode[packageType]);
                 return true;
             }
@@ -185,8 +187,8 @@ TSD_StatusT PackageSender::SendCommonPackage(
 {
     if (envInfo_.GetPackageNameRef(packageType).empty()) {
         TSD_RUN_INFO(
-            "[TsdClient][deviceId_=%u] package does not exist, skip send, packageType[%u]", envInfo_.GetLogicDeviceId(),
-            packageType);
+            "[TsdClient][deviceId_=%u] package does not exist, skip sending, packageType[%u]",
+            envInfo_.GetLogicDeviceId(), packageType);
         return TSD_OK;
     }
 
@@ -202,14 +204,15 @@ TSD_StatusT PackageSender::SendCommonPackage(
     if (TSD_BITMAP_GET(capabilityMgr_.GetTsdSupportLevel(), supportLevelName) == 0U) {
         ctx_.hostCheckCode[packageType] = 0U;
         TSD_RUN_INFO(
-            "[TsdClient][deviceId_=%u] device does not support, skip send, packageType[%u]",
+            "[TsdClient][deviceId_=%u] device does not support, skip sending, packageType[%u]",
             envInfo_.GetLogicDeviceId(), packageType);
         return TSD_OK;
     }
 
     if (ctx_.hostCheckCode[packageType] == ctx_.peerCheckCode[packageType]) {
         TSD_INFO(
-            "[TsdClient][deviceId_=%u] the checksum of host package[%u] is same as device[%u], skip send package, "
+            "[TsdClient][deviceId_=%u] the checksum of host package[%u] is the same as device[%u], skip sending "
+            "package, "
             "packageType[%u]",
             envInfo_.GetLogicDeviceId(), ctx_.hostCheckCode[packageType], ctx_.peerCheckCode[packageType], packageType);
         return TSD_OK;
@@ -219,8 +222,8 @@ TSD_StatusT PackageSender::SendCommonPackage(
     const std::string dstFile =
         path + "/" + std::to_string(commAgent_.GetProcSign().tgid) + "_" + envInfo_.GetPackageNameRef(packageType);
     TSD_INFO(
-        "[TsdClient][deviceId=%u] hostCheckCode[%u] is not equal to deviceCheckCode[%u], begin send file[%s] to [%s], "
-        "packageType[%u]",
+        "[TsdClient][deviceId=%u] hostCheckCode[%u] is not equal to deviceCheckCode[%u], begin to send file[%s] "
+        "to [%s], packageType[%u]",
         envInfo_.GetLogicDeviceId(), ctx_.hostCheckCode[packageType], ctx_.peerCheckCode[packageType], orgFile.c_str(),
         dstFile.c_str(), packageType);
     const auto ret = drvHdcSendFile(
@@ -308,7 +311,7 @@ TSD_StatusT PackageSender::CompareAndSendCommonSinkPkg(
     auto commonSinkPkgCompareMethd = [this, pkgPureName]() {
         if (hashStore_.IsCommonSinkHostAndDevicePkgSame(pkgPureName)) {
             TSD_INFO(
-                "checksum of driver package[%s] is same as device[%u], idle[%d], skip send",
+                "checksum of driver package[%s] is the same as device[%u], idle[%d], skip sending",
                 hashStore_.GetHostCommonSinkPackHashValue(pkgPureName).c_str(), envInfo_.GetLogicDeviceId(),
                 ctx_.deviceIdle);
             return true;

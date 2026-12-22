@@ -2535,3 +2535,18 @@ TEST_F(AicpuDumpTaskTest, DoDumpTensorSuccessWithSessionManagerTest)
 
     DumpSessionManager::GetInstance().CloseAllSessions();
 }
+
+TEST_F(AicpuDumpTaskTest, IsCustDumpTaskUTFound)
+{
+    // cust dump task 已登记：覆盖 "Dump task [...] flag is" 日志分支（flag 为 true 与 false 两种取值）
+    OpDumpTaskManager& taskManager = OpDumpTaskManager::GetInstance();
+    taskManager.custDumpTaskMap_.clear();
+
+    EXPECT_EQ(taskManager.SetCustDumpTaskFlag(123U, 456U, true), AICPU_SCHEDULE_OK);
+    EXPECT_EQ(taskManager.SetCustDumpTaskFlag(321U, 654U, false), AICPU_SCHEDULE_OK);
+
+    EXPECT_TRUE(taskManager.IsCustDumpTask(123U, 456U));
+    EXPECT_FALSE(taskManager.IsCustDumpTask(321U, 654U));
+
+    taskManager.custDumpTaskMap_.clear();
+}

@@ -162,7 +162,7 @@ uint32_t AicpuModelErrProc::AddErrLog(const aicpu::AicoreErrMsgInfo& errLog, con
     char_t* const wrAddr = baseAddr + offset;
     const errno_t eRet = memcpy_s(wrAddr, ERRLOG_UNIT_MAXLEN, &errLog, sizeof(aicpu::AicoreErrMsgInfo));
     if (eRet != EOK) {
-        aicpusd_err("Failed to memcpy AicpuModelErrProc, ret[%d].", eRet);
+        aicpusd_err("Failed to copy AicpuModelErrProc, ret[%d].", eRet);
         return AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR;
     }
 
@@ -183,7 +183,7 @@ uint32_t AicpuModelErrProc::AddErrLog(const aicpu::AicpuErrMsgInfo& errLog, cons
 
     const errno_t eRet = memcpy_s(wrAddr, ERRLOG_UNIT_MAXLEN, &errLog, sizeof(aicpu::AicpuErrMsgInfo));
     if (eRet != EOK) {
-        aicpusd_err("Failed to memcpy AicpuModelErrProc, ret[%d].", eRet);
+        aicpusd_err("Failed to copy AicpuModelErrProc, ret[%d].", eRet);
         return AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR;
     }
 
@@ -198,7 +198,7 @@ void AicpuModelErrProc::RecordAicoreOpErrLog(
     }
 
     aicpusd_err(
-        "Aicpu start report aic/aiv result to ts. modelId=%hu, streamId=%hu, taskId=%hu, ret=%hu", info.model_id,
+        "Aicpu starts to report aic/aiv result to ts. modelId=%hu, streamId=%hu, taskId=%hu, ret=%hu", info.model_id,
         info.stream_id, info.task_id, info.result_code);
 
     const auto model = AicpuModelManager::GetInstance().GetModel(static_cast<uint32_t>(info.model_id));
@@ -254,8 +254,7 @@ void AicpuModelErrProc::RecordAicpuOpErrLog(
         kernelName = emptyKernelName;
     }
     aicpusd_err(
-        "Aicpu report aicpu error to ts. modelId=%u, streamId=%u, taskId=%u, kernelType=%u, ret=%u, "
-        "kernelName=%s",
+        "Aicpu reports aicpu error to ts. modelId=%u, streamId=%u, taskId=%u, kernelType=%u, ret=%u, kernelName=%s",
         taskContext.modelId, taskContext.streamId, kernelTaskInfo.taskID, kernelTaskInfo.kernelType, resultCode,
         kernelName);
 
@@ -280,13 +279,13 @@ void AicpuModelErrProc::RecordAicpuOpErrLog(
     cpuLogInfo.transactionId = 0UL;
     const auto kernelNameLen = strnlen(kernelName, (sizeof(cpuLogInfo.opName) - 1UL));
     if (memcpy_s(cpuLogInfo.opName, sizeof(cpuLogInfo.opName), kernelName, kernelNameLen) != EOK) {
-        aicpusd_err("Failed to memcpy opName, len[%u].", kernelNameLen);
+        aicpusd_err("Failed to copy opName, len[%zu bytes].", kernelNameLen);
         return;
     }
 
     const std::string errDesc("AICPU Stream Ops ERROR");
     if (memcpy_s(cpuLogInfo.errDesc, sizeof(cpuLogInfo.errDesc), errDesc.c_str(), errDesc.length()) != EOK) {
-        aicpusd_err("Failed to memcpy errDesc, len[%u].", errDesc.length());
+        aicpusd_err("Failed to copy errDesc, len[%zu bytes].", errDesc.length());
         return;
     }
 

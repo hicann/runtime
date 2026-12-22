@@ -38,7 +38,7 @@ void RegOpenCustSoCallBack()
     const int32_t ret = RegEventMsgCallBackFunc(&openCustSoInfo);
     if (ret != 0) {
         aicpusd_run_warn(
-            "Aicpu-sd-cust main thread reg open custom so callback function failed. eventid[%d]",
+            "Aicpu-sd-cust main thread failed to register open custom so callback function. eventid[%d]",
             static_cast<int32_t>(openCustSoInfo.eventType));
         return;
     }
@@ -106,7 +106,7 @@ int32_t AicpuScheduleInterface::InitAICPUScheduler(
     (void)pidSign;
     const std::unique_lock<std::mutex> initLock(mutexForInit_);
     if (initFlag_) {
-        aicpusd_warn("Aicpu schedule is already init.");
+        aicpusd_warn("Aicpu schedule is already initialized.");
         return AICPU_SCHEDULE_OK;
     }
 
@@ -194,7 +194,7 @@ int32_t AicpuScheduleInterface::GetCurrentRunMode(const bool isOnline, aicpu::Ai
 {
     if (!isOnline) {
         runMode = aicpu::AicpuRunMode::THREAD_MODE;
-        aicpusd_info("Current aicpu mode is offline (call by api).");
+        aicpusd_info("Current aicpu mode is offline (called by api).");
         return AICPU_SCHEDULE_OK;
     }
 
@@ -265,11 +265,11 @@ void AicpuScheduleInterface::SetLogLevel(const AicpuSchedule::ArgsParser& startP
 void AicpuScheduleInterface::SetTsdEventDstPidByArgs(const AicpuSchedule::ArgsParser& startParams) const
 {
     if ((!startParams.HasTsdPid()) || (startParams.GetTsdPid() == 0U)) {
-        aicpusd_run_info("hastsdpid:%d, tsdpid:%u", startParams.HasTsdPid(), startParams.GetTsdPid());
+        aicpusd_run_info("hasTsdPid[%d], tsdPid[%u]", startParams.HasTsdPid(), startParams.GetTsdPid());
         return;
     }
     SetDstTsdEventPid(startParams.GetTsdPid());
-    aicpusd_run_info("cust finish set tsdpid:%u", startParams.GetTsdPid());
+    aicpusd_run_info("Cust finished setting tsdpid:%u", startParams.GetTsdPid());
 }
 void AicpuScheduleInterface::SetCustAicpuMainThreadAffinity(const AicpuSchedule::ArgsParser& startParams) const
 {
@@ -296,7 +296,7 @@ void AicpuScheduleInterface::SetCustAicpuMainThreadAffinity(const AicpuSchedule:
         cpuIdList += std::to_string(cpuId) + " ";
     }
     aicpusd_info("prepare to bind threadId=%lu to cpuIds[%s]", threadId, cpuIdList.c_str());
-    aicpusd_run_info("begin call pthread_setaffinity_np threadId=%lu", threadId);
+    aicpusd_run_info("Begin to call pthread_setaffinity_np, threadId=%lu", threadId);
     // 设置线程亲和性
     int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
     if (ret != 0) {
@@ -326,13 +326,13 @@ bool AicpuScheduleInterface::AttachHostGroup(
         return true;
     }
     if (groupNameVec.empty()) {
-        aicpusd_err("Aicpu start failed. Wrong parameters of groupNum[%d] with empty group name", grpNameNum);
+        aicpusd_err("Aicpu start failed. Wrong parameters of groupNum[%u] with empty group name", grpNameNum);
         return false;
     }
 
     if (static_cast<uint32_t>(groupNameVec.size()) != grpNameNum) {
         aicpusd_err(
-            "Aicpu start failed. parse group name num[%u] is not consistent with num[%u] in parameter",
+            "Aicpu start failed. parse group name num[%zu] is not consistent with num[%u] in parameter",
             groupNameVec.size(), grpNameNum);
         return false;
     }
@@ -348,7 +348,7 @@ bool AicpuScheduleInterface::AttachHostGroup(
     BuffCfg buffCfg = {};
     const auto initDrvRet = halBuffInit(&buffCfg);
     if ((initDrvRet != DRV_ERROR_NONE) && (initDrvRet != DRV_ERROR_REPEATED_INIT)) {
-        aicpusd_err("halBuffInit execute failed. ret[%d]", initDrvRet);
+        aicpusd_err("Failed to execute halBuffInit. ret[%d]", initDrvRet);
         return false;
     }
     return true;
@@ -359,7 +359,7 @@ bool AicpuScheduleInterface::SendVfMsgToDrv(const uint32_t cmd, const uint32_t d
     if (FeatureCtrl::IsVfMode(deviceId, vfId)) {
         const int32_t fd = open("/dev/qos", O_RDWR);
         if (fd < 0) {
-            aicpusd_warn("no such file. error[%s],errno[%d]", strerror(errno), errno);
+            aicpusd_warn("Failed to open /dev/qos, error[%s], errno[%d]", strerror(errno), errno);
             return false;
         }
         VfMsgInfo vfMsg;
@@ -367,7 +367,7 @@ bool AicpuScheduleInterface::SendVfMsgToDrv(const uint32_t cmd, const uint32_t d
         vfMsg.vfId = vfId;
         const auto ret = ioctl(fd, cmd, PtrToPtr<VfMsgInfo, void>(&vfMsg));
         if (ret != 0) {
-            aicpusd_warn("ioctl failed, error[%s],errno[%d]", strerror(errno), errno);
+            aicpusd_warn("ioctl failed, error[%s], errno[%d]", strerror(errno), errno);
             (void)close(fd);
             return false;
         }
@@ -383,7 +383,7 @@ void RegCreateCustMc2MaintenanceThreadCallBack()
     createCustMc2MaintenanceThreadInfo.eventType = TSD_EVENT_START_MC2_THREAD;
     int32_t ret = RegEventMsgCallBackFunc(&createCustMc2MaintenanceThreadInfo);
     if (ret != 0) {
-        aicpusd_err("Reg create cust mc2 maintenance thread failed, ret=%d", ret);
+        aicpusd_err("Failed to register callback for creating cust mc2 maintenance thread, ret=%d", ret);
         return;
     }
 }
@@ -444,15 +444,15 @@ int32_t AicpuScheduleInterface::CustAicpuMainProcess(int32_t argc, char_t* argv[
         }
 
         if (rspRet != static_cast<int32_t>(tsd::TSD_OK)) {
-            aicpusd_err("Cust aicpu startup response return not ok, error_code=%d", rspRet);
+            aicpusd_err("Cust aicpu startup response returned failure, error_code=%d", rspRet);
             return -1;
         }
-        aicpusd_info("cust aicpu startup response return success");
+        aicpusd_info("Cust aicpu startup response returned success");
 
         (void)SendVfMsgToDrv(VM_QOS_PROCESS_STARTUP, deviceId, vfId);
         // do group attach
         if (!AttachHostGroup(startParams.GetGrpNameList(), startParams.GetGrpNameNum())) {
-            aicpusd_err("AttachHostGroup execute failed.");
+            aicpusd_err("Failed to execute AttachHostGroup.");
             return -1;
         }
 
@@ -465,7 +465,7 @@ int32_t AicpuScheduleInterface::CustAicpuMainProcess(int32_t argc, char_t* argv[
         // wait for shutdown
         const int32_t waitRet = WaitForShutDown(deviceId);
         if (waitRet != static_cast<int32_t>(tsd::TSD_OK)) {
-            aicpusd_err("wait for shut down return not ok, error code[%d].", waitRet);
+            aicpusd_err("Waiting for shutdown failed, error code[%d].", waitRet);
             ret = -1;
         } else {
             aicpusd_info("wait for shut down success");
@@ -479,7 +479,7 @@ int32_t AicpuScheduleInterface::CustAicpuMainProcess(int32_t argc, char_t* argv[
         }
         return ret;
     } catch (const std::exception& e) {
-        aicpusd_err("Execute main failed, reason=%s", e.what());
+        aicpusd_err("Executing main failed, reason=%s", e.what());
         return -1;
     }
 }

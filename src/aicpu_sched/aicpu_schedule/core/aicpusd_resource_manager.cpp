@@ -55,7 +55,7 @@ Mbuf* BufManager::MallocBufU64(const uint64_t allocSize)
     // if the memory pool is initialized in the main func will raise OOM error.
     auto drvRet = halBuffInit(&buffConfig_);
     if ((drvRet != DRV_ERROR_NONE) && (drvRet != DRV_ERROR_REPEATED_INIT)) {
-        aicpusd_err("halBuffInit execute failed. ret[%d]", drvRet);
+        aicpusd_err("Failed to execute halBuffInit. ret[%d]", drvRet);
         return nullptr;
     }
 
@@ -66,7 +66,7 @@ Mbuf* BufManager::MallocBufU64(const uint64_t allocSize)
     drvRet =
         halMbufAllocEx(static_cast<uint64_t>(allocSize), MBUF_ALLOC_ALIGN_SIZE, flag, MBUF_ALLOC_DEFAULT_GRP_ID, &mbuf);
     if (drvRet != DRV_ERROR_NONE) {
-        aicpusd_err("Failed to alloc mbuf, size=%lu bytes, ret[%d].", allocSize, drvRet);
+        aicpusd_err("Failed to allocate mbuf, size=%lu bytes, ret[%d].", allocSize, drvRet);
         return nullptr;
     }
     drvRet = halMbufSetDataLen(mbuf, static_cast<uint64_t>(allocSize));
@@ -74,7 +74,7 @@ Mbuf* BufManager::MallocBufU64(const uint64_t allocSize)
         aicpusd_err("Failed to set mbuf data len, ret[%d].", drvRet);
         drvRet = halMbufFree(mbuf);
         if (drvRet != DRV_ERROR_NONE) {
-            aicpusd_err("UnGuard Mbuf success but free by driver failed, ret[%d].", drvRet);
+            aicpusd_err("Failed to free mbuf by driver after unguard, ret[%d].", drvRet);
         }
         return nullptr;
     }
@@ -90,7 +90,7 @@ Mbuf* BufManager::MallocAndGuardBufU64(const uint64_t allocSize, const uint32_t 
 {
     Mbuf* mbuf = MallocBufU64(allocSize);
     if (mbuf == nullptr) {
-        aicpusd_err("Failed to alloc mbuf for model[%u], size=%lu bytes.", modelId, allocSize);
+        aicpusd_err("Failed to allocate mbuf for model[%u], size=%lu bytes.", modelId, allocSize);
         return nullptr;
     }
     const int32_t guardRet = GuardBuf(mbuf, modelId);
@@ -98,11 +98,11 @@ Mbuf* BufManager::MallocAndGuardBufU64(const uint64_t allocSize, const uint32_t 
         aicpusd_err("Failed to guard mbuf for model[%u], size=%lu bytes, ret[%d].", modelId, allocSize, guardRet);
         const int32_t drvRet = halMbufFree(mbuf);
         if (drvRet != DRV_ERROR_NONE) {
-            aicpusd_err("free by driver failed, ret[%d].", drvRet);
+            aicpusd_err("Freeing mbuf by driver failed, ret[%d].", drvRet);
         }
         mbuf = nullptr;
     } else {
-        aicpusd_info("Malloc and guard mbuf for model[%u], size=%lu bytes.", modelId, allocSize);
+        aicpusd_info("Allocated and guarded mbuf for model[%u], size=%lu bytes.", modelId, allocSize);
     }
     return mbuf;
 }
@@ -112,7 +112,7 @@ int32_t BufManager::MallocAndAppend(
 {
     mbuf = MallocBuf(sizeList[idx]);
     if (mbuf == nullptr) {
-        aicpusd_err("Failed to alloc mbuf for model[%u], size=%u bytes.", modelId, sizeList[idx]);
+        aicpusd_err("Failed to allocate mbuf for model[%u], size=%u bytes.", modelId, sizeList[idx]);
         AicpuMonitor::GetInstance().SendKillMsgToTsd();
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
@@ -125,7 +125,7 @@ int32_t BufManager::MallocAndAppend(
             aicpusd_err("Failed to guard mbuf for model[%u], ret[%d].", modelId, ret);
             const int32_t drvRet = halMbufFree(mbuf);
             if (drvRet != DRV_ERROR_NONE) {
-                aicpusd_err("free by driver failed, ret[%d].", drvRet);
+                aicpusd_err("Freeing mbuf by driver failed, ret[%d].", drvRet);
             }
             mbuf = nullptr;
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
@@ -136,7 +136,7 @@ int32_t BufManager::MallocAndAppend(
             aicpusd_err("halMbufChainAppend mbuf error, ret:%d.", ret);
             const int32_t drvRet = halMbufFree(mbuf);
             if (drvRet != DRV_ERROR_NONE) {
-                aicpusd_err("free by driver failed, ret[%d].", drvRet);
+                aicpusd_err("Freeing mbuf by driver failed, ret[%d].", drvRet);
             }
             mbuf = nullptr;
             AicpuMonitor::GetInstance().SendKillMsgToTsd();
@@ -151,7 +151,7 @@ int32_t BufManager::MallocAndGuardBufList(
     Mbuf** const mbufPtrStore)
 {
     if (sizeList == nullptr) {
-        aicpusd_err("malloc sizeList is nullptr.");
+        aicpusd_err("sizeList is nullptr.");
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 
@@ -176,7 +176,7 @@ int32_t BufManager::MallocAndGuardBufList(
         if (!isLinkMbuf) {
             mbuf = MallocAndGuardBuf(sizeList[i], modelId);
             if (mbuf == nullptr) {
-                aicpusd_err("Failed to alloc mbuf, dataSize=%u bytes, modelId[%u].", sizeList[i], modelId);
+                aicpusd_err("Failed to allocate mbuf, dataSize=%u bytes, modelId[%u].", sizeList[i], modelId);
                 return AICPU_SCHEDULE_ERROR_FROM_DRV;
             }
         } else {
@@ -252,7 +252,7 @@ void BufManager::FreeAllBuf()
 
 void BufManager::InitBufManager()
 {
-    aicpusd_info("Aicpu schedule Init BufManager!");
+    aicpusd_info("Aicpu schedule init BufManager.");
     const auto ret = AicpuMemInfoProcess::GetMemZoneInfo(buffConfig_);
     if (ret != AICPU_SCHEDULE_OK) {
         aicpusd_run_info("Aicpu schedule SetBuffCfg retCode=[%u], buffConfig_ will use default value!", ret);
@@ -445,8 +445,8 @@ void ModelStreamManager::UnReg(const uint32_t modelId, const std::vector<StreamI
                 (void)streamInfos_.erase(stream.streamID);
             } else {
                 aicpusd_warn(
-                    "UnReg stream[%u] failed, as param modelId[%u] but stream modelId[%u].", stream.streamID, modelId,
-                    iter->second.first);
+                    "UnReg stream[%u] failed, as param modelId[%u] does not match stream modelId[%u].", stream.streamID,
+                    modelId, iter->second.first);
             }
         }
     }

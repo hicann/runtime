@@ -421,7 +421,7 @@ StatusCode OpDumpTask::ProcessInputDump(
                 return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
             }
             aicpusd_info(
-                "op name[%s], end of copy data from HBM to DDR for input[%d], size=%llu bytes", opName_.c_str(), i,
+                "op name[%s], end of copying data from HBM to DDR for input[%d], size=%llu bytes", opName_.c_str(), i,
                 actSize);
             offset_ += actSize;
             innerOffset += actSize;
@@ -497,13 +497,13 @@ StatusCode OpDumpTask::ProcessOutputDump(
                 actSize);
             if (eRet != EOK) {
                 aicpusd_err(
-                    "op name[%s], output[%d] memcpy failed, dstSize[%llu], srcSize[%llu]", opName_.c_str(), i,
-                    emptyBufferSize, actSize);
+                    "op name[%s], output[%d] memcpy failed, dstSize[%llu bytes], srcSize[%llu bytes]", opName_.c_str(),
+                    i, emptyBufferSize, actSize);
                 return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
             }
             aicpusd_info(
-                "op name[%s], end of copy data from HBM to DDR for output[%d],"
-                " srcSize=%llu bytes, dstSize=%llu bytes",
+                "op name[%s], end of copying data from HBM to DDR for output[%d], srcSize=%llu bytes, dstSize=%llu "
+                "bytes",
                 opName_.c_str(), i, actSize, emptyBufferSize);
             offset_ += actSize;
             innerOffset += actSize;
@@ -552,13 +552,13 @@ StatusCode OpDumpTask::ProcessOpBufferDump(
             const errno_t eRet = memcpy_s(buff_.get() + offset_, emptyBufferSize, ValueToPtr(srcAddr), actSize);
             if (eRet != EOK) {
                 aicpusd_err(
-                    "op name[%s], op buffer[%d] memcpy failed, srcSize[%llu], dstSize[%llu]", opName_.c_str(), i,
-                    actSize, emptyBufferSize);
+                    "op name[%s], op buffer[%d] memcpy failed, srcSize[%llu bytes], dstSize[%llu bytes]",
+                    opName_.c_str(), i, actSize, emptyBufferSize);
                 return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
             }
             aicpusd_info(
-                "op name[%s], end of copy data from HBM to DDR for op buffer[%d],"
-                " srcSize=%llu bytes, dstSize=%llu bytes",
+                "op name[%s], end of copying data from HBM to DDR for op buffer[%d], srcSize=%llu bytes, dstSize=%llu "
+                "bytes",
                 opName_.c_str(), i, actSize, emptyBufferSize);
             offset_ += actSize;
             innerOffset += actSize;
@@ -606,13 +606,13 @@ StatusCode OpDumpTask::ProcessOpWorkspaceDump(
                 buff_.get() + offset_, emptyWorkspaceSize, PtrToPtr<void, char_t>(ValueToPtr(srcAddr)), actSize);
             if (eRet != EOK) {
                 aicpusd_err(
-                    "op name[%s], op spaceIndex[%d] memcpy failed, dstSize[%llu], srcSize[%llu]", opName_.c_str(), i,
-                    emptyWorkspaceSize, actSize);
+                    "op name[%s], op spaceIndex[%d] memcpy failed, dstSize[%llu bytes], srcSize[%llu bytes]",
+                    opName_.c_str(), i, emptyWorkspaceSize, actSize);
                 return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
             }
             aicpusd_info(
-                "op name[%s], op spaceIndex[%d] end copy, dstSize[%llu], srcSize[%llu]", opName_.c_str(), i,
-                emptyWorkspaceSize, actSize);
+                "op name[%s], op spaceIndex[%d] end of copying, dstSize[%llu bytes], srcSize[%llu bytes]",
+                opName_.c_str(), i, emptyWorkspaceSize, actSize);
             offset_ += actSize;
             innerOffset += actSize;
             dumpedSize += actSize;
@@ -645,7 +645,7 @@ StatusCode OpDumpTask::Dump(
         ideDumpChunk.flag = IDE_DUMP_NONE_FLAG;
         auto startTime = std::chrono::steady_clock::now();
         aicpusd_info(
-            "op name[%s], start to call IdeDumpData, size[%u], isLastChunk[%u]", opName_.c_str(), len,
+            "op name[%s], start to call IdeDumpData, size[%" PRIu64 " bytes], isLastChunk[%u]", opName_.c_str(), len,
             ideDumpChunk.isLastChunk);
         IdeErrorT ideState = IdeDumpData(ideSession, &ideDumpChunk);
         if (ideState != IDE_DAEMON_NONE_ERROR) {
@@ -658,19 +658,22 @@ StatusCode OpDumpTask::Dump(
             ideState = IdeDumpData(ideSession, &ideDumpChunk);
         }
         if (ideState != IDE_DAEMON_NONE_ERROR) {
-            aicpusd_err("op name[%s], call IdeDumpData failed, size[%u], ret[%d]", opName_.c_str(), len, ideState);
+            aicpusd_err(
+                "op name[%s], call IdeDumpData failed, size[%" PRIu64 " bytes], ret[%d]", opName_.c_str(), len,
+                ideState);
             return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
         }
         auto endTime = std::chrono::steady_clock::now();
         const double drUs = std::chrono::duration<double, std::micro>(endTime - startTime).count();
         const double transmissionRate = ((len == 0LU) ? 0.0 : (drUs / static_cast<double>(len)));
         aicpusd_info(
-            "op name[%s], end of call IdeDumpData, size[%lu], cost time is [%.2lf]us,"
-            " transmission rate is [%.2lf]byte/us",
+            "op name[%s], end of calling IdeDumpData, size[%" PRIu64
+            " bytes], cost time is [%.2lf]us, transmission rate "
+            "[%.2lf]byte/us",
             opName_.c_str(), len, drUs, transmissionRate);
         UNUSED(transmissionRate);
     } else {
-        aicpusd_err("op name[%s], ide session is null, size[%u].", opName_.c_str(), len);
+        aicpusd_err("op name[%s], ide session is null, size[%" PRIu64 " bytes].", opName_.c_str(), len);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     return AICPU_SCHEDULE_OK;
@@ -727,8 +730,8 @@ StatusCode OpDumpTask::ProcessngNoTiliInput()
             }
             if (static_cast<uint64_t>(dataType) > (UINT64_MAX / dataNum)) {
                 aicpusd_err(
-                    "op name[%s], tensor data dataType[%d] * dataNum[%u] is overflow", opName_.c_str(), dataType,
-                    dataNum);
+                    "op name[%s], tensor data dataType[%d] * dataNum[%u] overflows, limit[UINT64_MAX]", opName_.c_str(),
+                    dataType, dataNum);
                 return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
             }
             const uint64_t size = static_cast<uint64_t>(dataType) * dataNum;
@@ -736,7 +739,8 @@ StatusCode OpDumpTask::ProcessngNoTiliInput()
             inputTotalSize_ += size;
             inputsShape_.push_back(inputshape);
             inputsOriginShape_.push_back(inputOriginShape);
-            aicpusd_info("op name[%s], dump input size[%llu], type[%lld]", opName_.c_str(), size, tensorDesc->dtype);
+            aicpusd_info(
+                "op name[%s], dump input size[%llu bytes], type[%lld]", opName_.c_str(), size, tensorDesc->dtype);
         }
     }
     return AICPU_SCHEDULE_OK;
@@ -794,8 +798,8 @@ StatusCode OpDumpTask::ProcessngNoTiliOutput()
             }
             if (static_cast<uint64_t>(dataType) > (UINT64_MAX / dataNum)) {
                 aicpusd_err(
-                    "op name[%s], tensor data dataType[%d] * dataNum[%lu] is overflow", opName_.c_str(), dataType,
-                    dataNum);
+                    "op name[%s], tensor data dataType[%d] * dataNum[%lu] overflows, limit[UINT64_MAX]",
+                    opName_.c_str(), dataType, dataNum);
                 return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
             }
             const auto size = static_cast<uint64_t>(dataType) * dataNum;
@@ -803,7 +807,8 @@ StatusCode OpDumpTask::ProcessngNoTiliOutput()
             outputTotalSize_ += size;
             outputsShape_.push_back(outputShape);
             outputsOriginShape_.push_back(outputOriginShape);
-            aicpusd_info("op name[%s], dump output size[%llu], type[%lld]", opName_.c_str(), size, tensorDesc->dtype);
+            aicpusd_info(
+                "op name[%s], dump output size[%llu bytes], type[%lld]", opName_.c_str(), size, tensorDesc->dtype);
         }
     }
     return AICPU_SCHEDULE_OK;
@@ -836,7 +841,7 @@ StatusCode OpDumpTask::ProcessDumpOpInfo(const TaskInfoExt& dumpTaskInfo, const 
             break;
         default:
             aicpusd_err(
-                "Fail to dump for unknown dump mode[UNKNOWN(%d)], valid modes are [TENSOR_DUMP_DATA(%d), "
+                "Failed to dump for unknown dump mode[UNKNOWN(%d)], valid modes are [TENSOR_DUMP_DATA(%d), "
                 "STATS_DUMP_DATA(%d)].",
                 static_cast<int32_t>(dumpMode_), static_cast<int32_t>(DumpMode::TENSOR_DUMP_DATA),
                 static_cast<int32_t>(DumpMode::STATS_DUMP_DATA));
@@ -924,7 +929,8 @@ StatusCode OpDumpTask::ProcessDumpTensor(const std::string& dumpFilePath)
     buffSize_ = std::max(buffSize_, baseDumpData_.ByteSizeLong() + sizeof(uint64_t));
     buff_.reset(new (std::nothrow) char_t[buffSize_]);
     if (buff_ == nullptr) {
-        aicpusd_err("op name[%s], malloc buffer for data dump failed, size[%llu]", opName_.c_str(), buffSize_);
+        aicpusd_err(
+            "op name[%s], allocating buffer for data dump failed, size[%llu bytes]", opName_.c_str(), buffSize_);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     // for memory statistic
@@ -994,7 +1000,8 @@ StatusCode OpDumpTask::DoDumpTensor(const std::string& dumpFilePath)
     uint64_t fileSize = baseDumpData_.ByteSizeLong() + sizeof(uint64_t) + inputTotalSize_ + outputTotalSize_ +
                         opBufferTotalSize_ + opWorkspaceTotalSize_;
     aicpusd_info(
-        "op name[%s], dump data success, path[%s], data size[%llu]", opName_.c_str(), dumpFilePath.c_str(), fileSize);
+        "op name[%s], dump data success, path[%s], data size[%llu bytes]", opName_.c_str(), dumpFilePath.c_str(),
+        fileSize);
     UNUSED(fileSize);
     return AICPU_SCHEDULE_OK;
 }
@@ -1322,7 +1329,8 @@ bool OpDumpTask::NeedDump(const uint64_t step) const
         return false;
     }
     if ((!optionalParam_.hasStepId) && (!dumpStep_.singleStep.empty() || !dumpStep_.intervalStep.empty())) {
-        aicpusd_run_info("op name[%s], the stepid needs to be filtered, but no stepid addr.", opName_.c_str());
+        aicpusd_run_info(
+            "op name[%s], the stepid needs to be filtered, but the stepid addr is not provided.", opName_.c_str());
         return false;
     }
     bool stepNeedDump = false;
@@ -1347,7 +1355,7 @@ bool OpDumpTask::NeedDump(const uint64_t step) const
 
     if ((inputTotalSize_ == 0U) && (outputTotalSize_ == 0U) && (opBufferTotalSize_ == 0U) &&
         (opWorkspaceTotalSize_ == 0U)) {
-        aicpusd_run_info("op name[%s], no data need to dump.", opName_.c_str());
+        aicpusd_run_info("op name[%s], no data needs to be dumped.", opName_.c_str());
         return false;
     }
 
@@ -1454,7 +1462,7 @@ void OpDumpTask::GetKfcDumpInfo(std::shared_ptr<KfcDumpInfo> dumpInfo)
     dumpInfo->opName = opName_;
     dumpInfo->opType = opType_;
     aicpusd_info(
-        "Dump op info for kfc op : opName[%s], opType[%s].", dumpInfo->opName.c_str(), dumpInfo->opType.c_str());
+        "Dump op info for kfc op: opName[%s], opType[%s].", dumpInfo->opName.c_str(), dumpInfo->opType.c_str());
     for (size_t i = 0; i < opWorkspaceAddr_.size(); i++) {
         dumpInfo->workspace.push_back({LOG, opWorkspaceAddr_[i], opWorkspaceSize_[i]});
         aicpusd_info(
@@ -1524,16 +1532,17 @@ void OpDumpTask::UpdateUdfDumpDataTotalSize()
 StatusCode OpDumpTask::PreProcessUdfOpMappingInfo(uint8_t* dumpInfo, uint64_t length)
 {
     if (dumpInfo == nullptr || length == 0) {
-        aicpusd_err("dump info is nullptr or length is [%lu]", length);
+        aicpusd_err("dump info is null[%d], length[%lu bytes].", (dumpInfo == nullptr) ? 1 : 0, length);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
-    aicpusd_info("PreProcessUdfOpMappingInfo begin length is %lu", length);
+    aicpusd_info("PreProcessUdfOpMappingInfo begin length is %lu bytes", length);
     char_t* addr = PtrToPtr<void, char_t>(ValueToPtr(PtrToValue(dumpInfo) + sizeof(uint64_t*)));
     uint64_t addrLength = *(PtrToPtr<uint8_t, uint64_t>(dumpInfo));
     char_t* path = PtrToPtr<void, char_t>(ValueToPtr(PtrToValue(addr) + addrLength + sizeof(uint64_t*)));
     uint64_t pathLength = *(PtrToPtr<char_t, uint64_t>(addr + addrLength));
     if ((addrLength + pathLength) > length) {
-        aicpusd_err("addrLength[%lu] + pathLength[%lu] > length[%lu]", addrLength, pathLength, length);
+        aicpusd_err(
+            "addrLength[%lu bytes] + pathLength[%lu bytes] > length[%lu bytes]", addrLength, pathLength, length);
         return AICPU_SCHEDULE_ERROR_DUMP_FAILED;
     }
     const bool parseRet = baseDumpData_.ParseFromArray(addr, addrLength);

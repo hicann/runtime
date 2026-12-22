@@ -52,15 +52,15 @@ int32_t OperatorKernelActiveEntryStream::DoCompute(const uint32_t streamId, cons
     const auto model = AicpuModelManager::GetInstance().GetModel(taskContext.modelId);
     if (model == nullptr) {
         aicpusd_err(
-            "Model active entry stream failed by no model found, modelId=%u, streamId=%u", taskContext.modelId,
+            "Model active entry stream failed because no model was found, modelId=%u, streamId=%u", taskContext.modelId,
             streamId);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
     if (((model->GetModelRetCode() != 0) && model->AbnormalEnabled()) || model->GetNullDataFlag()) {
         aicpusd_run_info(
-            "Model no need active stream[%u]. modelId[%u], streamId[%u], modelRetCode=%d, nullFlag=%d", streamId,
-            taskContext.modelId, taskContext.streamId, model->GetModelRetCode(),
+            "Model does not need to activate stream[%u]. modelId[%u], streamId[%u], modelRetCode=%d, nullFlag=%d",
+            streamId, taskContext.modelId, taskContext.streamId, model->GetModelRetCode(),
             static_cast<int32_t>(model->GetNullDataFlag()));
         return SubmitEndGraph(taskContext.modelId);
     }
@@ -70,13 +70,13 @@ int32_t OperatorKernelActiveEntryStream::DoCompute(const uint32_t streamId, cons
     if ((streamFlag & AICPU_STREAM_INDEX) != 0U) {
         if (taskContext.executeInline) {
             aicpusd_info(
-                "ModelId[%u] switch to RunContext streamId from [%u] to [%u].", taskContext.modelId,
+                "ModelId[%u] switches RunContext streamId from [%u] to [%u].", taskContext.modelId,
                 taskContext.streamId, streamId);
             uint32_t* contextStreamId = const_cast<uint32_t*>(&taskContext.streamId);
             *contextStreamId = streamId;
             return AICPU_SCHEDULE_OK;
         } else {
-            aicpusd_info("Other thread execute stream[%u].", streamId);
+            aicpusd_info("Another thread is executing stream[%u].", streamId);
             AICPUSubEventInfo subEventInfo = {};
             subEventInfo.modelId = taskContext.modelId;
             subEventInfo.para.streamInfo.streamId = streamId;

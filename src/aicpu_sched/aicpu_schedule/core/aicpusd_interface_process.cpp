@@ -266,7 +266,7 @@ int32_t AicpuScheduleInterface::InitAICPUScheduler(
     }
 
     if (IsInitialized(deviceVec[0])) {
-        aicpusd_warn("Aicpu schedule is already init.");
+        aicpusd_warn("Aicpu schedule is already initialized.");
         return AICPU_SCHEDULE_OK;
     }
     const std::unique_lock<std::mutex> lockForInit(mutexForInit_);
@@ -288,7 +288,7 @@ int32_t AicpuScheduleInterface::InitAICPUScheduler(
     DeployContext deployCtx = DeployContext::DEVICE;
     const StatusCode status = GetAicpuDeployContext(deployCtx);
     if (status != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Get current deploy ctx failed.");
+        aicpusd_err("Get current deploy context failed, ret[%d].", status);
         return status;
     }
     const bool cpuMode = GetCpuMode();
@@ -401,9 +401,10 @@ int32_t AicpuScheduleInterface::Destroy(const uint32_t modelId) const
             AicpuDrvManager::GetInstance().GetDeviceId(), tsId, PtrToPtr<TsAicpuSqe, char_t>(&tsAicpuSqe),
             static_cast<uint32_t>(sizeof(TsAicpuSqe)), modelId);
         if (drvRet != DRV_ERROR_NONE) {
-            aicpusd_err("Failed to send destroy model[%u] to ts[%u] , result[%d].", modelId, tsId, drvRet);
+            aicpusd_err("Failed to send destroy model[%u] to ts[%u], result[%d].", modelId, tsId, drvRet);
+        } else {
+            aicpusd_info("Successfully sent destroy model[%u] to ts[%u] via tsDevSendMsgAsync.", modelId, tsId);
         }
-        aicpusd_info("Successfully destroyed tsDevSendMsgAsync.");
     }
 
     const auto ret = model->ModelDestroy();
@@ -442,9 +443,10 @@ int32_t AicpuScheduleInterface::Stop(const uint32_t modelId) const
             AicpuDrvManager::GetInstance().GetDeviceId(), tsId, PtrToPtr<TsAicpuSqe, char_t>(&tsAicpuSqe),
             static_cast<uint32_t>(sizeof(TsAicpuSqe)), modelId);
         if (drvRet != DRV_ERROR_NONE) {
-            aicpusd_err("Failed to send destroy model[%u] to ts[%u] , result[%d].", modelId, tsId, drvRet);
+            aicpusd_err("Failed to send destroy model[%u] to ts[%u], result[%d].", modelId, tsId, drvRet);
+        } else {
+            aicpusd_info("Successfully sent destroy model[%u] to ts[%u] via tsDevSendMsgAsync.", modelId, tsId);
         }
-        aicpusd_info("Successfully destroyed tsDevSendMsgAsync.");
     }
 
     uint32_t retryCost = 0U;
@@ -573,7 +575,7 @@ int32_t AicpuScheduleInterface::GetCurrentRunMode(const bool isOnline)
 {
     if (!isOnline) {
         runMode_ = aicpu::AicpuRunMode::THREAD_MODE;
-        aicpusd_run_info("Current aicpu mode is offline (call by api).");
+        aicpusd_run_info("Current aicpu mode is offline (called by api).");
         return AICPU_SCHEDULE_OK;
     }
 
@@ -594,7 +596,7 @@ int32_t AicpuScheduleInterface::GetCurrentRunMode(const bool isOnline)
     }
 
     runMode_ = aicpu::AicpuRunMode::PROCESS_PCIE_MODE;
-    aicpusd_run_info("Current aicpu mode is online (call from host).");
+    aicpusd_run_info("Current aicpu mode is online (called from host).");
     return AICPU_SCHEDULE_OK;
 }
 
@@ -649,7 +651,7 @@ void AicpuScheduleInterface::SetAicpuCustSdProcId(const int32_t aicpuCustSdPid)
 {
     if (aicpuCustSdPid != -1) {
         aicpuCustSdPid_ = aicpuCustSdPid;
-        aicpusd_info("set aicpucustsd pid:%d", aicpuCustSdPid_.load());
+        aicpusd_info("set aicpu cust sd pid[%d]", aicpuCustSdPid_.load());
     }
 }
 

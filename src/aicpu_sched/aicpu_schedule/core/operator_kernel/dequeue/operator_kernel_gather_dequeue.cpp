@@ -73,7 +73,7 @@ int32_t OperatorKernelGatherDequeue::Compute(const AicpuTaskInfo& kernelTaskInfo
                 "ModelGatherDeque pending, modelId[%u], streamId[%u], taskId[%u].", taskContext.modelId,
                 taskContext.streamId, kernelTaskInfo.taskID);
             if (blockOnClientQ && !model->GetModelDestroyStatus()) {
-                aicpusd_info("Submit supply enque event for model[%u] blocked on client queue.", taskContext.modelId);
+                aicpusd_info("Submit supply enqueue event for model[%u] blocked on client queue.", taskContext.modelId);
                 AICPUSubEventInfo subEventInfo = {};
                 subEventInfo.modelId = taskContext.modelId;
                 (void)AicpuMsgSend::SendAICPUSubEvent(
@@ -138,7 +138,7 @@ Mbuf* OperatorKernelGatherDequeue::MakeUpPassedMbuf(const uint32_t modelId) cons
     Mbuf* stubMbuf =
         BufManager::GetInstance().MallocAndGuardBufU64(static_cast<uint64_t>(sizeof(RuntimeTensorDesc)), modelId);
     if (stubMbuf == nullptr) {
-        aicpusd_err("Failed to alloc stubMbuf");
+        aicpusd_err("Failed to allocate stubMbuf");
         return nullptr;
     }
 
@@ -212,7 +212,7 @@ bool OperatorKernelGatherDequeue::DequeAndCheckIfReady(
             gatherRet = DequeueTask(queueInfo, taskContext, false);
         }
         if ((gatherRet != static_cast<int32_t>(AICPU_SCHEDULE_OK)) || (mbuf == nullptr)) {
-            aicpusd_warn("Failed to deque from queue[%u], gatherRet[%d].", queueIds[queueIndex], gatherRet);
+            aicpusd_warn("Failed to dequeue from queue[%u], gatherRet[%d].", queueIds[queueIndex], gatherRet);
             return false;
         }
 

@@ -204,3 +204,55 @@ TEST_F(OperatorKernelCommonTest, DoUpdateDataPtr_FAIL_TotalOffsetExceedsDataSize
     info.lastDataOffset = sizeof(RuntimeTensorDesc) + 1U;
     EXPECT_EQ(OperatorKernelCommon::DoUpdateDataPtr(info, 1, dataPtr), AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
 }
+
+namespace {
+int halMbufGetPrivInfoFakeWithSizeMismatch(Mbuf* mbuf, void** priv, unsigned int* size)
+{
+    *priv = (void*)mbuf;
+    *size = mbufHeadSize + 1U;
+    return DRV_ERROR_NONE;
+}
+} // namespace
+
+TEST_F(OperatorKernelCommonTest, Model_CopyMbufHeadInfo_Error5_SrcDestHeadSizeMismatch)
+{
+    MOCKER(halMbufGetPrivInfo).stubs().will(invoke(halMbufGetPrivInfoFakeWithSizeMismatch));
+
+    char src[mbufHeadSize] = {0};
+    char dest[mbufHeadSize] = {0};
+    void* srcHeaderBuf = (void*)src;
+    uint32_t srcHeadSize = mbufHeadSize;
+    void* destMbuf = (void*)dest;
+
+    int ret = OperatorKernelCommon::CopyMbufHeadInfo(srcHeaderBuf, srcHeadSize, (Mbuf*)destMbuf);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_MALLOC_MEM_FAIL_THROUGH_DRV);
+}
+
+TEST_F(OperatorKernelCommonTest, Model_CopyMbufHeadInfo_Error6_MemcpyFail)
+{
+    MOCKER(halMbufGetPrivInfo).stubs().will(invoke(halMbufGetPrivInfoFake));
+    MOCKER(memcpy_s).stubs().will(returnValue(1));
+
+    char src[mbufHeadSize] = {0};
+    char dest[mbufHeadSize] = {0};
+    void* srcHeaderBuf = (void*)src;
+    uint32_t srcHeadSize = mbufHeadSize;
+    void* destMbuf = (void*)dest;
+
+    int ret = OperatorKernelCommon::CopyMbufHeadInfo(srcHeaderBuf, srcHeadSize, (Mbuf*)destMbuf);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_SAFE_FUNCTION_ERR);
+}
+
+TEST_F(OperatorKernelCommonTest, ParseTensorDescAndCalcDataSize_NegativeDimFail)
+{
+    constexpr int64_t dtInt32 = 3;
+    RuntimeTensorDesc srcTensorDesc = {};
+    srcTensorDesc.dtype = dtInt32;
+    srcTensorDesc.shape[0] = 1;
+    srcTensorDesc.shape[1] = -1;
+    uint32_t dataSize = 0U;
+
+    int ret = OperatorKernelCommon::ParseTensorDescAndCalcDataSize(&srcTensorDesc, dataSize);
+    EXPECT_EQ(ret, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+    EXPECT_EQ(dataSize, 0U);
+}

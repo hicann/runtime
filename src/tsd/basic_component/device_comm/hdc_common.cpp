@@ -175,7 +175,8 @@ TSD_StatusT HdcCommon::SendHdcDefaultMsg(HDC_SESSION const session, char_t* cons
         const hdcError_t drvRetTmp = drvHdcFreeMsg(drvMsg);
         TSD_CHECK_NO_RETURN(drvRetTmp == DRV_ERROR_NONE, "drvHdcFreeMsg failed ret[%d]", drvRetTmp);
         TSD_CHECK_EQ_RETURN_RUNWARN_LOG(
-            drvRet == DRV_ERROR_SOCKET_CLOSE, TSD_HDC_SERVER_CLIENT_SOCKET_CLOSED, "halHdcSend return socket close");
+            drvRet == DRV_ERROR_SOCKET_CLOSE, TSD_HDC_SERVER_CLIENT_SOCKET_CLOSED,
+            "halHdcSend failed because socket was closed");
         TSD_CHECK_NO_RETURN(drvRet == DRV_ERROR_SOCKET_CLOSE, "halHdcSend failed ret[%d]", drvRet);
         return TSD_HDC_SEND_ERROR;
     }
@@ -208,7 +209,7 @@ TSD_StatusT HdcCommon::RecvMsg(HDC_SESSION session, HDCMessage& msg, const uint3
     // 此处是hiaiengine中hdc代码移植过来，去除了长消息发送功能
     const TSD_StatusT ret = RecvHdcDefaultMsg(session, hdcMsg, tempBuf, bufferLengthOut, timeout);
     if ((ret != TSD_OK) || (tempBuf == nullptr) || (bufferLengthOut < HDC_MSG_SHORT_HEAD_SIZE)) {
-        TSD_WARN("Receiving was not successful, ret[%d], bufferLengthOut[%u]", ret, bufferLengthOut);
+        TSD_WARN("Receiving was not successful, ret[%u], bufferLengthOut[%u]", ret, bufferLengthOut);
     } else {
         (void)msg.ParseFromArray(
             tempBuf + HDC_MSG_SHORT_HEAD_SIZE,
@@ -278,7 +279,8 @@ TSD_StatusT HdcCommon::RecvHdcDefaultMsg(
     // start check head
     const uint32_t currMsgSize = *(PtrToPtr<char_t, uint32_t>(buffer));
     if (static_cast<uint32_t>(receivedLenEachTime) != currMsgSize) {
-        TSD_ERROR("length mismatch: receivedLenEachTime[%d], currMsgSize[%u]", receivedLenEachTime, currMsgSize);
+        TSD_ERROR(
+            "length mismatch: receivedLenEachTime[%d bytes], currMsgSize[%u bytes]", receivedLenEachTime, currMsgSize);
         return TSD_HDC_RECV_MSG_ERROR;
     }
     bufferLengthOut = static_cast<uint32_t>(receivedLenEachTime);

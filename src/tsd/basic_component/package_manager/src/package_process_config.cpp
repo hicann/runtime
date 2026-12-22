@@ -77,19 +77,20 @@ TSD_StatusT PackageProcessConfig::ParseConfigDataFromFile(const std::string& pkg
 {
     const std::string conFile = GetHostFilePath(COMMON_SINK_PKG_CONFIG_DIR, COMMON_SINK_PKG_CONFIG_NAME);
     if (access(conFile.c_str(), R_OK) != 0) {
-        TSD_INFO("cannot access file:%s, errno=%d, strerror=%s", conFile.c_str(), errno, strerror(errno));
+        TSD_INFO(
+            "Config file is not accessible, file:%s, errno=%d, reason=%s", conFile.c_str(), errno, strerror(errno));
         return TSD_OK;
     }
 
     const std::lock_guard<std::mutex> lk(configMut_);
     if (finishParse_) {
-        TSD_INFO("config already set, skip parse");
+        TSD_INFO("config already set, skip parsing");
         return TSD_OK;
     }
 
     std::ifstream inFile(conFile);
     if (!inFile) {
-        TSD_ERROR("open file:%s nok, errno=%d, strerror=%s", conFile.c_str(), errno, strerror(errno));
+        TSD_ERROR("open file:%s failed, errno=%d, strerror=%s", conFile.c_str(), errno, strerror(errno));
         return TSD_START_FAIL;
     }
     const ScopeGuard fileGuard([&inFile]() { inFile.close(); });
@@ -103,7 +104,7 @@ TSD_StatusT PackageProcessConfig::ParseConfigDataFromFile(const std::string& pkg
             packageName = inputLine.substr(pos + PACKAGE_CONFIG_NAME.size());
             Trim(packageName);
             if (packageName.empty()) {
-                TSD_ERROR("valid package name is empty read line:%s", inputLine.c_str());
+                TSD_ERROR("valid package name is empty, read line:%s", inputLine.c_str());
                 configMap_.clear();
                 return TSD_START_FAIL;
             }
@@ -276,7 +277,7 @@ void PackageProcessConfig::RefreshHostPluginVersions()
         const std::string& hostFile = kv.second.hostTruePath;
         PluginPkgVersion info;
         if (hostFile.empty()) {
-            TSD_RUN_INFO("host plugin pkg:%s has empty host path, skip parse ini", pkgName.c_str());
+            TSD_RUN_INFO("host plugin pkg:%s has empty host path, skip parsing ini", pkgName.c_str());
             std::lock_guard<std::mutex> lock(hostPluginVersionMut_);
             hostPluginVersions_[pkgName] = info;
             continue;
@@ -292,7 +293,7 @@ void PackageProcessConfig::RefreshHostPluginVersions()
         }
         if (!PluginPkgVersionUtil::ParseIniFile(iniPath, info)) {
             TSD_RUN_WARN(
-                "parse plugin pkg:%s ini file:%s failed, fallback to checkcode compare", pkgName.c_str(),
+                "parse plugin pkg:%s ini file:%s failed, fallback to checkcode comparison", pkgName.c_str(),
                 iniPath.c_str());
         } else {
             TSD_RUN_INFO(

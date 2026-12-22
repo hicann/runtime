@@ -150,7 +150,7 @@ inline long GetTid()
     (void)gettimeofday(&ts, nullptr);                                                                            \
     const uint64_t endUsec = (static_cast<uint64_t>(ts.tv_sec) * 1000000LU) + static_cast<uint64_t>(ts.tv_usec); \
     const uint64_t costUsec = endUsec - startUsec;                                                               \
-    AE_INFO_LOG(AE_MODULE_ID, "[PERF] start=%lu, end=%lu, use=%lu us\n", startUsec, endUsec, costUsec);
+    AE_INFO_LOG(AE_MODULE_ID, "[PERF] start=%lu, end=%lu, use=%lu us", startUsec, endUsec, costUsec);
 #else
 #define FUNC_PROFILE_START
 #define FUNC_PROFILE_END

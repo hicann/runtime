@@ -77,7 +77,7 @@ void AicpuMc2MaintenanceThread::SendMc2CreateThreadMsgToMain() const
 int32_t AicpuMc2MaintenanceThread::CreateMc2MantenanceThread()
 {
     if (initFlag_) {
-        aicpusd_info("the thread no need to multiple init, threadId[%llu]", threadId_);
+        aicpusd_info("the thread does not need to be initialized multiple times, threadId[%llu]", threadId_);
         return AICPU_SCHEDULE_OK;
     }
     try {
@@ -98,20 +98,20 @@ int32_t AicpuMc2MaintenanceThread::InitMc2MaintenanceProcess(
     AicpuMC2MaintenanceFuncPtr loopFun, void* paramLoopFun, AicpuMC2MaintenanceFuncPtr stopNotifyFun,
     void* paramStopFun)
 {
-    aicpusd_info("type[%u]", type_);
+    aicpusd_info("thread type[%u]", type_);
     uint32_t runMode;
     const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        aicpusd_err("Get current aicpu ctx failed. type[%u]", type_);
+        aicpusd_err("Get current aicpu context failed, status[%d], type[%u].", status, type_);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     if (runMode != aicpu::AicpuRunMode::PROCESS_PCIE_MODE) {
-        aicpusd_info("not pcie mode no need this thread. type[%u]", type_);
+        aicpusd_info("Not in PCIe mode, this thread is not needed. type[%u]", type_);
         return AICPU_SCHEDULE_NOT_SUPPORT;
     }
     const std::lock_guard<std::mutex> lk(initMutex_);
     if (initFlag_) {
-        aicpusd_info("the thread is already init, threadId[%llu], type[%u]", threadId_, type_);
+        aicpusd_info("the thread is already initialized, threadId[%llu], type[%u]", threadId_, type_);
         return AICPU_SCHEDULE_THREAD_ALREADY_EXISTS;
     }
     int32_t ret = 0;
@@ -144,11 +144,13 @@ int32_t AicpuMc2MaintenanceThread::SetMc2MantenanceThreadAffinity()
 {
     std::vector<uint32_t> ccpuIds = AicpuDrvManager::GetInstance().GetCcpuList();
     if (ccpuIds.empty()) {
-        aicpusd_run_info("ccpu list is empty no need bind core. type[%u]", type_);
+        aicpusd_run_info("ccpu list is empty, no need to bind core. type[%u]", type_);
         return AICPU_SCHEDULE_OK;
     }
     if (AicpuUtil::IsEnvValEqual(ENV_NAME_PROCMGR_AICPU_CPUSET, "1")) {
-        aicpusd_err("the chip is not supported, please check. type[%u]", type_);
+        aicpusd_err(
+            "The chip is not supported when env[%s] is 1, expect unset or 0. type[%u]",
+            ENV_NAME_PROCMGR_AICPU_CPUSET.c_str(), type_);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     } else {
         pthread_t threadId = pthread_self();
@@ -162,10 +164,11 @@ int32_t AicpuMc2MaintenanceThread::SetMc2MantenanceThreadAffinity()
         aicpusd_info("prepare to bind threadId=%lu to cpuIds[%s], type=%u", threadId, cpuIdList.c_str(), type_);
         const int32_t ret = pthread_setaffinity_np(threadId, sizeof(cpu_set_t), &cpuset);
         if (ret != 0) {
-            aicpusd_err("aicpu bind tid by self, res[%d], error[%s], type[%u].", ret, strerror(errno), type_);
+            aicpusd_err(
+                "aicpu failed to bind tid by itself, res[%d], error[%s], type[%u].", ret, strerror(errno), type_);
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         } else {
-            aicpusd_run_info("aicpu bind by self success. type[%u]", type_);
+            aicpusd_run_info("Aicpu thread bound by itself successfully. type[%u]", type_);
             return AICPU_SCHEDULE_OK;
         }
     }
@@ -187,7 +190,7 @@ void AicpuMc2MaintenanceThread::StartProcessEvent()
 void AicpuMc2MaintenanceThread::ProcessEventFunc() const
 {
     if (processEventFuncPtr_ == nullptr) {
-        aicpusd_err("the processEventFuncPtr not register. type[%u]", type_);
+        aicpusd_err("the processEventFuncPtr is not registered. type[%u]", type_);
         return;
     }
     processEventFuncPtr_(processEventFuncParam_);
@@ -264,7 +267,7 @@ int32_t CreateMc2MantenanceThread(const struct TsdSubEventInfo* const msg)
     aicpusd_info("aicpu create ctrl thread type[%u]", type);
     int32_t ret = AicpuSchedule::AicpuMc2MaintenanceThread::GetInstance(type).CreateMc2MantenanceThread();
     if (ret != AicpuSchedule::AICPU_SCHEDULE_OK) {
-        aicpusd_err("Create Mc2 Maintenance Thread failed, ret[%d] type[%u]", ret, type);
+        aicpusd_err("Create mc2 maintenance thread failed, ret[%d] type[%u]", ret, type);
         return ret;
     }
     return AicpuSchedule::AICPU_SCHEDULE_OK;

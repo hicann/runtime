@@ -78,7 +78,7 @@ int32_t RecordNotifyTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
         return ret;
     }
 
-    aicpusd_info("End to process ts notify[%u] event, ret[%d]", info->notify_id, ret);
+    aicpusd_info("Finished processing ts notify[%u] event, ret[%d]", info->notify_id, ret);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -108,7 +108,7 @@ int32_t ActiveEntryStreamTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelIn
         aicpusd_err("Failed to process ts active stream[%u] event, ret[%d].", *streamIdPtr, ret);
         return ret;
     }
-    aicpusd_info("End to process ts active stream[%u] event, ret[%d].", *streamIdPtr, ret);
+    aicpusd_info("Finished processing ts active stream[%u] event, ret[%d].", *streamIdPtr, ret);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -137,8 +137,8 @@ int32_t ModelStopTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     }
 
     aicpusd_run_info(
-        "Finish to process ts kernel ModelStop event, [%u] model had been processed, stopped modelIds[%s].", modelIdNum,
-        stoppedModels.c_str());
+        "Finished processing ts kernel ModelStop event, [%u] model had been processed, stopped modelIds[%s].",
+        modelIdNum, stoppedModels.c_str());
     return AICPU_SCHEDULE_OK;
 }
 
@@ -175,7 +175,7 @@ int32_t ModelClearAndRestartTsKernel::Compute(const aicpu::HwtsTsKernel& tsKerne
     }
 
     aicpusd_run_info(
-        "Finish to process ts kernel ModelClearInputAndRestart event, [%u] model had been processed, cleared and "
+        "Finished processing ts kernel ModelClearInputAndRestart event, [%u] model had been processed, cleared and "
         "restarted modelIds[%s].",
         modelIdNum, processedModels.c_str());
     return AICPU_SCHEDULE_OK;

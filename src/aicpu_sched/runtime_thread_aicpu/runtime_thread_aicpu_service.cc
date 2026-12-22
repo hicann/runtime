@@ -347,7 +347,7 @@ RuntimeThreadAicpuStatus RuntimeThreadAicpuService::CreateKernelContext(
     std::unique_ptr<KernelContext> context(new (std::nothrow) KernelContext());
     if (context == nullptr) {
         aicpusd_err(
-            "Create AICPU kernel context failed because memory allocation failed, args_size=%llu, stream_id=%u.",
+            "Create AICPU kernel context failed because memory allocation failed, args_size=%llu bytes, stream_id=%u.",
             static_cast<unsigned long long>(request.argsSize), request.streamId);
         return RuntimeThreadAicpuStatus::NO_MEMORY;
     }
@@ -388,8 +388,8 @@ RuntimeThreadAicpuStatus RuntimeThreadAicpuService::PrepareKernel(
 {
     if (request.kernelType != static_cast<uint32_t>(KERNEL_TYPE_AICPU)) {
         aicpusd_err(
-            "Prepare RuntimeThreadAicpu kernel is not supported, kernel_type=%u, expected_type=%u.", request.kernelType,
-            static_cast<uint32_t>(KERNEL_TYPE_AICPU));
+            "Preparing RuntimeThreadAicpu kernel is not supported, kernelType[%u], expectedType[%u].",
+            request.kernelType, static_cast<uint32_t>(KERNEL_TYPE_AICPU));
         return RuntimeThreadAicpuStatus::NOT_SUPPORTED;
     }
     if ((request.structSize < sizeof(RuntimeThreadAicpuKernelRequest)) ||
@@ -458,8 +458,8 @@ RuntimeThreadAicpuStatus RuntimeThreadAicpuService::LoadDumpInfo(const RuntimeTh
     if ((request.structSize < sizeof(RuntimeThreadAicpuDumpInfoRequest)) || (request.dumpInfo == nullptr) ||
         (request.length == 0U)) {
         aicpusd_err(
-            "Load DataDump info failed because request is invalid, request_size=%u, expected_size=%zu, "
-            "dump_info_valid=%u, length=%u.",
+            "Load DataDump info failed because request is invalid, request_size=%u bytes, expected_size=%zu bytes, "
+            "dump_info_valid=%u, length=%u bytes.",
             request.structSize, sizeof(RuntimeThreadAicpuDumpInfoRequest),
             static_cast<uint32_t>(request.dumpInfo != nullptr), request.length);
         return RuntimeThreadAicpuStatus::INVALID_PARAM;
@@ -474,7 +474,7 @@ RuntimeThreadAicpuStatus RuntimeThreadAicpuService::LoadDumpInfo(const RuntimeTh
     status = dataDumpParser_.Parse(request.dumpInfo, request.length, command, errorDetail);
     if (status != RuntimeThreadAicpuStatus::OK) {
         aicpusd_err(
-            "Parse DataDump info failed, status=%u, length=%u, reason=%s.", static_cast<uint32_t>(status),
+            "Parse DataDump info failed, status=%u, length=%u bytes, reason=%s.", static_cast<uint32_t>(status),
             request.length, errorDetail.c_str());
         return status;
     }
@@ -523,7 +523,7 @@ void RuntimeThreadAicpuService::SetExecuteTimeout(const uint64_t timeoutUs)
 {
     executeTimeoutUs_.store(timeoutUs, std::memory_order_release);
     aicpusd_info(
-        "Set RuntimeThreadAicpu execute timeout, timeout_us=%llu.", static_cast<unsigned long long>(timeoutUs));
+        "Set RuntimeThreadAicpu execution timeout, timeout_us=%llu.", static_cast<unsigned long long>(timeoutUs));
 }
 
 RuntimeThreadAicpuStatus RuntimeThreadAicpuService::BeginExecution(

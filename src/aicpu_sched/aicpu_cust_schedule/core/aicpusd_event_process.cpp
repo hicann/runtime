@@ -67,7 +67,7 @@ AicpuEventProcess& AicpuEventProcess::GetInstance()
  */
 int32_t AicpuEventProcess::ProcessAICPUEvent(const event_info& drvEventInfo)
 {
-    aicpusd_info("Begin to process the aicpu event, eventId[%d].", drvEventInfo.comm.subevent_id);
+    aicpusd_info("Begin to process the aicpu event, eventId[%u].", drvEventInfo.comm.subevent_id);
 
     int32_t ret = AICPU_SCHEDULE_OK;
     // find process function of the subevent id.
@@ -95,11 +95,11 @@ int32_t AicpuEventProcess::ExecuteTsKernelTask(
 {
     std::shared_ptr<aicpu::ProfMessage> profMsg = nullptr;
     if (aicpu::IsProfOpen()) {
-        aicpusd_info("Profiling is open, start malloc.");
+        aicpusd_info("Profiling is open, start allocating memory.");
         try {
             profMsg = std::make_shared<aicpu::ProfMessage>("AICPU");
         } catch (std::exception& threadException) {
-            aicpusd_err("make shared for ProfMessage failed. Exception[%s]", threadException.what());
+            aicpusd_err("Creating shared object for ProfMessage failed. Exception[%s]", threadException.what());
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
         (void)aicpu::SetProfHandle(profMsg);
@@ -119,7 +119,7 @@ int32_t AicpuEventProcess::ExecuteTsKernelTask(
         std::string opName;
         (void)aicpu::GetOpname(threadIndex, opName);
         aicpusd_err(
-            "Execute aicpu custom kernel failed, result[%d], opName[%s], streamId[%llu], taskId[%llu].", retAicpu,
+            "Executing aicpu custom kernel failed, result[%d], opName[%s], streamId[%llu], taskId[%llu].", retAicpu,
             opName.c_str(), streamId, taskId);
     }
 
@@ -131,7 +131,8 @@ int32_t AicpuEventProcess::AICPUEventBindSdPid(const event_info_priv& privEventI
 {
     if (privEventInfo.msg_len != sizeof(AICPUBindSdPidEventMsg)) {
         aicpusd_err(
-            "The event msg len[%u] is not correct[%zu].", privEventInfo.msg_len, sizeof(AICPUBindSdPidEventMsg));
+            "The event msg len[%u bytes] is not correct[%zu bytes].", privEventInfo.msg_len,
+            sizeof(AICPUBindSdPidEventMsg));
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     const AICPUBindSdPidEventMsg* const info = PtrToPtr<const char_t, const AICPUBindSdPidEventMsg>(privEventInfo.msg);
@@ -178,7 +179,7 @@ int32_t AicpuEventProcess::AICPUEventCustCloseMonitor(const TsdSubEventInfo* con
     }
     const auto msg = PtrToPtr<const char_t, const AICPUCloseMonitorEventMsg>(drvEventInfo->priMsg);
     AicpuMonitor::GetInstance().SetCloseMonitorFlag(msg->closeFlag == 1U);
-    aicpusd_info("Cust receive close monitor event, closeFlag[%u].", msg->closeFlag);
+    aicpusd_info("Cust receives close monitor event, closeFlag[%u].", msg->closeFlag);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -191,7 +192,8 @@ int32_t AicpuEventProcess::AICPUEventCustUpdateProfilingMode(const event_info_pr
     ProfilingMode profilingMode = PROFILING_CLOSE;
     bool kernelFlag = false;
     AicpuUtil::GetProfilingInfo(modelInfoFlag, profilingMode, kernelFlag);
-    aicpusd_info("Update aicpu profiling mode success, profilingMode[%u], kernelFlag[%d]", profilingMode, kernelFlag);
+    aicpusd_info(
+        "Update aicpu profiling mode successfully, profilingMode[%d], kernelFlag[%d].", profilingMode, kernelFlag);
     aicpu::LoadProfilingLib();
     aicpu::SetProfilingFlagForKFC(modelInfoFlag);
     if (kernelFlag) {
@@ -237,7 +239,7 @@ int32_t AicpuEventProcess::ProcessMsgVersionEvent(AicpuSqeAdapter& aicpuSqeAdapt
     }
     aicpusd_info("Begin to send response msg version.");
     int32_t rspRet = aicpuSqeAdapter.AicpuMsgVersionResponseToTs(ret);
-    aicpusd_info("Finished to send response msg version information, ret[%d].", rspRet);
+    aicpusd_info("Finished sending response msg version information, ret[%d].", rspRet);
     if (rspRet != AICPU_SCHEDULE_OK) {
         aicpusd_err("Failed to respond msg version info, rspRet[%d]", rspRet);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
@@ -261,7 +263,7 @@ int32_t AicpuEventProcess::ProcessLoadOpMappingEvent(AicpuSqeAdapter& aicpuSqeAd
     int32_t ret = opDumpTaskMgr.LoadOpMappingInfo(PtrToPtr<const void, const char_t>(opMappingInfo), len);
     aicpusd_info("Begin to send response information using tsDevSendMsgAsync function; load ret[%d].", ret);
     int32_t res = aicpuSqeAdapter.AicpuDataDumpLoadResponseToTs(ret);
-    aicpusd_info("Finished to send dump load info report info, ret=%d", ret);
+    aicpusd_info("Finished sending dump load info report info, ret=%d", ret);
 
     if (res != AICPU_SCHEDULE_OK) {
         aicpusd_err("Failed to respond dump load info, res[%d]", res);

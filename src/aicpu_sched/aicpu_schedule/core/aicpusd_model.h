@@ -26,12 +26,12 @@
 #include "aicpusd_util.h"
 #include "aicpu_event_struct.h"
 
-#define AICPUSD_EXCEPTION_CATCH(expr0, expr1)     \
-    try {                                         \
-        (expr0);                                  \
-    } catch (std::exception & e) {                \
-        aicpusd_err("Error reason:%s", e.what()); \
-        expr1;                                    \
+#define AICPUSD_EXCEPTION_CATCH(expr0, expr1)                  \
+    try {                                                      \
+        (expr0);                                               \
+    } catch (std::exception & e) {                             \
+        aicpusd_err("Exception caught, reason[%s]", e.what()); \
+        expr1;                                                 \
     }
 
 namespace AicpuSchedule {

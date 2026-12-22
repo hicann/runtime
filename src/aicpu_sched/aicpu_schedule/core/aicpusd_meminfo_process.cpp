@@ -396,7 +396,7 @@ StatusCode AicpuMemInfoProcess::GetMemZoneInfo(BuffCfg& buffCfg)
 
     ret = LoadMemCfgFromFile(memBuffCfgFile, buffCfg);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_run_info("Execute LoadMemCfgFromFile returned [%d].", ret);
+        aicpusd_run_info("Executing LoadMemCfgFromFile returned [%d].", ret);
         return AICPU_SCHEDULE_ERROR_READ_JSON_FAILED;
     }
     return AICPU_SCHEDULE_OK;
@@ -407,7 +407,7 @@ StatusCode AicpuMemInfoProcess::LoadMemCfgFromFile(const std::string& filePath, 
     aicpusd_info("Read [%s] file", filePath.c_str());
     std::ifstream ifs(filePath);
     if (!ifs.is_open()) {
-        aicpusd_run_info("Cannot open [%s], please check!", filePath.c_str());
+        aicpusd_run_info("Cannot open file %s.", filePath.c_str());
         return AICPU_SCHEDULE_ERROR_READ_JSON_FAILED;
     }
     std::string content((std::istreambuf_iterator<char_t>(ifs)), std::istreambuf_iterator<char_t>());
@@ -522,7 +522,7 @@ StatusCode AicpuMemInfoProcess::CheckPathValid(const std::string& cfgFullPath)
     if (realpath(cfgFullPath.data(), path.get()) == nullptr) {
         const int32_t err = errno;
         aicpusd_run_info(
-            "Failed to resolve cfg path[%s], errno[%d], reason[%s].", cfgFullPath.c_str(), err, strerror(err));
+            "Unable to resolve cfg path %s, errno[%d], reason %s.", cfgFullPath.c_str(), err, strerror(err));
         return AICPU_SCHEDULE_ERROR_GET_PATH_FAILED;
     }
     const std::string normalPath(path.get());
@@ -543,7 +543,7 @@ StatusCode AicpuMemInfoProcess::CheckRunMode()
         return AICPU_SCHEDULE_ERROR_GET_RUN_MODE_FAILED;
     }
     if (runMode != static_cast<uint32_t>(aicpu::AicpuRunMode::PROCESS_SOCKET_MODE)) {
-        aicpusd_run_info("Current aicpu mode is not MDC, please check!");
+        aicpusd_run_info("Current aicpu mode is not MDC.");
         return AICPU_SCHEDULE_OK;
     }
     return AICPU_SCHEDULE_OK;

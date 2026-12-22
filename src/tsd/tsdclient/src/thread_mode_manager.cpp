@@ -47,12 +47,12 @@ void ThreadModeManager::OpenTfSo(const uint32_t vfId)
     std::string homeEnv = "";
     GetEnvFromMmSys(MM_ENV_HOME, "HOME", homeEnv);
     if (homeEnv == "") {
-        TSD_RUN_INFO("get HOME PATH abnormal.");
+        TSD_RUN_INFO("Unable to get HOME PATH.");
         return;
     }
     std::string tfLibraryPath = homeEnv + "/aicpu_kernels/" + std::to_string(vfId) + "/aicpu_kernels_device/sand_box/";
     if (access(tfLibraryPath.c_str(), R_OK) != 0) {
-        TSD_RUN_INFO("access tf path %s abnormal:%s.", tfLibraryPath.c_str(), SafeStrerror().c_str());
+        TSD_RUN_INFO("Unable to access tf path %s: %s.", tfLibraryPath.c_str(), SafeStrerror().c_str());
         return;
     }
     tfLibraryPath += "libtensorflow.so";
@@ -119,8 +119,8 @@ TSD_StatusT ThreadModeManager::StartCallAICPU()
             if (handle_ == nullptr) {
                 ret = TSD_INTERNAL_ERROR;
                 TSD_ERROR(
-                    "[ThreadModeManager] failed open libaicpu_scheduler.so, deviceId[%u], reason[%s]", logicDeviceId_,
-                    dlerror());
+                    "[ThreadModeManager] failed to open libaicpu_scheduler.so, deviceId[%u], reason[%s]",
+                    logicDeviceId_, dlerror());
                 return ret;
             }
         }
@@ -130,22 +130,24 @@ TSD_StatusT ThreadModeManager::StartCallAICPU()
         setAicpuCallback_ = reinterpret_cast<SetAICPUCallback>(mmDlsym(handle_, "AicpuSetMsprofReporterCallback"));
         if ((startAicpu_ == nullptr) || (stopAicpu_ == nullptr) || (updateProfiling_ == nullptr) ||
             (setAicpuCallback_ == nullptr)) {
-            TSD_ERROR("[ThreadModeManager] failed mmDlsym aicpu-sd function, deviceId[%u]", logicDeviceId_);
+            TSD_ERROR(
+                "[ThreadModeManager] failed to get aicpu-sd function through mmDlsym, deviceId[%u], reason[%s]",
+                logicDeviceId_, mmDlerror());
             return TSD_INTERNAL_ERROR;
         }
     }
     SetAICPUProfilingCallback();
     const int32_t devicePid = static_cast<int32_t>(getpid());
     TSD_INFO(
-        "[ThreadModeManager] InitAICPUScheduler, deviceId[%u], devicePid[%d], profilingMode_[%d]", logicDeviceId_,
-        devicePid, profilingMode_);
+        "[ThreadModeManager] InitAICPUScheduler, deviceId[%u], devicePid[%d], profilingMode_[%u]", logicDeviceId_,
+        devicePid, static_cast<uint32_t>(profilingMode_));
 #ifdef NOT_COVERAGE_BY_UT
     const uint32_t deviceId = logicDeviceId_;
     const int32_t result = (*startAicpu_)(deviceId, devicePid, profilingMode_);
     if (result != 0) {
         ret = TSD_INTERNAL_ERROR;
         TSD_ERROR(
-            "[ThreadModeManager] failed call aicpu interface, logicDeviceId_=%u, result=%d", logicDeviceId_, result);
+            "[ThreadModeManager] failed to call aicpu interface, logicDeviceId_=%u, result=%d", logicDeviceId_, result);
     }
 #endif
     return ret;
@@ -155,7 +157,7 @@ void ThreadModeManager::SetAICPUProfilingCallback() const
 {
     const std::lock_guard<std::mutex> lk(g_profilingCallbackMut);
     if (g_profilingCallback == nullptr) {
-        TSD_RUN_INFO("[ThreadModeManager] profiling callback is nullptr, skip set aicpu profiling callback");
+        TSD_RUN_INFO("[ThreadModeManager] profiling callback is nullptr, skip setting aicpu profiling callback");
         return;
     }
 
@@ -163,12 +165,12 @@ void ThreadModeManager::SetAICPUProfilingCallback() const
     const int32_t result = (*setAicpuCallback_)(g_profilingCallback);
     if (result != 0) {
         TSD_ERROR(
-            "[ThreadModeManager] failed call aicpu AicpuSetMsprofReporterCallback interface, "
-            "deviceId_[%u], result[%d]",
+            "[ThreadModeManager] failed to call aicpu AicpuSetMsprofReporterCallback interface, deviceId_[%u], "
+            "result[%d]",
             logicDeviceId_, result);
     }
 #endif
-    TSD_RUN_INFO("[ThreadModeManager] profiling callback call finish");
+    TSD_RUN_INFO("[ThreadModeManager] profiling callback call finished");
 }
 
 TSD_StatusT ThreadModeManager::Close(const uint32_t flag)
@@ -176,7 +178,7 @@ TSD_StatusT ThreadModeManager::Close(const uint32_t flag)
     (void)flag;
     TSD_StatusT ret = TSD_OK;
     if (handle_ == nullptr) {
-        TSD_INFO("[TsdClient] don't need to stop because no start");
+        TSD_INFO("[TsdClient] no need to stop because it was not started");
         return ret;
     }
     const int32_t devicePid = static_cast<int32_t>(getpid());
@@ -185,7 +187,7 @@ TSD_StatusT ThreadModeManager::Close(const uint32_t flag)
     const int32_t result = (*stopAicpu_)(logicDeviceId_, devicePid);
     if (result != 0) {
         ret = TSD_DEVICEID_ERROR;
-        TSD_ERROR("[TsdClient] failed call aicpu interface, logicDeviceId=%u, result=%d", logicDeviceId_, result);
+        TSD_ERROR("[TsdClient] failed to call aicpu interface, logicDeviceId=%u, result=%d", logicDeviceId_, result);
     }
 #endif
     return ret;
@@ -195,7 +197,7 @@ TSD_StatusT ThreadModeManager::UpdateProfilingConf(const uint32_t flag)
 {
     TSD_StatusT ret = TSD_OK;
     if (handle_ == nullptr) {
-        TSD_ERROR("[TsdClient] don't need to update profiling mode because no start");
+        TSD_ERROR("[TsdClient] no need to update profiling mode because it was not started");
         return TSD_CLT_UPDATE_PROFILING_FAILED;
     }
 
@@ -206,8 +208,8 @@ TSD_StatusT ThreadModeManager::UpdateProfilingConf(const uint32_t flag)
     if (result != 0) {
         ret = TSD_DEVICEID_ERROR;
         TSD_ERROR(
-            "[TsdClient] failed call aicpu update profiling interface, logicDeviceId=%u, result=%d", logicDeviceId_,
-            result);
+            "[TsdClient] failed to call aicpu interface to update profiling mode, logicDeviceId=%u, result=%d",
+            logicDeviceId_, result);
     }
 #endif
     return ret;
@@ -228,7 +230,7 @@ TSD_StatusT ThreadModeManager::LoadSysOpKernel()
     for (const uint32_t packageType : packageTypes) {
         ret = HandleAICPUPackage(packageType);
         if (ret != TSD_OK) {
-            TSD_ERROR("[TsdClient][deviceId_=%u] handle aicpu package to device failed, ret[%u]", logicDeviceId_, ret);
+            TSD_ERROR("[TsdClient][deviceId_=%u] Failed to load aicpu package to device, ret[%u]", logicDeviceId_, ret);
             if (ret >= TSD_SUBPROCESS_NUM_EXCEED_THE_LIMIT) {
                 return ret;
             }
@@ -324,7 +326,7 @@ TSD_StatusT ThreadModeManager::StartCallQS(const uint32_t logicDeviceId)
         return ret;
     }
 #ifdef NOT_COVERAGE_BY_UT
-    TSD_INFO("[TsdClient] QS Initial, logicDeviceId=%u", logicDeviceId);
+    TSD_INFO("[TsdClient] QS init, logicDeviceId=%u", logicDeviceId);
     uint32_t qsReschedIntervalValue = 0U;
     std::string qsReschedInterval;
     GetEnvFromMmSys(MM_ENV_QS_RESCHED_INTEVAL, "QS_RESCHED_INTEVAL", qsReschedInterval);
@@ -342,7 +344,7 @@ TSD_StatusT ThreadModeManager::StartCallQS(const uint32_t logicDeviceId)
     if (result != 0) {
         ret = TSD_INTERNAL_ERROR;
         TSD_ERROR(
-            "[TsdClient] failed call QS interface, logicDeviceId=%u, result=%d, reschedInterval=%d", logicDeviceId,
+            "[TsdClient] failed to call QS interface, logicDeviceId=%u, result=%d, reschedInterval=%ums", logicDeviceId,
             result, qsReschedIntervalValue);
     }
 #endif
@@ -360,7 +362,7 @@ TSD_StatusT ThreadModeManager::LoadQsLibrary()
     }
     if (qsHandle_ == nullptr) {
         TSD_ERROR(
-            "[ThreadModeManager] failed open libqueue_schedule.so, deviceId[%u], reason[%s]", logicDeviceId_,
+            "[ThreadModeManager] failed to open libqueue_schedule.so, deviceId[%u], reason[%s]", logicDeviceId_,
             mmDlerror());
         return TSD_INTERNAL_ERROR;
     }
@@ -371,7 +373,9 @@ TSD_StatusT ThreadModeManager::LoadQsLibrary()
     if (startQs_ == nullptr) {
         (void)mmDlclose(qsHandle_);
         qsHandle_ = nullptr;
-        TSD_ERROR("[TsdClient] failed mmDlsym QS function, logicDeviceId=%u", logicDeviceId_);
+        TSD_ERROR(
+            "[TsdClient] failed to get QS function through mmDlsym, logicDeviceId=%u, reason[%s]", logicDeviceId_,
+            mmDlerror());
         return TSD_INTERNAL_ERROR;
     }
     return TSD_OK;
@@ -425,7 +429,8 @@ TSD_StatusT ThreadModeManager::ProcessOpenSubProc(ProcOpenArgs* openArgs)
     TSD_INFO("extra parameters cnt:%" PRIu64 ", extra parameters[%s]", openArgs->extParamCnt, extParamInfo.c_str());
     const int32_t result = (*startAdprof_)(static_cast<int32_t>(openArgs->extParamCnt), (const char*)(&argv[0]));
     if (result != 0) {
-        TSD_ERROR("[ThreadModeManager] failed call startAdprof logicDeviceId_=%u, result=%d", logicDeviceId_, result);
+        TSD_ERROR(
+            "[ThreadModeManager] failed to call startAdprof, logicDeviceId_=%u, result=%d", logicDeviceId_, result);
         return TSD_INTERNAL_ERROR;
     }
     return TSD_OK;
@@ -439,15 +444,15 @@ TSD_StatusT ThreadModeManager::LoadAdprofLibrary()
     adprofHandle_ = mmDlopen("libascend_devprof.so", MMPA_RTLD_NOW | MMPA_RTLD_GLOBAL);
     if (adprofHandle_ == nullptr) {
         TSD_ERROR(
-            "[ThreadModeManager] failed open libascend_devprof.so, deviceId[%u], reason[%s]", logicDeviceId_,
+            "[ThreadModeManager] failed to open libascend_devprof.so, deviceId[%u], reason[%s]", logicDeviceId_,
             mmDlerror());
         return TSD_INTERNAL_ERROR;
     }
     startAdprof_ = reinterpret_cast<StartAdprof>(mmDlsym(adprofHandle_, "AdprofStart"));
     if (startAdprof_ == nullptr) {
         TSD_ERROR(
-            "[ThreadModeManager] failed mmDlsym startAdprof function, deviceId[%u], reason[%s]", logicDeviceId_,
-            mmDlerror());
+            "[ThreadModeManager] failed to get startAdprof function through mmDlsym, deviceId[%u], reason[%s]",
+            logicDeviceId_, mmDlerror());
         return TSD_INTERNAL_ERROR;
     }
     return TSD_OK;
@@ -479,7 +484,9 @@ TSD_StatusT ThreadModeManager::ProcessCloseSubProcList(const ProcStatusParam* cl
         TSD_ERROR("[ThreadModeManager] closeList is nullptr or pid list size invalid:%u", listSize);
         return TSD_INTERNAL_ERROR;
     }
-    TSD_RUN_INFO("[ThreadModeManager] enter ExecuteClosePidList cnt:%u, procType:%u", listSize, closeList->procType);
+    TSD_RUN_INFO(
+        "[ThreadModeManager] enter ExecuteClosePidList cnt:%u, procType:%u", listSize,
+        static_cast<uint32_t>(closeList->procType));
     if (closeList->procType != TSD_SUB_PROC_ADPROF) {
         TSD_ERROR(
             "[ThreadModeManager] close in thread mode is not supported, procType:%s(%u)",
@@ -488,14 +495,16 @@ TSD_StatusT ThreadModeManager::ProcessCloseSubProcList(const ProcStatusParam* cl
     }
 
     if (adprofHandle_ == nullptr) {
-        TSD_RUN_INFO("[ThreadModeManager] don't need to stop because no start");
+        TSD_RUN_INFO("[ThreadModeManager] no need to stop because it was not started");
         return TSD_OK;
     }
 
     if (stopAdprof_ == nullptr) {
         stopAdprof_ = reinterpret_cast<StopAdprof>(mmDlsym(adprofHandle_, "AdprofStop"));
         if (stopAdprof_ == nullptr) {
-            TSD_ERROR("[ThreadModeManager] failed mmDlsym stopAdprof function, deviceId[%u]", logicDeviceId_);
+            TSD_ERROR(
+                "[ThreadModeManager] failed to get stopAdprof function through mmDlsym, deviceId[%u], reason[%s]",
+                logicDeviceId_, mmDlerror());
             return TSD_INTERNAL_ERROR;
         }
     }
@@ -503,7 +512,8 @@ TSD_StatusT ThreadModeManager::ProcessCloseSubProcList(const ProcStatusParam* cl
     TSD_INFO("[ThreadModeManager] stopAdprof, deviceId[%u]", logicDeviceId_);
     const int32_t result = (*stopAdprof_)();
     if (result != 0) {
-        TSD_ERROR("[ThreadModeManager] failed call stopAdprof logicDeviceId_=%u, result=%d", logicDeviceId_, result);
+        TSD_ERROR(
+            "[ThreadModeManager] failed to call stopAdprof, logicDeviceId_=%u, result=%d", logicDeviceId_, result);
         return TSD_INTERNAL_ERROR;
     }
 
@@ -520,7 +530,8 @@ TSD_StatusT ThreadModeManager::GetSubProcListStatus(ProcStatusParam* pidInfo, co
     }
 
     TSD_RUN_INFO(
-        "[ThreadModeManager] enter into GetSubProcListStatus, arrayLen:%u, procType:%u", arrayLen, pidInfo[0].procType);
+        "[ThreadModeManager] enter into GetSubProcListStatus, arrayLen:%u, procType:%u", arrayLen,
+        static_cast<uint32_t>(pidInfo[0].procType));
     if (pidInfo[0].procType == TSD_SUB_PROC_ADPROF) {
         pidInfo[0].curStat = SUB_PROCESS_STATUS_NORMAL;
     }

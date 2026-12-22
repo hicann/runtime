@@ -63,7 +63,7 @@ int32_t DumpDataInfoTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     }
 
     if (static_cast<size_t>(paramHead->length) != len) {
-        aicpusd_err("data dump param length[%u] should be [%zu]", paramHead->length, len);
+        aicpusd_err("data dump param length[%u bytes] should be [%zu bytes]", paramHead->length, len);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -77,7 +77,7 @@ int32_t DumpDataInfoTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
 
     aicpusd_info("Get proto len from address[%llu]", ioAddrBase[1]);
     const uint64_t opMappingInfoLen = *lenAddr;
-    aicpusd_info("Proto len[%llu] from address[%llu]", opMappingInfoLen, opMappingInfoAddr);
+    aicpusd_info("Proto len[%llu bytes] from address[%llu]", opMappingInfoLen, opMappingInfoAddr);
 
     const AicpuSchedule::OpDumpTaskManager& dumpTaskMgr = AicpuSchedule::OpDumpTaskManager::GetInstance();
     return dumpTaskMgr.DumpOpInfoForUnknowShape(opMappingInfoAddr, opMappingInfoLen);

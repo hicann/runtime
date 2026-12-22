@@ -48,7 +48,7 @@ public:
         try {
             exitScope_();
         } catch (std::exception& funcException) {
-            aicpusd_err("ScopeGuard Destruct Failed, %s", funcException.what());
+            aicpusd_err("ScopeGuard destruction failed, %s", funcException.what());
         }
     }
 
@@ -399,7 +399,7 @@ public:
         while (remainSize > SECUREC_MEM_MAX_LEN) {
             const auto eRet = memcpy_s(dstAddr, SECUREC_MEM_MAX_LEN, srcAddr, SECUREC_MEM_MAX_LEN);
             if (eRet != EOK) {
-                aicpusd_err("memcpy_s fail, ret is %d.", eRet);
+                aicpusd_err("memcpy_s failed, ret is %d.", eRet);
                 return false;
             }
             remainSize -= SECUREC_MEM_MAX_LEN;
@@ -409,7 +409,7 @@ public:
         if (remainSize != 0U) {
             const auto eRet = memcpy_s(dstAddr, remainSize, srcAddr, remainSize);
             if (eRet != EOK) {
-                aicpusd_err("memcpy_s fail, size is %zu, ret is %d.", remainSize, eRet);
+                aicpusd_err("memcpy_s failed, size is %zu bytes, ret is %d.", remainSize, eRet);
                 return false;
             }
         }
@@ -438,8 +438,9 @@ public:
         const uint64_t sysTickFreq = aicpu::GetSystemTickFreq();
         if (sysTickFreq > (UINT64_MAX / static_cast<uint64_t>(timeout))) {
             aicpusd_err(
-                "Invalid timeout[%u] value sent by ts, which would cause unsigned long overflow. freq[%lu]", timeout,
-                sysTickFreq);
+                "Invalid timeout[%u s] value sent by task scheduler, which would cause unsigned long overflow. "
+                "freq[%luHz], timeout must not exceed %lu s",
+                timeout, sysTickFreq, static_cast<unsigned long>(UINT64_MAX / sysTickFreq));
             return false;
         }
 
@@ -456,7 +457,7 @@ public:
         uint32_t runMode = 0U;
         const aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
         if (status != aicpu::AICPU_ERROR_NONE) {
-            aicpusd_err("Get current aicpu ctx failed.");
+            aicpusd_err("Get current aicpu context failed, status=%d.", static_cast<int32_t>(status));
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
 

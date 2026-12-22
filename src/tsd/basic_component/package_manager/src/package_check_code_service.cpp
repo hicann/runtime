@@ -80,7 +80,7 @@ TSD_StatusT PackageCheckCodeService::WaitPkgRsp(const uint32_t timeout, const bo
     if ((ret != TSD_OK) || (static_cast<uint32_t>(ctx_.pkgRspCode) != 0U)) {
         if (!ignoreRecvErr) {
             TSD_ERROR(
-                "tsd package wait response fail, ret[%u], rspCode[%u]", static_cast<uint32_t>(ret),
+                "tsd package wait response failed, ret[%u], rspCode[%u]", static_cast<uint32_t>(ret),
                 static_cast<uint32_t>(ctx_.pkgRspCode));
         }
         return TSD_INTERNAL_ERROR;
@@ -334,14 +334,14 @@ void PackageCheckCodeService::HandleNormalPackageCheckCodeRsp(const HDCMessage& 
 void PackageCheckCodeService::HandleCannHsCheckCodeRsp(const HDCMessage& msg)
 {
     if (msg.package_hash_code_list_size() == 0) {
-        TSD_ERROR("Get package hash size from msg failed, is empty");
+        TSD_ERROR("Get package hash size from msg failed, the size is empty");
         return;
     }
     std::string pkgName = msg.package_hash_code_list(0).package_name();
     std::string deviceHashValue = msg.package_hash_code_list(0).hash_code();
     hashStore_.SetDeviceCommonSinkPackHashValue(pkgName, deviceHashValue);
     ctx_.pkgRspCode = (msg.tsd_rsp_code() == 0U) ? ResponseCode::SUCCESS : ResponseCode::FAIL;
-    TSD_INFO("Set check code for %s success. rsp=%u", pkgName.c_str(), ctx_.pkgRspCode);
+    TSD_INFO("Set check code for %s success. rsp=%u", pkgName.c_str(), static_cast<uint32_t>(ctx_.pkgRspCode));
 }
 
 void PackageCheckCodeService::SaveDeviceCheckCode(const HDCMessage& msg)

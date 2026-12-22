@@ -35,34 +35,34 @@ int32_t SomaMemMngTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
         case SomaOpType::SOMA_OP_MALLOC:
             opName = "SOMA_OP_MALLOC(" + opName + ")";
             aicpusd_info(
-                "SOMA: malloc deviceId=%u,mempoolId=%llx,va=%llx,size=%llu bytes,memAsyncSubCMD=%u.", Mng->deviceId,
+                "SOMA: malloc deviceId=%u, mempoolId=%llx, va=%llx, size=%llu bytes, memAsyncSubCMD=%u.", Mng->deviceId,
                 Mng->mempoolId, Mng->va, Mng->size, Mng->memAsyncSubCMD);
             ret = halMemPoolMalloc(pool, Mng->va, Mng->size, Mng->memAsyncSubCMD);
             break;
         case SomaOpType::SOMA_OP_FREE:
             opName = "SOMA_OP_FREE(" + opName + ")";
             aicpusd_info(
-                "SOMA: free deviceId=%u,mempoolId=%llx,va=%llx,memAsyncSubCMD=%u.", Mng->deviceId, Mng->mempoolId,
+                "SOMA: free deviceId=%u, mempoolId=%llx, va=%llx, memAsyncSubCMD=%u.", Mng->deviceId, Mng->mempoolId,
                 Mng->va, Mng->memAsyncSubCMD);
             ret = halMemPoolFree(pool, Mng->va, Mng->size, Mng->memAsyncSubCMD);
             break;
         default:
             aicpusd_err(
-                "Ts Kernel SomaMemMng OpType [%d] is invalid, valid range is [%d-%d].", static_cast<int32_t>(op),
+                "Ts kernel SomaMemMng OpType [%d] is invalid, valid range is [%d-%d].", static_cast<int32_t>(op),
                 static_cast<int32_t>(SomaOpType::SOMA_OP_MALLOC), static_cast<int32_t>(SomaOpType::SOMA_OP_FREE));
             ret = DRV_ERROR_INVALID_VALUE;
             break;
     }
     if (ret != DRV_ERROR_NONE) {
         aicpusd_err(
-            "Ts Kernel SomaMemMng Compute failed, OpType [%s] had been processed, malloc "
-            "deviceId=%u,mempoolId=%llx,va=%llx,size=%llu,memAsyncSubCMD=%u, errcode=%d",
+            "Ts kernel SomaMemMng Computation failed, OpType [%s] had been processed, malloc deviceId=%u, "
+            "mempoolId=%llx, va=%llx, size=%llu bytes, memAsyncSubCMD=%u, errcode=%d",
             opName.c_str(), Mng->deviceId, Mng->mempoolId, Mng->va, Mng->size, Mng->memAsyncSubCMD,
             static_cast<int32_t>(ret));
         return AICPU_SCHEDULE_FAIL;
     }
     aicpusd_debug(
-        "Finish to process ts kernel stream pool event, OpType [%d] had been processed.", static_cast<int32_t>(op));
+        "Finished processing ts kernel stream pool event, OpType [%d] had been processed.", static_cast<int32_t>(op));
     return AICPU_SCHEDULE_OK;
 }
 

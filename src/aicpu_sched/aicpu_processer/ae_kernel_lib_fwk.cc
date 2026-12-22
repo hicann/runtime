@@ -91,8 +91,8 @@ int32_t AIKernelsLibFWK::CallKernelApi(const aicpu::KernelType kernelType, const
         default:
             AE_ERR_LOG(
                 AE_MODULE_ID,
-                "Input param fwkKernelType in STR_FWK_OP_KERNEL is invalid :%d, only FMK_KERNEL_TYPE_TF[%d] "
-                "is supported",
+                "Input param fwkKernelType in STR_FWK_OP_KERNEL is invalid: %d, only FMK_KERNEL_TYPE_TF[%d] is "
+                "supported",
                 fwkOpKernel->fwkKernelType, FMK_KERNEL_TYPE_TF);
             ret = AE_STATUS_BAD_PARAM;
             break;
@@ -215,7 +215,7 @@ void FWKKernelTfImpl::GetThreadModelSoPath(std::string& soPath)
     uint32_t runMode;
     aicpu::status_t status = aicpu::GetAicpuRunMode(runMode);
     if (status != aicpu::AICPU_ERROR_NONE) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get current aicpu ctx failed.");
+        AE_ERR_LOG(AE_MODULE_ID, "Get current aicpu context failed, status=%d.", static_cast<int32_t>(status));
         return;
     }
     if (runMode != aicpu::AicpuRunMode::THREAD_MODE) {
@@ -252,7 +252,7 @@ int32_t FWKKernelTfImpl::CallKernelApi(const uint64_t fwkKernelParam)
             } else {
                 retGetApi = SingleSoManager::GetFunc(soHandle_, GetKernelName().data(), &funcAddr_);
             }
-            AE_INFO_LOG(AE_MODULE_ID, "End to GetApi, retGetApi=%d.", retGetApi);
+            AE_INFO_LOG(AE_MODULE_ID, "Finished calling GetApi, retGetApi=%d.", retGetApi);
 
             if (static_cast<bool>(unlikely((retGetApi == AE_STATUS_SUCCESS) && (funcAddr_ == nullptr)))) {
                 AE_RW_LOCK_UN_LOCK(&rwLock_);
@@ -317,7 +317,7 @@ aeStatus_t FWKKernelTfImpl::TransformKernelErrorCode(const uint32_t errCode, con
         returnCode = AE_STATUS_BAD_PARAM;
     }
     AE_ERR_LOG(
-        AE_MODULE_ID, "Call tf api return failed:%u, returncode:%u, input param to tf api:0x%lx", errCode, returnCode,
+        AE_MODULE_ID, "Call tf api failed, ret:%u, returncode:%u, input param to tf api:0x%lx", errCode, returnCode,
         fwkKernelParam);
     // other error code: transform to inner_error
     return static_cast<aeStatus_t>(returnCode);

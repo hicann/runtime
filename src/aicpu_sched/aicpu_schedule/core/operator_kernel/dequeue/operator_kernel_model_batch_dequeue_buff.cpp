@@ -97,7 +97,7 @@ int32_t OperatorKernelModelBatchDequeueBuff::ModelAttachAndDequeueBuff(
 {
     const auto drvRet = halQueueAttach(static_cast<uint32_t>(queueInfo.deviceId), queueInfo.queueID, 0);
     if ((drvRet != DRV_ERROR_NONE) && (drvRet != DRV_ERROR_REPEATED_INIT)) {
-        aicpusd_err("Aicpusd attached queue[%u] failed ret[%d]", queueInfo.queueID, drvRet);
+        aicpusd_err("Aicpusd failed to attach queue[%u], ret[%d]", queueInfo.queueID, drvRet);
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
     aicpusd_info("queue id %u device id %d.", queueInfo.queueID, queueInfo.deviceId);
@@ -152,7 +152,7 @@ int32_t OperatorKernelModelBatchDequeueBuff::DequeueBuff(
     Mbuf** const mBufPptr = reinterpret_cast<Mbuf**>(static_cast<uintptr_t>(bufInfo.mBufPtr));
     Mbuf* outMBuf = BufManager::GetInstance().MallocAndGuardBuf(respLen, taskContext.modelId);
     if (outMBuf == nullptr) {
-        aicpusd_err("Failed to alloc mbuf, respLen[%llu], modelId[%u].", respLen, taskContext.modelId);
+        aicpusd_err("Failed to allocate mbuf, respLen[%llu bytes], modelId[%u].", respLen, taskContext.modelId);
         AicpuMonitor::GetInstance().SendKillMsgToTsd();
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
@@ -183,7 +183,7 @@ int32_t OperatorKernelModelBatchDequeueBuff::DequeueBuff(
     constexpr size_t totalLen = sizeof(struct buff_iovec) + sizeof(struct iovec_info);
     std::unique_ptr<char_t[]> vecUniquePtr(new (std::nothrow) char_t[totalLen], std::default_delete<char_t[]>());
     if (vecUniquePtr == nullptr) {
-        aicpusd_err("failed to alloc memory for vecUniquePtr, size[%zu].", totalLen);
+        aicpusd_err("Failed to allocate memory for vecUniquePtr, size[%zu bytes].", totalLen);
         (void)BufManager::GetInstance().UnGuardBuf(taskContext.modelId, outMBuf);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
@@ -196,7 +196,7 @@ int32_t OperatorKernelModelBatchDequeueBuff::DequeueBuff(
     drvRet = halQueueDeQueueBuff(static_cast<uint32_t>(deviceId), queueId, buffvec, -1);
     if (drvRet != DRV_ERROR_NONE) {
         aicpusd_err(
-            "halQueueDeQueueBuff to queue[%u] in device[%d] failed, error[%d]", queueId, deviceId,
+            "halQueueDeQueueBuff from queue[%u] in device[%d] failed, error[%d]", queueId, deviceId,
             static_cast<int32_t>(drvRet));
         (void)BufManager::GetInstance().UnGuardBuf(taskContext.modelId, outMBuf);
         return AICPU_SCHEDULE_ERROR_FROM_DRV;

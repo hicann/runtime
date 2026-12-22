@@ -49,7 +49,7 @@ int32_t ModelConfigTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     }
 
     if (paramHead->length != len) {
-        aicpusd_err("ModelConfig param length[%u] should be [%lu]", paramHead->length, len);
+        aicpusd_err("ModelConfig param length[%u bytes] should be [%lu bytes]", paramHead->length, len);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -70,7 +70,7 @@ int32_t ShapeConfigTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     }
 
     if (paramHead->length != len) {
-        aicpusd_err("ModelShapeConfig param length[%u] should be [%lu]", paramHead->length, len);
+        aicpusd_err("ModelShapeConfig param length[%u bytes] should be [%lu bytes]", paramHead->length, len);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
@@ -93,7 +93,7 @@ int32_t EschedPriorityTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     }
 
     if (paramHead->length != len) {
-        aicpusd_err("AicpuModelEschedPriority param length[%u] should be [%lu]", paramHead->length, len);
+        aicpusd_err("AicpuModelEschedPriority param length[%u bytes] should be [%lu bytes]", paramHead->length, len);
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
     const auto cfg = PtrToPtr<const char_t, const AicpuPriInfo>(PtrAdd<const char_t>(baseAddr, len, offset));
@@ -110,8 +110,9 @@ int32_t CheckSupportedTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     uint32_t* resultAddr = PtrToPtr<void, uint32_t>(ValueToPtr(supportedCfg->checkResultAddr));
     if ((kernelName == nullptr) || (kernelNameLen == 0) || (resultAddr == nullptr)) {
         aicpusd_err(
-            "CheckKernelSupportedConfig params error in ts kernel, kernelName is %s, kernelNameLen[%u], resultAddr is "
-            "%s",
+            "CheckKernelSupportedConfig parameters are invalid in ts kernel, expect kernelName not null, "
+            "kernelNameLen > 0 and resultAddr not null, kernelName is %s, kernelNameLen[%u], "
+            "resultAddr is %s",
             (kernelName == nullptr) ? "null" : "not null", kernelNameLen,
             (resultAddr == nullptr) ? "null" : "not null");
         return AICPU_SCHEDULE_FAIL;
@@ -121,7 +122,7 @@ int32_t CheckSupportedTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     aicpusd_info("Task kernel name[%s].", operaterKernelName.c_str());
     const int32_t retCode = AicpuScheduleInterface::GetInstance().CheckKernelSupported(operaterKernelName);
     *resultAddr = static_cast<uint32_t>(retCode);
-    aicpusd_run_info("Finish to process kernel CheckKernelSupported event retCode[%d].", retCode);
+    aicpusd_run_info("Finished processing kernel CheckKernelSupported event retCode[%d].", retCode);
     return AICPU_SCHEDULE_OK;
 }
 

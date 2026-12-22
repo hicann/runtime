@@ -250,13 +250,14 @@ int32_t AicpuEventManager::ProcTsCtrlEvent(const event_info& drvEventInfo, const
     (void)threadIndex;
     const int32_t ret = ProcessHWTSControlEvent(drvEventInfo);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Process CTRL event failed, eventId=%u, ret=%d.", drvEventInfo.comm.event_id, ret);
+        aicpusd_err(
+            "Process CTRL event failed, eventId=%u, ret=%d.", static_cast<uint32_t>(drvEventInfo.comm.event_id), ret);
         return ret;
     }
 
     aicpusd_info(
-        "Finish to process CTRL event, eventid[%u], threadIndex[%u], ret[%d].", drvEventInfo.comm.event_id, threadIndex,
-        ret);
+        "Finished processing CTRL event, eventid[%u], threadIndex[%u], ret[%d].",
+        static_cast<uint32_t>(drvEventInfo.comm.event_id), threadIndex, ret);
     return ret;
 }
 int32_t AicpuEventManager::ExecuteHWTSKFCEventTask(
@@ -269,11 +270,11 @@ int32_t AicpuEventManager::ExecuteHWTSKFCEventTask(
     uint64_t tickBeforeRun = 0LLU;
     (void)aicpu::SetTaskAndStreamId(taskId, streamId);
     if (profFlag) {
-        aicpusd_info("Profiling is open, start malloc.");
+        aicpusd_info("Profiling is open, start allocating memory.");
         try {
             profMsg = std::make_shared<aicpu::ProfMessage>("AICPU");
         } catch (std::exception& threadException) {
-            aicpusd_err("make shared for ProfMessage failed. Exception[%s]", threadException.what());
+            aicpusd_err("Creating shared object for ProfMessage failed. Exception[%s]", threadException.what());
             return TASK_FAIL;
         }
         (void)aicpu::SetProfHandle(profMsg);
@@ -336,29 +337,28 @@ int32_t AicpuEventManager::ProcessHWTSKernelEvent(const event_info& eventInfo, c
     hwtsResponse.result = static_cast<uint32_t>(AicpuSchedule::AicpuUtil::TransformInnerErrCode(ret));
     const uint32_t subeventId = eventInfo.comm.subevent_id;
     aicpusd_info(
-        "Begin send ack to ts, subevent_id[%u], mailboxId[%u], serialNo[%lu], "
-        "streamId[%u], taskId[%lu], result[%d], originResult[%d], status[%d].",
+        "Begin to send ack to ts, subevent_id[%u], mailboxId[%u], serialNo[%lu], streamId[%u], taskId[%lu], "
+        "result[%u], originResult[%d], status[%u].",
         subeventId, mailboxId, serialNo, streamId, taskId, hwtsResponse.result, ret, hwtsResponse.status);
     const auto drvRet = halEschedAckEvent(
         AicpuDrvManager::GetInstance().GetDeviceId(), EVENT_TS_HWTS_KERNEL, subeventId,
         PtrToPtr<hwts_response_t, char_t>(&hwtsResponse), static_cast<uint32_t>(sizeof(hwts_response_t)));
     if (drvRet != DRV_ERROR_NONE) {
         aicpusd_err(
-            "Failed to send ack to Ts, "
-            "subevent_id[%u], mailboxId[%u], serialNo[%lu], result[%d], originResult[%d], "
-            "status[%d], error[%d].",
+            "Failed to send ack to Ts, subevent_id[%u], mailboxId[%u], serialNo[%lu], result[%u], originResult[%d], "
+            "status[%u], error[%d].",
             subeventId, mailboxId, serialNo, hwtsResponse.result, ret, hwtsResponse.status, drvRet);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
     if (hwtsResponse.result != 0) {
         aicpusd_err(
-            "Failed to execute the task, subevent id[%u], mailbox id[%u], serial number[%lu], "
-            "stream id[%u], task id[%lu], result[%d], originResult[%d], status[%d], error[%d].",
+            "Failed to execute the task, subevent id[%u], mailbox id[%u], serial number[%lu], stream id[%u], task "
+            "id[%lu], result[%u], originResult[%d], status[%u], error[%d].",
             subeventId, mailboxId, serialNo, streamId, taskId, hwtsResponse.result, ret, hwtsResponse.status, drvRet);
     }
     aicpusd_info(
-        "End send ack to Ts, subevent_id[%u], mailboxId[%u], serialNo[%lu], result[%d], "
-        "originResult[%d], status[%d].",
+        "Finished sending ack to Ts, subevent_id[%u], mailboxId[%u], serialNo[%lu], result[%u], originResult[%d], "
+        "status[%u].",
         subeventId, mailboxId, serialNo, hwtsResponse.result, ret, hwtsResponse.status);
 
     return AICPU_SCHEDULE_OK;
@@ -383,7 +383,7 @@ int32_t AicpuEventManager::ExecuteHWTSEventTask(
     uint32_t dataDumpEnableMode = static_cast<uint32_t>(executeEventInfo.dataDumpEnableMode);
 
     if ((ret == AICPU_SCHEDULE_OK) && (dataDumpEnableMode == 1U)) {
-        aicpusd_info("Datadump. Begin Dump Self.");
+        aicpusd_info("Datadump. Begin to dump data in current process.");
         const int32_t dumpRet = AicpuSchedule::AicpuCustDumpProcess::GetInstance().BeginDatadumpTask(
             aicpu::GetAicpuThreadIndex(), executeEventInfo.streamId, static_cast<uint32_t>(executeEventInfo.taskId));
         ret = (dumpRet != AICPU_SCHEDULE_OK) ? dumpRet : ret;
@@ -436,13 +436,13 @@ int32_t AicpuEventManager::ProcessEvent(const event_info& eventInfo, const uint3
         case EVENT_TS_HWTS_KERNEL: {
             aicpusd_info("Begin to process HWTS event.");
             ret = ProcessHWTSKernelEvent(eventInfo, threadIndex);
-            aicpusd_info("Finish to process HWTS event, ret[%d].", ret);
+            aicpusd_info("Finished processing HWTS event, ret[%d].", ret);
             break;
         }
         case EVENT_AICPU_MSG: {
             aicpusd_info("Begin to process AICPU event.");
             ret = AicpuEventProcess::GetInstance().ProcessAICPUEvent(eventInfo);
-            aicpusd_info("Finish to process AICPU event, ret[%d].", ret);
+            aicpusd_info("Finished processing AICPU event, ret[%d].", ret);
             break;
         }
         case EVENT_SPLIT_KERNEL:
@@ -455,7 +455,7 @@ int32_t AicpuEventManager::ProcessEvent(const event_info& eventInfo, const uint3
         case EVENT_TS_CTRL_MSG: {
             aicpusd_info("Begin to process ProcTsCtrlEvent event.");
             ret = ProcTsCtrlEvent(eventInfo, threadIndex);
-            aicpusd_info("Finish to process ProcTsCtrlEvent event.");
+            aicpusd_info("Finished processing ProcTsCtrlEvent event.");
             break;
         }
         default: {

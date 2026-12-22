@@ -39,14 +39,14 @@ aeStatus_t AIKernelsLibManger::GetKernelLib(const aicpu::KernelType kernelType, 
         default:
             AE_ERR_LOG(
                 AE_MODULE_ID,
-                "Input param kernelType is invalid :%d, supported types are KERNEL_TYPE_FWK[1], KERNEL_TYPE_AICPU[2], "
+                "Input param kernelType is invalid: %d, supported types are KERNEL_TYPE_FWK[1], KERNEL_TYPE_AICPU[2], "
                 "KERNEL_TYPE_AICPU_CUSTOM[4], KERNEL_TYPE_AICPU_KFC[5], KERNEL_TYPE_AICPU_CUSTOM_KFC[6]",
                 kernelType);
             break;
     }
 
     if (kernelLib == nullptr) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get kernelLib is NULL, kernel type=%d", kernelType);
+        AE_ERR_LOG(AE_MODULE_ID, "Failed to get kernelLib, kernel type=%d", kernelType);
         return AE_STATUS_BAD_PARAM;
     }
     return AE_STATUS_SUCCESS;
@@ -100,7 +100,7 @@ aeStatus_t AIKernelsLibManger::BatchLoadKernelSo(
     if (!tfSoVec.empty()) {
         AIKernelsLibFWK* fwkKernel = AIKernelsLibFWK::GetInstance();
         if (fwkKernel == nullptr) {
-            AE_ERR_LOG(AE_MODULE_ID, "Get FWK kernelLib is NULL");
+            AE_ERR_LOG(AE_MODULE_ID, "Failed to get FWK kernelLib");
             return AE_STATUS_INNER_ERROR;
         }
         if (fwkKernel->BatchLoadKernelSo(kernelType, tfSoVec) != AE_STATUS_SUCCESS) {
@@ -110,14 +110,14 @@ aeStatus_t AIKernelsLibManger::BatchLoadKernelSo(
     if (!aicpuSoVec.empty()) {
         AIKernelsLibAiCpu* aicpuKernel = AIKernelsLibAiCpu::GetInstance();
         if (aicpuKernel == nullptr) {
-            AE_ERR_LOG(AE_MODULE_ID, "Get AiCpu kernelLib is NULL");
+            AE_ERR_LOG(AE_MODULE_ID, "Failed to get AiCpu kernelLib");
             return AE_STATUS_INNER_ERROR;
         }
         if (aicpuKernel->BatchLoadKernelSo(kernelType, aicpuSoVec) != AE_STATUS_SUCCESS) {
             AE_WARN_LOG(AE_MODULE_ID, "batch load kernel so failed.");
         }
     }
-    AE_INFO_LOG(AE_MODULE_ID, "Finish to batch load kernel so. loadSoNum=%u.", loadSoNum);
+    AE_INFO_LOG(AE_MODULE_ID, "Finished batch loading kernel so. loadSoNum=%u.", loadSoNum);
     return AE_STATUS_SUCCESS;
 }
 
@@ -125,11 +125,11 @@ aeStatus_t AIKernelsLibManger::AddSoInWhiteList(const char_t* const soName)
 {
     AIKernelsLibAiCpu* aicpuKernel = AIKernelsLibAiCpu::GetInstance();
     if (aicpuKernel == nullptr) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get kernelLib is NULL");
+        AE_ERR_LOG(AE_MODULE_ID, "Failed to get kernelLib");
         return AE_STATUS_INNER_ERROR;
     }
     const std::string soNameStr(soName);
-    AE_INFO_LOG(AE_MODULE_ID, "begin add so:%s", soNameStr.c_str());
+    AE_INFO_LOG(AE_MODULE_ID, "Begin to add so:%s", soNameStr.c_str());
     return aicpuKernel->AddSoInWhiteList(soNameStr);
 }
 
@@ -137,11 +137,11 @@ void AIKernelsLibManger::DelteSoInWhiteList(const char_t* const soName)
 {
     AIKernelsLibAiCpu* aicpuKernel = AIKernelsLibAiCpu::GetInstance();
     if (aicpuKernel == nullptr) {
-        AE_ERR_LOG(AE_MODULE_ID, "Get kernelLib is NULL");
+        AE_ERR_LOG(AE_MODULE_ID, "Failed to get kernelLib");
         return;
     }
     const std::string soNameStr(soName);
-    AE_INFO_LOG(AE_MODULE_ID, "begin delete so:%s", soNameStr.c_str());
+    AE_INFO_LOG(AE_MODULE_ID, "Begin to delete so:%s", soNameStr.c_str());
     aicpuKernel->DeleteSoInWhiteList(soNameStr);
 }
 } // namespace cce

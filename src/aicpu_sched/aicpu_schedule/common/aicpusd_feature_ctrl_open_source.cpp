@@ -50,7 +50,7 @@ void FeatureCtrl::Init(const int64_t hardwareVersion, const uint32_t deviceId)
         if ((drvRet == DRV_ERROR_NONE) &&
             (strncmp(&socVersion[0U], "Ascend910_93", strnlen("Ascend910_93", SOC_VERSION_LEN)) == 0)) {
             aicpuFeatureDoubleDieProduct_ = true;
-            aicpusd_info("set isDoubleDieProduct_");
+            aicpusd_info("aicpuFeatureDoubleDieProduct_ is set to true.");
         }
     }
 
@@ -68,7 +68,7 @@ void FeatureCtrl::InitMsqEnableStatus(const uint32_t deviceId)
         aicpusd_info("The aicpu schedule mode is not supported, ret[%d], device id[%d]", ret, deviceId);
         return;
     } else if (ret != DRV_ERROR_NONE) {
-        aicpusd_run_warn("Get aicpu schedule mode not success, ret[%d], device id[%d]", ret, deviceId);
+        aicpusd_run_warn("Failed to get aicpu schedule mode, ret[%d], device id[%d]", ret, deviceId);
     }
     switch (cpuSchedMode) {
         case HAL_NORMAL_MODE:

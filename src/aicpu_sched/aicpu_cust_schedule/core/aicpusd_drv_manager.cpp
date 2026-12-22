@@ -79,7 +79,7 @@ int32_t AicpuDrvManager::GetNormalAicpuInfo(const uint32_t deviceId)
         aicpuBitMap = aicpuBitMap >> 1;
     }
     if (static_cast<uint32_t>(aicpuNum) != aicpuIdVec_.size()) {
-        aicpusd_err("aicpunum bitmap error, aicpuNum[%lld],aicpuIdVecSize[%u]", aicpuNum, aicpuIdVec_.size());
+        aicpusd_err("aicpunum bitmap is invalid, aicpuNum[%lld], aicpuIdVecSize[%zu]", aicpuNum, aicpuIdVec_.size());
         return AICPU_SCHEDULE_ERROR_INIT_FAILED;
     }
     return AICPU_SCHEDULE_OK;
@@ -113,7 +113,7 @@ int32_t AicpuDrvManager::InitDrvMgr(
         int64_t pfDeviceId = 0;
         ret = halGetDeviceInfo(deviceId, MODULE_TYPE_SYSTEM, INFO_TYPE_PHY_DIE_ID, &pfDeviceId);
         if (ret != DRV_ERROR_NONE) {
-            aicpusd_err("halGetDeviceInfo get pfDeviceId fail in device[%d], ret[%d]", deviceId, ret);
+            aicpusd_err("halGetDeviceInfo failed to get pfDeviceId in device[%u], ret[%d]", deviceId, ret);
             return AICPU_SCHEDULE_ERROR_INIT_FAILED;
         }
         deviceIdTmp = static_cast<uint32_t>(pfDeviceId);
@@ -229,7 +229,7 @@ int32_t AicpuDrvManager::InitDrvSchedModule(const uint32_t grpId)
 
 int32_t AicpuDrvManager::CheckBindHostPid() const
 {
-    aicpusd_run_info("Start query process host pid");
+    aicpusd_run_info("Start to query process host pid");
     if (&drvQueryProcessHostPid == nullptr) {
         aicpusd_run_info("drvQueryProcessHostPid does not exist");
         return AICPU_SCHEDULE_OK;
@@ -262,7 +262,7 @@ int32_t AicpuDrvManager::CheckBindHostPid() const
             return AICPU_SCHEDULE_OK;
         } else {
             aicpusd_err(
-                "CheckBindHostPid failed, hostpid not right. ret[%d], pid[%d], hostpid[%u], expect hostpid[%d], "
+                "CheckBindHostPid failed, hostpid is incorrect. ret[%d], pid[%d], hostpid[%u], expect hostpid[%d], "
                 "cpType[%u]",
                 static_cast<int32_t>(ret), pid, hostpid, static_cast<int32_t>(hostPid_), cpType);
             return AICPU_SCHEDULE_ERROR_DRV_ERR;

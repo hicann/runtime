@@ -43,7 +43,11 @@ uint32_t OperatorKernelModelPrepareNonZeroCopyInput::DoCompute(
     const int32_t* srcFusionOffsetList = PtrToPtr<void, int32_t>(ValueToPtr(mapInfo.srcFusionOffsetList));
     if ((srcAddrList == nullptr) || (dstAddrList == nullptr) || (dstAddrLenList == nullptr)) {
         aicpusd_err(
-            "Failed to non-zero copy by nullptr, modelId[%u], streamId[%u]", taskContext.modelId, taskContext.streamId);
+            "Failed to perform non-zero copy due to nullptr parameter, srcAddrList is null[%d], dstAddrList is "
+            "null[%d], "
+            "dstAddrLenList is null[%d], modelId[%u], streamId[%u].",
+            (srcAddrList == nullptr) ? 1 : 0, (dstAddrList == nullptr) ? 1 : 0, (dstAddrLenList == nullptr) ? 1 : 0,
+            taskContext.modelId, taskContext.streamId);
         return AICPU_SCHEDULE_ERROR_INNER_ERROR;
     }
 

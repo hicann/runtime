@@ -209,8 +209,9 @@ void AicpuMsgSend::SendAicpuRecordMsg(const void* const notifyParam, const uint3
 {
     if ((notifyParam == nullptr) || (paramLen != sizeof(aicpu::AsyncNotifyInfo))) {
         aicpusd_err(
-            "NotifyEventWait param is null or paramLen not matched. paramLen = %u, AsyncNotifyInfo size = %zu",
-            paramLen, sizeof(aicpu::AsyncNotifyInfo));
+            "NotifyEventWait param is null or paramLen does not match. notifyParam is null[%d], paramLen = %u bytes, "
+            "AsyncNotifyInfo size = %zu bytes.",
+            (notifyParam == nullptr) ? 1 : 0, paramLen, sizeof(aicpu::AsyncNotifyInfo));
         return;
     }
     const aicpu::AsyncNotifyInfo* const notifyInfo = reinterpret_cast<const aicpu::AsyncNotifyInfo*>(notifyParam);

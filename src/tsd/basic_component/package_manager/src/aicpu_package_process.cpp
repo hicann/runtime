@@ -99,7 +99,7 @@ TSD_StatusT AicpuPackageProcess::WalkInVersionFile(const std::string& soInstallP
 
     const int32_t eRet = memset_s(path.get(), PATH_MAX, 0, PATH_MAX);
     if (eRet != EOK) {
-        TSD_ERROR("Memset path failed, ret=%d", eRet);
+        TSD_ERROR("Initializing path buffer failed, ret=%d", eRet);
         return TSD_INTERNAL_ERROR;
     }
 
@@ -111,7 +111,7 @@ TSD_StatusT AicpuPackageProcess::WalkInVersionFile(const std::string& soInstallP
         return TSD_INTERNAL_ERROR;
     }
 
-    TSD_INFO("Start walk in version file, file=%s", path.get());
+    TSD_INFO("Start to walk in version file, file=%s", path.get());
 
     std::fstream f;
     f.open(path.get(), std::fstream::in);

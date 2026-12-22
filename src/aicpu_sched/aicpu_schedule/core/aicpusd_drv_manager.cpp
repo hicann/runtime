@@ -63,7 +63,7 @@ int32_t AicpuDrvManager::GetNormalAicpuDCpuInfo(const std::vector<uint32_t>& dev
         int64_t pfDeviceId = 0;
         ret = halGetDeviceInfo(deviceVec[FIRST_INDEX], MODULE_TYPE_SYSTEM, INFO_TYPE_PHY_DIE_ID, &pfDeviceId);
         if (ret != DRV_ERROR_NONE) {
-            aicpusd_err("halGetDeviceInfo get pfDeviceId fail in device[%d], ret[%d]", deviceVec[FIRST_INDEX], ret);
+            aicpusd_err("halGetDeviceInfo get pfDeviceId failed in device[%d], ret[%d]", deviceVec[FIRST_INDEX], ret);
             return AICPU_SCHEDULE_ERROR_INIT_FAILED;
         }
         deviceIdTmp = static_cast<uint32_t>(pfDeviceId);
@@ -179,7 +179,7 @@ int32_t AicpuDrvManager::GetNormalAicpuInfo(const std::vector<uint32_t>& deviceV
         aicpuBitMap = aicpuBitMap >> 1;
     }
     if (static_cast<uint32_t>(aicpuNum) != aicpuIdVec_.size()) {
-        aicpusd_err("aicpunum bitmap error, aicpuNum[%lld],aicpuIdVecSize[%zu]", aicpuNum, aicpuIdVec_.size());
+        aicpusd_err("aicpunum bitmap is invalid, aicpuNum[%lld], aicpuIdVecSize[%zu]", aicpuNum, aicpuIdVec_.size());
         return AICPU_SCHEDULE_ERROR_INIT_FAILED;
     }
     return AICPU_SCHEDULE_OK;
@@ -384,7 +384,7 @@ int32_t AicpuDrvManager::InitDrvSchedModule(const uint32_t grpId, const std::map
         const StatusCode status = GetAicpuDeployContext(deployCtx);
         if (status != AICPU_SCHEDULE_OK) {
             (void)DettachAllDevice(i);
-            aicpusd_err("Get current deploy ctx failed, status[%d].", status);
+            aicpusd_err("Get current deploy context failed, status[%d].", status);
             return status;
         }
         const uint32_t aicpuNum = GetAicpuNumPerDevice();
@@ -449,7 +449,8 @@ int32_t AicpuDrvManager::SubscribeQueueNotEmptyEvent(const uint32_t queueId) con
     }
 
     aicpusd_info(
-        "End to subscribe non-empty event, deviceId[%u], queueId[%u], groupId[%u].", deviceId, queueId, groupId_);
+        "Finished subscribing to non-empty event, deviceId[%u], queueId[%u], groupId[%u].", deviceId, queueId,
+        groupId_);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -463,7 +464,7 @@ int32_t AicpuDrvManager::UnSubscribeQueueNotEmptyEvent(const uint32_t queueId) c
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
 
-    aicpusd_info("End to unsubscribe non-empty event, deviceId[%u], queueId[%u].", deviceId, queueId);
+    aicpusd_info("Finished unsubscribing from non-empty event, deviceId[%u], queueId[%u].", deviceId, queueId);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -478,7 +479,7 @@ int32_t AicpuDrvManager::SubscribeQueueNotFullEvent(const uint32_t queueId) cons
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
     aicpusd_info(
-        "End to subscribe not full event, deviceId[%u], queueId[%u], groupId[%u].", deviceId, queueId, groupId_);
+        "Finished subscribing to not full event, deviceId[%u], queueId[%u], groupId[%u].", deviceId, queueId, groupId_);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -491,7 +492,7 @@ int32_t AicpuDrvManager::UnSubscribeQueueNotFullEvent(const uint32_t queueId) co
         aicpusd_warn("Failed to unsubscribe not full event for queue[%u], ret[%d].", queueId, ret);
         return AICPU_SCHEDULE_ERROR_FROM_DRV;
     }
-    aicpusd_info("End to unsubscribe not full event, deviceId[%u], queueId[%u].", deviceId, queueId);
+    aicpusd_info("Finished unsubscribing from not full event, deviceId[%u], queueId[%u].", deviceId, queueId);
     return AICPU_SCHEDULE_OK;
 }
 
@@ -522,8 +523,8 @@ int32_t AicpuDrvManager::BindHostPid(
         const errno_t memRet = strcpy_s(para.sign, static_cast<size_t>(PROCESS_SIGN_LENGTH), signStr.c_str());
         if (memRet != EOK) {
             aicpusd_err(
-                "memcpy ret[%d], pid[%d], device id[%u], cp type[%d], mode[%d]", memRet, hostPid_, deviceVec_[i],
-                cpType, mode);
+                "Copy process sign failed, ret[%d], pid[%d], device id[%u], cp type[%d], mode[%d]", memRet, hostPid_,
+                deviceVec_[i], cpType, mode);
             return AICPU_SCHEDULE_ERROR_INNER_ERROR;
         }
 
@@ -543,7 +544,7 @@ int32_t AicpuDrvManager::BindHostPid(
 
 int32_t AicpuDrvManager::CheckBindHostPid() const
 {
-    aicpusd_run_info("Start query process host pid");
+    aicpusd_run_info("Start to query process host pid");
     if (&drvQueryProcessHostPid == nullptr) {
         aicpusd_run_info("drvQueryProcessHostPid does not exist");
         return AICPU_SCHEDULE_OK;
@@ -579,7 +580,7 @@ int32_t AicpuDrvManager::CheckBindHostPid() const
             return AICPU_SCHEDULE_OK;
         } else {
             aicpusd_err(
-                "CheckBindHostPid failed, hostpid not right. ret[%d], pid[%d], hostpid[%u], cpType[%u]",
+                "CheckBindHostPid failed, hostpid is incorrect. ret[%d], pid[%d], hostpid[%u], cpType[%u]",
                 static_cast<int32_t>(ret), pid, hostpid, cpType);
             return AICPU_SCHEDULE_ERROR_DRV_ERR;
         }
@@ -612,7 +613,7 @@ int32_t AicpuDrvManager::QueryProcBuffInfo(uint32_t procId, std::map<std::string
 {
     std::unique_ptr<GroupQueryOutput> groupInfoPtr(new (std::nothrow) GroupQueryOutput());
     if (groupInfoPtr == nullptr) {
-        aicpusd_err("groupInfoPtr malloc failed.");
+        aicpusd_err("Allocating memory for groupInfoPtr failed.");
         return AICPU_SCHEDULE_ERROR_DRV_ERR;
     }
     GroupQueryOutput& groupInfo = *(groupInfoPtr.get());
@@ -633,7 +634,7 @@ int32_t AicpuDrvManager::QueryProcBuffInfo(uint32_t procId, std::map<std::string
     const size_t groupNum = static_cast<size_t>(groupInfoLen) / sizeof(groupInfo.grpQueryGroupsOfProcInfo[0]);
     if (groupNum == 0UL) {
         buffGrpInfo.clear();
-        aicpusd_info("Query proc[%u] buff succ, group number[%zu]", procId, groupNum);
+        aicpusd_info("Query proc[%u] buff success, group number[%zu]", procId, groupNum);
         return AICPU_SCHEDULE_OK;
     }
     for (size_t i = 0UL; i < groupNum; ++i) {
@@ -642,7 +643,8 @@ int32_t AicpuDrvManager::QueryProcBuffInfo(uint32_t procId, std::map<std::string
             buffGrpInfo[grpName] = groupInfo.grpQueryGroupsOfProcInfo[i].attr;
         }
     }
-    aicpusd_info("Query proc[%u] buff succ, group number[%zu], size[%lu]", procId, groupNum, buffGrpInfo.size());
+    aicpusd_info(
+        "Query proc[%u] buff success, group number[%zu], groupMapSize[%zu]", procId, groupNum, buffGrpInfo.size());
     return AICPU_SCHEDULE_OK;
 }
 

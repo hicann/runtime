@@ -149,7 +149,7 @@ int32_t AicpuStream::ExecuteNextTask(const RunContext& runContext, bool& streamE
     } else if (runContext.gotoTaskIndex != INVALID_TASK_INDEX) {
         nextTaskIndex_ = static_cast<size_t>(runContext.gotoTaskIndex);
         aicpusd_info(
-            "Model[%u] stream[%u] goto %zuth task, taskId[%u].", runContext.modelId, streamId_, nextTaskIndex_,
+            "Model[%u] stream[%u] goes to %zuth task, taskId[%u].", runContext.modelId, streamId_, nextTaskIndex_,
             taskInfo.taskID);
     } else {
         aicpusd_info(
@@ -281,7 +281,7 @@ int32_t AicpuModel::ModelLoad(const AicpuModelInfo* const modelInfo, const Model
     ret = LoadStreamAndTask(modelInfo);
     if (ret != AICPU_SCHEDULE_OK) {
         lockForModel.unlock();
-        aicpusd_err("Model[%u] load stream and task failed , ret[%d].", modelId, ret);
+        aicpusd_err("Model[%u] load stream and task failed, ret[%d].", modelId, ret);
         const int32_t destroyRet = ModelDestroy();
         if (destroyRet != AICPU_SCHEDULE_OK) {
             aicpusd_err(
@@ -346,7 +346,7 @@ int32_t AicpuModel::ModelExecute()
     {
         const std::unique_lock<std::mutex> lockForModel(mutexForModel_, std::try_to_lock);
         if (!lockForModel.owns_lock()) {
-            aicpusd_err("Model[%u] execute failed, as get lock failed.", modelId_);
+            aicpusd_err("Model[%u] execution failed, as getting lock failed.", modelId_);
             return AICPU_SCHEDULE_ERROR_IN_WORKING;
         }
         const int32_t ret = CheckOperateAndUpdateStatus(AicpuModelOperate::MODEL_OPERATE_EXECUTE);
@@ -358,7 +358,7 @@ int32_t AicpuModel::ModelExecute()
 
     const int32_t ret = ResetModelForExecute();
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("model[%u] ResetModelForExecute fail", modelId_);
+        aicpusd_err("Model[%u] failed to reset for execute, ret[%d].", modelId_, ret);
         return ret;
     }
     const bool isProfOpen = (&(aicpu::IsModelProfOpen) == nullptr) ? false : aicpu::IsModelProfOpen();
@@ -448,12 +448,12 @@ int32_t AicpuModel::ModelDestroy()
     // need lock all destroy period
     const std::unique_lock<std::mutex> lockForModel(mutexForModel_, std::try_to_lock);
     if (!lockForModel.owns_lock()) {
-        aicpusd_err("Model[%u] destroy failed, as get lock failed.", modelId_);
+        aicpusd_err("Model[%u] destruction failed, as getting lock failed.", modelId_);
         return AICPU_SCHEDULE_ERROR_IN_WORKING;
     }
     int32_t ret = CheckOperateAndUpdateStatus(AicpuModelOperate::MODEL_OPERATE_DESTROY);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Model[%u] destroy failed, as CheckOperateAndUpdateStatus failed ret[%d].", modelId_, ret);
+        aicpusd_err("Model[%u] destruction failed, as CheckOperateAndUpdateStatus failed, ret[%d].", modelId_, ret);
         return ret;
     }
 
@@ -462,7 +462,7 @@ int32_t AicpuModel::ModelDestroy()
     // destroy all resource.
     ret = ReleaseModelResource();
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("Model[%u] destroy failed, as ReleaseModelResource failed ret[%d].", modelId_, ret);
+        aicpusd_err("Model[%u] destruction failed, as ReleaseModelResource failed, ret[%d].", modelId_, ret);
         return ret;
     }
     ClearLoadInfo();
@@ -476,7 +476,7 @@ int32_t AicpuModel::ModelStop()
     // need lock all destroy period
     const std::unique_lock<std::mutex> lockForModel(mutexForModel_, std::try_to_lock);
     if (!lockForModel.owns_lock()) {
-        aicpusd_err("Model[%u] destroy failed, as get lock failed.", modelId_);
+        aicpusd_err("Model[%u] stop failed, as getting model lock failed.", modelId_);
         return AICPU_SCHEDULE_ERROR_IN_WORKING;
     }
     // update status to stop
@@ -579,7 +579,7 @@ int32_t AicpuModel::ModelClearInputQueues(const std::unordered_set<size_t>& queu
             }
             if ((ret != DRV_ERROR_NONE) || (mbuf == nullptr)) {
                 aicpusd_err(
-                    "Dequeue from queueId[%u], deviceId[%u] fail, ret is %d", queueId, deviceId,
+                    "Dequeue from queueId[%u], deviceId[%u] failed, ret is %d", queueId, deviceId,
                     static_cast<int32_t>(ret));
                 return AICPU_SCHEDULE_ERROR_FROM_DRV;
             }
@@ -598,7 +598,7 @@ int32_t AicpuModel::Exit()
         const int32_t ret = ReleaseModelResource();
         ClearLoadInfo();
         if (ret != AICPU_SCHEDULE_OK) {
-            aicpusd_err("Model[%u] Exit failed, as ReleaseModelResource failed ret[%d].", modelId_, ret);
+            aicpusd_err("Model[%u] exit failed, as ReleaseModelResource failed, ret[%d].", modelId_, ret);
             return ret;
         }
         aicpusd_info("Model[%u] exit", modelId_);
@@ -624,13 +624,13 @@ int32_t AicpuModel::EndGraph()
 
 int32_t AicpuModel::ActiveStream(const uint32_t streamId)
 {
-    aicpusd_info("Model[%u] active stream[%u].", modelId_, streamId);
+    aicpusd_info("Model[%u] activates stream[%u].", modelId_, streamId);
     return ExecuteStream(streamId, false);
 }
 
 int32_t AicpuModel::RecoverStream(const uint32_t streamId)
 {
-    aicpusd_info("Model[%u] recover stream[%u].", modelId_, streamId);
+    aicpusd_info("Model[%u] recovers stream[%u].", modelId_, streamId);
     return ExecuteStream(streamId, false);
 }
 
@@ -818,14 +818,14 @@ int32_t AicpuModel::CheckOperateAndUpdateStatus(const AicpuModelOperate operate)
     const int32_t operateIndex = static_cast<int32_t>(operate);
     if (!modelOperatePermission[static_cast<int32_t>(modelStatus_)][operateIndex]) {
         aicpusd_err(
-            "Model[%u] status[%s] does not allow operate[%s].", modelId_,
+            "Model[%u] status[%s] does not allow operation[%s].", modelId_,
             STATUS_VALUE[static_cast<int32_t>(modelStatus_)].c_str(), OPERATE_VALUE[operateIndex].c_str());
         return AICPU_SCHEDULE_ERROR_MODEL_STATUS_NOT_ALLOW_OPERATE;
     }
     const AicpuModelStatus dstStatus = operateNextStatus[operateIndex];
     if ((dstStatus < AicpuModelStatus::MODEL_STATUS_MAX) && (dstStatus != modelStatus_)) {
         aicpusd_info(
-            "Model[%u] status change from [%s] to [%s] as operate[%s].", modelId_,
+            "Model[%u] status change from [%s] to [%s] as operation[%s].", modelId_,
             STATUS_VALUE[static_cast<int32_t>(modelStatus_)].c_str(),
             STATUS_VALUE[static_cast<int32_t>(dstStatus)].c_str(), OPERATE_VALUE[operateIndex].c_str());
         modelStatus_ = dstStatus;
@@ -840,7 +840,7 @@ int32_t AicpuModel::CheckOperate(const AicpuSchedule::AicpuModelOperate operate)
         return AICPU_SCHEDULE_OK;
     }
     aicpusd_err(
-        "Model[%u] status[%s] does not allow operate[%s].", modelId_,
+        "Model[%u] status[%s] does not allow operation[%s].", modelId_,
         STATUS_VALUE[static_cast<size_t>(modelStatus_)].c_str(), OPERATE_VALUE[static_cast<size_t>(operate)].c_str());
     return AICPU_SCHEDULE_ERROR_MODEL_STATUS_NOT_ALLOW_OPERATE;
 }
@@ -996,7 +996,7 @@ void AicpuModel::LoadWaitNotifyId(const AicpuTaskInfo& aicpuTaskInfo, std::unord
     }
     (void)waitNotifyIdSet.emplace(*notifyId);
     aicpusd_info(
-        "Model[%u] stream[%u] taskId[%u] use notifyId[%u]", modelId_, aicpuTaskInfo.streamID, aicpuTaskInfo.taskID,
+        "Model[%u] stream[%u] taskId[%u] uses notifyId[%u]", modelId_, aicpuTaskInfo.streamID, aicpuTaskInfo.taskID,
         *notifyId);
 }
 
@@ -1004,7 +1004,7 @@ int32_t AicpuModel::LoadQueueInfo(const AicpuModelInfo* const modelInfo)
 {
     aicpusd_info("LoadQueueInfo for model[%u] begin.", modelId_);
     if (static_cast<int32_t>(modelInfo->queueSize) == 0) {
-        aicpusd_info("Model[%u] queueSize is 0, no need load queue info.", modelId_);
+        aicpusd_info("Model[%u] queueSize is 0, no need to load queue info.", modelId_);
         return AICPU_SCHEDULE_OK;
     }
     aicpusd_info("Task queue size[%u].", modelInfo->queueSize);
@@ -1029,7 +1029,7 @@ int32_t AicpuModel::LoadQueueInfo(const AicpuModelInfo* const modelInfo)
     for (int32_t i = 0; i < static_cast<int32_t>(modelInfo->queueSize); i++) {
         if (infoPtr[i].flag == static_cast<uint32_t>(QueueDirectionFlag::QUEUE_CLIENT_INPUT_FLAG) ||
             infoPtr[i].flag == static_cast<uint32_t>(QueueDirectionFlag::QUEUE_CLIENT_OUTPUT_FLAG)) {
-            aicpusd_info("it is client queue flag[%d] = [%u]", i, infoPtr[i].flag);
+            aicpusd_info("Queue[%d] is client queue, flag[%u]", i, infoPtr[i].flag);
             continue;
         }
         if (infoPtr[i].flag == static_cast<uint32_t>(QueueDirectionFlag::QUEUE_INPUT_FLAG)) {
@@ -1041,13 +1041,13 @@ int32_t AicpuModel::LoadQueueInfo(const AicpuModelInfo* const modelInfo)
             inPutParam.inLen = static_cast<uint32_t>(sizeof(QueueSetInput));
             drvRet = halQueueAttach(deviceId, infoPtr[i].queueID, 0);
             if (drvRet != DRV_ERROR_NONE) {
-                aicpusd_err("Aicpusd attached queue[%u] failed ret[%d]", infoPtr[i].queueID, drvRet);
+                aicpusd_err("Aicpusd failed to attach queue[%u], ret[%d]", infoPtr[i].queueID, drvRet);
                 return AICPU_SCHEDULE_ERROR_FROM_DRV;
             }
             drvRet = halQueueSet(0U, QUEUE_SET_WORK_MODE, &inPutParam);
             if (drvRet != DRV_ERROR_NONE) {
                 aicpusd_err(
-                    "Aicpusd set work mode for queue[%u] failed ret[%d]", infoPtr[i].queueID,
+                    "Aicpusd failed to set work mode for queue[%u], ret[%d]", infoPtr[i].queueID,
                     static_cast<int32_t>(drvRet));
                 return AICPU_SCHEDULE_ERROR_FROM_DRV;
             }
@@ -1057,7 +1057,7 @@ int32_t AicpuModel::LoadQueueInfo(const AicpuModelInfo* const modelInfo)
         } else if (infoPtr[i].flag == static_cast<uint32_t>(QueueDirectionFlag::QUEUE_OUTPUT_FLAG)) {
             drvRet = halQueueAttach(deviceId, infoPtr[i].queueID, 0);
             if (drvRet != DRV_ERROR_NONE) {
-                aicpusd_err("Aicpusd attached queue[%u] failed ret[%d]", infoPtr[i].queueID, drvRet);
+                aicpusd_err("Aicpusd failed to attach queue[%u], ret[%d]", infoPtr[i].queueID, drvRet);
                 return AICPU_SCHEDULE_ERROR_FROM_DRV;
             }
             ret = AicpuDrvManager::GetInstance().SubscribeQueueNotFullEvent(infoPtr[i].queueID);
@@ -1157,7 +1157,9 @@ StoreResult AicpuModel::StoreDequedMbuf(
     // first get exception transids, then discard mbuf which belong to exption transid
     // if mbuf is not belong to exption transid, then store
     if (IsTransIdException(transId)) {
-        aicpusd_info("Discard mbuf[%u:%u] in model[%u] for it was exception.", transId, routeLabel, modelId_);
+        aicpusd_info(
+            "Discard mbuf[%" PRIu64 ":%u] in model[%u] because its transaction id is marked as abnormal.", transId,
+            routeLabel, modelId_);
         halMbufFree(mbuf);
         return StoreResult::ABORT_STORE;
     }
@@ -1254,7 +1256,7 @@ GatherResult AicpuModel::GatherDequedMbuf(
         mbufKey.second = countOutKey.second;
         if (gatheredMbuf_[mbufKey.first][mbufKey.second].Consume(mbufPptr, gatheredMbufCntList_)) {
             aicpusd_info(
-                "pass [%" PRIu64 ":%u] for count[%" PRIu64 "] > cache[%u]", mbufKey.first, mbufKey.second, count,
+                "Skip [%" PRIu64 ":%u] for count[%" PRIu64 "] > cache[%u]", mbufKey.first, mbufKey.second, count,
                 cacheNum);
             return GatherResult::FAKE_SELECTED;
         }
@@ -1263,7 +1265,7 @@ GatherResult AicpuModel::GatherDequedMbuf(
         mbufKey.first = timeOutKey.first;
         mbufKey.second = timeOutKey.second;
         if (gatheredMbuf_[mbufKey.first][mbufKey.second].Consume(mbufPptr, gatheredMbufCntList_)) {
-            aicpusd_info("pass [%" PRIu64 ":%u] for timeout[%d] ms", mbufKey.first, mbufKey.second, timeOutMs);
+            aicpusd_info("Skip [%" PRIu64 ":%u] for timeout[%d] ms", mbufKey.first, mbufKey.second, timeOutMs);
             return GatherResult::FAKE_SELECTED;
         }
     }
@@ -1339,7 +1341,7 @@ uint32_t& AicpuModel::GetInputConsumeNumRef() { return inputConsumeNum_; }
 size_t AicpuModel::GetCurDequeIndex(const size_t qCnt)
 {
     if (gatheredMbufCntList_.empty()) {
-        aicpusd_info("store list empty use 0th index");
+        aicpusd_info("Store list is empty, use 0th index");
         return 0UL;
     }
     size_t qIndex = gatheredMbufCntList_.begin()->first;
@@ -1396,8 +1398,8 @@ int32_t AicpuModel::ProcessDataException(const uint64_t transId, const uint32_t 
     }
 
     aicpusd_err(
-        "Model[%u] failed to process data exception of transid[%lu] for type[%u] is invalid, valid types are "
-        "[ADD(%u), EXPIRE(%u)].",
+        "Model[%u] failed to process data exception of transid[%lu] as type[%u] is invalid, valid types are [ADD(%u), "
+        "EXPIRE(%u)].",
         modelId_, transId, type, static_cast<uint32_t>(ExceptionAction::ADD),
         static_cast<uint32_t>(ExceptionAction::EXPIRE));
     return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;

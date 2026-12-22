@@ -32,9 +32,9 @@ int32_t HwTsKernelRegister::RunTsKernelTaskProcess(
     aicpusd_info("Begin to process kernelName[%s].", kernelName.c_str());
     const int32_t ret = kernel->Compute(tsKernelInfo);
     if (ret != AICPU_SCHEDULE_OK) {
-        aicpusd_err("hwts kernel compute error, ret=%d, kernelName=%s", ret, kernelName.c_str());
+        aicpusd_err("hwts kernel computation error, ret=%d, kernelName=%s", ret, kernelName.c_str());
     }
-    aicpusd_info("End to process kernelName[%s] result[%d].", kernelName.c_str(), ret);
+    aicpusd_info("Finished processing kernelName[%s] result[%d].", kernelName.c_str(), ret);
 
     return ret;
 }
@@ -43,11 +43,11 @@ int32_t HwTsKernelRegister::CheckTsKernelSupported(const std::string& kernelName
 {
     std::shared_ptr<HwTsKernelHandler> kernel = GetTsKernelTaskProcess(kernelName);
     if (kernel == nullptr) {
-        aicpusd_warn("check hwts kernel[%s] is not supported.", kernelName.c_str());
+        aicpusd_warn("Hwts kernel[%s] is not supported.", kernelName.c_str());
         return AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID;
     }
 
-    aicpusd_info("check hwts process kernel[%s] supported", kernelName.c_str());
+    aicpusd_info("check whether hwts process kernel[%s] is supported", kernelName.c_str());
     return AICPU_SCHEDULE_OK;
 }
 
@@ -76,7 +76,7 @@ void HwTsKernelRegister::Register(const std::string& kernelType, const HwTsKerne
     }
 
     tsKernelInstMap_[kernelType] = func();
-    aicpusd_info("Hwts Kernel[%s] register successfully.", kernelType.c_str());
+    aicpusd_info("Hwts Kernel[%s] registered successfully.", kernelType.c_str());
 
     return;
 }
