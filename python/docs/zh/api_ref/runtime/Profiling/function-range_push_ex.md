@@ -23,7 +23,9 @@
 
 ## 功能说明
 
-在提交算子前缓存本次调用的张量信息并记录开始时间。提交后调用[acl.prof.range\_pop](function-range_pop.md)上报这些信息。
+本接口用于标记一次Profiling数据上报的起点。当传入的事件属性字典`attr`中`messageType`为0（`ACL_PROF_MESSAGE_TYPE_TENSOR_INFO`）时，Profiling记录当前时间戳作为起始时间，并缓存`attr`中的输入、输出Tensor信息，供后续[acl.prof.range\_pop](function-range_pop.md)接口上报。
+
+本接口与`acl.prof.range_pop`接口配对使用，在下发算子任务前调用。
 
 ## 函数原型
 
@@ -43,7 +45,7 @@
 
 | 参数名 | 说明 |
 | --- | --- |
-| attr | dict，事件属性，成员说明和Python数据样例见[aclprofEventAttributes](../datatypes/aclprofEventAttributes.md)。 |
+| attr | dict，需要上报的Tensor信息。成员说明和Python数据样例见[aclprofEventAttributes](../datatypes/aclprofEventAttributes.md)。 |
 
 ## 返回值说明
 
@@ -53,4 +55,5 @@
 
 ## 约束说明
 
-在同一线程内与[acl.prof.range\_pop](function-range_pop.md)配对使用。完成当前算子的pop后再push下一个算子。
+- 与[acl.prof.range\_pop](function-range_pop.md)接口配对使用，先调用`acl.prof.range_push_ex`接口，再调用`acl.prof.range_pop`接口。
+- 按[aclprofEventAttributes](../datatypes/aclprofEventAttributes.md)的要求填写`attr`。pyACL会检查Tensor数量、维数和列表长度等边界条件。其余参数取值的正确性由用户自行保证，接口不进行校验。
