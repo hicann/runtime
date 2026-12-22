@@ -71,8 +71,8 @@ aclError aclrtCreateNotify(aclrtNotify *notify, uint64_t flag)
 
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id11 -->
 不同型号的硬件支持的Notify数量不同。
-<!-- npu="950" id1 -->
-- 对于Ascend 950PR&950DT系列产品，单个Device支持的Notify最大数为65535。
+<!-- npu="960,950" id1 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，单个Device支持的Notify最大数为65535。
 <!-- end id1 -->
 <!-- npu="A3,910b" id2 -->
 - 对于Atlas A3系列产品、Atlas A2系列产品，单个Device支持的Notify最大数为8192。
@@ -401,7 +401,7 @@ aclError aclrtNotifyGetExportKey(aclrtNotify notify, char *key, size_t len, uint
 ### 产品支持情况
 
 <!-- npu="960" id84439 -->
-- Ascend 960DT系列产品：支持
+- Ascend 960DT系列产品：不支持
 <!-- end id84439 -->
 <!-- npu="950" id3165 -->
 - Ascend 950PR系列产品：支持
@@ -498,7 +498,7 @@ aclError aclrtNotifySetImportPid(aclrtNotify notify, int32_t *pid, size_t num)
 ### 产品支持情况
 
 <!-- npu="960" id84440 -->
-- Ascend 960DT系列产品：支持
+- Ascend 960DT系列产品：不支持
 <!-- end id84440 -->
 <!-- npu="950" id1807 -->
 - Ascend 950PR系列产品：支持
@@ -634,7 +634,7 @@ aclError aclrtNotifyImportByKey(aclrtNotify *notify, const char *key, uint64_t f
 ### 产品支持情况
 
 <!-- npu="960" id84442 -->
-- Ascend 960DT系列产品：支持
+- Ascend 960DT系列产品：不支持
 <!-- end id84442 -->
 <!-- npu="950" id2101 -->
 - Ascend 950PR系列产品：支持

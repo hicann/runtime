@@ -304,8 +304,8 @@ aclError aclrtReserveMemAddress(void **virPtr, size_t size, size_t alignment, vo
 
 ### 约束说明
 
-<!-- npu="950" id13 -->
-- 对于Ascend 950PR&950DT系列产品，expectPtr参数处仅支持配置为nullptr。
+<!-- npu="960,950" id13 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，expectPtr参数处仅支持配置为nullptr。
 <!-- end id13 -->
 
 <!-- npu="310b" id12 -->
@@ -606,15 +606,15 @@ aclError aclrtMemMapNoAccess(void *virPtr, size_t size, size_t offset, aclrtDrvM
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
 
-<!-- npu="950,A3,910b,310b" id34 -->
+<!-- npu="960,950,A3,910b,310b" id34 -->
 ### 约束说明
 
 <!-- npu="310b" id35 -->
 对于Atlas 200I/500 A2推理产品，Ascend RC形态下，不支持调用本接口。
 <!-- end id35 -->
 
-<!-- npu="950,A3,910b" id36 -->
-对于Atlas A2系列产品、Atlas A3系列产品、Ascend 950PR&950DT系列产品，本接口不支持PCIe互连形态的设备。
+<!-- npu="960,950,A3,910b" id36 -->
+对于Atlas A2系列产品、Atlas A3系列产品、Ascend 950PR&950DT系列产品、Ascend 960DT系列产品，本接口不支持PCIe互连形态的设备。
 <!-- end id36 -->
 <!-- end id34 -->
 

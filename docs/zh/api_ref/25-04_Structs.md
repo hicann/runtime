@@ -1002,8 +1002,12 @@ typedef union {
 | hostMemMallocPolicy | 使用aclrtMallocHostWithCfg接口申请Host内存时，通过该参数配置内存页大小，取值请参见[aclrtHostMemMallocPolicy](25-02_Enumerations.md#aclrtHostMemMallocPolicy)，仅部分产品型号支持使用该功能，不支持的型号使用该功能将返回报错。<br>vaFlag为1时，仅支持配置2MB或1GB大页，配置4KB小页返回参数错误。<br>注：实际分配的内存大小按指定页大小向上取整。例如，申请大小超过1个页但不足2个页时，实际分配2个页。指定1GB大页并申请1500MB内存时，实际分配2GB。 |
 | rsv | 预留参数。当前固定配置为0。 |
 
-<!-- npu="950,A3,910b,310p,310b" id7 -->
+<!-- npu="960,950,A3,910b,310p,310b" id7 -->
 对于以下产品型号，支持配置vaFlag、hostMemMallocPolicy参数：
+
+<!-- npu="960" id84707 -->
+Ascend 960DT系列产品
+<!-- end id84707 -->
 
 <!-- npu="950" id10 -->
 Ascend 950PR&950DT系列产品

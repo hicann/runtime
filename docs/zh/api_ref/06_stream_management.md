@@ -88,8 +88,8 @@ aclError aclrtCreateStream(aclrtStream *stream)
 
 不同型号的硬件支持的Stream最大数不同，如果已存在多个Stream（包含默认Stream），则只能显式创建N个Stream，N = Stream最大数 - 已存在的Stream数。例如，Stream最大数为1024，已存在2个Stream，则只能调用本接口显式创建1022个Stream。
 
-<!-- npu="950,A3,910b" id1 -->
-- 对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，Stream最大数为1984。
+<!-- npu="960,950,A3,910b" id1 -->
+- 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，Stream最大数为1984。
 <!-- end id1 -->
 <!-- npu="310b" id2 -->
 - 对于Atlas 200I/500 A2推理产品，Stream最大数为512。
@@ -749,7 +749,7 @@ aclError aclrtNonBlockingLaunchBegin(aclrtStream stream, uint64_t flag)
 ### 产品支持情况
 
 <!-- npu="960" id84397 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id84397 -->
 <!-- npu="950" id3600 -->
 - Ascend 950PR&950DT系列产品：支持
@@ -834,7 +834,7 @@ aclError aclrtNonBlockingLaunchEnd(aclrtStream stream, uint64_t flag)
 ### 产品支持情况
 
 <!-- npu="960" id84398 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id84398 -->
 <!-- npu="950" id3607 -->
 - Ascend 950PR&950DT系列产品：支持

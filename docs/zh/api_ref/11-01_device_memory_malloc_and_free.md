@@ -202,8 +202,8 @@ aclError aclrtMallocAlign32(void **devPtr, size_t size, aclrtMemMallocPolicy pol
 
 在Device上分配size大小的线性内存，并通过\*devPtr返回已分配内存的指针。本接口分配的内存会进行字节对齐，会对用户申请的size向上对齐成32字节整数倍。使用本接口申请的内存，需要通过[aclrtFree](#aclrtFree)接口或[aclrtFreeWithDevSync](#aclrtFreeWithDevSync)接口释放内存。
 
-<!-- npu="950" id21 -->
-对于Ascend 950PR&950DT系列产品，本接口功能等同于aclrtMalloc接口。
+<!-- npu="960,950" id21 -->
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，本接口功能等同于aclrtMalloc接口。
 <!-- end id21 -->
 
 <!-- npu="A3,910b,910,310p,310b" id22 -->
@@ -905,8 +905,8 @@ aclError aclrtCheckMemType(void** addrList, uint32_t size, uint32_t memType, uin
 
 检查Device内存类型。
 
-<!-- npu="950" id39 -->
-Ascend 950PR&950DT系列产品中不再有单独的DVPP Device内存类型（即ACL\_RT\_MEM\_TYPE\_DVPP），而是当做普通Device内存处理。
+<!-- npu="960,950" id39 -->
+Ascend 960DT系列产品、Ascend 950PR&950DT系列产品中不再有单独的DVPP Device内存类型（即ACL\_RT\_MEM\_TYPE\_DVPP），而是当做普通Device内存处理。
 <!-- end id39 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id18 -->
 

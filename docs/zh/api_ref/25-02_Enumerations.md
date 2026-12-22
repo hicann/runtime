@@ -334,8 +334,8 @@ aclFormat各项含义如下：
 - NCL：3维数据格式。
 - FRACTAL\_NZ\_C0\__\[M\]_：内部用于分形的特殊数据排布格式，_\[M\]_代表C0的数值，当前支持（2, 4, 8, 16, 32）。用户目前无需使用。
 
-    <!-- npu="950" id5 -->
-    仅Ascend 950PR&950DT系列产品支持该类型。
+    <!-- npu="960,950" id5 -->
+    仅Ascend 960DT系列产品、Ascend 950PR&950DT系列产品支持该类型。
     <!-- end id5 -->
 
 <br>
@@ -1520,7 +1520,7 @@ typedef enum {
 ```
 
 - 当属性设置为ACL\_FUNC\_ATTR\_KERNEL\_TYPE时，属性值说明请参见[aclrtKernelType](#aclrtKernelType)。
-<!-- npu="950,A3,910b,910,310p,310b" id50 -->
+<!-- npu="960,950,A3,910b,910,310p,310b" id50 -->
 - 当属性设置为ACL\_FUNC\_ATTR\_KERNEL\_RATIO时，属性值需要使用以下方式获取：
 
     ```c
@@ -1531,6 +1531,9 @@ typedef enum {
 
     该属性在各产品型号上支持的情况不同，如下：
 
+    <!-- npu="960" id84706 -->
+    - Ascend 960DT系列产品，不支持
+    <!-- end id84706 -->
     <!-- npu="950" id51 -->
     - Ascend 950PR&950DT系列产品，不支持
     <!-- end id51 -->
@@ -1888,7 +1891,7 @@ typedef enum {
 对于Atlas A3系列产品，仅支持`ACL_RT_MEM_ACCESS_LINK_SIO`、`ACL_RT_MEM_ACCESS_LINK_HCCS`。
 <!-- end id109 -->
 <!-- npu="950" id110 -->
-对于Ascend 950PR&950DT系列产品，仅支持`ACL_RT_MEM_ACCESS_UB_ONE_PORT_PATH`、`ACL_RT_MEM_ACCESS_UB_MULTI_PORT_PATH`。
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，仅支持`ACL_RT_MEM_ACCESS_UB_ONE_PORT_PATH`、`ACL_RT_MEM_ACCESS_UB_MULTI_PORT_PATH`。
 <!-- end id110 -->
 
 <br>
@@ -2403,8 +2406,8 @@ typedef enum aclrtRunMode {
 | ACL_DEVICE | AI软件栈运行在Device的Control CPU或板端环境上。 |
 | ACL_HOST | AI软件栈运行在Host CPU上。 |
 
-<!-- npu="950,A3,910b" id83 -->
-对于Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，不支持ACL_DEVICE选项。
+<!-- npu="960,950,A3,910b" id83 -->
+对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品，不支持ACL_DEVICE选项。
 <!-- end id83 -->
 
 <br>

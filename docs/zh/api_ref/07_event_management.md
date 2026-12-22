@@ -204,8 +204,12 @@ aclError aclrtCreateEventWithFlag(aclrtEvent *event, uint32_t flag)
 
 - 若flag参数值**不包含**ACL\_EVENT\_SYNC宏，则不支持在以下API中使用本接口创建的Event：[aclrtResetEvent](#aclrtResetEvent)、[aclrtStreamWaitEvent](#aclrtStreamWaitEvent)。若flag参数值**包含**ACL\_EVENT\_SYNC宏或者flag设置为ACL\_EVENT\_EXTERNAL时，则创建出来的Event数量受限。
 不同型号的硬件支持的Event数量不同。
-  <!-- npu="950,A3,910b,310b" id26 -->
+  <!-- npu="960,950,A3,910b,310b" id26 -->
   - 对于以下产品型号，单个Device支持的Event最大数为65536：
+
+    <!-- npu="960" id84704 -->
+    Ascend 960DT系列产品
+    <!-- end id84704 -->
 
     <!-- npu="950" id27 -->
     Ascend 950PR&950DT系列产品
@@ -307,8 +311,12 @@ aclError aclrtCreateEventExWithFlag(aclrtEvent *event, uint32_t flag)
 - 若flag参数值**不包含**ACL\_EVENT\_SYNC宏，则不支持在[aclrtStreamWaitEvent](#aclrtStreamWaitEvent)接口中使用本接口创建的Event。若flag参数值**包含**ACL\_EVENT\_SYNC宏，并不会实际申请Event资源，只有在调用[aclrtRecordEvent](#aclrtRecordEvent)接口时，才会进行资源申请，因此在调用[aclrtRecordEvent](#aclrtRecordEvent)时，可能会出现线程阻塞，等待Event资源的释放。
 
 - 不同型号的硬件支持的Event数量不同。
-  <!-- npu="950,A3,910b,310b" id33 -->
+  <!-- npu="960,950,A3,910b,310b" id33 -->
   - 对于以下产品型号，单个Device支持的Event最大数为65536：
+
+    <!-- npu="960" id84705 -->
+    Ascend 960DT系列产品
+    <!-- end id84705 -->
 
     <!-- npu="950" id34 -->
     Ascend 950PR&950DT系列产品

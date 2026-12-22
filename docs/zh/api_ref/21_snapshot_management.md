@@ -30,7 +30,7 @@ aclError aclrtSnapShotProcessLock(int pid, void* reserve)
 ### 产品支持情况
 
 <!-- npu="960" id5009 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id5009 -->
 <!-- npu="950" id1639 -->
 - Ascend 950PR系列产品：支持
@@ -93,7 +93,7 @@ aclError aclrtSnapShotProcessBackup(int pid, aclrtSnapShotBackupArgs *args)
 ### 产品支持情况
 
 <!-- npu="960" id5010 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id5010 -->
 <!-- npu="950" id1380 -->
 - Ascend 950PR系列产品：支持
@@ -156,7 +156,7 @@ aclError aclrtSnapShotProcessRestore(int pid, aclrtSnapShotRestoreArgs *args)
 ### 产品支持情况
 
 <!-- npu="960" id5011 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id5011 -->
 <!-- npu="950" id3130 -->
 - Ascend 950PR系列产品：支持
@@ -224,7 +224,7 @@ aclError aclrtSnapShotProcessUnlock(int pid, void* reserve)
 ### 产品支持情况
 
 <!-- npu="960" id5012 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id5012 -->
 <!-- npu="950" id2822 -->
 - Ascend 950PR系列产品：支持
@@ -287,7 +287,7 @@ aclError aclrtSnapShotCallbackRegister(aclrtSnapShotStage stage, aclrtSnapShotCa
 ### 产品支持情况
 
 <!-- npu="960" id5013 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id5013 -->
 <!-- npu="950" id2766 -->
 - Ascend 950PR系列产品：支持
@@ -354,7 +354,7 @@ aclError aclrtSnapShotCallbackUnregister(aclrtSnapShotStage stage, aclrtSnapShot
 ### 产品支持情况
 
 <!-- npu="960" id5014 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id5014 -->
 <!-- npu="950" id1772 -->
 - Ascend 950PR系列产品：支持
@@ -415,7 +415,7 @@ aclError aclrtSnapshotProcessGetState(int pid, aclrtProcessState* state)
 ### 产品支持情况
 
 <!-- npu="960" id5015 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id5015 -->
 <!-- npu="950" id1779 -->
 - Ascend 950PR系列产品：支持
@@ -476,7 +476,7 @@ aclError aclrtSnapshotProcessGetRestoreThreadId(int pid, int* tid)
 ### 产品支持情况
 
 <!-- npu="960" id5016 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id5016 -->
 <!-- npu="950" id1786 -->
 - Ascend 950PR系列产品：支持
