@@ -324,7 +324,7 @@ void MstxNameDeviceAFunc(int32_t deviceId, const char* name)
 
 void MstxNameStreamAFunc(aclrtStream stream, const char* name)
 {
-    // RFC Q3：stream 句柄到 profiler 流 ID 的换算接口待确认，首版回退记录句柄值并置 identifierKind=1
+    // 保留原始句柄，采集端在本次命名调用中补充逻辑 stream ID 和所属设备编号。
     if (stream == nullptr) {
         return;
     }
@@ -358,7 +358,14 @@ uint64_t MstxDomainResourceCreateFunc(mstxDomainHandle_t domain, const MstxResou
     if (!IsResourceNameValid(attr->name)) {
         return 0;
     }
-    uint32_t identifierKind = (attr->resourceType == MSTX_RESOURCE_TYPE_GENERIC_POINTER) ? 1 : 0;
+    if (attr->resourceType == MSTX_RESOURCE_TYPE_CONTEXT && attr->identifier.ptrValue == nullptr) {
+        MSPROF_LOGE("Null context for resource type %u in %s", resourceType, __func__);
+        return 0;
+    }
+    uint32_t identifierKind =
+        (attr->resourceType == MSTX_RESOURCE_TYPE_GENERIC_POINTER || attr->resourceType == MSTX_RESOURCE_TYPE_CONTEXT) ?
+            1 :
+            0;
     uint64_t identifier =
         (identifierKind == 1) ? reinterpret_cast<uint64_t>(attr->identifier.ptrValue) : attr->identifier.idValue;
     SaveName(resourceType, identifier, identifierKind, attr->name, attr->category, domain);
@@ -392,6 +399,7 @@ void SetMstxModuleCoreNameApi(MstxFuncTable outTable, unsigned int size)
     if (size > static_cast<unsigned int>(MSTX_FUNC_NAME_RESOURCE_CREATE)) {
         *(outTable[MSTX_FUNC_NAME_RESOURCE_CREATE]) = (MstxFuncPointer)MstxDomainResourceCreateFunc;
     }
+    // The current MSTX client ends at CREATE. Only extended tables expose the reserved DESTROY slot.
     if (size > static_cast<unsigned int>(MSTX_FUNC_NAME_RESOURCE_DESTROY)) {
         *(outTable[MSTX_FUNC_NAME_RESOURCE_DESTROY]) = (MstxFuncPointer)MstxDomainResourceDestroyFunc;
     }
@@ -399,32 +407,32 @@ void SetMstxModuleCoreNameApi(MstxFuncTable outTable, unsigned int size)
 
 void SetMstxModuleCoreApi(MstxFuncTable outTable, unsigned int size)
 {
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_MARKA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_MARKA)) {
         *(outTable[MSTX_FUNC_MARKA]) = (MstxFuncPointer)MstxMarkAFunc;
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_RANGE_STARTA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_RANGE_STARTA)) {
         *(outTable[MSTX_FUNC_RANGE_STARTA]) = (MstxFuncPointer)MstxRangeStartAFunc;
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_RANGE_END)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_RANGE_END)) {
         *(outTable[MSTX_FUNC_RANGE_END]) = (MstxFuncPointer)MstxRangeEndFunc;
     }
 }
 
 void SetMstxModuleCoreDomainApi(MstxFuncTable outTable, unsigned int size)
 {
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_CREATEA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_CREATEA)) {
         *(outTable[MSTX_FUNC_DOMAIN_CREATEA]) = (MstxFuncPointer)MstxDomainCreateAFunc;
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_DESTROY)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_DESTROY)) {
         *(outTable[MSTX_FUNC_DOMAIN_DESTROY]) = (MstxFuncPointer)MstxDomainDestroyFunc;
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_MARKA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_MARKA)) {
         *(outTable[MSTX_FUNC_DOMAIN_MARKA]) = (MstxFuncPointer)MstxDomainMarkAFunc;
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_RANGE_STARTA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_RANGE_STARTA)) {
         *(outTable[MSTX_FUNC_DOMAIN_RANGE_STARTA]) = (MstxFuncPointer)MstxDomainRangeStartAFunc;
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_RANGE_END)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_RANGE_END)) {
         *(outTable[MSTX_FUNC_DOMAIN_RANGE_END]) = (MstxFuncPointer)MstxDomainRangeEndFunc;
     }
 }

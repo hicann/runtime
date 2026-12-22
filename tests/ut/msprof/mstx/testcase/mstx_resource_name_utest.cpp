@@ -20,11 +20,14 @@ constexpr uint32_t SIZE_TYPE = static_cast<uint32_t>(MSTX_RESOURCE_TYPE_SIZE);
 
 TEST(MSTX_RESOURCE_NAME_UTEST, ValidResourceTypeBoundary)
 {
-    // 非法类型：INVALID(0) 与 SIZE(7) 及以上都应被拒绝
+    // 非法类型：INVALID 与 SIZE 及以上都应被拒绝
     EXPECT_FALSE(MstxIsValidResourceType(INVALID_TYPE));
     EXPECT_FALSE(MstxIsValidResourceType(SIZE_TYPE));
     EXPECT_FALSE(MstxIsValidResourceType(99u));
-    // 合法类型：1~6
+    EXPECT_EQ(6u, static_cast<uint32_t>(MSTX_RESOURCE_TYPE_GENERIC_POINTER));
+    EXPECT_EQ(7u, static_cast<uint32_t>(MSTX_RESOURCE_TYPE_CONTEXT));
+    EXPECT_TRUE(MstxIsValidResourceType(MSTX_RESOURCE_TYPE_CONTEXT));
+    // 保持旧类型合法，并覆盖新增的 context。
     for (uint32_t type = 1u; type < SIZE_TYPE; ++type) {
         EXPECT_TRUE(MstxIsValidResourceType(type)) << "type=" << type;
     }

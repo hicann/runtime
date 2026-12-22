@@ -54,6 +54,7 @@ using ProfAdditionalBatchBufIndexShiftFunc = void (*)(const ProfAdditionalBatchB
 using ProfReportBufEmptyFunc = void (*)(const ProfReportBufEmptyCallback func);
 using ProfAdditionalBufPushFunc = void (*)(const ProfAdditionalBufPushCallback func);
 using ProfMarkExFunc = void (*)(const ProfMarkExCallback func);
+using ProfSetStreamIdentityFunc = void (*)(const ProfStreamIdentityCallback func);
 using ProfBatchAddBufPopFunc = void* (*)(const ProfBatchAddBufPopCallback func);
 using ProfBatchAddBufIndexShiftFunc = void (*)(const ProfBatchAddBufIndexShiftCallBack func);
 using ProfGetFeatureIsOnFunc = int32_t (*)(uint64_t feature);
@@ -196,6 +197,7 @@ private:
     ProfReportBufEmptyFunc profReportBufEmpty_{nullptr};
     ProfAdditionalBufPushFunc profAdditionalBufPush_{nullptr};
     ProfMarkExFunc profMarkEx_{nullptr};
+    ProfSetStreamIdentityFunc profSetStreamIdentity_{nullptr};
 
     BlockBuffer<MsprofAdditionalInfo> batchAdditionalBuffer_{};
     ProfBatchAddBufPopFunc profBatchAddBufPop_{nullptr};

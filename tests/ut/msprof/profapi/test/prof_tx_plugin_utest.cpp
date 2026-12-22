@@ -193,6 +193,54 @@ TEST_F(PROF_TX_UTTEST, RuntimePluginBase)
     plugin->runtimeApiInfoMap_.clear();
 }
 
+TEST_F(PROF_TX_UTTEST, MissingStreamIdentitySymbolsKeepMstxInjectionEnabled)
+{
+    // The fixture's dlsym stub models older libraries without the optional symbols.
+    ProfRuntimePlugin runtime;
+    ProfCannPlugin plugin;
+    testing::internal::CaptureStdout();
+    runtime.LoadRuntimeApi();
+    plugin.LoadProfBufferApi();
+    const std::string logs = testing::internal::GetCapturedStdout();
+    EXPECT_TRUE(HasLogMessageAtLevel(logs, "rtGetStreamProfilingIdentity", "[WARING]"));
+    EXPECT_TRUE(HasLogMessageAtLevel(logs, "ProfImplSetStreamIdentity", "[WARING]"));
+    EXPECT_NE(nullptr, runtime.GetPluginApiFunc("rtProfilerTraceEx"));
+    EXPECT_EQ(nullptr, runtime.GetStreamIdentityCallback());
+    EXPECT_EQ(nullptr, plugin.profSetStreamIdentity_);
+
+    MOCKER_CPP(&ProfRuntimePlugin::RuntimeApiInit).stubs().will(returnValue(static_cast<int32_t>(PROFILING_SUCCESS)));
+    static int injectionCount;
+    injectionCount = 0;
+    plugin.profImplInitMstxInjection_ = [](ProfRegisterMstxFuncCallback callback) {
+        EXPECT_NE(nullptr, callback);
+        ++injectionCount;
+    };
+    plugin.ProfTxInit();
+    EXPECT_EQ(1, injectionCount);
+}
+
+TEST_F(PROF_TX_UTTEST, ProfTxInitRegistersStreamIdentityOnce)
+{
+    MOCKER_CPP(&ProfRuntimePlugin::RuntimeApiInit).stubs().will(returnValue(static_cast<int32_t>(PROFILING_SUCCESS)));
+    ProfCannPlugin plugin;
+    static const RtStreamIdentityFunc identity = [](rtStream_t, uint32_t*, uint32_t*) -> rtError_t {
+        return RT_ERROR_NONE;
+    };
+    static int registrationCount;
+    registrationCount = 0;
+    plugin.profSetStreamIdentity_ = [](ProfStreamIdentityCallback callback) {
+        EXPECT_EQ(identity, callback);
+        ++registrationCount;
+    };
+
+    auto* runtime = ProfRuntimePlugin::instance();
+    const auto saved = runtime->GetStreamIdentityCallback();
+    runtime->streamIdentity_ = identity;
+    plugin.ProfTxInit();
+    runtime->streamIdentity_ = saved;
+    EXPECT_EQ(1, registrationCount);
+}
+
 TEST_F(PROF_TX_UTTEST, ReportCustomTensorInfo_Success)
 {
     // 12个tensor需要分3次上报(5 + 5 + 2)，验证单次上报不超过MSPROF_GE_TENSOR_DATA_NUM(5)个

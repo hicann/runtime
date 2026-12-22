@@ -236,6 +236,39 @@ rtError_t rtGetStreamId(rtStream_t stm, int32_t* streamId)
     return ACL_RT_SUCCESS;
 }
 
+// Optional entry point for libprofapi. Resolve the owning device from the supplied stream.
+VISIBILITY_DEFAULT
+rtError_t rtGetStreamProfilingIdentity(rtStream_t stream, uint32_t* deviceId, uint32_t* streamId)
+{
+    if (deviceId == nullptr || streamId == nullptr) {
+        RT_LOG(
+            RT_LOG_WARNING, "Expected non-null outputs for stream %p, deviceId=%p, streamId=%p.", stream, deviceId,
+            streamId);
+        return RT_ERROR_INVALID_VALUE;
+    }
+    Stream* resolvedStream = nullptr;
+    const rtError_t status = GetValidatedObject<Stream>(stream, resolvedStream);
+    if (status != RT_ERROR_NONE) {
+        RT_LOG(RT_LOG_WARNING, "Stream %p failed handle validation, error=%d.", stream, status);
+        return status;
+    }
+    if (resolvedStream == nullptr) {
+        RT_LOG(RT_LOG_WARNING, "Resolved stream is null for handle %p.", stream);
+        return RT_ERROR_INVALID_VALUE;
+    }
+    Device* const device = resolvedStream->Device_();
+    const int32_t id = resolvedStream->Id_();
+    if (device == nullptr || id < 0) {
+        RT_LOG(
+            RT_LOG_WARNING, "Stream %p has device=%p and id=%d, expected a non-null device and id >= 0.", stream,
+            device, id);
+        return RT_ERROR_INVALID_VALUE;
+    }
+    *deviceId = device->Id_();
+    *streamId = static_cast<uint32_t>(id);
+    return RT_ERROR_NONE;
+}
+
 VISIBILITY_DEFAULT
 rtError_t rtStreamGetPriority(const rtStream_t stm, uint32_t* priority)
 {

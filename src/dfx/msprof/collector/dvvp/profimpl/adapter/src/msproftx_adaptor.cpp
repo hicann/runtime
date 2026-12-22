@@ -14,6 +14,7 @@
 #include "platform/platform.h"
 #include "errno/error_code.h"
 #include "msprof_dlog.h"
+#include "mstx_data_handler.h"
 #include "mstx_inject.h"
 
 using namespace Analysis::Dvvp::Common::Platform;
@@ -157,6 +158,11 @@ extern "C" MSVP_PROF_API void ProfImplSetAdditionalBufPush(const ProfAdditionalB
 extern "C" MSVP_PROF_API void ProfImplSetMarkEx(const ProfMarkExCallback func)
 {
     Msprof::MsprofTx::MsprofTxManager::instance()->RegisterRuntimeTxCallback(func);
+}
+
+extern "C" MSVP_PROF_API void ProfImplSetStreamIdentity(const ProfStreamIdentityCallback func)
+{
+    Collector::Dvvp::Mstx::MstxDataHandler::SetStreamIdentityCallback(func);
 }
 
 extern "C" MSVP_PROF_API void ProfImplInitMstxInjection(const ProfRegisterMstxFuncCallback func)

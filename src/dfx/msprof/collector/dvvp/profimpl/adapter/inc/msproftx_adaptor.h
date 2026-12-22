@@ -43,6 +43,7 @@ extern "C" int32_t ProfAclRangeStart(VOID_PTR stamp, uint32_t* rangeId);
 extern "C" int32_t ProfAclRangeStop(uint32_t rangeId);
 extern "C" MSVP_PROF_API void ProfImplSetAdditionalBufPush(const ProfAdditionalBufPushCallback func);
 extern "C" MSVP_PROF_API void ProfImplSetMarkEx(const ProfMarkExCallback func);
+extern "C" MSVP_PROF_API void ProfImplSetStreamIdentity(const ProfStreamIdentityCallback func);
 extern "C" MSVP_PROF_API void ProfImplInitMstxInjection(const ProfRegisterMstxFuncCallback func);
 
 #endif

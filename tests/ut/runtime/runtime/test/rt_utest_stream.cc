@@ -70,6 +70,8 @@
 using namespace testing;
 using namespace cce::runtime;
 
+extern "C" rtError_t rtGetStreamProfilingIdentity(rtStream_t stream, uint32_t* deviceId, uint32_t* streamId);
+
 static uint16_t ind = 0;
 
 namespace {
@@ -705,6 +707,45 @@ TEST_F(StreamTest, stream_set_l2_addr_kernel_launch_translate_addr_failed)
     delete apiDecorator;
 }
 #endif
+
+TEST_F(StreamTest, stream_get_profiling_identity)
+{
+    rtStream_t stream = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+
+    int32_t expectedStreamId = -1;
+    uint32_t deviceId = UINT32_MAX;
+    uint32_t streamId = UINT32_MAX;
+    EXPECT_EQ(rtGetStreamId(stream, &expectedStreamId), RT_ERROR_NONE);
+    EXPECT_EQ(rtGetStreamProfilingIdentity(stream, &deviceId, &streamId), RT_ERROR_NONE);
+    EXPECT_EQ(deviceId, 0U);
+    EXPECT_EQ(streamId, static_cast<uint32_t>(expectedStreamId));
+
+    EXPECT_EQ(rtGetStreamProfilingIdentity(nullptr, &deviceId, &streamId), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(rtGetStreamProfilingIdentity(stream, nullptr, &streamId), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(rtGetStreamProfilingIdentity(stream, &deviceId, nullptr), RT_ERROR_INVALID_VALUE);
+
+    Stream* const streamObj = rt_ut::UnwrapOrNull<Stream>(stream);
+    if (streamObj != nullptr) {
+        Stream uninitializedStream(streamObj->Device_(), 0U);
+        const rtStream_t uninitializedHandle = rt_ut::InitAndExportHandle<rtStream_t>(&uninitializedStream);
+        EXPECT_EQ(rtGetStreamProfilingIdentity(uninitializedHandle, &deviceId, &streamId), RT_ERROR_INVALID_VALUE);
+    }
+    EXPECT_NE(streamObj, nullptr);
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+}
+
+TEST_F(StreamTest, stream_get_profiling_identity_rejects_event_handle)
+{
+    rtEvent_t event = nullptr;
+    ASSERT_EQ(rtEventCreate(&event), RT_ERROR_NONE);
+
+    uint32_t deviceId = UINT32_MAX;
+    uint32_t streamId = UINT32_MAX;
+    EXPECT_EQ(rtGetStreamProfilingIdentity(event, &deviceId, &streamId), RT_ERROR_INVALID_HANDLE);
+
+    EXPECT_EQ(rtEventDestroy(event), RT_ERROR_NONE);
+}
 
 TEST_F(StreamTest, StreamCreateAicpuServiceFailureCallsStartOnce)
 {

@@ -22,6 +22,7 @@
 
 namespace ProfAPI {
 using RtProfilerTraceExFunc = rtError_t (*)(uint64_t indexId, uint64_t modelId, uint16_t tagId, rtStream_t stm);
+using RtStreamIdentityFunc = rtError_t (*)(rtStream_t stm, uint32_t* deviceId, uint32_t* streamId);
 using RtsStreamGetAttributeFunc = rtError_t (*)(rtStream_t stm, rtStreamAttr stmAttrId, rtStreamAttrValue_t* attrValue);
 using RtCacheLastTaskOpInfoFunc = rtError_t (*)(const void* const infoPtr, const size_t infoSize);
 
@@ -35,6 +36,7 @@ public:
     ~ProfRuntimePlugin() override;
     int32_t RuntimeApiInit();
     void* GetPluginApiFunc(const std::string funcName);
+    RtStreamIdentityFunc GetStreamIdentityCallback() const { return streamIdentity_; }
     int32_t ProfMarkEx(uint64_t indexId, uint64_t modelId, uint16_t tagId, void* stm);
     int32_t ProfRtsStreamGetAttribute(rtStream_t stm, rtStreamAttr stmAttrId, rtStreamAttrValue_t* attrValue);
     int32_t ProfRtCacheLastTaskOpInfo(const void* const infoPtr, const size_t infoSize);
@@ -44,6 +46,7 @@ private:
 
 private:
     void* runtimeLibHandle_{nullptr};
+    RtStreamIdentityFunc streamIdentity_{nullptr};
     ProfAPI::PTHREAD_ONCE_T runtimeApiloadFlag_;
     std::map<std::string, RuntimeApiInfo> runtimeApiInfoMap_{};
 };

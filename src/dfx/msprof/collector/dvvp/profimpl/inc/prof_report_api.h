@@ -53,6 +53,7 @@ typedef bool (*ProfReportBufEmptyCallback)();
 typedef void (*ProfUnInitReportBufCallback)();
 typedef int32_t (*ProfAdditionalBufPushCallback)(uint32_t aging, const VOID_PTR data, uint32_t len);
 typedef int32_t (*ProfMarkExCallback)(uint64_t indexId, uint64_t modelId, uint16_t tagId, VOID_PTR stm);
+typedef int32_t (*ProfStreamIdentityCallback)(aclrtStream stream, uint32_t* deviceId, uint32_t* streamId);
 typedef void* (*ProfBatchAddBufPopCallback)(size_t& popSize, bool popForce);
 typedef void (*ProfBatchAddBufIndexShiftCallBack)(void* popPtr, const size_t popSize);
 typedef void (*ProfRegisterMstxFuncCallback)(MstxInitInjectionFunc mstxInitFunc, ProfModule module);

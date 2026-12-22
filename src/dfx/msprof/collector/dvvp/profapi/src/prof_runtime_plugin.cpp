@@ -41,6 +41,12 @@ void ProfRuntimePlugin::LoadRuntimeApi()
         MSPROF_LOGI("Load api[%s] from %s successfully.", it.c_str(), RUNTIME_LIB_PATH.c_str());
         runtimeApiInfoMap_.insert({it, {it, addr}});
     }
+    streamIdentity_ = reinterpret_cast<RtStreamIdentityFunc>(dlsym(runtimeLibHandle_, "rtGetStreamProfilingIdentity"));
+    if (streamIdentity_ == nullptr) {
+        MSPROF_LOGW(
+            "Unable to load api[rtGetStreamProfilingIdentity] from %s. Only raw stream handles will be recorded.",
+            RUNTIME_LIB_PATH.c_str());
+    }
 }
 
 int32_t ProfRuntimePlugin::RuntimeApiInit()

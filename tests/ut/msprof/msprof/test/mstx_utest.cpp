@@ -12,10 +12,12 @@
 #include <vector>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
+#include "securec.h"
 #include "mstx_data_handler.h"
 #include "mstx_inject.h"
 #include "mstx_domain_mgr.h"
 #include "msprof_tx_manager.h"
+#include "msproftx_adaptor.h"
 #include "error_code.h"
 #include "transport/hash_data.h"
 
@@ -168,6 +170,28 @@ TEST_F(MstxUtest, GetModuleTableFuncWillReturnSuccWhenCallGetFuncTableFailed)
 TEST_F(MstxUtest, GetModuleTableFuncWillReturnSuccWhenGetFuncTableReturnInvalidOutsize)
 {
     EXPECT_EQ(MSTX_SUCCESS, MsprofMstxApi::GetModuleTableFunc(GetFuncTableReturnInvalidOutsizeStub));
+}
+
+TEST_F(MstxUtest, GetModuleTableFuncRespectsCoreAndDomainSlotCounts)
+{
+    static MstxFuncPointer core[3] = {};
+    static MstxFuncPointer domain[3] = {};
+    static MstxFuncPointer* coreTable[] = {nullptr, &core[1], &core[2]};
+    static MstxFuncPointer* domainTable[] = {nullptr, &domain[1], &domain[2]};
+    auto getTable = [](MstxFuncModule module, MstxFuncTable* table, unsigned int* size) {
+        if (module != MSTX_API_MODULE_CORE && module != MSTX_API_MODULE_CORE_DOMAIN) {
+            return MSTX_FAIL;
+        }
+        *table = module == MSTX_API_MODULE_CORE ? coreTable : domainTable;
+        *size = 2; // Slot 2 is backed by writable storage to detect an off-by-one write.
+        return MSTX_SUCCESS;
+    };
+
+    ASSERT_EQ(MSTX_SUCCESS, MsprofMstxApi::GetModuleTableFunc(getTable));
+    EXPECT_NE(nullptr, core[MSTX_FUNC_MARKA]);
+    EXPECT_EQ(nullptr, core[MSTX_FUNC_RANGE_STARTA]);
+    EXPECT_NE(nullptr, domain[MSTX_FUNC_DOMAIN_CREATEA]);
+    EXPECT_EQ(nullptr, domain[MSTX_FUNC_DOMAIN_DESTROY]);
 }
 
 TEST_F(MstxUtest, GetModuleTableFuncWillReturnSuccWhenGetFuncTableReturnValidOutsize)
@@ -738,4 +762,183 @@ TEST_F(MstxUtest, MstxDomainMgrSetMstxDomainsEnabledWilSetDomainDisabledWhenExcl
     // create domain after set include or exclude
     auto handleForYY = MstxDomainMgr::instance()->CreateDomainHandle("yy");
     EXPECT_FALSE(MstxDomainMgr::instance()->domainHandleMap_[handleForYY]->enabled);
+}
+
+namespace {
+int GetShortNamingTable(MstxFuncModule module, MstxFuncTable* table, unsigned int* size)
+{
+    if (module != MSTX_API_MODULE_CORE_NAME) {
+        return MSTX_FAIL;
+    }
+    *table = g_nameTable;
+    *size = MSTX_FUNC_NAME_RESOURCE_CREATE + 1;
+    return MSTX_SUCCESS;
+}
+} // namespace
+
+class MstxNamingUtest : public MstxUtest {
+protected:
+    void SetUp() override
+    {
+        GlobalMockObject::verify();
+        MstxUtest::SetUp();
+        // Keep records buffered until Stop(), without racing the reporter callback.
+        MOCKER(OsalCreateTaskWithThreadAttr).stubs().will(returnValue(OSAL_EN_OK));
+        for (unsigned int slot = 0; slot < MSTX_FUNC_NAME_END; ++slot) {
+            savedSlots_[slot] = g_nameSlots[slot];
+            g_nameSlots[slot] = nullptr;
+        }
+        ASSERT_EQ(MSTX_SUCCESS, MsprofMstxApi::InitInjectionMstx(GetShortNamingTable));
+        for (unsigned int slot = 1; slot <= MSTX_FUNC_NAME_RESOURCE_CREATE; ++slot) {
+            ASSERT_NE(nullptr, g_nameSlots[slot]);
+        }
+        ASSERT_EQ(nullptr, g_nameSlots[MSTX_FUNC_NAME_RESOURCE_DESTROY]);
+    }
+
+    void TearDown() override
+    {
+        MstxDataHandler::instance()->Stop();
+        ProfImplSetStreamIdentity(nullptr);
+        MsprofMstxApi::MstxDomainDestroyFunc(domain_);
+        for (unsigned int slot = 0; slot < MSTX_FUNC_NAME_END; ++slot) {
+            g_nameSlots[slot] = savedSlots_[slot];
+        }
+        GlobalMockObject::verify();
+        MstxUtest::TearDown();
+    }
+
+    void CheckRecord(
+        size_t index, uint32_t type, uint64_t id, uint32_t kind, const char* name, uint64_t domain,
+        uint64_t streamIdentity = 0)
+    {
+        ASSERT_LT(index, g_txdataList_.size());
+        const auto& record = g_txdataList_[index];
+        EXPECT_EQ(MSPROF_REPORT_TX_LEVEL, record.level);
+        ASSERT_EQ(sizeof(MsprofTxInfo), record.dataLen);
+        MsprofTxInfo info{};
+        ASSERT_EQ(EOK, memcpy_s(&info, sizeof(info), record.data, sizeof(info)));
+        EXPECT_EQ(2u, info.infoType);
+        const auto& stamp = info.value.stampInfo;
+        EXPECT_EQ(type, stamp.category);
+        EXPECT_EQ(id, stamp.markId);
+        EXPECT_EQ(kind, stamp.eventType);
+        EXPECT_EQ(domain, stamp.domain);
+        EXPECT_STREQ(name, stamp.message);
+        EXPECT_GT(stamp.startTime, 0u);
+        EXPECT_EQ(streamIdentity, stamp.endTime);
+    }
+
+    mstxDomainHandle_t domain_ = nullptr;
+    MstxFuncPointer savedSlots_[MSTX_FUNC_NAME_END] = {};
+};
+
+TEST_F(MstxNamingUtest, SevenNamingCallsPreserveFieldsAndCopyNamesBeforeStop)
+{
+    ASSERT_EQ(PROFILING_SUCCESS, MstxDataHandler::instance()->Start("", ""));
+    domain_ = MsprofMstxApi::MstxDomainCreateAFunc("naming_domain");
+    ASSERT_NE(nullptr, domain_);
+    uint64_t domainHash = 0;
+    ASSERT_TRUE(MstxDomainMgr::instance()->GetDomainNameHashByHandle(domain_, domainHash));
+    const auto defaultHash = MstxDomainMgr::instance()->GetDefaultDomainNameHash();
+    EXPECT_NE(defaultHash, domainHash);
+
+    reinterpret_cast<void (*)(uint32_t, const char*)>(g_nameSlots[1])(123, "thread");
+    reinterpret_cast<void (*)(int32_t, const char*)>(g_nameSlots[2])(0, "device");
+    reinterpret_cast<void (*)(void*, const char*)>(g_nameSlots[3])(reinterpret_cast<void*>(0x100000001ULL), "stream");
+    reinterpret_cast<void (*)(void*, const char*)>(g_nameSlots[4])(reinterpret_cast<void*>(0x200000002ULL), "event");
+    reinterpret_cast<void (*)(uint32_t, const char*)>(g_nameSlots[5])(42, "category");
+    auto nameResource =
+        reinterpret_cast<uint64_t (*)(mstxDomainHandle_t, const MstxResourceAttributes*)>(g_nameSlots[6]);
+    MstxResourceAttributes attr{1, sizeof(MstxResourceAttributes), MSTX_RESOURCE_TYPE_CATEGORY, {42}, "domain_category",
+                                42};
+    EXPECT_NE(0u, nameResource(domain_, &attr));
+    char contextName[] = "context";
+    attr.resourceType = MSTX_RESOURCE_TYPE_CONTEXT;
+    attr.identifier.ptrValue = reinterpret_cast<void*>(0x300000003ULL);
+    attr.name = contextName;
+    attr.category = 0;
+    EXPECT_NE(0u, nameResource(nullptr, &attr));
+    contextName[0] = 'X';
+    EXPECT_TRUE(g_txdataList_.empty());
+
+    ASSERT_EQ(PROFILING_SUCCESS, MstxDataHandler::instance()->Stop());
+    ASSERT_EQ(7u, g_txdataList_.size());
+    CheckRecord(0, MSTX_RESOURCE_TYPE_OS_THREAD, 123, 0, "thread", defaultHash);
+    CheckRecord(1, MSTX_RESOURCE_TYPE_DEVICE, 0, 0, "device", defaultHash);
+    CheckRecord(2, MSTX_RESOURCE_TYPE_STREAM, 0x100000001ULL, 1, "stream", defaultHash);
+    CheckRecord(3, MSTX_RESOURCE_TYPE_EVENT, 0x200000002ULL, 1, "event", defaultHash);
+    CheckRecord(4, MSTX_RESOURCE_TYPE_CATEGORY, 42, 0, "category", defaultHash);
+    CheckRecord(5, MSTX_RESOURCE_TYPE_CATEGORY, 42, 0, "domain_category", domainHash);
+    CheckRecord(6, MSTX_RESOURCE_TYPE_CONTEXT, 0x300000003ULL, 1, "context", defaultHash);
+
+    (void)nameResource(nullptr, &attr);
+    EXPECT_EQ(PROFILING_SUCCESS, MstxDataHandler::instance()->Stop());
+    EXPECT_EQ(7u, g_txdataList_.size());
+}
+
+TEST_F(MstxNamingUtest, RejectsInvalidContextAndPreservesGenericPointerType)
+{
+    ASSERT_EQ(PROFILING_SUCCESS, MstxDataHandler::instance()->Start("", ""));
+    auto nameResource =
+        reinterpret_cast<uint64_t (*)(mstxDomainHandle_t, const MstxResourceAttributes*)>(g_nameSlots[6]);
+    EXPECT_EQ(0u, nameResource(nullptr, nullptr));
+    MstxResourceAttributes attr{1, sizeof(MstxResourceAttributes), MSTX_RESOURCE_TYPE_CONTEXT, {0}, "context", 0};
+    EXPECT_EQ(0u, nameResource(nullptr, &attr));
+    attr.identifier.ptrValue = reinterpret_cast<void*>(0x300000003ULL);
+    attr.version = 0;
+    EXPECT_EQ(0u, nameResource(nullptr, &attr));
+    attr.version = 1;
+    attr.size = 0;
+    EXPECT_EQ(0u, nameResource(nullptr, &attr));
+    attr.size = sizeof(attr);
+    attr.resourceType = MSTX_RESOURCE_TYPE_SIZE;
+    EXPECT_EQ(0u, nameResource(nullptr, &attr));
+    attr.resourceType = MSTX_RESOURCE_TYPE_CONTEXT;
+    attr.name = nullptr;
+    EXPECT_EQ(0u, nameResource(nullptr, &attr));
+    attr.name = "";
+    EXPECT_EQ(0u, nameResource(nullptr, &attr));
+    attr.resourceType = MSTX_RESOURCE_TYPE_GENERIC_POINTER;
+    attr.name = "pointer";
+    EXPECT_NE(0u, nameResource(nullptr, &attr));
+
+    ASSERT_EQ(PROFILING_SUCCESS, MstxDataHandler::instance()->Stop());
+    ASSERT_EQ(1u, g_txdataList_.size());
+    CheckRecord(
+        0, MSTX_RESOURCE_TYPE_GENERIC_POINTER, 0x300000003ULL, 1, "pointer",
+        MstxDomainMgr::instance()->GetDefaultDomainNameHash());
+}
+
+TEST_F(MstxNamingUtest, ResolvesStreamBeforeReportingAndPreservesRawHandle)
+{
+    ASSERT_EQ(PROFILING_SUCCESS, MstxDataHandler::instance()->Start("", ""));
+    ProfImplSetStreamIdentity([](aclrtStream stream, uint32_t* deviceId, uint32_t* streamId) {
+        if (stream != reinterpret_cast<void*>(0x100000001ULL)) {
+            return PROFILING_FAILED;
+        }
+        *deviceId = 3;
+        *streamId = 42;
+        return PROFILING_SUCCESS;
+    });
+    auto nameStream = reinterpret_cast<void (*)(aclrtStream, const char*)>(g_nameSlots[MSTX_FUNC_NAME_STREAM]);
+    nameStream(reinterpret_cast<void*>(0x100000001ULL), "copy");
+    nameStream(reinterpret_cast<void*>(0x200000002ULL), "unresolved");
+    ProfImplSetStreamIdentity(nullptr);
+    nameStream(reinterpret_cast<void*>(0x100000001ULL), "unregistered");
+    ProfImplSetStreamIdentity([](aclrtStream stream, uint32_t* deviceId, uint32_t* streamId) {
+        *deviceId = stream == reinterpret_cast<void*>(0x100000001ULL) ? 0x7fffffffU : 0x80000000U;
+        *streamId = 42;
+        return PROFILING_SUCCESS;
+    });
+    nameStream(reinterpret_cast<void*>(0x100000001ULL), "max-device");
+    nameStream(reinterpret_cast<void*>(0x200000002ULL), "oversized-device");
+
+    ASSERT_EQ(PROFILING_SUCCESS, MstxDataHandler::instance()->Stop());
+    ASSERT_EQ(5u, g_txdataList_.size());
+    const auto domain = MstxDomainMgr::instance()->GetDefaultDomainNameHash();
+    CheckRecord(0, MSTX_RESOURCE_TYPE_STREAM, 0x100000001ULL, 1, "copy", domain, 0x800000030000002aULL);
+    CheckRecord(1, MSTX_RESOURCE_TYPE_STREAM, 0x200000002ULL, 1, "unresolved", domain);
+    CheckRecord(2, MSTX_RESOURCE_TYPE_STREAM, 0x100000001ULL, 1, "unregistered", domain);
+    CheckRecord(3, MSTX_RESOURCE_TYPE_STREAM, 0x100000001ULL, 1, "max-device", domain, 0xffffffff0000002aULL);
+    CheckRecord(4, MSTX_RESOURCE_TYPE_STREAM, 0x200000002ULL, 1, "oversized-device", domain);
 }

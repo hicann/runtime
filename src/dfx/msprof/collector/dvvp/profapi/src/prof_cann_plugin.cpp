@@ -149,6 +149,12 @@ void ProfCannPlugin::LoadProfBufferApi()
     LOAD_MSPROF_API(
         profAdditionalBufPush_, msProfLibHandle_, ProfAdditionalBufPushFunc, "ProfImplSetAdditionalBufPush");
     LOAD_MSPROF_API(profMarkEx_, msProfLibHandle_, ProfMarkExFunc, "ProfImplSetMarkEx");
+    LOAD_MSPROF_API(profSetStreamIdentity_, msProfLibHandle_, ProfSetStreamIdentityFunc, "ProfImplSetStreamIdentity");
+    if (profSetStreamIdentity_ == nullptr) {
+        MSPROF_LOGW(
+            "Unable to load api[ProfImplSetStreamIdentity] from %s. Only raw stream handles will be recorded.",
+            MSPROFILER_LIB_PATH.c_str());
+    }
     LOAD_MSPROF_API(profBatchAddBufPop_, msProfLibHandle_, ProfBatchAddBufPopFunc, "ProfImplSetBatchAddBufPop");
     LOAD_MSPROF_API(
         profBatchAddBufIndexShift_, msProfLibHandle_, ProfBatchAddBufIndexShiftFunc,
@@ -384,12 +390,16 @@ void ProfCannPlugin::ProfUnInitReportBuf()
  */
 void ProfCannPlugin::ProfTxInit()
 {
-    if (ProfAPI::ProfRuntimePlugin::instance()->RuntimeApiInit() != PROFILING_SUCCESS) {
+    auto* const runtimePlugin = ProfRuntimePlugin::instance();
+    if (runtimePlugin->RuntimeApiInit() != PROFILING_SUCCESS) {
         return;
     }
     // Register try push function to libprofimpl.so for tx
     ProfRegisterFunc(REPORT_ADDITIONAL_PUSH, reinterpret_cast<VOID_PTR>(TryPushAdditionalBuf));
     ProfRegisterFunc(PROF_MARK_EX, reinterpret_cast<VOID_PTR>(TryMarkEx));
+    if (profSetStreamIdentity_ != nullptr) {
+        profSetStreamIdentity_(runtimePlugin->GetStreamIdentityCallback());
+    }
 
     // enable msprof mstx functions
     if (profImplInitMstxInjection_ != nullptr) {

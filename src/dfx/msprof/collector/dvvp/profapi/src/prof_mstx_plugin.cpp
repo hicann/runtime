@@ -18,10 +18,15 @@
 #include "msprof_dlog.h"
 
 namespace {
-template <typename T, size_t N>
-constexpr size_t LengthOf(T (&)[N]) noexcept
+// MSTX counts the reserved slot at index 0, but excludes the trailing null sentinel.
+constexpr unsigned int NAME_SLOT_COUNT = MSTX_FUNC_NAME_RESOURCE_CREATE + 1;
+
+template <typename Func>
+void SetMstxSlot(MstxFuncTable table, unsigned int size, unsigned int index, Func callback)
 {
-    return N;
+    if (index < size && table[index] != nullptr) {
+        *table[index] = reinterpret_cast<MstxFuncPointer>(callback);
+    }
 }
 } // namespace
 
@@ -41,8 +46,16 @@ struct MstxContext_t {
     MstxDomainRangeStartAFunc mstxDomainRangeStartAPtr;
     MstxDomainRangeEndFunc mstxDomainRangeEndPtr;
 
+    MstxNameOsThreadAFunc mstxNameOsThreadAPtr;
+    MstxNameDeviceAFunc mstxNameDeviceAPtr;
+    MstxNameStreamAFunc mstxNameStreamAPtr;
+    MstxNameEventAFunc mstxNameEventAPtr;
+    MstxNameCategoryAFunc mstxNameCategoryAPtr;
+    MstxDomainResourceCreateFunc mstxDomainResourceCreatePtr;
+
     MstxFuncPointer* funcTableCore[MSTX_FUNC_END + 1];
     MstxFuncPointer* funcTableCore2[MSTX_FUNC_DOMAIN_END + 1];
+    MstxFuncPointer* funcTableCoreName[NAME_SLOT_COUNT + 1];
 };
 
 class MstxContextManager {
@@ -110,11 +123,15 @@ public:
         switch (module) {
             case MSTX_API_MODULE_CORE:
                 *outTable = context->funcTableCore;
-                *outSize = LengthOf(context->funcTableCore);
+                *outSize = MSTX_FUNC_END;
                 break;
             case MSTX_API_MODULE_CORE_DOMAIN:
                 *outTable = context->funcTableCore2;
-                *outSize = LengthOf(context->funcTableCore);
+                *outSize = MSTX_FUNC_DOMAIN_END;
+                break;
+            case MSTX_API_MODULE_CORE_NAME:
+                *outTable = context->funcTableCoreName;
+                *outSize = NAME_SLOT_COUNT;
                 break;
             default:
                 return MSTX_FAIL;
@@ -137,6 +154,12 @@ private:
             nullptr,
             nullptr,
             nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
 
             {nullptr, reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxMarkAPtr),
              reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxRangeStartAPtr),
@@ -146,11 +169,23 @@ private:
              reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxDomainDestroyPtr),
              reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxDomainMarkAPtr),
              reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxDomainRangeStartAPtr),
-             reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxDomainRangeEndPtr), nullptr}};
+             reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxDomainRangeEndPtr), nullptr},
+            {nullptr, reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxNameOsThreadAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxNameDeviceAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxNameStreamAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxNameEventAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxNameCategoryAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msprofMstxContext.mstxDomainResourceCreatePtr), nullptr}};
 
         msptiMstxContext = {
             ProfApi::MstxPlugin::MsptiMstxGetModuleFuncTable,
 
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
+            nullptr,
             nullptr,
             nullptr,
             nullptr,
@@ -169,7 +204,13 @@ private:
              reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxDomainDestroyPtr),
              reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxDomainMarkAPtr),
              reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxDomainRangeStartAPtr),
-             reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxDomainRangeEndPtr), nullptr}};
+             reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxDomainRangeEndPtr), nullptr},
+            {nullptr, reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxNameOsThreadAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxNameDeviceAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxNameStreamAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxNameEventAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxNameCategoryAPtr),
+             reinterpret_cast<MstxFuncPointer*>(&msptiMstxContext.mstxDomainResourceCreatePtr), nullptr}};
     }
     MstxContext_t msprofMstxContext;
     MstxContext_t msptiMstxContext;
@@ -276,34 +317,96 @@ void MstxDomainRangeEndImpl(mstxDomainHandle_t domain, mstxRangeId id)
     }
 }
 
+void MstxNameOsThreadAImpl(uint32_t threadId, const char* name)
+{
+    auto& curContext = MstxContextManager::GetInstance().GetCurContext();
+    if (curContext.mstxNameOsThreadAPtr) {
+        curContext.mstxNameOsThreadAPtr(threadId, name);
+    }
+}
+
+void MstxNameDeviceAImpl(int32_t deviceId, const char* name)
+{
+    auto& curContext = MstxContextManager::GetInstance().GetCurContext();
+    if (curContext.mstxNameDeviceAPtr) {
+        curContext.mstxNameDeviceAPtr(deviceId, name);
+    }
+}
+
+void MstxNameStreamAImpl(aclrtStream stream, const char* name)
+{
+    auto& curContext = MstxContextManager::GetInstance().GetCurContext();
+    if (curContext.mstxNameStreamAPtr) {
+        curContext.mstxNameStreamAPtr(stream, name);
+    }
+}
+
+void MstxNameEventAImpl(void* event, const char* name)
+{
+    auto& curContext = MstxContextManager::GetInstance().GetCurContext();
+    if (curContext.mstxNameEventAPtr) {
+        curContext.mstxNameEventAPtr(event, name);
+    }
+}
+
+void MstxNameCategoryAImpl(uint32_t categoryId, const char* name)
+{
+    auto& curContext = MstxContextManager::GetInstance().GetCurContext();
+    if (curContext.mstxNameCategoryAPtr) {
+        curContext.mstxNameCategoryAPtr(categoryId, name);
+    }
+}
+
+uint64_t MstxDomainResourceCreateImpl(mstxDomainHandle_t domain, const MstxResourceAttributes* attr)
+{
+    auto& contextManager = MstxContextManager::GetInstance();
+    ProfModule curModule = contextManager.GetCurModule();
+    auto& curContext = contextManager.GetContext(curModule);
+    if (curContext.mstxDomainResourceCreatePtr) {
+        auto realDomain = contextManager.GetRealDomainHandle(domain, curModule);
+        return curContext.mstxDomainResourceCreatePtr(realDomain, attr);
+    }
+    return 0;
+}
+
+void SetMstxModuleCoreNameApi(MstxFuncTable outTable, unsigned int size)
+{
+    SetMstxSlot(outTable, size, MSTX_FUNC_NAME_OS_THREAD, MstxNameOsThreadAImpl);
+    SetMstxSlot(outTable, size, MSTX_FUNC_NAME_DEVICE, MstxNameDeviceAImpl);
+    SetMstxSlot(outTable, size, MSTX_FUNC_NAME_STREAM, MstxNameStreamAImpl);
+    SetMstxSlot(outTable, size, MSTX_FUNC_NAME_EVENT, MstxNameEventAImpl);
+    SetMstxSlot(outTable, size, MSTX_FUNC_NAME_CATEGORY, MstxNameCategoryAImpl);
+    SetMstxSlot(outTable, size, MSTX_FUNC_NAME_RESOURCE_CREATE, MstxDomainResourceCreateImpl);
+}
+
 void SetMstxModuleCoreApi(MstxFuncTable outTable, unsigned int size)
 {
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_MARKA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_MARKA)) {
         *(outTable[MSTX_FUNC_MARKA]) = reinterpret_cast<MstxFuncPointer>(MstxMarkAImpl);
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_RANGE_STARTA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_RANGE_STARTA)) {
         *(outTable[MSTX_FUNC_RANGE_STARTA]) = reinterpret_cast<MstxFuncPointer>(MstxRangeStartAImpl);
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_RANGE_END)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_RANGE_END)) {
         *(outTable[MSTX_FUNC_RANGE_END]) = reinterpret_cast<MstxFuncPointer>(MstxRangeEndImpl);
     }
 }
 
 void SetMstxModuleCoreDomainApi(MstxFuncTable outTable, unsigned int size)
 {
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_CREATEA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_CREATEA)) {
         *(outTable[MSTX_FUNC_DOMAIN_CREATEA]) = reinterpret_cast<MstxFuncPointer>(MstxDomainCreateAImpl);
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_DESTROY)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_DESTROY)) {
         *(outTable[MSTX_FUNC_DOMAIN_DESTROY]) = reinterpret_cast<MstxFuncPointer>(MstxDomainDestroyImpl);
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_MARKA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_MARKA)) {
         *(outTable[MSTX_FUNC_DOMAIN_MARKA]) = reinterpret_cast<MstxFuncPointer>(MstxDomainMarkAImpl);
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_RANGE_STARTA)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_RANGE_STARTA)) {
         *(outTable[MSTX_FUNC_DOMAIN_RANGE_STARTA]) = reinterpret_cast<MstxFuncPointer>(MstxDomainRangeStartAImpl);
     }
-    if (size >= static_cast<unsigned int>(MSTX_FUNC_DOMAIN_RANGE_END)) {
+    if (size > static_cast<unsigned int>(MSTX_FUNC_DOMAIN_RANGE_END)) {
         *(outTable[MSTX_FUNC_DOMAIN_RANGE_END]) = reinterpret_cast<MstxFuncPointer>(MstxDomainRangeEndImpl);
     }
 }
@@ -315,11 +418,13 @@ namespace {
 const MstxModuleBinder kMstxModuleBinders[] = {
     {MSTX_API_MODULE_CORE, SetMstxModuleCoreApi},
     {MSTX_API_MODULE_CORE_DOMAIN, SetMstxModuleCoreDomainApi},
+    {MSTX_API_MODULE_CORE_NAME, SetMstxModuleCoreNameApi},
 };
 } // namespace
 
 int GetModuleTableFunc(MstxGetModuleFuncTableFunc getFuncTable)
 {
+    // The client reports the number of slots before the trailing null sentinel.
     unsigned int outSize = 0;
     MstxFuncTable outTable = nullptr;
     for (const auto& binder : kMstxModuleBinders) {
