@@ -182,3 +182,45 @@ TEST_F(TraceUtilUtest, TestTraceMkdirChownFailed)
     MOCKER(chown).expects(once()).will(returnValue(-1));
     EXPECT_EQ(TRACE_CHOWN_FAIL, TraceMkdir("/tmp/trace-util-ut", 0750U, 0U, 0U));
 }
+
+TEST_F(TraceUtilUtest, TestTraceMkdirExistingDirConvergesOwner)
+{
+    const std::string dir = "/tmp/trace-util-owner-ut";
+    ASSERT_EQ(0, system(("mkdir -p " + dir + " && chmod 0700 " + dir).c_str()));
+    EXPECT_EQ(TRACE_SUCCESS, TraceMkdir(dir.c_str(), 0750U, getuid(), getgid()));
+
+    struct stat st = {};
+    ASSERT_EQ(0, stat(dir.c_str(), &st));
+    EXPECT_EQ(static_cast<mode_t>(0700), st.st_mode & 0777);
+    EXPECT_EQ(getuid(), st.st_uid);
+    EXPECT_EQ(getgid(), st.st_gid);
+    ASSERT_EQ(0, system(("rm -rf " + dir).c_str()));
+}
+
+TEST_F(TraceUtilUtest, TestTraceOpenWithOwnerSuccessAndFailed)
+{
+    const std::string file = "/tmp/trace-open-owner-ut";
+    int32_t fd = TraceOpenWithOwner(file.c_str(), O_CREAT | O_WRONLY | O_APPEND, 0640, getuid(), getgid());
+    ASSERT_GE(fd, 0);
+
+    struct stat st = {};
+    ASSERT_EQ(0, fstat(fd, &st));
+    EXPECT_EQ(static_cast<mode_t>(0640), st.st_mode & 0777);
+    EXPECT_EQ(getuid(), st.st_uid);
+    EXPECT_EQ(getgid(), st.st_gid);
+    ASSERT_EQ(0, close(fd));
+
+    MOCKER(fchmod).stubs().will(returnValue(-1));
+    fd = TraceOpenWithOwner(file.c_str(), O_WRONLY | O_APPEND, 0640, getuid(), getgid());
+    EXPECT_GE(fd, 0);
+    close(fd);
+    GlobalMockObject::verify();
+
+    MOCKER(fchown).stubs().will(returnValue(-1));
+    fd = TraceOpenWithOwner(file.c_str(), O_WRONLY | O_APPEND, 0640, getuid(), getgid());
+    EXPECT_GE(fd, 0);
+    close(fd);
+    GlobalMockObject::verify();
+
+    ASSERT_EQ(0, system(("rm -f " + file).c_str()));
+}

@@ -49,9 +49,9 @@ int32_t TraceGetPid(void);
 int32_t TraceRaise(int32_t signo);
 int32_t TraceChmod(const char* dirPath, uint32_t mode);
 int32_t TraceChown(const char* dirPath, uint32_t uid, uint32_t gid);
-TraStatus TraceMkdir(const char* dirPath, uint32_t mode, uint32_t uid, uint32_t gid);
 int32_t TraceRmdir(const char* pathName);
-int32_t TraceOpen(const char* filePath, int32_t flag, uint32_t mode);
+int32_t TraceOpenWithOwner(const char* filePath, int32_t flag, uint32_t mode, uint32_t uid, uint32_t gid);
+TraStatus TraceMkdir(const char* dirPath, uint32_t mode, uint32_t uid, uint32_t gid);
 void TraceClose(int32_t* fd);
 
 TraStatus TraceHandleEnvString(const char* env, char* buf, uint32_t len);

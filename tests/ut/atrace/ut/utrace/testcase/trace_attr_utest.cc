@@ -14,6 +14,7 @@
 #include "trace_driver_api.h"
 #include "ascend_hal.h"
 #include <pwd.h>
+#include <grp.h>
 
 class TraceAttrUtest : public testing::Test {
 protected:
@@ -174,9 +175,109 @@ TEST_F(TraceAttrUtest, TestEnvTimeout_InvalidValue)
     unsetenv("ASCEND_LOG_DEVICE_FLUSH_TIMEOUT");
 }
 
+TEST_F(TraceAttrUtest, TestEnvGidUnset)
+{
+    unsetenv("ASCEND_LOG_GID");
+    EXPECT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    EXPECT_EQ(getgid(), TraceAttrGetGid());
+    TraceAttrExit();
+}
+
+TEST_F(TraceAttrUtest, TestEnvGidValid)
+{
+    const std::string gid = std::to_string(getegid());
+    setenv("ASCEND_LOG_GID", gid.c_str(), 1);
+    EXPECT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    EXPECT_EQ(static_cast<uint32_t>(getegid()), TraceAttrGetGid());
+    TraceAttrExit();
+    unsetenv("ASCEND_LOG_GID");
+}
+
+TEST_F(TraceAttrUtest, TestEnvGidInvalid)
+{
+    const char* values[] = {"", "abc", "-1", "4294967295", "4294967296", "12x"};
+    for (const char* value : values) {
+        setenv("ASCEND_LOG_GID", value, 1);
+        EXPECT_EQ(TRACE_SUCCESS, TraceAttrInit());
+        EXPECT_EQ(getgid(), TraceAttrGetGid()) << "value=" << value;
+        TraceAttrExit();
+    }
+    unsetenv("ASCEND_LOG_GID");
+}
+
+TEST_F(TraceAttrUtest, TestEnvGidNotGroupMember)
+{
+    MOCKER(geteuid).stubs().will(returnValue(1000));
+    MOCKER(getgroups).stubs().will(returnValue(0));
+    setenv("ASCEND_LOG_GID", "4294967294", 1);
+    EXPECT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    EXPECT_EQ(getgid(), TraceAttrGetGid());
+    TraceAttrExit();
+    unsetenv("ASCEND_LOG_GID");
+}
+
+static int32_t GetGroupsSupplementaryStub(int size, gid_t* list)
+{
+    if ((list != nullptr) && (size > 0)) {
+        list[0] = 60000;
+    }
+    return 1;
+}
+
+TEST_F(TraceAttrUtest, TestEnvGidSupplementaryGroup)
+{
+    const gid_t supplementaryGid = 60000;
+    MOCKER(geteuid).stubs().will(returnValue(1000));
+    MOCKER(getgroups).stubs().will(invoke(GetGroupsSupplementaryStub));
+
+    const std::string gid = std::to_string(supplementaryGid);
+    setenv("ASCEND_LOG_GID", gid.c_str(), 1);
+    EXPECT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    EXPECT_EQ(supplementaryGid, TraceAttrGetGid());
+    TraceAttrExit();
+    GlobalMockObject::verify();
+    unsetenv("ASCEND_LOG_GID");
+}
+
+TEST_F(TraceAttrUtest, TestEnvGidRootArbitrary)
+{
+    MOCKER(geteuid).stubs().will(returnValue(0));
+    setenv("ASCEND_LOG_GID", "4294967294", 1);
+    EXPECT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    EXPECT_EQ(4294967294U, TraceAttrGetGid());
+    TraceAttrExit();
+    unsetenv("ASCEND_LOG_GID");
+}
+
+TEST_F(TraceAttrUtest, TestEnvGidGroupListMallocFailed)
+{
+    MOCKER(geteuid).stubs().will(returnValue(1000));
+    MOCKER(getgroups).stubs().will(returnValue(1));
+    setenv("ASCEND_LOG_GID", "4294967294", 1);
+    MOCKER(AdiagMalloc).stubs().will(returnValue((void*)NULL));
+    EXPECT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    EXPECT_EQ(getgid(), TraceAttrGetGid());
+    TraceAttrExit();
+    GlobalMockObject::verify();
+    unsetenv("ASCEND_LOG_GID");
+}
+
+TEST_F(TraceAttrUtest, TestEnvGidGroupListFailed)
+{
+    MOCKER(geteuid).stubs().will(returnValue(1000));
+    setenv("ASCEND_LOG_GID", "4294967294", 1);
+    MOCKER(getgroups).stubs().will(returnValue(-1));
+    EXPECT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    EXPECT_EQ(getgid(), TraceAttrGetGid());
+    TraceAttrExit();
+    GlobalMockObject::verify();
+    unsetenv("ASCEND_LOG_GID");
+}
+
 TEST_F(TraceAttrUtest, TestGlobalAttr)
 {
     TraceGlobalAttr attr = {1, 32, 100};
+    EXPECT_EQ(TRACE_FAILURE, TraceSetGlobalAttr(nullptr));
     EXPECT_EQ(TRACE_SUCCESS, TraceSetGlobalAttr(&attr));
     EXPECT_EQ(1, TraceAttrGetSaveMode());
     EXPECT_EQ(32, TraceAttrGetGlobalDevId());

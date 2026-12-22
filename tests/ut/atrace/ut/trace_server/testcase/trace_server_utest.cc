@@ -9,6 +9,7 @@
  */
 #include <future>
 #include <unistd.h>
+#include <sys/stat.h>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "atrace_types.h"
@@ -21,12 +22,24 @@
 #include "trace_server_socket.h"
 #include "adx_component_api_c.h"
 #include "ascend_hal_stub.h"
+#include "trace_attr.h"
 
 extern "C" {
 void TraceInit(void);
 void TraceExit(void);
 TraStatus TraceRecorderWrite(int32_t fd, const char* msg, uint32_t len);
 }
+
+#ifdef UTRACE_API
+TEST(TraceServerEnvGidUtest, UtraceIgnoresAscendLogGid)
+{
+    setenv("ASCEND_LOG_GID", "4294967294", 1);
+    EXPECT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    EXPECT_EQ(getgid(), TraceAttrGetGid());
+    TraceAttrExit();
+    unsetenv("ASCEND_LOG_GID");
+}
+#endif
 
 class TraceServerUtest : public testing::Test {
 protected:

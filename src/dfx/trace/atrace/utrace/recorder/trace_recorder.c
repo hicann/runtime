@@ -28,18 +28,38 @@
 
 STATIC TraceRecorderMgr* g_recorderMgr = NULL;
 
+// Guard for converging existing directories. Keep the definition outside the
+// ATRACE_ROOT_PATH guard: release builds (libutrace.so / libascend_trace.so)
+// define ATRACE_ROOT_PATH while TraceRecorderCreateDirWithCheck and
+// TraceRecorderCreateRootDir call this helper unconditionally.
+STATIC bool TraceRecorderShouldConvergeExistingDir(void)
+{
+#ifdef ATRACE_API
+    return TraceAttrIsLogGidConfigured();
+#else
+    return false;
+#endif
+}
+
 #ifndef ATRACE_ROOT_PATH
+STATIC TraStatus TraceCreateMissingDir(const char* path)
+{
+    if (TraceAccess(path, F_OK) == EN_OK) {
+        return TRACE_SUCCESS;
+    }
+    TraStatus ret = TraceMkdir(path, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
+    if (ret != TRACE_SUCCESS) {
+        ADIAG_ERR("mkdir %s failed, ret=%d, strerror=%s.", path, ret, strerror(AdiagGetErrorCode()));
+        return TRACE_FAILURE;
+    }
+    return TRACE_SUCCESS;
+}
+
 STATIC TraStatus TraceGetHomeDir(char* const homedir, uint32_t len)
 {
-    ADIAG_CHK_NULL_PTR(homedir, return TRACE_FAILURE);
-
     int32_t ret;
     const struct passwd* userInfo = getpwuid(getuid());
-    if (userInfo != NULL) {
-        ret = strcpy_s(homedir, len, userInfo->pw_dir);
-    } else {
-        ret = strcpy_s(homedir, len, "");
-    }
+    ret = (userInfo != NULL) ? strcpy_s(homedir, len, userInfo->pw_dir) : strcpy_s(homedir, len, "");
     ADIAG_CHK_EXPR_ACTION(
         ret != EOK, return TRACE_FAILURE, "strcpy_s home directory failed, result=%d, strerr=%s.", ret,
         strerror(AdiagGetErrorCode()));
@@ -48,7 +68,7 @@ STATIC TraStatus TraceGetHomeDir(char* const homedir, uint32_t len)
     return TRACE_SUCCESS;
 }
 
-STATIC TraStatus TraceMkdirRecur(const char* dirPath)
+STATIC TraStatus TraceCreateDirs(const char* dirPath)
 {
     TraStatus err = TRACE_SUCCESS;
     char* newDir = strdup(dirPath);
@@ -81,9 +101,8 @@ STATIC TraStatus TraceMkdirRecur(const char* dirPath)
             err = TRACE_FAILURE;
             break;
         }
-        err = TraceMkdir((const char*)path, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
+        err = TraceCreateMissingDir((const char*)path);
         if (err != TRACE_SUCCESS) {
-            ADIAG_ERR("mkdir failed, ret=%d, strerr=%s.", err, strerror(AdiagGetErrorCode()));
             break;
         }
         token = strsep(&newDir, FILE_SEPARATOR);
@@ -91,6 +110,19 @@ STATIC TraStatus TraceMkdirRecur(const char* dirPath)
     ADIAG_SAFE_FREE(tmpPath);
     ADIAG_SAFE_FREE(tmpNewDir);
     return err;
+}
+
+STATIC TraStatus TraceCreateRootAndDirs(const char* dirPath)
+{
+    TraStatus ret = TraceCreateDirs(dirPath);
+    if (ret != TRACE_SUCCESS) {
+        ADIAG_ERR("mkdir %s failed, ret=%d, strerror=%s.", dirPath, ret, strerror(AdiagGetErrorCode()));
+        return ret;
+    }
+    if (!TraceRecorderShouldConvergeExistingDir() && TraceAccess(dirPath, F_OK) == EN_OK) {
+        return TRACE_SUCCESS;
+    }
+    return TraceMkdir(dirPath, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
 }
 
 STATIC TraStatus TraceNormalizeEnvPath(char* envDir, uint32_t len)
@@ -130,7 +162,7 @@ STATIC TraStatus TraceGetValidPath(char* envDir, uint32_t len)
     if (TraceNormalizeEnvPath(envDir, len) != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }
-    if ((TraceAccess(envDir, F_OK) != EN_OK) && (TraceMkdirRecur(envDir) != EN_OK)) {
+    if ((TraceAccess(envDir, F_OK) != EN_OK) && (TraceCreateRootAndDirs(envDir) != EN_OK)) {
         ADIAG_WAR("path %s doesn't exist.", envDir);
         return TRACE_FAILURE;
     }
@@ -371,6 +403,9 @@ STATIC void TraceRecorderSaveNode(const TraceDirInfo* dirInfo, TraceDirNode* dir
 
 STATIC TraStatus TraceRecorderCreateDirWithCheck(const char* path, int32_t* errCode)
 {
+    if (!TraceRecorderShouldConvergeExistingDir() && TraceAccess(path, F_OK) == EN_OK) {
+        return TRACE_SUCCESS;
+    }
     TraStatus ret = TraceMkdir(path, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
     if (ret != TRACE_SUCCESS) {
         int32_t code = AdiagGetErrorCode();
@@ -403,12 +438,17 @@ STATIC void TraceRecorderLogMkdirFailure(const char* label, const char* stage, c
 
 STATIC TraStatus TraceRecorderCreateRootDir(void)
 {
+    // The root path (/var/log/npu/slog or ~/ascend) may be shared with plog.
+    // Do not touch its owner or group unless ASCEND_LOG_GID asks for convergence.
+    if (!TraceRecorderShouldConvergeExistingDir() && TraceAccess(g_recorderMgr->rootPath, F_OK) == EN_OK) {
+        return TRACE_SUCCESS;
+    }
     TraStatus ret = TraceMkdir(g_recorderMgr->rootPath, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
     if (ret != TRACE_SUCCESS) {
         int32_t errCode = AdiagGetErrorCode();
         ADIAG_ERR(
             "create trace root directory failed, ret=%d, stage=root_dir, reason=mkdir, "
-            "rootPath=%s, rootPathLen=%zu, limit=%zu, strerr=%s.",
+            "rootPath=%s, rootPathLen=%zu, limit=%zu, strerror=%s.",
             ret, g_recorderMgr->rootPath, strlen(g_recorderMgr->rootPath), (size_t)MAX_FILEPATH_LEN, strerror(errCode));
         return TRACE_FAILURE;
     }
@@ -513,7 +553,9 @@ TraStatus TraceRecorderGetFd(const TraceDirInfo* dirInfo, const TraceFileInfo* f
         ADIAG_ERR("snprintf_s file path failed, ret=%d, strerr=%s.", ret, strerror(errCode));
         return TRACE_FAILURE;
     }
-    int32_t fileFd = TraceOpen(filePath, (uint32_t)O_CREAT | (uint32_t)O_WRONLY | (uint32_t)O_APPEND, TRACE_FILE_MODE);
+    int32_t fileFd = TraceOpenWithOwner(
+        filePath, (uint32_t)O_CREAT | (uint32_t)O_WRONLY | (uint32_t)O_APPEND, TRACE_FILE_MODE, TraceAttrGetUid(),
+        TraceAttrGetGid());
     int32_t errCode = (fileFd < 0) ? AdiagGetErrorCode() : 0;
     (void)AdiagLockRelease(&g_recorderMgr->lock);
     ADIAG_CHK_EXPR_ACTION(
@@ -537,7 +579,7 @@ STATIC TraStatus TraceRecorderSafeMkdirPathWithBuffer(const TraceDirInfo* dirInf
     if ((path == NULL) || (len == 0)) {
         return TRACE_INVALID_PARAM;
     }
-    int32_t ret = TraceMkdir(g_recorderMgr->rootPath, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
+    int32_t ret = TraceRecorderCreateDirWithCheck(g_recorderMgr->rootPath, NULL);
     if (ret != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }
@@ -546,7 +588,7 @@ STATIC TraStatus TraceRecorderSafeMkdirPathWithBuffer(const TraceDirInfo* dirInf
     if (ret == -1) {
         return TRACE_FAILURE;
     }
-    ret = TraceMkdir(path, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
+    ret = TraceRecorderCreateDirWithCheck(path, NULL);
     if (ret != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }
@@ -557,7 +599,7 @@ STATIC TraStatus TraceRecorderSafeMkdirPathWithBuffer(const TraceDirInfo* dirInf
     if (ret == -1) {
         return TRACE_FAILURE;
     }
-    ret = TraceMkdir(path, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
+    ret = TraceRecorderCreateDirWithCheck(path, NULL);
     if (ret != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }
@@ -566,7 +608,7 @@ STATIC TraStatus TraceRecorderSafeMkdirPathWithBuffer(const TraceDirInfo* dirInf
     if (ret != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }
-    ret = TraceMkdir(path, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
+    ret = TraceRecorderCreateDirWithCheck(path, NULL);
     if (ret != TRACE_SUCCESS) {
         return ret;
     }
@@ -630,7 +672,9 @@ TraStatus TraceRecorderSafeGetFd(const TraceDirInfo* dirInfo, const TraceFileInf
         return TRACE_FAILURE;
     }
 
-    int32_t fileFd = TraceOpen(path, (uint32_t)O_CREAT | (uint32_t)O_WRONLY | (uint32_t)O_APPEND, TRACE_FILE_MODE);
+    int32_t fileFd = TraceOpenWithOwner(
+        path, (uint32_t)O_CREAT | (uint32_t)O_WRONLY | (uint32_t)O_APPEND, TRACE_FILE_MODE, TraceAttrGetUid(),
+        TraceAttrGetGid());
     if (fileFd < 0) {
         return TRACE_FAILURE;
     }

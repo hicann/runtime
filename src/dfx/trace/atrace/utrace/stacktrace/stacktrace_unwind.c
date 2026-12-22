@@ -272,7 +272,9 @@ TraStatus TraceStackUnwind(const ThreadArgument* arg, uintptr_t* regsAddr, uint3
     stackAddr.stackMaxAddr = arg->stackBaseAddr;
     stackAddr.stackMinAddr = sp;
     LOGI("stack addr : [%lx, %lx]", stackAddr.stackMinAddr, stackAddr.stackMaxAddr);
-    DumpStackToFile(stackAddr.stackMinAddr, stackAddr.stackMaxAddr - stackAddr.stackMinAddr);
+    // Dump with the owner resolved by the crashing process (ThreadArgument
+    // carries the uid/gid filled by the signal handler side).
+    DumpStackToFile(stackAddr.stackMinAddr, stackAddr.stackMaxAddr - stackAddr.stackMinAddr, arg->uid, arg->gid);
 
     TraStatus ret = TraceCallStackGetByUnwind(&stackAddr, &regs, callstack, MAX_STACK_LAYER);
     if (ret != TRACE_SUCCESS) {

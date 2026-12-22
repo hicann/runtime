@@ -21,6 +21,7 @@
 #include <sys/ptrace.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #include "stacktrace_exec.h"
 #include "tracer_core.h"
 #include "adiag_utils.h"
@@ -28,6 +29,7 @@
 #include "stacktrace_signal.h"
 #include "stacktrace_fp.h"
 #include "stacktrace_unwind.h"
+#include "stacktrace_unwind_dfx.h"
 #include "stacktrace_safe_recorder.h"
 #include "trace_recorder.h"
 #include "trace_system_api.h"
@@ -130,6 +132,16 @@ TEST_F(TraceStackcoreUtest, TestTraceStackSigHandler)
     ret = DumperSignalHandler(&info);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
+}
+
+TEST_F(TraceStackcoreUtest, TestDumpDfxStubNoOp)
+{
+    // ENABLE_DUMP_DFX_INFO is not defined in normal builds, so both dumps are
+    // empty stubs. Call them to cover the signature (owner passed via
+    // ThreadArgument uid/gid) and assert there is no side effect.
+    DumpStackToFile(0x1000, 0x100, 1000U, 1000U);
+    DumpMemory(0x2000, 0x100, 1000U, 1000U);
+    EXPECT_EQ(0, access("/tmp/stack.bin", F_OK) ? 0 : 1) << "stub build must not create dump files";
 }
 
 TEST_F(TraceStackcoreUtest, TestDumperSignalSetArgs)
@@ -646,12 +658,12 @@ TEST_F(TraceStackcoreUtest, TestStackcoreLogSave)
     ret = StacktraceLogInit("[test logcat]");
     EXPECT_EQ(TRACE_SUCCESS, ret);
     MOCKER(vsnprintf_s).stubs().will(returnValue(-1));
-    StacktraceLogSetPath(LLT_TEST_DIR, "test_log");
+    StacktraceLogSetPath(LLT_TEST_DIR, "test_log", getuid(), getgid());
     GlobalMockObject::verify();
 
-    StacktraceLogSetPath(LLT_TEST_DIR, "test_log");
-    StacktraceLogSetPath(LLT_TEST_DIR "../", "test_log");
-    StacktraceLogSetPath(LLT_TEST_DIR, "../test_log");
+    StacktraceLogSetPath(LLT_TEST_DIR, "test_log", getuid(), getgid());
+    StacktraceLogSetPath(LLT_TEST_DIR "../", "test_log", getuid(), getgid());
+    StacktraceLogSetPath(LLT_TEST_DIR, "../test_log", getuid(), getgid());
     STACKTRACE_LOG_RUN("test log");
     StackcoreLogSave();
     StackcoreLogExit();
@@ -666,7 +678,7 @@ TEST_F(TraceStackcoreUtest, TestStackcoreLogSave_Failed)
     ret = StacktraceLogInit("[test logcat]");
     EXPECT_EQ(TRACE_FAILURE, ret);
 
-    StacktraceLogSetPath(LLT_TEST_DIR, "test_log");
+    StacktraceLogSetPath(LLT_TEST_DIR, "test_log", getuid(), getgid());
     STACKTRACE_LOG_RUN("test log");
     StackcoreLogSave();
     StackcoreLogExit();
@@ -679,7 +691,7 @@ TEST_F(TraceStackcoreUtest, TestStackcoreLogSave_ExceedMaxNum)
     TraceExit();
     TraStatus ret = StacktraceLogInit("[test logcat]");
     EXPECT_EQ(TRACE_SUCCESS, ret);
-    StacktraceLogSetPath(LLT_TEST_DIR, "test_log_exceed");
+    StacktraceLogSetPath(LLT_TEST_DIR, "test_log_exceed", getuid(), getgid());
 
     const int32_t exceedNum = 250;
     for (int32_t i = 0; i < exceedNum; i++) {
@@ -701,4 +713,30 @@ TEST_F(TraceStackcoreUtest, TestStackcoreLogSave_ExceedMaxNum)
         }
     }
     EXPECT_EQ(maxNum, entryCount);
+}
+
+TEST_F(TraceStackcoreUtest, TestStackcoreLogSetPathLongPathAccepted)
+{
+    // A logcat path is filePath + "/" + name + ".txt", whose legal limit is
+    // SCD_MAX_FULLPATH_LEN (4095), not SCD_MAX_FILEPATH_LEN (3962, the
+    // directory-only limit). Lengths in (3962, 4095] must be accepted: a
+    // shrunken format count makes snprintf_s return -1, drops the path and
+    // the uid/gid set together with it, and loses the whole logcat output.
+    TraceExit();
+    TraStatus ret = StacktraceLogInit("[test logcat]");
+    EXPECT_EQ(TRACE_SUCCESS, ret);
+
+    std::string longDir = LLT_TEST_DIR "/long";
+    while (longDir.size() + strlen("/test_log.txt") < 3963U) {
+        longDir += "/segment_x";
+    }
+    ASSERT_EQ(0, system(("mkdir -p " + longDir).c_str()));
+
+    StacktraceLogSetPath(longDir.c_str(), "test_log", getuid(), getgid());
+    STACKTRACE_LOG_RUN("long path log");
+    StackcoreLogSave();
+    StackcoreLogExit();
+
+    const std::string txtPath = longDir + "/test_log.txt";
+    EXPECT_EQ(0, access(txtPath.c_str(), F_OK)) << "logcat path within SCD_MAX_FULLPATH_LEN must be accepted";
 }
