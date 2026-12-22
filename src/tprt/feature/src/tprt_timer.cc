@@ -67,14 +67,18 @@ void TprtTimer::RunPeriodicTask()
 
 void TprtTimer::Stop()
 {
-    if (is_running_) {
-        is_running_ = false;
-        cv_.notify_all();
-        if (workerThread_.joinable()) {
-            workerThread_.join();
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (!is_running_) {
+            return;
         }
-        TPRT_LOG(TPRT_LOG_INFO, "TprtTimer worker thread stop, thread_name=%s", workerName_.c_str());
+        is_running_ = false;
     }
+    cv_.notify_all();
+    if (workerThread_.joinable()) {
+        workerThread_.join();
+    }
+    TPRT_LOG(TPRT_LOG_INFO, "TprtTimer worker thread stop, thread_name=%s", workerName_.c_str());
 }
 } // namespace tprt
 } // namespace cce

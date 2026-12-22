@@ -9,6 +9,7 @@
  */
 #ifndef __CCE_TPRT_TIMER_HPP__
 #define __CCE_TPRT_TIMER_HPP__
+#include <atomic>
 #include <thread>
 #include <string>
 #include <chrono>
@@ -32,7 +33,7 @@ public:
     void SetDevice(TprtDevice* device) { device_ = device; }
 
 private:
-    bool is_running_;
+    std::atomic<bool> is_running_;
     uint32_t interval_;
     std::thread workerThread_;
     // the pattern of worker name is : {$pid}_{$devId}
