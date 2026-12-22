@@ -23,7 +23,9 @@
 
 ## 功能说明
 
-结束当前线程中由[acl.prof.range\_push\_ex](function-range_push_ex.md)开始的区间，记录结束时间并上报缓存的张量信息。
+本接口用于完成一次Profiling数据上报。调用本接口后，Profiling获取当前时间戳，并上报[acl.prof.range\_push\_ex](function-range_push_ex.md)缓存的Tensor信息，算子的Tensor信息将关联到本次Profiling采集结果中。
+
+本接口与`acl.prof.range_push_ex`接口配对使用，在下发算子任务后调用。
 
 ## 函数原型
 
@@ -51,4 +53,4 @@
 
 ## 约束说明
 
-在同一线程成功调用[acl.prof.range\_push\_ex](function-range_push_ex.md)后调用一次本接口。
+- 与[acl.prof.range\_push\_ex](function-range_push_ex.md)接口配对使用，先调用`acl.prof.range_push_ex`接口，再调用`acl.prof.range_pop`接口。
