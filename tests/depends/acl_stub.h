@@ -492,6 +492,7 @@ public:
         const rtStreamBatchMemOpParams_t* params, size_t count, uint32_t flags, rtStream_t stm);
 
     virtual rtError_t rtsStreamGetAvailableNum(uint32_t* streamCount);
+    virtual aclError aclrtGetStreamAvailableNum(uint32_t* streamCount);
     virtual rtError_t rtNonBlockingLaunchBegin(rtStream_t stream, uint64_t flag);
     virtual rtError_t rtNonBlockingLaunchEnd(rtStream_t stream, uint64_t flag);
     virtual rtError_t rtsStreamSetAttribute(rtStream_t stm, rtStreamAttr stmAttrId, rtStreamAttrValue_t* attrValue);
@@ -508,9 +509,11 @@ public:
     virtual rtError_t rtsEventGetId(rtEvent_t event, uint32_t* eventId);
     virtual rtError_t rtsEventGetAvailNum(uint32_t* eventCount);
     virtual rtError_t rtsEventWait(rtStream_t stream, rtEvent_t event, uint32_t timeout);
+    virtual aclError aclrtGetEventAvailNum(uint32_t* eventCount);
 
     virtual rtError_t rtsDeviceGetInfo(uint32_t deviceId, rtDevAttr attr, int64_t* val);
     virtual rtError_t rtsDeviceGetStreamPriorityRange(int32_t* leastPriority, int32_t* greatestPriority);
+    virtual aclError aclrtDeviceGetStreamPriorityRange(int32_t* leastPriority, int32_t* greatestPriority);
     virtual rtError_t rtsDeviceGetCapability(int32_t deviceId, int32_t devFeatureType, int32_t* val);
     virtual rtError_t rtGetDeviceUuid(int32_t deviceId, rtUuid_t* uuid);
     virtual rtError_t rtDeviceGetPCIBusId(int32_t deviceId, char* pciBusId, int32_t len);
@@ -1168,6 +1171,7 @@ public:
         rtError_t(const rtStreamBatchMemOpParams_t* params, size_t count, uint32_t flags, rtStream_t stm));
 
     MOCK_METHOD1(rtsStreamGetAvailableNum, rtError_t(uint32_t* streamCount));
+    MOCK_METHOD1(aclrtGetStreamAvailableNum, aclError(uint32_t* streamCount));
     MOCK_METHOD2(rtNonBlockingLaunchBegin, rtError_t(rtStream_t stream, uint64_t flag));
     MOCK_METHOD2(rtNonBlockingLaunchEnd, rtError_t(rtStream_t stream, uint64_t flag));
     MOCK_METHOD3(
@@ -1187,9 +1191,11 @@ public:
     MOCK_METHOD2(rtsEventGetId, rtError_t(rtEvent_t event, uint32_t* eventId));
     MOCK_METHOD1(rtsEventGetAvailNum, rtError_t(uint32_t* eventCount));
     MOCK_METHOD3(rtsEventWait, rtError_t(rtStream_t stream, rtEvent_t event, uint32_t timeout));
+    MOCK_METHOD1(aclrtGetEventAvailNum, aclError(uint32_t* eventCount));
 
     MOCK_METHOD3(rtsDeviceGetInfo, rtError_t(uint32_t deviceId, rtDevAttr attr, int64_t* val));
     MOCK_METHOD2(rtsDeviceGetStreamPriorityRange, rtError_t(int32_t* leastPriority, int32_t* greatestPriority));
+    MOCK_METHOD2(aclrtDeviceGetStreamPriorityRange, aclError(int32_t* leastPriority, int32_t* greatestPriority));
     MOCK_METHOD3(rtsDeviceGetCapability, rtError_t(int32_t deviceId, int32_t devFeatureType, int32_t* val));
     MOCK_METHOD2(rtGetDeviceUuid, rtError_t(int32_t deviceId, rtUuid_t* uuid));
     MOCK_METHOD3(rtDeviceGetPCIBusId, rtError_t(int32_t deviceId, char* pciBusId, int32_t len));

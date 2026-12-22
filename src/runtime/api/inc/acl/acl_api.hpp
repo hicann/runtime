@@ -41,6 +41,9 @@ public:
     virtual rtError_t MemCopy2DAsync(
         void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
         aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind, Stream* stream) = 0;
+    virtual rtError_t GetAvailEventNum(uint32_t* const eventCount) = 0;
+    virtual rtError_t DeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* const greatestPriority) = 0;
+    virtual rtError_t GetFreeStreamNum(uint32_t* const streamCount) = 0;
 
     static AclApi* Instance();
     void SetImpl(Api* const impl) { impl_ = impl; }

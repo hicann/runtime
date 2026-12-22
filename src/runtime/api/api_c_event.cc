@@ -107,9 +107,6 @@ VISIBILITY_DEFAULT
 rtError_t rtsEventReset(rtEvent_t evt, rtStream_t stm) { return rtEventReset(evt, stm); }
 
 VISIBILITY_DEFAULT
-rtError_t rtsEventGetAvailNum(uint32_t* eventCount) { return rtGetAvailEventNum(eventCount); }
-
-VISIBILITY_DEFAULT
 rtError_t rtsEventElapsedTime(float32_t* timeInterval, rtEvent_t startEvent, rtEvent_t endEvent)
 {
     return rtEventElapsedTime(timeInterval, startEvent, endEvent);

@@ -649,16 +649,6 @@ rtError_t rtKernelFusionEnd(rtStream_t stm)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtGetAvailEventNum(uint32_t* const eventCount)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t ret = apiInstance->GetAvailEventNum(eventCount);
-    ERROR_RETURN_WITH_EXT_ERRCODE(ret);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtEventCreateWithFlag(rtEvent_t* evt, uint32_t flag)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();

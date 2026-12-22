@@ -194,22 +194,6 @@ rtError_t rtDeviceSynchronizeWithTimeout(int32_t timeout)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtDeviceGetStreamPriorityRange(int32_t* leastPriority, int32_t* greatestPriority)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->DeviceGetStreamPriorityRange(leastPriority, greatestPriority);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsDeviceGetStreamPriorityRange(int32_t* leastPriority, int32_t* greatestPriority)
-{
-    return rtDeviceGetStreamPriorityRange(leastPriority, greatestPriority);
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtGetDeviceInfo(uint32_t deviceId, int32_t moduleType, int32_t infoType, int64_t* val)
 {
     Api* const apiInstance = Api::Instance();

@@ -241,6 +241,9 @@ set(runtimeut_src_api_list
     ${TOP_DIR}/src/runtime/api/api_c_kernel.cc
     ${TOP_DIR}/src/runtime/api/api_c_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_memory_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_device_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_event_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_stream_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_host_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_vmm.cc
     ${TOP_DIR}/src/runtime/api/api_c_stream.cc
@@ -474,6 +477,9 @@ set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/api/api_c_dqs.cc
     ${TOP_DIR}/src/runtime/api/api_c_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_memory_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_device_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_event_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_stream_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_soma.cc
     ${TOP_DIR}/src/runtime/api/api_david.cc
     ${TOP_DIR}/src/runtime/api/api_preload_task.cc
@@ -1644,6 +1650,7 @@ add_executable(runtime_utest_tiny_stub
     test/main.cc
     test/rt_utest_device_topology_stub.cc
     test/rt_utest_runtime_dfx_stub.cc
+    test/rt_utest_acl_query_stub.cc
     test/rt_utest_stub.cc
     test/npu_driver_stub_test.cc
     ${TOP_DIR}/tests/ut/runtime/runtime/test/rt_utest_arg_loader_utils.cc
@@ -2238,6 +2245,9 @@ target_link_libraries(runtime_utest_api_normal PRIVATE
 add_executable(runtime_utest_api_others
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc

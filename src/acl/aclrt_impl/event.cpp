@@ -17,6 +17,7 @@
 #include "runtime/rt_ras.h"
 #include "runtime/rts/rts_event.h"
 #include "runtime/rts/rts_device.h"
+#include "acl_rt_event_dispatch.h"
 #include "common/log_inner.h"
 #include "common/error_codes_inner.h"
 #include "common/prof_reporter.h"
@@ -396,7 +397,7 @@ aclError aclrtGetEventAvailNumImpl(uint32_t* eventCount)
     ACL_LOG_INFO("start to execute aclrtGetEventAvailNum");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(eventCount);
 
-    ACL_REQUIRES_RTS_OK(rtsEventGetAvailNum(eventCount));
+    ACL_REQUIRES_OK(cce::runtime::AclGetAvailEventNum(eventCount));
 
     ACL_LOG_INFO("successfully execute aclrtGetEventAvailNum");
     return ACL_SUCCESS;

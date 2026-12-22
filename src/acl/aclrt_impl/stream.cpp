@@ -15,6 +15,7 @@
 #include "runtime/stream.h"
 #include "runtime/rts/rts_stream.h"
 #include "runtime/rt_inner_stream.h"
+#include "acl_rt_stream_dispatch.h"
 
 #include "common/log_inner.h"
 #include "common/error_codes_inner.h"
@@ -336,7 +337,7 @@ aclError aclrtGetStreamAvailableNumImpl(uint32_t* streamCount)
     ACL_LOG_INFO("start to execute aclrtGetStreamAvailableNum");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(streamCount);
 
-    ACL_REQUIRES_RTS_OK(rtsStreamGetAvailableNum(streamCount));
+    ACL_REQUIRES_OK(cce::runtime::AclGetFreeStreamNum(streamCount));
 
     ACL_LOG_INFO("successfully execute aclrtGetStreamAvailableNum");
     return ACL_SUCCESS;

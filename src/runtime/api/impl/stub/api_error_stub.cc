@@ -598,5 +598,24 @@ rtError_t ApiErrorDecorator::ModelTaskEnable(rtTask_t task)
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t ApiErrorDecorator::GetFreeStreamNum(uint32_t* const streamCount)
+{
+    UNUSED(streamCount);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::GetAvailEventNum(uint32_t* const eventCount)
+{
+    UNUSED(eventCount);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::DeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* const greatestPriority)
+{
+    UNUSED(leastPriority);
+    UNUSED(greatestPriority);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce

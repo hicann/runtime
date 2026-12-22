@@ -225,6 +225,9 @@ set(libruntime_cmodel_api_src_files_cmodel
     ${RUNTIME_DIR}/src/runtime/api/api_c_kernel.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_memory.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_memory_standard_soc.cc
+    ${RUNTIME_DIR}/src/runtime/api/api_c_device_standard_soc.cc
+    ${RUNTIME_DIR}/src/runtime/api/api_c_event_standard_soc.cc
+    ${RUNTIME_DIR}/src/runtime/api/api_c_stream_standard_soc.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_host_memory.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_vmm.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_stream.cc
@@ -323,6 +326,9 @@ set(libruntime_cmodel_aclrt_impl_src_files
     ${RUNTIME_DIR}/src/acl/aclrt_impl/stream.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/memory.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/context.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/callback.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/group.cpp

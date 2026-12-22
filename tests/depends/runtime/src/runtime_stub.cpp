@@ -33,7 +33,10 @@
 #include <string.h>
 #include "securec.h"
 #include "acl_stub.h"
+#include "acl_rt_device_dispatch.h"
+#include "acl_rt_event_dispatch.h"
 #include "acl_rt_memory_dispatch.h"
+#include "acl_rt_stream_dispatch.h"
 
 using namespace cce::runtime;
 
@@ -1625,6 +1628,12 @@ rtError_t aclStub::rtsStreamGetAvailableNum(uint32_t* streamCount)
     return RT_ERROR_NONE;
 }
 
+aclError aclStub::aclrtGetStreamAvailableNum(uint32_t* streamCount)
+{
+    (void)streamCount;
+    return ACL_SUCCESS;
+}
+
 rtError_t aclStub::rtNonBlockingLaunchBegin(rtStream_t stream, uint64_t flag)
 {
     (void)stream;
@@ -1716,6 +1725,12 @@ rtError_t aclStub::rtsEventGetAvailNum(uint32_t* eventCount)
     return RT_ERROR_NONE;
 }
 
+aclError aclStub::aclrtGetEventAvailNum(uint32_t* eventCount)
+{
+    (void)eventCount;
+    return ACL_SUCCESS;
+}
+
 rtError_t aclStub::rtsDeviceGetInfo(uint32_t deviceId, rtDevAttr attr, int64_t* val)
 {
     (void)deviceId;
@@ -1729,6 +1744,13 @@ rtError_t aclStub::rtsDeviceGetStreamPriorityRange(int32_t* leastPriority, int32
     (void)leastPriority;
     (void)greatestPriority;
     return RT_ERROR_NONE;
+}
+
+aclError aclStub::aclrtDeviceGetStreamPriorityRange(int32_t* leastPriority, int32_t* greatestPriority)
+{
+    (void)leastPriority;
+    (void)greatestPriority;
+    return ACL_SUCCESS;
 }
 
 rtError_t aclStub::rtsDeviceGetCapability(int32_t deviceId, int32_t devFeatureType, int32_t* val)
@@ -3406,6 +3428,21 @@ aclError AclMemcpy2dAsync(
 {
     return MockFunctionTest::aclStubInstance().aclrtMemcpy2dAsync(
         dst, dpitch, src, spitch, width, height, aclKind, executionKind, stream);
+}
+
+aclError AclGetAvailEventNum(uint32_t* const eventCount)
+{
+    return MockFunctionTest::aclStubInstance().aclrtGetEventAvailNum(eventCount);
+}
+
+aclError AclDeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* const greatestPriority)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDeviceGetStreamPriorityRange(leastPriority, greatestPriority);
+}
+
+aclError AclGetFreeStreamNum(uint32_t* const streamCount)
+{
+    return MockFunctionTest::aclStubInstance().aclrtGetStreamAvailableNum(streamCount);
 }
 } // namespace runtime
 } // namespace cce

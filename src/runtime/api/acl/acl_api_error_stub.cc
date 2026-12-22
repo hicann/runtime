@@ -45,5 +45,25 @@ rtError_t AclApiErrorDecorator::MemCopy2DAsync(
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t AclApiErrorDecorator::GetAvailEventNum(uint32_t* const eventCount)
+{
+    UNUSED(eventCount);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AclApiErrorDecorator::DeviceGetStreamPriorityRange(
+    int32_t* const leastPriority, int32_t* const greatestPriority)
+{
+    UNUSED(leastPriority);
+    UNUSED(greatestPriority);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AclApiErrorDecorator::GetFreeStreamNum(uint32_t* const streamCount)
+{
+    UNUSED(streamCount);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce

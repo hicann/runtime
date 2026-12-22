@@ -689,22 +689,6 @@ VISIBILITY_DEFAULT
 rtError_t rtsStreamQuery(rtStream_t stm) { return rtStreamQuery(stm); }
 
 VISIBILITY_DEFAULT
-rtError_t rtsStreamGetAvailableNum(uint32_t* streamCount)
-{
-    const Runtime* const rtInstance = Runtime::Instance();
-    NULL_PTR_RETURN_MSG(rtInstance, RT_ERROR_INSTANCE_NULL);
-    COND_RETURN_WARN(
-        !IS_SUPPORT_CHIP_FEATURE(rtInstance->GetChipType(), RtOptionalFeatureType::RT_FEATURE_STREAM_GET_AVILIABLE_NUM),
-        ACL_ERROR_RT_FEATURE_NOT_SUPPORT, "feature does not support");
-
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t ret = apiInstance->GetFreeStreamNum(streamCount);
-    ERROR_RETURN_WITH_EXT_ERRCODE(ret);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtsStreamGetId(rtStream_t stm, int32_t* streamId) { return rtGetStreamId(stm, streamId); }
 
 VISIBILITY_DEFAULT

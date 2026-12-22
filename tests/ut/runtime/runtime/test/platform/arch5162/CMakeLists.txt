@@ -110,6 +110,9 @@ set(runtimeut_src_api_list
     ${RUNTIME_UT_ARCH5162_GENERATED_API_STUB_SOURCE}
     ${RUNTIME_UT_ARCH5162_GENERATED_ACL_STUB_SOURCE}
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
     ${TOP_DIR}/src/runtime/api/api_c_arch5162.cc
     ${TOP_DIR}/src/runtime/api/api_global_err.cc
     ${TOP_DIR}/src/runtime/api/api_handle_guard.cc
@@ -389,6 +392,7 @@ add_executable(runtime_utest_arch5162
     rt_utest_api_stub_arch5162.cc
     ${RUNTIME_UT_ARCH5162_GENERATED_API_STUB_TEST_SOURCE}
     rt_utest_acl_api_stub_arch5162.cc
+    ${TOP_DIR}/tests/ut/runtime/runtime/test/rt_utest_acl_query_stub.cc
     ../../rt_utest_mbuf_stub.cc
     ../../rt_utest_rt_config_stub.cc
     rt_utest_api_arch5162.cc

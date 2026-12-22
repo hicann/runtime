@@ -19,7 +19,12 @@
 #include "memcpy_c.hpp"
 #include "internal_error_define.hpp"
 #include "acl/acl_api_error.hpp"
+#include "acl_rt_device_dispatch.h"
+#include "acl_rt_event_dispatch.h"
 #include "acl_rt_memory_dispatch.h"
+#include "acl_rt_stream_dispatch.h"
+#include "base_info.hpp"
+#include "dev_info_manage.h"
 #include <atomic>
 #include "task.hpp"
 
@@ -8797,4 +8802,150 @@ TEST_F(ApiTest, MultipleTaskByHandleRejectsInvalidHandleBeforeLaunch)
             nullHandle ? RT_ERROR_INVALID_VALUE : RT_ERROR_INVALID_HANDLE);
         EXPECT_EQ(desc.u.aicpuTaskDescByHandle.funcHdl, handle);
     }
+}
+
+TEST_F(ApiTest, acl_get_avail_event_num_validation)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::GetAvailEventNum).expects(never());
+
+    EXPECT_EQ(aclApi->GetAvailEventNum(nullptr), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(cce::runtime::AclGetAvailEventNum(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_get_avail_event_num_success)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t expected = 10U;
+    uint32_t eventCount = 0U;
+    MOCKER_CPP_VIRTUAL(target, &Api::GetAvailEventNum)
+        .expects(once())
+        .with(outBoundP(&expected, sizeof(expected)))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(cce::runtime::AclGetAvailEventNum(&eventCount), ACL_SUCCESS);
+    EXPECT_EQ(eventCount, expected);
+}
+
+TEST_F(ApiTest, acl_get_avail_event_num_context_null)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t eventCount = 0U;
+    MOCKER_CPP_VIRTUAL(target, &Api::GetAvailEventNum)
+        .expects(once())
+        .with(eq(&eventCount))
+        .will(returnValue(RT_ERROR_CONTEXT_NULL));
+
+    EXPECT_EQ(cce::runtime::AclGetAvailEventNum(&eventCount), ACL_ERROR_RT_CONTEXT_NULL);
+}
+
+TEST_F(ApiTest, acl_device_get_stream_priority_range_optional_outputs)
+{
+    int32_t least = -1;
+    int32_t greatest = -1;
+    EXPECT_EQ(cce::runtime::AclDeviceGetStreamPriorityRange(&least, &greatest), ACL_SUCCESS);
+    EXPECT_EQ(least, RT_STREAM_LEAST_PRIORITY);
+    EXPECT_EQ(greatest, RT_STREAM_GREATEST_PRIORITY);
+
+    least = -1;
+    greatest = -1;
+    EXPECT_EQ(cce::runtime::AclDeviceGetStreamPriorityRange(&least, nullptr), ACL_SUCCESS);
+    EXPECT_EQ(least, RT_STREAM_LEAST_PRIORITY);
+    EXPECT_EQ(cce::runtime::AclDeviceGetStreamPriorityRange(nullptr, &greatest), ACL_SUCCESS);
+    EXPECT_EQ(greatest, RT_STREAM_GREATEST_PRIORITY);
+    EXPECT_EQ(cce::runtime::AclDeviceGetStreamPriorityRange(nullptr, nullptr), ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_device_get_stream_priority_range_both_null_forwards_error)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceGetStreamPriorityRange)
+        .expects(once())
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(cce::runtime::AclDeviceGetStreamPriorityRange(nullptr, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+namespace {
+void ExpectFreeStreamNumSupport(bool supported, unsigned int queries = 1U)
+{
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature)
+        .expects(exactly(queries))
+        .with(eq(CHIP_CLOUD), eq(RtOptionalFeatureType::RT_FEATURE_STREAM_GET_AVILIABLE_NUM))
+        .will(returnValue(supported));
+}
+} // namespace
+
+TEST_F(ApiTest, acl_get_free_stream_num_unsupported)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    ExpectFreeStreamNumSupport(false, 2U);
+    MOCKER_CPP_VIRTUAL(target, &Api::GetFreeStreamNum).expects(never());
+
+    uint32_t streamCount = 11U;
+    EXPECT_EQ(cce::runtime::AclGetFreeStreamNum(&streamCount), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(streamCount, 11U);
+    EXPECT_EQ(cce::runtime::AclGetFreeStreamNum(nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(ApiTest, acl_get_free_stream_num_validation)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    ExpectFreeStreamNumSupport(true);
+    MOCKER_CPP_VIRTUAL(target, &Api::GetFreeStreamNum).expects(never());
+
+    EXPECT_EQ(aclApi->GetFreeStreamNum(nullptr), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(cce::runtime::AclGetFreeStreamNum(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_get_free_stream_num_success)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    ExpectFreeStreamNumSupport(true);
+    uint32_t expected = 11U;
+    uint32_t streamCount = 0U;
+    MOCKER_CPP_VIRTUAL(target, &Api::GetFreeStreamNum)
+        .expects(once())
+        .with(outBoundP(&expected, sizeof(expected)))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(cce::runtime::AclGetFreeStreamNum(&streamCount), ACL_SUCCESS);
+    EXPECT_EQ(streamCount, expected);
+}
+
+TEST_F(ApiTest, acl_get_free_stream_num_context_null)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    ExpectFreeStreamNumSupport(true);
+    uint32_t streamCount = 0U;
+    MOCKER_CPP_VIRTUAL(target, &Api::GetFreeStreamNum)
+        .expects(once())
+        .with(eq(&streamCount))
+        .will(returnValue(RT_ERROR_CONTEXT_NULL));
+
+    EXPECT_EQ(cce::runtime::AclGetFreeStreamNum(&streamCount), ACL_ERROR_RT_CONTEXT_NULL);
 }

@@ -6652,24 +6652,38 @@ TEST_F(UTEST_ACL_Runtime, StreamBatchMemOpForwardsArrayAndErrors)
     EXPECT_EQ(aclrtStreamBatchMemOp(params, 2U, 0U, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
 }
 
-TEST_F(UTEST_ACL_Runtime, aclrtGetStreamAvailableNum_failed_with_invalid_args)
+TEST_F(UTEST_ACL_Runtime, aclrtGetStreamAvailableNum_nullptr)
 {
-    auto ret = aclrtGetStreamAvailableNum(nullptr);
-    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+    auto& stub = MockFunctionTest::aclStubInstance();
+    EXPECT_CALL(stub, rtsStreamGetAvailableNum(_)).Times(0);
+    EXPECT_CALL(stub, aclrtGetStreamAvailableNum(_)).Times(0);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsStreamGetAvailableNum(_))
-        .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
+    EXPECT_EQ(aclrtGetStreamAvailableNum(nullptr), ACL_ERROR_INVALID_PARAM);
+}
 
-    uint32_t streamCount = 0;
-    ret = aclrtGetStreamAvailableNum(&streamCount);
-    EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
+TEST_F(UTEST_ACL_Runtime, aclrtGetStreamAvailableNum_backend_failed)
+{
+    auto& stub = MockFunctionTest::aclStubInstance();
+    uint32_t streamCount = 0U;
+    EXPECT_CALL(stub, rtsStreamGetAvailableNum(_)).Times(0);
+    EXPECT_CALL(stub, aclrtGetStreamAvailableNum(&streamCount))
+        .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID))
+        .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+
+    EXPECT_EQ(aclrtGetStreamAvailableNum(&streamCount), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(aclrtGetStreamAvailableNum(&streamCount), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtGetStreamAvailableNum_success)
 {
-    uint32_t streamCount = 0;
-    const auto ret = aclrtGetStreamAvailableNum(&streamCount);
-    EXPECT_EQ(ret, ACL_SUCCESS);
+    auto& stub = MockFunctionTest::aclStubInstance();
+    uint32_t streamCount = 0U;
+    EXPECT_CALL(stub, rtsStreamGetAvailableNum(_)).Times(0);
+    EXPECT_CALL(stub, aclrtGetStreamAvailableNum(&streamCount))
+        .WillOnce(DoAll(SetArgPointee<0>(11U), Return(ACL_SUCCESS)));
+
+    EXPECT_EQ(aclrtGetStreamAvailableNum(&streamCount), ACL_SUCCESS);
+    EXPECT_EQ(streamCount, 11U);
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtSetStreamAttribute_failed_with_invalid_args)
@@ -6910,24 +6924,33 @@ TEST_F(UTEST_ACL_Runtime, aclrtGetEventId_success)
     EXPECT_EQ(ret, ACL_SUCCESS);
 }
 
-TEST_F(UTEST_ACL_Runtime, aclrtGetEventAvailNum_failed_with_invalid_args)
+TEST_F(UTEST_ACL_Runtime, aclrtGetEventAvailNum_nullptr)
 {
-    auto ret = aclrtGetEventAvailNum(nullptr);
-    EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsEventGetAvailNum(_)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetEventAvailNum(_)).Times(0);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsEventGetAvailNum(_))
+    EXPECT_EQ(aclrtGetEventAvailNum(nullptr), ACL_ERROR_INVALID_PARAM);
+}
+
+TEST_F(UTEST_ACL_Runtime, aclrtGetEventAvailNum_backend_failed)
+{
+    uint32_t eventCount = 0U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsEventGetAvailNum(_)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetEventAvailNum(&eventCount))
         .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
 
-    uint32_t eventCount = 0;
-    ret = aclrtGetEventAvailNum(&eventCount);
-    EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(aclrtGetEventAvailNum(&eventCount), ACL_ERROR_RT_PARAM_INVALID);
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtGetEventAvailNum_success)
 {
-    uint32_t eventCount = 0;
-    const auto ret = aclrtGetEventAvailNum(&eventCount);
-    EXPECT_EQ(ret, ACL_SUCCESS);
+    uint32_t eventCount = 0U;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsEventGetAvailNum(_)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetEventAvailNum(&eventCount))
+        .WillOnce(DoAll(SetArgPointee<0>(17U), Return(ACL_SUCCESS)));
+
+    EXPECT_EQ(aclrtGetEventAvailNum(&eventCount), ACL_SUCCESS);
+    EXPECT_EQ(eventCount, 17U);
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtGetDeviceInfo_failed_with_invalid_args)
@@ -7008,19 +7031,34 @@ TEST_F(UTEST_ACL_Runtime, aclrtGetDeviceInfo_npu_arch_success)
 
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceGetStreamPriorityRange_success)
 {
-    int32_t leastPriority = 0;
-    int32_t greatestPriority = 0;
-    auto ret = aclrtDeviceGetStreamPriorityRange(&leastPriority, &greatestPriority);
-    EXPECT_EQ(ret, ACL_SUCCESS);
+    auto& stub = MockFunctionTest::aclStubInstance();
+    int32_t leastPriority = -1;
+    int32_t greatestPriority = -1;
+    EXPECT_CALL(stub, rtsDeviceGetStreamPriorityRange(_, _)).Times(0);
+    EXPECT_CALL(stub, rtDeviceGetStreamPriorityRange(_, _)).Times(0);
+    EXPECT_CALL(stub, aclrtDeviceGetStreamPriorityRange(&leastPriority, &greatestPriority))
+        .WillOnce(DoAll(SetArgPointee<0>(7), SetArgPointee<1>(0), Return(ACL_SUCCESS)));
+    EXPECT_CALL(stub, aclrtDeviceGetStreamPriorityRange(nullptr, &greatestPriority)).WillOnce(Return(ACL_SUCCESS));
+    EXPECT_CALL(stub, aclrtDeviceGetStreamPriorityRange(&leastPriority, nullptr)).WillOnce(Return(ACL_SUCCESS));
+    EXPECT_CALL(stub, aclrtDeviceGetStreamPriorityRange(nullptr, nullptr)).WillOnce(Return(ACL_SUCCESS));
 
-    ret = aclrtDeviceGetStreamPriorityRange(nullptr, &greatestPriority);
-    EXPECT_EQ(ret, ACL_SUCCESS);
+    EXPECT_EQ(aclrtDeviceGetStreamPriorityRange(&leastPriority, &greatestPriority), ACL_SUCCESS);
+    EXPECT_EQ(leastPriority, 7);
+    EXPECT_EQ(greatestPriority, 0);
+    EXPECT_EQ(aclrtDeviceGetStreamPriorityRange(nullptr, &greatestPriority), ACL_SUCCESS);
+    EXPECT_EQ(aclrtDeviceGetStreamPriorityRange(&leastPriority, nullptr), ACL_SUCCESS);
+    EXPECT_EQ(aclrtDeviceGetStreamPriorityRange(nullptr, nullptr), ACL_SUCCESS);
+}
 
-    ret = aclrtDeviceGetStreamPriorityRange(&leastPriority, nullptr);
-    EXPECT_EQ(ret, ACL_SUCCESS);
+TEST_F(UTEST_ACL_Runtime, aclrtDeviceGetStreamPriorityRange_backend_failed)
+{
+    auto& stub = MockFunctionTest::aclStubInstance();
+    EXPECT_CALL(stub, rtsDeviceGetStreamPriorityRange(_, _)).Times(0);
+    EXPECT_CALL(stub, rtDeviceGetStreamPriorityRange(_, _)).Times(0);
+    EXPECT_CALL(stub, aclrtDeviceGetStreamPriorityRange(nullptr, nullptr))
+        .WillOnce(Return(ACL_ERROR_RT_INTERNAL_ERROR));
 
-    ret = aclrtDeviceGetStreamPriorityRange(nullptr, nullptr);
-    EXPECT_EQ(ret, ACL_SUCCESS);
+    EXPECT_EQ(aclrtDeviceGetStreamPriorityRange(nullptr, nullptr), ACL_ERROR_RT_INTERNAL_ERROR);
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtGetDeviceCapability_failed_with_invalid_args)

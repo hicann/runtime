@@ -332,11 +332,11 @@ RUNTIME_API_STUB(rtNoop)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
         self.assertEqual(len(catalog), 812)
-        self.assertEqual(len(names), 678)
-        self.assertEqual(len(set(catalog) - set(names)), 134)
+        self.assertEqual(len(names), 683)
+        self.assertEqual(len(set(catalog) - set(names)), 129)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            674,
+            679,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3
@@ -354,9 +354,7 @@ RUNTIME_API_STUB(rtNoop)
             "rtCtxGetCurrentDefaultStream",
             "rtDatadumpInfoLoadWithFlag",
             "rtDevVA2PA",
-            "rtDeviceGetStreamPriorityRange",
             "rtEventRecord",
-            "rtGetAvailEventNum",
             "rtGetDeviceInfo",
             "rtGetEventID",
             "rtGetNotifyID",
@@ -500,6 +498,36 @@ RUNTIME_API_STUB(rtNoop)
         self.assertSetEqual(expected_real_apis & tiny_stubs, set(), "unexpected stubs for tiny real APIs")
         self.assertEqual(visibility, "CATALOG")
         self.assertFalse(overrides, "tiny stub visibility follows the catalog")
+
+    def test_query_frontends_are_unsupported_on_tiny_and_arch5162(self):
+        _, catalog = GENERATOR.parse_catalog(
+            REPO_ROOT / "src/runtime/api/runtime_api_stub_catalog.def"
+        )
+        query_apis = (
+            "rtGetAvailEventNum",
+            "rtsEventGetAvailNum",
+            "rtsStreamGetAvailableNum",
+            "rtDeviceGetStreamPriorityRange",
+            "rtsDeviceGetStreamPriorityRange",
+        )
+        for product in ("tiny", "arch5162"):
+            _, names, visibility, overrides = GENERATOR.parse_product_def(
+                REPO_ROOT / f"src/runtime/cmake/{product}_unsupported_runtime_api.def"
+            )
+            for api in query_apis:
+                with self.subTest(product=product, api=api):
+                    self.assertIn(api, names)
+                    self.assertEqual(catalog[api].policy, "FEATURE_NOT_SUPPORT")
+                    self.assertNotIn(api, overrides)
+                    if product == "arch5162":
+                        self.assertEqual(
+                            GENERATOR.resolve_stub_visibility(catalog[api], visibility),
+                            "HIDDEN",
+                        )
+            source = GENERATOR.render_source(product, [catalog[api] for api in query_apis])
+            self.assertEqual(
+                source.count("return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;"), len(query_apis)
+            )
 
     def test_stream_batch_mem_op_is_unsupported_on_tiny_and_arch5162(self):
         _, catalog = GENERATOR.parse_catalog(

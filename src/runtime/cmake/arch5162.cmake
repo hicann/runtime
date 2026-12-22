@@ -437,6 +437,9 @@ set(libruntime_aclrt_impl_src_files
     ${ACL_GENERATED_IMPL_STUB_SOURCE}
     ${ACL_IMPL_WEAK_REAL_SRC_FILES}
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/log.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/init_callback_manager.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/types/fp16_impl.cpp

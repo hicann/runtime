@@ -115,6 +115,9 @@ set(runtimeut_src_api_list
     ${TOP_DIR}/src/runtime/api/api_c_kernel.cc
     ${TOP_DIR}/src/runtime/api/api_c_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_memory_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_device_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_event_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_stream_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_host_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_vmm.cc
     ${TOP_DIR}/src/runtime/api/api_c_stream.cc

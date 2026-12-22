@@ -383,6 +383,9 @@ set(libruntime_aclrt_impl_src_files
     ${RUNTIME_DIR}/src/acl/aclrt_impl/stream.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/memory.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/context.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/callback.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/group.cpp

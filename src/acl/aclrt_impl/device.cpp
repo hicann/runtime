@@ -16,6 +16,7 @@
 #include "runtime/config.h"
 #include "runtime/rts/rts_device.h"
 #include "runtime/rts/rts_stream.h"
+#include "acl_rt_device_dispatch.h"
 #include "common/log_inner.h"
 #include "common/error_codes_inner.h"
 #include "common/prof_reporter.h"
@@ -377,7 +378,7 @@ aclError aclrtDeviceGetStreamPriorityRangeImpl(int32_t* leastPriority, int32_t* 
     ACL_PROFILING_REG(acl::AclProfType::AclrtDeviceGetStreamPriorityRange);
     ACL_LOG_INFO("start to execute aclrtDeviceGetStreamPriorityRange");
 
-    ACL_REQUIRES_RTS_OK(rtsDeviceGetStreamPriorityRange(leastPriority, greatestPriority));
+    ACL_REQUIRES_OK(cce::runtime::AclDeviceGetStreamPriorityRange(leastPriority, greatestPriority));
 
     ACL_LOG_INFO("successfully execute aclrtDeviceGetStreamPriorityRange");
     return ACL_SUCCESS;

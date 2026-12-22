@@ -10,6 +10,11 @@
 
 RUNTIME_API_CATALOG_VERSION(1)
 
+RUNTIME_API_STUB(rtGetAvailEventNum)
+RUNTIME_API_STUB(rtsEventGetAvailNum)
+RUNTIME_API_STUB(rtsStreamGetAvailableNum)
+RUNTIME_API_STUB(rtDeviceGetStreamPriorityRange)
+RUNTIME_API_STUB(rtsDeviceGetStreamPriorityRange)
 RUNTIME_API_STUB(rtCntNotifyCreate)
 RUNTIME_API_STUB(rtCntNotifyCreateWithFlag)
 RUNTIME_API_STUB(rtDirectNotifyRecord)

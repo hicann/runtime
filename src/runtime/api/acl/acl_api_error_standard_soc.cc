@@ -508,5 +508,32 @@ rtError_t AclApiErrorDecorator::MemCopy2DAsync(
     return error;
 }
 
+rtError_t AclApiErrorDecorator::GetAvailEventNum(uint32_t* const eventCount)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        eventCount, RT_ERROR_INVALID_VALUE, "Querying the number of available events on the current device");
+    const rtError_t error = impl_->GetAvailEventNum(eventCount);
+    ERROR_RETURN(error, "Query event num failed.");
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::DeviceGetStreamPriorityRange(
+    int32_t* const leastPriority, int32_t* const greatestPriority)
+{
+    if (leastPriority == nullptr && greatestPriority == nullptr) {
+        RT_LOG(RT_LOG_INFO, "Both leastPriority and greatestPriority are null. No values returned");
+    }
+    return impl_->DeviceGetStreamPriorityRange(leastPriority, greatestPriority);
+}
+
+rtError_t AclApiErrorDecorator::GetFreeStreamNum(uint32_t* const streamCount)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        streamCount, RT_ERROR_INVALID_VALUE, "Obtaining the number of idle streams on the current device");
+    const rtError_t error = impl_->GetFreeStreamNum(streamCount);
+    ERROR_RETURN(error, "Get free stream failed.");
+    return error;
+}
+
 } // namespace runtime
 } // namespace cce
