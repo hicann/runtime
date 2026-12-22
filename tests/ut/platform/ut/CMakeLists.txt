@@ -20,6 +20,7 @@ set (PLATFORM_SRC_FILES
         ${TOP_DIR}/src/platform/acl_platform.cpp
         ${TOP_DIR}/src/platform/platform_info.cpp
         ${TOP_DIR}/src/platform/platform_infos_def.cpp
+        ${TOP_DIR}/src/platform/platform_infos_buffer.cpp
         ${TOP_DIR}/src/platform/platform_infos_impl.cpp
         ${TOP_DIR}/src/platform/platform_infos_utils.cpp
         ${TOP_DIR}/src/platform/platform_plugin_manager.cpp

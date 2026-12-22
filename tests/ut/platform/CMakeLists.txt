@@ -14,6 +14,7 @@ file(GLOB FE_SRC_CPP_1 RELATIVE ${CMAKE_CURRENT_LIST_DIR}
         "${TOP_DIR}/src/platform/acl_platform.cpp"
         "${TOP_DIR}/src/platform/platform_info.cpp"
         "${TOP_DIR}/src/platform/platform_infos_def.cpp"
+        "${TOP_DIR}/src/platform/platform_infos_buffer.cpp"
         "${TOP_DIR}/src/platform/platform_infos_impl.cpp"
         "${TOP_DIR}/src/platform/platform_infos_utils.cpp")
 

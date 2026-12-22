@@ -29,13 +29,7 @@ file(GLOB_RECURSE PROTO_LIST RELATIVE ${CMAKE_CURRENT_LIST_DIR}
 
 generate_cann_protobuf(platform_infos_proto PROTO_SRCS PROTO_HDRS ${PROTO_LIST} TARGET)
 
-if((DEFINED PRODUCT) AND (PRODUCT STREQUAL "ascend031"))
-        set(PLATFORMFILE
-        "stub/platform_info_stub.cpp"
-        "stub/platform_infos_def_stub.cpp"
-        "stub/platform_manager_v2_stub.cpp")
-else()
-        set(PLATFORMFILE
+set(PLATFORM_REALFILE
         "acl_platform.cpp"
         "platform_info.cpp"
         "platform_infos_def.cpp"
@@ -43,6 +37,48 @@ else()
         "platform_infos_utils.cpp"
         "platform_plugin_manager.cpp"
         "platform_manager_v2.cpp")
+
+# PlatFormInfos::SaveToBuffer/LoadFromBuffer are the only protobuf dependent interfaces of platform and are
+# compiled in a separate translation unit (platform_infos_buffer.cpp):
+#   ascend031  : keeps the original stub-only build, platform_infos_def_stub.cpp still provides SaveToBuffer.
+#   ascend5162 : builds the stub, so that the protobuf library is not needed at all.
+#   others     : builds the real protobuf implementation.
+if((DEFINED PRODUCT) AND (PRODUCT STREQUAL "ascend031"))
+        set(PLATFORMFILE
+        "stub/platform_info_stub.cpp"
+        "stub/platform_infos_def_stub.cpp"
+        "stub/platform_manager_v2_stub.cpp")
+elseif((DEFINED PRODUCT) AND (PRODUCT STREQUAL "ascend5162"))
+        set(PLATFORMFILE
+        ${PLATFORM_REALFILE}
+        "stub/platform_infos_buffer_stub.cpp")
+else()
+        set(PLATFORMFILE
+        ${PLATFORM_REALFILE}
+        "platform_infos_buffer.cpp")
+endif()
+
+# protobuf is only required when the real buffer implementation is built
+if((DEFINED PRODUCT) AND (PRODUCT STREQUAL "ascend5162"))
+        set(PLATFORM_PB_SRCS "")
+        set(PLATFORM_PB_LIB "")
+        set(PLATFORM_STATIC_PB_LIB "")
+else()
+        set(PLATFORM_PB_SRCS ${PROTO_SRCS})
+        set(PLATFORM_PB_LIB ascend_protobuf)
+        set(PLATFORM_STATIC_PB_LIB ascend_protobuf_static)
+endif()
+
+# platform_static: same buffer source and protobuf decision as the shared library,
+# except ascend031 which keeps its original all-real static build.
+if((DEFINED PRODUCT) AND (PRODUCT STREQUAL "ascend5162"))
+        set(STATICPLATFORMFILE
+        ${STATICPLATFORMFILE}
+        ${CMAKE_CURRENT_LIST_DIR}/stub/platform_infos_buffer_stub.cpp)
+else()
+        set(STATICPLATFORMFILE
+        ${STATICPLATFORMFILE}
+        ${CMAKE_CURRENT_LIST_DIR}/platform_infos_buffer.cpp)
 endif()
 
 
@@ -66,7 +102,7 @@ file(GLOB FE_SRC_CPP_1 RELATIVE ${CMAKE_CURRENT_LIST_DIR}
 
 add_library(platform SHARED
         ${FE_SRC_CPP_1}
-        ${PROTO_SRCS})
+        ${PLATFORM_PB_SRCS})
 
 
 add_dependencies(platform platform_infos_proto)
@@ -97,7 +133,7 @@ target_compile_definitions(platform PRIVATE
 
 ADD_LIBRARY(platform_static STATIC
         ${STATICPLATFORMFILE}
-        ${PROTO_SRCS})
+        ${PLATFORM_PB_SRCS})
 add_dependencies(platform_static platform_infos_proto)
 target_include_directories(platform_static PRIVATE
         # ${CMAKE_CURRENT_LIST_DIR}/../dfx/include/log/toolchain
@@ -135,7 +171,7 @@ target_link_libraries(platform_static
                 c_sec
                 -Wl,--as-needed
                 -ldl
-                ascend_protobuf_static
+                ${PLATFORM_STATIC_PB_LIB}
                 static_mmpa
         PUBLIC
                 platform_headers
@@ -149,7 +185,7 @@ target_link_libraries(platform
                 c_sec
                 -Wl,--as-needed
                 -ldl
-                ascend_protobuf
+                ${PLATFORM_PB_LIB}
                 mmpa
         PUBLIC
                 platform_headers
