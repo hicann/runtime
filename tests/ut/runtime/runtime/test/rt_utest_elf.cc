@@ -1083,6 +1083,36 @@ TEST_F(ELFTest, SymbolAddress)
     elfData = nullptr;
 }
 
+TEST_F(ELFTest, RefreshSymbolAddress_SimtPrintWithSimdAssert)
+{
+    Context* const ctx = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(ctx, nullptr);
+    Device* const device = ctx->Device_();
+    ASSERT_NE(device, nullptr);
+    uint64_t expectedSimdAddr = 0x1000U;
+    uint64_t expectedSimtAddr = 0x2000U;
+    MOCKER_CPP_VIRTUAL(device, &Device::GetPrintFifoAddrAndCreateThread)
+        .expects(once())
+        .with(outBoundP(&expectedSimtAddr), mockcpp::eq(PRINT_SIMT))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device, &Device::GetPrintSimdAddress)
+        .expects(once())
+        .with(outBoundP(&expectedSimdAddr))
+        .will(returnValue(RT_ERROR_NONE));
+
+    uint64_t simdAddr = 0U;
+    uint64_t simtAddr = 0U;
+    rtElfData elfData = {};
+    elfData.ascendMetaFlag = KERNEL_SIMT_PRINT_FIFO_ADDR_BIT | KERNEL_ASSERT_PRINT_FIFO_ADDR_BIT;
+    elfData.symbolAddr.g_sysPrintFifoSpace = &simdAddr;
+    elfData.symbolAddr.g_sysSimtPrintFifoSpace = &simtAddr;
+
+    EXPECT_EQ(RefreshSymbolAddress(&elfData), RT_ERROR_NONE);
+    EXPECT_EQ(simdAddr, expectedSimdAddr);
+    EXPECT_EQ(simtAddr, expectedSimtAddr);
+    GlobalMockObject::verify();
+}
+
 TEST_F(ELFTest, UpdateKernelsInfo_NoParamSummary)
 {
     rtElfData elfData = {};

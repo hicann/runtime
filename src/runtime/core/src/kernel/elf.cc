@@ -27,12 +27,13 @@ const std::string ELF_SECTION_ASCEND_STACK_SIZE_RECORD = ".ascend.stack.size.rec
 const std::string ELF_SECTION_MIX_KERNEL_AIV = "_mix_aiv";
 const std::string ELF_SECTION_MIX_KERNEL_AIC = "_mix_aic";
 
-bool IsAssertOnly(const uint32_t metaFlag)
+bool ShouldInitSimdAssertFifo(const uint32_t metaFlag)
 {
     if ((metaFlag & KERNEL_ASSERT_PRINT_FIFO_ADDR_BIT) == 0U) {
         return false;
     }
-    if (((metaFlag & KERNEL_PRINT_FIFO_ADDR_BIT) != 0U) || ((metaFlag & KERNEL_SIMT_PRINT_FIFO_ADDR_BIT) != 0U)) {
+    // SIMD ASSERT 与 SIMD PRINT 共用 FIFO，SIMT PRINT 使用独立的 FIFO。
+    if ((metaFlag & KERNEL_PRINT_FIFO_ADDR_BIT) != 0U) {
         return false;
     }
     return true;
@@ -451,7 +452,7 @@ rtError_t RefreshSymbolAddress(rtElfData* elfData)
         *addr = sourceAddr;
         RT_LOG(RT_LOG_DEBUG, "Set global variable address in binary, g_sysSimtPrintFifoSpace=%p, addr=%p", *addr, addr);
     }
-    if (IsAssertOnly(elfData->ascendMetaFlag) && (elfData->symbolAddr.g_sysPrintFifoSpace != nullptr)) {
+    if (ShouldInitSimdAssertFifo(elfData->ascendMetaFlag) && (elfData->symbolAddr.g_sysPrintFifoSpace != nullptr)) {
         uint64_t* addr = elfData->symbolAddr.g_sysPrintFifoSpace;
         const rtError_t error = curCtx->Device_()->GetPrintSimdAddress(&sourceAddr);
         COND_RETURN_ERROR_MSG_INNER(error != RT_ERROR_NONE, error, "Get printf fifo space address failed.");
