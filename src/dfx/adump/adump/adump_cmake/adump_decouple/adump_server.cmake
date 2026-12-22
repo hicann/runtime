@@ -21,9 +21,9 @@ set(adumpServerSrcList
 
 add_library(adump_server STATIC
     ${adumpServerSrcList}
+    ${ADUMP_SERVER_PROTO_OBJECTS}
 )
 
-add_dependencies(adump_server adumpHostProto)
 
 target_include_directories(adump_server PRIVATE
     ${adumpServerHeaderList}

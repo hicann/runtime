@@ -82,8 +82,7 @@ set(ascendDumpBaseHeaderList
     # base/err_msg.h (adump_error_manager.h) lives here; kept target-scoped rather than added to the
     # adump_headers INTERFACE, which 60+ unrelated targets consume.
     ${PROJECT_TOP_DIR}/include/dfx
-    ${CMAKE_BINARY_DIR}/proto/ascend_dump_protos
-    ${CMAKE_BINARY_DIR}/proto/adumpHostProto
+    ${ADUMP_PROTO_INCLUDE_DIRS}
     ${ADUMP_DIR}/adcore/
     ${ADUMP_ADUMP_DIR}/
     ${ADUMP_ADUMP_DIR}/common/
@@ -118,7 +117,7 @@ set(ascendDumpBaseCompileOptions
     -Wfloat-equal
     -Wformat
     -Wno-array-bounds
-    -fvisibility=default
+    -fvisibility=hidden
     -fvisibility-inlines-hidden
     $<$<CONFIG:Debug>:-ftrapv>
     $<$<CONFIG:Debug>:-D_FORTIFY_SOURCE=2 -Os>
@@ -143,7 +142,7 @@ set(ascendDumpBaseLinkLibraries
     $<BUILD_INTERFACE:adcore>
     json
     -Wl,--no-as-needed
-    ascend_protobuf
+    ${ADUMP_PROTO_LINK_LIBRARIES}
     unified_dlog
     runtime
     # MsprofRegisterCallback 符号来源：非 Windows 由 profapi_share 提供；

@@ -8,44 +8,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
-set(adump_host_proto_files
-    "${ADUMP_DIR}/proto/op_mapping.proto"
-    "${ADUMP_DIR}/proto/dump_task.proto"
-)
-generate_cann_protobuf(adump_host_proto adump_host_proto_srcs adump_host_proto_headers ${adump_host_proto_files} TARGET)
-
 ####################### libascend_dump.so begin ###########################
-
-add_library(adump_proto_obj OBJECT
-    ${adump_host_proto_srcs}
-)
-
-target_include_directories(adump_proto_obj PRIVATE
-    ${CMAKE_BINARY_DIR}/proto/adump_host_proto
-)
-
-target_link_libraries(adump_proto_obj PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
-    ascend_protobuf
-)
-
-set_target_properties(adump_proto_obj PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-)
-
-target_compile_definitions(adump_proto_obj PRIVATE
-    google=ascend_private
-)
-
-target_compile_options(adump_proto_obj PRIVATE
-    -fvisibility=default
-    -fvisibility-inlines-hidden
-    -fPIC
-    $<$<CONFIG:Debug>:-Os>
-    $<$<CONFIG:Release>:-Os>
-)
-
-add_dependencies(adump_proto_obj adump_host_proto)
 
 set(ascendDumpSrcList
     ${adumpServerSrcList}
@@ -71,7 +34,7 @@ set(ascendDumpSrcList
 
 set(ascendDumpHeaderList
     ${adumpServerHeaders}
-    ${CMAKE_BINARY_DIR}/proto/adump_host_proto
+    ${ADUMP_PROTO_INCLUDE_DIRS}
     # base/err_msg.h (adump_error_manager.h) lives here; kept target-scoped rather than added to the
     # adump_headers INTERFACE, which 60+ unrelated targets consume.
     ${PROJECT_TOP_DIR}/include/dfx
@@ -93,8 +56,14 @@ set(ascendDumpHeaderList
 
 add_library(ascend_dump SHARED
     ${ascendDumpSrcList}
-    $<TARGET_OBJECTS:adump_proto_obj>
+    ${ADUMP_PROTO_OBJECTS}
 )
+
+if(ADUMP_ENABLE_PROTOBUF)
+    add_dependencies(ascend_dump adump_soc_protos)
+else()
+    add_dependencies(ascend_dump adump_server_proto)
+endif()
 
 target_include_directories(ascend_dump PRIVATE
     ${ascendDumpHeaderList}
@@ -150,7 +119,8 @@ target_link_libraries(ascend_dump PRIVATE
     $<BUILD_INTERFACE:adcore>
     json
     -Wl,--no-as-needed
-    ascend_protobuf
+    ${ADUMP_PROTO_LINK_LIBRARIES}
+    ${ADUMP_PROTO_HEADER_LIBRARIES}
     unified_dlog
     runtime
     -Wl,--as-needed
@@ -164,41 +134,16 @@ install(TARGETS ascend_dump OPTIONAL
 
 ####################### libascend_dump.a begin ###########################
 
-add_library(adump_proto_static_obj OBJECT
-    ${adump_host_proto_srcs}
-)
-
-target_include_directories(adump_proto_static_obj PRIVATE
-    ${CMAKE_BINARY_DIR}/proto/adump_host_proto
-)
-
-target_link_libraries(adump_proto_static_obj PRIVATE
-    $<BUILD_INTERFACE:intf_pub>
-    ascend_protobuf
-)
-
-set_target_properties(adump_proto_static_obj PROPERTIES
-    POSITION_INDEPENDENT_CODE ON
-)
-
-target_compile_definitions(adump_proto_static_obj PRIVATE
-    google=ascend_private
-)
-
-target_compile_options(adump_proto_static_obj PRIVATE
-    -fvisibility=default
-    -fvisibility-inlines-hidden
-    -fPIC
-    $<$<CONFIG:Debug>:-O2>
-    $<$<CONFIG:Release>:-O2>
-)
-
-add_dependencies(adump_proto_obj adump_host_proto)
-
 add_library(ascend_dump_static STATIC
     ${ascendDumpSrcList}
-    $<TARGET_OBJECTS:adump_proto_static_obj>
+    ${ADUMP_PROTO_STATIC_OBJECTS}
 )
+
+if(ADUMP_ENABLE_PROTOBUF)
+    add_dependencies(ascend_dump_static adump_soc_protos)
+else()
+    add_dependencies(ascend_dump_static adump_server_proto)
+endif()
 
 target_include_directories(ascend_dump_static PRIVATE
     ${ascendDumpHeaderList}
@@ -246,7 +191,8 @@ target_link_libraries(ascend_dump_static PRIVATE
     $<BUILD_INTERFACE:adcore>
     json
     -Wl,--no-as-needed
-    ascend_protobuf
+    ${ADUMP_PROTO_LINK_LIBRARIES}
+    ${ADUMP_PROTO_HEADER_LIBRARIES}
     unified_dlog
     runtime
     -Wl,--as-needed

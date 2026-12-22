@@ -11,11 +11,16 @@
 include(${ADUMP_CMAKE_DIR}/adump_base/ascend_dump_base.cmake)
 
 ####################### libascend_dump.so begin ###########################
-set(ascendDumpSrcList
+set(ascendDumpSharedSrcList
     ${adumpServerSrcList}
-    ${adumpBaseProtoSrcs}
-    ${adumpHostProtoSrcs}
+    ${ADUMP_PROTO_OBJECTS}
     ${ascendDumpDeCoupleBaseSrcList}
+)
+
+set(ascendDumpStaticSrcList
+    ${adumpServerSrcList}
+    ${ascendDumpDeCoupleBaseSrcList}
+    ${ADUMP_PROTO_STATIC_OBJECTS}
 )
 
 set(ascendDumpHeaderList
@@ -24,11 +29,8 @@ set(ascendDumpHeaderList
 )
 
 add_library(ascend_dump SHARED
-    ${ascendDumpSrcList}
+    ${ascendDumpSharedSrcList}
 )
-
-add_dependencies(ascend_dump ascend_dump_protos)
-add_dependencies(ascend_dump adumpHostProto)
 
 target_compile_definitions(ascend_dump PRIVATE
     $<IF:$<STREQUAL:${PRODUCT_SIDE},host>,ADX_LIB_HOST,ADX_LIB>
@@ -68,15 +70,12 @@ install(TARGETS ascend_dump OPTIONAL
 
 ####################### libascend_dump.a begin ###########################
 add_library(ascend_dump_static STATIC
-    ${ascendDumpSrcList}
+    ${ascendDumpStaticSrcList}
 )
 
 target_include_directories(ascend_dump_static PRIVATE
     ${ascendDumpHeaderList}
 )
-
-add_dependencies(ascend_dump_static ascend_dump_protos)
-add_dependencies(ascend_dump_static adumpHostProto)
 
 target_compile_definitions(ascend_dump_static PRIVATE
     $<IF:$<STREQUAL:${PRODUCT_SIDE},host>,ADX_LIB_HOST,ADX_LIB>

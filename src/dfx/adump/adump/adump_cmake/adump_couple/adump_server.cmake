@@ -33,7 +33,6 @@ target_include_directories(adump_server PRIVATE
     ${adumpServerHeaderList}
 )
 
-add_dependencies(adump_server adumpHostProto)
 
 target_compile_options(adump_server PRIVATE
     -O2
@@ -71,7 +70,6 @@ target_link_libraries(adump_server
         $<BUILD_INTERFACE:adcore>
         -Wl,--no-as-needed
         runtime
-        ascend_protobuf
     PUBLIC
         adump_headers
 )

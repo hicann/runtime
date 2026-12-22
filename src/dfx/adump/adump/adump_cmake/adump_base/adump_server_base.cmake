@@ -18,13 +18,12 @@ set(adumpServerBaseHeaderList
     ${PROJECT_TOP_DIR}/include/dfx
     ${PROJECT_TOP_DIR}/pkg_inc
     ${ADUMP_DIR}/adcore/common/
-    ${CMAKE_BINARY_DIR}/proto/adumpHostProto
+    ${ADUMP_PROTO_INCLUDE_DIRS}
     ${PROJECT_TOP_DIR}/include/external/acl
     ${PROJECT_TOP_DIR}/include/external
 )
 
 set(adumpServerBaseSrcList
-    ${adumpHostProtoSrcs}
     ${ADUMP_ADUMP_DIR}/adx_dump_process.cpp
     ${ADUMP_ADUMP_DIR}/adx_dump_record.cpp
     ${ADUMP_ADUMP_DIR}/common/adump_dsmi.cpp
@@ -76,7 +75,7 @@ set(adumpServerBaseLinkLibraries
         -Wl,--no-as-needed
         $<BUILD_INTERFACE:adcore>
         runtime
-        ascend_protobuf
+        ${ADUMP_PROTO_LINK_LIBRARIES}
     PUBLIC
         adump_headers
 )
