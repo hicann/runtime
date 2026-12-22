@@ -274,7 +274,7 @@ RuntimeKeeper::RuntimeKeeper() : NoCopy(), runtime_(nullptr)
 #endif
     (void)ProfCtrlCallbackManager::Instance();
     (void)TaskFailCallBackManager::Instance();
-    if (InitXpuTaskFailCallbackManager != nullptr) {
+    if (&InitXpuTaskFailCallbackManager != nullptr) {
         InitXpuTaskFailCallbackManager();
     }
     (void)ContextDataManage::Instance();
