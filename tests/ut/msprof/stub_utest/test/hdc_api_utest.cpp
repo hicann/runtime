@@ -13,11 +13,13 @@
 #include <fstream>
 #include "errno/error_code.h"
 #include "hdc_api.h"
+#include "adx_config.h"
 #include "memory_utils.h"
 #include "securec.h"
 
 using namespace analysis::dvvp::common::error;
 using namespace Analysis::Dvvp::Adx;
+using namespace IdeDaemon::Common::Config;
 
 extern int g_sprintf_s_flag;
 static char* g_hdcReadBuf = nullptr;
@@ -283,6 +285,24 @@ TEST_F(HDC_API_UTEST, HdcReadNb)
     MOCKER(drvHdcAllocMsg).stubs().will(returnValue(DRV_ERROR_NO_DEVICE));
 
     EXPECT_EQ(IDE_DAEMON_ERROR, HdcReadNb(session, &recv_buf, &recv_len));
+}
+
+TEST_F(HDC_API_UTEST, HdcRead_ScheduledModeNoData)
+{
+    HDC_SESSION session = (HDC_SESSION)(0x12345678);
+    void* buf = nullptr;
+    int recv_len = 0;
+    const uint32_t timeout = 10;
+    const uint32_t scheduledTimeout = (timeout + IDE_RESPONSE_WAIT_TIME) * IDE_HDC_WAIT_TIME_SECS;
+
+    MOCKER(halHdcRecv)
+        .expects(once())
+        .with(any(), any(), any(), eq(static_cast<unsigned long long>(IDE_DAEMON_TIMEOUT)), any(), eq(scheduledTimeout))
+        .will(returnValue(DRV_ERROR_NON_BLOCK));
+    MOCKER(drvHdcFreeMsg).expects(once()).will(returnValue(DRV_ERROR_NONE));
+
+    EXPECT_EQ(IDE_DAEMON_RECV_NODATA, HdcRead(session, &buf, &recv_len, timeout));
+    EXPECT_EQ(nullptr, buf);
 }
 
 TEST_F(HDC_API_UTEST, HdcWrite_invalid_parameter)

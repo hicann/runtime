@@ -87,7 +87,7 @@ void PerfExtraTask::Run(const error_message::ErrorManagerContext& errorContext)
     }
 
     PerfScriptTask();
-    MSPROF_LOGI("PerfExtraTask the total data size: %lld", dataSize_);
+    MSPROF_LOGI("PerfExtraTask total data size: %lld bytes.", dataSize_);
 }
 
 void PerfExtraTask::PerfScriptTask()
@@ -209,7 +209,7 @@ void PerfExtraTask::StoreData(const std::string& fileName)
     }
 
     ifs.close();
-    MSPROF_LOGI("PerfExtraTask data size: %lld", dataSize_);
+    MSPROF_LOGI("PerfExtraTask data size: %lld bytes", dataSize_);
 }
 
 void PerfExtraTask::SetJobCtx(SHARED_PTR_ALIA<analysis::dvvp::message::JobContext> jobCtx)

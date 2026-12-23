@@ -72,7 +72,7 @@ int32_t ProfInstrPerfJob::Process()
                     "[ProfInstrPerfJob]Process, DrvInstrProfileStart failed. devId:%d, channelId:%d", devId, channelId);
             }
             MSPROF_LOGI(
-                "start instr profiling profile buffer, ret=%d, devId:%d, channelId:%d, period:%u", ret, devId,
+                "start instr profiling profile buffer, ret=%d, devId:%d, channelId:%d, period:%u cycle", ret, devId,
                 channelId, sampleCycle_);
         }
     }

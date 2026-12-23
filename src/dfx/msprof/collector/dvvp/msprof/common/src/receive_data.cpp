@@ -236,7 +236,7 @@ void ReceiveData::AdprofRun(std::vector<SHARED_PTR_ALIA<ProfileFileChunk>>& file
     ReceiveData::batchAdditionalBufferIndexShift_(outPtr, outSize);
     uint64_t allEndTime = analysis::dvvp::common::utils::Utils::GetClockMonotonicRaw();
     MSPROF_LOGD(
-        "Devprof handle data successfully, dump cost: %llu ns, all cost: %llu ns, data size: %zu",
+        "Devprof handles data successfully, dump cost: %llu ns, all cost: %llu ns, data size: %zu bytes",
         (dumpEndTime - dumpStartTime), (allEndTime - allStartTime), outSize);
 }
 
@@ -264,7 +264,7 @@ void ReceiveData::VariableAdditionalRun(std::vector<SHARED_PTR_ALIA<ProfileFileC
     ReceiveData::varAdditionalBufferIndexShift_(outPtr, outSize);
     uint64_t allEndTime = analysis::dvvp::common::utils::Utils::GetClockMonotonicRaw();
     MSPROF_LOGD(
-        "Variable block buffer handle data successfully, dump cost: %llu ns, all cost: %llu ns, data size: %zu",
+        "Variable block buffer handles data successfully, dump cost: %llu ns, all cost: %llu ns, data size: %zu bytes",
         (dumpEndTime - dumpStartTime), (allEndTime - allStartTime), outSize);
 }
 

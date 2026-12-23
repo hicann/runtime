@@ -732,7 +732,8 @@ void ProcAllPidsFileHandler::GetProcessName(uint32_t pid, std::string& processNa
     int64_t len = analysis::dvvp::common::utils::Utils::GetFileSize(fileName);
     if (len < 0 || len > MSVP_SMALL_FILE_MAX_LEN) {
         MSPROF_LOGW(
-            "The %s file size[%" PRId64 "] is not in the range between 0 to %" PRId64 " or does not exist.",
+            "The %s file size[%" PRId64 " bytes] is not in the range between 0 and %" PRId64 " bytes or does not "
+            "exist.",
             fileName.c_str(), len, MSVP_SMALL_FILE_MAX_LEN);
         return;
     }

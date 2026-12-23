@@ -685,7 +685,7 @@ int32_t ProfHostFtraceJob::Init(const SHARED_PTR_ALIA<CollectionJobCfg> cfg)
     // collector through --lock-file, which keeps the probe and the authoritative lock in sync.
     lockPath_ = JoinPath(NodeLockDirectory(), std::string(FTRACE_LOCK_PREFIX) + nodeId_ + FTRACE_LOCK_SUFFIX);
     MSPROF_LOGI(
-        "[ProfHostFtraceJob] init success, output=%s events=%s bufsize=%d period=%d", outputDir_.c_str(),
+        "[ProfHostFtraceJob] initialized successfully, output=%s events=%s bufsize=%dKB period=%ds", outputDir_.c_str(),
         collectionJobCfg_->comParams->params->host_ftrace_events.c_str(),
         collectionJobCfg_->comParams->params->host_ftrace_bufsize,
         collectionJobCfg_->comParams->params->host_ftrace_period);

@@ -81,7 +81,7 @@ int32_t Receiver::SendMessage(SHARED_PTR_ALIA<google::protobuf::Message> message
     if (message != nullptr) {
         std::string encoded = analysis::dvvp::message::EncodeMessage(message);
         ret = transport_->SendBuffer(encoded.c_str(), encoded.size());
-        MSPROF_LOGI("DeviceOnHost(%d) Send message size %zu ret %d", devIdOnHost_, encoded.size(), ret);
+        MSPROF_LOGD("DeviceOnHost(%d) sent %zu bytes, ret: %d.", devIdOnHost_, encoded.size(), ret);
     }
 
     return ret;
@@ -109,7 +109,7 @@ void Receiver::Run(const error_message::ErrorManagerContext& errorContext)
             break;
         }
 
-        MSPROF_LOGI("DeviceOnHost(%d) Receiver message size %d", devIdOnHost_, bytesReceived);
+        MSPROF_LOGD("DeviceOnHost(%d) Receiver message size %d bytes", devIdOnHost_, bytesReceived);
         std::string buf(packet->value, packet->len);
         transport_->DestroyPacket(packet);
         packet = nullptr;

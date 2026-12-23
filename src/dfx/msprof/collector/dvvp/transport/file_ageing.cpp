@@ -334,8 +334,8 @@ void FileAgeing::RemoveAgeingFile()
         }
     }
     MSPROF_LOGD(
-        "RemoveAgeingFile end, storagedFileSize:%" PRIu64 " overThdSize:%" PRIu64 ", "
-        "ageingFileList.size:%zu, removeFileSize:%" PRIu64,
+        "RemoveAgeingFile end, storagedFileSize:%" PRIu64 " bytes, overThdSize:%" PRIu64 " bytes, "
+        "ageingFileList.size:%zu, removeFileSize:%" PRIu64 " bytes",
         storagedFileSize_, overThdSize_, ageingFileList_.size(), removeFileSize);
 }
 
@@ -344,8 +344,8 @@ void FileAgeing::PrintAgeingFile() const
     MSPROF_LOGD("print ageing file list: ");
     for (auto iter = ageingFileList_.begin(); iter != ageingFileList_.end(); ++iter) {
         MSPROF_LOGD(
-            "isValid:%u, isNeedPair:%u, isPaired:%u, filePath:%s, fileSize:%" PRIu64, iter->isValid, iter->isNeedPair,
-            iter->isPaired, Utils::BaseName(iter->filePath).c_str(), iter->fileSize);
+            "isValid:%u, isNeedPair:%u, isPaired:%u, filePath:%s, fileSize:%" PRIu64 " bytes", iter->isValid,
+            iter->isNeedPair, iter->isPaired, Utils::BaseName(iter->filePath).c_str(), iter->fileSize);
     }
 }
 

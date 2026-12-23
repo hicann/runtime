@@ -79,7 +79,11 @@ int32_t HdcDataHandle::SendData(
     CONST_VOID_PTR data, uint32_t dataLen, const std::string fileName, const std::string jobCtx)
 {
     if (data == nullptr || dataLen == 0 || dataLen > PROFILING_PACKET_MAX_LEN || hdcSender_ == nullptr) {
-        MSPROF_LOGE("HdcDataHandle SendData failed, dataLen:%d", dataLen);
+        MSPROF_LOGE(
+            "HdcDataHandle SendData failed, data is null: %d, dataLen: %u bytes, maxLen: %u bytes, "
+            "hdcSender is null: %d, fileName: %s, jobCtx: %s.",
+            data == nullptr, dataLen, static_cast<uint32_t>(PROFILING_PACKET_MAX_LEN), hdcSender_ == nullptr,
+            fileName.c_str(), jobCtx.c_str());
         return PROFILING_FAILED;
     }
     auto message = analysis::dvvp::message::DecodeMessage(std::string((CONST_CHAR_PTR)data, dataLen));
@@ -169,7 +173,11 @@ int32_t RpcDataHandle::SendData(
 {
     int32_t ret = PROFILING_SUCCESS;
     if (data == nullptr || dataLen == 0 || dataLen > PROFILING_PACKET_MAX_LEN) {
-        MSPROF_LOGE("RpcDataHandle SendData failed, dataLen:%d", dataLen);
+        MSPROF_LOGE(
+            "RpcDataHandle SendData failed, data is null: %d, dataLen: %u bytes, maxLen: %u bytes, "
+            "fileName: %s, jobCtx: %s.",
+            data == nullptr, dataLen, static_cast<uint32_t>(PROFILING_PACKET_MAX_LEN), fileName.c_str(),
+            jobCtx.c_str());
         return PROFILING_FAILED;
     }
     if (dataHandle_ != nullptr) {

@@ -37,8 +37,8 @@ bool AnalyzerFfts::IsFftsData(const std::string& fileName) const
 void AnalyzerFfts::PrintStats() const
 {
     MSPROF_EVENT(
-        "total_size_analyze, module: FFTS, analyzed %" PRIu64 ", total %" PRIu64 ", "
-        "ffts time %u, merge %u",
+        "total_size_analyze, module: FFTS, analyzed %" PRIu64 " bytes, total %" PRIu64 " bytes, "
+        "ffts count %u, merge %u",
         analyzedBytes_, totalBytes_, totalFftsTimes_, totalFftsMerges_);
 }
 

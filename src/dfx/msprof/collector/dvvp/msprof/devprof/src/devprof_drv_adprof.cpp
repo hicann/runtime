@@ -35,7 +35,7 @@ int32_t ReportAdprofFileChunk(const void* data)
         ageFlag, *static_cast<const analysis::dvvp::ProfileFileChunk*>(data));
     if (ret != MSPROF_ERROR_NONE) {
         size_t buffUsedSize = DevprofDrvAdprof::instance()->adprofFileChunkBuffer.GetUsedSize();
-        MSPROF_LOGE("Try push buff failed, buffUsedSize: %" PRIu64 " buffs.", buffUsedSize);
+        MSPROF_LOGE("Failed to push buff, used chunk count: %" PRIu64 ".", buffUsedSize);
         return PROFILING_FAILED;
     }
 
@@ -115,7 +115,7 @@ STATIC int32_t ProfSampleAdprof(ProfSamplePara* para)
     }
 
     para->report_len = totalReportLen;
-    MSPROF_LOGI("drv sample adprof data, total size:%lu", totalReportLen);
+    MSPROF_LOGI("drv sample adprof data, total size:%lu bytes", totalReportLen);
     return PROFILING_SUCCESS;
 }
 
@@ -165,7 +165,7 @@ STATIC int32_t ProfReportAdprofData(uint32_t devId, uint32_t channelId)
         if (ret != DRV_ERROR_NONE) {
             MSPROF_LOGE("report data failed, ret:%d, data size:%u", ret, totalReportLen);
         } else {
-            MSPROF_LOGI("device id:%u, channel id:%u, report data size:%u", devId, channelId, totalReportLen);
+            MSPROF_LOGD("device id:%u, channel id:%u, report data size:%u bytes", devId, channelId, totalReportLen);
         }
     }
     Utils::ProfFree(buff);

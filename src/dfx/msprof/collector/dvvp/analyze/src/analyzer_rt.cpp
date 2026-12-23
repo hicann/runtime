@@ -147,8 +147,8 @@ void AnalyzerRt::MatchDeviceOpInfo(
 void AnalyzerRt::PrintStats() const
 {
     MSPROF_EVENT(
-        "total_size_analyze, module: RT, analyzed %" PRIu64 ", total %" PRIu64 ", rt time %u, merge %u", analyzedBytes_,
-        totalBytes_, totalRtTimes_, totalRtMerges_);
+        "total_size_analyze, module: RT, analyzed %" PRIu64 " bytes, total %" PRIu64 " bytes, rt count %u, merge %u",
+        analyzedBytes_, totalBytes_, totalRtTimes_, totalRtMerges_);
 }
 
 } // namespace Analyze

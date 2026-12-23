@@ -1018,7 +1018,7 @@ static bool CheckStorageLimitInner(
         ReportStorageLimitError(storageLimit, paramName, errReason, errorType);
         return false;
     } else if (digitStr.size() > 10) { // digitStr range is 0 ~ 4294967296, max length is 10
-        MSPROF_LOGE("storage_limit:%s, valid range is 200~4294967296", storageLimit.c_str());
+        MSPROF_LOGE("storage_limit:%s, valid range is 200MB~4294967295MB", storageLimit.c_str());
         ReportStorageLimitError(storageLimit, paramName, errReason, errorType);
         return false;
     }

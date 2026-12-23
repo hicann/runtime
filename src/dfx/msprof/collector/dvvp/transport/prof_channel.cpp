@@ -73,7 +73,7 @@ ChannelReader::ChannelReader(
     if (JsonParser::instance()->GetJsonChannelReportBufferLen(channelId_) != 0) {
         bufSize_ = JsonParser::instance()->GetJsonChannelReportBufferLen(channelId_);
     }
-    MSPROF_LOGI("Channel reader %s, buffer size : %d", relativeFileName.c_str(), bufSize_);
+    MSPROF_LOGI("Channel reader %s, buffer size: %d bytes", relativeFileName.c_str(), bufSize_);
 }
 
 ChannelReader::~ChannelReader() {}
@@ -240,7 +240,7 @@ void ChannelReader::FlushDrvBuff()
         guard.unlock();
         return;
     }
-    MSPROF_LOGI("Flush deviceId:%d, channelId:%d, flushSize:%d", deviceId_, channelId_, flushSize);
+    MSPROF_LOGI("Flush deviceId:%d, channelId:%d, flushSize:%d bytes", deviceId_, channelId_, flushSize);
     // 2. wait flush finished
     if (flushSize == 0) {
         MSPROF_LOGI("No drv data need flush.");

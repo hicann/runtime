@@ -725,7 +725,7 @@ void DevprofDrvAicpu::RunNormalMode()
         struct prof_data_report_para profDataReportPara = {outPtr, static_cast<uint32_t>(outSize)};
         ret = MsprofDrvApi::instance()->halProfSampleDataReport(devId_, channelId_, 0, &profDataReportPara);
         if (ret != DRV_ERROR_NONE) {
-            MSPROF_LOGE("report data failed, ret: %d, data size: %zu", ret, outSize);
+            MSPROF_LOGE("Failed to report data, ret: %d, data size: %zu bytes", ret, outSize);
         }
         uint64_t reportEndTime = analysis::dvvp::common::utils::Utils::GetClockMonotonicRaw();
         aicpuAdditionalBuffer_.BatchPopBufferIndexShift(outPtr, outSize);
@@ -737,9 +737,9 @@ void DevprofDrvAicpu::RunNormalMode()
     // send str2id keys to host if not null
     std::string str2Id;
     ret = analysis::dvvp::transport::HashData::instance()->GetHashKeys(str2Id);
-    MSPROF_LOGD("dev get hash keys ret:%u and str length:%u", ret, str2Id.length());
+    MSPROF_LOGD("Got hash keys, ret: %d, string length: %zu bytes.", ret, str2Id.length());
     if (ret == PROFILING_SUCCESS && str2Id.length() > 0) {
-        MSPROF_LOGI("report str2id info length:%u", str2Id.length());
+        MSPROF_LOGI("Report str2id info length: %zu bytes.", str2Id.length());
         ReportStr2IdInfoToHost(str2Id);
     }
 }
@@ -794,8 +794,8 @@ int32_t DevprofDrvAicpu::RecordHostMoveBufferAddresses(const Devprof::AicpuUserP
     // 与 UninitHostMoveBuffer 的关闭顺序对称：先完成指针清零，再打开写入开关。
     hostMoveAcceptingWrites_.store(true, std::memory_order_release);
     MSPROF_LOGI(
-        "RecordHostMoveBufferAddresses: base=0x%llx, size=%zu, wptr=0x%llx, rptr=0x%llx", info->buffer_base_user_va,
-        hostMoveBufferSize_, info->buffer_write_ptr_user_va, info->buffer_read_ptr_user_va);
+        "RecordHostMoveBufferAddresses: base=0x%llx, size=%zu bytes, wptr=0x%llx, rptr=0x%llx",
+        info->buffer_base_user_va, hostMoveBufferSize_, info->buffer_write_ptr_user_va, info->buffer_read_ptr_user_va);
     return PROFILING_SUCCESS;
 }
 

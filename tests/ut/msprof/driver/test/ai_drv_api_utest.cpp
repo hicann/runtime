@@ -43,6 +43,14 @@ protected:
 namespace {
 constexpr uint32_t ACC_PROFILE_DEFAULT_CORE_MASK = 0xFFFFU;
 constexpr uint32_t ACC_PROFILE_FIXED_CORE_MASK = 0xFFFFFU;
+bool g_smmuDfxConfigFreed = false;
+
+void SmmuDfxProfFreeStub(VOID_PTR& ptr)
+{
+    free(ptr);
+    ptr = nullptr;
+    g_smmuDfxConfigFreed = true;
+}
 
 int ProfDrvStartNtsTaskStub(unsigned int deviceId, unsigned int channelId, struct prof_start_para* startPara)
 {
@@ -1372,6 +1380,43 @@ TEST_F(DRIVER_AI_DRV_API_TEST, DrvDsmiFrequency)
     (void)Analysis::Dvvp::Driver::DrvGeAivFrq(-1);
     int64_t f = 0;
     EXPECT_EQ(PROFILING_FAILED, Analysis::Dvvp::Driver::DrvGetAicoreInfo(-1, f));
+
+    const int64_t expectedFreq = 1500;
+    EXPECT_EQ(PROFILING_SUCCESS, Analysis::Dvvp::Driver::DrvGetAicoreInfo(0, f));
+    EXPECT_EQ(expectedFreq, f);
+}
+
+TEST_F(DRIVER_AI_DRV_API_TEST, DrvCopySocPmuSmmuDFXParamHandlesAllocFailureAndOverflow)
+{
+    GlobalMockObject::verify();
+    g_smmuDfxConfigFreed = false;
+    MOCKER_CPP(&Platform::GetSmmuDFXOffset).stubs().will(returnValue(0x0E78U));
+    MOCKER_CPP(&Platform::GetSmmuDFXRegMask).stubs().will(returnValue(0x3FFFFFFFU));
+
+    std::vector<uint8_t> config(sizeof(SocPmuTlvCfg), 0);
+    size_t configPos = sizeof(SocPmuTlvCfg);
+    const std::vector<uint8_t> originalConfig = config;
+
+    MOCKER(Utils::ProfMalloc).stubs().will(returnValue(static_cast<void*>(nullptr)));
+    DrvCopySocPmuSmmuDFXParam(config.data(), config.size(), configPos);
+    EXPECT_EQ(sizeof(SocPmuTlvCfg), configPos);
+    EXPECT_EQ(originalConfig, config);
+    GlobalMockObject::verify();
+
+    const size_t cfgSize = sizeof(SocPmuSmmuDFXConfig) + sizeof(smmuDFXEventConfig);
+    std::vector<uint8_t> smallConfig(sizeof(SocPmuTlvCfg) + cfgSize - 1, 0xA5);
+    configPos = sizeof(SocPmuTlvCfg);
+    const std::vector<uint8_t> originalSmallConfig = smallConfig;
+    void* dfxConfig = malloc(cfgSize);
+    ASSERT_NE(nullptr, dfxConfig);
+    (void)memset_s(dfxConfig, cfgSize, 0, cfgSize);
+    MOCKER(Utils::ProfMalloc).stubs().will(returnValue(dfxConfig));
+    MOCKER(Utils::ProfFree).stubs().will(invoke(SmmuDfxProfFreeStub));
+    DrvCopySocPmuSmmuDFXParam(smallConfig.data(), smallConfig.size(), configPos);
+    EXPECT_TRUE(g_smmuDfxConfigFreed);
+    EXPECT_EQ(sizeof(SocPmuTlvCfg), configPos);
+    EXPECT_EQ(originalSmallConfig, smallConfig);
+    GlobalMockObject::verify();
 }
 
 TEST_F(DRIVER_AI_DRV_API_TEST, DrvSocPmuTaskStartWithSmmuDFX)

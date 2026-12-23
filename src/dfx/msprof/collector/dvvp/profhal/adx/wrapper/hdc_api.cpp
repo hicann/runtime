@@ -289,7 +289,7 @@ static void ModifyTimeInfo(int32_t& nbFlag, uint32_t& timeout)
         timeout += IDE_RESPONSE_WAIT_TIME;
         timeout *= IDE_HDC_WAIT_TIME_SECS;
         nbFlag = IDE_DAEMON_TIMEOUT;
-        MSPROF_LOGD("[HdcSessionRead]Starting the Scheduled Mode, flag is %d, timeout is %u.", nbFlag, timeout);
+        MSPROF_LOGD("[HdcSessionRead] Starting the Scheduled Mode, flag is %d, timeout is %u ms.", nbFlag, timeout);
     }
 }
 

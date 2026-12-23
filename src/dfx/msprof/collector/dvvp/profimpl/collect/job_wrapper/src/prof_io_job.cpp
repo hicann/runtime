@@ -56,7 +56,7 @@ int32_t ProfNicJob::Init(const SHARED_PTR_ALIA<CollectionJobCfg> cfg)
     if (collectionJobCfg_->comParams->params->nicInterval > 0) {
         samplePeriod_ = collectionJobCfg_->comParams->params->nicInterval;
     }
-    MSPROF_LOGI("NIC Profiling samplePeriod_:%d", samplePeriod_);
+    MSPROF_LOGI("NIC Profiling samplePeriod_:%u ms", samplePeriod_);
 
     peripheralCfg_.configP = nullptr;
     peripheralCfg_.configSize = 0;

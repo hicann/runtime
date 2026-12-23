@@ -40,10 +40,11 @@ void StatsAnalyzerApi::InitFrequency()
     float mhzFreq = DEFAULT_HOST_FREQ_MHZ; // mhz
     if (!analysis::dvvp::driver::DrvGetHostFreq(mhzFreq)) {
         mhzFreq = DEFAULT_HOST_FREQ_MHZ;
-        MSPROF_LOGW("Unable to get host cpu freq, use default value: %f.", mhzFreq);
+        MSPROF_LOGW("Unable to get host cpu freq, use default value: %f MHz.", mhzFreq);
     }
     if (mhzFreq <= 0) {
-        MSPROF_LOGW("Invalid host cpu freq %f, use default value: %f.", mhzFreq, DEFAULT_HOST_FREQ_MHZ);
+        MSPROF_LOGW(
+            "Invalid host cpu freq %f MHz (must be > 0), use default value: %f MHz.", mhzFreq, DEFAULT_HOST_FREQ_MHZ);
         mhzFreq = DEFAULT_HOST_FREQ_MHZ;
     }
     hostFreq_ = mhzFreq / MHZ_CONVERT_GHZ; // ghz
@@ -55,7 +56,8 @@ float StatsAnalyzerApi::GetSafeHostFreq() const
     if (hostFreq_ > 0) {
         return hostFreq_;
     }
-    MSPROF_LOGW("Invalid host cpu freq %f, use default value: %f.", hostFreq_, DEFAULT_HOST_FREQ_GHZ);
+    MSPROF_LOGW(
+        "Invalid host cpu freq %f GHz (must be > 0), use default value: %f GHz.", hostFreq_, DEFAULT_HOST_FREQ_GHZ);
     return DEFAULT_HOST_FREQ_GHZ;
 }
 
@@ -232,9 +234,9 @@ void StatsAnalyzerApi::HandleApiInfo(CONST_CHAR_PTR data)
     uint32_t tag = (klData->type >> 16);
     uint32_t hashName = klData->type;
     statsMap_[key][klData->beginTime] = {type, tag, hashName, 0, klData->beginTime, klData->endTime};
-    MSPROF_LOGI(
-        "Insert to api stats map, thread: %u, type: %u, tag: %u, hash name: %u, beginTime: %llu, "
-        "endTime: %llu",
+    MSPROF_LOGD(
+        "Insert to api stats map, thread: %u, type: %u, tag: %u, hash name: %u, beginTime: %llu cycle, "
+        "endTime: %llu cycle",
         key, type, tag, hashName, klData->beginTime, klData->endTime);
 }
 
@@ -247,9 +249,9 @@ void StatsAnalyzerApi::HandleEventInfo(CONST_CHAR_PTR data)
     uint32_t hashName = mlData->type;
     if (statsMap_.count(key) == 0) {
         statsMap_[key][mlData->timeStamp] = {type, tag, hashName, mlData->itemId, mlData->timeStamp, 0};
-        MSPROF_LOGI(
+        MSPROF_LOGD(
             "Insert to api event map, thread: %u, type: %u, tag: %u, hash name: %u, model id: %llu, "
-            "beginTime: %llu",
+            "beginTime: %llu cycle",
             key, type, tag, hashName, mlData->itemId, mlData->timeStamp);
         return;
     }
@@ -273,18 +275,18 @@ void StatsAnalyzerApi::HandleEventInfo(CONST_CHAR_PTR data)
             return;
         }
         iter->second.endTime = mlData->timeStamp;
-        MSPROF_LOGI(
+        MSPROF_LOGD(
             "Insert to api event map, thread: %u, type: %u, tag: %u, hash name: %u, model id: %llu, "
-            "beginTime: %llu, endTime: %llu",
+            "beginTime: %llu cycle, endTime: %llu cycle",
             key, type, tag, hashName, mlData->itemId, iter->second.beginTime, iter->second.endTime);
         modelIdExist = true;
     }
 
     if (!modelIdExist) { // same threadId different modelid
         statsMap_[key][mlData->timeStamp] = {type, tag, hashName, mlData->itemId, mlData->timeStamp, 0};
-        MSPROF_LOGI(
+        MSPROF_LOGD(
             "Insert to api event map, thread: %u, type: %u, tag: %u, hash name: %u, model id: %llu, "
-            "beginTime: %llu",
+            "beginTime: %llu cycle",
             key, type, tag, hashName, mlData->itemId, mlData->timeStamp);
     }
 }
@@ -337,7 +339,7 @@ void StatsAnalyzerApi::WriteTotalTimeData(std::ofstream& file, const std::map<ui
 {
     const float hostFreq = GetSafeHostFreq();
     if (hostFreq <= 0) {
-        MSPROF_LOGE("Invalid host cpu freq %f, skip writing api total time.", hostFreq);
+        MSPROF_LOGE("Invalid host cpu freq %f GHz (must be > 0), skip writing api total time.", hostFreq);
         return;
     }
     for (auto iter = apiTimeMap.begin(); iter != apiTimeMap.end(); iter++) {
@@ -406,7 +408,7 @@ void StatsAnalyzerApi::WriteStatisticsData(
 {
     const float hostFreq = GetSafeHostFreq();
     if (hostFreq <= 0) {
-        MSPROF_LOGE("Invalid host cpu freq %f, skip writing api statistics.", hostFreq);
+        MSPROF_LOGE("Invalid host cpu freq %f GHz (must be > 0), skip writing api statistics.", hostFreq);
         return;
     }
     for (auto iter = apiStatsMap.begin(); iter != apiStatsMap.end(); iter++) {

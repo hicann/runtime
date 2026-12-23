@@ -23,7 +23,7 @@ int32_t DrvGetAicoreInfo(int32_t deviceId, int64_t& freq)
     if (deviceId < 0) {
         return PROFILING_FAILED;
     }
-    MSPROF_LOGD("DrvGetAicoreInfo Freq %u", freq);
+    MSPROF_LOGD("DrvGetAicoreInfo Freq %" PRId64 " MHz", freq);
     return PROFILING_SUCCESS;
 }
 

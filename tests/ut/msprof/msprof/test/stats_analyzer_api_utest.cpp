@@ -13,12 +13,18 @@
 #include <memory>
 #include <string>
 #include "gtest/gtest.h"
+#include "mockcpp/mockcpp.hpp"
 #include "aprof_pub.h"
+#include "ai_drv_dev_api.h"
+#include "ai_drv_dsmi_api.h"
 #include "prof_reporter_mgr.h"
 #include "stats_analyzer_api.h"
 
 using namespace Analysis::Dvvp::Analyze;
 using namespace Dvvp::Collect::Report;
+using namespace analysis::dvvp::driver;
+using DrvGetHostFreqFunc = bool (*)(float&);
+using GetSafeHostFreqFunc = float (StatsAnalyzerApi::*)() const;
 
 namespace {
 constexpr uint32_t TEST_THREAD_ID = 100;
@@ -74,11 +80,124 @@ class STATS_ANALYZER_API_UTEST : public testing::Test {
 protected:
     void SetUp() override
     {
+        GlobalMockObject::verify();
         ProfReporterMgr::GetInstance().RegReportTypeInfo(MSPROF_REPORT_ACL_LEVEL, NORMAL_API_HASH, "aclrtMemcpy");
         ProfReporterMgr::GetInstance().RegReportTypeInfo(MSPROF_REPORT_ACL_LEVEL, SYNC_API_HASH, "aclrtSYNCHRONIZE");
         ProfReporterMgr::GetInstance().RegReportTypeInfo(MSPROF_REPORT_ACL_LEVEL, SHIELD_API_HASH, "aclrtCreateStream");
     }
+
+    void TearDown() override { GlobalMockObject::verify(); }
 };
+
+TEST_F(STATS_ANALYZER_API_UTEST, InitFrequencyUsesDefaultWhenDriverQueryFails)
+{
+    constexpr float defaultGHz = 1.0;
+    MOCKER(static_cast<DrvGetHostFreqFunc>(&DrvGetHostFreq)).stubs().will(returnValue(false));
+
+    StatsAnalyzerApi analyzer;
+    analyzer.InitFrequency();
+
+    std::map<uint32_t, ApiTotalTime> totalTimeMap;
+    totalTimeMap[TEST_THREAD_ID] = {10, 30, 20};
+    const std::string outputFile = "./stats_analyzer_driver_query_failed_utest.csv";
+    std::ofstream totalFile(outputFile);
+    analyzer.WriteTotalTimeData(totalFile, totalTimeMap);
+    totalFile.close();
+    std::ifstream result(outputFile);
+    std::string line;
+    ASSERT_TRUE(std::getline(result, line));
+    EXPECT_EQ("100,20", line);
+    EXPECT_FALSE(std::getline(result, line));
+    result.close();
+    std::remove(outputFile.c_str());
+    EXPECT_FLOAT_EQ(defaultGHz, analyzer.GetSafeHostFreq());
+}
+
+TEST_F(STATS_ANALYZER_API_UTEST, InitFrequencyUsesDefaultForNonPositiveDriverFrequency)
+{
+    constexpr float defaultGHz = 1.0;
+    float driverFreq = 0.0;
+    MOCKER(static_cast<DrvGetHostFreqFunc>(&DrvGetHostFreq)).stubs().with(outBound(driverFreq)).will(returnValue(true));
+
+    StatsAnalyzerApi analyzer;
+    analyzer.InitFrequency();
+
+    std::map<uint32_t, std::map<uint32_t, ApiStatistics>> statisticsMap;
+    statisticsMap[TEST_THREAD_ID][NORMAL_API_HASH] = {20, 20, 20, 1, ACL_RTS_TAG};
+    const std::string outputFile = "./stats_analyzer_invalid_driver_freq_utest.csv";
+    std::ofstream statisticsFile(outputFile);
+    analyzer.WriteStatisticsData(statisticsFile, statisticsMap);
+    statisticsFile.close();
+    std::ifstream result(outputFile);
+    std::string line;
+    ASSERT_TRUE(std::getline(result, line));
+    EXPECT_EQ("100,aclrtMemcpy,ACL_RTS,20,20,20,1", line);
+    EXPECT_FALSE(std::getline(result, line));
+    result.close();
+    std::remove(outputFile.c_str());
+    EXPECT_FLOAT_EQ(defaultGHz, analyzer.GetSafeHostFreq());
+}
+
+TEST_F(STATS_ANALYZER_API_UTEST, InvalidHostFrequencySkipsTotalTimeOutput)
+{
+    StatsAnalyzerApi analyzer;
+    std::map<uint32_t, ApiTotalTime> totalTimeMap;
+    totalTimeMap[TEST_THREAD_ID] = {10, 30, 20};
+    const std::string totalFile = "./stats_analyzer_invalid_freq_total_utest.csv";
+    std::ofstream totalOutput(totalFile);
+
+    const float invalidFreq = 0.0;
+    MOCKER(static_cast<GetSafeHostFreqFunc>(&StatsAnalyzerApi::GetSafeHostFreq)).stubs().will(returnValue(invalidFreq));
+    analyzer.WriteTotalTimeData(totalOutput, totalTimeMap);
+
+    totalOutput.close();
+    EXPECT_TRUE(std::ifstream(totalFile, std::ios::binary).peek() == std::ifstream::traits_type::eof());
+    std::remove(totalFile.c_str());
+}
+
+TEST_F(STATS_ANALYZER_API_UTEST, InvalidHostFrequencySkipsStatisticsOutput)
+{
+    StatsAnalyzerApi analyzer;
+    std::map<uint32_t, std::map<uint32_t, ApiStatistics>> statisticsMap;
+    statisticsMap[TEST_THREAD_ID][NORMAL_API_HASH] = {20, 20, 20, 1, ACL_RTS_TAG};
+    const std::string outputFile = "./stats_analyzer_invalid_freq_statistics_utest.csv";
+    std::ofstream statisticsFile(outputFile);
+    const float invalidFreq = 0.0;
+    MOCKER(static_cast<GetSafeHostFreqFunc>(&StatsAnalyzerApi::GetSafeHostFreq)).stubs().will(returnValue(invalidFreq));
+    analyzer.WriteStatisticsData(statisticsFile, statisticsMap);
+
+    statisticsFile.close();
+    EXPECT_TRUE(std::ifstream(outputFile, std::ios::binary).peek() == std::ifstream::traits_type::eof());
+    std::remove(outputFile.c_str());
+}
+
+TEST_F(STATS_ANALYZER_API_UTEST, InvalidStoredFrequencyUsesDefaultWhenWritingStatistics)
+{
+    StatsAnalyzerApi analyzer;
+    analyzer.hostFreq_ = -1.0;
+    std::map<uint32_t, std::map<uint32_t, ApiStatistics>> statisticsMap;
+    statisticsMap[TEST_THREAD_ID][NORMAL_API_HASH] = {20, 20, 20, 1, ACL_RTS_TAG};
+    const std::string outputFile = "./stats_analyzer_invalid_stored_freq_utest.csv";
+    std::ofstream statisticsFile(outputFile);
+
+    analyzer.WriteStatisticsData(statisticsFile, statisticsMap);
+
+    statisticsFile.close();
+    std::ifstream result(outputFile);
+    std::string line;
+    ASSERT_TRUE(std::getline(result, line));
+    EXPECT_EQ("100,aclrtMemcpy,ACL_RTS,20,20,20,1", line);
+    EXPECT_FALSE(std::getline(result, line));
+    result.close();
+    std::remove(outputFile.c_str());
+}
+
+TEST_F(STATS_ANALYZER_API_UTEST, DrvGetAicoreInfoReturnsSuccessForValidDevice)
+{
+    int64_t freq = 1500;
+    EXPECT_EQ(analysis::dvvp::common::error::PROFILING_SUCCESS, Analysis::Dvvp::Driver::DrvGetAicoreInfo(0, freq));
+    EXPECT_EQ(1500, freq);
+}
 
 TEST_F(STATS_ANALYZER_API_UTEST, GenerateTotalTimeDataSkipSynchronizeIgnoreCase)
 {

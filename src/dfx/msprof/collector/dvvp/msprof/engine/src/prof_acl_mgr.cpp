@@ -2414,7 +2414,7 @@ int32_t ProfAclMgr::MsprofGeOptionsParamConstruct(const std::string& jobInfo, Na
     }
     MsprofInitGeOptionsParamAdaper(params_, jobInfo, geoptionCfg);
     MSPROF_LOGI(
-        "MsprofInitGeOptions, stars_acsq_task Param:%s, taskBlock:%s, sysLpFreq:%d, hcclTrace:%s",
+        "MsprofInitGeOptions, stars_acsq_task Param:%s, taskBlock:%s, sysLpFreq:%d us, hcclTrace:%s",
         params_->stars_acsq_task.c_str(), params_->taskBlock.c_str(), params_->sysLpFreq, params_->hcclTrace.c_str());
 
     params_->l2CacheTaskProfiling = GetJsonStringParam(geoptionCfg, "l2", MSVP_PROF_OFF);

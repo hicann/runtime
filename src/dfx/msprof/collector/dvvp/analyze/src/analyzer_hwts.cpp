@@ -38,8 +38,8 @@ uint8_t AnalyzerHwts::GetRptType(CONST_CHAR_PTR data, uint32_t len)
 void AnalyzerHwts::PrintStats()
 {
     MSPROF_EVENT(
-        "total_size_analyze, module: HWTS, analyzed %" PRIu64 ", total %" PRIu64 ", "
-        "hwts time %u, merge %u",
+        "total_size_analyze, module: HWTS, analyzed %" PRIu64 " bytes, total %" PRIu64 " bytes, "
+        "hwts count %u, merge %u",
         analyzedBytes_, totalBytes_, totalHwtsTimes_, totalHwtsMerges_);
 }
 

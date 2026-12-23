@@ -508,7 +508,7 @@ void ProfGetImplInfo(ProfImplInfo& info)
         MSPROF_LOGW("Failed to get system free ram, reason: %s", e.what());
         info.sysFreeRam = 0;
     }
-    MSPROF_EVENT("Get system free ram: %zu", info.sysFreeRam);
+    MSPROF_EVENT("Get system free ram: %zu bytes", info.sysFreeRam);
 }
 
 FinalizeGuard::~FinalizeGuard()

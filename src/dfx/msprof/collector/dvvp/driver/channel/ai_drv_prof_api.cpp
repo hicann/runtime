@@ -406,7 +406,7 @@ int32_t DrvSocPmuTaskStart(int32_t profDeviceId, AI_DRV_CHANNEL profChannel, std
 
     MSPROF_EVENT(
         "Begin to start profiling DrvSocPmuTaskStart, profDeviceId=%d, profChannel=%d, "
-        "events=%s, configSize=%zu",
+        "events=%s, configSize=%zu bytes",
         profDeviceId, static_cast<int32_t>(profChannel), multiSocPmuEvents.c_str(), configSize);
     struct prof_start_para profStartPara;
     profStartPara.sample_period = 0;
@@ -427,7 +427,7 @@ int32_t DrvSocPmuTaskStart(int32_t profDeviceId, AI_DRV_CHANNEL profChannel, std
 
     MSPROF_EVENT(
         "Succeeded to start profiling DrvSocPmuTaskStart, profDeviceId=%d, profChannel=%d, "
-        "events=%s, configSize=%zu",
+        "events=%s, configSize=%zu bytes",
         profDeviceId, static_cast<int32_t>(profChannel), multiSocPmuEvents.c_str(), configSize);
     return PROFILING_SUCCESS;
 }
@@ -455,7 +455,7 @@ size_t DrvPackSocPmuSize(const std::string& socPmuEvents)
     if (socPmuEvents.find(":") == std::string::npos) {
         socPmuSize += (sizeof(SocPmuTlvCfg) + sizeof(SocPmuConfig));
     }
-    MSPROF_EVENT("Get soc pmu size: %zu, events: %s", socPmuSize, socPmuEvents.c_str());
+    MSPROF_EVENT("Get soc pmu size: %zu bytes, events: %s", socPmuSize, socPmuEvents.c_str());
     return socPmuSize;
 }
 
@@ -475,7 +475,8 @@ void DrvCopySocPmuParam(const std::vector<std::string>& eventsList, void* config
     }
     FUNRET_CHECK_EXPR_ACTION_LOGW(
         (configPos + sizeof(SocPmuConfig)) > configSize, return,
-        "Soc pmu param overflow, configSize: %zu, configPos: %zu.", configSize, configPos);
+        "Soc pmu param overflow, configSize: %zu bytes, configPos: %zu bytes, required: %zu bytes.", configSize,
+        configPos, configPos + sizeof(SocPmuConfig));
     errno_t err =
         memcpy_s(static_cast<uint8_t*>(configP) + configPos, configSize - configPos, &cfg, sizeof(SocPmuConfig));
     FUNRET_CHECK_EXPR_ACTION(err != EOK, return, "Failed to copy soc pmu param.");
@@ -499,7 +500,8 @@ void DrvCopySocPmuNocParam(
     }
     FUNRET_CHECK_EXPR_ACTION_LOGW(
         (configPos + sizeof(SocPmuNocConfig)) > configSize, return,
-        "Soc pmu param overflow, configSize: %zu, configPos: %zu.", configSize, configPos);
+        "Soc pmu param overflow, configSize: %zu bytes, configPos: %zu bytes, required: %zu bytes.", configSize,
+        configPos, configPos + sizeof(SocPmuNocConfig));
     errno_t err =
         memcpy_s(static_cast<uint8_t*>(configP) + configPos, configSize - configPos, &cfg, sizeof(SocPmuNocConfig));
     FUNRET_CHECK_EXPR_ACTION(err != EOK, return, "Failed to copy soc pmu noc param.");
@@ -512,7 +514,7 @@ void DrvCopySocPmuSmmuDFXParam(void* configP, size_t configSize, size_t& configP
     const size_t cfgSize = GetSocPmuSmmuDFXConfigSize(SMMU_DFX_EVENT_NUM);
     void* infoPtr = Utils::ProfMalloc(cfgSize);
     if (infoPtr == nullptr) {
-        MSPROF_LOGE("Failed to malloc soc pmu smmu dfx param, size: %zu.", cfgSize);
+        MSPROF_LOGE("Failed to malloc soc pmu smmu dfx param, size: %zu bytes.", cfgSize);
         return;
     }
     auto* cfg = static_cast<SocPmuSmmuDFXConfig*>(infoPtr);
@@ -525,7 +527,9 @@ void DrvCopySocPmuSmmuDFXParam(void* configP, size_t configSize, size_t& configP
         "Pack soc pmu smmu dfx param, eventNum=%u, smmuOffset=0x%x, regMask=0x%x.", cfg->eventNum,
         cfg->smmuDFXEvent[0].smmuOffset, cfg->smmuDFXEvent[0].regMask);
     if ((configPos + cfgSize) > configSize) {
-        MSPROF_LOGW("Soc pmu smmu dfx param overflow, configSize: %zu, configPos: %zu.", configSize, configPos);
+        MSPROF_LOGW(
+            "Soc pmu smmu dfx param overflow, configSize: %zu bytes, configPos: %zu bytes, required: %zu bytes.",
+            configSize, configPos, configPos + cfgSize);
         Utils::ProfFree(infoPtr);
         return;
     }
@@ -553,7 +557,8 @@ void DrvCopySocPmuTlv(analysis::dvvp::driver::SocPmuTlvType type, void* configP,
     }
     FUNRET_CHECK_EXPR_ACTION_LOGW(
         (configPos + sizeof(SocPmuTlvCfg)) > configSize, return,
-        "Soc pmu param overflow, configSize: %zu, configPos: %zu.", configSize, configPos);
+        "Soc pmu param overflow, configSize: %zu bytes, configPos: %zu bytes, required: %zu bytes.", configSize,
+        configPos, configPos + sizeof(SocPmuTlvCfg));
     errno_t err =
         memcpy_s(static_cast<uint8_t*>(configP) + configPos, configSize - configPos, &tlv, sizeof(SocPmuTlvCfg));
     FUNRET_CHECK_EXPR_ACTION(err != EOK, return, "Failed to copy soc pmu tlv.");

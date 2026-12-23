@@ -256,8 +256,8 @@ int32_t AnalyzerGe::ParseOpData(CONST_CHAR_PTR data)
 void AnalyzerGe::PrintStats()
 {
     MSPROF_EVENT(
-        "total_size_analyze, module: GE, analyzed %" PRIu64 ", total %" PRIu64 ", api time %u, node time %u,"
-        " event time %u, merge %u",
+        "total_size_analyze, module: GE, analyzed %" PRIu64 " bytes, total %" PRIu64 " bytes, api count %u, "
+        "node count %u, event count %u, merge %u",
         analyzedBytes_, totalBytes_, totalApiTimes_, totalNodeTimes_, totalEventTimes_, totalGeMerges_);
 }
 
@@ -594,8 +594,8 @@ void AnalyzerGe::MatchApiInfo(
         if ((api->second.nodeFlag && api->second.modelFlag) || (api->second.nodeFlag && AnalyzerBase::opTypeFlag_)) {
             std::string nodeName = HashData::instance()->GetHashInfo(api->second.opNameHash);
             MSPROF_LOGD(
-                "Success to match ge opinfo data and insert in map."
-                "Key: %u, start: %" PRIu64 ", end: %" PRIu64 ", name %s, context: %u, age: %d.",
+                "Successfully matched ge opinfo data and inserted it into map. "
+                "Key: %u, start: %" PRIu64 " cycle, end: %" PRIu64 " cycle, name %s, context: %u, age: %d.",
                 api->first, api->second.start, api->second.end, nodeName.c_str(), api->second.contextId,
                 api->second.ageFlag);
             AnalyzerBase::geOpInfo_.insert(std::pair<uint32_t, GeOpFlagInfo>(api->first, api->second));

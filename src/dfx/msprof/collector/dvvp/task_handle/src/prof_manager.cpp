@@ -155,7 +155,7 @@ bool ProfManager::CheckHandleSuc(
     bool isOk = false;
     do {
         MSPROF_LOGI(
-            "jobId:%s, period:%d, devices:%s, is_cancel:%d", params->job_id.c_str(), params->profiling_period,
+            "jobId:%s, period:%d s, devices:%s, is_cancel:%d", params->job_id.c_str(), params->profiling_period,
             params->devices.c_str(), params->isCancel);
         if (params->isCancel) { // judge is_cancel
             StopTask(params->job_id);

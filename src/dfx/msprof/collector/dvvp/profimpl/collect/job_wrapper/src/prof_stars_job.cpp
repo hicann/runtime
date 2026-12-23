@@ -173,8 +173,8 @@ int32_t ProfFftsProfileJob::Init(const SHARED_PTR_ALIA<CollectionJobCfg> cfg)
     aivMode_ = aivMode_ | (1 << static_cast<uint32_t>(FFTS_PROF_TYPE_SUBTASK));
 
     MSPROF_LOGI(
-        "ffts profile init success, channelId_(0x%x), cfgMode(0x%x), aicMode(0x%x), aicPeriod(%u),"
-        "aivMode(0x%x), aivPeriod(%u)",
+        "ffts profile initialized successfully, channelId_(0x%x), cfgMode(0x%x), aicMode(0x%x), aicPeriod(%d ms),"
+        " aivMode(0x%x), aivPeriod(%d ms)",
         channelId_, cfgMode_, aicMode_, aicPeriod_, aivMode_, aivPeriod_);
     return PROFILING_SUCCESS;
 }

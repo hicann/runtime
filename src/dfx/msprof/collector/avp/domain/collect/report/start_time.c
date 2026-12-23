@@ -71,8 +71,8 @@ static void CreateHostAndDeviceTime(uint32_t devIndexId)
         if ((t3 - t2) < minDelta || minDelta == 0) {
             minDelta = t3 - t2;
             PROF_CHK_EXPR_ACTION_NODO(
-                mT1 < 0 || mT2 < 0, continue, "The monotonic time is abnormal, mT1 is %" PRIu64 " mT2 is %" PRIu64 ".",
-                mT1, mT2);
+                mT1 < 0 || mT2 < 0, continue,
+                "The monotonic time is abnormal, mT1 is %" PRId64 " ns, mT2 is %" PRId64 " ns.", mT1, mT2);
             g_timeCount.hostMonotonicStart = (uint64_t)(mT2 + mT1) >> 1U;
             g_timeCount.hostCntvctStart = (((t1 + t2) >> 1U) + ((t3 + t4) >> 1U)) >> 1U;
             g_timeCount.devCntvct = deviceCntvct;
@@ -180,8 +180,8 @@ int32_t CreateStartTimeFile(uint32_t deviceId)
     } else {
         CreateHostAndDeviceTime(deviceId);
         MSPROF_LOGI(
-            "devId: %u, hostMonotonicStart=%" PRIu64 " ns, hostCntvctStart=%" PRIu64 " ns, hostCntvctDiff=%" PRIu64
-            ", devCntvct=%" PRIu64 " cycle",
+            "devId: %u, hostMonotonicStart=%" PRIu64 " ns, hostCntvctStart=%" PRIu64 " cycle, hostCntvctDiff=%" PRIu64
+            " cycle, devCntvct=%" PRIu64 " cycle",
             deviceId, g_timeCount.hostMonotonicStart, g_timeCount.hostCntvctStart, g_timeCount.hostCntvctDiff,
             g_timeCount.devCntvct);
         GenDevStartTime();
