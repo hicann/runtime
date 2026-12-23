@@ -88,6 +88,7 @@ public:
     int32_t ReportDefaultData(std::queue<struct Buff>& channelData);
     int32_t ReportBiuPerfData(std::queue<struct Buff>& channelData);
     int32_t ReportLlcBandwidthData(std::queue<struct Buff>& channelData);
+    int32_t ReportSocPmuData(std::queue<struct Buff>& channelData);
     int32_t ReportStarsSocProfileData(std::queue<struct Buff>& channelData);
     int32_t ReportFDieTaskData(std::queue<struct Buff>& channelData);
     // check result

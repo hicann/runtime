@@ -241,6 +241,65 @@ TEST_F(JOB_WRAPPER_PROF_BIU_PERF_JOB_TEST, InitFailsWhenPlatformHasNoBiuPerfGrou
     EXPECT_EQ(PROFILING_FAILED, profBiuPerfJob->Init(collectionJobCfg_));
 }
 
+TEST_F(JOB_WRAPPER_PROF_BIU_PERF_JOB_TEST, InitRejectsModeSwitchMismatch)
+{
+    MOCKER_CPP(
+        &Analysis::Dvvp::Common::Platform::Platform::CheckIfSupport,
+        bool(Analysis::Dvvp::Common::Platform::Platform::*)(const Dvvp::Collect::Platform::PlatformFeature) const)
+        .stubs()
+        .will(returnValue(true));
+    auto profBiuPerfJob = std::make_shared<Analysis::Dvvp::JobWrapper::ProfBiuPerfJob>();
+
+    collectionJobCfg_->jobParams.biuPcSamplingMode = BIU_PERF_MONITOR_MODE;
+    collectionJobCfg_->comParams->params->instrProfiling = "off";
+    collectionJobCfg_->comParams->params->pcSampling = "on";
+    collectionJobCfg_->comParams->params->hostProfiling = false;
+    EXPECT_EQ(PROFILING_FAILED, profBiuPerfJob->Init(collectionJobCfg_));
+
+    collectionJobCfg_->jobParams.biuPcSamplingMode = PC_SAMPLING_MODE;
+    collectionJobCfg_->comParams->params->instrProfiling = "on";
+    collectionJobCfg_->comParams->params->pcSampling = "off";
+    EXPECT_EQ(PROFILING_FAILED, profBiuPerfJob->Init(collectionJobCfg_));
+}
+
+TEST_F(JOB_WRAPPER_PROF_BIU_PERF_JOB_TEST, RcLiteV2InstrProfilingUsesEighteenCoreGroupVector)
+{
+    g_requestedGroupVector.clear();
+    MOCKER_CPP(
+        &Analysis::Dvvp::Common::Platform::Platform::CheckIfSupport,
+        bool(Analysis::Dvvp::Common::Platform::Platform::*)(const Dvvp::Collect::Platform::PlatformFeature) const)
+        .stubs()
+        .will(returnValue(true));
+    MOCKER_CPP(
+        &Analysis::Dvvp::Common::Platform::Platform::GetBiuPerfGroupNum,
+        uint16_t(Analysis::Dvvp::Common::Platform::Platform::*)() const)
+        .stubs()
+        .will(returnValue(static_cast<uint16_t>(BIU_PERF_HIGHER_GROUP_NUM)));
+    MOCKER_CPP(
+        &Analysis::Dvvp::Common::Platform::Platform::GetBiuPerfChannelInfos,
+        std::vector<BiuPerfChannelInfo>(Analysis::Dvvp::Common::Platform::Platform::*)(
+            const std::vector<uint32_t>&, uint32_t) const)
+        .stubs()
+        .will(invoke(CaptureBiuPerfChannelInfos));
+    int64_t aiCoreNum = 18;
+    MOCKER(analysis::dvvp::driver::DrvGetAiCoreNum)
+        .stubs()
+        .with(any(), outBound(aiCoreNum))
+        .will(returnValue(PROFILING_SUCCESS));
+
+    auto profBiuPerfJob = std::make_shared<Analysis::Dvvp::JobWrapper::ProfBiuPerfJob>();
+    collectionJobCfg_->comParams->params->instrProfiling = "on";
+    collectionJobCfg_->comParams->params->pcSampling = "off";
+    collectionJobCfg_->comParams->params->hostProfiling = false;
+    ASSERT_EQ(PROFILING_SUCCESS, profBiuPerfJob->Init(collectionJobCfg_));
+    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
+    MOCKER(analysis::dvvp::driver::DrvInstrProfileStart).stubs().will(invoke(DrvInstrProfileStartStub));
+    ASSERT_EQ(PROFILING_SUCCESS, profBiuPerfJob->Process());
+    const std::vector<uint32_t> expectedGroupVector = {0, 9, 17};
+    EXPECT_EQ(expectedGroupVector, g_requestedGroupVector);
+    EXPECT_EQ(PROFILING_SUCCESS, profBiuPerfJob->Uninit());
+}
+
 // New driver version: Process should use BiuProfileConfigTV2 (with reportDataLoss) as the parameter.
 TEST_F(JOB_WRAPPER_PROF_BIU_PERF_JOB_TEST, ProcessUsesV2ConfigOnNewDriver)
 {

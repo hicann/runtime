@@ -962,6 +962,26 @@ TEST_F(JOB_WRAPPER_STARS_SOC_LOG_JOB_TEST, Init)
     EXPECT_EQ(PROFILING_FAILED, profStarsSocLogJob->Init(collectionJobCfg_));
 }
 
+namespace {
+bool g_capturedAccProfileValidForTest = false;
+DrvPeripheralProfileCfg g_capturedAccProfileCfgForTest;
+
+int32_t CaptureAccProfileStartForTest(
+    DrvPeripheralProfileCfg& cfg, const std::vector<int32_t>&, const std::vector<std::string>&,
+    const std::vector<int32_t>&, const std::vector<std::string>&)
+{
+    g_capturedAccProfileCfgForTest = cfg;
+    g_capturedAccProfileValidForTest = true;
+    return PROFILING_SUCCESS;
+}
+
+void ClearCapturedAccProfileForTest()
+{
+    g_capturedAccProfileCfgForTest = DrvPeripheralProfileCfg{};
+    g_capturedAccProfileValidForTest = false;
+}
+} // namespace
+
 class JOB_WRAPPER_PROF_FFTS_JOB_TEST : public testing::Test {
 protected:
     virtual void SetUp()
@@ -981,6 +1001,7 @@ protected:
     virtual void TearDown()
     {
         GlobalMockObject::reset();
+        ClearCapturedAccProfileForTest();
         collectionJobCfg_.reset();
     }
 
@@ -1027,7 +1048,21 @@ TEST_F(JOB_WRAPPER_PROF_FFTS_JOB_TEST, Process)
     profFftsJob->Init(collectionJobCfg_);
 
     MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
+    MOCKER(analysis::dvvp::driver::DrvAccProfileStart)
+        .stubs()
+        .with(any(), any(), any(), any(), any())
+        .will(invoke(CaptureAccProfileStartForTest));
+    MOCKER_CPP(&Platform::Platform::GetMaxMonitorNumber).stubs().will(returnValue(static_cast<uint16_t>(10)));
     EXPECT_EQ(PROFILING_SUCCESS, profFftsJob->Process());
+    constexpr uint32_t expectedType = (1U << analysis::dvvp::driver::FFTS_PROF_TYPE_TASK_BASE) |
+                                      (1U << analysis::dvvp::driver::FFTS_PROF_TYPE_BLOCK) |
+                                      (1U << analysis::dvvp::driver::FFTS_PROF_TYPE_SUBTASK);
+    ASSERT_TRUE(g_capturedAccProfileValidForTest);
+    EXPECT_EQ(analysis::dvvp::driver::PROF_CHANNEL_FFTS_PROFILE_TASK, g_capturedAccProfileCfgForTest.profChannel);
+    EXPECT_EQ(3U, g_capturedAccProfileCfgForTest.cfgMode);
+    EXPECT_EQ(expectedType, g_capturedAccProfileCfgForTest.aicMode);
+    EXPECT_EQ(expectedType, g_capturedAccProfileCfgForTest.aivMode);
+    EXPECT_EQ(PROFILING_SUCCESS, profFftsJob->Uninit());
 }
 
 TEST_F(JOB_WRAPPER_PROF_FFTS_JOB_TEST, Uninit)
@@ -1966,7 +2001,11 @@ protected:
         collectionJobCfg_->comParams = comParams;
         collectionJobCfg_->jobParams.events = std::make_shared<std::vector<std::string> >(0);
     }
-    virtual void TearDown() { collectionJobCfg_.reset(); }
+    virtual void TearDown()
+    {
+        GlobalMockObject::reset();
+        collectionJobCfg_.reset();
+    }
 
 public:
     std::shared_ptr<Analysis::Dvvp::JobWrapper::CollectionJobCfg> collectionJobCfg_;
@@ -2002,6 +2041,23 @@ TEST_F(JOB_WRAPPER_PROF_SOC_PMU_JOB_TEST, Base)
     EXPECT_EQ(PROFILING_SUCCESS, profSocPmuJob->Init(collectionJobCfg_));
     EXPECT_EQ(PROFILING_SUCCESS, profSocPmuJob->Process());
     EXPECT_EQ(PROFILING_SUCCESS, profSocPmuJob->Uninit());
+}
+
+TEST_F(JOB_WRAPPER_PROF_SOC_PMU_JOB_TEST, InitRejectsUnsupportedPlatform)
+{
+    GlobalMockObject::verify();
+    collectionJobCfg_->comParams->params->l2CacheTaskProfiling = "on";
+    collectionJobCfg_->comParams->params->npuEvents = "HA:0x1,0x2;SMMU:0x8a,0x8b";
+    MOCKER_CPP(&Platform::CheckIfSupport, bool(Platform::*)(const PlatformFeature) const)
+        .stubs()
+        .will(returnValue(false));
+    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
+    MOCKER(analysis::dvvp::driver::DrvSocPmuTaskStart).expects(never());
+
+    auto profSocPmuJob = std::make_shared<Analysis::Dvvp::JobWrapper::ProfSocPmuTaskJob>();
+    EXPECT_EQ(PROFILING_FAILED, profSocPmuJob->Init(collectionJobCfg_));
+    EXPECT_EQ(PROFILING_SUCCESS, profSocPmuJob->Uninit());
+    GlobalMockObject::verify();
 }
 
 class JOB_WRAPPER_PROF_L2_CACHE_JOB_TEST : public testing::Test {

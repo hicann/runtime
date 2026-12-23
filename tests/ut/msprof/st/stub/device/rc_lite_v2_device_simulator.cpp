@@ -121,6 +121,9 @@ int32_t RcLiteV2DeviceSimulator::ProfDrvStart(uint32_t channelId, const ProfStar
         case CHANNEL_LLC:
             DataMgr().ReportLlcBandwidthData(dataQueue);
             break;
+        case analysis::dvvp::driver::PROF_CHANNEL_SOC_PMU:
+            DataMgr().ReportSocPmuData(dataQueue);
+            break;
         case CHANNEL_STARS_SOC_PROFILE_BUFFER:
             DataMgr().ReportStarsSocProfileData(dataQueue);
             break;

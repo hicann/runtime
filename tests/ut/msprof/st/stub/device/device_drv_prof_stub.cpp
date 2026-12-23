@@ -10,6 +10,7 @@
 
 #include "device_drv_prof_stub.h"
 #include <cstring>
+#include <mutex>
 #include <cstdio>
 #include <cstddef>
 #include <set>
@@ -23,8 +24,43 @@ int prof_drv_get_channels(unsigned int device_id, channel_list_t* channels)
     return SimulatorMgr().ProfDrvGetChannels(device_id, *channels);
 }
 
+namespace {
+std::map<std::pair<uint32_t, uint32_t>, std::vector<uint8_t>> gProfileStartConfigsForTest;
+std::mutex gProfileStartConfigMutexForTest;
+} // namespace
+
+namespace Cann {
+namespace Dvvp {
+namespace Test {
+void RecordProfileStartConfigForTest(uint32_t deviceId, uint32_t channelId, const void* userData, uint32_t userDataSize)
+{
+    if (userData == nullptr || userDataSize == 0U) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(gProfileStartConfigMutexForTest);
+    const auto* data = static_cast<const uint8_t*>(userData);
+    gProfileStartConfigsForTest[{deviceId, channelId}] = std::vector<uint8_t>(data, data + userDataSize);
+}
+
+void ResetProfileStartConfigForTest()
+{
+    std::lock_guard<std::mutex> lock(gProfileStartConfigMutexForTest);
+    gProfileStartConfigsForTest.clear();
+}
+
+std::map<std::pair<uint32_t, uint32_t>, std::vector<uint8_t>> GetProfileStartConfigsForTest()
+{
+    std::lock_guard<std::mutex> lock(gProfileStartConfigMutexForTest);
+    return gProfileStartConfigsForTest;
+}
+} // namespace Test
+} // namespace Dvvp
+} // namespace Cann
+
 int prof_drv_start(unsigned int device_id, unsigned int channel_id, struct prof_start_para* start_para)
 {
+    Cann::Dvvp::Test::RecordProfileStartConfigForTest(
+        device_id, channel_id, start_para->user_data, start_para->user_data_size);
     Cann::Dvvp::Test::RecordStarsSocProfileConfigForTest(channel_id, start_para->user_data, start_para->user_data_size);
     return SimulatorMgr().ProfDrvStart(device_id, channel_id, *start_para);
 }

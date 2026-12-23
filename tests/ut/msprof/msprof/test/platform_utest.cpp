@@ -156,6 +156,23 @@ TEST_F(PLATFORM_UTEST, NtsMetricsParamValidationRejectsUnsupportedPlatform)
     EXPECT_TRUE(params->ntsPmuEvents.empty());
 }
 
+TEST_F(PLATFORM_UTEST, NtsMetricsParamValidationRejectsRcLiteV2)
+{
+    auto platform = Platform::instance();
+    EXPECT_EQ(PROFILING_SUCCESS, platform->Uninit());
+    MOCKER_CPP(&ConfigManager::GetPlatformType).stubs().will(returnValue(static_cast<PlatformType>(18)));
+    EXPECT_EQ(PROFILING_SUCCESS, platform->Init());
+    EXPECT_EQ(false, platform->CheckIfSupport(PLATFORM_TASK_NTS));
+
+    auto params = std::make_shared<analysis::dvvp::message::ProfileParams>();
+    params->devices = "all";
+    params->ntsMetrics = "PipeUtilization";
+
+    EXPECT_EQ(false, ParamValidation::instance()->CheckNtsMetricsIsValid(params));
+    EXPECT_EQ(false, ParamValidation::instance()->CheckProfilingParams(params));
+    EXPECT_TRUE(params->ntsPmuEvents.empty());
+}
+
 TEST_F(PLATFORM_UTEST, NtsMetricsReturnsEmptyBeforePlatformInit)
 {
     auto platform = Platform::instance();
@@ -620,6 +637,7 @@ TEST_F(PLATFORM_UTEST, RcLiteV2PlatformFeatures)
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_L2_CACHE_PMU));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_BLOCK));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_INSTR_PROFILING));
+    EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_TASK_SOC_PMU));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_SYS_DEVICE_LOW_POWER));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_SYS_DEVICE_QOS));
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_SYS_MEM_SERVICEFLOW));
@@ -629,6 +647,8 @@ TEST_F(PLATFORM_UTEST, RcLiteV2PlatformFeatures)
     EXPECT_EQ(true, platform.FeatureIsSupport(PLATFORM_ACLAPI_SETDEVICE_ENABLE));
     EXPECT_EQ(false, platform.FeatureIsSupport(PLATFORM_TASK_FWK));
     EXPECT_EQ(false, platform.FeatureIsSupport(PLATFORM_TASK_RUNTIME));
+    EXPECT_EQ(false, platform.FeatureIsSupport(PLATFORM_TASK_NTS));
+    EXPECT_EQ("", platform.GetNtsEvents("PipeUtilization"));
 }
 
 TEST_F(PLATFORM_UTEST, RcLiteV2PlatformReflection)
@@ -640,6 +660,30 @@ TEST_F(PLATFORM_UTEST, RcLiteV2PlatformReflection)
     std::string aicEvent;
     EXPECT_EQ(PROFILING_SUCCESS, platform->GetAiPmuMetrics("L2Cache", aicEvent));
     EXPECT_EQ("0x424,0x425,0x426,0x42a,0x42b,0x42c", aicEvent);
+    EXPECT_EQ(BIU_PERF_HIGHER_GROUP_NUM, platform->GetBiuPerfGroupNum());
+    EXPECT_EQ("", platform->GetNtsEvents("PipeUtilization"));
+}
+
+TEST_F(PLATFORM_UTEST, RcLiteV2BiuPerfUsesEighteenCoreGroups)
+{
+    RcLiteV2PlatformStub platform;
+    const std::vector<uint32_t> groupVector = {0, 9, 17};
+    const auto channelInfos = platform.GetBiuPerfChannelInfos(groupVector, BIU_PERF_LOWER_GROUP_NUM);
+    ASSERT_EQ(static_cast<size_t>(BIU_PERF_LOWER_GROUP_NUM * INSTR_PROFILING_GROUP_CHANNEL_NUM), channelInfos.size());
+    const std::vector<BiuPerfChannelInfo> expected = {
+        {0, 0, 0, 11}, {0, 1, 0, 12},  {0, 2, 0, 13},  {1, 0, 9, 14},  {1, 1, 9, 15},
+        {1, 2, 9, 16}, {2, 0, 17, 17}, {2, 1, 17, 18}, {2, 2, 17, 19},
+    };
+    for (size_t i = 0; i < expected.size(); ++i) {
+        EXPECT_EQ(expected[i], channelInfos[i]);
+    }
+}
+
+TEST_F(PLATFORM_UTEST, RcLiteV2BiuPerfRejectsEmptyGroupVector)
+{
+    RcLiteV2PlatformStub platform;
+    EXPECT_TRUE(platform.GetBiuPerfChannelInfos({}, BIU_PERF_LOWER_GROUP_NUM).empty());
+    EXPECT_EQ("", platform.GetNtsEvents("UnknownNtsMetrics"));
 }
 
 TEST_F(PLATFORM_UTEST, ModenaPlatformMetrics)

@@ -13,6 +13,7 @@
 
 #include <vector>
 #include <map>
+#include <utility>
 
 #include "ascend_hal.h"
 #include "ascend_inpackage_hal.h"
@@ -29,6 +30,10 @@ const std::map<uint32_t, std::vector<uint8_t>>& GetQosQueriedMpamIdsByDeviceForT
 int32_t GetLowPowerPeriodUsForTest();
 bool GetLowPowerEnabledForTest();
 void RecordStarsSocProfileConfigForTest(uint32_t channelId, const void* userData, uint32_t userDataSize);
+void RecordProfileStartConfigForTest(
+    uint32_t deviceId, uint32_t channelId, const void* userData, uint32_t userDataSize);
+void ResetProfileStartConfigForTest();
+std::map<std::pair<uint32_t, uint32_t>, std::vector<uint8_t>> GetProfileStartConfigsForTest();
 } // namespace Test
 } // namespace Dvvp
 } // namespace Cann

@@ -338,6 +338,16 @@ int32_t DataManager::ReportLlcBandwidthData(std::queue<struct Buff>& channelData
     return PushU32Samples(channelData, llcSamples);
 }
 
+int32_t DataManager::ReportSocPmuData(std::queue<struct Buff>& channelData)
+{
+    // Channel 134 carries HA and SMMU samples on RC Lite V2. Test-only markers keep
+    // the two PMU types distinguishable after Runtime writes the channel data.
+    constexpr uint32_t haSampleType = 1;
+    constexpr uint32_t smmuSampleType = 2;
+    const std::vector<std::vector<uint32_t>> samples = {{haSampleType, 0x1, 100}, {smmuSampleType, 0x2, 200}};
+    return PushU32Samples(channelData, samples);
+}
+
 int32_t DataManager::ReportStarsSocProfileData(std::queue<struct Buff>& channelData)
 {
     // Channel 52 carries accelerator bandwidth and low-power samples. The first

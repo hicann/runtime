@@ -55,6 +55,7 @@ void MsprofStart::UnInit()
     deviceCheckList_.clear();
     hostCheckList_.clear();
     bitCheckList_.clear();
+    ResetProfileStartConfigForTest();
     ResetQosProfileQueryCountForTest();
     qosStreamCountForTest_ = 0U;
     qosQueriedMpamIdsByDeviceForTest_.clear();
