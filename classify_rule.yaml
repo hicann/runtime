@@ -28,6 +28,10 @@ acl:
       - src/acl/aclrt_impl/acl_rt_device_dispatch.h
       - src/acl/aclrt_impl/acl_rt_event_dispatch.h
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.h
+      # Runtime UTs compile and exercise the dispatch implementations.
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch_standard_soc.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch_stub.cpp
   llt:
     ut_check: true
     st_check: false
@@ -41,6 +45,9 @@ rts_common:
       - src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch_standard_soc.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch_stub.cpp
     unrelease:
       - src/runtime_compact
       - tests/depends/runtime

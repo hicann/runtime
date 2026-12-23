@@ -274,6 +274,18 @@ public:
     virtual aclError aclrtMemcpy(
         void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
         rtMemcpyKind_t executionKind);
+    virtual aclError aclrtMemcpyAsync(
+        void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
+        rtMemcpyKind_t executionKind, aclrtStream stream);
+    virtual aclError aclrtMemcpyAsyncWithCondition(
+        void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
+        rtMemcpyKind_t executionKind, aclrtStream stream, rtMemcpyConfig_t* config);
+    virtual aclError aclrtGetMemcpyDescSize(aclrtMemcpyKind kind, rtMemcpyKind executionKind, size_t* descSize);
+    virtual aclError aclrtMemcpyAsyncWithDesc(
+        void* desc, aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream);
+    virtual aclError aclrtMemcpyAsyncWithOffset(
+        void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count, uint64_t srcDataOffset,
+        aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream);
     virtual aclError aclrtMemset(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count);
     virtual aclError aclrtMemcpy2d(
         void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
@@ -915,6 +927,24 @@ public:
         aclrtMemcpy, aclError(
                          void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
                          rtMemcpyKind_t executionKind));
+    MOCK_METHOD7(
+        aclrtMemcpyAsync, aclError(
+                              void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
+                              rtMemcpyKind_t executionKind, aclrtStream stream));
+    MOCK_METHOD8(
+        aclrtMemcpyAsyncWithCondition,
+        aclError(
+            void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
+            rtMemcpyKind_t executionKind, aclrtStream stream, rtMemcpyConfig_t* config));
+    MOCK_METHOD3(aclrtGetMemcpyDescSize, aclError(aclrtMemcpyKind kind, rtMemcpyKind executionKind, size_t* descSize));
+    MOCK_METHOD4(
+        aclrtMemcpyAsyncWithDesc,
+        aclError(void* desc, aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream));
+    MOCK_METHOD9(
+        aclrtMemcpyAsyncWithOffset,
+        aclError(
+            void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count,
+            uint64_t srcDataOffset, aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream));
     MOCK_METHOD4(aclrtMemset, aclError(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count));
     MOCK_METHOD8(
         aclrtMemcpy2d, aclError(

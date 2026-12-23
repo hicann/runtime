@@ -2373,6 +2373,7 @@ TEST_F(UTEST_ACL_Runtime, memory_memcpy)
 
 TEST_F(UTEST_ACL_Runtime, memory_memcpyAsync)
 {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsync(_, _, _, _, _, _)).Times(0);
     void* dst = (void*)0x01;
     void* src = (void*)0x02;
     aclrtStream stream = (aclrtStream)0x10;
@@ -2412,8 +2413,9 @@ TEST_F(UTEST_ACL_Runtime, memory_memcpyAsync)
     ret = aclrtMemcpyAsync(dst, 1, src, 1, (aclrtMemcpyKind)0x7FFFFFFF, stream);
     EXPECT_NE(ret, ACL_SUCCESS);
 
-    // aclrtMemcpyAsync failed
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsync(_, _, _, _, _, _))
+    EXPECT_CALL(
+        MockFunctionTest::aclStubInstance(),
+        aclrtMemcpyAsync(dst, 1, src, 1, ACL_MEMCPY_DEVICE_TO_DEVICE, RT_MEMCPY_DEVICE_TO_DEVICE, stream))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtMemcpyAsync(dst, 1, src, 1, ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
@@ -2424,6 +2426,8 @@ TEST_F(UTEST_ACL_Runtime, zero_size_memory_ops_return_before_runtime_call)
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpy(_, _, _, _, _)).Times(0);
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsync(_, _, _, _, _, _)).Times(0);
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncEx(_, _, _, _, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpyAsync(_, _, _, _, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpyAsyncWithCondition(_, _, _, _, _, _, _, _)).Times(0);
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemset(_, _, _, _)).Times(0);
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemsetAsync(_, _, _, _, _)).Times(0);
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpy(_, _, _, _, _, _)).Times(0);
@@ -2776,6 +2780,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtMemsetD32Async_failed_with_unaligned_ptr)
 
 TEST_F(UTEST_ACL_Runtime, memory_memcpyAsyncWithCondition)
 {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncEx(_, _, _, _, _, _, _)).Times(0);
     void* dst = (void*)0x01;
     void* src = (void*)0x02;
     aclrtStream stream = (aclrtStream)0x10;
@@ -2819,8 +2824,10 @@ TEST_F(UTEST_ACL_Runtime, memory_memcpyAsyncWithCondition)
     ret = aclrtMemcpyAsyncWithCondition(dst, 1, src, 1, (aclrtMemcpyKind)0x7FFFFFFF, stream);
     EXPECT_NE(ret, ACL_SUCCESS);
 
-    // aclrtMemcpyAsync failed
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncEx(_, _, _, _, _, _, _))
+    EXPECT_CALL(
+        MockFunctionTest::aclStubInstance(),
+        aclrtMemcpyAsyncWithCondition(
+            dst, 1, src, 1, ACL_MEMCPY_DEVICE_TO_DEVICE, RT_MEMCPY_DEVICE_TO_DEVICE, stream, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtMemcpyAsyncWithCondition(dst, 1, src, 1, ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
@@ -5442,6 +5449,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtGetLastError)
 
 TEST_F(UTEST_ACL_Runtime, aclrtMemcpyAsyncWithDesc_failed_with_invalid_args)
 {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsMemcpyAsyncWithDesc(_, _, _, _)).Times(0);
     auto ret = aclrtMemcpyAsyncWithDesc(nullptr, ACL_MEMCPY_HOST_TO_HOST, nullptr);
     EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 
@@ -5449,7 +5457,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtMemcpyAsyncWithDesc_failed_with_invalid_args)
     ret = aclrtMemcpyAsyncWithDesc(desc, ACL_MEMCPY_HOST_TO_HOST, nullptr);
     EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsMemcpyAsyncWithDesc(_, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpyAsyncWithDesc(_, _, _, _))
         .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
 
     auto stream = reinterpret_cast<aclrtStream>(0x4000U);
@@ -5461,28 +5469,29 @@ TEST_F(UTEST_ACL_Runtime, aclrtMemcpyAsyncWithDesc_failed_with_invalid_args)
 
 TEST_F(UTEST_ACL_Runtime, aclrtMemcpyAsyncWithOffset)
 {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _)).Times(0);
     auto ret = aclrtMemcpyAsyncWithOffset(nullptr, 0, 0, nullptr, 0, 0, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, nullptr);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
     ret = aclrtMemcpyAsyncWithOffset(nullptr, 0, 0, nullptr, 0, 0, ACL_MEMCPY_HOST_TO_HOST, nullptr);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _, _))
         .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
     ret = aclrtMemcpyAsyncWithOffset(nullptr, 0, 0, nullptr, 1, 0, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, nullptr);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _, _))
         .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
     ret = aclrtMemcpyAsyncWithOffset(nullptr, 0, 0, nullptr, 1, 0, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, nullptr);
     EXPECT_EQ(ret, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _, _))
         .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
     ret = aclrtMemcpyAsyncWithOffset(nullptr, 0, 0, nullptr, 1, 0, ACL_MEMCPY_HOST_TO_HOST, nullptr);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _, _))
         .WillOnce(Return(RT_ERROR_NONE));
     ret = aclrtMemcpyAsyncWithOffset(nullptr, 0, 0, nullptr, 1, 0, ACL_MEMCPY_HOST_TO_HOST, nullptr);
     EXPECT_EQ(ret, ACL_SUCCESS);
@@ -5501,11 +5510,58 @@ TEST_F(UTEST_ACL_Runtime, aclrtMemcpyAsyncWithDesc_success)
 
 TEST_F(UTEST_ACL_Runtime, aclrtGetMemcpyDescSize_failed_with_invalid_args)
 {
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsGetMemcpyDescSize(_, _)).Times(0);
     size_t descSize = 0U;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsGetMemcpyDescSize(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetMemcpyDescSize(_, _, _))
         .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
     const auto ret = aclrtGetMemcpyDescSize(ACL_MEMCPY_HOST_TO_HOST, &descSize);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(UTEST_ACL_Runtime, MemcpyDescriptorApisCheckKindBoundsBeforeDispatch)
+{
+    static_assert(ACL_MEMCPY_INTER_DEVICE_TO_DEVICE == 7, "Existing ACL copy direction values must stay stable");
+    auto& stub = MockFunctionTest::aclStubInstance();
+    size_t size = 99U;
+    auto stream = reinterpret_cast<aclrtStream>(0x4000U);
+    constexpr auto last = ACL_MEMCPY_INTER_DEVICE_TO_DEVICE;
+    EXPECT_CALL(stub, aclrtGetMemcpyDescSize(last, RT_MEMCPY_KIND_INTER_DEVICE_TO_DEVICE, &size))
+        .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+    EXPECT_CALL(stub, aclrtMemcpyAsyncWithDesc(&size, last, RT_MEMCPY_KIND_INTER_DEVICE_TO_DEVICE, stream))
+        .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+    EXPECT_EQ(aclrtGetMemcpyDescSize(last, &size), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(aclrtMemcpyAsyncWithDesc(&size, last, stream), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+
+    const auto negativeKind = static_cast<aclrtMemcpyKind>(-1);
+    EXPECT_EQ(aclrtGetMemcpyDescSize(negativeKind, &size), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(aclrtMemcpyAsyncWithDesc(&size, negativeKind, stream), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(size, 99U);
+}
+
+TEST_F(UTEST_ACL_Runtime, MemcpyDescriptorApisReportPublicKindRange)
+{
+    constexpr char expectedRange[] =
+        "[ACL_MEMCPY_HOST_TO_HOST(0), ACL_MEMCPY_INTER_DEVICE_TO_DEVICE(7)] for aclrtMemcpyKind. "
+        "Descriptor copies support only ACL_MEMCPY_INNER_DEVICE_TO_DEVICE(6)";
+    const auto invalidKind = static_cast<aclrtMemcpyKind>(8);
+    size_t descSize = 99U;
+    ErrorMsgCapture sizeError;
+    auto& stub = MockFunctionTest::aclStubInstance();
+    EXPECT_CALL(stub, aclrtGetMemcpyDescSize(_, _, _)).Times(0);
+    EXPECT_CALL(stub, ReportPredefinedErrMsg(_, _, _)).WillOnce(Invoke(&sizeError, &ErrorMsgCapture::Capture));
+    EXPECT_EQ(aclrtGetMemcpyDescSize(invalidKind, &descSize), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(descSize, 99U);
+    EXPECT_EQ(sizeError.errorCode, "EH0007");
+    EXPECT_THAT(sizeError.keys, ElementsAre("func", "value", "param", "expect"));
+    EXPECT_THAT(sizeError.values, ElementsAre("aclrtGetMemcpyDescSize", "UNKNOWN(8)", "kind", expectedRange));
+
+    ErrorMsgCapture copyError;
+    EXPECT_CALL(stub, aclrtMemcpyAsyncWithDesc(_, _, _, _)).Times(0);
+    EXPECT_CALL(stub, ReportPredefinedErrMsg(_, _, _)).WillOnce(Invoke(&copyError, &ErrorMsgCapture::Capture));
+    EXPECT_EQ(aclrtMemcpyAsyncWithDesc(&descSize, invalidKind, nullptr), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(copyError.errorCode, "EH0007");
+    EXPECT_THAT(copyError.keys, ElementsAre("func", "value", "param", "expect"));
+    EXPECT_THAT(copyError.values, ElementsAre("aclrtMemcpyAsyncWithDesc", "UNKNOWN(8)", "kind", expectedRange));
 }
 
 TEST_F(UTEST_ACL_Runtime, aclrtGetMemcpyDescSize_success)
@@ -10923,7 +10979,8 @@ TEST_F(UTEST_ACL_Runtime, aclrtTemplateMemcpyAsyncTest)
     float* dst = reinterpret_cast<float*>(0x02);
     aclrtStream stream = reinterpret_cast<aclrtStream>(0x03);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsync(_, _, _, _, _, _)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpyAsync(_, _, _, _, _, _, _))
+        .WillOnce(Return(RT_ERROR_NONE));
     aclError ret =
         aclrtMemcpyAsync(dst, 10 * sizeof(float), src, 10 * sizeof(float), ACL_MEMCPY_HOST_TO_DEVICE, stream);
     EXPECT_EQ(ret, ACL_SUCCESS);
@@ -11932,4 +11989,59 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceFlags_propagates_context_and_support_errors
     EXPECT_EQ(aclrtGetDeviceFlags(&flags), ACL_ERROR_RT_CONTEXT_NULL);
     EXPECT_EQ(aclrtGetDeviceFlags(&flags), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(flags, UINT32_MAX);
+}
+
+TEST_F(UTEST_ACL_Runtime, acl_async_memory_private_dispatch_preserves_inputs)
+{
+    uint32_t src = 1U;
+    uint32_t dst = 0U;
+    auto stream = reinterpret_cast<aclrtStream>(0x4000U);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsync(_, _, _, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncEx(_, _, _, _, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsGetMemcpyDescSize(_, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtsMemcpyAsyncWithDesc(_, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsyncWithOffset(_, _, _, _, _, _, _, _)).Times(0);
+    EXPECT_CALL(
+        MockFunctionTest::aclStubInstance(),
+        aclrtMemcpyAsync(&dst, 4U, &src, 4U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT, stream))
+        .WillOnce(Return(ACL_SUCCESS));
+    EXPECT_EQ(aclrtMemcpyAsync(&dst, 4U, &src, 4U, ACL_MEMCPY_DEFAULT, stream), ACL_SUCCESS);
+    EXPECT_CALL(
+        MockFunctionTest::aclStubInstance(),
+        aclrtMemcpyAsyncWithCondition(&dst, 4U, &src, 4U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT, stream, _))
+        .WillOnce(Invoke(
+            [](void*, uint64_t, const void*, uint64_t, aclrtMemcpyKind, rtMemcpyKind_t, aclrtStream,
+               rtMemcpyConfig_t* config) -> aclError {
+                EXPECT_NE(config, nullptr);
+                EXPECT_EQ(config->numAttrs, 1U);
+                EXPECT_EQ(config->attrs[0].id, RT_MEMCPY_ATTRIBUTE_CHECK);
+                EXPECT_EQ(config->attrs[0].value.checkBitmap, 2U);
+                return ACL_SUCCESS;
+            }));
+    EXPECT_EQ(aclrtMemcpyAsyncWithCondition(&dst, 4U, &src, 4U, ACL_MEMCPY_DEFAULT, stream), ACL_SUCCESS);
+    size_t size = 0U;
+    EXPECT_CALL(
+        MockFunctionTest::aclStubInstance(),
+        aclrtGetMemcpyDescSize(ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, &size))
+        .WillOnce(DoAll(SetArgPointee<2>(64U), Return(ACL_SUCCESS)));
+    EXPECT_EQ(aclrtGetMemcpyDescSize(ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, &size), ACL_SUCCESS);
+    EXPECT_EQ(size, 64U);
+    EXPECT_CALL(
+        MockFunctionTest::aclStubInstance(),
+        aclrtMemcpyAsyncWithDesc(
+            &dst, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, stream))
+        .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+    EXPECT_EQ(
+        aclrtMemcpyAsyncWithDesc(&dst, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, stream), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    void* dstAddr = &dst;
+    const void* srcAddr = &src;
+    EXPECT_CALL(
+        MockFunctionTest::aclStubInstance(),
+        aclrtMemcpyAsyncWithOffset(
+            &dstAddr, 64U, 12U, &srcAddr, 4U, 8U, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE,
+            RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, stream))
+        .WillOnce(Return(ACL_SUCCESS));
+    EXPECT_EQ(
+        aclrtMemcpyAsyncWithOffset(&dstAddr, 64U, 12U, &srcAddr, 4U, 8U, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, stream),
+        ACL_SUCCESS);
 }

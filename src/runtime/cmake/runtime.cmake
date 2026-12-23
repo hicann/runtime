@@ -267,6 +267,7 @@ set(libruntime_api_aclrt_impl_src_files
  	${RUNTIME_DIR}/src/acl/aclrt_impl/stream.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/memory.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch_standard_soc.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
@@ -682,6 +683,7 @@ macro(add_runtime_api_library target_name)
     add_library(${target_name} SHARED
         ${libruntime_api_src_files}
         ${libruntime_api_src_files_optional}
+        ${RUNTIME_API_DIR}/acl/acl_api_enum_log.cc
         ${RUNTIME_DIR}/src/runtime/api/api.cc
         ${RUNTIME_CORE_DIR}/src/profiler/prof_map_ge_model_device.cc
         ${RUNTIME_CORE_DIR}/src/plugin_manage/runtime_keeper.cc
@@ -694,6 +696,7 @@ macro(add_runtime_api_library target_name)
     )
 
     target_compile_definitions(${target_name} PRIVATE
+        RUNTIME_ENABLE_ENUM_LOG_NAMES=$<BOOL:${RUNTIME_ENABLE_ENUM_LOG_NAMES}>
         -DSTATIC_RT_LIB=0  # set 1 when not split so
         -DRUNTIME_API=1  # set 1 when split so and in libruntime.so
     )

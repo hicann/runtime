@@ -38,7 +38,7 @@ set(RUNTIME_API_WEAK_REAL_SRC_FILES
     ${RUNTIME_API_DIR}/api_c_device_topology.cc            # 26 stubs
     ${RUNTIME_API_DIR}/api_c_snapshot.cc                   # 10 stubs
     ${RUNTIME_API_DIR}/api_c_soma.cc                       # 7 stubs
-    ${RUNTIME_API_DIR}/api_c_standard_soc.cc               # 98 stubs; rtMallocCached uses the strong arch5162 provider
+    ${RUNTIME_API_DIR}/api_c_standard_soc.cc               # 96 stubs; rtMallocCached uses the strong arch5162 provider
     ${RUNTIME_API_DIR}/api_c_task.cc                       # 8 stubs
     ${RUNTIME_API_DIR}/api_c_uvm.cc                        # 7 stubs
     ${RUNTIME_API_DIR}/api_c_xpu.cc                        # 4 stubs
@@ -438,6 +438,7 @@ set(libruntime_aclrt_impl_src_files
     ${ACL_GENERATED_IMPL_STUB_SOURCE}
     ${ACL_IMPL_WEAK_REAL_SRC_FILES}
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch_stub.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp

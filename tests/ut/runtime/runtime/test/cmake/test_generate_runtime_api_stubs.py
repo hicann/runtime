@@ -188,6 +188,37 @@ RUNTIME_API_STUB(rtNoop)
                         "HIDDEN" if product == "arch5162" else "EXPORT",
                     )
 
+    def test_retired_async_memory_apis_follow_product_stub_visibility(self):
+        _, catalog = GENERATOR.parse_catalog(
+            REPO_ROOT / "src/runtime/api/runtime_api_stub_catalog.def"
+        )
+        names_to_check = (
+            "rtMemcpyAsync",
+            "rtMemcpyAsyncEx",
+            "rtMemcpyAsyncWithOffset",
+            "rtMemcpyD2DAddrAsync",
+            "rtsMemcpyAsyncWithDesc",
+            "rtsGetMemcpyDescSize",
+        )
+        for product, expected_visibility in (
+            ("tiny", "EXPORT"),
+            ("arch5162", "HIDDEN"),
+        ):
+            _, names, stub_visibility, visibility_overrides = GENERATOR.parse_product_def(
+                REPO_ROOT / f"src/runtime/cmake/{product}_unsupported_runtime_api.def"
+            )
+            for name in names_to_check:
+                with self.subTest(product=product, api=name):
+                    self.assertIn(name, names)
+                    entry = catalog[name]
+                    self.assertEqual(entry.policy, "FEATURE_NOT_SUPPORT")
+                    self.assertEqual(
+                        GENERATOR.resolve_stub_visibility(
+                            entry, stub_visibility, visibility_overrides.get(name)
+                        ),
+                        expected_visibility,
+                    )
+
     def test_product_stubs_do_not_report_errmsg(self):
         catalog_path = REPO_ROOT / "src/runtime/api/runtime_api_stub_catalog.def"
         _, catalog = GENERATOR.parse_catalog(catalog_path)
@@ -332,11 +363,11 @@ RUNTIME_API_STUB(rtNoop)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
         self.assertEqual(len(catalog), 812)
-        self.assertEqual(len(names), 683)
-        self.assertEqual(len(set(catalog) - set(names)), 129)
+        self.assertEqual(len(names), 684)
+        self.assertEqual(len(set(catalog) - set(names)), 128)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            679,
+            680,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3
@@ -370,7 +401,6 @@ RUNTIME_API_STUB(rtNoop)
             "rtLabelSwitchByIndex",
             "rtMalloc",
             "rtMemcpy",
-            "rtMemcpyAsync",
             "rtMemGetInfoEx",
             "rtModelCreate",
             "rtModelLoadComplete",

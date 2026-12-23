@@ -26,6 +26,7 @@
 #include "runtime/kernel.h"
 #include "runtime/rts/rts_stream.h"
 #include "error_message_manage.hpp"
+#include "memcpy_c.hpp"
 #include "capture_model_utils.hpp"
 #include "npu_driver.hpp"
 
@@ -1165,6 +1166,39 @@ rtError_t ApiErrorDecorator::DeviceGetStreamPriorityRange(int32_t* const leastPr
         RT_LOG(RT_LOG_INFO, "Both leastPriority and greatestPriority are null. No values returned");
     }
     return impl_->DeviceGetStreamPriorityRange(leastPriority, greatestPriority);
+}
+
+rtError_t ApiErrorDecorator::MemcpyAsyncWithDesc(
+    rtMemcpyDesc_t desc, Stream* stm, const rtMemcpyKind kind, rtMemcpyConfig_t* const config)
+{
+    COND_RETURN_WARN(
+        (kind != RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE), RT_ERROR_FEATURE_NOT_SUPPORT,
+        "Kind should be %s, but now is %s.", "MEMCPY_KIND_INNER_DEVICE_TO_DEVICE(6)",
+        MemcpyNewKindToString(kind).c_str());
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        desc, RT_ERROR_INVALID_VALUE, "Performing asynchronous memory copy using the memory copy descriptor");
+    COND_RETURN_AND_MSG_RESERVED_PARAM_WITH_FUNC_DESC(
+        (config != nullptr), RT_ERROR_INVALID_VALUE, "config", "config is reserved parameter and must be null",
+        "Performing asynchronous memory copy using the memory copy descriptor");
+
+    rtPtrAttributes_t descAttributes;
+    const rtError_t error = GetPtrAttributes(desc, &descAttributes);
+    COND_RETURN_AND_MSG_OUTER(
+        (error == RT_ERROR_INVALID_VALUE) || (error == RT_ERROR_DRV_INPUT), error, ErrorCode::EE1017,
+        "Performing asynchronous memory copy using the memory copy descriptor", "desc",
+        "Ensure that desc points to valid device memory");
+    COND_RETURN_ERROR_MSG_INNER(
+        error != RT_ERROR_NONE, error, "Get desc pointer attributes failed, retCode=%#x.",
+        static_cast<uint32_t>(error));
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        descAttributes.location.type != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE,
+        "Performing asynchronous memory copy using the memory copy descriptor",
+        MemLocationTypeToString(descAttributes.location.type), "desc memory location",
+        MemLocationTypeToString(RT_MEMORY_LOC_DEVICE));
+
+    rtTaskCfgInfo_t cfgInfo = {};
+
+    return MemcpyAsyncPtr(RtPtrToPtr<rtMemcpyAddrInfo*>(desc), UINT32_MAX, UINT32_MAX, stm, &cfgInfo, true);
 }
 
 } // namespace runtime

@@ -403,6 +403,60 @@ TEST_F(ApiAbnormalTest, MemcpyAsyncWithDescRejectsHostMemory)
         api.MemcpyAsyncWithDesc(desc, nullptr, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr), RT_ERROR_INVALID_VALUE);
 }
 
+TEST_F(ApiAbnormalTest, MemcpyAsyncWithDescRejectsInvalidParameters)
+{
+    ApiImpl impl;
+    ApiErrorDecorator api(&impl);
+    alignas(64) char desc[128] = {};
+    rtMemcpyConfig_t config = {};
+    MOCKER(GetPtrAttributes).expects(never());
+    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemcpyAsyncPtr).expects(never());
+
+    EXPECT_EQ(
+        api.MemcpyAsyncWithDesc(desc, nullptr, RT_MEMCPY_KIND_HOST_TO_HOST, &config), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        api.MemcpyAsyncWithDesc(nullptr, nullptr, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr),
+        RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(
+        api.MemcpyAsyncWithDesc(desc, nullptr, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, &config), RT_ERROR_INVALID_VALUE);
+}
+
+TEST_F(ApiAbnormalTest, MemcpyAsyncWithDescPreservesAttributeQueryFailure)
+{
+    ApiImpl impl;
+    ApiErrorDecorator api(&impl);
+    alignas(64) char desc[128] = {};
+    MOCKER(GetPtrAttributes)
+        .expects(once())
+        .with(eq(static_cast<const void*>(desc)), any())
+        .will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemcpyAsyncPtr).expects(never());
+
+    EXPECT_EQ(api.MemcpyAsyncWithDesc(desc, nullptr, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr), RT_ERROR_DRV_ERR);
+}
+
+TEST_F(ApiAbnormalTest, MemcpyAsyncWithDescReachesSharedPointerBackend)
+{
+    ApiImpl impl;
+    ApiErrorDecorator api(&impl);
+    alignas(64) char desc[128] = {};
+    rtPtrAttributes_t attributes = {};
+    attributes.location.type = RT_MEMORY_LOC_DEVICE;
+    constexpr uint64_t maxSize = UINT32_MAX;
+    MOCKER(GetPtrAttributes)
+        .expects(exactly(2))
+        .with(eq(static_cast<const void*>(desc)), outBoundP(&attributes, sizeof(attributes)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemcpyAsyncPtr)
+        .expects(exactly(2))
+        .with(eq(static_cast<void*>(desc)), eq(maxSize), eq(maxSize), eq<Stream*>(nullptr), any(), eq(true))
+        .will(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_DRV_ERR));
+
+    EXPECT_EQ(api.MemcpyAsyncWithDesc(desc, nullptr, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr), RT_ERROR_NONE);
+    EXPECT_EQ(api.MemcpyAsyncWithDesc(desc, nullptr, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr), RT_ERROR_DRV_ERR);
+}
+
 TEST_F(ApiAbnormalTest, KernelGetAddrAndPrefCntV2RequiresShapeSpecificInput)
 {
     ApiImpl impl;

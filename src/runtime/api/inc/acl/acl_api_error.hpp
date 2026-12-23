@@ -19,6 +19,8 @@
 namespace cce {
 namespace runtime {
 
+struct RtMemcpyCfgInfo;
+
 class AclApiErrorDecorator final : public AclApi {
 public:
     explicit AclApiErrorDecorator(Api* const impl) : AclApi(impl) {}
@@ -37,7 +39,26 @@ public:
     rtError_t DeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* const greatestPriority) override;
     rtError_t GetFreeStreamNum(uint32_t* const streamCount) override;
 
+    rtError_t MemcpyAsync(
+        void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind aclKind,
+        rtMemcpyKind_t executionKind, Stream* stm, const rtD2DAddrCfgInfo_t* addrCfg = nullptr,
+        const rtMemcpyConfig_t* memcpyConfig = nullptr, const rtTaskCfgInfo_t* cfgInfo = nullptr, bool checkKind = true,
+        MemcpyCaptureArgs* captureArgs = nullptr) override;
+    rtError_t MemcpyAsyncWithDesc(
+        void* desc, Stream* stm, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind) override;
+
 private:
+    rtError_t MemcpyAsyncCheckParam(rtMemcpyKind_t kind, const Stream* stm, aclrtMemcpyKind aclKind) const;
+    rtError_t MemcpyAsyncCheckAddrCfg(uint64_t destMax, uint64_t count, const rtD2DAddrCfgInfo_t* addrCfg) const;
+    rtError_t MemcpyAsyncCheckExLocation(
+        bool checkKind, rtMemcpyKind_t kind, const void* src, const void* dst, aclrtMemcpyKind aclKind) const;
+    rtError_t GetMemcpyConfigInfo(RtMemcpyCfgInfo* configInfo, const rtMemcpyConfig_t* memcpyConfig, bool isAsync);
+    rtError_t GetMemcpyConfigAttr(rtMemcpyAttribute_t* attr, RtMemcpyCfgInfo* configInfo) const;
+    rtError_t CheckMemcpyCfg(const RtMemcpyCfgInfo* configInfo, bool isAsync) const;
+    rtError_t MemcpyAsyncPtr(
+        void* memcpyAddrInfo, uint64_t destMax, uint64_t count, Stream* stm, const rtTaskCfgInfo_t* cfgInfo,
+        bool isMemcpyDesc);
+
     rtError_t MemCopy2DCheckParam(
         const void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
         rtMemcpyKind_t executionKind, aclrtMemcpyKind aclKind) const;

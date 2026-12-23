@@ -15,12 +15,15 @@
 
 #include "acl_rt.h"
 #include "runtime/rt_external_mem.h"
+#include "runtime/mem.h"
 
 namespace cce {
 namespace runtime {
 
 class Api;
 class Stream;
+struct rtD2DAddrCfgInfo_t;
+struct MemcpyCaptureArgs;
 
 class AclApi {
 public:
@@ -44,6 +47,14 @@ public:
     virtual rtError_t GetAvailEventNum(uint32_t* const eventCount) = 0;
     virtual rtError_t DeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* const greatestPriority) = 0;
     virtual rtError_t GetFreeStreamNum(uint32_t* const streamCount) = 0;
+
+    virtual rtError_t MemcpyAsync(
+        void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind aclKind,
+        rtMemcpyKind_t executionKind, Stream* stm, const rtD2DAddrCfgInfo_t* addrCfg = nullptr,
+        const rtMemcpyConfig_t* memcpyConfig = nullptr, const rtTaskCfgInfo_t* cfgInfo = nullptr, bool checkKind = true,
+        MemcpyCaptureArgs* captureArgs = nullptr) = 0;
+    virtual rtError_t MemcpyAsyncWithDesc(
+        void* desc, Stream* stm, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind) = 0;
 
     static AclApi* Instance();
     void SetImpl(Api* const impl) { impl_ = impl; }

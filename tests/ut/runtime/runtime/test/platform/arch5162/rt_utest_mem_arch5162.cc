@@ -59,6 +59,53 @@ TEST_F(Arch5162MemTest, AclSyncMemoryUsesRealFrontend)
         RT_ERROR_FEATURE_NOT_SUPPORT);
 }
 
+TEST_F(Arch5162MemTest, AclMemcpyAsyncUsesRealFrontend)
+{
+    uint32_t src = 1U;
+    uint32_t dst = 0U;
+    const rtChipType_t originalChipType = GlobalContainer::GetRtChipType();
+    GlobalContainer::SetRtChipType(CHIP_5162A);
+    const aclError result =
+        AclMemcpyAsync(&dst, 1U, &src, sizeof(src), ACL_MEMCPY_DEVICE_TO_DEVICE, RT_MEMCPY_DEVICE_TO_DEVICE, nullptr);
+    GlobalContainer::SetRtChipType(originalChipType);
+    EXPECT_EQ(result, ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(dst, 0U);
+}
+
+TEST_F(Arch5162MemTest, AclMemcpyAsyncWithOffsetUnsupportedDispatch)
+{
+    uint32_t src = 1U;
+    uint32_t dst = 0U;
+    const void* srcAddr = &src;
+    void* dstAddr = &dst;
+    EXPECT_EQ(
+        AclMemcpyAsyncWithOffset(
+            &dstAddr, sizeof(dst), 0U, &srcAddr, sizeof(src), 0U, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE,
+            RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(dst, 0U);
+}
+
+TEST_F(Arch5162MemTest, AclAsyncMemoryUnsupportedEntriesPreserveOutputs)
+{
+    constexpr auto kind = ACL_MEMCPY_INNER_DEVICE_TO_DEVICE;
+    uint32_t src = 1U;
+    uint32_t dst = 0U;
+    const void* srcAddr = &src;
+    void* dstAddr = &dst;
+    size_t descSize = sizeof(dst);
+    EXPECT_EQ(
+        aclrtMemcpyAsyncWithCondition(&dst, sizeof(dst), &src, sizeof(src), ACL_MEMCPY_DEVICE_TO_DEVICE, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(aclrtGetMemcpyDescSize(kind, &descSize), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(descSize, sizeof(dst));
+    EXPECT_EQ(aclrtMemcpyAsyncWithDesc(&dst, kind, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        aclrtMemcpyAsyncWithOffset(&dstAddr, sizeof(dst), 0U, &srcAddr, sizeof(src), 0U, kind, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(dst, 0U);
+}
+
 TEST_F(Arch5162MemTest, DevMemAllocCached_Success)
 {
     NpuDriver drv;

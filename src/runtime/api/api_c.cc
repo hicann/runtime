@@ -60,10 +60,8 @@ TIMESTAMP_EXTERN(rtPointerGetAttributes);
 TIMESTAMP_EXTERN(rtMemPrefetchToDevice);
 TIMESTAMP_EXTERN(rtMemcpy);
 TIMESTAMP_EXTERN(rtMemcpyEx);
-TIMESTAMP_EXTERN(rtMemcpyAsync);
 TIMESTAMP_EXTERN(rtMemcpyAsyncV2);
 TIMESTAMP_EXTERN(rtMemcpyAsyncWithoutCheckKind);
-TIMESTAMP_EXTERN(rtMemcpyAsyncEx);
 TIMESTAMP_EXTERN(rtStarsTaskLaunch);
 TIMESTAMP_EXTERN(rtStarsTaskLaunchWithFlag);
 TIMESTAMP_EXTERN(rtKernelLaunchWithHandle);
@@ -1022,25 +1020,6 @@ rtError_t rtMemcpy(void* dst, uint64_t destMax, const void* src, uint64_t cnt, r
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtMemcpyAsync(void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind, rtStream_t stm)
-{
-    if (cnt == 0U) {
-        RT_LOG(RT_LOG_INFO, "count is 0, no need to copy memory async, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    TIMESTAMP_BEGIN(rtMemcpyAsync);
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-    const rtError_t error = apiInstance->MemcpyAsync(dst, destMax, src, cnt, kind, exeStream, nullptr);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    TIMESTAMP_END(rtMemcpyAsync);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtMemcpyAsyncWithoutCheckKind(
     void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind, rtStream_t stm)
 {
@@ -1055,28 +1034,6 @@ rtError_t rtMemcpyAsyncWithoutCheckKind(
     RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
     const rtError_t error = apiInstance->MemcpyAsync(dst, destMax, src, cnt, kind, exeStream, nullptr, nullptr, false);
     TIMESTAMP_END(rtMemcpyAsyncWithoutCheckKind);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMemcpyAsyncEx(
-    void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind, rtStream_t stm,
-    rtMemcpyConfig_t* memcpyConfig)
-{
-    if (cnt == 0U) {
-        RT_LOG(RT_LOG_INFO, "count is 0, no need to copy memory async ex, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    TIMESTAMP_BEGIN(rtMemcpyAsyncEx);
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-    const rtError_t error =
-        apiInstance->MemcpyAsync(dst, destMax, src, cnt, kind, exeStream, nullptr, nullptr, true, memcpyConfig);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    TIMESTAMP_END(rtMemcpyAsyncEx);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }

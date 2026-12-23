@@ -386,6 +386,7 @@ set(libruntime_aclrt_impl_src_files
     ${RUNTIME_DIR}/src/acl/aclrt_impl/stream.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/memory.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch_stub.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
@@ -747,6 +748,7 @@ macro(add_runtime_api_library target_name)
     )
 
     target_compile_definitions(${target_name} PRIVATE
+        RUNTIME_ENABLE_ENUM_LOG_NAMES=0
         -DSTATIC_RT_LIB=0  # set 1 when not split so
         -DRUNTIME_API=1  # set 1 when split so and in libruntime.so
     )

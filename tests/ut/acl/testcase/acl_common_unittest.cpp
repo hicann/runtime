@@ -2013,7 +2013,8 @@ TEST_F(UTEST_ACL_Common, memory_malloc_host)
 
 TEST_F(UTEST_ACL_Common, memory_memcpyAsync)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsync(_, _, _, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemcpyAsync(_, _, _, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemcpyAsync(_, _, _, _, _, _, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)))
         .WillRepeatedly(Return((RT_ERROR_NONE)));
 
@@ -2021,7 +2022,7 @@ TEST_F(UTEST_ACL_Common, memory_memcpyAsync)
     void* src = (void*)0x02;
     aclrtStream stream = (aclrtStream)0x10;
     aclError ret = aclrtMemcpyAsync(dst, 1, src, 1, ACL_MEMCPY_HOST_TO_HOST, stream);
-    EXPECT_NE(ret, ACL_SUCCESS);
+    EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
 
     ret = aclrtMemcpyAsync(nullptr, 1, src, 1, ACL_MEMCPY_HOST_TO_HOST, stream);
     EXPECT_NE(ret, ACL_SUCCESS);

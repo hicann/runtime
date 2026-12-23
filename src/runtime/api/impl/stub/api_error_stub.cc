@@ -617,5 +617,15 @@ rtError_t ApiErrorDecorator::DeviceGetStreamPriorityRange(int32_t* const leastPr
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t ApiErrorDecorator::MemcpyAsyncWithDesc(
+    rtMemcpyDesc_t desc, Stream* stm, const rtMemcpyKind kind, rtMemcpyConfig_t* const config)
+{
+    UNUSED(desc);
+    UNUSED(stm);
+    UNUSED(kind);
+    UNUSED(config);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce

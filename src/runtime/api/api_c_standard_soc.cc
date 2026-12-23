@@ -911,22 +911,6 @@ rtError_t rtMallocCached(void** devPtr, uint64_t size, rtMemType_t type, const u
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtMemcpyAsyncWithOffset(
-    void** dst, uint64_t dstMax, uint64_t dstDataOffset, const void** src, uint64_t cnt, uint64_t srcDataOffset,
-    rtMemcpyKind kind, rtStream_t stm)
-{
-    if (cnt == 0U) {
-        RT_LOG(RT_LOG_INFO, "cnt is 0, no need to copy memory async with offset, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    COND_RETURN_EXT_ERRCODE_AND_MSG_OUTER_WITH_PARAM_NAME(
-        (kind != RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE), RT_ERROR_INVALID_VALUE, MemcpyNewKindToString(kind), "kind",
-        "MEMCPY_KIND_INNER_DEVICE_TO_DEVICE(6)");
-    return rtMemcpyD2DAddrAsync(
-        RtPtrToPtr<void*>(dst), dstMax, dstDataOffset, RtPtrToPtr<void*>(src), cnt, srcDataOffset, stm);
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtMemsetD32(void* dst, uint64_t destMax, uint32_t value, uint64_t count)
 {
     if (count == 0U) {
@@ -976,38 +960,6 @@ rtError_t rtMemAdvise(void* devPtr, uint64_t count, uint32_t advise)
     Api* apiInstance = Api::Instance();
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
     const rtError_t error = apiInstance->MemAdvise(devPtr, count, advise);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMemcpyD2DAddrAsync(
-    void* dst, uint64_t dstMax, uint64_t dstOffset, const void* src, uint64_t cnt, uint64_t srcOffset, rtStream_t stm)
-{
-    if (cnt == 0U) {
-        RT_LOG(RT_LOG_INFO, "cnt is 0, no need to copy memory async by offset, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-
-    const Runtime* const rtInstance = Runtime::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
-    const rtChipType_t chipType = rtInstance->GetChipType();
-    if (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_TASK_MEMCPY_D2D_BY_OFFSET)) {
-        RT_LOG(RT_LOG_WARNING, "chip type(%d) does not support, return.", static_cast<int32_t>(chipType));
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
-    }
-
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-
-    rtD2DAddrCfgInfo_t addrCfgInfo = {};
-    addrCfgInfo.dstOffset = dstOffset;
-    addrCfgInfo.srcOffset = srcOffset;
-    const rtError_t error = apiInstance->MemcpyAsync(
-        dst, dstMax, src, cnt, RT_MEMCPY_ADDR_DEVICE_TO_DEVICE, exeStream, nullptr, &addrCfgInfo);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }

@@ -10,10 +10,12 @@
 
 #include "acl_rt_memory_dispatch.h"
 #include "acl/acl_api.hpp"
+#include "acl/acl_api_enum_log.hpp"
 #include "api.hpp"
 #include "api_c.h"
 #include "api_handle_guard.h"
 #include "global_state_manager.hpp"
+#include "runtime.hpp"
 
 namespace cce::runtime {
 namespace {
@@ -22,6 +24,9 @@ bool IsZeroSizeMemcpy2d(const uint64_t width, const uint64_t height) { return (w
 
 TIMESTAMP_EXTERN(aclrtMemcpy);
 TIMESTAMP_EXTERN(aclrtMemset);
+TIMESTAMP_EXTERN(aclrtMemcpyAsync);
+TIMESTAMP_EXTERN(aclrtMemcpyAsyncWithCondition);
+TIMESTAMP_EXTERN(aclrtMemcpyAsyncWithDesc);
 
 aclError AclMemcpy(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t count, const aclrtMemcpyKind kind,
@@ -95,6 +100,120 @@ aclError AclMemcpy2dAsync(
         apiInstance->MemCopy2DAsync(dst, dpitch, src, spitch, width, height, aclKind, executionKind, exeStream);
     COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError ReportAclMemcpyError(const rtError_t error, const char_t* const apiName)
+{
+    const std::string errorStr = RT_GET_ERRDESC(error);
+    RT_LOG(RT_LOG_ERROR, "%s", errorStr.c_str());
+    ErrorMessageUtils::FuncErrorReason(error, apiName);
+    RT_LOG_FLUSH();
+    return GetRtExtErrCodeAndSetGlobalErr(error);
+}
+
+aclError AclMemcpyAsync(
+    void* const dst, const uint64_t destMax, const void* const src, const uint64_t count, const aclrtMemcpyKind kind,
+    const rtMemcpyKind_t executionKind, const aclrtStream stream)
+{
+    if (count == 0U) {
+        RT_LOG(RT_LOG_INFO, "count is 0, no need to copy memory async, just return success.");
+        return ACL_SUCCESS;
+    }
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    AclApi* const apiInstance = AclApi::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    constexpr const char_t* apiName = "aclrtMemcpyAsync";
+    Stream* exeStream = nullptr;
+    const rtError_t ret = ValidateStreamHandleForApi(stream, exeStream, apiName);
+    COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+    TIMESTAMP_BEGIN(aclrtMemcpyAsync);
+    const rtError_t error = apiInstance->MemcpyAsync(dst, destMax, src, count, kind, executionKind, exeStream);
+    TIMESTAMP_END(aclrtMemcpyAsync);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, ReportAclMemcpyError(error, apiName));
+    return ACL_SUCCESS;
+}
+
+aclError AclMemcpyAsyncEx(
+    void* const dst, const uint64_t destMax, const void* const src, const uint64_t count, const aclrtMemcpyKind kind,
+    const rtMemcpyKind_t executionKind, const aclrtStream stream, rtMemcpyConfig_t* const config)
+{
+    if (count == 0U) {
+        RT_LOG(RT_LOG_INFO, "count is 0, no need to copy memory async ex, just return success.");
+        return ACL_SUCCESS;
+    }
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    AclApi* const apiInstance = AclApi::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    constexpr const char_t* apiName = "aclrtMemcpyAsyncWithCondition";
+    Stream* exeStream = nullptr;
+    const rtError_t ret = ValidateStreamHandleForApi(stream, exeStream, apiName);
+    COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+    TIMESTAMP_BEGIN(aclrtMemcpyAsyncWithCondition);
+    const rtError_t error =
+        apiInstance->MemcpyAsync(dst, destMax, src, count, kind, executionKind, exeStream, nullptr, config);
+    TIMESTAMP_END(aclrtMemcpyAsyncWithCondition);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, ReportAclMemcpyError(error, apiName));
+    return ACL_SUCCESS;
+}
+
+aclError AclGetMemcpyDescSize(const aclrtMemcpyKind kind, const rtMemcpyKind executionKind, size_t* const descSize)
+{
+    constexpr const char_t* apiName = "aclrtGetMemcpyDescSize";
+    const Runtime* const rtInstance = Runtime::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
+    if (!rtInstance->ChipIsHaveStars()) {
+        RT_LOG(
+            RT_LOG_WARNING, "chip type(%d) does not support %s.", static_cast<int32_t>(rtInstance->GetChipType()),
+            apiName);
+        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
+    }
+    if (executionKind != RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE) {
+        RT_LOG(
+            RT_LOG_WARNING, "Kind should be " RT_ENUM_LOG_FORMAT("%d") ", but now is " RT_ENUM_LOG_FORMAT("%d") ".",
+            RT_ENUM_LOG_VALUE(
+                static_cast<int32_t>(ACL_MEMCPY_INNER_DEVICE_TO_DEVICE),
+                AclApiMemcpyKindToString(ACL_MEMCPY_INNER_DEVICE_TO_DEVICE)),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(kind), AclApiMemcpyKindToString(kind)));
+        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
+    }
+    if (unlikely(descSize == nullptr)) {
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(ErrorCode::EE1004, apiName, "descSize");
+        RT_LOG_FLUSH();
+        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_INVALID_VALUE);
+    }
+    DevProperties properties;
+    const rtError_t error = GET_DEV_PROPERTIES(rtInstance->GetChipType(), properties);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, ReportAclMemcpyError(error, apiName));
+    *descSize = properties.memcpyDescriptorSize;
+    return ACL_SUCCESS;
+}
+
+aclError AclMemcpyAsyncWithDesc(
+    void* const desc, const aclrtMemcpyKind kind, const rtMemcpyKind executionKind, const aclrtStream stream)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    constexpr const char_t* apiName = "aclrtMemcpyAsyncWithDesc";
+    const Runtime* const rtInstance = Runtime::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
+    if (!rtInstance->ChipIsHaveStars()) {
+        RT_LOG(
+            RT_LOG_WARNING, "chip type(%d) does not support %s.", static_cast<int32_t>(rtInstance->GetChipType()),
+            apiName);
+        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
+    }
+    AclApi* const api = AclApi::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(api);
+    Stream* exeStream = nullptr;
+    const rtError_t ret = ValidateStreamHandleForApi(stream, exeStream, apiName);
+    COND_RETURN_WITH_NOLOG(ret != RT_ERROR_NONE, ret);
+    TIMESTAMP_BEGIN(aclrtMemcpyAsyncWithDesc);
+    const rtError_t error = api->MemcpyAsyncWithDesc(desc, exeStream, kind, executionKind);
+    TIMESTAMP_END(aclrtMemcpyAsyncWithDesc);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, ReportAclMemcpyError(error, apiName));
     return ACL_SUCCESS;
 }
 } // namespace cce::runtime

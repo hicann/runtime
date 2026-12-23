@@ -31,7 +31,6 @@ TIMESTAMP_EXTERN(rtsMemcpyBatch);
 TIMESTAMP_EXTERN(rtsMemcpyBatchAsync);
 TIMESTAMP_EXTERN(rtsMemcpyAsync);
 TIMESTAMP_EXTERN(rtsSetMemcpyDesc);
-TIMESTAMP_EXTERN(rtsMemcpyAsyncWithDesc);
 TIMESTAMP_EXTERN(rtMemAlloc);
 TIMESTAMP_EXTERN(rtsFree);
 } // namespace runtime
@@ -157,30 +156,6 @@ rtError_t rtsMemcpyAsync(
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtsGetMemcpyDescSize(rtMemcpyKind kind, size_t* descSize)
-{
-    const Runtime* const rtInstance = Runtime::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
-    if (!rtInstance->ChipIsHaveStars()) {
-        RT_LOG(
-            RT_LOG_WARNING, "chip type(%d) does not support rtsGetMemcpyDescSize.",
-            static_cast<int32_t>(rtInstance->GetChipType()));
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
-    }
-    if (kind != RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE) {
-        RT_LOG(
-            RT_LOG_WARNING, "Kind should be %s, but now is %s.", "MEMCPY_KIND_INNER_DEVICE_TO_DEVICE(6)",
-            MemcpyNewKindToString(kind).c_str());
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
-    }
-    PARAM_NULL_RETURN_ERROR_WITH_EXT_ERRCODE(descSize, RT_ERROR_INVALID_VALUE);
-    DevProperties properties;
-    (void)GET_DEV_PROPERTIES(rtInstance->GetChipType(), properties);
-    *descSize = properties.memcpyDescriptorSize;
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtsSetMemcpyDesc(
     rtMemcpyDesc_t desc, rtMemcpyKind kind, void* srcAddr, void* dstAddr, size_t count, rtMemcpyConfig_t* config)
 {
@@ -197,29 +172,6 @@ rtError_t rtsSetMemcpyDesc(
     TIMESTAMP_BEGIN(rtsSetMemcpyDesc);
     const rtError_t error = api->SetMemcpyDesc(desc, srcAddr, dstAddr, count, kind, config);
     TIMESTAMP_END(rtsSetMemcpyDesc);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsMemcpyAsyncWithDesc(rtMemcpyDesc_t desc, rtMemcpyKind kind, rtMemcpyConfig_t* config, rtStream_t stream)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    const Runtime* const rtInstance = Runtime::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
-    if (!rtInstance->ChipIsHaveStars()) {
-        RT_LOG(
-            RT_LOG_WARNING, "chip type(%d) does not support rtsMemcpyAsyncWithDesc.",
-            static_cast<int32_t>(rtInstance->GetChipType()));
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
-    }
-    Api* const api = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(api);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stream, Stream, exeStream);
-    TIMESTAMP_BEGIN(rtsMemcpyAsyncWithDesc);
-    const rtError_t error = api->MemcpyAsyncWithDesc(desc, exeStream, kind, config);
-    TIMESTAMP_END(rtsMemcpyAsyncWithDesc);
     COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;

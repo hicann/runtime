@@ -681,6 +681,38 @@ aclError aclStub::aclrtMemcpy(
     return ACL_SUCCESS;
 }
 
+aclError aclStub::aclrtMemcpyAsync(
+    void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind, rtMemcpyKind_t executionKind,
+    aclrtStream stream)
+{
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtMemcpyAsyncWithCondition(
+    void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind, rtMemcpyKind_t executionKind,
+    aclrtStream stream, rtMemcpyConfig_t* config)
+{
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtGetMemcpyDescSize(aclrtMemcpyKind kind, rtMemcpyKind executionKind, size_t* descSize)
+{
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtMemcpyAsyncWithDesc(
+    void* desc, aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream)
+{
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtMemcpyAsyncWithOffset(
+    void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count, uint64_t srcDataOffset,
+    aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream)
+{
+    return ACL_SUCCESS;
+}
+
 aclError aclStub::aclrtMemset(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count) { return ACL_SUCCESS; }
 
 aclError aclStub::aclrtMemcpy2d(
@@ -3407,6 +3439,39 @@ aclError AclMemcpy(
     void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind, rtMemcpyKind_t executionKind)
 {
     return MockFunctionTest::aclStubInstance().aclrtMemcpy(dst, destMax, src, count, kind, executionKind);
+}
+
+aclError AclMemcpyAsync(
+    void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind, rtMemcpyKind_t executionKind,
+    aclrtStream stream)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemcpyAsync(dst, destMax, src, count, kind, executionKind, stream);
+}
+
+aclError AclMemcpyAsyncEx(
+    void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind, rtMemcpyKind_t executionKind,
+    aclrtStream stream, rtMemcpyConfig_t* config)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemcpyAsyncWithCondition(
+        dst, destMax, src, count, kind, executionKind, stream, config);
+}
+
+aclError AclGetMemcpyDescSize(aclrtMemcpyKind kind, rtMemcpyKind executionKind, size_t* descSize)
+{
+    return MockFunctionTest::aclStubInstance().aclrtGetMemcpyDescSize(kind, executionKind, descSize);
+}
+
+aclError AclMemcpyAsyncWithDesc(void* desc, aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemcpyAsyncWithDesc(desc, kind, executionKind, stream);
+}
+
+aclError AclMemcpyAsyncWithOffset(
+    void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count, uint64_t srcDataOffset,
+    aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemcpyAsyncWithOffset(
+        dst, destMax, dstDataOffset, src, count, srcDataOffset, kind, executionKind, stream);
 }
 
 aclError AclMemset(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count)

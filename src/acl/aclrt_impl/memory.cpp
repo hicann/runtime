@@ -33,6 +33,9 @@
 
 namespace {
 constexpr uint32_t MEM_SIZE_MAX = 96U;
+constexpr char MEMCPY_DESC_KIND_EXPECTATION[] =
+    "[ACL_MEMCPY_HOST_TO_HOST(0), ACL_MEMCPY_INTER_DEVICE_TO_DEVICE(7)] for aclrtMemcpyKind. "
+    "Descriptor copies support only ACL_MEMCPY_INNER_DEVICE_TO_DEVICE(6)";
 constexpr uint32_t MAX_PADDING_SIZE_STR_LEN = 32U;
 constexpr int32_t STRTOUL_DECIMAL_BASE = 10;
 constexpr size_t DATA_MEMORY_ALIGN_SIZE = 32UL;
@@ -761,8 +764,8 @@ aclError aclrtMemcpyAsyncImpl(
         return ret;
     }
 
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtMemcpyAsync(dst, destMax, src, count, rtKindVal, static_cast<rtStream_t>(stream)), rtMemcpyAsync);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclMemcpyAsync(dst, destMax, src, count, kind, rtKindVal, stream), aclrtMemcpyAsync);
     return ACL_SUCCESS;
 }
 
@@ -799,9 +802,9 @@ aclError aclrtMemcpyAsyncWithConditionImpl(
     rtMemcpyAttribute_t memcpyAttr = {.id = RT_MEMCPY_ATTRIBUTE_CHECK, .value = memcpyAttrValue};
     rtMemcpyConfig_t memcpyConfig = {.attrs = &memcpyAttr, .numAttrs = 1U};
 
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtMemcpyAsyncEx(dst, destMax, src, count, rtKindValue, static_cast<rtStream_t>(stream), &memcpyConfig),
-        rtMemcpyAsyncEx);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclMemcpyAsyncEx(dst, destMax, src, count, kind, rtKindValue, stream, &memcpyConfig),
+        aclrtMemcpyAsyncWithCondition);
     return ACL_SUCCESS;
 }
 
@@ -1506,10 +1509,10 @@ aclError aclrtGetMemcpyDescSizeImpl(aclrtMemcpyKind kind, size_t* descSize)
     ACL_LOG_INFO("start to execute aclrtGetMemcpyDescSize");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(descSize);
     ACL_CHECK_INVALID_VALUE_WITH_DESC(
-        static_cast<uint32_t>(kind) < static_cast<uint32_t>(RT_MEMCPY_KIND_MAX), acl::GetMemcpyKindDesc(kind), "kind",
-        "[RT_MEMCPY_KIND_HOST_TO_HOST, RT_MEMCPY_KIND_MAX)", ACL_ERROR_INVALID_PARAM);
+        cce::runtime::IsAclMemcpyKindInRange(kind), acl::GetMemcpyKindDesc(kind), "kind", MEMCPY_DESC_KIND_EXPECTATION,
+        ACL_ERROR_INVALID_PARAM);
     const auto rt_mem_kind = static_cast<rtMemcpyKind>(static_cast<uint32_t>(kind));
-    ACL_REQUIRES_RTS_OK(rtsGetMemcpyDescSize(rt_mem_kind, descSize));
+    ACL_REQUIRES_OK(cce::runtime::AclGetMemcpyDescSize(kind, rt_mem_kind, descSize));
     return ACL_SUCCESS;
 }
 
@@ -1539,12 +1542,12 @@ aclError aclrtMemcpyAsyncWithDescImpl(void* desc, aclrtMemcpyKind kind, aclrtStr
     ACL_LOG_INFO("start to execute aclrtMemcpyAsyncWithDesc");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
     ACL_CHECK_INVALID_VALUE_WITH_DESC(
-        static_cast<uint32_t>(kind) < static_cast<uint32_t>(RT_MEMCPY_KIND_MAX), acl::GetMemcpyKindDesc(kind), "kind",
-        "[RT_MEMCPY_KIND_HOST_TO_HOST, RT_MEMCPY_KIND_MAX)", ACL_ERROR_INVALID_PARAM);
+        cce::runtime::IsAclMemcpyKindInRange(kind), acl::GetMemcpyKindDesc(kind), "kind", MEMCPY_DESC_KIND_EXPECTATION,
+        ACL_ERROR_INVALID_PARAM);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(stream);
 
     const auto rt_mem_kind = static_cast<rtMemcpyKind>(static_cast<int32_t>(kind));
-    ACL_REQUIRES_RTS_OK(rtsMemcpyAsyncWithDesc(static_cast<rtMemcpyDesc_t>(desc), rt_mem_kind, nullptr, stream));
+    ACL_REQUIRES_OK(cce::runtime::AclMemcpyAsyncWithDesc(desc, kind, rt_mem_kind, stream));
     return ACL_SUCCESS;
 }
 
@@ -1560,9 +1563,10 @@ aclError aclrtMemcpyAsyncWithOffsetImpl(
     }
 
     const auto memKind = static_cast<rtMemcpyKind>(static_cast<int32_t>(kind));
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtMemcpyAsyncWithOffset(dst, destMax, dstDataOffset, src, count, srcDataOffset, memKind, stream),
-        rtMemcpyAsyncWithOffset);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclMemcpyAsyncWithOffset(
+            dst, destMax, dstDataOffset, src, count, srcDataOffset, kind, memKind, stream),
+        aclrtMemcpyAsyncWithOffset);
     ACL_LOG_INFO("successfully execute aclrtMemcpyAsyncWithOffset");
     return ACL_SUCCESS;
 }

@@ -1656,6 +1656,7 @@ add_executable(runtime_utest_tiny_stub
     test/rt_utest_runtime_dfx_stub.cc
     test/rt_utest_acl_query_stub.cc
     test/rt_utest_stub.cc
+    test/rt_utest_async_memory_api_stub.cc
     test/npu_driver_stub_test.cc
     ${TOP_DIR}/tests/ut/runtime/runtime/test/rt_utest_arg_loader_utils.cc
 )
@@ -2250,6 +2251,7 @@ target_link_libraries(runtime_utest_api_normal PRIVATE
 add_executable(runtime_utest_api_others
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch_standard_soc.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
@@ -2274,6 +2276,7 @@ add_executable(runtime_utest_api_others
     test/main.cc
     test/rt_utest_api_common_defination.cc
     test/platform/others/rt_utest_api.cc
+    test/platform/others/rt_utest_acl_async_memory.cc
     test/platform/others/rt_api_dc_disable_thread_offline_test.cc
     test/platform/others/rt_api_dc_disable_thread_test.cc
     test/platform/others/rt_utest_stars_engine.cc
