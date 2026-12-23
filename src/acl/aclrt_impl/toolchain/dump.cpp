@@ -229,7 +229,7 @@ aclError aclmdlFinalizeDumpImpl()
     }
     adxRet = funcs.serverUnInit();
     if (adxRet != ADX_ERROR_NONE) {
-        ACL_LOG_CALL_ERROR("[AdxDataDumpServer][UnInit]generate dump file failed in disk, adx errorCode = %d", adxRet);
+        ACL_LOG_CALL_ERROR("Failed to stop the dump server, dump component errorCode=%d.", adxRet);
         return ACL_ERROR_INTERNAL_ERROR;
     }
 

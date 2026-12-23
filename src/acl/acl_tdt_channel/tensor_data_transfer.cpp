@@ -406,7 +406,10 @@ aclError TensorDatasetDeserializes(const std::vector<tdt::DataItem>& itemVec, ac
                 aclType, nullptr, 0, itemVec[i].tensorShape_, ACL_DT_UNDEFINED, itemVec[i].tensorType_,
                 itemVec[i].dataPtr_, itemVec[i].dataLen_);
             if (item == nullptr) {
-                ACL_LOG_INNER_ERROR("[Check][Item]TensorDatasetDeserializes alloc failed");
+                ACL_LOG_ERROR("[Check][Item]TensorDatasetDeserializes alloc failed");
+                const std::string sizeStr = std::to_string(sizeof(acltdtDataItem));
+                acl::AclErrorLogManager::ReportInputError(
+                    acl::ALLOC_MEMORY_FAILED_MSG, {"buf_size", "alloc_interface"}, {sizeStr.c_str(), "new"});
                 ret = ACL_ERROR_BAD_ALLOC;
                 break;
             }
@@ -464,7 +467,10 @@ aclError TensorDatasetDeserializesV2(const std::vector<acl::aclTdtDataItemInfo>&
                 aclType, dims.empty() ? nullptr : dims.data(), dims.size(), "", dataType, "", itemVec[i].dataPtr,
                 itemVec[i].ctrlInfo.dataLen);
             if (item == nullptr) {
-                ACL_LOG_INNER_ERROR("[Check][Item]TensorDatasetDeserializes alloc failed");
+                ACL_LOG_ERROR("[Check][Item]TensorDatasetDeserializesV2 alloc failed");
+                const std::string sizeStr = std::to_string(sizeof(acltdtDataItem));
+                acl::AclErrorLogManager::ReportInputError(
+                    acl::ALLOC_MEMORY_FAILED_MSG, {"buf_size", "alloc_interface"}, {sizeStr.c_str(), "new"});
                 ret = ACL_ERROR_BAD_ALLOC;
                 break;
             }
@@ -476,7 +482,10 @@ aclError TensorDatasetDeserializesV2(const std::vector<acl::aclTdtDataItemInfo>&
             acltdtDataItem* item = new (std::nothrow) acltdtDataItem(
                 aclType, nullptr, 0, "", ACL_DT_UNDEFINED, "", itemVec[i].dataPtr, itemVec[i].ctrlInfo.dataLen);
             if (item == nullptr) {
-                ACL_LOG_INNER_ERROR("[Check][Item]TensorDatasetDeserializes alloc failed");
+                ACL_LOG_ERROR("[Check][Item]TensorDatasetDeserializesV2 alloc failed");
+                const std::string sizeStr = std::to_string(sizeof(acltdtDataItem));
+                acl::AclErrorLogManager::ReportInputError(
+                    acl::ALLOC_MEMORY_FAILED_MSG, {"buf_size", "alloc_interface"}, {sizeStr.c_str(), "new"});
                 ret = ACL_ERROR_BAD_ALLOC;
                 break;
             }
@@ -1263,6 +1272,10 @@ aclError acltdtReceiveTensor(const acltdtChannelHandle* handle, acltdtDataset* d
         ACL_LOG_ERROR(
             "[Check][Recvname]it is not a receive channel, failed to receive, device is %u, name is %s", handle->devId,
             handle->name.c_str());
+        acl::AclErrorLogManager::ReportInputError(
+            acl::INVALID_PARAM_NO_VALUE_MSG, {"func", "param", "reason"},
+            {__func__, "handle",
+             "The channel is not a receive channel. Use a channel whose name starts with TF_RECEIVE_"});
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -1299,6 +1312,10 @@ aclError acltdtQueryChannelSize(const acltdtChannelHandle* handle, size_t* size)
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(size);
     if (handle->isTdtProcess) {
         ACL_LOG_DEBUG("acltdtQueryChannelSize is not supported");
+        acl::AclErrorLogManager::ReportInputError(
+            acl::UNSUPPORTED_FEATURE_MSG, {"feature", "reason"},
+            {"Querying the channel size", "The channel was created by acltdtCreateChannel. Use a channel created by "
+                                          "acltdtCreateChannelWithCapacity"});
         return ACL_ERROR_FEATURE_UNSUPPORTED;
     }
     ACL_LOG_DEBUG("start to execute acltdtQueryChannelSize, device is %u, qid is %u", handle->devId, handle->qid);

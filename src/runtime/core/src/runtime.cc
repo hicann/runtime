@@ -1850,11 +1850,13 @@ rtKernelAttrType Runtime::Magic2KernelAttrType(const uint32_t magic) const
 rtError_t Runtime::MallocProgramAndReg(const rtDevBinary_t* const bin, Program** const newProg) const
 {
     Program* prog = nullptr;
+    size_t programSize = 0U;
     rtKernelAttrType kernelAttrType = Magic2KernelAttrType(bin->magic);
     switch (bin->magic) {
         case RT_DEV_BINARY_MAGIC_PLAIN:
         case RT_DEV_BINARY_MAGIC_PLAIN_AICPU:
         case RT_DEV_BINARY_MAGIC_PLAIN_AIVEC:
+            programSize = sizeof(PlainProgram);
             prog = new (std::nothrow) PlainProgram(kernelAttrType);
             RT_LOG(
                 RT_LOG_INFO, "new PlainProgram ok, magic=%#x, kernelAttrType=%s, Runtime_alloc_size=%zu", bin->magic,
@@ -1864,6 +1866,7 @@ rtError_t Runtime::MallocProgramAndReg(const rtDevBinary_t* const bin, Program**
         case RT_DEV_BINARY_MAGIC_ELF_AICUBE:
         case RT_DEV_BINARY_MAGIC_ELF_AICPU:
         case RT_DEV_BINARY_MAGIC_ELF_AIVEC:
+            programSize = sizeof(ElfProgram);
             prog = new (std::nothrow) ElfProgram(kernelAttrType);
             RT_LOG(
                 RT_LOG_INFO, "new ElfProgram ok, magic=%#x, kernelAttrType=%s, Runtime_alloc_size=%zu", bin->magic,
@@ -1879,7 +1882,8 @@ rtError_t Runtime::MallocProgramAndReg(const rtDevBinary_t* const bin, Program**
         elfProg->SetElfMagic(bin->magic);
     }
 
-    NULL_PTR_RETURN_MSG(prog, RT_ERROR_PROGRAM_NEW);
+    UNUSED(programSize);
+    COND_RETURN_AND_MSG_OUTER(prog == nullptr, RT_ERROR_PROGRAM_NEW, ErrorCode::EE1013, programSize, "new");
     const rtError_t error = prog->PrepareAndRegister(bin->data, bin->length);
     if (error != RT_ERROR_NONE) {
         RT_LOG_CALL_MSG(ERR_MODULE_GE, "Program register failed, magic=%#x.", bin->magic);

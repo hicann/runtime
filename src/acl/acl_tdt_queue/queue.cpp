@@ -388,7 +388,7 @@ aclError acltdtSetQueueAttr(acltdtQueueAttr* attr, acltdtQueueAttrType type, siz
             ACL_CHECK_INVALID_PARAM_WITH_REASON_AND_FUNC_DESC(
                 len != sizeof(tmp), len, "len must equal pointer size", "acltdtSetQueueAttr");
             ACL_REQUIRES_OK(CopyParam(param, len, static_cast<void*>(&tmp), sizeof(tmp)));
-            ACL_REQUIRES_NOT_NULL(tmp);
+            ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT_WITH_PRAM_NAME(tmp, "queue name");
             const size_t tmpLen = strnlen(tmp, static_cast<size_t>(RT_MQ_MAX_NAME_LEN));
             if ((tmpLen + 1U) > static_cast<size_t>(RT_MQ_MAX_NAME_LEN)) {
                 const std::string tmpLenVal = std::to_string(tmpLen + 1U);

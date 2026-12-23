@@ -195,6 +195,7 @@ target_link_libraries(ascendcl_cpp_utest PRIVATE
     $<BUILD_INTERFACE:c_sec_headers>
     ut_ascendcl_src
     json
+    mockcpp
     GTestShared::gtest
     GTestShared::gtest_main
     GTestShared::gmock

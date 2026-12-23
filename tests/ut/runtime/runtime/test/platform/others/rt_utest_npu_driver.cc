@@ -5301,6 +5301,24 @@ TEST_F(NpuDriverTest, EschedTypeLogNames)
 #endif
 }
 
+TEST_F(NpuDriverTest, EschedWaitEventMessageBufferTooSmall)
+{
+    struct event_info eventInfo = {};
+    eventInfo.priv.msg_len = 2U;
+    MOCKER(halEschedWaitEvent)
+        .expects(once())
+        .with(any(), any(), any(), any(), outBoundP(&eventInfo, sizeof(eventInfo)))
+        .will(returnValue(DRV_ERROR_NONE));
+
+    char_t buffer[1] = {};
+    rtEschedEventSummary_t event = {};
+    event.msg = buffer;
+    event.msgLen = sizeof(buffer);
+
+    EXPECT_EQ(NpuDriver::EschedWaitEvent(0, 0U, 0U, 0, &event), RT_ERROR_SEC_HANDLE);
+    EXPECT_EQ(event.msgLen, sizeof(buffer));
+}
+
 TEST_F(NpuDriverTest, ManagedMemoryFlagLogNames)
 {
     MOCKER(CheckLogLevel).stubs().will(returnValue(1));

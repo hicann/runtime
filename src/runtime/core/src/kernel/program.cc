@@ -314,9 +314,11 @@ rtError_t Program::PrepareAndRegister(const void* data, const uint64_t length, c
 
 rtError_t Program::Register(const void* data, const uint64_t length, const bool isLoadFromFile)
 {
-    NULL_PTR_RETURN_MSG(data, RT_ERROR_INVALID_VALUE);
-    COND_RETURN_ERROR_MSG_INNER(
-        length == 0ULL, RT_ERROR_INVALID_VALUE, "Register program failed, bin size can not be 0.");
+    COND_RETURN_AND_MSG_OUTER(
+        data == nullptr, RT_ERROR_INVALID_VALUE, ErrorCode::EE1004, "Registering operator binary data",
+        "the binary data pointer");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        length == 0ULL, RT_ERROR_INVALID_VALUE, "Registering operator binary data", length, "greater than 0");
     SaveBinaryData(data, length, isLoadFromFile);
     rtError_t error = ParserBinary();
     COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "parse binary failed, retCode=%#x", error);

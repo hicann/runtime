@@ -227,7 +227,14 @@ static rtError_t MemGrpQueryGroupId(const rtMemGrpQueryInput_t* const input, rtM
 
     ret = strcpy_s(
         drvInput.grpQueryGroupId.grpName, sizeof(drvInput.grpQueryGroupId.grpName), input->grpQueryGroupId.grpName);
-    COND_RETURN_ERROR(ret != EOK, RT_ERROR_SEC_HANDLE, "strcpy_s failed, retCode=%d!", ret);
+    COND_RETURN_AND_MSG_OUTER(
+        ret != EOK, RT_ERROR_SEC_HANDLE, ErrorCode::EE1020, "Querying the memory group ID", "strcpy_s", ret,
+        strerror(ret),
+        RtFmtMsg(
+            "The group name must be null-terminated within the destination buffer size. "
+            "input->grpQueryGroupId.grpName=%p, dest=%p, dest_max=%zu.",
+            static_cast<const void*>(input->grpQueryGroupId.grpName),
+            static_cast<void*>(drvInput.grpQueryGroupId.grpName), sizeof(drvInput.grpQueryGroupId.grpName)));
     const uint32_t drvInputLen = static_cast<uint32_t>(sizeof(drvInput));
 
     const std::unique_ptr<GroupQueryOutput> drvOutputUniquePtr(new (std::nothrow)(GroupQueryOutput));
@@ -249,6 +256,7 @@ static rtError_t MemGrpQueryGroupId(const rtMemGrpQueryInput_t* const input, rtM
     // only GRP_QUERY_GROUP_ID
     if (output->groupIdInfo == nullptr) {
         RT_LOG(RT_LOG_ERROR, "group id info is nullptr, please check.");
+        RT_LOG_OUTER_MSG_IMPL(ErrorCode::EE1004, "Querying the memory group ID", "output->groupIdInfo");
         return RT_ERROR_INVALID_VALUE;
     }
     output->groupIdInfo->groupId = drvOutput->grpQueryGroupIdInfo.groupId;
@@ -258,8 +266,11 @@ static rtError_t MemGrpQueryGroupId(const rtMemGrpQueryInput_t* const input, rtM
 static rtError_t MemGrpGrpQueryGroupAddrInfo(
     const rtMemGrpQueryInput_t* const input, rtMemGrpQueryOutput_t* const output)
 {
-    COND_RETURN_ERROR((output->groupAddrInfo == nullptr), RT_ERROR_INVALID_VALUE, "invalid output nullptr");
-    COND_RETURN_ERROR((output->maxNum == 0ULL), RT_ERROR_INVALID_VALUE, "invalid output, maxNum=%u.", output->maxNum);
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        output->groupAddrInfo, RT_ERROR_INVALID_VALUE, "Querying memory group address information");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        output->maxNum == 0ULL, RT_ERROR_INVALID_VALUE, "Querying memory group address information", output->maxNum,
+        "greater than 0");
 
     GroupQueryInput drvInput;
     errno_t ret = memset_s(&drvInput, sizeof(drvInput), 0, sizeof(drvInput));
@@ -268,7 +279,15 @@ static rtError_t MemGrpGrpQueryGroupAddrInfo(
     ret = strcpy_s(
         drvInput.grpQueryGroupAddrPara.grpName, sizeof(drvInput.grpQueryGroupAddrPara.grpName),
         input->grpQueryGroupAddrPara.grpName);
-    COND_RETURN_ERROR(ret != EOK, RT_ERROR_SEC_HANDLE, "strcpy_s failed, retCode=%d!", ret);
+    COND_RETURN_AND_MSG_OUTER(
+        ret != EOK, RT_ERROR_SEC_HANDLE, ErrorCode::EE1020, "Querying memory group address information", "strcpy_s",
+        ret, strerror(ret),
+        RtFmtMsg(
+            "The group name must be null-terminated within the destination buffer size. "
+            "input->grpQueryGroupAddrPara.grpName=%p, dest=%p, dest_max=%zu.",
+            static_cast<const void*>(input->grpQueryGroupAddrPara.grpName),
+            static_cast<void*>(drvInput.grpQueryGroupAddrPara.grpName),
+            sizeof(drvInput.grpQueryGroupAddrPara.grpName)));
     drvInput.grpQueryGroupAddrPara.devId = input->grpQueryGroupAddrPara.devId;
 
     const std::unique_ptr<GroupQueryOutput> drvOutputUniquePtr(new (std::nothrow)(GroupQueryOutput));

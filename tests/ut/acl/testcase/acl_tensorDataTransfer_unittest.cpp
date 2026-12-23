@@ -19,6 +19,9 @@
 #include <gmock/gmock.h>
 #include <cstdint>
 #include <memory>
+#include <new>
+#include "mockcpp/ApiHookMocker.h"
+#include "mockcpp/ChainingMockHelper.h"
 
 #include "tdt_host_interface.h"
 #include "data_common.h"
@@ -63,7 +66,11 @@ public:
 
 protected:
     void SetUp() override { MockFunctionTest::aclStubInstance().ResetToDefaultMock(); }
-    void TearDown() override { Mock::VerifyAndClear(&MockFunctionTest::aclStubInstance()); }
+    void TearDown() override
+    {
+        Mock::VerifyAndClear(&MockFunctionTest::aclStubInstance());
+        mockcpp::GlobalMockObject::verify();
+    }
 };
 
 TEST_F(UTEST_tensor_data_transfer, TestGetTensorTypeFromItem)
@@ -261,6 +268,17 @@ TEST_F(UTEST_tensor_data_transfer, TestAclTdtReceiveTensor01)
     EXPECT_EQ(acltdtDestroyDataset(dataSet), ACL_SUCCESS);
 }
 
+TEST_F(UTEST_tensor_data_transfer, ReceiveTensorRejectsSendChannel)
+{
+    acltdtChannelHandle handle(0U, "send_channel");
+    acltdtDataset dataset;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), TdtHostPopData(_, _)).Times(0);
+
+    EXPECT_EQ(acltdtReceiveTensor(&handle, &dataset, -1), ACL_ERROR_INVALID_PARAM);
+    EXPECT_TRUE(dataset.blobs.empty());
+    EXPECT_FALSE(dataset.freeSelf);
+}
+
 TEST_F(UTEST_tensor_data_transfer, TestTensorDatasetSerializes01)
 {
     uint32_t deviceId = 0;
@@ -332,6 +350,42 @@ TEST_F(UTEST_tensor_data_transfer, TensorDatasetConversionRejectsInvalidTypes)
     items.push_back(invalidTdtItem);
     EXPECT_EQ(TensorDatasetDeserializes(items, dataset), ACL_ERROR_UNSUPPORTED_DATA_TYPE);
     EXPECT_EQ(acltdtDestroyDataset(dataset), ACL_SUCCESS);
+}
+
+TEST_F(UTEST_tensor_data_transfer, DeserializeControlItemAllocationFailure)
+{
+    using NothrowNewFunc = void* (*)(size_t, const std::nothrow_t&);
+    const std::vector<tdt::DataItem> items = {{tdt::TDT_END_OF_SEQUENCE, "", "[]", "", 0, nullptr}};
+    acltdtDataset dataset;
+    mockcpp::mockAPI<NothrowNewFunc>::get("operator new", "", static_cast<NothrowNewFunc>(&operator new))
+        .expects(mockcpp::once())
+        .with(mockcpp::eq(sizeof(acltdtDataItem)), mockcpp::any())
+        .will(mockcpp::returnValue(static_cast<void*>(nullptr)));
+
+    EXPECT_EQ(TensorDatasetDeserializes(items, &dataset), ACL_ERROR_BAD_ALLOC);
+    EXPECT_TRUE(dataset.blobs.empty());
+    EXPECT_TRUE(dataset.freeSelf);
+}
+
+TEST_F(UTEST_tensor_data_transfer, DeserializeV2ItemAllocationFailure)
+{
+    using NothrowNewFunc = void* (*)(size_t, const std::nothrow_t&);
+    for (const auto aclType : {ACL_TENSOR_DATA_TENSOR, ACL_TENSOR_DATA_END_OF_SEQUENCE}) {
+        SCOPED_TRACE(aclType);
+        std::vector<aclTdtDataItemInfo> items(1U);
+        ASSERT_EQ(GetTdtDataTypeByAclDataTypeV2(aclType, items[0].ctrlInfo.dataType), ACL_SUCCESS);
+        items[0].ctrlInfo.tensorType = ACL_INT64;
+        acltdtDataset dataset;
+        mockcpp::mockAPI<NothrowNewFunc>::get("operator new", "", static_cast<NothrowNewFunc>(&operator new))
+            .expects(mockcpp::once())
+            .with(mockcpp::eq(sizeof(acltdtDataItem)), mockcpp::any())
+            .will(mockcpp::returnValue(static_cast<void*>(nullptr)));
+
+        EXPECT_EQ(TensorDatasetDeserializesV2(items, &dataset), ACL_ERROR_BAD_ALLOC);
+        EXPECT_TRUE(dataset.blobs.empty());
+        EXPECT_TRUE(dataset.freeSelf);
+        mockcpp::GlobalMockObject::verify();
+    }
 }
 
 TEST_F(UTEST_tensor_data_transfer, TestGetTdtDataTypeByAclDataType)

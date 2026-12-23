@@ -211,11 +211,13 @@ rtError_t NpuDriver::EschedWaitEvent(
     if ((evt->msg != nullptr) && (evt->msgLen > 0)) {
         const errno_t ret =
             memcpy_s(evt->msg, evt->msgLen, evtInfo.priv.msg, static_cast<size_t>(evtInfo.priv.msg_len));
-        COND_RETURN_ERROR_MSG_CALL(
-            ERR_MODULE_SYSTEM, ret != EOK, RT_ERROR_SEC_HANDLE,
-            "Failed to call memcpy_s to copy evt->msg, src=%p, dest=%p, dest_max=%u, count=%u, retCode=%#x.",
-            static_cast<const void*>(evtInfo.priv.msg), static_cast<void*>(evt->msg), evt->msgLen,
-            static_cast<uint32_t>(evtInfo.priv.msg_len), static_cast<uint32_t>(ret));
+        COND_RETURN_AND_MSG_OUTER(
+            ret != EOK, RT_ERROR_SEC_HANDLE, ErrorCode::EE1020, "Waiting for an event", "memcpy_s", ret, strerror(ret),
+            RtFmtMsg(
+                "The event message cannot be copied into the destination buffer. "
+                "src=%p, evt->msg=%p, evt->msgLen=%u(bytes), count=%u(bytes).",
+                static_cast<const void*>(evtInfo.priv.msg), static_cast<void*>(evt->msg), evt->msgLen,
+                static_cast<uint32_t>(evtInfo.priv.msg_len)));
         evt->msgLen = evtInfo.priv.msg_len;
     }
     return RT_ERROR_NONE;
