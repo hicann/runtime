@@ -329,7 +329,10 @@ struct DevProperties final {
     uint32_t l0CSize = 262144U;
     uint32_t l1Size = 524288U;
     uint32_t ubSize = 262144U;
+    // Append properties to preserve GCC 7.3.1 designated-initializer compatibility.
+    uint64_t simtStackShareThreshold = 20971520ULL; // Per-die threshold in bytes.
 };
+
 } // namespace runtime
 } // namespace cce
 #endif

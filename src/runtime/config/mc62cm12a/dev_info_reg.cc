@@ -242,5 +242,17 @@ static constexpr DevProperties CHIP_MC62CM12A_PROPERTIES = {
 };
 
 REGISTER_DEV_PROPERTIES(CHIP_MC62CM12A, CHIP_MC62CM12A_PROPERTIES);
+
+static void UpdateDevProps(DevProperties& props) { props.simtStackShareThreshold = 20971520ULL; }
+
+static DevDynInfoProcFunc CHIP_MC62CM12A_PROC_FUNC = {
+    .devPropsUpdateFunc = &UpdateDevProps,
+    .devHitBlackListErrors = nullptr,
+    .regCCFeatureProcFunc = nullptr,
+    .memProcFunc = {},
+    .ccProcFunc = {},
+};
+
+REGISTER_DEV_INFO_PROC_FUNC(CHIP_MC62CM12A, CHIP_MC62CM12A_PROC_FUNC);
 } // namespace runtime
 } // namespace cce

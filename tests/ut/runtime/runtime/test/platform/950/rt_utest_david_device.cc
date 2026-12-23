@@ -356,12 +356,15 @@ TEST_F(DeviceTestDavid, SkipSimtStackAllocThreshold)
     RawDevice device(0);
     device.properties_.cvArchType = DeviceCvArchType::CV_ARCH_INTERGRATION;
     device.featureSet_[static_cast<uint32_t>(RtOptionalFeatureType::RT_FEATURE_DEVICE_SIMT)] = true;
-    for (const uint8_t dieNum : {1U, 2U}) {
-        device.davidDieNum_ = dieNum;
-        const uint64_t threshold = RT_SIMT_STACK_SHARE_THRESHOLD * dieNum;
-        EXPECT_TRUE(device.SkipSimtStackAlloc(threshold - 1U));
-        EXPECT_FALSE(device.SkipSimtStackAlloc(threshold));
-        EXPECT_FALSE(device.SkipSimtStackAlloc(threshold + 1U));
+    for (const uint64_t thresholdPerDie : {10485760ULL, 20971520ULL}) {
+        device.properties_.simtStackShareThreshold = thresholdPerDie;
+        for (const uint8_t dieNum : {1U, 2U}) {
+            device.davidDieNum_ = dieNum;
+            const uint64_t threshold = thresholdPerDie * dieNum;
+            EXPECT_TRUE(device.SkipSimtStackAlloc(threshold - 1U));
+            EXPECT_FALSE(device.SkipSimtStackAlloc(threshold));
+            EXPECT_FALSE(device.SkipSimtStackAlloc(threshold + 1U));
+        }
     }
     device.davidDieNum_ = 0U;
     EXPECT_FALSE(device.SkipSimtStackAlloc(0U));
@@ -373,7 +376,7 @@ TEST_F(DeviceTestDavid, SkipSimtStackAllocUnsupported)
     device.properties_.cvArchType = DeviceCvArchType::CV_ARCH_INTERGRATION;
     device.featureSet_[static_cast<uint32_t>(RtOptionalFeatureType::RT_FEATURE_DEVICE_SIMT)] = false;
     EXPECT_FALSE(device.SkipSimtStackAlloc(0U));
-    EXPECT_FALSE(device.SkipSimtStackAlloc(RT_SIMT_STACK_SHARE_THRESHOLD - 1U));
+    EXPECT_FALSE(device.SkipSimtStackAlloc(device.GetDevProperties().simtStackShareThreshold - 1U));
 }
 
 TEST_F(DeviceTestDavid, SkipSimtStackAllocRejectsNonIntegratedArchitecture)
@@ -383,7 +386,7 @@ TEST_F(DeviceTestDavid, SkipSimtStackAllocRejectsNonIntegratedArchitecture)
     for (const DeviceCvArchType archType : {DeviceCvArchType::CV_ARCH_SEPARATION, DeviceCvArchType::CV_ARCH_INVALID}) {
         device.properties_.cvArchType = archType;
         EXPECT_FALSE(device.SkipSimtStackAlloc(0U));
-        EXPECT_FALSE(device.SkipSimtStackAlloc(RT_SIMT_STACK_SHARE_THRESHOLD - 1U));
+        EXPECT_FALSE(device.SkipSimtStackAlloc(device.GetDevProperties().simtStackShareThreshold - 1U));
     }
 }
 
@@ -455,6 +458,27 @@ TEST_F(DeviceStackBufferTestDavid, GetStackBufferSimtSharedStackDriverFailure)
     EXPECT_EQ(
         GetStackBuffer(nullptr, 0U, RT_STACK_TYPE_SIMT, RT_CORE_TYPE_AIV, 0U, &stack_, &stackSize_),
         RT_GET_DRV_ERRCODE(DRV_ERROR_INVALID_VALUE));
+    EXPECT_EQ(stack_, nullptr);
+}
+
+TEST_F(DeviceStackBufferTestDavid, GetStackBufferSimtSharedStackSnapshotFailure)
+{
+    ts_ctrl_msg_body_t ack = {};
+    ack.u.simt_stack_snapshot_info.snapshot_errcode = RT_ERROR_FEATURE_NOT_SUPPORT;
+    size_t ackSize = sizeof(ts_simt_stack_snapshot_info_t);
+    MOCKER_CPP_VIRTUAL(static_cast<Device*>(&stackDevice_), &Device::CheckFeatureSupport)
+        .stubs()
+        .with(TS_FEATURE_SIMT_STK_SHARE)
+        .will(returnValue(true));
+    MOCKER(halTsdrvCtl)
+        .expects(once())
+        .with(
+            eq(stackDevice_.Id_()), eq(TSDRV_CTL_CMD_CTRL_MSG), mockcpp::any(), eq(sizeof(tsdrv_ctrl_msg)),
+            outBoundP(static_cast<void*>(&ack), sizeof(ack)), outBoundP(&ackSize, sizeof(ackSize)))
+        .will(returnValue(DRV_ERROR_NONE));
+    EXPECT_EQ(
+        GetStackBuffer(nullptr, 0U, RT_STACK_TYPE_SIMT, RT_CORE_TYPE_AIV, 0U, &stack_, &stackSize_),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(stack_, nullptr);
 }
 

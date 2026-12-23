@@ -170,6 +170,50 @@ TEST_F(ChipRuntimeTest, UpdateDevProperties)
     rtInstance->UpdateDevProperties(CHIP_610LITE, "Ascend610Lite");
 }
 
+TEST_F(ChipRuntimeTest, UpdateDevPropertiesSimtStackShareThreshold)
+{
+    Runtime* const runtime = Runtime::Instance();
+    DevProperties originalMc32Props = {};
+    DevProperties originalMc62Props = {};
+    ASSERT_EQ(GET_DEV_PROPERTIES(CHIP_MC32DM11A, originalMc32Props), RT_ERROR_NONE);
+    ASSERT_EQ(GET_DEV_PROPERTIES(CHIP_MC62CM12A, originalMc62Props), RT_ERROR_NONE);
+    const auto originalPropertiesMap = runtime->propertiesMap_;
+    const auto originalCurrentProperties = runtime->curChipProperties_;
+    const auto originalPendingMax = Runtime::starsPendingMax_;
+    Driver* const driver = runtime->driverFactory_.GetDriverIfCreated(NPU_DRIVER);
+    const DevProperties originalDriverProperties = (driver != nullptr) ? driver->GetDevProperties() : DevProperties{};
+    const ScopeGuard restoreProperties([&]() {
+        SET_DEV_PROPERTIES(CHIP_MC32DM11A, originalMc32Props);
+        SET_DEV_PROPERTIES(CHIP_MC62CM12A, originalMc62Props);
+        runtime->propertiesMap_ = originalPropertiesMap;
+        runtime->curChipProperties_ = originalCurrentProperties;
+        Runtime::starsPendingMax_ = originalPendingMax;
+        if (driver != nullptr) {
+            driver->RefreshDevProperties(originalDriverProperties);
+        }
+    });
+
+    DevProperties props = originalMc32Props;
+    props.simtStackShareThreshold = 20971520ULL;
+    SET_DEV_PROPERTIES(CHIP_MC32DM11A, props);
+    // An empty SoC name skips ini parsing while exercising the registered callback and cache refresh.
+    runtime->UpdateDevProperties(CHIP_MC32DM11A, "");
+    ASSERT_EQ(GET_DEV_PROPERTIES(CHIP_MC32DM11A, props), RT_ERROR_NONE);
+    EXPECT_EQ(props.simtStackShareThreshold, 10485760ULL);
+    EXPECT_EQ(runtime->propertiesMap_.at(CHIP_MC32DM11A).simtStackShareThreshold, 10485760ULL);
+    if (driver != nullptr) {
+        EXPECT_EQ(driver->GetDevProperties().simtStackShareThreshold, 10485760ULL);
+    }
+
+    props = originalMc62Props;
+    props.simtStackShareThreshold = 10485760ULL;
+    SET_DEV_PROPERTIES(CHIP_MC62CM12A, props);
+    runtime->UpdateDevProperties(CHIP_MC62CM12A, "");
+    ASSERT_EQ(GET_DEV_PROPERTIES(CHIP_MC62CM12A, props), RT_ERROR_NONE);
+    EXPECT_EQ(props.simtStackShareThreshold, 20971520ULL);
+    EXPECT_EQ(runtime->propertiesMap_.at(CHIP_MC62CM12A).simtStackShareThreshold, 20971520ULL);
+}
+
 TEST_F(ChipRuntimeTest, UpdateDevPropertiesFromIniAttrs_PartialOverride)
 {
     Runtime* rtInstance = (Runtime*)Runtime::Instance();

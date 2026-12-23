@@ -28,6 +28,27 @@ protected:
     virtual void TearDown() { GlobalMockObject::verify(); }
 };
 
+TEST_F(DevInfoManageTest, SimtStackShareThreshold)
+{
+    DevProperties props = {};
+    EXPECT_EQ(props.simtStackShareThreshold, 20971520ULL);
+    ASSERT_EQ(GET_DEV_PROPERTIES(CHIP_MC32DM11A, props), RT_ERROR_NONE);
+    DevDynInfoProcFunc func = {};
+    ASSERT_EQ(GET_DEV_INFO_PROC_FUNC(CHIP_MC32DM11A, func), RT_ERROR_NONE);
+    ASSERT_NE(func.devPropsUpdateFunc, nullptr);
+    props.simtStackShareThreshold = 20971520ULL;
+    props.l1Size = 12345U;
+    func.devPropsUpdateFunc(props);
+    EXPECT_EQ(props.simtStackShareThreshold, 10485760ULL);
+    EXPECT_EQ(props.l1Size, 12345U);
+    ASSERT_EQ(GET_DEV_PROPERTIES(CHIP_MC62CM12A, props), RT_ERROR_NONE);
+    ASSERT_EQ(GET_DEV_INFO_PROC_FUNC(CHIP_MC62CM12A, func), RT_ERROR_NONE);
+    ASSERT_NE(func.devPropsUpdateFunc, nullptr);
+    props.simtStackShareThreshold = 10485760ULL;
+    func.devPropsUpdateFunc(props);
+    EXPECT_EQ(props.simtStackShareThreshold, 20971520ULL);
+}
+
 TEST_F(DevInfoManageTest, DevInfoManageDestroy)
 {
     DevInfoManage info;

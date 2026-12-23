@@ -40,7 +40,7 @@ bool RawDevice::SkipSimtStackAlloc(const uint64_t stackPhySize) const
 {
     return IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_SIMT) &&
            GetDevProperties().cvArchType == DeviceCvArchType::CV_ARCH_INTERGRATION &&
-           stackPhySize < RT_SIMT_STACK_SHARE_THRESHOLD * GetDavidDieNum();
+           stackPhySize < GetDevProperties().simtStackShareThreshold * GetDavidDieNum();
 }
 
 rtError_t RawDevice::AllocSimtStackPhyBase(const rtChipType_t chipType)
