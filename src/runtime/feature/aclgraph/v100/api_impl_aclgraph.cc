@@ -522,9 +522,9 @@ rtError_t ApiImpl::ModelTaskGetEnabled(rtTask_t task, uint32_t* isEnabled)
         model == nullptr, RT_ERROR_MODEL_NULL, ErrorCode::EE1017, "Getting the enabled status of a task", "task",
         RtFmtMsg(
             "The stream (stream_id=%d) to which the task belongs is not bound to a model", taskInfo->stream->Id_()));
-    COND_RETURN_AND_MSG_OUTER(
-        model->GetModelType() != RT_MODEL_CAPTURE_MODEL, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016,
-        "Getting the enabled status of a task", "Non ACL Graph mode is not supported");
+    COND_RETURN_WARN(
+        model->GetModelType() != RT_MODEL_CAPTURE_MODEL, RT_ERROR_FEATURE_NOT_SUPPORT,
+        "Getting the enabled status of a task failed: Non ACL Graph mode is not supported.");
     CaptureModel* const captureModel = dynamic_cast<CaptureModel*>(model);
     NULL_PTR_RETURN(captureModel, RT_ERROR_MODEL_NULL);
     COND_RETURN_WARN(

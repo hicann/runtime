@@ -499,9 +499,9 @@ rtError_t CheckCaptureModelForUpdate(const Stream* stm)
     COND_RETURN_AND_MSG_OUTER(
         mdl == nullptr, RT_ERROR_MODEL_NULL, ErrorCode::EE1017, "Checking whether the capture model is updatable",
         "task", RtFmtMsg("The stream (stream_id=%d) to which the task belongs is not bound to a model", stm->Id_()));
-    COND_RETURN_AND_MSG_OUTER(
-        mdl->GetModelType() != RT_MODEL_CAPTURE_MODEL, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1016,
-        "Checking whether the capture model is updatable", "Non ACL Graph mode is not supported");
+    COND_RETURN_WARN(
+        mdl->GetModelType() != RT_MODEL_CAPTURE_MODEL, RT_ERROR_FEATURE_NOT_SUPPORT,
+        "Checking whether the capture model is updatable failed: Non ACL Graph mode is not supported.");
     CaptureModel* captureModel = dynamic_cast<CaptureModel*>(mdl);
     COND_RETURN_WARN(
         ((captureModel != nullptr) && captureModel->IsSubCaptureModel()), RT_ERROR_FEATURE_NOT_SUPPORT,

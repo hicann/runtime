@@ -684,7 +684,7 @@ TEST_P(CloudV2TaskStateTypeErrMsgTest, DynamicStateAdmissionChecksTaskType)
     if (staticOnly) {
         EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
         ut::ExpectErrMsgFieldsIfEnabled(
-            "EE1017", {param.expected, "ValueWait/ValueWrite task state changes require static update"},
+            "EE1017", {param.expected, "ValueWait/ValueWrite tasks do not support dynamic state updates"},
             {"internal_task_type", "chip_type", "..", "EE9999"});
     } else {
         EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);

@@ -164,6 +164,7 @@ aclError UpdateValueWrite(aclmdlRI modelRI, aclrtStream executeStream,
 - Kernel任务（ACL_MODEL_RI_TASK_KERNEL）：仅Kernel（ACL_MODEL_RI_TASK_KERNEL）或SIMT Kernel（ACL_MODEL_RI_TASK_SIMT_KERNEL）任务。
 - Event Record任务（ACL_MODEL_RI_TASK_EVENT_RECORD）：仅支持普通Event任务，不支持recordFlag为ACL_EVENT_RECORD_EXTERNAL的任务。
 - Event Wait任务（ACL_MODEL_RI_TASK_EVENT_WAIT）：仅支持普通Event任务，不支持waitFlag为ACL_EVENT_WAIT_EXTERNAL的任务。
+- Event Reset任务（ACL_MODEL_RI_TASK_EVENT_RESET）。
 - Memcpy任务（ACL_MODEL_RI_TASK_MEMCPY）：仅支持通过aclrtMemcpyAsync下发的任务。
 - Host回调任务（ACL_MODEL_RI_TASK_HOST）：仅支持通过aclrtLaunchHostFunc下发且不采用用户线程执行回调的任务。
 - 内存初始化任务（ACL_MODEL_RI_TASK_MEMSET）：仅支持通过aclrtMemsetAsync下发的任务。

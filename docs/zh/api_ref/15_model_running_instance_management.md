@@ -1790,7 +1790,8 @@ aclError aclmdlRITaskGetSeqId(aclmdlRITask task, uint32_t *id)
 
 ### 约束说明
 
-对于同一个模型运行实例，本接口不支持并发调用。
+- 调用本接口时，传入的任务句柄必须有效，不可使用已销毁的任务句柄，另外，也不能与会导致任务句柄失效的模型更新或模型销毁操作并发调用，否则可能导致未定义行为。
+- 对于同一个模型运行实例，本接口不支持并发调用。
 
 <br>
 <br>
@@ -1856,6 +1857,7 @@ aclError aclmdlRITaskGetParams(aclmdlRITask task, aclmdlRITaskParams* params)
 
 ### 约束说明
 
+- 调用本接口时，传入的任务句柄必须有效，不可使用已销毁的任务句柄，另外，也不能与会导致任务句柄失效的模型更新或模型销毁操作并发调用，否则可能导致未定义行为。
 - 对于同一个模型运行实例，本接口不支持并发调用。
 - 对于Kernel任务，Runtime分配的原始Device args可能在[aclmdlRIUpdate](#aclmdlRIUpdate)应用参数更新或任务禁用的过程中释放。进入该更新流程后，调用者不得继续使用旧地址；更新失败也不保证保留旧参数。需要跨更新使用参数内容时，必须在更新前建立独立副本。
 - 不得将Runtime分配的原始Device args作为同一任务或其他任务的Device args重新传给[aclmdlRITaskSetParams](#aclmdlRITaskSetParams)。
@@ -1924,8 +1926,9 @@ aclError aclmdlRITaskSetParams(aclmdlRITask task, aclmdlRITaskParams* params)
 
 ### 约束说明
 
+- 调用本接口时，传入的任务句柄必须有效，不可使用已销毁的任务句柄，另外，也不能与会导致任务句柄失效的模型更新或模型销毁操作并发调用，否则可能导致未定义行为。
 - 对于同一个模型运行实例，本接口不支持并发调用。
-- 不支持更新aclmdlRIAddCondTask所引用的子图模型运行实例中的任务。
+- 不支持操作aclmdlRIAddCondTask所引用的条件子图模型运行实例中的任务。
 - 在更新任务参数信息时，用户需确保修改后的模型运行实例中各任务的依赖关系正确，否则可能会导致后续业务异常，例如模型执行异常。
 
 <br>
@@ -1993,7 +1996,8 @@ aclError aclmdlRIKernelTaskGetAttribute(aclmdlRITask task, aclrtLaunchKernelAttr
 
 ### 约束说明
 
-对于同一个模型运行实例，本接口不支持并发调用。
+- 调用本接口时，传入的任务句柄必须有效，不可使用已销毁的任务句柄，另外，也不能与会导致任务句柄失效的模型更新或模型销毁操作并发调用，否则可能导致未定义行为。
+- 对于同一个模型运行实例，本接口不支持并发调用。
 
 <br>
 <br>
@@ -2058,7 +2062,9 @@ aclError aclmdlRITaskDisable(aclmdlRITask task)
 
 ### 约束说明
 
+- 调用本接口时，传入的任务句柄必须有效，不可使用已销毁的任务句柄，另外，也不能与会导致任务句柄失效的模型更新或模型销毁操作并发调用，否则可能导致未定义行为。
 - 对于同一个模型运行实例，本接口不支持并发调用。
+- 不支持操作aclmdlRIAddCondTask所引用的条件子图模型运行实例中的任务。
 - 不支持将以下任务的状态设置为disable：通过aclrtRecordEventWithFlag接口下发且flag为ACL_EVENT_RECORD_EXTERNAL的任务，该任务用于实现图与外部Stream之间的同步，以及图与图之间的同步。若执行该操作，将导致模型状态异常，无法正常执行。
 
 <br>
@@ -2126,7 +2132,9 @@ aclError aclmdlRITaskEnable(aclmdlRITask task)
 
 ### 约束说明
 
+- 调用本接口时，传入的任务句柄必须有效，不可使用已销毁的任务句柄，另外，也不能与会导致任务句柄失效的模型更新或模型销毁操作并发调用，否则可能导致未定义行为。
 - 对于同一个模型运行实例，本接口不支持并发调用。
+- 不支持操作aclmdlRIAddCondTask所引用的条件子图模型运行实例中的任务。
 
 <br>
 <br>
@@ -2255,6 +2263,10 @@ aclError aclmdlRITaskGetType(aclmdlRITask task, aclmdlRITaskType *type)
 ### 返回值说明
 
 返回0表示成功，返回其他值表示失败，请参见[aclError](25-01_aclError.md#aclError)。
+
+### 约束说明
+
+- 调用本接口时，传入的任务句柄必须有效，不可使用已销毁的任务句柄，另外，也不能与会导致任务句柄失效的模型更新或模型销毁操作并发调用，否则可能导致未定义行为。
 
 <br>
 <br>
@@ -2721,5 +2733,5 @@ task或isEnabled为空时返回ACL_ERROR_RT_PARAM_INVALID。不支持该接口�
 
 ### 约束说明
 
-- 调用本接口查询时，传入的任务句柄必须有效，不可使用已销毁的任务句柄。例如：通过[aclmdlRITaskDisable](#aclmdlRITaskDisable)禁用的任务，在调用[aclmdlRIUpdate](#aclmdlRIUpdate)更新模型时会被销毁，销毁后无法再通过本接口查询。不得与会导致任务句柄失效的模型更新或模型销毁操作并发调用。
+- 调用本接口时，传入的任务句柄必须有效，不可使用已销毁的任务句柄，另外，也不能与会导致任务句柄失效的模型更新或模型销毁操作并发调用，否则可能导致未定义行为。
 - 本接口不会触发模型执行、任务更新或设备同步，不可用于查询任务是否执行完成。

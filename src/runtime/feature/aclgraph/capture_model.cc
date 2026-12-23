@@ -1272,14 +1272,13 @@ rtError_t CaptureModel::CheckUpdateTask() const
             enabledChanged &&
                 ((taskInfo->type == TS_TASK_TYPE_MEM_WAIT_VALUE) || ((taskInfo->type == TS_TASK_TYPE_MEM_WRITE_VALUE) &&
                                                                      (strcmp(taskInfo->typeName, "EVENT_RESET") != 0))),
-            RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017, "Updating task parameters", "modelRI",
+            RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017, "Updating task state", "modelRI",
             RtFmtMsg(
-                "ValueWait/ValueWrite task state changes require static update for task (task_id=%hu) "
-                "on stream (stream_id=%d) in model (model_id=%u). "
-                "Call aclmdlRIUpdate before selecting dynamic update. "
-                "If the model already uses dynamic update, recreate the model and use static update, "
-                "task_type=%s",
-                taskInfo->id, taskInfo->stream->Id_(), Id_(), GetUserTaskTypeDescription(taskInfo).c_str()));
+                "ValueWait/ValueWrite tasks do not support dynamic state updates. "
+                "Use aclmdlRIUpdate to apply task state changes in static update mode. "
+                "If the model already uses dynamic updates, recreate it first. "
+                "model_id=%u, stream_id=%d, task_id=%hu, task_type=%s",
+                Id_(), taskInfo->stream->Id_(), taskInfo->id, GetUserTaskTypeDescription(taskInfo).c_str()));
         if (enabledChanged && !SupportsFixedTask(taskInfo)) {
             const char_t* const externalEvent =
                 taskInfo->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL ? " for external event record" :
@@ -1651,7 +1650,7 @@ rtError_t CaptureModel::PrepareGraphUpdateProc(Stream* const exeStm)
     std::unique_lock<std::mutex> graphUpdateLock(updateInfo.updateMutex);
     COND_RETURN_AND_MSG_OUTER(
         (updateLayout_ == CaptureUpdateLayout::STATIC) && !updateInfo.updateTask.empty(), RT_ERROR_MODEL_EXE_FAILED,
-        ErrorCode::EE1017, "Updating task parameters", "modelRI",
+        ErrorCode::EE1017, "Updating task parameters or state", "modelRI",
         RtFmtMsg(
             "ModelRI (model_id=%u) has pending updates in static mode. Please try calling aclmdlRIUpdate first",
             Id_()));

@@ -276,7 +276,7 @@ RTS_API rtError_t rtModelTaskEnable(rtTask_t task);
 
 /**
  * @ingroup rt_task
- * @brief Get task enabled status; the compatibility implementation reports enabled.
+ * @brief Get the latest requested enabled status of a task.
  * @param [in] task Valid task handle.
  * @param [out] isEnabled Task status: 1 for enabled, 0 for disabled.
  * @return RT_ERROR_NONE for success
