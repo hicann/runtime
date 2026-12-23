@@ -29,6 +29,7 @@
 #include "api_mbuf.hpp"
 #include "api_soma.hpp"
 #include "api_ipc_memory.hpp"
+#include "api_mem_queue.hpp"
 #include "api_vmm.hpp"
 #include "api_host_memory.hpp"
 #include "api_xpu.hpp"
@@ -36,6 +37,7 @@
 #include "acl/acl_api.hpp"
 #include "api_impl_creator.hpp"
 #include "api_impl_event.hpp"
+#include "api_impl_ipc_memory.hpp"
 #include "api_impl_soma.hpp"
 #include "api_impl_snapshot.hpp"
 #include "global_state_manager.hpp"
@@ -372,6 +374,14 @@ TEST_F(RuntimeTest, ApiIpcMemoryInstanceInitialized)
     EXPECT_EQ(ApiIpcMemory::Instance(), runtime->ApiIpcMemory_());
 }
 
+TEST_F(RuntimeTest, ApiMemQueueInstanceInitialized)
+{
+    const Runtime* const runtime = Runtime::Instance();
+    ASSERT_NE(runtime, nullptr);
+    ASSERT_NE(runtime->ApiMemQueue_(), nullptr);
+    EXPECT_EQ(ApiMemQueue::Instance(), runtime->ApiMemQueue_());
+}
+
 TEST_F(RuntimeTest, ApiVmmInstanceInitialized)
 {
     const Runtime* const runtime = Runtime::Instance();
@@ -426,6 +436,13 @@ TEST_F(RuntimeTest, CreateImplIpcMemoryAndGetFailed)
     EXPECT_EQ(CreateImplIpcMemoryAndGet(), nullptr);
 }
 
+TEST_F(RuntimeTest, CreateImplMemQueueAndGetFailed)
+{
+    MOCKER(static_cast<NothrowNewFunc>(&operator new)).expects(once()).will(invoke(NothrowNewFailStub));
+
+    EXPECT_EQ(CreateImplMemQueueAndGet(), nullptr);
+}
+
 TEST_F(RuntimeTest, CreateImplEschedAndGetFailed)
 {
     MOCKER(static_cast<NothrowNewFunc>(&operator new)).expects(once()).will(invoke(NothrowNewFailStub));
@@ -464,18 +481,18 @@ TEST_F(RuntimeTest, CreateImplKernelArgsAndGetFailed)
 namespace {
 std::vector<const void*> RegisteredModules(Runtime& rt)
 {
-    return {rt.ApiMbuf_(),       rt.ApiSoma_(),      rt.ApiEvent_(),      rt.ApiKernelFunc_(),
-            rt.ApiEsched_(),     rt.ApiSnapshot_(),  rt.ApiRtConfig_(),   rt.ApiDeviceTopology_(),
-            rt.ApiKernelArgs_(), rt.ApiIpcMemory_(), rt.ApiHostMemory_(), rt.ApiVmm_(),
-            rt.ApiXpu_()};
+    return {rt.ApiMbuf_(),       rt.ApiSoma_(),      rt.ApiEvent_(),    rt.ApiKernelFunc_(),
+            rt.ApiEsched_(),     rt.ApiSnapshot_(),  rt.ApiRtConfig_(), rt.ApiDeviceTopology_(),
+            rt.ApiKernelArgs_(), rt.ApiIpcMemory_(), rt.ApiMemQueue_(), rt.ApiHostMemory_(),
+            rt.ApiVmm_(),        rt.ApiXpu_()};
 }
 
 std::vector<const void*> ModuleImplementations(Runtime& rt)
 {
-    return {rt.apiImplMbuf_,       rt.apiImplSoma_,      rt.apiImplEvent_,      rt.apiImplKernelFunc_,
-            rt.apiImplEsched_,     rt.apiImplSnapshot_,  rt.apiImplRtConfig_,   rt.apiImplDeviceTopology_,
-            rt.apiImplKernelArgs_, rt.apiImplIpcMemory_, rt.apiImplHostMemory_, rt.apiImplVmm_,
-            rt.apiImplXpu_};
+    return {rt.apiImplMbuf_,       rt.apiImplSoma_,      rt.apiImplEvent_,    rt.apiImplKernelFunc_,
+            rt.apiImplEsched_,     rt.apiImplSnapshot_,  rt.apiImplRtConfig_, rt.apiImplDeviceTopology_,
+            rt.apiImplKernelArgs_, rt.apiImplIpcMemory_, rt.apiImplMemQueue_, rt.apiImplHostMemory_,
+            rt.apiImplVmm_,        rt.apiImplXpu_};
 }
 
 bool AllModulesNull(const std::vector<const void*>& modules)
@@ -523,6 +540,29 @@ TEST_F(RuntimeTest, ApiModuleOrderOnPartialCreationFailure)
     EXPECT_EQ(trace, (std::vector<std::string>{"create Soma", "create Event", "destroy Event", "destroy Soma"}));
 }
 
+TEST_F(RuntimeTest, ApiModuleOrderOnMemQueueCreationFailure)
+{
+    static std::vector<std::string> trace;
+    trace.clear();
+    struct IpcMemoryProbe : ApiImplIpcMemory {
+        IpcMemoryProbe() { trace.emplace_back("create IpcMemory"); }
+        ~IpcMemoryProbe() override { trace.emplace_back("destroy IpcMemory"); }
+    };
+    MOCKER(CreateImplIpcMemoryAndGet).expects(once()).will(invoke(+[]() -> ApiIpcMemory* {
+        return new IpcMemoryProbe();
+    }));
+    MOCKER(CreateImplMemQueueAndGet).expects(once()).will(returnValue(static_cast<ApiMemQueue*>(nullptr)));
+
+    {
+        Runtime rt;
+        EXPECT_EQ(rt.Init(), RT_ERROR_API_NEW);
+        EXPECT_EQ(rt.ApiImpl_(), nullptr);
+        EXPECT_TRUE(AllModulesNull(RegisteredModules(rt)));
+        EXPECT_TRUE(AllModulesNull(ModuleImplementations(rt)));
+    }
+    EXPECT_EQ(trace, (std::vector<std::string>{"create IpcMemory", "destroy IpcMemory"}));
+}
+
 TEST_F(RuntimeTest, RegisterApiModulesAndDestroyTwice)
 {
     Runtime rt;
@@ -565,6 +605,7 @@ TEST_F(RuntimeTest, ApiModulesNormalDestructionClearsAccessorsAndUsesReverseOrde
         MOCKER(DestroyImplDeviceTopology).expects(once()).will(invoke(RecordModuleDestruction<ApiDeviceTopology>));
         MOCKER(DestroyImplKernelArgs).expects(once()).will(invoke(RecordModuleDestruction<ApiKernelArgs>));
         MOCKER(DestroyImplIpcMemory).expects(once()).will(invoke(RecordModuleDestruction<ApiIpcMemory>));
+        MOCKER(DestroyImplMemQueue).expects(once()).will(invoke(RecordModuleDestruction<ApiMemQueue>));
         MOCKER(DestroyImplHostMemory).expects(once()).will(invoke(RecordModuleDestruction<ApiHostMemory>));
         MOCKER(DestroyImplVmm).expects(once()).will(invoke(RecordModuleDestruction<ApiVmm>));
         MOCKER(DestroyImplXpu).expects(once()).will(invoke(RecordModuleDestruction<ApiXpu>));
@@ -651,6 +692,16 @@ TEST_F(RuntimeTest, DestroyImplIpcMemorySuccess)
     DestroyImplIpcMemory(apiImplIpcMemory);
 
     EXPECT_EQ(apiImplIpcMemory, nullptr);
+}
+
+TEST_F(RuntimeTest, DestroyImplMemQueueSuccess)
+{
+    ApiMemQueue* apiImplMemQueue = CreateImplMemQueueAndGet();
+    ASSERT_NE(apiImplMemQueue, nullptr);
+
+    DestroyImplMemQueue(apiImplMemQueue);
+
+    EXPECT_EQ(apiImplMemQueue, nullptr);
 }
 
 TEST_F(RuntimeTest, DestroyImplEschedSuccess)
