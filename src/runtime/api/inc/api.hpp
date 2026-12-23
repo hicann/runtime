@@ -670,42 +670,6 @@ public:
 
     virtual rtError_t GetL2CacheOffset(uint32_t deviceId, uint64_t* offset) = 0;
 
-    // mbuff queue api
-    virtual rtError_t MemQueueInitQS(const int32_t devId, const char_t* const grpName) = 0;
-    virtual rtError_t MemQueueInitFlowGw(const int32_t devId, const rtInitFlowGwInfo_t* const initInfo) = 0;
-    virtual rtError_t MemQueueCreate(
-        const int32_t devId, const rtMemQueueAttr_t* const queAttr, uint32_t* const qid) = 0;
-
-    virtual rtError_t MemQueueExport(
-        const int32_t devId, const uint32_t qid, const int32_t peerDevId, const char* const shareName) = 0;
-    virtual rtError_t MemQueueUnExport(
-        const int32_t devId, const uint32_t qid, const int32_t peerDevId, const char* const shareName) = 0;
-    virtual rtError_t MemQueueImport(
-        const int32_t devId, const int32_t peerDevId, const char* const shareName, uint32_t* const qid) = 0;
-    virtual rtError_t MemQueueUnImport(
-        const int32_t devId, const uint32_t qid, const int32_t peerDevId, const char* const shareName) = 0;
-
-    virtual rtError_t MemQueueSet(
-        const int32_t devId, rtMemQueueSetCmdType cmd, const rtMemQueueSetInputPara* const input) = 0;
-    virtual rtError_t MemQueueDestroy(const int32_t devId, const uint32_t qid) = 0;
-    virtual rtError_t MemQueueInit(const int32_t devId) = 0;
-    virtual rtError_t MemQueueReset(const int32_t devId, const uint32_t qid) = 0;
-    virtual rtError_t MemQueueEnQueue(const int32_t devId, const uint32_t qid, void* const enQBuf) = 0;
-    virtual rtError_t MemQueueDeQueue(const int32_t devId, const uint32_t qid, void** const deQBuf) = 0;
-    virtual rtError_t MemQueuePeek(
-        const int32_t devId, const uint32_t qid, size_t* const bufLen, const int32_t timeout) = 0;
-    virtual rtError_t MemQueueEnQueueBuff(
-        const int32_t devId, const uint32_t qid, rtMemQueueBuff_t* const inBuf, const int32_t timeout) = 0;
-    virtual rtError_t MemQueueDeQueueBuff(
-        const int32_t devId, const uint32_t qid, rtMemQueueBuff_t* const outBuf, const int32_t timeout) = 0;
-    virtual rtError_t MemQueueQuery(
-        const int32_t devId, const rtMemQueueQueryCmd_t cmd, const void* const inBuff, const uint32_t inLen,
-        void* const outBuff, uint32_t* const outLen) = 0;
-    virtual rtError_t MemQueueQueryInfo(
-        const int32_t devId, const uint32_t qid, rtMemQueueInfo_t* const queryQueueInfo) = 0;
-    virtual rtError_t MemQueueGrant(
-        const int32_t devId, const uint32_t qid, const int32_t pid, rtMemQueueShareAttr_t* const attr) = 0;
-    virtual rtError_t MemQueueAttach(const int32_t devId, const uint32_t qid, const int32_t timeOut) = 0;
     virtual rtError_t QueryDevPid(rtBindHostpidInfo_t* const info, int32_t* const devPid) = 0;
     virtual rtError_t BuffAlloc(const uint64_t size, void** buff) = 0;
     virtual rtError_t BuffConfirm(void* const buff, const uint64_t size) = 0;
@@ -720,7 +684,6 @@ public:
         const char_t* const name, const int32_t pid, const rtMemGrpShareAttr_t* const attr) = 0;
     virtual rtError_t MemGrpAttach(const char_t* const name, const int32_t timeout) = 0;
     virtual rtError_t MemGrpQuery(rtMemGrpQueryInput_t* const input, rtMemGrpQueryOutput_t* const output) = 0;
-    virtual rtError_t MemQueueGetQidByName(const int32_t devId, const char_t* const name, uint32_t* const qId) = 0;
     virtual rtError_t QueueSubF2NFEvent(const int32_t devId, const uint32_t qId, const uint32_t groupId) = 0;
     virtual rtError_t QueueSubscribe(
         const int32_t devId, const uint32_t qId, const uint32_t groupId, const int32_t type) = 0;

@@ -88,6 +88,7 @@ set(libruntime_src_files_include_for_arch5162
 
 set(RUNTIME_UT_ARCH5162_API_WEAK_REAL_SRC_FILES
     ${TOP_DIR}/src/runtime/api/api_c.cc
+    ${TOP_DIR}/src/runtime/api/api_c_mem_queue.cc
     ${TOP_DIR}/src/runtime/api/api_c_context.cc
     ${TOP_DIR}/src/runtime/api/api_c_device.cc
     ${TOP_DIR}/src/runtime/api/api_c_event.cc

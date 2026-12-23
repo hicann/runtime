@@ -39,9 +39,6 @@ void __attribute__((weak)) halSetRuntimeApiVer(int Version);
 
 namespace cce {
 namespace runtime {
-class ApiEvent;
-class ApiHostMemory;
-class ApiKernelFunc;
 namespace {
 constexpr uint32_t DEFAULT_PROGRAM_NUMBER = 2000U;
 constexpr uint32_t DEFAULT_PHY_PAGE_SIZE = 4U * 1024U;
@@ -142,6 +139,10 @@ static inline bool IsAbortError(rtError_t error)
 }
 
 class Api;
+class ApiEvent;
+class ApiMemQueue;
+class ApiHostMemory;
+class ApiKernelFunc;
 class ApiMbuf;
 class ApiSoma;
 class ApiDeviceTopology;
@@ -230,6 +231,7 @@ public:
     ApiDeviceTopology* ApiDeviceTopology_() const { return apiModulesRegistered_ ? apiImplDeviceTopology_ : nullptr; }
     ApiKernelArgs* ApiKernelArgs_() const { return apiModulesRegistered_ ? apiImplKernelArgs_ : nullptr; }
     ApiIpcMemory* ApiIpcMemory_() const { return apiModulesRegistered_ ? apiImplIpcMemory_ : nullptr; }
+    ApiMemQueue* ApiMemQueue_() const { return apiModulesRegistered_ ? apiImplMemQueue_ : nullptr; }
     ApiHostMemory* ApiHostMemory_() const { return apiModulesRegistered_ ? apiImplHostMemory_ : nullptr; }
     ApiVmm* ApiVmm_() const { return apiModulesRegistered_ ? apiImplVmm_ : nullptr; }
     ApiXpu* ApiXpu_() const { return apiModulesRegistered_ ? apiImplXpu_ : nullptr; }
@@ -874,6 +876,7 @@ private:
     ApiDeviceTopology* apiImplDeviceTopology_{nullptr};
     ApiKernelArgs* apiImplKernelArgs_{nullptr};
     ApiIpcMemory* apiImplIpcMemory_{nullptr};
+    ApiMemQueue* apiImplMemQueue_{nullptr};
     ApiHostMemory* apiImplHostMemory_{nullptr};
     ApiVmm* apiImplVmm_{nullptr};
     ApiXpu* apiImplXpu_{nullptr};

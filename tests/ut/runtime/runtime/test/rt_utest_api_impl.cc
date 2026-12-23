@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include "api_impl_mem_queue.hpp"
 #include "common/enum_log.hpp"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -543,8 +544,18 @@ TEST_F(ApiImplTest, QueueBufferAndUtilizationLogs_PreserveCommandsAndEarlyReturn
     uint32_t outLen = 17U;
     uint8_t utilization = 23U;
     ClearLastDlogRecordLine();
+    ApiImplMemQueue memQueue;
+    uint32_t qid = 0U;
+    uint32_t entityType = 0U;
+    uint32_t driverDevId = 7U;
+    MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChgUserDevIdToDeviceId)
+        .stubs()
+        .with(mockcpp::any(), outBoundP(&driverDevId, sizeof(driverDevId)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Runtime::CheckCurCtxValid).stubs().will(returnValue(RT_ERROR_CONTEXT_NULL));
     EXPECT_EQ(
-        impl.MemQueueQuery(7, RT_MQ_QUERY_QUES_ATTR_ENTITY_TYPE, nullptr, 0U, nullptr, &outLen), RT_ERROR_CONTEXT_NULL);
+        memQueue.MemQueueQuery(7, RT_MQ_QUERY_QUES_ATTR_ENTITY_TYPE, &qid, sizeof(qid), &entityType, &outLen),
+        RT_ERROR_CONTEXT_NULL);
 #if RUNTIME_ENABLE_ENUM_LOG_NAMES
     EXPECT_TRUE(DlogRecordContains("drv devId 7, cmd is MQ_QUERY_QUES_ATTR_ENTITY_TYPE(2)."));
 #else
@@ -567,6 +578,115 @@ TEST_F(ApiImplTest, QueueBufferAndUtilizationLogs_PreserveCommandsAndEarlyReturn
     EXPECT_EQ(outLen, 17U);
     EXPECT_EQ(utilization, 23U);
     ClearLastDlogRecordLine();
+}
+
+TEST_F(ApiImplTest, ApiMemQueueInstanceRejectsNullRuntime)
+{
+    ASSERT_NE(Runtime::Instance(), nullptr);
+    MOCKER(Runtime::Instance).stubs().will(returnValue(static_cast<Runtime*>(nullptr)));
+    EXPECT_EQ(ApiMemQueue::Instance(), nullptr);
+}
+
+TEST_F(ApiImplTest, ApiImplMemQueueCoversAllEntriesAndHostCpuBranches)
+{
+    Runtime* const rt = static_cast<Runtime*>(Runtime::Instance());
+    MOCKER_CPP_VIRTUAL(rt, &Runtime::ChgUserDevIdToDeviceId).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Runtime::CheckCurCtxValid).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Runtime::InitAicpuQS).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Runtime::InitAicpuFlowGw).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueCreate).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueExport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueUnExport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueImport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueUnImport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueSet).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueDestroy).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueInit).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueReset).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueEnQueue).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueDeQueue).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueuePeek).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueEnQueueBuff).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueDeQueueBuff).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueQueryInfo).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueQueryInfoV2).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueQuery).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueGrant).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueAttach).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(NpuDriver::MemQueueGetQidByName).stubs().will(returnValue(RT_ERROR_NONE));
+
+    rtMemQueueAttr_t attr = {};
+    rtMemQueueSetInputPara setPara = {};
+    rtMemQueueInfo_t queueInfo = {};
+    rtMemQueueBuff_t buff = {};
+    rtMemQueueShareAttr_t shareAttr = {};
+    rtInitFlowGwInfo_t flowGw = {};
+    char name[] = "queue";
+    const char shareName[] = "share";
+    uint32_t qid = 0U;
+    uint32_t entityType = 0U;
+    uint32_t outLen = sizeof(uint32_t);
+    int32_t enqueueValue = 0;
+    void* dequeueValue = nullptr;
+    size_t bufLen = 0U;
+
+    EXPECT_EQ(rtMemQueueInitQS(0, "grp"), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueInitFlowGw(0, &flowGw), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueCreate(0, &attr, &qid), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueExport(0, 0U, 1, shareName), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueUnExport(0, 0U, 1, shareName), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueImport(0, 1, shareName, &qid), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueUnImport(0, 0U, 1, shareName), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueSet(0, RT_MQ_QUEUE_ENABLE_LOCAL_QUEUE, &setPara), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueDestroy(0, 0U), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueInit(0), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueReset(0, 0U), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueEnQueue(0, 0U, &enqueueValue), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueDeQueue(0, 0U, &dequeueValue), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueuePeek(0, 0U, &bufLen, 0), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueEnQueueBuff(0, 0U, &buff, 0), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueDeQueueBuff(0, 0U, &buff, 0), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueQueryInfo(0, 0U, &queueInfo), ACL_RT_SUCCESS);
+    EXPECT_EQ(
+        rtMemQueueQuery(0, RT_MQ_QUERY_QUE_ATTR_OF_CUR_PROC, &qid, sizeof(qid), &shareAttr, &outLen), ACL_RT_SUCCESS);
+    EXPECT_EQ(
+        rtMemQueueQuery(0, RT_MQ_QUERY_QUES_ATTR_ENTITY_TYPE, &qid, sizeof(qid), &entityType, &outLen), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueGrant(0, 0U, 0, &shareAttr), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueAttach(0, 0U, 0), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtMemQueueGetQidByName(0, name, &qid), ACL_RT_SUCCESS);
+
+    ApiImplMemQueue memQueue;
+    const int32_t hostDev = DEFAULT_HOSTCPU_USER_DEVICE_ID;
+    EXPECT_EQ(memQueue.MemQueueCreate(hostDev, &attr, &qid), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueSet(hostDev, RT_MQ_QUEUE_ENABLE_LOCAL_QUEUE, &setPara), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueDestroy(hostDev, 0U), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueInit(hostDev), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueReset(hostDev, 0U), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueEnQueue(hostDev, 0U, &enqueueValue), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueDeQueue(hostDev, 0U, &dequeueValue), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueuePeek(hostDev, 0U, &bufLen, 0), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueQueryInfo(hostDev, 0U, &queueInfo), RT_ERROR_NONE);
+    EXPECT_EQ(
+        memQueue.MemQueueQuery(hostDev, RT_MQ_QUERY_QUE_ATTR_OF_CUR_PROC, &qid, sizeof(qid), &shareAttr, &outLen),
+        RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueGrant(hostDev, 0U, 0, &shareAttr), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueAttach(hostDev, 0U, 0), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueEnQueueBuff(hostDev, 0U, &buff, 0), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueDeQueueBuff(hostDev, 0U, &buff, 0), RT_ERROR_NONE);
+    EXPECT_EQ(memQueue.MemQueueGetQidByName(hostDev, name, &qid), RT_ERROR_NONE);
+
+    EXPECT_EQ(memQueue.MemQueueGrant(0, 0U, 0, nullptr), RT_ERROR_INVALID_VALUE);
+    uint32_t shortLen = 0U;
+    EXPECT_EQ(
+        memQueue.MemQueueQuery(0, RT_MQ_QUERY_QUES_ATTR_ENTITY_TYPE, &qid, 0U, &entityType, &outLen),
+        RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(
+        memQueue.MemQueueQuery(0, RT_MQ_QUERY_QUES_ATTR_ENTITY_TYPE, &qid, sizeof(qid), &entityType, &shortLen),
+        RT_ERROR_INVALID_VALUE);
+    outLen = sizeof(uint32_t);
+    EXPECT_EQ(
+        memQueue.MemQueueQuery(0, RT_MQ_QUERY_QUES_ATTR_ENTITY_TYPE, &qid, sizeof(qid), &entityType, &outLen),
+        RT_ERROR_NONE);
 }
 
 TEST_F(ApiImplTest, TaskBufferLog_PreservesBufferLengthAndEnumDomain)

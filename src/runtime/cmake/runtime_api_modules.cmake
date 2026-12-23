@@ -23,6 +23,7 @@ function(generate_runtime_api_module_table target sources)
         "DeviceTopology=${impl}/api_impl_device_topology.cc"
         "KernelArgs=${impl}/api_impl_kernel_args.cc"
         "IpcMemory=${impl}/api_impl_ipc_memory.cc"
+        "MemQueue=${impl}/api_impl_mem_queue.cc"
         "HostMemory=${impl}/api_impl_host_memory.cc"
         "Vmm=${impl}/api_impl_vmm.cc"
         "Xpu=${impl}/api_impl_xpu_creator.cc"

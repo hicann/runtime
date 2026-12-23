@@ -1183,115 +1183,6 @@ rtError_t ApiDecorator::NpuClearFloatDebugStatus(const uint32_t checkMode, Strea
 
 rtError_t ApiDecorator::ContextSetINFMode(const bool infMode) { return impl_->ContextSetINFMode(infMode); }
 
-rtError_t ApiDecorator::MemQueueInitQS(const int32_t devId, const char_t* const grpName)
-{
-    return impl_->MemQueueInitQS(devId, grpName);
-}
-
-rtError_t ApiDecorator::MemQueueInitFlowGw(const int32_t devId, const rtInitFlowGwInfo_t* const initInfo)
-{
-    return impl_->MemQueueInitFlowGw(devId, initInfo);
-}
-
-rtError_t ApiDecorator::MemQueueCreate(const int32_t devId, const rtMemQueueAttr_t* const queAttr, uint32_t* const qid)
-{
-    return impl_->MemQueueCreate(devId, queAttr, qid);
-}
-
-rtError_t ApiDecorator::MemQueueExport(
-    const int32_t devId, const uint32_t qid, const int32_t peerDevId, const char* const shareName)
-{
-    return impl_->MemQueueExport(devId, qid, peerDevId, shareName);
-}
-
-rtError_t ApiDecorator::MemQueueUnExport(
-    const int32_t devId, const uint32_t qid, const int32_t peerDevId, const char* const shareName)
-{
-    return impl_->MemQueueUnExport(devId, qid, peerDevId, shareName);
-}
-
-rtError_t ApiDecorator::MemQueueImport(
-    const int32_t devId, const int32_t peerDevId, const char* const shareName, uint32_t* const qid)
-{
-    return impl_->MemQueueImport(devId, peerDevId, shareName, qid);
-}
-
-rtError_t ApiDecorator::MemQueueUnImport(
-    const int32_t devId, const uint32_t qid, const int32_t peerDevId, const char* const shareName)
-{
-    return impl_->MemQueueUnImport(devId, qid, peerDevId, shareName);
-}
-
-rtError_t ApiDecorator::MemQueueSet(
-    const int32_t devId, const rtMemQueueSetCmdType cmd, const rtMemQueueSetInputPara* const input)
-{
-    return impl_->MemQueueSet(devId, cmd, input);
-}
-
-rtError_t ApiDecorator::MemQueueDestroy(const int32_t devId, const uint32_t qid)
-{
-    return impl_->MemQueueDestroy(devId, qid);
-}
-
-rtError_t ApiDecorator::MemQueueInit(const int32_t devId) { return impl_->MemQueueInit(devId); }
-
-rtError_t ApiDecorator::MemQueueReset(const int32_t devId, const uint32_t qid)
-{
-    return impl_->MemQueueReset(devId, qid);
-}
-
-rtError_t ApiDecorator::MemQueueEnQueue(const int32_t devId, const uint32_t qid, void* const enQBuf)
-{
-    return impl_->MemQueueEnQueue(devId, qid, enQBuf);
-}
-
-rtError_t ApiDecorator::MemQueueDeQueue(const int32_t devId, const uint32_t qid, void** const deQBuf)
-{
-    return impl_->MemQueueDeQueue(devId, qid, deQBuf);
-}
-
-rtError_t ApiDecorator::MemQueuePeek(
-    const int32_t devId, const uint32_t qid, size_t* const bufLen, const int32_t timeout)
-{
-    return impl_->MemQueuePeek(devId, qid, bufLen, timeout);
-}
-
-rtError_t ApiDecorator::MemQueueEnQueueBuff(
-    const int32_t devId, const uint32_t qid, rtMemQueueBuff_t* const inBuf, const int32_t timeout)
-{
-    return impl_->MemQueueEnQueueBuff(devId, qid, inBuf, timeout);
-}
-
-rtError_t ApiDecorator::MemQueueDeQueueBuff(
-    const int32_t devId, const uint32_t qid, rtMemQueueBuff_t* const outBuf, const int32_t timeout)
-{
-    return impl_->MemQueueDeQueueBuff(devId, qid, outBuf, timeout);
-}
-
-rtError_t ApiDecorator::MemQueueQueryInfo(
-    const int32_t devId, const uint32_t qid, rtMemQueueInfo_t* const queryQueueInfo)
-{
-    return impl_->MemQueueQueryInfo(devId, qid, queryQueueInfo);
-}
-
-rtError_t ApiDecorator::MemQueueQuery(
-    const int32_t devId, const rtMemQueueQueryCmd_t cmd, const void* const inBuff, const uint32_t inLen,
-    void* const outBuff, uint32_t* const outLen)
-{
-    return impl_->MemQueueQuery(devId, cmd, inBuff, inLen, outBuff, outLen);
-}
-
-rtError_t ApiDecorator::MemQueueGrant(
-    const int32_t devId, const uint32_t qid, const int32_t pid, rtMemQueueShareAttr_t* const attr)
-{
-    return impl_->MemQueueGrant(devId, qid, pid, attr);
-}
-
-rtError_t ApiDecorator::MemQueueAttach(const int32_t devId, const uint32_t qid, const int32_t timeOut)
-{
-    return impl_->MemQueueAttach(devId, qid, timeOut);
-}
-
 rtError_t ApiDecorator::QueryDevPid(rtBindHostpidInfo_t* const info, int32_t* const devPid)
 {
     return impl_->QueryDevPid(info, devPid);
@@ -1335,11 +1226,6 @@ rtError_t ApiDecorator::MemGrpAttach(const char_t* const name, const int32_t tim
 rtError_t ApiDecorator::MemGrpQuery(rtMemGrpQueryInput_t* const input, rtMemGrpQueryOutput_t* const output)
 {
     return impl_->MemGrpQuery(input, output);
-}
-
-rtError_t ApiDecorator::MemQueueGetQidByName(const int32_t devId, const char_t* const name, uint32_t* const qId)
-{
-    return impl_->MemQueueGetQidByName(devId, name, qId);
 }
 
 rtError_t ApiDecorator::QueueSubF2NFEvent(const int32_t devId, const uint32_t qId, const uint32_t groupId)

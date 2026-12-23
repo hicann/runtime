@@ -105,6 +105,7 @@ set(runtimeut_src_task_list
 set(runtimeut_src_api_list
     ${TOP_DIR}/src/runtime/api/api_c.cc
     ${TOP_DIR}/src/runtime/api/acl/acl_api.cc
+    ${TOP_DIR}/src/runtime/api/api_c_mem_queue.cc
     ${TOP_DIR}/src/runtime/api/api_c_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_ipc_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_soma.cc
@@ -290,6 +291,7 @@ set(runtimeut_910b_src_list
     ${TOP_DIR}/src/runtime/api/api.cc
     ${TOP_DIR}/src/runtime/api/impl/api_decorator.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl.cc
+    ${TOP_DIR}/src/runtime/api/impl/api_impl_mem_queue.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_cpu.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_kernel_args.cc
     ${TOP_DIR}/src/runtime/api/impl/api_impl_kernel_func.cc

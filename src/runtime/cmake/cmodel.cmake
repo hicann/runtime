@@ -220,6 +220,7 @@ set(libruntime_cmodel_v200_task_src_files
 set(libruntime_cmodel_api_src_files_cmodel
     ${RUNTIME_DIR}/src/runtime/api/api_c.cc
     ${RUNTIME_API_DIR}/acl/acl_api.cc
+    ${RUNTIME_DIR}/src/runtime/api/api_c_mem_queue.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_context.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_device.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_kernel.cc
@@ -461,6 +462,7 @@ set(libruntime_cmodel_src_files
     ${RUNTIME_API_DIR}/acl/acl_api_error.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/api_error_aclgraph.cc
     ${RUNTIME_API_DIR}/impl/api_impl.cc
+    ${RUNTIME_API_DIR}/impl/api_impl_mem_queue.cc
     ${RUNTIME_API_DIR}/impl/api_impl_cpu.cc
     ${RUNTIME_API_DIR}/impl/api_impl_kernel_args.cc
     ${RUNTIME_API_DIR}/impl/api_impl_kernel_func.cc
@@ -621,6 +623,7 @@ set(libruntime_cmodel_v200_src_files
     ${RUNTIME_API_DIR}/acl/acl_api_error.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/api_error_aclgraph.cc
     ${RUNTIME_API_DIR}/impl/api_impl.cc
+    ${RUNTIME_API_DIR}/impl/api_impl_mem_queue.cc
     ${RUNTIME_API_DIR}/impl/api_impl_cpu.cc
     ${RUNTIME_API_DIR}/impl/api_impl_kernel_args.cc
     ${RUNTIME_API_DIR}/impl/api_impl_kernel_func.cc

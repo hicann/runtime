@@ -17,6 +17,7 @@ include(${RUNTIME_CMAKE_DIR}/arch5162_size_options.cmake)
 # generated strong stubs override the unsupported APIs in each source.
 set(RUNTIME_API_WEAK_REAL_SRC_FILES
     ${RUNTIME_API_DIR}/api_c.cc
+    ${RUNTIME_API_DIR}/api_c_mem_queue.cc
     ${RUNTIME_API_DIR}/api_c_context.cc
     ${RUNTIME_API_DIR}/api_c_device.cc
     ${RUNTIME_API_DIR}/api_c_event.cc

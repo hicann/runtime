@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "kernel.hpp"
+#include "api_impl_mem_queue.hpp"
 #include "../../rt_utest_api.hpp"
 #include "acl_base_rt.h"
 #include "profiling_task.h"
@@ -333,6 +334,8 @@ TEST_F(ApiTest, testMemcpyHostTaskTest)
 
 TEST_F(ApiTest, testMemAdviseTest)
 {
+    ApiImplMemQueue memQueue;
+    MOCKER(ApiMemQueue::Instance).stubs().will(returnValue(static_cast<ApiMemQueue*>(&memQueue)));
     ApiImpl impl;
     ApiDecorator apiDec(&impl);
     MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemAdvise).stubs().will(returnValue(RT_ERROR_NONE));
@@ -383,13 +386,15 @@ TEST_F(ApiTest, testMemAdviseTest)
     error = apiDec.GetFaultEvent(1, NULL, NULL, 1, NULL);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueInitFlowGw).stubs().will(returnValue(RT_ERROR_NONE));
-    error = apiDec.MemQueueInitFlowGw(1, NULL);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueInitFlowGw).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueInitFlowGw(1, NULL);
     EXPECT_EQ(error, RT_ERROR_NONE);
 }
 
 TEST_F(ApiTest, testGetTaskBufferLenTest)
 {
+    ApiImplMemQueue memQueue;
+    MOCKER(ApiMemQueue::Instance).stubs().will(returnValue(static_cast<ApiMemQueue*>(&memQueue)));
     ApiImpl impl;
     ApiDecorator apiDec(&impl);
     MOCKER_CPP_VIRTUAL(impl, &ApiImpl::GetTaskBufferLen).stubs().will(returnValue(RT_ERROR_NONE));
@@ -444,8 +449,8 @@ TEST_F(ApiTest, testGetTaskBufferLenTest)
     error = apiDec.MemUceRepair(0, NULL);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueReset).stubs().will(returnValue(RT_ERROR_NONE));
-    error = apiDec.MemQueueReset(0, 0);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueReset).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueReset(0, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
     MOCKER_CPP_VIRTUAL(impl, &ApiImpl::ResourceClean).stubs().will(returnValue(RT_ERROR_NONE));

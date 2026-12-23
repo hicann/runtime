@@ -94,6 +94,7 @@ set(libruntime_api_legacy_src_files
     ${RUNTIME_API_DIR}/acl/acl_api.cc
     ${RUNTIME_CORE_DIR}/src/common/api_enum_desc.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c.cc
+    ${RUNTIME_DIR}/src/runtime/api/api_c_mem_queue.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_context.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_device.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_kernel.cc
@@ -112,6 +113,7 @@ set(libruntime_api_legacy_src_files
 
 set(libruntime_api_weak_real_src_files
     ${RUNTIME_API_DIR}/api_c.cc
+    ${RUNTIME_API_DIR}/api_c_mem_queue.cc
     ${RUNTIME_API_DIR}/api_c_context.cc
     ${RUNTIME_API_DIR}/api_c_device.cc
     ${RUNTIME_API_DIR}/api_c_esched.cc
@@ -274,6 +276,7 @@ set(libruntime_common_src_files
     ${RUNTIME_API_DIR}/impl/api_error.cc
     ${RUNTIME_API_DIR}/acl/acl_api_error.cc
     ${RUNTIME_API_DIR}/impl/api_impl.cc
+    ${RUNTIME_API_DIR}/impl/api_impl_mem_queue.cc
     ${RUNTIME_API_DIR}/impl/api_impl_cpu.cc
     ${RUNTIME_API_DIR}/impl/api_impl_memory.cc
     ${RUNTIME_CORE_DIR}/src/launch/cond_stars.cc
@@ -455,6 +458,7 @@ set(libruntime_v100_src_files
     ${RUNTIME_CORE_DIR}/src/common/inner_thread_local.cpp
     ${RUNTIME_API_DIR}/impl/api_decorator.cc
     ${RUNTIME_API_DIR}/impl/api_impl.cc
+    ${RUNTIME_API_DIR}/impl/api_impl_mem_queue.cc
     ${RUNTIME_API_DIR}/impl/api_impl_cpu.cc
     ${RUNTIME_API_DIR}/impl/api_impl_memory.cc
     ${RUNTIME_API_DIR}/impl/api_error.cc

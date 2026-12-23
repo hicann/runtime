@@ -15,6 +15,7 @@
 namespace cce {
 namespace runtime {
 class ApiMbuf;
+class ApiMemQueue;
 class ApiSoma;
 class ApiEvent;
 class ApiEsched;
@@ -30,6 +31,8 @@ class ApiXpu;
 
 size_t GetApiImplSize();
 Api* CreateImplAndGet();
+ApiMemQueue* CreateImplMemQueueAndGet();
+void DestroyImplMemQueue(ApiMemQueue*& impl);
 ApiMbuf* CreateImplMbufAndGet();
 void DestroyImplMbuf(ApiMbuf*& apiImplMbuf);
 ApiSoma* CreateImplSomaAndGet();

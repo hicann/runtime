@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include "api_impl_mem_queue.hpp"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include <algorithm>
@@ -13256,85 +13257,85 @@ TEST_F(ApiDavidTest, api_decorator_ipc_forwarding)
     EXPECT_EQ(error, RT_ERROR_NONE);
 }
 
-TEST_F(ApiDavidTest, api_decorator_memqueue_forwarding)
+TEST_F(ApiDavidTest, api_memqueue_routing)
 {
-    ApiImpl impl;
-    ApiDecorator api(&impl);
+    ApiImplMemQueue memQueue;
+    MOCKER(ApiMemQueue::Instance).stubs().will(returnValue(static_cast<ApiMemQueue*>(&memQueue)));
     rtError_t error = RT_ERROR_NONE;
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueInit).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueInit(0);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueInit).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueInit(0);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueDestroy).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueDestroy(0, 0U);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueDestroy).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueDestroy(0, 0U);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueAttach).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueAttach(0, 0U, 0);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueAttach).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueAttach(0, 0U, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueEnQueueBuff).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueEnQueueBuff).stubs().will(returnValue(RT_ERROR_NONE));
     rtMemQueueBuff_t buf = {};
-    error = api.MemQueueEnQueueBuff(0, 0U, &buf, 0);
+    error = rtMemQueueEnQueueBuff(0, 0U, &buf, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueDeQueueBuff).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueDeQueueBuff(0, 0U, &buf, 0);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueDeQueueBuff).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueDeQueueBuff(0, 0U, &buf, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueuePeek).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueuePeek).stubs().will(returnValue(RT_ERROR_NONE));
     size_t bufLen = 0U;
-    error = api.MemQueuePeek(0, 0U, &bufLen, 0);
+    error = rtMemQueuePeek(0, 0U, &bufLen, 0);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueQuery).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueQuery).stubs().will(returnValue(RT_ERROR_NONE));
     uint32_t outLen = 0U;
-    error = api.MemQueueQuery(0, RT_MQ_QUERY_QUE_ATTR_OF_CUR_PROC, nullptr, 0U, nullptr, &outLen);
+    error = rtMemQueueQuery(0, RT_MQ_QUERY_QUE_ATTR_OF_CUR_PROC, nullptr, 0U, nullptr, &outLen);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueExport).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueExport(0, 0U, 0, nullptr);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueExport).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueExport(0, 0U, 0, nullptr);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueImport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueImport).stubs().will(returnValue(RT_ERROR_NONE));
     uint32_t qId = 0U;
-    error = api.MemQueueImport(0, 0, nullptr, &qId);
+    error = rtMemQueueImport(0, 0, nullptr, &qId);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueGrant).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueGrant).stubs().will(returnValue(RT_ERROR_NONE));
     rtMemQueueShareAttr_t attr = {};
-    error = api.MemQueueGrant(0, 0U, 0, &attr);
+    error = rtMemQueueGrant(0, 0U, 0, &attr);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueGetQidByName).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueGetQidByName(0, nullptr, &qId);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueGetQidByName).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueGetQidByName(0, nullptr, &qId);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueReset).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueReset(0, 0U);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueReset).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueReset(0, 0U);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueInitQS).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueInitQS(0, nullptr);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueInitQS).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueInitQS(0, nullptr);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueSet).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueSet).stubs().will(returnValue(RT_ERROR_NONE));
     rtMemQueueSetInputPara setInput = {};
-    error = api.MemQueueSet(0, RT_MQ_QUEUE_SET_WORK_MODE, &setInput);
+    error = rtMemQueueSet(0, RT_MQ_QUEUE_SET_WORK_MODE, &setInput);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueUnExport).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueUnExport(0, 0U, 0, nullptr);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueUnExport).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueUnExport(0, 0U, 0, nullptr);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueUnImport).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueUnImport(0, 0U, 0, nullptr);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueUnImport).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueUnImport(0, 0U, 0, nullptr);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueQueryInfo).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueQueryInfo).stubs().will(returnValue(RT_ERROR_NONE));
     rtMemQueueInfo_t queueInfo = {};
-    error = api.MemQueueQueryInfo(0, 0U, &queueInfo);
+    error = rtMemQueueQueryInfo(0, 0U, &queueInfo);
     EXPECT_EQ(error, RT_ERROR_NONE);
 }
 
@@ -13682,6 +13683,8 @@ TEST_F(ApiDavidTest, api_error_decorator_forwarding_part1)
 
 TEST_F(ApiDavidTest, api_error_decorator_forwarding_part2)
 {
+    ApiImplMemQueue memQueue;
+    MOCKER(ApiMemQueue::Instance).stubs().will(returnValue(static_cast<ApiMemQueue*>(&memQueue)));
     ApiImpl impl;
     ApiErrorDecorator api(&impl);
     rtError_t error = RT_ERROR_NONE;
@@ -13698,12 +13701,12 @@ TEST_F(ApiDavidTest, api_error_decorator_forwarding_part2)
     error = api.ContextSetINFMode(false);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
-    MOCKER_CPP_VIRTUAL(impl, &ApiImpl::MemQueueReset).stubs().will(returnValue(RT_ERROR_NONE));
-    error = api.MemQueueReset(0, 0U);
+    MOCKER_CPP_VIRTUAL(memQueue, &ApiImplMemQueue::MemQueueReset).stubs().will(returnValue(RT_ERROR_NONE));
+    error = rtMemQueueReset(0, 0U);
     EXPECT_EQ(error, RT_ERROR_NONE);
 
     rtMemQueueShareAttr_t attr = {};
-    error = api.MemQueueGrant(0, 0U, 0, nullptr);
+    error = rtMemQueueGrant(0, 0U, 0, nullptr);
     EXPECT_NE(error, RT_ERROR_NONE);
 
     error = api.MemcpyHostTask(nullptr, 0U, nullptr, 0U, RT_MEMCPY_DEVICE_TO_DEVICE, nullptr);

@@ -102,6 +102,7 @@ set(libruntime_api_src_files
     ${RUNTIME_CORE_DIR}/src/common/api_enum_desc.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c.cc
     ${RUNTIME_API_DIR}/acl/acl_api.cc
+    ${RUNTIME_DIR}/src/runtime/api/api_c_mem_queue.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_context.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_device.cc
     ${RUNTIME_DIR}/src/runtime/api/api_c_kernel.cc
@@ -345,6 +346,7 @@ set(libruntime_v100_src_files
     ${RUNTIME_API_DIR}/impl/api_decorator.cc
     ${RUNTIME_FEATURE_DIR}/aclgraph/api_decorator_aclgraph.cc
     ${RUNTIME_API_DIR}/impl/api_impl.cc
+    ${RUNTIME_API_DIR}/impl/api_impl_mem_queue.cc
     ${RUNTIME_API_DIR}/impl/api_impl_cpu.cc
     ${RUNTIME_API_DIR}/impl/api_impl_kernel_args.cc
     ${RUNTIME_API_DIR}/impl/api_impl_kernel_func.cc
