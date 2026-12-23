@@ -784,7 +784,7 @@ aclError aclrtGetMemUsageInfo(int32_t deviceId, aclrtMemUsageInfo *memUsageInfo,
 ### Applicable Products
 
 <!-- npu="950" id85 -->
-- Ascend 950PR&950DT products: Not supported
+- Ascend 950PR&950DT products: Supported
 <!-- end id85 -->
 <!-- npu="A3" id86 -->
 - Atlas A3 products: Supported
