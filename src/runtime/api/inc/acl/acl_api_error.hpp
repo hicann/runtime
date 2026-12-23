@@ -26,18 +26,42 @@ public:
     explicit AclApiErrorDecorator(Api* const impl) : AclApi(impl) {}
 
     rtError_t MemCopySync(
-        void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
-        rtMemcpyKind_t executionKind, uint32_t checkKind) override;
-    rtError_t MemSetSync(const void* devPtr, uint64_t maxCount, int32_t value, uint64_t count) override;
+        void* const dst, const uint64_t destMax, const void* const src, const uint64_t count,
+        const aclrtMemcpyKind kind, const rtMemcpyKind_t executionKind, const uint32_t checkKind) override;
+    rtError_t MemSetSync(
+        const void* const devPtr, const uint64_t maxCount, const int32_t value, const uint64_t count) override;
     rtError_t MemCopy2DSync(
-        void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
-        aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind) override;
+        void* const dst, const uint64_t dpitch, const void* const src, const uint64_t spitch, const uint64_t width,
+        const uint64_t height, const aclrtMemcpyKind aclKind, const rtMemcpyKind_t executionKind) override;
     rtError_t MemCopy2DAsync(
-        void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
-        aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind, Stream* stream) override;
+        void* const dst, const uint64_t dpitch, const void* const src, const uint64_t spitch, const uint64_t width,
+        const uint64_t height, const aclrtMemcpyKind aclKind, const rtMemcpyKind_t executionKind,
+        Stream* const stream) override;
     rtError_t GetAvailEventNum(uint32_t* const eventCount) override;
     rtError_t DeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* const greatestPriority) override;
     rtError_t GetFreeStreamNum(uint32_t* const streamCount) override;
+    rtError_t DevMalloc(
+        void** const devPtr, const uint64_t size, const aclrtMemMallocPolicy policy, const uint64_t alignedSize,
+        const rtMemType_t type, const uint16_t moduleId) override;
+    rtError_t DevMallocCached(
+        void** const devPtr, const uint64_t size, const aclrtMemMallocPolicy policy, const uint64_t alignedSize,
+        const rtMemType_t type, const uint16_t moduleId) override;
+    rtError_t DevMalloc(
+        void** const devPtr, const uint64_t size, const aclrtMemMallocPolicy policy, const rtMallocAdvise advise,
+        const aclrtMallocConfig* const cfg) override;
+    rtError_t PtrGetAttributes(const void* const ptr, aclrtPtrAttributes* const attributes) override;
+    rtError_t FlushCache(const uint64_t devPtr, const size_t size) override;
+    rtError_t InvalidCache(const uint64_t devPtr, const size_t size) override;
+    rtError_t DevFree(void* const devPtr) override;
+    rtError_t DeviceSynchronize(const int32_t timeout) override;
+    rtError_t MemGetInfoEx(
+        const aclrtMemAttr attr, const rtMemInfoType_t executionType, size_t* const free, size_t* const total) override;
+    rtError_t GetMemUsageInfo(
+        const int32_t deviceId, rtMemUsageInfo_t* const memUsageInfo, const size_t inputNum,
+        size_t* const outputNum) override;
+    rtError_t CheckMemType(
+        void** const addrList, const uint32_t size, const uint32_t memType, uint32_t* const checkResult,
+        const uint32_t reserve) override;
 
     rtError_t MemcpyAsync(
         void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind aclKind,
@@ -60,17 +84,19 @@ private:
         bool isMemcpyDesc);
 
     rtError_t MemCopy2DCheckParam(
-        const void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
-        rtMemcpyKind_t executionKind, aclrtMemcpyKind aclKind) const;
+        const void* const dst, const uint64_t dpitch, const void* const src, const uint64_t spitch,
+        const uint64_t width, const uint64_t height, const rtMemcpyKind_t executionKind,
+        const aclrtMemcpyKind aclKind) const;
     rtError_t GetLocationType(
-        const void* src, const void* dst, rtMemLocationType& srcLocationType, rtMemLocationType& srcRealLocation,
-        rtMemLocationType& dstLocationType, rtMemLocationType& dstRealLocation) const;
+        const void* const src, const void* const dst, rtMemLocationType& srcLocationType,
+        rtMemLocationType& srcRealLocation, rtMemLocationType& dstLocationType,
+        rtMemLocationType& dstRealLocation) const;
     rtError_t MemcpyKindAutoCorrect(
-        rtMemLocationType srcLocationType, rtMemLocationType dstLocationType, rtMemcpyKind_t* kind,
-        aclrtMemcpyKind aclKind) const;
+        const rtMemLocationType srcLocationType, const rtMemLocationType dstLocationType, rtMemcpyKind_t* kind,
+        const aclrtMemcpyKind aclKind) const;
     rtError_t MemcpyAsyncCheckLocation(
-        bool checkKind, rtMemcpyKind_t& copyKind, const void* src, const void* dst, bool isUserRequireToCheckPinnedMem,
-        bool& isD2HorH2DInvolvePageableMemory, aclrtMemcpyKind aclKind) const;
+        bool checkKind, rtMemcpyKind_t& copyKind, const void* const src, const void* const dst,
+        bool isUserRequireToCheckPinnedMem, bool& isD2HorH2DInvolvePageableMemory, const aclrtMemcpyKind aclKind) const;
     rtError_t StreamSynchronize(Stream* const stm, const int32_t timeout);
 };
 

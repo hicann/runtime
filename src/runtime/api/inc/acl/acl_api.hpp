@@ -14,6 +14,7 @@
 #include <cstdint>
 
 #include "acl_rt.h"
+#include "runtime/mem.h"
 #include "runtime/rt_external_mem.h"
 #include "runtime/mem.h"
 
@@ -47,6 +48,25 @@ public:
     virtual rtError_t GetAvailEventNum(uint32_t* const eventCount) = 0;
     virtual rtError_t DeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* const greatestPriority) = 0;
     virtual rtError_t GetFreeStreamNum(uint32_t* const streamCount) = 0;
+    virtual rtError_t DevMalloc(
+        void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, uint64_t alignedSize, rtMemType_t type,
+        uint16_t moduleId) = 0;
+    virtual rtError_t DevMallocCached(
+        void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, uint64_t alignedSize, rtMemType_t type,
+        uint16_t moduleId) = 0;
+    virtual rtError_t DevMalloc(
+        void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, rtMallocAdvise advise,
+        const aclrtMallocConfig* cfg) = 0;
+    virtual rtError_t PtrGetAttributes(const void* ptr, aclrtPtrAttributes* attributes) = 0;
+    virtual rtError_t FlushCache(uint64_t devPtr, size_t size) = 0;
+    virtual rtError_t InvalidCache(uint64_t devPtr, size_t size) = 0;
+    virtual rtError_t DevFree(void* devPtr) = 0;
+    virtual rtError_t DeviceSynchronize(int32_t timeout = -1) = 0;
+    virtual rtError_t MemGetInfoEx(aclrtMemAttr attr, rtMemInfoType_t executionType, size_t* free, size_t* total) = 0;
+    virtual rtError_t GetMemUsageInfo(
+        int32_t deviceId, rtMemUsageInfo_t* memUsageInfo, size_t inputNum, size_t* outputNum) = 0;
+    virtual rtError_t CheckMemType(
+        void** addrList, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve) = 0;
 
     virtual rtError_t MemcpyAsync(
         void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind aclKind,

@@ -26,7 +26,11 @@
 #include "acl_rt_stream_dispatch.h"
 #include "base_info.hpp"
 #include "dev_info_manage.h"
+#include "acl_rt_soc_dispatch.h"
+#include "platform_manager_v2.h"
+#include "soc_info.h"
 #include <atomic>
+#include <cerrno>
 #include "task.hpp"
 
 namespace {
@@ -3211,6 +3215,79 @@ TEST_F(ApiTest, memcpy_invalid_kind_nonzero_reaches_runtime_param_check)
         RT_ERROR_NONE);
 }
 
+TEST_F(ApiTest, acl_soc_spec_validates_pointers_and_preserves_output)
+{
+    char value[8] = "keep";
+    MOCKER_CPP(&PlatformManagerV2::GetSocSpec).expects(never());
+
+    EXPECT_EQ(AclGetSocSpec(nullptr, "padding_size", value, sizeof(value)), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclGetSocSpec("aicore", nullptr, value, sizeof(value)), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclGetSocSpec("aicore", "padding_size", nullptr, sizeof(value)), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_STREQ(value, "keep");
+}
+
+TEST_F(ApiTest, acl_soc_spec_forwards_query_and_result)
+{
+    char value[8] = "keep";
+    std::string result = "64";
+    MOCKER(rtGetSocSpec).expects(never());
+    MOCKER(rtGetSocVersion).expects(never());
+    MOCKER_CPP(&PlatformManagerV2::GetSocSpec)
+        .expects(once())
+        .with(mockcpp::any(), eq(std::string("aicore")), eq(std::string("padding_size")), outBound(result))
+        .will(returnValue(int32_t{RT_ERROR_NONE}));
+
+    EXPECT_EQ(AclGetSocSpec("aicore", "padding_size", value, sizeof(value)), ACL_SUCCESS);
+    EXPECT_STREQ(value, "64");
+}
+
+TEST_F(ApiTest, acl_soc_spec_propagates_lookup_errors_without_writing_output)
+{
+    char value[8] = "keep";
+    MOCKER_CPP(&PlatformManagerV2::GetSocSpec)
+        .expects(exactly(2))
+        .will(returnValue(int32_t{RT_ERROR_NOT_FOUND}))
+        .then(returnValue(int32_t{RT_ERROR_DRV_ERR}));
+
+    EXPECT_EQ(AclGetSocSpec("aicore", "padding_size", value, sizeof(value)), RT_ERROR_NOT_FOUND);
+    EXPECT_STREQ(value, "keep");
+    EXPECT_EQ(AclGetSocSpec("aicore", "padding_size", value, sizeof(value)), RT_ERROR_DRV_ERR);
+    EXPECT_STREQ(value, "keep");
+}
+
+TEST_F(ApiTest, acl_soc_spec_rejects_small_output_without_writing)
+{
+    char value[8] = "keep";
+    std::string result = "64";
+    MOCKER_CPP(&PlatformManagerV2::GetSocSpec)
+        .expects(once())
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBound(result))
+        .will(returnValue(int32_t{RT_ERROR_NONE}));
+
+    EXPECT_EQ(AclGetSocSpec("aicore", "padding_size", value, 2U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_STREQ(value, "keep");
+}
+
+TEST_F(ApiTest, acl_soc_spec_rejects_missing_version_without_lookup)
+{
+    char value[8] = "keep";
+    MOCKER(GetSocVersionStr).expects(once()).will(returnValue(std::string{}));
+    MOCKER_CPP(&PlatformManagerV2::GetSocSpec).expects(never());
+
+    EXPECT_EQ(AclGetSocSpec("aicore", "padding_size", value, sizeof(value)), ACL_ERROR_RT_SOC_VERSION);
+    EXPECT_STREQ(value, "keep");
+}
+
+TEST_F(ApiTest, acl_soc_spec_preserves_output_when_version_copy_fails)
+{
+    char value[8] = "keep";
+    MOCKER(memcpy_s).expects(once()).will(returnValue(errno_t{EINVAL}));
+    MOCKER_CPP(&PlatformManagerV2::GetSocSpec).expects(never());
+
+    EXPECT_EQ(AclGetSocSpec("aicore", "padding_size", value, sizeof(value)), ACL_ERROR_RT_INTERNAL_ERROR);
+    EXPECT_STREQ(value, "keep");
+}
+
 TEST_F(ApiTest, acl_sync_memory_frontend_validation)
 {
     uint32_t src = 0U;
@@ -3239,6 +3316,460 @@ TEST_F(ApiTest, acl_sync_memory_frontend_validation)
         cce::runtime::AclMemcpy(&dst, 1U, &src, 1U, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, RT_MEMCPY_RESERVED),
         ACL_ERROR_RT_PARAM_INVALID);
     EXPECT_EQ(cce::runtime::AclMemset(nullptr, 1U, -1, 1U), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_malloc_uses_aligned_size_and_current_target)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    using DevMalloc = rtError_t (Api::*)(void**, uint64_t, rtMemType_t, uint16_t);
+    const rtMemType_t type = RT_MEMORY_DEFAULT | RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY;
+    uint32_t memory = 0U;
+    void* address = &memory;
+    void* devPtr = nullptr;
+    MOCKER_CPP_VIRTUAL(target, &Api::DevMallocCached).expects(never());
+    MOCKER_CPP_VIRTUAL(target, static_cast<DevMalloc>(&Api::DevMalloc))
+        .expects(exactly(2))
+        .with(outBoundP(&address, sizeof(address)), eq(uint64_t{64}), eq(type), eq(static_cast<uint16_t>(APP)))
+        .will(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(
+        cce::runtime::AclMalloc(nullptr, 1U, ACL_MEM_MALLOC_NORMAL_ONLY, 64U, type, 256U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclMalloc(&devPtr, 1U, ACL_MEM_MALLOC_NORMAL_ONLY, 64U, type, 256U), ACL_SUCCESS);
+    EXPECT_EQ(devPtr, address);
+    EXPECT_EQ(
+        cce::runtime::AclMallocCached(&devPtr, 1U, ACL_MEM_MALLOC_NORMAL_ONLY, 64U, type, 256U),
+        ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_mem_alloc_validates_cfg_and_forwards_advise)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    using DevMalloc = rtError_t (Api::*)(void**, uint64_t, rtMallocPolicy, rtMallocAdvise, const rtMallocConfig_t*);
+    void* devPtr = nullptr;
+    aclrtMallocConfig cfg = {};
+    aclrtMallocAttribute attr = {};
+    const rtMallocConfig_t* const rtCfg = reinterpret_cast<const rtMallocConfig_t*>(&cfg);
+    MOCKER_CPP_VIRTUAL(target, static_cast<DevMalloc>(&Api::DevMalloc))
+        .expects(once())
+        .with(eq(&devPtr), eq(uint64_t{37}), eq(RT_MEM_MALLOC_HUGE_ONLY), eq(RT_MEM_ADVISE_TS), eq(rtCfg))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(
+        cce::runtime::AclMemAlloc(nullptr, 37U, ACL_MEM_MALLOC_HUGE_ONLY, RT_MEM_ADVISE_NONE, nullptr),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemAlloc(&devPtr, 37U, ACL_MEM_MALLOC_HUGE_ONLY, RT_MEM_ADVISE_NONE, &cfg),
+        ACL_ERROR_RT_PARAM_INVALID);
+    cfg.attrs = &attr;
+    cfg.numAttrs = 1U;
+    EXPECT_EQ(cce::runtime::AclMemAlloc(&devPtr, 37U, ACL_MEM_MALLOC_HUGE_ONLY, RT_MEM_ADVISE_TS, &cfg), ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_malloc_host_preserves_driver_not_support_mapping)
+{
+    ApiHostMemory* const hostApi = ApiHostMemory::Instance();
+    ASSERT_NE(hostApi, nullptr);
+    uint32_t memory = 0U;
+    void* address = &memory;
+    void* hostPtr = nullptr;
+    aclrtMallocConfig cfg = {};
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostMalloc)
+        .expects(once())
+        .with(outBoundP(&address, sizeof(address)), eq(uint64_t{17}), eq(uint16_t{9}))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostMallocWithCfg)
+        .expects(exactly(2))
+        .with(eq(&hostPtr), eq(uint64_t{17}), eq(reinterpret_cast<const rtMallocConfig_t*>(&cfg)))
+        .will(returnValue(RT_ERROR_DRV_NOT_SUPPORT))
+        .then(returnValue(RT_ERROR_INVALID_VALUE));
+    EXPECT_EQ(cce::runtime::AclMallocHost(&hostPtr, 17U, 9U), ACL_SUCCESS);
+    EXPECT_EQ(hostPtr, address);
+    EXPECT_EQ(cce::runtime::AclMallocHostWithCfg(&hostPtr, 17U, &cfg), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclMallocHostWithCfg(&hostPtr, 17U, &cfg), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_host_register_forwards_type_flags_and_device_pointer)
+{
+    ApiHostMemory* const hostApi = ApiHostMemory::Instance();
+    ASSERT_NE(hostApi, nullptr);
+    uint32_t memory = 0U;
+    void* const ptr = &memory;
+    void* mapped = &memory;
+    void* devPtr = nullptr;
+    const uint32_t flag = ACL_HOST_REG_MAPPED | ACL_HOST_REG_READONLY;
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostRegister)
+        .expects(once())
+        .with(eq(ptr), eq(uint64_t{17}), eq(RT_HOST_REGISTER_READONLY), outBoundP(&mapped, sizeof(mapped)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostRegisterV2)
+        .expects(once())
+        .with(eq(ptr), eq(uint64_t{29}), eq(flag))
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostUnregister)
+        .expects(once())
+        .with(eq(ptr))
+        .will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+
+    EXPECT_EQ(cce::runtime::AclHostRegister(ptr, 17U, ACL_HOST_REGISTER_READONLY, &devPtr), ACL_SUCCESS);
+    EXPECT_EQ(devPtr, mapped);
+    EXPECT_EQ(cce::runtime::AclHostRegisterV2(ptr, 29U, flag), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclHostUnregister(ptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(ApiTest, acl_host_queries_preserve_outputs_and_feature_not_support)
+{
+    ApiHostMemory* const hostApi = ApiHostMemory::Instance();
+    ASSERT_NE(hostApi, nullptr);
+    uint32_t memory = 0U;
+    void* const pHost = &memory;
+    void* pDevice = nullptr;
+    aclrtHostMemMapCapability capabilities = ACL_RT_HOST_MEM_MAP_NOT_SUPPORTED;
+    rtHostMemMapCapability supported = RT_HOST_MEM_MAP_SUPPORTED;
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostGetDevicePointer)
+        .expects(once())
+        .with(eq(pHost), eq(&pDevice), eq(0U))
+        .will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostMemMapCapabilities)
+        .expects(once())
+        .with(eq(3U), eq(RT_HAC_TYPE_AIC), outBoundP(&supported, sizeof(supported)))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(cce::runtime::AclHostGetDevicePointer(pHost, &pDevice, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(pDevice, nullptr);
+    EXPECT_EQ(cce::runtime::AclHostMemMapCapabilities(3U, ACL_RT_HAC_TYPE_AIC, &capabilities), ACL_SUCCESS);
+    EXPECT_EQ(capabilities, ACL_RT_HOST_MEM_MAP_SUPPORTED);
+}
+
+TEST_F(ApiTest, acl_host_address_range_supports_count_only_and_driver_not_support)
+{
+    ApiHostMemory* const hostApi = ApiHostMemory::Instance();
+    ASSERT_NE(hostApi, nullptr);
+    uint32_t count = 0U;
+    uint32_t returnedCount = 1U;
+    aclrtAddrRange range = {};
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostGetDevicePointerAddrRange)
+        .expects(once())
+        .with(eq(static_cast<rtAddrRange*>(nullptr)), outBoundP(&returnedCount, sizeof(returnedCount)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostGetDevicePointerAddrRange)
+        .expects(once())
+        .with(eq(reinterpret_cast<rtAddrRange*>(&range)), eq(&count))
+        .will(returnValue(RT_ERROR_DRV_NOT_SUPPORT));
+
+    EXPECT_EQ(cce::runtime::AclHostGetDevicePointerAddrRange(nullptr, &count), ACL_SUCCESS);
+    EXPECT_EQ(count, 1U);
+    EXPECT_EQ(cce::runtime::AclHostGetDevicePointerAddrRange(&range, &count), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(count, 1U);
+}
+
+TEST_F(ApiTest, acl_cache_uses_current_target_without_rt_frontend)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t memory = 0U;
+    const uint64_t address = RtPtrToValue(&memory);
+    MOCKER(rtFlushCache).expects(never());
+    MOCKER(rtInvalidCache).expects(never());
+    MOCKER_CPP_VIRTUAL(target, &Api::FlushCache)
+        .expects(once())
+        .with(eq(address), eq(size_t{17}))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::InvalidCache)
+        .expects(once())
+        .with(eq(address), eq(size_t{31}))
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(cce::runtime::AclFlushCache(&memory, 17U), ACL_SUCCESS);
+    EXPECT_EQ(cce::runtime::AclInvalidCache(&memory, 31U), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, rt_cache_entries_keep_standard_backend)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t memory = 0U;
+    const uint64_t address = RtPtrToValue(&memory);
+    MOCKER_CPP_VIRTUAL(target, &Api::FlushCache)
+        .expects(exactly(2))
+        .with(eq(address), eq(size_t{17}))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::InvalidCache)
+        .expects(exactly(2))
+        .with(eq(address), eq(size_t{31}))
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(rtFlushCache(&memory, 17U), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtsMemFlushCache(&memory, 17U), ACL_RT_SUCCESS);
+    EXPECT_EQ(rtInvalidCache(&memory, 31U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(rtsMemInvalidCache(&memory, 31U), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_pointer_get_attributes_writes_backend_output)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t memory = 0U;
+    const void* const ptr = &memory;
+    rtPtrAttributes_t result = {};
+    result.location = {3U, RT_MEMORY_LOC_DEVICE};
+    result.devicePtr = &memory;
+    result.pageSize = 4096U;
+    aclrtPtrAttributes attributes = {};
+    MOCKER_CPP_VIRTUAL(target, &Api::PtrGetAttributes)
+        .expects(once())
+        .with(eq(ptr), outBoundP(&result, sizeof(result)))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(cce::runtime::AclPointerGetAttributes(nullptr, &attributes), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclPointerGetAttributes(ptr, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclPointerGetAttributes(ptr, &attributes), ACL_SUCCESS);
+    EXPECT_EQ(attributes.location.type, ACL_MEM_LOCATION_TYPE_DEVICE);
+    EXPECT_EQ(attributes.location.id, 3U);
+    EXPECT_EQ(attributes.pageSize, 4096U);
+    EXPECT_EQ(attributes.devicePtr, ptr);
+}
+
+TEST_F(ApiTest, acl_free_synchronizes_before_device_release)
+{
+    uint32_t memory = 0U;
+    void* const devPtr = &memory;
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceSynchronize)
+        .expects(once())
+        .with(eq(-1))
+        .will(returnValue(RT_ERROR_NONE))
+        .id("acl_device_free_sync");
+    MOCKER_CPP_VIRTUAL(target, &Api::DevFree)
+        .expects(exactly(2))
+        .with(eq(devPtr))
+        .after("acl_device_free_sync")
+        .will(returnValue(RT_ERROR_INVALID_VALUE))
+        .then(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(cce::runtime::AclFree(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclFreeWithDevSync(devPtr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclFree(devPtr), ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_free_synchronizes_before_host_release)
+{
+    uint32_t memory = 0U;
+    void* const hostPtr = &memory;
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    ApiHostMemory* const hostApi = ApiHostMemory::Instance();
+    ASSERT_NE(hostApi, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceSynchronize)
+        .expects(once())
+        .with(eq(-1))
+        .will(returnValue(RT_ERROR_NONE))
+        .id("acl_host_free_sync");
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostFree)
+        .expects(once())
+        .with(eq(hostPtr))
+        .after("acl_host_free_sync")
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(cce::runtime::AclFreeHostWithDevSync(hostPtr), ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_free_skips_both_releases_on_sync_failure)
+{
+    uint32_t memory = 0U;
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    ApiHostMemory* const hostApi = ApiHostMemory::Instance();
+    ASSERT_NE(hostApi, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceSynchronize)
+        .expects(exactly(2))
+        .with(eq(-1))
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP_VIRTUAL(target, &Api::DevFree).expects(never());
+    MOCKER_CPP_VIRTUAL(hostApi, &ApiHostMemory::HostFree).expects(never());
+
+    EXPECT_EQ(aclApi->DeviceSynchronize(0), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(aclApi->DeviceSynchronize(-2), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(cce::runtime::AclFreeWithDevSync(&memory), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclFreeHostWithDevSync(&memory), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_mem_info_validates_and_forwards_execution_type)
+{
+    size_t freeSize = 1U;
+    size_t totalSize = 2U;
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::MemGetInfoEx)
+        .expects(exactly(2))
+        .with(eq(RT_MEMORYINFO_P2P_HUGE1G), eq(&freeSize), eq(&totalSize))
+        .will(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_INVALID_VALUE));
+
+    EXPECT_EQ(
+        cce::runtime::AclMemGetInfoEx(ACL_DDR_MEM, RT_MEMORYINFO_DDR, nullptr, &totalSize), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemGetInfoEx(ACL_DDR_MEM, RT_MEMORYINFO_DDR, &freeSize, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        cce::runtime::AclMemGetInfoEx(
+            ACL_DDR_MEM, static_cast<rtMemInfoType_t>(RT_MEMORYINFO_P2P_HUGE1G + 1), &freeSize, &totalSize),
+        ACL_ERROR_RT_INVALID_MEMORY_TYPE);
+    EXPECT_EQ(freeSize, 1U);
+    EXPECT_EQ(totalSize, 2U);
+    EXPECT_EQ(
+        cce::runtime::AclMemGetInfoEx(ACL_MEM_P2P_HUGE1G, RT_MEMORYINFO_P2P_HUGE1G, &freeSize, &totalSize),
+        ACL_SUCCESS);
+    EXPECT_EQ(
+        cce::runtime::AclMemGetInfoEx(ACL_MEM_P2P_HUGE1G, RT_MEMORYINFO_P2P_HUGE1G, &freeSize, &totalSize),
+        ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_mem_usage_clears_count_before_validation_and_backend)
+{
+    rtMemUsageInfo_t info = {};
+    size_t outputNum = 1U;
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::GetMemUsageInfo)
+        .expects(once())
+        .with(eq(0U), eq(&info), eq(size_t{1}), eq(&outputNum))
+        .will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+
+    EXPECT_EQ(cce::runtime::AclGetMemUsageInfo(0, &info, 1U, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclGetMemUsageInfo(0, nullptr, 1U, &outputNum), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(outputNum, 0U);
+    outputNum = 1U;
+    EXPECT_EQ(cce::runtime::AclGetMemUsageInfo(0, &info, 0U, &outputNum), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(outputNum, 0U);
+    outputNum = 1U;
+    EXPECT_EQ(cce::runtime::AclGetMemUsageInfo(-1, &info, 1U, &outputNum), ACL_ERROR_RT_INVALID_DEVICEID);
+    EXPECT_EQ(outputNum, 0U);
+    outputNum = 1U;
+    EXPECT_EQ(cce::runtime::AclGetMemUsageInfo(0, &info, 1U, &outputNum), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(outputNum, 0U);
+}
+
+TEST_F(ApiTest, acl_mem_usage_forwards_driver_device_id_and_output)
+{
+    rtMemUsageInfo_t info = {};
+    size_t outputNum = 0U;
+    uint32_t driverDeviceId = 0U;
+    size_t returnedCount = 1U;
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChgUserDevIdToDeviceId)
+        .expects(once())
+        .with(eq(7U), outBoundP(&driverDeviceId), eq(false))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::GetMemUsageInfo)
+        .expects(once())
+        .with(eq(driverDeviceId), eq(&info), eq(size_t{1}), outBoundP(&returnedCount))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(cce::runtime::AclGetMemUsageInfo(7, &info, 1U, &outputNum), ACL_SUCCESS);
+    EXPECT_EQ(outputNum, returnedCount);
+}
+
+TEST_F(ApiTest, acl_check_mem_type_preserves_mask_and_result_order)
+{
+    uint32_t result = 1U;
+    void* address = &result;
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    constexpr uint32_t mask = ACL_RT_MEM_TYPE_DEV | ACL_RT_MEM_TYPE_DVPP;
+    MOCKER_CPP_VIRTUAL(target, &Api::CheckMemType)
+        .expects(once())
+        .with(eq(&address), eq(1U), eq(mask), eq(&result), eq(0U))
+        .will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+    uint32_t returnedResult = 1U;
+    MOCKER_CPP_VIRTUAL(target, &Api::CheckMemType)
+        .expects(once())
+        .with(eq(&address), eq(1U), eq(0U), outBoundP(&returnedResult), eq(0U))
+        .will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(cce::runtime::AclCheckMemType(&address, 1U, mask, nullptr, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclCheckMemType(nullptr, 1U, mask, &result, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(result, 0U);
+    EXPECT_EQ(cce::runtime::AclCheckMemType(&address, 1U, mask, &result, 1U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclCheckMemType(&address, 0U, mask, &result, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    constexpr uint32_t unsupportedMask = 0x80000000U;
+    result = 1U;
+    EXPECT_EQ(cce::runtime::AclCheckMemType(&address, 1U, unsupportedMask, &result, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(result, 0U);
+    result = 1U;
+    EXPECT_EQ(cce::runtime::AclCheckMemType(&address, 1U, mask, &result, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(result, 0U);
+    EXPECT_EQ(cce::runtime::AclCheckMemType(&address, 1U, 0U, &result, 0U), ACL_SUCCESS);
+    EXPECT_EQ(result, returnedResult);
+}
+
+TEST_F(ApiTest, acl_check_mem_type_rejects_acl_reserved_bit_before_dispatch)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::CheckMemType).expects(never());
+
+    uint32_t result = 1U;
+    void* address = &result;
+    constexpr uint32_t mask = ACL_RT_MEM_TYPE_DEV | ACL_RT_MEM_TYPE_DVPP | ACL_RT_MEM_TYPE_RSVD;
+    EXPECT_EQ(
+        cce::runtime::AclCheckMemType(&address, 1U, ACL_RT_MEM_TYPE_RSVD, &result, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(result, 0U);
+    result = 1U;
+    EXPECT_EQ(cce::runtime::AclCheckMemType(&address, 1U, mask, &result, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(result, 0U);
+}
+
+TEST_F(ApiTest, acl_check_mem_type_forwards_legacy_rt_reserved_mask)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t result = 0U;
+    void* address = &result;
+    uint32_t returnedResult = 1U;
+    constexpr uint32_t mask = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_DVPP_TYPE | RT_MEM_MASK_RSVD_TYPE;
+    MOCKER_CPP_VIRTUAL(target, &Api::CheckMemType)
+        .expects(once())
+        .with(eq(&address), eq(1U), eq(RT_MEM_MASK_RSVD_TYPE), outBoundP(&returnedResult), eq(0U))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::CheckMemType)
+        .expects(once())
+        .with(eq(&address), eq(1U), eq(mask), eq(&result), eq(0U))
+        .will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+
+    EXPECT_EQ(cce::runtime::AclCheckMemType(&address, 1U, RT_MEM_MASK_RSVD_TYPE, &result, 0U), ACL_SUCCESS);
+    EXPECT_EQ(result, returnedResult);
+    EXPECT_EQ(cce::runtime::AclCheckMemType(&address, 1U, mask, &result, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(result, 0U);
 }
 
 TEST_F(ApiTest, acl_sync_memory_uses_active_execution_target)

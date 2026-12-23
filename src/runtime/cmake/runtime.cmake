@@ -259,6 +259,7 @@ set(libruntime_api_src_files_optional
 )
 
 set(libruntime_api_aclrt_impl_src_files
+    ${RUNTIME_API_DIR}/acl/acl_api_enum_log.cc
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/log.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/device.cpp
@@ -271,6 +272,8 @@ set(libruntime_api_aclrt_impl_src_files
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_alloc_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_soc_dispatch.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/context.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/callback.cpp
  	${RUNTIME_DIR}/src/acl/aclrt_impl/group.cpp

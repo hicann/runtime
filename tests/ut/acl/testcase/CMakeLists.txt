@@ -47,6 +47,7 @@ include_directories(${BASE_DIR}/tests/depends/)
 include_directories(${BASE_DIR}/include/dfx)
 include_directories(${BASE_DIR}/src/runtime/inc/kernel)
 include_directories(${BASE_DIR}/src/runtime/core/inc/utils)
+include_directories(${BASE_DIR}/src/runtime/core/src/common)
 include_directories(${BASE_DIR}/pkg_inc/mmpa/sub_inc)
 include_directories(${BASE_DIR}/include/dfx)
 
@@ -73,6 +74,7 @@ set(UT_FILES
 
 set(SRC_FILES
     ${BASE_DIR}/src/runtime/core/src/common/errcode_manage.cc
+    ${BASE_DIR}/src/runtime/api/acl/acl_api_enum_log.cc
 ######### aclrt_impl #########
     ${BASE_DIR}/src/acl/common/log_inner.cpp
     ${BASE_DIR}/src/acl/common/prof_reporter.cpp

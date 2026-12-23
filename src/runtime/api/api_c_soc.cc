@@ -37,7 +37,10 @@ std::string GetSocVersionByDeviceId(const uint32_t devId)
     return "";
 }
 
-const std::string GetSocVersionStr(const int32_t isHeterogenous)
+} // namespace
+
+namespace cce::runtime {
+std::string GetSocVersionStr(const int32_t isHeterogenous)
 {
     if (isHeterogenous == 1) {
         return GlobalContainer::GetSocVersion();
@@ -75,7 +78,7 @@ const std::string GetSocVersionStr(const int32_t isHeterogenous)
 
     return rtInstance->GetSocVersion();
 }
-} // namespace
+} // namespace cce::runtime
 
 #ifdef __cplusplus
 extern "C" {

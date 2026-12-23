@@ -1,0 +1,21 @@
+/*
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+ACL_RT_DISPATCH_STUB(AclMemAlloc)
+ACL_RT_DISPATCH_STUB(AclMallocHost)
+ACL_RT_DISPATCH_STUB(AclMallocHostWithCfg)
+ACL_RT_DISPATCH_STUB(AclHostRegister)
+ACL_RT_DISPATCH_STUB(AclHostRegisterV2)
+ACL_RT_DISPATCH_STUB(AclHostGetDevicePointer)
+ACL_RT_DISPATCH_STUB(AclHostGetDevicePointerAddrRange)
+ACL_RT_DISPATCH_STUB(AclHostUnregister)
+ACL_RT_DISPATCH_STUB(AclHostMemMapCapabilities)
+ACL_RT_DISPATCH_STUB(AclFreeHostWithDevSync)
+ACL_RT_DISPATCH_STUB(AclMemcpyAsyncWithOffset)

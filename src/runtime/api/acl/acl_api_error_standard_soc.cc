@@ -28,6 +28,52 @@
 namespace cce {
 namespace runtime {
 
+namespace {
+
+static bool IsCombinedMallocPolicy(const aclrtMemMallocPolicy policy)
+{
+    constexpr uint32_t bandwidthMask = ACL_MEM_TYPE_LOW_BAND_WIDTH | ACL_MEM_TYPE_HIGH_BAND_WIDTH;
+    constexpr uint32_t flagMask = bandwidthMask | ACL_MEM_ACCESS_USER_SPACE_READONLY;
+    const uint32_t value = static_cast<uint32_t>(policy);
+    const uint32_t pagePolicy = value & ~flagMask;
+    const uint32_t bandwidth = value & bandwidthMask;
+    if ((pagePolicy > ACL_MEM_MALLOC_HUGE1G_ONLY_P2P) || (bandwidth == bandwidthMask)) {
+        return false;
+    }
+    return ((pagePolicy != 0U) && ((value & flagMask) != 0U)) ||
+           ((bandwidth != 0U) && ((value & ACL_MEM_ACCESS_USER_SPACE_READONLY) != 0U));
+}
+
+} // namespace
+
+rtError_t AclApiErrorDecorator::DevMalloc(
+    void** const devPtr, const uint64_t size, const aclrtMemMallocPolicy policy, const rtMallocAdvise advise,
+    const aclrtMallocConfig* const cfg)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(devPtr, RT_ERROR_INVALID_VALUE, "Allocating device memory");
+    Runtime* const rtInstance = Runtime::Instance();
+    NULL_PTR_RETURN_MSG(rtInstance, RT_ERROR_INSTANCE_NULL);
+
+    if (cfg != nullptr) {
+        NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(cfg->attrs, RT_ERROR_INVALID_VALUE, "Allocating device memory");
+    }
+    const rtError_t error = impl_->DevMalloc(
+        devPtr, size, static_cast<rtMallocPolicy>(policy), advise, reinterpret_cast<const rtMallocConfig_t*>(cfg));
+    if (IsCombinedMallocPolicy(policy)) {
+        RT_LOG(
+            RT_LOG_INFO, "device malloc, size=%" PRIu64 "(bytes), start ptr=0x%" PRIx64 ", end ptr=0x%" PRIx64, size,
+            RtPtrToValue(*devPtr), RtPtrToValue(*devPtr) + size);
+    } else {
+        RT_LOG(
+            RT_LOG_INFO,
+            "device malloc, size=%" PRIu64 "(bytes), "
+            "policy=" RT_ENUM_LOG_FORMAT("%d") ", start ptr=0x%" PRIx64 ", end ptr=0x%" PRIx64,
+            size, RT_ENUM_LOG_VALUE(static_cast<int32_t>(policy), AclApiMemMallocPolicyToString(policy)),
+            RtPtrToValue(*devPtr), RtPtrToValue(*devPtr) + size);
+    }
+    return error;
+}
+
 rtError_t AclApiErrorDecorator::MemCopy2DCheckParam(
     const void* const dst, const uint64_t dpitch, const void* const src, const uint64_t spitch, const uint64_t width,
     const uint64_t height, const rtMemcpyKind_t executionKind, const aclrtMemcpyKind aclKind) const

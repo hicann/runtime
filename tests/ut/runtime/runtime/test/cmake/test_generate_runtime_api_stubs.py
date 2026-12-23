@@ -271,6 +271,8 @@ RUNTIME_API_STUB(rtNoop)
                 "rtDevBinaryUnRegister": "EXPORT",
                 "rtDumpAddrSet": "EXPORT",
                 "rtEschedSubmitEventSync": "EXPORT",
+                "rtFlushCache": "EXPORT",
+                "rtFree": "EXPORT",
                 "rtFreeHost": "EXPORT",
                 "rtFunctionRegister": "EXPORT",
                 "rtFusionLaunch": "EXPORT",
@@ -286,6 +288,7 @@ RUNTIME_API_STUB(rtNoop)
                 "rtGetRtCapability": "EXPORT",
                 "rtGetRunMode": "EXPORT",
                 "rtGetTaskBufferLen": "EXPORT",
+                "rtInvalidCache": "EXPORT",
                 "rtKernelFusionEnd": "EXPORT",
                 "rtKernelFusionStart": "EXPORT",
                 "rtKernelGetAddrAndPrefCnt": "EXPORT",
@@ -299,6 +302,8 @@ RUNTIME_API_STUB(rtNoop)
                 "rtKernelLaunchWithHandleV2": "EXPORT",
                 "rtLaunchDqsTask": "EXPORT",
                 "rtLaunchSqeUpdateTask": "EXPORT",
+                "rtMalloc": "EXPORT",
+                "rtMallocCached": "EXPORT",
                 "rtMallocHost": "EXPORT",
                 "rtMallocPhysical": "EXPORT",
                 "rtMbufAlloc": "EXPORT",
@@ -308,6 +313,7 @@ RUNTIME_API_STUB(rtNoop)
                 "rtMbufInit": "EXPORT",
                 "rtMemGetInfo": "EXPORT",
                 "rtMemGetInfoByType": "EXPORT",
+                "rtMemGetInfoEx": "EXPORT",
                 "rtMemGrpAddProc": "EXPORT",
                 "rtMemGrpAttach": "EXPORT",
                 "rtMemGrpCreate": "EXPORT",
@@ -352,6 +358,7 @@ RUNTIME_API_STUB(rtNoop)
                 "rtsGetHardwareSyncAddr": "EXPORT",
                 "rtsLaunchKernelWithHostArgs": "EXPORT",
                 "rtsModelGetId": "EXPORT",
+                "rtsPointerGetAttributes": "EXPORT",
                 "rtsRegDeviceStateCallback": "EXPORT",
                 "rtsRegStreamStateCallback": "EXPORT",
                 "rtsStreamGetAttribute": "EXPORT",
@@ -363,11 +370,11 @@ RUNTIME_API_STUB(rtNoop)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
         self.assertEqual(len(catalog), 812)
-        self.assertEqual(len(names), 684)
-        self.assertEqual(len(set(catalog) - set(names)), 128)
+        self.assertEqual(len(names), 691)
+        self.assertEqual(len(set(catalog) - set(names)), 121)
         self.assertEqual(
             sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            680,
+            687,
         )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3
@@ -399,9 +406,7 @@ RUNTIME_API_STUB(rtNoop)
             "rtLabelDestroy",
             "rtLabelSet",
             "rtLabelSwitchByIndex",
-            "rtMalloc",
             "rtMemcpy",
-            "rtMemGetInfoEx",
             "rtModelCreate",
             "rtModelLoadComplete",
             "rtModelUnbindStream",
@@ -420,7 +425,6 @@ RUNTIME_API_STUB(rtNoop)
             "rtStreamSwitchEx",
             "rtStreamWaitEventWithTimeout",
             "rtsFree",
-            "rtsPointerGetAttributes",
         ):
             self.assertIn(api, catalog)
             self.assertNotIn(api, names)
@@ -513,11 +517,12 @@ RUNTIME_API_STUB(rtNoop)
             "rtGetSocSpec",
             "rtKernelLaunchEx",
             "rtKernelLaunchFwk",
+            "rtMalloc",
             "rtModelAddHcclStream",
             "rtNonBlockingLaunchBegin",
             "rtNonBlockingLaunchEnd",
         }
-        expected_real_apis = {"rtGetVisibleDeviceIdByLogicDeviceId", "rtMalloc", "rtModelGetHcclStream", "rtSetDevice"}
+        expected_real_apis = {"rtGetVisibleDeviceIdByLogicDeviceId", "rtModelGetHcclStream", "rtSetDevice"}
 
         self.assertEqual(version, catalog_version)
         self.assertSetEqual(tiny_stubs - catalog.keys(), set(), "tiny stub names missing from the catalog")

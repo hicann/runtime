@@ -16,10 +16,6 @@ using namespace cce::runtime;
 
 namespace cce {
 namespace runtime {
-TIMESTAMP_EXTERN(rtMallocHost);
-TIMESTAMP_EXTERN(rtsMallocHost);
-TIMESTAMP_EXTERN(rtFreeHost);
-TIMESTAMP_EXTERN(rtsFreeHost);
 TIMESTAMP_EXTERN(rtsHostRegister);
 TIMESTAMP_EXTERN(rtHostRegisterV2);
 TIMESTAMP_EXTERN(rtsHostUnregister);
@@ -33,62 +29,6 @@ TIMESTAMP_EXTERN(rtFreeHostSharedMemory);
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
-
-VISIBILITY_DEFAULT
-rtError_t rtsMallocHost(void** hostPtr, uint64_t size, const rtMallocConfig_t* cfg)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtsMallocHost);
-
-    const rtError_t error = apiInstance->HostMallocWithCfg(hostPtr, size, cfg);
-    TIMESTAMP_END(rtsMallocHost);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_DRV_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMallocHost(void** hostPtr, uint64_t size, const uint16_t moduleId)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtMallocHost);
-
-    const rtError_t error = apiInstance->HostMalloc(hostPtr, size, moduleId);
-    TIMESTAMP_END(rtMallocHost);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsFreeHost(void* hostPtr) { return rtFreeHost(hostPtr); }
-
-VISIBILITY_DEFAULT
-rtError_t rtFreeHost(void* hostPtr)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtFreeHost);
-    const rtError_t error = apiInstance->HostFree(hostPtr);
-    TIMESTAMP_END(rtFreeHost);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtFreeHostWithDevSync(void* hostPtr)
-{
-    const rtError_t error = rtDeviceSynchronize();
-    if (error != ACL_RT_SUCCESS) {
-        RT_LOG(RT_LOG_ERROR, "Device synchronize failed, result=%d", static_cast<int32_t>(error));
-        return error;
-    }
-    return rtFreeHost(hostPtr);
-}
 
 VISIBILITY_DEFAULT
 rtError_t rtsHostRegister(void* ptr, uint64_t size, rtHostRegisterType type, void** devPtr)

@@ -28,8 +28,10 @@
 #include "common/error_codes_inner.h"
 #include "common/prof_reporter.h"
 #include "common/resource_statistics.h"
+#include "acl/acl_api_enum_log.hpp"
 #include "utils/data_type_utils.h"
 #include "acl_rt_memory_dispatch.h"
+#include "acl_rt_soc_dispatch.h"
 
 namespace {
 constexpr uint32_t MEM_SIZE_MAX = 96U;
@@ -329,8 +331,9 @@ void GetPaddingSize(size_t* paddingSize)
     const char* AI_CORE_SPEC_STR = "AICoreSpec";
     const char* PADDING_SIZE_STR = "padding_size";
     char paddingSizeStr[MAX_PADDING_SIZE_STR_LEN] = {0};
-    const rtError_t error = rtGetSocSpec(AI_CORE_SPEC_STR, PADDING_SIZE_STR, paddingSizeStr, sizeof(paddingSizeStr));
-    if (error != RT_ERROR_NONE) {
+    const aclError error =
+        cce::runtime::AclGetSocSpec(AI_CORE_SPEC_STR, PADDING_SIZE_STR, paddingSizeStr, sizeof(paddingSizeStr));
+    if (error != ACL_SUCCESS) {
         ACL_LOG_EVENT("rtGetSocSpec did not complete successfully, ret=%d.", error);
         return;
     }
@@ -400,7 +403,7 @@ static aclError aclMallocMemInner(
     } else {
         flags = RT_MEMORY_DEFAULT;
     }
-    ACL_REQUIRES_RTS_OK(rtMalloc(devPtr, alignedSize, flags, moduleId));
+    ACL_REQUIRES_OK(cce::runtime::AclMalloc(devPtr, size, policy, alignedSize, flags, moduleId));
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE);
     return ACL_SUCCESS;
 }
@@ -424,8 +427,7 @@ static aclError aclrtMallocInnerWithCfg(
     // size must be greater than 0
     ACL_REQUIRES_POSITIVE_REPORT_WITH_FUNC_DESC(size, funcDesc);
 
-    ACL_REQUIRES_RTS_OK(
-        rtsMalloc(devPtr, size, static_cast<rtMallocPolicy>(policy), advise, reinterpret_cast<rtMallocConfig_t*>(cfg)));
+    ACL_REQUIRES_OK(cce::runtime::AclMemAlloc(devPtr, size, policy, advise, cfg));
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE);
     return ACL_SUCCESS;
 }
@@ -472,7 +474,7 @@ aclError aclrtMallocCachedImpl(void** devPtr, size_t size, aclrtMemMallocPolicy 
     } else {
         cacheFlags = RT_MEMORY_DEFAULT;
     }
-    ACL_REQUIRES_RTS_OK(rtMallocCached(devPtr, alignedSize, cacheFlags, acl::APP_MODE_ID_U16));
+    ACL_REQUIRES_OK(cce::runtime::AclMallocCached(devPtr, size, policy, alignedSize, cacheFlags, acl::APP_MODE_ID_U16));
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE);
     return ACL_SUCCESS;
 }
@@ -500,7 +502,7 @@ aclError aclrtMallocHostWithCfgImpl(void** ptr, uint64_t size, aclrtMallocConfig
     ACL_LOG_DEBUG("start to execute aclrtMallocHostWithCfg, size = %" PRIu64, size);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(ptr);
     ACL_REQUIRES_POSITIVE_REPORT(size);
-    ACL_REQUIRES_RTS_OK(rtsMallocHost(ptr, size, reinterpret_cast<rtMallocConfig_t*>(cfg)));
+    ACL_REQUIRES_OK(cce::runtime::AclMallocHostWithCfg(ptr, size, cfg));
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE);
     return ACL_SUCCESS;
 }
@@ -511,7 +513,7 @@ aclError aclrtPointerGetAttributesImpl(const void* ptr, aclrtPtrAttributes* attr
     ACL_LOG_DEBUG("start to execute aclrtPointerGetAttributes");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(ptr);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(attributes);
-    ACL_REQUIRES_RTS_OK(rtsPointerGetAttributes(ptr, reinterpret_cast<rtPtrAttributes_t*>(attributes)));
+    ACL_REQUIRES_OK(cce::runtime::AclPointerGetAttributes(ptr, attributes));
     return ACL_SUCCESS;
 }
 
@@ -555,7 +557,7 @@ aclError aclrtHostRegisterImpl(void* ptr, uint64_t size, aclrtHostRegisterType t
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(devPtr);
     // size must be greater than 0
     ACL_REQUIRES_POSITIVE_REPORT(size);
-    ACL_REQUIRES_RTS_OK(rtsHostRegister(ptr, size, static_cast<rtHostRegisterType>(type), devPtr));
+    ACL_REQUIRES_OK(cce::runtime::AclHostRegister(ptr, size, type, devPtr));
     return ACL_SUCCESS;
 }
 
@@ -565,7 +567,7 @@ aclError aclrtHostRegisterV2Impl(void* ptr, uint64_t size, uint32_t flag)
     ACL_LOG_DEBUG("start to execute aclrtHostRegisterV2");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(ptr);
     ACL_REQUIRES_POSITIVE_REPORT(size);
-    ACL_REQUIRES_RTS_OK(rtHostRegisterV2(ptr, size, flag));
+    ACL_REQUIRES_OK(cce::runtime::AclHostRegisterV2(ptr, size, flag));
     return ACL_SUCCESS;
 }
 
@@ -576,7 +578,7 @@ aclError aclrtHostGetDevicePointerImpl(void* pHost, void** pDevice, uint32_t fla
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(pHost);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(pDevice);
     ACL_CHECK_RESERVED_PARAM_REPORT_RET(flag, 0, ACL_ERROR_INVALID_PARAM);
-    ACL_REQUIRES_RTS_OK(rtHostGetDevicePointer(pHost, pDevice, flag));
+    ACL_REQUIRES_OK(cce::runtime::AclHostGetDevicePointer(pHost, pDevice, flag));
     return ACL_SUCCESS;
 }
 
@@ -585,7 +587,7 @@ aclError aclrtHostUnregisterImpl(void* ptr)
     ACL_PROFILING_REG(acl::AclProfType::AclrtHostUnregister);
     ACL_LOG_DEBUG("start to execute aclrtHostUnregister");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(ptr);
-    ACL_REQUIRES_RTS_OK(rtsHostUnregister(ptr));
+    ACL_REQUIRES_OK(cce::runtime::AclHostUnregister(ptr));
     return ACL_SUCCESS;
 }
 
@@ -595,10 +597,8 @@ aclError aclrtHostMemMapCapabilitiesImpl(
     ACL_PROFILING_REG(acl::AclProfType::AclrtHostMemMapCapabilities);
     ACL_LOG_DEBUG("start to execute aclrtHostMemMapCapabilities, deviceId = %u", deviceId);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(capabilities);
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtHostMemMapCapabilities(
-            deviceId, static_cast<rtHacType>(hacType), reinterpret_cast<rtHostMemMapCapability*>(capabilities)),
-        rtHostMemMapCapabilities);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclHostMemMapCapabilities(deviceId, hacType, capabilities), aclrtHostMemMapCapabilities);
     return ACL_SUCCESS;
 }
 
@@ -609,7 +609,7 @@ aclError aclrtMemFlushImpl(void* devPtr, size_t size)
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(devPtr);
 
     ACL_REQUIRES_POSITIVE_REPORT(size);
-    ACL_REQUIRES_RTS_OK(rtFlushCache(devPtr, size));
+    ACL_REQUIRES_OK(cce::runtime::AclFlushCache(devPtr, size));
     return ACL_SUCCESS;
 }
 
@@ -620,7 +620,7 @@ aclError aclrtMemInvalidateImpl(void* devPtr, size_t size)
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(devPtr);
 
     ACL_REQUIRES_POSITIVE_REPORT(size);
-    ACL_REQUIRES_RTS_OK(rtInvalidCache(devPtr, size));
+    ACL_REQUIRES_OK(cce::runtime::AclInvalidCache(devPtr, size));
     return ACL_SUCCESS;
 }
 
@@ -631,7 +631,7 @@ aclError aclrtFreeImpl(void* devPtr)
     ACL_LOG_DEBUG("start to execute aclrtFree");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(devPtr);
 
-    ACL_REQUIRES_RTS_OK(rtFree(devPtr));
+    ACL_REQUIRES_OK(cce::runtime::AclFree(devPtr));
     ACL_ADD_RELEASE_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE);
     return ACL_SUCCESS;
 }
@@ -644,7 +644,7 @@ aclError aclrtMallocHostImpl(void** hostPtr, size_t size)
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(hostPtr);
     // size must be greater than 0
     ACL_REQUIRES_POSITIVE_REPORT(size);
-    ACL_REQUIRES_RTS_OK(rtMallocHost(hostPtr, size, acl::APP_MODE_ID_U16));
+    ACL_REQUIRES_OK(cce::runtime::AclMallocHost(hostPtr, size, acl::APP_MODE_ID_U16));
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE_HOST);
     return ACL_SUCCESS;
 }
@@ -685,7 +685,7 @@ aclError aclrtFreeHostImpl(void* hostPtr)
     ACL_ADD_RELEASE_TOTAL_COUNT(acl::ACL_STATISTICS_MALLOC_FREE_HOST);
     ACL_LOG_DEBUG("start to execute aclrtFreeHost");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(hostPtr);
-    ACL_REQUIRES_RTS_OK(rtFreeHost(hostPtr));
+    ACL_REQUIRES_OK(cce::runtime::AclFreeHost(hostPtr));
     ACL_ADD_RELEASE_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE_HOST);
     return ACL_SUCCESS;
 }
@@ -697,7 +697,7 @@ aclError aclrtFreeWithDevSyncImpl(void* devPtr)
     ACL_LOG_DEBUG("start to execute aclrtFreeWithDevSync");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(devPtr);
 
-    ACL_REQUIRES_RTS_OK(rtFreeWithDevSync(devPtr));
+    ACL_REQUIRES_OK(cce::runtime::AclFreeWithDevSync(devPtr));
     ACL_ADD_RELEASE_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE);
     return ACL_SUCCESS;
 }
@@ -708,7 +708,7 @@ aclError aclrtFreeHostWithDevSyncImpl(void* hostPtr)
     ACL_ADD_RELEASE_TOTAL_COUNT(acl::ACL_STATISTICS_MALLOC_FREE_HOST);
     ACL_LOG_DEBUG("start to execute aclrtFreeHostWithDevSync");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(hostPtr);
-    ACL_REQUIRES_RTS_OK(rtFreeHostWithDevSync(hostPtr));
+    ACL_REQUIRES_OK(cce::runtime::AclFreeHostWithDevSync(hostPtr));
     ACL_ADD_RELEASE_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE_HOST);
     return ACL_SUCCESS;
 }
@@ -1074,14 +1074,16 @@ aclError aclrtGetMemInfoImpl(aclrtMemAttr attr, size_t* free, size_t* total)
     ACL_PROFILING_REG(acl::AclProfType::AclrtGetMemInfo);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(free);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(total);
-    ACL_LOG_DEBUG("start to execute aclrtGetMemInfo, memory attribute = %s", acl::GetMemAttrDesc(attr));
+    ACL_LOG_DEBUG(
+        "start to execute aclrtGetMemInfo, memory attribute = " RT_ENUM_LOG_FORMAT("%d"),
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(attr), cce::runtime::AclApiMemAttrToString(attr)));
 
-    ACL_REQUIRES_RTS_OK(rtMemGetInfoEx(static_cast<rtMemInfoType_t>(attr), free, total));
+    ACL_REQUIRES_OK(cce::runtime::AclMemGetInfoEx(attr, static_cast<rtMemInfoType_t>(attr), free, total));
 
     ACL_LOG_DEBUG(
-        "successfully execute aclrtGetMemInfo, memory attribute = %s, free memory = %zu bytes, "
-        "total memory = %zu bytes",
-        acl::GetMemAttrDesc(attr), *free, *total);
+        "successfully execute aclrtGetMemInfo, memory attribute = " RT_ENUM_LOG_FORMAT(
+            "%d") ", free memory = %zu bytes, total memory = %zu bytes",
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(attr), cce::runtime::AclApiMemAttrToString(attr)), *free, *total);
     return ACL_SUCCESS;
 }
 
@@ -1094,8 +1096,8 @@ aclError aclrtGetMemUsageInfoImpl(int32_t deviceId, aclrtMemUsageInfo* memUsageI
         "start to execute aclrtGetMemUsageInfo, deviceId = %d, inputNum = %zu", static_cast<int32_t>(deviceId),
         inputNum);
 
-    ACL_REQUIRES_RTS_OK(rtGetMemUsageInfo(
-        static_cast<uint32_t>(deviceId), reinterpret_cast<rtMemUsageInfo_t*>(memUsageInfo), inputNum, outputNum));
+    ACL_REQUIRES_OK(cce::runtime::AclGetMemUsageInfo(
+        deviceId, reinterpret_cast<rtMemUsageInfo_t*>(memUsageInfo), inputNum, outputNum));
 
     ACL_LOG_DEBUG("successfully execute aclrtGetMemUsageInfo, deviceId = %d, inputNum = %zu", deviceId, inputNum);
     return ACL_SUCCESS;
@@ -1211,19 +1213,21 @@ aclError aclrtMallocPhysicalImpl(
     ACL_CHECK_INVALID_VALUE_WITH_DESC(
         prop->allocationType == ACL_MEM_ALLOCATION_TYPE_PINNED, acl::GetMemAllocationTypeDesc(prop->allocationType),
         "prop->allocationType", "ACL_MEM_ALLOCATION_TYPE_PINNED(0)", ACL_ERROR_INVALID_PARAM);
-    if (prop->location.type == ACL_MEM_LOCATION_TYPE_UNREGISTERED ||
-        prop->location.type == ACL_MEM_LOCATION_TYPE_MANAGED) {
+    const auto locType = prop->location.type;
+    if (locType == ACL_MEM_LOCATION_TYPE_UNREGISTERED || locType == ACL_MEM_LOCATION_TYPE_MANAGED) {
+        const std::string locationTypeDesc = acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(locType), cce::runtime::AclApiMemLocationTypeToString(locType)));
         ACL_LOG_ERROR(
             "[Check][PARAM]prop->location.type is invalid, location type does not support %s.",
-            acl::GetMemLocationTypeDesc(prop->location.type));
-        std::string errMsg = acl::AclErrorLogManager::FormatStr(
-            "location type does not support %s", acl::GetMemLocationTypeDesc(prop->location.type));
+            locationTypeDesc.c_str());
+        std::string errMsg =
+            acl::AclErrorLogManager::FormatStr("location type does not support %s", locationTypeDesc.c_str());
         std::string funcName = acl::AclErrorLogManager::GetFuncNameWithoutImplSuffix(__func__);
         acl::AclErrorLogManager::ReportInputError(
             acl::INVALID_PARAM_REASON_MSG, std::vector<const char*>({"func", "value", "param", "reason"}),
             std::vector<const char*>(
-                {funcName.c_str(), acl::GetMemLocationTypeDesc(prop->location.type), "prop->location.type",
-                 errMsg.c_str()}));
+                {funcName.c_str(), locationTypeDesc.c_str(), "prop->location.type", errMsg.c_str()}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -1237,14 +1241,17 @@ aclError aclrtMallocPhysicalImpl(
     const bool isDeviceAlloc = (prop->location.type == ACL_MEM_LOCATION_TYPE_DEVICE);
     if (isDeviceAlloc && ((prop->memAttr == ACL_DDR_MEM_HUGE) || (prop->memAttr == ACL_DDR_MEM_NORMAL) ||
                           (prop->memAttr == ACL_DDR_MEM_P2P_HUGE) || (prop->memAttr == ACL_DDR_MEM_P2P_NORMAL))) {
+        const std::string memAttrDesc = acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(prop->memAttr), cce::runtime::AclApiMemAttrToString(prop->memAttr)));
         ACL_LOG_ERROR(
             "memAttr [%s] only supports MEM_LOCATION_TYPE_HOST(0) or MEM_LOCATION_TYPE_HOST_NUMA(4).",
-            acl::GetMemAttrDesc(prop->memAttr));
+            memAttrDesc.c_str());
         std::string funcName = acl::AclErrorLogManager::GetFuncNameWithoutImplSuffix(__func__);
         acl::AclErrorLogManager::ReportInputError(
             acl::INVALID_VALUE_MSG, std::vector<const char*>({"func", "value", "param", "expect"}),
             std::vector<const char*>(
-                {funcName.c_str(), acl::GetMemAttrDesc(prop->memAttr), "memAttr",
+                {funcName.c_str(), memAttrDesc.c_str(), "memAttr",
                  "MEM_LOCATION_TYPE_HOST(0) or MEM_LOCATION_TYPE_HOST_NUMA(4)"}));
         return ACL_ERROR_INVALID_PARAM;
     }
@@ -1255,15 +1262,18 @@ aclError aclrtMallocPhysicalImpl(
                                  (prop->location.type == ACL_MEM_LOCATION_TYPE_HOST_NUMA);
         it->second(rtProp, isHostAlloc, isDeviceAlloc);
     } else {
+        const std::string memAttrDesc = acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(prop->memAttr), cce::runtime::AclApiMemAttrToString(prop->memAttr)));
         ACL_LOG_ERROR(
             "memAttr [%s] is not supported. "
             "For details, please refer to the manual.",
-            acl::GetMemAttrDesc(prop->memAttr));
+            memAttrDesc.c_str());
         std::string funcName = acl::AclErrorLogManager::GetFuncNameWithoutImplSuffix(__func__);
         acl::AclErrorLogManager::ReportInputError(
             acl::INVALID_PARAM_REASON_MSG, std::vector<const char*>({"func", "value", "param", "reason"}),
             std::vector<const char*>(
-                {funcName.c_str(), acl::GetMemAttrDesc(prop->memAttr), "memAttr",
+                {funcName.c_str(), memAttrDesc.c_str(), "memAttr",
                  "The current physical memory attribute is not supported"}));
         return ACL_ERROR_INVALID_PARAM;
     }
@@ -1446,14 +1456,17 @@ aclError aclrtMemGetAllocationGranularityImpl(
     const bool isDeviceAlloc = (prop->location.type == ACL_MEM_LOCATION_TYPE_DEVICE);
     if (isDeviceAlloc && ((prop->memAttr == ACL_DDR_MEM_HUGE) || (prop->memAttr == ACL_DDR_MEM_NORMAL) ||
                           (prop->memAttr == ACL_DDR_MEM_P2P_HUGE) || (prop->memAttr == ACL_DDR_MEM_P2P_NORMAL))) {
+        const std::string memAttrDesc = acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(prop->memAttr), cce::runtime::AclApiMemAttrToString(prop->memAttr)));
         ACL_LOG_ERROR(
             "memAttr [%s] only supports MEM_LOCATION_TYPE_HOST(0) or MEM_LOCATION_TYPE_HOST_NUMA(4).",
-            acl::GetMemAttrDesc(prop->memAttr));
+            memAttrDesc.c_str());
         std::string funcName = acl::AclErrorLogManager::GetFuncNameWithoutImplSuffix(__func__);
         acl::AclErrorLogManager::ReportInputError(
             acl::INVALID_VALUE_MSG, std::vector<const char*>({"func", "value", "param", "expect"}),
             std::vector<const char*>(
-                {funcName.c_str(), acl::GetMemAttrDesc(prop->memAttr), "memAttr",
+                {funcName.c_str(), memAttrDesc.c_str(), "memAttr",
                  "MEM_LOCATION_TYPE_HOST(0) or MEM_LOCATION_TYPE_HOST_NUMA(4)"}));
         return ACL_ERROR_INVALID_PARAM;
     }
@@ -1464,15 +1477,18 @@ aclError aclrtMemGetAllocationGranularityImpl(
                                  (prop->location.type == ACL_MEM_LOCATION_TYPE_HOST_NUMA);
         it->second(rtProp1, isHostAlloc, isDeviceAlloc);
     } else {
+        const std::string memAttrDesc = acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(prop->memAttr), cce::runtime::AclApiMemAttrToString(prop->memAttr)));
         ACL_LOG_ERROR(
             "memAttr [%s] is not supported. "
             "For details, please refer to the manual.",
-            acl::GetMemAttrDesc(prop->memAttr));
+            memAttrDesc.c_str());
         std::string funcName = acl::AclErrorLogManager::GetFuncNameWithoutImplSuffix(__func__);
         acl::AclErrorLogManager::ReportInputError(
             acl::INVALID_PARAM_REASON_MSG, std::vector<const char*>({"func", "value", "param", "reason"}),
             std::vector<const char*>(
-                {funcName.c_str(), acl::GetMemAttrDesc(prop->memAttr), "memAttr",
+                {funcName.c_str(), memAttrDesc.c_str(), "memAttr",
                  "The current physical memory attribute is not supported"}));
         return ACL_ERROR_INVALID_PARAM;
     }
@@ -2078,7 +2094,7 @@ aclError aclrtCheckMemTypeImpl(
         "start to execute AclrtCheckMemType, size is [%u], memType is [%u], reserve is [%u]", size, memType, reserve);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(addrList);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(checkResult);
-    ACL_REQUIRES_RTS_OK(rtsCheckMemType(addrList, size, memType, checkResult, reserve));
+    ACL_REQUIRES_OK(cce::runtime::AclCheckMemType(addrList, size, memType, checkResult, reserve));
     return ACL_SUCCESS;
 }
 
@@ -2289,10 +2305,14 @@ aclError aclrtMemPoolCreateImpl(aclrtMemPool* memPool, const aclrtMemPoolProps* 
         acl::GetMemAllocationTypeDesc(poolProps->allocType), "poolProps->allocType", "MEM_ALLOCATION_TYPE_PINNED(0)",
         ACL_ERROR_INVALID_PARAM);
 
+    const auto locType = poolProps->location.type;
     ACL_CHECK_INVALID_VALUE_WITH_DESC(
-        poolProps->location.type == aclrtMemLocationType::ACL_MEM_LOCATION_TYPE_DEVICE,
-        acl::GetMemLocationTypeDesc(poolProps->location.type), "poolProps->location.type",
-        "MEM_LOCATION_TYPE_DEVICE(1)", ACL_ERROR_INVALID_PARAM);
+        locType == aclrtMemLocationType::ACL_MEM_LOCATION_TYPE_DEVICE,
+        acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(locType), cce::runtime::AclApiMemLocationTypeToString(locType)))
+            .c_str(),
+        "poolProps->location.type", "MEM_LOCATION_TYPE_DEVICE(1)", ACL_ERROR_INVALID_PARAM);
 
     rtMemPoolProps rtPoolProps;
     rtPoolProps.side = ACL_MEM_LOCATION_TYPE_DEVICE;
@@ -2739,9 +2759,8 @@ aclError aclrtHostGetDevicePointerAddrRangeImpl(aclrtAddrRange* addrRange, uint3
     ACL_PROFILING_REG(acl::AclProfType::AclrtHostGetDevicePointerAddrRange);
     ACL_LOG_DEBUG("start to execute aclrtHostGetDevicePointerAddrRange");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(count);
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtHostGetDevicePointerAddrRange(reinterpret_cast<rtAddrRange*>(addrRange), count),
-        rtHostGetDevicePointerAddrRange);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclHostGetDevicePointerAddrRange(addrRange, count), aclrtHostGetDevicePointerAddrRange);
     ACL_LOG_INFO("successfully execute aclrtHostGetDevicePointerAddrRange");
     return ACL_SUCCESS;
 }

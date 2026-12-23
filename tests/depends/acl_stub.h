@@ -271,6 +271,15 @@ public:
     virtual rtError_t rtMemcpy2dAsync(
         void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
         rtMemcpyKind_t kind, rtStream_t stream);
+    virtual aclError aclrtFree(void* devPtr);
+    virtual aclError aclrtFreeHost(void* hostPtr);
+    virtual aclError aclrtFreeWithDevSync(void* devPtr);
+    virtual aclError aclrtFreeHostWithDevSync(void* hostPtr);
+    virtual aclError aclrtGetMemInfo(aclrtMemAttr attr, rtMemInfoType_t executionType, size_t* free, size_t* total);
+    virtual aclError aclrtGetMemUsageInfo(
+        int32_t deviceId, rtMemUsageInfo_t* memUsageInfo, size_t inputNum, size_t* outputNum);
+    virtual aclError aclrtCheckMemType(
+        void** addrList, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve);
     virtual aclError aclrtMemcpy(
         void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,
         rtMemcpyKind_t executionKind);
@@ -923,6 +932,44 @@ public:
         rtMemcpy2dAsync, rtError_t(
                              void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width,
                              uint64_t height, rtMemcpyKind_t kind, rtStream_t stream));
+    MOCK_METHOD4(aclGetSocSpec, aclError(const char* label, const char* key, char* val, uint32_t maxLen));
+    MOCK_METHOD6(
+        aclrtMalloc, aclError(
+                         void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, uint64_t alignedSize,
+                         rtMemType_t type, uint16_t moduleId));
+    MOCK_METHOD6(
+        aclrtMallocCached, aclError(
+                               void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, uint64_t alignedSize,
+                               rtMemType_t type, uint16_t moduleId));
+    MOCK_METHOD5(
+        aclrtMallocWithCfg, aclError(
+                                void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, rtMallocAdvise advise,
+                                const aclrtMallocConfig* cfg));
+    MOCK_METHOD3(aclrtMallocHost, aclError(void** hostPtr, uint64_t size, uint16_t moduleId));
+    MOCK_METHOD3(aclrtMallocHostWithCfg, aclError(void** ptr, uint64_t size, const aclrtMallocConfig* cfg));
+    MOCK_METHOD2(aclrtPointerGetAttributes, aclError(const void* ptr, aclrtPtrAttributes* attributes));
+    MOCK_METHOD4(aclrtHostRegister, aclError(void* ptr, uint64_t size, aclrtHostRegisterType type, void** devPtr));
+    MOCK_METHOD3(aclrtHostRegisterV2, aclError(void* ptr, uint64_t size, uint32_t flag));
+    MOCK_METHOD3(aclrtHostGetDevicePointer, aclError(void* pHost, void** pDevice, uint32_t flag));
+    MOCK_METHOD2(aclrtHostGetDevicePointerAddrRange, aclError(aclrtAddrRange* addrRange, uint32_t* count));
+    MOCK_METHOD1(aclrtHostUnregister, aclError(void* ptr));
+    MOCK_METHOD3(
+        aclrtHostMemMapCapabilities,
+        aclError(uint32_t deviceId, aclrtHacType hacType, aclrtHostMemMapCapability* capabilities));
+    MOCK_METHOD2(aclrtMemFlush, aclError(void* devPtr, size_t size));
+    MOCK_METHOD2(aclrtMemInvalidate, aclError(void* devPtr, size_t size));
+    MOCK_METHOD1(aclrtFree, aclError(void* devPtr));
+    MOCK_METHOD1(aclrtFreeHost, aclError(void* hostPtr));
+    MOCK_METHOD1(aclrtFreeWithDevSync, aclError(void* devPtr));
+    MOCK_METHOD1(aclrtFreeHostWithDevSync, aclError(void* hostPtr));
+    MOCK_METHOD4(
+        aclrtGetMemInfo, aclError(aclrtMemAttr attr, rtMemInfoType_t executionType, size_t* free, size_t* total));
+    MOCK_METHOD4(
+        aclrtGetMemUsageInfo,
+        aclError(int32_t deviceId, rtMemUsageInfo_t* memUsageInfo, size_t inputNum, size_t* outputNum));
+    MOCK_METHOD5(
+        aclrtCheckMemType,
+        aclError(void** addrList, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve));
     MOCK_METHOD6(
         aclrtMemcpy, aclError(
                          void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind,

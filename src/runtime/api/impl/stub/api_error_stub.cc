@@ -12,6 +12,47 @@
 namespace cce {
 namespace runtime {
 
+rtError_t ApiErrorDecorator::DevMalloc(
+    void** const devPtr, const uint64_t size, const rtMemType_t type, const uint16_t moduleId)
+{
+    UNUSED(devPtr);
+    UNUSED(size);
+    UNUSED(type);
+    UNUSED(moduleId);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::DevMallocCached(
+    void** const devPtr, const uint64_t size, const rtMemType_t type, const uint16_t moduleId)
+{
+    UNUSED(devPtr);
+    UNUSED(size);
+    UNUSED(type);
+    UNUSED(moduleId);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::PtrGetAttributes(const void* const ptr, rtPtrAttributes_t* const attributes)
+{
+    UNUSED(ptr);
+    UNUSED(attributes);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::FlushCache(const uint64_t base, const size_t len)
+{
+    UNUSED(base);
+    UNUSED(len);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::InvalidCache(const uint64_t base, const size_t len)
+{
+    UNUSED(base);
+    UNUSED(len);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t ApiErrorDecorator::AdcProfiler(const uint64_t addr, const uint32_t length)
 {
     UNUSED(addr);
@@ -548,6 +589,36 @@ rtError_t ApiErrorDecorator::StreamBatchMemOp(
     UNUSED(count);
     UNUSED(flags);
     UNUSED(stm);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::MemGetInfoEx(
+    const rtMemInfoType_t memInfoType, size_t* const freeSize, size_t* const totalSize)
+{
+    UNUSED(memInfoType);
+    UNUSED(freeSize);
+    UNUSED(totalSize);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::CheckMemType(
+    void** addrs, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve)
+{
+    UNUSED(addrs);
+    UNUSED(size);
+    UNUSED(memType);
+    UNUSED(checkResult);
+    UNUSED(reserve);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::GetMemUsageInfo(
+    const uint32_t deviceId, rtMemUsageInfo_t* const memUsageInfo, const size_t inputNum, size_t* const outputNum)
+{
+    UNUSED(deviceId);
+    UNUSED(memUsageInfo);
+    UNUSED(inputNum);
+    UNUSED(outputNum);
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 

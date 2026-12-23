@@ -27,6 +27,8 @@ add_custom_target(runtime_api_stub_generator_ut
     COMMAND ${CMAKE_COMMAND} -E env --unset=PYTHONHOME --unset=PYTHONPATH ${Python3_EXECUTABLE} ${RUNTIME_API_STUB_GENERATOR_TEST}
     COMMAND ${CMAKE_COMMAND} -E env --unset=PYTHONHOME --unset=PYTHONPATH ${Python3_EXECUTABLE} ${ACL_API_STUB_GENERATOR_TEST}
     COMMAND ${CMAKE_COMMAND} -E env --unset=PYTHONHOME --unset=PYTHONPATH
+        ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_generate_acl_rt_dispatch_stubs.py
+    COMMAND ${CMAKE_COMMAND} -E env --unset=PYTHONHOME --unset=PYTHONPATH
         ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_stub_header_dependencies.py -v
     COMMAND ${CMAKE_COMMAND} -E env --unset=PYTHONHOME --unset=PYTHONPATH ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_gen_dynamic_stub_multiline.py
     COMMAND ${CMAKE_COMMAND} -E env --unset=PYTHONHOME --unset=PYTHONPATH ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_h2c_default_output.py
@@ -57,6 +59,7 @@ foreach(enum_log_mode full stub)
     add_executable(${enum_log_target}
         rt_utest_enum_log.cc
         rt_utest_driver_enum_log.cc
+        ${TOP_DIR}/src/runtime/api/acl/acl_api_enum_log.cc
         ${RUNTIME_CORE_DIR}/src/common/api_enum_log.cc
         ${RUNTIME_CORE_DIR}/src/common/internal_enum_log.cc
         ${RUNTIME_CORE_DIR}/src/common/callback_enum_log.cc

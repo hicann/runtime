@@ -9,6 +9,7 @@
  */
 
 #include "common/api_enum_log.hpp"
+#include "acl/acl_api_enum_log.hpp"
 #include "runtime/event.h"
 #include "runtime/rt_model.h"
 #include <cstdio>
@@ -43,6 +44,86 @@
 using namespace cce::runtime;
 
 #if RUNTIME_ENABLE_ENUM_LOG_NAMES
+TEST(EnumLogNamesTest, AclMemoryAttributesKeepAclDomainNames)
+{
+    struct MemAttrCase {
+        aclrtMemAttr value;
+        const char* name;
+    };
+    const MemAttrCase cases[] = {
+        {ACL_DDR_MEM, "DDR_MEM"},
+        {ACL_HBM_MEM, "HBM_MEM"},
+        {ACL_DDR_MEM_HUGE, "DDR_MEM_HUGE"},
+        {ACL_DDR_MEM_NORMAL, "DDR_MEM_NORMAL"},
+        {ACL_HBM_MEM_HUGE, "HBM_MEM_HUGE"},
+        {ACL_HBM_MEM_NORMAL, "HBM_MEM_NORMAL"},
+        {ACL_DDR_MEM_P2P_HUGE, "DDR_MEM_P2P_HUGE"},
+        {ACL_DDR_MEM_P2P_NORMAL, "DDR_MEM_P2P_NORMAL"},
+        {ACL_HBM_MEM_P2P_HUGE, "HBM_MEM_P2P_HUGE"},
+        {ACL_HBM_MEM_P2P_NORMAL, "HBM_MEM_P2P_NORMAL"},
+        {ACL_HBM_MEM_HUGE1G, "HBM_MEM_HUGE1G"},
+        {ACL_HBM_MEM_P2P_HUGE1G, "HBM_MEM_P2P_HUGE1G"},
+        {ACL_MEM_NORMAL, "MEM_NORMAL"},
+        {ACL_MEM_HUGE, "MEM_HUGE"},
+        {ACL_MEM_HUGE1G, "MEM_HUGE1G"},
+        {ACL_MEM_P2P_NORMAL, "MEM_P2P_NORMAL"},
+        {ACL_MEM_P2P_HUGE, "MEM_P2P_HUGE"},
+        {ACL_MEM_P2P_HUGE1G, "MEM_P2P_HUGE1G"},
+        {static_cast<aclrtMemAttr>(ACL_MEM_P2P_HUGE1G + 1), "UNKNOWN"},
+    };
+    for (const auto& item : cases) {
+        SCOPED_TRACE(static_cast<int32_t>(item.value));
+        EXPECT_STREQ(AclApiMemAttrToString(item.value), item.name);
+    }
+}
+
+TEST(EnumLogNamesTest, AclMallocPoliciesKeepNamedValuesAndUnknownFallback)
+{
+    struct MallocPolicyCase {
+        aclrtMemMallocPolicy value;
+        const char* name;
+    };
+    const MallocPolicyCase cases[] = {
+        {ACL_MEM_MALLOC_HUGE_FIRST, "MEM_MALLOC_HUGE_FIRST"},
+        {ACL_MEM_MALLOC_HUGE_ONLY, "MEM_MALLOC_HUGE_ONLY"},
+        {ACL_MEM_MALLOC_NORMAL_ONLY, "MEM_MALLOC_NORMAL_ONLY"},
+        {ACL_MEM_MALLOC_HUGE_FIRST_P2P, "MEM_MALLOC_HUGE_FIRST_P2P"},
+        {ACL_MEM_MALLOC_HUGE_ONLY_P2P, "MEM_MALLOC_HUGE_ONLY_P2P"},
+        {ACL_MEM_MALLOC_NORMAL_ONLY_P2P, "MEM_MALLOC_NORMAL_ONLY_P2P"},
+        {ACL_MEM_MALLOC_HUGE1G_ONLY, "MEM_MALLOC_HUGE1G_ONLY"},
+        {ACL_MEM_MALLOC_HUGE1G_ONLY_P2P, "MEM_MALLOC_HUGE1G_ONLY_P2P"},
+        {ACL_MEM_TYPE_LOW_BAND_WIDTH, "MEM_TYPE_LOW_BAND_WIDTH"},
+        {ACL_MEM_TYPE_HIGH_BAND_WIDTH, "MEM_TYPE_HIGH_BAND_WIDTH"},
+        {ACL_MEM_ACCESS_USER_SPACE_READONLY, "MEM_ACCESS_USER_SPACE_READONLY"},
+        {static_cast<aclrtMemMallocPolicy>(ACL_MEM_MALLOC_HUGE1G_ONLY_P2P + 1), "UNKNOWN"},
+        {static_cast<aclrtMemMallocPolicy>(ACL_MEM_MALLOC_NORMAL_ONLY | ACL_MEM_TYPE_HIGH_BAND_WIDTH), "UNKNOWN"},
+    };
+    for (const auto& item : cases) {
+        SCOPED_TRACE(static_cast<int32_t>(item.value));
+        EXPECT_STREQ(AclApiMemMallocPolicyToString(item.value), item.name);
+    }
+}
+
+TEST(EnumLogNamesTest, AclMemoryLocationsKeepAclDomainNames)
+{
+    struct MemLocationCase {
+        aclrtMemLocationType value;
+        const char* name;
+    };
+    const MemLocationCase cases[] = {
+        {ACL_MEM_LOCATION_TYPE_HOST, "MEM_LOCATION_TYPE_HOST"},
+        {ACL_MEM_LOCATION_TYPE_DEVICE, "MEM_LOCATION_TYPE_DEVICE"},
+        {ACL_MEM_LOCATION_TYPE_UNREGISTERED, "MEM_LOCATION_TYPE_UNREGISTERED"},
+        {ACL_MEM_LOCATION_TYPE_MANAGED, "MEM_LOCATION_TYPE_MANAGED"},
+        {ACL_MEM_LOCATION_TYPE_HOST_NUMA, "MEM_LOCATION_TYPE_HOST_NUMA"},
+        {static_cast<aclrtMemLocationType>(ACL_MEM_LOCATION_TYPE_HOST_NUMA + 1), "UNKNOWN"},
+    };
+    for (const auto& item : cases) {
+        SCOPED_TRACE(static_cast<int32_t>(item.value));
+        EXPECT_STREQ(AclApiMemLocationTypeToString(item.value), item.name);
+    }
+}
+
 TEST(EnumLogNamesTest, RawValuesKeepUnknownValuesAndSentinelRules)
 {
     EXPECT_STREQ(RtRunModeToString(static_cast<uint32_t>(RT_RUN_MODE_ONLINE)), "RUN_MODE_ONLINE");

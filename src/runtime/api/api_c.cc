@@ -48,14 +48,12 @@ TIMESTAMP_EXTERN(rtEventRecordWithFlag);
 TIMESTAMP_EXTERN(rtEventReset);
 TIMESTAMP_EXTERN(rtEventSynchronize);
 TIMESTAMP_EXTERN(rtEventSynchronizeWithTimeout);
-TIMESTAMP_EXTERN(rtFree_drvMemUnLock_drvMemFreeManaged);
 TIMESTAMP_EXTERN(rtDvppMalloc);
 TIMESTAMP_EXTERN(rtDvppFree);
 TIMESTAMP_EXTERN(rtDvppMallocWithFlag);
 TIMESTAMP_EXTERN(rtMemsetAsync);
 TIMESTAMP_EXTERN(rtMemGetInfo);
 TIMESTAMP_EXTERN(rtMemGetInfoByType);
-TIMESTAMP_EXTERN(rtMemGetInfoEx);
 TIMESTAMP_EXTERN(rtPointerGetAttributes);
 TIMESTAMP_EXTERN(rtMemPrefetchToDevice);
 TIMESTAMP_EXTERN(rtMemcpy);
@@ -861,19 +859,6 @@ rtError_t rtEventGetTimeStamp(uint64_t* timeStamp, rtEvent_t evt)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtFree(void* devPtr)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtFree_drvMemUnLock_drvMemFreeManaged);
-    const rtError_t error = apiInstance->DevFree(devPtr);
-    TIMESTAMP_END(rtFree_drvMemUnLock_drvMemFreeManaged);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtDvppMallocWithFlag(void** devPtr, uint64_t size, uint32_t flag, const uint16_t moduleId)
 {
     Api* const apiInstance = Api::Instance();
@@ -943,18 +928,6 @@ rtError_t rtMemGetInfoByType(const int32_t devId, const rtMemType_t type, rtMemI
     const rtError_t error = apiInstance->MemGetInfoByType(devId, type, info);
     TIMESTAMP_END(rtMemGetInfoByType);
     COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t* freeSize, size_t* totalSize)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtMemGetInfoEx);
-    const rtError_t error = apiInstance->MemGetInfoEx(memInfoType, freeSize, totalSize);
-    TIMESTAMP_END(rtMemGetInfoEx);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }

@@ -1846,7 +1846,16 @@ TEST_F(UTEST_ACL_Common, memory_malloc_device)
 {
     void* devPtr = nullptr;
     size_t size = 1;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _)).WillOnce(Invoke(rtGetSocSpec_Success));
+    auto& mock = MockFunctionTest::aclStubInstance();
+    ON_CALL(mock, aclGetSocSpec(_, _, _, _)).WillByDefault(Invoke(rtGetSocSpec_Success));
+    EXPECT_CALL(mock, aclrtMalloc(&devPtr, size, _, 64UL, _, acl::APP_MODE_ID_U16))
+        .Times(5)
+        .WillRepeatedly(Return(ACL_SUCCESS));
+    constexpr rtMemType_t type = RT_MEMORY_DEFAULT | RT_MEMORY_POLICY_HUGE_PAGE_FIRST;
+    EXPECT_CALL(mock, aclrtMalloc(&devPtr, size, ACL_MEM_MALLOC_HUGE_FIRST, 64UL, type, acl::APP_MODE_ID_U16))
+        .WillOnce(DoDefault())
+        .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
+
     aclError ret = aclrtMalloc(&devPtr, size, ACL_MEM_MALLOC_HUGE_FIRST);
     EXPECT_EQ(ret, ACL_SUCCESS);
     EXPECT_NE(devPtr, nullptr);
@@ -1854,12 +1863,8 @@ TEST_F(UTEST_ACL_Common, memory_malloc_device)
     ret = aclrtFree(devPtr);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMalloc(_, _, _, _))
-        .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)))
-        .WillRepeatedly(Return((RT_ERROR_NONE)));
-
     ret = aclrtMalloc(&devPtr, size, ACL_MEM_MALLOC_HUGE_FIRST);
-    EXPECT_NE(ret, ACL_SUCCESS);
+    EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
 
     ret = aclrtMalloc(nullptr, size, ACL_MEM_MALLOC_HUGE_FIRST);
     EXPECT_NE(ret, ACL_SUCCESS);
@@ -1900,7 +1905,7 @@ TEST_F(UTEST_ACL_Common, memory_malloc_aligned32_device)
     ret = aclrtFree(devPtr);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMalloc(_, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMalloc(_, _, _, _, _, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)))
         .WillRepeatedly(Return((RT_ERROR_NONE)));
 
@@ -1947,7 +1952,8 @@ TEST_F(UTEST_ACL_Common, memory_malloc_cache_device)
     ret = aclrtMemFlush(devPtr, size);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtFlushCache(_, _)).WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemFlush(devPtr, size))
+        .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
     ret = aclrtMemFlush(devPtr, size);
     EXPECT_NE(ret, ACL_SUCCESS);
 
@@ -1960,8 +1966,8 @@ TEST_F(UTEST_ACL_Common, memory_malloc_cache_device)
     ret = aclrtMemInvalidate(devPtr, size);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtInvalidCache(_, _))
-        .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMemInvalidate(devPtr, size))
+        .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
     ret = aclrtMemInvalidate(devPtr, size);
     EXPECT_NE(ret, ACL_SUCCESS);
 
@@ -1972,7 +1978,7 @@ TEST_F(UTEST_ACL_Common, memory_malloc_cache_device)
     ret = aclrtFree(devPtr);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMallocCached(_, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMallocCached(_, _, _, _, _, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     size = static_cast<size_t>(1);
     ret = aclrtMallocCached(&devPtr, size, ACL_MEM_MALLOC_HUGE_FIRST);
@@ -2001,7 +2007,7 @@ TEST_F(UTEST_ACL_Common, memory_malloc_host)
     ret = aclrtFreeHost(hostPtr);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMallocHost(_, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMallocHost(_, _, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
 
     ret = aclrtMallocHost(nullptr, size);
@@ -2054,9 +2060,9 @@ TEST_F(UTEST_ACL_Common, memory_memcpyAsync)
 
 TEST_F(UTEST_ACL_Common, memory_getMemInfo)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemGetInfoEx(_, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtGetMemInfo(_, _, _, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)))
-        .WillRepeatedly(Return((RT_ERROR_NONE)));
+        .WillRepeatedly(Return(ACL_SUCCESS));
     size_t free = 0x01;
     size_t total = 0x02;
     aclError ret = aclrtGetMemInfo(ACL_DDR_MEM_HUGE, &free, &total);
@@ -2602,13 +2608,14 @@ TEST_F(UTEST_ACL_Common, AclrtResetOverflowStatus)
 
 TEST_F(UTEST_ACL_Common, MemoryMallocSizeBoundary)
 {
-    ON_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _)).WillByDefault(Invoke(rtGetSocSpec_Success));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMalloc(_, SIZE_MAX - 31UL, _, _))
+    ON_CALL(MockFunctionTest::aclStubInstance(), aclGetSocSpec(_, _, _, _)).WillByDefault(Invoke(rtGetSocSpec_Success));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMalloc(_, _, _, SIZE_MAX - 31UL, _, _))
         .Times(2)
         .WillRepeatedly(Return(RT_ERROR_NONE));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMalloc(_, 64UL, _, _)).WillOnce(Return(RT_ERROR_NONE));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMallocCached(_, 64UL, _, _)).WillOnce(Return(RT_ERROR_NONE));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMalloc(_, 32UL, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMalloc(_, _, _, 64UL, _, _)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMallocCached(_, _, _, 64UL, _, _))
+        .WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMalloc(_, _, _, 32UL, _, _))
         .Times(2)
         .WillRepeatedly(Return(RT_ERROR_NONE));
 
@@ -2625,10 +2632,10 @@ TEST_F(UTEST_ACL_Common, MemoryMallocSizeOverflow)
 {
     void* devPtr = nullptr;
     ErrorMsgCapture capture;
-    ON_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _)).WillByDefault(Invoke(rtGetSocSpec_Success));
+    ON_CALL(MockFunctionTest::aclStubInstance(), aclGetSocSpec(_, _, _, _)).WillByDefault(Invoke(rtGetSocSpec_Success));
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), ReportPredefinedErrMsg(_, _, _))
         .WillOnce(Invoke(&capture, &ErrorMsgCapture::Capture));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMalloc(_, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMalloc(_, _, _, _, _, _)).Times(0);
 
     EXPECT_EQ(aclrtMalloc(&devPtr, SIZE_MAX, ACL_MEM_MALLOC_NORMAL_ONLY), ACL_ERROR_INVALID_PARAM);
     ExpectInvalidSizeErrorMessage(
@@ -2641,7 +2648,7 @@ TEST_F(UTEST_ACL_Common, MemoryMallocHuge1gSizeOverflow)
     ErrorMsgCapture capture;
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), ReportPredefinedErrMsg(_, _, _))
         .WillOnce(Invoke(&capture, &ErrorMsgCapture::Capture));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMalloc(_, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMalloc(_, _, _, _, _, _)).Times(0);
 
     EXPECT_EQ(aclrtMalloc(&devPtr, SIZE_MAX, ACL_MEM_MALLOC_HUGE1G_ONLY), ACL_ERROR_INVALID_PARAM);
     ExpectInvalidSizeErrorMessage(
@@ -2652,10 +2659,10 @@ TEST_F(UTEST_ACL_Common, MemoryMallocAlign32SizeOverflow)
 {
     void* devPtr = nullptr;
     ErrorMsgCapture capture;
-    ON_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _)).WillByDefault(Invoke(rtGetSocSpec_Success));
+    ON_CALL(MockFunctionTest::aclStubInstance(), aclGetSocSpec(_, _, _, _)).WillByDefault(Invoke(rtGetSocSpec_Success));
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), ReportPredefinedErrMsg(_, _, _))
         .WillOnce(Invoke(&capture, &ErrorMsgCapture::Capture));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMalloc(_, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMalloc(_, _, _, _, _, _)).Times(0);
 
     EXPECT_EQ(aclrtMallocAlign32(&devPtr, SIZE_MAX, ACL_MEM_MALLOC_NORMAL_ONLY), ACL_ERROR_INVALID_PARAM);
     ExpectInvalidSizeErrorMessage(
@@ -2666,10 +2673,10 @@ TEST_F(UTEST_ACL_Common, MemoryMallocCachedSizeOverflow)
 {
     void* devPtr = nullptr;
     ErrorMsgCapture capture;
-    ON_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _)).WillByDefault(Invoke(rtGetSocSpec_Success));
+    ON_CALL(MockFunctionTest::aclStubInstance(), aclGetSocSpec(_, _, _, _)).WillByDefault(Invoke(rtGetSocSpec_Success));
     EXPECT_CALL(MockFunctionTest::aclStubInstance(), ReportPredefinedErrMsg(_, _, _))
         .WillOnce(Invoke(&capture, &ErrorMsgCapture::Capture));
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMallocCached(_, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtMallocCached(_, _, _, _, _, _)).Times(0);
 
     EXPECT_EQ(aclrtMallocCached(&devPtr, SIZE_MAX, ACL_MEM_MALLOC_NORMAL_ONLY), ACL_ERROR_INVALID_PARAM);
     ExpectInvalidSizeErrorMessage(
@@ -2679,23 +2686,23 @@ TEST_F(UTEST_ACL_Common, MemoryMallocCachedSizeOverflow)
 TEST_F(UTEST_ACL_Common, GetPaddingSize)
 {
     size_t paddingSize = 0UL;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _)).WillOnce(Invoke(rtGetSocSpec_Success));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclGetSocSpec(_, _, _, _)).WillOnce(Invoke(rtGetSocSpec_Success));
     GetPaddingSize(&paddingSize);
     EXPECT_EQ(paddingSize, 32UL);
     paddingSize = 32UL;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _)).WillOnce(Invoke(rtGetSocSpec_Fail));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclGetSocSpec(_, _, _, _)).WillOnce(Invoke(rtGetSocSpec_Fail));
     GetPaddingSize(&paddingSize);
     EXPECT_EQ(paddingSize, 32UL);
     paddingSize = 32UL;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _)).WillOnce(Invoke(rtGetSocSpec_Invalid));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclGetSocSpec(_, _, _, _)).WillOnce(Invoke(rtGetSocSpec_Invalid));
     GetPaddingSize(&paddingSize);
     EXPECT_EQ(paddingSize, 32UL);
     paddingSize = 32UL;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _)).WillOnce(Invoke(rtGetSocSpec_Empty));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclGetSocSpec(_, _, _, _)).WillOnce(Invoke(rtGetSocSpec_Empty));
     GetPaddingSize(&paddingSize);
     EXPECT_EQ(paddingSize, 32UL);
     paddingSize = 32UL;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtGetSocSpec(_, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclGetSocSpec(_, _, _, _))
         .WillOnce(Invoke(rtGetSocSpec_OutOfRange));
     GetPaddingSize(&paddingSize);
     EXPECT_EQ(paddingSize, 32UL);
@@ -3085,7 +3092,6 @@ TEST_F(UTEST_ACL_Common, EnumDescUsesNameWithoutAclPrefixAndNumericValue)
 {
     EXPECT_STREQ(GetCaptureModeDesc(ACL_MODEL_RI_CAPTURE_MODE_GLOBAL), "MODEL_RI_CAPTURE_MODE_GLOBAL(0)");
     EXPECT_STREQ(GetSysParamOptDesc(ACL_OPT_DETERMINISTIC), "OPT_DETERMINISTIC(0)");
-    EXPECT_STREQ(GetMemLocationTypeDesc(ACL_MEM_LOCATION_TYPE_DEVICE), "MEM_LOCATION_TYPE_DEVICE(1)");
     EXPECT_STREQ(GetMemAllocationTypeDesc(ACL_MEM_ALLOCATION_TYPE_PINNED), "MEM_ALLOCATION_TYPE_PINNED(0)");
     EXPECT_STREQ(GetDeviceInfoDesc(ACL_DEVICE_INFO_UNDEFINED), "DEVICE_INFO_UNDEFINED(-1)");
 
@@ -3128,25 +3134,6 @@ TEST_F(UTEST_ACL_Common, EnumDescUsesNameWithoutAclPrefixAndNumericValue)
     EXPECT_STREQ(GetMemcpyKindDesc(ACL_MEMCPY_HOST_TO_BUF_TO_DEVICE), "MEMCPY_HOST_TO_BUF_TO_DEVICE(5)");
     EXPECT_STREQ(GetMemcpyKindDesc(ACL_MEMCPY_INNER_DEVICE_TO_DEVICE), "MEMCPY_INNER_DEVICE_TO_DEVICE(6)");
     EXPECT_STREQ(GetMemcpyKindDesc(ACL_MEMCPY_INTER_DEVICE_TO_DEVICE), "MEMCPY_INTER_DEVICE_TO_DEVICE(7)");
-
-    EXPECT_STREQ(GetMemAttrDesc(ACL_DDR_MEM), "DDR_MEM(0)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_HBM_MEM), "HBM_MEM(1)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_DDR_MEM_HUGE), "DDR_MEM_HUGE(2)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_DDR_MEM_NORMAL), "DDR_MEM_NORMAL(3)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_HBM_MEM_HUGE), "HBM_MEM_HUGE(4)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_HBM_MEM_NORMAL), "HBM_MEM_NORMAL(5)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_DDR_MEM_P2P_HUGE), "DDR_MEM_P2P_HUGE(6)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_DDR_MEM_P2P_NORMAL), "DDR_MEM_P2P_NORMAL(7)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_HBM_MEM_P2P_HUGE), "HBM_MEM_P2P_HUGE(8)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_HBM_MEM_P2P_NORMAL), "HBM_MEM_P2P_NORMAL(9)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_HBM_MEM_HUGE1G), "HBM_MEM_HUGE1G(10)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_HBM_MEM_P2P_HUGE1G), "HBM_MEM_P2P_HUGE1G(11)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_MEM_NORMAL), "MEM_NORMAL(12)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_MEM_HUGE), "MEM_HUGE(13)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_MEM_HUGE1G), "MEM_HUGE1G(14)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_MEM_P2P_NORMAL), "MEM_P2P_NORMAL(15)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_MEM_P2P_HUGE), "MEM_P2P_HUGE(16)");
-    EXPECT_STREQ(GetMemAttrDesc(ACL_MEM_P2P_HUGE1G), "MEM_P2P_HUGE1G(17)");
 
     EXPECT_STREQ(GetCannAttrDesc(ACL_CANN_ATTR_UNDEFINED), "CANN_ATTR_UNDEFINED(-1)");
     EXPECT_STREQ(GetCannAttrDesc(ACL_CANN_ATTR_INF_NAN), "CANN_ATTR_INF_NAN(0)");
@@ -3204,7 +3191,6 @@ TEST_F(UTEST_ACL_Common, EnumDescPreservesUnknownNumericValue)
 {
     EXPECT_STREQ(GetDataTypeDesc(static_cast<aclDataType>(97)), "UNKNOWN(97)");
     EXPECT_STREQ(GetMemcpyKindDesc(static_cast<aclrtMemcpyKind>(98)), "UNKNOWN(98)");
-    EXPECT_STREQ(GetMemAttrDesc(static_cast<aclrtMemAttr>(99)), "UNKNOWN(99)");
     EXPECT_STREQ(GetCannAttrDesc(static_cast<aclCannAttr>(90)), "UNKNOWN(90)");
     EXPECT_STREQ(GetDevResLimitTypeDesc(static_cast<aclrtDevResLimitType>(91)), "UNKNOWN(91)");
     EXPECT_STREQ(GetReduceKindDesc(static_cast<aclrtReduceKind>(92)), "UNKNOWN(92)");

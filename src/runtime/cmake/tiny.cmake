@@ -18,6 +18,12 @@ generate_runtime_api_stubs(
     RUNTIME_TINY_GENERATED_API_STUB_SOURCE
 )
 
+generate_acl_rt_dispatch_stubs(
+    tiny
+    ${RUNTIME_CMAKE_DIR}/tiny_unsupported_acl_rt_dispatch.def
+    RUNTIME_TINY_GENERATED_ACL_RT_DISPATCH_STUB_SOURCE
+)
+
 set(libruntime_v100_task_src_files
     ${RUNTIME_CORE_DIR}/src/task/task.cc
     ${RUNTIME_CORE_DIR}/src/task/task_submit/v100/task_submit.cc
@@ -122,7 +128,6 @@ set(libruntime_api_weak_real_src_files
     ${RUNTIME_API_DIR}/api_c_kernel.cc
     ${RUNTIME_API_DIR}/api_c_mbuf.cc
     ${RUNTIME_API_DIR}/api_c_memory.cc
-    ${RUNTIME_API_DIR}/api_c_host_memory.cc
     ${RUNTIME_API_DIR}/api_c_vmm.cc
     ${RUNTIME_API_DIR}/api_c_model.cc
     ${RUNTIME_API_DIR}/api_c_snapshot.cc
@@ -144,7 +149,6 @@ set(libruntime_api_src_files
     ${RUNTIME_CORE_DIR}/src/common/api_enum_desc.cc
     ${libruntime_api_weak_real_src_files}
     ${RUNTIME_TINY_GENERATED_API_STUB_SOURCE}
-    ${RUNTIME_API_DIR}/api_c_tiny.cc
     ${RUNTIME_API_DIR}/inner.cc
     ${RUNTIME_API_DIR}/api_handle_guard.cc
     ${RUNTIME_API_DIR}/api_global_err.cc
@@ -262,7 +266,6 @@ set(libruntime_event_src_files_include_for_tiny
 )
 
 set(libruntime_api_src_files_include_for_tiny
-    ${RUNTIME_DIR}/src/runtime/api/api_c_tiny.cc
     ${RUNTIME_TINY_GENERATED_API_STUB_SOURCE}
 )
 
@@ -386,10 +389,11 @@ set(libruntime_aclrt_impl_src_files
     ${RUNTIME_DIR}/src/acl/aclrt_impl/stream.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/memory.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
-    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch_stub.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
+    ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_memory_alloc_dispatch.cpp
+    ${RUNTIME_TINY_GENERATED_ACL_RT_DISPATCH_STUB_SOURCE}
     ${RUNTIME_DIR}/src/acl/aclrt_impl/context.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/callback.cpp
     ${RUNTIME_DIR}/src/acl/aclrt_impl/group.cpp

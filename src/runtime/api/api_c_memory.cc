@@ -19,13 +19,7 @@ using namespace cce::runtime;
 
 namespace cce {
 namespace runtime {
-TIMESTAMP_EXTERN(rtMalloc);
 TIMESTAMP_EXTERN(rtMemRegisterUbSegment);
-TIMESTAMP_EXTERN(rtFlushCache);
-TIMESTAMP_EXTERN(rtInvalidCache);
-TIMESTAMP_EXTERN(rtsMemFlushCache);
-TIMESTAMP_EXTERN(rtsMemInvalidCache);
-TIMESTAMP_EXTERN(rtsPointerGetAttributes);
 TIMESTAMP_EXTERN(rtsMemcpy);
 TIMESTAMP_EXTERN(rtsMemcpyBatch);
 TIMESTAMP_EXTERN(rtsMemcpyBatchAsync);
@@ -46,82 +40,6 @@ bool IsAllZeroSizeBatch(const size_t* const sizes, const size_t count)
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
-
-VISIBILITY_DEFAULT
-rtError_t rtMalloc(void** devPtr, uint64_t size, rtMemType_t type, const uint16_t moduleId)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-
-    TIMESTAMP_BEGIN(rtMalloc);
-
-    const rtError_t error = apiInstance->DevMalloc(devPtr, size, type, moduleId);
-    TIMESTAMP_END(rtMalloc);
-    if (unlikely(error != RT_ERROR_NONE)) {
-        return GetRtExtErrCodeAndSetGlobalErr((error));
-    }
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtFreeWithDevSync(void* devPtr)
-{
-    const rtError_t error = rtDeviceSynchronize();
-    if (error != ACL_RT_SUCCESS) {
-        RT_LOG(RT_LOG_ERROR, "Device synchronize failed, result=%d", static_cast<int32_t>(error));
-        return error;
-    }
-    return rtFree(devPtr);
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsMemFlushCache(void* base, size_t len) { return rtFlushCache(base, len); }
-
-VISIBILITY_DEFAULT
-rtError_t rtsMemInvalidCache(void* base, size_t len) { return rtInvalidCache(base, len); }
-
-VISIBILITY_DEFAULT
-rtError_t rtFlushCache(void* base, size_t len)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtFlushCache);
-    const rtError_t error = apiInstance->FlushCache(RtPtrToValue(base), len);
-    TIMESTAMP_END(rtFlushCache);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsMemGetInfo(rtMemInfoType memInfoType, size_t* freeSize, size_t* totalSize)
-{
-    return rtMemGetInfoEx(memInfoType, freeSize, totalSize);
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtInvalidCache(void* base, size_t len)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtInvalidCache);
-    const rtError_t error = apiInstance->InvalidCache(RtPtrToValue(base), len);
-    TIMESTAMP_END(rtInvalidCache);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsPointerGetAttributes(const void* ptr, rtPtrAttributes_t* attributes)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtsPointerGetAttributes);
-    const rtError_t error = apiInstance->PtrGetAttributes(ptr, attributes);
-    TIMESTAMP_END(rtsPointerGetAttributes);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
 
 VISIBILITY_DEFAULT
 rtError_t rtsMemcpy(
@@ -191,12 +109,6 @@ rtError_t rtMemAlloc(void** devPtr, uint64_t size, rtMallocPolicy policy, rtMall
         return GetRtExtErrCodeAndSetGlobalErr((error));
     }
     return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsMalloc(void** devPtr, uint64_t size, rtMallocPolicy policy, rtMallocAdvise advise, rtMallocConfig_t* cfg)
-{
-    return rtMemAlloc(devPtr, size, policy, advise, cfg);
 }
 
 VISIBILITY_DEFAULT
@@ -455,28 +367,6 @@ rtError_t rtsLaunchCmoTask(rtCmoTaskCfg_t* taskCfg, rtStream_t stm, const void* 
     }
 
     return rtCmoTaskLaunch(&taskInfo, stm, 0U);
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsCheckMemType(void** addrs, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->CheckMemType(addrs, size, memType, checkResult, reserve);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtGetMemUsageInfo(uint32_t deviceId, rtMemUsageInfo_t* memUsageInfo, size_t inputNum, size_t* outputNum)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->GetMemUsageInfo(deviceId, memUsageInfo, inputNum, outputNum);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
 }
 
 VISIBILITY_DEFAULT

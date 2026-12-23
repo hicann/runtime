@@ -133,6 +133,160 @@ rtError_t Runtime::InitAclApiErrorDecorator(Api* const apiObj)
     return RT_ERROR_NONE;
 }
 
+rtError_t AclApiErrorDecorator::DevMalloc(
+    void** const devPtr, const uint64_t size, const aclrtMemMallocPolicy policy, const uint64_t alignedSize,
+    const rtMemType_t type, const uint16_t moduleId)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(devPtr, RT_ERROR_INVALID_VALUE, "Allocating device memory");
+
+    const uint16_t moduleIdCov = (moduleId > DEFAULT_MODULEID) ? static_cast<uint16_t>(APP) : moduleId;
+    const rtError_t error = impl_->DevMalloc(devPtr, alignedSize, type, moduleIdCov);
+    RT_LOG(
+        RT_LOG_INFO,
+        "device malloc, size=%" PRIu64
+        "(bytes), policy=" RT_ENUM_LOG_FORMAT("%d") ", alignedSize=%" PRIu64
+                                                    "(bytes), executionRtType=%u, moduleId=%hu, start ptr=0x%" PRIx64
+                                                    ", end ptr=0x%" PRIx64,
+        size, RT_ENUM_LOG_VALUE(static_cast<int32_t>(policy), AclApiMemMallocPolicyToString(policy)), alignedSize, type,
+        moduleId, RtPtrToValue(*devPtr), RtPtrToValue(*devPtr) + alignedSize);
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::DevMallocCached(
+    void** const devPtr, const uint64_t size, const aclrtMemMallocPolicy policy, const uint64_t alignedSize,
+    const rtMemType_t type, const uint16_t moduleId)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        devPtr, RT_ERROR_INVALID_VALUE, "Allocating device memory with the cache attribute");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        alignedSize == 0U, RT_ERROR_INVALID_VALUE, "Allocating device memory with the cache attribute", size,
+        "not equal to 0");
+    const uint16_t moduleIdCov = (moduleId > DEFAULT_MODULEID) ? static_cast<uint16_t>(APP) : moduleId;
+    const rtError_t error = impl_->DevMallocCached(devPtr, alignedSize, type, moduleIdCov);
+    ERROR_RETURN(
+        error,
+        "Device malloc cached failed, size=%" PRIu64
+        "(bytes), policy=" RT_ENUM_LOG_FORMAT("%d") ", alignedSize=%" PRIu64 "(bytes), executionRtType=%u.",
+        size, RT_ENUM_LOG_VALUE(static_cast<int32_t>(policy), AclApiMemMallocPolicyToString(policy)), alignedSize,
+        type);
+    RT_LOG(
+        RT_LOG_INFO,
+        "dev cached memory alloc success, size=%" PRIu64
+        " bytes, policy=" RT_ENUM_LOG_FORMAT("%d") ", alignedSize=%" PRIu64 " bytes, executionRtType=%u.",
+        size, RT_ENUM_LOG_VALUE(static_cast<int32_t>(policy), AclApiMemMallocPolicyToString(policy)), alignedSize,
+        type);
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::PtrGetAttributes(const void* const ptr, aclrtPtrAttributes* const attributes)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(attributes, RT_ERROR_INVALID_VALUE, "Obtaining memory attributes");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(ptr, RT_ERROR_INVALID_VALUE, "Obtaining memory attributes");
+
+    const rtError_t error = impl_->PtrGetAttributes(ptr, reinterpret_cast<rtPtrAttributes_t*>(attributes));
+    ERROR_RETURN(error, "Get pointer attributes failed");
+    RT_LOG(
+        RT_LOG_DEBUG, "get memory attribute attributes->location.type=" RT_ENUM_LOG_FORMAT("%d") ".",
+        RT_ENUM_LOG_VALUE(
+            static_cast<int32_t>(attributes->location.type), AclApiMemLocationTypeToString(attributes->location.type)));
+    return RT_ERROR_NONE;
+}
+
+rtError_t AclApiErrorDecorator::FlushCache(const uint64_t devPtr, const size_t size)
+{
+    const rtError_t error = impl_->FlushCache(devPtr, size);
+    ERROR_RETURN(error, "Flush cache failed, devPtr=%#" PRIx64 ", size=%zu(bytes)", devPtr, size);
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::InvalidCache(const uint64_t devPtr, const size_t size)
+{
+    const rtError_t error = impl_->InvalidCache(devPtr, size);
+    ERROR_RETURN(error, "Invalidate cache failed, devPtr=%#" PRIx64 ", size=%zu(bytes).", devPtr, size);
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::DevFree(void* const devPtr)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(devPtr, RT_ERROR_INVALID_VALUE, "Releasing device memory");
+
+    const rtError_t error = impl_->DevFree(devPtr);
+    ERROR_RETURN(error, "Free device failed, devPtr=0x%" PRIx64, RtPtrToValue(devPtr));
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::DeviceSynchronize(const int32_t timeout)
+{
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        (timeout < -1) || (timeout == 0), RT_ERROR_INVALID_VALUE, "Waiting for all streams on the device to complete",
+        timeout, "greater than or equal to -1 and not equal to 0");
+    const rtError_t error = impl_->DeviceSynchronize(timeout);
+    ERROR_RETURN(error, "Device synchronize failed.");
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::MemGetInfoEx(
+    const aclrtMemAttr attr, const rtMemInfoType_t executionType, size_t* const free, size_t* const total)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        free, RT_ERROR_INVALID_VALUE, "Obtaining the memory information of the current device");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        total, RT_ERROR_INVALID_VALUE, "Obtaining the memory information of the current device");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        (executionType < RT_MEMORYINFO_DDR) || (executionType > RT_MEMORYINFO_P2P_HUGE1G), RT_ERROR_INVALID_MEMORY_TYPE,
+        "Obtaining the memory information of the current device",
+        RtFmtMsg(RT_ENUM_LOG_FORMAT("%d"), RT_ENUM_LOG_VALUE(static_cast<int32_t>(attr), AclApiMemAttrToString(attr))),
+        "attr",
+        RtFmtMsg(
+            "[" RT_ENUM_LOG_FORMAT("%d") ", " RT_ENUM_LOG_FORMAT("%d") "]",
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(ACL_DDR_MEM), AclApiMemAttrToString(ACL_DDR_MEM)),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(ACL_MEM_P2P_HUGE1G), AclApiMemAttrToString(ACL_MEM_P2P_HUGE1G))));
+    const rtError_t error = impl_->MemGetInfoEx(executionType, free, total);
+    ERROR_RETURN(
+        error, "Get memory info failed, attr=" RT_ENUM_LOG_FORMAT("%d") ".",
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(attr), AclApiMemAttrToString(attr)));
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::GetMemUsageInfo(
+    const int32_t deviceId, rtMemUsageInfo_t* const memUsageInfo, const size_t inputNum, size_t* const outputNum)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        outputNum, RT_ERROR_INVALID_VALUE, "Querying the memory usage of a component");
+    *outputNum = 0U;
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        memUsageInfo, RT_ERROR_INVALID_VALUE, "Querying the memory usage of a component");
+    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(inputNum, "Querying the memory usage of a component");
+    uint32_t realDeviceId = 0U;
+    rtError_t error = Runtime::Instance()->ChgUserDevIdToDeviceId(static_cast<uint32_t>(deviceId), &realDeviceId);
+    COND_RETURN_ERROR(error != RT_ERROR_NONE, error, "Failed to convert deviceId=%d to driver device ID.", deviceId);
+    error = Runtime::Instance()->CheckDeviceIdIsValid(static_cast<int32_t>(realDeviceId));
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "Invalid deviceId=%d, driverDeviceId=%u, retCode=%#x", deviceId, realDeviceId,
+        static_cast<uint32_t>(error));
+    return impl_->GetMemUsageInfo(realDeviceId, memUsageInfo, inputNum, outputNum);
+}
+
+rtError_t AclApiErrorDecorator::CheckMemType(
+    void** const addrList, const uint32_t size, const uint32_t memType, uint32_t* const checkResult,
+    const uint32_t reserve)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(checkResult, RT_ERROR_INVALID_VALUE, "Device memory type check");
+    *checkResult = 0U;
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(addrList, RT_ERROR_INVALID_VALUE, "Device memory type check");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        reserve != 0U, RT_ERROR_INVALID_VALUE, "Device memory type check", reserve, "0");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        size <= 0U, RT_ERROR_INVALID_VALUE, "Device memory type check", size, "greater than 0");
+    constexpr uint32_t supportedMask = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_RSVD_TYPE | RT_MEM_MASK_DVPP_TYPE;
+    COND_RETURN_AND_MSG_OUTER(
+        (memType & ~supportedMask) != 0U, RT_ERROR_INVALID_VALUE, ErrorCode::EE1006, "Device memory type check",
+        RtFmtMsg("Parameter memType value %u", memType),
+        "Parameter memType only supports OR combinations of one or more of "
+        "RT_MEM_MASK_DEV_TYPE(0x2U), RT_MEM_MASK_RSVD_TYPE(0x20U), and RT_MEM_MASK_DVPP_TYPE(0x8U)");
+    return impl_->CheckMemType(addrList, size, memType, checkResult, reserve);
+}
+
 rtError_t AclApiErrorDecorator::MemCopySync(
     void* const dst, const uint64_t destMax, const void* const src, const uint64_t count, const aclrtMemcpyKind kind,
     const rtMemcpyKind_t executionKind, const uint32_t checkKind)

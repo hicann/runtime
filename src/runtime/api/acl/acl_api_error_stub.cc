@@ -14,9 +14,21 @@
 namespace cce {
 namespace runtime {
 
+rtError_t AclApiErrorDecorator::DevMalloc(
+    void** const devPtr, const uint64_t size, const aclrtMemMallocPolicy policy, const rtMallocAdvise advise,
+    const aclrtMallocConfig* const cfg)
+{
+    UNUSED(devPtr);
+    UNUSED(size);
+    UNUSED(policy);
+    UNUSED(advise);
+    UNUSED(cfg);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t AclApiErrorDecorator::MemCopy2DSync(
     void* const dst, const uint64_t dpitch, const void* const src, const uint64_t spitch, const uint64_t width,
-    const uint64_t height, const aclrtMemcpyKind kind, const rtMemcpyKind_t executionKind)
+    const uint64_t height, const aclrtMemcpyKind aclKind, const rtMemcpyKind_t executionKind)
 {
     UNUSED(dst);
     UNUSED(dpitch);
@@ -24,14 +36,14 @@ rtError_t AclApiErrorDecorator::MemCopy2DSync(
     UNUSED(spitch);
     UNUSED(width);
     UNUSED(height);
-    UNUSED(kind);
+    UNUSED(aclKind);
     UNUSED(executionKind);
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
 rtError_t AclApiErrorDecorator::MemCopy2DAsync(
     void* const dst, const uint64_t dpitch, const void* const src, const uint64_t spitch, const uint64_t width,
-    const uint64_t height, const aclrtMemcpyKind kind, const rtMemcpyKind_t executionKind, Stream* const stream)
+    const uint64_t height, const aclrtMemcpyKind aclKind, const rtMemcpyKind_t executionKind, Stream* const stream)
 {
     UNUSED(dst);
     UNUSED(dpitch);
@@ -39,7 +51,7 @@ rtError_t AclApiErrorDecorator::MemCopy2DAsync(
     UNUSED(spitch);
     UNUSED(width);
     UNUSED(height);
-    UNUSED(kind);
+    UNUSED(aclKind);
     UNUSED(executionKind);
     UNUSED(stream);
     return RT_ERROR_FEATURE_NOT_SUPPORT;

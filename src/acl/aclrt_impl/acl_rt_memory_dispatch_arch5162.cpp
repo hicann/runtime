@@ -9,23 +9,26 @@
  */
 
 #include "acl_rt_memory_dispatch.h"
-#include "base.hpp"
+#include "acl/acl_api.hpp"
+#include "api_c.h"
+#include "global_state_manager.hpp"
 
 namespace cce::runtime {
-aclError AclMemcpyAsyncWithOffset(
-    void** const dst, const uint64_t destMax, const uint64_t dstDataOffset, const void** const src,
-    const uint64_t count, const uint64_t srcDataOffset, const aclrtMemcpyKind kind, const rtMemcpyKind executionKind,
-    const aclrtStream stream)
+TIMESTAMP_EXTERN(aclrtMallocCached);
+
+aclError AclMallocCached(
+    void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, uint64_t alignedSize, rtMemType_t type,
+    uint16_t moduleId)
 {
-    UNUSED(dst);
-    UNUSED(destMax);
-    UNUSED(dstDataOffset);
-    UNUSED(src);
-    UNUSED(count);
-    UNUSED(srcDataOffset);
-    UNUSED(kind);
-    UNUSED(executionKind);
-    UNUSED(stream);
-    return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    AclApi* const apiInstance = AclApi::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(aclrtMallocCached);
+    const rtError_t error = apiInstance->DevMallocCached(devPtr, size, policy, alignedSize, type, moduleId);
+    TIMESTAMP_END(aclrtMallocCached);
+    if (unlikely(error != RT_ERROR_NONE)) {
+        return GetRtExtErrCodeAndSetGlobalErr(error);
+    }
+    return ACL_SUCCESS;
 }
 } // namespace cce::runtime

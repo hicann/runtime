@@ -37,6 +37,7 @@
 #include "acl_rt_event_dispatch.h"
 #include "acl_rt_memory_dispatch.h"
 #include "acl_rt_stream_dispatch.h"
+#include "acl_rt_soc_dispatch.h"
 
 using namespace cce::runtime;
 
@@ -673,6 +674,39 @@ rtError_t aclStub::rtMemcpy2dAsync(
     rtStream_t stream)
 {
     return RT_ERROR_NONE;
+}
+
+aclError aclStub::aclrtFree(void* devPtr)
+{
+    free(devPtr);
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtFreeHost(void* hostPtr)
+{
+    free(hostPtr);
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtFreeWithDevSync(void* devPtr) { return aclStub::aclrtFree(devPtr); }
+
+aclError aclStub::aclrtFreeHostWithDevSync(void* hostPtr) { return aclStub::aclrtFreeHost(hostPtr); }
+
+aclError aclStub::aclrtGetMemInfo(aclrtMemAttr attr, rtMemInfoType_t executionType, size_t* free, size_t* total)
+{
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtGetMemUsageInfo(
+    int32_t deviceId, rtMemUsageInfo_t* memUsageInfo, size_t inputNum, size_t* outputNum)
+{
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtCheckMemType(
+    void** addrList, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve)
+{
+    return ACL_SUCCESS;
 }
 
 aclError aclStub::aclrtMemcpy(
@@ -3435,6 +3469,109 @@ rtError_t rtMemcpy2dAsync(
 
 namespace cce {
 namespace runtime {
+aclError AclGetSocSpec(const char* label, const char* key, char* val, uint32_t maxLen)
+{
+    return MockFunctionTest::aclStubInstance().aclGetSocSpec(label, key, val, maxLen);
+}
+
+aclError AclMalloc(
+    void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, uint64_t alignedSize, rtMemType_t type,
+    uint16_t moduleId)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMalloc(devPtr, size, policy, alignedSize, type, moduleId);
+}
+
+aclError AclMallocCached(
+    void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, uint64_t alignedSize, rtMemType_t type,
+    uint16_t moduleId)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMallocCached(devPtr, size, policy, alignedSize, type, moduleId);
+}
+
+aclError AclMemAlloc(
+    void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, rtMallocAdvise advise, const aclrtMallocConfig* cfg)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMallocWithCfg(devPtr, size, policy, advise, cfg);
+}
+
+aclError AclMallocHost(void** hostPtr, uint64_t size, uint16_t moduleId)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMallocHost(hostPtr, size, moduleId);
+}
+
+aclError AclMallocHostWithCfg(void** ptr, uint64_t size, const aclrtMallocConfig* cfg)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMallocHostWithCfg(ptr, size, cfg);
+}
+
+aclError AclPointerGetAttributes(const void* ptr, aclrtPtrAttributes* attributes)
+{
+    return MockFunctionTest::aclStubInstance().aclrtPointerGetAttributes(ptr, attributes);
+}
+
+aclError AclHostRegister(void* ptr, uint64_t size, aclrtHostRegisterType type, void** devPtr)
+{
+    return MockFunctionTest::aclStubInstance().aclrtHostRegister(ptr, size, type, devPtr);
+}
+
+aclError AclHostRegisterV2(void* ptr, uint64_t size, uint32_t flag)
+{
+    return MockFunctionTest::aclStubInstance().aclrtHostRegisterV2(ptr, size, flag);
+}
+
+aclError AclHostGetDevicePointer(void* pHost, void** pDevice, uint32_t flag)
+{
+    return MockFunctionTest::aclStubInstance().aclrtHostGetDevicePointer(pHost, pDevice, flag);
+}
+
+aclError AclHostGetDevicePointerAddrRange(aclrtAddrRange* addrRange, uint32_t* count)
+{
+    return MockFunctionTest::aclStubInstance().aclrtHostGetDevicePointerAddrRange(addrRange, count);
+}
+
+aclError AclHostUnregister(void* ptr) { return MockFunctionTest::aclStubInstance().aclrtHostUnregister(ptr); }
+
+aclError AclHostMemMapCapabilities(uint32_t deviceId, aclrtHacType hacType, aclrtHostMemMapCapability* capabilities)
+{
+    return MockFunctionTest::aclStubInstance().aclrtHostMemMapCapabilities(deviceId, hacType, capabilities);
+}
+
+aclError AclFlushCache(void* devPtr, size_t size)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemFlush(devPtr, size);
+}
+
+aclError AclInvalidCache(void* devPtr, size_t size)
+{
+    return MockFunctionTest::aclStubInstance().aclrtMemInvalidate(devPtr, size);
+}
+
+aclError AclFree(void* devPtr) { return MockFunctionTest::aclStubInstance().aclrtFree(devPtr); }
+
+aclError AclFreeHost(void* hostPtr) { return MockFunctionTest::aclStubInstance().aclrtFreeHost(hostPtr); }
+
+aclError AclFreeWithDevSync(void* devPtr) { return MockFunctionTest::aclStubInstance().aclrtFreeWithDevSync(devPtr); }
+
+aclError AclFreeHostWithDevSync(void* hostPtr)
+{
+    return MockFunctionTest::aclStubInstance().aclrtFreeHostWithDevSync(hostPtr);
+}
+
+aclError AclMemGetInfoEx(aclrtMemAttr attr, rtMemInfoType_t executionType, size_t* free, size_t* total)
+{
+    return MockFunctionTest::aclStubInstance().aclrtGetMemInfo(attr, executionType, free, total);
+}
+
+aclError AclGetMemUsageInfo(int32_t deviceId, rtMemUsageInfo_t* memUsageInfo, size_t inputNum, size_t* outputNum)
+{
+    return MockFunctionTest::aclStubInstance().aclrtGetMemUsageInfo(deviceId, memUsageInfo, inputNum, outputNum);
+}
+
+aclError AclCheckMemType(void** addrList, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve)
+{
+    return MockFunctionTest::aclStubInstance().aclrtCheckMemType(addrList, size, memType, checkResult, reserve);
+}
+
 aclError AclMemcpy(
     void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind, rtMemcpyKind_t executionKind)
 {

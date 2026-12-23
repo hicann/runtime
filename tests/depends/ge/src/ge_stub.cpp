@@ -203,6 +203,25 @@ void MockFunctionTest::ResetToDefaultMock()
             return aclStub::rtMemManagedGetAttrs(attributes, numAttributes, ptr, size, data, dataSizes);
         });
     ON_CALL(*this, rtFree).WillByDefault([this](void* devPtr) { return aclStub::rtFree(devPtr); });
+    const auto mallocDevice = [](void** devPtr, uint64_t, aclrtMemMallocPolicy, uint64_t alignedSize, rtMemType_t,
+                                 uint16_t) {
+        *devPtr = malloc(alignedSize);
+        return ACL_SUCCESS;
+    };
+    ON_CALL(*this, aclrtMalloc).WillByDefault(mallocDevice);
+    ON_CALL(*this, aclrtMallocCached).WillByDefault(mallocDevice);
+    ON_CALL(*this, aclrtMallocHost).WillByDefault([](void** hostPtr, uint64_t size, uint16_t) {
+        *hostPtr = malloc(size);
+        return ACL_SUCCESS;
+    });
+    ON_CALL(*this, aclrtFree).WillByDefault([this](void* devPtr) { return aclStub::aclrtFree(devPtr); });
+    ON_CALL(*this, aclrtFreeHost).WillByDefault([this](void* hostPtr) { return aclStub::aclrtFreeHost(hostPtr); });
+    ON_CALL(*this, aclrtFreeWithDevSync).WillByDefault([this](void* devPtr) {
+        return aclStub::aclrtFreeWithDevSync(devPtr);
+    });
+    ON_CALL(*this, aclrtFreeHostWithDevSync).WillByDefault([this](void* hostPtr) {
+        return aclStub::aclrtFreeHostWithDevSync(hostPtr);
+    });
     ON_CALL(*this, rtMallocHost).WillByDefault([this](void** hostPtr, uint64_t size, uint16_t moduleId) {
         return aclStub::rtMallocHost(hostPtr, size, moduleId);
     });

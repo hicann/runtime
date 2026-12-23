@@ -25,6 +25,12 @@ generate_acl_api_stubs(
     RUNTIME_UT_ARCH5162_GENERATED_ACL_STUB_SOURCE
 )
 
+generate_acl_rt_dispatch_stubs(
+    arch5162
+    ${TOP_DIR}/src/runtime/cmake/arch5162_unsupported_acl_rt_dispatch.def
+    RUNTIME_UT_ARCH5162_GENERATED_ACL_RT_DISPATCH_STUB_SOURCE
+)
+
 set(runtimeut_src_task_list
     ${TOP_DIR}/src/runtime/core/src/task/task.cc
     ${TOP_DIR}/src/runtime/core/src/task/task_info/dump/dump_task_arch5162.cc
@@ -111,10 +117,12 @@ set(runtimeut_src_api_list
     ${RUNTIME_UT_ARCH5162_GENERATED_API_STUB_SOURCE}
     ${RUNTIME_UT_ARCH5162_GENERATED_ACL_STUB_SOURCE}
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
-    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch_stub.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_dispatch_arch5162.cpp
+    ${RUNTIME_UT_ARCH5162_GENERATED_ACL_RT_DISPATCH_STUB_SOURCE}
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_soc_dispatch.cpp
     ${TOP_DIR}/src/runtime/api/api_c_arch5162.cc
     ${TOP_DIR}/src/runtime/api/api_global_err.cc
     ${TOP_DIR}/src/runtime/api/api_handle_guard.cc

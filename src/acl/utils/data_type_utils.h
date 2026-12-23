@@ -298,26 +298,6 @@ inline const char* GetCallbackBlockTypeDesc(aclrtCallbackBlockType type)
     return enumBuf;
 }
 
-inline const char* GetMemLocationTypeDesc(aclrtMemLocationType type)
-{
-    static const std::unordered_map<aclrtMemLocationType, const char*> memLocationTypeDescMap = {
-        {ACL_MEM_LOCATION_TYPE_HOST, "MEM_LOCATION_TYPE_HOST(0)"},
-        {ACL_MEM_LOCATION_TYPE_DEVICE, "MEM_LOCATION_TYPE_DEVICE(1)"},
-        {ACL_MEM_LOCATION_TYPE_UNREGISTERED, "MEM_LOCATION_TYPE_UNREGISTERED(2)"},
-        {ACL_MEM_LOCATION_TYPE_MANAGED, "MEM_LOCATION_TYPE_MANAGED(3)"},
-        {ACL_MEM_LOCATION_TYPE_HOST_NUMA, "MEM_LOCATION_TYPE_HOST_NUMA(4)"},
-    };
-
-    auto it = memLocationTypeDescMap.find(type);
-    if (it != memLocationTypeDescMap.end()) {
-        return it->second;
-    }
-    static thread_local char enumBuf[32];
-    (void)snprintf_s(enumBuf, sizeof(enumBuf), sizeof(enumBuf) - 1, "UNKNOWN(%d)", static_cast<int32_t>(type));
-    enumBuf[sizeof(enumBuf) - 1U] = '\0';
-    return enumBuf;
-}
-
 inline const char* GetMemAllocationTypeDesc(aclrtMemAllocationType type)
 {
     static const std::unordered_map<aclrtMemAllocationType, const char*> memAllocationTypeDescMap = {
@@ -458,7 +438,6 @@ const char* GetStreamAttrDesc(aclrtStreamAttr attr);
 const char* GetConditionDesc(aclrtCondition condition);
 const char* GetCompareDataTypeDesc(aclrtCompareDataType type);
 
-const char* GetMemAttrDesc(aclrtMemAttr attr);
 const char* GetMemHandleTypeDesc(aclrtMemHandleType type);
 
 const char* GetIpcMemAttrTypeDesc(aclrtIpcMemAttrType type);

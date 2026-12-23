@@ -2063,34 +2063,6 @@ rtError_t ApiErrorDecorator::EventSynchronize(Event* const evt, const int32_t ti
     return impl_->EventSynchronize(evt, timeout);
 }
 
-rtError_t ApiErrorDecorator::DevMallocCached(
-    void** const devPtr, const uint64_t size, const rtMemType_t type, const uint16_t moduleId)
-{
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        devPtr, RT_ERROR_INVALID_VALUE, "Allocating device memory with the cache attribute");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(size, "Allocating device memory with the cache attribute");
-    const uint16_t moduleIdCov = (moduleId > DEFAULT_MODULEID) ? static_cast<uint16_t>(APP) : moduleId;
-    const rtError_t error = impl_->DevMallocCached(devPtr, size, type, moduleIdCov);
-    ERROR_RETURN(error, "Device malloc cached failed, size=%" PRIu64 "(bytes), type=%u.", size, type);
-    RT_LOG(RT_LOG_INFO, "dev cached memory alloc success, size=%" PRIu64 " bytes, type=%u.", size, type);
-    return error;
-}
-
-rtError_t ApiErrorDecorator::DevMalloc(
-    void** const devPtr, const uint64_t size, const rtMemType_t type, const uint16_t moduleId)
-{
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(devPtr, RT_ERROR_INVALID_VALUE, "Allocating device memory");
-
-    const uint16_t moduleIdCov = (moduleId > DEFAULT_MODULEID) ? static_cast<uint16_t>(APP) : moduleId;
-    const rtError_t error = impl_->DevMalloc(devPtr, size, type, moduleIdCov);
-    RT_LOG(
-        RT_LOG_INFO,
-        "device malloc, size=%" PRIu64 "(bytes), type=%d, moduleId=%hu, start ptr=0x%llx, "
-        "end ptr=0x%llx",
-        size, type, moduleId, RtPtrToValue(*devPtr), (RtPtrToValue(*devPtr) + size));
-    return error;
-}
-
 rtError_t ApiErrorDecorator::DevFree(void* const devPtr)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(devPtr, RT_ERROR_INVALID_VALUE, "Releasing device memory");
@@ -2140,20 +2112,6 @@ rtError_t ApiErrorDecorator::MemAdvise(void* devPtr, uint64_t count, uint32_t ad
     ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(count, "Providing the memory access policy");
     const rtError_t error = impl_->MemAdvise(devPtr, count, advise);
     ERROR_RETURN(error, "memory advise failed, count=%" PRIu64 "B, advise=%u", count, advise);
-    return error;
-}
-
-rtError_t ApiErrorDecorator::FlushCache(const uint64_t base, const size_t len)
-{
-    const rtError_t error = impl_->FlushCache(base, len);
-    ERROR_RETURN(error, "Flush cache failed, base=%" PRIu64 "(bytes), len=%zu(bytes)", base, len);
-    return error;
-}
-
-rtError_t ApiErrorDecorator::InvalidCache(const uint64_t base, const size_t len)
-{
-    const rtError_t error = impl_->InvalidCache(base, len);
-    ERROR_RETURN(error, "Invalidate cache failed, base=%" PRIu64 "(bytes), len=%zu(bytes).", base, len);
     return error;
 }
 
@@ -3037,22 +2995,6 @@ rtError_t ApiErrorDecorator::MemGetInfoByType(const int32_t devId, const rtMemTy
     return error;
 }
 
-rtError_t ApiErrorDecorator::MemGetInfoEx(
-    const rtMemInfoType_t memInfoType, size_t* const freeSize, size_t* const totalSize)
-{
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        freeSize, RT_ERROR_INVALID_VALUE, "Obtaining the memory information of the current device");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        totalSize, RT_ERROR_INVALID_VALUE, "Obtaining the memory information of the current device");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        (memInfoType < RT_MEMORYINFO_DDR) || (memInfoType > RT_MEMORYINFO_P2P_HUGE1G), RT_ERROR_INVALID_MEMORY_TYPE,
-        "Obtaining the memory information of the current device", MemInfoTypeToString(memInfoType), "memInfoType",
-        "[" + std::to_string(RT_MEMORYINFO_DDR) + ", " + std::to_string(RT_MEMORYINFO_P2P_HUGE1G) + "]");
-    const rtError_t error = impl_->MemGetInfoEx(memInfoType, freeSize, totalSize);
-    ERROR_RETURN(error, "Get Memory extend info failed, memInfoType=%s.", MemInfoTypeToString(memInfoType).c_str());
-    return error;
-}
-
 rtError_t ApiErrorDecorator::PointerGetAttributes(rtPointerAttributes_t* const attributes, const void* const ptr)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(attributes, RT_ERROR_INVALID_VALUE, "Obtaining memory attributes");
@@ -3073,19 +3015,6 @@ rtError_t ApiErrorDecorator::PointerGetAttributes(rtPointerAttributes_t* const a
             error, "Failed to convert the driver device ID %u to user device ID, retCode=%#x", drvDeviceId,
             static_cast<uint32_t>(error));
     }
-    return RT_ERROR_NONE;
-}
-
-rtError_t ApiErrorDecorator::PtrGetAttributes(const void* const ptr, rtPtrAttributes_t* const attributes)
-{
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(attributes, RT_ERROR_INVALID_VALUE, "Obtaining memory attributes");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(ptr, RT_ERROR_INVALID_VALUE, "Obtaining memory attributes");
-
-    const rtError_t error = impl_->PtrGetAttributes(ptr, attributes);
-    ERROR_RETURN(error, "Get pointer attributes failed");
-    RT_LOG(
-        RT_LOG_DEBUG, "get memory attribute locationType=%s.",
-        MemLocationTypeToString(attributes->location.type).c_str());
     return RT_ERROR_NONE;
 }
 
@@ -5867,46 +5796,6 @@ rtError_t ApiErrorDecorator::RepairError(const uint32_t deviceId, const rtErrorI
         realDeviceId, "[0," + std::to_string(deviceCnt) + ")");
 
     return impl_->RepairError(realDeviceId, errorInfo);
-}
-
-rtError_t ApiErrorDecorator::CheckMemType(
-    void** addrs, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve)
-{
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(checkResult, RT_ERROR_INVALID_VALUE, "Device memory type check");
-    *checkResult = 0U;
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(addrs, RT_ERROR_INVALID_VALUE, "Device memory type check");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-        reserve != 0U, RT_ERROR_INVALID_VALUE, "Device memory type check", reserve, "0");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-        size <= 0U, RT_ERROR_INVALID_VALUE, "Device memory type check", size, "greater than 0");
-    constexpr uint32_t tmpMemType = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_RSVD_TYPE | RT_MEM_MASK_DVPP_TYPE;
-    COND_RETURN_AND_MSG_OUTER(
-        (memType & ~tmpMemType) != 0U, RT_ERROR_INVALID_VALUE, ErrorCode::EE1006, "Device memory type check",
-        RtFmtMsg("Parameter memType value %u", memType),
-        "Parameter memType only supports OR combinations of one or more of "
-        "RT_MEM_MASK_DEV_TYPE(0x2U), RT_MEM_MASK_RSVD_TYPE(0x20U), and RT_MEM_MASK_DVPP_TYPE(0x8U)");
-    return impl_->CheckMemType(addrs, size, memType, checkResult, reserve);
-}
-
-rtError_t ApiErrorDecorator::GetMemUsageInfo(
-    const uint32_t deviceId, rtMemUsageInfo_t* const memUsageInfo, const size_t inputNum, size_t* const outputNum)
-{
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        outputNum, RT_ERROR_INVALID_VALUE, "Querying the memory usage of a component");
-    *outputNum = 0U;
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        memUsageInfo, RT_ERROR_INVALID_VALUE, "Querying the memory usage of a component");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(inputNum, "Querying the memory usage of a component");
-    rtError_t error;
-    uint32_t realDeviceId = 0U;
-    error = Runtime::Instance()->ChgUserDevIdToDeviceId(deviceId, &realDeviceId);
-    COND_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, "Failed to convert the user device ID %u to driver device ID.", deviceId);
-    error = CheckDeviceIdIsValid(realDeviceId);
-    COND_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, "Device ID is invalid, drv devId=%u, retCode=%#x", realDeviceId,
-        static_cast<uint32_t>(error));
-    return impl_->GetMemUsageInfo(realDeviceId, memUsageInfo, inputNum, outputNum);
 }
 
 rtError_t ApiErrorDecorator::LaunchHostFunc(

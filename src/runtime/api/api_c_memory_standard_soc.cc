@@ -11,6 +11,7 @@
 #include "api_c.h"
 #include "api.hpp"
 #include "api_handle_guard.h"
+#include "api_host_memory.hpp"
 #include "global_state_manager.hpp"
 #include "dev_info_manage.h"
 #include "enum_desc.hpp"
@@ -20,6 +21,16 @@ using namespace cce::runtime;
 
 namespace cce {
 namespace runtime {
+TIMESTAMP_EXTERN(rtMalloc);
+TIMESTAMP_EXTERN(rtMallocCached);
+TIMESTAMP_EXTERN(rtMallocHost);
+TIMESTAMP_EXTERN(rtsMallocHost);
+TIMESTAMP_EXTERN(rtsPointerGetAttributes);
+TIMESTAMP_EXTERN(rtFlushCache);
+TIMESTAMP_EXTERN(rtInvalidCache);
+TIMESTAMP_EXTERN(rtFree_drvMemUnLock_drvMemFreeManaged);
+TIMESTAMP_EXTERN(rtFreeHost);
+TIMESTAMP_EXTERN(rtMemGetInfoEx);
 TIMESTAMP_EXTERN(rtMemset);
 TIMESTAMP_EXTERN(rtMemcpyAsync);
 TIMESTAMP_EXTERN(rtMemcpyAsyncEx);
@@ -32,6 +43,206 @@ bool IsZeroSizeMemcpy2d(const uint64_t width, const uint64_t height) { return (w
 } // namespace
 
 extern "C" {
+VISIBILITY_DEFAULT
+rtError_t rtsMemFlushCache(void* base, size_t len) { return rtFlushCache(base, len); }
+
+VISIBILITY_DEFAULT
+rtError_t rtsMemInvalidCache(void* base, size_t len) { return rtInvalidCache(base, len); }
+
+VISIBILITY_DEFAULT
+rtError_t rtFlushCache(void* base, size_t len)
+{
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtFlushCache);
+    const rtError_t error = apiInstance->FlushCache(RtPtrToValue(base), len);
+    TIMESTAMP_END(rtFlushCache);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtInvalidCache(void* base, size_t len)
+{
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtInvalidCache);
+    const rtError_t error = apiInstance->InvalidCache(RtPtrToValue(base), len);
+    TIMESTAMP_END(rtInvalidCache);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtMalloc(void** devPtr, uint64_t size, rtMemType_t type, const uint16_t moduleId)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+
+    TIMESTAMP_BEGIN(rtMalloc);
+    const rtError_t error = apiInstance->DevMalloc(devPtr, size, type, moduleId);
+    TIMESTAMP_END(rtMalloc);
+    if (unlikely(error != RT_ERROR_NONE)) {
+        return GetRtExtErrCodeAndSetGlobalErr(error);
+    }
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtMallocCached(void** devPtr, uint64_t size, rtMemType_t type, const uint16_t moduleId)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+
+    TIMESTAMP_BEGIN(rtMallocCached);
+    const rtError_t error = apiInstance->DevMalloc(devPtr, size, type, moduleId);
+    TIMESTAMP_END(rtMallocCached);
+    if (unlikely(error != RT_ERROR_NONE)) {
+        return GetRtExtErrCodeAndSetGlobalErr(error);
+    }
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtsMalloc(void** devPtr, uint64_t size, rtMallocPolicy policy, rtMallocAdvise advise, rtMallocConfig_t* cfg)
+{
+    return rtMemAlloc(devPtr, size, policy, advise, cfg);
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtMallocHost(void** hostPtr, uint64_t size, const uint16_t moduleId)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtMallocHost);
+
+    const rtError_t error = apiInstance->HostMalloc(hostPtr, size, moduleId);
+    TIMESTAMP_END(rtMallocHost);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtsMallocHost(void** hostPtr, uint64_t size, const rtMallocConfig_t* cfg)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtsMallocHost);
+
+    const rtError_t error = apiInstance->HostMallocWithCfg(hostPtr, size, cfg);
+    TIMESTAMP_END(rtsMallocHost);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_DRV_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtsPointerGetAttributes(const void* ptr, rtPtrAttributes_t* attributes)
+{
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtsPointerGetAttributes);
+    const rtError_t error = apiInstance->PtrGetAttributes(ptr, attributes);
+    TIMESTAMP_END(rtsPointerGetAttributes);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtFree(void* devPtr)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtFree_drvMemUnLock_drvMemFreeManaged);
+    const rtError_t error = apiInstance->DevFree(devPtr);
+    TIMESTAMP_END(rtFree_drvMemUnLock_drvMemFreeManaged);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtsFreeHost(void* hostPtr) { return rtFreeHost(hostPtr); }
+
+VISIBILITY_DEFAULT
+rtError_t rtFreeHost(void* hostPtr)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtFreeHost);
+    const rtError_t error = apiInstance->HostFree(hostPtr);
+    TIMESTAMP_END(rtFreeHost);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtFreeWithDevSync(void* devPtr)
+{
+    const rtError_t error = rtDeviceSynchronize();
+    if (error != ACL_RT_SUCCESS) {
+        RT_LOG(RT_LOG_ERROR, "Device synchronize failed, result=%d", static_cast<int32_t>(error));
+        return error;
+    }
+    return rtFree(devPtr);
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtFreeHostWithDevSync(void* hostPtr)
+{
+    const rtError_t error = rtDeviceSynchronize();
+    if (error != ACL_RT_SUCCESS) {
+        RT_LOG(RT_LOG_ERROR, "Device synchronize failed, result=%d", static_cast<int32_t>(error));
+        return error;
+    }
+    return rtFreeHost(hostPtr);
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtMemGetInfoEx(rtMemInfoType_t memInfoType, size_t* freeSize, size_t* totalSize)
+{
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(rtMemGetInfoEx);
+    const rtError_t error = apiInstance->MemGetInfoEx(memInfoType, freeSize, totalSize);
+    TIMESTAMP_END(rtMemGetInfoEx);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtsMemGetInfo(rtMemInfoType memInfoType, size_t* freeSize, size_t* totalSize)
+{
+    return rtMemGetInfoEx(memInfoType, freeSize, totalSize);
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtsCheckMemType(void** addrs, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve)
+{
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    const rtError_t error = apiInstance->CheckMemType(addrs, size, memType, checkResult, reserve);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtGetMemUsageInfo(uint32_t deviceId, rtMemUsageInfo_t* memUsageInfo, size_t inputNum, size_t* outputNum)
+{
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    const rtError_t error = apiInstance->GetMemUsageInfo(deviceId, memUsageInfo, inputNum, outputNum);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
 VISIBILITY_DEFAULT
 rtError_t rtMemset(void* devPtr, uint64_t destMax, uint32_t val, uint64_t cnt)
 {

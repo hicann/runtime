@@ -55,6 +55,20 @@ TEST_F(Arch5162MemTest, AclSyncMemoryUsesRealFrontend)
     EXPECT_EQ(cce::runtime::AclMemcpy(&dst, 1U, &dst, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT), ACL_SUCCESS);
     EXPECT_EQ(cce::runtime::AclMemset(nullptr, 1U, -1, 1U), ACL_ERROR_RT_PARAM_INVALID);
     EXPECT_EQ(
+        cce::runtime::AclMalloc(nullptr, 64U, ACL_MEM_MALLOC_NORMAL_ONLY, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclPointerGetAttributes(&src, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclFree(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    size_t freeSize = 1U;
+    size_t totalSize = 2U;
+    EXPECT_EQ(
+        cce::runtime::AclMemGetInfoEx(
+            static_cast<aclrtMemAttr>(ACL_MEM_P2P_HUGE1G + 1),
+            static_cast<rtMemInfoType_t>(RT_MEMORYINFO_P2P_HUGE1G + 1), &freeSize, &totalSize),
+        ACL_ERROR_RT_INVALID_MEMORY_TYPE);
+    EXPECT_EQ(freeSize, 1U);
+    EXPECT_EQ(totalSize, 2U);
+    EXPECT_EQ(
         aclApi->MemCopy2DSync(&dst, 1U, &src, 1U, 1U, 1U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT),
         RT_ERROR_FEATURE_NOT_SUPPORT);
 }
@@ -387,7 +401,14 @@ TEST_F(Arch5162MemTest, ApiImplMemGetInfoEx_PropagatesDriverFailure)
 
 class Arch5162RtMemTest : public testing::Test {
 protected:
-    virtual void SetUp() {}
+    virtual void SetUp()
+    {
+        const rtChipType_t originalChipType = GlobalContainer::GetRtChipType();
+        GlobalContainer::SetRtChipType(CHIP_5162A);
+        AclApi* const aclApi = AclApi::Instance();
+        GlobalContainer::SetRtChipType(originalChipType);
+        ASSERT_NE(aclApi, nullptr);
+    }
 
     virtual void TearDown()
     {
@@ -396,23 +417,45 @@ protected:
     }
 };
 
-TEST_F(Arch5162RtMemTest, rtMallocCached_NullPtr_InvalidValue)
+TEST_F(Arch5162RtMemTest, UnsupportedAllocEntriesDoNotTouchOutput)
 {
-    rtError_t error = rtMallocCached(nullptr, 1024, RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY, DEFAULT_MODULEID);
+    uint32_t memory = 0U;
+    void* ptr = &memory;
+    EXPECT_EQ(
+        rtMallocCached(&ptr, 1024U, RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY, DEFAULT_MODULEID),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclMallocHost(&ptr, 1U, DEFAULT_MODULEID), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclMallocHostWithCfg(&ptr, 1U, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        cce::runtime::AclMemAlloc(&ptr, 1U, ACL_MEM_MALLOC_HUGE_FIRST, RT_MEM_ADVISE_NONE, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        cce::runtime::AclMemAlloc(&ptr, 1U, ACL_MEM_MALLOC_HUGE_FIRST, RT_MEM_ADVISE_TS, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ptr, &memory);
+}
+
+TEST_F(Arch5162RtMemTest, AclMallocCached_NullPtr_InvalidValue)
+{
+    EXPECT_EQ(
+        cce::runtime::AclMallocCached(
+            nullptr, 1024U, ACL_MEM_MALLOC_NORMAL_ONLY, 1024U, RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY, DEFAULT_MODULEID),
+        ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(Arch5162RtMemTest, AclMallocCached_SizeZero_InvalidValue)
+{
+    void* devPtr = nullptr;
+    const aclError error = cce::runtime::AclMallocCached(
+        &devPtr, 0U, ACL_MEM_MALLOC_NORMAL_ONLY, 0U, RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY, DEFAULT_MODULEID);
     EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
 }
 
-TEST_F(Arch5162RtMemTest, rtMallocCached_SizeZero_InvalidValue)
+TEST_F(Arch5162RtMemTest, AclMallocCached_NoContext_ContextNull)
 {
     void* devPtr = nullptr;
-    rtError_t error = rtMallocCached(&devPtr, 0, RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY, DEFAULT_MODULEID);
-    EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
-}
-
-TEST_F(Arch5162RtMemTest, rtMallocCached_NoContext_ContextNull)
-{
-    void* devPtr = nullptr;
-    rtError_t error = rtMallocCached(&devPtr, 1024, RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY, DEFAULT_MODULEID);
+    const aclError error = cce::runtime::AclMallocCached(
+        &devPtr, 1024U, ACL_MEM_MALLOC_NORMAL_ONLY, 1024U, RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY, DEFAULT_MODULEID);
     EXPECT_EQ(error, ACL_ERROR_RT_CONTEXT_NULL);
 }
 
@@ -424,49 +467,59 @@ TEST_F(Arch5162RtMemTest, DevMallocCached_NoContext_ContextNull)
     EXPECT_EQ(error, RT_ERROR_CONTEXT_NULL);
 }
 
-TEST_F(Arch5162RtMemTest, rtMallocCached_NonDefaultPolicy_NoContext_ContextNull)
+TEST_F(Arch5162RtMemTest, AclMallocCached_NonDefaultPolicy_NoContext_ContextNull)
 {
     void* devPtr = nullptr;
-    rtError_t error = rtMallocCached(&devPtr, 1024, RT_MEMORY_POLICY_HUGE_PAGE_ONLY, DEFAULT_MODULEID);
+    const aclError error = cce::runtime::AclMallocCached(
+        &devPtr, 1024U, ACL_MEM_MALLOC_HUGE_ONLY, 1024U, RT_MEMORY_POLICY_HUGE_PAGE_ONLY, DEFAULT_MODULEID);
     EXPECT_EQ(error, ACL_ERROR_RT_CONTEXT_NULL);
 }
 
-TEST_F(Arch5162RtMemTest, rtFlushCache_BaseZero_InvalidValue)
+TEST_F(Arch5162RtMemTest, UnsupportedHostEntriesDoNotTouchOutputs)
 {
-    rtError_t error = rtFlushCache(nullptr, 256);
-    EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
+    uint32_t count = 3U;
+    void* devPtr = &count;
+    aclrtHostMemMapCapability capabilities = ACL_RT_HOST_MEM_MAP_SUPPORTED;
+    EXPECT_EQ(
+        cce::runtime::AclHostRegister(&count, 4U, ACL_HOST_REGISTER_MAPPED, &devPtr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclHostRegisterV2(&count, 4U, ACL_HOST_REG_MAPPED), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclHostGetDevicePointer(&count, &devPtr, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclHostGetDevicePointerAddrRange(nullptr, &count), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclHostUnregister(&count), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        cce::runtime::AclHostMemMapCapabilities(0U, ACL_RT_HAC_TYPE_AIC, &capabilities),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(devPtr, &count);
+    EXPECT_EQ(count, 3U);
+    EXPECT_EQ(capabilities, ACL_RT_HOST_MEM_MAP_SUPPORTED);
 }
 
-TEST_F(Arch5162RtMemTest, rtFlushCache_LenZero_InvalidValue)
+TEST_F(Arch5162RtMemTest, AclFlushCache_BaseZero_InvalidValue)
 {
-    uint64_t base = 0x1000U;
-    rtError_t error = rtFlushCache(RtValueToPtr<void*>(base), 0);
-    EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclFlushCache(nullptr, 256U), ACL_ERROR_RT_PARAM_INVALID);
 }
 
-TEST_F(Arch5162RtMemTest, rtFlushCache_NoContext_ContextNull)
+TEST_F(Arch5162RtMemTest, AclFlushCache_LenZero_InvalidValue)
 {
-    uint64_t base = 0x1000U;
-    rtError_t error = rtFlushCache(RtValueToPtr<void*>(base), 256);
-    EXPECT_EQ(error, ACL_ERROR_RT_CONTEXT_NULL);
+    EXPECT_EQ(cce::runtime::AclFlushCache(RtValueToPtr<void*>(0x1000U), 0U), ACL_ERROR_RT_PARAM_INVALID);
 }
 
-TEST_F(Arch5162RtMemTest, rtInvalidCache_BaseZero_InvalidValue)
+TEST_F(Arch5162RtMemTest, AclFlushCache_NoContext_ContextNull)
 {
-    rtError_t error = rtInvalidCache(nullptr, 256);
-    EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclFlushCache(RtValueToPtr<void*>(0x1000U), 256U), ACL_ERROR_RT_CONTEXT_NULL);
 }
 
-TEST_F(Arch5162RtMemTest, rtInvalidCache_LenZero_InvalidValue)
+TEST_F(Arch5162RtMemTest, AclInvalidCache_BaseZero_InvalidValue)
 {
-    uint64_t base = 0x1000U;
-    rtError_t error = rtInvalidCache(RtValueToPtr<void*>(base), 0);
-    EXPECT_EQ(error, ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(cce::runtime::AclInvalidCache(nullptr, 256U), ACL_ERROR_RT_PARAM_INVALID);
 }
 
-TEST_F(Arch5162RtMemTest, rtInvalidCache_NoContext_ContextNull)
+TEST_F(Arch5162RtMemTest, AclInvalidCache_LenZero_InvalidValue)
 {
-    uint64_t base = 0x1000U;
-    rtError_t error = rtInvalidCache(RtValueToPtr<void*>(base), 256);
-    EXPECT_EQ(error, ACL_ERROR_RT_CONTEXT_NULL);
+    EXPECT_EQ(cce::runtime::AclInvalidCache(RtValueToPtr<void*>(0x1000U), 0U), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(Arch5162RtMemTest, AclInvalidCache_NoContext_ContextNull)
+{
+    EXPECT_EQ(cce::runtime::AclInvalidCache(RtValueToPtr<void*>(0x1000U), 256U), ACL_ERROR_RT_CONTEXT_NULL);
 }

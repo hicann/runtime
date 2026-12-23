@@ -19,6 +19,9 @@ set(RUNTIME_API_STUB_CATALOG
 set(RUNTIME_API_STUB_GENERATOR
     ${RUNTIME_DIR}/src/runtime/cmake/generate_runtime_api_stubs.py
 )
+set(ACL_RT_DISPATCH_STUB_GENERATOR
+    ${RUNTIME_DIR}/src/runtime/cmake/generate_acl_rt_dispatch_stubs.py
+)
 
 function(check_runtime_api_stub_product product)
     if(NOT "${product}" STREQUAL "tiny" AND NOT "${product}" STREQUAL "arch5162")
@@ -41,6 +44,31 @@ function(configure_runtime_api_weak_real_sources product)
             $<$<BOOL:$<TARGET_PROPERTY:RUNTIME_API_WEAK_PROVIDER>>:RUNTIME_API_WEAK_PROVIDER>
         )
     endif()
+endfunction()
+
+function(generate_acl_rt_dispatch_stubs product product_def output_var)
+    check_runtime_api_stub_product(${product})
+    set(output_dir ${CMAKE_CURRENT_BINARY_DIR}/generated/acl_rt_dispatch_stubs/${product})
+    set(output_source ${output_dir}/acl_rt_dispatch_stub.cpp)
+    file(GLOB dispatch_headers CONFIGURE_DEPENDS ${RUNTIME_DIR}/src/acl/aclrt_impl/acl_rt_*_dispatch.h)
+
+    add_custom_command(
+        OUTPUT ${output_source}
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${output_dir}
+        COMMAND python3 -B ${ACL_RT_DISPATCH_STUB_GENERATOR}
+            --product-def ${product_def}
+            --headers ${dispatch_headers}
+            --output ${output_source}
+        COMMAND ${CMAKE_COMMAND} -E touch ${output_source}
+        DEPENDS
+            ${ACL_RT_DISPATCH_STUB_GENERATOR}
+            ${RUNTIME_API_STUB_GENERATOR}
+            ${dispatch_headers}
+            ${product_def}
+        VERBATIM
+    )
+    set_source_files_properties(${output_source} PROPERTIES GENERATED TRUE)
+    set(${output_var} ${output_source} PARENT_SCOPE)
 endfunction()
 
 function(generate_runtime_api_stubs product product_def output_var)

@@ -14,15 +14,147 @@
 #include "api_c.h"
 #include "api.hpp"
 #include "api_handle_guard.h"
+#include "api_host_memory.hpp"
+#include "base.hpp"
 #include "global_state_manager.hpp"
 #include "runtime.hpp"
 
 namespace cce::runtime {
+TIMESTAMP_EXTERN(aclrtMallocWithCfg);
+TIMESTAMP_EXTERN(aclrtMallocHost);
+TIMESTAMP_EXTERN(aclrtMallocHostWithCfg);
+TIMESTAMP_EXTERN(aclrtHostRegister);
+TIMESTAMP_EXTERN(aclrtHostRegisterV2);
+TIMESTAMP_EXTERN(aclrtHostGetDevicePointer);
+TIMESTAMP_EXTERN(aclrtHostUnregister);
+TIMESTAMP_EXTERN(aclrtHostMemMapCapabilities);
+
+aclError AclMemAlloc(
+    void** devPtr, uint64_t size, aclrtMemMallocPolicy policy, rtMallocAdvise advise, const aclrtMallocConfig* cfg)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    AclApi* const apiInstance = AclApi::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(aclrtMallocWithCfg);
+    const rtError_t error = apiInstance->DevMalloc(devPtr, size, policy, advise, cfg);
+    TIMESTAMP_END(aclrtMallocWithCfg);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError AclMallocHost(void** hostPtr, uint64_t size, uint16_t moduleId)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(aclrtMallocHost);
+    const rtError_t error = apiInstance->HostMalloc(hostPtr, size, moduleId);
+    TIMESTAMP_END(aclrtMallocHost);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError AclMallocHostWithCfg(void** ptr, uint64_t size, const aclrtMallocConfig* cfg)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(aclrtMallocHostWithCfg);
+    const rtError_t error = apiInstance->HostMallocWithCfg(ptr, size, reinterpret_cast<const rtMallocConfig_t*>(cfg));
+    TIMESTAMP_END(aclrtMallocHostWithCfg);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_DRV_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError AclHostRegister(void* ptr, uint64_t size, aclrtHostRegisterType type, void** devPtr)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(aclrtHostRegister);
+    const rtError_t error = apiInstance->HostRegister(ptr, size, static_cast<rtHostRegisterType>(type), devPtr);
+    TIMESTAMP_END(aclrtHostRegister);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError AclHostRegisterV2(void* ptr, uint64_t size, uint32_t flag)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(aclrtHostRegisterV2);
+    const rtError_t error = apiInstance->HostRegisterV2(ptr, size, flag);
+    TIMESTAMP_END(aclrtHostRegisterV2);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError AclHostGetDevicePointer(void* pHost, void** pDevice, uint32_t flag)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(aclrtHostGetDevicePointer);
+    const rtError_t error = apiInstance->HostGetDevicePointer(pHost, pDevice, flag);
+    TIMESTAMP_END(aclrtHostGetDevicePointer);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError AclHostGetDevicePointerAddrRange(aclrtAddrRange* addrRange, uint32_t* count)
+{
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    const rtError_t error =
+        apiInstance->HostGetDevicePointerAddrRange(reinterpret_cast<rtAddrRange*>(addrRange), count);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_DRV_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError AclHostUnregister(void* ptr)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(aclrtHostUnregister);
+    const rtError_t error = apiInstance->HostUnregister(ptr);
+    TIMESTAMP_END(aclrtHostUnregister);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError AclHostMemMapCapabilities(uint32_t deviceId, aclrtHacType hacType, aclrtHostMemMapCapability* capabilities)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    ApiHostMemory* const apiInstance = ApiHostMemory::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    TIMESTAMP_BEGIN(aclrtHostMemMapCapabilities);
+    const rtError_t error = apiInstance->HostMemMapCapabilities(
+        deviceId, static_cast<rtHacType>(hacType), reinterpret_cast<rtHostMemMapCapability*>(capabilities));
+    TIMESTAMP_END(aclrtHostMemMapCapabilities);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_SUCCESS;
+}
+
+aclError AclFreeHostWithDevSync(void* hostPtr)
+{
+    const aclError error = AclDeviceSynchronize();
+    if (error != ACL_SUCCESS) {
+        RT_LOG(RT_LOG_ERROR, "Device synchronize failed, result=%d", error);
+        return error;
+    }
+    return AclFreeHost(hostPtr);
+}
 
 aclError AclMemcpyAsyncWithOffset(
-    void** const dst, const uint64_t destMax, const uint64_t dstDataOffset, const void** const src,
-    const uint64_t count, const uint64_t srcDataOffset, const aclrtMemcpyKind kind, const rtMemcpyKind executionKind,
-    const aclrtStream stream)
+    void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count, uint64_t srcDataOffset,
+    aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream)
 {
     if (count == 0U) {
         RT_LOG(RT_LOG_INFO, "count is 0, no need to copy memory async with offset, just return success.");

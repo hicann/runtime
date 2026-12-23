@@ -21,17 +21,19 @@ acl:
       - src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_alloc_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch_arch5162.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch_standard_soc.cpp
+      - src/acl/aclrt_impl/acl_rt_soc_dispatch.cpp
       # Declarations and API macro tables have no independently executable lines for gcov.
       - src/acl/common/prof_reporter.h
       - src/acl/aclrt_impl/acl_rt_wrapper.h
+      - src/acl/aclrt_impl/acl_rt_soc_dispatch.h
       - include/external/acl/acl_platform.h
       - src/acl/aclrt_impl/acl_rt_device_dispatch.h
       - src/acl/aclrt_impl/acl_rt_event_dispatch.h
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.h
-      # Runtime UTs compile and exercise the dispatch implementations.
-      - src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
-      - src/acl/aclrt_impl/acl_rt_memory_dispatch_standard_soc.cpp
-      - src/acl/aclrt_impl/acl_rt_memory_dispatch_stub.cpp
   llt:
     ut_check: true
     st_check: false
@@ -45,9 +47,11 @@ rts_common:
       - src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_alloc_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_memory_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_memory_dispatch_arch5162.cpp
       - src/acl/aclrt_impl/acl_rt_memory_dispatch_standard_soc.cpp
-      - src/acl/aclrt_impl/acl_rt_memory_dispatch_stub.cpp
+      - src/acl/aclrt_impl/acl_rt_soc_dispatch.cpp
     unrelease:
       - src/runtime_compact
       - tests/depends/runtime

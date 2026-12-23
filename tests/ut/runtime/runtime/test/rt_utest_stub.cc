@@ -25,6 +25,7 @@
 #include "api_impl_creator.hpp"
 #include "api_impl_event.hpp"
 #include "api_error.hpp"
+#include "acl/acl_api_error.hpp"
 #include "api_decorator.hpp"
 #include "api_profile_decorator.hpp"
 #include "api_profile_log_decorator.hpp"
@@ -82,6 +83,8 @@
 #undef private
 
 #include "rt_error_codes.h"
+#include "acl_rt_memory_dispatch.h"
+#include "acl_rt_soc_dispatch.h"
 #include "sq_exec_times_addr_task.h"
 #include "stars_cond_isa_helper.hpp"
 #include "stars_model_execute_cond_isa_define.hpp"
@@ -148,6 +151,184 @@ TEST_F(TinyStubTest, device_flags_are_unsupported)
     EXPECT_EQ(rtGetDeviceFlags(&flags), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(flags, UINT32_MAX);
     EXPECT_EQ(rtGetDeviceFlags(nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(TinyStubTest, soc_spec_stub_preserves_output)
+{
+    char value[] = "unchanged";
+    EXPECT_EQ(AclGetSocSpec("aicore", "padding_size", value, sizeof(value)), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_STREQ(value, "unchanged");
+    EXPECT_EQ(AclGetSocSpec(nullptr, nullptr, nullptr, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(TinyStubTest, memory_dispatch_stubs_preserve_outputs)
+{
+    int32_t sentinel = 0;
+    void* ptr = &sentinel;
+    uint32_t count = 1U;
+    EXPECT_EQ(
+        AclMemAlloc(&ptr, 1U, ACL_MEM_MALLOC_HUGE_FIRST, RT_MEM_ADVISE_NONE, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ptr, &sentinel);
+    EXPECT_EQ(AclMallocHost(&ptr, 1U, DEFAULT_MODULEID), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ptr, &sentinel);
+    EXPECT_EQ(AclHostGetDevicePointerAddrRange(nullptr, &count), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(count, 1U);
+    const int32_t src = 1;
+    const void* srcAddr = &src;
+    EXPECT_EQ(
+        AclMemcpyAsyncWithOffset(
+            &ptr, sizeof(sentinel), 0U, &srcAddr, sizeof(src), 0U, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE,
+            RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(ptr, &sentinel);
+    EXPECT_EQ(srcAddr, &src);
+    EXPECT_EQ(sentinel, 0);
+}
+
+TEST_F(TinyStubTest, memory_entry_stubs_preserve_outputs)
+{
+    uint32_t sentinel = 0U;
+    void* devPtr = &sentinel;
+    void* hostPtr = &sentinel;
+    rtPtrAttributes_t attributes = {};
+    attributes.location.id = 3U;
+
+    EXPECT_EQ(rtMalloc(&devPtr, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtMallocHost(&hostPtr, 64U, DEFAULT_MODULEID), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsPointerGetAttributes(devPtr, &attributes), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsFreeHost(hostPtr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtFlushCache(devPtr, 64U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtInvalidCache(devPtr, 64U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsMemFlushCache(devPtr, 64U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsMemInvalidCache(devPtr, 64U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(devPtr, static_cast<void*>(&sentinel));
+    EXPECT_EQ(hostPtr, static_cast<void*>(&sentinel));
+    EXPECT_EQ(attributes.location.id, 3U);
+}
+
+TEST_F(TinyStubTest, memory_error_stubs_skip_validation)
+{
+    ApiErrorDecorator api(nullptr);
+    EXPECT_EQ(api.DevMalloc(nullptr, 0U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(api.DevMallocCached(nullptr, 0U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(api.PtrGetAttributes(nullptr, nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(api.FlushCache(0U, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(api.InvalidCache(0U, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(api.MemGetInfoEx(RT_MEMORYINFO_HBM, nullptr, nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(api.CheckMemType(nullptr, 0U, 0U, nullptr, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(api.GetMemUsageInfo(0U, nullptr, 0U, nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(TinyStubTest, memory_allocation_error_stubs_preserve_output)
+{
+    ApiErrorDecorator api(nullptr);
+    uint32_t storage = 0U;
+    void* devPtr = &storage;
+
+    EXPECT_EQ(api.DevMalloc(&devPtr, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(devPtr, static_cast<void*>(&storage));
+    EXPECT_EQ(api.DevMallocCached(&devPtr, 64U, RT_MEMORY_HBM, DEFAULT_MODULEID), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(devPtr, static_cast<void*>(&storage));
+    EXPECT_EQ(storage, 0U);
+}
+
+TEST_F(TinyStubTest, pointer_attributes_error_stub_preserves_output)
+{
+    ApiErrorDecorator api(nullptr);
+    uint32_t storage = 0U;
+    rtPtrAttributes_t attributes = {};
+    attributes.location.id = 3U;
+    attributes.location.type = RT_MEMORY_LOC_DEVICE;
+    attributes.pageSize = 4096U;
+    attributes.hostPtr = &storage;
+    attributes.devicePtr = &attributes;
+
+    EXPECT_EQ(api.PtrGetAttributes(&storage, &attributes), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(attributes.location.id, 3U);
+    EXPECT_EQ(attributes.location.type, RT_MEMORY_LOC_DEVICE);
+    EXPECT_EQ(attributes.pageSize, 4096U);
+    EXPECT_EQ(attributes.hostPtr, static_cast<void*>(&storage));
+    EXPECT_EQ(attributes.devicePtr, static_cast<void*>(&attributes));
+}
+
+TEST_F(TinyStubTest, memory_info_error_stub_preserves_outputs)
+{
+    ApiErrorDecorator api(nullptr);
+    size_t freeSize = 17U;
+    size_t totalSize = 23U;
+
+    EXPECT_EQ(api.MemGetInfoEx(RT_MEMORYINFO_HBM, &freeSize, &totalSize), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(freeSize, 17U);
+    EXPECT_EQ(totalSize, 23U);
+}
+
+TEST_F(TinyStubTest, memory_type_error_stub_preserves_outputs)
+{
+    ApiErrorDecorator api(nullptr);
+    uint32_t storage = 0U;
+    void* address = &storage;
+    uint32_t checkResult = 17U;
+
+    EXPECT_EQ(api.CheckMemType(&address, 1U, 0U, &checkResult, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(address, static_cast<void*>(&storage));
+    EXPECT_EQ(checkResult, 17U);
+    EXPECT_EQ(storage, 0U);
+}
+
+TEST_F(TinyStubTest, memory_usage_error_stub_preserves_outputs)
+{
+    ApiErrorDecorator api(nullptr);
+    rtMemUsageInfo_t info = {};
+    info.name[0] = 'x';
+    info.curMemSize = 64U;
+    info.memPeakSize = 128U;
+    info.reserved[0] = 23U;
+    size_t outputNum = 17U;
+
+    EXPECT_EQ(api.GetMemUsageInfo(0U, &info, 1U, &outputNum), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(info.name[0], 'x');
+    EXPECT_EQ(info.curMemSize, 64U);
+    EXPECT_EQ(info.memPeakSize, 128U);
+    EXPECT_EQ(info.reserved[0], 23U);
+    EXPECT_EQ(outputNum, 17U);
+}
+
+TEST_F(TinyStubTest, acl_allocation_error_stub_preserves_output)
+{
+    AclApiErrorDecorator api(nullptr);
+    uint32_t storage = 0U;
+    void* devPtr = &storage;
+    const aclrtMallocConfig cfg = {};
+
+    EXPECT_EQ(
+        api.DevMalloc(&devPtr, 64U, ACL_MEM_MALLOC_NORMAL_ONLY, RT_MEM_ADVISE_NONE, &cfg),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(devPtr, static_cast<void*>(&storage));
+    EXPECT_EQ(storage, 0U);
+    EXPECT_EQ(
+        api.DevMalloc(nullptr, 0U, ACL_MEM_MALLOC_NORMAL_ONLY, RT_MEM_ADVISE_NONE, nullptr),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(TinyStubTest, acl_memcpy2d_error_stubs_preserve_destination)
+{
+    AclApiErrorDecorator api(nullptr);
+    const uint32_t source = 17U;
+    uint32_t destination = 23U;
+
+    EXPECT_EQ(
+        api.MemCopy2DSync(
+            &destination, sizeof(destination), &source, sizeof(source), sizeof(source), 1U, ACL_MEMCPY_HOST_TO_HOST,
+            RT_MEMCPY_HOST_TO_HOST),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(destination, 23U);
+    EXPECT_EQ(
+        api.MemCopy2DAsync(
+            &destination, sizeof(destination), &source, sizeof(source), sizeof(source), 1U, ACL_MEMCPY_HOST_TO_HOST,
+            RT_MEMCPY_HOST_TO_HOST, nullptr),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(destination, 23U);
 }
 
 TEST_F(TinyStubTest, adc_profiling_is_unsupported_without_task_registration)
@@ -1700,11 +1881,23 @@ TEST_F(TinyStubTest, task_david_stub)
     ConstructDavidAsyncUbDbSqe(&taskInfo, &sqe);
 }
 
-TEST_F(TinyStubTest, rtMallocCached_NoContext_ContextNull)
+TEST_F(TinyStubTest, rtMallocCached_Unsupported_PreservesOutput)
 {
-    void* devPtr = nullptr;
-    rtError_t error = rtMallocCached(&devPtr, 1024, RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY, DEFAULT_MODULEID);
-    EXPECT_EQ(error, ACL_ERROR_RT_CONTEXT_NULL);
+    uint32_t sentinel = 0U;
+    void* devPtr = &sentinel;
+    const rtError_t error = rtMallocCached(&devPtr, 1024, RT_MEMORY_POLICY_DEFAULT_PAGE_ONLY, DEFAULT_MODULEID);
+    EXPECT_EQ(error, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(devPtr, static_cast<void*>(&sentinel));
+}
+
+TEST_F(TinyStubTest, AclCacheKeepsRealBackend)
+{
+    ApiImpl impl;
+    AclApiErrorDecorator aclApi(&impl);
+    EXPECT_EQ(aclApi.FlushCache(0U, 256U), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(aclApi.FlushCache(0x1000U, 256U), RT_ERROR_CONTEXT_NULL);
+    EXPECT_EQ(aclApi.InvalidCache(0U, 256U), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(aclApi.InvalidCache(0x1000U, 256U), RT_ERROR_CONTEXT_NULL);
 }
 
 TEST_F(TinyStubTest, FlushCache_BaseZero_InvalidValue)

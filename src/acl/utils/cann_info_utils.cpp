@@ -372,54 +372,6 @@ const char* GetMemcpyKindDesc(aclrtMemcpyKind kind)
     return enumBuf;
 }
 
-const char* GetMemAttrDesc(aclrtMemAttr attr)
-{
-    switch (attr) {
-        case ACL_DDR_MEM:
-            return "DDR_MEM(0)";
-        case ACL_HBM_MEM:
-            return "HBM_MEM(1)";
-        case ACL_DDR_MEM_HUGE:
-            return "DDR_MEM_HUGE(2)";
-        case ACL_DDR_MEM_NORMAL:
-            return "DDR_MEM_NORMAL(3)";
-        case ACL_HBM_MEM_HUGE:
-            return "HBM_MEM_HUGE(4)";
-        case ACL_HBM_MEM_NORMAL:
-            return "HBM_MEM_NORMAL(5)";
-        case ACL_DDR_MEM_P2P_HUGE:
-            return "DDR_MEM_P2P_HUGE(6)";
-        case ACL_DDR_MEM_P2P_NORMAL:
-            return "DDR_MEM_P2P_NORMAL(7)";
-        case ACL_HBM_MEM_P2P_HUGE:
-            return "HBM_MEM_P2P_HUGE(8)";
-        case ACL_HBM_MEM_P2P_NORMAL:
-            return "HBM_MEM_P2P_NORMAL(9)";
-        case ACL_HBM_MEM_HUGE1G:
-            return "HBM_MEM_HUGE1G(10)";
-        case ACL_HBM_MEM_P2P_HUGE1G:
-            return "HBM_MEM_P2P_HUGE1G(11)";
-        case ACL_MEM_NORMAL:
-            return "MEM_NORMAL(12)";
-        case ACL_MEM_HUGE:
-            return "MEM_HUGE(13)";
-        case ACL_MEM_HUGE1G:
-            return "MEM_HUGE1G(14)";
-        case ACL_MEM_P2P_NORMAL:
-            return "MEM_P2P_NORMAL(15)";
-        case ACL_MEM_P2P_HUGE:
-            return "MEM_P2P_HUGE(16)";
-        case ACL_MEM_P2P_HUGE1G:
-            return "MEM_P2P_HUGE1G(17)";
-        default:
-            break;
-    }
-    static thread_local char enumBuf[32];
-    (void)snprintf_s(enumBuf, sizeof(enumBuf), sizeof(enumBuf) - 1, "UNKNOWN(%d)", static_cast<int32_t>(attr));
-    enumBuf[sizeof(enumBuf) - 1U] = '\0';
-    return enumBuf;
-}
-
 const char* GetMemHandleTypeDesc(aclrtMemHandleType type)
 {
     switch (type) {

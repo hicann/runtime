@@ -16,6 +16,13 @@ generate_runtime_api_stubs_at_configure(
     ${TOP_DIR}/src/runtime/cmake/tiny_unsupported_runtime_api.def
     RUNTIME_UT_TINY_GENERATED_API_STUB_SOURCE
 )
+
+generate_acl_rt_dispatch_stubs(
+    tiny
+    ${TOP_DIR}/src/runtime/cmake/tiny_unsupported_acl_rt_dispatch.def
+    RUNTIME_UT_TINY_GENERATED_ACL_RT_DISPATCH_STUB_SOURCE
+)
+
 configure_runtime_api_weak_real_sources(
     tiny
     ${TOP_DIR}/src/runtime/api/api_c.cc
@@ -24,7 +31,6 @@ configure_runtime_api_weak_real_sources(
     ${TOP_DIR}/src/runtime/api/api_c_device.cc
     ${TOP_DIR}/src/runtime/api/api_c_esched.cc
     ${TOP_DIR}/src/runtime/api/api_c_event.cc
-    ${TOP_DIR}/src/runtime/api/api_c_host_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_mbuf.cc
     ${TOP_DIR}/src/runtime/api/api_c_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_model.cc
@@ -482,6 +488,7 @@ set(runtimeut_src_tiny_exclude_list
     ${TOP_DIR}/src/runtime/api/api_c_device_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_event_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_stream_standard_soc.cc
+    ${TOP_DIR}/src/runtime/api/api_c_host_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_soma.cc
     ${TOP_DIR}/src/runtime/api/api_david.cc
     ${TOP_DIR}/src/runtime/api/api_preload_task.cc
@@ -590,7 +597,6 @@ set(runtimeut_src_tiny_include_list
     ${TOP_DIR}/src/runtime/feature/soma/stream_mem_pool_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_snapshot_stub.cc
     ${RUNTIME_UT_TINY_GENERATED_API_STUB_SOURCE}
-    ${TOP_DIR}/src/runtime/api/api_c_tiny.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_error_stub.cc
     ${TOP_DIR}/src/runtime/api/acl/acl_api_error_stub.cc
     ${TOP_DIR}/src/runtime/api/impl/stub/api_impl_stub.cc
@@ -1650,6 +1656,7 @@ list(REMOVE_ITEM runtimeut_src_tiny_list_all
 add_executable(runtime_utest_tiny_stub
     ${runtimeut_src_tiny_list_all}
     ${runtimeut_src_tiny_include_list}
+    ${RUNTIME_UT_TINY_GENERATED_ACL_RT_DISPATCH_STUB_SOURCE}
     stub/hal_stub.cc
     test/main.cc
     test/rt_utest_device_topology_stub.cc
@@ -1659,6 +1666,9 @@ add_executable(runtime_utest_tiny_stub
     test/rt_utest_async_memory_api_stub.cc
     test/npu_driver_stub_test.cc
     ${TOP_DIR}/tests/ut/runtime/runtime/test/rt_utest_arg_loader_utils.cc
+)
+target_include_directories(runtime_utest_tiny_stub PRIVATE
+    ${TOP_DIR}/src/acl/aclrt_impl
 )
 add_dependencies(runtime_utest_tiny_stub runtime_api_stub_generator_ut)
 set_property(TARGET runtime_utest_tiny_stub PROPERTY RUNTIME_API_WEAK_PROVIDER TRUE)
@@ -2255,6 +2265,8 @@ add_executable(runtime_utest_api_others
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
     ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_memory_alloc_dispatch.cpp
+    ${TOP_DIR}/src/acl/aclrt_impl/acl_rt_soc_dispatch.cpp
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_dqs.cc
