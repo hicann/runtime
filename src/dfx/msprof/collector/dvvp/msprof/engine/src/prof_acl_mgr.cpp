@@ -1670,7 +1670,7 @@ void ProfAclMgr::SampleBasedCfgTrfToReq(
     const uint64_t dataTypeConfig, ProfAicoreMetrics aicMetrics, SHARED_PTR_ALIA<ProfApiStartReq> feature) const
 {
     // sample-based StartCfg Transfer
-    MSPROF_LOGI("Begin to transfer sample=based msprof StartCfg to api StartReq");
+    MSPROF_LOGI("Begin to transfer sample-based msprof StartCfg to api StartReq");
     bool systemTraceConf = false;
     SHARED_PTR_ALIA<ProfApiSysConf> conf = nullptr;
     MSVP_MAKE_SHARED0(conf, ProfApiSysConf, return);

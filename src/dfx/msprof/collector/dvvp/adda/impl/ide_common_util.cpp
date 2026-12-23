@@ -139,7 +139,7 @@ int32_t IdeComponentsInit()
                 return IDE_DAEMON_ERROR;
             }
         } else {
-            MSPROF_LOGI("call [%s] init function succ", IdeGetCompontName(i));
+            MSPROF_LOGI("Successfully called the init function of [%s]", IdeGetCompontName(i));
         }
     }
 

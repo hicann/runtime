@@ -100,7 +100,7 @@ SHARED_PTR_ALIA<ProfJobHandler> TaskManager::CreateTask(
     }
 
     if (!isInited_) {
-        MSPROF_LOGE("TaskManager is not inited yet");
+        MSPROF_LOGE("TaskManager is not initialized yet");
         return nullptr;
     }
 
@@ -136,7 +136,7 @@ SHARED_PTR_ALIA<ProfJobHandler> TaskManager::CreateTask(
 SHARED_PTR_ALIA<ProfJobHandler> TaskManager::GetTask(const std::string& jobId)
 {
     if (!isInited_) {
-        MSPROF_LOGE("TaskManager is not inited yet");
+        MSPROF_LOGE("TaskManager is not initialized yet");
         return nullptr;
     }
 
@@ -159,7 +159,7 @@ SHARED_PTR_ALIA<ProfJobHandler> TaskManager::GetTask(const std::string& jobId)
 bool TaskManager::DeleteTask(const std::string& jobId)
 {
     if (!isInited_) {
-        MSPROF_LOGE("TaskManager is not inited yet");
+        MSPROF_LOGE("TaskManager is not initialized yet");
         return false;
     }
 

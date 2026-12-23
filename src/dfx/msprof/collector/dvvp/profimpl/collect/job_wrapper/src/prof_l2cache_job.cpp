@@ -126,7 +126,10 @@ int32_t ProfNtsPmuJob::Init(const SHARED_PTR_ALIA<CollectionJobCfg> cfg)
     *ntsPmuEvents =
         analysis::dvvp::common::utils::Utils::Split(collectionJobCfg_->comParams->params->ntsPmuEvents, false, "", ",");
     if (!CheckNtsPmuEventsValid(*ntsPmuEvents)) {
-        MSPROF_LOGE("ProfNtsPmuJob Exits Invalid Events");
+        MSPROF_LOGE(
+            "ProfNtsPmuJob contains invalid events:%s, expected 1 to %u events in range [0, 65535].",
+            Utils::GetEventsStr(*ntsPmuEvents).c_str(),
+            static_cast<uint32_t>(analysis::dvvp::common::validation::NTS_PMU_EVENT_MAX_NUM));
         return PROFILING_FAILED;
     }
 
