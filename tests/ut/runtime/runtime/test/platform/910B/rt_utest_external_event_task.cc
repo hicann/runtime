@@ -2420,13 +2420,15 @@ TEST_F(ExternalEventTaskTest910B, ExternalRecordPreparationRejectsUnmappedTaskWi
     model.InsertGraphUpdateTask(&tasks[1]);
     ASSERT_EQ(*model.updateInfo_.updateTask.begin(), &tasks[0]);
 
-    tasks[1].type = TS_TASK_TYPE_EVENT_RECORD;
-    EXPECT_EQ(model.CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
-    EXPECT_EQ(model.externalRecordEventItems_.at(firstKey), &oldEvent);
-    tasks[1].type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
     std::vector<void*> dsts;
     std::vector<void*> srcs;
     std::vector<size_t> sizes;
+    tasks[1].type = TS_TASK_TYPE_EVENT_RECORD;
+    // Unsupported parameter task types are rejected before pending requests are consumed.
+    EXPECT_EQ(model.CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
+    EXPECT_EQ(model.PrepareTaskUpdate(&tasks[1], dsts, srcs, sizes), RT_ERROR_MODEL_EXE_FAILED);
+    EXPECT_EQ(model.externalRecordEventItems_.at(firstKey), &oldEvent);
+    tasks[1].type = TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL;
     EXPECT_EQ(model.CheckUpdateTask(), RT_ERROR_NONE);
     EXPECT_EQ(model.PrepareTaskUpdate(&tasks[1], dsts, srcs, sizes), RT_ERROR_INVALID_VALUE);
     EXPECT_EQ(model.externalRecordEventItems_.at(firstKey), &oldEvent);

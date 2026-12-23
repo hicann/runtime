@@ -16,6 +16,7 @@
 #include <memory>
 #include "gtest/gtest.h"
 #include "../../common/rt_utest_errmsg_helper.hpp"
+#include "../../common/scoped_log_level.hpp"
 #include "external_wait_capture_handles.hpp"
 #include "mockcpp/mockcpp.hpp"
 #include "securec.h"
@@ -520,10 +521,8 @@ TEST_F(RtUtestTaskStateErrmsgFixture, DisableUnsupportedTaskTypePreservesModelWi
     ut::ClearErrMsgIfEnabled();
     EXPECT_EQ(api_.ModelTaskDisable(&task), RT_ERROR_INVALID_VALUE);
     ut::ExpectErrMsgFieldsIfEnabled(
-        "EE1017",
-        {"Disabling a captured task failed. Parameter task is invalid.",
-         "task_type=TASK_DEFAULT(0), internal_task_type=STREAM_ACTIVE(19)."},
-        {"Parameter taskType is invalid", "..", "EE9999"});
+        "EE1017", {"Disabling a captured task failed. Parameter task is invalid.", "task_type=TASK_DEFAULT(0)."},
+        {"Parameter taskType is invalid", "internal_task_type", "..", "EE9999"});
     EXPECT_EQ(model_->GetCaptureModelStatus(), status);
     EXPECT_EQ(model_->CheckExecuteReady(), RT_ERROR_NONE);
     EXPECT_EQ(task.updateInfo, nullptr);
@@ -545,10 +544,8 @@ TEST_F(RtUtestTaskStateErrmsgFixture, EnableUnsupportedTaskTypePreservesModelWit
     ut::ClearErrMsgIfEnabled();
     EXPECT_EQ(api_.ModelTaskEnable(&task), RT_ERROR_INVALID_VALUE);
     ut::ExpectErrMsgFieldsIfEnabled(
-        "EE1017",
-        {"Enabling a captured task failed. Parameter task is invalid.",
-         "task_type=TASK_DEFAULT(0), internal_task_type=STREAM_ACTIVE(19)."},
-        {"Parameter taskType is invalid", "..", "EE9999"});
+        "EE1017", {"Enabling a captured task failed. Parameter task is invalid.", "task_type=TASK_DEFAULT(0)."},
+        {"Parameter taskType is invalid", "internal_task_type", "..", "EE9999"});
     EXPECT_EQ(model_->GetCaptureModelStatus(), status);
     EXPECT_EQ(model_->CheckExecuteReady(), RT_ERROR_NONE);
     EXPECT_EQ(task.updateInfo, nullptr);
@@ -567,11 +564,83 @@ TEST_P(CloudV2TaskStateRestrictionErrMsgTest, NonUpdatableModelReportsOperationR
     const rtError_t error = enabled ? api_.ModelTaskEnable(tasks_[0]) : api_.ModelTaskDisable(tasks_[0]);
     EXPECT_EQ(error, RT_ERROR_MODEL_UPDATE_FAILED);
     ut::ExpectErrMsgFieldsIfEnabled(
-        "EE1016", {"failed. Reason: The model must be ready or updating", "status=FAULT("},
+        "EE1016", {"failed. Reason: The model (model_id=", "must be ready or updating", "status=FAULT("},
         {"Parameter modelRI is invalid", "..", "EE9999"});
     EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
     EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
     EXPECT_TRUE(tasks_[0]->isEnabled);
+}
+
+TEST_P(CloudV2TaskStateRestrictionErrMsgTest, UnsupportedDynamicTypeReportsSupportedTypes)
+{
+    const bool enabled = GetParam();
+    for (const auto type : {TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL, TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL}) {
+        SCOPED_TRACE(type);
+        task_.type = type;
+        task_.isEnabled = static_cast<uint8_t>(!enabled);
+        task_.updateInfo->latestEnabled = !enabled;
+        ASSERT_EQ(enabled ? api_.ModelTaskEnable(&task_) : api_.ModelTaskDisable(&task_), RT_ERROR_NONE);
+        ut::ClearErrMsgIfEnabled();
+        EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
+        const char* const expected = type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL ?
+                                         "Current task type is TASK_EVENT_RECORD(2) for external event record" :
+                                         "Current task type is TASK_EVENT_WAIT(3) for external event wait";
+        ut::ExpectErrMsgFieldsIfEnabled(
+            "EE1016",
+            {expected, "and cannot be dynamically updated.",
+             "Supported task types are TASK_KERNEL(1), TASK_SIMT_KERNEL(15)",
+             "TASK_EVENT_RECORD(2) (excluding external event record)",
+             "TASK_EVENT_WAIT(3) (excluding external event wait)", "TASK_MEMCPY(7), TASK_MEMSET(9), and TASK_HOST(11)",
+             "model (model_id=", "stream (stream_id=", "task (task_id="},
+            {"Parameter modelRI is invalid", "internal_task_type", "chip_type", "..", "EE9999"});
+        EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.count(&task_), 1U);
+        EXPECT_EQ(task_.isEnabled, static_cast<uint8_t>(!enabled));
+        EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::UPDATING);
+        model_->ClearGraphUpdateTask();
+    }
+}
+
+TEST_P(CloudV2TaskStateRestrictionErrMsgTest, TaskGroupPresenceAllowsDynamicStateAdmission)
+{
+    const bool enabled = GetParam();
+    stream_.SetSoftWareSqEnable();
+    auto group = std::make_unique<TaskGroup>();
+    model_->AddTaskGroupList(group);
+    task_.isEnabled = static_cast<uint8_t>(!enabled);
+    task_.updateInfo->latestEnabled = !enabled;
+    ASSERT_EQ(enabled ? api_.ModelTaskEnable(&task_) : api_.ModelTaskDisable(&task_), RT_ERROR_NONE);
+    ut::ClearErrMsgIfEnabled();
+    EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
+    ut::ExpectNoErrMsgIfEnabled();
+    EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.count(&task_), 1U);
+    EXPECT_EQ(task_.updateInfo->latestEnabled, enabled);
+    EXPECT_EQ(task_.isEnabled, static_cast<uint8_t>(!enabled));
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::UPDATING);
+}
+
+TEST_P(CloudV2TaskStateRestrictionErrMsgTest, SubgraphRejectsStateRequestBeforeEnqueue)
+{
+    const bool enabled = GetParam();
+    task_.isEnabled = static_cast<uint8_t>(!enabled);
+    task_.updateInfo->latestEnabled = !enabled;
+    const bool originalSubCapture = model_->IsSubCaptureModel();
+    ScopeGuard restoreSubModel([this, originalSubCapture]() { model_->isSubCaptureModel_ = originalSubCapture; });
+    model_->SetSubCaptureModelEnable();
+    const auto status = model_->GetCaptureModelStatus();
+    const auto updateFlag = task_.updateFlag;
+    const uint32_t launches = model_->GetGraphUpdateInfo().launchCnt;
+
+    ut::ClearErrMsgIfEnabled();
+    EXPECT_EQ(enabled ? api_.ModelTaskEnable(&task_) : api_.ModelTaskDisable(&task_), RT_ERROR_FEATURE_NOT_SUPPORT);
+    ut::ExpectNoErrMsgIfEnabled();
+    EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
+    EXPECT_TRUE(model_->GetGraphUpdateInfo().curApplyUpdateTask.empty());
+    EXPECT_EQ(task_.updateInfo->latestEnabled, !enabled);
+    EXPECT_EQ(task_.isEnabled, static_cast<uint8_t>(!enabled));
+    EXPECT_EQ(task_.updateFlag, updateFlag);
+    EXPECT_TRUE(task_.updateInfo->updateQueue.empty());
+    EXPECT_EQ(model_->GetGraphUpdateInfo().launchCnt, launches);
+    EXPECT_EQ(model_->GetCaptureModelStatus(), status);
 }
 
 INSTANTIATE_TEST_SUITE_P(DisableAndEnable, CloudV2TaskStateRestrictionErrMsgTest, testing::Bool());
@@ -588,7 +657,7 @@ struct TaskStateTypeErrMsgCase {
 class CloudV2TaskStateTypeErrMsgTest : public RtUtestTaskStateErrmsgFixture,
                                        public testing::WithParamInterface<TaskStateTypeErrMsgCase> {};
 
-TEST_P(CloudV2TaskStateTypeErrMsgTest, RejectedDynamicStateReportsUserAndInternalTypes)
+TEST_P(CloudV2TaskStateTypeErrMsgTest, DynamicStateAdmissionChecksTaskType)
 {
     const auto& param = GetParam();
     TaskInfo task{};
@@ -611,8 +680,16 @@ TEST_P(CloudV2TaskStateTypeErrMsgTest, RejectedDynamicStateReportsUserAndInterna
     ASSERT_FALSE(stream_.IsSoftwareSqEnable());
     EXPECT_EQ(GetUserTaskTypeDescription(&task), param.publicDescription);
     ut::ClearErrMsgIfEnabled();
-    EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
-    ut::ExpectErrMsgFieldsIfEnabled("EE1017", {param.expected}, {"..", "EE9999"});
+    const bool staticOnly = (param.publicType == RT_TASK_VALUE_WRITE) || (param.publicType == RT_TASK_VALUE_WAIT);
+    if (staticOnly) {
+        EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
+        ut::ExpectErrMsgFieldsIfEnabled(
+            "EE1017", {param.expected, "ValueWait/ValueWrite task state changes require static update"},
+            {"internal_task_type", "chip_type", "..", "EE9999"});
+    } else {
+        EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
+        ut::ExpectNoErrMsgIfEnabled();
+    }
     EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.count(&task), 1U);
     EXPECT_EQ(GetLatestTaskEnabled(&task), static_cast<uint8_t>(param.enabled));
     EXPECT_EQ(task.isEnabled, static_cast<uint8_t>(!param.enabled));
@@ -625,23 +702,19 @@ INSTANTIATE_TEST_SUITE_P(
     PublicTaskTypes, CloudV2TaskStateTypeErrMsgTest,
     testing::Values(
         TaskStateTypeErrMsgCase{
-            "DisableMemset", TS_TASK_TYPE_MEMCPY, RT_TASK_MEMSET, false, "TASK_MEMSET(9)",
-            "task_type=TASK_MEMSET(9), internal_task_type=MEMCPY_ASYNC(5)"},
+            "DisableMemset", TS_TASK_TYPE_MEMCPY, RT_TASK_MEMSET, false, "TASK_MEMSET(9)", "task_type=TASK_MEMSET(9)."},
         TaskStateTypeErrMsgCase{
-            "EnableMemset", TS_TASK_TYPE_MEMCPY, RT_TASK_MEMSET, true, "TASK_MEMSET(9)",
-            "task_type=TASK_MEMSET(9), internal_task_type=MEMCPY_ASYNC(5)"},
+            "EnableMemset", TS_TASK_TYPE_MEMCPY, RT_TASK_MEMSET, true, "TASK_MEMSET(9)", "task_type=TASK_MEMSET(9)."},
         TaskStateTypeErrMsgCase{
-            "DisableMemcpy", TS_TASK_TYPE_MEMCPY, RT_TASK_MEMCPY, false, "TASK_MEMCPY(7)",
-            "task_type=TASK_MEMCPY(7), internal_task_type=MEMCPY_ASYNC(5)"},
+            "DisableMemcpy", TS_TASK_TYPE_MEMCPY, RT_TASK_MEMCPY, false, "TASK_MEMCPY(7)", "task_type=TASK_MEMCPY(7)."},
         TaskStateTypeErrMsgCase{
-            "EnableMemcpy", TS_TASK_TYPE_MEMCPY, RT_TASK_MEMCPY, true, "TASK_MEMCPY(7)",
-            "task_type=TASK_MEMCPY(7), internal_task_type=MEMCPY_ASYNC(5)"},
+            "EnableMemcpy", TS_TASK_TYPE_MEMCPY, RT_TASK_MEMCPY, true, "TASK_MEMCPY(7)", "task_type=TASK_MEMCPY(7)."},
         TaskStateTypeErrMsgCase{
             "DisableValueWrite", TS_TASK_TYPE_MEM_WRITE_VALUE, RT_TASK_VALUE_WRITE, false, "TASK_VALUE_WRITE(5)",
-            "task_type=TASK_VALUE_WRITE(5), internal_task_type=MEM_WRITE_VALUE(113)"},
+            "task_type=TASK_VALUE_WRITE(5)."},
         TaskStateTypeErrMsgCase{
             "EnableValueWait", TS_TASK_TYPE_MEM_WAIT_VALUE, RT_TASK_VALUE_WAIT, true, "TASK_VALUE_WAIT(6)",
-            "task_type=TASK_VALUE_WAIT(6), internal_task_type=MEM_WAIT_VALUE(114)"}),
+            "task_type=TASK_VALUE_WAIT(6)."}),
     [](const testing::TestParamInfo<TaskStateTypeErrMsgCase>& info) { return info.param.name; });
 
 TEST_F(CloudV2TaskEnabledRequestTest, ConcurrentRequestsAreDeduplicated)
@@ -877,28 +950,34 @@ TEST_F(CloudV2TaskEnabledRequestTest, ExecuteSubmissionFailureFaultsAfterAdoptin
     EXPECT_EQ(enabled, 0U);
 }
 
-TEST_F(CloudV2TaskEnabledRequestTest, DynamicParameterAdmissionChecksTaskTypeAndLayout)
+TEST_F(RtUtestTaskStateErrmsgFixture, ParameterUpdatesCheckTypesWithoutStateAdmission)
 {
-    const std::pair<decltype(TaskInfo::type), rtTaskType> cases[] = {
-        {TS_TASK_TYPE_KERNEL_AICORE, RT_TASK_KERNEL},
-        {TS_TASK_TYPE_KERNEL_AIVEC, RT_TASK_KERNEL},
-        {TS_TASK_TYPE_EVENT_RECORD, RT_TASK_EVENT_RECORD},
-        {TS_TASK_TYPE_CAPTURE_RECORD, RT_TASK_EVENT_RECORD},
-        {TS_TASK_TYPE_STREAM_WAIT_EVENT, RT_TASK_EVENT_WAIT},
-        {TS_TASK_TYPE_CAPTURE_WAIT, RT_TASK_EVENT_WAIT},
-        {TS_TASK_TYPE_EVENT_RESET, RT_TASK_EVENT_RESET},
-        {TS_TASK_TYPE_DAVID_EVENT_RESET, RT_TASK_EVENT_RESET},
-        {TS_TASK_TYPE_MEM_WRITE_VALUE, RT_TASK_EVENT_RESET},
-        {TS_TASK_TYPE_HOSTFUNC_CALLBACK, RT_TASK_HOST},
-        {TS_TASK_TYPE_MEMSET, RT_TASK_MEMSET},
+    struct ParamCase {
+        tsTaskType_t taskType;
+        rtTaskType paramsType;
+        rtError_t expected;
+    };
+    const ParamCase cases[] = {
+        {TS_TASK_TYPE_EVENT_RECORD, RT_TASK_EVENT_RECORD, RT_ERROR_MODEL_EXE_FAILED},
+        {TS_TASK_TYPE_MEM_WAIT_VALUE, RT_TASK_VALUE_WAIT, RT_ERROR_MODEL_EXE_FAILED},
+        {TS_TASK_TYPE_MEM_WRITE_VALUE, RT_TASK_VALUE_WRITE, RT_ERROR_MODEL_EXE_FAILED},
+        {TS_TASK_TYPE_KERNEL_AICORE, RT_TASK_KERNEL, RT_ERROR_NONE},
+        {TS_TASK_TYPE_KERNEL_AIVEC, RT_TASK_KERNEL, RT_ERROR_NONE},
+        {TS_TASK_TYPE_HOSTFUNC_CALLBACK, RT_TASK_HOST, RT_ERROR_NONE},
+        {TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL, RT_TASK_EVENT_RECORD, RT_ERROR_NONE},
+        {TS_TASK_TYPE_CAPTURE_WAIT_EXTERNAL, RT_TASK_EVENT_WAIT, RT_ERROR_NONE},
+        {TS_TASK_TYPE_MEMCPY, RT_TASK_MEMCPY, RT_ERROR_NONE},
+        {TS_TASK_TYPE_MEMSET, RT_TASK_MEMSET, RT_ERROR_NONE},
     };
     TaskInfo task{};
     TaskUpdateInfo update{};
+    MemcpyCaptureInfo capture{};
     task.stream = tasks_[0]->stream;
-    task.typeName = "DYNAMIC_PARAMETER_ADMISSION";
+    task.typeName = "PARAMETER_UPDATE";
     task.isEnabled = 1U;
     task.updateInfo = &update;
     task.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
+    update.latestEnabled = true;
     update.latestParams.isValid = 1U;
     auto& graph = model_->GetGraphUpdateInfo();
     graph.updateTask.insert(&task);
@@ -906,27 +985,55 @@ TEST_F(CloudV2TaskEnabledRequestTest, DynamicParameterAdmissionChecksTaskTypeAnd
         graph.updateTask.erase(&task);
         model_->updateLayout_ = CaptureUpdateLayout::UNSELECTED;
     });
+    MOCKER_CPP(&CaptureModel::SupportsFixedTask).expects(never());
     for (const auto& entry : cases) {
-        SCOPED_TRACE(entry.second);
-        task.type = entry.first;
-        task.typeName = task.type == TS_TASK_TYPE_MEM_WRITE_VALUE ? "EVENT_RESET" : "DYNAMIC_PARAMETER_ADMISSION";
-        update.latestParams.type = entry.second;
-        const bool supportsDynamicParams = (task.type == TS_TASK_TYPE_KERNEL_AICORE) ||
-                                           (task.type == TS_TASK_TYPE_KERNEL_AIVEC) ||
-                                           (task.type == TS_TASK_TYPE_HOSTFUNC_CALLBACK);
-        EXPECT_EQ(model_->CheckUpdateTask(), supportsDynamicParams ? RT_ERROR_NONE : RT_ERROR_MODEL_EXE_FAILED);
-        model_->updateLayout_ = CaptureUpdateLayout::STATIC;
-        EXPECT_EQ(model_->PrepareGraphUpdateProc(rt_ut::UnwrapOrNull<Stream>(stream_)), RT_ERROR_MODEL_EXE_FAILED);
+        SCOPED_TRACE(entry.taskType);
+        task.type = entry.taskType;
+        update.latestParams.type = entry.paramsType;
+        if (task.type == TS_TASK_TYPE_MEMCPY) {
+            task.u.memcpyAsyncTaskInfo.copyMethod = static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY);
+            task.u.memcpyAsyncTaskInfo.memcpyCaptureInfo = &capture;
+        } else if (task.type == TS_TASK_TYPE_MEMSET) {
+            task.u.memsetAsyncTaskInfo.memsetCaptureInfo = &capture;
+        }
+        ut::ClearErrMsgIfEnabled();
+        EXPECT_EQ(model_->CheckUpdateTask(), entry.expected);
+        if (entry.expected == RT_ERROR_NONE) {
+            ut::ExpectNoErrMsgIfEnabled();
+        } else {
+            ut::ExpectErrMsgFieldsIfEnabled(
+                "EE1017", {"cannot be updated during execution", "Please try calling aclmdlRIUpdate first"},
+                {"..", "EE9999"});
+        }
         EXPECT_EQ(graph.updateTask.count(&task), 1U);
         EXPECT_TRUE(graph.curApplyUpdateTask.empty());
-        model_->updateLayout_ = CaptureUpdateLayout::UNSELECTED;
-        task.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_KEEP);
-        EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
-        task.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
+        EXPECT_TRUE(update.latestParams.isValid);
     }
     task.type = TS_TASK_TYPE_MEM_WAIT_VALUE;
     update.latestParams.type = RT_TASK_VALUE_WAIT;
+    task.isEnabled = 0U;
+    update.latestEnabled = false;
+    EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
+    task.isEnabled = 1U;
+    update.latestEnabled = true;
+    update.latestParams.isValid = 0U;
+    EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
+    update.latestParams.isValid = 1U;
+    task.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_KEEP);
+    EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
+    task.updateFlag = static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
+    ut::ClearErrMsgIfEnabled();
     EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
+    ut::ExpectErrMsgFieldsIfEnabled(
+        "EE1017", {"cannot be updated during execution", "Please try calling aclmdlRIUpdate first"}, {"..", "EE9999"});
+    EXPECT_EQ(model_->GetGraphUpdateInfo().launchCnt, 0U);
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::READY);
+    model_->updateLayout_ = CaptureUpdateLayout::STATIC;
+    ut::ClearErrMsgIfEnabled();
+    EXPECT_EQ(model_->PrepareGraphUpdateProc(task.stream), RT_ERROR_MODEL_EXE_FAILED);
+    ut::ExpectErrMsgIfEnabled("EE1017", "pending updates in static mode");
+    EXPECT_EQ(graph.updateTask.count(&task), 1U);
+    EXPECT_TRUE(graph.curApplyUpdateTask.empty());
 }
 
 TEST_F(CloudV2TaskEnabledRequestTest, EnableWithPendingParametersSkipsOldStateSqeConstruction)
@@ -1043,7 +1150,7 @@ TEST_F(RtUtestTaskStateErrmsgFixture, StaticEnableFaultsModelWithoutPublishingRe
     ut::ClearErrMsgIfEnabled();
     EXPECT_EQ(api_.ModelTaskEnable(tasks_[0]), RT_ERROR_INVALID_VALUE);
     ut::ExpectErrMsgFieldsIfEnabled(
-        "EE1016", {"Enabling a captured task failed. Reason: Static model updates do not support the Enable interface"},
+        "EE1016", {"Enabling a captured task failed. Reason: Static updates do not support aclmdlRITaskEnable"},
         {"Parameter modelRI is invalid", "..", "EE9999"});
     EXPECT_TRUE(graph.updateTask.empty());
     EXPECT_EQ(GetLatestTaskEnabled(tasks_[0]), 1U);
@@ -1697,9 +1804,11 @@ TEST_F(RtUtestTaskStateErrmsgFixture, StaticLayoutKeepsOriginalDisableTypeRestri
         EXPECT_EQ(api_.ModelUpdate(model_), RT_ERROR_INVALID_VALUE);
         ut::ExpectErrMsgFieldsIfEnabled(
             "EE1016",
-            {"Updating the capture model failed. Reason:", "does not support static Disable.",
+            {"Updating the capture model failed. Reason:", "Static updates do not support disabling tasks of type",
              "Supported task types are TASK_KERNEL(1)",
-             RtFmtMsg("model_id=%u, stream_id=%d, task_id=%hu", TEST_MODEL_ID, TEST_STREAM_ID, entry.second)},
+             RtFmtMsg(
+                 "task (task_id=%hu) is on stream (stream_id=%d) in model (model_id=%u)", entry.second, TEST_STREAM_ID,
+                 TEST_MODEL_ID)},
             {"Parameter taskType is invalid", "..", "EE9999"});
         EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
         EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.count(task), 1U);
@@ -3667,14 +3776,26 @@ TEST_F(CloudV2CaptureModelUpdateTest, rtModelTaskSetValueParam002)
     EXPECT_EQ(ret, RT_ERROR_NONE);
     EXPECT_EQ(params.type, RT_TASK_VALUE_WAIT);
 
+    auto* const captureModel = dynamic_cast<CaptureModel*>(rt_ut::UnwrapOrNull<Model>(model));
+    ASSERT_NE(captureModel, nullptr);
+    auto* const task = static_cast<TaskInfo*>(inputTasks[0]);
+    auto& graph = captureModel->GetGraphUpdateInfo();
+    const uint32_t launchCount = graph.launchCnt;
+    EXPECT_EQ(captureModel->CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
     ret = rtModelExecute(model, exeStream, 0);
-    EXPECT_NE(ret, RT_ERROR_NONE);
+    EXPECT_EQ(ret, ACL_ERROR_RT_MODEL_EXECUTE);
+    EXPECT_EQ(captureModel->GetCaptureModelStatus(), RtCaptureModelStatus::UPDATING);
+    EXPECT_EQ(graph.updateTask.count(task), 1U);
+    EXPECT_TRUE(graph.curApplyUpdateTask.empty());
+    EXPECT_EQ(graph.launchCnt, launchCount);
+    EXPECT_EQ(task->updateFlag, static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE));
 
     ret = rtModelUpdate(model);
     EXPECT_EQ(ret, RT_ERROR_NONE);
 
     // 测试update时归还sqAddr_的场景
     ret = rtModelExecute(model, exeStream, 0);
+    EXPECT_EQ(ret, RT_ERROR_NONE);
     ret = rtModelTaskSetParams(inputTasks[0], &params);
     EXPECT_EQ(ret, RT_ERROR_NONE);
     ret = rtModelUpdate(model);
@@ -4982,7 +5103,7 @@ TEST_F(CloudV2ExecuteUpdateTest, EnableRestoresCachedSqesWithoutQueuingParameter
     EXPECT_EQ(task->updateInfo->updateQueue.back().enabledUpdate, TaskEnabledUpdate::ENABLE);
 }
 
-TEST_F(CloudV2ExecuteUpdateTest, TypeAdmissionRetainsModelGuardsAtLaunch)
+TEST_F(CloudV2ExecuteUpdateTest, TypeAdmissionAllowsTaskGroupAtLaunch)
 {
     TaskInfo* const task = kernels_[0];
     const auto original = HostSqes(task);
@@ -4997,10 +5118,12 @@ TEST_F(CloudV2ExecuteUpdateTest, TypeAdmissionRetainsModelGuardsAtLaunch)
     EXPECT_TRUE(capture_->SupportsFixedTask(task));
     *host = disabled;
     EXPECT_TRUE(capture_->SupportsFixedTask(task));
-    capture_->taskGroupList_.push_back(nullptr);
+    auto taskGroup = std::make_unique<TaskGroup>();
+    capture_->AddTaskGroupList(taskGroup);
     EXPECT_TRUE(capture_->SupportsFixedTask(task));
-    EXPECT_EQ(capture_->CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
-    capture_->taskGroupList_.clear();
+    EXPECT_EQ(capture_->CheckUpdateTask(), RT_ERROR_NONE);
+    EXPECT_FALSE(task->isEnabled);
+    EXPECT_EQ(capture_->GetGraphUpdateInfo().updateTask.count(task), 1U);
     ASSERT_EQ(rtModelExecute(model_, stream_, 0U), RT_ERROR_NONE);
     ExpectSqes(task, original, true);
     EXPECT_NE(task->updateInfo->latestValidSqe, nullptr);
@@ -5482,6 +5605,39 @@ TEST_F(CloudV2MemcpyEnabledLaunchTest, SlotValidationIsDeferredToPreparation)
         EXPECT_TRUE(member->updateInfo->updateQueue.empty());
     }
     first_->sqeNum = 1U;
+}
+
+TEST_F(CloudV2MemcpyEnabledLaunchTest, SplitMemsetMemberFailureReportsOwnerTypeAndInternalType)
+{
+    CaptureGroup();
+    auto* const captureInfo = GetMemoryCaptureInfo(*first_);
+    ASSERT_NE(captureInfo, nullptr);
+    TaskInfo* const member = members_[1];
+    ASSERT_EQ(member->taskOwner, static_cast<uint8_t>(TaskOwner::RT_TASK_INNER));
+    ASSERT_EQ(GetMemoryCaptureInfo(*member), nullptr);
+    const rtTaskType originalType = captureInfo->type;
+    const uint8_t originalSqeNum = member->sqeNum;
+    ScopeGuard restore([&]() {
+        captureInfo->type = originalType;
+        member->sqeNum = originalSqeNum;
+    });
+    // Only the owner retains the public Memset type when 910B splits it into DMA tasks.
+    captureInfo->type = RT_TASK_MEMSET;
+    ASSERT_EQ(rtModelTaskDisable(first_), RT_ERROR_NONE);
+    member->sqeNum = 0U;
+    const ut::ScopedLogLevel logLevel(1);
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(Commit(), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(DlogRecordContains("Invalid task SQE mapping for dynamic update"));
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+        "task (task_id=%hu) on stream (stream_id=%d) in model (model_id=%u), internal_task_type=MEMCPY_ASYNC(5)",
+        member->id, member->stream->Id_(), model_->Id_())));
+    EXPECT_TRUE(DlogRecordContains(RtFmtMsg(
+        "associated task (member_task_id=%hu) on stream (member_stream_id=%d) in model (model_id=%u) "
+        "for owner task (owner_task_id=%hu, owner_task_type=TASK_MEMSET(9)) on stream (owner_stream_id=%d)",
+        member->id, member->stream->Id_(), model_->Id_(), first_->id, first_->stream->Id_())));
+    EXPECT_FALSE(DlogRecordContains("task_type=TASK_DEFAULT(0), internal_task_type="));
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
 }
 
 TEST_F(CloudV2MemcpyEnabledLaunchTest, CachedEnableDoesNotRevalidateDmaResources)

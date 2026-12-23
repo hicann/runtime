@@ -248,7 +248,7 @@ rtError_t ApiImpl::ModelTaskDisable(rtTask_t task)
         RT_LOG_OUTER_MSG_IMPL(
             ErrorCode::EE1016, "Checking whether the capture model is updatable",
             RtFmtMsg(
-                "The model must be ready or updating before changing a task state, model_id=%u, status=%s",
+                "The model (model_id=%u) must be ready or updating before changing a task state, status=%s",
                 captureModel->Id_(), CaptureModelStatusToString(captureModel->GetCaptureModelStatus()).c_str()));
         return RT_ERROR_MODEL_UPDATE_FAILED;
     }

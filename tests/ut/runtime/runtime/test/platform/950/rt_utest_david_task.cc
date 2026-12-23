@@ -1133,7 +1133,7 @@ TEST_F(DavidDynamicTaskEnabledTest, MemsetRequestsPreserveSqesAndRejectStaticUpd
     EXPECT_EQ(model_->GetUpdateLayout(), CaptureUpdateLayout::UNSELECTED);
 }
 
-TEST_F(RtUtestTaskStateErrmsgFixture, NativeMemsetAdmissionErrorReportsUserAndInternalTypes)
+TEST_F(RtUtestTaskStateErrmsgFixture, NativeMemsetDefersSoftwareSqCheckToPreparation)
 {
     MemsetAsyncTaskInit(&task_, reinterpret_cast<void*>(0x12340000ULL), 64U, 0xA5U, 64U, 1U);
     EXPECT_EQ(GetUserTaskTypeDescription(&task_), "TASK_MEMSET(9)");
@@ -1141,13 +1141,42 @@ TEST_F(RtUtestTaskStateErrmsgFixture, NativeMemsetAdmissionErrorReportsUserAndIn
     ASSERT_EQ(api.ModelTaskDisable(&task_), RT_ERROR_NONE);
     ASSERT_FALSE(stream_.IsSoftwareSqEnable());
     ut::ClearErrMsgIfEnabled();
-    EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_MODEL_EXE_FAILED);
-    ut::ExpectErrMsgFieldsIfEnabled(
-        "EE1017", {"task_type=TASK_MEMSET(9), internal_task_type=unknown(32)"}, {"..", "EE9999"});
+    EXPECT_EQ(model_->CheckUpdateTask(), RT_ERROR_NONE);
+    ut::ExpectNoErrMsgIfEnabled();
+
+    rtStarsSqe_t sqe{};
+    const auto original = sqe;
+    task_.sqeNum = 1U;
+    MOCKER_CPP(&Stream::GetHostSqeAddrByPos).stubs().will(returnValue(reinterpret_cast<uint8_t*>(&sqe)));
+    MOCKER_CPP(&Stream::GetDeviceSqeAddrByPos).stubs().will(returnValue(static_cast<void*>(&sqe)));
+    std::vector<void*> dsts;
+    std::vector<void*> srcs;
+    std::vector<size_t> sizes;
+    EXPECT_EQ(model_->PrepareTaskEnabledUpdate(&task_, false, dsts, srcs, sizes), RT_ERROR_INVALID_VALUE);
+    ut::ExpectNoErrMsgIfEnabled();
+    EXPECT_TRUE(dsts.empty());
+    EXPECT_TRUE(srcs.empty());
+    EXPECT_TRUE(sizes.empty());
+    EXPECT_TRUE(task_.updateInfo->updateQueue.empty());
+    EXPECT_EQ(memcmp(&sqe, &original, sizeof(sqe)), 0);
     EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.count(&task_), 1U);
     EXPECT_FALSE(task_.updateInfo->latestEnabled);
     EXPECT_TRUE(task_.isEnabled);
     EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::UPDATING);
+}
+
+TEST_F(RtUtestTaskStateErrmsgFixture, InternalTaskStateErrorReportsPublicParameter)
+{
+    task_.taskOwner = static_cast<uint8_t>(TaskOwner::RT_TASK_INNER);
+    ut::ClearErrMsgIfEnabled();
+    EXPECT_EQ(api_.ModelTaskDisable(&task_), RT_ERROR_INVALID_VALUE);
+    ut::ExpectErrMsgFieldsIfEnabled(
+        "EE1017",
+        {"Parameter task is invalid.", "task (task_id=", "model (model_id=", "through its user-visible owner task"},
+        {"Parameter taskInfo is invalid", "internal_task_type", ".."});
+    EXPECT_TRUE(model_->GetGraphUpdateInfo().updateTask.empty());
+    EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
+    EXPECT_TRUE(task_.isEnabled);
 }
 
 TEST_F(DavidDynamicTaskEnabledTest, MemsetTypeAdmissionLeavesResourceChecksToPreparation)
