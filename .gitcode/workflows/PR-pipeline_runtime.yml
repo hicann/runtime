@@ -26,6 +26,7 @@ env:
   TARGET_BRANCH: ${{atomgit.ref_name}}
   SOURCE_BRANCH: ${{atomgit.head_ref}}
   online: ${{ vars.APPLY_LABEL }}
+  a5_smoke_task: "${{ vars.A5_SMOKE_TASK }}"
 
 stages:
   stage1:
@@ -625,7 +626,7 @@ stages:
               artifact-path: "${{ steps.process_checkout.outputs.path }}/slog*.tar.gz"
               object-prefix: ${obs_smoke_path}/plog/
 
-        if: env.TARGET_BRANCH == 'master'
+        if: env.a5_smoke_task == 'true' && env.TARGET_BRANCH == 'master'
         runs-on: ['self-hosted', 'npu=1','smoke=501']
         container:
           image: swr.cn-north-4.myhuaweicloud.com/pre_smoke/${{ jobs.JOB_image.outputs.PreSmoke_A5 }}
