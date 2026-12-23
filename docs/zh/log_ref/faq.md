@@ -2,6 +2,7 @@
 
 ## 日志没有正常落盘
 
+<!-- npu="960,950,A3,910b,910,310p,310b" id5 -->
 ### Ascend EP标准形态
 
 #### 通过msnpureport工具导出Device侧系统日志失败
@@ -53,6 +54,7 @@
     通过msnpureport工具导出Device侧系统日志的方法请参见《[msnpureport 工具使用指南](https://support.huawei.com/enterprise/zh/ascend-computing/ascend-hdk-pid-252764743?category=reference-guides&subcategory=command-reference)》。
 
 4. 若未能解决问题，您可以获取日志后单击[support](https://www.hiascend.com/support)联系技术支持。
+<!-- end id5 -->
 
 <!-- npu="310p" id1 -->
 ### Control CPU开放形态
@@ -106,7 +108,7 @@
 3. 若以上均无问题，但系统类日志仍没有正常落盘，可以尝试[重启日志进程](restarting_log_processes.md)。
 <!-- end id1 -->
 
-<!-- npu="310b" id2 -->
+<!-- npu="310b,5162A" id2 -->
 ### Ascend RC形态
 
 #### 应用类日志没有正常落盘

@@ -6,11 +6,13 @@
 
 - **首次了解日志**：先阅读本章节了解日志分类与日志记录格式，再根据所使用的产品形态阅读对应的查看日志章节，获取日志文件的存储路径与老化说明。
 - **需要更详细的日志信息**：通过[设置日志级别](setting_log_levels.md)调整应用类日志的输出级别，获取更多定位信息。
-<!-- npu="310p,310b" id10 -->
+<!-- npu="310p,310b,5162A" id10 -->
 - **修改Device侧日志配置**：参考[查看日志配置文件](viewing_config_file.md)了解各配置项的含义与取值，修改后按[重启日志进程](restarting_log_processes.md)操作使配置生效。
 <!-- end id10 -->
 
+<!-- npu="960,950,A3,910b,910,310p,310b" id15 -->
 - **程序运行异常或日志异常**：参考[查看trace日志](viewing_trace_logs.md)分析落盘的维测信息；遇到日志未正常落盘、时间戳不正确等问题时，查阅[FAQ](faq.md)排查。
+<!-- end id15 -->
 
 查看日志请根据产品型号选择对应章节。
 
@@ -38,8 +40,14 @@
   - Atlas推理系列产品
   <!-- end id5 -->
 <!-- end id9 -->
-<!-- npu="310b" id7 -->
-- [查看日志（Ascend RC）](./viewing_logs_rc.md)：当前仅涉及Atlas 200I/500 A2推理产品。
+<!-- npu="310b,5162A" id7 -->
+- [查看日志（Ascend RC）](./viewing_logs_rc.md)：当前涉及如下产品：
+  <!-- npu="310b" id13 -->
+  - Atlas 200I/500 A2推理产品
+  <!-- end id13 -->
+  <!-- npu="5162A" id12 -->
+  - Hisilicon5162A
+  <!-- end id12 -->
 <!-- end id7 -->
 <!-- npu="310p" id8 -->
 - [查看日志（Control CPU开放形态）](./viewing_logs_open_ctrl_cpu.md)：当前仅涉及Atlas推理系列产品。
@@ -54,12 +62,14 @@
   - 非Control CPU（例如低功耗）上的系统类日志，主要反映低功耗、Task Scheduler、ISP等组件的运行情况。
 
 - **应用类日志**：AI应用程序运行产生的日志。主要包括：
-  - Host侧AscendCL、GE、Runtime、HCCL等组件打印的日志。
+  - Host侧AscendCL、GE、Runtime等组件打印的日志。
   - Device侧AI CPU进程打印的日志。
 
 本文中出现的日志文件名中的`id`和`pid`分别代表Device ID和业务进程ID，请以实际为准。
 
+<!-- npu="960,950,A3,910b,910,310p,310b" id14 -->
 程序运行过程中，还会将软件栈的维测信息记录在内存中，当程序运行出错或进程结束时落盘到文件，以免在程序运行过程中频繁产生和记录日志文件，影响性能，这部分信息保存在trace日志中，trace日志的产生机制比较独立，详细请参见[查看trace日志](viewing_trace_logs.md)。
+<!-- end id14 -->
 
 ## 日志记录格式
 

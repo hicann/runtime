@@ -42,7 +42,7 @@
 |存储路径|说明|
 |--|--|
 |`$HOME/ascend/log/debug/device-id/device-pid_*.log`|在Device侧运行应用程序产生的调试日志。主要包括Device侧AI CPU、HCCP等模块的日志。|
-|`$HOME/ascend/log/debug/plog/plog-pid_*.log`|在Host侧运行应用程序产生的调试日志。主要包括compiler中各组件（如GE、FE、AI CPU、TBE、HCCL等）、runtime中各组件（如AscendCL、GE、Runtime等）和Driver用户态日志。|
+|`$HOME/ascend/log/debug/plog/plog-pid_*.log`|在Host侧运行应用程序产生的调试日志。主要包括compiler中各组件（如GE、FE、AI CPU、TBE等）、runtime中各组件（如AscendCL、GE、Runtime等）和Driver用户态日志。|
 |`$HOME/ascend/log/run/device-id/device-pid_*.log`|在Device侧运行应用程序产生的运行日志。|
 |`$HOME/ascend/log/run/plog/plog-pid_*.log`|在Host侧运行应用程序产生的运行日志。|
 |`$HOME/ascend/log/security/device-id/device-pid_*.log`|在Device侧运行应用程序产生的安全日志。|
