@@ -44,7 +44,7 @@ static bool g_registerArch920xErrorBitMask = RegisterArch920xErrorBitMask();
 
 static void PrintArch920xCoreErrInfo(
     const StarsDeviceErrorInfo* const info, const uint64_t errorNumber, const uint32_t coreIdx, const Device* const dev,
-    const std::string& errorCode, const std::string& errorString)
+    const std::string& errorCode, const std::string& errorString, const std::string& rasFaultDesc)
 {
     const DavidOneCoreErrorInfo& coreErrInfo = info->u.davidCoreErrorInfo.info[coreIdx];
     const std::string syncMismatchInfo = GetAiCoreSyncMismatchInfo(coreErrInfo, dev);
@@ -79,6 +79,10 @@ static void PrintArch920xCoreErrInfo(
             << ", isconcurrentexe: " << coreErrInfo.isConcurrentExe << ".";
     } else {
         oss << ".";
+    }
+    if (!rasFaultDesc.empty()) {
+        RT_LOG_OUTER_MSG_IMPL(ErrorCode::EZ2001, oss.str().c_str(), "RAS", rasFaultDesc);
+        return;
     }
     RT_LOG_CALL_MSG(ERR_MODULE_TBE, "%s", oss.str().c_str());
 }
@@ -163,12 +167,15 @@ static rtError_t ProcessArch920xStarsCoreErrorInfo(
     const DeviceErrorProc* const insPtr)
 {
     UNUSED(insPtr);
+    const int64_t deviceTime = dev->GetDeviceCurrentTime();
     ProcessCoreErrorClass(dev, info);
     const uint16_t type = info->u.davidCoreErrorInfo.comm.type;
 
     TaskInfo* errTaskPtr = GetTaskInfo(
         dev, static_cast<uint32_t>(info->u.davidCoreErrorInfo.comm.streamId),
         static_cast<uint32_t>(info->u.davidCoreErrorInfo.comm.taskId), true);
+    const auto aixErrClass = static_cast<AixErrClass>(info->u.coreErrorInfo.comm.flag);
+    const std::string rasFaultDesc = QueryAndFormatRasFaultDavid(dev, deviceTime, aixErrClass);
 
     std::unordered_set<uint32_t> allSTaskId;
     for (uint32_t coreIdx = 0U; coreIdx < static_cast<uint32_t>(info->u.davidCoreErrorInfo.comm.coreNum); coreIdx++) {
@@ -177,7 +184,7 @@ static rtError_t ProcessArch920xStarsCoreErrorInfo(
         ProcessDavidStarsCoreErrorMapInfo(
             &(info->u.davidCoreErrorInfo.info[coreIdx]), errorString, errorCode, dev->GetChipType());
         AddExceptionRegInfo(info, coreIdx, type, errTaskPtr);
-        PrintArch920xCoreErrInfo(info, errorNumber, coreIdx, dev, errorCode, errorString);
+        PrintArch920xCoreErrInfo(info, errorNumber, coreIdx, dev, errorCode, errorString, rasFaultDesc);
         DavidOstTaskErrorProc(dev, &(info->u.davidCoreErrorInfo.info[coreIdx]), &allSTaskId);
     }
     return RT_ERROR_NONE;

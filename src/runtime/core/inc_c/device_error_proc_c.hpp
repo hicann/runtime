@@ -260,6 +260,8 @@ rtError_t ProcessStarsV2CoreTimeoutDfxInfo(
     const StarsDeviceErrorInfo* const info, const uint64_t errorNumber, const Device* const dev,
     const DeviceErrorProc* const insPtr);
 void ProcessCoreErrorClass(const Device* const dev, const StarsDeviceErrorInfo* const info);
+std::string QueryAndFormatRasFaultDavid(
+    const Device* const dev, const int64_t deviceTime, const AixErrClass aixErrClass);
 void AddExceptionRegInfo(
     const StarsDeviceErrorInfo* const starsInfo, const uint32_t coreIdx, const uint16_t type,
     const TaskInfo* errTaskPtr);

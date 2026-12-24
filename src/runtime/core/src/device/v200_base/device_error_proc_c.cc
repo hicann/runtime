@@ -651,7 +651,7 @@ void AddExceptionRegInfo(
 }
 
 // 查询 RAS 故障事件并格式化描述，用于 EZ2001 上报
-static std::string QueryAndFormatRasFaultDavid(
+std::string QueryAndFormatRasFaultDavid(
     const Device* const dev, const int64_t deviceTime, const AixErrClass aixErrClass)
 {
     const bool needReportUserErrcode =
