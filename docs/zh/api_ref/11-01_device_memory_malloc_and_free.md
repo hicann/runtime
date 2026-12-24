@@ -813,7 +813,7 @@ aclError aclrtGetMemUsageInfo(int32_t deviceId, aclrtMemUsageInfo *memUsageInfo,
 ### 产品支持情况
 
 <!-- npu="960" id84465 -->
-- Ascend 960DT系列产品：不支持
+- Ascend 960DT系列产品：支持
 <!-- end id84465 -->
 <!-- npu="950" id85 -->
 - Ascend 950PR&950DT系列产品：支持
