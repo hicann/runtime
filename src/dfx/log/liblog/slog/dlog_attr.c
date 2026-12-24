@@ -10,6 +10,7 @@
 
 #include "dlog_attr.h"
 #include "dlfcn.h"
+#include <stdatomic.h>
 #include "log_file_util.h"
 #include "log_print.h"
 #include "mmpa_api.h"
@@ -44,6 +45,8 @@ STATIC DlogAttr g_dlogAttr = {TOOL_MUTEX_INITIALIZER, {-1, 0, AOS_GEA, 0, 0}, {A
 void DlogAttrWriteLock(void) { LOCK_WARN_LOG(&g_dlogAttr.rwlock); }
 
 void DlogAttrUnlock(void) { UNLOCK_WARN_LOG(&g_dlogAttr.rwlock); }
+
+STATIC _Atomic bool g_dlogAttrAtforkRegistered = false;
 
 /**
  * @brief       : init aos type
@@ -343,8 +346,17 @@ STATIC void DlogInitSystemAttr(void)
  */
 void DlogInitGlobalAttr(void)
 {
-    int32_t ret = pthread_atfork(DlogAttrWriteLock, DlogAttrUnlock, DlogAttrUnlock);
-    NO_ACT_WARN_LOG(ret != 0, "attr can not register fork, ret=%d, strerr=%s.", ret, strerror(ToolGetErrorCode()));
+    /* issue #2119: register the atfork handlers only once per process: pthread_atfork accumulates
+     * handlers, a fork child re-init would double-lock the attr mutex in the fork prepare path;
+     * the guard is inherited across fork and kept across re-init, and a failed registration
+     * re-arms it so a later init retries */
+    if (!atomic_exchange_explicit(&g_dlogAttrAtforkRegistered, true, memory_order_acq_rel)) {
+        int32_t ret = pthread_atfork(DlogAttrWriteLock, DlogAttrUnlock, DlogAttrUnlock);
+        if (ret != 0) {
+            atomic_store_explicit(&g_dlogAttrAtforkRegistered, false, memory_order_release);
+        }
+        NO_ACT_WARN_LOG(ret != 0, "attr can not register fork, ret=%d, strerror=%s.", ret, strerror(ret));
+    }
     DlogAttrWriteLock();
     DlogInitSystemAttr();
     DlogInitUserAttr();

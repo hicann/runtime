@@ -16,6 +16,10 @@
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 
+#include <unistd.h>
+#include <sys/wait.h>
+#include <signal.h>
+
 #define DEFAULT_LOG_LEVEL 3
 
 extern "C" LogRt DlogInitModuleLogLevelByEnv(void);
@@ -199,4 +203,46 @@ TEST_F(LIBALOG_TEST, DlogLevelInit)
     unsetenv("ASCEND_MODULE_LOG_LEVEL");
     unsetenv("ASCEND_GLOBAL_EVENT_ENABLE");
     GlobalMockObject::reset();
+}
+
+/* issue #2119: a fork child re-initializing the log registered the attr atfork trio
+ * a second time, and its next fork() ran the same prepare handler twice and deadlocked
+ * on the non-recursive attr mutex; this target links real pthread mutexes (the slogd
+ * UT stubs them into no-ops), so the mechanism reproduces here */
+TEST_F(LIBALOG_TEST, NestedForkAfterChildReinitDoesNotDeadlock)
+{
+    dlog_init();
+    pid_t child = fork();
+    ASSERT_GE(child, 0) << "fork failed";
+    if (child == 0) {
+        dlog_init();
+        DlogInitGlobalAttr();
+        pid_t grandchild = fork();
+        if (grandchild == 0) {
+            _exit(0);
+        }
+        if (grandchild > 0) {
+            int32_t status = 0;
+            if ((waitpid(grandchild, &status, 0) == grandchild) && WIFEXITED(status) && (WEXITSTATUS(status) == 0)) {
+                _exit(0);
+            }
+        }
+        _exit(1);
+    }
+    int32_t status = 0;
+    bool exited = false;
+    for (int32_t spin = 0; spin < 100; spin++) { /* ~5s deadline */
+        if (waitpid(child, &status, WNOHANG) == child) {
+            exited = true;
+            break;
+        }
+        usleep(50000);
+    }
+    if (!exited) {
+        (void)kill(child, SIGKILL);
+        (void)waitpid(child, &status, 0);
+    }
+    EXPECT_TRUE(exited) << "child hung on the nested fork: attr atfork handlers were re-registered";
+    EXPECT_TRUE(WIFEXITED(status));
+    EXPECT_EQ(0, WEXITSTATUS(status));
 }
