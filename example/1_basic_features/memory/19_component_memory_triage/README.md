@@ -16,7 +16,7 @@
 | --- | --- |
 | A2（Atlas A2系列产品） | √ |
 | A3（Atlas A3系列产品） | √ |
-| A5（Ascend 950PR/Ascend 950DT） | × |
+| A5（Ascend 950PR/Ascend 950DT） | √ |
 
 ## 编译运行
 
@@ -45,7 +45,7 @@ bash run.sh 64 1
   - `aclInit`：进行初始化配置。
   - `aclrtSetDevice`：绑定可见 Device 0。
 - 组件内存排查：
-  - `aclrtGetMemUsageInfo`：查询组件名称、当前内存占用和峰值，驱动排查优先级判断。（A2、A3支持，A5不支持）
+  - `aclrtGetMemUsageInfo`：查询组件名称、当前内存占用和峰值，驱动排查优先级判断。
 - 资源清理：
   - `aclrtResetDevice`：释放所绑定 Device 的资源。
   - `aclFinalize`：实现去初始化。

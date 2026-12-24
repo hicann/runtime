@@ -16,7 +16,7 @@ Counters use bytes, while threshold arguments use MiB (1 MiB = 1048576 bytes). T
 | --- | --- |
 | A2 (Atlas A2 series products) | Yes |
 | A3 (Atlas A3 series products) | Yes |
-| A5 (Ascend 950PR/Ascend 950DT) | No |
+| A5 (Ascend 950PR/Ascend 950DT) | Yes |
 
 
 ## Compile and Run
@@ -46,7 +46,7 @@ The key features and interfaces used in this sample are:
   - `aclInit`: Initializes the runtime configuration.
   - `aclrtSetDevice`: Binds visible device 0.
 - Component memory investigation:
-  - `aclrtGetMemUsageInfo`: Queries component names, current usage, and peaks to determine investigation priorities. (Supported on A2 and A3; unsupported on A5.)
+  - `aclrtGetMemUsageInfo`: Queries component names, current usage, and peaks to determine investigation priorities.
 - Resource cleanup:
   - `aclrtResetDevice`: Releases resources for the bound device.
   - `aclFinalize`: Finalizes the runtime.
