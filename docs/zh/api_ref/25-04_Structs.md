@@ -554,8 +554,8 @@ typedef struct aclmdlRITaskParams {
 | eventRecordTaskParams | Event Record任务（通常对应aclrtRecordEvent或aclrtRecordEventWithFlag接口下发的任务）的参数。类型定义请参见[aclmdlRIEventRecordTaskParams](#aclmdlRIEventRecordTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)设置时，仅支持通过aclrtRecordEventWithFlag下发且flag为ACL_EVENT_RECORD_EXTERNAL的任务，将`type`设为`ACL_MODEL_RI_TASK_EVENT_RECORD`并填写该成员，`recordFlag`仅支持`ACL_EVENT_RECORD_EXTERNAL`。 |
 | eventWaitTaskParams | Event Wait任务（通常对应aclrtStreamWaitEvent、aclrtStreamWaitEventWithTimeout或aclrtStreamWaitEventWithFlag接口下发的任务）的参数。类型定义请参见[aclmdlRIEventWaitTaskParams](#aclmdlRIEventWaitTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)设置时，仅支持通过aclrtStreamWaitEventWithFlag下发且flag为ACL_EVENT_WAIT_EXTERNAL、捕获时timeout为0的任务，将`type`设为`ACL_MODEL_RI_TASK_EVENT_WAIT`并填写该成员，`waitFlag`仅支持`ACL_EVENT_WAIT_EXTERNAL`。 |
 | eventResetTaskParams | Event Reset任务（通常对应aclrtResetEvent接口下发的任务）的参数。类型定义请参见[aclmdlRIEventResetTaskParams](#aclmdlRIEventResetTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
-| valueWriteTaskParams | Value Write任务（通常对应aclrtValueWrite接口下发的任务）的参数。类型定义请参见[aclmdlRIValueWriteTaskParams](#aclmdlRIValueWriteTaskParams)。 |
-| valueWaitTaskParams | Value Wait任务（通常对应aclrtValueWait接口下发的任务）的参数。类型定义请参见[aclmdlRIValueWaitTaskParams](#aclmdlRIValueWaitTaskParams)。 |
+| valueWriteTaskParams | Value Write任务（通常对应aclrtValueWrite接口下发的任务）的参数。类型定义请参见[aclmdlRIValueWriteTaskParams](#aclmdlRIValueWriteTaskParams)。调用aclmdlRITaskSetParams更新Value Write任务参数时，aclmdlRITaskParams.taskGrp和opInfoPtr必须为nullptr，opInfoSize必须为0。 |
+| valueWaitTaskParams | Value Wait任务（通常对应aclrtValueWait接口下发的任务）的参数。类型定义请参见[aclmdlRIValueWaitTaskParams](#aclmdlRIValueWaitTaskParams)。调用aclmdlRITaskSetParams更新Value Wait任务参数时，aclmdlRITaskParams.taskGrp和opInfoPtr必须为nullptr，opInfoSize必须为0。 |
 | memcpyTaskParams | 内存复制任务（通常对应aclrtMemcpyAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpyTaskParams](#aclmdlRIMemcpyTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_MEMCPY`并填写该成员。 |
 | memcpy2DTaskParams | 二维内存复制任务（通常对应aclrtMemcpy2dAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpy2DTaskParams](#aclmdlRIMemcpy2DTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
 | memsetTaskParams | 内存初始化任务（通常对应aclrtMemsetAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemsetTaskParams](#aclmdlRIMemsetTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_MEMSET`并填写该成员。 |
@@ -585,10 +585,6 @@ typedef struct aclmdlRIValueWaitTaskParams {
 | value | 需与内存中的数据作比较的值。 |
 | flag | 比较的方式，等满足条件后解除阻塞。取值请参见[aclrtValueWait](11-09_stream_memory_operation.md#aclrtValueWait)中的说明。 |
 
-调用aclmdlRITaskSetParams更新Value Wait任务参数时，还需满足以下约束：
-
-- aclmdlRITaskParams.taskGrp和opInfoPtr必须为nullptr，opInfoSize必须为0。
-
 <br>
 
 <a id="aclmdlRIValueWriteTaskParams"></a>
@@ -606,10 +602,6 @@ typedef struct aclmdlRIValueWriteTaskParams {
 | --- | --- |
 | devAddr | Device侧内存地址，设置时必须为有效的Device内存地址。<br>此处需用户提前申请Device内存（例如调用aclrtMalloc接口），devAddr要求8Byte对齐，有效内存位宽为64bit。 |
 | value | 需向内存中写入的数据。 |
-
-调用aclmdlRITaskSetParams更新Value Write任务参数时，还需满足以下约束：
-
-- aclmdlRITaskParams.taskGrp和opInfoPtr必须为nullptr，opInfoSize必须为0。
 
 <br>
 

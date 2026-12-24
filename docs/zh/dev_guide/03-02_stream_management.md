@@ -30,7 +30,7 @@ Runtime中的Stream均为非阻塞式Stream，默认Stream不会跟显式创建�
 aclrtStream stream;
 aclrtCreateStream(&stream);
 
-// 在Stream上下发Host->Device复制任务、MyKernel任务、和Device->Host复制任务
+// 在Stream上下发Host->Device复制任务、MyKernel任务和Device->Host复制任务
 aclrtMemcpyAsync(devPtr, devSize, hostPtr, hostSize, ACL_MEMCPY_HOST_TO_DEVICE, stream);
 myKernel<<<8, nullptr, stream>>>();
 aclrtMemcpyAsync(hostPtr, hostSize, devPtr, devSize, ACL_MEMCPY_DEVICE_TO_HOST, stream);
@@ -176,12 +176,12 @@ aclrtDestroyStream(stream);
 
 Stream的优先级主要用于影响任务的调度顺序，而非强制规定严格的执行序列。用户可以通过调整Stream的优先级来引导任务的执行顺序，但无法以此强制保证任务间的绝对顺序。
 
-调用aclrtCreateStreamWithConfig接口创建Stream时可指定Stream的优先级。允许设置的优先级范围，可以通过aclrtDeviceGetStreamPriorityRange接口获取最小优先级、最大优先级。
+调用aclrtCreateStreamWithConfig接口创建Stream时可指定Stream的优先级。允许设置的优先级范围，可以通过aclrtDeviceGetStreamPriorityRange接口获取最小或最大优先级。
 
 以下为示例代码，不可以直接拷贝编译运行，仅供参考。
 
 ```c
-// 查询当前设备支持的Stream最小、最大优先级
+// 查询当前设备支持的Stream最小或最大优先级
 aclrtDeviceGetStreamPriorityRange(&leastPriority, &greatestPriority);
 
 // 创建具有最高和最低优先级的Stream

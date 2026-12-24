@@ -2322,7 +2322,7 @@ aclError aclmdlRIDestroyRegisterCallback(aclmdlRI modelRI, aclrtCallback func, v
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: | --- |
 | modelRI | 输入 | 模型运行实例。类型定义请参见[aclmdlRI](25-05_Typedefs.md#aclmdlRI)。 |
-| func | 输入 | 回调函数。<br>回调函数的函数原型为：<br>typedef void (*aclrtCallback)(void*userData); |
+| func | 输入 | 回调函数。<br>回调函数的函数原型为：<br>`typedef void (*aclrtCallback)(void* userData);` |
 | userData | 输入 | 待传递给回调函数的用户数据的指针。<br>可以为NULL，表示不需要额外传递数据。 |
 
 ### 返回值说明

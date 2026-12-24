@@ -53,7 +53,7 @@ aclError aclInit(const char *configPath)
 
 初始化函数。
 
-使用acl接口开发应用时，必须先调用aclInit接口，否则可能会导致后续系统内部资源初始化出错，进而导致其它业务异常。
+使用acl接口开发应用时，必须先调用aclInit接口，否则可能会导致后续系统内部资源初始化出错，进而导致其他业务异常。
 
 ### 参数说明
 
@@ -95,7 +95,7 @@ aclError aclInit(const char *configPath)
  <!-- end id1 -->
 
 <!-- npu="IPV350" id2 -->
-- 一个进程内支持多次调用aclInit接口初始化，但要求aclInit接口与[aclFinalize](#aclFinalize)去初始化接口数量匹配，支持以下场景：
+- 对于IPV350，一个进程内支持多次调用aclInit接口初始化，但要求aclInit接口与[aclFinalize](#aclFinalize)去初始化接口数量匹配，支持以下场景：
     - 成对调用aclInit、aclFinalize接口，分别实现初始化、去初始化，在每对aclInit和aclFinalize中正常处理业务，同时每次aclInit接口中的json配置都能生效：
 
         ```text
@@ -119,13 +119,13 @@ aclError aclInit(const char *configPath)
 
             ![](figures/paired_invoking_aclInit_aclFinalize.png)
 
-- 模型推理（同步）场景下，若开启Dump功能，只支持在一个进程中对一个或多个模型执行Dump操作，由于资源限制，其它进程中不建议启动推理程序，否则可能造成Dump异常。
+- 对于IPV350，模型推理（同步）场景下，若开启Dump功能，只支持在一个进程中对一个或多个模型执行Dump操作，由于资源限制，其他进程中不建议启动推理程序，否则可能造成Dump异常。
 
     若对多个模型执行Dump操作，多个模型必须串行；
 
     建议单线程内对模型执行Dump操作，否则可能出现Dump数据文件路径中的序号（即data\_index）不准确，导致Dump数据存放的目录异常。
 
-- 模型推理（异步）场景下，若开启Dump功能，建议一次异步推理、一次流同步，否则可能出现Dump数据文件路径中的序号（即data\_index）不准确，导致Dump数据存放的目录异常。
+- 对于IPV350，模型推理（异步）场景下，若开启Dump功能，建议一次异步推理、一次流同步，否则可能出现Dump数据文件路径中的序号（即data\_index）不准确，导致Dump数据存放的目录异常。
 <!-- end id2 -->
 
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id8 -->
@@ -176,7 +176,7 @@ aclError aclInit(const char *configPath)
 ```
 
 <!-- npu="IPV350" id3 -->
-IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型Dump配置、且在模型加载时加载exeom文件时，则dbg文件要存放在json配置文件中dump\_path参数指定的路径下，才可以生成dump数据文件，用于后续的精度问题定位及分析。exeom文件以及dbg文件是在模型转换时生成，请参见《[ATC离线模型编译工具](https://gitcode.com/cann/ge/blob/master/docs/zh/user_guides/atc_tools/README.md)》中的“参数说明 \> 基础功能参数 \> 总体选项 \> --mode”。
+对于IPV350，只支持模型Dump配置，不支持单算子Dump配置。若开启模型Dump配置、且在模型加载时加载exeom文件时，则dbg文件要存放在json配置文件中dump\_path参数指定的路径下，才可以生成dump数据文件，用于后续的精度问题定位及分析。exeom文件以及dbg文件是在模型转换时生成，请参见《[ATC离线模型编译工具](https://gitcode.com/cann/ge/blob/master/docs/zh/user_guides/atc_tools/README.md)》中的“参数说明 \> 基础功能参数 \> 总体选项 \> --mode”。
 <!-- end id3 -->
 
 ### 异常算子Dump配置
@@ -220,7 +220,7 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
 
             您可以单击[Link](https://www.hiascend.com/hardware/firmware-drivers/commercial)，在“固件与驱动”页面下载Ascend HDK  25.0.RC1或更高版本的驱动安装包，并参考相应版本的文档进行安装、升级。
 
-        - 导出dump文件过程中，会暂停问题算子所在的AI Core，因此可能会影响Device上其它业务进程的正常执行，导出dump文件后，AI Core会自动恢复。因此，多个Host侧用户业务进程指定同一个Device的场景下，不建议使用aic\_err\_detail\_dump选项。
+        - 导出dump文件过程中，会暂停问题算子所在的AI Core，因此可能会影响Device上其他业务进程的正常执行，导出dump文件后，AI Core会自动恢复。因此，多个Host侧用户业务进程指定同一个Device的场景下，不建议使用aic\_err\_detail\_dump选项。
         - 导出dump文件后，会强制退出Host侧用户业务进程，强制退出过程中的报错可不作为AI Core问题分析的输入。
         - 配置aic\_err\_detail\_dump选项后，如果生成了dump文件，但不是\*.core文件，则表示aic\_err\_detail\_dump对应的功能没有使能成功，系统自动切换为按aic\_err\_brief\_dump选项dump。
     <!-- end id5 -->
@@ -265,7 +265,7 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
 
     dump\_path支持配置绝对路径或相对路径：
 
-    - 绝对路径配置以“/“开头，例如：/home。
+    - 绝对路径配置以`/`开头，例如：/home。
     - 相对路径配置直接以目录名开始，例如：output。
 
 - 溢出算子Dump配置，不能与模型Dump配置或单算子Dump配置同时开启，否则会返回报错。
@@ -273,7 +273,7 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
 
 ### 算子Dump Watch模式配置
 
-**算子Dump Watch模式配置**，用于开启指定算子输出数据的观察模式。在定位部分算子精度问题且已排除算子本身的计算问题后，若怀疑被其它算子踩踏内存导致精度问题，可开启Dump Watch模式。**默认不开启Dump Watch模式。**
+**算子Dump Watch模式配置**，用于开启指定算子输出数据的观察模式。在定位部分算子精度问题且已排除算子本身的计算问题后，若怀疑被其他算子踩踏内存导致精度问题，可开启Dump Watch模式。**默认不开启Dump Watch模式。**
 
 将dump\_scene参数设置为watcher，开启算子Dump Watch模式，配置文件中的示例内容如下，配置效果为：（1）当执行完A算子、B算子时，会把C算子和D算子的输出Dump出来；（2）当执行完C算子、D算子时，也会把C算子和D算子的输出Dump出来。将（1）、（2）中的C算子、D算子的Dump文件进行比较，用于排查A算子、B算子是否会踩踏C算子、D算子的输出内存。
 
@@ -298,7 +298,7 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
 
 - 若开启算子Dump Watch模式，则不支持同时开启溢出算子Dump（配置dump\_debug参数）或开启单算子模型Dump（配置dump\_op\_switch参数），否则报错。该模式在单算子API Dump场景下不生效。
 
-- 在dump\_list中，通过layer参数配置可能踩踏其它算子内存的算子名称，通过watcher\_nodes参数配置可能被其它算子踩踏输出内存导致精度有问题的算子名称。
+- 在dump\_list中，通过layer参数配置可能踩踏其他算子内存的算子名称，通过watcher\_nodes参数配置可能被其他算子踩踏输出内存导致精度有问题的算子名称。
     - 若不指定layer，则模型内所有支持Dump的算子在执行后，都会将watcher\_nodes中配置的算子的输出Dump出来。
     - layer和watcher\_nodes处配置的算子都必须是静态图、静态子图中的算子，否则不生效。
     - 若layer和watcher\_nodes处配置的算子名称相同，或者layer处配置的是集合通信类算子（算子类型以Hcom开头，例如HcomAllReduce），则只导出watcher\_nodes中所配置算子的dump文件。
@@ -387,7 +387,7 @@ IPV350只支持模型Dump配置，不支持单算子Dump配置。若开启模型
 ### 算子缓存信息老化配置
 
 <!-- npu="IPV350" id14 -->
-IPV350不支持算子缓存信息老化配置。
+对于IPV350，不支持算子缓存信息老化配置。
 <!-- end id14 -->
 
 **算子缓存信息老化配置**，通过单算子模型方式执行单个算子时（aclopUpdateParams接口执行单算子除外），为节约内存和平衡调用性能，可通过max\_opqueue\_num参数配置“算子类型-单算子模型”映射队列的最大长度，如果长度达到最大，则会先删除长期未使用的映射信息以及缓存中的单算子模型，再加载最新的映射信息以及对应的单算子模型。如果不配置映射队列的最大长度，则**默认最大长度为20000**。
@@ -766,7 +766,7 @@ aclError aclInitCallbackRegister(aclRegisterCallbackType type, aclInitCallbackFu
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: | --- |
 | type | 输入 | 注册类型，按照不同的功能区分，请参见[aclRegisterCallbackType](25-02_Enumerations.md#aclRegisterCallbackType)。 |
-| cbFunc | 输入 | 初始化回调函数。<br>回调函数的函数原型为：<br>typedef [aclError](25-01_aclError.md#aclError) (*aclInitCallbackFunc)(const char*configStr, size_t len, void *userData);<br>configStr跟aclInit接口中的json文件内容保持一致；len表示json文件内容的长度，单位Byte。 |
+| cbFunc | 输入 | 初始化回调函数。<br>回调函数的函数原型为：<br>`typedef aclError (*aclInitCallbackFunc)(const char* configStr, size_t len, void* userData);`<br>configStr跟aclInit接口中的json文件内容保持一致；len表示json文件内容的长度，单位Byte。 |
 | userData | 输入 | 待传递给回调函数的用户数据的指针。 |
 
 ### 返回值说明
@@ -885,7 +885,7 @@ aclError aclFinalizeCallbackRegister(aclRegisterCallbackType type, aclFinalizeCa
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: | --- |
 | type | 输入 | 注册类型，按照不同的功能区分，请参见[aclRegisterCallbackType](25-02_Enumerations.md#aclRegisterCallbackType)。 |
-| cbFunc | 输入 | 去初始化回调函数。<br>回调函数定义如下：<br>typedef [aclError](25-01_aclError.md#aclError) (*aclFinalizeCallbackFunc)(void*userData); |
+| cbFunc | 输入 | 去初始化回调函数。<br>回调函数定义如下：<br>`typedef aclError (*aclFinalizeCallbackFunc)(void* userData);` |
 | userData | 输入 | 待传递给回调函数的用户数据的指针。 |
 
 ### 返回值说明

@@ -143,7 +143,7 @@ Runtime使用`ACL_DEPRECATED_MESSAGE`宏标记废弃接口，在废弃周期内�
 
 ```c
 // 废弃接口声明示例
-ACL_DEPRECATED_MESSAGE("aclrtQueryEvent is deprecated since 8.5.0, Will be removed after 2026/12/30,"
+ACL_DEPRECATED_MESSAGE("aclrtQueryEvent is deprecated since 8.5.0, will be removed after 2026/12/30,"
                        " use aclrtQueryEventStatus instead.")
 ACL_FUNC_VISIBILITY aclError aclrtQueryEvent(aclrtEvent event, aclrtEventStatus *status);
 ```
@@ -151,7 +151,7 @@ ACL_FUNC_VISIBILITY aclError aclrtQueryEvent(aclrtEvent event, aclrtEventStatus 
 编译时将产生警告信息：
 
 ```text
-warning: 'aclrtQueryEvent' is deprecated: aclrtQueryEvent is deprecated since 8.5.0, Will be removed after 2026/12/30, use aclrtQueryEventStatus instead. [-Wdeprecated-declarations]
+warning: 'aclrtQueryEvent' is deprecated: aclrtQueryEvent is deprecated since 8.5.0, will be removed after 2026/12/30, use aclrtQueryEventStatus instead. [-Wdeprecated-declarations]
 ```
 
 #### 废弃接口生命周期
@@ -170,7 +170,7 @@ warning: 'aclrtQueryEvent' is deprecated: aclrtQueryEvent is deprecated since 8.
 typedef enum aclrtLaunchKernelAttrId {
     ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE
         ACL_DEPRECATED_MESSAGE(
-            "ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE is deprecated since 9.0.0, Will be removed after 2027/3/30,"
+            "ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE is deprecated since 9.0.0, will be removed after 2027/3/30,"
             " use ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE instead.") = 2,
     ACL_RT_LAUNCH_KERNEL_ATTR_DYN_UBUF_SIZE = 2,  // 替代值，同编号
     ...
@@ -178,7 +178,7 @@ typedef enum aclrtLaunchKernelAttrId {
 
 typedef union aclrtLaunchKernelAttrValue {
     ACL_DEPRECATED_MESSAGE(
-        "aclrtLaunchKernelAttrValue.localMemorySize is deprecated since 9.0.0, Will be removed after 2027/3/30,"
+        "aclrtLaunchKernelAttrValue.localMemorySize is deprecated since 9.0.0, will be removed after 2027/3/30,"
         " use aclrtLaunchKernelAttrValue.dynUBufSize instead.")
     uint32_t localMemorySize;  // 废弃成员
     uint32_t dynUBufSize;      // 替代成员

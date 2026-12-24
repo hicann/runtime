@@ -117,7 +117,7 @@ aclError aclrtGetSysParamOpt(aclSysParamOpt opt, int64_t *value)
 
 获取当前进程中的运行时参数值。
 
-如果不调用[aclrtSetSysParamOpt](#aclrtSetSysParamOpt)接口设置运行时参数的值，直接调用本接口可获取各参数的默认值0，表示不开启确定性计算或内存访问越界检测；调用[aclrtSetSysParamOpt](#aclrtSetSysParamOpt)接口设置运行时参数值后，若需获取参数值，需调用[aclrtGetSysParamOpt](#aclrtGetSysParamOpt)接口。
+如果不调用[aclrtSetSysParamOpt](#aclrtSetSysParamOpt)接口设置运行时参数的值，直接调用本接口可获取各参数的默认值0，表示不开启确定性计算或内存访问越界检测。
 
 ### 参数说明
 

@@ -108,10 +108,10 @@ aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy)
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id14 -->
 - 本接口不会初始化内存内容，建议在使用内存前先调用[aclrtMemset](11-03_memory_copy_and_set.md#aclrtMemset)接口初始化内存，清除内存中的随机数。
 - 本接口内部不会进行隐式的Device同步或流同步，如果申请内存成功或申请内存失败会立刻返回结果。
-- policy处仅支持配置单个枚举项，不支持配置多个枚举项位或。
+- policy处仅支持配置单个枚举项，不支持配置多个枚举项按位或。
 
   <!-- npu="IPV350" id11 -->
-  但对于IPV350，policy处支持配置单个枚举项，也支持配置多个枚举项位或。位或时，支持这三项（ACL\_MEM\_MALLOC\_HUGE\_FIRST、ACL\_MEM\_MALLOC\_HUGE\_ONLY、ACL\_MEM\_MALLOC\_NORMAL\_ONLY）与这两项（ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH、ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH）组合，**例如**：ACL\_MEM\_MALLOC\_HUGE\_FIRST | ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH
+  但对于IPV350，policy处支持配置单个枚举项，也支持配置多个枚举项按位或。按位或时，支持这三项（ACL\_MEM\_MALLOC\_HUGE\_FIRST、ACL\_MEM\_MALLOC\_HUGE\_ONLY、ACL\_MEM\_MALLOC\_NORMAL\_ONLY）与这两项（ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH、ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH）组合，**例如**：ACL\_MEM\_MALLOC\_HUGE\_FIRST | ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH
   <!-- end id11 -->
   <!-- npu="5162A" id10 -->
   对于Hisilicon5162A，policy仅支持ACL\_MEM\_MALLOC\_NORMAL\_ONLY。
@@ -248,10 +248,10 @@ aclError aclrtMallocAlign32(void **devPtr, size_t size, aclrtMemMallocPolicy pol
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id20 -->
 - 本接口分配的内存不会对内容进行初始化。
 - 本接口内部不会进行隐式的Device同步或流同步。如果申请内存成功或申请内存失败会立刻返回结果。
-- policy处仅支持配置单个枚举项，不支持配置多个枚举项位或。
+- policy处仅支持配置单个枚举项，不支持配置多个枚举项按位或。
 
   <!-- npu="IPV350" id29 -->
-  但对于IPV350，policy处支持配置单个枚举项，也支持配置多个枚举项位或。位或时，支持这三项（ACL\_MEM\_MALLOC\_HUGE\_FIRST、ACL\_MEM\_MALLOC\_HUGE\_ONLY、ACL\_MEM\_MALLOC\_NORMAL\_ONLY）与这两项（ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH、ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH）组合，**例如**：ACL\_MEM\_MALLOC\_HUGE\_FIRST | ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH
+  但对于IPV350，policy处支持配置单个枚举项，也支持配置多个枚举项按位或。按位或时，支持这三项（ACL\_MEM\_MALLOC\_HUGE\_FIRST、ACL\_MEM\_MALLOC\_HUGE\_ONLY、ACL\_MEM\_MALLOC\_NORMAL\_ONLY）与这两项（ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH、ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH）组合，**例如**：ACL\_MEM\_MALLOC\_HUGE\_FIRST | ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH
   <!-- end id29 -->
 
 - 频繁调用aclrtMallocAlign32接口申请内存、调用[aclrtFree](11-01_device_memory_malloc_and_free.md#aclrtFree)接口释放内存，会损耗性能，建议用户提前做内存预先分配或二次管理，避免频繁申请/释放内存。
@@ -337,7 +337,7 @@ aclError aclrtMallocCached(void **devPtr, size_t size, aclrtMemMallocPolicy poli
 
 ### 功能说明
 
-在Device上申请size大小的线性内存，通过\*devPtr返回已分配内存的指针，该接口在任何场景下申请的内存都是支持Cache缓存。
+在Device上申请size大小的线性内存，通过\*devPtr返回已分配内存的指针，该接口在任何场景下申请的内存均支持Cache缓存。
 
 使用aclrtMallocCached接口申请的内存与使用[aclrtMalloc](#aclrtMalloc)接口申请的内存是等价的，都支持Cache缓存，不需要用户处理CPU与NPU之间的Cache一致性。使用本接口申请的内存，需要通过[aclrtFree](#aclrtFree)接口或[aclrtFreeWithDevSync](#aclrtFreeWithDevSync)接口释放内存。
 
@@ -355,7 +355,7 @@ aclError aclrtMallocCached(void **devPtr, size_t size, aclrtMemMallocPolicy poli
 
 ### 约束说明
 
-policy处仅支持配置单个枚举项，不支持配置多个枚举项位或。且仅支持以下枚举项：ACL\_MEM\_MALLOC\_HUGE\_FIRST、ACL\_MEM\_MALLOC\_HUGE\_ONLY、ACL\_MEM\_MALLOC\_NORMAL\_ONLY、ACL\_MEM\_MALLOC\_HUGE1G\_ONLY。
+policy处仅支持配置单个枚举项，不支持配置多个枚举项按位或。且仅支持以下枚举项：ACL\_MEM\_MALLOC\_HUGE\_FIRST、ACL\_MEM\_MALLOC\_HUGE\_ONLY、ACL\_MEM\_MALLOC\_NORMAL\_ONLY、ACL\_MEM\_MALLOC\_HUGE1G\_ONLY。
 
 <br>
 <br>
@@ -544,7 +544,7 @@ aclError aclrtMallocWithCfg(void **devPtr, size_t size, aclrtMemMallocPolicy pol
 ### 约束说明
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id19 -->
 
-policy处支持配置单个枚举项，也支持配置多个枚举项位或。位或时，支持以下3组中枚举项组合，例如ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH | ACL\_MEM\_ACCESS\_USER\_SPACE\_READONLY | ACL\_MEM\_MALLOC\_HUGE\_FIRST：
+policy处支持配置单个枚举项，也支持配置多个枚举项按位或。按位或时，支持以下3组中枚举项组合，例如ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH | ACL\_MEM\_ACCESS\_USER\_SPACE\_READONLY | ACL\_MEM\_MALLOC\_HUGE\_FIRST：
 
 - 用于区分高、低带宽：ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH、ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH
 - 用于控制申请的内存在用户态为只读：ACL\_MEM\_ACCESS\_USER\_SPACE\_READONLY
@@ -916,7 +916,7 @@ Ascend 960DT系列产品、Ascend 950PR&950DT系列产品中不再有单独的DV
 | --- | :---: | --- |
 | addrList | 输入 | Device内存地址数组。 |
 | size | 输入 | addrList数组大小。 |
-| memType | 输入 | Device内存类型。若addrList数组中有多种不同类型的内存地址，则memType处需配置为多种内存类型位或，例如配置为：ACL_RT_MEM_TYPE_DEV \| ACL_RT_MEM_TYPE_DVPP <br><br>当前支持设置为如下宏：<br>  - ACL_RT_MEM_TYPE_DEV：表示调用[aclrtMalloc](11-01_device_memory_malloc_and_free.md#aclrtMalloc)、[aclrtMallocWithCfg](11-01_device_memory_malloc_and_free.md#aclrtMallocWithCfg)等接口申请的Device内存。<br>  - ACL_RT_MEM_TYPE_DVPP：表示DVPP专用的Device内存，可调用相关内存申请接口（例如hi_mpi_dvpp_malloc）申请该内存。<br>  - ACL_RT_MEM_TYPE_RSVD：表示调用[aclrtReserveMemAddress](11-04_virtual_memory_management.md#aclrtReserveMemAddress)接口预留的虚拟内存。<br><br><br>宏定义如下：<br>#define ACL_RT_MEM_TYPE_DEV  (0X2U)<br>#define ACL_RT_MEM_TYPE_DVPP  (0X8U)<br>#define ACL_RT_MEM_TYPE_RSVD  (0X10U) |
+| memType | 输入 | Device内存类型。若addrList数组中有多种不同类型的内存地址，则memType处需配置为多种内存类型按位或，例如配置为：ACL_RT_MEM_TYPE_DEV \| ACL_RT_MEM_TYPE_DVPP <br><br>当前支持设置为如下宏：<br>  - ACL_RT_MEM_TYPE_DEV：表示调用[aclrtMalloc](11-01_device_memory_malloc_and_free.md#aclrtMalloc)、[aclrtMallocWithCfg](11-01_device_memory_malloc_and_free.md#aclrtMallocWithCfg)等接口申请的Device内存。<br>  - ACL_RT_MEM_TYPE_DVPP：表示DVPP专用的Device内存，可调用相关内存申请接口（例如hi_mpi_dvpp_malloc）申请该内存。<br>  - ACL_RT_MEM_TYPE_RSVD：表示调用[aclrtReserveMemAddress](11-04_virtual_memory_management.md#aclrtReserveMemAddress)接口预留的虚拟内存。<br><br><br>宏定义如下：<br>#define ACL_RT_MEM_TYPE_DEV  (0X2U)<br>#define ACL_RT_MEM_TYPE_DVPP  (0X8U)<br>#define ACL_RT_MEM_TYPE_RSVD  (0X10U) |
 | checkResult | 输出 | 检查addrList数组中内存地址类型与memType处是否匹配，1表示匹配，0表示不匹配。 |
 | reserve | 输入 | 预留参数，当前固定配置为0。 |
 

@@ -27,7 +27,7 @@ aclrtResetDeviceForce(deviceId);
 aclFinalize();
 ```
 
-若不显式调用aclrtSetDevice接口，可在aclInit接口的json文件中指定默认Device，例如：
+若不显式调用aclrtSetDevice接口，可在aclInit接口的json文件中指定默认Device，例如acl.json文件内容如下：
 
 ```c
 {
@@ -42,10 +42,12 @@ aclFinalize();
 ```c
 // 初始化
 int32_t deviceId = 0;
-aclInit(nullptr);
+// 在acl.json中配置默认Device的ID
+const char *aclConfigPath = "acl.json";
+aclInit(aclConfigPath);
 
-// 启用DefaultDevice后，可以不显式调用aclrtSetDevice直接调用运行时接口
-// 接口中会按json配置文件指定的device，进行隐式aclrtSetDevice
+// 启用默认Device功能后，可以不显式调用aclrtSetDevice直接调用运行时接口
+// 接口中会按json配置文件指定的Device，进行隐式aclrtSetDevice
 aclrtMalloc(&devPtr, size, 0);
 
 ......

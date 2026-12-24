@@ -186,7 +186,7 @@ typedef enum {
 <!-- end id3 -->
 
 <!-- npu="IPV350" id4 -->
-对于33\~41的枚举选项，当前不支持。
+对于IPV350，当前不支持33\~41的枚举选项。
 <!-- end id4 -->
 
 <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id1 -->

@@ -26,7 +26,7 @@
 
 您需要根据实际使用的acl接口来include依赖的文件，各头文件的用途如下表所示。
 
-acl接口的头文件在“\${INSTALL_DIR}/include/”目录下，库文件在“\${INSTALL_DIR}/lib64/”目录下。\${INSTALL_DIR}请替换为CANN软件安装后文件存储路径。以root用户安装为例，安装后文件默认存储路径为：/usr/local/Ascend/cann。
+acl接口的头文件在`${INSTALL_DIR}/include/`目录下，库文件在`${INSTALL_DIR}/lib64/`目录下。`${INSTALL_DIR}`请替换为CANN软件安装后文件存储路径。以root用户安装为例，安装后文件默认存储路径为`/usr/local/Ascend/cann`。
 
 >**须知：**
 >编译acl接口程序时，请按照include的头文件依赖对应的库文件，如果引用多余的库文件（例如libascendcl.a），可能导致版本功能异常或后续版本升级时存在兼容性问题。
@@ -147,7 +147,7 @@ Runtime API中的废弃项（例如接口、返回码等），自指定版本在
 
 - [aclSysParamOpt](25-02_Enumerations.md#aclsysparamopt)枚举中的`ACL_OPT_STRONG_CONSISTENCY`枚举项
 
-    `ACL_OPT_STRONG_CONSISTENCY`枚举项在CANN 9.2.0版本标记为废弃，将在2027年9月30日之后的版本删除，请替换为：`ACL_OPT_DETERMINISTIC`枚举项。配置值设为`2`。
+    `ACL_OPT_STRONG_CONSISTENCY`枚举项在CANN 9.2.0版本标记为废弃，将在2027年9月30日之后的版本删除，请替换为：`ACL_OPT_DETERMINISTIC`枚举项，值为`2`。
 
 - [aclrtLaunchKernelAttrId](25-02_Enumerations.md#aclrtLaunchKernelAttrId)枚举中的`ACL_RT_LAUNCH_KERNEL_ATTR_LOCAL_MEMORY_SIZE`枚举项
 
@@ -185,4 +185,6 @@ Runtime API中的废弃项（例如接口、返回码等），自指定版本在
 
 - libascendcl.so
 
-    libascendcl.so文件位于`${install_path}/ascend-toolkit/latest/lib64`路径下，在CANN 8.5.0版本标记为废弃，计划在2026年12月30日之后的版本删除。使用Runtime接口的应用请迁移至`libacl_rt.so`，使用Profiling接口的应用请迁移至`libmsprofiler.so`。
+    libascendcl.so文件位于`${INSTALL_DIR}/lib64/`路径下，在CANN 8.5.0版本标记为废弃，计划在2026年12月30日之后的版本删除。使用Runtime接口的应用请迁移至`libacl_rt.so`，使用Profiling接口的应用请迁移至`libmsprofiler.so`。
+
+    `${INSTALL_DIR}`请替换为CANN软件安装后文件存储路径。以root用户安装为例，安装后文件默认存储路径为`/usr/local/Ascend/cann`。

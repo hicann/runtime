@@ -98,7 +98,7 @@ aclError aclrtSetDevice(int32_t deviceId)
 指定当前线程中用于运算的Device。在不同线程中支持调用aclrtSetDevice接口指定同一个Device用于运算。
 
 <!-- npu="960,950,A3,910b,910,310p,310b" id1 -->
-多Device场景下，可在进程中通过aclrtSetDevice接口切换到其它Device。
+多Device场景下，可在进程中通过aclrtSetDevice接口切换到其他Device。
 <!-- end id1 -->
 
 调用本接口会隐式创建默认Context，该默认Context中包含一个默认Stream。在同一个进程的多个线程中，如果调用aclrtSetDevice接口并指定相同的Device用于计算，那么这些线程将共享同一个默认Context。
@@ -116,7 +116,7 @@ aclError aclrtSetDevice(int32_t deviceId)
 ### 约束说明
 
 <!-- npu="IPV350" id2 -->
-IPV350上不支持默认Context和默认Stream。
+对于IPV350，不支持默认Context和默认Stream。
 <!-- end id2 -->
 
 调用aclrtSetDevice接口指定运算的Device后，若不使用Device上的资源时，可调用[aclrtResetDevice](#aclrtResetDevice)或[aclrtResetDeviceForce](#aclrtResetDeviceForce)接口及时释放本进程使用的Device资源（若不调用Reset接口，进程退出时也会释放本进程使用的Device资源）：
@@ -193,7 +193,7 @@ aclrtResetDevice接口内部涉及引用计数的实现，建议aclrtResetDevice
 ### 约束说明
 
 <!-- npu="IPV350" id3 -->
-IPV350上不支持默认Context和默认Stream。
+对于IPV350，不支持默认Context和默认Stream。
 <!-- end id3 -->
 
 若要复位的Device上存在显式创建的Context、Stream、Event，在复位前，建议遵循如下接口调用顺序，否则可能会导致业务异常。
@@ -270,7 +270,7 @@ aclrtSetDevice(1) -> aclrtSetDevice(1) -> aclrtResetDeviceForce(1)
 ### 约束说明
 
 <!-- npu="IPV350" id4 -->
-- IPV350上不支持默认Context和默认Stream。
+- 对于IPV350，不支持默认Context和默认Stream。
 <!-- end id4 -->
 
 - 多线程场景下，针对同一个Device，如果每个线程中都调用[aclrtSetDevice](#aclrtSetDevice)接口、aclrtResetDeviceForce接口，如下所示，线程2中的aclrtResetDeviceForce接口会返回报错，因为线程1中aclrtResetDeviceForce接口已经释放了Device 1的资源：
@@ -2624,7 +2624,7 @@ aclError aclrtDeviceGetBareTgid(int32_t *pid)
 
 获取当前进程的进程ID。
 
-本接口内部在获取进程ID时已适配物理机、虚拟机场景，用户只需调用本接口获取进程ID，再配置其它接口使用（配合流程请参见[aclrtMemExportToShareableHandle](11-04_virtual_memory_management.md#aclrtMemExportToShareableHandle)），达到物理内存共享的目的。若用户不调用本接口、自行获取进程ID，可能会导致后续使用进程ID异常。
+本接口内部在获取进程ID时已适配物理机、虚拟机场景，用户只需调用本接口获取进程ID，再配置其他接口使用（配合流程请参见[aclrtMemExportToShareableHandle](11-04_virtual_memory_management.md#aclrtMemExportToShareableHandle)），达到物理内存共享的目的。若用户不调用本接口、自行获取进程ID，可能会导致后续使用进程ID异常。
 
 ### 参数说明
 
@@ -3302,7 +3302,7 @@ aclError aclrtSetDeviceFlags(uint32_t flags)
 
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: | --- |
-| flags | 输入 | 同步等待方式。仅支持配置单个宏，不支持多个宏位或；配置其他值时返回ACL_ERROR_RT_PARAM_INVALID。<br>取值说明如下：<br><br>  - ACL_DEVICE_SCHEDULE_AUTO（0x00U）：默认模式，系统根据任务完成进度采用自适应等待方式；<br>  - ACL_DEVICE_SCHEDULE_SPIN（0x01U）：自旋等待，Host线程持续查询任务的执行状态，不主动让出CPU调度机会，直到任务执行完成。该模式可能增加Host CPU占用；<br>  - ACL_DEVICE_SCHEDULE_YIELD（0x02U）：Host线程循环查询任务的执行状态，每轮查询时主动让出CPU调度机会，直到任务执行完成；<br>  - ACL_DEVICE_SCHEDULE_BLOCKING_SYNC（0x04U）：阻塞Host同步线程，等待系统内部回调通知任务完成。回调处理线程由系统创建，无需用户创建。 |
+| flags | 输入 | 同步等待方式。仅支持配置单个宏，不支持多个宏按位或；配置其他值时返回ACL_ERROR_RT_PARAM_INVALID。<br>取值说明如下：<br><br>  - ACL_DEVICE_SCHEDULE_AUTO（0x00U）：默认模式，系统根据任务完成进度采用自适应等待方式；<br>  - ACL_DEVICE_SCHEDULE_SPIN（0x01U）：自旋等待，Host线程持续查询任务的执行状态，不主动让出CPU调度机会，直到任务执行完成。该模式可能增加Host CPU占用；<br>  - ACL_DEVICE_SCHEDULE_YIELD（0x02U）：Host线程循环查询任务的执行状态，每轮查询时主动让出CPU调度机会，直到任务执行完成；<br>  - ACL_DEVICE_SCHEDULE_BLOCKING_SYNC（0x04U）：阻塞Host同步线程，等待系统内部回调通知任务完成。回调处理线程由系统创建，无需用户创建。 |
 
 ### 返回值说明
 
