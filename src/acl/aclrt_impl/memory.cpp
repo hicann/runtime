@@ -330,9 +330,9 @@ void GetPaddingSize(size_t* paddingSize)
 {
     const char* AI_CORE_SPEC_STR = "AICoreSpec";
     const char* PADDING_SIZE_STR = "padding_size";
-    char paddingSizeStr[MAX_PADDING_SIZE_STR_LEN] = {0};
-    const aclError error =
-        cce::runtime::AclGetSocSpec(AI_CORE_SPEC_STR, PADDING_SIZE_STR, paddingSizeStr, sizeof(paddingSizeStr));
+    char paddingSizeStr[MAX_PADDING_SIZE_STR_LEN] = {'\0'};
+    const aclError error = cce::runtime::AclGetSocSpec(
+        AI_CORE_SPEC_STR, PADDING_SIZE_STR, paddingSizeStr, static_cast<uint32_t>(sizeof(paddingSizeStr)));
     if (error != ACL_SUCCESS) {
         ACL_LOG_EVENT("rtGetSocSpec did not complete successfully, ret=%d.", error);
         return;

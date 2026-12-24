@@ -233,7 +233,7 @@ aclError AclMemcpy2dAsync(
     return ACL_SUCCESS;
 }
 
-aclError ReportAclMemcpyError(const rtError_t error, const char_t* const apiName)
+aclError ReportAclMemcpyError(rtError_t error, const char_t* const apiName)
 {
     const std::string errorStr = RT_GET_ERRDESC(error);
     RT_LOG(RT_LOG_ERROR, "%s", errorStr.c_str());
@@ -243,8 +243,8 @@ aclError ReportAclMemcpyError(const rtError_t error, const char_t* const apiName
 }
 
 aclError AclMemcpyAsync(
-    void* const dst, const uint64_t destMax, const void* const src, const uint64_t count, const aclrtMemcpyKind kind,
-    const rtMemcpyKind_t executionKind, const aclrtStream stream)
+    void* dst, const uint64_t destMax, const void* const src, const uint64_t count, const aclrtMemcpyKind kind,
+    rtMemcpyKind_t executionKind, aclrtStream const stream)
 {
     if (count == 0U) {
         RT_LOG(RT_LOG_INFO, "count is 0, no need to copy memory async, just return success.");
@@ -266,8 +266,8 @@ aclError AclMemcpyAsync(
 }
 
 aclError AclMemcpyAsyncEx(
-    void* const dst, const uint64_t destMax, const void* const src, const uint64_t count, const aclrtMemcpyKind kind,
-    const rtMemcpyKind_t executionKind, const aclrtStream stream, rtMemcpyConfig_t* const config)
+    void* dst, const uint64_t destMax, const void* const src, const uint64_t count, const aclrtMemcpyKind kind,
+    rtMemcpyKind_t executionKind, aclrtStream const stream, rtMemcpyConfig_t* const config)
 {
     if (count == 0U) {
         RT_LOG(RT_LOG_INFO, "count is 0, no need to copy memory async ex, just return success.");
@@ -289,7 +289,7 @@ aclError AclMemcpyAsyncEx(
     return ACL_SUCCESS;
 }
 
-aclError AclGetMemcpyDescSize(const aclrtMemcpyKind kind, const rtMemcpyKind executionKind, size_t* const descSize)
+aclError AclGetMemcpyDescSize(aclrtMemcpyKind kind, const rtMemcpyKind executionKind, size_t* const descSize)
 {
     constexpr const char_t* apiName = "aclrtGetMemcpyDescSize";
     const Runtime* const rtInstance = Runtime::Instance();
@@ -322,7 +322,7 @@ aclError AclGetMemcpyDescSize(const aclrtMemcpyKind kind, const rtMemcpyKind exe
 }
 
 aclError AclMemcpyAsyncWithDesc(
-    void* const desc, const aclrtMemcpyKind kind, const rtMemcpyKind executionKind, const aclrtStream stream)
+    void* desc, const aclrtMemcpyKind kind, const rtMemcpyKind executionKind, aclrtStream const stream)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
     constexpr const char_t* apiName = "aclrtMemcpyAsyncWithDesc";

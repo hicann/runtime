@@ -263,6 +263,21 @@ TEST_F(ApiTest, acl_async_memory_condition_preserves_pageable_fallback)
         AclMemcpyAsyncEx(&dst, 4U, &src, 4U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT, stream_, &config), ACL_SUCCESS);
 }
 
+TEST_F(ApiTest, acl_async_memory_rejects_invalid_config_attribute)
+{
+    uint32_t src = 1U;
+    uint32_t dst = 0U;
+    rtMemcpyAttribute_t attr = {};
+    attr.id = RT_MEMCPY_ATTRIBUTE_MAX;
+    rtMemcpyConfig_t config = {&attr, 1U};
+    Api* const target = AclApi::Instance()->GetImpl();
+    MOCKER_CPP_VIRTUAL(target, &Api::MemcpyAsync).expects(never());
+
+    EXPECT_EQ(
+        AclMemcpyAsyncEx(&dst, 4U, &src, 4U, ACL_MEMCPY_DEFAULT, RT_MEMCPY_DEFAULT, stream_, &config),
+        ACL_ERROR_RT_PARAM_INVALID);
+}
+
 TEST_F(ApiTest, acl_async_memory_condition_requires_driver_pinned_query_support)
 {
     uint32_t src = 1U;

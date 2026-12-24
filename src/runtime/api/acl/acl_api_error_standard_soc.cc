@@ -32,8 +32,9 @@ namespace {
 
 static bool IsCombinedMallocPolicy(const aclrtMemMallocPolicy policy)
 {
-    constexpr uint32_t bandwidthMask = ACL_MEM_TYPE_LOW_BAND_WIDTH | ACL_MEM_TYPE_HIGH_BAND_WIDTH;
-    constexpr uint32_t flagMask = bandwidthMask | ACL_MEM_ACCESS_USER_SPACE_READONLY;
+    constexpr uint32_t bandwidthMask =
+        static_cast<uint32_t>(ACL_MEM_TYPE_LOW_BAND_WIDTH) | static_cast<uint32_t>(ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+    constexpr uint32_t flagMask = bandwidthMask | static_cast<uint32_t>(ACL_MEM_ACCESS_USER_SPACE_READONLY);
     const uint32_t value = static_cast<uint32_t>(policy);
     const uint32_t pagePolicy = value & ~flagMask;
     const uint32_t bandwidth = value & bandwidthMask;
@@ -41,7 +42,7 @@ static bool IsCombinedMallocPolicy(const aclrtMemMallocPolicy policy)
         return false;
     }
     return ((pagePolicy != 0U) && ((value & flagMask) != 0U)) ||
-           ((bandwidth != 0U) && ((value & ACL_MEM_ACCESS_USER_SPACE_READONLY) != 0U));
+           ((bandwidth != 0U) && ((value & static_cast<uint32_t>(ACL_MEM_ACCESS_USER_SPACE_READONLY)) != 0U));
 }
 
 } // namespace

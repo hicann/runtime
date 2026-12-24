@@ -76,12 +76,13 @@ private:
     rtError_t MemcpyAsyncCheckAddrCfg(uint64_t destMax, uint64_t count, const rtD2DAddrCfgInfo_t* addrCfg) const;
     rtError_t MemcpyAsyncCheckExLocation(
         bool checkKind, rtMemcpyKind_t kind, const void* src, const void* dst, aclrtMemcpyKind aclKind) const;
-    rtError_t GetMemcpyConfigInfo(RtMemcpyCfgInfo* configInfo, const rtMemcpyConfig_t* memcpyConfig, bool isAsync);
+    rtError_t GetMemcpyConfigInfo(
+        RtMemcpyCfgInfo* configInfo, const rtMemcpyConfig_t* memcpyConfig, bool isAsync) const;
     rtError_t GetMemcpyConfigAttr(rtMemcpyAttribute_t* attr, RtMemcpyCfgInfo* configInfo) const;
     rtError_t CheckMemcpyCfg(const RtMemcpyCfgInfo* configInfo, bool isAsync) const;
     rtError_t MemcpyAsyncPtr(
         void* memcpyAddrInfo, uint64_t destMax, uint64_t count, Stream* stm, const rtTaskCfgInfo_t* cfgInfo,
-        bool isMemcpyDesc);
+        bool isMemcpyDesc) const;
 
     rtError_t MemCopy2DCheckParam(
         const void* const dst, const uint64_t dpitch, const void* const src, const uint64_t spitch,
@@ -97,7 +98,7 @@ private:
     rtError_t MemcpyAsyncCheckLocation(
         bool checkKind, rtMemcpyKind_t& copyKind, const void* const src, const void* const dst,
         bool isUserRequireToCheckPinnedMem, bool& isD2HorH2DInvolvePageableMemory, const aclrtMemcpyKind aclKind) const;
-    rtError_t StreamSynchronize(Stream* const stm, const int32_t timeout);
+    rtError_t StreamSynchronize(Stream* const stm, const int32_t timeout) const;
 };
 
 } // namespace runtime
