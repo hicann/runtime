@@ -58,3 +58,17 @@ TEST_F(TimeFileUtest, CreateStartTimeFileFailed)
     deviceId = 64;
     EXPECT_EQ(CreateStartTimeFile(deviceId), PROFILING_FAILED);
 }
+
+TEST_F(TimeFileUtest, CreateStartTimeFileRejectsInvalidTimeData)
+{
+    MOCKER(UploaderUploadData).stubs().will(invoke(UploadDataStub));
+    // Make the first title append fail so the host data buffer remains empty and is rejected before allocation.
+    MOCKER(strcat_s).stubs().will(returnValue(EOK)).then(returnValue(1));
+    EXPECT_EQ(CreateStartTimeFile(DEFAULT_HOST_ID), PROFILING_FAILED);
+}
+
+TEST_F(TimeFileUtest, CreateStartTimeFileRejectsInvalidDeviceId)
+{
+    MOCKER(UploaderUploadData).stubs().will(invoke(UploadDataStub));
+    EXPECT_EQ(CreateStartTimeFile(DEFAULT_HOST_ID + 1), PROFILING_FAILED);
+}

@@ -629,7 +629,8 @@ void RunningMode::StopNoWait()
 int32_t RunningMode::WaitRunningProcess(std::string processUsage)
 {
     if (taskPid_ == MSVP_PROCESS) {
-        MSPROF_LOGE("[WaitRunningProcess] Invalid task pid.");
+        MSPROF_LOGE(
+            "[WaitRunningProcess] Invalid task pid: %d, expected a value other than %d.", taskPid_, MSVP_PROCESS);
         return PROFILING_FAILED;
     }
     bool isExited = false;

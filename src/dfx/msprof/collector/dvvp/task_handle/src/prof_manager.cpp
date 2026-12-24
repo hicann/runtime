@@ -92,12 +92,15 @@ int32_t ProfManager::WriteCtrlDataToFile(
         return PROFILING_SUCCESS;
     }
     if (data.empty() || dataLen <= 0) {
-        MSPROF_LOGE("[WriteCtrlDataToFile]Failed to open %s", Utils::BaseName(absolutePath).c_str());
+        MSPROF_LOGE(
+            "[WriteCtrlDataToFile] Invalid write data for %s: data is empty or dataLen(%d bytes) is invalid, "
+            "expected dataLen > 0 bytes.",
+            absolutePath.c_str(), dataLen);
         return PROFILING_FAILED;
     }
     file.open(absolutePath, std::ios::out | std::ios::trunc);
     if (!file.is_open()) {
-        MSPROF_LOGE("[WriteCtrlDataToFile]Failed to open %s", Utils::BaseName(absolutePath).c_str());
+        MSPROF_LOGE("[WriteCtrlDataToFile] Failed to open %s", absolutePath.c_str());
         return PROFILING_FAILED;
     }
     if (OsalChmod(absolutePath.c_str(), 0640) != OSAL_EN_OK) {
@@ -443,7 +446,7 @@ bool ProfManager::PreGetDeviceList(std::vector<int32_t>& devIds) const
 {
     const int32_t numDevices = DrvGetDevNum();
     if (numDevices <= 0) {
-        MSPROF_LOGE("Get dev's num %d failed", numDevices);
+        MSPROF_LOGE("Failed to get device number %d, it should be greater than 0.", numDevices);
         return false;
     }
 

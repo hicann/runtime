@@ -220,8 +220,14 @@ void InfoJson::AddSysTime(SHARED_PTR_ALIA<InfoMain> infoMain) const
     std::ifstream fin;
 
     int64_t len = Utils::GetFileSize(PROF_PROC_UPTIME);
-    if (len < 0 || len > MSVP_LARGE_FILE_MAX_LEN) {
-        MSPROF_LOGW("[AddSysTime] Proc file(%s) size(%lld)", PROF_PROC_UPTIME, len);
+    if (len < 0) {
+        MSPROF_LOGW("[AddSysTime] Failed to get proc file(%s) size, skip", PROF_PROC_UPTIME);
+        return;
+    }
+    if (len > MSVP_LARGE_FILE_MAX_LEN) {
+        MSPROF_LOGW(
+            "[AddSysTime] Proc file(%s) size(%lld bytes) exceeds the max limit of %lld bytes, skip", PROF_PROC_UPTIME,
+            len, MSVP_LARGE_FILE_MAX_LEN);
         return;
     }
     fin.open(PROF_PROC_UPTIME, std::ifstream::in);
@@ -241,8 +247,14 @@ void InfoJson::AddMemTotal(SHARED_PTR_ALIA<InfoMain> infoMain) const
     std::ifstream fin;
 
     int64_t len = Utils::GetFileSize(PROF_PROC_MEM);
-    if (len < 0 || len > MSVP_LARGE_FILE_MAX_LEN) {
-        MSPROF_LOGW("[AddMemTotal] Proc file(%s) size(%lld)", PROF_PROC_MEM, len);
+    if (len < 0) {
+        MSPROF_LOGW("[AddMemTotal] Failed to get proc file(%s) size, skip", PROF_PROC_MEM);
+        return;
+    }
+    if (len > MSVP_LARGE_FILE_MAX_LEN) {
+        MSPROF_LOGW(
+            "[AddMemTotal] Proc file(%s) size(%lld bytes) exceeds the max limit of %lld bytes, skip", PROF_PROC_MEM,
+            len, MSVP_LARGE_FILE_MAX_LEN);
         return;
     }
     fin.open(PROF_PROC_MEM, std::ifstream::in);
@@ -298,8 +310,14 @@ void InfoJson::AddNetCardInfo(SHARED_PTR_ALIA<InfoMain> infoMain) const
         std::string srcFile(PROF_NET_CARD);
         srcFile += MSVP_SLASH + *it + MSVP_SLASH + PROC_NET_SPEED;
         int64_t len = Utils::GetFileSize(srcFile);
-        if (len < 0 || len > MSVP_LARGE_FILE_MAX_LEN) {
-            MSPROF_LOGW("[AddMemTotal] Proc file(%s) size(%lld)", srcFile.c_str(), len);
+        if (len < 0) {
+            MSPROF_LOGW("[AddNetSpeed] Failed to get proc file(%s) size, skip", srcFile.c_str());
+            continue;
+        }
+        if (len > MSVP_LARGE_FILE_MAX_LEN) {
+            MSPROF_LOGW(
+                "[AddNetSpeed] Proc file(%s) size(%lld bytes) exceeds the max limit of %lld bytes, skip",
+                srcFile.c_str(), len, MSVP_LARGE_FILE_MAX_LEN);
             continue;
         }
         std::string canonicalizedPath = Utils::CanonicalizePath(srcFile);

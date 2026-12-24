@@ -11,8 +11,10 @@
 #include "mockcpp/mockcpp.hpp"
 #include "prof_manager.h"
 #include "message.h"
+#include <unistd.h>
 #include "errno/error_code.h"
 #include "msprof_dlog.h"
+#include "hdc-log-stub.h"
 
 using namespace analysis::dvvp::host;
 using namespace analysis::dvvp::driver;
@@ -22,7 +24,7 @@ using namespace analysis::dvvp::transport;
 class JOB_WRAPPER_PROF_MANAGER_UTEST : public testing::Test {
 protected:
     virtual void SetUp() {}
-    virtual void TearDown() {}
+    virtual void TearDown() { GlobalMockObject::verify(); }
 };
 
 TEST_F(JOB_WRAPPER_PROF_MANAGER_UTEST, Handle_IdeCloudProfileProcess)
@@ -74,4 +76,46 @@ TEST_F(JOB_WRAPPER_PROF_MANAGER_UTEST, GetParamJsonStrContainsOpType)
 
     const std::string sampleJson = ProfManager::instance()->GetParamJsonStr(params);
     EXPECT_NE(std::string::npos, sampleJson.find("\"opType\":\"MatMul,Index\""));
+}
+
+TEST_F(JOB_WRAPPER_PROF_MANAGER_UTEST, WriteCtrlDataToFileRejectsInvalidData)
+{
+    GlobalMockObject::verify();
+    auto entry = analysis::dvvp::host::ProfManager::instance();
+    const std::string ctrlPath = "/tmp/pr7930_invalid_ctrl_data.json";
+    (void)remove(ctrlPath.c_str());
+    (void)remove((ctrlPath + ".done").c_str());
+
+    ResetLastDlogRecordMsg();
+    EXPECT_EQ(PROFILING_FAILED, entry->WriteCtrlDataToFile(ctrlPath, "", 0));
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "Invalid write data for"));
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "dataLen(0 bytes) is invalid"));
+
+    EXPECT_EQ(PROFILING_FAILED, entry->WriteCtrlDataToFile(ctrlPath, "valid data", -1));
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "dataLen(-1 bytes) is invalid"));
+    (void)remove(ctrlPath.c_str());
+    (void)remove((ctrlPath + ".done").c_str());
+}
+
+TEST_F(JOB_WRAPPER_PROF_MANAGER_UTEST, WriteCtrlDataToFileReportsOpenFailure)
+{
+    GlobalMockObject::verify();
+    auto entry = analysis::dvvp::host::ProfManager::instance();
+    const std::string missingDir = "/tmp/pr7930_missing_dir";
+    const std::string ctrlPath = missingDir + "/ctrl_data.json";
+
+    ResetLastDlogRecordMsg();
+    EXPECT_EQ(PROFILING_FAILED, entry->WriteCtrlDataToFile(ctrlPath, "valid data", 10));
+    EXPECT_EQ(-1, access(ctrlPath.c_str(), F_OK));
+}
+
+TEST_F(JOB_WRAPPER_PROF_MANAGER_UTEST, CheckIfDevicesOnlineReportsInvalidDeviceNumber)
+{
+    GlobalMockObject::verify();
+    auto entry = analysis::dvvp::host::ProfManager::instance();
+    std::string statusInfo;
+    MOCKER(analysis::dvvp::driver::DrvGetDevNum).stubs().will(returnValue(0));
+    EXPECT_FALSE(entry->CheckIfDevicesOnline("1", statusInfo));
+    EXPECT_TRUE(statusInfo.empty());
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "Get DevList failed."));
 }

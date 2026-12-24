@@ -133,8 +133,16 @@ static void GenHostStartTime(uint32_t deviceId)
  */
 static int32_t UploadTimeData(uint32_t deviceId, char* timeData, const char* fileName)
 {
-    if (timeData == NULL || strlen(timeData) == 0 || deviceId > DEFAULT_HOST_ID) {
-        MSPROF_LOGE("Receive an unexpected value of timeData, please check the context log.");
+    if (timeData == NULL || strlen(timeData) == 0) {
+        MSPROF_LOGE(
+            "UploadTimeData failed, file: %s, timeData is null: %d, timeData is empty: %d.", fileName,
+            timeData == NULL ? 1 : 0, (timeData != NULL && strlen(timeData) == 0) ? 1 : 0);
+        return PROFILING_FAILED;
+    }
+    if (deviceId > DEFAULT_HOST_ID) {
+        MSPROF_LOGE(
+            "UploadTimeData failed, file: %s, device id: %u, valid range is [0, %u].", fileName, deviceId,
+            DEFAULT_HOST_ID);
         return PROFILING_FAILED;
     }
     ProfFileChunk* chunk = (ProfFileChunk*)OsalMalloc(sizeof(ProfFileChunk));

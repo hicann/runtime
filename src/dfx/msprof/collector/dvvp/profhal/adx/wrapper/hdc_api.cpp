@@ -262,7 +262,7 @@ static int32_t HdcReadPackage(struct drvHdcMsg& pmsg, IdeLastPacket& isLast, int
 int32_t HdcReadIovecToMem(std::list<struct IoVec>& hdcIoList, uint32_t bufLen, IdeRecvBuffT recvBuf, IdeI32Pt recvLen)
 {
     IDE_CTRL_VALUE_FAILED(recvLen != nullptr, return IDE_DAEMON_ERROR, "recvLen is nullptr");
-    IDE_CTRL_VALUE_FAILED(bufLen > 0, return IDE_DAEMON_ERROR, "bufLen is nullptr");
+    IDE_CTRL_VALUE_FAILED(bufLen > 0, return IDE_DAEMON_ERROR, "bufLen %u bytes is invalid, must be > 0 bytes", bufLen);
     IDE_CTRL_VALUE_FAILED(recvBuf != nullptr, return IDE_DAEMON_ERROR, "recvBuf is nullptr");
     IdeStringBuffer buf = (IdeStringBuffer)IdeXmalloc(bufLen);
     if (buf == nullptr) {

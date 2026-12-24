@@ -19,6 +19,7 @@
 #include "errno/error_code.h"
 #include "msprof_dlog.h"
 #include "prof_manager.h"
+#include "hdc-log-stub.h"
 #include "securec.h"
 #include "utils/utils.h"
 #include "platform/platform.h"
@@ -594,18 +595,69 @@ TEST_F(INFO_JSON_TEST, AddSysConf_AddSysTime_AddMemTotal)
     // Just exercise without stubbing - relies on /proc on Linux
     infoJson.AddSysConf(infoMain);
 
-    // SysTime: getfilesize too large -> early return
+    // file size above the limit -> distinct size-limit message
     MOCKER_CPP(&analysis::dvvp::common::utils::Utils::GetFileSize)
         .stubs()
         .will(returnValue(static_cast<long>(MSVP_LARGE_FILE_MAX_LEN + 1)));
+    ResetLastDlogRecordMsg();
     infoJson.AddSysTime(infoMain);
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "[AddSysTime] Proc file("));
+    EXPECT_NE(
+        nullptr,
+        strstr(GetLastDlogRecordMsg(), "size(536870913 bytes) exceeds the max limit of 536870912 bytes, skip"));
+    EXPECT_EQ(nullptr, strstr(GetLastDlogRecordMsg(), "Failed to get"));
     infoJson.AddMemTotal(infoMain);
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "[AddMemTotal] Proc file("));
+    EXPECT_NE(
+        nullptr,
+        strstr(GetLastDlogRecordMsg(), "size(536870913 bytes) exceeds the max limit of 536870912 bytes, skip"));
+    EXPECT_EQ(nullptr, strstr(GetLastDlogRecordMsg(), "Failed to get"));
     GlobalMockObject::verify();
 
-    // size negative -> early return
+    // GetFileSize failure -> distinct failure message instead of a fake negative byte count
     MOCKER_CPP(&analysis::dvvp::common::utils::Utils::GetFileSize).stubs().will(returnValue(static_cast<long>(-1)));
+    ResetLastDlogRecordMsg();
     infoJson.AddSysTime(infoMain);
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "[AddSysTime] Failed to get proc file("));
+    EXPECT_EQ(nullptr, strstr(GetLastDlogRecordMsg(), "-1 bytes"));
+    EXPECT_EQ(nullptr, strstr(GetLastDlogRecordMsg(), "exceeds"));
     infoJson.AddMemTotal(infoMain);
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "[AddMemTotal] Failed to get proc file("));
+    EXPECT_EQ(nullptr, strstr(GetLastDlogRecordMsg(), "-1 bytes"));
+    EXPECT_EQ(nullptr, strstr(GetLastDlogRecordMsg(), "exceeds"));
+}
+
+namespace {
+void MockGetChildFilenames(const std::string&, std::vector<std::string>& files) { files = {"eth0"}; }
+} // namespace
+
+TEST_F(INFO_JSON_TEST, AddNetCardInfo_FileSizeErrorMessages)
+{
+    InfoJson infoJson("", "0", 1);
+    SHARED_PTR_ALIA<InfoMain> infoMain = nullptr;
+    MSVP_MAKE_SHARED0(infoMain, InfoMain, return);
+    MOCKER_CPP(&Utils::GetChildFilenames)
+        .stubs()
+        .will(invoke(static_cast<void (*)(const std::string&, std::vector<std::string>&)>(MockGetChildFilenames)));
+    MOCKER_CPP(&Utils::GetFileSize).stubs().will(returnValue(static_cast<long>(-1)));
+    ResetLastDlogRecordMsg();
+    infoJson.AddNetCardInfo(infoMain);
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "[AddNetSpeed] Failed to get proc file("));
+    EXPECT_EQ(nullptr, strstr(GetLastDlogRecordMsg(), "-1 bytes"));
+    EXPECT_EQ(nullptr, strstr(GetLastDlogRecordMsg(), "exceeds"));
+    GlobalMockObject::verify();
+
+    MOCKER_CPP(&Utils::GetChildFilenames)
+        .stubs()
+        .will(invoke(static_cast<void (*)(const std::string&, std::vector<std::string>&)>(MockGetChildFilenames)));
+    MOCKER_CPP(&Utils::GetFileSize).stubs().will(returnValue(static_cast<long>(MSVP_LARGE_FILE_MAX_LEN + 1)));
+    ResetLastDlogRecordMsg();
+    infoJson.AddNetCardInfo(infoMain);
+    EXPECT_NE(nullptr, strstr(GetLastDlogRecordMsg(), "[AddNetSpeed] Proc file("));
+    EXPECT_NE(
+        nullptr,
+        strstr(GetLastDlogRecordMsg(), "size(536870913 bytes) exceeds the max limit of 536870912 bytes, skip"));
+    EXPECT_EQ(nullptr, strstr(GetLastDlogRecordMsg(), "Failed to get"));
 }
 
 TEST_F(INFO_JSON_TEST, AddNetCardInfo_NoCards)
