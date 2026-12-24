@@ -420,11 +420,12 @@ int32_t CheckKernelSupported(const CheckKernelSupportedConfig* const cfgPtr)
     const char* const kernelName = PtrToPtr<void, char_t>(ValueToPtr(cfgPtr->kernelNameAddr));
     const uint32_t kernelNameLen = cfgPtr->kernelNameLen;
     uint32_t* resultAddr = PtrToPtr<void, uint32_t>(ValueToPtr(cfgPtr->checkResultAddr));
-    if ((kernelName == nullptr) || (kernelNameLen == 0) || (resultAddr == nullptr)) {
+    if ((kernelName == nullptr) || (kernelNameLen == 0) || (kernelNameLen > AicpuSchedule::MAX_CHECK_KERNEL_NAME_LEN) ||
+        (resultAddr == nullptr)) {
         aicpusd_err(
-            "CheckKernelSupportedConfig parameters are invalid, expect kernelName not null, kernelNameLen > 0 and "
-            "resultAddr not null, kernelName is %s, kernelNameLen[%u], resultAddr is %s",
-            (kernelName == nullptr) ? "null" : "not null", kernelNameLen,
+            "CheckKernelSupportedConfig parameters are invalid, expect kernelName not null, "
+            "kernelNameLen in [1, %u] and resultAddr not null, kernelName is %s, kernelNameLen[%u], resultAddr is %s",
+            AicpuSchedule::MAX_CHECK_KERNEL_NAME_LEN, (kernelName == nullptr) ? "null" : "not null", kernelNameLen,
             (resultAddr == nullptr) ? "null" : "not null");
         return AICPU_SCHEDULE_FAIL;
     }

@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <string>
 #include <vector>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -94,4 +95,29 @@ TEST_F(CheckSupportedKernelTest, TsKernelCheckKernelSupported_failed01)
     EXPECT_EQ(*resultAddr, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
     delete config;
     config = nullptr;
+}
+
+TEST_F(CheckSupportedKernelTest, TsKernelCheckKernelSupported_nameLengthBoundary)
+{
+    const std::string kernelName(257U, 'x');
+    MOCKER_CPP(&AicpuScheduleInterface::CheckKernelSupported)
+        .expects(once())
+        .with(eq(kernelName.substr(0U, 256U)))
+        .will(returnValue(static_cast<int32_t>(AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID)));
+    uint32_t result = AICPU_SCHEDULE_OK;
+    CheckKernelSupportedConfig config{};
+    config.kernelNameAddr = PtrToValue(kernelName.data());
+    config.checkResultAddr = PtrToValue(&result);
+    config.checkResultLen = sizeof(result);
+    aicpu::HwtsTsKernel tsKernelInfo{};
+    tsKernelInfo.kernelBase.cceKernel.paramBase = PtrToValue(&config);
+
+    config.kernelNameLen = 256U;
+    EXPECT_EQ(kernel_.Compute(tsKernelInfo), AICPU_SCHEDULE_OK);
+    EXPECT_EQ(result, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+
+    result = AICPU_SCHEDULE_OK;
+    config.kernelNameLen = 257U;
+    EXPECT_EQ(kernel_.Compute(tsKernelInfo), AICPU_SCHEDULE_FAIL);
+    EXPECT_EQ(result, AICPU_SCHEDULE_OK);
 }

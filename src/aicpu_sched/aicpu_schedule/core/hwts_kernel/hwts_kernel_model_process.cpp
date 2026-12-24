@@ -108,12 +108,13 @@ int32_t CheckSupportedTsKernel::Compute(const aicpu::HwtsTsKernel& tsKernelInfo)
     const uint32_t kernelNameLen = supportedCfg->kernelNameLen;
     const char* const kernelName = PtrToPtr<void, const char>(ValueToPtr(supportedCfg->kernelNameAddr));
     uint32_t* resultAddr = PtrToPtr<void, uint32_t>(ValueToPtr(supportedCfg->checkResultAddr));
-    if ((kernelName == nullptr) || (kernelNameLen == 0) || (resultAddr == nullptr)) {
+    if ((kernelName == nullptr) || (kernelNameLen == 0) || (kernelNameLen > MAX_CHECK_KERNEL_NAME_LEN) ||
+        (resultAddr == nullptr)) {
         aicpusd_err(
             "CheckKernelSupportedConfig parameters are invalid in ts kernel, expect kernelName not null, "
-            "kernelNameLen > 0 and resultAddr not null, kernelName is %s, kernelNameLen[%u], "
+            "kernelNameLen in [1, %u] and resultAddr not null, kernelName is %s, kernelNameLen[%u], "
             "resultAddr is %s",
-            (kernelName == nullptr) ? "null" : "not null", kernelNameLen,
+            MAX_CHECK_KERNEL_NAME_LEN, (kernelName == nullptr) ? "null" : "not null", kernelNameLen,
             (resultAddr == nullptr) ? "null" : "not null");
         return AICPU_SCHEDULE_FAIL;
     }

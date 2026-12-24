@@ -26,6 +26,8 @@
 #include "aicpu_context.h"
 
 namespace AicpuSchedule {
+constexpr uint32_t MAX_CHECK_KERNEL_NAME_LEN = 256U;
+
 class AicpuScheduleInterface {
 public:
     __attribute__((visibility("default"))) static AicpuScheduleInterface& GetInstance();

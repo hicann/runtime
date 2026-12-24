@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <string>
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "tsd.h"
@@ -802,6 +803,29 @@ TEST_F(AICPUScheduleInterfaceTEST, TsKernelCheckKernelSupported_failed3)
     EXPECT_EQ(ret, AICPU_SCHEDULE_FAIL);
     delete config;
     config = nullptr;
+}
+
+TEST_F(AICPUScheduleInterfaceTEST, TsKernelCheckKernelSupported_nameLengthBoundary)
+{
+    const std::string kernelName(257U, 'x');
+    MOCKER_CPP(&AicpuScheduleInterface::CheckKernelSupported)
+        .expects(once())
+        .with(eq(kernelName.substr(0U, 256U)))
+        .will(returnValue(static_cast<int32_t>(AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID)));
+    uint32_t result = AICPU_SCHEDULE_OK;
+    CheckKernelSupportedConfig config{};
+    config.kernelNameAddr = PtrToValue(kernelName.data());
+    config.checkResultAddr = PtrToValue(&result);
+    config.checkResultLen = sizeof(result);
+
+    config.kernelNameLen = 256U;
+    EXPECT_EQ(CheckKernelSupported(&config), AICPU_SCHEDULE_OK);
+    EXPECT_EQ(result, AICPU_SCHEDULE_ERROR_PARAMETER_NOT_VALID);
+
+    result = AICPU_SCHEDULE_OK;
+    config.kernelNameLen = 257U;
+    EXPECT_EQ(CheckKernelSupported(&config), AICPU_SCHEDULE_FAIL);
+    EXPECT_EQ(result, AICPU_SCHEDULE_OK);
 }
 
 TEST_F(AICPUScheduleInterfaceTEST, AICPUModelDestroy_failed)
