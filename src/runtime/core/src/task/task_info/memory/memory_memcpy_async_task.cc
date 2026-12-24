@@ -478,6 +478,7 @@ rtError_t ConvertD2DCpyType(
             if ((isD2dCross8P != nullptr) &&
                 NpuDriver::CheckIsSupportFeature(stm->Device_()->Id_(), FEATURE_DMS_GET_BOARD_LOCATION)) {
                 error = GetD2dCrossType(stm, srcAddr, desAddr, isD2dCross8P);
+                COND_RETURN_WITH_NOLOG(error == RT_ERROR_DRV_NOT_SUPPORT, RT_ERROR_DRV_NOT_SUPPORT);
                 ERROR_RETURN_MSG_INNER(
                     error, "Get device board location type failed, retCode=%#x.", static_cast<uint32_t>(error));
             }
