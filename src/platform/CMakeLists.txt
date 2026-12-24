@@ -210,3 +210,22 @@ else()
         DESTINATION ${DEVICE_LIBRARY_PATH} COMPONENT npu-runtime
     )
 endif()
+
+# 支持算子编译时，直接加载${CMAKE_CURRENT_BINARY_DIR}目录下的libplatform.so和platform_config
+set(PLATFORM_CONFIG_DST_DIR "${CMAKE_CURRENT_BINARY_DIR}/../data/platform_config")
+add_custom_target(platform_config ALL
+    COMMAND ${CMAKE_COMMAND} -E remove_directory ${PLATFORM_CONFIG_DST_DIR}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/platform_config/cann ${PLATFORM_CONFIG_DST_DIR}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/platform_config/cann-dev ${PLATFORM_CONFIG_DST_DIR}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/platform_config/kirin ${PLATFORM_CONFIG_DST_DIR}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/platform_config/kirin-dev ${PLATFORM_CONFIG_DST_DIR}
+)
+add_dependencies(platform platform_config)
+
+if(PRODUCT_SIDE STREQUAL "host")
+    install(DIRECTORY ${PLATFORM_CONFIG_DST_DIR}
+        DESTINATION ${CMAKE_SYSTEM_PROCESSOR}-linux/data
+        ${INSTALL_OPTIONAL}
+        COMPONENT npu-runtime
+    )
+endif()
