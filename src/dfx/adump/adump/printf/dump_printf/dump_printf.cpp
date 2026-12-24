@@ -8,13 +8,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <atomic>
 #include <iostream>
 #include <unordered_map>
 #include <unordered_set>
 #include <sstream>
 #include <functional>
 #include <map>
-#include <mutex>
+#include <limits>
 #include <inttypes.h>
 #include "runtime/mem.h"
 #include "runtime/base.h"
@@ -28,6 +29,7 @@
 #include "dump_printf_platform.h"
 #include "dump_datatype.h"
 #include "dump_printf.h"
+#include "dfx_struct.h"
 #include "adump_cc_mode.h"
 
 using namespace Adx;
@@ -51,8 +53,8 @@ constexpr uint64_t ADX_SIZE_BITS_OFFSET = 56U;
 constexpr uint64_t ADX_WORKSPACE_SIZE_FLAG = 4U;
 constexpr uint64_t ADX_DYNAMIC_INPUT_FLAG = 2U;
 constexpr uint32_t ADX_DUMP_AND_PRINT_MAGIC_NUM = 0x5AA5BCCDU;
-static bool g_adxPrintConfigFlag = false;
-static std::mutex g_adxPrintConfigMtx;
+constexpr size_t ADX_TIMESTAMP_INFO_LEN = 24U;
+static std::atomic<bool> g_adxPrintConfigFlag{false};
 constexpr uint32_t TIMEOUT_THRESHOLD = 500U;
 } // namespace
 
@@ -285,7 +287,11 @@ extern "C" {
 static std::string AdxGetCoreTypeId(const uint32_t core, const uint8_t coreType)
 {
     if (coreType == 1U) { // AIC场景
-        return "AIC-" + std::to_string(core - AdxGetCoreTypeIDOffset());
+        const uint32_t offset = static_cast<uint32_t>(AdxGetCoreTypeIDOffset());
+        IDE_CTRL_VALUE_WARN(
+            core >= offset, return "AIC-" + std::to_string(core),
+            "AIC core ID %u is below the expected minimum %u. Printing the raw core ID.", core, offset);
+        return "AIC-" + std::to_string(core - offset);
     }
     return "AIV-" + std::to_string(core); // AIV+MIX场景
 }
@@ -405,13 +411,33 @@ static void AdxPrintFormatXUpper(
 static void AdxPrintFormatS(
     const uint8_t* paramBegin, std::string& printInfo, const size_t paramIndex, const size_t maxLen)
 {
-    const uint64_t* offsetAddr = (const uint64_t*)(paramBegin + paramIndex * ADX_PRINT_ARG_LEN);
-    const char* data = ((const char*)offsetAddr) + (*offsetAddr);
-    const size_t dataLen = strnlen(data, ADX_MAX_STR_LEN);
-    IDE_LOGD("Get string param length %zu bytes, max length is %zu bytes.", dataLen, maxLen);
-    if (dataLen > maxLen) {
-        return;
-    }
+    IDE_CTRL_VALUE_WARN(
+        maxLen >= ADX_PRINT_ARG_LEN, return,
+        "Print info length %zu bytes is too small for string parameter, expected at least %zu bytes.", maxLen,
+        ADX_PRINT_ARG_LEN);
+    IDE_CTRL_VALUE_WARN(
+        paramIndex <= (maxLen - ADX_PRINT_ARG_LEN) / ADX_PRINT_ARG_LEN, return,
+        "String parameter index %zu is outside print info length %zu, max allowed is %zu.", paramIndex, maxLen,
+        (maxLen - ADX_PRINT_ARG_LEN) / ADX_PRINT_ARG_LEN);
+
+    const size_t slotOffset = paramIndex * ADX_PRINT_ARG_LEN;
+    const uint64_t* offsetAddr = (const uint64_t*)(paramBegin + slotOffset);
+    const uint64_t strOffset = *offsetAddr;
+    const size_t maxStrOffset = maxLen - slotOffset;
+    IDE_CTRL_VALUE_WARN(
+        (strOffset >= ADX_PRINT_ARG_LEN) && (strOffset < static_cast<uint64_t>(maxStrOffset)), return,
+        "String parameter offset %llu is invalid, it must be in range [%zu, %zu).",
+        static_cast<unsigned long long>(strOffset), ADX_PRINT_ARG_LEN, maxStrOffset);
+
+    const size_t stringOffset = slotOffset + static_cast<size_t>(strOffset);
+    const char* data = (const char*)(paramBegin + stringOffset);
+    const size_t maxStrLen = maxLen - stringOffset;
+    const size_t dataLen = strnlen(data, maxStrLen);
+    IDE_LOGD("Get string param length %zu bytes, max length is %zu bytes.", dataLen, maxStrLen);
+    IDE_CTRL_VALUE_WARN(
+        dataLen < maxStrLen, return, "String parameter is not terminated within print info length %zu bytes.",
+        maxStrLen);
+
     (void)printf("%s", data);
     printInfo += AdxToStr(data);
 }
@@ -459,14 +485,21 @@ static void AdxDumpPrintTensorWithShape(
     const AdxDumpMessageHead* const tensorHead, const std::vector<size_t>& shape, const size_t totalNum,
     const size_t elementsNum)
 {
+    IDE_CTRL_VALUE_WARN(!shape.empty(), return, "Shape is empty, unable to print tensor with shape.");
     IDE_LOGI("print tensor by shape, totalNum is %zu, elementsNum is %zu.", totalNum, elementsNum);
     const auto& iter = ADX_PRINT_BY_SHAPE_CALLS.find(static_cast<GeDataType>(tensorHead->dataType));
     if (iter != ADX_PRINT_BY_SHAPE_CALLS.end()) {
         const uint8_t* const data = (const uint8_t*)(tensorHead) + sizeof(AdxDumpMessageHead);
         if (totalNum != 0) {
             std::vector<size_t> tmpShape = shape;
-            for (int i = tmpShape.size() - 2; i >= 0 && shape.size() >= 2U; i--) {
-                tmpShape[i] *= tmpShape[i + 1];
+            for (size_t i = tmpShape.size(); i > 1U; --i) {
+                const size_t currentIndex = i - 2U;
+                IDE_CTRL_VALUE_WARN(
+                    tmpShape[currentIndex] <= (std::numeric_limits<size_t>::max() / tmpShape[currentIndex + 1U]),
+                    return, "Shape product overflows size_t, shape[%zu]=%zu, shape[%zu]=%zu, max allowed is %zu.",
+                    currentIndex, tmpShape[currentIndex], currentIndex + 1U, tmpShape[currentIndex + 1U],
+                    std::numeric_limits<size_t>::max() / tmpShape[currentIndex + 1U]);
+                tmpShape[currentIndex] *= tmpShape[currentIndex + 1U];
             }
             std::string tensorContent = std::string(tmpShape.size(), '[');
             size_t cnt = 0U;
@@ -491,6 +524,11 @@ static void AdxDumpJugdeShape(
     size_t totalNum = 1U;
     std::string shapeStr = "[";
     for (size_t i = 0U; i < shape.size(); i++) {
+        IDE_CTRL_VALUE_WARN(shape[i] != 0U, return, "Shape[%zu] is 0, the shape dimension must be greater than 0.", i);
+        IDE_CTRL_VALUE_WARN(
+            totalNum <= (std::numeric_limits<size_t>::max() / shape[i]), return,
+            "Shape product overflows size_t at shape[%zu]=%zu, current product %zu, max allowed is %zu.", i, shape[i],
+            totalNum, std::numeric_limits<size_t>::max() / shape[i]);
         totalNum *= shape[i];
         shapeStr += std::to_string(shape[i]);
         if (i + 1 < shape.size()) {
@@ -540,9 +578,12 @@ static void AdxPrintTensorInfo(const AdxDumpInfoHead* dumpHead, std::vector<size
         IDE_LOGW("Dump tensor doesn't support dtype of %s.", dtype.c_str());
         return;
     }
-    const size_t actualDataNum = (actualDumpNum == 0U) ?
-                                     (static_cast<size_t>(dumpHead->infoLen) - sizeof(AdxDumpMessageHead)) / dtypeSize :
-                                     static_cast<size_t>(actualDumpNum);
+    const size_t dataLen = static_cast<size_t>(dumpHead->infoLen) - sizeof(AdxDumpMessageHead);
+    const size_t maxDataNum = dataLen / dtypeSize;
+    const size_t actualDataNum = (actualDumpNum == 0U) ? maxDataNum : static_cast<size_t>(actualDumpNum);
+    IDE_CTRL_VALUE_WARN(
+        actualDataNum <= maxDataNum, return, "Dump tensor element count %zu exceeds available element count %zu.",
+        actualDataNum, maxDataNum);
     const auto& positionIter = POSITION_MAP.find(tensorHead->position);
     const std::string position =
         (positionIter != POSITION_MAP.end()) ? positionIter->second : std::to_string(tensorHead->position);
@@ -604,6 +645,11 @@ static void AdxPrint(
     while ((*format) != '\0') {
         if ((*format) == '%') {
             format++;
+            if (*format == '\0') {
+                std::cout << '%';
+                printInfo += '%';
+                break;
+            }
             const std::string& tempFormat = AdxGetFormat(format);
             const auto& iter = ADX_PRINT_FORMAT_CALLS.find(tempFormat);
             if (iter != ADX_PRINT_FORMAT_CALLS.end()) {
@@ -634,24 +680,43 @@ static void AdxPrint(
 static void AdxPrintPrintInfo(const AdxDumpInfoHead* dumpHead, const bool isAssert)
 {
     IDE_LOGD("Get dump print data length[%u bytes].", dumpHead->infoLen);
-    if (static_cast<size_t>(dumpHead->infoLen) < ADX_PRINT_ARG_LEN) {
-        return;
-    }
+    const size_t infoLen = static_cast<size_t>(dumpHead->infoLen);
+    IDE_CTRL_VALUE_WARN(
+        infoLen >= ADX_PRINT_ARG_LEN, return,
+        "Dump print info length %u bytes is invalid, it must be at least %zu bytes.", dumpHead->infoLen,
+        ADX_PRINT_ARG_LEN);
+
     const size_t strOffset = *((const size_t*)dumpHead->infoMsg);
+    IDE_CTRL_VALUE_WARN(
+        (strOffset >= ADX_PRINT_ARG_LEN) && (strOffset < infoLen), return,
+        "Dump print string offset %zu is invalid, it must be in range [%zu, %zu).", strOffset, ADX_PRINT_ARG_LEN,
+        infoLen);
+
     const size_t argsNum = strOffset / ADX_PRINT_ARG_LEN;
     const char* str = (const char*)(dumpHead->infoMsg + strOffset);
-    const size_t strLen = strnlen(str, ADX_MAX_STR_LEN);
+    const size_t maxStrLen = infoLen - strOffset;
+    const size_t strLen = strnlen(str, maxStrLen);
 
     IDE_LOGD("Get print str len[%zu bytes]", strLen);
-    if (strLen > static_cast<size_t>(dumpHead->infoLen)) {
-        return;
-    }
+    IDE_CTRL_VALUE_WARN(
+        strLen < maxStrLen, return, "Dump print string is not terminated within info length %zu bytes.", maxStrLen);
     AdxPrint(str, (const uint8_t*)dumpHead->infoMsg, static_cast<size_t>(dumpHead->infoLen), argsNum, isAssert);
 }
 
 static void AdxGetShapeInfo(const AdxDumpInfoHead* dumpHead, std::vector<size_t>& shape)
 {
+    shape = {};
+    IDE_CTRL_VALUE_WARN(
+        static_cast<size_t>(dumpHead->infoLen) >= sizeof(AdxDumpShapeMessageHead), return,
+        "Dump shape length %u bytes is invalid, it must be at least %zu bytes.", dumpHead->infoLen,
+        sizeof(AdxDumpShapeMessageHead));
+
     const AdxDumpShapeMessageHead* const shapeHead = (const AdxDumpShapeMessageHead*)dumpHead->infoMsg;
+    IDE_CTRL_VALUE_WARN(
+        shapeHead->dim <= cce::runtime::RT_DUMP_SHAPE_MAX_SIZE, return,
+        "Dump shape dimension %u is invalid, it must not exceed %u.", shapeHead->dim,
+        cce::runtime::RT_DUMP_SHAPE_MAX_SIZE);
+
     for (size_t i = 0U; i < shapeHead->dim; i++) {
         shape.push_back(shapeHead->shape[i]);
     }
@@ -690,8 +755,13 @@ static std::string AdxGetCoreType(const uint8_t coreType, const uint8_t mixFlag)
     return strCoreType;
 }
 
-static void AdxPrintTimeStampInfo(const AdxDumpInfoHead* dumpHead, MsprofAicTimeStampInfo* timeStampInfo)
+static bool AdxPrintTimeStampInfo(const AdxDumpInfoHead* dumpHead, MsprofAicTimeStampInfo* timeStampInfo)
 {
+    IDE_CTRL_VALUE_WARN(
+        static_cast<size_t>(dumpHead->infoLen) >= ADX_TIMESTAMP_INFO_LEN, return false,
+        "Timestamp info length %u bytes is invalid, it must be at least %zu bytes.", dumpHead->infoLen,
+        ADX_TIMESTAMP_INFO_LEN);
+
     const uint8_t* info = (const uint8_t*)(dumpHead->infoMsg);
     timeStampInfo->descId = *(reinterpret_cast<const uint32_t*>(info));
     info += sizeof(uint32_t);
@@ -701,7 +771,7 @@ static void AdxPrintTimeStampInfo(const AdxDumpInfoHead* dumpHead, MsprofAicTime
     info += sizeof(uint64_t);
     timeStampInfo->curPc = *(reinterpret_cast<const uint64_t*>(info));
 
-    if (!g_adxPrintConfigFlag) {
+    if (!g_adxPrintConfigFlag.load(std::memory_order_relaxed)) {
         (void)printf(
             "descId is %u, rsv is %u, timeStamp is %" PRIu64 ", pcPtr is %" PRIu64 ".\n", timeStampInfo->descId, rsv,
             timeStampInfo->syscyc, timeStampInfo->curPc);
@@ -709,6 +779,7 @@ static void AdxPrintTimeStampInfo(const AdxDumpInfoHead* dumpHead, MsprofAicTime
     IDE_LOGI(
         "descId is %u, rsv is %u, timeStamp is %" PRIu64 ", pcPtr is %" PRIu64 ".", timeStampInfo->descId, rsv,
         timeStampInfo->syscyc, timeStampInfo->curPc);
+    return true;
 }
 
 static void AdxPrintHeadInfo(const uint8_t* blockData, const char* opType, const bool isAssert)
@@ -781,7 +852,8 @@ static void AdxPrintBlockInfo(
     std::vector<size_t> shape;
     while ((offset + sizeof(AdxDumpInfoHead)) <= dataLen) {
         auto dumpHead = (const AdxDumpInfoHead*)(beginAddr + offset);
-        if ((!flag) && ((dumpHead->type != AdxDumpType::DUMP_TIMESTAMP) || (!g_adxPrintConfigFlag))) {
+        if ((!flag) && ((dumpHead->type != AdxDumpType::DUMP_TIMESTAMP) ||
+                        (!g_adxPrintConfigFlag.load(std::memory_order_relaxed)))) {
             AdxPrintHeadInfo(blockData, opType, isAssert);
             flag = true;
         }
@@ -795,10 +867,11 @@ static void AdxPrintBlockInfo(
         }
 
         if ((dumpHead->type == AdxDumpType::DUMP_TIMESTAMP) && !isAssert) {
-            MsprofAicTimeStampInfo timeInfo;
+            MsprofAicTimeStampInfo timeInfo{};
             timeInfo.blockId = blockInfo->core;
-            AdxPrintTimeStampInfo(dumpHead, &timeInfo);
-            timeStampInfo.push_back(timeInfo);
+            if (AdxPrintTimeStampInfo(dumpHead, &timeInfo)) {
+                timeStampInfo.push_back(timeInfo);
+            }
         } else {
             // 获取到shape信息时, 按照shape打印tensor
             AdxPrintPrint(dumpHead, isAssert, shape);
@@ -851,6 +924,15 @@ static void AdxPrintDumpdata(
     const std::vector<uint8_t>& printData, size_t dumpWorkSpaceSize, const char* opType, const bool isAssert,
     std::vector<MsprofAicTimeStampInfo>& timeStampInfo)
 {
+    IDE_CTRL_VALUE_WARN(
+        dumpWorkSpaceSize >= sizeof(AdxBlockInfo), return,
+        "Dump workspace size %zu bytes is too small for block header, expected at least %zu bytes.", dumpWorkSpaceSize,
+        sizeof(AdxBlockInfo));
+    IDE_CTRL_VALUE_WARN(
+        printData.size() >= sizeof(AdxBlockInfo), return,
+        "Dump workspace buffer size %zu bytes is too small for block header, expected at least %zu bytes.",
+        printData.size(), sizeof(AdxBlockInfo));
+
     const uint8_t* const addr = printData.data();
     const AdxBlockInfo* blockInfo = (const AdxBlockInfo*)(addr);
 
@@ -876,6 +958,10 @@ static void AdxPrintDumpdata(
     }
 
     size_t blockNum = AdxGetBlockNum();
+    IDE_CTRL_VALUE_WARN(
+        blockNum <= (dumpWorkSpaceSize / blockDataLen), return,
+        "Dump block range is invalid, block count %zu with block length %zu exceeds workspace size %zu.", blockNum,
+        blockDataLen, dumpWorkSpaceSize);
     for (size_t i = 0U; i < blockNum; i++) {
         const AdxBlockInfo* info = (const AdxBlockInfo*)(addr + blockDataLen * i);
         if (info->magic != ADX_DUMP_AND_PRINT_MAGIC_NUM) {
@@ -891,6 +977,10 @@ static void AdxPrintDumpdata(
     }
 
     const uint8_t* const simtAddr = addr + blockNum * blockDataLen;
+    IDE_CTRL_VALUE_WARN(
+        dumpWorkSpaceSize - blockNum * blockDataLen >= sizeof(AdxBlockInfo), return,
+        "Remaining workspace size %zu bytes is too small for SIMT block header, expected at least %zu bytes.",
+        dumpWorkSpaceSize - blockNum * blockDataLen, sizeof(AdxBlockInfo));
     const AdxBlockInfo* simtBlockInfo = Adx::SysUtils::ReinterpretCast<const AdxBlockInfo, const uint8_t>(simtAddr);
     size_t simtBlockDataLen = simtBlockInfo->len;
     if (simtBlockDataLen != ADX_SIMT_PRINT_LEN) {
@@ -899,6 +989,11 @@ static void AdxPrintDumpdata(
         return;
     }
 
+    constexpr size_t ADX_SIMT_TOTAL_BLOCK_NUM = ADX_SIMT_BLOCK_NUM * ADX_SIMT_MAX_THREAD_NUM;
+    IDE_CTRL_VALUE_WARN(
+        ADX_SIMT_TOTAL_BLOCK_NUM <= ((dumpWorkSpaceSize - blockNum * blockDataLen) / simtBlockDataLen), return,
+        "SIMT block range is invalid, block count %zu with block length %zu exceeds remaining workspace size %zu.",
+        ADX_SIMT_TOTAL_BLOCK_NUM, simtBlockDataLen, dumpWorkSpaceSize - blockNum * blockDataLen);
     for (size_t i = 0U; i < ADX_SIMT_BLOCK_NUM; i++) {
         for (uint32_t j = 0U; j < ADX_SIMT_MAX_THREAD_NUM; j++) {
             uint32_t threadOffset = i * ADX_SIMT_MAX_THREAD_NUM + j;
@@ -952,8 +1047,7 @@ void AdxPrintWorkSpace(
 
 void AdxPrintSetConfig(const Adx::AdumpPrintConfig& config)
 {
-    const std::lock_guard<std::mutex> lock(g_adxPrintConfigMtx);
-    g_adxPrintConfigFlag = config.printEnable;
+    g_adxPrintConfigFlag.store(config.printEnable, std::memory_order_relaxed);
 }
 
 void AdxPrintTimeStamp(
@@ -978,6 +1072,7 @@ static bool AdxGetWorkspaceInfoForAssert(
         IDE_LOGW("Get sizeInfo addr is nullptr, unable to resolve assert info.");
         return false;
     }
+    const uint64_t* infoEnd = Adx::g_chunk + Adx::RING_CHUNK_SIZE + Adx::MAX_TENSOR_NUM;
     infoAddr++;
     uint64_t addrNum = *infoAddr;
     bool hasFftsAddr = false;
@@ -990,6 +1085,9 @@ static bool AdxGetWorkspaceInfoForAssert(
     uint64_t offset = 0U;
     bool hasWorkSpaceSizeFlag = false;
     for (size_t i = 0; i < addrNum; i++) {
+        IDE_CTRL_VALUE_WARN(
+            infoAddr < infoEnd, return false, "Assert size info metadata[%p] exceeds the valid range [%p, %p].",
+            infoAddr, Adx::g_chunk, infoEnd);
         // 标记workspace
         if (((*infoAddr) >> ADX_SIZE_BITS_OFFSET) == ADX_WORKSPACE_SIZE_FLAG) {
             workSpaceSize = (*infoAddr) & ADX_SIZE_MASK;
@@ -1000,6 +1098,10 @@ static bool AdxGetWorkspaceInfoForAssert(
         if (((*infoAddr) >> ADX_SIZE_BITS_OFFSET) == ADX_DYNAMIC_INPUT_FLAG) {
             uint64_t dynamicTensorNum = (*infoAddr) & ADX_SIZE_MASK;
             IDE_LOGD("[Assert] Get dynamicTensorNum is %lu.", dynamicTensorNum);
+            IDE_CTRL_VALUE_WARN(
+                dynamicTensorNum <= static_cast<uint64_t>(infoEnd - infoAddr - 1U), return false,
+                "Assert dynamic input count[%lu] exceeds the valid metadata range, max allowed is %lu.",
+                dynamicTensorNum, static_cast<uint64_t>(infoEnd - infoAddr - 1U));
             infoAddr += dynamicTensorNum;
         }
         offset += 1;
@@ -1008,9 +1110,16 @@ static bool AdxGetWorkspaceInfoForAssert(
     if (!hasWorkSpaceSizeFlag) {
         return false;
     }
+    IDE_CTRL_VALUE_WARN(argsInfo.argAddr != nullptr, return false, "Assert argument address is nullptr.");
+    const uint64_t argOffset = offset + (hasFftsAddr ? 1U : 0U);
+    const uint64_t maxArgOffset = argsInfo.argsize / sizeof(uint64_t);
+    IDE_CTRL_VALUE_WARN(
+        argOffset < maxArgOffset, return false,
+        "Assert workspace argument offset[%lu] exceeds argument size[%u] bytes, valid slot offset must be less than "
+        "%lu.",
+        argOffset, argsInfo.argsize, maxArgOffset);
     // 获取workspace地址  argsInfo.argAddr args的首地址
-    uint64_t* argsAddr =
-        hasFftsAddr ? ((uint64_t*)argsInfo.argAddr + offset + 1U) : ((uint64_t*)argsInfo.argAddr + offset);
+    uint64_t* argsAddr = static_cast<uint64_t*>(argsInfo.argAddr) + argOffset;
 
     auto rtRet = rtMemcpy(workSpaceAddr, sizeof(uint64_t), argsAddr, sizeof(uint64_t), RT_MEMCPY_DEVICE_TO_HOST);
     if (rtRet != RT_ERROR_NONE) {
@@ -1040,27 +1149,51 @@ static bool AdxGetFftsWorkspaceInfoForAssert(
     uint16_t contextId, rtExceptionArgsInfo_t& argsInfo, rtArgsSizeInfo& sizeInfos, void** workSpaceAddr,
     uint64_t& workSpaceSize)
 {
-    constexpr uint32_t contextBeginIndex = 2u; // 2 is atomic + totalSize
+    constexpr uint32_t contextBeginIndex = 2U; // 2 is atomic + totalSize
     uint64_t* sizeInfo = reinterpret_cast<uint64_t*>(sizeInfos.infoAddr);
     IDE_LOGD("rtArgsSizeInfo is %p.", sizeInfo);
     if (sizeInfo == nullptr) {
         IDE_LOGW("Get sizeInfo addr is nullptr, unable to resolve assert info.");
         return false;
     }
+    const uint64_t* infoEnd = Adx::g_chunk + Adx::RING_CHUNK_SIZE + Adx::MAX_TENSOR_NUM;
     const uint64_t totalContextSizeNum = sizeInfo[1];
-    uint32_t sizeBeginIndex = 0U;
-    for (uint64_t sizeInfoIdx = contextBeginIndex; sizeInfoIdx < (totalContextSizeNum + contextBeginIndex);
-         ++sizeInfoIdx) {
-        if (sizeInfo[sizeInfoIdx] == contextId) {
-            sizeBeginIndex = sizeInfoIdx + 3; // 3 - context id | args size | input num
+    IDE_CTRL_VALUE_WARN(
+        totalContextSizeNum <= static_cast<uint64_t>(infoEnd - sizeInfo - contextBeginIndex), return false,
+        "FFTS+ slot count[%lu] exceeds the valid metadata range, max allowed is %lu.", totalContextSizeNum,
+        static_cast<uint64_t>(infoEnd - sizeInfo - contextBeginIndex));
+
+    const uint64_t* currentContext = sizeInfo + contextBeginIndex;
+    const uint64_t* recordEnd = currentContext + totalContextSizeNum;
+    const uint64_t* contextInputBegin = nullptr;
+    const uint64_t* contextEnd = nullptr;
+    uint64_t contextArgsSize = 0U;
+    while (currentContext < recordEnd) {
+        IDE_CTRL_VALUE_WARN(
+            recordEnd - currentContext >= 3, return false,
+            "FFTS+ context metadata has insufficient header space, remaining %lu slots, expected at least 3.",
+            static_cast<uint64_t>(recordEnd - currentContext));
+        const uint64_t inputNum = currentContext[2] & ADX_INPUT_NUM_MASK;
+        IDE_CTRL_VALUE_WARN(
+            inputNum <= static_cast<uint64_t>(recordEnd - currentContext - 3U), return false,
+            "FFTS+ input count[%lu] exceeds the valid metadata range, max allowed is %lu.", inputNum,
+            static_cast<uint64_t>(recordEnd - currentContext - 3U));
+        const uint64_t* currentContextEnd = currentContext + 3U + inputNum;
+        if (currentContext[0] == contextId) {
+            contextArgsSize = currentContext[1];
+            contextInputBegin = currentContext + 3U;
+            contextEnd = currentContextEnd;
             break;
         }
+        currentContext = currentContextEnd;
     }
+    IDE_CTRL_VALUE_WARN(
+        contextInputBegin != nullptr, return false, "FFTS+ context[%u] is not found in size info.", contextId);
 
     uint64_t offset = 0U;
-    uint64_t* infoAddr = sizeInfo + sizeBeginIndex;
+    const uint64_t* infoAddr = contextInputBegin;
     bool hasWorkSpaceSizeFlag = false;
-    for (size_t i = sizeBeginIndex; i < totalContextSizeNum; i++) {
+    while (infoAddr < contextEnd) {
         // 标记workspace
         if (((*infoAddr) >> ADX_SIZE_BITS_OFFSET) == ADX_WORKSPACE_SIZE_FLAG) {
             workSpaceSize = (*infoAddr) & ADX_SIZE_MASK;
@@ -1071,21 +1204,29 @@ static bool AdxGetFftsWorkspaceInfoForAssert(
         if (((*infoAddr) >> ADX_SIZE_BITS_OFFSET) == ADX_DYNAMIC_INPUT_FLAG) {
             uint64_t dynamicTensorNum = (*infoAddr) & ADX_SIZE_MASK;
             IDE_LOGD("[Assert] Get dynamicTensorNum is %lu.", dynamicTensorNum);
+            IDE_CTRL_VALUE_WARN(
+                dynamicTensorNum <= static_cast<uint64_t>(contextEnd - infoAddr - 1U), return false,
+                "FFTS+ dynamic input count[%lu] exceeds the context range, max allowed is %lu.", dynamicTensorNum,
+                static_cast<uint64_t>(contextEnd - infoAddr - 1U));
             infoAddr += dynamicTensorNum;
         }
         offset += 1;
         ++infoAddr;
     }
-    IDE_LOGD(
-        "[Assert] sizeBeginIndex is %lu, offset is %lu, totalContextSizeNum is %lu.", sizeBeginIndex, offset,
-        totalContextSizeNum);
+    IDE_LOGD("[Assert] context input offset is %lu, total slot count is %lu.", offset, totalContextSizeNum);
     if (!hasWorkSpaceSizeFlag) {
         IDE_LOGE("[Assert] not find workSpaceSize.");
         return false;
     }
 
+    IDE_CTRL_VALUE_WARN(argsInfo.argAddr != nullptr, return false, "FFTS+ argument address is nullptr.");
+    IDE_CTRL_VALUE_WARN(
+        offset < contextArgsSize / sizeof(uint64_t), return false,
+        "FFTS+ workspace argument offset[%lu] exceeds argument size[%lu] bytes, valid slot offset must be less than "
+        "%lu.",
+        offset, contextArgsSize, contextArgsSize / sizeof(uint64_t));
     // 获取workspace地址  argsInfo.argAddr args的首地址
-    uint64_t* argsAddr = (uint64_t*)argsInfo.argAddr + offset;
+    uint64_t* argsAddr = static_cast<uint64_t*>(argsInfo.argAddr) + offset;
     auto rtRet = rtMemcpy(workSpaceAddr, sizeof(uint64_t), argsAddr, sizeof(uint64_t), RT_MEMCPY_DEVICE_TO_HOST);
     if (rtRet != RT_ERROR_NONE) {
         IDE_LOGE(

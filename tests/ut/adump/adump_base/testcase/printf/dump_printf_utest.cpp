@@ -8,12 +8,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <iostream>
+#include <limits>
 #include "mockcpp/mockcpp.hpp"
 #include "adump_pub.h"
 #include "dump_printf.h"
 #include "adump_dsmi.h"
 #include "adump_platform_manager.h"
+#include "dfx_struct.h"
+#include "dump_datatype.h"
 #include "fp16_t.h"
 #include "bfloat16.h"
 #include "runtime/mem.h"
@@ -193,6 +197,9 @@ static inline unsigned char* DumpInfoAppendString(unsigned char* buf, std::strin
     return buf + str.size() + 1;
 }
 
+// One format offset followed by 34 argument slots, including the %s offset.
+constexpr size_t PRINT_INFO_ARGS_SIZE = 35U * sizeof(uint64_t);
+
 static unsigned char* AddPrintInfo(unsigned char* data, std::string& str, std::string& printStr, size_t strLen)
 {
     AdxDumpInfoHead dumpHead{};
@@ -200,8 +207,8 @@ static unsigned char* AddPrintInfo(unsigned char* data, std::string& str, std::s
     dumpHead.infoLen = strLen;
     data = DumpInfoAppendByte(data, dumpHead);
 
-    size_t offset1 = 8 * 10 + 8 * 25;
-    size_t offset2 = 8 + str.size() + 1;
+    size_t offset1 = PRINT_INFO_ARGS_SIZE;
+    size_t offset2 = sizeof(uint64_t) + str.size() + 1U;
     data = DumpInfoAppend8Byte(data, offset1);
 
     // 负数场景
@@ -272,6 +279,100 @@ static unsigned char* AddPrintInfo(unsigned char* data, std::string& str, std::s
     return data;
 }
 
+static void AddInvalidPrintStringOffsetBlockInfo(unsigned char* data)
+{
+    constexpr uint32_t blockLen = 1024U;
+    constexpr uint32_t blockNum = 2U;
+    constexpr uint32_t printInfoLen = sizeof(size_t);
+    const size_t dataLen = sizeof(AdxBlockInfo) + sizeof(AdxDumpMeta) + sizeof(AdxDumpInfoHead) + printInfoLen;
+    AdxBlockInfo blockInfo{};
+    blockInfo.len = blockLen;
+    blockInfo.blockNum = blockNum;
+    blockInfo.remainLen = blockLen - dataLen;
+    blockInfo.magic = 0x5aa5bccdU;
+    data = DumpInfoAppendByte(data, blockInfo);
+
+    AdxDumpMeta dumpMeta{};
+    data = DumpInfoAppendByte(data, dumpMeta);
+
+    AdxDumpInfoHead printHead{};
+    printHead.type = DUMP_SCALAR;
+    printHead.infoLen = printInfoLen;
+    data = DumpInfoAppendByte(data, printHead);
+
+    const size_t invalidStrOffset = printInfoLen + 1U;
+    data = DumpInfoAppend8Byte(data, invalidStrOffset);
+
+    // 在非法偏移绕过校验后将读取的位置放置标记串，用于验证解析已提前终止
+    std::string marker = "INVALID_STR_OFFSET_SHOULD_NOT_PRINT";
+    (void)DumpInfoAppendString(data + 1U, marker);
+}
+
+static void AddInvalidPrintStringParamOffsetBlockInfo(unsigned char* data)
+{
+    constexpr uint32_t blockLen = 1024U;
+    constexpr uint32_t blockNum = 2U;
+    constexpr size_t printArgLen = sizeof(uint64_t);
+    constexpr uint32_t printInfoLen = printArgLen * 4U;
+    const size_t dataLen = sizeof(AdxBlockInfo) + sizeof(AdxDumpMeta) + sizeof(AdxDumpInfoHead) + printInfoLen;
+    AdxBlockInfo blockInfo{};
+    blockInfo.len = blockLen;
+    blockInfo.blockNum = blockNum;
+    blockInfo.remainLen = blockLen - dataLen;
+    blockInfo.magic = 0x5aa5bccdU;
+    data = DumpInfoAppendByte(data, blockInfo);
+
+    AdxDumpMeta dumpMeta{};
+    data = DumpInfoAppendByte(data, dumpMeta);
+
+    AdxDumpInfoHead printHead{};
+    printHead.type = DUMP_SCALAR;
+    printHead.infoLen = printInfoLen;
+    data = DumpInfoAppendByte(data, printHead);
+
+    const size_t formatOffset = printArgLen * 2U;
+    data = DumpInfoAppend8Byte(data, formatOffset);
+    const size_t invalidStringOffset = printInfoLen;
+    data = DumpInfoAppend8Byte(data, invalidStringOffset);
+    std::string format = "%s";
+    data = DumpInfoAppendString(data, format);
+
+    // 在非法偏移绕过校验后将读取的位置放置标记串，用于验证解析已提前终止
+    const size_t uncheckedOffset = printArgLen + invalidStringOffset;
+    const size_t currentOffset = printArgLen * 2U + format.size() + 1U;
+    std::string marker = "INVALID_PARAM_OFFSET_SHOULD_NOT_PRINT";
+    (void)DumpInfoAppendString(data + (uncheckedOffset - currentOffset), marker);
+}
+
+static void AddFloatTensorBlockInfo(unsigned char* data, uint32_t elementCount)
+{
+    constexpr uint32_t blockLen = 1024U;
+    constexpr uint32_t blockNum = 2U;
+    float tensorData[] = {1.0F, 2.0F, 3.0F, 4.0F};
+    const size_t dataLen = sizeof(AdxBlockInfo) + sizeof(AdxDumpMeta) + sizeof(AdxDumpInfoHead) +
+                           sizeof(AdxDumpMessageHead) + sizeof(tensorData);
+    AdxBlockInfo blockInfo{};
+    blockInfo.len = blockLen;
+    blockInfo.blockNum = blockNum;
+    blockInfo.remainLen = blockLen - dataLen;
+    blockInfo.magic = 0x5aa5bccdU;
+    data = DumpInfoAppendByte(data, blockInfo);
+
+    AdxDumpMeta dumpMeta{};
+    data = DumpInfoAppendByte(data, dumpMeta);
+
+    AdxDumpInfoHead tensorHead{};
+    tensorHead.type = DUMP_TENSOR;
+    tensorHead.infoLen = sizeof(AdxDumpMessageHead) + sizeof(tensorData);
+    data = DumpInfoAppendByte(data, tensorHead);
+
+    AdxDumpMessageHead messageHead{};
+    messageHead.dataType = static_cast<uint32_t>(GeDataType::DT_FLOAT);
+    messageHead.rsv = elementCount;
+    data = DumpInfoAppendByte(data, messageHead);
+    DumpInfoAppendArray(data, tensorData, sizeof(tensorData) / sizeof(tensorData[0]));
+}
+
 void AddBlockInfo2(unsigned char* data)
 {
     std::string str = "int8_d %d, int16_d %d, int32_d %d, int64_d %d, uint8_u %u, uint16_u %u, uint32_u %u, uint64_u "
@@ -286,8 +387,8 @@ void AddBlockInfo2(unsigned char* data)
     str += str2;
     str += "error_format %a unexpected_format %d\n";
     std::string printStr = "hello world!";
-    size_t strLen = str.size() + 1 + printStr.size() + 1 + 8 * 25;
-    strLen = (strLen / 8 + 1) * 8;
+    const size_t payloadLen = PRINT_INFO_ARGS_SIZE + str.size() + 1U + printStr.size() + 1U;
+    const size_t strLen = (payloadLen + sizeof(uint64_t) - 1U) / sizeof(uint64_t) * sizeof(uint64_t);
 
     size_t dataLen = sizeof(AdxBlockInfo) + sizeof(AdxDumpMeta) + sizeof(AdxDumpInfoHead);
     dataLen += strLen;
@@ -391,6 +492,45 @@ void AddBlockInfo3(unsigned char* data)
     data = AddTensorInfo(data, 11, num2, 1);      // 不支持的数据类型
 }
 
+static void AddShapeValidationBlockInfo(unsigned char* data, const std::vector<uint32_t>& shape)
+{
+    const size_t dataLen = sizeof(AdxBlockInfo) + sizeof(AdxDumpMeta) + sizeof(AdxDumpInfoHead) +
+                           sizeof(AdxDumpShapeMessageHead) + sizeof(AdxDumpInfoHead) + sizeof(AdxDumpMessageHead) +
+                           sizeof(uint8_t);
+    AdxBlockInfo blockInfo{};
+    blockInfo.len = 1024U;
+    blockInfo.core = 0U;
+    blockInfo.blockNum = 2U;
+    blockInfo.remainLen = 1024U - dataLen;
+    blockInfo.magic = 0x5aa5bccdU;
+    blockInfo.rsv = 7;
+    data = DumpInfoAppendByte(data, blockInfo);
+
+    AdxDumpMeta dumpMeta{};
+    data = DumpInfoAppendByte(data, dumpMeta);
+
+    AdxDumpInfoHead shapeHead{};
+    shapeHead.type = DUMP_SHAPE;
+    shapeHead.infoLen = sizeof(AdxDumpShapeMessageHead);
+    data = DumpInfoAppendByte(data, shapeHead);
+
+    AdxDumpShapeMessageHead shapeInfo{};
+    shapeInfo.dim = shape.size();
+    for (size_t i = 0U; (i < shape.size()) && (i < cce::runtime::RT_DUMP_SHAPE_MAX_SIZE); ++i) {
+        shapeInfo.shape[i] = shape[i];
+    }
+    data = DumpInfoAppendByte(data, shapeInfo);
+
+    uint8_t tensorData[] = {1U};
+    data = AddTensorInfo(data, 4U, tensorData, 1U);
+}
+
+void AddInvalidShapeBlockInfo(unsigned char* data)
+{
+    constexpr uint32_t invalidShapeDim = cce::runtime::RT_DUMP_SHAPE_MAX_SIZE + 1U;
+    AddShapeValidationBlockInfo(data, std::vector<uint32_t>(invalidShapeDim, 1U));
+}
+
 TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_WITHOUT_ZERO_BLOCK)
 {
     int* addr = new int[1024 * 75];
@@ -444,15 +584,99 @@ TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_Normal_BlockInfo)
 
 TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_Abnormal_BlockInfo)
 {
-    int* addr = new int[1024 * 75];
+    std::vector<unsigned char> workspace(1024U * 75U);
+    AddBlockInfo2(workspace.data());
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workspace.data(), workspace.size(), nullptr, "test", true);
+    const std::string output = testing::internal::GetCapturedStdout();
+    EXPECT_NE(output.find("char_s hello world!"), std::string::npos);
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_TrailingPercent)
+{
+    constexpr uint32_t blockLen = 1024U;
+    constexpr size_t blockCount = 75U;
+    constexpr char format[] = "123456%";
+    std::vector<uint8_t> workspace(blockLen * blockCount);
+    AdxDumpInfoHead printHead{};
+    printHead.type = DUMP_SCALAR;
+    printHead.infoLen = sizeof(uint64_t) + sizeof(format);
+    AdxBlockInfo blockInfo{};
+    blockInfo.len = blockLen;
+    blockInfo.blockNum = 1U;
+    blockInfo.magic = 0x5AA5BCCDU;
+    blockInfo.remainLen = blockLen - sizeof(blockInfo) - sizeof(AdxDumpMeta) - sizeof(printHead) - printHead.infoLen;
+    auto* data = DumpInfoAppendByte(workspace.data(), blockInfo);
+    AdxDumpMeta meta{};
+    data = DumpInfoAppendByte(data, meta);
+    data = DumpInfoAppendByte(data, printHead);
+    data = DumpInfoAppend8Byte(data, sizeof(uint64_t));
+    std::string text = format;
+    data = DumpInfoAppendString(data, text);
+    *data = 'X'; // 标记消息边界，检测是否继续读取终止符之后的数据
+
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workspace.data(), workspace.size(), nullptr, "test", true);
+    const std::string output = testing::internal::GetCapturedStdout();
+    EXPECT_NE(output.find(format), std::string::npos);
+    EXPECT_EQ(output.find("123456%X"), std::string::npos);
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_InvalidPrintStringOffset)
+{
+    int* addr = new int[1024 * 75]();
     void* workSpaceAddr = (void*)addr;
-    AddBlockInfo2((unsigned char*)addr);
-    size_t debugBufSize = 1024 * 75;
+    AddInvalidPrintStringOffsetBlockInfo(reinterpret_cast<unsigned char*>(addr));
+
+    const size_t debugBufSize = 1024 * 75;
     aclrtStream stream;
     const char* opType = "test";
-    AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, true);
-    EXPECT_NE(workSpaceAddr, nullptr);
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, false);
+    const std::string output = testing::internal::GetCapturedStdout();
+
+    EXPECT_NE(output.find("Dump print string offset 9 is invalid, it must be in range [8, 8)."), std::string::npos);
+    EXPECT_EQ(output.find("INVALID_STR_OFFSET_SHOULD_NOT_PRINT"), std::string::npos);
+    EXPECT_EQ(output.find("Dump print string is not terminated"), std::string::npos);
     delete[] addr;
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_InvalidPrintStringParamOffset)
+{
+    int* addr = new int[1024 * 75]();
+    void* workSpaceAddr = (void*)addr;
+    AddInvalidPrintStringParamOffsetBlockInfo(reinterpret_cast<unsigned char*>(addr));
+
+    const size_t debugBufSize = 1024 * 75;
+    aclrtStream stream;
+    const char* opType = "test";
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, false);
+    const std::string output = testing::internal::GetCapturedStdout();
+
+    EXPECT_NE(output.find("String parameter offset 32 is invalid, it must be in range [8, 24)."), std::string::npos);
+    EXPECT_EQ(output.find("INVALID_PARAM_OFFSET_SHOULD_NOT_PRINT"), std::string::npos);
+    delete[] addr;
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_TensorElementCount)
+{
+    std::vector<unsigned char> workspace(1024U * 75U);
+    AddFloatTensorBlockInfo(workspace.data(), 3U);
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workspace.data(), workspace.size(), nullptr, "test", false);
+    const std::string output = testing::internal::GetCapturedStdout();
+    EXPECT_NE(output.find("[1.000000, 2.000000, 3.000000]"), std::string::npos);
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_InvalidTensorDataSize)
+{
+    std::vector<unsigned char> workspace(1024U * 75U);
+    AddFloatTensorBlockInfo(workspace.data(), 5U);
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workspace.data(), workspace.size(), nullptr, "test", false);
+    const std::string output = testing::internal::GetCapturedStdout();
+    EXPECT_EQ(output.find("DumpTensor: desc="), std::string::npos);
 }
 
 TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_InvalidRemainLen)
@@ -517,6 +741,107 @@ TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_AbNormal_Data_BlockInfo)
     aclrtStream stream;
     const char* opType = "test";
     AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, true);
+    EXPECT_NE(workSpaceAddr, nullptr);
+    delete[] addr;
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_InvalidShapeDimension)
+{
+    int* addr = new int[1024 * 75]();
+    void* workSpaceAddr = (void*)addr;
+    AddInvalidShapeBlockInfo(reinterpret_cast<unsigned char*>(addr));
+
+    const size_t debugBufSize = 1024 * 75;
+    aclrtStream stream;
+    const char* opType = "test";
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, true);
+    const std::string output = testing::internal::GetCapturedStdout();
+
+    EXPECT_NE(output.find("[1]"), std::string::npos);
+    delete[] addr;
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_ZeroShapeDimension)
+{
+    int* addr = new int[1024 * 75]();
+    void* workSpaceAddr = (void*)addr;
+    AddShapeValidationBlockInfo(reinterpret_cast<unsigned char*>(addr), {0U});
+
+    const size_t debugBufSize = 1024 * 75;
+    aclrtStream stream;
+    const char* opType = "test";
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, false);
+    const std::string output = testing::internal::GetCapturedStdout();
+
+    EXPECT_NE(output.find("DumpTensor: desc=716"), std::string::npos);
+    EXPECT_NE(output.find("Shape[0] is 0, the shape dimension must be greater than 0."), std::string::npos);
+    EXPECT_EQ(output.find("shape is [0]"), std::string::npos);
+    delete[] addr;
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_ShapeProductOverflow)
+{
+    int* addr = new int[1024 * 75]();
+    void* workSpaceAddr = (void*)addr;
+    const uint32_t maxShapeDimension = std::numeric_limits<uint32_t>::max();
+    AddShapeValidationBlockInfo(reinterpret_cast<unsigned char*>(addr), {maxShapeDimension, maxShapeDimension, 2U});
+
+    const size_t debugBufSize = 1024 * 75;
+    aclrtStream stream;
+    const char* opType = "test";
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, false);
+    const std::string output = testing::internal::GetCapturedStdout();
+
+    EXPECT_NE(output.find("DumpTensor: desc=716"), std::string::npos);
+    EXPECT_NE(
+        output.find("Shape product overflows size_t at shape[2]=2, current product 18446744065119617025, max allowed "
+                    "is 9223372036854775807."),
+        std::string::npos);
+    EXPECT_EQ(output.find("shape is ["), std::string::npos);
+    delete[] addr;
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_WorkspaceTooSmallForBlockHeader)
+{
+    constexpr size_t insufficientWorkspaceSize = sizeof(AdxBlockInfo) - 1U;
+    uint8_t* addr = new uint8_t[insufficientWorkspaceSize]();
+    void* workSpaceAddr = (void*)addr;
+
+    const size_t debugBufSize = insufficientWorkspaceSize;
+    aclrtStream stream;
+    const char* opType = "test";
+    testing::internal::CaptureStdout();
+    AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, false);
+    const std::string output = testing::internal::GetCapturedStdout();
+
+    EXPECT_NE(
+        output.find("Dump workspace size 31 bytes is too small for block header, expected at least 32 bytes."),
+        std::string::npos);
+    EXPECT_EQ(output.find("DumpHead"), std::string::npos);
+    delete[] addr;
+}
+
+TEST_F(ADX_DUMP_PRINTF_UTEST, AdxDumpPrintf_BlockRangeExceedsWorkspace)
+{
+    MOCKER_CPP(&AdumpDsmi::DrvGetPlatformType).stubs().will(returnValue(false));
+    DataDumpManager::Reset();
+
+    constexpr size_t blockDataLen = 1024U * 1024U;
+    uint8_t* addr = new uint8_t[blockDataLen]();
+    void* workSpaceAddr = (void*)addr;
+    AdxBlockInfo blockInfo{};
+    blockInfo.len = blockDataLen;
+    blockInfo.magic = 0x5aa5bccdU;
+    DumpInfoAppendByte(addr, blockInfo);
+
+    const size_t debugBufSize = blockDataLen;
+    aclrtStream stream;
+    const char* opType = "test";
+    AdxPrintWorkSpace(workSpaceAddr, debugBufSize, stream, opType, false);
+
     EXPECT_NE(workSpaceAddr, nullptr);
     delete[] addr;
 }
@@ -653,13 +978,14 @@ void SetSizeInfo(rtArgsSizeInfo* sizeInfo, bool hasCtrlAddr, size_t worksapceSiz
 
 void SetSizeInfoForFftsPlus(rtArgsSizeInfo* sizeInfo, size_t worksapceSize, bool isDynamic, bool isAssert)
 {
-    // sizeinfo: atomicIndex | totalNum | contextId | argsize | sizeNum |
+    // sizeinfo: atomicIndex | totalNum | contextId | argsize | sizeNum | inputs...
+    // sizeNum 为输入段物理槽位总数（包含动态输入标记槽及其数据槽，以及 workspace 槽）
+    const uint64_t inputNum = isDynamic ? 8U : 4U;
     uint64_t* sizeInfoAddr = reinterpret_cast<uint64_t*>(sizeInfo->infoAddr);
     *sizeInfoAddr = static_cast<uint64_t>(sizeInfo->atomicIndex);
     sizeInfoAddr++;
 
-    const uint64_t totalNum = 20;
-    *sizeInfoAddr = totalNum;
+    *sizeInfoAddr = 3U + inputNum;
     sizeInfoAddr++;
 
     const uint64_t contextId = 0;
@@ -670,8 +996,7 @@ void SetSizeInfoForFftsPlus(rtArgsSizeInfo* sizeInfo, size_t worksapceSize, bool
     *sizeInfoAddr = argsize;
     sizeInfoAddr++;
 
-    const uint64_t addrNum = 5; // input + output + workspace
-    *sizeInfoAddr = addrNum;
+    *sizeInfoAddr = inputNum;
     sizeInfoAddr++;
     // size for input + output
     *sizeInfoAddr = 8U;
@@ -929,6 +1254,46 @@ TEST_F(ADX_DUMP_FP16_UTEST, AdxDumpFP16_InfAndNan)
     EXPECT_TRUE(std::isnan(nanVal2.toFloat()));
 }
 
+class FftsContextBoundsTest : public ADX_DUMP_ASSERT_UTEST, public testing::WithParamInterface<uint64_t> {};
+
+TEST_P(FftsContextBoundsTest, ReadWorkspaceOnlyWithinDeclaredSlots)
+{
+    constexpr uint64_t workspace = (4ULL << 56U) | 1024U;
+    uint64_t args[2]{};
+    rtExceptionInfo_t exception{};
+    exception.expandInfo.type = RT_EXCEPTION_FFTS_PLUS;
+    auto& ffts = exception.expandInfo.u.fftsPlusInfo;
+    ffts.contextId = 2U;
+    ffts.exceptionArgs.argAddr = args;
+    auto& sizeInfo = ffts.exceptionArgs.sizeInfo;
+    // Keep a complete second context in storage even when the declared record ends earlier.
+    const uint64_t contexts[] = {1U, sizeof(uint64_t), 1U, 32U, 2U, sizeof(args), 2U, 64U, workspace};
+    constexpr uint32_t slots = sizeof(contexts) / sizeof(contexts[0]);
+    sizeInfo.infoAddr = AdumpGetSizeInfoAddr(ADUMP_ARGS_EXCEPTION_HEAD + slots, sizeInfo.atomicIndex);
+    ASSERT_NE(sizeInfo.infoAddr, nullptr);
+    auto* record = static_cast<uint64_t*>(sizeInfo.infoAddr);
+    record[0] = sizeInfo.atomicIndex;
+    record[1] = GetParam();
+    std::copy_n(contexts, slots, record + ADUMP_ARGS_EXCEPTION_HEAD);
+
+    if (GetParam() == slots) {
+        MOCKER(rtMemcpy)
+            .expects(once())
+            .with(
+                any(), any(), eq(static_cast<const void*>(&args[1])), eq(sizeof(uint64_t)),
+                eq(RT_MEMCPY_DEVICE_TO_HOST))
+            .will(returnValue(1));
+    } else {
+        MOCKER(rtMemcpy).expects(never());
+    }
+    AdxAssertCallBack(&exception);
+}
+
+// Empty, first context only, partial header, partial inputs, exact fit, oversized record.
+INSTANTIATE_TEST_SUITE_P(
+    AdxDumpAssert, FftsContextBoundsTest,
+    testing::Values(0ULL, 4ULL, 6ULL, 8ULL, 9ULL, std::numeric_limits<uint64_t>::max()));
+
 TEST_F(ADX_DUMP_ASSERT_UTEST, AdxDumpAssert_MixFftsPlus)
 {
     rtExceptionInfo_t exceptionInfo;
@@ -965,16 +1330,28 @@ TEST_F(ADX_DUMP_ASSERT_UTEST, AdxDumpAssert_MixFftsPlus)
     sizeInfo->atomicIndex = atomicIndex;
     SetSizeInfoForFftsPlus(sizeInfo, 1024 * 75, true, true);
     EXPECT_NE(sizeInfo->infoAddr, nullptr);
+    testing::internal::CaptureStdout();
     AdxAssertCallBack(&exceptionInfo);
+    std::string output = testing::internal::GetCapturedStdout();
+    EXPECT_EQ(output.find("not find workSpaceSize"), std::string::npos);
+    EXPECT_EQ(output.find("exceeds the context range"), std::string::npos);
+    EXPECT_EQ(output.find("not terminated"), std::string::npos);
+    EXPECT_NE(output.find("DumpHead"), std::string::npos);
 
     // 无workspacesize
     SetSizeInfoForFftsPlus(sizeInfo, 1024 * 75, true, false);
     EXPECT_NE(sizeInfo->infoAddr, nullptr);
+    testing::internal::CaptureStdout();
     AdxAssertCallBack(&exceptionInfo);
+    output = testing::internal::GetCapturedStdout();
+    EXPECT_NE(output.find("[Assert] not find workSpaceSize."), std::string::npos);
 
     // atomicIndex 校验失败
     sizeInfo->atomicIndex = 0;
+    testing::internal::CaptureStdout();
     AdxAssertCallBack(&exceptionInfo);
+    output = testing::internal::GetCapturedStdout();
+    EXPECT_NE(output.find("args exception atomic index"), std::string::npos);
 
     // 空指针场景
     AdxAssertCallBack(nullptr);
@@ -1021,10 +1398,9 @@ static unsigned char* AddTimeStampInfo(unsigned char* data)
     return data;
 }
 
-static unsigned char* AddInvalidTimeStampInfo(unsigned char* data)
+static unsigned char* AddInvalidTimeStampInfo(unsigned char* data, uint32_t infoLen)
 {
-    void* ptr = (void*)(data);
-    size_t dataLen = sizeof(AdxBlockInfo) + sizeof(AdxDumpMeta) + sizeof(AdxDumpInfoHead) + 24U;
+    size_t dataLen = sizeof(AdxBlockInfo) + sizeof(AdxDumpMeta) + sizeof(AdxDumpInfoHead) + infoLen;
     AdxBlockInfo blockInfo{};
     blockInfo.len = 1024U;
     blockInfo.core = 0U;
@@ -1039,7 +1415,6 @@ static unsigned char* AddInvalidTimeStampInfo(unsigned char* data)
     data = DumpInfoAppendByte(data, dumpMeta);
 
     uint32_t type = 6U;
-    uint32_t infoLen = 200U;
     data = DumpInfoAppend4Byte(data, type);
     data = DumpInfoAppend4Byte(data, infoLen);
 
@@ -1070,6 +1445,25 @@ TEST_F(ADX_DUMP_TIMESTAMP_UTEST, AdxDumpTimestamp)
     EXPECT_EQ(timeStampInfo[0].blockId, 0U);
     EXPECT_EQ(timeStampInfo[0].descId, 10U);
     EXPECT_EQ(timeStampInfo[0].curPc, 20619064410912U);
+    delete[] addr;
+}
+
+TEST_F(ADX_DUMP_TIMESTAMP_UTEST, AdxDumpTimestampWithInsufficientInfoLength)
+{
+    int* addr = new int[1024 * 75]();
+    void* workSpaceAddr = (void*)addr;
+    EXPECT_NE(workSpaceAddr, nullptr);
+    constexpr uint32_t invalidInfoLen = 8U;
+    AddInvalidTimeStampInfo(reinterpret_cast<unsigned char*>(addr), invalidInfoLen);
+
+    const size_t debugBufSize = 1024 * 75;
+    aclrtStream stream;
+    const char* opType = "test";
+    std::vector<MsprofAicTimeStampInfo> timeStampInfo;
+
+    AdumpPrintAndGetTimeStampInfo(workSpaceAddr, debugBufSize, stream, opType, timeStampInfo);
+
+    EXPECT_TRUE(timeStampInfo.empty());
     delete[] addr;
 }
 
