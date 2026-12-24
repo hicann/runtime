@@ -187,7 +187,9 @@ void OpAnalyzerBiu::HandleStampData(const BiuPerfProfile* data)
 void OpAnalyzerBiu::HandleSyscnt(const BiuPerfProfile* data)
 {
     if (biuData_[group_][groupTag_].initTimes >= SYSCNT_DATA_TIMES) {
-        MSPROF_LOGE("HandleSyscnt reads an unexpected amount of data in group %u tag %u", group_, groupTag_);
+        MSPROF_LOGE(
+            "HandleSyscnt reads an unexpected amount of data in group %u tag %u, initTimes: %u, expected less than %u.",
+            group_, groupTag_, biuData_[group_][groupTag_].initTimes, SYSCNT_DATA_TIMES);
         return;
     }
     // assemble the syscnt

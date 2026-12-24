@@ -84,7 +84,9 @@ aclError CheckAclProfSetConfigInput(aclprofConfigType configType, const char* co
         return ACL_ERROR_INVALID_PARAM;
     }
     if (strlen(config) != configLength) {
-        MSPROF_LOGE("[aclprofSetConfig]Length of config does not equal given length.");
+        MSPROF_LOGE(
+            "[aclprofSetConfig] Length of config %zu bytes does not equal given length %zu bytes.", strlen(config),
+            configLength);
         const std::string reason = "configLength does not equal strlen(config)";
         MSPROF_INPUT_ERROR(
             "EK0001", std::vector<std::string>({"value", "param", "reason"}),
@@ -115,7 +117,9 @@ aclError CheckProfInitPath(CONST_CHAR_PTR profilerResultPath, size_t length)
     }
 
     if (strlen(profilerResultPath) != length) {
-        MSPROF_LOGE("Length of profilerResultPath does not equal given length");
+        MSPROF_LOGE(
+            "Length of profilerResultPath %zu bytes does not equal given length %zu bytes.", strlen(profilerResultPath),
+            length);
         std::string errorReason = "Length of profilerResultPath does not equal strlen(profilerResultPath)";
         MSPROF_INPUT_ERROR(
             "EK0001", std::vector<std::string>({"value", "param", "reason"}),

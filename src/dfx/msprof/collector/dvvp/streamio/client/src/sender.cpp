@@ -326,7 +326,9 @@ void Sender::ExecuteStreamMode(SHARED_PTR_ALIA<File> file)
     MSPROF_LOGD("[Sender::ExecuteStreamMode] fileName = %s", file->GetFileName().c_str());
     const int32_t ret = SendData(encode->c_str(), currentSize);
     if (ret < currentSize) {
-        MSPROF_LOGE("[%s] send data size = %u", engineName_.c_str(), ret);
+        MSPROF_LOGE(
+            "[%s] Failed to send data, sent size = %d bytes, expected size = %d bytes", engineName_.c_str(), ret,
+            currentSize);
         return;
     }
 }

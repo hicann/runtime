@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <inttypes.h>
 #include <iterator>
 #include "data_struct.h"
 #include "errno/error_code.h"
@@ -271,7 +272,10 @@ void StatsAnalyzerApi::HandleEventInfo(CONST_CHAR_PTR data)
             return;
         }
         if (iter->second.beginTime >= mlData->timeStamp) { // start end error
-            MSPROF_LOGE("Invalid event time: api start later than api end.");
+            MSPROF_LOGE(
+                "Invalid event time: api beginTime %" PRIu64 " cycle is not earlier than event timestamp %" PRIu64
+                " cycle, modelId: %" PRIu64 ".",
+                iter->second.beginTime, mlData->timeStamp, mlData->itemId);
             return;
         }
         iter->second.endTime = mlData->timeStamp;

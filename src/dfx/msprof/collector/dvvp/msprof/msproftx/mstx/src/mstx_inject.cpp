@@ -11,6 +11,7 @@
 #include <atomic>
 #include "mstx_inject.h"
 #include <algorithm>
+#include <inttypes.h>
 #include <set>
 #include <unordered_map>
 #include "msprof_dlog.h"
@@ -107,7 +108,10 @@ static void MstxRangeEndImpl(uint64_t id, uint64_t domainName)
         std::lock_guard<std::mutex> lock(g_mutex);
         auto domainNameIter = g_domainWithEventIds_.find(domainName);
         if (domainNameIter == g_domainWithEventIds_.end() || domainNameIter->second.count(id) == 0) {
-            MSPROF_LOGE("Domain and range id for mstx range start func and range end func do not match");
+            MSPROF_LOGE(
+                "Domain and range id for mstx range start func and range end func do not match, "
+                "domainName: %" PRIu64 ", range id: %" PRIu64,
+                domainName, id);
             return;
         }
         domainNameIter->second.erase(id);

@@ -543,7 +543,10 @@ void AnalyzerGe::HandleModelInfo(CONST_CHAR_PTR data, bool ageFlag) const
             return;
         }
         if (iter->second.start >= mlData->timeStamp) { // start end error
-            MSPROF_LOGE("Model info: op start later than op end.");
+            MSPROF_LOGE(
+                "Model info: op start(%" PRIu64 " cycle) is not earlier than op end(%" PRIu64
+                " cycle), modelId: %" PRIu64 ".",
+                iter->second.start, mlData->timeStamp, mlData->itemId);
             return;
         }
         iter->second.end = mlData->timeStamp;

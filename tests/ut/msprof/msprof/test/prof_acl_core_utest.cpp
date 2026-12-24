@@ -3649,6 +3649,24 @@ TEST_F(MSPROF_ACL_CORE_UTEST, AnalyzerGe_HandleModelInfo)
     geOpData3.timeStamp = 3;
     analyzerGe->HandleModelInfo((CONST_CHAR_PTR)(&geOpData3), false);
     EXPECT_EQ(2, analyzerGe->geModelInfo_.size());
+
+    MsprofEvent geOpData4;
+    geOpData4.threadId = 1;
+    geOpData4.itemId = 2;
+    geOpData4.timeStamp = 2;
+    analyzerGe->HandleModelInfo((CONST_CHAR_PTR)(&geOpData4), false);
+    EXPECT_EQ(2, analyzerGe->geModelInfo_.size());
+
+    bool foundInvalidModel = false;
+    const auto modelRange = analyzerGe->geModelInfo_.equal_range(1);
+    for (auto iter = modelRange.first; iter != modelRange.second; ++iter) {
+        if (iter->second.modelId == 2) {
+            foundInvalidModel = true;
+            EXPECT_EQ(2U, iter->second.start);
+            EXPECT_EQ(0U, iter->second.end);
+        }
+    }
+    EXPECT_TRUE(foundInvalidModel);
 }
 
 TEST_F(MSPROF_ACL_CORE_UTEST, AnalyzerGe_MatchDeviceInfo)

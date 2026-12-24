@@ -65,7 +65,8 @@ static void CreateHostAndDeviceTime(uint32_t devIndexId)
         ret = HalGetDeviceTime(devIndexId, &t4);
         PROF_CHK_EXPR_NO_ACTION(ret != PROFILING_SUCCESS, "Failed to get time data from device.");
 
-        PROF_CHK_EXPR_ACTION_NODO(t3 < t2, continue, "The obtained time is abnormal.");
+        PROF_CHK_EXPR_ACTION_NODO(
+            t3 < t2, continue, "The obtained time is abnormal, t2: %" PRIu64 " cycle, t3: %" PRIu64 " cycle.", t2, t3);
         // Filter out the minimum time difference for obtaining device time from 5 times,
         // indicating that the interaction time between host and device has the least impact
         if ((t3 - t2) < minDelta || minDelta == 0) {
