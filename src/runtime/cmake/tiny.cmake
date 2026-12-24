@@ -668,93 +668,37 @@ set(RUNTIME_INC_DIR_TINY
     ${RUNTIME_DIR}/src/platform
 )
 
-#------------------------- runtime common -------------------------
-macro(add_runtime_common_library target_name)
-    add_library(${target_name} SHARED
-        ${common_src_files}
-    )
-
-    target_compile_definitions(${target_name} PRIVATE
-        RUNTIME_ENABLE_ENUM_LOG_NAMES=0
-    )
-
-    target_compile_definitions(${target_name} PRIVATE
-        -DSTATIC_RT_LIB=0
-        -DRUNTIME_API=0
-    )
-
-    target_compile_options(${target_name} PRIVATE
-        -O3
-        -fno-common
-        -fno-strict-aliasing
-        -Werror
-        -Werror=missing-field-initializers
-        -Wextra
-        -Wfloat-equal
-    )
-
-    target_include_directories(${target_name} PRIVATE
-        ${RUNTIME_INC_DIR_TINY}
-        ${RUNTIME_DIR}/include
-    )
-
-    target_link_libraries(${target_name}
-        PRIVATE
-            $<BUILD_INTERFACE:intf_pub>
-            $<BUILD_INTERFACE:runtime_warning_options>
-            $<BUILD_INTERFACE:mmpa_headers>
-            $<BUILD_INTERFACE:msprof_headers>
-            $<BUILD_INTERFACE:slog_headers>
-            $<BUILD_INTERFACE:npu_runtime_headers>
-            $<BUILD_INTERFACE:npu_runtime_inner_headers>
-            $<BUILD_INTERFACE:awatchdog_headers>
-            $<BUILD_INTERFACE:platform_headers>
-            $<BUILD_INTERFACE:atrace_headers>
-            dl
-            rt
-            -Wl,--no-as-needed
-            mmpa
-            c_sec
-            profapi_share
-            error_manager
-            ascend_hal_stub
-            awatchdog_share
-            unified_dlog
-            json
-            platform
-            -Wl,--as-needed
-            -Wl,-Bsymbolic
-        PUBLIC
-            npu_runtime_headers
-    )
-    if(ENABLE_ASAN)
-        target_compile_definitions(${target_name} PRIVATE
-                __RT_ENABLE_ASAN__)
-    endif()
-endmacro()
-
 generate_acl_api_stubs(
     tiny
     ${RUNTIME_CMAKE_DIR}/tiny_unsupported_acl_api.def
     RUNTIME_TINY_GENERATED_ACL_STUB_SOURCE
 )
 
-#------------------------- runtime only api -------------------------
-macro(add_runtime_api_library target_name)
+macro(add_runtime_library target_name)
     add_library(${target_name} SHARED
+        ${common_src_files}
         ${libruntime_api_src_files}
         ${RUNTIME_DIR}/src/runtime/api/api.cc
         ${RUNTIME_CORE_DIR}/src/profiler/prof_map_ge_model_device.cc
         ${RUNTIME_CORE_DIR}/src/plugin_manage/runtime_keeper.cc
         ${libruntime_aclrt_impl_src_files}
         ${RUNTIME_TINY_GENERATED_ACL_STUB_SOURCE}
+        ${libruntime_v100_src_files}
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_res.cc
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_common.cpp
+        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_opb.cpp
         $<TARGET_OBJECTS:runtime_platform_tiny>
     )
 
     target_compile_definitions(${target_name} PRIVATE
         RUNTIME_ENABLE_ENUM_LOG_NAMES=0
-        -DSTATIC_RT_LIB=0  # set 1 when not split so
-        -DRUNTIME_API=1  # set 1 when split so and in libruntime.so
+        -DSTATIC_RT_LIB=1  # set 1 when not split so
+        -DRUNTIME_API=0  # set 1 when split so and in libruntime.so
     )
 
     target_compile_options(${target_name} PRIVATE
@@ -762,6 +706,8 @@ macro(add_runtime_api_library target_name)
         -fvisibility=hidden
         -fno-common
         -fno-strict-aliasing
+        -ffunction-sections
+        -fdata-sections
         -Werror
         -Werror=missing-field-initializers
         -Wextra
@@ -787,86 +733,9 @@ macro(add_runtime_api_library target_name)
         ${RUNTIME_DIR}/include/dfx
     )
 
-    target_link_libraries(${target_name}
-        PRIVATE
-            $<BUILD_INTERFACE:intf_pub>
-            $<BUILD_INTERFACE:runtime_warning_options>
-            $<BUILD_INTERFACE:platform_headers>
-            $<BUILD_INTERFACE:mmpa_headers>
-            $<BUILD_INTERFACE:msprof_headers>
-            $<BUILD_INTERFACE:slog_headers>
-            $<BUILD_INTERFACE:awatchdog_headers>
-            $<BUILD_INTERFACE:npu_runtime_headers>
-            $<BUILD_INTERFACE:npu_runtime_inner_headers>
-            $<BUILD_INTERFACE:atrace_headers>
-            dl
-            rt
-            -Wl,--no-as-needed
-            mmpa
-            c_sec
-            profapi_share
-            error_manager
-            ascend_hal_stub
-            awatchdog_share
-            unified_dlog
-            json
-            platform
-            runtime_common
-            -Wl,--as-needed
-            -Wl,-Bsymbolic
-        PUBLIC
-            npu_runtime_headers
-    )
-    if(ENABLE_ASAN)
-        target_compile_definitions(${target_name} PRIVATE
-                __RT_ENABLE_ASAN__)
-    endif()
-endmacro()
-
-
-macro(add_runtime_v100_library target_name)
-    add_library(${target_name} SHARED
-        ${libruntime_v100_src_files}
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_mem.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_queue.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_esched_stub.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_res.cc
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_tiny.cpp
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_common.cpp
-        ${RUNTIME_DIR}/src/runtime/driver/npu_driver_dcache_lock_opb.cpp
-    )
-
-    target_compile_definitions(${target_name} PRIVATE
-        RUNTIME_ENABLE_ENUM_LOG_NAMES=$<BOOL:OFF>
-    )
-
-    target_compile_definitions(${target_name} PRIVATE
-        -DSTATIC_RT_LIB=0
-        -DRUNTIME_API=0
-    )
-
-    target_compile_options(${target_name} PRIVATE
-        -O3
-        -fvisibility=hidden
-        -fno-common
-        -fno-strict-aliasing
-        -ffunction-sections
-        -fdata-sections
-        $<$<STREQUAL:${CMAKE_CXX_COMPILER_VERSION},7.3.0>:-Werror>
-        -Werror=missing-field-initializers
-        -Wextra
-        -Wfloat-equal
-    )
-
-    target_include_directories(${target_name} PRIVATE
-        ${RUNTIME_INC_DIR_TINY}
-        ${RUNTIME_DIR}/include
-    )
-
-    # tiny 裁剪：按函数/数据分段并回收未引用段，剔除未使用的功能代码，控制 so 体积
     target_link_options(${target_name} PRIVATE
         -Wl,--gc-sections
+        -Wl,--no-undefined
     )
 
     target_link_libraries(${target_name}
@@ -893,7 +762,6 @@ macro(add_runtime_v100_library target_name)
             unified_dlog
             json
             platform
-            runtime_common
             -Wl,--as-needed
             -Wl,-Bsymbolic
         PUBLIC
@@ -905,10 +773,7 @@ macro(add_runtime_v100_library target_name)
     endif()
 endmacro()
 
-add_runtime_api_library(runtime)
-add_runtime_common_library(runtime_common)
-add_runtime_v100_library(runtime_v100)
-add_dependencies(runtime runtime_v100)
+add_runtime_library(runtime)
 
 
 add_library(static_runtime STATIC
@@ -986,5 +851,3 @@ install(TARGETS static_runtime
 )
 
 install(TARGETS runtime DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL)
-install(TARGETS runtime_common DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL)
-install(TARGETS runtime_v100 DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL)

@@ -40,7 +40,7 @@ ACL 四操作/两个查询
 
 `feature/snapshot/snapshot_socket.cc` 集中实现客户端、公共收发、服务线程和命令分发，`feature/snapshot/snapshot_socket.hpp` 声明协议及服务对象。该实现编入公共库，A 无须加载目标芯片实现库或初始化自己的 Runtime 即可发起远程请求。服务通过 feature 定义的 `SnapshotRequestHandler` 调用 `ApiImplSnapshot` 中的共享业务流程，不依赖 API 目录的方法。原有 `ApiImplSnapshot` 实现整体放入 feature/snapshot，直接持有服务和回调表。Runtime 通过已有 `ApiSnapshot` 接口启动、停止服务。状态和 TID 查询同样由 feature 实现。传输返回内部 RT 错误码，由 ACL 入口统一转换，不为错误映射初始化控制进程的 Runtime。通用和 cmodel 的公共库及对应 UT 源列表登记该文件，v200/v201 复用公共库。
 
-tiny 和 arch5162 的模块表不登记 Snapshot 工厂，因此 Runtime 不创建 `ApiImplSnapshot` 实例。这两个平台不编译真实 Socket 实现。`api_impl_snapshot_stub.cc` 为跨进程请求返回 `RT_ERROR_FEATURE_NOT_SUPPORT`，其中的生命周期桩不创建线程或 Socket。tiny 将该文件编入公共动态库 `libruntime_common.so` 和静态库 `libruntime.a`。arch5162 将该文件直接编入动态库 `libruntime.so`。
+tiny 和 arch5162 的模块表不登记 Snapshot 工厂，因此 Runtime 不创建 `ApiImplSnapshot` 实例。这两个平台不编译真实 Socket 实现。`api_impl_snapshot_stub.cc` 为跨进程请求返回 `RT_ERROR_FEATURE_NOT_SUPPORT`，其中的生命周期桩不创建线程或 Socket。tiny 将该文件编入动态库 `libruntime.so` 和静态库 `libruntime.a`。arch5162 将该文件直接编入动态库 `libruntime.so`。
 
 `ApiImplSnapshot` 直接持有 `SnapshotService` 和 `SnapshotCallbackManager`；Runtime 在 `Init()` 成功路径末尾检查 `apiImplSnapshot_`，仅在指针非空时调用 `StartSnapshotService(GetChipType())`。Snapshot 功能检查芯片能力后启动服务；`mmCreateTask()` 成功后直接返回，不等待服务线程调度或 TID 就绪。服务线程先记录自身 Linux TID，再进入请求处理循环，因此远程查询被执行前 TID 已发布。本地查询可能遇到线程尚未发布 TID，此时返回现有服务不可用错误，失败时不修改出参。Runtime 初始化返回后，Keeper 才发布 `BOOT_DONE`。服务启动失败记录警告，Runtime 仍可完成初始化，本地接口保持可用，对应远程服务和 TID 查询不可用。
 
