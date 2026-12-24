@@ -102,6 +102,12 @@ static std::string BuildTraceArgsString(
     }
     return ss.str();
 }
+
+bool IsNeedMoveMultipleSteps(const tsTaskType_t type)
+{
+    return (type == TS_TASK_TYPE_DIRECT_SEND) || (type == TS_TASK_TYPE_MEMCPY) || (type == TS_TASK_TYPE_CCU_LAUNCH) ||
+           (type == TS_TASK_TYPE_FUSION_KERNEL) || (type == TS_TASK_TYPE_IPC_WAIT);
+}
 } // namespace
 
 TIMESTAMP_EXTERN(rtStreamCreate_drvMemAllocL2buffAddr);
@@ -2020,6 +2026,11 @@ rtError_t Stream::GetSynchronizeError(rtError_t error)
     COND_RETURN_WITH_NOLOG((error != RT_ERROR_NONE), error);
     error = GetError();
     COND_RETURN_WITH_NOLOG((error != RT_ERROR_NONE), error);
+    return GetSynchronizeStatusError();
+}
+
+rtError_t Stream::GetSynchronizeStatusError()
+{
     if (GetBindFlag() || context_ == nullptr) {
         return RT_ERROR_NONE;
     }
@@ -2031,6 +2042,25 @@ rtError_t Stream::GetSynchronizeError(rtError_t error)
     }
     // if the context enter failure mode,return the failure error
     return (context_->GetCtxMode() == CONTINUE_ON_FAILURE) ? RT_ERROR_NONE : context_->GetFailureError();
+}
+
+uint32_t Stream::GetRtsqResumeOffset(const TaskInfo* const taskInfo, const uint32_t sqHead) const
+{
+    UNUSED(sqHead);
+    const tsTaskType_t type = taskInfo->type;
+    if (type == TS_TASK_TYPE_MODEL_EXECUTE) {
+        return 2U; // if model execute sqe, need skip model_execute and wait_end_graph sqe
+    }
+    if (type == TS_TASK_TYPE_MODEL_SERIAL_SCHED_PREPROC) {
+        return 5U; // Skip the serial group through postproc.
+    }
+    if (type == TS_TASK_TYPE_MODEL_SERIAL_SCHED_NOTIFY_WAIT) {
+        return 4U; // Preproc has already completed.
+    }
+    if (IsNeedMoveMultipleSteps(type)) {
+        return taskInfo->sqeNum;
+    }
+    return 1U; // skip the error sqe
 }
 
 rtError_t Stream::GetError(void)
@@ -2370,6 +2400,8 @@ uint32_t Stream::ResolveSyncScheduleMode(const uint32_t mode) const
 
 rtError_t Stream::Synchronize(const bool isNeedWaitSyncCq, int32_t timeout, uint32_t mode)
 {
+    EnterStreamSync();
+    ScopeGuard streamSyncGuard([this]() { ExitStreamSync(); });
     rtError_t error = RT_ERROR_NONE;
     if (device_->IsStarsPlatform()) {
         if (!IsSeparateSendAndRecycle() || GetBindFlag()) {
@@ -3040,7 +3072,8 @@ void Stream::SetStreamMark(const TaskInfo* const tsk)
     }
 
     // Record half event record.
-    const std::lock_guard<std::mutex> stmLock(streamMutex_);
+    StreamLock();
+    const ScopeGuard stmUnlock([this]() { StreamUnLock(); });
     if (tsk->type == TS_TASK_TYPE_EVENT_RECORD) {
         lastEventId_ = tsk->id;
     }
@@ -3071,7 +3104,8 @@ bool Stream::IsTaskLimited(const TaskInfo* const tsk)
 
 rtError_t Stream::ProcRecordTask(TaskInfo*& tsk)
 {
-    const std::lock_guard<std::mutex> stmLock(streamMutex_);
+    StreamLock();
+    const ScopeGuard stmUnlock([this]() { StreamUnLock(); });
     rtError_t error = RT_ERROR_NONE;
     rtError_t errorReason;
     if (lastHalfRecord_ == nullptr) {
@@ -4302,6 +4336,19 @@ rtError_t Stream::SubmitRecordTask(int32_t timeout)
             static_cast<uint32_t>(error), device_->Id_(), streamId_);
     }
     return error;
+}
+
+rtError_t Stream::SubmitSyncRecordTask(int32_t timeout, SyncRecordInfo& recordId)
+{
+    UNUSED(timeout);
+    UNUSED(recordId);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t Stream::WaitTaskFinished(const SyncRecordInfo& recordId, int32_t timeout)
+{
+    UNUSED(recordId);
+    return Synchronize(false, timeout);
 }
 
 rtError_t Stream::StarsWaitForTask(const uint32_t taskId, const bool isNeedWaitSyncCq, int32_t timeout)
@@ -5909,7 +5956,8 @@ void Stream::RecycleModelDelayRecycleTask()
     }
     TaskFactory* factory = device_->GetTaskFactory();
     NULL_PTR_RETURN_DIRECTLY(factory);
-    std::unique_lock<std::mutex> lock(streamMutex_);
+    StreamLock();
+    const ScopeGuard streamUnlock([this]() { StreamUnLock(); });
     for (const uint16_t taskId : delayRecycleTaskid_) {
         TaskInfo* recycleTask = factory->GetTask(streamId_, taskId);
         if (recycleTask == nullptr) {
@@ -6090,7 +6138,8 @@ rtError_t Stream::StreamGetTasks(void** tasks, uint32_t* numTasks)
         device_->Id_(), *numTasks);
     std::vector<uint16_t> taskIdList;
     {
-        const std::lock_guard<std::mutex> stmLock(streamMutex_);
+        StreamLock();
+        const ScopeGuard stmUnlock([this]() { StreamUnLock(); });
         taskIdList = delayRecycleTaskid_;
     }
     const uint32_t capacity = *numTasks;
@@ -6137,7 +6186,8 @@ rtError_t Stream::StreamGetTasks(void** tasks, uint32_t* numTasks)
 
 void Stream::GetDelayRecycleTaskIdWithLock(std::vector<uint16_t>& taskIds)
 {
-    const std::lock_guard<std::mutex> stmLock(streamMutex_);
+    StreamLock();
+    const ScopeGuard stmUnlock([this]() { StreamUnLock(); });
     taskIds = delayRecycleTaskid_;
 }
 

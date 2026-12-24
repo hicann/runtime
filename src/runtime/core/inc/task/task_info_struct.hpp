@@ -30,6 +30,12 @@
 namespace cce {
 namespace runtime {
 
+struct SyncRecordInfo {
+    uint32_t taskPos;
+    uint32_t taskSn;
+    uint16_t taskFlipNum;
+};
+
 class Notify;
 class CountNotify;
 class CntNotifyRes;
@@ -282,6 +288,7 @@ struct DavidEventRecordTaskInfo {
     int32_t timeout; // for stream sync timeout
     uint32_t isCountNotify;
     uint32_t countValue;
+    uint8_t isSyncRecordTask;
 };
 
 struct DavidEventResetTaskInfo {

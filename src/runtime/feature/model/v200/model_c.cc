@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "model_c.hpp"
+#include "stream.hpp"
 
 namespace cce {
 namespace runtime {
@@ -30,6 +31,20 @@ rtError_t ModelSerialSchedPostProc(Stream* const stm, Notify* const notify, Mode
     UNUSED(notify);
     UNUSED(model);
     return RT_ERROR_NONE;
+}
+
+rtError_t ModelExecStreamAddEventRecord(Stream* const stm, int32_t timeout, SyncRecordInfo& recordId)
+{
+    UNUSED(stm);
+    UNUSED(timeout);
+    UNUSED(recordId);
+    return RT_ERROR_NONE;
+}
+
+rtError_t ModelExecStreamSync(Stream* const stm, const SyncRecordInfo& recordId, int32_t timeout, uint32_t mode)
+{
+    UNUSED(recordId);
+    return stm->Synchronize(false, timeout, mode);
 }
 
 } // namespace runtime

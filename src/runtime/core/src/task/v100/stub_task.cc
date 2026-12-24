@@ -117,6 +117,20 @@ void ModelExecuteGroupLock(Stream* const stm) { UNUSED(stm); }
 
 void ModelExecuteGroupUnLock(Stream* const stm) { UNUSED(stm); }
 
+rtError_t ModelExecStreamAddEventRecord(Stream* const stm, int32_t timeout, SyncRecordInfo& recordId)
+{
+    UNUSED(stm);
+    UNUSED(timeout);
+    UNUSED(recordId);
+    return RT_ERROR_NONE;
+}
+
+rtError_t ModelExecStreamSync(Stream* const stm, const SyncRecordInfo& recordId, int32_t timeout, uint32_t mode)
+{
+    UNUSED(recordId);
+    return stm->Synchronize(false, timeout, mode);
+}
+
 rtError_t SyncGetDevMsg(
     Device* const dev, const void* const devMemAddr, const uint32_t devMemSize, const rtGetDevMsgType_t getDevMsgType)
 {

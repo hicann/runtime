@@ -55,6 +55,7 @@ rtError_t DavidEventRecordTaskInit(TaskInfo* const taskInfo, Event* const eventP
     eventRecordTaskInfo->eventId = newEventId;
     eventRecordTaskInfo->timeout = -1;
     eventRecordTaskInfo->isCountNotify = evt->IsCntNotify();
+    eventRecordTaskInfo->isSyncRecordTask = 0U;
 
     if ((evt->GetEventFlag() & RT_EVENT_TIME_LINE) != 0U) {
         taskInfo->isCqeNeedConcern = stream->GetBindFlag() ? 0U : 1U; // only simply stream recycle cqe.
@@ -136,6 +137,9 @@ static void ConstructDavidSqeForEventRecordTask(TaskInfo* const taskInfo, void* 
     Stream* const stream = taskInfo->stream;
     DavidEvent* evt = dynamic_cast<DavidEvent*>(eventRecordTaskInfo->event);
     ConstructDavidSqeForHeadCommon(taskInfo, davidSqe);
+    if (eventRecordTaskInfo->isSyncRecordTask == 1U) {
+        davidSqe->commonSqe.sqeHeader.taskId |= RT_SYNC_TASK_FLAG;
+    }
     RtDavidStarsNotifySqe* notifySqe = &(davidSqe->notifySqe);
     const rtDavidStarsSqeType evtSqeType =
         evt->IsEventWithoutWaitTask() ? RT_DAVID_SQE_TYPE_PLACE_HOLDER : RT_DAVID_SQE_TYPE_NOTIFY_RECORD;

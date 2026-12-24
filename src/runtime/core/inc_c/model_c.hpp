@@ -29,6 +29,8 @@ rtError_t ModelSerialSchedPreProc(Stream* const stm, Notify* const notify, Model
 rtError_t ModelSerialSchedPostProc(Stream* const stm, Notify* const notify, Model* const model);
 void ModelExecuteGroupLock(Stream* const stm);
 void ModelExecuteGroupUnLock(Stream* const stm);
+rtError_t ModelExecStreamAddEventRecord(Stream* const stm, int32_t timeout, SyncRecordInfo& recordId);
+rtError_t ModelExecStreamSync(Stream* const stm, const SyncRecordInfo& recordId, int32_t timeout, uint32_t mode);
 rtError_t MdlBindTaskSubmit(Model* const mdl, Stream* const streamIn, const uint32_t flag);
 rtError_t MdlUnBindTaskSubmit(Model* const mdl, Stream* const streamIn, const bool force);
 } // namespace runtime

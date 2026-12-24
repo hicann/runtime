@@ -11,6 +11,12 @@
 #ifndef __CCE_RUNTIME_STREAM_WITH_DQS_HPP__
 #define __CCE_RUNTIME_STREAM_WITH_DQS_HPP__
 #include "stream_david.hpp"
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <list>
+#include <memory>
 #include "tsch_cmd.h"
 #include "task_dqs.hpp"
 #include "count_notify.hpp"
@@ -29,6 +35,22 @@ public:
     rtError_t TearDown(const bool terminal = false, bool flag = true) override;
     rtError_t SetDqsSchedCfg(const rtDqsSchedCfg_t* const cfg);
 
+    rtError_t SubmitRecordTask(int32_t timeout) override;
+    rtError_t SubmitSyncRecordTask(int32_t timeout, SyncRecordInfo& recordId) override;
+    rtError_t WaitTaskFinished(const SyncRecordInfo& recordId, int32_t timeout) override;
+    void StreamLock() override;
+    void StreamUnLock() override;
+    bool IsCqeRecvReserved() const override;
+    bool IsSyncRecordTask(const TaskInfo& task) const override;
+    TaskInfo* GetSyncRecordTaskAt(uint32_t taskPos) const override;
+    uint32_t GetRtsqResumeOffset(const TaskInfo* const taskInfo, const uint32_t sqHead) const override;
+    void EnterModelExec() override;
+    void ExitModelExec() override;
+    bool NeedAbortModelOnTimeout() const override { return true; }
+    void HandleTimedOutSyncRecord(const SyncRecordInfo& recordId) override;
+    void EnterStreamSync() override;
+    void ExitStreamSync() override;
+
     stars_dqs_ctrl_space_t* GetDqsCtrlSpace() const { return dqsCtrlSpace_; }
 
     void SetDqsNotify(Notify* notify) { dqsNotify_ = notify; }
@@ -44,6 +66,16 @@ public:
     void SetAccSubInfo(const stars_queue_subscribe_acc_param_t& param) { accSubInfo_ = param; }
 
 private:
+    enum class SyncRecordState : uint8_t {
+        WAITING,
+        TIMED_OUT // Owner is handling model execution timeout.
+    };
+    struct SyncRecordEntry {
+        SyncRecordInfo id;
+        std::condition_variable cv;
+        SyncRecordState state = SyncRecordState::WAITING;
+    };
+
     rtError_t CreateDqsCtrlSpace(void);
     rtError_t CreateDqsInterChipSpace(void);
     void DestroyDqsCtrlSpace(void);
@@ -53,11 +85,31 @@ private:
     rtError_t SetCtrlSpaceInputQueInfo(const rtDqsSchedCfg_t* const dqsSchedCfg);
     rtError_t SetCtrlSpaceOutputQueInfo(const rtDqsSchedCfg_t* const dqsSchedCfg);
     void InitCtrlSpaceMbufHandleInfo(void) const;
-
+    rtError_t WaitForSyncTurn(const SyncRecordInfo& recordId);
+    rtError_t WaitSyncRecordFinished(const SyncRecordInfo& recordId, int32_t timeout, bool deferTimeout);
+    void FinishSyncRecord(const SyncRecordInfo& recordId);
+    void ClearSyncRecordConcern(const SyncRecordInfo& recordId) const;
+    void MarkSyncRecordTimedOut(const SyncRecordInfo& recordId);
+    rtError_t CompleteSyncRecord(const SyncRecordInfo& recordId, rtError_t error, bool isCqeReceived);
     void SetDqsCtrlSpace(stars_dqs_ctrl_space_t* ctrlSpace) { dqsCtrlSpace_ = ctrlSpace; }
-
     void SetDqsInterChipSpace(stars_dqs_inter_chip_space_t* interChipSpace) { dqsInterChipSpace_ = interChipSpace; }
+    bool TryEnterModelExec();
+    bool TryEnterStreamSync();
+    void NotifyCqeGateWaiters();
 
+    struct CqeGateState {
+        uint32_t modelExecCount;
+        uint32_t streamSyncCount;
+    };
+    // Both counters are updated as one atomic state to prevent model execution and stream sync from entering together.
+    std::atomic<CqeGateState> cqeGateState_{{0U, 0U}};
+    std::atomic<uintptr_t> streamLockOwner_{0U}; // Owner tag for same-thread reentrant streamMutex_.
+    uint32_t streamLockDepth_{0U};               // Same-thread reentry depth.
+    std::mutex cqeGateWaitMutex_;
+    std::condition_variable cqeGateCv_;
+    mutable std::mutex syncRecordMutex_;
+    // Sync records ordered by submission; front is current owner.
+    std::list<std::shared_ptr<SyncRecordEntry>> syncRecords_;
     Notify* dqsNotify_ = nullptr;
     CountNotify* dqsCountNotify_ = nullptr;
     stars_dqs_ctrl_space_t* dqsCtrlSpace_ = nullptr;

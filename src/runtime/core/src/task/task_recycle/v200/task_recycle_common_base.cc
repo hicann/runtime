@@ -9,6 +9,8 @@
  */
 
 #include "stream_david.hpp"
+#include <algorithm>
+#include <iterator>
 #include "stream_sqcq_manage.hpp"
 #include "runtime.hpp"
 #include "thread_local_container.hpp"
@@ -306,6 +308,47 @@ TaskInfo* GetTaskInfo(const Device* const dev, uint32_t streamId, uint32_t pos, 
         reportTask = recycleStm->taskResMang_->GetTaskInfo(pos);
     }
     return reportTask;
+}
+
+uint32_t GetModelGroupSyncRecordOffset(
+    const Stream* stm, const TaskInfo* faultTask, uint32_t sqHead, const SyncRecordInfo* recordId)
+{
+    const uint32_t sqDepth = stm->GetSqDepth();
+    if ((faultTask == nullptr) || (sqDepth == 0U)) {
+        return 0U;
+    }
+    static constexpr tsTaskType_t serialGroup[] = {TS_TASK_TYPE_MODEL_SERIAL_SCHED_PREPROC,
+                                                   TS_TASK_TYPE_MODEL_SERIAL_SCHED_NOTIFY_WAIT,
+                                                   TS_TASK_TYPE_MODEL_EXECUTE,
+                                                   TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT,
+                                                   TS_TASK_TYPE_MODEL_SERIAL_SCHED_POSTPROC,
+                                                   TS_TASK_TYPE_DAVID_EVENT_RECORD};
+    static constexpr tsTaskType_t normalGroup[] = {
+        TS_TASK_TYPE_MODEL_EXECUTE, TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT, TS_TASK_TYPE_DAVID_EVENT_RECORD};
+    const Device* const dev = stm->Device_();
+    const bool isSerial = dev->GetDevProperties().modelScheduleSoftware;
+    const tsTaskType_t* const groupBegin = isSerial ? serialGroup : normalGroup;
+    const tsTaskType_t* const groupRecord = isSerial ? std::end(serialGroup) - 1 : std::end(normalGroup) - 1;
+    const tsTaskType_t* const faultType = std::find(groupBegin, groupRecord, faultTask->type);
+    if (faultType == groupRecord) {
+        return 0U;
+    }
+
+    // Only check the remaining tasks of the current model group to avoid crossing a group without a sync record.
+    const uint32_t streamId = static_cast<uint32_t>(stm->Id_());
+    for (const tsTaskType_t* next = faultType + 1; next <= groupRecord; ++next) {
+        const uint32_t step = static_cast<uint32_t>(next - faultType);
+        const TaskInfo* const task = GetTaskInfo(dev, streamId, (sqHead + step) % sqDepth, true);
+        if ((task == nullptr) || (task->type != *next)) {
+            return 0U;
+        }
+        if ((next == groupRecord) && stm->IsSyncRecordTask(*task) &&
+            ((recordId == nullptr) || ((task->id == recordId->taskPos) && (task->taskSn == recordId->taskSn) &&
+                                       (task->flipNum == recordId->taskFlipNum)))) {
+            return step + 1U;
+        }
+    }
+    return 0U;
 }
 
 rtError_t GetDrvSqHead(const Stream* const stm, uint16_t& sqHead, bool needLog)

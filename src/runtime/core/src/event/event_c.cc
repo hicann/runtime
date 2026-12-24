@@ -133,7 +133,8 @@ rtError_t EvtRecordSoftwareMode(Event* const evt, Stream* const stm)
     return error;
 }
 
-rtError_t ProcStreamRecordTask(Stream* const stm, int32_t timeout)
+rtError_t ProcStreamRecordTask(
+    Stream* const stm, int32_t timeout, StreamRecordKind kind, SyncRecordInfo* const recordId)
 {
     rtError_t error = CheckTaskCanSend(stm);
     COND_RETURN_ERROR_MSG_INNER(
@@ -164,16 +165,24 @@ rtError_t ProcStreamRecordTask(Stream* const stm, int32_t timeout)
     ERROR_RETURN(
         error, "Failed to initialize event, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
     DavidEventRecordTaskInfo* const eventRecordTsk = &(tsk->u.davidEventRecordTaskInfo);
+    const bool isTargetedSync = (kind == StreamRecordKind::TARGETED_SYNC);
     eventRecordTsk->timeout = timeout;
-    tsk->isNeedStreamSync = true;
+    eventRecordTsk->isSyncRecordTask = isTargetedSync ? 1U : 0U;
+    tsk->isNeedStreamSync = isTargetedSync ? 0U : 1U;
     tsk->isCqeNeedConcern = true;
     SetSqPos(tsk, pos);
     tsk->stmArgPos = (static_cast<DavidStream*>(stm))->GetArgPos();
     error = DavidSendTask(tsk, stm);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to send event task, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
+    if (recordId != nullptr) {
+        *recordId = {pos, tsk->taskSn, tsk->flipNum};
+    }
     tskErrRecycle.ReleaseGuard();
     stm->StreamUnLock();
+    if (isTargetedSync) {
+        return RT_ERROR_NONE;
+    }
     error = SubmitTaskPostProc(stm, pos, true, timeout);
     if (error == RT_ERROR_STREAM_SYNC_TIMEOUT) {
         stm->SetNeedSyncFlag(true);

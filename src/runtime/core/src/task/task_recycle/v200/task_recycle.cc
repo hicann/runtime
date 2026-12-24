@@ -45,6 +45,10 @@ constexpr uint16_t TASK_QUERY_INTERVAL_NUM = 64U; // Shared memory query interva
 // =================================================== static 函数区 ======================================== //
 void ProcLogicCqUntilEmpty(const Stream* const stm, const LogicSq* const logicSq)
 {
+    if (stm->IsCqeRecvReserved()) {
+        return;
+    }
+
     Device* const dev = stm->Device_();
     constexpr uint32_t allocCnt = RT_MILAN_MAX_QUERY_CQE_NUM; // want get cqe num
     const uint32_t logicCqId = stm->GetLogicalCqId();
@@ -107,14 +111,9 @@ void ProcLogicCqUntilEmpty(const Stream* const stm, const LogicSq* const logicSq
 
 static rtError_t SendingProcReport(const Stream* const stm, const bool limited, uint16_t sqHead)
 {
-    if (!stm->GetNeedRecvCqeFlag()) {
-        if (!stm->IsExistCqe()) {
-            const uint32_t taskHead = stm->taskResMang_->GetResHead();
-            return FinishedTaskReclaim(stm, limited, static_cast<uint16_t>(taskHead), sqHead);
-        }
+    if (!stm->IsCqeRecvReserved() && (stm->GetNeedRecvCqeFlag() || stm->IsExistCqe())) {
+        ProcLogicCqUntilEmpty(stm);
     }
-
-    ProcLogicCqUntilEmpty(stm);
     // process finish task by sqHead
     const uint32_t taskHead = stm->taskResMang_->GetResHead();
     return FinishedTaskReclaim(stm, limited, static_cast<uint16_t>(taskHead), sqHead);
@@ -318,8 +317,9 @@ rtError_t RecycleTaskBySqHeadForRecycleThread(Stream* const stm)
 
 rtError_t TaskReclaimForSeparatedStm(Stream* const stm)
 {
-    // 先收一把cqe，再根据drv head回收一把。
-    if ((stm->Device_()->GetDevStatus() == RT_ERROR_NONE) && ((stm->GetNeedRecvCqeFlag()) || (stm->IsExistCqe()))) {
+    // Drain pending CQEs first, then reclaim tasks by SQ head. Do not receive CQEs while model execution reserves them.
+    if ((stm->Device_()->GetDevStatus() == RT_ERROR_NONE) && (!stm->IsCqeRecvReserved()) &&
+        ((stm->GetNeedRecvCqeFlag()) || (stm->IsExistCqe()))) {
         ProcLogicCqUntilEmpty(stm);
     }
 
@@ -347,7 +347,8 @@ static void ProcCqeForOneLogicSq(Stream* const stm, uint32_t logicSqId)
 
 static void ProcCqeForOneStream(Stream* const stm)
 {
-    if ((!stm->IsExistCqe()) && (stm->GetCqePendingCnt() == 0U) && (stm->GetNeedRecvCqeFlag() == false)) {
+    if (stm->IsCqeRecvReserved() ||
+        ((!stm->IsExistCqe()) && (stm->GetCqePendingCnt() == 0U) && (stm->GetNeedRecvCqeFlag() == false))) {
         return;
     }
 

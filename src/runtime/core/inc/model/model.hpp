@@ -27,6 +27,7 @@ namespace cce {
 namespace runtime {
 class Stream;
 class Context;
+struct SyncRecordInfo;
 class Task;
 class LabelAllocator;
 class Label;
@@ -375,6 +376,7 @@ private:
     void ResetForRestore(void);
     rtError_t ReBindStreams(void);
     rtError_t ReAllocStreamId(void);
+    void AbortModelOnSyncTimeout(Stream* const stm, const SyncRecordInfo& recordId);
     rtError_t SinkSqTasksRestore(void);
     rtError_t CheckRestoredSqStatus(void);
     void SyncExeStream(void) const;

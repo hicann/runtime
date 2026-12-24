@@ -27,7 +27,14 @@ rtError_t CheckEventBeforeWait(DavidEvent* const evt, const Stream* const stm, b
 rtError_t CrossEvtWait(DavidEvent* const evt, Stream* const stm);
 rtError_t EvtWait(Event* const evt, Stream* const stm, const uint32_t timeout);
 rtError_t EvtReset(Event* const evt, Stream* const stm);
-rtError_t ProcStreamRecordTask(Stream* const stm, int32_t timeout);
+enum class StreamRecordKind : uint8_t {
+    SYNC_IMMEDIATELY,
+    TARGETED_SYNC,
+};
+
+rtError_t ProcStreamRecordTask(
+    Stream* const stm, int32_t timeout, StreamRecordKind kind = StreamRecordKind::SYNC_IMMEDIATELY,
+    SyncRecordInfo* const recordId = nullptr);
 rtError_t EvtRecordSoftwareMode(Event* const evt, Stream* const stm);
 rtError_t EvtWaitSoftwareMode(Event* const evt, Stream* const stm);
 rtError_t EvtResetSoftwareMode(Event* const evt, Stream* const stm);

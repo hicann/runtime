@@ -53,6 +53,10 @@ void ModelExecuteGroupLock(Stream* const stm);
 
 void ModelExecuteGroupUnLock(Stream* const stm);
 
+rtError_t ModelExecStreamAddEventRecord(Stream* const stm, int32_t timeout, SyncRecordInfo& recordId);
+
+rtError_t ModelExecStreamSync(Stream* const stm, const SyncRecordInfo& recordId, int32_t timeout, uint32_t mode);
+
 rtError_t SyncGetDeviceMsg(
     Device* const dev, const void* const devMemAddr, const uint32_t devMemSize, const rtGetDevMsgType_t getDevMsgType);
 

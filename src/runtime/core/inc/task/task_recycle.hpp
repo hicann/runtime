@@ -38,12 +38,19 @@ rtError_t RecycleTaskBySqHeadForRecycleThread(Stream* const stm);
 
 // ===================== 对外API =================================================================//
 TaskInfo* GetTaskInfo(const Device* const dev, uint32_t streamId, uint32_t pos, bool posIsSqHead = false);
+// Returns the SQ offset that skips the sync record, or 0 if no matching record is found.
+uint32_t GetModelGroupSyncRecordOffset(
+    const Stream* stm, const TaskInfo* faultTask, uint32_t sqHead, const SyncRecordInfo* recordId = nullptr);
 // 模型流中的任务回收
 void RecycleModelBindStreamAllTask(Stream* const stm, const bool cleanFlag);
 
 // 上层使用时，一定要加流同步锁StreamSyncLock
 rtError_t SyncTask(Stream* const stm, const uint32_t taskResPos, int32_t timeout);
+rtError_t WaitSyncRecordCqe(Stream* const stm, const SyncRecordInfo& recordId, int32_t timeout, bool& isCqeReceived);
+rtError_t DrainSyncRecordCqe(
+    Stream* const stm, const SyncRecordInfo& recordId, int32_t timeout, bool& isFinished, bool& isCqeReceived);
 rtError_t SyncTaskForSeparateSendAndRecycle(Stream* const stm, const uint32_t taskResPos, int32_t timeout);
+bool ProcReportIsException(const rtCqReport_t& logicCq);
 rtError_t TaskReclaimByStream(const Stream* const stm, const bool limited, const bool needLog = true);
 
 // device stop时，全量回收。异常析构流程可能进，因此跟老形态保持一致，不能加锁，加锁可能会出现递归锁

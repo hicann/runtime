@@ -286,7 +286,7 @@ public:
     // Block following task to issue after this until the event complete.
     rtError_t WaitEvent(Event* const evt, const uint32_t timeout);
 
-    void StreamLock();
+    virtual void StreamLock();
     uint32_t GetSchedOperatorCount() const { return schedOperatorCount_; }
     void SetSchedOperatorCount(const uint32_t count) { schedOperatorCount_ = count; }
     // Start a new counting lifecycle; UINT32_MAX keeps the first gate wait pending.
@@ -304,7 +304,7 @@ private:
     uint32_t schedOperatorCount_ = UINT32_MAX;
 
 public:
-    void StreamUnLock();
+    virtual void StreamUnLock();
 
     void ModelExecuteGroupLock();
     void ModelExecuteGroupUnLock();
@@ -513,6 +513,18 @@ public:
     rtError_t AddTaskToStream(const TaskInfo* const tsk);
 
     rtError_t UpdateAllPersistentTask();
+    virtual rtError_t WaitTaskFinished(const SyncRecordInfo& recordId, int32_t timeout);
+    virtual void EnterModelExec() {}
+    virtual void ExitModelExec() {}
+    virtual bool NeedAbortModelOnTimeout() const { return false; }
+    virtual void HandleTimedOutSyncRecord(const SyncRecordInfo& recordId) { UNUSED(recordId); }
+    virtual void EnterStreamSync() {}
+    virtual void ExitStreamSync() {}
+    virtual bool IsCqeRecvReserved() const { return false; }
+    virtual bool IsSyncRecordTask(const TaskInfo&) const { return false; }
+    virtual TaskInfo* GetSyncRecordTaskAt(uint32_t) const { return nullptr; }
+    // Head offset for SQ resume on an error CQE; keep each chip's default behavior.
+    virtual uint32_t GetRtsqResumeOffset(const TaskInfo* const taskInfo, const uint32_t sqHead) const;
 
     void CacheBindTrackTaskId(const uint16_t taskId) { cacheTrackTaskid_.push_back(taskId); }
 
@@ -560,6 +572,7 @@ public:
     virtual uint32_t GetPendingNum() const { return pendingNum_.Value(); }
     rtError_t ProcRecordTask(TaskInfo*& tsk);
     virtual rtError_t SubmitRecordTask(int32_t timeout);
+    virtual rtError_t SubmitSyncRecordTask(int32_t timeout, SyncRecordInfo& recordId);
 
     rtError_t WaitForTask(const uint32_t taskId, const bool isNeedWaitSyncCq = false, int32_t timeout = -1);
     rtError_t WaitTask(const bool isReclaim, const uint32_t taskId, const int32_t timeout = -1);
@@ -1033,6 +1046,7 @@ protected:
     virtual double BuildModelDebugTraceEvent(TaskInfo* task, uint32_t flags, TraceEvent& record) const;
     virtual void LogModelDebugJsonStream(const ModelDebugTaskCursor&) const {}
     void ClearErrorMessage();
+    rtError_t GetSynchronizeStatusError();
 
 private:
     friend class Context;

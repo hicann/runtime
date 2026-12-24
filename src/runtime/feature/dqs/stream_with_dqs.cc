@@ -9,12 +9,21 @@
  */
 
 #include "stream_with_dqs.hpp"
+#include <algorithm>
+#include "context.hpp"
 #include "ioctl_utils.hpp"
 #include "profiler.hpp"
+#include "event_c.hpp"
+#include "task_recycle.hpp"
 
 namespace cce {
 namespace runtime {
 namespace {
+bool IsSameSyncRecord(const SyncRecordInfo& lhs, const SyncRecordInfo& rhs)
+{
+    return (lhs.taskPos == rhs.taskPos) && (lhs.taskSn == rhs.taskSn) && (lhs.taskFlipNum == rhs.taskFlipNum);
+}
+
 const char_t* QueueEntityTypeName(const QUEUE_ENTITY_TYPE type)
 {
     switch (type) {
@@ -437,5 +446,318 @@ rtError_t StreamWithDqs::SetDqsSchedCfg(const rtDqsSchedCfg_t* const cfg)
     return RT_ERROR_NONE;
 }
 
+void StreamWithDqs::StreamLock()
+{
+    static thread_local uint8_t threadTag = 0U;
+    const uintptr_t curTag = reinterpret_cast<uintptr_t>(&threadTag);
+    if (streamLockOwner_.load(std::memory_order_relaxed) == curTag) {
+        ++streamLockDepth_;
+        return;
+    }
+    streamMutex_.lock();
+    streamLockOwner_.store(curTag, std::memory_order_relaxed);
+    streamLockDepth_ = 1U;
+}
+
+void StreamWithDqs::StreamUnLock()
+{
+    if (streamLockDepth_ > 1U) {
+        --streamLockDepth_;
+        return;
+    }
+    streamLockDepth_ = 0U;
+    streamLockOwner_.store(0U, std::memory_order_relaxed);
+    streamMutex_.unlock();
+}
+
+bool StreamWithDqs::IsSyncRecordTask(const TaskInfo& task) const
+{
+    return (task.type == TS_TASK_TYPE_DAVID_EVENT_RECORD) && (task.u.davidEventRecordTaskInfo.isSyncRecordTask != 0U);
+}
+
+TaskInfo* StreamWithDqs::GetSyncRecordTaskAt(const uint32_t taskPos) const
+{
+    TaskInfo* const task = GetTaskInfo(device_, static_cast<uint32_t>(streamId_), taskPos, false);
+    if ((task != nullptr) && IsSyncRecordTask(*task)) {
+        return task;
+    }
+    return nullptr;
+}
+
+uint32_t StreamWithDqs::GetRtsqResumeOffset(const TaskInfo* const taskInfo, const uint32_t sqHead) const
+{
+    const uint32_t offset = GetModelGroupSyncRecordOffset(this, taskInfo, sqHead);
+    return (offset != 0U) ? offset : Stream::GetRtsqResumeOffset(taskInfo, sqHead);
+}
+
+bool StreamWithDqs::IsCqeRecvReserved() const
+{
+    return cqeGateState_.load(std::memory_order_acquire).modelExecCount != 0U;
+}
+
+bool StreamWithDqs::TryEnterModelExec()
+{
+    CqeGateState state = cqeGateState_.load(std::memory_order_relaxed);
+    while ((state.streamSyncCount == 0U) && (state.modelExecCount != UINT32_MAX)) {
+        CqeGateState next = state;
+        ++next.modelExecCount;
+        if (cqeGateState_.compare_exchange_weak(state, next, std::memory_order_acq_rel, std::memory_order_relaxed)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool StreamWithDqs::TryEnterStreamSync()
+{
+    CqeGateState state = cqeGateState_.load(std::memory_order_relaxed);
+    while ((state.modelExecCount == 0U) && (state.streamSyncCount != UINT32_MAX)) {
+        CqeGateState next = state;
+        ++next.streamSyncCount;
+        if (cqeGateState_.compare_exchange_weak(state, next, std::memory_order_acq_rel, std::memory_order_relaxed)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void StreamWithDqs::NotifyCqeGateWaiters()
+{
+    const std::lock_guard<std::mutex> lock(cqeGateWaitMutex_);
+    cqeGateCv_.notify_all();
+}
+
+void StreamWithDqs::EnterModelExec()
+{
+    if (TryEnterModelExec()) {
+        return;
+    }
+    std::unique_lock<std::mutex> lock(cqeGateWaitMutex_);
+    cqeGateCv_.wait(lock, [this]() { return TryEnterModelExec(); });
+}
+
+void StreamWithDqs::ExitModelExec()
+{
+    CqeGateState state = cqeGateState_.load(std::memory_order_relaxed);
+    while (state.modelExecCount != 0U) {
+        CqeGateState next = state;
+        --next.modelExecCount;
+        if (cqeGateState_.compare_exchange_weak(state, next, std::memory_order_release, std::memory_order_relaxed)) {
+            if (next.modelExecCount == 0U) {
+                NotifyCqeGateWaiters();
+            }
+            return;
+        }
+    }
+}
+
+void StreamWithDqs::EnterStreamSync()
+{
+    if (TryEnterStreamSync()) {
+        return;
+    }
+    std::unique_lock<std::mutex> lock(cqeGateWaitMutex_);
+    cqeGateCv_.wait(lock, [this]() { return TryEnterStreamSync(); });
+}
+
+void StreamWithDqs::ExitStreamSync()
+{
+    CqeGateState state = cqeGateState_.load(std::memory_order_relaxed);
+    while (state.streamSyncCount != 0U) {
+        CqeGateState next = state;
+        --next.streamSyncCount;
+        if (cqeGateState_.compare_exchange_weak(state, next, std::memory_order_release, std::memory_order_relaxed)) {
+            if (next.streamSyncCount == 0U) {
+                NotifyCqeGateWaiters();
+            }
+            return;
+        }
+    }
+}
+
+void StreamWithDqs::HandleTimedOutSyncRecord(const SyncRecordInfo& recordId)
+{
+    {
+        const std::lock_guard<std::mutex> lock(syncRecordMutex_);
+        if (syncRecords_.empty() || !IsSameSyncRecord(syncRecords_.front()->id, recordId) ||
+            (syncRecords_.front()->state != SyncRecordState::TIMED_OUT)) {
+            return;
+        }
+    }
+    bool isFinished = false;
+    bool isCqeReceived = false;
+    const rtError_t error = DrainSyncRecordCqe(this, recordId, -1, isFinished, isCqeReceived);
+    if (error != RT_ERROR_NONE) {
+        RT_LOG(
+            RT_LOG_DEBUG,
+            "Drain timed out sync record cqe failed, device_id=%u, stream_id=%d, pos=%u, task_sn=%u, retCode=%#x.",
+            device_->Id_(), streamId_, recordId.taskPos, recordId.taskSn, static_cast<uint32_t>(error));
+    }
+    RT_LOG(
+        RT_LOG_INFO,
+        "Timed out sync record cleanup end, device_id=%u, stream_id=%d, pos=%u, task_sn=%u, retCode=%#x, "
+        "cqe_received=%d.",
+        device_->Id_(), streamId_, recordId.taskPos, recordId.taskSn, static_cast<uint32_t>(error),
+        static_cast<int32_t>(isCqeReceived));
+    (void)CompleteSyncRecord(recordId, RT_ERROR_STREAM_SYNC_TIMEOUT, isCqeReceived);
+}
+
+rtError_t StreamWithDqs::SubmitRecordTask(int32_t timeout)
+{
+    Context* const ctx = Context_();
+    if ((ctx == nullptr) || (ctx->DefaultStream_() != this)) {
+        return DavidStream::SubmitRecordTask(timeout);
+    }
+    SyncRecordInfo recordId = {};
+    const rtError_t procError = ProcStreamRecordTask(this, timeout, StreamRecordKind::TARGETED_SYNC, &recordId);
+    ERROR_RETURN_MSG_INNER(
+        procError, "Failed to submit sync record task, device_id=%u, stream_id=%d, retCode=%#x.", device_->Id_(),
+        streamId_, static_cast<uint32_t>(procError));
+
+    bool isCqeReceived = false;
+    rtError_t error = WaitSyncRecordCqe(this, recordId, timeout, isCqeReceived);
+    if (error != RT_ERROR_NONE) {
+        StreamSyncLock();
+        if (error == RT_ERROR_STREAM_SYNC_TIMEOUT) {
+            SetNeedSyncFlag(true);
+        }
+        if (!isCqeReceived) {
+            ClearSyncRecordConcern(recordId);
+        }
+        StreamSyncUnLock();
+        return error;
+    }
+    if (!isCqeReceived) {
+        StreamSyncLock();
+        ClearSyncRecordConcern(recordId);
+        StreamSyncUnLock();
+    }
+    return RT_ERROR_NONE;
+}
+
+rtError_t StreamWithDqs::SubmitSyncRecordTask(int32_t timeout, SyncRecordInfo& recordId)
+{
+    const rtError_t error = ProcStreamRecordTask(this, timeout, StreamRecordKind::TARGETED_SYNC, &recordId);
+    ERROR_RETURN_MSG_INNER(
+        error, "Failed to submit sync record task, device_id=%u, stream_id=%d, retCode=%#x.", device_->Id_(), streamId_,
+        static_cast<uint32_t>(error));
+
+    // StreamLock is held throughout model group submission, so enqueue order matches SQ order and sync wait order.
+    {
+        const std::lock_guard<std::mutex> lock(syncRecordMutex_);
+        auto entry = std::make_shared<SyncRecordEntry>();
+        entry->id = recordId;
+        syncRecords_.push_back(std::move(entry));
+    }
+    RT_LOG(
+        RT_LOG_INFO, "Submit sync record success, device_id=%u, stream_id=%d, pos=%u, task_sn=%u, flip_num=%u.",
+        device_->Id_(), streamId_, recordId.taskPos, recordId.taskSn, static_cast<uint32_t>(recordId.taskFlipNum));
+    return RT_ERROR_NONE;
+}
+
+rtError_t StreamWithDqs::WaitForSyncTurn(const SyncRecordInfo& recordId)
+{
+    std::unique_lock<std::mutex> lock(syncRecordMutex_);
+    while (true) {
+        const auto self = std::find_if(
+            syncRecords_.begin(), syncRecords_.end(), [&recordId](const std::shared_ptr<SyncRecordEntry>& entry) {
+                return IsSameSyncRecord(entry->id, recordId);
+            });
+        if (self == syncRecords_.end()) {
+            return RT_ERROR_STREAM_ABORT_SYNC_TASK_FAIL;
+        }
+        if (self == syncRecords_.begin()) {
+            return RT_ERROR_NONE;
+        }
+        // Each waiter waits on its own condition variable; waking only the new head avoids notify_all thundering herd.
+        const std::shared_ptr<SyncRecordEntry> entry = *self;
+        entry->cv.wait(lock);
+    }
+}
+
+void StreamWithDqs::FinishSyncRecord(const SyncRecordInfo& recordId)
+{
+    const std::lock_guard<std::mutex> lock(syncRecordMutex_);
+    if (syncRecords_.empty() || !IsSameSyncRecord(syncRecords_.front()->id, recordId)) {
+        return;
+    }
+    syncRecords_.pop_front();
+    if (!syncRecords_.empty()) {
+        syncRecords_.front()->cv.notify_one();
+    }
+}
+
+void StreamWithDqs::ClearSyncRecordConcern(const SyncRecordInfo& recordId) const
+{
+    // An unreceived record CQE will not be processed; clear the CQE concern flag to avoid blocking recycle forever.
+    TaskInfo* const recordTask = GetTaskInfo(device_, static_cast<uint32_t>(streamId_), recordId.taskPos, true);
+    if ((recordTask != nullptr) && IsSyncRecordTask(*recordTask) && (recordTask->taskSn == recordId.taskSn) &&
+        (recordTask->flipNum == recordId.taskFlipNum)) {
+        recordTask->isCqeNeedConcern = false;
+    }
+}
+
+rtError_t StreamWithDqs::CompleteSyncRecord(const SyncRecordInfo& recordId, rtError_t error, bool isCqeReceived)
+{
+    StreamSyncLock();
+    if (!isCqeReceived) {
+        ClearSyncRecordConcern(recordId);
+    }
+    if (error == RT_ERROR_NONE) {
+        error = GetError();
+        if (error == RT_ERROR_NONE) {
+            error = GetSynchronizeStatusError();
+        }
+    }
+    StreamSyncUnLock();
+    FinishSyncRecord(recordId);
+    return error;
+}
+
+void StreamWithDqs::MarkSyncRecordTimedOut(const SyncRecordInfo& recordId)
+{
+    StreamSyncLock();
+    SetNeedSyncFlag(true);
+    {
+        const std::lock_guard<std::mutex> lock(syncRecordMutex_);
+        if (!syncRecords_.empty() && IsSameSyncRecord(syncRecords_.front()->id, recordId)) {
+            syncRecords_.front()->state = SyncRecordState::TIMED_OUT;
+        }
+    }
+    StreamSyncUnLock();
+}
+
+rtError_t StreamWithDqs::WaitTaskFinished(const SyncRecordInfo& recordId, int32_t timeout)
+{
+    return WaitSyncRecordFinished(recordId, timeout, true);
+}
+
+rtError_t StreamWithDqs::WaitSyncRecordFinished(const SyncRecordInfo& recordId, int32_t timeout, bool deferTimeout)
+{
+    RT_LOG(
+        RT_LOG_INFO, "Wait sync record begin, device_id=%u, stream_id=%d, pos=%u, task_sn=%u, timeout=%dms.",
+        device_->Id_(), streamId_, recordId.taskPos, recordId.taskSn, timeout);
+
+    // Keep model submission order: a record waiter only receives after earlier record owners finish,
+    // avoiding abnormal CQE theft.
+    rtError_t error = WaitForSyncTurn(recordId);
+    if (error != RT_ERROR_NONE) {
+        return CompleteSyncRecord(recordId, error, false);
+    }
+
+    bool isCqeReceived = false;
+    error = WaitSyncRecordCqe(this, recordId, timeout, isCqeReceived);
+    if ((error == RT_ERROR_STREAM_SYNC_TIMEOUT) && deferTimeout) {
+        MarkSyncRecordTimedOut(recordId);
+        return error;
+    }
+    error = CompleteSyncRecord(recordId, error, isCqeReceived);
+    RT_LOG(
+        RT_LOG_INFO,
+        "Wait sync record end, device_id=%u, stream_id=%d, pos=%u, task_sn=%u, cqe_received=%d, retCode=%#x.",
+        device_->Id_(), streamId_, recordId.taskPos, recordId.taskSn, static_cast<int32_t>(isCqeReceived),
+        static_cast<uint32_t>(error));
+    return error;
+}
 } // namespace runtime
 } // namespace cce

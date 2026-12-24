@@ -97,12 +97,6 @@ static void PrintTaskErrorMsg(
     }
 }
 
-static bool IsNeedMoveMultipleSteps(tsTaskType_t type)
-{
-    return (type == TS_TASK_TYPE_DIRECT_SEND) || (type == TS_TASK_TYPE_MEMCPY) || (type == TS_TASK_TYPE_CCU_LAUNCH) ||
-           (type == TS_TASK_TYPE_FUSION_KERNEL) || (type == TS_TASK_TYPE_IPC_WAIT);
-}
-
 static rtError_t PollingSqDisable(const rtCqReport_t* logicCq, Stream* const failStm)
 {
     rtError_t error = RT_ERROR_NONE;
@@ -160,7 +154,6 @@ static rtError_t PollingSqDisable(const rtCqReport_t* logicCq, Stream* const fai
 
 rtError_t StarsResumeRtsq(const rtCqReport_t* logicCq, const TaskInfo* const taskInfo)
 {
-    uint32_t offset = 1U; // skip the error sqe
     uint32_t head = 0U;
     Stream* const failStm = taskInfo->stream;
 
@@ -173,18 +166,8 @@ rtError_t StarsResumeRtsq(const rtCqReport_t* logicCq, const TaskInfo* const tas
         return RT_ERROR_NONE;
     }
 
-    // Resume scheduling
-    if (taskInfo->type == static_cast<uint16_t>(TS_TASK_TYPE_MODEL_EXECUTE)) {
-        offset = 2U; // if model execute sqe, need skip model_execute and wait_end_graph sqe
-    } else if (taskInfo->type == static_cast<uint16_t>(TS_TASK_TYPE_MODEL_SERIAL_SCHED_PREPROC)) {
-        offset = 5U;
-    } else if (taskInfo->type == static_cast<uint16_t>(TS_TASK_TYPE_MODEL_SERIAL_SCHED_NOTIFY_WAIT)) {
-        offset = 4U;
-    } else if (IsNeedMoveMultipleSteps(taskInfo->type)) {
-        offset = taskInfo->sqeNum;
-    } else {
-        // no operation
-    }
+    // Resume scheduling; the offset is defined by each chip, default keeps legacy behavior.
+    const uint32_t offset = failStm->GetRtsqResumeOffset(taskInfo, static_cast<uint32_t>(logicCq->sqHead));
 
     rtError_t error = RT_ERROR_NONE;
     Device* const dev = failStm->Device_();
@@ -237,7 +220,7 @@ rtError_t StarsResumeRtsq(const rtCqReport_t* logicCq, const TaskInfo* const tas
     return RT_ERROR_NONE;
 }
 
-static bool ProcReportIsException(const rtCqReport_t& logicCq)
+bool ProcReportIsException(const rtCqReport_t& logicCq)
 {
     if (static_cast<uint8_t>(logicCq.errorType & RT_STARS_EXIST_ERROR) == 0U) {
         return false;
@@ -348,20 +331,28 @@ rtError_t ProcReport(
     bool isResumeRtsq = true;
     TaskInfo* reclaimTask = nullptr;
     rtCqReport_t reclaimCqReport = {};
-    uint32_t targetTaskSn = 0xFFFFFFFFU; /* invalid value */
     for (uint32_t idx = 0U; idx < cnt; ++idx) {
         isResumeRtsq = true;
         rtCqReport_t& report = logicReport[idx];
+        uint32_t targetTaskSn = 0xFFFFFFFFU; /* invalid value */
+        bool isSyncRecordTarget = false;
         if (syncPos != UINT32_MAX) {
             TaskInfo* targetTask = GetTaskInfo(dev, streamId, syncPos);
             if (targetTask != nullptr) {
                 targetTaskSn = targetTask->taskSn;
+                isSyncRecordTarget =
+                    (targetTask->stream != nullptr) && targetTask->stream->IsSyncRecordTask(*targetTask);
             }
         }
         const uint32_t pos = static_cast<uint32_t>(report.sqHead);
         // A5 CQE 的这两个字段拼成 taskSn，不是源 streamId/taskId；定位使用 sqId/sqHead。
-        const uint32_t reportTaskSn =
+        uint32_t reportTaskSn =
             (static_cast<uint32_t>(report.taskId) << UINT16_BIT_NUM) | static_cast<uint32_t>(report.streamId);
+        if (isSyncRecordTarget) {
+            // A sync record SQE sets the sync task flag at taskId bit 15; clear it before comparison.
+            targetTaskSn &= ~static_cast<uint32_t>(RT_SYNC_TASK_FLAG);
+            reportTaskSn &= ~static_cast<uint32_t>(RT_SYNC_TASK_FLAG);
+        }
         RT_LOG(
             RT_LOG_INFO,
             "Get logic report: cnt=%u, idx=%u, stream_id=%hu, report_pos=%u, sync_pos=%u,"

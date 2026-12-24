@@ -731,6 +731,10 @@ rtError_t StarsEngine::MonitorTaskReclaim(uint16_t errorStreamId)
 
 rtError_t StarsEngine::ProcLogicCqUntilEmpty(const Stream* const stm, uint32_t& taskId, const LogicSq* const logicSq)
 {
+    if (stm->IsCqeRecvReserved()) {
+        return RT_ERROR_STREAM_EMPTY;
+    }
+
     Device* const dev = GetDevice();
     constexpr bool isFastCq = false;
     constexpr uint32_t allocCnt = RT_MILAN_MAX_QUERY_CQE_NUM; // want get cqe num
@@ -818,11 +822,9 @@ rtError_t StarsEngine::ProcLogicCqUntilEmpty(const Stream* const stm, uint32_t& 
 
 rtError_t StarsEngine::SendingProcReport(Stream* const stm, const bool limited, uint16_t sqHead, uint32_t& taskId)
 {
-    if (!stm->GetNeedRecvCqeFlag()) {
-        if (!stm->IsExistCqe()) {
-            const uint32_t taskHead = stm->GetTaskPosHead(); // head of not release task
-            return FinishedTaskReclaim(stm, limited, static_cast<uint16_t>(taskHead), sqHead, taskId);
-        }
+    if (stm->IsCqeRecvReserved() || (!stm->GetNeedRecvCqeFlag() && !stm->IsExistCqe())) {
+        const uint32_t taskHead = stm->GetTaskPosHead(); // head of not release task
+        return FinishedTaskReclaim(stm, limited, static_cast<uint16_t>(taskHead), sqHead, taskId);
     }
 
     if (ProcLogicCqUntilEmpty(stm, taskId) != RT_ERROR_NONE) {
@@ -2024,6 +2026,10 @@ rtError_t StarsEngine::TaskReclaimBySqHeadForSeparatedStm(Stream* const stm)
 
 rtError_t StarsEngine::TaskReclaimByCqeForSeparatedStm(Stream* const stm)
 {
+    if (stm->IsCqeRecvReserved()) {
+        return RT_ERROR_NONE;
+    }
+
     if (stm->IsExistCqe() || stm->GetNeedRecvCqeFlag()) {
         uint32_t finishTaskId = 0U;
         return ProcLogicCqUntilEmpty(stm, finishTaskId);

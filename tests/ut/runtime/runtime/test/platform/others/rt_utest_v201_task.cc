@@ -10,10 +10,12 @@
 
 #include <algorithm>
 #include <cstring>
+#include <future>
 #include <iostream>
 #include <map>
 #include <utility>
 #include <vector>
+#include <thread>
 #include <unistd.h>
 
 #include "driver/ascend_hal.h"
@@ -23,6 +25,7 @@
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "engine.hpp"
+#include "stars_engine.hpp"
 #include "cond_c.hpp"
 #include "task_res.hpp"
 #include "stream.hpp"
@@ -44,6 +47,7 @@
 #include "memcpy_c.hpp"
 #include "model_c.hpp"
 #include "task_recycle.hpp"
+#include "cq_adapter.hpp"
 #include "securec.h"
 #include "npu_driver.hpp"
 #include "task_submit.hpp"
@@ -72,6 +76,7 @@
 #include "api_decorator.hpp"
 #include "api_impl_v201.hpp"
 #include "model.hpp"
+#include "capture_model.hpp"
 #include "inner_thread_local.hpp"
 #include "capture_adapt.hpp"
 #include "task_fail_callback_manager.hpp"
@@ -2445,6 +2450,1054 @@ TEST_F(TaskTestV201, Test_ModelExecuteGroupLockUnlock)
 {
     ModelExecuteGroupLock(stream_);
     ModelExecuteGroupUnLock(stream_);
+}
+
+TEST_F(TaskTestV201, ModelGroupSyncRecordOffsetMatchesBothLayouts)
+{
+    auto* const tasks = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    Device* const dev = stream_->Device_();
+    const DevProperties origProps = dev->GetDevProperties();
+    const ScopeGuard restore([&]() {
+        tasks->ResetTaskRes();
+        dev->RefreshDevProperties(origProps);
+    });
+    const std::vector<tsTaskType_t> serialGroup = {TS_TASK_TYPE_MODEL_SERIAL_SCHED_PREPROC,
+                                                   TS_TASK_TYPE_MODEL_SERIAL_SCHED_NOTIFY_WAIT,
+                                                   TS_TASK_TYPE_MODEL_EXECUTE,
+                                                   TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT,
+                                                   TS_TASK_TYPE_MODEL_SERIAL_SCHED_POSTPROC,
+                                                   TS_TASK_TYPE_DAVID_EVENT_RECORD};
+    const std::vector<tsTaskType_t> normalGroup = {
+        TS_TASK_TYPE_MODEL_EXECUTE, TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT, TS_TASK_TYPE_DAVID_EVENT_RECORD};
+    for (const bool serial : {false, true}) {
+        DevProperties props = origProps;
+        props.modelScheduleSoftware = serial;
+        dev->RefreshDevProperties(props);
+        const auto& types = serial ? serialGroup : normalGroup;
+        std::vector<TaskInfo*> group;
+        for (const auto type : types) {
+            uint32_t pos = 0U;
+            TaskInfo* task = nullptr;
+            ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+            task->stream = stream_;
+            task->type = type;
+            group.push_back(task);
+        }
+        TaskInfo* const record = group.back();
+        record->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+        record->taskSn = 42U;
+        record->flipNum = 1U;
+        const SyncRecordInfo recordId = {record->id, record->taskSn, record->flipNum};
+        for (size_t i = 0U; i + 1U < group.size(); ++i) {
+            const TaskInfo* const fault = group[i];
+            const uint32_t expected = static_cast<uint32_t>(group.size() - i);
+            EXPECT_EQ(GetModelGroupSyncRecordOffset(stream_, fault, fault->id, &recordId), expected);
+            EXPECT_EQ(stream_->GetRtsqResumeOffset(fault, fault->id), expected);
+        }
+        const SyncRecordInfo staleRecordId = {record->id, record->taskSn, 0U};
+        EXPECT_EQ(GetModelGroupSyncRecordOffset(stream_, group.front(), group.front()->id, &staleRecordId), 0U);
+
+        // An ordinary event record does not belong to the model group.
+        record->u.davidEventRecordTaskInfo.isSyncRecordTask = 0U;
+        if (serial) {
+            EXPECT_EQ(stream_->GetRtsqResumeOffset(group[0], group[0]->id), 5U);
+            EXPECT_EQ(stream_->GetRtsqResumeOffset(group[1], group[1]->id), 4U);
+        }
+        const TaskInfo* const execute = group[serial ? 2U : 0U];
+        EXPECT_EQ(stream_->GetRtsqResumeOffset(execute, execute->id), 2U);
+        tasks->ResetTaskRes();
+    }
+}
+
+TEST_F(TaskTestV201, ModelGroupSyncRecordOffsetStopsBeforeNextModel)
+{
+    auto* const tasks = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    Device* const dev = stream_->Device_();
+    const DevProperties origProps = dev->GetDevProperties();
+    const ScopeGuard restore([&]() {
+        tasks->ResetTaskRes();
+        dev->RefreshDevProperties(origProps);
+    });
+    DevProperties props = origProps;
+    props.modelScheduleSoftware = false;
+    dev->RefreshDevProperties(props);
+    const tsTaskType_t types[] = {
+        TS_TASK_TYPE_MODEL_EXECUTE, TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT, TS_TASK_TYPE_MODEL_EXECUTE,
+        TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT, TS_TASK_TYPE_DAVID_EVENT_RECORD};
+    const TaskInfo* fault = nullptr;
+    for (const auto type : types) {
+        uint32_t pos = 0U;
+        TaskInfo* task = nullptr;
+        ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+        task->stream = stream_;
+        task->type = type;
+        if (fault == nullptr) {
+            fault = task;
+        }
+        if (type == TS_TASK_TYPE_DAVID_EVENT_RECORD) {
+            task->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+        }
+    }
+    EXPECT_EQ(stream_->GetRtsqResumeOffset(fault, fault->id), 2U);
+}
+
+TEST_F(TaskTestV201, ModelGroupSyncRecordOffsetEarlyReturns)
+{
+    auto* const tasks = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    const ScopeGuard reset([tasks]() { tasks->ResetTaskRes(); });
+    EXPECT_EQ(GetModelGroupSyncRecordOffset(stream_, nullptr, 0U), 0U);
+
+    uint32_t pos = 0U;
+    TaskInfo* recordTask = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &recordTask), RT_ERROR_NONE);
+    recordTask->stream = stream_;
+    recordTask->type = TS_TASK_TYPE_DAVID_EVENT_RECORD;
+    recordTask->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+    EXPECT_EQ(GetModelGroupSyncRecordOffset(stream_, recordTask, pos), 0U);
+
+    tasks->ResetTaskRes();
+    TaskInfo* fault = nullptr;
+    TaskInfo* next = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &fault), RT_ERROR_NONE);
+    uint32_t nextPos = 0U;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, nextPos, &next), RT_ERROR_NONE);
+    fault->stream = stream_;
+    fault->type = TS_TASK_TYPE_MODEL_EXECUTE;
+    next->stream = stream_;
+    next->type = TS_TASK_TYPE_MODEL_EXECUTE;
+    EXPECT_EQ(GetModelGroupSyncRecordOffset(stream_, fault, pos), 0U);
+
+    next->type = TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT;
+    uint32_t recordPos = 0U;
+    TaskInfo* record = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, recordPos, &record), RT_ERROR_NONE);
+    record->stream = stream_;
+    record->type = TS_TASK_TYPE_DAVID_EVENT_RECORD;
+    record->u.davidEventRecordTaskInfo.isSyncRecordTask = 0U;
+    EXPECT_EQ(GetModelGroupSyncRecordOffset(stream_, fault, pos), 0U);
+    record->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+    EXPECT_NE(GetModelGroupSyncRecordOffset(stream_, fault, pos), 0U);
+    EXPECT_EQ(GetModelGroupSyncRecordOffset(stream_, fault, recordPos), 0U);
+}
+
+TEST_F(TaskTestV201, ModelExecStreamHelpersV201)
+{
+    const ScopeGuard reset([this]() { stream_->taskResMang_->ResetTaskRes(); });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    SyncRecordInfo recordId = {};
+    EXPECT_EQ(ModelExecStreamAddEventRecord(stream_, 100, recordId), RT_ERROR_NONE);
+    MOCKER(WaitSyncRecordCqe)
+        .expects(once())
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBound(true))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(ModelExecStreamSync(stream_, recordId, 100, 0U), RT_ERROR_NONE);
+}
+
+TEST_F(TaskTestV201, OldSyncRecordCannotClearReusedSlot)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    auto* const tasks = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    const ScopeGuard reset([tasks]() { tasks->ResetTaskRes(); });
+    uint32_t pos = 0U;
+    TaskInfo* task = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+    task->stream = s;
+    task->type = TS_TASK_TYPE_DAVID_EVENT_RECORD;
+    task->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+    task->taskSn = 42U;
+    task->flipNum = 1U;
+    task->isCqeNeedConcern = true;
+    const SyncRecordInfo staleRecordId = {pos, task->taskSn, 0U};
+    s->ClearSyncRecordConcern(staleRecordId);
+    EXPECT_TRUE(task->isCqeNeedConcern);
+    const SyncRecordInfo recordId = {pos, task->taskSn, task->flipNum};
+    s->ClearSyncRecordConcern(recordId);
+    EXPECT_FALSE(task->isCqeNeedConcern);
+}
+
+TEST_F(TaskTestV201, ModelSynchronizeExecuteTimeoutAbortsModel)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    Device* const dev = s->Device_();
+    auto* const rawDev = static_cast<RawDevice*>(dev);
+    const auto feature = static_cast<size_t>(RtOptionalFeatureType::RT_FEATURE_STREAM_DOT_SYNC_TIMEOUT_ABORT);
+    const bool oldFeature = rawDev->featureSet_[feature];
+    rawDev->featureSet_[feature] = true;
+
+    rtModel_t modelHandle = nullptr;
+    ASSERT_EQ(rtModelCreate(&modelHandle, 0), RT_ERROR_NONE);
+    Model* const model = rt_ut::UnwrapOrNull<Model>(modelHandle);
+    ASSERT_NE(model, nullptr);
+    Notify* const notify = new (std::nothrow) Notify(dev->Id_(), dev->DevGetTsId());
+    ASSERT_NE(notify, nullptr);
+    model->SetEndGraphNotify(notify);
+    model->SetModelExecutorType(EXECUTOR_TS);
+    const ScopeGuard restore([rawDev, feature, oldFeature, modelHandle, dev]() {
+        rawDev->featureSet_[feature] = oldFeature;
+        EXPECT_EQ(rtModelDestroy(modelHandle), RT_ERROR_NONE);
+    });
+    MOCKER_CPP(&Model::SubmitExecuteTask).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER(EndGraphNtyWait).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER(ModelSerialSchedPostProc).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER(ModelExecStreamAddEventRecord).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER(ModelExecStreamSync).expects(once()).will(returnValue(RT_ERROR_STREAM_SYNC_TIMEOUT));
+    MOCKER_CPP(&Context::ModelAbortById).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+    EXPECT_EQ(model->SynchronizeExecute(s, 100), RT_ERROR_STREAM_SYNC_TIMEOUT);
+
+    Stream baseStream(dev, 0);
+    baseStream.context_ = s->Context_();
+    model->AbortModelOnSyncTimeout(&baseStream, SyncRecordInfo{});
+}
+
+TEST_F(TaskTestV201, ModelGetStreamToSyncExecuteSkipsOuterAbortForV201Ts)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    Device* const dev = s->Device_();
+    auto* const rawDev = static_cast<RawDevice*>(dev);
+    const auto feature = static_cast<size_t>(RtOptionalFeatureType::RT_FEATURE_STREAM_DOT_SYNC_TIMEOUT_ABORT);
+    const bool oldFeature = rawDev->featureSet_[feature];
+    rawDev->featureSet_[feature] = true;
+    Context* const ctx = s->Context_();
+    Stream* const oldDefault = ctx->DefaultStream_();
+
+    rtModel_t modelHandle = nullptr;
+    ASSERT_EQ(rtModelCreate(&modelHandle, 0), RT_ERROR_NONE);
+    Model* const model = rt_ut::UnwrapOrNull<Model>(modelHandle);
+    ASSERT_NE(model, nullptr);
+    model->SetModelExecutorType(EXECUTOR_TS);
+    const ScopeGuard restore([rawDev, feature, oldFeature, modelHandle, ctx, oldDefault]() {
+        ctx->SetDefaultStream(oldDefault);
+        rawDev->featureSet_[feature] = oldFeature;
+        EXPECT_EQ(rtModelDestroy(modelHandle), RT_ERROR_NONE);
+    });
+    ctx->SetDefaultStream(s);
+    MOCKER_CPP(&Model::SynchronizeExecute).expects(once()).will(returnValue(RT_ERROR_STREAM_SYNC_TIMEOUT));
+    MOCKER_CPP(&Model::ModelAbort).expects(never());
+    EXPECT_EQ(model->GetStreamToSyncExecute(100), RT_ERROR_STREAM_SYNC_TIMEOUT);
+}
+
+TEST_F(TaskTestV201, ModelGetStreamToSyncExecuteAbortsForAicpu)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    Device* const dev = s->Device_();
+    auto* const rawDev = static_cast<RawDevice*>(dev);
+    const auto feature = static_cast<size_t>(RtOptionalFeatureType::RT_FEATURE_STREAM_DOT_SYNC_TIMEOUT_ABORT);
+    const bool oldFeature = rawDev->featureSet_[feature];
+    rawDev->featureSet_[feature] = true;
+    Context* const ctx = s->Context_();
+    Stream* const oldDefault = ctx->DefaultStream_();
+
+    rtModel_t modelHandle = nullptr;
+    ASSERT_EQ(rtModelCreate(&modelHandle, 0), RT_ERROR_NONE);
+    Model* const model = rt_ut::UnwrapOrNull<Model>(modelHandle);
+    ASSERT_NE(model, nullptr);
+    model->SetModelExecutorType(EXECUTOR_AICPU);
+    const ScopeGuard restore([rawDev, feature, oldFeature, modelHandle, ctx, oldDefault]() {
+        ctx->SetDefaultStream(oldDefault);
+        rawDev->featureSet_[feature] = oldFeature;
+        EXPECT_EQ(rtModelDestroy(modelHandle), RT_ERROR_NONE);
+    });
+    ctx->SetDefaultStream(s);
+    MOCKER_CPP(&Model::SynchronizeExecute).expects(once()).will(returnValue(RT_ERROR_STREAM_SYNC_TIMEOUT));
+    MOCKER_CPP(&Model::ModelAbort).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+    EXPECT_EQ(model->GetStreamToSyncExecute(100), RT_ERROR_STREAM_SYNC_TIMEOUT);
+}
+
+namespace {
+struct SyncRecvTestState {
+    rtCqReport_t report = {};
+    uint32_t count = 0U;
+    rtError_t ret = RT_ERROR_REPORT_TIMEOUT;
+    uint32_t calls = 0U;
+    uint32_t sleepMs = 0U;
+    bool emptyFirst = false;
+};
+
+SyncRecvTestState g_syncRecvState;
+
+rtError_t RecvSyncCqeStub(const CqWaitInfo&, rtCqReport_t* report, uint32_t, uint32_t& count, const Device*)
+{
+    if (g_syncRecvState.sleepMs > 0U) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(g_syncRecvState.sleepMs));
+    }
+    if (g_syncRecvState.emptyFirst && (g_syncRecvState.calls == 0U)) {
+        count = 0U;
+        ++g_syncRecvState.calls;
+        return RT_ERROR_REPORT_TIMEOUT;
+    }
+    if (report != nullptr) {
+        *report = g_syncRecvState.report;
+    }
+    count = g_syncRecvState.count;
+    ++g_syncRecvState.calls;
+    return g_syncRecvState.ret;
+}
+
+void ResetSyncRecvState()
+{
+    g_syncRecvState = {};
+    g_syncRecvState.ret = RT_ERROR_REPORT_TIMEOUT;
+}
+} // namespace
+
+TEST_F(TaskTestV201, StreamLockReentrantAndCqeGateBasics)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    s->StreamLock();
+    s->StreamLock();
+    EXPECT_EQ(s->streamLockDepth_, 2U);
+    s->StreamUnLock();
+    EXPECT_EQ(s->streamLockDepth_, 1U);
+    s->StreamUnLock();
+    EXPECT_EQ(s->streamLockDepth_, 0U);
+
+    EXPECT_FALSE(s->IsCqeRecvReserved());
+    EXPECT_TRUE(s->TryEnterModelExec());
+    EXPECT_TRUE(s->IsCqeRecvReserved());
+    EXPECT_FALSE(s->TryEnterStreamSync());
+    s->ExitModelExec();
+    EXPECT_FALSE(s->IsCqeRecvReserved());
+    EXPECT_TRUE(s->TryEnterStreamSync());
+    EXPECT_FALSE(s->TryEnterModelExec());
+    s->ExitStreamSync();
+
+    s->EnterModelExec();
+    s->EnterModelExec();
+    s->ExitModelExec();
+    s->ExitModelExec();
+    s->EnterStreamSync();
+    s->EnterStreamSync();
+    s->ExitStreamSync();
+    s->ExitStreamSync();
+    s->ExitModelExec();
+    s->ExitStreamSync();
+    s->NotifyCqeGateWaiters();
+
+    s->cqeGateState_.store(StreamWithDqs::CqeGateState{UINT32_MAX, 0U});
+    EXPECT_FALSE(s->TryEnterModelExec());
+    s->cqeGateState_.store(StreamWithDqs::CqeGateState{0U, UINT32_MAX});
+    EXPECT_FALSE(s->TryEnterStreamSync());
+    s->cqeGateState_.store(StreamWithDqs::CqeGateState{0U, 0U});
+}
+
+TEST_F(TaskTestV201, CqeGateWaitersWakeOnExit)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    s->EnterStreamSync();
+    std::promise<void> started;
+    auto modelFuture = std::async(std::launch::async, [&]() {
+        started.set_value();
+        s->EnterModelExec();
+        s->ExitModelExec();
+    });
+    started.get_future().wait();
+    EXPECT_EQ(modelFuture.wait_for(std::chrono::milliseconds(50)), std::future_status::timeout);
+    s->ExitStreamSync();
+    EXPECT_EQ(modelFuture.wait_for(std::chrono::seconds(2)), std::future_status::ready);
+    modelFuture.get();
+
+    s->EnterModelExec();
+    std::promise<void> syncStarted;
+    auto syncFuture = std::async(std::launch::async, [&]() {
+        syncStarted.set_value();
+        s->EnterStreamSync();
+        s->ExitStreamSync();
+    });
+    syncStarted.get_future().wait();
+    EXPECT_EQ(syncFuture.wait_for(std::chrono::milliseconds(50)), std::future_status::timeout);
+    s->ExitModelExec();
+    EXPECT_EQ(syncFuture.wait_for(std::chrono::seconds(2)), std::future_status::ready);
+    syncFuture.get();
+}
+
+TEST_F(TaskTestV201, SyncRecordTaskHelpersAndSubmitFailure)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    auto* const tasks = static_cast<TaskResManageDavid*>(s->taskResMang_);
+    const ScopeGuard reset([tasks]() { tasks->ResetTaskRes(); });
+    uint32_t pos = 0U;
+    TaskInfo* task = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+    task->stream = s;
+    task->type = TS_TASK_TYPE_DAVID_EVENT_RECORD;
+    task->u.davidEventRecordTaskInfo.isSyncRecordTask = 0U;
+    EXPECT_FALSE(s->IsSyncRecordTask(*task));
+    EXPECT_EQ(s->GetSyncRecordTaskAt(pos), nullptr);
+    task->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+    EXPECT_TRUE(s->IsSyncRecordTask(*task));
+    EXPECT_EQ(s->GetSyncRecordTaskAt(pos), task);
+    EXPECT_EQ(s->GetSyncRecordTaskAt(static_cast<uint32_t>(task->id + 1U)), nullptr);
+
+    SyncRecordInfo recordId = {};
+    MOCKER(ProcStreamRecordTask).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    EXPECT_EQ(s->SubmitSyncRecordTask(100, recordId), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(s->syncRecords_.empty());
+}
+
+TEST_F(TaskTestV201, WaitForSyncTurnMissingAndFinishSyncRecord)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    const ScopeGuard reset([s]() { s->taskResMang_->ResetTaskRes(); });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    const SyncRecordInfo missing = {7U, 0x00078001U, 0U};
+    EXPECT_EQ(s->WaitForSyncTurn(missing), RT_ERROR_STREAM_ABORT_SYNC_TASK_FAIL);
+    s->FinishSyncRecord(missing);
+    EXPECT_TRUE(s->syncRecords_.empty());
+
+    SyncRecordInfo first = {};
+    SyncRecordInfo second = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, first), RT_ERROR_NONE);
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, second), RT_ERROR_NONE);
+    s->FinishSyncRecord(missing);
+    EXPECT_EQ(s->syncRecords_.size(), 2U);
+    s->FinishSyncRecord(first);
+    EXPECT_EQ(s->syncRecords_.size(), 1U);
+    s->FinishSyncRecord(second);
+    EXPECT_TRUE(s->syncRecords_.empty());
+}
+
+TEST_F(TaskTestV201, ClearSyncRecordConcernBranches)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    auto* const tasks = static_cast<TaskResManageDavid*>(s->taskResMang_);
+    const ScopeGuard reset([tasks]() { tasks->ResetTaskRes(); });
+    uint32_t pos = 0U;
+    TaskInfo* task = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+    task->stream = s;
+    task->type = TS_TASK_TYPE_DAVID_EVENT_RECORD;
+    task->u.davidEventRecordTaskInfo.isSyncRecordTask = 0U;
+    task->taskSn = 42U;
+    task->flipNum = 1U;
+    task->isCqeNeedConcern = true;
+    const SyncRecordInfo recordId = {pos, task->taskSn, task->flipNum};
+    s->ClearSyncRecordConcern(recordId);
+    EXPECT_TRUE(task->isCqeNeedConcern);
+    task->type = TS_TASK_TYPE_KERNEL_AICORE;
+    s->ClearSyncRecordConcern(recordId);
+    EXPECT_TRUE(task->isCqeNeedConcern);
+    task->type = TS_TASK_TYPE_DAVID_EVENT_RECORD;
+    task->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+    const SyncRecordInfo wrongSn = {pos, task->taskSn + 1U, task->flipNum};
+    s->ClearSyncRecordConcern(wrongSn);
+    EXPECT_TRUE(task->isCqeNeedConcern);
+    const SyncRecordInfo missing = {pos + 1U, task->taskSn, task->flipNum};
+    s->ClearSyncRecordConcern(missing);
+    EXPECT_TRUE(task->isCqeNeedConcern);
+}
+
+TEST_F(TaskTestV201, CompleteSyncRecordBranches)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    const ScopeGuard reset([s]() { s->taskResMang_->ResetTaskRes(); });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    SyncRecordInfo first = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, first), RT_ERROR_NONE);
+    EXPECT_EQ(s->CompleteSyncRecord(first, RT_ERROR_STREAM_SYNC_TIMEOUT, false), RT_ERROR_STREAM_SYNC_TIMEOUT);
+    EXPECT_TRUE(s->syncRecords_.empty());
+
+    SyncRecordInfo second = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, second), RT_ERROR_NONE);
+    TaskInfo* const recordTask = s->GetSyncRecordTaskAt(second.taskPos);
+    ASSERT_NE(recordTask, nullptr);
+    recordTask->isCqeNeedConcern = true;
+    EXPECT_EQ(s->CompleteSyncRecord(second, RT_ERROR_NONE, true), RT_ERROR_NONE);
+    EXPECT_TRUE(recordTask->isCqeNeedConcern);
+
+    SyncRecordInfo third = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, third), RT_ERROR_NONE);
+    s->SetErrCode(static_cast<uint32_t>(TS_ERROR_END_OF_SEQUENCE));
+    EXPECT_EQ(s->CompleteSyncRecord(third, RT_ERROR_NONE, true), RT_ERROR_END_OF_SEQUENCE);
+    s->SetErrCode(0U);
+}
+
+TEST_F(TaskTestV201, MarkSyncRecordTimedOutBranches)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    const ScopeGuard reset([s]() {
+        s->taskResMang_->ResetTaskRes();
+        s->SetNeedSyncFlag(false);
+    });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    const SyncRecordInfo missing = {7U, 0x00078001U, 0U};
+    s->MarkSyncRecordTimedOut(missing);
+    EXPECT_TRUE(s->GetNeedSyncFlag());
+    s->SetNeedSyncFlag(false);
+
+    SyncRecordInfo first = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, first), RT_ERROR_NONE);
+    s->MarkSyncRecordTimedOut(missing);
+    EXPECT_EQ(s->syncRecords_.front()->state, StreamWithDqs::SyncRecordState::WAITING);
+    s->MarkSyncRecordTimedOut(first);
+    EXPECT_EQ(s->syncRecords_.front()->state, StreamWithDqs::SyncRecordState::TIMED_OUT);
+    EXPECT_TRUE(s->GetNeedSyncFlag());
+    s->FinishSyncRecord(first);
+}
+
+TEST_F(TaskTestV201, HandleTimedOutSyncRecordEarlyReturnsAndDrainError)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    const ScopeGuard reset([s]() {
+        s->taskResMang_->ResetTaskRes();
+        s->SetNeedSyncFlag(false);
+    });
+    const SyncRecordInfo missing = {7U, 0x00078001U, 0U};
+    s->HandleTimedOutSyncRecord(missing);
+
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    SyncRecordInfo recordId = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, recordId), RT_ERROR_NONE);
+    s->HandleTimedOutSyncRecord(missing);
+    EXPECT_EQ(s->syncRecords_.size(), 1U);
+    s->HandleTimedOutSyncRecord(recordId);
+    EXPECT_EQ(s->syncRecords_.size(), 1U);
+    s->MarkSyncRecordTimedOut(recordId);
+    MOCKER(DrainSyncRecordCqe).expects(once()).will(returnValue(RT_ERROR_DRV_ERR));
+    s->HandleTimedOutSyncRecord(recordId);
+    EXPECT_TRUE(s->syncRecords_.empty());
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordFinishedMissingRecord)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    const SyncRecordInfo missing = {7U, 0x00078001U, 0U};
+    EXPECT_EQ(s->WaitTaskFinished(missing, 100), RT_ERROR_STREAM_ABORT_SYNC_TASK_FAIL);
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordFinishedTimeoutDeferFalse)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    const ScopeGuard reset([s]() {
+        s->taskResMang_->ResetTaskRes();
+        s->SetNeedSyncFlag(false);
+    });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    SyncRecordInfo timeoutRecord = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, timeoutRecord), RT_ERROR_NONE);
+    MOCKER(WaitSyncRecordCqe).expects(once()).will(returnValue(RT_ERROR_STREAM_SYNC_TIMEOUT));
+    EXPECT_EQ(s->WaitSyncRecordFinished(timeoutRecord, 100, false), RT_ERROR_STREAM_SYNC_TIMEOUT);
+    EXPECT_TRUE(s->syncRecords_.empty());
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordFinishedSuccessClearsConcern)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    const ScopeGuard reset([s]() { s->taskResMang_->ResetTaskRes(); });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    SyncRecordInfo successRecord = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, successRecord), RT_ERROR_NONE);
+    TaskInfo* const recordTask = s->GetSyncRecordTaskAt(successRecord.taskPos);
+    ASSERT_NE(recordTask, nullptr);
+    recordTask->isCqeNeedConcern = true;
+    MOCKER(WaitSyncRecordCqe).expects(once()).will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(s->WaitTaskFinished(successRecord, 100), RT_ERROR_NONE);
+    EXPECT_FALSE(recordTask->isCqeNeedConcern);
+    EXPECT_TRUE(s->syncRecords_.empty());
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordFinishedSuccessReceived)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    const ScopeGuard reset([s]() { s->taskResMang_->ResetTaskRes(); });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    SyncRecordInfo receivedRecord = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, receivedRecord), RT_ERROR_NONE);
+    TaskInfo* const recordTask = s->GetSyncRecordTaskAt(receivedRecord.taskPos);
+    ASSERT_NE(recordTask, nullptr);
+    recordTask->isCqeNeedConcern = true;
+    MOCKER(WaitSyncRecordCqe)
+        .expects(once())
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBound(true))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(s->WaitTaskFinished(receivedRecord, 100), RT_ERROR_NONE);
+    EXPECT_TRUE(recordTask->isCqeNeedConcern);
+    EXPECT_TRUE(s->syncRecords_.empty());
+}
+
+TEST_F(TaskTestV201, SubmitRecordTaskDefaultStreamSuccess)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    Context* const ctx = s->Context_();
+    Stream* const oldDefault = ctx->DefaultStream_();
+    const ScopeGuard restore([ctx, oldDefault, s]() {
+        ctx->SetDefaultStream(oldDefault);
+        s->taskResMang_->ResetTaskRes();
+        s->SetNeedSyncFlag(false);
+    });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    ctx->SetDefaultStream(s);
+    MOCKER(WaitSyncRecordCqe)
+        .expects(once())
+        .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBound(true))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(s->SubmitRecordTask(100), RT_ERROR_NONE);
+}
+
+TEST_F(TaskTestV201, SubmitRecordTaskDefaultStreamClearsConcern)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    Context* const ctx = s->Context_();
+    Stream* const oldDefault = ctx->DefaultStream_();
+    const ScopeGuard restore([ctx, oldDefault, s]() {
+        ctx->SetDefaultStream(oldDefault);
+        s->taskResMang_->ResetTaskRes();
+        s->SetNeedSyncFlag(false);
+    });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    ctx->SetDefaultStream(s);
+    MOCKER(WaitSyncRecordCqe).expects(once()).will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(s->SubmitRecordTask(100), RT_ERROR_NONE);
+}
+
+TEST_F(TaskTestV201, SubmitRecordTaskDefaultStreamTimeout)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    Context* const ctx = s->Context_();
+    Stream* const oldDefault = ctx->DefaultStream_();
+    const ScopeGuard restore([ctx, oldDefault, s]() {
+        ctx->SetDefaultStream(oldDefault);
+        s->taskResMang_->ResetTaskRes();
+        s->SetNeedSyncFlag(false);
+    });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    ctx->SetDefaultStream(s);
+    MOCKER(WaitSyncRecordCqe).expects(once()).will(returnValue(RT_ERROR_STREAM_SYNC_TIMEOUT));
+    EXPECT_EQ(s->SubmitRecordTask(100), RT_ERROR_STREAM_SYNC_TIMEOUT);
+    EXPECT_TRUE(s->GetNeedSyncFlag());
+}
+
+TEST_F(TaskTestV201, SubmitRecordTaskDefaultStreamProcFailure)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    Context* const ctx = s->Context_();
+    Stream* const oldDefault = ctx->DefaultStream_();
+    const ScopeGuard restore([ctx, oldDefault, s]() {
+        ctx->SetDefaultStream(oldDefault);
+        s->taskResMang_->ResetTaskRes();
+        s->SetNeedSyncFlag(false);
+    });
+    ctx->SetDefaultStream(s);
+    MOCKER(ProcStreamRecordTask).expects(once()).will(returnValue(RT_ERROR_INVALID_VALUE));
+    EXPECT_EQ(s->SubmitRecordTask(100), RT_ERROR_INVALID_VALUE);
+}
+
+TEST_F(TaskTestV201, SubmitRecordTaskDelegatesForNonDefaultStream)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    Context* const ctx = s->Context_();
+    Stream* const oldDefault = ctx->DefaultStream_();
+    const ScopeGuard restore([ctx, oldDefault]() { ctx->SetDefaultStream(oldDefault); });
+    ctx->SetDefaultStream(nullptr);
+    MOCKER(ProcStreamRecordTask).expects(once()).will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(s->SubmitRecordTask(100), RT_ERROR_NONE);
+}
+
+TEST_F(TaskTestV201, CqeRecvReservedSkipsCqeReclaim)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    auto* const starsEngine = static_cast<StarsEngine*>(engine_);
+    uint32_t taskId = 0U;
+    s->EnterModelExec();
+    EXPECT_EQ(starsEngine->ProcLogicCqUntilEmpty(s, taskId), RT_ERROR_STREAM_EMPTY);
+    EXPECT_EQ(starsEngine->TaskReclaimForSeparatedStm(s), RT_ERROR_NONE);
+    s->ExitModelExec();
+}
+
+TEST_F(TaskTestV201, GetRtsqResumeOffsetFallbackTypesAndBaseStubs)
+{
+    auto* const tasks = static_cast<TaskResManageDavid*>(stream_->taskResMang_);
+    const ScopeGuard reset([tasks]() { tasks->ResetTaskRes(); });
+    const tsTaskType_t multiStepTypes[] = {
+        TS_TASK_TYPE_DIRECT_SEND, TS_TASK_TYPE_MEMCPY, TS_TASK_TYPE_CCU_LAUNCH, TS_TASK_TYPE_FUSION_KERNEL,
+        TS_TASK_TYPE_IPC_WAIT};
+    for (const auto type : multiStepTypes) {
+        uint32_t pos = 0U;
+        TaskInfo* task = nullptr;
+        ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+        task->stream = stream_;
+        task->type = type;
+        task->sqeNum = 3U;
+        EXPECT_EQ(stream_->GetRtsqResumeOffset(task, pos), 3U);
+        tasks->ResetTaskRes();
+    }
+    uint32_t pos = 0U;
+    TaskInfo* task = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+    task->stream = stream_;
+    task->type = TS_TASK_TYPE_KERNEL_AICORE;
+    EXPECT_EQ(stream_->GetRtsqResumeOffset(task, pos), 1U);
+    SyncRecordInfo recordId = {};
+    EXPECT_EQ(stream_->Stream::SubmitSyncRecordTask(100, recordId), RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(TaskTestV201, BaseStreamWaitTaskFinishedDelegatesToSynchronize)
+{
+    const SyncRecordInfo recordId = {};
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::Synchronize).expects(once()).will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(stream_->Stream::WaitTaskFinished(recordId, 100), RT_ERROR_NONE);
+}
+
+TEST_F(TaskTestV201, DavidEventRecordSqeSyncRecordFlag)
+{
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    DavidEvent* const evt = new (std::nothrow) DavidEvent(stream_->Device_(), 0x1U, stream_->Context_(), false);
+    ASSERT_NE(evt, nullptr);
+    ASSERT_EQ(DavidEventRecordTaskInit(&task, evt, evt->EventId_()), RT_ERROR_NONE);
+    task.u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+    rtDavidSqe_t sqe = {};
+    const TaskSqeInfo sqeInfo = {0ULL, 0ULL};
+    ToConstructSqe(&task, &sqe, sqeInfo);
+    EXPECT_NE(sqe.commonSqe.sqeHeader.taskId & RT_SYNC_TASK_FLAG, 0U);
+    task.u.davidEventRecordTaskInfo.isSyncRecordTask = 0U;
+    ToConstructSqe(&task, &sqe, sqeInfo);
+    EXPECT_EQ(sqe.commonSqe.sqeHeader.taskId & RT_SYNC_TASK_FLAG, 0U);
+    delete evt;
+}
+
+TEST_F(TaskTestV201, ProcLogicCqUntilEmptyReserved)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    s->EnterModelExec();
+    ProcLogicCqUntilEmpty(s);
+    s->ExitModelExec();
+}
+
+TEST_F(TaskTestV201, ProcReportMasksSyncRecordTargetFlag)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    auto* const tasks = static_cast<TaskResManageDavid*>(s->taskResMang_);
+    const ScopeGuard reset([tasks]() { tasks->ResetTaskRes(); });
+    uint32_t pos = 0U;
+    TaskInfo* task = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+    task->stream = s;
+    task->type = TS_TASK_TYPE_DAVID_EVENT_RECORD;
+    task->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+    task->taskSn = 0x00078001U;
+    task->flipNum = 0U;
+    rtCqReport_t report = {};
+    report.sqHead = static_cast<uint16_t>(pos);
+    report.streamId = static_cast<uint16_t>(task->taskSn);
+    report.taskId = static_cast<uint16_t>(task->taskSn >> UINT16_BIT_NUM);
+    bool isFinished = false;
+    bool hasCqeReportErr = false;
+    MOCKER(ProcLogicCqReport).stubs();
+    MOCKER(RecycleTaskBySqHead).stubs().will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(
+        ProcReport(s->Device_(), static_cast<uint32_t>(s->Id_()), pos, 1U, &report, isFinished, hasCqeReportErr),
+        RT_ERROR_NONE);
+}
+
+TEST_F(TaskTestV201, SyncTaskTargetedSyncRecordBranch)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    auto* const tasks = static_cast<TaskResManageDavid*>(s->taskResMang_);
+    DvppGrp* const oldDvppGrp = s->dvppGrp_;
+    const ScopeGuard restore([tasks, s, oldDvppGrp]() {
+        tasks->ResetTaskRes();
+        s->dvppGrp_ = oldDvppGrp;
+        ResetSyncRecvState();
+    });
+    uint32_t pos = 0U;
+    TaskInfo* task = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+    task->stream = s;
+    task->type = TS_TASK_TYPE_DAVID_EVENT_RECORD;
+    task->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+    task->taskSn = 0x00078001U;
+    s->dvppGrp_ = reinterpret_cast<DvppGrp*>(1U);
+    ResetSyncRecvState();
+    g_syncRecvState.ret = RT_ERROR_REPORT_TIMEOUT;
+    g_syncRecvState.count = 0U;
+    g_syncRecvState.sleepMs = 2U;
+    MOCKER(RtCqRecv).expects(once()).will(invoke(RecvSyncCqeStub));
+    EXPECT_EQ(SyncTask(s, pos, 1), RT_ERROR_STREAM_SYNC_TIMEOUT);
+}
+
+TEST_F(TaskTestV201, SyncTaskNonRecordTargetBranch)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    auto* const tasks = static_cast<TaskResManageDavid*>(s->taskResMang_);
+    DvppGrp* const oldDvppGrp = s->dvppGrp_;
+    const ScopeGuard restore([tasks, s, oldDvppGrp]() {
+        tasks->ResetTaskRes();
+        s->dvppGrp_ = oldDvppGrp;
+        ResetSyncRecvState();
+    });
+    uint32_t pos = 0U;
+    TaskInfo* task = nullptr;
+    ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+    task->stream = s;
+    task->type = TS_TASK_TYPE_KERNEL_AICORE;
+    s->dvppGrp_ = reinterpret_cast<DvppGrp*>(1U);
+    ResetSyncRecvState();
+    g_syncRecvState.ret = RT_ERROR_REPORT_TIMEOUT;
+    g_syncRecvState.count = 0U;
+    g_syncRecvState.sleepMs = 2U;
+    MOCKER(RtCqRecv).expects(once()).will(invoke(RecvSyncCqeStub));
+    EXPECT_EQ(SyncTask(s, pos, 1), RT_ERROR_STREAM_SYNC_TIMEOUT);
+}
+
+TEST_F(TaskTestV201, RecycleThreadProcCqeForOneStreamBranch)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    Device* const dev = s->Device_();
+    Model* const oldModel = s->model_;
+    CaptureModel captureModel(RT_MODEL_CAPTURE_MODEL);
+    captureModel.context_ = s->Context_();
+    s->model_ = &captureModel;
+    const ScopeGuard restore([s, oldModel]() { s->model_ = oldModel; });
+    const uint32_t oldSqId = s->sqId_;
+    s->sqId_ = UINT32_MAX;
+    const ScopeGuard sqRestore([s, oldSqId]() { s->sqId_ = oldSqId; });
+    MOCKER_CPP_VIRTUAL(dev, &Device::CheckFeatureSupport).stubs().will(returnValue(true));
+    s->SetNeedRecvCqeFlag(false);
+    s->cqePendingCnt_.Set(0U);
+    RecycleThreadDoForStarsV2(dev);
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordCqeTimeoutAfterReport)
+{
+    ResetSyncRecvState();
+    const SyncRecordInfo recordId = {7U, 0x00078001U, 0U};
+    g_syncRecvState.ret = RT_ERROR_NONE;
+    g_syncRecvState.count = 1U;
+    g_syncRecvState.report = {};
+    g_syncRecvState.report.sqHead = 9U;
+    g_syncRecvState.sleepMs = 2U;
+    MOCKER(RtCqRecv).expects(once()).will(invoke(RecvSyncCqeStub));
+    MOCKER(ProcReport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(RecycleTaskBySqHead).stubs().will(returnValue(RT_ERROR_NONE));
+    bool isCqeReceived = false;
+    EXPECT_EQ(WaitSyncRecordCqe(stream_, recordId, 1, isCqeReceived), RT_ERROR_STREAM_SYNC_TIMEOUT);
+    ResetSyncRecvState();
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordCqeTimeout)
+{
+    ResetSyncRecvState();
+    const SyncRecordInfo recordId = {7U, 0x00078001U, 0U};
+    g_syncRecvState.ret = RT_ERROR_REPORT_TIMEOUT;
+    g_syncRecvState.count = 0U;
+    g_syncRecvState.sleepMs = 2U;
+    MOCKER(RtCqRecv).expects(once()).will(invoke(RecvSyncCqeStub));
+    bool isCqeReceived = false;
+    EXPECT_EQ(WaitSyncRecordCqe(stream_, recordId, 1, isCqeReceived), RT_ERROR_STREAM_SYNC_TIMEOUT);
+    EXPECT_FALSE(isCqeReceived);
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordCqeRecvError)
+{
+    ResetSyncRecvState();
+    const SyncRecordInfo recordId = {7U, 0x00078001U, 0U};
+    g_syncRecvState.ret = RT_ERROR_DRV_ERR;
+    g_syncRecvState.count = 0U;
+    MOCKER(RtCqRecv).expects(once()).will(invoke(RecvSyncCqeStub));
+    MOCKER(RecycleTaskBySqHead).stubs().will(returnValue(RT_ERROR_NONE));
+    bool isCqeReceived = false;
+    EXPECT_EQ(WaitSyncRecordCqe(stream_, recordId, -1, isCqeReceived), RT_ERROR_DRV_ERR);
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordCqeEmptyThenSuccess)
+{
+    ResetSyncRecvState();
+    const SyncRecordInfo recordId = {7U, 0x00078001U, 0U};
+    g_syncRecvState.emptyFirst = true;
+    g_syncRecvState.count = 1U;
+    g_syncRecvState.report = {};
+    g_syncRecvState.report.sqHead = 7U;
+    g_syncRecvState.ret = RT_ERROR_NONE;
+    MOCKER(RtCqRecv).expects(exactly(2)).will(invoke(RecvSyncCqeStub));
+    MOCKER(ProcReport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(RecycleTaskBySqHead).stubs().will(returnValue(RT_ERROR_NONE));
+    bool isCqeReceived = false;
+    EXPECT_EQ(WaitSyncRecordCqe(stream_, recordId, -1, isCqeReceived), RT_ERROR_NONE);
+    EXPECT_TRUE(isCqeReceived);
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordCqeModelGroupError)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    auto* const tasks = static_cast<TaskResManageDavid*>(s->taskResMang_);
+    Device* const dev = s->Device_();
+    const DevProperties origProps = dev->GetDevProperties();
+    const ScopeGuard restore([&]() {
+        tasks->ResetTaskRes();
+        dev->RefreshDevProperties(origProps);
+        ResetSyncRecvState();
+    });
+    DevProperties props = origProps;
+    props.modelScheduleSoftware = false;
+    dev->RefreshDevProperties(props);
+    const tsTaskType_t types[] = {
+        TS_TASK_TYPE_MODEL_EXECUTE, TS_TASK_TYPE_ENDGRAPH_NOTIFY_WAIT, TS_TASK_TYPE_DAVID_EVENT_RECORD};
+    TaskInfo* fault = nullptr;
+    TaskInfo* record = nullptr;
+    for (const auto type : types) {
+        uint32_t pos = 0U;
+        TaskInfo* task = nullptr;
+        ASSERT_EQ(tasks->AllocTaskInfoAndPos(1U, pos, &task), RT_ERROR_NONE);
+        task->stream = s;
+        task->type = type;
+        if (fault == nullptr) {
+            fault = task;
+        }
+        if (type == TS_TASK_TYPE_DAVID_EVENT_RECORD) {
+            task->u.davidEventRecordTaskInfo.isSyncRecordTask = 1U;
+            record = task;
+        }
+    }
+    ASSERT_NE(fault, nullptr);
+    ASSERT_NE(record, nullptr);
+    record->taskSn = 42U;
+    record->flipNum = 1U;
+    const SyncRecordInfo groupRecordId = {record->id, record->taskSn, record->flipNum};
+    ResetSyncRecvState();
+    g_syncRecvState.count = 1U;
+    g_syncRecvState.report = {};
+    g_syncRecvState.report.sqHead = fault->id;
+    g_syncRecvState.report.errorType = RT_STARS_EXIST_ERROR;
+    g_syncRecvState.ret = RT_ERROR_NONE;
+    MOCKER(RtCqRecv).expects(once()).will(invoke(RecvSyncCqeStub));
+    MOCKER(ProcReport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(RecycleTaskBySqHead).stubs().will(returnValue(RT_ERROR_NONE));
+    bool isCqeReceived = true;
+    EXPECT_EQ(WaitSyncRecordCqe(s, groupRecordId, -1, isCqeReceived), RT_ERROR_NONE);
+    EXPECT_FALSE(isCqeReceived);
+}
+
+TEST_F(TaskTestV201, DrainSyncRecordCqeTimeout)
+{
+    ResetSyncRecvState();
+    const SyncRecordInfo recordId = {7U, 0x00078001U, 0U};
+    g_syncRecvState.ret = RT_ERROR_REPORT_TIMEOUT;
+    g_syncRecvState.count = 0U;
+    g_syncRecvState.sleepMs = 2U;
+    MOCKER(RtCqRecv).expects(once()).will(invoke(RecvSyncCqeStub));
+    bool isFinished = true;
+    bool isCqeReceived = true;
+    EXPECT_EQ(DrainSyncRecordCqe(stream_, recordId, 1, isFinished, isCqeReceived), RT_ERROR_NONE);
+    EXPECT_FALSE(isFinished);
+    EXPECT_FALSE(isCqeReceived);
+}
+
+TEST_F(TaskTestV201, DrainSyncRecordCqeCleanupReport)
+{
+    ResetSyncRecvState();
+    const SyncRecordInfo recordId = {7U, 0x00078001U, 0U};
+    g_syncRecvState.count = 1U;
+    g_syncRecvState.report = {};
+    g_syncRecvState.report.sqHead = 7U;
+    g_syncRecvState.report.errorType = RT_STARS_EXIST_ERROR;
+    g_syncRecvState.ret = RT_ERROR_NONE;
+    stream_->SetErrCode(static_cast<uint32_t>(TS_ERROR_END_OF_SEQUENCE));
+    MOCKER(RtCqRecv).expects(once()).will(invoke(RecvSyncCqeStub));
+    MOCKER(ProcReport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(RecycleTaskBySqHead).stubs().will(returnValue(RT_ERROR_NONE));
+    bool isFinished = false;
+    bool isCqeReceived = false;
+    EXPECT_EQ(DrainSyncRecordCqe(stream_, recordId, 0, isFinished, isCqeReceived), RT_ERROR_NONE);
+    EXPECT_TRUE(isFinished);
+    EXPECT_TRUE(isCqeReceived);
+    stream_->SetErrCode(0U);
+    ResetSyncRecvState();
+}
+
+TEST_F(TaskTestV201, WaitSyncRecordCqeIdleTimeoutForceRecycle)
+{
+    ResetSyncRecvState();
+    const SyncRecordInfo recordId = {7U, 0x00078001U, 0U};
+    g_syncRecvState.ret = RT_ERROR_REPORT_TIMEOUT;
+    g_syncRecvState.count = 0U;
+    stream_->isForceRecycle_ = true;
+    MOCKER(RtCqRecv).expects(once()).will(invoke(RecvSyncCqeStub));
+    MOCKER(RecycleTaskBySqHead).stubs().will(returnValue(RT_ERROR_NONE));
+    bool isCqeReceived = true;
+    EXPECT_EQ(WaitSyncRecordCqe(stream_, recordId, 10000, isCqeReceived), RT_ERROR_NONE);
+    EXPECT_FALSE(isCqeReceived);
+    stream_->isForceRecycle_ = false;
+    ResetSyncRecvState();
+}
+
+TEST_F(TaskTestV201, TimedOutSyncRecordHandledByOwner)
+{
+    auto* const s = static_cast<StreamWithDqs*>(stream_);
+    const ScopeGuard reset([s]() { s->taskResMang_->ResetTaskRes(); });
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    SyncRecordInfo first = {};
+    SyncRecordInfo second = {};
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, first), RT_ERROR_NONE);
+    ASSERT_EQ(s->SubmitSyncRecordTask(100, second), RT_ERROR_NONE);
+    MOCKER(WaitSyncRecordCqe).expects(once()).will(returnValue(RT_ERROR_STREAM_SYNC_TIMEOUT));
+    EXPECT_EQ(s->WaitTaskFinished(first, 100), RT_ERROR_STREAM_SYNC_TIMEOUT);
+
+    std::promise<void> started;
+    auto waiter = std::async(std::launch::async, [&]() {
+        started.set_value();
+        return s->WaitForSyncTurn(second);
+    });
+    started.get_future().wait();
+    EXPECT_EQ(waiter.wait_for(std::chrono::milliseconds(50)), std::future_status::timeout);
+
+    MOCKER(DrainSyncRecordCqe)
+        .expects(once())
+        .with(mockcpp::any(), mockcpp::any(), eq(-1), outBound(true), outBound(true))
+        .will(returnValue(RT_ERROR_NONE));
+    s->HandleTimedOutSyncRecord(first);
+    EXPECT_EQ(waiter.wait_for(std::chrono::seconds(2)), std::future_status::ready);
+    if (waiter.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
+        s->FinishSyncRecord(first);
+    }
+    EXPECT_EQ(waiter.get(), RT_ERROR_NONE);
+    EXPECT_EQ(s->syncRecords_.size(), 1U);
+    s->FinishSyncRecord(second);
+    EXPECT_TRUE(s->syncRecords_.empty());
+}
+
+namespace {
+rtError_t ReceiveTestSyncRecord(
+    const CqWaitInfo& waitInfo, rtCqReport_t* report, uint32_t, uint32_t& count, const Device*)
+{
+    EXPECT_EQ(waitInfo.streamId, 0x8001U);
+    EXPECT_EQ(waitInfo.taskId, 7U);
+    EXPECT_EQ(waitInfo.timeout, -1);
+    *report = {};
+    report->sqHead = 7U;
+    count = 1U;
+    return RT_ERROR_NONE;
+}
+
+rtError_t ReceiveEmptySyncRecord(const CqWaitInfo& waitInfo, rtCqReport_t*, uint32_t, uint32_t& count, const Device*)
+{
+    EXPECT_EQ(waitInfo.streamId, 0x8001U);
+    EXPECT_EQ(waitInfo.taskId, 7U);
+    EXPECT_EQ(waitInfo.timeout, RT_REPORT_WITHOUT_TIMEOUT);
+    count = 0U;
+    return RT_ERROR_REPORT_TIMEOUT;
+}
+} // namespace
+
+TEST_F(TaskTestV201, WaitSyncRecordCqeUsesTargetedReceiveAndNeverTimeout)
+{
+    const SyncRecordInfo recordId = {7U, 0x00078001U, 0U};
+    MOCKER(RtCqRecv).expects(once()).will(invoke(ReceiveTestSyncRecord));
+    MOCKER(ProcReport).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(RecycleTaskBySqHead).stubs().will(returnValue(RT_ERROR_NONE));
+    bool isCqeReceived = false;
+    EXPECT_EQ(WaitSyncRecordCqe(stream_, recordId, -1, isCqeReceived), RT_ERROR_NONE);
+    EXPECT_TRUE(isCqeReceived);
+}
+
+TEST_F(TaskTestV201, DrainSyncRecordCqeWithoutTimeoutReceivesOnce)
+{
+    const SyncRecordInfo recordId = {7U, 0x00078001U, 0U};
+    MOCKER(RtCqRecv).expects(once()).will(invoke(ReceiveEmptySyncRecord));
+    bool isFinished = true;
+    bool isCqeReceived = true;
+    EXPECT_EQ(DrainSyncRecordCqe(stream_, recordId, 0, isFinished, isCqeReceived), RT_ERROR_NONE);
+    EXPECT_FALSE(isFinished);
+    EXPECT_FALSE(isCqeReceived);
 }
 
 TEST_F(TaskTestV201, rtLaunchDqsTask_NullApiInstance)

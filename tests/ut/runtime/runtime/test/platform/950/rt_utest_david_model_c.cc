@@ -148,6 +148,14 @@ public:
     rtStream_t streamHandle_ = 0;
 };
 
+TEST_F(TaskTestDavidModelC, TestModelExecStreamHelpers)
+{
+    SyncRecordInfo recordId = {};
+    EXPECT_EQ(ModelExecStreamAddEventRecord(stream_, 100, recordId), RT_ERROR_NONE);
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::Synchronize).expects(once()).will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(ModelExecStreamSync(stream_, recordId, 100, 0U), RT_ERROR_NONE);
+}
+
 TEST_F(TaskTestDavidModelC, TestModelDebugRegister_CheckTaskCanSendFail)
 {
     rtModel_t model = CreateModel();

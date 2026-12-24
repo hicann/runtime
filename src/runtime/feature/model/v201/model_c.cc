@@ -14,9 +14,17 @@
 namespace cce {
 namespace runtime {
 
-void ModelExecuteGroupLock(Stream* const stm) { stm->ModelExecuteGroupLock(); }
+void ModelExecuteGroupLock(Stream* const stm)
+{
+    stm->ModelExecuteGroupLock();
+    stm->StreamLock();
+}
 
-void ModelExecuteGroupUnLock(Stream* const stm) { stm->ModelExecuteGroupUnLock(); }
+void ModelExecuteGroupUnLock(Stream* const stm)
+{
+    stm->StreamUnLock();
+    stm->ModelExecuteGroupUnLock();
+}
 
 rtError_t ModelSerialSchedPreProc(Stream* const stm, Notify* const notify, Model* const model)
 {
@@ -54,6 +62,17 @@ rtError_t ModelSerialSchedPostProc(Stream* const stm, Notify* const notify, Mode
         (error != RT_ERROR_NONE), error, "Launch model serial sched postproc task failed, retCode=%#x",
         static_cast<uint32_t>(error));
     return error;
+}
+
+rtError_t ModelExecStreamAddEventRecord(Stream* const stm, int32_t timeout, SyncRecordInfo& recordId)
+{
+    return stm->SubmitSyncRecordTask(timeout, recordId);
+}
+
+rtError_t ModelExecStreamSync(Stream* const stm, const SyncRecordInfo& recordId, int32_t timeout, uint32_t mode)
+{
+    UNUSED(mode);
+    return stm->WaitTaskFinished(recordId, timeout);
 }
 
 } // namespace runtime

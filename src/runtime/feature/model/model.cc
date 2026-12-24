@@ -1302,7 +1302,18 @@ rtError_t Model::SynchronizeExecute(Stream* const stm, int32_t timeout)
     bool isNeedExecuteTimeoutMinotor =
         dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_MODEL_EXECUTE_TIMEOUT_MONITOR);
     time1 = GetTimeInterval(timeBegin);
-    const bool needExecuteGroupLock = dev->IsStarsPlatform() && (executeType != EXECUTOR_AICPU);
+    const bool needModelExecGuard = dev->IsStarsPlatform();
+    const bool needExecuteGroupLock = needModelExecGuard && (executeType != EXECUTOR_AICPU);
+    if (needModelExecGuard) {
+        // Increment the model-exec reference before submission and release it after ModelExecStreamSync;
+        // stream sync must not receive CQEs meanwhile.
+        stm->EnterModelExec();
+    }
+    ScopeGuard modelExecGuard([stm, needModelExecGuard]() {
+        if (needModelExecGuard) {
+            stm->ExitModelExec();
+        }
+    });
     if (needExecuteGroupLock) {
         ModelExecuteGroupLock(stm);
     }
@@ -1315,17 +1326,25 @@ rtError_t Model::SynchronizeExecute(Stream* const stm, int32_t timeout)
     ERROR_RETURN_MSG_INNER(
         error, "Failed to submit exeTask, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
     time2 = GetTimeInterval(timeBegin);
-    if ((dev->IsStarsPlatform()) && (executeType != EXECUTOR_AICPU)) {
+    if (needExecuteGroupLock) {
         error = EndGraphNtyWait(endGraphNotify_, stm, MAX_UINT32_NUM);
         ERROR_RETURN_MSG_INNER(error, "Failed to wait notify, retCode=%#x.", static_cast<uint32_t>(error));
 
         error = ModelSerialSchedPostProc(stm, endGraphNotify_, this);
         ERROR_RETURN_MSG_INNER(error, "Model serial sched post proc failed, stream_id=%d.", stm->Id_());
 
-        executeGroupGuard.ReleaseGuard();
+        SyncRecordInfo recordId = {};
+        error = ModelExecStreamAddEventRecord(stm, timeout, recordId);
         ModelExecuteGroupUnLock(stm);
+        executeGroupGuard.ReleaseGuard();
+        ERROR_RETURN_MSG_INNER(
+            error, "Failed to submit model sync record task, stream_id=%d, retCode=%#x.", stm->Id_(),
+            static_cast<uint32_t>(error));
 
-        error = stm->Synchronize(false, timeout, mode);
+        error = ModelExecStreamSync(stm, recordId, timeout, mode);
+        if (error == RT_ERROR_STREAM_SYNC_TIMEOUT) {
+            AbortModelOnSyncTimeout(stm, recordId);
+        }
         ERROR_RETURN_MSG_INNER(
             error, "Fail to synchronize forbidden stream, retCode=%#x.", static_cast<uint32_t>(error));
         RT_LOG(RT_LOG_INFO, "model synchronize execute success.");
@@ -1338,6 +1357,12 @@ rtError_t Model::SynchronizeExecute(Stream* const stm, int32_t timeout)
                 time2, time3, stm->Id_(), Id_()));
 
         return RT_ERROR_NONE;
+    }
+
+    if (needModelExecGuard) {
+        // AICPU and other non-group paths release before stream sync to avoid waiting for own reference count.
+        stm->ExitModelExec();
+        modelExecGuard.ReleaseGuard();
     }
 
     if (Runtime::Instance()->GetDisableThread()) {
@@ -1384,14 +1409,14 @@ rtError_t Model::GetStreamToSyncExecute(int32_t timeout)
     }
 
     Device* const dev = context_->Device_();
-    if (dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_STREAM_DOT_SYNC_TIMEOUT_ABORT)) {
-        if (error == RT_ERROR_STREAM_SYNC_TIMEOUT) {
-            const rtError_t error1 = ModelAbort();
-            COND_PROC(
-                error1 != RT_ERROR_NONE, RT_LOG(
+    if ((error == RT_ERROR_STREAM_SYNC_TIMEOUT) &&
+        dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_STREAM_DOT_SYNC_TIMEOUT_ABORT) &&
+        !(executeStream->NeedAbortModelOnTimeout() && (ModelExecuteType() != EXECUTOR_AICPU))) {
+        const rtError_t abortError = ModelAbort();
+        COND_PROC(
+            abortError != RT_ERROR_NONE, RT_LOG(
                                              RT_LOG_ERROR, "model abort failed=%#x, stmId=%d, mdlId=%u, mdlName=%s",
-                                             error1, executeStream->Id_(), Id_(), GetName().c_str()));
-        }
+                                             abortError, executeStream->Id_(), Id_(), GetName().c_str()));
     }
 
     return error;
@@ -1458,7 +1483,14 @@ rtError_t Model::GetStreamToAsyncExecute(Stream* stm)
     bool isDelTmpStream = false;
     int32_t tmpStreamId = 0;
     const uint32_t modelId = Id_();
+    const bool needModelExecGuard = dev->IsStarsPlatform();
     bool executeGroupLocked = false;
+    bool modelExecEntered = false;
+    ScopeGuard modelExecGuard([&stm, &modelExecEntered]() {
+        if (modelExecEntered) {
+            stm->ExitModelExec();
+        }
+    });
     ScopeGuard executeGroupGuard([&stm, &executeGroupLocked]() {
         if (executeGroupLocked) {
             ModelExecuteGroupUnLock(stm);
@@ -1501,6 +1533,12 @@ rtError_t Model::GetStreamToAsyncExecute(Stream* stm)
                 modelId));
     }
 
+    if (needModelExecGuard) {
+        // Async model submission group (including EndGraphNotifyWait/SerialSchedPostProc)
+        // is mutually exclusive with stream sync.
+        stm->EnterModelExec();
+        modelExecEntered = true;
+    }
     if (dev->IsStarsPlatform() && (GetModelExecutorType() != EXECUTOR_AICPU)) {
         ModelExecuteGroupLock(stm);
         executeGroupLocked = true;
@@ -1522,6 +1560,10 @@ rtError_t Model::GetStreamToAsyncExecute(Stream* stm)
         ModelExecuteGroupUnLock(stm);
         executeGroupLocked = false;
     }
+    if (modelExecEntered) {
+        stm->ExitModelExec();
+        modelExecEntered = false;
+    }
 
     if (isDelTmpStream) {
         error = context_->StreamDestroy(stm);
@@ -1537,6 +1579,10 @@ rtError_t Model::GetStreamToAsyncExecute(Stream* stm)
     return RT_ERROR_NONE;
 
 ERROR_RELEASE:
+    if (modelExecEntered) {
+        stm->ExitModelExec();
+        modelExecEntered = false;
+    }
     if (isDelTmpStream) {
         const rtError_t error2 = context_->StreamDestroy(stm);
         COND_LOG_ERROR(
@@ -1607,7 +1653,11 @@ rtError_t Model::AiCpuModelSyncExecute()
     }
 
     SetExeStream(stm);
-    error = SubmitExecuteTask(stm);
+    {
+        stm->EnterModelExec();
+        ScopeGuard modelExecGuard([stm]() { stm->ExitModelExec(); });
+        error = SubmitExecuteTask(stm);
+    }
     ERROR_GOTO_MSG_INNER(error, ERROR_RELEASE, "Failed to submit execution task, stream_id=%d.", stm->Id_());
 
     if (isDelTmpStream) {
@@ -2038,6 +2088,24 @@ uint32_t Model::ModelExecuteType()
 #endif
     SetModelExecutorType(EXECUTOR_TS);
     return EXECUTOR_TS;
+}
+
+void Model::AbortModelOnSyncTimeout(Stream* const stm, const SyncRecordInfo& recordId)
+{
+    if (!stm->NeedAbortModelOnTimeout()) {
+        return;
+    }
+    Device* const dev = context_->Device_();
+    if (dev->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_STREAM_DOT_SYNC_TIMEOUT_ABORT)) {
+        // Model exec reservation is still held; issue abort directly to avoid implicit stream sync in MdlAbort.
+        const rtError_t abortError = context_->ModelAbortById(Id_());
+        if (abortError != RT_ERROR_NONE) {
+            RT_LOG(
+                RT_LOG_ERROR, "model abort failed=%#x, stmId=%d, mdlId=%u, mdlName=%s", abortError, stm->Id_(), Id_(),
+                GetName().c_str());
+        }
+    }
+    stm->HandleTimedOutSyncRecord(recordId);
 }
 
 // if last Synchronize timeout, need Synchronize here
