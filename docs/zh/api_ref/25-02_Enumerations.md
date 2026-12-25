@@ -169,24 +169,20 @@ typedef enum {
 } aclDataType;
 ```
 
-<!-- npu="960" id5001 -->
-对于Ascend 960DT系列产品，支持33\~43的枚举选项。
-<!-- end id5001 -->
-
 <!-- npu="950" id1 -->
-对于Ascend 950PR&950DT系列产品，支持33\~41的枚举选项。
+对于Ascend 950PR&950DT系列产品，不支持42\~43的枚举选项。
 <!-- end id1 -->
 
 <!-- npu="A3,910b" id2 -->
-对于Atlas A3系列产品、Atlas A2系列产品，不支持33\~41的枚举选项。
+对于Atlas A3系列产品、Atlas A2系列产品，不支持33\~43的枚举选项。
 <!-- end id2 -->
 
 <!-- npu="910,310p,310b" id3 -->
-对于Atlas 200I/500 A2推理产品、Atlas推理系列产品、Atlas训练系列产品，不支持33\~41的枚举选项。
+对于Atlas 200I/500 A2推理产品、Atlas推理系列产品、Atlas训练系列产品，不支持33\~43的枚举选项。
 <!-- end id3 -->
 
 <!-- npu="IPV350" id4 -->
-对于IPV350，当前不支持33\~41的枚举选项。
+对于IPV350，当前不支持33\~43的枚举选项。
 <!-- end id4 -->
 
 <!-- @ref: runtime/res/docs/zh/api_ref/25-02_Enumerations_res.md#id1 -->
