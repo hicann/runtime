@@ -25,10 +25,46 @@
 #include "common_utils.h"
 
 using namespace Adx;
+
+namespace {
+std::string g_fileNameIsRealInput;
+std::string g_fileNameIsRealOutput;
+std::string g_writeFilePath;
+
+int32_t CaptureFileNameIsReal(const std::string& file, std::string& resultPath)
+{
+    g_fileNameIsRealInput = file;
+    resultPath = g_fileNameIsRealOutput.empty() ? file : g_fileNameIsRealOutput;
+    return IDE_DAEMON_OK;
+}
+
+IdeErrorT CaptureWriteFile(const std::string& fileName, IdeSendBuffT, uint32_t, int64_t)
+{
+    g_writeFilePath = fileName;
+    return IDE_DAEMON_NONE_ERROR;
+}
+
+IdeErrorT FailWriteFile(const std::string&, IdeSendBuffT, uint32_t, int64_t) { return IDE_DAEMON_WRITE_ERROR; }
+
+bool SetDumpChunkFileName(DumpChunk& dumpChunk, const char* fileName)
+{
+    return strcpy_s(dumpChunk.fileName, sizeof(dumpChunk.fileName), fileName) == EOK;
+}
+} // namespace
+
 class ADX_DUMP_RECORD_TEST : public testing::Test {
 protected:
     virtual void SetUp() {}
     virtual void TearDown() { GlobalMockObject::verify(); }
+};
+
+class RecordDumpPathRestore {
+public:
+    RecordDumpPathRestore() : savedPath_(AdxDumpRecord::Instance().GetDumpPath()) {}
+    ~RecordDumpPathRestore() { AdxDumpRecord::Instance().SetDumpPath(savedPath_); }
+
+private:
+    std::string savedPath_;
 };
 
 int messageCallback(const Adx::DumpChunk* data, int len)
@@ -201,7 +237,7 @@ TEST_F(ADX_DUMP_RECORD_TEST, RecordDumpDataToDisk)
     data->flag = 0;
     data->isLastChunk = 1;
     data->offset = -1;
-    strcpy(data->fileName, srcFile);
+    ASSERT_EQ(EOK, strcpy_s(data->fileName, sizeof(data->fileName), srcFile));
     memcpy(data->dataBuf, srcFile, strlen(srcFile) + 1);
     msg->sliceLen = strlen(srcFile) + 1;
     msg->totalLen = strlen(srcFile) + 1;
@@ -386,7 +422,7 @@ TEST_F(ADX_DUMP_RECORD_TEST, StatsDataParsing)
     dumpChunk.flag = 0;
     dumpChunk.isLastChunk = 1;
     dumpChunk.offset = -1;
-    strcpy(dumpChunk.fileName, wrongName);
+    ASSERT_EQ(EOK, strcpy_s(dumpChunk.fileName, sizeof(dumpChunk.fileName), wrongName));
 
     MOCKER(memcpy_s).stubs().will(returnValue(EOK));
     MOCKER(Adx::FileUtils::IsFileExist).stubs().will(returnValue(false)).then(returnValue(true));
@@ -400,7 +436,7 @@ TEST_F(ADX_DUMP_RECORD_TEST, StatsDataParsing)
         .stubs()
         .will(returnValue(IDE_DAEMON_WRITE_ERROR))
         .then(returnValue(IDE_DAEMON_NONE_ERROR));
-    MOCKER_CPP(&Adx::AdxDumpRecord::JudgeRemoteFalg).stubs().will(returnValue(true)).then(returnValue(false));
+    MOCKER_CPP(&Adx::AdxDumpRecord::JudgeRemoteFlag).stubs().will(returnValue(true)).then(returnValue(false));
     MOCKER_CPP(&Adx::AdxDumpRecord::GenerateFileData).stubs().will(returnValue(true));
     MOCKER_CPP(&Adx::AdxDumpRecord::DumpDataToCallback).stubs().will(returnValue(true));
     MOCKER_CPP(&Adx::AdxDumpProcess::IsRegistered).stubs().will(returnValue(true)).then(returnValue(false));
@@ -410,7 +446,7 @@ TEST_F(ADX_DUMP_RECORD_TEST, StatsDataParsing)
     EXPECT_EQ(true, ret);
 
     // start
-    strcpy(dumpChunk.fileName, srcFile);
+    ASSERT_EQ(EOK, strcpy_s(dumpChunk.fileName, sizeof(dumpChunk.fileName), srcFile));
     ret = Adx::AdxDumpRecord::Instance().StatsDataParsing(dumpChunk);
     EXPECT_EQ(false, ret);
     // create dir failed
@@ -604,6 +640,141 @@ TEST_F(ADX_DUMP_RECORD_TEST, FileNameCheck)
     dumpChunk.flag = 0;
     dumpChunk.isLastChunk = 1;
     dumpChunk.offset = -1;
-    strcpy(dumpChunk.fileName, srcFile);
+    ASSERT_EQ(EOK, strcpy_s(dumpChunk.fileName, sizeof(dumpChunk.fileName), srcFile));
     EXPECT_TRUE(AdxDumpRecord::Instance().FileNameCheck(dumpChunk));
+}
+
+TEST_F(ADX_DUMP_RECORD_TEST, RecordDumpDataToDiskRejectsCrossPath)
+{
+    DumpChunk dumpChunk = {};
+    dumpChunk.bufLen = 1;
+
+    MOCKER(Adx::FileUtils::IsFileExist).expects(never());
+    MOCKER(Adx::FileUtils::CreateDir).expects(never());
+    MOCKER(Adx::FileUtils::FileNameIsReal).expects(never());
+    MOCKER(Adx::FileUtils::WriteFile).expects(never());
+
+    const char* crossPathNames[] = {
+        "../../etc/evil.bin", "/tmp/../etc/evil.bin", "dump\\..\\evil.bin", "192.168.1.1:../evil.bin",
+        "192.168.1.1:..\\..\\evil.bin"};
+    for (const char* fileName : crossPathNames) {
+        ASSERT_TRUE(SetDumpChunkFileName(dumpChunk, fileName));
+        EXPECT_FALSE(AdxDumpRecord::Instance().RecordDumpDataToDisk(dumpChunk));
+    }
+}
+
+TEST_F(ADX_DUMP_RECORD_TEST, RecordDumpDataToDiskKeepsAbsolutePath)
+{
+    RecordDumpPathRestore pathRestore;
+    DumpChunk dumpChunk = {};
+    dumpChunk.bufLen = 1;
+    ASSERT_TRUE(SetDumpChunkFileName(dumpChunk, "/tmp/adump/absolute.bin"));
+    AdxDumpRecord::Instance().SetDumpPath("/tmp/adump/root/");
+
+    g_fileNameIsRealInput.clear();
+    g_writeFilePath.clear();
+    MOCKER(Adx::FileUtils::IsFileExist).stubs().will(returnValue(true));
+    MOCKER(Adx::FileUtils::IsDiskFull).stubs().will(returnValue(false));
+    MOCKER(Adx::FileUtils::FileNameIsReal).stubs().will(invoke(CaptureFileNameIsReal));
+    MOCKER(Adx::FileUtils::WriteFile).stubs().will(invoke(CaptureWriteFile));
+
+    EXPECT_TRUE(AdxDumpRecord::Instance().RecordDumpDataToDisk(dumpChunk));
+    EXPECT_EQ("/tmp/adump/absolute.bin", g_fileNameIsRealInput);
+    EXPECT_EQ("/tmp/adump/absolute.bin", g_writeFilePath);
+}
+
+TEST_F(ADX_DUMP_RECORD_TEST, StatsDataParsingRejectsCrossPath)
+{
+    DumpChunk dumpChunk = {};
+    dumpChunk.bufLen = sizeof(OpStatsResult);
+
+    MOCKER(memcpy_s).stubs().will(returnValue(EOK));
+    MOCKER_CPP(&AdxDumpProcess::IsRegistered).stubs().will(returnValue(false));
+    MOCKER_CPP(&AdxDumpRecord::GenerateFileData).stubs().will(returnValue(true));
+    MOCKER(Adx::FileUtils::IsFileExist).expects(never());
+    MOCKER(Adx::FileUtils::CreateDir).expects(never());
+    MOCKER(Adx::FileUtils::FileNameIsReal).expects(never());
+    MOCKER(Adx::FileUtils::WriteFile).expects(never());
+
+    const char* crossPathNames[] = {
+        "../../etc/evil.bin", "/tmp/../etc/evil.bin", "dump\\..\\evil.bin", "192.168.1.1:../evil.bin",
+        "192.168.1.1:..\\..\\evil.bin"};
+    for (const char* fileName : crossPathNames) {
+        ASSERT_TRUE(SetDumpChunkFileName(dumpChunk, fileName));
+        EXPECT_FALSE(AdxDumpRecord::Instance().StatsDataParsing(dumpChunk));
+    }
+}
+
+TEST_F(ADX_DUMP_RECORD_TEST, StatsDataParsingRejectsCrossPathWhenCallbackRegistered)
+{
+    DumpChunk dumpChunk = {};
+    dumpChunk.bufLen = sizeof(OpStatsResult);
+
+    MOCKER(memcpy_s).stubs().will(returnValue(EOK));
+    MOCKER_CPP(&AdxDumpProcess::IsRegistered).stubs().will(returnValue(true));
+    MOCKER_CPP(&AdxDumpRecord::GenerateFileData).stubs().will(returnValue(true));
+    MOCKER_CPP(&AdxDumpRecord::DumpDataToCallback).expects(never());
+
+    const char* crossPathNames[] = {
+        "../../etc/evil.bin", "/tmp/../etc/evil.bin", "dump\\..\\evil.bin", "192.168.1.1:../evil.bin",
+        "192.168.1.1:..\\..\\evil.bin"};
+    for (const char* fileName : crossPathNames) {
+        ASSERT_TRUE(SetDumpChunkFileName(dumpChunk, fileName));
+        EXPECT_FALSE(AdxDumpRecord::Instance().StatsDataParsing(dumpChunk));
+    }
+}
+
+TEST_F(ADX_DUMP_RECORD_TEST, StatsDataParsingKeepsAbsolutePathAndWritesRealPath)
+{
+    RecordDumpPathRestore pathRestore;
+    DumpChunk dumpChunk = {};
+    dumpChunk.bufLen = sizeof(OpStatsResult);
+    ASSERT_TRUE(SetDumpChunkFileName(dumpChunk, "/tmp/adump/absolute.bin"));
+    AdxDumpRecord::Instance().SetDumpPath("/tmp/adump/root/");
+
+    MOCKER(memcpy_s).stubs().will(returnValue(EOK));
+    MOCKER_CPP(&AdxDumpProcess::IsRegistered).stubs().will(returnValue(false));
+    MOCKER_CPP(&AdxDumpRecord::GenerateFileData).stubs().will(returnValue(true));
+    MOCKER(Adx::FileUtils::IsFileExist).stubs().will(returnValue(true));
+    MOCKER(Adx::FileUtils::IsDiskFull).stubs().will(returnValue(false));
+    MOCKER(Adx::FileUtils::FileNameIsReal).stubs().will(invoke(CaptureFileNameIsReal));
+    MOCKER(Adx::FileUtils::WriteFile).stubs().will(invoke(CaptureWriteFile));
+
+    g_fileNameIsRealInput.clear();
+    g_writeFilePath.clear();
+    EXPECT_TRUE(AdxDumpRecord::Instance().StatsDataParsing(dumpChunk));
+    EXPECT_EQ("/tmp/adump/absolute.csv", g_fileNameIsRealInput);
+    EXPECT_EQ("/tmp/adump/absolute.csv", g_writeFilePath);
+}
+
+TEST_F(ADX_DUMP_RECORD_TEST, StatsDataParsingReturnsFalseWhenWriteFails)
+{
+    DumpChunk dumpChunk = {};
+    dumpChunk.bufLen = sizeof(OpStatsResult);
+    ASSERT_TRUE(SetDumpChunkFileName(dumpChunk, "stats.bin"));
+
+    MOCKER(memcpy_s).stubs().will(returnValue(EOK));
+    MOCKER_CPP(&AdxDumpProcess::IsRegistered).stubs().will(returnValue(false));
+    MOCKER_CPP(&AdxDumpRecord::GenerateFileData).stubs().will(returnValue(true));
+    MOCKER(Adx::FileUtils::IsFileExist).stubs().will(returnValue(true));
+    MOCKER(Adx::FileUtils::IsDiskFull).stubs().will(returnValue(false));
+    MOCKER(Adx::FileUtils::FileNameIsReal).stubs().will(invoke(CaptureFileNameIsReal));
+    MOCKER(Adx::FileUtils::WriteFile).stubs().will(invoke(FailWriteFile));
+
+    EXPECT_FALSE(AdxDumpRecord::Instance().StatsDataParsing(dumpChunk));
+}
+
+TEST_F(ADX_DUMP_RECORD_TEST, RecordDumpDataToDiskKeepsFailureFile)
+{
+    DumpChunk dumpChunk = {};
+    dumpChunk.bufLen = 1;
+    ASSERT_TRUE(SetDumpChunkFileName(dumpChunk, "/tmp/adump/failure.bin"));
+
+    MOCKER(Adx::FileUtils::IsFileExist).stubs().will(returnValue(true));
+    MOCKER(Adx::FileUtils::IsDiskFull).stubs().will(returnValue(false));
+    MOCKER(Adx::FileUtils::FileNameIsReal).stubs().will(invoke(CaptureFileNameIsReal));
+    MOCKER(Adx::FileUtils::WriteFile).stubs().will(invoke(FailWriteFile));
+    MOCKER(remove).expects(never());
+
+    EXPECT_FALSE(AdxDumpRecord::Instance().RecordDumpDataToDisk(dumpChunk));
 }

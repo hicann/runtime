@@ -308,14 +308,17 @@ bool AdxDumpRecord::RecordDumpDataToDisk(const DumpChunk& dumpChunk) const
         IDE_LOGE("filepath of received dump chunk is empty");
         return false;
     }
-    if (JudgeRemoteFalg(filePath)) {
-        auto pos = filePath.find_first_of(":");
-        filePath = filePath.substr(pos + 1);
+    const bool isRemote = JudgeRemoteFlag(filePath);
+    if (isRemote) {
+        filePath = filePath.substr(filePath.find_first_of(":") + 1);
+    }
+    std::string checkedName = filePath;
+    if (!FileUtils::CheckNonCrossPath(FileUtils::ReplaceAll(checkedName, "\\", "/"))) {
+        IDE_LOGE("invalid dump file path, cross-path access is not allowed, fileName: %s", dumpChunk.fileName);
+        return false;
+    }
+    if (isRemote || !FileUtils::IsAbsolutePath(filePath)) {
         filePath = dumpPath_ + filePath;
-    } else {
-        if (!FileUtils::IsAbsolutePath(filePath)) {
-            filePath = dumpPath_ + filePath;
-        }
     }
 
 #if (OS_TYPE != LINUX)
@@ -345,7 +348,6 @@ bool AdxDumpRecord::RecordDumpDataToDisk(const DumpChunk& dumpChunk) const
 
     IdeErrorT err = FileUtils::WriteFile(realPath.c_str(), dumpChunk.dataBuf, dumpChunk.bufLen, dumpChunk.offset);
     if (err != IDE_DAEMON_NONE_ERROR) {
-        (void)remove(realPath.c_str());
         IDE_LOGE("WriteFile failed, fileName: %s, err: %d", realPath.c_str(), err);
         return false;
     }
@@ -360,7 +362,7 @@ bool AdxDumpRecord::RecordDumpDataToDisk(const DumpChunk& dumpChunk) const
  *      true : is remote case
  *      false : not remote case
  */
-bool AdxDumpRecord::JudgeRemoteFalg(const std::string& msg) const
+bool AdxDumpRecord::JudgeRemoteFlag(const std::string& msg) const
 {
     std::size_t len = msg.find_first_of(":");
     if (len != std::string::npos && len < MAX_IP_LENGTH) {
@@ -623,6 +625,8 @@ bool AdxDumpRecord::FileNameCheck(const DumpChunk& dumpChunk) const
 bool AdxDumpRecord::StatsDataParsing(const DumpChunk& dumpChunk)
 {
     std::string filename = dumpChunk.fileName;
+    const bool isRemote = JudgeRemoteFlag(filename);
+    std::string checkedName = isRemote ? filename.substr(filename.find_first_of(":") + 1) : filename;
     filename.replace(filename.size() - strlen(STRING_BIN), strlen(STRING_BIN), STRING_CSV);
 
     std::shared_ptr<OpStatsResult> statsResult;
@@ -638,11 +642,15 @@ bool AdxDumpRecord::StatsDataParsing(const DumpChunk& dumpChunk)
     std::stringstream strStream;
     IDE_CTRL_VALUE_FAILED(GenerateFileData(strStream, filename, statsResult), return false, "Failed to export data.");
 
+    IDE_CTRL_VALUE_FAILED(
+        FileUtils::CheckNonCrossPath(FileUtils::ReplaceAll(checkedName, "\\", "/")), return false,
+        "Invalid dump file path, cross-path access is not allowed, fileName: %s", dumpChunk.fileName);
+
     if (AdxDumpProcess::Instance().IsRegistered()) { // dump data to mindspore and return
         return DumpDataToCallback(filename, strStream.str(), dumpChunk.offset, dumpChunk.flag);
     }
 
-    if (JudgeRemoteFalg(filename)) {
+    if (isRemote) {
         auto pos = filename.find_first_of(":");
         filename = filename.substr(pos + 1);
         filename = dumpPath_ + filename;
@@ -672,10 +680,11 @@ bool AdxDumpRecord::StatsDataParsing(const DumpChunk& dumpChunk)
         FileUtils::FileNameIsReal(filename, realPath) == IDE_DAEMON_OK, return false, "File name is not real: %s",
         filename.c_str());
 
+    auto error = FileUtils::WriteFile(realPath, strStream.str().c_str(), strStream.str().size(), dumpChunk.offset);
     IDE_CTRL_VALUE_FAILED(
-        FileUtils::WriteFile(filename, strStream.str().c_str(), strStream.str().size(), dumpChunk.offset) ==
-            IDE_DAEMON_NONE_ERROR,
-        return false, "Failed to dump file %s to path %s", filename.c_str(), dirName.c_str());
+        error == IDE_DAEMON_NONE_ERROR, return false,
+        "Failed to write dump data, fileName: %s, realPath: %s, dir: %s, err: %d", filename.c_str(), realPath.c_str(),
+        dirName.c_str(), error);
     IDE_LOGI("Record dump stats data success: %s", filename.c_str());
     AppendFileName(filename);
     return true;

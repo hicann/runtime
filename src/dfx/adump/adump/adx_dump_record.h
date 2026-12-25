@@ -102,7 +102,7 @@ public:
     bool RecordDumpDataToDisk(const DumpChunk& dumpChunk) const;
 
 private:
-    bool JudgeRemoteFalg(const std::string& msg) const;
+    bool JudgeRemoteFlag(const std::string& msg) const;
     static void PrepareFork();
     static void PostForkParent();
     static void PostForkChild();
