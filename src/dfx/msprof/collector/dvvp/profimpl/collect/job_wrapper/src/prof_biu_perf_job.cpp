@@ -243,6 +243,12 @@ int32_t ProfBiuPerfJob::Uninit()
     // Flush once after every channel is handled, so a run losing data on multiple channels produces
     // a single file listing them all. Writing failures must not fail teardown -- the collected data
     // is still valid, only the loss note would be missing.
+    if (anyDataLoss && collectionJobCfg_->comParams->params->profMode == MSVP_PROF_COMPUTE_MODE) {
+        // Compute mode has no tmpResultDir: data goes through the injection channel, so the file
+        // cannot be produced. Drop the records to keep them out of the next non-compute flush.
+        ProfCollectInfo::instance()->Reset();
+        return ret;
+    }
     if (anyDataLoss) {
         if (ProfCollectInfo::instance()->Flush(collectionJobCfg_->comParams->tmpResultDir) != PROFILING_SUCCESS) {
             MSPROF_LOGE("[ProfBiuPerfJob]Failed to write prof_collect.info");

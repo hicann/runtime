@@ -684,3 +684,119 @@ TEST_F(JOB_WRAPPER_PROF_BIU_PERF_JOB_TEST, UninitFlushesMultiChannelDataLossToTm
     GlobalMockObject::verify();
     (void)system(("rm -rf " + tmpResultDir).c_str());
 }
+
+// 单算子模式下 tmpResultDir 为空，数据走 injection 通道，prof_collect.info 不适用。
+// Uninit() 不应报错，且必须清掉单例里的丢失记录，避免串到下一次普通 profiling 的文件里。
+TEST_F(JOB_WRAPPER_PROF_BIU_PERF_JOB_TEST, UninitSkipsCollectInfoInComputeMode)
+{
+    using Analysis::Dvvp::JobWrapper::ProfCollectInfo;
+    ProfCollectInfo::instance()->Reset();
+
+    // Platform 支持
+    MOCKER_CPP(
+        &Analysis::Dvvp::Common::Platform::Platform::CheckIfSupport,
+        bool(Analysis::Dvvp::Common::Platform::Platform::*)(const Dvvp::Collect::Platform::PlatformFeature) const)
+        .stubs()
+        .will(returnValue(true));
+
+    std::vector<BiuPerfChannelInfo> platformChannels = {
+        {0, 0, 0, 11},
+    };
+    MOCKER_CPP(
+        &Analysis::Dvvp::Common::Platform::Platform::GetBiuPerfChannelInfos,
+        std::vector<BiuPerfChannelInfo>(Analysis::Dvvp::Common::Platform::Platform::*)(
+            const std::vector<uint32_t>&, uint32_t) const)
+        .stubs()
+        .will(returnValue(platformChannels));
+
+    int64_t aiCoreNum = 8;
+    MOCKER(analysis::dvvp::driver::DrvGetAiCoreNum)
+        .stubs()
+        .with(any(), outBound(aiCoreNum))
+        .will(returnValue(PROFILING_SUCCESS));
+
+    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
+    MOCKER(analysis::dvvp::driver::DrvInstrProfileStart).stubs().will(invoke(DrvInstrProfileStartStub));
+
+    // 唯一的 channel 上报数据丢失
+    MOCKER_CPP(&analysis::dvvp::driver::MsprofDrvApi::ProfStop).stubs().will(returnValue(0x916));
+
+    auto profBiuPerfJob = std::make_shared<Analysis::Dvvp::JobWrapper::ProfBiuPerfJob>();
+    collectionJobCfg_->comParams->devId = 0;
+    collectionJobCfg_->comParams->tmpResultDir = "";
+    collectionJobCfg_->comParams->params->profMode = "compute";
+    collectionJobCfg_->comParams->params->instrProfiling = "on";
+    collectionJobCfg_->comParams->params->pcSampling = "off";
+    collectionJobCfg_->comParams->params->hostProfiling = false;
+    ASSERT_EQ(PROFILING_SUCCESS, profBiuPerfJob->Init(collectionJobCfg_));
+    ASSERT_EQ(PROFILING_SUCCESS, profBiuPerfJob->Process());
+
+    // 预置一条记录，使后面的 HasAbnormal() == false 能证明 Reset() 确实执行过，
+    // 而不是本次压根没产生丢失记录。
+    Analysis::Dvvp::JobWrapper::CollectAbnormalItem preexisting;
+    preexisting.module = "biu_perf";
+    preexisting.devId = 0;
+    preexisting.channelId = 11;
+    preexisting.retCode = 0x916;
+    preexisting.reason = "pre-existing record before Uninit";
+    ProfCollectInfo::instance()->RecordDataLoss(preexisting);
+    ASSERT_TRUE(ProfCollectInfo::instance()->HasAbnormal());
+
+    EXPECT_EQ(PROFILING_SUCCESS, profBiuPerfJob->Uninit());
+    // 记录已被 Reset 清掉，不会残留到下一次 flush
+    EXPECT_FALSE(ProfCollectInfo::instance()->HasAbnormal());
+
+    ProfCollectInfo::instance()->Reset();
+    GlobalMockObject::verify();
+}
+
+// 非 compute 模式下即使 tmpResultDir 为空，也不能静默丢弃丢失记录：
+// 这是普通模式 tmpResultDir 异常时的真缺陷，必须保留可观测性。
+TEST_F(JOB_WRAPPER_PROF_BIU_PERF_JOB_TEST, UninitKeepsRecordsWhenResultDirEmptyOutsideComputeMode)
+{
+    using Analysis::Dvvp::JobWrapper::ProfCollectInfo;
+    ProfCollectInfo::instance()->Reset();
+
+    MOCKER_CPP(
+        &Analysis::Dvvp::Common::Platform::Platform::CheckIfSupport,
+        bool(Analysis::Dvvp::Common::Platform::Platform::*)(const Dvvp::Collect::Platform::PlatformFeature) const)
+        .stubs()
+        .will(returnValue(true));
+
+    std::vector<BiuPerfChannelInfo> platformChannels = {
+        {0, 0, 0, 11},
+    };
+    MOCKER_CPP(
+        &Analysis::Dvvp::Common::Platform::Platform::GetBiuPerfChannelInfos,
+        std::vector<BiuPerfChannelInfo>(Analysis::Dvvp::Common::Platform::Platform::*)(
+            const std::vector<uint32_t>&, uint32_t) const)
+        .stubs()
+        .will(returnValue(platformChannels));
+
+    int64_t aiCoreNum = 8;
+    MOCKER(analysis::dvvp::driver::DrvGetAiCoreNum)
+        .stubs()
+        .with(any(), outBound(aiCoreNum))
+        .will(returnValue(PROFILING_SUCCESS));
+
+    MOCKER_CPP(&analysis::dvvp::driver::DrvChannelsMgr::ChannelIsValid).stubs().will(returnValue(true));
+    MOCKER(analysis::dvvp::driver::DrvInstrProfileStart).stubs().will(invoke(DrvInstrProfileStartStub));
+    MOCKER_CPP(&analysis::dvvp::driver::MsprofDrvApi::ProfStop).stubs().will(returnValue(0x916));
+
+    auto profBiuPerfJob = std::make_shared<Analysis::Dvvp::JobWrapper::ProfBiuPerfJob>();
+    collectionJobCfg_->comParams->devId = 0;
+    collectionJobCfg_->comParams->tmpResultDir = "";
+    collectionJobCfg_->comParams->params->profMode = "";
+    collectionJobCfg_->comParams->params->instrProfiling = "on";
+    collectionJobCfg_->comParams->params->pcSampling = "off";
+    collectionJobCfg_->comParams->params->hostProfiling = false;
+    ASSERT_EQ(PROFILING_SUCCESS, profBiuPerfJob->Init(collectionJobCfg_));
+    ASSERT_EQ(PROFILING_SUCCESS, profBiuPerfJob->Process());
+
+    EXPECT_EQ(PROFILING_SUCCESS, profBiuPerfJob->Uninit());
+    // 非 compute 模式不走 Reset 分支，记录必须保留
+    EXPECT_TRUE(ProfCollectInfo::instance()->HasAbnormal());
+
+    ProfCollectInfo::instance()->Reset();
+    GlobalMockObject::verify();
+}
