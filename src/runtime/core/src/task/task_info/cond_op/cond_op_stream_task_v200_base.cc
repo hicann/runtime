@@ -62,7 +62,8 @@ void ConstructDavidSqeForStreamSwitchTask(TaskInfo* const taskInfo, void* const 
     } else {
         fnCallSqe.condsSubType = CONDS_SUB_TYPE_STREAM_SWITCH;
     }
-
+    // MCXX series devices have a maximum timeout of 1s.
+    // Do not directly modify the default kernel credit value for timeout configuration.
     fnCallSqe.kernelCredit = RT_STARS_DEFAULT_KERNEL_CREDIT_DAVID;
     fnCallSqe.sqeLength = 0U;
     fnCallSqe.csc = 1U;

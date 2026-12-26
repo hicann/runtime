@@ -109,6 +109,8 @@ uint16_t GetSdmaKernelCredit()
     } else {
         // no op
     }
+    // MCXX series devices have a maximum timeout of 1s.
+    // Do not directly modify the default kernel credit value for timeout configuration.
     return TransKernelCreditCreditByChip(kernelCredit);
 }
 
