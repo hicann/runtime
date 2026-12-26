@@ -88,7 +88,13 @@ typedef enum {
 
 using mstxRangeId = uint64_t;
 
-struct MstxDomainRegistrationSt {};
+struct MstxDomainRegistrationSt {
+    uint64_t nameHash{0};
+
+    // true by default;
+    // will set to false if this domain in mstx domain exclude or not in mstx domain include
+    bool enabled{true};
+};
 typedef struct MstxDomainRegistrationSt MstxDomainHandle;
 typedef MstxDomainHandle* mstxDomainHandle_t;
 

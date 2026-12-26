@@ -556,30 +556,30 @@ TEST_F(MstxUtest, MstxDomainCreateAFuncWillReturnHandleWhenInputValidMsg)
     GlobalMockObject::verify();
     auto handle = MsprofMstxApi::MstxDomainCreateAFunc(nullptr);
     EXPECT_EQ(nullptr, handle);
-    EXPECT_EQ(0, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(0, MstxDomainMgr::domainHandles_.size());
 
     handle = MsprofMstxApi::MstxDomainCreateAFunc("+");
     EXPECT_EQ(nullptr, handle);
-    EXPECT_EQ(0, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(0, MstxDomainMgr::domainHandles_.size());
 
     handle = MsprofMstxApi::MstxDomainCreateAFunc("nullptr");
     EXPECT_NE(nullptr, handle);
-    EXPECT_EQ(1, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(1, MstxDomainMgr::domainHandles_.size());
 
     auto handle2 = MsprofMstxApi::MstxDomainCreateAFunc("nullptr");
     EXPECT_EQ(handle, handle2);
-    EXPECT_EQ(1, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(1, MstxDomainMgr::domainHandles_.size());
 
     auto handle3 = MsprofMstxApi::MstxDomainCreateAFunc("test");
     EXPECT_NE(handle3, handle2);
-    EXPECT_EQ(2, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(2, MstxDomainMgr::domainHandles_.size());
 
     MsprofMstxApi::MstxDomainDestroyFunc(handle);
-    EXPECT_EQ(1, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(1, MstxDomainMgr::domainHandles_.size());
     MsprofMstxApi::MstxDomainDestroyFunc(handle2);
-    EXPECT_EQ(1, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(1, MstxDomainMgr::domainHandles_.size());
     MsprofMstxApi::MstxDomainDestroyFunc(handle3);
-    EXPECT_EQ(0, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(0, MstxDomainMgr::domainHandles_.size());
 }
 
 TEST_F(MstxUtest, MstxDomainDestroyFuncWillRunWhenInputValidDomain)
@@ -587,13 +587,13 @@ TEST_F(MstxUtest, MstxDomainDestroyFuncWillRunWhenInputValidDomain)
     GlobalMockObject::verify();
     auto handle = MsprofMstxApi::MstxDomainCreateAFunc("test");
     EXPECT_NE(nullptr, handle);
-    EXPECT_EQ(1, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(1, MstxDomainMgr::domainHandles_.size());
 
     MsprofMstxApi::MstxDomainDestroyFunc(nullptr);
-    EXPECT_EQ(1, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(1, MstxDomainMgr::domainHandles_.size());
 
     MsprofMstxApi::MstxDomainDestroyFunc(handle);
-    EXPECT_EQ(0, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(0, MstxDomainMgr::domainHandles_.size());
 }
 
 TEST_F(MstxUtest, GetDomainNameHashByHandleWillReturnFalseWhenInputInvalidDomain)
@@ -601,7 +601,7 @@ TEST_F(MstxUtest, GetDomainNameHashByHandleWillReturnFalseWhenInputInvalidDomain
     GlobalMockObject::verify();
     auto handle = MsprofMstxApi::MstxDomainCreateAFunc("test");
     EXPECT_NE(nullptr, handle);
-    EXPECT_EQ(1, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(1, MstxDomainMgr::domainHandles_.size());
     uint64_t domain = 0;
     EXPECT_FALSE(MstxDomainMgr::instance()->GetDomainNameHashByHandle(nullptr, domain));
     EXPECT_EQ(0, domain);
@@ -613,7 +613,7 @@ TEST_F(MstxUtest, GetDomainNameHashByHandleWillReturnSuccWhenInputValidDomain)
     GlobalMockObject::verify();
     auto handle = MsprofMstxApi::MstxDomainCreateAFunc("test");
     EXPECT_NE(nullptr, handle);
-    EXPECT_EQ(1, MstxDomainMgr::domainHandleMap_.size());
+    EXPECT_EQ(1, MstxDomainMgr::domainHandles_.size());
     uint64_t domain = 0;
     EXPECT_TRUE(MstxDomainMgr::instance()->GetDomainNameHashByHandle(handle, domain));
     EXPECT_NE(0, domain);
@@ -731,12 +731,12 @@ TEST_F(MstxUtest, MstxDomainMgrSetMstxDomainsEnabledWilSetDomainEnabledWhenInclu
     uint64_t hashIdForYY = HashData::instance()->GenHashId("yy");
     EXPECT_EQ(1, MstxDomainMgr::instance()->domainSetting_.setDomains_.count(hashIdForXX));
     EXPECT_EQ(1, MstxDomainMgr::instance()->domainSetting_.setDomains_.count(hashIdForYY));
-    EXPECT_TRUE(MstxDomainMgr::instance()->domainHandleMap_[handleForXX]->enabled);
-    EXPECT_FALSE(MstxDomainMgr::instance()->domainHandleMap_[handleForZZ]->enabled);
+    EXPECT_TRUE(MstxDomainMgr::instance()->domainHandles_[handleForXX]->enabled);
+    EXPECT_FALSE(MstxDomainMgr::instance()->domainHandles_[handleForZZ]->enabled);
 
     // create domain after set include or exclude
     auto handleForYY = MstxDomainMgr::instance()->CreateDomainHandle("yy");
-    EXPECT_TRUE(MstxDomainMgr::instance()->domainHandleMap_[handleForYY]->enabled);
+    EXPECT_TRUE(MstxDomainMgr::instance()->domainHandles_[handleForYY]->enabled);
 }
 
 TEST_F(MstxUtest, MstxDomainMgrSetMstxDomainsEnabledWilSetDomainDisabledWhenExcludeSet)
@@ -756,12 +756,12 @@ TEST_F(MstxUtest, MstxDomainMgrSetMstxDomainsEnabledWilSetDomainDisabledWhenExcl
     uint64_t hashIdForYY = HashData::instance()->GenHashId("yy");
     EXPECT_EQ(1, MstxDomainMgr::instance()->domainSetting_.setDomains_.count(hashIdForXX));
     EXPECT_EQ(1, MstxDomainMgr::instance()->domainSetting_.setDomains_.count(hashIdForYY));
-    EXPECT_FALSE(MstxDomainMgr::instance()->domainHandleMap_[handleForXX]->enabled);
-    EXPECT_TRUE(MstxDomainMgr::instance()->domainHandleMap_[handleForZZ]->enabled);
+    EXPECT_FALSE(MstxDomainMgr::instance()->domainHandles_[handleForXX]->enabled);
+    EXPECT_TRUE(MstxDomainMgr::instance()->domainHandles_[handleForZZ]->enabled);
 
     // create domain after set include or exclude
     auto handleForYY = MstxDomainMgr::instance()->CreateDomainHandle("yy");
-    EXPECT_FALSE(MstxDomainMgr::instance()->domainHandleMap_[handleForYY]->enabled);
+    EXPECT_FALSE(MstxDomainMgr::instance()->domainHandles_[handleForYY]->enabled);
 }
 
 namespace {

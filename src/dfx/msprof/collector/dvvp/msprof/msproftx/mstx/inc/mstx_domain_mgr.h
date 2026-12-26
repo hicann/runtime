@@ -12,9 +12,10 @@
 #define MSTX_DOMAIN_MGR_H
 
 #include <atomic>
-#include <map>
+#include <limits>
 #include <memory>
 #include <mutex>
+#include <unordered_map>
 #include <unordered_set>
 #include "singleton/singleton.h"
 #include "mstx_def.h"
@@ -24,18 +25,6 @@ namespace Dvvp {
 namespace Mstx {
 
 constexpr uint32_t MARK_MAX_CACHE_NUM = std::numeric_limits<uint32_t>::max();
-
-struct mstxDomainAttr {
-    mstxDomainAttr() = default;
-    ~mstxDomainAttr() = default;
-
-    std::shared_ptr<MstxDomainHandle> handle{nullptr};
-    uint64_t nameHash{0};
-
-    // true by default;
-    // will set to false if this domain in mstx domain exclude or not in mstx domain include
-    bool enabled{true};
-};
 
 class MstxDomainMgr : public analysis::dvvp::common::singleton::Singleton<MstxDomainMgr> {
 public:
@@ -60,8 +49,8 @@ private:
         std::unordered_set<uint64_t> setDomains_;
     };
 
-    // domainHandle, domainAttr
-    static std::map<mstxDomainHandle_t, std::shared_ptr<mstxDomainAttr>> domainHandleMap_;
+    // domainHandle -> domain handle, used to validate handles and keep them alive
+    static std::unordered_map<mstxDomainHandle_t, std::shared_ptr<MstxDomainHandle>> domainHandles_;
     std::mutex domainHandleMutex_;
 
     // save mstx domain include/exclude setting

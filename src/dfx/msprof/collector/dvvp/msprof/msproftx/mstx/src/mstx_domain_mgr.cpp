@@ -22,7 +22,7 @@ namespace Collector {
 namespace Dvvp {
 namespace Mstx {
 
-std::map<mstxDomainHandle_t, std::shared_ptr<mstxDomainAttr>> MstxDomainMgr::domainHandleMap_;
+std::unordered_map<mstxDomainHandle_t, std::shared_ptr<MstxDomainHandle>> MstxDomainMgr::domainHandles_;
 
 mstxDomainHandle_t MstxDomainMgr::CreateDomainHandle(const char* name)
 {
@@ -31,46 +31,41 @@ mstxDomainHandle_t MstxDomainMgr::CreateDomainHandle(const char* name)
         return nullptr;
     }
     std::lock_guard<std::mutex> lk(domainHandleMutex_);
-    if (domainHandleMap_.size() > MARK_MAX_CACHE_NUM) {
+    if (domainHandles_.size() > MARK_MAX_CACHE_NUM) {
         MSPROF_LOGE(
-            "Cache domain name failed, current size: %u, limit size: %u", domainHandleMap_.size(), MARK_MAX_CACHE_NUM);
+            "Cache domain name failed, current size: %zu, limit size: %u", domainHandles_.size(), MARK_MAX_CACHE_NUM);
         return nullptr;
     }
     std::string nameStr(name);
     uint64_t hashId = HashData::instance()->GenHashId(nameStr);
-    for (const auto& iter : domainHandleMap_) {
+    for (const auto& iter : domainHandles_) {
         if (iter.second->nameHash == hashId) {
             return iter.first;
         }
     }
-    SHARED_PTR_ALIA<mstxDomainAttr> domainAttrPtr;
-    MSVP_MAKE_SHARED0(domainAttrPtr, mstxDomainAttr, return nullptr);
-    if (domainAttrPtr == nullptr) {
-        MSPROF_LOGE("Failed to malloc for domain attr for %s", name);
-        return nullptr;
-    }
-    MSVP_MAKE_SHARED0(domainAttrPtr->handle, MstxDomainHandle, return nullptr);
-    if (domainAttrPtr->handle == nullptr) {
+    SHARED_PTR_ALIA<MstxDomainHandle> domainHandlePtr;
+    MSVP_MAKE_SHARED0(domainHandlePtr, MstxDomainHandle, return nullptr);
+    if (domainHandlePtr == nullptr) {
         MSPROF_LOGE("Failed to malloc for domain handle for %s", name);
         return nullptr;
     }
-    domainAttrPtr->nameHash = hashId;
-    domainAttrPtr->enabled = IsDomainEnabled(hashId);
-    domainHandleMap_.insert(std::make_pair(domainAttrPtr->handle.get(), domainAttrPtr));
-    return domainAttrPtr->handle.get();
+    domainHandlePtr->nameHash = hashId;
+    domainHandlePtr->enabled = IsDomainEnabled(hashId);
+    domainHandles_.emplace(domainHandlePtr.get(), domainHandlePtr);
+    return domainHandlePtr.get();
 }
 
 void MstxDomainMgr::DestroyDomainHandle(mstxDomainHandle_t domain)
 {
     std::lock_guard<std::mutex> lk(domainHandleMutex_);
-    domainHandleMap_.erase(domain);
+    domainHandles_.erase(domain);
 }
 
 bool MstxDomainMgr::GetDomainNameHashByHandle(mstxDomainHandle_t domain, uint64_t& name)
 {
     std::lock_guard<std::mutex> lk(domainHandleMutex_);
-    auto iter = domainHandleMap_.find(domain);
-    if (iter == domainHandleMap_.end()) {
+    auto iter = domainHandles_.find(domain);
+    if (iter == domainHandles_.end()) {
         MSPROF_LOGW("input domain is invalid");
         return false;
     }
@@ -125,7 +120,7 @@ void MstxDomainMgr::SetMstxDomainsEnabled(const std::string& mstxDomainInclude, 
         return;
     }
     std::lock_guard<std::mutex> lk(domainHandleMutex_);
-    for (auto& domainHandle : domainHandleMap_) {
+    for (auto& domainHandle : domainHandles_) {
         domainHandle.second->enabled = (domainSetting_.setDomains_.count(domainHandle.second->nameHash) > 0) ?
                                            domainSetting_.domainInclude :
                                            !domainSetting_.domainInclude;
