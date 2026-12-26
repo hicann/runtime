@@ -540,10 +540,9 @@ rtError_t AclApiErrorDecorator::StreamSynchronize(Stream* const stm, const int32
 
 // Keep the validation order aligned with ApiErrorDecorator::MemcpyAsync. Use ACL parameter names in diagnostics.
 rtError_t AclApiErrorDecorator::MemcpyAsync(
-    void* dst, const uint64_t destMax, const void* const src, const uint64_t count, const aclrtMemcpyKind aclKind,
-    rtMemcpyKind_t executionKind, Stream* const stm, const rtD2DAddrCfgInfo_t* const addrCfg,
-    const rtMemcpyConfig_t* memcpyConfig, const rtTaskCfgInfo_t* const cfgInfo, bool checkKind,
-    MemcpyCaptureArgs* captureArgs)
+    void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind aclKind, rtMemcpyKind_t executionKind,
+    Stream* stm, const rtD2DAddrCfgInfo_t* addrCfg, const rtMemcpyConfig_t* memcpyConfig,
+    const rtTaskCfgInfo_t* cfgInfo, bool checkKind, MemcpyCaptureArgs* captureArgs)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(dst, RT_ERROR_INVALID_VALUE, "Asynchronous memory copy");
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(src, RT_ERROR_INVALID_VALUE, "Asynchronous memory copy");
@@ -714,7 +713,7 @@ rtError_t AclApiErrorDecorator::MemcpyAsync(
 }
 
 rtError_t AclApiErrorDecorator::MemcpyAsyncCheckParam(
-    rtMemcpyKind_t kind, const Stream* const stm, [[maybe_unused]] const aclrtMemcpyKind aclKind) const
+    rtMemcpyKind_t kind, const Stream* stm, [[maybe_unused]] aclrtMemcpyKind aclKind) const
 {
     if ((kind == RT_MEMCPY_HOST_TO_DEVICE_EX) || (kind == RT_MEMCPY_DEVICE_TO_HOST_EX)) {
         if (stm != nullptr) {
@@ -733,7 +732,7 @@ rtError_t AclApiErrorDecorator::MemcpyAsyncCheckParam(
 }
 
 rtError_t AclApiErrorDecorator::MemcpyAsyncCheckAddrCfg(
-    uint64_t destMax, const uint64_t count, const rtD2DAddrCfgInfo_t* const addrCfg) const
+    uint64_t destMax, uint64_t count, const rtD2DAddrCfgInfo_t* addrCfg) const
 {
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
         addrCfg->srcOffset > 0xFFFFFFFFFFFFUL, RT_ERROR_INVALID_VALUE,
@@ -761,7 +760,7 @@ rtError_t AclApiErrorDecorator::MemcpyAsyncCheckAddrCfg(
 }
 
 rtError_t AclApiErrorDecorator::MemcpyAsyncCheckExLocation(
-    bool checkKind, rtMemcpyKind_t kind, const void* const src, const void* const dst, aclrtMemcpyKind aclKind) const
+    bool checkKind, rtMemcpyKind_t kind, const void* src, const void* dst, aclrtMemcpyKind aclKind) const
 {
     if (!checkKind) {
         return RT_ERROR_NONE;
@@ -801,7 +800,7 @@ rtError_t AclApiErrorDecorator::MemcpyAsyncCheckExLocation(
     return RT_ERROR_NONE;
 }
 
-rtError_t AclApiErrorDecorator::CheckMemcpyCfg(const RtMemcpyCfgInfo* configInfo, const bool isAsync) const
+rtError_t AclApiErrorDecorator::CheckMemcpyCfg(const RtMemcpyCfgInfo* configInfo, bool isAsync) const
 {
     if (isAsync) {
         COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
@@ -819,7 +818,7 @@ rtError_t AclApiErrorDecorator::CheckMemcpyCfg(const RtMemcpyCfgInfo* configInfo
 }
 
 rtError_t AclApiErrorDecorator::GetMemcpyConfigInfo(
-    RtMemcpyCfgInfo* configInfo, const rtMemcpyConfig_t* memcpyConfig, const bool isAsync) const
+    RtMemcpyCfgInfo* configInfo, const rtMemcpyConfig_t* memcpyConfig, bool isAsync) const
 {
     rtError_t error = RT_ERROR_NONE;
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
@@ -861,7 +860,7 @@ rtError_t AclApiErrorDecorator::GetMemcpyConfigAttr(rtMemcpyAttribute_t* attr, R
 }
 
 rtError_t AclApiErrorDecorator::MemcpyAsyncWithDesc(
-    void* desc, Stream* stm, const aclrtMemcpyKind aclKind, const rtMemcpyKind executionKind)
+    void* desc, Stream* stm, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind)
 {
     COND_RETURN_WARN(
         (executionKind != RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE), RT_ERROR_FEATURE_NOT_SUPPORT,
@@ -894,8 +893,8 @@ rtError_t AclApiErrorDecorator::MemcpyAsyncWithDesc(
 }
 
 rtError_t AclApiErrorDecorator::MemcpyAsyncPtr(
-    void* memcpyAddrInfo, const uint64_t destMax, const uint64_t count, Stream* stm, const rtTaskCfgInfo_t* cfgInfo,
-    const bool isMemcpyDesc) const
+    void* memcpyAddrInfo, uint64_t destMax, uint64_t count, Stream* stm, const rtTaskCfgInfo_t* cfgInfo,
+    bool isMemcpyDesc) const
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
         memcpyAddrInfo, RT_ERROR_INVALID_VALUE,
