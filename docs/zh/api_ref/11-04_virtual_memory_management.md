@@ -141,8 +141,8 @@ aclError aclrtMallocPhysical(aclrtDrvMemHandle *handle, size_t size, const aclrt
         仅Atlas A3系列产品中的部分互联形态支持该类型，以接口实际返回情况为准。
         <!-- end id6 -->
 
-        <!-- npu="950,910b" id7 -->
-        Ascend 950PR&950DT系列产品、Atlas A2系列产品不支持该类型。
+        <!-- npu="960,950,910b" id7 -->
+        Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A2系列产品不支持该类型。
         <!-- end id7 -->
 
         <!-- npu="910,310p,310b" id8 -->

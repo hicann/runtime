@@ -1184,8 +1184,8 @@ typedef enum {
     - 0：自定义算子执行系统调用权限受控（例如不能执行Write操作）。
     - 1：自定义算子可以执行更多的系统调用权限。
 
-    <!-- npu="950" id26 -->
-    Ascend 950PR&950DT系列产品不支持该选项。
+    <!-- npu="950,960" id26 -->
+    Ascend 960DT系列产品、Ascend 950PR&950DT系列产品不支持该选项。
     <!-- end id26 -->
 
 - ACL\_DEV\_ATTR\_MAINBOARD\_ID
@@ -1202,8 +1202,8 @@ typedef enum {
     - 1：通过HCCS（Huawei Cache Coherence System，华为缓存一致性系统）互联传输。
     - 2：通过UB（Unified Bus，统一总线）互联传输。
 
-    <!-- npu="950" id27 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id27 -->
+    仅Ascend 960DT系列产品、Ascend 950PR&950DT系列产品支持该选项。
     <!-- end id27 -->
 
     对于不支持该选项的产品型号，返回报错。
@@ -1219,8 +1219,8 @@ typedef enum {
     - 2：A+X Server形态，昇腾（Ascend）+非鲲鹏架构（如X86架构）。
     - 3：PCIe标卡形态。
 
-    <!-- npu="950" id61 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id61 -->
+    仅Ascend 960DT系列产品、Ascend 950PR&950DT系列产品支持该选项。
     <!-- end id61 -->
 
     对于不支持该选项的产品型号，返回报错。
@@ -1229,8 +1229,8 @@ typedef enum {
 
     SuperPOD Chassis ID，表示超节点产品中的机箱ID。
 
-    <!-- npu="950" id108 -->
-    仅Ascend 950PR&950DT系列产品支持该选项。
+    <!-- npu="950,960" id108 -->
+    仅Ascend 960DT系列产品、Ascend 950PR&950DT系列产品支持该选项。
     <!-- end id108 -->
 
     对于不支持该选项的产品型号，返回报错。
@@ -1243,8 +1243,8 @@ typedef enum {
     - 大于等于0: 查询到距离指定Device最近的Host NUMA节点ID。
     - -1：系统不支持NUMA。
 
-    <!-- npu="950,A3,910b" id111 -->
-    仅Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品支持该选项。
+    <!-- npu="960,950,A3,910b" id111 -->
+    仅Ascend 960DT系列产品、Ascend 950PR&950DT系列产品、Atlas A3系列产品、Atlas A2系列产品支持该选项。
     <!-- end id111 -->
 
     对于不支持该选项的产品型号，返回报错。
@@ -1889,7 +1889,7 @@ typedef enum {
 <!-- npu="A3" id109 -->
 对于Atlas A3系列产品，仅支持`ACL_RT_MEM_ACCESS_LINK_SIO`、`ACL_RT_MEM_ACCESS_LINK_HCCS`。
 <!-- end id109 -->
-<!-- npu="950" id110 -->
+<!-- npu="960,950" id110 -->
 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，仅支持`ACL_RT_MEM_ACCESS_UB_ONE_PORT_PATH`、`ACL_RT_MEM_ACCESS_UB_MULTI_PORT_PATH`。
 <!-- end id110 -->
 
@@ -2047,7 +2047,7 @@ typedef enum aclrtMemMallocPolicy {
 
     从带宽低的物理内存上申请内存。
 
-    <!-- npu="950,A3,910b,910,310p,310b" id75 -->
+    <!-- npu="960,950,A3,910b,910,310p,310b" id75 -->
     设置该选项无效，系统默认会根据硬件支持的内存类型选择。
     <!-- end id75 -->
 
@@ -2060,7 +2060,7 @@ typedef enum aclrtMemMallocPolicy {
 
     从带宽高的物理内存上申请内存。
 
-    <!-- npu="950,A3,910b,910,310p,310b" id77 -->
+    <!-- npu="960,950,A3,910b,910,310p,310b" id77 -->
     设置该选项无效，系统默认会根据硬件支持的内存类型选择。
     <!-- end id77 -->
 
@@ -2475,7 +2475,7 @@ typedef enum {
   
   默认Stream不支持设置任务调度模式。
 
-  <!-- npu="950,A3,910b,910,310p,310b" id58 -->
+  <!-- npu="960,950,A3,910b,910,310p,310b" id58 -->
   当Stream上设置了遇错即停模式，该Stream所在的Context下的其他Stream也是遇错即停。
   <!-- end id58 -->
   

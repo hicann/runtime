@@ -63,7 +63,7 @@ aclError aclrtMalloc(void **devPtr, size_t size, aclrtMemMallocPolicy policy)
 本接口分配的内存，会进行字节对齐，对齐规则各产品型号有所不同：
 <!-- end id1 -->
 
-<!-- npu="950" id2 -->
+<!-- npu="960,950" id2 -->
 - 对于Ascend 960DT系列产品、Ascend 950PR&950DT系列产品，本接口分配的内存，会进行字节对齐，会对用户申请的size向上对齐成32字节整数倍。
 <!-- end id2 -->
 <!-- npu="A3,910b,910,310p,310b" id3 -->

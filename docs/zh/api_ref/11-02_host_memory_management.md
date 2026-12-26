@@ -582,7 +582,7 @@ aclError aclrtHostGetDevicePointerAddrRange(aclrtAddrRange *addrRange, uint32_t 
 ### 产品支持情况
 
 <!-- npu="960" id84477 -->
-- Ascend 960DT系列产品：支持
+- Ascend 960DT系列产品：不支持
 <!-- end id84477 -->
 <!-- npu="950" id974 -->
 - Ascend 950PR系列产品：支持

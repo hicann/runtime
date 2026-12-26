@@ -449,8 +449,8 @@ default\_device参数处设置Device ID，Device ID可设置为0或十进制正�
 
 **AI Core栈空间大小配置**，用于控制进程中Kernel执行时为每个AI Core分配的栈空间大小，**默认为32KB**。
 
-<!-- npu="950" id17 -->
-Ascend 950PR&950DT系列产品支持该配置，在编译AI Core算子时，无需打开O0开关。
+<!-- npu="960,950" id17 -->
+Ascend 960DT系列产品、Ascend 950PR&950DT系列产品支持该配置，在编译AI Core算子时，无需打开O0开关。
 <!-- end id17 -->
 
 <!-- npu="A3,910b" id18 -->
