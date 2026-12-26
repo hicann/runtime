@@ -1625,7 +1625,37 @@ TEST_F(ApiImplTest, ApiImplDeviceTopologyAtomicCapabilitiesSuccessAndError)
     EXPECT_EQ(apiImpl.GetP2PAtomicCapabilities(capabilities, operations, 1U, 0, 1), RT_ERROR_NONE);
     EXPECT_EQ(capabilities[0], 0U);
 
+    capabilities[0] = UINT32_MAX;
     EXPECT_EQ(apiImpl.GetHostAtomicCapabilities(capabilities, operations, 1U, 0), RT_ERROR_DRV_TIMEOUT);
+    EXPECT_EQ(capabilities[0], 0U);
+}
+
+TEST_F(ApiImplTest, HostAtomicCapabilitiesTreatDriverInputErrorAsUnsupported)
+{
+    ApiImplDeviceTopology apiImpl;
+    Driver* const driver = Runtime::Instance()->driverFactory_.GetDriver(NPU_DRIVER);
+    ASSERT_NE(driver, nullptr);
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetDevInfo).expects(once()).will(returnValue(RT_ERROR_DRV_INPUT));
+    const rtAtomicOperation operations[] = {RT_ATOMIC_OPERATION_INTEGER_ADD, RT_ATOMIC_OPERATION_DMA_ADD};
+    uint32_t capabilities[] = {UINT32_MAX, UINT32_MAX};
+
+    EXPECT_EQ(apiImpl.GetHostAtomicCapabilities(capabilities, operations, 2U, 0), RT_ERROR_NONE);
+    EXPECT_EQ(capabilities[0], 0U);
+    EXPECT_EQ(capabilities[1], 0U);
+}
+
+TEST_F(ApiImplTest, P2PAtomicCapabilitiesPropagateDriverTimeout)
+{
+    ApiImplDeviceTopology apiImpl;
+    Driver* const driver = Runtime::Instance()->driverFactory_.GetDriver(NPU_DRIVER);
+    ASSERT_NE(driver, nullptr);
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetPairDevicesInfo).expects(once()).will(returnValue(RT_ERROR_DRV_TIMEOUT));
+    const rtAtomicOperation operations[] = {RT_ATOMIC_OPERATION_INTEGER_ADD, RT_ATOMIC_OPERATION_DMA_ADD};
+    uint32_t capabilities[] = {UINT32_MAX, UINT32_MAX};
+
+    EXPECT_EQ(apiImpl.GetP2PAtomicCapabilities(capabilities, operations, 2U, 0, 1), RT_ERROR_DRV_TIMEOUT);
+    EXPECT_EQ(capabilities[0], 0U);
+    EXPECT_EQ(capabilities[1], 0U);
 }
 
 TEST_F(ApiImplTest, ApiImplDeviceTopologyFeatureNotSupport)

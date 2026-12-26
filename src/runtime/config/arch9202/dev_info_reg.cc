@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "base.hpp"
+#include "atomic_capabilities_david.hpp"
 #include "dev_info_manage.h"
 #include "stars_base.hpp"
 #include "stars_base_cond_isa_define.hpp"
@@ -228,8 +229,8 @@ static constexpr DevProperties CHIP_CLOUD_V6_PROPERTIES = {
     .aicNumForCoreStack = RT_DAVID_AICORE_NUM_PER_DIE,
     .engineWaitCompletionTImeout = 0UL,
     .reportWaitTimeout = RT_REPORT_TIMEOUT_TIME,
-    .hostAtomicCapabilities = {},
-    .p2pAtomicCapabilities = {},
+    .hostAtomicCapabilities = GetDavidAtomicCaps(),
+    .p2pAtomicCapabilities = GetDavidAtomicCaps(),
     .maxPersistTaskNum = 60000U,
     .maxSupportTaskNum = 134215680U,
     .stubEventCount = 131072U,

@@ -125,6 +125,18 @@ private:
     bool savedDisableThread_ = false;
 };
 
+TEST_F(Arch9201DieTest, RegisteredAtomicCapabilitiesMatchArch9202)
+{
+    DevProperties arch9201 = {};
+    DevProperties arch9202 = {};
+    ASSERT_EQ(GET_DEV_PROPERTIES(CHIP_CLOUD_V5, arch9201), RT_ERROR_NONE);
+    ASSERT_EQ(GET_DEV_PROPERTIES(CHIP_CLOUD_V6, arch9202), RT_ERROR_NONE);
+    EXPECT_NE(arch9201.hostAtomicCapabilities[RT_ATOMIC_OPERATION_INTEGER_ADD], 0U);
+    EXPECT_NE(arch9201.p2pAtomicCapabilities[RT_ATOMIC_OPERATION_INTEGER_ADD], 0U);
+    EXPECT_EQ(arch9201.hostAtomicCapabilities, arch9202.hostAtomicCapabilities);
+    EXPECT_EQ(arch9201.p2pAtomicCapabilities, arch9202.p2pAtomicCapabilities);
+}
+
 TEST_F(Arch9201DieTest, RegisteredCoreNumPerDie)
 {
     DevProperties props = {};

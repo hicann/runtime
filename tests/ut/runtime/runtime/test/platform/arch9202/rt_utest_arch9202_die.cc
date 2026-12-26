@@ -7,6 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <array>
 #include <map>
 #include <string>
 #include "gtest/gtest.h"
@@ -133,6 +134,119 @@ private:
     Runtime* runtime_ = nullptr;
     bool savedDisableThread_ = false;
 };
+
+namespace {
+struct AtomicTopology {
+    bool host;
+    int64_t connection;
+    bool supported;
+};
+
+void QueryAtomicCapabilities(
+    AtomicTopology topology, const rtAtomicOperation* operations, uint32_t count, uint32_t* caps)
+{
+    Runtime* const runtime = Runtime::Instance();
+    ASSERT_NE(runtime, nullptr);
+    ASSERT_EQ(runtime->GetChipType(), CHIP_CLOUD_V6);
+    Driver* const driver = runtime->driverFactory_.GetDriver(NPU_DRIVER);
+    ASSERT_NE(driver, nullptr);
+
+    if (topology.host) {
+        MOCKER_CPP_VIRTUAL(driver, &Driver::GetDevInfo)
+            .stubs()
+            .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&topology.connection, sizeof(int64_t)))
+            .will(returnValue(RT_ERROR_NONE));
+        ASSERT_EQ(rtDeviceGetHostAtomicCapabilities(caps, operations, count, 0), ACL_RT_SUCCESS);
+    } else {
+        MOCKER_CPP_VIRTUAL(driver, &Driver::GetPairDevicesInfo)
+            .stubs()
+            .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&topology.connection, sizeof(int64_t)))
+            .will(returnValue(RT_ERROR_NONE));
+        ASSERT_EQ(rtDeviceGetP2PAtomicCapabilities(caps, operations, count, 0, 1), ACL_RT_SUCCESS);
+    }
+}
+
+class Arch9202AtomicTest : public Arch9202DieTest, public testing::WithParamInterface<AtomicTopology> {};
+
+TEST_P(Arch9202AtomicTest, ReturnsCapabilitiesInRequestOrder)
+{
+    // Query all operations, including sparse IDs and a repeated DMA_ADD.
+    constexpr rtAtomicOperation operations[] = {
+        RT_ATOMIC_OPERATION_DMA_ADD,
+        RT_ATOMIC_OPERATION_INTEGER_ADD,
+        RT_ATOMIC_OPERATION_INTEGER_MIN,
+        RT_ATOMIC_OPERATION_INTEGER_MAX,
+        RT_ATOMIC_OPERATION_INTEGER_INCREMENT,
+        RT_ATOMIC_OPERATION_INTEGER_DECREMENT,
+        RT_ATOMIC_OPERATION_AND,
+        RT_ATOMIC_OPERATION_OR,
+        RT_ATOMIC_OPERATION_XOR,
+        RT_ATOMIC_OPERATION_EXCHANGE,
+        RT_ATOMIC_OPERATION_CAS,
+        RT_ATOMIC_OPERATION_FLOAT_ADD,
+        RT_ATOMIC_OPERATION_FLOAT_MIN,
+        RT_ATOMIC_OPERATION_FLOAT_MAX,
+        RT_ATOMIC_OPERATION_DMA_MIN,
+        RT_ATOMIC_OPERATION_DMA_MAX,
+        RT_ATOMIC_OPERATION_SIMD_SCALAR_ADD,
+        RT_ATOMIC_OPERATION_SIMD_SCALAR_MIN,
+        RT_ATOMIC_OPERATION_SIMD_SCALAR_MAX,
+        RT_ATOMIC_OPERATION_SIMD_SCALAR_CAS,
+        RT_ATOMIC_OPERATION_SIMD_SCALAR_EXCH,
+        RT_ATOMIC_OPERATION_DMA_ADD};
+    constexpr uint32_t expected[] = {0x39U, 0x63U, 0x63U, 0x63U, 0x62U, 0x62U, 0x63U, 0x63U, 0x63U, 0x63U, 0x63U,
+                                     0x30U, 0x30U, 0x30U, 0x39U, 0x39U, 0x63U, 0x63U, 0x63U, 0x62U, 0x62U, 0x39U};
+    constexpr uint32_t count = sizeof(operations) / sizeof(operations[0]);
+    static_assert(count == sizeof(expected) / sizeof(expected[0]), "Missing expected capability");
+    std::array<uint32_t, count> caps;
+    caps.fill(UINT32_MAX);
+    const auto topology = GetParam();
+    ASSERT_NO_FATAL_FAILURE(QueryAtomicCapabilities(topology, operations, count, caps.data()));
+    for (uint32_t i = 0U; i < count; ++i) {
+        EXPECT_EQ(caps[i], topology.supported ? expected[i] : 0U) << "operation " << operations[i];
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    HostAndPeer, Arch9202AtomicTest,
+    testing::Values(
+        AtomicTopology{true, HOST_DEVICE_CONNECT_TYPE_UB, true},
+        AtomicTopology{true, HOST_DEVICE_CONNECT_TYPE_PCIE, false},
+        AtomicTopology{true, HOST_DEVICE_CONNECT_TYPE_HCCS, false}, AtomicTopology{false, TOPOLOGY_UB, true},
+        AtomicTopology{false, TOPOLOGY_HCCS, true}, AtomicTopology{false, TOPOLOGY_SIO, true},
+        AtomicTopology{false, TOPOLOGY_HCCS_SW, true}, AtomicTopology{false, TOPOLOGY_PIX, false},
+        AtomicTopology{false, TOPOLOGY_PIB, false}, AtomicTopology{false, TOPOLOGY_PHB, false},
+        AtomicTopology{false, TOPOLOGY_SYS, false}, AtomicTopology{true, INT64_MAX, false},
+        AtomicTopology{false, INT64_MAX, false}));
+
+class Arch9202AtomicCountTest : public Arch9202DieTest, public testing::WithParamInterface<AtomicTopology> {};
+
+TEST_P(Arch9202AtomicCountTest, SingleOperationWritesOnlyOneResult)
+{
+    const rtAtomicOperation operations[] = {RT_ATOMIC_OPERATION_SIMD_SCALAR_EXCH, RT_ATOMIC_OPERATION_DMA_ADD};
+    uint32_t caps[] = {UINT32_MAX, UINT32_MAX};
+    ASSERT_NO_FATAL_FAILURE(QueryAtomicCapabilities(GetParam(), operations, 1U, caps));
+    EXPECT_EQ(caps[0], 0x62U);
+    EXPECT_EQ(caps[1], UINT32_MAX);
+}
+
+TEST_P(Arch9202AtomicCountTest, SubsetReturnsOnlyRequestedCapabilities)
+{
+    const rtAtomicOperation operations[] = {
+        RT_ATOMIC_OPERATION_DMA_MIN, RT_ATOMIC_OPERATION_INTEGER_ADD, RT_ATOMIC_OPERATION_FLOAT_MAX};
+    uint32_t caps[] = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX};
+    ASSERT_NO_FATAL_FAILURE(QueryAtomicCapabilities(GetParam(), operations, 3U, caps));
+    EXPECT_EQ(caps[0], 0x39U);
+    EXPECT_EQ(caps[1], 0x63U);
+    EXPECT_EQ(caps[2], 0x30U);
+    EXPECT_EQ(caps[3], UINT32_MAX);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    HostAndPeer, Arch9202AtomicCountTest,
+    testing::Values(
+        AtomicTopology{true, HOST_DEVICE_CONNECT_TYPE_UB, true}, AtomicTopology{false, TOPOLOGY_HCCS, true}));
+} // namespace
 
 TEST_F(Arch9202DieTest, RegisteredCoreNumPerDie)
 {
