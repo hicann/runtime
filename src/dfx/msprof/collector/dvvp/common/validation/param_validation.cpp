@@ -322,13 +322,14 @@ bool ParamValidation::CheckOpTypeIsValid(
     }
 
     if (opTypeInput.empty()) {
+        // 空串属于非法配置：清除 optype 应通过不配置该项（json/ge option）实现，而非传入空串
         MSPROF_LOGE("Failed to check empty opType.");
         errInfo = "Failed to check empty opType.";
         return false;
     }
 
-    static size_t maxOpTypeLen = 256;
-    static size_t opTypePrintLen = 128;
+    const size_t maxOpTypeLen = 256;
+    const size_t opTypePrintLen = 128;
     if (opTypeInput.size() > maxOpTypeLen) {
         MSPROF_LOGE(
             "Failed to check overflow opType: %s..., the max input size is %zu.",
@@ -338,8 +339,10 @@ bool ParamValidation::CheckOpTypeIsValid(
         return false;
     }
 
-    std::vector<std::string> opList = Utils::Split(opTypeInput, false, "", ",");
+    // 仅对本次入参去重后整体赋值，与其他配置项保持相同的覆盖语义
     std::set<std::string> opSet;
+    std::string validatedOpType;
+    std::vector<std::string> opList = Utils::Split(opTypeInput, false, "", ",");
     for (const auto& item : opList) {
         if (item.empty()) {
             MSPROF_LOGE("Failed to check empty opType item.");
@@ -351,10 +354,12 @@ bool ParamValidation::CheckOpTypeIsValid(
             continue;
         }
         opSet.insert(item);
-        opType += item;
-        opType += ",";
+        if (!validatedOpType.empty()) {
+            validatedOpType += ",";
+        }
+        validatedOpType += item;
     }
-    opType.pop_back();
+    opType = validatedOpType;
     return true;
 }
 
@@ -830,6 +835,11 @@ bool ParamValidation::CheckProfilingParams(SHARED_PTR_ALIA<analysis::dvvp::messa
     }
     if (!CheckProfilingSwitchIsValid(params)) {
         MSPROF_LOGE("[CheckProfilingParams]profiling switch is illegal");
+        return false;
+    }
+    if (Platform::instance()->CheckIfSupport(PLATFORM_TASK_SCALE) && params->profMode != MSVP_PROF_COMPUTE_MODE &&
+        params->taskBlock == MSVP_PROF_ON && params->taskBlockShink == MSVP_PROF_OFF && params->opType.empty()) {
+        MSPROF_LOGE("[CheckProfilingParams]opType must not be empty when task_block is all");
         return false;
     }
     if (!CheckAicoreMetricsIsValid(params->ai_core_metrics)) {

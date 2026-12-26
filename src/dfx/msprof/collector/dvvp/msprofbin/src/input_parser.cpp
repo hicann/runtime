@@ -274,6 +274,12 @@ int32_t InputParser::ParamsCheck() const
         return MSPROF_DAEMON_ERROR;
     }
 
+    if (Platform::instance()->CheckIfSupport(PLATFORM_TASK_SCALE) && params_->taskBlock == MSVP_PROF_ON &&
+        params_->taskBlockShink == MSVP_PROF_OFF && params_->opType.empty()) {
+        CmdLog::CmdErrorLog("Argument --task-block: when set to 'all', --optype must not be empty.");
+        return MSPROF_DAEMON_ERROR;
+    }
+
     if (!params_->result_dir.empty()) {
         return MSPROF_DAEMON_OK;
     }

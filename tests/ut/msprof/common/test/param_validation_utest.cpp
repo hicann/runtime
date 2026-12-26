@@ -78,6 +78,20 @@ TEST_F(COMMON_VALIDATION_PARAM_VALIDATION_TEST, CheckProfilingParams)
     EXPECT_EQ(false, entry->CheckProfilingParams(params));
     params->llc_profiling_events = "asdff_01";
     EXPECT_EQ(true, entry->CheckProfilingParams(params));
+
+    MOCKER_CPP(&Platform::CheckIfSupport, bool(Platform::*)(const PlatformFeature) const)
+        .stubs()
+        .will(returnValue(true));
+    params->taskBlock = "on";
+    params->taskBlockShink = "off";
+    params->opType.clear();
+    EXPECT_EQ(false, entry->CheckProfilingParams(params));
+    params->opType = "MatMul";
+    EXPECT_EQ(true, entry->CheckProfilingParams(params));
+    params->opType.clear();
+    params->profMode = analysis::dvvp::common::config::MSVP_PROF_COMPUTE_MODE;
+    EXPECT_EQ(true, entry->CheckProfilingParams(params));
+    GlobalMockObject::verify();
 }
 
 TEST_F(COMMON_VALIDATION_PARAM_VALIDATION_TEST, CheckProfilingIntervalIsValid)
@@ -798,6 +812,18 @@ TEST_F(COMMON_VALIDATION_PARAM_VALIDATION_TEST, CheckOpTypeIsValid)
     opTypeInput = "MatMul,MatMul,MatMul";
     EXPECT_EQ(true, ParamValidation::instance()->CheckOpTypeIsValid(opTypeInput, opType, errInfo));
     EXPECT_EQ("MatMul", opType);
+
+    // 与其他配置项一致：本次入参合法时整体覆盖已有配置
+    opType = "MatMul,Index";
+    opTypeInput = "Index,Softmax";
+    EXPECT_EQ(true, ParamValidation::instance()->CheckOpTypeIsValid(opTypeInput, opType, errInfo));
+    EXPECT_EQ("Index,Softmax", opType);
+
+    // 校验失败时不修改原配置
+    const std::string beforeInvalid = opType;
+    opTypeInput = "MatMul,,Index";
+    EXPECT_EQ(false, ParamValidation::instance()->CheckOpTypeIsValid(opTypeInput, opType, errInfo));
+    EXPECT_EQ(beforeInvalid, opType);
 
     GlobalMockObject::verify();
 }

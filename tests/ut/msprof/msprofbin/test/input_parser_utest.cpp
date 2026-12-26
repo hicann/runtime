@@ -429,6 +429,23 @@ TEST_F(INPUT_PARSER_UTEST, ParamsCheck)
     EXPECT_EQ(PROFILING_FAILED, parser.ParamsCheck());
     EXPECT_EQ(PROFILING_SUCCESS, parser.ParamsCheck());
     EXPECT_EQ(result_path, parser.params_->result_dir);
+
+    MOCKER_CPP(&Platform::CheckIfSupport, bool(Platform::*)(const PlatformFeature) const)
+        .stubs()
+        .will(returnValue(true));
+    parser.params_->taskBlock = "on";
+    parser.params_->taskBlockShink = "off";
+    parser.params_->opType.clear();
+    EXPECT_EQ(MSPROF_DAEMON_ERROR, parser.ParamsCheck());
+
+    parser.params_->opType = "MatMul";
+    EXPECT_EQ(MSPROF_DAEMON_OK, parser.ParamsCheck());
+
+    parser.params_->taskBlock = "off";
+    parser.params_->taskBlockShink = "on";
+    parser.params_->opType.clear();
+    EXPECT_EQ(MSPROF_DAEMON_OK, parser.ParamsCheck());
+    GlobalMockObject::verify();
 }
 
 TEST_F(INPUT_PARSER_UTEST, ASCEND_WORK_PATH)

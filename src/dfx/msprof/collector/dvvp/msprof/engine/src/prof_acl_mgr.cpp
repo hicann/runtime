@@ -1074,6 +1074,9 @@ int32_t ProfAclMgr::ProfAclFinalize()
     UploaderMgr::instance()->DelAllUploader();
     MsprofTxUnInit();
     devTasks_.clear();
+    if (params_ != nullptr) {
+        params_->opType.clear();
+    }
 
     mode_ = WORK_MODE_OFF;
     return ACL_SUCCESS;
@@ -2155,6 +2158,7 @@ int32_t ProfAclMgr::MsprofAclJsonParamConstruct(NanoJson::Json& acljsonCfg)
     } else {
         MSVP_MAKE_SHARED0(params_, analysis::dvvp::message::ProfileParams, return MSPROF_ERROR_MEM_NOT_ENOUGH);
     }
+    params_->opType.clear();
     params_->taskMemory = GetJsonStringParam(acljsonCfg, "task_memory", MSVP_PROF_OFF);
     params_->geApi = GetJsonStringParam(acljsonCfg, "ge_api", MSVP_PROF_OFF);
     params_->acl = GetJsonStringParam(acljsonCfg, "ascendcl", MSVP_PROF_ON);
@@ -2190,11 +2194,13 @@ int32_t ProfAclMgr::MsprofAclJsonParamConstruct(NanoJson::Json& acljsonCfg)
     baseDir_ = Utils::CreateProfDir(0);
     int32_t ret = MsprofAclJsonParamConstructTwo(acljsonCfg);
     if (ret != MSPROF_ERROR_NONE) {
+        params_->opType.clear();
         return ret;
     }
 
     ret = MsprofAclJsonMetricsConstruct(acljsonCfg);
     if (ret != MSPROF_ERROR_NONE) {
+        params_->opType.clear();
         return ret;
     }
     return MSPROF_ERROR_NONE;
@@ -2226,6 +2232,7 @@ int32_t ProfAclMgr::MsprofAclJsonParamConstructTwo(NanoJson::Json& acljsonCfg)
     }
     std::string errInfo = "";
     std::string opTypeInput = GetJsonStringParam(acljsonCfg, "optype", MSVP_PROF_EMPTY_STRING);
+    params_->opType.clear();
     if (!opTypeInput.empty() &&
         !ParamValidation::instance()->CheckOpTypeIsValid(opTypeInput, params_->opType, errInfo)) {
         return MSPROF_ERROR_CONFIG_INVALID;
@@ -2407,6 +2414,7 @@ int32_t ProfAclMgr::MsprofGeOptionsParamConstruct(const std::string& jobInfo, Na
     } else {
         MSVP_MAKE_SHARED0(params_, analysis::dvvp::message::ProfileParams, return MSPROF_ERROR_MEM_NOT_ENOUGH);
     }
+    params_->opType.clear();
     int32_t ret = PROFILING_SUCCESS;
     ret = MsprofResultPathAdapter(geoptionCfg["output"].GetValue<std::string>(), params_->result_dir);
     if (ret != PROFILING_SUCCESS) {
@@ -2443,12 +2451,14 @@ int32_t ProfAclMgr::MsprofGeOptionsParamConstruct(const std::string& jobInfo, Na
     AddLowPowerConf(geoptionCfg);
     std::string errInfo = "";
     std::string opTypeInput = GetJsonStringParam(geoptionCfg, "optype", MSVP_PROF_EMPTY_STRING);
+    params_->opType.clear();
     if (!opTypeInput.empty() &&
         !ParamValidation::instance()->CheckOpTypeIsValid(opTypeInput, params_->opType, errInfo)) {
         return MSPROF_ERROR_CONFIG_INVALID;
     }
     ret = MsprofGeOptionMetricsConstruct(geoptionCfg);
     if (ret != MSPROF_ERROR_NONE) {
+        params_->opType.clear();
         return ret;
     }
     return MSPROF_ERROR_NONE;
@@ -2899,6 +2909,9 @@ int32_t ProfAclMgr::MsprofFinalizeHandle(void)
     MsprofTxUnInit();
     UploaderMgr::instance()->DelAllUploader();
     devTasks_.clear();
+    if (params_ != nullptr) {
+        params_->opType.clear();
+    }
     SetModeToOff();
     return MSPROF_ERROR_NONE;
 }

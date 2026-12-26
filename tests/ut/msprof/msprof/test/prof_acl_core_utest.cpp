@@ -503,6 +503,8 @@ std::string RelativePathToAbsolutePath_stub(const std::string& path)
     }
 }
 
+static std::string PathIdentity_stub(const std::string& path) { return path; }
+
 TEST_F(MSPROF_ACL_CORE_UTEST, ProfAclInit_failed)
 {
     GlobalMockObject::verify();
@@ -552,8 +554,6 @@ TEST_F(MSPROF_ACL_CORE_UTEST, GetResultPath_AfterInit_ReturnsResultPath)
     ProfAclMgr::instance()->params_->resultPath.clear();
     ProfAclMgr::instance()->resultPath_.clear();
 }
-
-static std::string PathIdentity_stub(const std::string& path) { return path; }
 
 // last-write-wins, sequence B: Init(pathB) then SetConfig(ACL_PROF_PATH, pathA) -> pathA wins.
 TEST_F(MSPROF_ACL_CORE_UTEST, AclProfPath_SetConfigAfterInit_Wins)
@@ -2853,6 +2853,35 @@ TEST_F(MSPROF_ACL_CORE_UTEST, MsprofGeOptionsParamConstruct)
         .then(returnValue(true));
     EXPECT_EQ(MSPROF_ERROR_NONE, profAclMgr.MsprofGeOptionsParamConstruct("hello", inputCfgPbo));
     EXPECT_EQ(MSPROF_ERROR_NONE, profAclMgr.MsprofGeOptionsParamConstruct("hello", inputCfgPbo));
+}
+
+TEST_F(MSPROF_ACL_CORE_UTEST, MsprofGeOptionsParamConstruct_ClearsStaleOpTypeWhenUnset)
+{
+    GlobalMockObject::verify();
+    using namespace Msprofiler::Api;
+    ProfAclMgr profAclMgr;
+    NanoJson::Json inputCfg;
+    inputCfg["output"] = "";
+    profAclMgr.InitParams();
+    profAclMgr.params_->opType = "OldOp";
+
+    MOCKER_CPP(&Msprofiler::Api::ProfAclMgr::MsprofResultPathAdapter).stubs().will(returnValue(PROFILING_SUCCESS));
+
+    EXPECT_EQ(MSPROF_ERROR_NONE, profAclMgr.MsprofGeOptionsParamConstruct("hello", inputCfg));
+    EXPECT_TRUE(profAclMgr.params_->opType.empty());
+}
+
+TEST_F(MSPROF_ACL_CORE_UTEST, MsprofAclJsonParamConstructTwo_ClearsStaleOpTypeWhenUnset)
+{
+    GlobalMockObject::verify();
+    using namespace Msprofiler::Api;
+    ProfAclMgr profAclMgr;
+    NanoJson::Json inputCfg;
+    profAclMgr.InitParams();
+    profAclMgr.params_->opType = "OldOp";
+
+    EXPECT_EQ(MSPROF_ERROR_NONE, profAclMgr.MsprofAclJsonParamConstructTwo(inputCfg));
+    EXPECT_TRUE(profAclMgr.params_->opType.empty());
 }
 
 TEST_F(MSPROF_ACL_CORE_UTEST, DISABLED_MsprofInitHelper)
@@ -5284,6 +5313,33 @@ TEST_F(MSPROF_ACL_CORE_UTEST, ProfParamsAdapterWillAcceptNtsMetricsConsistently)
     EXPECT_TRUE(params->ntsMetrics.empty());
 }
 
+TEST_F(MSPROF_ACL_CORE_UTEST, ProfParamsAdapter_OpType_OverwriteAndRejectEmpty)
+{
+    auto params = std::make_shared<analysis::dvvp::message::ProfileParams>();
+    auto* adapter = Analysis::Dvvp::Host::Adapter::ProfParamsAdapter::instance();
+    MOCKER_CPP(&Platform::CheckIfSupport, bool(Platform::*)(const PlatformFeature) const)
+        .stubs()
+        .will(returnValue(true));
+
+    EXPECT_EQ(PROFILING_SUCCESS, adapter->CheckApiConfigSupport(ACL_PROF_OPTYPE));
+
+    params->opType = "MatMul,Index";
+    EXPECT_EQ(PROFILING_SUCCESS, adapter->CheckApiConfigIsValid(params, ACL_PROF_OPTYPE, "Softmax,Add"));
+    // 与其他 aclprofSetConfig 选项一致：本次入参整体覆盖已有配置
+    EXPECT_EQ("Softmax,Add", params->opType);
+
+    params->opType = "MatMul,Index";
+    EXPECT_EQ(PROFILING_FAILED, adapter->CheckApiConfigIsValid(params, ACL_PROF_OPTYPE, ""));
+    // 空串是非法配置，校验失败时不修改原值
+    EXPECT_EQ("MatMul,Index", params->opType);
+
+    params->opType = "MatMul,Index";
+    EXPECT_EQ(PROFILING_FAILED, adapter->CheckApiConfigIsValid(params, ACL_PROF_OPTYPE, "MatMul,,Add"));
+    EXPECT_EQ("MatMul,Index", params->opType);
+
+    GlobalMockObject::verify();
+}
+
 // ACL_PROF_PATH is platform-agnostic (always supported) and stores the value into resultPath.
 TEST_F(MSPROF_ACL_CORE_UTEST, ProfParamsAdapter_AclProfPath_SupportAndStore)
 {
@@ -6870,6 +6926,66 @@ TEST_F(MSPROF_ACL_CORE_UTEST, GetOpTypeConfig)
     ProfAclMgr::instance()->params_ = nullptr;
     opTypeConfig = ProfAclMgr::instance()->GetOpTypeConfig();
     EXPECT_EQ("", opTypeConfig);
+}
+
+TEST_F(MSPROF_ACL_CORE_UTEST, ProfAclFinalize_ClearsOpTypeConfig)
+{
+    using namespace Msprofiler::Api;
+    GlobalMockObject::verify();
+    auto params = std::make_shared<analysis::dvvp::message::ProfileParams>();
+    params->opType = "MatMul,Index";
+    ProfAclMgr::instance()->params_ = params;
+    ProfAclMgr::instance()->mode_ = WORK_MODE_API_CTRL;
+    ProfAclMgr::instance()->devTasks_.clear();
+
+    MOCKER_CPP(&analysis::dvvp::transport::UploaderMgr::SetAllUploaderTransportStopped).stubs();
+    MOCKER_CPP(&analysis::dvvp::transport::UploaderMgr::DelAllUploader).stubs();
+
+    EXPECT_EQ(ACL_SUCCESS, ProfAclMgr::instance()->ProfAclFinalize());
+    EXPECT_EQ("", ProfAclMgr::instance()->GetOpTypeConfig());
+    EXPECT_EQ(WORK_MODE_OFF, ProfAclMgr::instance()->mode_);
+
+    GlobalMockObject::verify();
+    ProfAclMgr::instance()->params_ = nullptr;
+}
+
+TEST_F(MSPROF_ACL_CORE_UTEST, MsprofFinalizeHandle_ClearsOpTypeConfig)
+{
+    using namespace Msprofiler::Api;
+    GlobalMockObject::verify();
+    auto params = std::make_shared<analysis::dvvp::message::ProfileParams>();
+    params->opType = "MatMul,Index";
+    ProfAclMgr::instance()->params_ = params;
+    ProfAclMgr::instance()->mode_ = WORK_MODE_CMD;
+    ProfAclMgr::instance()->devTasks_.clear();
+
+    MOCKER_CPP(&Analysis::Dvvp::ProfilerCommon::CommandHandleProfFinalize)
+        .stubs()
+        .will(returnValue(static_cast<int32_t>(ACL_SUCCESS)));
+    MOCKER_CPP(&Msprof::Engine::FlushAllModule).stubs();
+    MOCKER_CPP(&analysis::dvvp::transport::UploaderMgr::SetAllUploaderTransportStopped).stubs();
+    MOCKER_CPP(&analysis::dvvp::transport::UploaderMgr::DelAllUploader).stubs();
+
+    EXPECT_EQ(MSPROF_ERROR_NONE, ProfAclMgr::instance()->MsprofFinalizeHandle());
+    EXPECT_EQ("", ProfAclMgr::instance()->GetOpTypeConfig());
+    EXPECT_EQ(WORK_MODE_OFF, ProfAclMgr::instance()->mode_);
+
+    GlobalMockObject::verify();
+    ProfAclMgr::instance()->params_ = nullptr;
+}
+
+TEST_F(MSPROF_ACL_CORE_UTEST, UnInit_ClearsOpTypeConfig)
+{
+    using namespace Msprofiler::Api;
+    GlobalMockObject::verify();
+    auto params = std::make_shared<analysis::dvvp::message::ProfileParams>();
+    params->opType = "MatMul,Index";
+    ProfAclMgr::instance()->params_ = params;
+
+    EXPECT_EQ(PROFILING_SUCCESS, ProfAclMgr::instance()->UnInit());
+    EXPECT_EQ("", ProfAclMgr::instance()->GetOpTypeConfig());
+
+    GlobalMockObject::verify();
 }
 
 TEST_F(MSPROF_ACL_CORE_UTEST, ProfDataTypeConfigHandle_OpTypeMask)
