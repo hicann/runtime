@@ -1152,6 +1152,10 @@ target_link_libraries(runtimeut_camodel_src_v200_static_lib PRIVATE $<BUILD_INTE
 
 ###################################################################################################
 add_executable(runtime_utest
+    ${TOP_DIR}/src/runtime/config/950/dev_info_proc_func.cc
+    ${TOP_DIR}/src/runtime/config/350/dev_info_proc_func.cc
+    ${TOP_DIR}/src/runtime/config/arch9201/dev_info_proc_func.cc
+    ${TOP_DIR}/src/runtime/config/arch9202/dev_info_proc_func.cc
     ${runtime_raw_device_adpt_common_list}
     ${TOP_DIR}/src/runtime/driver/npu_driver.cc
     ${TOP_DIR}/src/runtime/driver/npu_driver_ipc.cc
@@ -1171,6 +1175,7 @@ add_executable(runtime_utest
     ${TOP_DIR}/src/runtime/core/src/task/v100/stub_task.cc
     ${TOP_DIR}/src/runtime/core/src/device/aicpu_custom_op_priv_switch.cc
     ${TOP_DIR}/src/runtime/core/src/launch/xpu_aicpu_c_stub.cc
+    stub/cc_manager_stub.cc
     stub/hal_stub.cc
     test/main.cc
     test/rt_utest_kernellaunch.cc

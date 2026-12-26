@@ -28,6 +28,16 @@ protected:
     virtual void TearDown() { GlobalMockObject::verify(); }
 };
 
+TEST_F(DevInfoManageTest, DavidChipsRegisterHbmRasBlacklistProc)
+{
+    for (const auto chip : {CHIP_DAVID, CHIP_ASCEND_350, CHIP_CLOUD_V5, CHIP_CLOUD_V6}) {
+        SCOPED_TRACE(static_cast<int32_t>(chip));
+        DevDynInfoProcFunc func = {};
+        ASSERT_EQ(GET_DEV_INFO_PROC_FUNC(chip, func), RT_ERROR_NONE);
+        EXPECT_NE(func.devHitBlackListErrors, nullptr);
+    }
+}
+
 TEST_F(DevInfoManageTest, SimtStackShareThreshold)
 {
     DevProperties props = {};
