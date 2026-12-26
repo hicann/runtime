@@ -37,18 +37,40 @@ int32_t TraceChmod(const char* dirPath, uint32_t mode) { return chmod(dirPath, m
 
 int32_t TraceChown(const char* dirPath, uint32_t uid, uint32_t gid) { return chown(dirPath, uid, gid); }
 
-STATIC TraStatus TraceConvergeOwner(const char* path, uint32_t mode, uint32_t uid, uint32_t gid)
+STATIC TraStatus TraceConvergeOwnerImpl(const char* path, uint32_t mode, uint32_t uid, uint32_t gid, bool silent)
 {
-    ADIAG_CHK_NULL_PTR(path, return TRACE_INVALID_PTR);
-
+    // Keep silent even for a NULL path (the system calls fail with EFAULT),
+    // aligned with the file side, so the crash signal path never logs.
     if (TraceAccess(path, F_OK) != 0) {
-        if (mkdir(path, mode) != 0 && errno != EEXIST) {
+        bool created = false;
+        if (mkdir(path, mode) == 0) {
+            created = true;
+        } else if (errno != EEXIST) {
             return TRACE_MKDIR_FAIL;
         }
         if (TraceChmod(path, mode) != 0) {
+            // Roll back the directory this call just created: leaving it behind
+            // (mode/owner not converged) makes a later retry treat it as an
+            // existing directory and "succeed" without converging. Preserve the
+            // original errno so the caller logs the chmod failure, not the
+            // rmdir cleanup result.
+            if (created) {
+                int32_t errCode = errno;
+                if (rmdir(path) != 0 && !silent) {
+                    ADIAG_WAR("rollback rmdir %s failed, strerror=%s.", path, strerror(errno));
+                }
+                errno = errCode;
+            }
             return TRACE_CHMOD_FAIL;
         }
         if (TraceChown(path, uid, gid) != 0) {
+            if (created) {
+                int32_t errCode = errno;
+                if (rmdir(path) != 0 && !silent) {
+                    ADIAG_WAR("rollback rmdir %s failed, strerror=%s.", path, strerror(errno));
+                }
+                errno = errCode;
+            }
             return TRACE_CHOWN_FAIL;
         }
         return TRACE_SUCCESS;
@@ -60,41 +82,81 @@ STATIC TraStatus TraceConvergeOwner(const char* path, uint32_t mode, uint32_t ui
     // shares with other users), and the convergence is best-effort, log
     // writing continues when the file system does not support chown.
     if (TraceChown(path, (uint32_t)-1, gid) != 0) {
-        ADIAG_WAR(
-            "chown existing path %s to gid=%u failed, owner kept unchanged, strerror=%s.", path, gid,
-            strerror(AdiagGetErrorCode()));
+        if (!silent) {
+            ADIAG_WAR(
+                "chown existing path %s to gid=%u failed, owner kept unchanged, strerror=%s.", path, gid,
+                strerror(AdiagGetErrorCode()));
+        }
     }
     return TRACE_SUCCESS;
 }
 
 TraStatus TraceMkdir(const char* dirPath, uint32_t mode, uint32_t uid, uint32_t gid)
 {
-    return TraceConvergeOwner(dirPath, mode, uid, gid);
+    return TraceConvergeOwnerImpl(dirPath, mode, uid, gid, false);
+}
+
+// Async-signal-safe variant for the crash dump path: failures return without
+// logging (ADIAG logs are not reentrant and can deadlock inside a signal handler).
+TraStatus TraceMkdirSilent(const char* dirPath, uint32_t mode, uint32_t uid, uint32_t gid)
+{
+    return TraceConvergeOwnerImpl(dirPath, mode, uid, gid, true);
 }
 
 int32_t TraceRmdir(const char* pathName) { return mmRmdir(pathName); }
 
-int32_t TraceOpenWithOwner(const char* filePath, int32_t flag, uint32_t mode, uint32_t uid, uint32_t gid)
+STATIC int32_t
+TraceOpenWithOwnerImpl(const char* filePath, int32_t flag, uint32_t mode, uint32_t uid, uint32_t gid, bool silent)
 {
     bool newFile = TraceAccess(filePath, F_OK) != 0;
-    // Always pass the mode argument: callers may include O_CREAT in flag, and a
-    // two-argument open() with O_CREAT is rejected by the glibc fortify runtime
-    // check ("invalid open call: O_CREAT or O_TMPFILE without mode"). For an
-    // existing file O_CREAT is a no-op and mode is ignored by the kernel, so the
-    // strict/best-effort semantics below stay unchanged.
-    int32_t fd = open(filePath, (int32_t)O_CREAT | flag, mode);
+    int32_t fd = -1;
+    if (newFile) {
+        // Claim the creation exclusively: another process (e.g. the crash
+        // dumper) may create the same path between TraceAccess and open. With
+        // O_EXCL that race degrades to the existing-file branch instead of
+        // letting this call unlink a file it did not create on rollback.
+        // Always pass the mode argument: a two-argument open() with O_CREAT is
+        // rejected by the glibc fortify runtime check.
+        fd = open(filePath, (int32_t)O_CREAT | (int32_t)O_EXCL | flag, mode);
+        if (fd < 0) {
+            if (errno != EEXIST) {
+                return fd;
+            }
+            newFile = false;
+            fd = open(filePath, flag & ~(int32_t)O_CREAT);
+        }
+    } else {
+        // For an existing file O_CREAT is a no-op and mode is ignored by the
+        // kernel, so the best-effort semantics below stay unchanged.
+        fd = open(filePath, (int32_t)O_CREAT | flag, mode);
+    }
     if (fd < 0) {
         return fd;
     }
     errno = 0;
     if (fchmod(fd, mode) != 0) {
         if (!newFile) {
-            ADIAG_WAR(
-                "fchmod existing file %s to mode=%o failed, strerror=%s.", filePath, mode,
-                strerror(AdiagGetErrorCode()));
+            if (!silent) {
+                ADIAG_WAR(
+                    "fchmod existing file %s to mode=%o failed, strerror=%s.", filePath, mode,
+                    strerror(AdiagGetErrorCode()));
+            }
             return fd;
         }
+        // Remove the just-created file: leaving it behind (owner/mode not
+        // converged) makes a later retry treat it as an existing file and
+        // "succeed" without ever converging to the requested owner. Preserve
+        // the original errno so the caller reports the fchmod failure, not
+        // the close/unlink cleanup result.
+        int32_t errCode = errno;
         (void)close(fd);
+        (void)unlink(filePath);
+        if (!silent) {
+            ADIAG_WAR(
+                "create file %s failed to set mode=%o, errno=%d, strerror=%s.", filePath, mode, (int)errCode,
+                strerror(errCode));
+        }
+        errno = errCode;
         return -1;
     }
     errno = 0;
@@ -103,15 +165,36 @@ int32_t TraceOpenWithOwner(const char* filePath, int32_t flag, uint32_t mode, ui
     // with the directory-only convergence above.
     if (fchown(fd, newFile ? (uid_t)uid : (uid_t)-1, gid) != 0) {
         if (!newFile) {
-            ADIAG_WAR(
-                "fchown existing file %s to gid=%u failed, owner kept unchanged, strerror=%s.", filePath, gid,
-                strerror(AdiagGetErrorCode()));
+            if (!silent) {
+                ADIAG_WAR(
+                    "fchown existing file %s to gid=%u failed, owner kept unchanged, strerror=%s.", filePath, gid,
+                    strerror(AdiagGetErrorCode()));
+            }
             return fd;
         }
+        // Same rollback and errno preservation as the fchmod failure above.
+        int32_t errCode = errno;
         (void)close(fd);
+        (void)unlink(filePath);
+        if (!silent) {
+            ADIAG_WAR(
+                "create file %s failed to set uid=%u, gid=%u, errno=%d, strerror=%s.", filePath, uid, gid, (int)errCode,
+                strerror(errCode));
+        }
+        errno = errCode;
         return -1;
     }
     return fd;
+}
+
+int32_t TraceOpenWithOwner(const char* filePath, int32_t flag, uint32_t mode, uint32_t uid, uint32_t gid)
+{
+    return TraceOpenWithOwnerImpl(filePath, flag, mode, uid, gid, false);
+}
+
+int32_t TraceOpenWithOwnerSilent(const char* filePath, int32_t flag, uint32_t mode, uint32_t uid, uint32_t gid)
+{
+    return TraceOpenWithOwnerImpl(filePath, flag, mode, uid, gid, true);
 }
 
 void TraceClose(int32_t* fd)

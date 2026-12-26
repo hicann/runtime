@@ -134,14 +134,85 @@ TEST_F(TraceStackcoreUtest, TestTraceStackSigHandler)
     GlobalMockObject::verify();
 }
 
+TEST_F(TraceStackcoreUtest, TestLogcatSilentMatchesLoggingBytes)
+{
+    // The silent (crash signal path) and the logging (dumper child) save paths
+    // must produce byte-identical logcat files (same title line, same trailing
+    // newline), so the signal-side writer never changes the on-disk format.
+    auto runOne = [&](const char* name, void (*save)(uint32_t)) -> std::string {
+        const std::string file = std::string(LLT_TEST_DIR) + "/" + name + ".txt";
+        (void)system(("rm -f " + file).c_str());
+        if (StacktraceLogInit("[pair logcat]") != TRACE_SUCCESS) {
+            return std::string();
+        }
+        StacktraceLogSetPath(LLT_TEST_DIR, name, 1000, 1000);
+        STACKTRACE_LOG_RUN("entry one %d", 42);
+        STACKTRACE_LOG_RUN("entry two");
+        save((uint32_t)O_CREAT | (uint32_t)O_RDWR | (uint32_t)O_APPEND);
+        StackcoreLogExit();
+        std::string content;
+        FILE* fp = fopen(file.c_str(), "r");
+        if (fp == nullptr) {
+            return std::string();
+        }
+        char buf[1024] = {0};
+        size_t n = 0;
+        while ((n = fread(buf, 1, sizeof(buf), fp)) > 0) {
+            content.append(buf, n);
+        }
+        (void)fclose(fp);
+        // Strip the per-entry timestamps: they inherently differ per run.
+        std::string stripped;
+        size_t pos = 0;
+        while (pos < content.size()) {
+            size_t eol = content.find('\n', pos);
+            std::string line = content.substr(pos, (eol == std::string::npos ? content.size() : eol) - pos);
+            size_t sep = line.find(": ");
+            if (sep != std::string::npos) {
+                line = line.substr(sep + 2);
+            }
+            stripped += line + "\n";
+            if (eol == std::string::npos) {
+                break;
+            }
+            pos = eol + 1;
+        }
+        (void)system(("rm -f " + file).c_str());
+        return stripped;
+    };
+    const std::string silentOut = runOne("pair_s", StackcoreLogSaveWithFlagSilent);
+    const std::string loggingOut = runOne("pair_l", StackcoreLogSaveWithFlag);
+    EXPECT_FALSE(silentOut.empty()) << "silent path must produce the logcat file";
+    EXPECT_EQ(loggingOut, silentOut) << "logcat bytes (title/newline) must match between paths";
+}
+
 TEST_F(TraceStackcoreUtest, TestDumpDfxStubNoOp)
 {
     // ENABLE_DUMP_DFX_INFO is not defined in normal builds, so both dumps are
     // empty stubs. Call them to cover the signature (owner passed via
-    // ThreadArgument uid/gid) and assert there is no side effect.
+    // ThreadArgument uid/gid) and assert the stubs create no dump files:
+    // /tmp/stack.bin (TMP_DUMP_STACK_PATH) and no new /tmp/elf_<n>.bin
+    // (TMP_DUMP_ELF_PATH pattern, counter-driven names).
+    // Snapshot before/after: the stub build must not create any new dump file.
+    // A fixed absolute absence assertion would fail on leftover files from
+    // other users or from ENABLE_DUMP_DFX_INFO builds on the same machine.
+    auto dumpFileSet = []() {
+        std::string out;
+        (void)!system("ls /tmp/stack.bin /tmp/elf_*.bin 2>/dev/null");
+        FILE* fp = popen("ls /tmp/stack.bin /tmp/elf_*.bin 2>/dev/null", "r");
+        if (fp != nullptr) {
+            char buf[512];
+            while (fgets(buf, sizeof(buf), fp) != nullptr) {
+                out += buf;
+            }
+            (void)pclose(fp);
+        }
+        return out;
+    };
+    const std::string before = dumpFileSet();
     DumpStackToFile(0x1000, 0x100, 1000U, 1000U);
     DumpMemory(0x2000, 0x100, 1000U, 1000U);
-    EXPECT_EQ(0, access("/tmp/stack.bin", F_OK) ? 0 : 1) << "stub build must not create dump files";
+    EXPECT_EQ(before, dumpFileSet()) << "stub build must not create dump files";
 }
 
 TEST_F(TraceStackcoreUtest, TestDumperSignalSetArgs)

@@ -250,6 +250,11 @@ protected:
 
     virtual void SetUp()
     {
+        // Clear environment left over by earlier cases unconditionally: an
+        // ASSERT_* failure skips the in-case cleanup, and a leaked
+        // ASCEND_LOG_GID silently flips the convergence gate for later cases.
+        unsetenv("ASCEND_LOG_GID");
+        unsetenv("ASCEND_WORK_PATH");
         system("mkdir -p " LLT_TEST_DIR "/ascend");
         struct passwd* pwd = getpwuid(getuid());
         pwd->pw_dir = LLT_TEST_DIR;
@@ -1163,7 +1168,7 @@ TEST_F(TraceRecorderUtest, TestTraceRecorderSafeGetFd_Failed)
     int32_t fd = -1;
     TraStatus status = TRACE_FAILURE;
 
-    MOCKER(TraceMkdir).stubs().will(returnValue(status));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(status));
     ret = TraceRecorderSafeGetFd(&dirInfo, &fileInfo, &fd);
     EXPECT_EQ(status, ret);
     GlobalMockObject::verify();
@@ -1173,7 +1178,7 @@ TEST_F(TraceRecorderUtest, TestTraceRecorderSafeGetFd_Failed)
     ret = TraceRecorderSafeGetFd(&dirInfo, &tooLongFileInfo, &fd);
     EXPECT_EQ(TRACE_FAILURE, ret);
 
-    MOCKER(TraceOpenWithOwner).stubs().will(returnValue(-1));
+    MOCKER(TraceOpenWithOwnerSilent).stubs().will(returnValue(-1));
     ret = TraceRecorderSafeGetFd(&dirInfo, &fileInfo, &fd);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
@@ -1192,28 +1197,28 @@ TEST_F(TraceRecorderUtest, TestTraceRecorderSafeMkdirPath_Failed)
     GlobalMockObject::verify();
 
     MOCKER(vsnprintf_s).stubs().will(returnValue(0)).then(returnValue(-1));
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_SUCCESS));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_SUCCESS));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
     MOCKER(vsnprintf_s).stubs().will(returnValue(0)).then(returnValue(0)).then(returnValue(-1));
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_SUCCESS));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_SUCCESS));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_FAILURE));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_FAILURE));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_SUCCESS)).then(returnValue(TRACE_FAILURE));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_SUCCESS)).then(returnValue(TRACE_FAILURE));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
-    MOCKER(TraceMkdir)
+    MOCKER(TraceMkdirSilent)
         .stubs()
         .will(returnValue(TRACE_SUCCESS))
         .then(returnValue(TRACE_SUCCESS))
@@ -1222,7 +1227,7 @@ TEST_F(TraceRecorderUtest, TestTraceRecorderSafeMkdirPath_Failed)
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_FAILURE));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_FAILURE));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();

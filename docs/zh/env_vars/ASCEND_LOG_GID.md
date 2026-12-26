@@ -71,7 +71,6 @@ setfacl -d -m g:<gid>:rwx $HOME/ascend/log
 
 - 仅适用于Ascend EP形态
 - 本环境变量仅支持指定单一用户组；设置生效后仅该组内的用户可读取日志，其他group（含进程属主原主组）不可读。
-- libutrace.so 不读取 ASCEND_LOG_GID，其属组保持当前进程主组。
 
 ## 支持的型号
 

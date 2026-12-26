@@ -401,11 +401,35 @@ STATIC void TraceRecorderSaveNode(const TraceDirInfo* dirInfo, TraceDirNode* dir
     TraceRecorderListAppend(dirList, dirNew);
 }
 
+// Async-signal-safe core for the crash dump path: failures return without
+// logging and use TraceMkdirSilent (ADIAG logs are not reentrant and can
+// deadlock inside a signal handler).
+STATIC TraStatus TraceRecorderCreateDirWithCheckSilent(const char* path, int32_t* errCode)
+{
+    if (!TraceRecorderShouldConvergeExistingDir() && TraceAccess(path, F_OK) == EN_OK) {
+        return TRACE_SUCCESS;
+    }
+    TraStatus ret = TraceMkdirSilent(path, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
+    if (ret != TRACE_SUCCESS) {
+        if (errCode != NULL) {
+            // Read errno, not AdiagGetErrorCode(): the silent path never calls
+            // ADIAG macros, so the ADIAG error slot would carry a stale value
+            // from an unrelated earlier log.
+            *errCode = errno;
+        }
+        return TRACE_FAILURE;
+    }
+    return ret;
+}
+
 STATIC TraStatus TraceRecorderCreateDirWithCheck(const char* path, int32_t* errCode)
 {
     if (!TraceRecorderShouldConvergeExistingDir() && TraceAccess(path, F_OK) == EN_OK) {
         return TRACE_SUCCESS;
     }
+    // Non-signal path keeps the logging TraceMkdir and reports failures via
+    // ADIAG_ERR; do not delegate to the silent core, otherwise the normal
+    // path would silently lose the mkdir failure log.
     TraStatus ret = TraceMkdir(path, TRACE_DIR_MODE, TraceAttrGetUid(), TraceAttrGetGid());
     if (ret != TRACE_SUCCESS) {
         int32_t code = AdiagGetErrorCode();
@@ -579,7 +603,7 @@ STATIC TraStatus TraceRecorderSafeMkdirPathWithBuffer(const TraceDirInfo* dirInf
     if ((path == NULL) || (len == 0)) {
         return TRACE_INVALID_PARAM;
     }
-    int32_t ret = TraceRecorderCreateDirWithCheck(g_recorderMgr->rootPath, NULL);
+    int32_t ret = TraceRecorderCreateDirWithCheckSilent(g_recorderMgr->rootPath, NULL);
     if (ret != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }
@@ -588,7 +612,7 @@ STATIC TraStatus TraceRecorderSafeMkdirPathWithBuffer(const TraceDirInfo* dirInf
     if (ret == -1) {
         return TRACE_FAILURE;
     }
-    ret = TraceRecorderCreateDirWithCheck(path, NULL);
+    ret = TraceRecorderCreateDirWithCheckSilent(path, NULL);
     if (ret != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }
@@ -599,7 +623,7 @@ STATIC TraStatus TraceRecorderSafeMkdirPathWithBuffer(const TraceDirInfo* dirInf
     if (ret == -1) {
         return TRACE_FAILURE;
     }
-    ret = TraceRecorderCreateDirWithCheck(path, NULL);
+    ret = TraceRecorderCreateDirWithCheckSilent(path, NULL);
     if (ret != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }
@@ -608,7 +632,7 @@ STATIC TraStatus TraceRecorderSafeMkdirPathWithBuffer(const TraceDirInfo* dirInf
     if (ret != TRACE_SUCCESS) {
         return TRACE_FAILURE;
     }
-    ret = TraceRecorderCreateDirWithCheck(path, NULL);
+    ret = TraceRecorderCreateDirWithCheckSilent(path, NULL);
     if (ret != TRACE_SUCCESS) {
         return ret;
     }
@@ -672,7 +696,7 @@ TraStatus TraceRecorderSafeGetFd(const TraceDirInfo* dirInfo, const TraceFileInf
         return TRACE_FAILURE;
     }
 
-    int32_t fileFd = TraceOpenWithOwner(
+    int32_t fileFd = TraceOpenWithOwnerSilent(
         path, (uint32_t)O_CREAT | (uint32_t)O_WRONLY | (uint32_t)O_APPEND, TRACE_FILE_MODE, TraceAttrGetUid(),
         TraceAttrGetGid());
     if (fileFd < 0) {

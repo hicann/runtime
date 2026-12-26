@@ -167,9 +167,13 @@ TEST_F(TraceUtilUtest, TestTraceMkdir)
 
 TEST_F(TraceUtilUtest, TestTraceMkdirChmodFailed)
 {
+    // chmod failed: the directory created by this call must be rolled back so
+    // a later retry starts from a clean state instead of treating the leftover
+    // (unconverged) directory as an existing one.
     MOCKER(access).expects(once()).will(returnValue(-1));
     MOCKER(mkdir).expects(once()).will(returnValue(0));
     MOCKER(chmod).expects(once()).will(returnValue(-1));
+    MOCKER(rmdir).expects(once()).will(returnValue(0));
     MOCKER(chown).expects(never());
     EXPECT_EQ(TRACE_CHMOD_FAIL, TraceMkdir("/tmp/trace-util-ut", 0750U, 0U, 0U));
 }
@@ -180,7 +184,35 @@ TEST_F(TraceUtilUtest, TestTraceMkdirChownFailed)
     MOCKER(mkdir).expects(once()).will(returnValue(0));
     MOCKER(chmod).expects(once()).will(returnValue(0));
     MOCKER(chown).expects(once()).will(returnValue(-1));
+    // chown failed: same rollback requirement as the chmod failure above.
+    MOCKER(rmdir).expects(once()).will(returnValue(0));
     EXPECT_EQ(TRACE_CHOWN_FAIL, TraceMkdir("/tmp/trace-util-ut", 0750U, 0U, 0U));
+}
+
+TEST_F(TraceUtilUtest, TestTraceMkdirRollbackLeavesNoLeftover)
+{
+    // End-to-end rollback: a fresh path whose chmod fails must not leave the
+    // directory behind, and a following retry on the clean path succeeds and
+    // converges normally (no "existing directory" shortcut from leftovers).
+    const std::string dir = "/tmp/trace-util-rollback-ut";
+    ASSERT_EQ(0, system(("rm -rf " + dir).c_str()));
+
+    // Only chmod is stubbed: access, mkdir and rmdir run for real, so the
+    // directory is really created and the rollback really removes it; the
+    // assertions below fail if the rollback is dropped.
+    MOCKER(chmod).stubs().will(returnValue(-1));
+    EXPECT_EQ(TRACE_CHMOD_FAIL, TraceMkdir(dir.c_str(), 0750U, getuid(), getgid()));
+    GlobalMockObject::verify();
+    EXPECT_NE(0, access(dir.c_str(), F_OK)) << "failed mkdir must roll back the created directory";
+
+    // Retry without mocks: the path is clean, so this run creates and
+    // converges the directory from scratch.
+    EXPECT_EQ(TRACE_SUCCESS, TraceMkdir(dir.c_str(), 0750U, getuid(), getgid()));
+    struct stat st = {};
+    ASSERT_EQ(0, stat(dir.c_str(), &st));
+    EXPECT_EQ(static_cast<mode_t>(0750), st.st_mode & 0777);
+    EXPECT_EQ(getgid(), st.st_gid);
+    ASSERT_EQ(0, system(("rm -rf " + dir).c_str()));
 }
 
 TEST_F(TraceUtilUtest, TestTraceMkdirExistingDirConvergesOwner)
@@ -199,7 +231,12 @@ TEST_F(TraceUtilUtest, TestTraceMkdirExistingDirConvergesOwner)
 
 TEST_F(TraceUtilUtest, TestTraceOpenWithOwnerSuccessAndFailed)
 {
-    const std::string file = "/tmp/trace-open-owner-ut";
+    // Unique path, removed up front: a leftover file from an earlier run or
+    // an aborted case would silently route the failure injections into the
+    // existing-file best-effort branch instead of the strict new-file branch.
+    const std::string file = "/tmp/trace-open-owner-" + std::to_string(getpid());
+    ASSERT_EQ(0, system(("rm -f " + file).c_str()));
+
     int32_t fd = TraceOpenWithOwner(file.c_str(), O_CREAT | O_WRONLY | O_APPEND, 0640, getuid(), getgid());
     ASSERT_GE(fd, 0);
 
@@ -223,4 +260,51 @@ TEST_F(TraceUtilUtest, TestTraceOpenWithOwnerSuccessAndFailed)
     GlobalMockObject::verify();
 
     ASSERT_EQ(0, system(("rm -f " + file).c_str()));
+}
+
+static int TraceFchmodFailWithErrno(int32_t fd, uint32_t mode)
+{
+    (void)fd;
+    (void)mode;
+    errno = EACCES;
+    return -1;
+}
+
+static int TraceFchownFailWithErrno(int32_t fd, uint32_t uid, uint32_t gid)
+{
+    (void)fd;
+    (void)uid;
+    (void)gid;
+    errno = EPERM;
+    return -1;
+}
+
+TEST_F(TraceUtilUtest, TestTraceOpenWithOwnerNewFileRollbackOnFchmodFailed)
+{
+    // Strict new-file branch: fchmod failure on a fresh file must close and
+    // unlink it, return -1, and preserve errno (the cleanup close/unlink must
+    // not overwrite the real failure reason), so a later retry starts clean.
+    const std::string file = "/tmp/trace-open-owner-fchmod-" + std::to_string(getpid());
+    ASSERT_EQ(0, system(("rm -f " + file).c_str()));
+
+    MOCKER(fchmod).stubs().will(invoke(TraceFchmodFailWithErrno));
+    int32_t fd = TraceOpenWithOwner(file.c_str(), O_CREAT | O_WRONLY | O_APPEND, 0640, getuid(), getgid());
+    EXPECT_EQ(-1, fd);
+    EXPECT_EQ(EACCES, errno) << "errno of the failed fchmod must survive the close/unlink cleanup";
+    GlobalMockObject::verify();
+    EXPECT_NE(0, access(file.c_str(), F_OK)) << "failed create must roll back the new file";
+}
+
+TEST_F(TraceUtilUtest, TestTraceOpenWithOwnerNewFileRollbackOnFchownFailed)
+{
+    // Same rollback and errno-preservation requirement for the fchown failure.
+    const std::string file = "/tmp/trace-open-owner-fchown-" + std::to_string(getpid());
+    ASSERT_EQ(0, system(("rm -f " + file).c_str()));
+
+    MOCKER(fchown).stubs().will(invoke(TraceFchownFailWithErrno));
+    int32_t fd = TraceOpenWithOwner(file.c_str(), O_CREAT | O_WRONLY | O_APPEND, 0640, getuid(), getgid());
+    EXPECT_EQ(-1, fd);
+    EXPECT_EQ(EPERM, errno) << "errno of the failed fchown must survive the close/unlink cleanup";
+    GlobalMockObject::verify();
+    EXPECT_NE(0, access(file.c_str(), F_OK)) << "failed create must roll back the new file";
 }

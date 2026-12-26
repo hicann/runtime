@@ -86,6 +86,9 @@ static inline void TraceDlogInner(int level, const char* extendStr, const char* 
 void StacktraceLogSetPath(const char* path, const char* name, uint32_t uid, uint32_t gid);
 void StacktraceLogSetPathSuffix(const char* path, const char* name, const char* suffix, uint32_t uid, uint32_t gid);
 void StackcoreLogSaveWithFlag(uint32_t flag);
+// Async-signal-safe variant for the crash signal path: failures return without
+// any logging (printf-based LOGE/SCD logs are not reentrant in a handler).
+void StackcoreLogSaveWithFlagSilent(uint32_t flag);
 void StackcoreLogSave(void);
 void StacktraceLogInner(const char* format, ...);
 

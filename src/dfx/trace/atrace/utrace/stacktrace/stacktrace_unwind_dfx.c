@@ -24,7 +24,9 @@ static void DumpToFile(const char* filePath, uintptr_t addr, size_t size, uint32
     // Dump with the owner resolved by the crashing process (passed via
     // ThreadArgument) instead of the dumper process's own ids, aligned with
     // scd_process.c and stacktrace_logger.c.
-    int32_t fd = TraceOpenWithOwner(
+    // Async-signal-safe: this dump runs from the crash signal handler when
+    // ENABLE_DUMP_DFX_INFO is enabled; failures must not enter ADIAG logging.
+    int32_t fd = TraceOpenWithOwnerSilent(
         filePath, (uint32_t)O_CREAT | (uint32_t)O_WRONLY | (uint32_t)O_APPEND, TRACE_FILE_MODE, uid, gid);
     if (fd == -1) {
         return;
