@@ -34,12 +34,12 @@ log() {
 main() {
     if [ ! -f "$version_info_file" ]; then
         log "[WARNING]: file $version_info_file not exists!"
-        return 0
+        return 1
     fi
 
     if [ ! -f "$DEP_PKG_VER_FILE" ]; then
         log "[WARNING]: file $DEP_PKG_VER_FILE not exists!"
-        return 0
+        return 1
     fi
 
     . "${COMMON_FUNC}"

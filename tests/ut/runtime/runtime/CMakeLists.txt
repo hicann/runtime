@@ -2397,5 +2397,8 @@ add_custom_target(runtime_ut DEPENDS ${RUNTIME_TARGET})
 add_dependencies(runtime_ut_common runtime_build_paths_ut)
 add_dependencies(runtime_ut_all runtime_build_paths_ut)
 add_dependencies(runtime_ut runtime_build_paths_ut)
+add_dependencies(runtime_ut_common runtime_ver_check_ut)
+add_dependencies(runtime_ut_all runtime_ver_check_ut)
+add_dependencies(runtime_ut runtime_ver_check_ut)
 
 configure_runtime_api_modules("${CMAKE_CURRENT_SOURCE_DIR}")

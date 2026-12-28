@@ -50,6 +50,14 @@ add_custom_target(runtime_build_paths_ut
     VERBATIM
 )
 
+add_custom_target(runtime_ver_check_ut
+    COMMAND ${CMAKE_COMMAND} -E env --unset=PYTHONHOME --unset=PYTHONPATH
+        ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/test_ver_check_missing.py -v
+    WORKING_DIRECTORY ${TOP_DIR}
+    COMMENT "Checking ver_check.sh missing-file handling"
+    VERBATIM
+)
+
 add_subdirectory(platform)
 
 # Compile the private log implementation in both modes without Runtime/device fixtures.
