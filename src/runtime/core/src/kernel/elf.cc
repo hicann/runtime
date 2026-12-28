@@ -741,7 +741,7 @@ static void ElfParseParamInfo(const uint8_t* buf, ElfKernelInfo* tlvInfo)
 
     tlvInfo->cachedParamInfos.push_back(info);
     RT_LOG(
-        RT_LOG_INFO, "Cache param info: ordinal=%u, offset=%u, size=%u, align=%u, paramType=%u, spaceIndex=%u.",
+        RT_LOG_DEBUG, "Cache param info: ordinal=%u, offset=%u, size=%u, align=%u, paramType=%u, spaceIndex=%u.",
         info.info.ordinal, info.info.offset, info.info.size, info.info.align, info.info.paramType,
         info.info.spaceIndex);
 }
@@ -1271,7 +1271,7 @@ static rtError_t UpdateCachedParamInfos(
         if (info.ordinal < kernelInfo->paramCount) {
             metaInfo->paramInfos[info.ordinal] = cachedInfo;
             RT_LOG(
-                RT_LOG_INFO, "Restore cached param info: kernel_name=%s, ordinal=%u, offset=%u, size=%u.", kernelName,
+                RT_LOG_DEBUG, "Restore cached param info: kernel_name=%s, ordinal=%u, offset=%u, size=%u.", kernelName,
                 info.ordinal, info.offset, info.size);
         } else {
             RT_LOG_OUTER_MSG_IMPL(
