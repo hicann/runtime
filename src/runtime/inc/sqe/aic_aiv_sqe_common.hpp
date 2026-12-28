@@ -126,7 +126,7 @@ inline void ConstructAivSqePart(const T* const kernelInfo, SqeType* const sqe, u
     sqe->aivTaskParamPtrLow = static_cast<uint32_t>(addr);
     sqe->aivTaskParamPtrHigh = (sqe->aivTaskParamPtrHigh & 0xFFF00000U) | static_cast<uint32_t>(addr >> UINT32_BIT_NUM);
     RT_LOG(
-        RT_LOG_INFO,
+        RT_LOG_DEBUG,
         "set cfgInfo schemMode=" RT_ENUM_LOG_FORMAT("%u") ", sqe_schem=" RT_ENUM_LOG_FORMAT(
             "%u") ", ratio=%u, aivSimtDcuSmSize=%u.",
         RT_ENUM_LOG_VALUE(schemMode, RtSchemModeTypeToString(schemMode)),
@@ -339,7 +339,7 @@ inline void ConstructAicSqePart(T* const kernelInfo, SqeType* const sqe, uint64_
     sqe->aivTaskParamPtrLow = 0U;
     sqe->aivTaskParamPtrHigh = 0U;
     RT_LOG(
-        RT_LOG_INFO,
+        RT_LOG_DEBUG,
         "set cfgInfo schemMode=" RT_ENUM_LOG_FORMAT("%u") ", sqe_schem=" RT_ENUM_LOG_FORMAT(
             "%u") ", ratio=%u, aivSimtDcuSmSize=%u.",
         RT_ENUM_LOG_VALUE(schemMode, RtSchemModeTypeToString(schemMode)),
@@ -367,7 +367,7 @@ inline void ConstructMixSqeCommonForDavinciTask(TaskInfo* const taskInfo, SqeTyp
     }
 
     RT_LOG(
-        RT_LOG_INFO,
+        RT_LOG_DEBUG,
         // clang-format off
         "set cfgInfo schemMode=" RT_ENUM_LOG_FORMAT("%u") ", sqe_schem=" RT_ENUM_LOG_FORMAT("%u")
         ", taskType=" RT_ENUM_LOG_FORMAT("%u") ", ratio=%u, mix=%u, loose=%u, piMix=%u, "
