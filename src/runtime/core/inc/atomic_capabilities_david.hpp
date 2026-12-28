@@ -18,13 +18,17 @@ namespace cce {
 namespace runtime {
 constexpr std::array<uint32_t, RT_ATOMIC_OPERATION_MAX_VAL> GetDavidAtomicCaps()
 {
-    constexpr uint32_t RT_ATOMIC_CAPS_TYPE1 = RT_ATOMIC_CAPABILITY_SIGNED | RT_ATOMIC_CAPABILITY_UNSIGNED |
-                                              RT_ATOMIC_CAPABILITY_SCALAR32 | RT_ATOMIC_CAPABILITY_SCALAR64;
-    constexpr uint32_t RT_ATOMIC_CAPS_TYPE2 =
-        RT_ATOMIC_CAPABILITY_UNSIGNED | RT_ATOMIC_CAPABILITY_SCALAR32 | RT_ATOMIC_CAPABILITY_SCALAR64;
-    constexpr uint32_t RT_ATOMIC_CAPS_TYPE3 = RT_ATOMIC_CAPABILITY_SCALAR16 | RT_ATOMIC_CAPABILITY_SCALAR32;
-    constexpr uint32_t RT_ATOMIC_CAPS_TYPE4 = RT_ATOMIC_CAPABILITY_SIGNED | RT_ATOMIC_CAPABILITY_SCALAR8 |
-                                              RT_ATOMIC_CAPABILITY_SCALAR16 | RT_ATOMIC_CAPABILITY_SCALAR32;
+    constexpr uint32_t RT_ATOMIC_CAPS_TYPE1 =
+        static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SIGNED) | static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_UNSIGNED) |
+        static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SCALAR32) | static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SCALAR64);
+    constexpr uint32_t RT_ATOMIC_CAPS_TYPE2 = static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_UNSIGNED) |
+                                              static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SCALAR32) |
+                                              static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SCALAR64);
+    constexpr uint32_t RT_ATOMIC_CAPS_TYPE3 =
+        static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SCALAR16) | static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SCALAR32);
+    constexpr uint32_t RT_ATOMIC_CAPS_TYPE4 =
+        static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SIGNED) | static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SCALAR8) |
+        static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SCALAR16) | static_cast<uint32_t>(RT_ATOMIC_CAPABILITY_SCALAR32);
 
     std::array<uint32_t, RT_ATOMIC_OPERATION_MAX_VAL> caps{};
     caps[RT_ATOMIC_OPERATION_INTEGER_ADD] = RT_ATOMIC_CAPS_TYPE1;
