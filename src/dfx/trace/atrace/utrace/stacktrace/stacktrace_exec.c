@@ -73,6 +73,8 @@ STATIC TraStatus ScExecSetArgs(ScdProcessArgs* args, const ThreadArgument* info)
     args->pid = info->pid;
     args->crashTid = info->tid;
     args->signo = info->signo;
+    args->uid = info->uid;
+    args->gid = info->gid;
     args->crashTime = info->crashTime;
     args->stackBaseAddr = info->stackBaseAddr;
 

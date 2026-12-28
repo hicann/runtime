@@ -48,6 +48,9 @@ int32_t TraceAttrGetPid(void);
 int32_t TraceAttrGetPgid(void);
 uint32_t TraceAttrGetUid(void);
 uint32_t TraceAttrGetGid(void);
+#ifdef ATRACE_API
+bool TraceAttrIsLogGidConfigured(void);
+#endif
 int32_t TraceGetTimeout(void);
 const char* TraceAttrGetTime(void);
 TraStatus TraceSetGlobalAttr(const TraceGlobalAttr* attr);

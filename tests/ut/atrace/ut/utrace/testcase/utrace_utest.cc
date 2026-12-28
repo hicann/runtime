@@ -162,7 +162,7 @@ TEST_F(UtraceUtest, TestApiNotSupported)
 
 TEST_F(UtraceUtest, TestOpenFailed)
 {
-    MOCKER(TraceOpen).stubs().will(returnValue(-1));
+    MOCKER(TraceOpenWithOwner).stubs().will(returnValue(-1));
     TracerType tracerType = TRACER_TYPE_SCHEDULE;
     const char objName[] = "HCCL";
     const char buffer[] = "msg";

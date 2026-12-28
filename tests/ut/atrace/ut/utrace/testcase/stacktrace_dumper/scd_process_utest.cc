@@ -21,7 +21,12 @@
 #include "scd_thread.h"
 #include "scd_frames.h"
 #include "scd_frame.h"
+#include <cstdio>
 #include <string>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+#include <fcntl.h>
 
 extern "C" {
 TraStatus ScdProcessInit(ScdProcess** process, ScdProcessArgs* args);
@@ -231,6 +236,61 @@ TEST_F(ScdProcessUtest, TestScdProcessRecordTxt)
     ret = ScdProcessDump(&arg);
     EXPECT_EQ(TRACE_SUCCESS, ret);
     GlobalMockObject::verify();
+}
+
+TEST_F(ScdProcessUtest, TestScdProcessDump_NonZeroUidGidCreatesOwnedFile)
+{
+    // Non-zero uid/gid makes ScdProcessCreateFile take the TraceOpenWithOwner
+    // branch. Pick a value chown() accepts on any runner: the process itself
+    // for non-root, or an arbitrary value as root.
+    const uint32_t ownedUid = (getuid() != 0) ? (uint32_t)getuid() : 1000U;
+    const uint32_t ownedGid = (getegid() != 0) ? (uint32_t)getegid() : 1000U;
+    char fileName[256] = {"stackcore_tracer_11_49324_python3.8_20241107094559638058"};
+    const std::string txtPath = std::string(LLT_TEST_DIR) + "/" + fileName + ".txt";
+    struct stat st = {};
+    TraStatus ret = TRACE_FAILURE;
+
+    ScdProcessArgs arg = {0};
+    arg.pid = getpid();
+    arg.crashTid = gettid();
+    arg.handleType = SCD_DUMP_THREADS_TXT;
+    arg.uid = ownedUid;
+    arg.gid = ownedGid;
+    strncpy_s(arg.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    strncpy_s(arg.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+
+    MOCKER(ScdMapsLoad).stubs().will(returnValue(TRACE_SUCCESS));
+    MOCKER(ScdThreadsLoad).stubs().will(returnValue(TRACE_SUCCESS));
+    ret = ScdProcessDump(&arg);
+    EXPECT_EQ(TRACE_SUCCESS, ret);
+    GlobalMockObject::verify();
+
+    // The dumped txt file is owned by the requested uid/gid and its mode is
+    // set explicitly by fchmod, independent of the runner's umask.
+    ASSERT_EQ(0, stat(txtPath.c_str(), &st));
+    EXPECT_EQ(ownedUid, static_cast<uint32_t>(st.st_uid));
+    EXPECT_EQ(ownedGid, static_cast<uint32_t>(st.st_gid));
+    EXPECT_EQ(static_cast<mode_t>(0640), st.st_mode & 0777);
+
+    // Contrast: zero uid/gid keeps the legacy open() path, so the dumped file
+    // keeps the process default owner.
+    ASSERT_EQ(0, remove(txtPath.c_str()));
+    ScdProcessArgs legacyArg = {0};
+    legacyArg.pid = getpid();
+    legacyArg.crashTid = gettid();
+    legacyArg.handleType = SCD_DUMP_THREADS_TXT;
+    strncpy_s(legacyArg.filePath, SCD_MAX_FILEPATH_LEN + 1U, LLT_TEST_DIR, strlen(LLT_TEST_DIR));
+    strncpy_s(legacyArg.fileName, SCD_MAX_FILENAME_LEN + 1U, fileName, strlen(fileName));
+
+    MOCKER(ScdMapsLoad).stubs().will(returnValue(TRACE_SUCCESS));
+    MOCKER(ScdThreadsLoad).stubs().will(returnValue(TRACE_SUCCESS));
+    ret = ScdProcessDump(&legacyArg);
+    EXPECT_EQ(TRACE_SUCCESS, ret);
+    GlobalMockObject::verify();
+
+    ASSERT_EQ(0, stat(txtPath.c_str(), &st));
+    EXPECT_EQ(static_cast<uint32_t>(getuid()), static_cast<uint32_t>(st.st_uid));
+    EXPECT_EQ(static_cast<uint32_t>(getegid()), static_cast<uint32_t>(st.st_gid));
 }
 
 TEST_F(ScdProcessUtest, TestScdProcessRecordProcInfo)

@@ -57,8 +57,11 @@ const char* GetSafeDirTime(uint32_t index)
     return dirTimes[index];
 }
 
-int32_t TraceOpenBlockFirstThenOpen(const char* filePath, int32_t flag, uint32_t mode)
+int32_t TraceOpenWithOwnerBlockFirstThenOpen(
+    const char* filePath, int32_t flag, uint32_t mode, uint32_t uid, uint32_t gid)
 {
+    (void)uid;
+    (void)gid;
     uint32_t callIndex = g_traceOpenCallIndex.fetch_add(1);
     if (callIndex == 0U) {
         g_firstTraceOpenEntered.store(true);
@@ -247,6 +250,11 @@ protected:
 
     virtual void SetUp()
     {
+        // Clear environment left over by earlier cases unconditionally: an
+        // ASSERT_* failure skips the in-case cleanup, and a leaked
+        // ASCEND_LOG_GID silently flips the convergence gate for later cases.
+        unsetenv("ASCEND_LOG_GID");
+        unsetenv("ASCEND_WORK_PATH");
         system("mkdir -p " LLT_TEST_DIR "/ascend");
         struct passwd* pwd = getpwuid(getuid());
         pwd->pw_dir = LLT_TEST_DIR;
@@ -726,7 +734,7 @@ TEST_F(TraceRecorderUtest, TraceRecorderGetFd_ConcurrentDirAgingKeepsFirstOpen)
     g_firstTraceOpenEntered.store(false);
     g_allowFirstTraceOpen.store(false);
     g_agingThreadDone.store(false);
-    MOCKER(TraceOpen).stubs().will(invoke(TraceOpenBlockFirstThenOpen));
+    MOCKER(TraceOpenWithOwner).stubs().will(invoke(TraceOpenWithOwnerBlockFirstThenOpen));
 
     TraceGetFdThreadArg firstArg = {};
     int32_t ret =
@@ -784,6 +792,105 @@ TEST_F(TraceRecorderUtest, TraceRecorderGetFd_WriteCreatesExpectedFile)
         TRACE_FILE_TXT_SUFFIX));
     EXPECT_EQ(0, access(filePath, F_OK));
 
+    unsetenv("ASCEND_WORK_PATH");
+}
+
+static void AssertFileModeAndGid(const std::string& path, mode_t mode, gid_t gid)
+{
+    struct stat st = {};
+    ASSERT_EQ(0, stat(path.c_str(), &st));
+    EXPECT_EQ(mode, st.st_mode & 0777);
+    EXPECT_EQ(gid, st.st_gid);
+}
+
+static void AssertDirModeAndGid(const std::string& path, mode_t mode, gid_t gid)
+{
+    struct stat st = {};
+    ASSERT_EQ(0, stat(path.c_str(), &st));
+    EXPECT_EQ(mode, st.st_mode & 0777);
+    EXPECT_EQ(gid, st.st_gid);
+}
+
+TEST_F(TraceRecorderUtest, TraceRecorderGetFd_EnvGidCreatesOwnedDirAndFile)
+{
+    TraceRecorderExit();
+    setenv("ASCEND_WORK_PATH", LLT_TEST_DIR, 1);
+    setenv("ASCEND_LOG_GID", std::to_string(getegid()).c_str(), 1);
+    // The root path is pre-created by SetUp with the runner's default umask
+    // (0755 or 0750 depending on the environment); pin it to a known mode so
+    // the assertions below verify convergence behavior, not the umask.
+    ASSERT_EQ(0, chmod(LLT_TEST_DIR, 0755));
+    ASSERT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    ASSERT_EQ(TRACE_SUCCESS, TraceRecorderInit());
+
+    const char* dirTime = GetSafeDirTime(14U);
+    TraceDirInfo dirInfo = {TRACER_SCHEDULE_NAME, getpid(), dirTime, true};
+    TraceFileInfo fileInfo = {TRACER_SCHEDULE_NAME, "env_gid", TRACE_FILE_TXT_SUFFIX};
+    int32_t fd = -1;
+    ASSERT_EQ(TRACE_SUCCESS, TraceRecorderGetFd(&dirInfo, &fileInfo, &fd));
+    ASSERT_GE(fd, 0);
+    close(fd);
+
+    char dirPath[MAX_FULLPATH_LEN + 1U] = {0};
+    char filePath[MAX_FULLPATH_LEN + 1U] = {0};
+    ASSERT_TRUE(BuildRecorderDirPath(dirPath, MAX_FULLPATH_LEN + 1U, TRACER_SCHEDULE_NAME, dirTime));
+    ASSERT_TRUE(BuildRecorderFilePath(
+        filePath, MAX_FULLPATH_LEN + 1U, TRACER_SCHEDULE_NAME, dirTime, TRACER_SCHEDULE_NAME, "env_gid",
+        TRACE_FILE_TXT_SUFFIX));
+    const gid_t expectedGid =
+#ifdef ATRACE_API
+        getegid();
+#else
+        getgid();
+#endif
+    AssertDirModeAndGid(LLT_TEST_DIR, 0755, expectedGid);
+    AssertDirModeAndGid(dirPath, 0750, expectedGid);
+    AssertFileModeAndGid(filePath, 0640, expectedGid);
+
+    unsetenv("ASCEND_LOG_GID");
+    unsetenv("ASCEND_WORK_PATH");
+}
+
+TEST_F(TraceRecorderUtest, TraceRecorderGetFd_InvalidEnvGidKeepsPrimaryGroup)
+{
+    TraceRecorderExit();
+    setenv("ASCEND_WORK_PATH", LLT_TEST_DIR, 1);
+    setenv("ASCEND_LOG_GID", "invalid", 1);
+    ASSERT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    ASSERT_EQ(TRACE_SUCCESS, TraceRecorderInit());
+    EXPECT_EQ(getgid(), TraceAttrGetGid());
+
+    unsetenv("ASCEND_LOG_GID");
+    unsetenv("ASCEND_WORK_PATH");
+}
+
+TEST_F(TraceRecorderUtest, TraceRecorderGetFd_EnvGidConvergesExistingDirs)
+{
+    TraceRecorderExit();
+    setenv("ASCEND_WORK_PATH", LLT_TEST_DIR, 1);
+    const std::string atraceDir = std::string(LLT_TEST_DIR) + "/atrace";
+    ASSERT_EQ(0, system(("mkdir -p " + atraceDir + " && chmod 0700 " + atraceDir).c_str()));
+    setenv("ASCEND_LOG_GID", std::to_string(getegid()).c_str(), 1);
+    ASSERT_EQ(TRACE_SUCCESS, TraceAttrInit());
+    ASSERT_EQ(TRACE_SUCCESS, TraceRecorderInit());
+
+    const char* dirTime = GetSafeDirTime(15U);
+    TraceDirInfo dirInfo = {TRACER_SCHEDULE_NAME, getpid(), dirTime, true};
+    TraceFileInfo fileInfo = {TRACER_SCHEDULE_NAME, "env_gid_existing", TRACE_FILE_TXT_SUFFIX};
+    int32_t fd = -1;
+    ASSERT_EQ(TRACE_SUCCESS, TraceRecorderGetFd(&dirInfo, &fileInfo, &fd));
+    ASSERT_GE(fd, 0);
+    close(fd);
+
+    const gid_t expectedGid =
+#ifdef ATRACE_API
+        getegid();
+#else
+        getgid();
+#endif
+    AssertDirModeAndGid(atraceDir, 0700, expectedGid);
+
+    unsetenv("ASCEND_LOG_GID");
     unsetenv("ASCEND_WORK_PATH");
 }
 
@@ -896,7 +1003,6 @@ TEST_F(TraceRecorderUtest, TraceRecorderGetDirPath_SecondDirectoryFailureLogsPat
         .stubs()
         .will(returnValue(TRACE_SUCCESS))
         .then(returnValue(TRACE_SUCCESS))
-        .then(returnValue(TRACE_SUCCESS))
         .then(returnValue(TRACE_FAILURE));
 
     testing::internal::CaptureStdout();
@@ -931,6 +1037,9 @@ TEST_F(TraceRecorderUtest, TraceRecorderGetDirPath_RootDirectoryFailureLogsPathC
     TraceRecorderExit();
     setenv("ASCEND_WORK_PATH", LLT_TEST_DIR, 1);
     ASSERT_EQ(TRACE_SUCCESS, TraceRecorderInit());
+    // The root path is removed after init: an existing root path would skip
+    // TraceMkdir entirely, while a missing one must log the mkdir failure.
+    system("rm -rf " LLT_TEST_DIR);
 
     const char* dirTime = GetSafeDirTime(7U);
     TraceDirInfo dirInfo = {TRACER_SCHEDULE_NAME, getpid(), dirTime, true};
@@ -939,6 +1048,27 @@ TEST_F(TraceRecorderUtest, TraceRecorderGetDirPath_RootDirectoryFailureLogsPathC
     ExpectGetDirPathFailureLog(
         dirInfo, {"create trace root directory failed", "stage=root_dir", "reason=mkdir",
                   "rootPath=", "rootPathLen=", "limit="});
+    GlobalMockObject::verify();
+}
+
+TEST_F(TraceRecorderUtest, TraceRecorderGetDirPath_ExistingDirsSkipMkdirWithoutEnvGid)
+{
+    TraceRecorderExit();
+    setenv("ASCEND_WORK_PATH", LLT_TEST_DIR, 1);
+    ASSERT_EQ(TRACE_SUCCESS, TraceRecorderInit());
+
+    const char* dirTime = GetSafeDirTime(17U);
+    char dirPath[MAX_FULLPATH_LEN + 1U] = {0};
+    ASSERT_TRUE(BuildRecorderDirPath(dirPath, MAX_FULLPATH_LEN + 1U, TRACER_SCHEDULE_NAME, dirTime));
+    ASSERT_EQ(0, system(("mkdir -p " + std::string(dirPath)).c_str()));
+    TraceDirInfo dirInfo = {TRACER_SCHEDULE_NAME, getpid(), dirTime, true};
+
+    // Without ASCEND_LOG_GID the shared root path and other existing trace dirs
+    // must stay untouched: TraceMkdir (chmod/chown convergence) must not run.
+    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_FAILURE));
+
+    const TraceDirNode* dir = TraceRecorderGetDirPath(&dirInfo);
+    EXPECT_NE(nullptr, dir);
     GlobalMockObject::verify();
 }
 
@@ -967,7 +1097,7 @@ TEST_F(TraceRecorderUtest, TraceRecorderGetDirPath_AtraceDirectoryMkdirFailureLo
 
     const char* dirTime = GetSafeDirTime(9U);
     TraceDirInfo dirInfo = {TRACER_SCHEDULE_NAME, getpid(), dirTime, true};
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_SUCCESS)).then(returnValue(TRACE_FAILURE));
+    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_FAILURE));
 
     ExpectGetDirPathFailureLog(
         dirInfo, {"create trace atrace directory failed", "stage=atrace_dir", "reason=mkdir",
@@ -1000,11 +1130,7 @@ TEST_F(TraceRecorderUtest, TraceRecorderGetDirPath_FirstDirectoryMkdirFailureLog
 
     const char* dirTime = GetSafeDirTime(12U);
     TraceDirInfo dirInfo = {TRACER_SCHEDULE_NAME, getpid(), dirTime, true};
-    MOCKER(TraceMkdir)
-        .stubs()
-        .will(returnValue(TRACE_SUCCESS))
-        .then(returnValue(TRACE_SUCCESS))
-        .then(returnValue(TRACE_FAILURE));
+    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_SUCCESS)).then(returnValue(TRACE_FAILURE));
 
     ExpectGetDirPathFailureLog(
         dirInfo, {"create trace first directory failed", "stage=first_trace_dir", "reason=mkdir",
@@ -1042,7 +1168,7 @@ TEST_F(TraceRecorderUtest, TestTraceRecorderSafeGetFd_Failed)
     int32_t fd = -1;
     TraStatus status = TRACE_FAILURE;
 
-    MOCKER(TraceMkdir).stubs().will(returnValue(status));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(status));
     ret = TraceRecorderSafeGetFd(&dirInfo, &fileInfo, &fd);
     EXPECT_EQ(status, ret);
     GlobalMockObject::verify();
@@ -1052,7 +1178,7 @@ TEST_F(TraceRecorderUtest, TestTraceRecorderSafeGetFd_Failed)
     ret = TraceRecorderSafeGetFd(&dirInfo, &tooLongFileInfo, &fd);
     EXPECT_EQ(TRACE_FAILURE, ret);
 
-    MOCKER(TraceOpen).stubs().will(returnValue(-1));
+    MOCKER(TraceOpenWithOwnerSilent).stubs().will(returnValue(-1));
     ret = TraceRecorderSafeGetFd(&dirInfo, &fileInfo, &fd);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
@@ -1071,28 +1197,28 @@ TEST_F(TraceRecorderUtest, TestTraceRecorderSafeMkdirPath_Failed)
     GlobalMockObject::verify();
 
     MOCKER(vsnprintf_s).stubs().will(returnValue(0)).then(returnValue(-1));
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_SUCCESS));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_SUCCESS));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
     MOCKER(vsnprintf_s).stubs().will(returnValue(0)).then(returnValue(0)).then(returnValue(-1));
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_SUCCESS));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_SUCCESS));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_FAILURE));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_FAILURE));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
-    MOCKER(TraceMkdir).stubs().will(returnValue(TRACE_SUCCESS)).then(returnValue(TRACE_FAILURE));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_SUCCESS)).then(returnValue(TRACE_FAILURE));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
-    MOCKER(TraceMkdir)
+    MOCKER(TraceMkdirSilent)
         .stubs()
         .will(returnValue(TRACE_SUCCESS))
         .then(returnValue(TRACE_SUCCESS))
@@ -1101,12 +1227,7 @@ TEST_F(TraceRecorderUtest, TestTraceRecorderSafeMkdirPath_Failed)
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();
 
-    MOCKER(TraceMkdir)
-        .stubs()
-        .will(returnValue(TRACE_SUCCESS))
-        .then(returnValue(TRACE_SUCCESS))
-        .then(returnValue(TRACE_SUCCESS))
-        .then(returnValue(TRACE_FAILURE));
+    MOCKER(TraceMkdirSilent).stubs().will(returnValue(TRACE_FAILURE));
     ret = TraceRecorderSafeMkdirPath(&dirInfo);
     EXPECT_EQ(TRACE_FAILURE, ret);
     GlobalMockObject::verify();

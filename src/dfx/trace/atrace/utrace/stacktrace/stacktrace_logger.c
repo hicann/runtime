@@ -9,7 +9,9 @@
  */
 
 #include "stacktrace_logger.h"
+#include <errno.h>
 #include <fcntl.h>
+#include <unistd.h>
 #include "trace_system_api.h"
 #include "scd_util.h"
 
@@ -22,13 +24,15 @@
 typedef struct {
     char title[STACKTRACE_LOG_TITLE_SIZE];
     char path[SCD_MAX_FULLPATH_LEN + 1U];
+    uint32_t uid; // owner uid for logcat output, set together with path
+    uint32_t gid; // owner gid for logcat output, set together with path
     volatile int32_t logIndex;
     char logContent[STACKTRACE_LOG_MAX_NUM][STACKTRACE_LOG_SIZE];
 } StacktraceLogMgr;
 
 STATIC StacktraceLogMgr* g_stackLogMgr = NULL;
 
-void StacktraceLogSetPathSuffix(const char* path, const char* name, const char* suffix)
+void StacktraceLogSetPathSuffix(const char* path, const char* name, const char* suffix, uint32_t uid, uint32_t gid)
 {
     if (g_stackLogMgr == NULL) {
         return;
@@ -43,9 +47,14 @@ void StacktraceLogSetPathSuffix(const char* path, const char* name, const char* 
         LOGE("snprintf_s file path failed");
         return;
     }
+    g_stackLogMgr->uid = uid;
+    g_stackLogMgr->gid = gid;
 }
 
-void StacktraceLogSetPath(const char* path, const char* name) { StacktraceLogSetPathSuffix(path, name, ".txt"); }
+void StacktraceLogSetPath(const char* path, const char* name, uint32_t uid, uint32_t gid)
+{
+    StacktraceLogSetPathSuffix(path, name, ".txt", uid, gid);
+}
 
 void StacktraceLogInner(const char* format, ...)
 {
@@ -66,13 +75,64 @@ void StacktraceLogInner(const char* format, ...)
     va_end(args);
 }
 
+// Async-signal-safe write loop for the crash signal path: plain write/close
+// only, no SCD_DLOG_ERR logging (vsnprintf/printf are not reentrant and can
+// deadlock inside a signal handler). Dumper child process keeps the logging
+// ScdUtilWrite* helpers via silent=false.
+STATIC size_t StacktraceWriteSilent(int32_t fd, const void* data, size_t len)
+{
+    const char* buf = (const char*)data;
+    size_t done = 0;
+    while (done < len) {
+        ssize_t ret = write(fd, buf + done, len - done);
+        if (ret < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return done;
+        }
+        done += (size_t)ret;
+    }
+    return done;
+}
+
+void StackcoreLogSaveWithFlagSilent(uint32_t flag)
+{
+    if (g_stackLogMgr == NULL) {
+        return;
+    }
+
+    int32_t fd = TraceOpenWithOwnerSilent(g_stackLogMgr->path, flag, 0640, g_stackLogMgr->uid, g_stackLogMgr->gid);
+    if (fd < 0) {
+        // Signal path: return silently (LOGE is printf-based and not reentrant).
+        return;
+    }
+
+    (void)StacktraceWriteSilent(fd, g_stackLogMgr->title, strlen(g_stackLogMgr->title));
+    // Same trailing newline as the dumper-side ScdUtilWriteTitle, so the
+    // first STACKTRACE_LOG_RUN line never glues onto the title line.
+    (void)StacktraceWriteSilent(fd, "\n", 1U);
+    int32_t logNum = g_stackLogMgr->logIndex;
+    if (logNum > STACKTRACE_LOG_MAX_NUM) {
+        logNum = STACKTRACE_LOG_MAX_NUM;
+    }
+    for (int32_t i = 0; i < logNum; i++) {
+        (void)StacktraceWriteSilent(fd, g_stackLogMgr->logContent[i], strlen(g_stackLogMgr->logContent[i]));
+    }
+    (void)StacktraceWriteSilent(fd, "\n", 1U);
+    TraceClose(&fd);
+}
+
 void StackcoreLogSaveWithFlag(uint32_t flag)
 {
     if (g_stackLogMgr == NULL) {
         return;
     }
 
-    int32_t fd = TraceOpen(g_stackLogMgr->path, flag, 0640);
+    // Dumper child process (ScdReleaseLogCat): normal process context, keep
+    // the silent open (no convergence warnings on failure) plus logging write
+    // helpers for diagnosability.
+    int32_t fd = TraceOpenWithOwnerSilent(g_stackLogMgr->path, flag, 0640, g_stackLogMgr->uid, g_stackLogMgr->gid);
     if (fd < 0) {
         LOGE("open log file \"%s\" failed, fd=%d.", g_stackLogMgr->path, fd);
         return;
@@ -90,7 +150,10 @@ void StackcoreLogSaveWithFlag(uint32_t flag)
     TraceClose(&fd);
 }
 
-void StackcoreLogSave(void) { StackcoreLogSaveWithFlag((uint32_t)O_CREAT | (uint32_t)O_RDWR | (uint32_t)O_APPEND); }
+void StackcoreLogSave(void)
+{
+    StackcoreLogSaveWithFlagSilent((uint32_t)O_CREAT | (uint32_t)O_RDWR | (uint32_t)O_APPEND);
+}
 
 TraStatus StacktraceLogInit(const char* title)
 {
@@ -99,6 +162,10 @@ TraStatus StacktraceLogInit(const char* title)
         LOGE("malloc for stacktrace log failed, strerr=%s.", strerror(AdiagGetErrorCode()));
         return TRACE_FAILURE;
     }
+    // Default to the process owner until StacktraceLogSetPath provides the
+    // resolved uid/gid together with the output path.
+    g_stackLogMgr->uid = getuid();
+    g_stackLogMgr->gid = getgid();
     errno_t err = strcpy_s(g_stackLogMgr->title, STACKTRACE_LOG_TITLE_SIZE, title);
     STACK_CHK_EXPR_ACTION(
         err != EOK, return TRACE_FAILURE, "strcpy_s failed, result=%d, strerr=%s.", (int32_t)err,

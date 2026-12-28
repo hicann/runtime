@@ -41,7 +41,7 @@ STATIC TraStatus ScdInitLogCat(const ScdProcessArgs* args)
         return TRACE_FAILURE;
     }
 
-    StacktraceLogSetPath(args->filePath, args->fileName);
+    StacktraceLogSetPath(args->filePath, args->fileName, args->uid, args->gid);
     return TRACE_SUCCESS;
 }
 
@@ -50,7 +50,8 @@ STATIC void ScdReleaseLogCat(const ScdProcessArgs* args)
     uint32_t flag = (uint32_t)O_CREAT | (uint32_t)O_RDWR;
     flag |= (args->handleType == SCD_DUMP_THREADS_TXT) ? (uint32_t)O_APPEND : (uint32_t)O_TRUNC;
     StacktraceLogSetPathSuffix(
-        args->filePath, args->fileName, (args->handleType == SCD_DUMP_THREADS_TXT) ? ".txt" : ".log");
+        args->filePath, args->fileName, (args->handleType == SCD_DUMP_THREADS_TXT) ? ".txt" : ".log", args->uid,
+        args->gid);
     StackcoreLogSaveWithFlag(flag);
     StackcoreLogExit();
 }

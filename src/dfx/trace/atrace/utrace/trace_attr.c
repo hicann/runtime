@@ -16,8 +16,86 @@
 
 #define DEFAULT_ENV_TIMEOUT 0           // timeout default is 0
 #define MAX_ENV_TIMEOUT (3 * 60 * 1000) // max timeout 180s
+#define LOG_ENV_ASCEND_LOG_GID "ASCEND_LOG_GID"
+#define MAX_LOG_GID (UINT32_MAX - 1U)
 
 STATIC TraceInnerAttr g_traceAttr = {0};
+
+#ifdef ATRACE_API
+STATIC bool g_traceAttrLogGidConfigured = false;
+#endif
+
+#ifdef ATRACE_API
+STATIC bool TraceAttrIsGroupMember(uint32_t gid)
+{
+    if (geteuid() == 0) {
+        return true;
+    }
+    if ((gid == (uint32_t)getgid()) || (gid == (uint32_t)getegid())) {
+        return true;
+    }
+    int32_t groupNum = getgroups(0, NULL);
+    if (groupNum <= 0) {
+        return false;
+    }
+    gid_t* groupList = (gid_t*)AdiagMalloc((size_t)groupNum * sizeof(gid_t));
+    if (groupList == NULL) {
+        return false;
+    }
+    bool isMember = false;
+    if (getgroups(groupNum, groupList) == groupNum) {
+        for (int32_t i = 0; i < groupNum; i++) {
+            if ((uint32_t)groupList[i] == gid) {
+                isMember = true;
+                break;
+            }
+        }
+    }
+    AdiagFree(groupList);
+    return isMember;
+}
+#endif
+
+STATIC void TraceAttrInitLogGid(void)
+{
+#ifdef ATRACE_API
+    g_traceAttrLogGidConfigured = false;
+#endif
+#ifndef ATRACE_API
+    g_traceAttr.systemAttr.gid = getgid();
+    return;
+#else
+    const char* env = getenv(LOG_ENV_ASCEND_LOG_GID);
+    if (env == NULL) {
+        g_traceAttr.systemAttr.gid = getgid();
+        ADIAG_INF(
+            "env %s is not set, use process primary group %u.", LOG_ENV_ASCEND_LOG_GID, g_traceAttr.systemAttr.gid);
+        return;
+    }
+
+    errno = 0;
+    char* endPtr = NULL;
+    unsigned long value = strtoul(env, &endPtr, 10);
+    if ((env == endPtr) || (*endPtr != '\0') || (errno == ERANGE) || (value > MAX_LOG_GID)) {
+        ADIAG_RUN_INF(
+            "invalid %s(%s), expect an unsigned integer gid in [0, %u], use process primary group.",
+            LOG_ENV_ASCEND_LOG_GID, env, MAX_LOG_GID);
+        g_traceAttr.systemAttr.gid = getgid();
+        return;
+    }
+    uint32_t gid = (uint32_t)value;
+    if (!TraceAttrIsGroupMember(gid)) {
+        g_traceAttr.systemAttr.gid = getgid();
+        ADIAG_RUN_INF(
+            "%s(%u) is not a group of current user, expect a gid of current user's groups, use process primary group.",
+            LOG_ENV_ASCEND_LOG_GID, gid);
+        return;
+    }
+    g_traceAttrLogGidConfigured = true;
+    g_traceAttr.systemAttr.gid = gid;
+    ADIAG_RUN_INF("set atrace gid by env %s(%u).", LOG_ENV_ASCEND_LOG_GID, gid);
+#endif
+}
 
 STATIC void TraceAttrPlatformInit(void)
 {
@@ -111,6 +189,7 @@ STATIC TraStatus TraceAttrTimeInit(void)
 
 STATIC void TraceAttrEnvInit(void)
 {
+    TraceAttrInitLogGid();
     g_traceAttr.systemAttr.envTimeout = DEFAULT_ENV_TIMEOUT;
     const char* env = NULL;
     MM_SYS_GET_ENV(MM_ENV_ASCEND_LOG_DEVICE_FLUSH_TIMEOUT, (env));
@@ -143,6 +222,10 @@ const char* TraceAttrGetTime(void) { return (const char*)g_traceAttr.systemAttr.
 uint32_t TraceAttrGetUid(void) { return g_traceAttr.systemAttr.uid; }
 
 uint32_t TraceAttrGetGid(void) { return g_traceAttr.systemAttr.gid; }
+
+#ifdef ATRACE_API
+bool TraceAttrIsLogGidConfigured(void) { return g_traceAttrLogGidConfigured; }
+#endif
 
 TraStatus TraceSetGlobalAttr(const TraceGlobalAttr* attr)
 {

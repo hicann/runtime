@@ -18,6 +18,7 @@
 #include "stacktrace_logger.h"
 #include "trace_system_api.h"
 #include "trace_recorder.h"
+#include "trace_attr.h"
 #include "adiag_print.h"
 #include "adiag_utils.h"
 #include "stacktrace_unwind_reg.h"
@@ -93,11 +94,13 @@ STATIC TraStatus DumperSignalSetArgs(const TraceSignalInfo* info)
     }
     StacktraceLogSetPathSuffix(
         g_dumperMgr.args.filePath, g_dumperMgr.args.fileName,
-        ScdSignalIsBinDump(info->signo, info->siginfo) ? ".log" : ".txt");
+        ScdSignalIsBinDump(info->signo, info->siginfo) ? ".log" : ".txt", TraceAttrGetUid(), TraceAttrGetGid());
     g_dumperMgr.args.crashTime = info->timeStamp;
     g_dumperMgr.args.pid = pid;
     g_dumperMgr.args.tid = tid;
     g_dumperMgr.args.signo = info->signo;
+    g_dumperMgr.args.uid = TraceAttrGetUid();
+    g_dumperMgr.args.gid = TraceAttrGetGid();
 
     return TRACE_SUCCESS;
 }

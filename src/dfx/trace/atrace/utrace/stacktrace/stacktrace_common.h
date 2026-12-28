@@ -57,6 +57,8 @@ typedef struct ScdProcessArgs {
     int32_t pid;      // the crashing process
     int32_t crashTid; // the crashing thread
     int32_t signo;
+    uint32_t uid;     // owner uid resolved by the crashing process
+    uint32_t gid;     // owner gid resolved by the crashing process
     uint64_t crashTime;
     uintptr_t stackBaseAddr;
     siginfo_t si;
@@ -68,9 +70,11 @@ typedef struct ScdProcessArgs {
 
 // [parent process] ---fork---> [child process]
 typedef struct {
-    int32_t pid; // the crashing process
-    int32_t tid; // the crashing thread
+    int32_t pid;  // the crashing process
+    int32_t tid;  // the crashing thread
     int32_t signo;
+    uint32_t uid; // owner uid for stacktrace output
+    uint32_t gid; // owner gid for stacktrace output
     uint64_t crashTime;
     uintptr_t stackBaseAddr;
     siginfo_t siginfo;
