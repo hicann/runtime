@@ -133,6 +133,12 @@ main() {
   local rts_bin_path=""
   local rts_dir extra_ld_library_path library_path
 
+  # Reject missing or empty lists before downloading and extracting the test package.
+  if [[ ! -f "${param_file}" ]] || ! grep -qvE '^[[:space:]]*(#|$)' "${param_file}"; then
+    echo "No runnable test cases in ${param_file}" >&2
+    exit 1
+  fi
+
   resolve_rts_package_url || exit 1
   rts_bin_path="$(resolve_rts_bin)" || exit 1
 
@@ -161,7 +167,7 @@ main() {
       continue
     fi
 
-    if [[ "${line}" == \#* ]]; then
+    if [[ "${line}" =~ ^[[:space:]]*# ]]; then
       continue
     fi
 
@@ -173,6 +179,10 @@ main() {
     fi
   done < "${param_file}"
   echo "Execution complete: total=${total_count}, failed=${fail_count}"
+  if [[ ${total_count} -eq 0 ]]; then
+    echo "No test cases found in ${param_file}" >&2
+    exit 1
+  fi
   if [[ ${fail_count} -ne 0 ]]; then
     exit 1
   fi
