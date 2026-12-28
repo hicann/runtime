@@ -175,6 +175,9 @@ checkopts() {
     echo "ERROR: --ut_timeout must be a non-negative integer seconds"
     exit 1
   fi
+  # Compare decimal strings without Bash interpreting leading zeros as octal.
+  UT_TIMEOUT="${UT_TIMEOUT#"${UT_TIMEOUT%%[!0]*}"}"
+  UT_TIMEOUT="${UT_TIMEOUT:-0}"
 }
 
 # check if changed files only include docs/, docs/guidelines/, example/, .claude/, .opencode/ or markdown files
@@ -379,7 +382,7 @@ run_ut() {
     local ut_dir="${BUILD_PATH}/${ut_path_map["${UT_TARGET}"]}"
     echo "ut_dir = ${ut_dir}"
     local exec_file_cnt=0
-    if [[ "${UT_TIMEOUT}" -gt 0 ]] && ! command -v timeout >/dev/null 2>&1; then
+    if [[ "${UT_TIMEOUT}" != 0 ]] && ! command -v timeout >/dev/null 2>&1; then
       echo "ERROR: timeout command not found. Please install timeout command or run with --ut_timeout=0"
       return 1
     fi
@@ -405,7 +408,7 @@ run_ut() {
             --gdb-timeout "${UT_CRASH_GDB_TIMEOUT:-60}" --preload "$ut_preload" -- \
             "$ut_exec" "--gtest_output=xml:${report_dir}/${filename}.xml"
           ret=$?
-        elif [[ "${UT_TIMEOUT}" -gt 0 ]]; then
+        elif [[ "${UT_TIMEOUT}" != 0 ]]; then
           timeout "${UT_TIMEOUT}s" env "LD_PRELOAD=$ut_preload" \
             "$ut_exec" "--gtest_output=xml:${report_dir}/${filename}.xml"
           ret=$?
@@ -416,7 +419,7 @@ run_ut() {
         fi
         set -e
 
-        if [[ "${UT_TIMEOUT}" -gt 0 && (${ret} -eq 124 || ${ret} -eq 137) ]]; then
+        if [[ "${UT_TIMEOUT}" != 0 && (${ret} -eq 124 || ${ret} -eq 137) ]]; then
           echo "ERROR: UT ${filename} timed out after ${UT_TIMEOUT}s"
           return 1
         elif [[ ${ret} -ne 0 ]]; then
