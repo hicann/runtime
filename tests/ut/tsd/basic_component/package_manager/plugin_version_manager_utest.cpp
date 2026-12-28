@@ -178,6 +178,22 @@ TEST_F(PluginVersionManagerComponentTest, ShouldLoadCompatPluginPkg_DeviceVersio
     EXPECT_FALSE(pm.GetPackageManager().pluginVersion_.ShouldLoadCompatPluginPkg("cann-hcomm-compat.tar.gz"));
 }
 
+TEST_F(PluginVersionManagerComponentTest, ShouldLoadCompatPluginPkg_DeviceIdleFallsBackToCheckcode)
+{
+    ProcessModeManager pm(deviceId, 0);
+    pm.GetPackageManager().pluginVersion_.SetPluginUpdateStrategy(tsd::PluginUpdateStrategy::PLUGIN_NOT_FORCE_UPDATE);
+    pm.GetPackageManager().pluginVersion_.SetHasComputedPluginStrategy(true);
+    pm.GetPackageManager().ctx_.deviceIdle = true;
+    PackageProcessConfig::GetInstance()->hostPluginVersions_["cann-hcomm-compat.tar.gz"] = {
+        "8.4.0", "20260114_115609804"};
+    pm.GetPackageManager().pluginVersion_.GetDevicePluginVersions()["cann-hcomm-compat.tar.gz"] = {
+        "8.5.0", "20260114_115609804"};
+    pm.GetPackageManager().hashStore_.GetPkgHostHashValue()["cann-hcomm-compat.tar.gz"] = "hash_host";
+    pm.GetPackageManager().hashStore_.GetPkgDeviceHashValue()["cann-hcomm-compat.tar.gz"] = "hash_dev";
+
+    EXPECT_TRUE(pm.GetPackageManager().pluginVersion_.ShouldLoadCompatPluginPkg("cann-hcomm-compat.tar.gz"));
+}
+
 TEST_F(PluginVersionManagerComponentTest, ShouldLoadCompatPluginPkg_HostVersionNewer_ReturnsTrue)
 {
     ProcessModeManager pm(deviceId, 0);
@@ -278,4 +294,23 @@ TEST_F(PluginVersionManagerComponentTest, HandleDevicePluginVersionRsp_FailureCo
     EXPECT_EQ(versions.at("plugin.tar.gz").version, "8.4.0");
     EXPECT_EQ(versions.at("plugin.tar.gz").timestamp, "20260731");
     EXPECT_EQ(manager.GetPackageManager().ctx_.pkgRspCode, ResponseCode::FAIL);
+}
+
+TEST_F(PluginVersionManagerComponentTest, HandleDevicePluginVersionRsp_StoresIdleFlag)
+{
+    ProcessModeManager manager(deviceId, 0);
+    HDCMessage msg;
+    msg.set_tsd_rsp_code(0U);
+    msg.set_device_idle(true);
+
+    manager.GetPackageManager().pluginVersion_.HandleDevicePluginVersionRsp(msg);
+
+    EXPECT_TRUE(manager.GetPackageManager().ctx_.deviceIdle);
+
+    HDCMessage idleClearedMsg;
+    idleClearedMsg.set_tsd_rsp_code(0U);
+    idleClearedMsg.set_device_idle(false);
+    manager.GetPackageManager().pluginVersion_.HandleDevicePluginVersionRsp(idleClearedMsg);
+
+    EXPECT_FALSE(manager.GetPackageManager().ctx_.deviceIdle);
 }
