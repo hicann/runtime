@@ -44,7 +44,7 @@ Implements cache memory operations on the device.
 | --- | --- |
 | src | Int, address of the device memory to be operated.|
 | size | Int, size of the device memory to be operated, in bytes.|
-| cmoType | Int, cache memory operation type. See [aclrtCmoType](../datatypes/aclrtCmoType.md).<br>Currently, only `ACL_RT_CMO_TYPE_PREFETCH` (memory prefetch) is supported.|
+| cmoType | Int, cache memory operation type. See [aclrtCmoType](../datatypes/aclrtCmoType.md).|
 | stream | Int, stream.|
 
 ## Return Values

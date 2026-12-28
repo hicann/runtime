@@ -57,7 +57,7 @@ Performs cache memory operations on the device. This is an asynchronous API.
 | --- | :---: | --- |
 | src | Input | Device memory address to be operated on.<br>Only cache memory operations on the current device are supported. |
 | size | Input | Size of the device memory to be operated on, in bytes. |
-| cmoType | Input | Cache memory operation type. See [aclrtCmoType](25-02_Enumerations.md#aclrtCmoType) for the type definition.<br>Currently, only `ACL_RT_CMO_TYPE_PREFETCH` (memory prefetch) is supported. |
+| cmoType | Input | Cache memory operation type. See [aclrtCmoType](25-02_Enumerations.md#aclrtCmoType) for the type definition. |
 | stream | Input | Stream for executing the memory operation task. See [aclrtStream](25-05_Typedefs.md#aclrtStream) for the type definition. |
 
 ### Return Values
@@ -337,7 +337,7 @@ Performs cache memory operations on the device using a memory descriptor (second
 | Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | cmoDesc | Input | Pointer to the cache memory descriptor address, which is a device-side memory address.<br>Call aclrtCmoSetDesc to set the memory descriptor first, and then pass the address pointer of the memory descriptor as an input parameter to this API. |
-| cmoType | Input | Cache memory operation type. See [aclrtCmoType](25-02_Enumerations.md#aclrtCmoType) for the type definition.<br>Currently, only `ACL_RT_CMO_TYPE_PREFETCH` (memory prefetch) is supported. |
+| cmoType | Input | Cache memory operation type. See [aclrtCmoType](25-02_Enumerations.md#aclrtCmoType) for the type definition. |
 | stream | Input | Stream for executing the memory operation task. See [aclrtStream](25-05_Typedefs.md#aclrtStream) for the type definition. |
 | reserve | Input | Reserved parameter. Currently, pass NULL. |
 

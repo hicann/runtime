@@ -44,7 +44,7 @@
 | --- | --- |
 | src | int，待操作的Device内存的地址。 |
 | size | int，待操作的Device内存大小，单位Byte。 |
-| cmoType | int，Cache内存操作类型。参考[aclrtCmoType](../datatypes/aclrtCmoType.md)<br>当前仅支持ACL_RT_CMO_TYPE_PREFETCH（内存预取）。 |
+| cmoType | int，Cache内存操作类型。参考[aclrtCmoType](../datatypes/aclrtCmoType.md) |
 | stream | int，指定stream。 |
 
 ## 返回值说明
