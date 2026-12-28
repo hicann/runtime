@@ -707,6 +707,10 @@ Atlas A3系列产品：不支持ACL\_PROF\_OPTYPE。
 - ACL\_PROF\_STORAGE\_LIMIT ：指定落盘目录允许存放的最大文件容量，有效取值范围为\[200, 4294967295\]，单位为MB。
 - ACL\_PROF\_SYS\_HARDWARE\_MEM\_FREQ：片上内存读写速率、QoS传输带宽、LLC三级缓存带宽、加速器带宽、SoC传输带宽、组件内存占用等的采集频率，范围\[1,100\]，单位Hz。不同产品的采集内容略有差异，请以实际结果为准。已知在安装有glibc<2.34的环境上采集memory数据，可能触发glibc的一个已知[Bug 19329](https://sourceware.org/bugzilla/show_bug.cgi?id=19329)，通过升级环境的glibc版本可解决此问题。
 
+    <!-- npu="960" id115 -->
+    Ascend 960DT系列产品，Qos和SoC支持的采集频率最大支持配置10000，其他采集项支持的最大采集频率仍为100，若配置超出范围，其他采集项则按照最大采集频率100进行采集。
+    <!-- end id115 -->
+
     <!-- npu="950" id93 -->
     Ascend 950PR&950DT系列产品，Qos和SoC支持的采集频率最大支持配置10000，其他采集项支持的最大采集频率仍为100，若配置超出范围，其他采集项则按照最大采集频率100进行采集。
     <!-- end id93 -->
@@ -2470,23 +2474,23 @@ typedef enum {
 枚举项说明如下：
 
 - **ACL_STREAM_ATTR_FAILURE_MODE**
-  
+
   当Stream上的任务执行出错时，可通过该属性设置Stream的任务调度模式，以便控制某个任务失败后是否继续执行下一个任务。
-  
+
   默认Stream不支持设置任务调度模式。
 
   <!-- npu="960,950,A3,910b,910,310p,310b" id58 -->
   当Stream上设置了遇错即停模式，该Stream所在的Context下的其他Stream也是遇错即停。
   <!-- end id58 -->
-  
+
   通过该属性设置任务调度模式，与[aclrtSetStreamFailureMode](06_stream_management.md#aclrtSetStreamFailureMode)接口的功能一致。
 
 - **ACL_STREAM_ATTR_FLOAT_OVERFLOW_CHECK**
 
   当与上层训练框架（例如PyTorch）对接时，针对指定Stream，可通过该属性打开或关闭溢出检测开关。关闭后，将无法通过溢出检测算子获取任务是否溢出。
-  
+
   打开或关闭溢出检测开关后，仅对后续新下发的任务生效，已下发的任务仍维持原样。
-  
+
   通过该属性设置溢出检测开关，与[aclrtSetStreamOverflowSwitch](06_stream_management.md#aclrtSetStreamOverflowSwitch)接口的功能一致。
 
 - **ACL_STREAM_ATTR_USER_CUSTOM_TAG**
@@ -2498,9 +2502,9 @@ typedef enum {
 - **ACL_STREAM_ATTR_CACHE_OP_INFO**
 
   基于捕获方式构建模型运行实例场景下，通过该属性设置Stream的算子信息缓存开关，以便于控制后续采集性能数据时是否附带算子信息。
-  
+
   该属性需与其它接口配合使用，请参见[aclrtCacheLastTaskOpInfo](24_other_APIs.md#aclrtCacheLastTaskOpInfo)中的接口调用流程。
-  
+
   跨Stream的任务捕获时，与主流关联的其他Stream，其算子信息缓存开关状态与主流一致。
 
 - **ACL_STREAM_ATTR_PRIORITY**
@@ -2518,8 +2522,8 @@ typedef enum {
   - aclrtLaunchSIMTKernelWithArgsArray
   - aclrtLaunchSIMTKernelWithHostArgs
   - aclmdlRIExecuteAsync
-  
-  通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置，通过[aclrtGetStreamAttribute](06_stream_management.md#aclrtGetStreamAttribute)接口获取。属性值说明请参见[aclrtStreamAttrValue](25-04_Structs.md#aclrtStreamAttrValue)中的launchBlockingMode。 
+
+  通过[aclrtSetStreamAttribute](06_stream_management.md#aclrtSetStreamAttribute)接口设置，通过[aclrtGetStreamAttribute](06_stream_management.md#aclrtGetStreamAttribute)接口获取。属性值说明请参见[aclrtStreamAttrValue](25-04_Structs.md#aclrtStreamAttrValue)中的launchBlockingMode。
 
   <!-- npu="950,960,A3,910b" id84 -->
   对于Ascend 950PR&950DT系列产品、Ascend 960DT系列产品、Atlas A3系列产品、Atlas A2系列产品，支持设置或获取`ACL_STREAM_LAUNCH_BLOCKING_MODE`属性。不支持对使用[aclmdlRIBindStream](15_model_running_instance_management.md#aclmdlRIBindStream)接口绑定模型运行实例的Stream设置或获取该属性。不支持对调用[aclrtCreateStreamWithConfig](06_stream_management.md#aclrtCreateStreamWithConfig)接口，将flag设置为ACL_STREAM_PERSISTENT、ACL_STREAM_CPU_SCHEDULE或ACL_STREAM_DEVICE_USE_ONLY创建的Stream设置或获取该属性。设置或获取该属性时，stream参数指定的Stream必须是不在捕获状态的Stream。
