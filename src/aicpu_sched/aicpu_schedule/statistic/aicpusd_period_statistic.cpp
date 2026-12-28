@@ -115,6 +115,7 @@ int32_t AicpuSdPeriodStatistic::SetThreadAffinity() const
     }
     const pthread_t threadId = pthread_self();
     cpu_set_t cpuset;
+    CPU_ZERO(&cpuset);
     std::string cpuIdList;
     for (const auto cpuId : ccpuIds) {
         CPU_SET(cpuId, &cpuset);

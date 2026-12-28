@@ -156,6 +156,7 @@ int32_t AicpuMc2MaintenanceThread::SetMc2MantenanceThreadAffinity()
         pthread_t threadId = pthread_self();
         threadId_ = GetTid();
         cpu_set_t cpuset;
+        CPU_ZERO(&cpuset);
         std::string cpuIdList;
         for (const auto cpuId : ccpuIds) {
             CPU_SET(cpuId, &cpuset);
