@@ -33,7 +33,13 @@ struct TypeInfoBatch {
 
 ProfReporterMgr::ProfReporterMgr() : isStarted_(false), isUploadStarted_(false), isSyncReporter_(false)
 {
-    indexMap_ = {
+    typeInfoIndexMap_ = {
+        {MSPROF_REPORT_ACL_LEVEL, 0},
+        {MSPROF_REPORT_MODEL_LEVEL, 0},
+        {MSPROF_REPORT_NODE_LEVEL, 0},
+        {MSPROF_REPORT_HCCL_NODE_LEVEL, 0},
+        {MSPROF_REPORT_RUNTIME_LEVEL, 0}};
+    dataFormatIndexMap_ = {
         {MSPROF_REPORT_ACL_LEVEL, 0},
         {MSPROF_REPORT_MODEL_LEVEL, 0},
         {MSPROF_REPORT_NODE_LEVEL, 0},
@@ -323,7 +329,8 @@ void ProfReporterMgr::SaveDataFormat(bool isLastChunk)
         // combined hash map data
         std::string saveHashData;
         size_t currentHashSize = dataFormat.second.size();
-        for (size_t i = indexMap_[dataFormat.first]; i < currentHashSize; i++) {
+        const size_t startIndex = dataFormatIndexMap_[dataFormat.first];
+        for (size_t i = startIndex; i < currentHashSize; i++) {
             saveHashData.append(
                 std::to_string(dataFormat.first) + "_" + std::to_string(dataFormat.second[i].first) +
                 HASH_DIC_DELIMITER + dataFormat.second[i].second + "\n");
@@ -331,7 +338,6 @@ void ProfReporterMgr::SaveDataFormat(bool isLastChunk)
         if (saveHashData.empty()) {
             continue;
         }
-        indexMap_[dataFormat.first] = currentHashSize;
         // construct ProfileFileChunk data
         SHARED_PTR_ALIA<ProfileFileChunk> fileChunk = nullptr;
         MSVP_MAKE_SHARED0_NODO(fileChunk, ProfileFileChunk, break);
@@ -340,10 +346,21 @@ void ProfReporterMgr::SaveDataFormat(bool isLastChunk)
         int32_t ret =
             analysis::dvvp::transport::UploaderMgr::instance()->UploadData(std::to_string(DEFAULT_HOST_ID), fileChunk);
         if (ret != PROFILING_SUCCESS) {
-            MSPROF_LOGE(
-                "Data format upload data failed, level: %u, dataLen:%zu bytes", dataFormat.first, saveHashData.size());
+            auto failedItr = failedDataFormatStartIndexMap_.find(dataFormat.first);
+            if (failedItr != failedDataFormatStartIndexMap_.end() && failedItr->second == startIndex) {
+                MSPROF_LOGD(
+                    "Data format upload data is still retrying, level: %u, dataLen: %zu bytes", dataFormat.first,
+                    saveHashData.size());
+            } else {
+                MSPROF_LOGE(
+                    "Data format upload data failed, level: %u, dataLen: %zu bytes", dataFormat.first,
+                    saveHashData.size());
+                failedDataFormatStartIndexMap_[dataFormat.first] = static_cast<uint32_t>(startIndex);
+            }
             continue;
         }
+        failedDataFormatStartIndexMap_.erase(dataFormat.first);
+        dataFormatIndexMap_[dataFormat.first] = currentHashSize;
         MSPROF_EVENT(
             "total_size_data_format[%u], save data format length: %zu bytes, data format size: %zu", dataFormat.first,
             saveHashData.size(), dataFormat.second.size());
@@ -353,12 +370,12 @@ void ProfReporterMgr::SaveDataFormat(bool isLastChunk)
 void ProfReporterMgr::SaveData(bool isLastChunk)
 {
     // Callers (Run / FlushHostReporters) hold notifyMtx_ while saving, which serializes every
-    // access to indexMap_; StopReporters resets it only after the upload thread has joined.
+    // access to the upload cursors; StopReporters resets them only after the upload thread has joined.
     std::vector<TypeInfoBatch> batches;
     {
         std::lock_guard<std::mutex> lk(regTypeInfoMtx_);
         for (auto& typeInfo : reportTypeInfoMapVec_) {
-            const size_t startIndex = indexMap_[typeInfo.first];
+            const size_t startIndex = typeInfoIndexMap_[typeInfo.first];
             if (startIndex >= typeInfo.second.size()) {
                 continue;
             }
@@ -404,7 +421,7 @@ void ProfReporterMgr::SaveData(bool isLastChunk)
             continue;
         }
         failedStartIndexMap_.erase(batch.level);
-        indexMap_[batch.level] = batch.startIndex + batch.entries.size();
+        typeInfoIndexMap_[batch.level] = batch.startIndex + batch.entries.size();
         MSPROF_EVENT(
             "total_size_type_info[%u], save type info length: %zu bytes, type info size: %zu", batch.level,
             saveHashData.size(), batch.entries.size());
@@ -447,10 +464,14 @@ int32_t ProfReporterMgr::StopReporters()
     isSyncReporter_ = false;
     reporters_.clear();
     adprofReporters_.clear();
-    for (auto& index : indexMap_) {
+    for (auto& index : typeInfoIndexMap_) {
+        index.second = 0;
+    }
+    for (auto& index : dataFormatIndexMap_) {
         index.second = 0;
     }
     failedStartIndexMap_.clear();
+    failedDataFormatStartIndexMap_.clear();
     return PROFILING_SUCCESS;
 }
 

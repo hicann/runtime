@@ -469,6 +469,7 @@ static bool uploadEntered = false;
 static bool uploadReleased = false;
 static bool registered = false;
 static int32_t registerRet = PROFILING_FAILED;
+static std::map<std::pair<std::string, uint16_t>, uint32_t> uploadFailuresRemaining;
 
 static void Reset()
 {
@@ -480,6 +481,7 @@ static void Reset()
     uploadReleased = false;
     registered = false;
     registerRet = PROFILING_FAILED;
+    uploadFailuresRemaining.clear();
 }
 
 static void ClearCaptured()
@@ -496,6 +498,15 @@ static int32_t UploadDataStub(
     capturedChunks[fileChunkReq->fileName].append(fileChunkReq->chunk);
     uploadEntered = true;
     cv.notify_all();
+    for (auto& failure : uploadFailuresRemaining) {
+        const std::string& fileName = failure.first.first;
+        const uint16_t level = failure.first.second;
+        if (fileName == fileChunkReq->fileName && failure.second > 0 &&
+            fileChunkReq->chunk.rfind(std::to_string(level) + "_", 0) == 0) {
+            --failure.second;
+            return PROFILING_FAILED;
+        }
+    }
     if (blockUpload) {
         cv.wait(lk, [] { return uploadReleased; });
     }
@@ -527,6 +538,12 @@ static void SetBlockUpload(bool block)
     blockUpload = block;
 }
 
+static void SetUploadFailures(const std::string& fileName, uint16_t level, uint32_t failures)
+{
+    std::lock_guard<std::mutex> lk(mtx);
+    uploadFailuresRemaining[std::make_pair(fileName, level)] = failures;
+}
+
 static std::string GetCaptured(const std::string& fileName)
 {
     std::lock_guard<std::mutex> lk(mtx);
@@ -556,6 +573,7 @@ static int32_t GetRegisterRet()
 } // namespace prof_reporter_save_stub
 
 const std::string TYPE_INFO_DIC_FILE = "unaging.additional.type_info_dic";
+const std::string DATA_FORMAT_DIC_FILE = "unaging.additional.data_format_dic";
 
 class PROF_REPORTER_SAVE_UTEST : public testing::Test {
 protected:
@@ -608,6 +626,81 @@ TEST_F(PROF_REPORTER_SAVE_UTEST, SaveData_RetainsTypeInfoWhenUploadFails)
     mgr.FlushHostReporters();
     EXPECT_EQ(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(expectedEntry))
         << "type info that was uploaded successfully must not be uploaded again";
+}
+
+TEST_F(PROF_REPORTER_SAVE_UTEST, SaveDataFormat_UsesIndependentProgress)
+{
+    auto& mgr = Dvvp::Collect::Report::ProfReporterMgr::GetInstance();
+    const uint16_t level = 6000;
+    const std::string typeEntry = "6000_9201:independent_type\n";
+    const std::string formatEntry = "6000_9201:{\"version\":1.0}\n";
+    ASSERT_EQ(PROFILING_SUCCESS, mgr.RegReportTypeInfo(level, 9201, "independent_type"));
+    ASSERT_EQ(PROFILING_SUCCESS, mgr.RegReportDataFormat(level, 9201, "{\"version\":1.0}"));
+
+    prof_reporter_save_stub::ClearCaptured();
+    mgr.FlushHostReporters();
+
+    EXPECT_NE(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(typeEntry));
+    EXPECT_NE(std::string::npos, prof_reporter_save_stub::GetCaptured(DATA_FORMAT_DIC_FILE).find(formatEntry));
+}
+
+TEST_F(PROF_REPORTER_SAVE_UTEST, SaveData_RetryIsIndependentFromDataFormatProgress)
+{
+    auto& mgr = Dvvp::Collect::Report::ProfReporterMgr::GetInstance();
+    const uint16_t level = 6001;
+    const std::string typeEntry = "6001_9202:retry_type\n";
+    const std::string formatEntry = "6001_9202:{\"version\":1.0}\n";
+    ASSERT_EQ(PROFILING_SUCCESS, mgr.RegReportTypeInfo(level, 9202, "retry_type"));
+    ASSERT_EQ(PROFILING_SUCCESS, mgr.RegReportDataFormat(level, 9202, "{\"version\":1.0}"));
+
+    prof_reporter_save_stub::SetUploadFailures(TYPE_INFO_DIC_FILE, level, 1);
+    prof_reporter_save_stub::ClearCaptured();
+    mgr.FlushHostReporters();
+    EXPECT_NE(std::string::npos, prof_reporter_save_stub::GetCaptured(DATA_FORMAT_DIC_FILE).find(formatEntry));
+
+    prof_reporter_save_stub::ClearCaptured();
+    mgr.FlushHostReporters();
+    EXPECT_NE(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(typeEntry))
+        << "type info must be retried after its upload fails";
+    EXPECT_EQ(std::string::npos, prof_reporter_save_stub::GetCaptured(DATA_FORMAT_DIC_FILE).find(formatEntry))
+        << "data format uploaded successfully must not be uploaded again";
+
+    prof_reporter_save_stub::ClearCaptured();
+    mgr.FlushHostReporters();
+    EXPECT_EQ(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(typeEntry))
+        << "successfully retried type info must not be uploaded again";
+    EXPECT_EQ(std::string::npos, prof_reporter_save_stub::GetCaptured(DATA_FORMAT_DIC_FILE).find(formatEntry))
+        << "data format uploaded successfully must not be uploaded again";
+}
+
+TEST_F(PROF_REPORTER_SAVE_UTEST, SaveDataFormat_RetryIsIndependentFromTypeInfoProgress)
+{
+    auto& mgr = Dvvp::Collect::Report::ProfReporterMgr::GetInstance();
+    const uint16_t level = 6002;
+    const std::string typeEntry = "6002_9203:independent_type\n";
+    const std::string formatEntry = "6002_9203:{\"version\":1.0}\n";
+    ASSERT_EQ(PROFILING_SUCCESS, mgr.RegReportTypeInfo(level, 9203, "independent_type"));
+    ASSERT_EQ(PROFILING_SUCCESS, mgr.RegReportDataFormat(level, 9203, "{\"version\":1.0}"));
+
+    prof_reporter_save_stub::SetUploadFailures(DATA_FORMAT_DIC_FILE, level, 1);
+    prof_reporter_save_stub::ClearCaptured();
+    mgr.FlushHostReporters();
+    EXPECT_NE(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(typeEntry));
+    EXPECT_NE(std::string::npos, prof_reporter_save_stub::GetCaptured(DATA_FORMAT_DIC_FILE).find(formatEntry));
+
+    prof_reporter_save_stub::ClearCaptured();
+    mgr.FlushHostReporters();
+    EXPECT_EQ(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(typeEntry))
+        << "type info uploaded successfully must not be uploaded again";
+    EXPECT_NE(std::string::npos, prof_reporter_save_stub::GetCaptured(DATA_FORMAT_DIC_FILE).find(formatEntry))
+        << "data format must be retried after its upload fails";
+
+    prof_reporter_save_stub::ClearCaptured();
+    mgr.FlushHostReporters();
+    EXPECT_EQ(std::string::npos, prof_reporter_save_stub::GetCaptured(TYPE_INFO_DIC_FILE).find(typeEntry))
+        << "type info uploaded successfully must not be uploaded again";
+    EXPECT_EQ(std::string::npos, prof_reporter_save_stub::GetCaptured(DATA_FORMAT_DIC_FILE).find(formatEntry))
+        << "successfully retried data format must not be uploaded again";
 }
 
 TEST_F(PROF_REPORTER_SAVE_UTEST, SaveData_DoesNotBlockRegistrationDuringUpload)
