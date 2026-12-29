@@ -1038,7 +1038,7 @@ aclError aclrtGetThreadLastTaskIdAndStreamId(uint32_t *taskId, uint32_t *streamI
 - IPV350：不支持
 <!-- end id3346 -->
 <!-- npu="5162A" id5015 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id5015 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/12_execution_control_res.md#id20 -->
 

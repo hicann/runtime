@@ -516,7 +516,7 @@ aclError aclrtMallocWithCfg(void **devPtr, size_t size, aclrtMemMallocPolicy pol
 - IPV350：不支持
 <!-- end id595 -->
 <!-- npu="5162A" id6798 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id6798 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id4 -->
 
@@ -549,6 +549,10 @@ policy处支持配置单个枚举项，也支持配置多个枚举项按位或�
 - 用于区分高、低带宽：ACL\_MEM\_TYPE\_LOW\_BAND\_WIDTH、ACL\_MEM\_TYPE\_HIGH\_BAND\_WIDTH
 - 用于控制申请的内存在用户态为只读：ACL\_MEM\_ACCESS\_USER\_SPACE\_READONLY
 - 剩下其他基础内存分配规则：例如ACL\_MEM\_MALLOC\_HUGE\_FIRST、ACL\_MEM\_MALLOC\_HUGE\_ONLY、ACL\_MEM\_MALLOC\_NORMAL\_ONLY等
+
+<!-- npu="5162A" id6805 -->
+- 对于Hisilicon5162A，`cfg`参数不生效。接口按照[aclrtMalloc](#aclrtMalloc)接口的方式申请内存。
+<!-- end id6805 -->
 
 <br>
 <br>
@@ -773,7 +777,7 @@ aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free, size_t *total)
 - IPV350：支持
 <!-- end id469 -->
 <!-- npu="5162A" id6802 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id6802 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/11-01_device_memory_malloc_and_free_res.md#id8 -->
 
@@ -797,6 +801,10 @@ aclError aclrtGetMemInfo(aclrtMemAttr attr, size_t *free, size_t *total)
 
 - 调用本接口前必须先指定用于计算的Device（例如调用aclrtSetDevice接口指定用于计算的Device），因此本接口中不体现Device ID。
 - 请根据实际硬件支持的情况选择相应的内存属性；否则，通过本接口获取的空闲大小和总大小都将为0。如果硬件不支持HBM内存，在查询HBM内存信息时，接口将自动转换为查询DDR内存信息，例如，查询ACL\_HBM\_MEM时，接口实际会查询ACL\_DDR\_MEM。
+
+<!-- npu="5162A" id6806 -->
+- 对于Hisilicon5162A，接口忽略传入的`attr`值，统一按`ACL_DDR_MEM_NORMAL`查询普通DDR内存的空闲大小和总大小。
+<!-- end id6806 -->
 
 <br>
 <br>

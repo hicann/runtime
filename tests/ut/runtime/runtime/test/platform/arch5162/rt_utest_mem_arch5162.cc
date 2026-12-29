@@ -353,7 +353,7 @@ TEST_F(Arch5162MemTest, ApiImplMemGetInfoEx_MissingContext_ReturnContextNull)
     EXPECT_EQ(totalSize, 29U);
 }
 
-TEST_F(Arch5162MemTest, ApiImplMemGetInfoEx_ForwardsDeviceTypeAndOutputs)
+TEST_F(Arch5162MemTest, ApiImplMemGetInfoEx_QueriesNormalDdrAndReturnsOutputs)
 {
     ApiImpl api;
     NpuDriver driver;
@@ -370,7 +370,7 @@ TEST_F(Arch5162MemTest, ApiImplMemGetInfoEx_ForwardsDeviceTypeAndOutputs)
     MOCKER_CPP_VIRTUAL(&device, &RawDevice::Driver_).stubs().will(returnValue(static_cast<Driver*>(&driver)));
     MOCKER_CPP_VIRTUAL(&driver, &NpuDriver::MemGetInfoEx)
         .expects(once())
-        .with(eq(3U), eq(RT_MEMORYINFO_DDR), outBoundP(&fSize, sizeof(fSize)), outBoundP(&tSize, sizeof(tSize)))
+        .with(eq(3U), eq(RT_MEMORYINFO_DDR_NORMAL), outBoundP(&fSize, sizeof(fSize)), outBoundP(&tSize, sizeof(tSize)))
         .will(returnValue(RT_ERROR_NONE));
 
     EXPECT_EQ(api.MemGetInfoEx(RT_MEMORYINFO_DDR, &freeSize, &totalSize), RT_ERROR_NONE);
@@ -391,7 +391,7 @@ TEST_F(Arch5162MemTest, ApiImplMemGetInfoEx_PropagatesDriverFailure)
     MOCKER_CPP_VIRTUAL(&device, &RawDevice::Driver_).stubs().will(returnValue(static_cast<Driver*>(&driver)));
     MOCKER_CPP_VIRTUAL(&driver, &NpuDriver::MemGetInfoEx)
         .expects(once())
-        .with(eq(3U), eq(RT_MEMORYINFO_DDR), eq(&freeSize), eq(&totalSize))
+        .with(eq(3U), eq(RT_MEMORYINFO_DDR_NORMAL), eq(&freeSize), eq(&totalSize))
         .will(returnValue(RT_ERROR_DRV_ERR));
 
     EXPECT_EQ(api.MemGetInfoEx(RT_MEMORYINFO_DDR, &freeSize, &totalSize), RT_ERROR_DRV_ERR);

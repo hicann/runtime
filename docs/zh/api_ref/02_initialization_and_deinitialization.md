@@ -751,7 +751,7 @@ aclError aclInitCallbackRegister(aclRegisterCallbackType type, aclInitCallbackFu
 - IPV350：不支持
 <!-- end id994 -->
 <!-- npu="5162A" id5004 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id5004 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id4 -->
 
@@ -812,7 +812,7 @@ aclError aclInitCallbackUnRegister(aclRegisterCallbackType type, aclInitCallback
 - IPV350：不支持
 <!-- end id2450 -->
 <!-- npu="5162A" id5005 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/02_initialization_and_deinitialization_res.md#id5 -->
 

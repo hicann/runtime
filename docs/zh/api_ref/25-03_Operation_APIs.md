@@ -122,7 +122,7 @@ aclDataBuffer *aclCreateDataBuffer(void *data, size_t size)
 - IPV350：支持
 <!-- end id3465 -->
 <!-- npu="5162A" id5001 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id5001 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id1 -->
 
@@ -180,7 +180,7 @@ aclError aclDestroyDataBuffer(const aclDataBuffer *dataBuffer)
 - IPV350：支持
 <!-- end id2009 -->
 <!-- npu="5162A" id5002 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id2 -->
 
@@ -237,7 +237,7 @@ void *aclGetDataBufferAddr(const aclDataBuffer *dataBuffer)
 - IPV350：支持
 <!-- end id3325 -->
 <!-- npu="5162A" id5003 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id5003 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id3 -->
 
@@ -349,7 +349,7 @@ size_t aclGetDataBufferSizeV2(const aclDataBuffer *dataBuffer)
 - IPV350：支持
 <!-- end id1603 -->
 <!-- npu="5162A" id5005 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/25-03_Operation_APIs_res.md#id5 -->
 

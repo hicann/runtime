@@ -130,6 +130,9 @@ aclError aclrtSynchronizeStream(aclrtStream stream, int32_t timeout)
 <!-- npu="IPV350" id2226 -->
 - IPV350：不支持
 <!-- end id2226 -->
+<!-- npu="5162A" id5056 -->
+- Hisilicon5162A：支持
+<!-- end id5056 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id2 -->
 
 ### 功能说明
@@ -372,7 +375,7 @@ aclError aclrtSetOpExecuteTimeOut(uint64_t timeout, uint64_t *actualTimeout)
 - IPV350：不支持
 <!-- end id2324 -->
 <!-- npu="5162A" id5005 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id5005 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/26_cpp_extension_APIs_res.md#id6 -->
 

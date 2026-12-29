@@ -19,6 +19,16 @@
 namespace cce {
 namespace runtime {
 
+rtError_t ApiImpl::MemGetInfoEx(const rtMemInfoType_t memInfoType, size_t* const freeSize, size_t* const totalSize)
+{
+    UNUSED(memInfoType);
+    Context* const curCtx = CurrentContext();
+    CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
+
+    return curCtx->Device_()->Driver_()->MemGetInfoEx(
+        curCtx->Device_()->Id_(), RT_MEMORYINFO_DDR_NORMAL, freeSize, totalSize);
+}
+
 rtError_t ApiImpl::NonBlockingLaunchBegin(Stream* const stream, const uint64_t flag)
 {
     UNUSED(stream);

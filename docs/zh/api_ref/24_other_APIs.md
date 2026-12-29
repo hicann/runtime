@@ -134,7 +134,7 @@ size_t aclDataTypeSize(aclDataType dataType)
 - IPV350：不支持
 <!-- end id245 -->
 <!-- npu="5162A" id5002 -->
-- Hisilicon5162A：不支持
+- Hisilicon5162A：支持
 <!-- end id5002 -->
 <!-- @ref: runtime/res/docs/zh/api_ref/24_other_APIs_res.md#id2 -->
 
