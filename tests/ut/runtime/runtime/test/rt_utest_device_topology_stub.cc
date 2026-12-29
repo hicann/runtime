@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "gtest/gtest.h"
+#include "api_error.hpp"
 
 #include "rt_error_codes.h"
 #include "runtime/rt.h"
@@ -42,4 +43,24 @@ TEST(ApiDeviceTopologyStubTest, DeviceTopologyApisNotSupport)
     EXPECT_EQ(rtDeviceGetP2PAtomicCapabilities(nullptr, nullptr, 0U, 0, 0), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(rtDeviceGetPCIBusId(0, nullptr, 0), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(rtDeviceGetByPCIBusId(nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST(ApiDeviceTopologyStubTest, DeviceBareTgidApisPreserveOutputs)
+{
+    uint32_t pid = 17U;
+    EXPECT_EQ(rtDeviceGetBareTgid(&pid), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(pid, 17U);
+    EXPECT_EQ(rtsDeviceGetBareTgid(&pid), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(pid, 17U);
+    EXPECT_EQ(rtDeviceGetBareTgid(nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsDeviceGetBareTgid(nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST(ApiDeviceTopologyStubTest, DeviceBareTgidDecoratorPreservesOutputs)
+{
+    cce::runtime::ApiErrorDecorator api(nullptr);
+    uint32_t pid = 17U;
+    EXPECT_EQ(api.DeviceGetBareTgid(&pid), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(pid, 17U);
+    EXPECT_EQ(api.DeviceGetBareTgid(nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
 }

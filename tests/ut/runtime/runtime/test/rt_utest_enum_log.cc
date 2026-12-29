@@ -9,6 +9,7 @@
  */
 
 #include "common/api_enum_log.hpp"
+#include "acl/acl_rt.h"
 #include "acl/acl_api_enum_log.hpp"
 #include "runtime/event.h"
 #include "runtime/rt_model.h"
@@ -711,6 +712,73 @@ TEST(EnumLogFormatTest, CqeSqeTypeKeepsRawValueInBothModes)
     EXPECT_STREQ("v100=UNKNOWN(9), david=UBDMA(9)", buffer);
 #else
     EXPECT_STREQ("v100=9, david=9", buffer);
+#endif
+}
+
+TEST(EnumLogFormatTest, AclReduceKindAndTypeKeepIndependentValues)
+{
+    const auto format = [](aclrtReduceKind kind, aclDataType type) {
+        char buffer[128] = {};
+        std::snprintf(
+            buffer, sizeof(buffer), "kind=[" RT_ENUM_LOG_FORMAT("%d") "], type=[" RT_ENUM_LOG_FORMAT("%d") "]",
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(kind), AclApiReduceKindToString(kind)),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), AclApiDataTypeToString(type)));
+        return std::string(buffer);
+    };
+    const auto known = format(ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM, ACL_DT_UNDEFINED);
+    const auto unknown = format(static_cast<aclrtReduceKind>(0), static_cast<aclDataType>(5));
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    EXPECT_EQ(known, "kind=[RT_MEMCPY_SDMA_AUTOMATIC_SUM(10)], type=[DT_UNDEFINED(-1)]");
+    EXPECT_EQ(unknown, "kind=[UNKNOWN(0)], type=[UNKNOWN(5)]");
+#else
+    EXPECT_EQ(known, "kind=[10], type=[-1]");
+    EXPECT_EQ(unknown, "kind=[0], type=[5]");
+#endif
+}
+
+TEST(EnumLogFormatTest, AclAndExecutionReduceEnumsUseTheirOwnDomains)
+{
+    char buffer[160] = {};
+    std::snprintf(
+        buffer, sizeof(buffer),
+        RT_ENUM_LOG_FORMAT("%d") " (executionRtKind=" RT_ENUM_LOG_FORMAT("%d") "), " RT_ENUM_LOG_FORMAT(
+            "%d") " (executionRtType=" RT_ENUM_LOG_FORMAT("%d") ")",
+        RT_ENUM_LOG_VALUE(
+            static_cast<int32_t>(ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM),
+            AclApiReduceKindToString(ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM)),
+        RT_ENUM_LOG_VALUE(
+            static_cast<int32_t>(RT_MEMCPY_SDMA_AUTOMATIC_ADD), RtRecudeKindToString(RT_MEMCPY_SDMA_AUTOMATIC_ADD)),
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(ACL_INT32), AclApiDataTypeToString(ACL_INT32)),
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(RT_DATA_TYPE_INT32), RtDataTypeToString(RT_DATA_TYPE_INT32)));
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    EXPECT_STREQ(
+        buffer, "RT_MEMCPY_SDMA_AUTOMATIC_SUM(10) (executionRtKind=MEMCPY_SDMA_AUTOMATIC_ADD(10)), "
+                "INT32(3) (executionRtType=DATA_TYPE_INT32(5))");
+#else
+    EXPECT_STREQ(buffer, "10 (executionRtKind=10), 3 (executionRtType=5)");
+#endif
+}
+
+TEST(EnumLogFormatTest, AclRangeHandleAndInvalidExecutionEnumsPreserveRawValues)
+{
+    char buffer[128] = {};
+    constexpr auto invalidKind = static_cast<rtRecudeKind_t>(0);
+    constexpr auto invalidType = static_cast<rtDataType_t>(12);
+    constexpr auto invalidHandle = static_cast<aclrtMemRangeHandleType>(1);
+    std::snprintf(
+        buffer, sizeof(buffer),
+        RT_ENUM_LOG_FORMAT("%d") ", " RT_ENUM_LOG_FORMAT("%d") ", " RT_ENUM_LOG_FORMAT("%u") ", " RT_ENUM_LOG_FORMAT(
+            "%u"),
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(invalidKind), RtRecudeKindToString(invalidKind)),
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(invalidType), RtDataTypeToString(invalidType)),
+        RT_ENUM_LOG_VALUE(static_cast<uint32_t>(invalidHandle), AclApiMemRangeHandleTypeToString(invalidHandle)),
+        RT_ENUM_LOG_VALUE(
+            static_cast<uint32_t>(ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD),
+            AclApiMemRangeHandleTypeToString(ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD)));
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    EXPECT_STREQ(buffer, "UNKNOWN(0), UNKNOWN(12), UNKNOWN(1), RT_RANGE_HANDLE_TYPE_DMA_BUF_FD(0)");
+#else
+    EXPECT_STREQ(buffer, "0, 12, 1, 0");
 #endif
 }
 

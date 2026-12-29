@@ -73,6 +73,8 @@ RT_ENUM_LOG_DECLARE(RtMemoryTypeToString, rtMemoryType_t)
 RT_ENUM_LOG_DECLARE(RtMemLocationTypeToString, rtMemLocationType)
 // rtRecudeKind_t from runtime/mem_base.h selects the SDMA inline reduction operation.
 RT_ENUM_LOG_DECLARE(RtRecudeKindToString, rtRecudeKind_t)
+// rtDataType_t from runtime/mem_base.h identifies the reduction operand type.
+RT_ENUM_LOG_DECLARE(RtDataTypeToString, rtDataType_t)
 // rtBuffGetCmdType from rt_external_mem.h selects which buffer information to query.
 RT_ENUM_LOG_DECLARE(RtBuffGetCmdTypeToString, rtBuffGetCmdType)
 // rtMallocAdvise from rt_external_mem.h specifies a memory allocation hint.

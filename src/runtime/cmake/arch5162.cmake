@@ -38,7 +38,7 @@ set(RUNTIME_API_WEAK_REAL_SRC_FILES
     ${RUNTIME_API_DIR}/api_c_device_topology.cc            # 26 stubs
     ${RUNTIME_API_DIR}/api_c_snapshot.cc                   # 10 stubs
     ${RUNTIME_API_DIR}/api_c_soma.cc                       # 7 stubs
-    ${RUNTIME_API_DIR}/api_c_standard_soc.cc               # 96 stubs
+    ${RUNTIME_API_DIR}/api_c_standard_soc.cc               # 89 stubs
     ${RUNTIME_API_DIR}/api_c_task.cc                       # 8 stubs
     ${RUNTIME_API_DIR}/api_c_uvm.cc                        # 7 stubs
     ${RUNTIME_API_DIR}/api_c_xpu.cc                        # 4 stubs

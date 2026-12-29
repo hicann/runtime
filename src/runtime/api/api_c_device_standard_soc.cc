@@ -29,4 +29,20 @@ rtError_t rtsDeviceGetStreamPriorityRange(int32_t* leastPriority, int32_t* great
 {
     return rtDeviceGetStreamPriorityRange(leastPriority, greatestPriority);
 }
+
+VISIBILITY_DEFAULT
+rtError_t rtsGetDevice(int32_t* devId) { return rtGetDevice(devId); }
+
+VISIBILITY_DEFAULT
+rtError_t rtDeviceGetBareTgid(uint32_t* pid)
+{
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    const rtError_t error = apiInstance->DeviceGetBareTgid(pid);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
+rtError_t rtsDeviceGetBareTgid(uint32_t* pid) { return rtDeviceGetBareTgid(pid); }
 }

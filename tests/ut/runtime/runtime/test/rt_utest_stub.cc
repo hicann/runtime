@@ -13,6 +13,7 @@
 #define private public
 #include "runtime/rt.h"
 #include "rt_external_mem.h"
+#include "rt_inner_mem.h"
 #include "rts/rts.h"
 #include "rts_dqs.h"
 #include "context.hpp"
@@ -2034,4 +2035,123 @@ TEST_F(TinyStubTest, ParseDfxInfoFunc_GetCallback_ExpectNullptr)
 {
     rtParseDfxInfoFunc cb = GetParseDfxInfoFunc();
     EXPECT_EQ(cb, nullptr);
+}
+
+TEST(RtVmmStubTest, FrontendsReturnNotSupportedWithoutChangingOutputs)
+{
+    uint32_t storage = 0x1234U;
+    void* address = &storage;
+    const rtDrvMemHandle inputHandle = &storage;
+    rtDrvMemHandle handle = inputHandle;
+    rtDrvMemProp_t prop = {};
+    rtMemLocation location = {};
+    rtMemAccessDesc access = {};
+    rtDrvMemFabricHandle fabric = {};
+    uint64_t shareable = 77U;
+    uint64_t flags = 88U;
+    size_t resultSize = 99U;
+    int32_t pid = 123;
+    constexpr rtError_t unsupported = ACL_ERROR_RT_FEATURE_NOT_SUPPORT;
+
+    EXPECT_EQ(rtReserveMemAddress(&address, sizeof(storage), 0U, nullptr, 0U), unsupported);
+    EXPECT_EQ(rtMemMapNoAccess(address, sizeof(storage), 0U, inputHandle, 0U), unsupported);
+    EXPECT_EQ(rtMemExportToShareableHandle(inputHandle, RT_MEM_HANDLE_TYPE_NONE, 0U, &shareable), unsupported);
+    EXPECT_EQ(rtsMemExportToShareableHandle(inputHandle, RT_MEM_HANDLE_TYPE_NONE, 0U, &shareable), unsupported);
+    EXPECT_EQ(rtMemImportFromShareableHandle(shareable, 0, &handle), unsupported);
+    EXPECT_EQ(rtsMemImportFromShareableHandle(shareable, 0, &handle), unsupported);
+    EXPECT_EQ(rtMemSetPidToShareableHandle(shareable, &pid, 1U), unsupported);
+    EXPECT_EQ(rtsMemSetPidToShareableHandle(shareable, &pid, 1U), unsupported);
+    EXPECT_EQ(rtMemGetAllocationGranularity(&prop, RT_MEM_ALLOC_GRANULARITY_MINIMUM, &resultSize), unsupported);
+    EXPECT_EQ(rtsMemGetAllocationGranularity(&prop, RT_MEM_ALLOC_GRANULARITY_MINIMUM, &resultSize), unsupported);
+    EXPECT_EQ(rtMemExportToShareableHandleV2(inputHandle, RT_MEM_SHARE_HANDLE_TYPE_FABRIC, 0U, &fabric), unsupported);
+    EXPECT_EQ(rtMemImportFromShareableHandleV2(&fabric, RT_MEM_SHARE_HANDLE_TYPE_FABRIC, 0U, 0, &handle), unsupported);
+    EXPECT_EQ(rtMemSetPidToShareableHandleV2(&fabric, RT_MEM_SHARE_HANDLE_TYPE_FABRIC, &pid, 1U), unsupported);
+    EXPECT_EQ(rtMemSetAccess(address, sizeof(storage), &access, 1U), unsupported);
+    EXPECT_EQ(rtMemGetAccess(address, &location, &flags), unsupported);
+    EXPECT_EQ(rtMemRetainAllocationHandle(address, &handle), unsupported);
+    EXPECT_EQ(rtMemGetAllocationPropertiesFromHandle(inputHandle, &prop), unsupported);
+    EXPECT_EQ(rtMemGetAddressRange(address, &address, &resultSize), unsupported);
+    EXPECT_EQ(rtMemMapSelectedLink(address, sizeof(storage), address, RT_MEM_LINK_IDX_1), unsupported);
+    EXPECT_EQ(rtMemMapSetLink(inputHandle, RT_MEM_ACCESS_LINK_HCCS), unsupported);
+    EXPECT_EQ(rtReserveMemAddress(nullptr, 0U, 0U, nullptr, 0U), unsupported);
+    EXPECT_EQ(rtMemGetAccess(nullptr, nullptr, nullptr), unsupported);
+    EXPECT_EQ(rtMemGetAddressRange(nullptr, nullptr, nullptr), unsupported);
+    EXPECT_EQ(address, &storage);
+    EXPECT_EQ(handle, inputHandle);
+    EXPECT_EQ(shareable, 77U);
+    EXPECT_EQ(flags, 88U);
+    EXPECT_EQ(resultSize, 99U);
+    EXPECT_EQ(storage, 0x1234U);
+}
+
+TEST_F(TinyStubTest, RtMemoryFrontendsAndDecoratorsAreUnsupported)
+{
+    uint32_t data = 17U;
+    size_t size = sizeof(data);
+    size_t zero = 0U;
+    size_t attrsIndex = 0U;
+    size_t failIndex = 23U;
+    rtMemcpyBatchAttr attrs{};
+    void* buffer = &data;
+    int32_t fd = 31;
+    alignas(64) uint32_t desc[16]{};
+    rtReduceInfo_t reduceInfo{};
+    rtTaskCfgInfo_t cfg{};
+
+    EXPECT_EQ(rtsMemsetAsync(nullptr, 0, 0, 0, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtMemsetD32(&data, size, 0, 1), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtMemsetD32Async(nullptr, 0, 0, 0, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsMemcpyBatch(&buffer, &buffer, &size, 1, &attrs, &attrsIndex, 1, &failIndex),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsMemcpyBatch(&buffer, &buffer, &zero, 1, &attrs, &attrsIndex, 1, &failIndex),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsMemcpyBatchAsync(&buffer, &size, &buffer, &size, 1, &attrs, &attrsIndex, 1, &failIndex, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsMemcpyBatchAsync(&buffer, &size, &buffer, &zero, 1, &attrs, &attrsIndex, 1, &failIndex, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsSetMemcpyDesc(desc, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, &data, &data, size, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtMemRegisterUbSegment(&data, size), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsLaunchReduceAsyncTask(&reduceInfo, nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtReduceAsync(&data, size, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtReduceAsyncWithCfg(&data, size, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, 0),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtReduceAsyncWithCfgV2(
+            &data, size, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, &cfg),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtReduceAsyncV2(&data, size, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, &data),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtMemGetHandleForAddressRange(&data, size, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0, &fd),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+
+    ApiErrorDecorator api(nullptr);
+    EXPECT_EQ(
+        api.SetMemcpyDesc(desc, &data, &data, size, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        api.MemcpyBatch(&buffer, &buffer, &size, 1, &attrs, &attrsIndex, 1, &failIndex), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        api.MemcpyBatchAsync(&buffer, &size, &buffer, &size, 1, &attrs, &attrsIndex, 1, &failIndex, nullptr),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        api.ReduceAsync(&data, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, &cfg),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        api.ReduceAsyncV2(&data, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, &data),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(data, 17U);
+    EXPECT_EQ(failIndex, 23U);
+    EXPECT_EQ(fd, 31);
+    EXPECT_EQ(desc[0], 0U);
 }

@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "acl/acl.h"
+#include "acl/acl_api_enum_log.hpp"
 
 #include <string>
 #include <cassert>
@@ -2085,7 +2086,8 @@ TEST_F(UTEST_ACL_Common, memory_memsetAsync)
     ret = aclrtMemsetAsync(devPtr, 1, 1, 1, stream);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemsetAsync(_, _, _, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtMemsetAsync(_, _, _, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), AclMemsetAsync(_, _, _, _, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtMemsetAsync(devPtr, 1, 1, 1, stream);
     EXPECT_NE(ret, ACL_SUCCESS);
@@ -3095,37 +3097,6 @@ TEST_F(UTEST_ACL_Common, EnumDescUsesNameWithoutAclPrefixAndNumericValue)
     EXPECT_STREQ(GetMemAllocationTypeDesc(ACL_MEM_ALLOCATION_TYPE_PINNED), "MEM_ALLOCATION_TYPE_PINNED(0)");
     EXPECT_STREQ(GetDeviceInfoDesc(ACL_DEVICE_INFO_UNDEFINED), "DEVICE_INFO_UNDEFINED(-1)");
 
-    EXPECT_STREQ(GetDataTypeDesc(ACL_DT_UNDEFINED), "DT_UNDEFINED(-1)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_FLOAT), "FLOAT(0)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_FLOAT16), "FLOAT16(1)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_INT8), "INT8(2)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_INT32), "INT32(3)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_UINT8), "UINT8(4)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_INT16), "INT16(6)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_UINT16), "UINT16(7)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_UINT32), "UINT32(8)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_INT64), "INT64(9)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_UINT64), "UINT64(10)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_DOUBLE), "DOUBLE(11)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_BOOL), "BOOL(12)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_STRING), "STRING(13)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_COMPLEX64), "COMPLEX64(16)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_COMPLEX128), "COMPLEX128(17)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_BF16), "BF16(27)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_INT4), "INT4(29)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_UINT1), "UINT1(30)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_COMPLEX32), "COMPLEX32(33)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_HIFLOAT8), "HIFLOAT8(34)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_FLOAT8_E5M2), "FLOAT8_E5M2(35)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_FLOAT8_E4M3FN), "FLOAT8_E4M3FN(36)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_FLOAT8_E8M0), "FLOAT8_E8M0(37)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_FLOAT6_E3M2), "FLOAT6_E3M2(38)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_FLOAT6_E2M3), "FLOAT6_E2M3(39)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_FLOAT4_E2M1), "FLOAT4_E2M1(40)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_FLOAT4_E1M2), "FLOAT4_E1M2(41)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_HIFLOAT4), "HIFLOAT4(42)");
-    EXPECT_STREQ(GetDataTypeDesc(ACL_HIFLOAT4_SCALE), "HIFLOAT4_SCALE(43)");
-
     EXPECT_STREQ(GetMemcpyKindDesc(ACL_MEMCPY_HOST_TO_HOST), "MEMCPY_HOST_TO_HOST(0)");
     EXPECT_STREQ(GetMemcpyKindDesc(ACL_MEMCPY_HOST_TO_DEVICE), "MEMCPY_HOST_TO_DEVICE(1)");
     EXPECT_STREQ(GetMemcpyKindDesc(ACL_MEMCPY_DEVICE_TO_HOST), "MEMCPY_DEVICE_TO_HOST(2)");
@@ -3141,10 +3112,6 @@ TEST_F(UTEST_ACL_Common, EnumDescUsesNameWithoutAclPrefixAndNumericValue)
     EXPECT_STREQ(GetCannAttrDesc(ACL_CANN_ATTR_JIT_COMPILE), "CANN_ATTR_JIT_COMPILE(2)");
     EXPECT_STREQ(GetDevResLimitTypeDesc(ACL_RT_DEV_RES_CUBE_CORE), "RT_DEV_RES_CUBE_CORE(0)");
     EXPECT_STREQ(GetDevResLimitTypeDesc(ACL_RT_DEV_RES_VECTOR_CORE), "RT_DEV_RES_VECTOR_CORE(1)");
-    EXPECT_STREQ(GetReduceKindDesc(ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM), "RT_MEMCPY_SDMA_AUTOMATIC_SUM(10)");
-    EXPECT_STREQ(GetReduceKindDesc(ACL_RT_MEMCPY_SDMA_AUTOMATIC_MAX), "RT_MEMCPY_SDMA_AUTOMATIC_MAX(11)");
-    EXPECT_STREQ(GetReduceKindDesc(ACL_RT_MEMCPY_SDMA_AUTOMATIC_MIN), "RT_MEMCPY_SDMA_AUTOMATIC_MIN(12)");
-    EXPECT_STREQ(GetReduceKindDesc(ACL_RT_MEMCPY_SDMA_AUTOMATIC_EQUAL), "RT_MEMCPY_SDMA_AUTOMATIC_EQUAL(13)");
     EXPECT_STREQ(GetMemLinkTypeDesc(ACL_RT_MEM_ACCESS_LINK_SIO), "RT_MEM_ACCESS_LINK_SIO(0)");
     EXPECT_STREQ(GetMemLinkTypeDesc(ACL_RT_MEM_ACCESS_LINK_HCCS), "RT_MEM_ACCESS_LINK_HCCS(1)");
     EXPECT_STREQ(GetMemLinkTypeDesc(ACL_RT_MEM_ACCESS_UB_ONE_PORT_PATH), "RT_MEM_ACCESS_UB_ONE_PORT_PATH(2)");
@@ -3187,13 +3154,116 @@ TEST_F(UTEST_ACL_Common, EnumDescUsesNameWithoutAclPrefixAndNumericValue)
     EXPECT_STREQ(GetDeviceLimitDesc(ACL_RT_DEV_LIMIT_SIMT_PRINTF_FIFO_SIZE), "RT_DEV_LIMIT_SIMT_PRINTF_FIFO_SIZE(4)");
 }
 
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+TEST_F(UTEST_ACL_Common, ReduceDataTypesUseAclNamesAndNumericValues)
+{
+    const auto expectDataType = [](aclDataType type, const char* expected) {
+        const std::string actual = acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), cce::runtime::AclApiDataTypeToString(type)));
+        EXPECT_EQ(actual, expected);
+    };
+
+    expectDataType(ACL_DT_UNDEFINED, "DT_UNDEFINED(-1)");
+    expectDataType(ACL_FLOAT, "FLOAT(0)");
+    expectDataType(ACL_FLOAT16, "FLOAT16(1)");
+    expectDataType(ACL_INT8, "INT8(2)");
+    expectDataType(ACL_INT32, "INT32(3)");
+    expectDataType(ACL_UINT8, "UINT8(4)");
+    expectDataType(ACL_INT16, "INT16(6)");
+    expectDataType(ACL_UINT16, "UINT16(7)");
+    expectDataType(ACL_UINT32, "UINT32(8)");
+    expectDataType(ACL_INT64, "INT64(9)");
+    expectDataType(ACL_UINT64, "UINT64(10)");
+    expectDataType(ACL_DOUBLE, "DOUBLE(11)");
+    expectDataType(ACL_BOOL, "BOOL(12)");
+    expectDataType(ACL_STRING, "STRING(13)");
+    expectDataType(ACL_COMPLEX64, "COMPLEX64(16)");
+    expectDataType(ACL_COMPLEX128, "COMPLEX128(17)");
+    expectDataType(ACL_BF16, "BF16(27)");
+    expectDataType(ACL_INT4, "INT4(29)");
+    expectDataType(ACL_UINT1, "UINT1(30)");
+    expectDataType(ACL_COMPLEX32, "COMPLEX32(33)");
+    expectDataType(ACL_HIFLOAT8, "HIFLOAT8(34)");
+    expectDataType(ACL_FLOAT8_E5M2, "FLOAT8_E5M2(35)");
+    expectDataType(ACL_FLOAT8_E4M3FN, "FLOAT8_E4M3FN(36)");
+    expectDataType(ACL_FLOAT8_E8M0, "FLOAT8_E8M0(37)");
+    expectDataType(ACL_FLOAT6_E3M2, "FLOAT6_E3M2(38)");
+    expectDataType(ACL_FLOAT6_E2M3, "FLOAT6_E2M3(39)");
+    expectDataType(ACL_FLOAT4_E2M1, "FLOAT4_E2M1(40)");
+    expectDataType(ACL_FLOAT4_E1M2, "FLOAT4_E1M2(41)");
+    expectDataType(ACL_HIFLOAT4, "HIFLOAT4(42)");
+    expectDataType(ACL_HIFLOAT4_SCALE, "HIFLOAT4_SCALE(43)");
+    expectDataType(static_cast<aclDataType>(5), "UNKNOWN(5)");
+}
+
+TEST_F(UTEST_ACL_Common, ReduceKindsUseAclNamesAndNumericValues)
+{
+    const auto expectReduceKind = [](aclrtReduceKind kind, const char* expected) {
+        const std::string actual = acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(kind), cce::runtime::AclApiReduceKindToString(kind)));
+        EXPECT_EQ(actual, expected);
+    };
+
+    expectReduceKind(ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM, "RT_MEMCPY_SDMA_AUTOMATIC_SUM(10)");
+    expectReduceKind(ACL_RT_MEMCPY_SDMA_AUTOMATIC_MAX, "RT_MEMCPY_SDMA_AUTOMATIC_MAX(11)");
+    expectReduceKind(ACL_RT_MEMCPY_SDMA_AUTOMATIC_MIN, "RT_MEMCPY_SDMA_AUTOMATIC_MIN(12)");
+    expectReduceKind(ACL_RT_MEMCPY_SDMA_AUTOMATIC_EQUAL, "RT_MEMCPY_SDMA_AUTOMATIC_EQUAL(13)");
+    expectReduceKind(static_cast<aclrtReduceKind>(0), "UNKNOWN(0)");
+}
+#endif
+
+TEST_F(UTEST_ACL_Common, ReduceAsyncReportsUnsupportedAclDataType)
+{
+    auto& mock = MockFunctionTest::aclStubInstance();
+    ErrorMsgCapture capture;
+    EXPECT_CALL(mock, ReportPredefinedErrMsg(_, _, _)).WillOnce(Invoke(&capture, &ErrorMsgCapture::Capture));
+    EXPECT_CALL(mock, AclLaunchReduceAsyncTask(_, _, _, _, _)).Times(0);
+
+    int64_t dst = 0;
+    const int64_t src = 1;
+    EXPECT_EQ(
+        aclrtReduceAsync(&dst, &src, 1U, ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM, ACL_INT64, nullptr, nullptr),
+        ACL_ERROR_INVALID_PARAM);
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    const char* const value = "INT64(9)";
+#else
+    const char* const value = "9";
+#endif
+    EXPECT_EQ(capture.errorCode, "EH0009");
+    EXPECT_THAT(capture.keys, ElementsAre("func", "value", "param", "reason"));
+    EXPECT_THAT(
+        capture.values, ElementsAre("aclrtReduceAsync", value, "type", "The data type is currently not supported"));
+}
+
+TEST_F(UTEST_ACL_Common, RandomNumAsyncReportsUnknownAclDataType)
+{
+    auto& mock = MockFunctionTest::aclStubInstance();
+    ErrorMsgCapture capture;
+    EXPECT_CALL(mock, ReportPredefinedErrMsg(_, _, _)).WillOnce(Invoke(&capture, &ErrorMsgCapture::Capture));
+    EXPECT_CALL(mock, rtsLaunchRandomNumTask(_, _, _)).Times(0);
+
+    aclrtRandomNumTaskInfo info = {};
+    info.dataType = static_cast<aclDataType>(5);
+    EXPECT_EQ(aclrtRandomNumAsync(&info, nullptr, nullptr), ACL_ERROR_INVALID_PARAM);
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    const char* const value = "UNKNOWN(5)";
+#else
+    const char* const value = "5";
+#endif
+    EXPECT_EQ(capture.errorCode, "EH0009");
+    EXPECT_THAT(capture.keys, ElementsAre("func", "value", "param", "reason"));
+    EXPECT_THAT(
+        capture.values,
+        ElementsAre("aclrtRandomNumAsync", value, "taskInfo->dataType", "The data type is currently not supported"));
+}
+
 TEST_F(UTEST_ACL_Common, EnumDescPreservesUnknownNumericValue)
 {
-    EXPECT_STREQ(GetDataTypeDesc(static_cast<aclDataType>(97)), "UNKNOWN(97)");
     EXPECT_STREQ(GetMemcpyKindDesc(static_cast<aclrtMemcpyKind>(98)), "UNKNOWN(98)");
     EXPECT_STREQ(GetCannAttrDesc(static_cast<aclCannAttr>(90)), "UNKNOWN(90)");
     EXPECT_STREQ(GetDevResLimitTypeDesc(static_cast<aclrtDevResLimitType>(91)), "UNKNOWN(91)");
-    EXPECT_STREQ(GetReduceKindDesc(static_cast<aclrtReduceKind>(92)), "UNKNOWN(92)");
     EXPECT_STREQ(GetMemLinkTypeDesc(static_cast<aclrtMemLinkType>(93)), "UNKNOWN(93)");
     EXPECT_STREQ(GetErrorTypeDesc(static_cast<aclrtErrorType>(94)), "UNKNOWN(94)");
     EXPECT_STREQ(GetStreamAttrDesc(static_cast<aclrtStreamAttr>(104)), "UNKNOWN(104)");

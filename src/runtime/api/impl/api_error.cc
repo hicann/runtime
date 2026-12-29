@@ -2477,73 +2477,6 @@ rtError_t ApiErrorDecorator::RtsMemcpy(
     return MemCopySync(dst, destMax, src, cnt, curKind, cfgInfo.checkBitmap);
 }
 
-static rtError_t GetMemcpyDescPointerAttributes(
-    const void* const pointer, rtPtrAttributes_t& attributes, const char_t* const parameterName)
-{
-    const rtError_t error = GetPtrAttributes(pointer, &attributes);
-    COND_RETURN_AND_MSG_OUTER(
-        (error == RT_ERROR_INVALID_VALUE) || (error == RT_ERROR_DRV_INPUT), error, ErrorCode::EE1017,
-        "Setting the memory copy descriptor", parameterName,
-        "The memory location of this pointer could not be determined");
-    ERROR_RETURN_MSG_INNER(
-        error, "Failed to query the memory attributes of %s, retCode=%#x.", parameterName,
-        static_cast<uint32_t>(error));
-    return RT_ERROR_NONE;
-}
-
-rtError_t ApiErrorDecorator::SetMemcpyDesc(
-    rtMemcpyDesc_t desc, const void* const srcAddr, const void* const dstAddr, const size_t count,
-    const rtMemcpyKind kind, rtMemcpyConfig_t* const config)
-{
-    COND_RETURN_WARN(
-        (kind != RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE), RT_ERROR_FEATURE_NOT_SUPPORT,
-        "Kind should be %s, but now is %s.", "MEMCPY_KIND_INNER_DEVICE_TO_DEVICE(6)",
-        MemcpyNewKindToString(kind).c_str());
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(srcAddr, RT_ERROR_INVALID_VALUE, "Setting the memory copy descriptor");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(dstAddr, RT_ERROR_INVALID_VALUE, "Setting the memory copy descriptor");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(desc, RT_ERROR_INVALID_VALUE, "Setting the memory copy descriptor");
-    COND_RETURN_AND_MSG_RESERVED_PARAM_WITH_FUNC_DESC(
-        (config != nullptr), RT_ERROR_INVALID_VALUE, "config", "config is reserved parameter and must be null",
-        "Setting the memory copy descriptor");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(count, "Setting the memory copy descriptor");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-        (count > MAX_MEMCPY_SIZE_OF_D2D), RT_ERROR_INVALID_VALUE, "Setting the memory copy descriptor", count,
-        RtFmtMsg("(0, %" PRIu64 "]", MAX_MEMCPY_SIZE_OF_D2D));
-    COND_RETURN_AND_MSG_OUTER(
-        (RtPtrToValue(desc) % 64ULL) != 0ULL, RT_ERROR_INVALID_VALUE, ErrorCode::EE1011,
-        "Setting the memory copy descriptor", desc, "desc", "desc is not 64-byte aligned");
-    rtPtrAttributes_t srcAttributes;
-    rtPtrAttributes_t destAttributes;
-    rtPtrAttributes_t descAttributes;
-    rtError_t error = GetMemcpyDescPointerAttributes(desc, descAttributes, "desc");
-    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-    error = GetMemcpyDescPointerAttributes(dstAddr, destAttributes, "dstAddr");
-    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-    error = GetMemcpyDescPointerAttributes(srcAddr, srcAttributes, "srcAddr");
-    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        descAttributes.location.type != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE,
-        "Setting the memory copy descriptor", MemLocationTypeToString(descAttributes.location.type),
-        "desc memory location", MemLocationTypeToString(RT_MEMORY_LOC_DEVICE));
-
-    COND_RETURN_AND_MSG_OUTER(
-        ((destAttributes.location.id != srcAttributes.location.id) ||
-         (destAttributes.location.type != RT_MEMORY_LOC_DEVICE) ||
-         (srcAttributes.location.type != RT_MEMORY_LOC_DEVICE)),
-        RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Setting the memory copy descriptor", "dstAddr or srcAddr",
-        RtFmtMsg(
-            "DstAddr and srcAddr do not match with the kind RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, "
-            "dstAddr device_id=%d, srcAddr device_id=%d, dstAddr type=%s, srcAddr type=%s",
-            destAttributes.location.id, srcAttributes.location.id,
-            MemLocationTypeToString(destAttributes.location.type).c_str(),
-            MemLocationTypeToString(srcAttributes.location.type).c_str()));
-
-    error = impl_->SetMemcpyDesc(desc, srcAddr, dstAddr, count, kind, config);
-    ERROR_RETURN(error, "Failed to set memcpy desc, retCode=%#x.", static_cast<uint32_t>(error));
-    return error;
-}
-
 rtError_t ApiErrorDecorator::GetDevArgsAddr(Stream* stm, rtArgsEx_t* argsInfo, void** devArgsAddr, void** argsHandle)
 {
     Stream* curStm = Runtime::Instance()->GetCurStream(stm);
@@ -2864,63 +2797,6 @@ rtError_t ApiErrorDecorator::MemcpyAsyncCheckLocation(
     return error;
 }
 
-rtError_t ApiErrorDecorator::ReduceAsync(
-    void* const dst, const void* const src, const uint64_t cnt, const rtRecudeKind_t kind, const rtDataType_t type,
-    Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo)
-{
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        dst, RT_ERROR_INVALID_VALUE, "Asynchronously performing the Reduce operation");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        src, RT_ERROR_INVALID_VALUE, "Asynchronously performing the Reduce operation");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(cnt, "Asynchronously performing the Reduce operation");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        (kind >= RT_RECUDE_KIND_END) || (kind < RT_MEMCPY_SDMA_AUTOMATIC_ADD), RT_ERROR_INVALID_VALUE,
-        "Asynchronously performing the Reduce operation", ReduceKindToString(kind), "kind",
-        RtFmtMsg("[%u, %u)", RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_RECUDE_KIND_END));
-    COND_RETURN_AND_MSG_OUTER(
-        (kind == RT_MEMCPY_SDMA_AUTOMATIC_ADD) && (cnt > MAX_MEMCPY_SIZE_OF_D2D), RT_ERROR_INVALID_VALUE,
-        ErrorCode::EE1011, "Asynchronously performing the Reduce operation", cnt, "cnt",
-        RtFmtMsg(
-            "If parameter kind equals RT_MEMCPY_SDMA_AUTOMATIC_ADD(10), the range of parameter cnt should be (0, %u]",
-            MAX_MEMCPY_SIZE_OF_D2D));
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        (type >= RT_DATA_TYPE_END) || (type < RT_DATA_TYPE_FP32), RT_ERROR_INVALID_VALUE,
-        "Asynchronously performing the Reduce operation", DataTypeToString(type), "type",
-        "[" + std::to_string(RT_DATA_TYPE_FP32) + ", " + std::to_string(RT_DATA_TYPE_END) + ")");
-
-    const rtError_t error = impl_->ReduceAsync(dst, src, cnt, kind, type, stm, cfgInfo);
-    ERROR_RETURN(error, "Reduce async failed, count=%" PRIu64 ", kind=%s.", cnt, ReduceKindToString(kind).c_str());
-    return error;
-}
-
-rtError_t ApiErrorDecorator::ReduceAsyncV2(
-    void* const dst, const void* const src, const uint64_t cnt, const rtRecudeKind_t kind, const rtDataType_t type,
-    Stream* const stm, void* const overflowAddr)
-{
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        dst, RT_ERROR_INVALID_VALUE, "Asynchronously performing the Reduce operation");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        src, RT_ERROR_INVALID_VALUE, "Asynchronously performing the Reduce operation");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        overflowAddr, RT_ERROR_INVALID_VALUE, "Asynchronously performing the Reduce operation");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(cnt, "Asynchronously performing the Reduce operation");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        (kind != RT_MEMCPY_SDMA_AUTOMATIC_ADD), RT_ERROR_INVALID_VALUE,
-        "Asynchronously performing the Reduce operation", ReduceKindToString(kind), "kind",
-        ReduceKindToString(RT_MEMCPY_SDMA_AUTOMATIC_ADD));
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-        (cnt > MAX_MEMCPY_SIZE_OF_D2D), RT_ERROR_INVALID_VALUE, "Asynchronously performing the Reduce operation", cnt,
-        "(0, " + std::to_string(MAX_MEMCPY_SIZE_OF_D2D) + "]");
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        (type >= RT_DATA_TYPE_END) || (type < RT_DATA_TYPE_FP32), RT_ERROR_INVALID_VALUE,
-        "Asynchronously performing the Reduce operation", DataTypeToString(type), "type",
-        "[" + std::to_string(RT_DATA_TYPE_FP32) + ", " + std::to_string(RT_DATA_TYPE_END) + ")");
-
-    const rtError_t error = impl_->ReduceAsyncV2(dst, src, cnt, kind, type, stm, overflowAddr);
-    ERROR_RETURN(error, "Reduce async v2 failed, count=%" PRIu64 ", kind=%s.", cnt, ReduceKindToString(kind).c_str());
-    return error;
-}
-
 rtMemcpyKind_t ApiErrorDecorator::GetMemCpyKind(const rtMemcpyKind_t kind, const rtMemcpyKind newKind) const
 {
     if (newKind == RT_MEMCPY_KIND_MAX) { // 如果新枚举没传或者传的是最大值，则使用老枚举
@@ -3092,13 +2968,6 @@ rtError_t ApiErrorDecorator::GetDevice(int32_t* const devId)
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(devId, RT_ERROR_INVALID_VALUE, "Obtaining the ID of the device in use");
 
     return impl_->GetDevice(devId);
-}
-
-rtError_t ApiErrorDecorator::DeviceGetBareTgid(uint32_t* const pid)
-{
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(pid, RT_ERROR_INVALID_VALUE, "Obtaining the ID of the current process");
-
-    return impl_->DeviceGetBareTgid(pid);
 }
 
 rtError_t ApiErrorDecorator::DeviceReset(const int32_t devId, const bool isForceReset)
@@ -5632,96 +5501,6 @@ rtError_t ApiErrorDecorator::MemWaitValue(
         MemLocationTypeToString(RT_MEMORY_LOC_DEVICE));
 
     return impl_->MemWaitValue(devAddr, value, flag, stm);
-}
-
-rtError_t ApiErrorDecorator::MemcpyBatch(
-    void** dsts, void** srcs, size_t* sizes, size_t count, rtMemcpyBatchAttr* attrs, size_t* attrsIdxs, size_t numAttrs,
-    size_t* failIdx)
-{
-    SetFailIndex(failIdx, SIZE_MAX);
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(dsts, RT_ERROR_INVALID_VALUE, "Batch synchronous memory copy");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(srcs, RT_ERROR_INVALID_VALUE, "Batch synchronous memory copy");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(sizes, RT_ERROR_INVALID_VALUE, "Batch synchronous memory copy");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(count, "Batch synchronous memory copy");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(attrs, RT_ERROR_INVALID_VALUE, "Batch synchronous memory copy");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(attrsIdxs, RT_ERROR_INVALID_VALUE, "Batch synchronous memory copy");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(numAttrs, "Batch synchronous memory copy");
-    COND_RETURN_AND_MSG_OUTER(
-        (numAttrs > count), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Batch synchronous memory copy",
-        "numAttrs or count",
-        RtFmtMsg("Parameter numAttrs %zu should be less than or equal to parameter count %zu", numAttrs, count));
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-        (count > static_cast<size_t>(DEVMM_MEMCPY_BATCH_MAX_COUNT)), RT_ERROR_INVALID_VALUE,
-        "Batch synchronous memory copy", count,
-        "less than or equal to " + std::to_string(static_cast<size_t>(DEVMM_MEMCPY_BATCH_MAX_COUNT)));
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-        (attrsIdxs[0] != 0U), RT_ERROR_INVALID_VALUE, "Batch synchronous memory copy", attrsIdxs[0], "0");
-    for (size_t i = 1U; i < numAttrs; i++) {
-        COND_RETURN_AND_MSG_OUTER(
-            (attrsIdxs[i] <= attrsIdxs[i - 1U]), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-            "Batch synchronous memory copy", RtFmtMsg("attrsIdxs[%zu] or attrsIdxs[%zu]", i, i - 1U),
-            RtFmtMsg(
-                "Each entry in attrsIdxs must be greater than the previous entry. Parameter attrsIdxs[%zu] is %zu, and "
-                "attrsIdxs[%zu] is %zu",
-                i, attrsIdxs[i], i - 1U, attrsIdxs[i - 1U]));
-        COND_RETURN_AND_MSG_OUTER(
-            (attrsIdxs[i] >= count), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Batch synchronous memory copy",
-            RtFmtMsg("attrsIdxs[%zu] or count", i),
-            RtFmtMsg(
-                "Each entry in attrsIdxs must be less than the parameter count. Parameter attrsIdxs[%zu] is %zu, and "
-                "count is %zu",
-                i, attrsIdxs[i], count));
-    }
-
-    const rtError_t error = impl_->MemcpyBatch(dsts, srcs, sizes, count, attrs, attrsIdxs, numAttrs, failIdx);
-    COND_RETURN_ERROR(
-        (error != RT_ERROR_NONE) && (error != RT_ERROR_DRV_NOT_SUPPORT), error, "MemcpyBatch failed, retCode=%#x",
-        error);
-    return error;
-}
-
-rtError_t ApiErrorDecorator::MemcpyBatchAsync(
-    void** const dsts, const size_t* const destMaxs, void** const srcs, const size_t* const sizes, const size_t count,
-    const rtMemcpyBatchAttr* const attrs, const size_t* const attrsIdxs, const size_t numAttrs, size_t* const failIdx,
-    Stream* const stm)
-{
-    SetFailIndex(failIdx, SIZE_MAX);
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(dsts, RT_ERROR_INVALID_VALUE, "Batch asynchronous memory copy");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(destMaxs, RT_ERROR_INVALID_VALUE, "Batch asynchronous memory copy");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(srcs, RT_ERROR_INVALID_VALUE, "Batch asynchronous memory copy");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(sizes, RT_ERROR_INVALID_VALUE, "Batch asynchronous memory copy");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(count, "Batch asynchronous memory copy");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(attrs, RT_ERROR_INVALID_VALUE, "Batch asynchronous memory copy");
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(attrsIdxs, RT_ERROR_INVALID_VALUE, "Batch asynchronous memory copy");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(numAttrs, "Batch asynchronous memory copy");
-
-    COND_RETURN_AND_MSG_OUTER(
-        (numAttrs > count), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Batch asynchronous memory copy",
-        "numAttrs or count",
-        RtFmtMsg("Parameter numAttrs %zu should be less than or equal to parameter count %zu", numAttrs, count));
-
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
-        (attrsIdxs[0] != 0U), RT_ERROR_INVALID_VALUE, "Batch asynchronous memory copy", attrsIdxs[0], "0");
-    for (size_t i = 1U; i < numAttrs; i++) {
-        COND_RETURN_AND_MSG_OUTER(
-            (attrsIdxs[i] <= attrsIdxs[i - 1U]), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017,
-            "Batch asynchronous memory copy", RtFmtMsg("attrsIdxs[%zu] or attrsIdxs[%zu]", i, i - 1U),
-            RtFmtMsg(
-                "Each entry in attrsIdxs must be greater than the previous entry. Parameter attrsIdxs[%zu] is %zu,"
-                " and attrsIdxs[%zu] is %zu",
-                i, attrsIdxs[i], i - 1U, attrsIdxs[i - 1U]));
-        COND_RETURN_AND_MSG_OUTER(
-            (attrsIdxs[i] >= count), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Batch asynchronous memory copy",
-            RtFmtMsg("attrsIdxs[%zu] or count", i),
-            RtFmtMsg(
-                "Each entry in attrsIdxs must be less than the parameter count. Parameter attrsIdxs[%zu] is %zu, and "
-                "count is %zu",
-                i, attrsIdxs[i], count));
-    }
-    COND_RETURN_WARN(
-        (Runtime::Instance()->GetConnectUbFlag()) && IsStreamBindWithSubModel(stm), RT_ERROR_FEATURE_NOT_SUPPORT,
-        "stream belongs to sub ACL Graph, does not support asynchronous memory copy.");
-    return impl_->MemcpyBatchAsync(dsts, destMaxs, srcs, sizes, count, attrs, attrsIdxs, numAttrs, failIdx, stm);
 }
 
 rtError_t ApiErrorDecorator::GetCmoDescSize(size_t* size)

@@ -12,6 +12,7 @@
 #include "driver/ascend_hal.h"
 #include "npu_driver.hpp"
 #include "runtime/rt.h"
+#include "rts/rts.h"
 #include "runtime.hpp"
 #include "rt_external_mem.h"
 #include "api_impl.hpp"
@@ -24,6 +25,7 @@
 #include "context.hpp"
 #include "raw_device.hpp"
 #include "acl/acl_api.hpp"
+#include "acl/acl_api_error.hpp"
 #include "acl_rt_memory_dispatch.h"
 #include "thread_local_container.hpp"
 
@@ -87,6 +89,32 @@ TEST_F(Arch5162MemTest, AclMemcpyAsyncUsesRealFrontend)
     GlobalContainer::SetRtChipType(originalChipType);
     EXPECT_EQ(result, ACL_ERROR_RT_PARAM_INVALID);
     EXPECT_EQ(dst, 0U);
+}
+
+TEST_F(Arch5162MemTest, AclMemsetAsyncUsesRealFrontend)
+{
+    uint32_t data = 17U;
+    const rtChipType_t originalChipType = GlobalContainer::GetRtChipType();
+    GlobalContainer::SetRtChipType(CHIP_5162A);
+    EXPECT_EQ(AclMemsetAsync(nullptr, 0U, -1, 0U, nullptr), ACL_SUCCESS);
+    EXPECT_EQ(AclMemsetAsync(&data, 1U, -1, sizeof(data), nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    GlobalContainer::SetRtChipType(originalChipType);
+    EXPECT_EQ(data, 17U);
+}
+
+TEST_F(Arch5162MemTest, AclIpcAndBareTgidUnsupportedDispatchPreservesOutputs)
+{
+    uint32_t pid = 17U;
+    int32_t value = 0;
+    void* devPtr = &value;
+    char key[] = "retained";
+    EXPECT_EQ(AclDeviceGetBareTgid(&pid), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclIpcMemGetExportKey(devPtr, sizeof(value), key, sizeof(key), 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclIpcMemImportByKey(&devPtr, key, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclIpcMemClose(key), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(pid, 17U);
+    EXPECT_EQ(devPtr, &value);
+    EXPECT_STREQ(key, "retained");
 }
 
 TEST_F(Arch5162MemTest, AclMemcpyAsyncWithOffsetUnsupportedDispatch)
@@ -530,4 +558,206 @@ TEST_F(Arch5162RtMemTest, AclInvalidCache_LenZero_InvalidValue)
 TEST_F(Arch5162RtMemTest, AclInvalidCache_NoContext_ContextNull)
 {
     EXPECT_EQ(cce::runtime::AclInvalidCache(RtValueToPtr<void*>(0x1000U), 256U), ACL_ERROR_RT_CONTEXT_NULL);
+}
+
+TEST_F(Arch5162MemTest, AclVmmUnsupportedDispatchPreservesOutputs)
+{
+    void* virPtr = reinterpret_cast<void*>(0x1000U);
+    rtDrvMemHandle handle = reinterpret_cast<rtDrvMemHandle>(0x2000U);
+    rtDrvMemProp_t prop = {};
+    rtMemAccessDesc desc = {};
+    rtMemLocation location = {};
+    size_t granularity = 8U;
+    uint64_t shareableHandle = 4U;
+    uint64_t flags = 2U;
+    int32_t pid = 1;
+    int fd = -1;
+    size_t size = 16U;
+    void* base = virPtr;
+    EXPECT_EQ(AclReserveMemAddress(&virPtr, size, 0U, nullptr, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclReleaseMemAddress(virPtr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMallocPhysical(&handle, size, &prop, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclFreePhysical(handle), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMapMem(virPtr, size, 0U, handle, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclUnmapMem(virPtr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemMapNoAccess(virPtr, size, 0U, handle, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemSetAccess(virPtr, size, &desc, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemGetAccess(virPtr, &location, &flags), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemRetainAllocationHandle(virPtr, &handle), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemGetAllocationPropertiesFromHandle(handle, &prop), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemGetAddressRange(virPtr, &base, &size), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclMemGetAllocationGranularity(&prop, RT_MEM_ALLOC_GRANULARITY_MINIMUM, &granularity),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclMemExportToShareableHandle(handle, RT_MEM_HANDLE_TYPE_NONE, 0U, &shareableHandle),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclMemExportToShareableHandleV2(handle, ACL_MEM_SHARE_HANDLE_TYPE_DEFAULT, 0U, &shareableHandle),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemImportFromShareableHandle(shareableHandle, 0, &handle), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclMemImportFromShareableHandleV2(&shareableHandle, ACL_MEM_SHARE_HANDLE_TYPE_DEFAULT, 0U, 0, &handle),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemSetPidToShareableHandle(shareableHandle, &pid, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclMemSetPidToShareableHandleV2(&shareableHandle, ACL_MEM_SHARE_HANDLE_TYPE_DEFAULT, &pid, 1U),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemMapSelectedLink(virPtr, size, virPtr, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemMapSetLink(handle, ACL_RT_MEM_ACCESS_LINK_SIO), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemRegisterUbSegment(virPtr, size), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclMemGetHandleForAddressRange(virPtr, size, ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &fd),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(virPtr, reinterpret_cast<void*>(0x1000U));
+    EXPECT_EQ(handle, reinterpret_cast<rtDrvMemHandle>(0x2000U));
+    EXPECT_EQ(base, virPtr);
+    EXPECT_EQ(granularity, 8U);
+    EXPECT_EQ(shareableHandle, 4U);
+    EXPECT_EQ(flags, 2U);
+    EXPECT_EQ(fd, -1);
+    EXPECT_EQ(size, 16U);
+}
+
+TEST_F(Arch5162MemTest, AclWave2UnsupportedDispatchPreservesOutputs)
+{
+    size_t failIndex = 123U;
+    uint32_t value = 42U;
+    size_t size = sizeof(value);
+    EXPECT_EQ(
+        AclMemcpyBatch(nullptr, nullptr, &size, 1U, nullptr, nullptr, 0U, &failIndex, "aclrtMemcpyBatch"),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclMemcpyBatchAsync(
+            nullptr, nullptr, nullptr, &size, 1U, nullptr, nullptr, 0U, &failIndex, nullptr, "aclrtMemcpyBatchAsyncV2"),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemsetD32(&value, sizeof(value), 0U, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclMemsetD32Async(&value, sizeof(value), 0U, 1U, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclLaunchReduceAsyncTask(nullptr, ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM, ACL_INT32, nullptr, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclSetMemcpyDesc(
+            &value, ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, &value, &value,
+            sizeof(value), nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(failIndex, 123U);
+    EXPECT_EQ(value, 42U);
+}
+
+TEST_F(Arch5162MemTest, AclWave2DecoratorStubsKeepOutputsUnchanged)
+{
+    AclApiErrorDecorator aclApi(nullptr);
+    size_t failIndex = 42U;
+    uint32_t data = 123U;
+    void* overflowAddr = &data;
+    size_t size = sizeof(data);
+    EXPECT_EQ(
+        aclApi.MemcpyBatch(nullptr, nullptr, &size, 1U, nullptr, nullptr, 0U, &failIndex),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        aclApi.MemcpyBatchAsync(nullptr, nullptr, nullptr, &size, 1U, nullptr, nullptr, 0U, &failIndex, nullptr),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(aclApi.MemsetD32(&data, sizeof(data), 0U, 1U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(aclApi.MemsetD32Async(&data, sizeof(data), 0U, 1U, nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        aclApi.SetMemcpyDesc(
+            &data, &data, &data, sizeof(data), ACL_MEMCPY_INNER_DEVICE_TO_DEVICE, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE,
+            nullptr),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        aclApi.ReduceAsync(
+            &data, &data, sizeof(data), ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM, ACL_INT32, RT_MEMCPY_SDMA_AUTOMATIC_ADD,
+            RT_DATA_TYPE_INT32, nullptr),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        aclApi.ReduceAsyncV2(
+            &data, &data, sizeof(data), ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM, ACL_INT32, RT_MEMCPY_SDMA_AUTOMATIC_ADD,
+            RT_DATA_TYPE_INT32, nullptr, &data),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(aclApi.CtxGetOverflowAddr(&overflowAddr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    uint32_t pid = 17U;
+    int32_t rangeHandle = 23;
+    EXPECT_EQ(aclApi.DeviceGetBareTgid(&pid), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(aclApi.MemRegisterUbSegment(&data, sizeof(data)), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        aclApi.MemGetHandleForAddressRange(&data, sizeof(data), ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0U, &rangeHandle),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(pid, 17U);
+    EXPECT_EQ(rangeHandle, 23);
+    EXPECT_EQ(data, 123U);
+    EXPECT_EQ(failIndex, 42U);
+    EXPECT_EQ(overflowAddr, &data);
+}
+
+TEST_F(Arch5162MemTest, RtMemoryFrontendsAndDecoratorsAreUnsupported)
+{
+    uint32_t data = 17U;
+    size_t size = sizeof(data);
+    size_t zero = 0U;
+    size_t attrsIndex = 0U;
+    size_t failIndex = 23U;
+    rtMemcpyBatchAttr attrs{};
+    void* buffer = &data;
+    int32_t fd = 31;
+    alignas(64) uint32_t desc[16]{};
+    rtReduceInfo_t reduceInfo{};
+    rtTaskCfgInfo_t cfg{};
+
+    EXPECT_EQ(rtsMemsetAsync(nullptr, 0, 0, 0, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtMemsetD32(&data, size, 0, 1), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtMemsetD32Async(nullptr, 0, 0, 0, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsMemcpyBatch(&buffer, &buffer, &size, 1, &attrs, &attrsIndex, 1, &failIndex),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsMemcpyBatch(&buffer, &buffer, &zero, 1, &attrs, &attrsIndex, 1, &failIndex),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsMemcpyBatchAsync(&buffer, &size, &buffer, &size, 1, &attrs, &attrsIndex, 1, &failIndex, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsMemcpyBatchAsync(&buffer, &size, &buffer, &zero, 1, &attrs, &attrsIndex, 1, &failIndex, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtsSetMemcpyDesc(desc, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, &data, &data, size, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtMemRegisterUbSegment(&data, size), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsLaunchReduceAsyncTask(&reduceInfo, nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtReduceAsync(&data, size, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtReduceAsyncWithCfg(&data, size, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, 0),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtReduceAsyncWithCfgV2(
+            &data, size, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, &cfg),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtReduceAsyncV2(&data, size, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, &data),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        rtMemGetHandleForAddressRange(&data, size, RT_MEM_RANGE_HANDLE_TYPE_DMA_BUF_FD, 0, &fd),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+
+    ApiErrorDecorator api(nullptr);
+    EXPECT_EQ(
+        api.SetMemcpyDesc(desc, &data, &data, size, RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE, nullptr),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        api.MemcpyBatch(&buffer, &buffer, &size, 1, &attrs, &attrsIndex, 1, &failIndex), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        api.MemcpyBatchAsync(&buffer, &size, &buffer, &size, 1, &attrs, &attrsIndex, 1, &failIndex, nullptr),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        api.ReduceAsync(&data, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, &cfg),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        api.ReduceAsyncV2(&data, &data, size, RT_MEMCPY_SDMA_AUTOMATIC_ADD, RT_DATA_TYPE_INT32, nullptr, &data),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(data, 17U);
+    EXPECT_EQ(failIndex, 23U);
+    EXPECT_EQ(fd, 31);
+    EXPECT_EQ(desc[0], 0U);
 }

@@ -90,7 +90,6 @@ inline std::string GetSnapshotRestoreFlagDesc(const uint32_t flag)
     return FormatEnumValueDesc(name, flag);
 }
 
-const char* GetDataTypeDesc(aclDataType type);
 const char* GetMemcpyKindDesc(aclrtMemcpyKind kind);
 
 inline const char* GetExceptionExpandTypeDesc(rtExceptionExpandType_t type)
@@ -431,7 +430,6 @@ inline const char* GetDeviceInfoDesc(aclDeviceInfo info)
 
 const char* GetCannAttrDesc(aclCannAttr attr);
 const char* GetDevResLimitTypeDesc(aclrtDevResLimitType type);
-const char* GetReduceKindDesc(aclrtReduceKind kind);
 const char* GetMemLinkTypeDesc(aclrtMemLinkType type);
 const char* GetErrorTypeDesc(aclrtErrorType type);
 const char* GetStreamAttrDesc(aclrtStreamAttr attr);

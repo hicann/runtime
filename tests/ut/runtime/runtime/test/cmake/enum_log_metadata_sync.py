@@ -225,6 +225,13 @@ DOMAINS = {
     "ACL_MEM_ATTR_LOG_META": ("include/external/acl/acl_rt.h", "ACL_DDR_MEM", ()),
     "ACL_MEM_MALLOC_POLICY_LOG_META": ("include/external/acl/acl_rt.h", "ACL_MEM_MALLOC_HUGE_FIRST", ()),
     "ACL_MEM_LOCATION_TYPE_LOG_META": ("include/external/acl/acl_rt.h", "ACL_MEM_LOCATION_TYPE_HOST", ()),
+    "ACL_MEM_RANGE_HANDLE_TYPE_LOG_META": (
+        "include/external/acl/acl_rt.h", "ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD", (),
+    ),
+    "ACL_REDUCE_KIND_LOG_META": (
+        "include/external/acl/acl_rt.h", "ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM", (),
+    ),
+    "ACL_DATA_TYPE_LOG_META": ("include/external/acl/acl_base_rt.h", "ACL_DT_UNDEFINED", ()),
     "RT_FUSION_SCHEM_MODE_META": ("pkg_inc/runtime/rt_external_base.h", "RT_SCHEM_MODE_NORMAL", ()),
     "RT_EXCEPTION_EXPAND_TYPE_META": ("pkg_inc/runtime/rt_external_base.h", "RT_EXCEPTION_INVALID", ()),
     "RT_DEVICE_MESSAGE_TYPE_META": ("pkg_inc/runtime/rt_external_device.h", "RT_GET_DEV_ERROR_MSG", ()),
@@ -250,6 +257,7 @@ DOMAINS = {
     "RT_ADVISE_MEMORY_TYPE_META": ("pkg_inc/runtime/runtime/mem.h", "RT_ADVISE_PERSISTENT", ()),
     "RT_POINTER_LOCATION_META": ("pkg_inc/runtime/runtime/mem_base.h", "RT_MEMORY_LOC_HOST", ()),
     "RT_REDUCE_KIND_META": ("pkg_inc/runtime/runtime/mem_base.h", "RT_MEMCPY_SDMA_AUTOMATIC_ADD", ()),
+    "RT_DATA_TYPE_META": ("pkg_inc/runtime/runtime/mem_base.h", "RT_DATA_TYPE_FP32", ()),
     "RT_KERNEL_ARGS_TYPE_META": ("src/runtime/core/inc/args/args_inner.h", "RT_ARGS_NON_CPU_EX", ()),
     "RT_DEVICE_FAULT_TYPE_META": ("src/runtime/core/inc/common/internal_error_define.hpp", "L2_BUFFER_ERROR", ()),
     "RT_PROFILE_RECORD_TYPE_META": (

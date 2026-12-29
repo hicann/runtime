@@ -859,96 +859,29 @@ rtError_t AclApiErrorDecorator::GetMemcpyConfigAttr(rtMemcpyAttribute_t* attr, R
     return error;
 }
 
-rtError_t AclApiErrorDecorator::MemcpyAsyncWithDesc(
-    void* desc, Stream* stm, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind)
+rtError_t AclApiErrorDecorator::GetDevice(int32_t* deviceId)
 {
-    COND_RETURN_WARN(
-        (executionKind != RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE), RT_ERROR_FEATURE_NOT_SUPPORT,
-        "Kind should be " RT_ENUM_LOG_FORMAT("%d") ", but now is " RT_ENUM_LOG_FORMAT("%d") ".",
-        RT_ENUM_LOG_VALUE(
-            static_cast<int32_t>(ACL_MEMCPY_INNER_DEVICE_TO_DEVICE),
-            AclApiMemcpyKindToString(ACL_MEMCPY_INNER_DEVICE_TO_DEVICE)),
-        RT_ENUM_LOG_VALUE(static_cast<int32_t>(aclKind), AclApiMemcpyKindToString(aclKind)));
-    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        desc, RT_ERROR_INVALID_VALUE, "Performing asynchronous memory copy using the memory copy descriptor");
-
-    rtPtrAttributes_t descAttributes;
-    const rtError_t error = GetPtrAttributes(desc, &descAttributes);
-    COND_RETURN_AND_MSG_OUTER(
-        (error == RT_ERROR_INVALID_VALUE) || (error == RT_ERROR_DRV_INPUT), error, ErrorCode::EE1017,
-        "Performing asynchronous memory copy using the memory copy descriptor", "desc",
-        "Ensure that desc points to valid device memory");
-    COND_RETURN_ERROR_MSG_INNER(
-        error != RT_ERROR_NONE, error, "Failed to get descriptor attributes, desc=%p, stream=%p, retCode=%#x.", desc,
-        stm, static_cast<uint32_t>(error));
-    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        descAttributes.location.type != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE,
-        "Performing asynchronous memory copy using the memory copy descriptor",
-        MemLocationTypeToString(descAttributes.location.type), "desc memory location",
-        MemLocationTypeToString(RT_MEMORY_LOC_DEVICE));
-
-    rtTaskCfgInfo_t cfgInfo = {};
-
-    return MemcpyAsyncPtr(RtPtrToPtr<rtMemcpyAddrInfo*>(desc), UINT32_MAX, UINT32_MAX, stm, &cfgInfo, true);
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(deviceId, RT_ERROR_INVALID_VALUE, "Obtaining the ID of the device in use");
+    return impl_->GetDevice(deviceId);
 }
 
-rtError_t AclApiErrorDecorator::MemcpyAsyncPtr(
-    void* memcpyAddrInfo, uint64_t destMax, uint64_t count, Stream* stm, const rtTaskCfgInfo_t* cfgInfo,
-    bool isMemcpyDesc) const
+rtError_t AclApiErrorDecorator::MemsetAsync(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count, Stream* stm)
 {
     NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
-        memcpyAddrInfo, RT_ERROR_INVALID_VALUE,
-        "Performing asynchronous memory copy using the address description on the device");
-    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(
-        count, "Performing asynchronous memory copy using the address description on the device");
-    COND_RETURN_AND_MSG_OUTER(
-        count > destMax, RT_ERROR_INVALID_VALUE, ErrorCode::EE1011,
-        "Performing asynchronous memory copy using the address description on the device",
-        RtFmtMsg("%" PRIu64 " B", count), "count", RtFmtMsg("(0, %" PRIu64 "] B", destMax));
+        devPtr, RT_ERROR_INVALID_VALUE, "Asynchronously setting the memory content to a specified value");
+    ZERO_RETURN_AND_MSG_OUTER_WITH_FUNC_DESC(count, "Asynchronously setting the memory content to a specified value");
     COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-        (count > MAX_MEMCPY_SIZE_OF_D2D), RT_ERROR_INVALID_VALUE,
-        "Performing asynchronous memory copy using the address description on the device",
-        RtFmtMsg("%" PRIu64 " B", count), "count", RtFmtMsg("(0, %" PRIu64 "] B", MAX_MEMCPY_SIZE_OF_D2D));
-    if ((RtPtrToValue(memcpyAddrInfo) % 64ULL) != 0ULL) {
-        [[maybe_unused]] const char_t* const paramDesc = isMemcpyDesc ? "desc" : "memcpyAddrInfo";
-        [[maybe_unused]] const char_t* const funcDesc =
-            isMemcpyDesc ? "Performing asynchronous memory copy using the memory copy descriptor" :
-                           "Performing asynchronous memory copy using the address description on the device";
-        RT_LOG_OUTER_MSG_IMPL(
-            ErrorCode::EE1011, funcDesc, memcpyAddrInfo, paramDesc, RtFmtMsg("The address must be 64-byte aligned"));
-        return RT_ERROR_INVALID_VALUE;
-    }
+        count > maxCount, RT_ERROR_INVALID_VALUE, "Asynchronously setting the memory content to a specified value",
+        RtFmtMsg("%" PRIu64 " B", count), "count", RtFmtMsg("(0, %" PRIu64 "] B", maxCount));
 
-    if (isMemcpyDesc == false) {
-        Context* curCtx = nullptr;
-
-        rtError_t error = impl_->ContextGetCurrent(&curCtx);
-        COND_RETURN_ERROR_MSG_CALL(
-            ERR_MODULE_GE, error != RT_ERROR_NONE, error,
-            "Failed to get current context for MemcpyAsyncPtr, stream=%p, memcpyAddrInfo=%p, retCode=%#x.", stm,
-            memcpyAddrInfo, static_cast<uint32_t>(error));
-        CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
-        if ((curCtx->Device_()->Driver_()->GetRunMode() == RT_RUN_MODE_ONLINE)) {
-            rtPtrAttributes_t attributes;
-            error = GetPtrAttributes(memcpyAddrInfo, &attributes);
-            COND_RETURN_ERROR_MSG_CALL(
-                ERR_MODULE_GE, error != RT_ERROR_NONE, error,
-                "Failed to get address description attributes, memcpyAddrInfo=%p, stream=%p, retCode=%#x.",
-                memcpyAddrInfo, stm, static_cast<uint32_t>(error));
-            const rtMemLocationType srcLocationType = attributes.location.type;
-            COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
-                srcLocationType != RT_MEMORY_LOC_DEVICE, RT_ERROR_INVALID_VALUE,
-                "Performing asynchronous memory copy using the address description on the device",
-                MemLocationTypeToString(srcLocationType), "srcLocationType",
-                MemLocationTypeToString(RT_MEMORY_LOC_DEVICE));
-        }
-    }
-    const rtError_t error = impl_->MemcpyAsyncPtr(memcpyAddrInfo, destMax, count, stm, cfgInfo, isMemcpyDesc);
+    const rtError_t error = impl_->MemsetAsync(devPtr, maxCount, static_cast<uint32_t>(value), count, stm);
     ERROR_RETURN(
         error,
-        "Memcpy async ptr failed, stream=%p, memcpyAddrInfo=%p, count=%" PRIu64 "B, isMemcpyDesc=%d, retCode=%#x.", stm,
-        memcpyAddrInfo, count, isMemcpyDesc, static_cast<uint32_t>(error));
+        "Memset async failed, devPtr=%p, maxCount=%" PRIu64 " bytes, value=%" PRId32 ", count=%" PRIu64
+        " bytes, stream=%p, retCode=%#x.",
+        devPtr, maxCount, value, count, static_cast<void*>(stm), static_cast<uint32_t>(error));
     return error;
 }
+
 } // namespace runtime
 } // namespace cce

@@ -219,6 +219,66 @@ RUNTIME_API_STUB(rtNoop)
                         expected_visibility,
                     )
 
+    def test_migrated_vmm_entries_are_unsupported_on_tiny_and_arch5162(self):
+        _, catalog = GENERATOR.parse_catalog(
+            REPO_ROOT / "src/runtime/api/runtime_api_stub_catalog.def"
+        )
+        entries = (
+            "rtReserveMemAddress",
+            "rtReleaseMemAddress",
+            "rtFreePhysical",
+            "rtMapMem",
+            "rtUnmapMem",
+            "rtsMemFreeAddress",
+            "rtsMemFreePhysical",
+            "rtsMemMap",
+            "rtsMemUnmap",
+            "rtMemMapNoAccess",
+            "rtMemExportToShareableHandle",
+            "rtsMemExportToShareableHandle",
+            "rtMemImportFromShareableHandle",
+            "rtsMemImportFromShareableHandle",
+            "rtMemSetPidToShareableHandle",
+            "rtsMemSetPidToShareableHandle",
+            "rtMemGetAllocationGranularity",
+            "rtsMemGetAllocationGranularity",
+            "rtMemExportToShareableHandleV2",
+            "rtMemImportFromShareableHandleV2",
+            "rtMemSetPidToShareableHandleV2",
+            "rtMemSetAccess",
+            "rtMemGetAccess",
+            "rtMemRetainAllocationHandle",
+            "rtMemGetAllocationPropertiesFromHandle",
+            "rtMemGetAddressRange",
+            "rtMemMapSelectedLink",
+            "rtMemMapSetLink",
+        )
+        for product in ("tiny", "arch5162"):
+            _, names, visibility, overrides = GENERATOR.parse_product_def(
+                REPO_ROOT / f"src/runtime/cmake/{product}_unsupported_runtime_api.def"
+            )
+            for name in entries:
+                with self.subTest(product=product, api=name):
+                    self.assertIn(name, names)
+                    entry = catalog[name]
+                    self.assertEqual(entry.policy, "FEATURE_NOT_SUPPORT")
+                    self.assertEqual(
+                        GENERATOR.resolve_stub_visibility(
+                            entry, visibility, overrides.get(name)
+                        ),
+                        "EXPORT" if product == "tiny" else "HIDDEN",
+                    )
+            if product == "tiny":
+                # The Tiny stub catalog already covers these VMM lifecycle APIs.
+                for name in (
+                    "rtMallocPhysical",
+                    "rtsMemReserveAddress",
+                    "rtsMemMallocPhysical",
+                ):
+                    self.assertIn(name, names)
+            else:
+                self.assertEqual(overrides["rtMallocPhysical"], "EXPORT")
+
     def test_product_stubs_do_not_report_errmsg(self):
         catalog_path = REPO_ROOT / "src/runtime/api/runtime_api_stub_catalog.def"
         _, catalog = GENERATOR.parse_catalog(catalog_path)
@@ -562,6 +622,30 @@ RUNTIME_API_STUB(rtNoop)
             self.assertEqual(
                 source.count("return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;"), len(query_apis)
             )
+
+    def test_isolated_memory_rt_frontends_are_unsupported_on_small_products(self):
+        _, catalog = GENERATOR.parse_catalog(
+            REPO_ROOT / "src/runtime/api/runtime_api_stub_catalog.def"
+        )
+        memory_names = (
+            "rtsMemsetAsync", "rtMemsetD32", "rtMemsetD32Async",
+            "rtsMemcpyBatch", "rtsMemcpyBatchAsync", "rtsSetMemcpyDesc",
+            "rtMemRegisterUbSegment", "rtMemGetHandleForAddressRange",
+            "rtsLaunchReduceAsyncTask", "rtReduceAsync", "rtReduceAsyncV2",
+            "rtReduceAsyncWithCfg", "rtReduceAsyncWithCfgV2",
+        )
+        for product in ("tiny", "arch5162"):
+            _, names, _, _ = GENERATOR.parse_product_def(
+                REPO_ROOT / f"src/runtime/cmake/{product}_unsupported_runtime_api.def"
+            )
+            self.assertNotIn("rtMemsetAsync", names)
+            self.assertNotIn("rtGetDevice", names)
+            self.assertIn("rtsGetDevice", names)
+            self.assertEqual(catalog["rtsGetDevice"].policy, "FEATURE_NOT_SUPPORT")
+            for name in memory_names:
+                with self.subTest(product=product, name=name):
+                    self.assertIn(name, names)
+                    self.assertEqual(catalog[name].policy, "FEATURE_NOT_SUPPORT")
 
     def test_stream_batch_mem_op_is_unsupported_on_tiny_and_arch5162(self):
         _, catalog = GENERATOR.parse_catalog(

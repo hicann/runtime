@@ -121,6 +121,7 @@ set(runtimeut_src_api_list
     ${TOP_DIR}/src/runtime/api/api_c_stream_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_host_memory.cc
     ${TOP_DIR}/src/runtime/api/api_c_vmm.cc
+    ${TOP_DIR}/src/runtime/api/api_c_vmm_standard_soc.cc
     ${TOP_DIR}/src/runtime/api/api_c_stream.cc
     ${TOP_DIR}/src/runtime/api/api_c_task.cc
     ${TOP_DIR}/src/runtime/api/api_c_model.cc

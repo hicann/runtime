@@ -63,6 +63,46 @@
     X(ACL_MEM_LOCATION_TYPE_MANAGED, "MEM_LOCATION_TYPE_MANAGED")           \
     X(ACL_MEM_LOCATION_TYPE_HOST_NUMA, "MEM_LOCATION_TYPE_HOST_NUMA")
 
+#define ACL_MEM_RANGE_HANDLE_TYPE_LOG_META(X) X(ACL_RT_RANGE_HANDLE_TYPE_DMA_BUF_FD, "RT_RANGE_HANDLE_TYPE_DMA_BUF_FD")
+
+#define ACL_REDUCE_KIND_LOG_META(X)                                     \
+    X(ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM, "RT_MEMCPY_SDMA_AUTOMATIC_SUM") \
+    X(ACL_RT_MEMCPY_SDMA_AUTOMATIC_MAX, "RT_MEMCPY_SDMA_AUTOMATIC_MAX") \
+    X(ACL_RT_MEMCPY_SDMA_AUTOMATIC_MIN, "RT_MEMCPY_SDMA_AUTOMATIC_MIN") \
+    X(ACL_RT_MEMCPY_SDMA_AUTOMATIC_EQUAL, "RT_MEMCPY_SDMA_AUTOMATIC_EQUAL")
+
+#define ACL_DATA_TYPE_LOG_META(X)         \
+    X(ACL_DT_UNDEFINED, "DT_UNDEFINED")   \
+    X(ACL_FLOAT, "FLOAT")                 \
+    X(ACL_FLOAT16, "FLOAT16")             \
+    X(ACL_INT8, "INT8")                   \
+    X(ACL_INT32, "INT32")                 \
+    X(ACL_UINT8, "UINT8")                 \
+    X(ACL_INT16, "INT16")                 \
+    X(ACL_UINT16, "UINT16")               \
+    X(ACL_UINT32, "UINT32")               \
+    X(ACL_INT64, "INT64")                 \
+    X(ACL_UINT64, "UINT64")               \
+    X(ACL_DOUBLE, "DOUBLE")               \
+    X(ACL_BOOL, "BOOL")                   \
+    X(ACL_STRING, "STRING")               \
+    X(ACL_COMPLEX64, "COMPLEX64")         \
+    X(ACL_COMPLEX128, "COMPLEX128")       \
+    X(ACL_BF16, "BF16")                   \
+    X(ACL_INT4, "INT4")                   \
+    X(ACL_UINT1, "UINT1")                 \
+    X(ACL_COMPLEX32, "COMPLEX32")         \
+    X(ACL_HIFLOAT8, "HIFLOAT8")           \
+    X(ACL_FLOAT8_E5M2, "FLOAT8_E5M2")     \
+    X(ACL_FLOAT8_E4M3FN, "FLOAT8_E4M3FN") \
+    X(ACL_FLOAT8_E8M0, "FLOAT8_E8M0")     \
+    X(ACL_FLOAT6_E3M2, "FLOAT6_E3M2")     \
+    X(ACL_FLOAT6_E2M3, "FLOAT6_E2M3")     \
+    X(ACL_FLOAT4_E2M1, "FLOAT4_E2M1")     \
+    X(ACL_FLOAT4_E1M2, "FLOAT4_E1M2")     \
+    X(ACL_HIFLOAT4, "HIFLOAT4")           \
+    X(ACL_HIFLOAT4_SCALE, "HIFLOAT4_SCALE")
+
 namespace cce {
 namespace runtime {
 
@@ -70,6 +110,11 @@ RT_ENUM_STRING_TO_STRING(AclApiMemcpyKindToString, aclrtMemcpyKind, ACL_MEMCPY_K
 RT_ENUM_STRING_TO_STRING(AclApiMemAttrToString, aclrtMemAttr, ACL_MEM_ATTR_LOG_META)
 RT_ENUM_STRING_TO_STRING(AclApiMemMallocPolicyToString, aclrtMemMallocPolicy, ACL_MEM_MALLOC_POLICY_LOG_META)
 RT_ENUM_STRING_TO_STRING(AclApiMemLocationTypeToString, aclrtMemLocationType, ACL_MEM_LOCATION_TYPE_LOG_META)
+RT_ENUM_STRING_TO_STRING_U32(
+    AclApiMemRangeHandleTypeToString, aclrtMemRangeHandleType, ACL_MEM_RANGE_HANDLE_TYPE_LOG_META)
+RT_ENUM_STRING_TO_STRING(AclApiReduceKindToString, aclrtReduceKind, ACL_REDUCE_KIND_LOG_META)
+RT_ENUM_STRING_TO_STRING(AclApiDataTypeToString, aclDataType, ACL_DATA_TYPE_LOG_META)
+
 } // namespace runtime
 } // namespace cce
 
@@ -77,4 +122,7 @@ RT_ENUM_STRING_TO_STRING(AclApiMemLocationTypeToString, aclrtMemLocationType, AC
 #undef ACL_MEM_ATTR_LOG_META
 #undef ACL_MEM_MALLOC_POLICY_LOG_META
 #undef ACL_MEM_LOCATION_TYPE_LOG_META
+#undef ACL_MEM_RANGE_HANDLE_TYPE_LOG_META
+#undef ACL_REDUCE_KIND_LOG_META
+#undef ACL_DATA_TYPE_LOG_META
 #endif

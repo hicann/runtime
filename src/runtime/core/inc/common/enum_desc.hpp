@@ -190,6 +190,7 @@ static inline std::string LastErrLevelToString(const rtLastErrLevel_t level)
 }
 
 const char_t* MemcpyKindToStr(const rtMemcpyKind_t kind);
+const char* MemcpyNewKindToName(const rtMemcpyKind kind) noexcept;
 std::string MemcpyNewKindToString(const rtMemcpyKind kind);
 
 static inline std::string MemTypeToString(const rtMemType_t type)

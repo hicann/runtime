@@ -14,7 +14,7 @@
 #include "enum_log.hpp"
 
 #if RUNTIME_ENABLE_ENUM_LOG_NAMES
-#include "acl_rt.h"
+#include "acl/acl_rt.h"
 
 namespace cce {
 namespace runtime {
@@ -23,6 +23,10 @@ RT_ENUM_LOG_DECLARE(AclApiMemcpyKindToString, aclrtMemcpyKind)
 RT_ENUM_LOG_DECLARE(AclApiMemAttrToString, aclrtMemAttr)
 RT_ENUM_LOG_DECLARE(AclApiMemMallocPolicyToString, aclrtMemMallocPolicy)
 RT_ENUM_LOG_DECLARE(AclApiMemLocationTypeToString, aclrtMemLocationType)
+RT_ENUM_LOG_DECLARE(AclApiMemRangeHandleTypeToString, aclrtMemRangeHandleType)
+RT_ENUM_LOG_DECLARE(AclApiReduceKindToString, aclrtReduceKind)
+RT_ENUM_LOG_DECLARE(AclApiDataTypeToString, aclDataType)
+
 } // namespace runtime
 } // namespace cce
 #endif

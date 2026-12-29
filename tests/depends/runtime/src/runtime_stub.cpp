@@ -741,10 +741,219 @@ aclError aclStub::aclrtMemcpyAsyncWithDesc(
     return ACL_SUCCESS;
 }
 
+aclError aclStub::aclReserveMemAddress(void** virPtr, size_t size, size_t alignment, void* expectPtr, uint64_t flags)
+{
+    return aclStub::rtReserveMemAddress(virPtr, size, alignment, expectPtr, flags);
+}
+
+aclError aclStub::aclReleaseMemAddress(void* virPtr) { return aclStub::rtReleaseMemAddress(virPtr); }
+
+aclError aclStub::aclMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags)
+{
+    return aclStub::rtMallocPhysical(handle, size, prop, flags);
+}
+
+aclError aclStub::aclFreePhysical(rtDrvMemHandle handle) { return aclStub::rtFreePhysical(handle); }
+
+aclError aclStub::aclMapMem(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags)
+{
+    return aclStub::rtMapMem(virPtr, size, offset, handle, flags);
+}
+
+aclError aclStub::aclUnmapMem(void* virPtr) { return aclStub::rtUnmapMem(virPtr); }
+
+aclError aclStub::aclMemMapNoAccess(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags)
+{
+    return aclStub::rtMemMapNoAccess(virPtr, size, offset, handle, flags);
+}
+
+aclError aclStub::aclMemSetAccess(void* virPtr, size_t size, rtMemAccessDesc* desc, size_t count)
+{
+    return aclStub::rtMemSetAccess(virPtr, size, desc, count);
+}
+
+aclError aclStub::aclMemGetAccess(void* virPtr, rtMemLocation* location, uint64_t* flag)
+{
+    return aclStub::rtMemGetAccess(virPtr, location, flag);
+}
+
+aclError aclStub::aclMemRetainAllocationHandle(void* virPtr, rtDrvMemHandle* handle)
+{
+    return aclStub::rtMemRetainAllocationHandle(virPtr, handle);
+}
+
+aclError aclStub::aclMemGetAllocationPropertiesFromHandle(rtDrvMemHandle handle, rtDrvMemProp_t* prop)
+{
+    return aclStub::rtMemGetAllocationPropertiesFromHandle(handle, prop);
+}
+
+aclError aclStub::aclMemGetAddressRange(void* ptr, void** pbase, size_t* psize)
+{
+    return aclStub::rtMemGetAddressRange(ptr, pbase, psize);
+}
+
+aclError aclStub::aclMemGetAllocationGranularity(
+    rtDrvMemProp_t* prop, rtDrvMemGranularityOptions option, size_t* granularity)
+{
+    return aclStub::rtMemGetAllocationGranularity(prop, option, granularity);
+}
+
+aclError aclStub::aclMemExportToShareableHandle(
+    rtDrvMemHandle handle, rtDrvMemHandleType handleType, uint64_t flags, uint64_t* shareableHandle)
+{
+    return aclStub::rtsMemExportToShareableHandle(handle, handleType, flags, shareableHandle);
+}
+
+aclError aclStub::aclMemExportToShareableHandleV2(
+    rtDrvMemHandle handle, aclrtMemSharedHandleType shareType, uint64_t flags, void* shareableHandle)
+{
+    return aclStub::rtMemExportToShareableHandleV2(
+        handle, static_cast<rtMemSharedHandleType>(shareType), flags, shareableHandle);
+}
+
+aclError aclStub::aclMemImportFromShareableHandle(uint64_t shareableHandle, int32_t deviceId, rtDrvMemHandle* handle)
+{
+    return aclStub::rtMemImportFromShareableHandle(shareableHandle, deviceId, handle);
+}
+
+aclError aclStub::aclMemImportFromShareableHandleV2(
+    const void* shareableHandle, aclrtMemSharedHandleType shareType, uint64_t flags, int32_t deviceId,
+    rtDrvMemHandle* handle)
+{
+    return aclStub::rtMemImportFromShareableHandleV2(
+        shareableHandle, static_cast<rtMemSharedHandleType>(shareType), flags, deviceId, handle);
+}
+
+aclError aclStub::aclMemSetPidToShareableHandle(uint64_t shareableHandle, int32_t* pid, uint32_t pidNum)
+{
+    return aclStub::rtMemSetPidToShareableHandle(shareableHandle, pid, pidNum);
+}
+
+aclError aclStub::aclMemSetPidToShareableHandleV2(
+    const void* shareableHandle, aclrtMemSharedHandleType shareType, int32_t* pid, uint32_t pidNum)
+{
+    return aclStub::rtMemSetPidToShareableHandleV2(
+        shareableHandle, static_cast<rtMemSharedHandleType>(shareType), pid, pidNum);
+}
+
+aclError aclStub::aclMemMapSelectedLink(void* virPtrDst, size_t size, void* virPtrSrc, uint32_t linkIdx)
+{
+    return aclStub::rtMemMapSelectedLink(virPtrDst, size, virPtrSrc, linkIdx);
+}
+
+aclError aclStub::aclMemMapSetLink(rtDrvMemHandle handle, aclrtMemLinkType adviceLink)
+{
+    return aclStub::rtMemMapSetLink(handle, static_cast<rtMemLinkType>(adviceLink));
+}
+
+aclError aclStub::aclMemRegisterUbSegment(void* addr, size_t size)
+{
+    return aclStub::rtMemRegisterUbSegment(addr, size);
+}
+
+aclError aclStub::aclMemGetHandleForAddressRange(
+    void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    return aclStub::rtMemGetHandleForAddressRange(
+        ptr, size, static_cast<rtMemRangeHandleType>(handleType), flags, handle);
+}
+
+aclError aclStub::aclGetDevice(int32_t* deviceId) { return aclStub::rtsGetDevice(deviceId); }
+
 aclError aclStub::aclrtMemcpyAsyncWithOffset(
     void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count, uint64_t srcDataOffset,
     aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream)
 {
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::AclMemsetAsync(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count, aclrtStream stream)
+{
+    (void)devPtr;
+    (void)maxCount;
+    (void)value;
+    (void)count;
+    (void)stream;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::AclMemcpyBatch(
+    void** dsts, void** srcs, size_t* sizes, size_t numBatches, rtMemcpyBatchAttr* attrs, size_t* attrsIndexes,
+    size_t numAttrs, size_t* failIndex, const char_t* apiName)
+{
+    (void)dsts;
+    (void)srcs;
+    (void)sizes;
+    (void)numBatches;
+    (void)attrs;
+    (void)attrsIndexes;
+    (void)numAttrs;
+    (void)failIndex;
+    (void)apiName;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::AclMemcpyBatchAsync(
+    void** dsts, const size_t* destMaxs, void** srcs, const size_t* sizes, size_t numBatches,
+    const rtMemcpyBatchAttr* attrs, const size_t* attrsIndexes, size_t numAttrs, size_t* failIndex, aclrtStream stream,
+    const char_t* apiName)
+{
+    (void)dsts;
+    (void)destMaxs;
+    (void)srcs;
+    (void)sizes;
+    (void)numBatches;
+    (void)attrs;
+    (void)attrsIndexes;
+    (void)numAttrs;
+    (void)failIndex;
+    (void)stream;
+    (void)apiName;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::AclMemsetD32(void* ptr, uint64_t memSize, uint32_t value, uint64_t N)
+{
+    (void)ptr;
+    (void)memSize;
+    (void)value;
+    (void)N;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::AclMemsetD32Async(void* ptr, uint64_t memSize, uint32_t value, uint64_t N, aclrtStream stream)
+{
+    (void)ptr;
+    (void)memSize;
+    (void)value;
+    (void)N;
+    (void)stream;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::AclLaunchReduceAsyncTask(
+    const rtReduceInfo_t* reduceInfo, aclrtReduceKind aclKind, aclDataType aclType, aclrtStream stream,
+    const void* reserve)
+{
+    (void)reduceInfo;
+    (void)aclKind;
+    (void)aclType;
+    (void)stream;
+    (void)reserve;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::AclSetMemcpyDesc(
+    void* desc, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind, const void* srcAddr, const void* dstAddr,
+    size_t count, rtMemcpyConfig_t* config)
+{
+    (void)desc;
+    (void)aclKind;
+    (void)executionKind;
+    (void)srcAddr;
+    (void)dstAddr;
+    (void)count;
+    (void)config;
     return ACL_SUCCESS;
 }
 
@@ -1195,6 +1404,12 @@ rtError_t aclStub::rtMemGetAllocationGranularity(
     (void)option;
     (void)granularity;
     return RT_ERROR_NONE;
+}
+
+aclError aclStub::aclrtDeviceGetBareTgid(uint32_t* pid)
+{
+    (void)pid;
+    return ACL_SUCCESS;
 }
 
 rtError_t aclStub::rtDeviceGetBareTgid(uint32_t* pid)
@@ -2163,6 +2378,30 @@ rtError_t aclStub::rtsGetPairDevicesInfo(uint32_t devId, uint32_t otherDevId, in
     (void)infoType;
     (void)val;
     return RT_ERROR_NONE;
+}
+
+aclError aclStub::aclrtIpcMemGetExportKey(const void* devPtr, size_t size, char_t* key, uint32_t len, uint64_t flags)
+{
+    (void)devPtr;
+    (void)size;
+    (void)key;
+    (void)len;
+    (void)flags;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtIpcMemClose(const char_t* key)
+{
+    (void)key;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtIpcMemImportByKey(void** devPtr, const char_t* key, uint64_t flags)
+{
+    (void)devPtr;
+    (void)key;
+    (void)flags;
+    return ACL_SUCCESS;
 }
 
 rtError_t aclStub::rtsIpcMemGetExportKey(const void* ptr, size_t size, char_t* key, uint32_t len, uint64_t flags)
@@ -3610,12 +3849,190 @@ aclError AclMemcpyAsyncWithDesc(void* desc, aclrtMemcpyKind kind, rtMemcpyKind e
     return MockFunctionTest::aclStubInstance().aclrtMemcpyAsyncWithDesc(desc, kind, executionKind, stream);
 }
 
+aclError AclDeviceGetBareTgid(uint32_t* pid) { return MockFunctionTest::aclStubInstance().aclrtDeviceGetBareTgid(pid); }
+
+aclError AclIpcMemGetExportKey(const void* devPtr, size_t size, char_t* key, uint32_t len, uint64_t flags)
+{
+    return MockFunctionTest::aclStubInstance().aclrtIpcMemGetExportKey(devPtr, size, key, len, flags);
+}
+
+aclError AclIpcMemClose(const char_t* key) { return MockFunctionTest::aclStubInstance().aclrtIpcMemClose(key); }
+
+aclError AclIpcMemImportByKey(void** devPtr, const char_t* key, uint64_t flags)
+{
+    return MockFunctionTest::aclStubInstance().aclrtIpcMemImportByKey(devPtr, key, flags);
+}
+
+aclError AclReserveMemAddress(void** virPtr, size_t size, size_t alignment, void* expectPtr, uint64_t flags)
+{
+    return MockFunctionTest::aclStubInstance().aclReserveMemAddress(virPtr, size, alignment, expectPtr, flags);
+}
+
+aclError AclReleaseMemAddress(void* virPtr) { return MockFunctionTest::aclStubInstance().aclReleaseMemAddress(virPtr); }
+
+aclError AclMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags)
+{
+    return MockFunctionTest::aclStubInstance().aclMallocPhysical(handle, size, prop, flags);
+}
+
+aclError AclFreePhysical(rtDrvMemHandle handle) { return MockFunctionTest::aclStubInstance().aclFreePhysical(handle); }
+
+aclError AclMapMem(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags)
+{
+    return MockFunctionTest::aclStubInstance().aclMapMem(virPtr, size, offset, handle, flags);
+}
+
+aclError AclUnmapMem(void* virPtr) { return MockFunctionTest::aclStubInstance().aclUnmapMem(virPtr); }
+
+aclError AclMemMapNoAccess(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags)
+{
+    return MockFunctionTest::aclStubInstance().aclMemMapNoAccess(virPtr, size, offset, handle, flags);
+}
+
+aclError AclMemSetAccess(void* virPtr, size_t size, rtMemAccessDesc* desc, size_t count)
+{
+    return MockFunctionTest::aclStubInstance().aclMemSetAccess(virPtr, size, desc, count);
+}
+
+aclError AclMemGetAccess(void* virPtr, rtMemLocation* location, uint64_t* flag)
+{
+    return MockFunctionTest::aclStubInstance().aclMemGetAccess(virPtr, location, flag);
+}
+
+aclError AclMemRetainAllocationHandle(void* virPtr, rtDrvMemHandle* handle)
+{
+    return MockFunctionTest::aclStubInstance().aclMemRetainAllocationHandle(virPtr, handle);
+}
+
+aclError AclMemGetAllocationPropertiesFromHandle(rtDrvMemHandle handle, rtDrvMemProp_t* prop)
+{
+    return MockFunctionTest::aclStubInstance().aclMemGetAllocationPropertiesFromHandle(handle, prop);
+}
+
+aclError AclMemGetAddressRange(void* ptr, void** pbase, size_t* psize)
+{
+    return MockFunctionTest::aclStubInstance().aclMemGetAddressRange(ptr, pbase, psize);
+}
+
+aclError AclMemGetAllocationGranularity(rtDrvMemProp_t* prop, rtDrvMemGranularityOptions option, size_t* granularity)
+{
+    return MockFunctionTest::aclStubInstance().aclMemGetAllocationGranularity(prop, option, granularity);
+}
+
+aclError AclMemExportToShareableHandle(
+    rtDrvMemHandle handle, rtDrvMemHandleType handleType, uint64_t flags, uint64_t* shareableHandle)
+{
+    return MockFunctionTest::aclStubInstance().aclMemExportToShareableHandle(
+        handle, handleType, flags, shareableHandle);
+}
+
+aclError AclMemExportToShareableHandleV2(
+    rtDrvMemHandle handle, aclrtMemSharedHandleType shareType, uint64_t flags, void* shareableHandle)
+{
+    return MockFunctionTest::aclStubInstance().aclMemExportToShareableHandleV2(
+        handle, shareType, flags, shareableHandle);
+}
+
+aclError AclMemImportFromShareableHandle(uint64_t shareableHandle, int32_t deviceId, rtDrvMemHandle* handle)
+{
+    return MockFunctionTest::aclStubInstance().aclMemImportFromShareableHandle(shareableHandle, deviceId, handle);
+}
+
+aclError AclMemImportFromShareableHandleV2(
+    const void* shareableHandle, aclrtMemSharedHandleType shareType, uint64_t flags, int32_t deviceId,
+    rtDrvMemHandle* handle)
+{
+    return MockFunctionTest::aclStubInstance().aclMemImportFromShareableHandleV2(
+        shareableHandle, shareType, flags, deviceId, handle);
+}
+
+aclError AclMemSetPidToShareableHandle(uint64_t shareableHandle, int32_t* pid, uint32_t pidNum)
+{
+    return MockFunctionTest::aclStubInstance().aclMemSetPidToShareableHandle(shareableHandle, pid, pidNum);
+}
+
+aclError AclMemSetPidToShareableHandleV2(
+    const void* shareableHandle, aclrtMemSharedHandleType shareType, int32_t* pid, uint32_t pidNum)
+{
+    return MockFunctionTest::aclStubInstance().aclMemSetPidToShareableHandleV2(shareableHandle, shareType, pid, pidNum);
+}
+
+aclError AclMemMapSelectedLink(void* virPtrDst, size_t size, void* virPtrSrc, uint32_t linkIdx)
+{
+    return MockFunctionTest::aclStubInstance().aclMemMapSelectedLink(virPtrDst, size, virPtrSrc, linkIdx);
+}
+
+aclError AclMemMapSetLink(rtDrvMemHandle handle, aclrtMemLinkType adviceLink)
+{
+    return MockFunctionTest::aclStubInstance().aclMemMapSetLink(handle, adviceLink);
+}
+
+aclError AclMemRegisterUbSegment(void* addr, size_t size)
+{
+    return MockFunctionTest::aclStubInstance().aclMemRegisterUbSegment(addr, size);
+}
+
+aclError AclMemGetHandleForAddressRange(
+    void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle)
+{
+    return MockFunctionTest::aclStubInstance().aclMemGetHandleForAddressRange(ptr, size, handleType, flags, handle);
+}
+
+aclError AclGetDevice(int32_t* deviceId) { return MockFunctionTest::aclStubInstance().aclGetDevice(deviceId); }
+
 aclError AclMemcpyAsyncWithOffset(
     void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count, uint64_t srcDataOffset,
     aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream)
 {
     return MockFunctionTest::aclStubInstance().aclrtMemcpyAsyncWithOffset(
         dst, destMax, dstDataOffset, src, count, srcDataOffset, kind, executionKind, stream);
+}
+
+aclError AclMemsetAsync(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count, aclrtStream stream)
+{
+    return MockFunctionTest::aclStubInstance().AclMemsetAsync(devPtr, maxCount, value, count, stream);
+}
+
+aclError AclMemcpyBatch(
+    void** dsts, void** srcs, size_t* sizes, size_t numBatches, rtMemcpyBatchAttr* attrs, size_t* attrsIndexes,
+    size_t numAttrs, size_t* failIndex, const char_t* apiName)
+{
+    return MockFunctionTest::aclStubInstance().AclMemcpyBatch(
+        dsts, srcs, sizes, numBatches, attrs, attrsIndexes, numAttrs, failIndex, apiName);
+}
+
+aclError AclMemcpyBatchAsync(
+    void** dsts, const size_t* destMaxs, void** srcs, const size_t* sizes, size_t numBatches,
+    const rtMemcpyBatchAttr* attrs, const size_t* attrsIndexes, size_t numAttrs, size_t* failIndex, aclrtStream stream,
+    const char_t* apiName)
+{
+    return MockFunctionTest::aclStubInstance().AclMemcpyBatchAsync(
+        dsts, destMaxs, srcs, sizes, numBatches, attrs, attrsIndexes, numAttrs, failIndex, stream, apiName);
+}
+
+aclError AclMemsetD32(void* ptr, uint64_t memSize, uint32_t value, uint64_t N)
+{
+    return MockFunctionTest::aclStubInstance().AclMemsetD32(ptr, memSize, value, N);
+}
+
+aclError AclMemsetD32Async(void* ptr, uint64_t memSize, uint32_t value, uint64_t N, aclrtStream stream)
+{
+    return MockFunctionTest::aclStubInstance().AclMemsetD32Async(ptr, memSize, value, N, stream);
+}
+
+aclError AclLaunchReduceAsyncTask(
+    const rtReduceInfo_t* reduceInfo, aclrtReduceKind aclKind, aclDataType aclType, aclrtStream stream,
+    const void* reserve)
+{
+    return MockFunctionTest::aclStubInstance().AclLaunchReduceAsyncTask(reduceInfo, aclKind, aclType, stream, reserve);
+}
+
+aclError AclSetMemcpyDesc(
+    void* desc, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind, const void* srcAddr, const void* dstAddr,
+    size_t count, rtMemcpyConfig_t* config)
+{
+    return MockFunctionTest::aclStubInstance().AclSetMemcpyDesc(
+        desc, aclKind, executionKind, srcAddr, dstAddr, count, config);
 }
 
 aclError AclMemset(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count)

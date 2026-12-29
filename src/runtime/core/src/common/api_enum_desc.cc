@@ -56,30 +56,35 @@ const char_t* MemcpyKindToStr(const rtMemcpyKind_t kind)
     return enumBuf;
 }
 
-std::string MemcpyNewKindToString(const rtMemcpyKind kind)
+const char* MemcpyNewKindToName(const rtMemcpyKind kind) noexcept
 {
     switch (kind) {
         case RT_MEMCPY_KIND_HOST_TO_HOST:
-            return "MEMCPY_KIND_HOST_TO_HOST(0)";
+            return "MEMCPY_KIND_HOST_TO_HOST";
         case RT_MEMCPY_KIND_HOST_TO_DEVICE:
-            return "MEMCPY_KIND_HOST_TO_DEVICE(1)";
+            return "MEMCPY_KIND_HOST_TO_DEVICE";
         case RT_MEMCPY_KIND_DEVICE_TO_HOST:
-            return "MEMCPY_KIND_DEVICE_TO_HOST(2)";
+            return "MEMCPY_KIND_DEVICE_TO_HOST";
         case RT_MEMCPY_KIND_DEVICE_TO_DEVICE:
-            return "MEMCPY_KIND_DEVICE_TO_DEVICE(3)";
+            return "MEMCPY_KIND_DEVICE_TO_DEVICE";
         case RT_MEMCPY_KIND_DEFAULT:
-            return "MEMCPY_KIND_DEFAULT(4)";
+            return "MEMCPY_KIND_DEFAULT";
         case RT_MEMCPY_KIND_HOST_TO_BUF_TO_DEVICE:
-            return "MEMCPY_KIND_HOST_TO_BUF_TO_DEVICE(5)";
+            return "MEMCPY_KIND_HOST_TO_BUF_TO_DEVICE";
         case RT_MEMCPY_KIND_INNER_DEVICE_TO_DEVICE:
-            return "MEMCPY_KIND_INNER_DEVICE_TO_DEVICE(6)";
+            return "MEMCPY_KIND_INNER_DEVICE_TO_DEVICE";
         case RT_MEMCPY_KIND_INTER_DEVICE_TO_DEVICE:
-            return "MEMCPY_KIND_INTER_DEVICE_TO_DEVICE(7)";
+            return "MEMCPY_KIND_INTER_DEVICE_TO_DEVICE";
         case RT_MEMCPY_KIND_MAX:
-            return "MEMCPY_KIND_MAX(8)";
+            return "MEMCPY_KIND_MAX";
         default:
-            return RtFmtMsg("UNKNOWN(%d)", static_cast<int32_t>(kind));
+            return "UNKNOWN";
     }
+}
+
+std::string MemcpyNewKindToString(const rtMemcpyKind kind)
+{
+    return RtFmtMsg("%s(%d)", MemcpyNewKindToName(kind), static_cast<int32_t>(kind));
 }
 
 std::string CmoOpCodeToString(const rtCmoOpCode_t opCode)

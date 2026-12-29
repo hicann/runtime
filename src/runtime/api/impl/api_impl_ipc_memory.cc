@@ -44,7 +44,9 @@ rtError_t IpcSetMemoryNameImpl(
             name, SHMEM_ATTR_TYPE_NO_WLIST_IN_SERVER, SHMEM_NO_WLIST_ENABLE);
         COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     }
-    RT_LOG(RT_LOG_DEBUG, "Name=%s, byteCount=%" PRIu64 ", len=%u, flags=%#" PRIx64 ".", name, byteCount, len, flags);
+    RT_LOG(
+        RT_LOG_DEBUG, "IPC memory exported, byteCount=%" PRIu64 " bytes, len=%u bytes, flags=%#" PRIx64 ".", byteCount,
+        len, flags);
     return error;
 }
 
@@ -270,7 +272,8 @@ rtError_t ApiImplIpcMemory::IpcSetMemoryName(
 
     const rtError_t error = IpcSetMemoryNameImpl(ptr, byteCount, name, len, flags);
     ERROR_RETURN(
-        error, "Ipc set memory name failed, name=%s, byteCount=%#" PRIx64 ", len=%u(bytes)", name, byteCount, len);
+        error, "Ipc set memory name failed, byteCount=%#" PRIx64 " bytes, len=%u bytes, retCode=%#x.", byteCount, len,
+        static_cast<uint32_t>(error));
     return error;
 }
 

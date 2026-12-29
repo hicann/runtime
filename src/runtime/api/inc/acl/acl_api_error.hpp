@@ -72,6 +72,34 @@ public:
     rtError_t MemcpyAsyncWithDesc(
         void* desc, Stream* stm, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind) override;
 
+    rtError_t DeviceGetBareTgid(uint32_t* pid) override;
+
+    rtError_t MemRegisterUbSegment(void* addr, size_t size) override;
+    rtError_t MemGetHandleForAddressRange(
+        void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle) override;
+    rtError_t GetDevice(int32_t* deviceId) override;
+
+    rtError_t MemsetAsync(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count, Stream* stm) override;
+    rtError_t MemcpyBatch(
+        void** dsts, void** srcs, size_t* sizes, size_t numBatches, rtMemcpyBatchAttr* attrs, size_t* attrsIndexes,
+        size_t numAttrs, size_t* failIndex) override;
+    rtError_t MemcpyBatchAsync(
+        void** dsts, const size_t* destMaxs, void** srcs, const size_t* sizes, size_t numBatches,
+        const rtMemcpyBatchAttr* attrs, const size_t* attrsIndexes, size_t numAttrs, size_t* failIndex,
+        Stream* stm) override;
+    rtError_t MemsetD32(void* ptr, uint64_t memSize, uint32_t value, uint64_t N) override;
+    rtError_t MemsetD32Async(void* ptr, uint64_t memSize, uint32_t value, uint64_t N, Stream* stm) override;
+    rtError_t SetMemcpyDesc(
+        void* desc, const void* srcAddr, const void* dstAddr, size_t count, aclrtMemcpyKind aclKind,
+        rtMemcpyKind executionKind, rtMemcpyConfig_t* config) override;
+    rtError_t ReduceAsync(
+        void* dst, const void* src, uint64_t count, aclrtReduceKind aclKind, aclDataType aclType,
+        rtRecudeKind_t executionKind, rtDataType_t executionType, Stream* stm) override;
+    rtError_t ReduceAsyncV2(
+        void* dst, const void* src, uint64_t count, aclrtReduceKind aclKind, aclDataType aclType,
+        rtRecudeKind_t executionKind, rtDataType_t executionType, Stream* stm, void* overflowAddr) override;
+    rtError_t CtxGetOverflowAddr(void** overflowAddr) override;
+
 private:
     rtError_t MemcpyAsyncCheckParam(rtMemcpyKind_t kind, const Stream* stm, aclrtMemcpyKind aclKind) const;
     rtError_t MemcpyAsyncCheckAddrCfg(uint64_t destMax, uint64_t count, const rtD2DAddrCfgInfo_t* addrCfg) const;
@@ -82,8 +110,7 @@ private:
     rtError_t GetMemcpyConfigAttr(rtMemcpyAttribute_t* attr, RtMemcpyCfgInfo* configInfo) const;
     rtError_t CheckMemcpyCfg(const RtMemcpyCfgInfo* configInfo, bool isAsync) const;
     rtError_t MemcpyAsyncPtr(
-        void* memcpyAddrInfo, uint64_t destMax, uint64_t count, Stream* stm, const rtTaskCfgInfo_t* cfgInfo,
-        bool isMemcpyDesc) const;
+        void* memcpyAddrInfo, uint64_t destMax, uint64_t count, Stream* stm, const rtTaskCfgInfo_t* cfgInfo) const;
 
     rtError_t MemCopy2DCheckParam(
         const void* const dst, const uint64_t dpitch, const void* const src, const uint64_t spitch,

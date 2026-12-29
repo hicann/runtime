@@ -7,7 +7,6 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
-#include <algorithm>
 #include "api_c.h"
 #include "api.hpp"
 #include "api_handle_guard.h"
@@ -19,23 +18,12 @@ using namespace cce::runtime;
 
 namespace cce {
 namespace runtime {
-TIMESTAMP_EXTERN(rtMemRegisterUbSegment);
 TIMESTAMP_EXTERN(rtsMemcpy);
-TIMESTAMP_EXTERN(rtsMemcpyBatch);
-TIMESTAMP_EXTERN(rtsMemcpyBatchAsync);
 TIMESTAMP_EXTERN(rtsMemcpyAsync);
-TIMESTAMP_EXTERN(rtsSetMemcpyDesc);
 TIMESTAMP_EXTERN(rtMemAlloc);
 TIMESTAMP_EXTERN(rtsFree);
 } // namespace runtime
 } // namespace cce
-
-namespace {
-bool IsAllZeroSizeBatch(const size_t* const sizes, const size_t count)
-{
-    return std::all_of(sizes, sizes + count, [](const size_t size) { return size == 0UL; });
-}
-} // namespace
 
 #ifdef __cplusplus
 extern "C" {
@@ -74,28 +62,6 @@ rtError_t rtsMemcpyAsync(
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtsSetMemcpyDesc(
-    rtMemcpyDesc_t desc, rtMemcpyKind kind, void* srcAddr, void* dstAddr, size_t count, rtMemcpyConfig_t* config)
-{
-    const Runtime* const rtInstance = Runtime::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
-    if (!rtInstance->ChipIsHaveStars()) {
-        RT_LOG(
-            RT_LOG_WARNING, "chip type(%d) does not support rtsSetMemcpyDesc.",
-            static_cast<int32_t>(rtInstance->GetChipType()));
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
-    }
-    Api* const api = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(api);
-    TIMESTAMP_BEGIN(rtsSetMemcpyDesc);
-    const rtError_t error = api->SetMemcpyDesc(desc, srcAddr, dstAddr, count, kind, config);
-    TIMESTAMP_END(rtsSetMemcpyDesc);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtMemAlloc(void** devPtr, uint64_t size, rtMallocPolicy policy, rtMallocAdvise advise, rtMallocConfig_t* cfg)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
@@ -122,12 +88,6 @@ rtError_t rtsFree(void* devPtr)
     TIMESTAMP_END(rtsFree);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsMemsetAsync(void* ptr, uint64_t destMax, uint32_t val, uint64_t cnt, rtStream_t stm)
-{
-    return rtMemsetAsync(ptr, destMax, val, cnt, stm);
 }
 
 VISIBILITY_DEFAULT
@@ -283,69 +243,6 @@ rtError_t rtsLaunchBarrierTask(rtBarrierTaskInfo_t* taskInfo, rtStream_t stm, ui
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtsMemcpyBatch(
-    void** dsts, void** srcs, size_t* sizes, size_t count, rtMemcpyBatchAttr* attrs, size_t* attrsIdxs, size_t numAttrs,
-    size_t* failIdx)
-{
-    PARAM_NULL_RETURN_ERROR_WITH_EXT_ERRCODE(sizes, RT_ERROR_INVALID_VALUE);
-    COND_RETURN_EXT_ERRCODE_AND_MSG_OUTER_WITH_PARAM((count == 0U), RT_ERROR_INVALID_VALUE, count, "greater than 0");
-    if (IsAllZeroSizeBatch(sizes, count)) {
-        RT_LOG(RT_LOG_INFO, "All sizes are 0, no need to copy memory batch, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    const Runtime* const rtInstance = Runtime::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
-    const rtChipType_t chipType = rtInstance->GetChipType();
-    if (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_TASK_MEMORY_BATCH_COPY)) {
-        RT_LOG(RT_LOG_WARNING, "Chip type(%d) does not support MemcpyBatch.", chipType);
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
-    }
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtsMemcpyBatch);
-    const rtError_t error = apiInstance->MemcpyBatch(dsts, srcs, sizes, count, attrs, attrsIdxs, numAttrs, failIdx);
-    TIMESTAMP_END(rtsMemcpyBatch);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_DRV_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsMemcpyBatchAsync(
-    void** dsts, size_t* destMaxs, void** srcs, size_t* sizes, size_t count, rtMemcpyBatchAttr* attrs,
-    size_t* attrsIdxs, size_t numAttrs, size_t* failIdx, rtStream_t stream)
-{
-    PARAM_NULL_RETURN_ERROR_WITH_EXT_ERRCODE(sizes, RT_ERROR_INVALID_VALUE);
-    COND_RETURN_EXT_ERRCODE_AND_MSG_OUTER_WITH_PARAM((count == 0), RT_ERROR_INVALID_VALUE, count, "greater than 0");
-    if (IsAllZeroSizeBatch(sizes, count)) {
-        RT_LOG(RT_LOG_INFO, "All sizes are 0, no need to copy memory batch async, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    const Runtime* const rtInstance = Runtime::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
-    const rtChipType_t chipType = rtInstance->GetChipType();
-    if (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_TASK_MEMORY_BATCH_COPY)) {
-        RT_LOG(RT_LOG_WARNING, "Chip type(%d) does not support MemcpyBatchAsync.", chipType);
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
-    }
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stream, Stream, streamPtr);
-    TIMESTAMP_BEGIN(rtsMemcpyBatchAsync);
-    const rtError_t error = apiInstance->MemcpyBatchAsync(
-        dsts, destMaxs, srcs, sizes, count, attrs, attrsIdxs, numAttrs, failIdx, streamPtr);
-    TIMESTAMP_END(rtsMemcpyBatchAsync);
-    COND_RETURN_WITH_NOLOG(
-        (error == RT_ERROR_DRV_NOT_SUPPORT) || (error == RT_ERROR_FEATURE_NOT_SUPPORT),
-        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtsLaunchCmoTask(rtCmoTaskCfg_t* taskCfg, rtStream_t stm, const void* reserve)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
@@ -381,20 +278,6 @@ rtError_t rtsLaunchCmoTask(rtCmoTaskCfg_t* taskCfg, rtStream_t stm, const void* 
     }
 
     return rtCmoTaskLaunch(&taskInfo, stm, 0U);
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMemRegisterUbSegment(void* const addr, const size_t size)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtMemRegisterUbSegment);
-    const rtError_t error = apiInstance->MemRegisterUbSegment(addr, size);
-    TIMESTAMP_END(rtMemRegisterUbSegment);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
 }
 
 #ifdef __cplusplus

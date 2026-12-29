@@ -77,6 +77,34 @@ public:
     virtual rtError_t MemcpyAsyncWithDesc(
         void* desc, Stream* stm, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind) = 0;
 
+    virtual rtError_t DeviceGetBareTgid(uint32_t* pid) = 0;
+
+    virtual rtError_t MemRegisterUbSegment(void* addr, size_t size) = 0;
+    virtual rtError_t MemGetHandleForAddressRange(
+        void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle) = 0;
+    virtual rtError_t GetDevice(int32_t* deviceId) = 0;
+
+    virtual rtError_t MemsetAsync(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count, Stream* stm) = 0;
+    virtual rtError_t MemcpyBatch(
+        void** dsts, void** srcs, size_t* sizes, size_t numBatches, rtMemcpyBatchAttr* attrs, size_t* attrsIndexes,
+        size_t numAttrs, size_t* failIndex) = 0;
+    virtual rtError_t MemcpyBatchAsync(
+        void** dsts, const size_t* destMaxs, void** srcs, const size_t* sizes, size_t numBatches,
+        const rtMemcpyBatchAttr* attrs, const size_t* attrsIndexes, size_t numAttrs, size_t* failIndex,
+        Stream* stm) = 0;
+    virtual rtError_t MemsetD32(void* ptr, uint64_t memSize, uint32_t value, uint64_t N) = 0;
+    virtual rtError_t MemsetD32Async(void* ptr, uint64_t memSize, uint32_t value, uint64_t N, Stream* stm) = 0;
+    virtual rtError_t SetMemcpyDesc(
+        void* desc, const void* srcAddr, const void* dstAddr, size_t count, aclrtMemcpyKind aclKind,
+        rtMemcpyKind executionKind, rtMemcpyConfig_t* config) = 0;
+    virtual rtError_t ReduceAsync(
+        void* dst, const void* src, uint64_t count, aclrtReduceKind aclKind, aclDataType aclType,
+        rtRecudeKind_t executionKind, rtDataType_t executionType, Stream* stm) = 0;
+    virtual rtError_t ReduceAsyncV2(
+        void* dst, const void* src, uint64_t count, aclrtReduceKind aclKind, aclDataType aclType,
+        rtRecudeKind_t executionKind, rtDataType_t executionType, Stream* stm, void* overflowAddr) = 0;
+    virtual rtError_t CtxGetOverflowAddr(void** overflowAddr) = 0;
+
     static AclApi* Instance();
     void SetImpl(Api* const impl) { impl_ = impl; }
     Api* GetImpl() const { return impl_; }

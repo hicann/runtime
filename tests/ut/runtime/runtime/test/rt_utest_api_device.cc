@@ -46,6 +46,26 @@ protected:
     virtual void TearDown() { ut::ResetPrimaryDeviceIfActiveWithDeviceDown(); }
 };
 
+TEST_F(ApiDeviceTest, GetDeviceAliasPreservesStandardBehavior)
+{
+    int32_t deviceId = -1;
+    EXPECT_EQ(rtsGetDevice(&deviceId), ACL_RT_SUCCESS);
+    EXPECT_EQ(deviceId, 0);
+    EXPECT_EQ(rtsGetDevice(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiDeviceTest, BareTgidRtFrontendsPreserveStandardBehavior)
+{
+    uint32_t pid = 17U;
+    EXPECT_EQ(rtDeviceGetBareTgid(&pid), ACL_RT_SUCCESS);
+    EXPECT_EQ(pid, 0U);
+    pid = 17U;
+    EXPECT_EQ(rtsDeviceGetBareTgid(&pid), ACL_RT_SUCCESS);
+    EXPECT_EQ(pid, 0U);
+    EXPECT_EQ(rtDeviceGetBareTgid(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(rtsDeviceGetBareTgid(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
 namespace {
 class SimtDeviceInfoTest : public ApiDeviceTest, public WithParamInterface<rtChipType_t> {};
 

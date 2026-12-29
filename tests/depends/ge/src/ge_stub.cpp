@@ -168,6 +168,95 @@ MockFunctionTest& MockFunctionTest::aclStubInstance()
 void MockFunctionTest::ResetToDefaultMock()
 {
     // delegates the default actions of the RTS methods to aclStub
+    ON_CALL(*this, aclReserveMemAddress)
+        .WillByDefault([this](void** virPtr, size_t size, size_t alignment, void* expectPtr, uint64_t flags) {
+            return aclStub::aclReserveMemAddress(virPtr, size, alignment, expectPtr, flags);
+        });
+    ON_CALL(*this, aclReleaseMemAddress).WillByDefault([this](void* virPtr) {
+        return aclStub::aclReleaseMemAddress(virPtr);
+    });
+    ON_CALL(*this, aclMallocPhysical)
+        .WillByDefault([this](rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags) {
+            return aclStub::aclMallocPhysical(handle, size, prop, flags);
+        });
+    ON_CALL(*this, aclFreePhysical).WillByDefault([this](rtDrvMemHandle handle) {
+        return aclStub::aclFreePhysical(handle);
+    });
+    ON_CALL(*this, aclMapMem)
+        .WillByDefault([this](void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags) {
+            return aclStub::aclMapMem(virPtr, size, offset, handle, flags);
+        });
+    ON_CALL(*this, aclUnmapMem).WillByDefault([this](void* virPtr) { return aclStub::aclUnmapMem(virPtr); });
+    ON_CALL(*this, aclMemMapNoAccess)
+        .WillByDefault([this](void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags) {
+            return aclStub::aclMemMapNoAccess(virPtr, size, offset, handle, flags);
+        });
+    ON_CALL(*this, aclMemSetAccess)
+        .WillByDefault([this](void* virPtr, size_t size, rtMemAccessDesc* desc, size_t count) {
+            return aclStub::aclMemSetAccess(virPtr, size, desc, count);
+        });
+    ON_CALL(*this, aclMemGetAccess).WillByDefault([this](void* virPtr, rtMemLocation* location, uint64_t* flag) {
+        return aclStub::aclMemGetAccess(virPtr, location, flag);
+    });
+    ON_CALL(*this, aclMemRetainAllocationHandle).WillByDefault([this](void* virPtr, rtDrvMemHandle* handle) {
+        return aclStub::aclMemRetainAllocationHandle(virPtr, handle);
+    });
+    ON_CALL(*this, aclMemGetAllocationPropertiesFromHandle)
+        .WillByDefault([this](rtDrvMemHandle handle, rtDrvMemProp_t* prop) {
+            return aclStub::aclMemGetAllocationPropertiesFromHandle(handle, prop);
+        });
+    ON_CALL(*this, aclMemGetAddressRange).WillByDefault([this](void* ptr, void** pbase, size_t* psize) {
+        return aclStub::aclMemGetAddressRange(ptr, pbase, psize);
+    });
+    ON_CALL(*this, aclMemGetAllocationGranularity)
+        .WillByDefault([this](rtDrvMemProp_t* prop, rtDrvMemGranularityOptions option, size_t* granularity) {
+            return aclStub::aclMemGetAllocationGranularity(prop, option, granularity);
+        });
+    const auto exportToShareableHandle =
+        [this](rtDrvMemHandle handle, rtDrvMemHandleType handleType, uint64_t flags, uint64_t* shareableHandle) {
+            return aclStub::aclMemExportToShareableHandle(handle, handleType, flags, shareableHandle);
+        };
+    ON_CALL(*this, aclMemExportToShareableHandle).WillByDefault(exportToShareableHandle);
+    const auto exportToShareableHandleV2 =
+        [this](rtDrvMemHandle handle, aclrtMemSharedHandleType shareType, uint64_t flags, void* shareableHandle) {
+            return aclStub::aclMemExportToShareableHandleV2(handle, shareType, flags, shareableHandle);
+        };
+    ON_CALL(*this, aclMemExportToShareableHandleV2).WillByDefault(exportToShareableHandleV2);
+    ON_CALL(*this, aclMemImportFromShareableHandle)
+        .WillByDefault([this](uint64_t shareableHandle, int32_t deviceId, rtDrvMemHandle* handle) {
+            return aclStub::aclMemImportFromShareableHandle(shareableHandle, deviceId, handle);
+        });
+    ON_CALL(*this, aclMemImportFromShareableHandleV2)
+        .WillByDefault([this](
+                           const void* shareableHandle, aclrtMemSharedHandleType shareType, uint64_t flags,
+                           int32_t deviceId, rtDrvMemHandle* handle) {
+            return aclStub::aclMemImportFromShareableHandleV2(shareableHandle, shareType, flags, deviceId, handle);
+        });
+    ON_CALL(*this, aclMemSetPidToShareableHandle)
+        .WillByDefault([this](uint64_t shareableHandle, int32_t* pid, uint32_t pidNum) {
+            return aclStub::aclMemSetPidToShareableHandle(shareableHandle, pid, pidNum);
+        });
+    const auto setPidToShareableHandleV2 =
+        [this](const void* shareableHandle, aclrtMemSharedHandleType shareType, int32_t* pid, uint32_t pidNum) {
+            return aclStub::aclMemSetPidToShareableHandleV2(shareableHandle, shareType, pid, pidNum);
+        };
+    ON_CALL(*this, aclMemSetPidToShareableHandleV2).WillByDefault(setPidToShareableHandleV2);
+    ON_CALL(*this, aclMemMapSelectedLink)
+        .WillByDefault([this](void* virPtrDst, size_t size, void* virPtrSrc, uint32_t linkIdx) {
+            return aclStub::aclMemMapSelectedLink(virPtrDst, size, virPtrSrc, linkIdx);
+        });
+    ON_CALL(*this, aclMemMapSetLink).WillByDefault([this](rtDrvMemHandle handle, aclrtMemLinkType adviceLink) {
+        return aclStub::aclMemMapSetLink(handle, adviceLink);
+    });
+    ON_CALL(*this, aclMemRegisterUbSegment).WillByDefault([this](void* addr, size_t size) {
+        return aclStub::aclMemRegisterUbSegment(addr, size);
+    });
+    const auto getHandleForAddressRange =
+        [this](void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle) {
+            return aclStub::aclMemGetHandleForAddressRange(ptr, size, handleType, flags, handle);
+        };
+    ON_CALL(*this, aclMemGetHandleForAddressRange).WillByDefault(getHandleForAddressRange);
+    ON_CALL(*this, aclGetDevice).WillByDefault([this](int32_t* deviceId) { return aclStub::aclGetDevice(deviceId); });
     ON_CALL(*this, rtSetDeviceFlags).WillByDefault([this](uint32_t flags) { return aclStub::rtSetDeviceFlags(flags); });
     ON_CALL(*this, rtGetDeviceFlags).WillByDefault([this](uint32_t* flags) {
         return aclStub::rtGetDeviceFlags(flags);

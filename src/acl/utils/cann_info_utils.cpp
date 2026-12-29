@@ -272,78 +272,6 @@ void CannInfoUtils::CheckAndUpdateAttrAvailability()
     }
 }
 
-const char* GetDataTypeDesc(aclDataType type)
-{
-    switch (type) {
-        case ACL_DT_UNDEFINED:
-            return "DT_UNDEFINED(-1)";
-        case ACL_FLOAT:
-            return "FLOAT(0)";
-        case ACL_FLOAT16:
-            return "FLOAT16(1)";
-        case ACL_INT8:
-            return "INT8(2)";
-        case ACL_INT32:
-            return "INT32(3)";
-        case ACL_UINT8:
-            return "UINT8(4)";
-        case ACL_INT16:
-            return "INT16(6)";
-        case ACL_UINT16:
-            return "UINT16(7)";
-        case ACL_UINT32:
-            return "UINT32(8)";
-        case ACL_INT64:
-            return "INT64(9)";
-        case ACL_UINT64:
-            return "UINT64(10)";
-        case ACL_DOUBLE:
-            return "DOUBLE(11)";
-        case ACL_BOOL:
-            return "BOOL(12)";
-        case ACL_STRING:
-            return "STRING(13)";
-        case ACL_COMPLEX64:
-            return "COMPLEX64(16)";
-        case ACL_COMPLEX128:
-            return "COMPLEX128(17)";
-        case ACL_BF16:
-            return "BF16(27)";
-        case ACL_INT4:
-            return "INT4(29)";
-        case ACL_UINT1:
-            return "UINT1(30)";
-        case ACL_COMPLEX32:
-            return "COMPLEX32(33)";
-        case ACL_HIFLOAT8:
-            return "HIFLOAT8(34)";
-        case ACL_FLOAT8_E5M2:
-            return "FLOAT8_E5M2(35)";
-        case ACL_FLOAT8_E4M3FN:
-            return "FLOAT8_E4M3FN(36)";
-        case ACL_FLOAT8_E8M0:
-            return "FLOAT8_E8M0(37)";
-        case ACL_FLOAT6_E3M2:
-            return "FLOAT6_E3M2(38)";
-        case ACL_FLOAT6_E2M3:
-            return "FLOAT6_E2M3(39)";
-        case ACL_FLOAT4_E2M1:
-            return "FLOAT4_E2M1(40)";
-        case ACL_FLOAT4_E1M2:
-            return "FLOAT4_E1M2(41)";
-        case ACL_HIFLOAT4:
-            return "HIFLOAT4(42)";
-        case ACL_HIFLOAT4_SCALE:
-            return "HIFLOAT4_SCALE(43)";
-        default:
-            break;
-    }
-    static thread_local char enumBuf[32];
-    (void)snprintf_s(enumBuf, sizeof(enumBuf), sizeof(enumBuf) - 1, "UNKNOWN(%d)", static_cast<int32_t>(type));
-    enumBuf[sizeof(enumBuf) - 1U] = '\0';
-    return enumBuf;
-}
-
 const char* GetMemcpyKindDesc(aclrtMemcpyKind kind)
 {
     switch (kind) {
@@ -420,26 +348,6 @@ const char* GetDevResLimitTypeDesc(aclrtDevResLimitType type)
     }
     static thread_local char enumBuf[32];
     (void)snprintf_s(enumBuf, sizeof(enumBuf), sizeof(enumBuf) - 1, "UNKNOWN(%d)", static_cast<int32_t>(type));
-    enumBuf[sizeof(enumBuf) - 1U] = '\0';
-    return enumBuf;
-}
-
-const char* GetReduceKindDesc(aclrtReduceKind kind)
-{
-    switch (kind) {
-        case ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM:
-            return "RT_MEMCPY_SDMA_AUTOMATIC_SUM(10)";
-        case ACL_RT_MEMCPY_SDMA_AUTOMATIC_MAX:
-            return "RT_MEMCPY_SDMA_AUTOMATIC_MAX(11)";
-        case ACL_RT_MEMCPY_SDMA_AUTOMATIC_MIN:
-            return "RT_MEMCPY_SDMA_AUTOMATIC_MIN(12)";
-        case ACL_RT_MEMCPY_SDMA_AUTOMATIC_EQUAL:
-            return "RT_MEMCPY_SDMA_AUTOMATIC_EQUAL(13)";
-        default:
-            break;
-    }
-    static thread_local char enumBuf[32];
-    (void)snprintf_s(enumBuf, sizeof(enumBuf), sizeof(enumBuf) - 1, "UNKNOWN(%d)", static_cast<int32_t>(kind));
     enumBuf[sizeof(enumBuf) - 1U] = '\0';
     return enumBuf;
 }

@@ -48,6 +48,23 @@ aclError AclFreeHostWithDevSync(void* hostPtr);
 aclError AclMemGetInfoEx(aclrtMemAttr attr, rtMemInfoType_t executionType, size_t* free, size_t* total);
 aclError AclGetMemUsageInfo(int32_t deviceId, rtMemUsageInfo_t* memUsageInfo, size_t inputNum, size_t* outputNum);
 aclError AclCheckMemType(void** addrList, uint32_t size, uint32_t memType, uint32_t* checkResult, uint32_t reserve);
+aclError AclMemsetAsync(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count, aclrtStream stream);
+aclError AclMemcpyBatch(
+    void** dsts, void** srcs, size_t* sizes, size_t numBatches, rtMemcpyBatchAttr* attrs, size_t* attrsIndexes,
+    size_t numAttrs, size_t* failIndex, const char_t* apiName);
+aclError AclMemcpyBatchAsync(
+    void** dsts, const size_t* destMaxs, void** srcs, const size_t* sizes, size_t numBatches,
+    const rtMemcpyBatchAttr* attrs, const size_t* attrsIndexes, size_t numAttrs, size_t* failIndex, aclrtStream stream,
+    const char_t* apiName);
+aclError AclMemsetD32(void* ptr, uint64_t memSize, uint32_t value, uint64_t N);
+aclError AclMemsetD32Async(void* ptr, uint64_t memSize, uint32_t value, uint64_t N, aclrtStream stream);
+aclError AclLaunchReduceAsyncTask(
+    const rtReduceInfo_t* reduceInfo, aclrtReduceKind aclKind, aclDataType aclType, aclrtStream stream,
+    const void* reserve);
+aclError AclSetMemcpyDesc(
+    void* desc, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind, const void* srcAddr, const void* dstAddr,
+    size_t count, rtMemcpyConfig_t* config);
+
 aclError AclMemcpy(
     void* dst, uint64_t destMax, const void* src, uint64_t count, aclrtMemcpyKind kind, rtMemcpyKind_t executionKind);
 aclError AclMemset(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count);
@@ -69,6 +86,41 @@ aclError AclMemcpyAsyncWithDesc(void* desc, aclrtMemcpyKind kind, rtMemcpyKind e
 aclError AclMemcpyAsyncWithOffset(
     void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count, uint64_t srcDataOffset,
     aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream);
+aclError AclDeviceGetBareTgid(uint32_t* pid);
+aclError AclIpcMemGetExportKey(const void* devPtr, size_t size, char* key, uint32_t len, uint64_t flags);
+aclError AclIpcMemClose(const char* key);
+aclError AclIpcMemImportByKey(void** devPtr, const char* key, uint64_t flags);
+aclError AclGetDevice(int32_t* deviceId);
+aclError AclReserveMemAddress(void** virPtr, size_t size, size_t alignment, void* expectPtr, uint64_t flags);
+aclError AclReleaseMemAddress(void* virPtr);
+aclError AclMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags);
+aclError AclFreePhysical(rtDrvMemHandle handle);
+aclError AclMapMem(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags);
+aclError AclUnmapMem(void* virPtr);
+aclError AclMemMapNoAccess(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags);
+aclError AclMemSetAccess(void* virPtr, size_t size, rtMemAccessDesc* desc, size_t count);
+aclError AclMemGetAccess(void* virPtr, rtMemLocation* location, uint64_t* flag);
+aclError AclMemRetainAllocationHandle(void* virPtr, rtDrvMemHandle* handle);
+aclError AclMemGetAllocationPropertiesFromHandle(rtDrvMemHandle handle, rtDrvMemProp_t* prop);
+aclError AclMemGetAddressRange(void* ptr, void** pbase, size_t* psize);
+aclError AclMemGetAllocationGranularity(rtDrvMemProp_t* prop, rtDrvMemGranularityOptions option, size_t* granularity);
+aclError AclMemExportToShareableHandle(
+    rtDrvMemHandle handle, rtDrvMemHandleType handleType, uint64_t flags, uint64_t* shareableHandle);
+aclError AclMemExportToShareableHandleV2(
+    rtDrvMemHandle handle, aclrtMemSharedHandleType shareType, uint64_t flags, void* shareableHandle);
+aclError AclMemImportFromShareableHandle(uint64_t shareableHandle, int32_t deviceId, rtDrvMemHandle* handle);
+aclError AclMemImportFromShareableHandleV2(
+    const void* shareableHandle, aclrtMemSharedHandleType shareType, uint64_t flags, int32_t deviceId,
+    rtDrvMemHandle* handle);
+aclError AclMemSetPidToShareableHandle(uint64_t shareableHandle, int32_t* pid, uint32_t pidNum);
+aclError AclMemSetPidToShareableHandleV2(
+    const void* shareableHandle, aclrtMemSharedHandleType shareType, int32_t* pid, uint32_t pidNum);
+aclError AclMemMapSelectedLink(void* virPtrDst, size_t size, void* virPtrSrc, uint32_t linkIdx);
+aclError AclMemMapSetLink(rtDrvMemHandle handle, aclrtMemLinkType adviceLink);
+aclError AclMemRegisterUbSegment(void* addr, size_t size);
+aclError AclMemGetHandleForAddressRange(
+    void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle);
+
 } // namespace cce::runtime
 
 #endif

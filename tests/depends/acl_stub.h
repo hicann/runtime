@@ -292,9 +292,58 @@ public:
     virtual aclError aclrtGetMemcpyDescSize(aclrtMemcpyKind kind, rtMemcpyKind executionKind, size_t* descSize);
     virtual aclError aclrtMemcpyAsyncWithDesc(
         void* desc, aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream);
+    virtual aclError aclReserveMemAddress(
+        void** virPtr, size_t size, size_t alignment, void* expectPtr, uint64_t flags);
+    virtual aclError aclReleaseMemAddress(void* virPtr);
+    virtual aclError aclMallocPhysical(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags);
+    virtual aclError aclFreePhysical(rtDrvMemHandle handle);
+    virtual aclError aclMapMem(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags);
+    virtual aclError aclUnmapMem(void* virPtr);
+    virtual aclError aclMemMapNoAccess(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags);
+    virtual aclError aclMemSetAccess(void* virPtr, size_t size, rtMemAccessDesc* desc, size_t count);
+    virtual aclError aclMemGetAccess(void* virPtr, rtMemLocation* location, uint64_t* flag);
+    virtual aclError aclMemRetainAllocationHandle(void* virPtr, rtDrvMemHandle* handle);
+    virtual aclError aclMemGetAllocationPropertiesFromHandle(rtDrvMemHandle handle, rtDrvMemProp_t* prop);
+    virtual aclError aclMemGetAddressRange(void* ptr, void** pbase, size_t* psize);
+    virtual aclError aclMemGetAllocationGranularity(
+        rtDrvMemProp_t* prop, rtDrvMemGranularityOptions option, size_t* granularity);
+    virtual aclError aclMemExportToShareableHandle(
+        rtDrvMemHandle handle, rtDrvMemHandleType handleType, uint64_t flags, uint64_t* shareableHandle);
+    virtual aclError aclMemExportToShareableHandleV2(
+        rtDrvMemHandle handle, aclrtMemSharedHandleType shareType, uint64_t flags, void* shareableHandle);
+    virtual aclError aclMemImportFromShareableHandle(
+        uint64_t shareableHandle, int32_t deviceId, rtDrvMemHandle* handle);
+    virtual aclError aclMemImportFromShareableHandleV2(
+        const void* shareableHandle, aclrtMemSharedHandleType shareType, uint64_t flags, int32_t deviceId,
+        rtDrvMemHandle* handle);
+    virtual aclError aclMemSetPidToShareableHandle(uint64_t shareableHandle, int32_t* pid, uint32_t pidNum);
+    virtual aclError aclMemSetPidToShareableHandleV2(
+        const void* shareableHandle, aclrtMemSharedHandleType shareType, int32_t* pid, uint32_t pidNum);
+    virtual aclError aclMemMapSelectedLink(void* virPtrDst, size_t size, void* virPtrSrc, uint32_t linkIdx);
+    virtual aclError aclMemMapSetLink(rtDrvMemHandle handle, aclrtMemLinkType adviceLink);
+    virtual aclError aclMemRegisterUbSegment(void* addr, size_t size);
+    virtual aclError aclMemGetHandleForAddressRange(
+        void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle);
+    virtual aclError aclGetDevice(int32_t* deviceId);
     virtual aclError aclrtMemcpyAsyncWithOffset(
         void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count, uint64_t srcDataOffset,
         aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream);
+    virtual aclError AclMemsetAsync(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count, aclrtStream stream);
+    virtual aclError AclMemcpyBatch(
+        void** dsts, void** srcs, size_t* sizes, size_t numBatches, rtMemcpyBatchAttr* attrs, size_t* attrsIndexes,
+        size_t numAttrs, size_t* failIndex, const char_t* apiName);
+    virtual aclError AclMemcpyBatchAsync(
+        void** dsts, const size_t* destMaxs, void** srcs, const size_t* sizes, size_t numBatches,
+        const rtMemcpyBatchAttr* attrs, const size_t* attrsIndexes, size_t numAttrs, size_t* failIndex,
+        aclrtStream stream, const char_t* apiName);
+    virtual aclError AclMemsetD32(void* ptr, uint64_t memSize, uint32_t value, uint64_t N);
+    virtual aclError AclMemsetD32Async(void* ptr, uint64_t memSize, uint32_t value, uint64_t N, aclrtStream stream);
+    virtual aclError AclLaunchReduceAsyncTask(
+        const rtReduceInfo_t* reduceInfo, aclrtReduceKind aclKind, aclDataType aclType, aclrtStream stream,
+        const void* reserve);
+    virtual aclError AclSetMemcpyDesc(
+        void* desc, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind, const void* srcAddr, const void* dstAddr,
+        size_t count, rtMemcpyConfig_t* config);
     virtual aclError aclrtMemset(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count);
     virtual aclError aclrtMemcpy2d(
         void* dst, uint64_t dpitch, const void* src, uint64_t spitch, uint64_t width, uint64_t height,
@@ -388,6 +437,7 @@ public:
     virtual rtError_t rtDeviceL2CacheFlush(void* rsv);
     virtual rtError_t rtMemMapSetLink(rtDrvMemHandle handle, rtMemLinkType adviceLink);
 
+    virtual aclError aclrtDeviceGetBareTgid(uint32_t* pid);
     virtual rtError_t rtDeviceGetBareTgid(uint32_t* pid);
     virtual rtError_t rtGetL2CacheOffset(uint32_t deivceId, uint64_t* offset);
     virtual rtError_t rtRegKernelLaunchFillFunc(const char* symbol, rtKernelLaunchFillFunc func);
@@ -598,6 +648,10 @@ public:
         void** dsts, size_t* destMaxs, void** srcs, size_t* sizes, size_t count, rtMemcpyBatchAttr* attrs,
         size_t* attrsIdxs, size_t numAttrs, size_t* failIdx, rtStream_t stream);
 
+    virtual aclError aclrtIpcMemGetExportKey(
+        const void* devPtr, size_t size, char_t* key, uint32_t len, uint64_t flags);
+    virtual aclError aclrtIpcMemClose(const char_t* key);
+    virtual aclError aclrtIpcMemImportByKey(void** devPtr, const char_t* key, uint64_t flags);
     virtual rtError_t rtsIpcMemGetExportKey(const void* ptr, size_t size, char_t* key, uint32_t len, uint64_t flags);
     virtual rtError_t rtsIpcMemClose(const char_t* key);
     virtual rtError_t rtsIpcMemImportByKey(void** ptr, const char_t* key, uint64_t flags);
@@ -988,11 +1042,74 @@ public:
     MOCK_METHOD4(
         aclrtMemcpyAsyncWithDesc,
         aclError(void* desc, aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream));
+    MOCK_METHOD5(
+        aclReserveMemAddress, aclError(void** virPtr, size_t size, size_t alignment, void* expectPtr, uint64_t flags));
+    MOCK_METHOD1(aclReleaseMemAddress, aclError(void* virPtr));
+    MOCK_METHOD4(
+        aclMallocPhysical, aclError(rtDrvMemHandle* handle, size_t size, rtDrvMemProp_t* prop, uint64_t flags));
+    MOCK_METHOD1(aclFreePhysical, aclError(rtDrvMemHandle handle));
+    MOCK_METHOD5(aclMapMem, aclError(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags));
+    MOCK_METHOD1(aclUnmapMem, aclError(void* virPtr));
+    MOCK_METHOD5(
+        aclMemMapNoAccess, aclError(void* virPtr, size_t size, size_t offset, rtDrvMemHandle handle, uint64_t flags));
+    MOCK_METHOD4(aclMemSetAccess, aclError(void* virPtr, size_t size, rtMemAccessDesc* desc, size_t count));
+    MOCK_METHOD3(aclMemGetAccess, aclError(void* virPtr, rtMemLocation* location, uint64_t* flag));
+    MOCK_METHOD2(aclMemRetainAllocationHandle, aclError(void* virPtr, rtDrvMemHandle* handle));
+    MOCK_METHOD2(aclMemGetAllocationPropertiesFromHandle, aclError(rtDrvMemHandle handle, rtDrvMemProp_t* prop));
+    MOCK_METHOD3(aclMemGetAddressRange, aclError(void* ptr, void** pbase, size_t* psize));
+    MOCK_METHOD3(
+        aclMemGetAllocationGranularity,
+        aclError(rtDrvMemProp_t* prop, rtDrvMemGranularityOptions option, size_t* granularity));
+    MOCK_METHOD4(
+        aclMemExportToShareableHandle,
+        aclError(rtDrvMemHandle handle, rtDrvMemHandleType handleType, uint64_t flags, uint64_t* shareableHandle));
+    MOCK_METHOD4(
+        aclMemExportToShareableHandleV2,
+        aclError(rtDrvMemHandle handle, aclrtMemSharedHandleType shareType, uint64_t flags, void* shareableHandle));
+    MOCK_METHOD3(
+        aclMemImportFromShareableHandle, aclError(uint64_t shareableHandle, int32_t deviceId, rtDrvMemHandle* handle));
+    MOCK_METHOD5(
+        aclMemImportFromShareableHandleV2, aclError(
+                                               const void* shareableHandle, aclrtMemSharedHandleType shareType,
+                                               uint64_t flags, int32_t deviceId, rtDrvMemHandle* handle));
+    MOCK_METHOD3(aclMemSetPidToShareableHandle, aclError(uint64_t shareableHandle, int32_t* pid, uint32_t pidNum));
+    MOCK_METHOD4(
+        aclMemSetPidToShareableHandleV2,
+        aclError(const void* shareableHandle, aclrtMemSharedHandleType shareType, int32_t* pid, uint32_t pidNum));
+    MOCK_METHOD4(aclMemMapSelectedLink, aclError(void* virPtrDst, size_t size, void* virPtrSrc, uint32_t linkIdx));
+    MOCK_METHOD2(aclMemMapSetLink, aclError(rtDrvMemHandle handle, aclrtMemLinkType adviceLink));
+    MOCK_METHOD2(aclMemRegisterUbSegment, aclError(void* addr, size_t size));
+    MOCK_METHOD5(
+        aclMemGetHandleForAddressRange,
+        aclError(void* ptr, size_t size, aclrtMemRangeHandleType handleType, uint64_t flags, void* handle));
+    MOCK_METHOD1(aclGetDevice, aclError(int32_t* deviceId));
     MOCK_METHOD9(
         aclrtMemcpyAsyncWithOffset,
         aclError(
             void** dst, uint64_t destMax, uint64_t dstDataOffset, const void** src, uint64_t count,
             uint64_t srcDataOffset, aclrtMemcpyKind kind, rtMemcpyKind executionKind, aclrtStream stream));
+    MOCK_METHOD5(
+        AclMemsetAsync, aclError(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count, aclrtStream stream));
+    MOCK_METHOD9(
+        AclMemcpyBatch, aclError(
+                            void** dsts, void** srcs, size_t* sizes, size_t numBatches, rtMemcpyBatchAttr* attrs,
+                            size_t* attrsIndexes, size_t numAttrs, size_t* failIndex, const char_t* apiName));
+    MOCK_METHOD(
+        aclError, AclMemcpyBatchAsync,
+        (void** dsts, const size_t* destMaxs, void** srcs, const size_t* sizes, size_t numBatches,
+         const rtMemcpyBatchAttr* attrs, const size_t* attrsIndexes, size_t numAttrs, size_t* failIndex,
+         aclrtStream stream, const char_t* apiName));
+    MOCK_METHOD4(AclMemsetD32, aclError(void* ptr, uint64_t memSize, uint32_t value, uint64_t N));
+    MOCK_METHOD5(
+        AclMemsetD32Async, aclError(void* ptr, uint64_t memSize, uint32_t value, uint64_t N, aclrtStream stream));
+    MOCK_METHOD5(
+        AclLaunchReduceAsyncTask, aclError(
+                                      const rtReduceInfo_t* reduceInfo, aclrtReduceKind aclKind, aclDataType aclType,
+                                      aclrtStream stream, const void* reserve));
+    MOCK_METHOD7(
+        AclSetMemcpyDesc, aclError(
+                              void* desc, aclrtMemcpyKind aclKind, rtMemcpyKind executionKind, const void* srcAddr,
+                              const void* dstAddr, size_t count, rtMemcpyConfig_t* config));
     MOCK_METHOD4(aclrtMemset, aclError(void* devPtr, uint64_t maxCount, int32_t value, uint64_t count));
     MOCK_METHOD8(
         aclrtMemcpy2d, aclError(
@@ -1104,6 +1221,7 @@ public:
     MOCK_METHOD3(
         rtMemGetAllocationGranularity,
         rtError_t(rtDrvMemProp_t* prop, rtDrvMemGranularityOptions option, size_t* granularity));
+    MOCK_METHOD1(aclrtDeviceGetBareTgid, aclError(uint32_t* pid));
     MOCK_METHOD1(rtDeviceGetBareTgid, rtError_t(uint32_t* pid));
     MOCK_METHOD2(rtGetL2CacheOffset, rtError_t(uint32_t deivceId, uint64_t* offset));
     MOCK_METHOD2(rtRegKernelLaunchFillFunc, rtError_t(const char* symbol, rtKernelLaunchFillFunc func));
@@ -1351,6 +1469,10 @@ public:
 
     MOCK_METHOD5(
         rtsIpcMemGetExportKey, rtError_t(const void* ptr, size_t size, char_t* key, uint32_t len, uint64_t flags));
+    MOCK_METHOD5(
+        aclrtIpcMemGetExportKey, aclError(const void* devPtr, size_t size, char_t* key, uint32_t len, uint64_t flags));
+    MOCK_METHOD1(aclrtIpcMemClose, aclError(const char_t* key));
+    MOCK_METHOD3(aclrtIpcMemImportByKey, aclError(void** devPtr, const char_t* key, uint64_t flags));
     MOCK_METHOD1(rtsIpcMemClose, rtError_t(const char_t* key));
     MOCK_METHOD3(rtsIpcMemImportByKey, rtError_t(void** ptr, const char_t* key, uint64_t flags));
     MOCK_METHOD3(rtsIpcMemSetImportPid, rtError_t(const char_t* key, int32_t pid[], int num));

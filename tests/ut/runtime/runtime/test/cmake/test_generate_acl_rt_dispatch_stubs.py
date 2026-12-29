@@ -28,6 +28,16 @@ class AclRtDispatchStubTest(unittest.TestCase):
             "AclMemAlloc", "AclMallocHost", "AclMallocHostWithCfg", "AclHostRegister", "AclHostRegisterV2",
             "AclHostGetDevicePointer", "AclHostGetDevicePointerAddrRange", "AclHostUnregister",
             "AclHostMemMapCapabilities", "AclFreeHostWithDevSync", "AclMemcpyAsyncWithOffset",
+            "AclDeviceGetBareTgid", "AclIpcMemGetExportKey", "AclIpcMemClose", "AclIpcMemImportByKey",
+            "AclReserveMemAddress", "AclReleaseMemAddress", "AclMallocPhysical", "AclFreePhysical", "AclMapMem",
+            "AclUnmapMem", "AclMemMapNoAccess", "AclMemSetAccess", "AclMemGetAccess",
+            "AclMemRetainAllocationHandle", "AclMemGetAllocationPropertiesFromHandle", "AclMemGetAddressRange",
+            "AclMemGetAllocationGranularity", "AclMemExportToShareableHandle", "AclMemExportToShareableHandleV2",
+            "AclMemImportFromShareableHandle", "AclMemImportFromShareableHandleV2",
+            "AclMemSetPidToShareableHandle", "AclMemSetPidToShareableHandleV2", "AclMemMapSelectedLink",
+            "AclMemMapSetLink", "AclMemRegisterUbSegment", "AclMemGetHandleForAddressRange", "AclMemcpyBatch",
+            "AclMemcpyBatchAsync", "AclMemsetD32", "AclMemsetD32Async", "AclLaunchReduceAsyncTask",
+            "AclSetMemcpyDesc", "AclMemcpyAsyncWithDesc",
         }
         for product, expected in (("tiny", memory | {"AclGetSocSpec"}), ("arch5162", memory)):
             with self.subTest(product=product):

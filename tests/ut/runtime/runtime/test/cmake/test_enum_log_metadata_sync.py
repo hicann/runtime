@@ -252,8 +252,10 @@ class RepositoryMetadataTest(unittest.TestCase):
         block = source[start:end]
         macro = self.macros[table]
         symbols = sync.metadata_tables(block)[macro]
-        # Every current table has a complete single-line row. Requiring one
-        # avoids implementing a second C++ parser just to create a mutation.
+        if len(symbols) == 1:
+            # Removing the only row fails while parsing, before the member comparison.
+            return "empty metadata table", source[:start] + f"#define {macro}(X)\n" + source[end:]
+        # Pick a complete row so the mutation does not need another C++ parser.
         for symbol in symbols:
             row = re.search(r"(?m)^[ \t]*X\([ \t]*" + re.escape(symbol) + r"[ \t]*,[^\n]*\)[^\n]*(?:\n|$)", block)
             if row is not None:
@@ -292,12 +294,26 @@ class RepositoryMetadataTest(unittest.TestCase):
         )
         self.assertEqual(result["symbols"], expected_symbols)
 
+    def test_acl_reduce_descriptions_cover_every_public_enum_member(self):
+        tests = sync._source_without_comments(
+            (ROOT / "tests/ut/acl/testcase/acl_common_unittest.cpp").read_text(encoding="utf-8")
+        )
+        for assertion_helper, header, anchor in (
+            ("expectDataType", "acl_base_rt.h", "ACL_DT_UNDEFINED"),
+            ("expectReduceKind", "acl_rt.h", "ACL_RT_MEMCPY_SDMA_AUTOMATIC_SUM"),
+        ):
+            with self.subTest(assertion_helper=assertion_helper):
+                owner = (ROOT / "include/external/acl" / header).read_text(encoding="utf-8")
+                assertion = rf'\b{assertion_helper}\s*\(\s*(ACL_\w+)\s*,\s*"'
+                tested = set(re.findall(assertion, tests))
+                sync.check_members(assertion_helper, sync.enum_members(owner, anchor), tested)
+
     def test_each_table_detects_a_missing_actual_metadata_row(self):
         self.assertTrue(self.owners, "the mutation loop must execute")
         for table, path in self.owners.items():
             with self.subTest(table=table):
-                symbol, mutated = self.missing_row_source(table)
-                with self.assertRaisesRegex(sync.SyncError, re.escape(table) + r".*" + re.escape(symbol)):
+                expected_error, mutated = self.missing_row_source(table)
+                with self.assertRaisesRegex(sync.SyncError, re.escape(table) + r".*" + re.escape(expected_error)):
                     sync.check_repository(ROOT, {path: mutated})
 
     def test_each_table_detects_an_actual_enum_member_added_without_a_row(self):

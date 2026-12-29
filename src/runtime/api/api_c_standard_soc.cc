@@ -49,8 +49,6 @@ TIMESTAMP_EXTERN(CmoAddrTaskLaunch);
 TIMESTAMP_EXTERN(CmoTaskLaunch);
 TIMESTAMP_EXTERN(rtNpuGetFloatStatus);
 TIMESTAMP_EXTERN(rtNpuClearFloatStatus);
-TIMESTAMP_EXTERN(rtMemsetD32);
-TIMESTAMP_EXTERN(rtMemsetD32Async);
 } // namespace runtime
 } // namespace cce
 
@@ -336,45 +334,6 @@ rtError_t rtUnRegKernelLaunchFillFunc(const char* symbol)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtsLaunchReduceAsyncTask(const rtReduceInfo_t* reduceInfo, const rtStream_t stm, const void* reserve)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    COND_RETURN_EXT_ERRCODE_AND_MSG_OUTER_WITH_PARAM((reserve != nullptr), RT_ERROR_INVALID_VALUE, reserve, "nullptr");
-    PARAM_NULL_RETURN_ERROR_WITH_EXT_ERRCODE(reduceInfo, RT_ERROR_INVALID_VALUE);
-    const auto rtInstance = Runtime::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-
-    rtError_t ret = RT_ERROR_NONE;
-    DevProperties properties;
-    const auto error = GET_DEV_PROPERTIES(rtInstance->GetChipType(), properties);
-    COND_RETURN_ERROR_MSG_INNER(
-        error != RT_ERROR_NONE, error, "GetDevProperties failed, chip type=%d.",
-        static_cast<int32_t>(rtInstance->GetChipType()));
-    if (properties.reduceOverflow == ReduceOverflowType::REDUCE_OVERFLOW_TS_VERSION_REDUCE_V2_ID ||
-        properties.reduceOverflow == ReduceOverflowType::REDUCE_OVERFLOW_TS_VERSION_REDUCV2_SUPPORT_DC) {
-        void* overflowAddr = nullptr;
-        ret = apiInstance->CtxGetOverflowAddr(&overflowAddr);
-        ERROR_RETURN_WITH_EXT_ERRCODE(ret);
-        RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-        ret = apiInstance->ReduceAsyncV2(
-            reduceInfo->dst, reduceInfo->src, reduceInfo->count, reduceInfo->kind, reduceInfo->type, exeStream,
-            overflowAddr);
-        ERROR_RETURN_WITH_EXT_ERRCODE(ret);
-
-        return ACL_RT_SUCCESS;
-    }
-
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-    ret = apiInstance->ReduceAsync(
-        reduceInfo->dst, reduceInfo->src, reduceInfo->count, reduceInfo->kind, reduceInfo->type, exeStream, nullptr);
-    ERROR_RETURN_WITH_EXT_ERRCODE(ret);
-
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtsLaunchUpdateTask(rtStream_t destStm, uint32_t destTaskId, rtStream_t stm, rtTaskUpdateCfg_t* cfg)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
@@ -519,34 +478,6 @@ rtError_t rtModelTaskUpdate(rtStream_t desStm, uint32_t desTaskId, rtStream_t si
     RT_VALIDATE_AND_UNWRAP_OBJECT(desStm, Stream, desStream);
     RT_VALIDATE_AND_UNWRAP_OBJECT(sinkStm, Stream, sinkStream);
     const rtError_t error = apiInstance->ModelTaskUpdate(desStream, desTaskId, sinkStream, para);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtReduceAsyncV2(
-    void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtRecudeKind_t kind, rtDataType_t type, rtStream_t stm,
-    void* overflowAddr)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    UNUSED(destMax);
-    const Runtime* const rtInstance = Runtime::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(rtInstance);
-    DevProperties properties;
-    auto error = GET_DEV_PROPERTIES(rtInstance->GetChipType(), properties);
-    COND_RETURN_ERROR_MSG_INNER(
-        error != RT_ERROR_NONE, error, "GetDevProperties failed, chip type=%d.",
-        static_cast<int32_t>(rtInstance->GetChipType()));
-    if (properties.reduceOverflow != ReduceOverflowType::REDUCE_OVERFLOW_TS_VERSION_REDUCE_V2_ID &&
-        properties.reduceOverflow != ReduceOverflowType::REDUCE_OVERFLOW_TS_VERSION_REDUCV2_SUPPORT_DC) {
-        RT_LOG_OUTER_MSG_WITH_FUNC(ErrorCode::EE1005);
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_FEATURE_NOT_SUPPORT);
-    }
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-
-    error = apiInstance->ReduceAsyncV2(dst, src, cnt, kind, type, exeStream, overflowAddr);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }
@@ -838,93 +769,6 @@ rtError_t rtCmoTaskLaunch(rtCmoTaskInfo_t* taskInfo, rtStream_t stm, uint32_t fl
     if (IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_TASK_CMO_DOT_NO_LOG)) {
         COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     }
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtReduceAsync(
-    void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtRecudeKind_t kind, rtDataType_t type, rtStream_t stm)
-{
-    UNUSED(destMax);
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-
-    const rtError_t error = apiInstance->ReduceAsync(dst, src, cnt, kind, type, exeStream, nullptr);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtReduceAsyncWithCfg(
-    void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtRecudeKind_t kind, rtDataType_t type, rtStream_t stm,
-    uint32_t qosCfg)
-{
-    UNUSED(destMax);
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-
-    rtTaskCfgInfo_t cfgInfo = {};
-    cfgInfo.qos = static_cast<uint8_t>(qosCfg & 0xFU);              // 0xf is value mask, and move right 8 bits
-    cfgInfo.partId = static_cast<uint8_t>((qosCfg & 0xFF0U) >> 4U); // 0xff0 is value mask, and move right 4 bits
-
-    const rtError_t error = apiInstance->ReduceAsync(dst, src, cnt, kind, type, exeStream, &cfgInfo);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtReduceAsyncWithCfgV2(
-    void* dst, uint64_t destMax, const void* src, uint64_t cnt, rtRecudeKind_t kind, rtDataType_t type, rtStream_t stm,
-    const rtTaskCfgInfo_t* cfgInfo)
-{
-    UNUSED(destMax);
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-
-    const rtError_t error = apiInstance->ReduceAsync(dst, src, cnt, kind, type, exeStream, cfgInfo);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMemsetD32(void* dst, uint64_t destMax, uint32_t value, uint64_t count)
-{
-    if (count == 0U) {
-        RT_LOG(RT_LOG_INFO, "count is 0, no need to set memory, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtMemsetD32);
-    const rtError_t error = apiInstance->MemsetD32(dst, destMax, value, count);
-    TIMESTAMP_END(rtMemsetD32);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMemsetD32Async(void* dst, uint64_t destMax, uint32_t value, uint64_t count, rtStream_t stm)
-{
-    if (count == 0U) {
-        RT_LOG(RT_LOG_INFO, "count is 0, no need to set memory async, just return success.");
-        return ACL_RT_SUCCESS;
-    }
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    TIMESTAMP_BEGIN(rtMemsetD32Async);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(stm, Stream, exeStream);
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->MemsetD32Async(dst, destMax, value, count, exeStream);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    TIMESTAMP_END(rtMemsetD32Async);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }
@@ -2025,20 +1869,6 @@ rtError_t rtDeviceL2CacheFlush(void* rsv)
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
     const rtError_t error = apiInstance->DeviceL2CacheFlush();
     COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtMemGetHandleForAddressRange(
-    void* ptr, size_t size, rtMemRangeHandleType handleType, uint64_t flags, void* handle)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->MemGetHandleForAddressRange(ptr, size, handleType, flags, handle);
-    COND_RETURN_WITH_NOLOG(
-        (error == RT_ERROR_FEATURE_NOT_SUPPORT || error == RT_ERROR_DRV_NOT_SUPPORT), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;
 }

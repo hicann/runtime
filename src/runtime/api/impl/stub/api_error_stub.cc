@@ -709,5 +709,85 @@ rtError_t ApiErrorDecorator::MemcpyAsyncWithDesc(
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t ApiErrorDecorator::DeviceGetBareTgid(uint32_t* const pid)
+{
+    UNUSED(pid);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::SetMemcpyDesc(
+    rtMemcpyDesc_t desc, const void* const srcAddr, const void* const dstAddr, const size_t count,
+    const rtMemcpyKind kind, rtMemcpyConfig_t* const config)
+{
+    UNUSED(desc);
+    UNUSED(srcAddr);
+    UNUSED(dstAddr);
+    UNUSED(count);
+    UNUSED(kind);
+    UNUSED(config);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::ReduceAsync(
+    void* const dst, const void* const src, const uint64_t cnt, const rtRecudeKind_t kind, const rtDataType_t type,
+    Stream* const stm, const rtTaskCfgInfo_t* const cfgInfo)
+{
+    UNUSED(dst);
+    UNUSED(src);
+    UNUSED(cnt);
+    UNUSED(kind);
+    UNUSED(type);
+    UNUSED(stm);
+    UNUSED(cfgInfo);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::ReduceAsyncV2(
+    void* const dst, const void* const src, const uint64_t cnt, const rtRecudeKind_t kind, const rtDataType_t type,
+    Stream* const stm, void* const overflowAddr)
+{
+    UNUSED(dst);
+    UNUSED(src);
+    UNUSED(cnt);
+    UNUSED(kind);
+    UNUSED(type);
+    UNUSED(stm);
+    UNUSED(overflowAddr);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::MemcpyBatch(
+    void** dsts, void** srcs, size_t* sizes, size_t count, rtMemcpyBatchAttr* attrs, size_t* attrsIdxs, size_t numAttrs,
+    size_t* failIdx)
+{
+    UNUSED(dsts);
+    UNUSED(srcs);
+    UNUSED(sizes);
+    UNUSED(count);
+    UNUSED(attrs);
+    UNUSED(attrsIdxs);
+    UNUSED(numAttrs);
+    UNUSED(failIdx);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::MemcpyBatchAsync(
+    void** const dsts, const size_t* const destMaxs, void** const srcs, const size_t* const sizes, const size_t count,
+    const rtMemcpyBatchAttr* const attrs, const size_t* const attrsIdxs, const size_t numAttrs, size_t* const failIdx,
+    Stream* const stm)
+{
+    UNUSED(dsts);
+    UNUSED(destMaxs);
+    UNUSED(srcs);
+    UNUSED(sizes);
+    UNUSED(count);
+    UNUSED(attrs);
+    UNUSED(attrsIdxs);
+    UNUSED(numAttrs);
+    UNUSED(failIdx);
+    UNUSED(stm);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce

@@ -23,7 +23,7 @@
 #include "common/error_codes_inner.h"
 #include "common/prof_reporter.h"
 #include "common/resource_statistics.h"
-#include "utils/data_type_utils.h"
+#include "acl/acl_api_enum_log.hpp"
 #include "acl_rt_kernel_dispatch.h"
 namespace {
 static const std::map<aclDataType, rtRandomNumDataType> kMapDataType = {
@@ -727,12 +727,15 @@ aclError aclrtRandomNumAsyncImpl(const aclrtRandomNumTaskInfo* taskInfo, const a
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(taskInfo);
     aclDataType type = taskInfo->dataType;
     if (kMapDataType.count(type) == 0) {
-        ACL_LOG_ERROR("[Check][param]param dataType [%s] is invalid.", acl::GetDataTypeDesc(type));
+        const std::string typeDesc = acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), cce::runtime::AclApiDataTypeToString(type)));
+        ACL_LOG_ERROR("[Check][param]param dataType [%s] is invalid.", typeDesc.c_str());
         std::string funcName = acl::AclErrorLogManager::GetFuncNameWithoutImplSuffix(__func__);
         acl::AclErrorLogManager::ReportInputError(
             acl::INVALID_PARAM_REASON_MSG, std::vector<const char*>({"func", "value", "param", "reason"}),
             std::vector<const char*>(
-                {funcName.c_str(), acl::GetDataTypeDesc(type), "taskInfo->dataType",
+                {funcName.c_str(), typeDesc.c_str(), "taskInfo->dataType",
                  "The data type is currently not supported"}));
         return ACL_ERROR_INVALID_PARAM;
     }

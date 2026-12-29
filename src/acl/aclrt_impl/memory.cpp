@@ -820,8 +820,8 @@ aclError aclrtMemsetAsyncImpl(void* devPtr, size_t maxCount, int32_t value, size
     }
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(devPtr);
 
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtMemsetAsync(devPtr, maxCount, static_cast<uint32_t>(value), count, stream), rtMemsetAsync);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclMemsetAsync(devPtr, maxCount, value, count, stream), aclrtMemsetAsync);
     return ACL_SUCCESS;
 }
 
@@ -903,15 +903,11 @@ aclError aclrtMemsetD32Impl(void* ptr, size_t memSize, uint32_t value, size_t N)
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    const rtError_t rtErr = rtMemsetD32(ptr, static_cast<uint64_t>(memSize), value, N);
-    if (rtErr == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
-        ACL_LOG_WARN("rtMemsetD32 does not support this feature, runtime result = %d", rtErr);
-        return ACL_GET_ERRCODE_RTS(rtErr);
-    } else if (rtErr != RT_ERROR_NONE) {
-        return ACL_GET_ERRCODE_RTS(rtErr);
+    const aclError result = cce::runtime::AclMemsetD32(ptr, static_cast<uint64_t>(memSize), value, N);
+    if (result == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+        ACL_LOG_WARN("aclrtMemsetD32 does not support this feature, runtime result = %d", result);
     }
-
-    return ACL_SUCCESS;
+    return result;
 }
 
 aclError aclrtMemsetD32AsyncImpl(void* ptr, size_t memSize, uint32_t value, size_t N, aclrtStream stream)
@@ -975,16 +971,11 @@ aclError aclrtMemsetD32AsyncImpl(void* ptr, size_t memSize, uint32_t value, size
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    const rtError_t rtErr =
-        rtMemsetD32Async(ptr, static_cast<uint64_t>(memSize), value, N, static_cast<rtStream_t>(stream));
-    if (rtErr == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
-        ACL_LOG_WARN("rtMemsetD32Async does not support this feature, runtime result = %d", rtErr);
-        return ACL_GET_ERRCODE_RTS(rtErr);
-    } else if (rtErr != RT_ERROR_NONE) {
-        return ACL_GET_ERRCODE_RTS(rtErr);
+    const aclError result = cce::runtime::AclMemsetD32Async(ptr, static_cast<uint64_t>(memSize), value, N, stream);
+    if (result == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+        ACL_LOG_WARN("aclrtMemsetD32Async does not support this feature, runtime result = %d", result);
     }
-
-    return ACL_SUCCESS;
+    return result;
 }
 
 aclError aclrtDeviceCanAccessPeerImpl(int32_t* canAccessPeer, int32_t deviceId, int32_t peerDeviceId)
@@ -1178,8 +1169,8 @@ aclError aclrtReserveMemAddressImpl(void** virPtr, size_t size, size_t alignment
     // flags参数取1，为了早期接口兼容性保留
     ACL_CHECK_INVALID_VALUE_WITH_EXPECT((flags == 0ULL) || (flags == 1ULL), flags, "0 or 1");
 
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtReserveMemAddress(virPtr, size, alignment, expectPtr, flags), rtReserveMemAddress);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclReserveMemAddress(virPtr, size, alignment, expectPtr, flags), aclrtReserveMemAddress);
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_RESERVE_RELEASE_MEMORY_ADDRESS);
     return ACL_SUCCESS;
 }
@@ -1191,7 +1182,7 @@ aclError aclrtReleaseMemAddressImpl(void* virPtr)
     ACL_LOG_DEBUG("start to execute aclrtReleaseMemAddress");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(virPtr);
 
-    ACL_REQUIRES_RTS_OK(rtReleaseMemAddress(virPtr));
+    ACL_REQUIRES_OK(cce::runtime::AclReleaseMemAddress(virPtr));
     ACL_ADD_RELEASE_SUCCESS_COUNT(acl::ACL_STATISTICS_RESERVE_RELEASE_MEMORY_ADDRESS);
     return ACL_SUCCESS;
 }
@@ -1278,7 +1269,7 @@ aclError aclrtMallocPhysicalImpl(
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    ACL_REQUIRES_RTS_OK(rtMallocPhysical(reinterpret_cast<rtDrvMemHandle*>(handle), size, &rtProp, flags));
+    ACL_REQUIRES_OK(cce::runtime::AclMallocPhysical(reinterpret_cast<rtDrvMemHandle*>(handle), size, &rtProp, flags));
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE_PHYSICAL_MEMORY);
     return ACL_SUCCESS;
 }
@@ -1290,7 +1281,7 @@ aclError aclrtFreePhysicalImpl(aclrtDrvMemHandle handle)
     ACL_LOG_DEBUG("start to execute aclrtFreePhysical");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
 
-    ACL_REQUIRES_RTS_OK(rtFreePhysical(reinterpret_cast<rtDrvMemHandle>(handle)));
+    ACL_REQUIRES_OK(cce::runtime::AclFreePhysical(reinterpret_cast<rtDrvMemHandle>(handle)));
     ACL_ADD_RELEASE_SUCCESS_COUNT(acl::ACL_STATISTICS_MALLOC_FREE_PHYSICAL_MEMORY);
     return ACL_SUCCESS;
 }
@@ -1305,7 +1296,7 @@ aclError aclrtMapMemImpl(void* virPtr, size_t size, size_t offset, aclrtDrvMemHa
 
     ACL_REQUIRES_POSITIVE_REPORT(size);
     ACL_REQUIRES_PARAM_EQUAL_REPORT(flags, 0);
-    ACL_REQUIRES_RTS_OK(rtMapMem(virPtr, size, offset, reinterpret_cast<rtDrvMemHandle>(handle), flags));
+    ACL_REQUIRES_OK(cce::runtime::AclMapMem(virPtr, size, offset, reinterpret_cast<rtDrvMemHandle>(handle), flags));
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_MAP_UNMAP_MEMORY);
     return ACL_SUCCESS;
 }
@@ -1317,7 +1308,7 @@ aclError aclrtUnmapMemImpl(void* virPtr)
     ACL_LOG_DEBUG("start to execute aclrtUnmapMem");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(virPtr);
 
-    ACL_REQUIRES_RTS_OK(rtUnmapMem(virPtr));
+    ACL_REQUIRES_OK(cce::runtime::AclUnmapMem(virPtr));
     ACL_ADD_RELEASE_SUCCESS_COUNT(acl::ACL_STATISTICS_MAP_UNMAP_MEMORY);
     return ACL_SUCCESS;
 }
@@ -1333,7 +1324,8 @@ aclError aclrtMemMapNoAccessImpl(void* virPtr, size_t size, size_t offset, aclrt
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
     ACL_REQUIRES_POSITIVE_REPORT(size);
     ACL_REQUIRES_PARAM_EQUAL_REPORT(flags, 0);
-    ACL_REQUIRES_RTS_OK(rtMemMapNoAccess(virPtr, size, offset, reinterpret_cast<rtDrvMemHandle>(handle), flags));
+    ACL_REQUIRES_OK(
+        cce::runtime::AclMemMapNoAccess(virPtr, size, offset, reinterpret_cast<rtDrvMemHandle>(handle), flags));
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_MAP_UNMAP_MEMORY);
     return ACL_SUCCESS;
 }
@@ -1346,7 +1338,7 @@ aclError aclrtMemGetAccessImpl(void* virPtr, aclrtMemLocation* location, uint64_
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(location);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(flag);
 
-    ACL_REQUIRES_RTS_OK(rtMemGetAccess(virPtr, reinterpret_cast<rtMemLocation*>(location), flag));
+    ACL_REQUIRES_OK(cce::runtime::AclMemGetAccess(virPtr, reinterpret_cast<rtMemLocation*>(location), flag));
     return ACL_SUCCESS;
 }
 
@@ -1361,7 +1353,7 @@ aclError aclrtMemExportToShareableHandleImpl(
         "ACL_MEM_HANDLE_TYPE_NONE(0)", ACL_ERROR_INVALID_PARAM);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(shareableHandle);
 
-    ACL_REQUIRES_RTS_OK(rtsMemExportToShareableHandle(
+    ACL_REQUIRES_OK(cce::runtime::AclMemExportToShareableHandle(
         reinterpret_cast<rtDrvMemHandle>(handle), RT_MEM_HANDLE_TYPE_NONE, flags, shareableHandle));
     return ACL_SUCCESS;
 }
@@ -1374,9 +1366,8 @@ aclError aclrtMemExportToShareableHandleV2Impl(
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(shareableHandle);
 
-    ACL_REQUIRES_RTS_OK(rtMemExportToShareableHandleV2(
-        reinterpret_cast<rtDrvMemHandle>(handle), static_cast<rtMemSharedHandleType>(shareType), flags,
-        shareableHandle));
+    ACL_REQUIRES_OK(cce::runtime::AclMemExportToShareableHandleV2(
+        reinterpret_cast<rtDrvMemHandle>(handle), shareType, flags, shareableHandle));
     return ACL_SUCCESS;
 }
 
@@ -1386,8 +1377,8 @@ aclError aclrtMemImportFromShareableHandleImpl(uint64_t shareableHandle, int32_t
     ACL_LOG_DEBUG("start to execute aclrtMemImportFromShareableHandle");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
 
-    ACL_REQUIRES_RTS_OK(
-        rtMemImportFromShareableHandle(shareableHandle, deviceId, reinterpret_cast<rtDrvMemHandle*>(handle)));
+    ACL_REQUIRES_OK(cce::runtime::AclMemImportFromShareableHandle(
+        shareableHandle, deviceId, reinterpret_cast<rtDrvMemHandle*>(handle)));
     return ACL_SUCCESS;
 }
 
@@ -1401,14 +1392,13 @@ aclError aclrtMemImportFromShareableHandleV2Impl(
     ACL_CHECK_RESERVED_PARAM_REPORT_RET(flags, 0, ACL_ERROR_INVALID_PARAM);
 
     int32_t deviceId = 0;
-    const rtError_t rtRet = rtsGetDevice(&deviceId);
-    if (rtRet != ACL_RT_SUCCESS) {
-        return rtRet;
+    const aclError ret = cce::runtime::AclGetDevice(&deviceId);
+    if (ret != ACL_SUCCESS) {
+        return ret;
     }
 
-    ACL_REQUIRES_RTS_OK(rtMemImportFromShareableHandleV2(
-        shareableHandle, static_cast<rtMemSharedHandleType>(shareType), flags, deviceId,
-        reinterpret_cast<rtDrvMemHandle*>(handle)));
+    ACL_REQUIRES_OK(cce::runtime::AclMemImportFromShareableHandleV2(
+        shareableHandle, shareType, flags, deviceId, reinterpret_cast<rtDrvMemHandle*>(handle)));
     return ACL_SUCCESS;
 }
 
@@ -1419,7 +1409,7 @@ aclError aclrtMemSetPidToShareableHandleImpl(uint64_t shareableHandle, int32_t* 
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(pid);
     ACL_REQUIRES_POSITIVE_REPORT(pidNum);
     ACL_CHECK_INVALID_VALUE_WITH_EXPECT(pidNum <= static_cast<size_t>(UINT32_MAX), pidNum, "(0, UINT32_MAX]");
-    ACL_REQUIRES_RTS_OK(rtMemSetPidToShareableHandle(shareableHandle, pid, static_cast<uint32_t>(pidNum)));
+    ACL_REQUIRES_OK(cce::runtime::AclMemSetPidToShareableHandle(shareableHandle, pid, static_cast<uint32_t>(pidNum)));
     return ACL_SUCCESS;
 }
 
@@ -1433,8 +1423,8 @@ aclError aclrtMemSetPidToShareableHandleV2Impl(
     ACL_REQUIRES_POSITIVE_REPORT(pidNum);
     ACL_CHECK_INVALID_VALUE_WITH_EXPECT(pidNum <= static_cast<size_t>(UINT32_MAX), pidNum, "(0, UINT32_MAX]");
 
-    ACL_REQUIRES_RTS_OK(rtMemSetPidToShareableHandleV2(
-        shareableHandle, static_cast<rtMemSharedHandleType>(shareType), pid, static_cast<uint32_t>(pidNum)));
+    ACL_REQUIRES_OK(
+        cce::runtime::AclMemSetPidToShareableHandleV2(shareableHandle, shareType, pid, static_cast<uint32_t>(pidNum)));
     return ACL_SUCCESS;
 }
 
@@ -1493,8 +1483,8 @@ aclError aclrtMemGetAllocationGranularityImpl(
         return ACL_ERROR_INVALID_PARAM;
     }
 
-    ACL_REQUIRES_RTS_OK(
-        rtMemGetAllocationGranularity(&rtProp1, static_cast<rtDrvMemGranularityOptions>(option), granularity));
+    ACL_REQUIRES_OK(cce::runtime::AclMemGetAllocationGranularity(
+        &rtProp1, static_cast<rtDrvMemGranularityOptions>(option), granularity));
     return ACL_SUCCESS;
 }
 
@@ -1504,7 +1494,7 @@ aclError aclrtDeviceGetBareTgidImpl(int32_t* pid)
     ACL_LOG_DEBUG("start to execute aclrtDeviceGetBareTgid");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(pid);
 
-    ACL_REQUIRES_RTS_OK(rtDeviceGetBareTgid(reinterpret_cast<uint32_t*>(pid)));
+    ACL_REQUIRES_OK(cce::runtime::AclDeviceGetBareTgid(reinterpret_cast<uint32_t*>(pid)));
     return ACL_SUCCESS;
 }
 
@@ -1538,17 +1528,15 @@ aclError aclrtSetMemcpyDescImpl(
     ACL_LOG_INFO("start to execute aclrtSetMemcpyDesc");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(desc);
     ACL_CHECK_INVALID_VALUE_WITH_DESC(
-        static_cast<uint32_t>(kind) < static_cast<uint32_t>(RT_MEMCPY_KIND_MAX), acl::GetMemcpyKindDesc(kind), "kind",
-        "[RT_MEMCPY_KIND_HOST_TO_HOST, RT_MEMCPY_KIND_MAX)", ACL_ERROR_INVALID_PARAM);
+        cce::runtime::IsAclMemcpyKindInRange(kind), acl::GetMemcpyKindDesc(kind), "kind", MEMCPY_DESC_KIND_EXPECTATION,
+        ACL_ERROR_INVALID_PARAM);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(srcAddr);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dstAddr);
     ACL_REQUIRES_POSITIVE_REPORT(count);
-    ACL_CHECK_INVALID_PARAM_NO_VALUE(
-        config == nullptr, "reserve", "config is a reserved parameter and must be nullptr");
+    ACL_CHECK_INVALID_PARAM_NO_VALUE(config == nullptr, "config", "config is a reserved parameter and must be nullptr");
 
     const auto rt_mem_kind = static_cast<rtMemcpyKind>(static_cast<uint32_t>(kind));
-    ACL_REQUIRES_RTS_OK(
-        rtsSetMemcpyDesc(static_cast<rtMemcpyDesc_t>(desc), rt_mem_kind, srcAddr, dstAddr, count, nullptr));
+    ACL_REQUIRES_OK(cce::runtime::AclSetMemcpyDesc(desc, kind, rt_mem_kind, srcAddr, dstAddr, count, nullptr));
     return ACL_SUCCESS;
 }
 
@@ -1625,8 +1613,10 @@ aclError aclrtReduceAsyncImpl(
 {
     ACL_PROFILING_REG(acl::AclProfType::AclrtReduceAsync);
     ACL_LOG_DEBUG(
-        "start to execute aclrtReduceAsync, count = [%" PRIu64 "], kind = [%s], type = [%s]", count,
-        acl::GetReduceKindDesc(kind), acl::GetDataTypeDesc(type));
+        "start to execute aclrtReduceAsync, count = [%" PRIu64
+        "], kind = [" RT_ENUM_LOG_FORMAT("%d") "], type = [" RT_ENUM_LOG_FORMAT("%d") "]",
+        count, RT_ENUM_LOG_VALUE(static_cast<int32_t>(kind), cce::runtime::AclApiReduceKindToString(kind)),
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), cce::runtime::AclApiDataTypeToString(type)));
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(dst);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(src);
     ACL_CHECK_INVALID_PARAM_NO_VALUE(
@@ -1636,12 +1626,15 @@ aclError aclrtReduceAsyncImpl(
     if (kMapDataType.count(type) > 0) {
         dataType = kMapDataType.at(type);
     } else {
-        ACL_LOG_ERROR("[Check][param]param type [%s] is invalid.", acl::GetDataTypeDesc(type));
+        const std::string typeDesc = acl::AclErrorLogManager::FormatStr(
+            RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), cce::runtime::AclApiDataTypeToString(type)));
+        ACL_LOG_ERROR("[Check][param]param type [%s] is invalid.", typeDesc.c_str());
         std::string funcName = acl::AclErrorLogManager::GetFuncNameWithoutImplSuffix(__func__);
         acl::AclErrorLogManager::ReportInputError(
             acl::INVALID_PARAM_REASON_MSG, std::vector<const char*>({"func", "value", "param", "reason"}),
             std::vector<const char*>(
-                {funcName.c_str(), acl::GetDataTypeDesc(type), "type", "The data type is currently not supported"}));
+                {funcName.c_str(), typeDesc.c_str(), "type", "The data type is currently not supported"}));
         return ACL_ERROR_INVALID_PARAM;
     }
 
@@ -1651,7 +1644,7 @@ aclError aclrtReduceAsyncImpl(
     reduceInfo.count = static_cast<size_t>(count);
     reduceInfo.kind = static_cast<rtReduceKind>(kind);
     reduceInfo.type = dataType;
-    ACL_REQUIRES_RTS_OK(rtsLaunchReduceAsyncTask(&reduceInfo, static_cast<rtStream_t>(stream), reserve));
+    ACL_REQUIRES_OK(cce::runtime::AclLaunchReduceAsyncTask(&reduceInfo, kind, type, stream, reserve));
     return ACL_SUCCESS;
 }
 
@@ -1938,22 +1931,20 @@ static aclError MemcpyBatchImpl(
         return ret;
     }
 
+    auto* const rtAttrs = reinterpret_cast<rtMemcpyBatchAttr*>(attrs);
+    aclError dispatchRet = ACL_SUCCESS;
     if (async) {
-        ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-            rtsMemcpyBatchAsync(
-                dsts, destMaxs, srcs, sizes, numBatches, reinterpret_cast<rtMemcpyBatchAttr*>(attrs), attrsIndexes,
-                numAttrs, failIndex, stream),
-            rtsMemcpyBatchAsync);
-        ACL_LOG_INFO("successfully execute %s", apiName);
+        dispatchRet = cce::runtime::AclMemcpyBatchAsync(
+            dsts, destMaxs, srcs, sizes, numBatches, rtAttrs, attrsIndexes, numAttrs, failIndex, stream, apiName);
     } else {
-        ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-            rtsMemcpyBatch(
-                dsts, srcs, sizes, numBatches, reinterpret_cast<rtMemcpyBatchAttr*>(attrs), attrsIndexes, numAttrs,
-                failIndex),
-            rtsMemcpyBatch);
-        ACL_LOG_INFO("successfully execute %s", apiName);
+        dispatchRet = cce::runtime::AclMemcpyBatch(
+            dsts, srcs, sizes, numBatches, rtAttrs, attrsIndexes, numAttrs, failIndex, apiName);
     }
-
+    if (dispatchRet == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+        ACL_LOG_WARN("ACL API %s is not supported currently.", apiName);
+    }
+    ACL_REQUIRES_OK(dispatchRet);
+    ACL_LOG_INFO("successfully execute %s", apiName);
     return ACL_SUCCESS;
 }
 
@@ -1967,7 +1958,7 @@ aclError aclrtIpcMemGetExportKeyImpl(void* devPtr, size_t size, char* key, size_
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(key);
     ACL_CHECK_INVALID_VALUE_WITH_EXPECT_RET(
         len <= static_cast<size_t>(UINT32_MAX), len, "(0, UINT32_MAX]", ACL_ERROR_INVALID_PARAM);
-    ACL_REQUIRES_RTS_OK(rtsIpcMemGetExportKey(devPtr, size, key, static_cast<uint32_t>(len), flags));
+    ACL_REQUIRES_OK(cce::runtime::AclIpcMemGetExportKey(devPtr, size, key, static_cast<uint32_t>(len), flags));
     return ACL_SUCCESS;
 }
 
@@ -1976,7 +1967,7 @@ aclError aclrtIpcMemCloseImpl(const char* key)
     ACL_PROFILING_REG(acl::AclProfType::AclrtIpcMemClose);
     ACL_LOG_INFO("start to execute aclrtIpcMemClose");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(key);
-    ACL_REQUIRES_RTS_OK(rtsIpcMemClose(key));
+    ACL_REQUIRES_OK(cce::runtime::AclIpcMemClose(key));
     return ACL_SUCCESS;
 }
 
@@ -1986,17 +1977,17 @@ aclError aclrtIpcMemImportByKeyImpl(void** devPtr, const char* key, uint64_t fla
     ACL_LOG_INFO("start to execute aclrtIpcMemImportByKey, flags is [%" PRIu64 "]", flags);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(devPtr);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(key);
-    const auto rtErr = rtsIpcMemImportByKey(devPtr, key, flags);
-    if (rtErr == RT_ERROR_NONE) {
+    const aclError ret = cce::runtime::AclIpcMemImportByKey(devPtr, key, flags);
+    if (ret == ACL_SUCCESS) {
         return ACL_SUCCESS;
     }
 
-    if (rtErr == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
-        ACL_LOG_WARN("call rtsIpcMemImportByKey failed, runtime result = %d.", static_cast<int32_t>(rtErr));
+    if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+        ACL_LOG_WARN("aclrtIpcMemImportByKey failed, result = %d.", ret);
     } else {
-        ACL_LOG_CALL_ERROR("call rtsIpcMemImportByKey failed, runtime result = %d", rtErr);
+        ACL_LOG_CALL_ERROR("aclrtIpcMemImportByKey failed, result = %d", ret);
     }
-    return ACL_GET_ERRCODE_RTS(rtErr);
+    return ret;
 }
 
 aclError aclrtMemcpyBatchImpl(
@@ -2149,8 +2140,9 @@ aclError aclrtMemSetAccessImpl(void* virPtr, size_t size, aclrtMemAccessDesc* de
     ACL_PROFILING_REG(acl::AclProfType::AclrtMemSetAccess);
     ACL_LOG_INFO("start to execute aclrtMemSetAccess");
 
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtMemSetAccess(virPtr, size, reinterpret_cast<rtMemAccessDesc*>(desc), count), rtMemSetAccess);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclMemSetAccess(virPtr, size, reinterpret_cast<rtMemAccessDesc*>(desc), count),
+        aclrtMemSetAccess);
     ACL_LOG_INFO("successfully execute aclrtMemSetAccess");
     return ACL_SUCCESS;
 }
@@ -2162,7 +2154,7 @@ aclError aclrtMemRetainAllocationHandleImpl(void* virPtr, aclrtDrvMemHandle* han
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(virPtr);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
 
-    ACL_REQUIRES_RTS_OK(rtMemRetainAllocationHandle(virPtr, reinterpret_cast<rtDrvMemHandle*>(handle)));
+    ACL_REQUIRES_OK(cce::runtime::AclMemRetainAllocationHandle(virPtr, reinterpret_cast<rtDrvMemHandle*>(handle)));
     return ACL_SUCCESS;
 }
 
@@ -2195,7 +2187,8 @@ aclError aclrtMemGetAllocationPropertiesFromHandleImpl(aclrtDrvMemHandle handle,
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(prop);
 
     rtDrvMemProp_t rtProp = {};
-    ACL_REQUIRES_RTS_OK(rtMemGetAllocationPropertiesFromHandle(reinterpret_cast<rtDrvMemHandle>(handle), &rtProp));
+    ACL_REQUIRES_OK(
+        cce::runtime::AclMemGetAllocationPropertiesFromHandle(reinterpret_cast<rtDrvMemHandle>(handle), &rtProp));
 
     prop->handleType = ACL_MEM_HANDLE_TYPE_NONE;
     prop->allocationType = ACL_MEM_ALLOCATION_TYPE_PINNED;
@@ -2240,8 +2233,9 @@ aclError aclrtReserveMemAddressNoUCMemoryImpl(
     ACL_CHECK_INVALID_VALUE_WITH_EXPECT((flags == 0ULL) || (flags == 1ULL), flags, "0 or 1");
 
     flags = flags | FLAG_START_DYNAMIC_ALLOC_MEM; // bit 9置1
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtReserveMemAddress(virPtr, size, alignment, expectPtr, flags), rtReserveMemAddress);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclReserveMemAddress(virPtr, size, alignment, expectPtr, flags),
+        aclrtReserveMemAddressNoUCMemory);
     return ACL_SUCCESS;
 }
 
@@ -2251,7 +2245,7 @@ aclError aclrtMemRegisterUbSegmentImpl(void* addr, size_t size)
     ACL_LOG_DEBUG("start to execute aclrtMemRegisterUbSegment");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(addr);
     ACL_REQUIRES_POSITIVE_REPORT(size);
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(rtMemRegisterUbSegment(addr, size), rtMemRegisterUbSegment);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(cce::runtime::AclMemRegisterUbSegment(addr, size), aclrtMemRegisterUbSegment);
     return ACL_SUCCESS;
 }
 
@@ -2260,7 +2254,7 @@ aclError aclrtMemGetAddressRangeImpl(void* ptr, void** pbase, size_t* psize)
     ACL_PROFILING_REG(acl::AclProfType::AclrtMemGetAddressRange);
     ACL_LOG_DEBUG("start to execute aclrtMemGetAddressRange");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(ptr);
-    ACL_REQUIRES_RTS_OK(rtMemGetAddressRange(ptr, pbase, psize));
+    ACL_REQUIRES_OK(cce::runtime::AclMemGetAddressRange(ptr, pbase, psize));
     ACL_LOG_INFO("successfully execute aclrtMemGetAddressRange");
     return ACL_SUCCESS;
 }
@@ -2274,8 +2268,7 @@ aclError aclrtMemGetHandleForAddressRangeImpl(
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
     ACL_REQUIRES_POSITIVE_REPORT(size);
     ACL_CHECK_RESERVED_PARAM_REPORT_RET(flags, 0U, ACL_ERROR_INVALID_PARAM);
-    ACL_REQUIRES_RTS_OK(
-        rtMemGetHandleForAddressRange(ptr, size, static_cast<rtMemRangeHandleType>(handleType), flags, handle));
+    ACL_REQUIRES_OK(cce::runtime::AclMemGetHandleForAddressRange(ptr, size, handleType, flags, handle));
     return ACL_SUCCESS;
 }
 
@@ -2730,8 +2723,8 @@ aclError aclrtMemMapSelectedLinkImpl(void* virPtrDst, size_t size, void* virPtrS
         linkIdx <= ACL_RT_MEM_LINK_IDX_1, linkIdx, "ACL_RT_MEM_LINK_IDX_0(0) or ACL_RT_MEM_LINK_IDX_1(1)",
         ACL_ERROR_INVALID_PARAM);
 
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(
-        rtMemMapSelectedLink(virPtrDst, size, virPtrSrc, linkIdx), rtMemMapSelectedLink);
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclMemMapSelectedLink(virPtrDst, size, virPtrSrc, linkIdx), aclrtMemMapSelectedLink);
     ACL_LOG_INFO("successfully execute aclrtMemMapSelectedLink");
     return ACL_SUCCESS;
 }
@@ -2740,18 +2733,18 @@ aclError aclrtMemMapSetLinkImpl(aclrtDrvMemHandle handle, aclrtMemLinkType advic
 {
     ACL_LOG_INFO("start to execute aclrtMemMapSetLink, adviceLink=%s.", acl::GetMemLinkTypeDesc(adviceLink));
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(handle);
-    const auto rtErr = rtMemMapSetLink(static_cast<rtDrvMemHandle>(handle), static_cast<rtMemLinkType>(adviceLink));
-    if (rtErr == RT_ERROR_NONE) {
+    const aclError result = cce::runtime::AclMemMapSetLink(static_cast<rtDrvMemHandle>(handle), adviceLink);
+    if (result == ACL_SUCCESS) {
         ACL_LOG_INFO("successfully execute aclrtMemMapSetLink.");
         return ACL_SUCCESS;
     }
 
-    if ((rtErr == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) || (rtErr == ACL_ERROR_RT_LINK_TYPE_NOT_SUPPORTED)) {
-        ACL_LOG_WARN("call aclrtMemMapSetLink failed, runtime result = %d.", rtErr);
+    if ((result == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) || (result == ACL_ERROR_RT_LINK_TYPE_NOT_SUPPORTED)) {
+        ACL_LOG_WARN("call aclrtMemMapSetLink failed, runtime result = %d.", result);
     } else {
-        ACL_LOG_CALL_ERROR("call aclrtMemMapSetLink failed, runtime result = %d.", rtErr);
+        ACL_LOG_CALL_ERROR("call aclrtMemMapSetLink failed, runtime result = %d.", result);
     }
-    return ACL_GET_ERRCODE_RTS(rtErr);
+    return result;
 }
 
 aclError aclrtHostGetDevicePointerAddrRangeImpl(aclrtAddrRange* addrRange, uint32_t* count)

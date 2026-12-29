@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "api_impl_mem_queue.hpp"
+#include "acl_rt_memory_dispatch.h"
 #include "common/enum_log.hpp"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
@@ -3156,6 +3157,18 @@ TEST_F(ApiImplTest, api_impl_ipc_memory_invalid_parameter)
     EXPECT_EQ(impl.SetIpcMemPid(name, pid, 0), RT_ERROR_INVALID_VALUE);
 }
 
+TEST_F(ApiImplTest, acl_ipc_export_rejects_invalid_parameters_and_preserves_output)
+{
+    char key[] = "retained";
+    int32_t value = 0;
+    EXPECT_EQ(AclIpcMemGetExportKey(nullptr, 1U, key, sizeof(key), 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclIpcMemGetExportKey(&value, 1U, nullptr, sizeof(key), 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclIpcMemGetExportKey(&value, 0U, key, sizeof(key), 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclIpcMemGetExportKey(&value, 1U, key, 0U, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclIpcMemGetExportKey(&value, 1U, key, sizeof(key), 2U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_STREQ(key, "retained");
+}
+
 TEST_F(ApiImplTest, api_impl_ipc_memory_context_null)
 {
     DefaultDeviceIdGuard guard;
@@ -3170,7 +3183,15 @@ TEST_F(ApiImplTest, api_impl_ipc_memory_context_null)
     MOCKER(&InnerThreadLocalContainer::GetCurCtx).stubs().will(returnValue(static_cast<Context*>(nullptr)));
     MOCKER(&InnerThreadLocalContainer::GetCurRef).stubs().will(returnValue(static_cast<RefObject<Context*>*>(nullptr)));
 
-    EXPECT_EQ(impl.IpcSetMemoryName(ptr, 1U, name, sizeof(name), RT_IPC_MEM_FLAG_DEFAULT), RT_ERROR_CONTEXT_NULL);
+    {
+        const ut::ScopedLogLevel enableLogging(1);
+        ClearLastDlogRecordLine();
+        EXPECT_EQ(impl.IpcSetMemoryName(ptr, 1U, name, sizeof(name), RT_IPC_MEM_FLAG_DEFAULT), RT_ERROR_CONTEXT_NULL);
+        EXPECT_TRUE(DlogRecordContains("Ipc set memory name failed, byteCount=0x1 bytes, len=8 bytes,"));
+        EXPECT_TRUE(DlogRecordContains(RtFmtMsg("retCode=%#x", static_cast<uint32_t>(RT_ERROR_CONTEXT_NULL))));
+        EXPECT_FALSE(DlogRecordContains("ipc_key"));
+        ClearLastDlogRecordLine();
+    }
     EXPECT_EQ(impl.IpcOpenMemory(&openedPtr, name, RT_IPC_MEM_FLAG_DEFAULT), RT_ERROR_CONTEXT_NULL);
     EXPECT_EQ(impl.IpcCloseMemory(ptr), RT_ERROR_CONTEXT_NULL);
     EXPECT_EQ(impl.IpcCloseMemoryByName(name), RT_ERROR_CONTEXT_NULL);
@@ -3215,6 +3236,32 @@ TEST_F(ApiImplTest, api_impl_ipc_memory_uses_default_device_context)
     EXPECT_EQ(impl.IpcDestroyMemoryName(name), RT_ERROR_FEATURE_NOT_SUPPORT);
     clearCurrentContext();
     EXPECT_EQ(impl.SetIpcMemPid(name, pid, 1), RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(ApiImplTest, acl_ipc_export_calls_driver_once_and_omits_key_from_api_log)
+{
+    Runtime* const rtInstance = Runtime::Instance();
+    ASSERT_NE(rtInstance, nullptr);
+    Context* const context = rtInstance->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    Device* const dev = context->Device_();
+    ASSERT_NE(dev, nullptr);
+    Driver* const driver = dev->Driver_();
+    ASSERT_NE(driver, nullptr);
+    MOCKER_CPP_VIRTUAL(dev, &Device::IsSupportFeature).stubs().will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::CreateIpcMem).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::SetIpcMemAttr).expects(once()).will(returnValue(RT_ERROR_NONE));
+
+    const ut::ScopedLogLevel enableLogging(1);
+    ClearLastDlogRecordLine();
+    int32_t value = 0;
+    char key[] = "acl_ipc_key";
+    EXPECT_EQ(
+        AclIpcMemGetExportKey(&value, sizeof(value), key, sizeof(key), RT_IPC_MEM_EXPORT_FLAG_DISABLE_PID_VALIDATION),
+        ACL_SUCCESS);
+    EXPECT_TRUE(DlogRecordContains("IPC memory exported, byteCount=4 bytes, len=12 bytes"));
+    EXPECT_FALSE(DlogRecordContains("acl_ipc_key"));
+    ClearLastDlogRecordLine();
 }
 
 TEST_F(ApiImplTest, api_impl_ipc_memory_driver_success_paths)
