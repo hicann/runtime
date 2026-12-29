@@ -28,12 +28,6 @@ function DP_ASSERT_CHECK_SKIP() {
     fi
 }
 
-if [[ "${task_name}" =~ Compile_Ascend_X86_ubuntu24 ]] && [ "${target_branch}" == master ]; then
-    echo "api-check=compile" >> "${ATOMGIT_OUTPUT}"
-else
-    echo "api-check=continue" >> "${ATOMGIT_OUTPUT}"
-fi
-
 echo $(grep -E "^VERSION_ID=" /etc/os-release | cut -d'"' -f2)
 if [[ "${task_name}" == *ubuntu24* ]]; then
     if sudo update-alternatives --set gcc /usr/bin/gcc-16 2>/dev/null; then
@@ -83,5 +77,9 @@ if [ "${BUILD_EXIT_CODE}" -eq 200 ] && ! ls build_out/*.run 1>/dev/null 2>&1; th
     echo "not need compile"
     mkdir build_out
     touch build_out/${package_name}
+    echo "api-check=continue" >> "${ATOMGIT_OUTPUT}"
+elif [[ "${task_name}" =~ Compile_Ascend_X86_ubuntu24 ]] && [ "${GIT_TARGET_BRANCH:-${TARGET_BRANCH:-${target_branch}}}" == master ]; then
+    echo "api-check=compile" >> "${ATOMGIT_OUTPUT}"
+else
     echo "api-check=continue" >> "${ATOMGIT_OUTPUT}"
 fi
