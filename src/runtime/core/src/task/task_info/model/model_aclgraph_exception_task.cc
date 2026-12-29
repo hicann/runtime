@@ -65,7 +65,7 @@ void ReportErrorInfoForModelTask(TaskInfo* const faultTaskPtr)
     const uint32_t devId = stream->Device_()->Id_();
 
     if ((errorCode != TS_ERROR_END_OF_SEQUENCE) && (errorCode != TS_MODEL_ABORT_NORMAL) &&
-        (errorCode != TS_ERROR_MODEL_ABORTED) && (errorCode != TS_ERROR_AICPU_TIMEOUT)) {
+        (errorCode != TS_ERROR_MODEL_ABORTED)) {
         errorCode = TS_MODEL_STREAM_EXE_FAILED;
     }
 
