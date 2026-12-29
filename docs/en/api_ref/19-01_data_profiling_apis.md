@@ -33,7 +33,7 @@ Do not call these APIs together with the [Operator Information Subscription](19-
 
     - In the user app process lifecycle, [aclprofInit](#aclprofInit) and [aclprofFinalize](#aclprofFinalize) are paired. You are advised to call them only once. Calling them multiple times can change the path to the profile data file.
     - [aclprofStart](#aclprofStart) and [aclprofStop](#aclprofStop) must be used in pairs.
-    - Call aclprofSetConfig before aclprofStart. In one app process, you can call aclprofSetConfig once or multiple times as needed.
+    - You are advised to call aclprofSetConfig before aclprofStart. If you call aclprofSetConfig after aclprofStart, the API returns success, but the settings do not affect the ongoing collection and take effect the next time you call aclprofStart. In one app process, you can call aclprofSetConfig once or multiple times as needed.
     - After calling aclFinalize, a normal exit code means execution is complete. Any other code means abnormal exit. Profiling does not support multiple concurrent processes. To ensure the driver shuts down properly, wait for the current profiling task to finish before starting the next one. You are advised to add error handling on the return value of aclFinalize for easier debugging.
 
 - **Call Order**:
@@ -160,7 +160,7 @@ You can call this API multiple times. Make sure the data remains consistent and 
 
 ### Constraints
 
-Call aclprofSetConfig before [aclprofStart](#aclprofStart). Calling this API is optional.
+You are advised to call aclprofSetConfig before [aclprofStart](#aclprofStart). Calling this API is optional. If you call aclprofSetConfig after [aclprofStart](#aclprofStart), the API returns success, but the settings do not affect the ongoing collection and take effect the next time you call [aclprofStart](#aclprofStart).
 
 <br>
 <br>

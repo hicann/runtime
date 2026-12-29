@@ -31,7 +31,7 @@
 
     - 在用户APP的进程生命周期内，[aclprofInit](#aclprofInit)接口与[aclprofFinalize](#aclprofFinalize)接口配对使用，建议只调用一次，如该组合多次调用可以改变保存性能数据的文件的路径。
     - [aclprofStart](#aclprofStart)接口与[aclprofStop](#aclprofStop)接口需配对使用。
-    - aclprofSetConfig接口必须在aclprofStart接口之前调用。一个APP进程内，可以根据需要选择一次或多次调用aclprofSetConfig接口。
+    - 建议在aclprofStart接口之前调用aclprofSetConfig接口。在aclprofStart接口之后调用aclprofSetConfig接口时，接口返回成功，但所设置的配置不影响当前正在进行的采集，将在下一次调用aclprofStart接口时生效。一个APP进程内，可以根据需要选择一次或多次调用aclprofSetConfig接口。
     - 调用aclFinalize并接收到正常退出码后为执行完毕，其他情况为非正常。由于性能数据采集不支持多进程并发执行，为确保驱动关闭正常，需要在前一个性能数据采集用例完全执行完毕之后再执行下一轮采集。建议在aclFinalize接口返回值上加入异常处理操作，方便展示执行状态与问题定位。
 
 - **接口调用顺序**：
@@ -164,7 +164,7 @@ aclprofCreateConfig接口的扩展接口，用于设置性能数据采集参数�
 
 ### 约束说明
 
-先调用aclprofSetConfig接口再调用[aclprofStart](#aclprofStart)接口，可根据需求选择调用该接口。
+建议先调用aclprofSetConfig接口再调用[aclprofStart](#aclprofStart)接口，可根据需求选择调用该接口。在[aclprofStart](#aclprofStart)接口之后调用aclprofSetConfig接口时，接口返回成功，但所设置的配置不影响当前正在进行的采集，将在下一次调用[aclprofStart](#aclprofStart)接口时生效。
 
 <br>
 <br>
