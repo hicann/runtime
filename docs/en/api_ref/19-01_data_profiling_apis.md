@@ -91,7 +91,7 @@ Initializes profiling and sets the path to the file that stores profile data.
 | Parameter | Input/Output | Description |
 | --- | :---: | --- |
 | profilerResultPath | Input | Path to the profile data file. Supports both absolute and relative paths. |
-| length | Input | Length of profilerResultPath, in bytes. Max: 4096. |
+| length | Input | Length of profilerResultPath, in bytes. Max: 4095. |
 
 ### Return Values
 

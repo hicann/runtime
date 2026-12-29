@@ -92,7 +92,7 @@ aclError aclprofInit(const char *profilerResultPath, size_t length)
 | 参数名 | 输入/输出 | 说明 |
 | --- | :---: | --- |
 | profilerResultPath | 输入 | 指定保存性能数据的文件的路径，支持配置为绝对路径或相对路径。 |
-| length | 输入 | profilerResultPath的长度，单位为Byte，最大长度不超过4096字节。 |
+| length | 输入 | profilerResultPath的长度，单位为Byte，最大长度不超过4095字节。 |
 
 ### 返回值说明
 
