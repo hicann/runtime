@@ -9,6 +9,7 @@
  */
 
 #include "cpu_detect.h"
+#include <errno.h>
 #include <pthread.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -50,7 +51,10 @@ STATIC pid_t CpuDetectCreateProcess(uint32_t timeout)
 STATIC CpudStatus CpuDetectReleaseProcess(pid_t pid)
 {
     int32_t wstatus = -1;
-    int32_t ret = waitpid(pid, &wstatus, 0);
+    int32_t ret = 0;
+    do {
+        ret = waitpid(pid, &wstatus, 0);
+    } while ((ret == -1) && (errno == EINTR));
     if (ret > 0) {
         if (WIFEXITED(wstatus)) {
             ADETECT_INF("cpu detect process[%d] exit success, status: %d", pid, WEXITSTATUS(wstatus));

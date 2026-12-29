@@ -10,6 +10,7 @@
 
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
+#include <errno.h>
 #include <thread>
 #include <future>
 #include <unistd.h>
@@ -24,6 +25,7 @@
 extern "C" {
 extern pid_t g_pid;
 extern pid_t CpuDetectCreateProcess(uint32_t timeout);
+extern CpudStatus CpuDetectReleaseProcess(pid_t pid);
 }
 
 class CpuDetectUtest : public testing::Test {
@@ -93,16 +95,77 @@ TEST_F(CpuDetectUtest, UtestCpuDetectStop)
     EXPECT_EQ(g_pid, 10000);
 }
 
-TEST_F(CpuDetectUtest, UtestCpuDetectStart_WaitPidFail)
+// mockcpp cannot intercept CpuDetectCreateProcess on aarch64, so the waitpid cases call
+// CpuDetectReleaseProcess directly (STATIC is empty under _CPU_DETECT_LLT_) and only stub
+// waitpid. Stubbing CpuDetectCreateProcess would let CpuDetectStart really fork a detect
+// child process on aarch64, which is then never reaped because waitpid is stubbed.
+static const pid_t FAKE_DETECT_PID = 10;
+
+static int g_waitpidCallCount = 0;
+
+static pid_t WaitPidEintrThenExit(pid_t pid, int* wstatus, int options)
 {
-    // CPUD_SUCCESS
-    g_pid = 0;
-    MOCKER(CpuDetectCreateProcess).stubs().will(returnValue(10));
-    MOCKER(waitpid).stubs().will(returnValue(-1)).then(returnValue(0));
-    CpudStatus ret = CpuDetectStart(1);
-    EXPECT_EQ(ret, CPUD_FAILURE);
-    EXPECT_EQ(g_pid, 0);
-    ret = CpuDetectStart(1);
+    g_waitpidCallCount++;
+    if (g_waitpidCallCount == 1) {
+        errno = EINTR;
+        return -1;
+    }
+    errno = 0;
+    if (wstatus != NULL) {
+        *wstatus = 0;
+    }
+    return pid;
+}
+
+static pid_t WaitPidFailWithEchild(pid_t pid, int* wstatus, int options)
+{
+    g_waitpidCallCount++;
+    errno = ECHILD;
+    return -1;
+}
+
+static pid_t WaitPidFailThenNoChild(pid_t pid, int* wstatus, int options)
+{
+    g_waitpidCallCount++;
+    if (g_waitpidCallCount == 1) {
+        errno = ESRCH;
+        return -1;
+    }
+    errno = 0;
+    if (wstatus != NULL) {
+        *wstatus = 0;
+    }
+    return 0;
+}
+
+TEST_F(CpuDetectUtest, UtestCpuDetectReleaseProcess_WaitPidEintr)
+{
+    g_waitpidCallCount = 0;
+    MOCKER(waitpid).stubs().will(invoke(WaitPidEintrThenExit));
+    CpudStatus ret = CpuDetectReleaseProcess(FAKE_DETECT_PID);
     EXPECT_EQ(ret, CPUD_SUCCESS);
-    EXPECT_EQ(g_pid, 0);
+    EXPECT_EQ(g_waitpidCallCount, 2);
+}
+
+TEST_F(CpuDetectUtest, UtestCpuDetectReleaseProcess_WaitPidEchild)
+{
+    g_waitpidCallCount = 0;
+    MOCKER(waitpid).stubs().will(invoke(WaitPidFailWithEchild));
+    CpudStatus ret = CpuDetectReleaseProcess(FAKE_DETECT_PID);
+    EXPECT_EQ(ret, CPUD_FAILURE);
+    EXPECT_EQ(g_waitpidCallCount, 1);
+}
+
+TEST_F(CpuDetectUtest, UtestCpuDetectReleaseProcess_WaitPidFail)
+{
+    g_waitpidCallCount = 0;
+    MOCKER(waitpid).stubs().will(invoke(WaitPidFailThenNoChild));
+    // waitpid returns -1 with errno other than EINTR: no retry, CPUD_FAILURE
+    CpudStatus ret = CpuDetectReleaseProcess(FAKE_DETECT_PID);
+    EXPECT_EQ(ret, CPUD_FAILURE);
+    EXPECT_EQ(g_waitpidCallCount, 1);
+    // waitpid returns 0: CPUD_SUCCESS
+    ret = CpuDetectReleaseProcess(FAKE_DETECT_PID);
+    EXPECT_EQ(ret, CPUD_SUCCESS);
+    EXPECT_EQ(g_waitpidCallCount, 2);
 }
