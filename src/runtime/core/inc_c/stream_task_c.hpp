@@ -13,6 +13,7 @@
 
 #include "runtime/base.h"
 #include "runtime/rt_external_stars_define.h"
+#include "task_info.hpp"
 
 namespace cce {
 namespace runtime {
@@ -20,7 +21,7 @@ namespace runtime {
 class Device;
 class Stream;
 
-rtError_t StreamNopTask(Stream* const stm);
+rtError_t StreamNopTask(Stream* const stm, const TaskOwner owner = TaskOwner::RT_TASK_INNER);
 
 rtError_t StreamCmoAddrTaskLaunch(
     void* const cmoAddrInfo, const uint64_t destMax, const rtCmoOpCode_t cmoOpCode, Stream* const stm,

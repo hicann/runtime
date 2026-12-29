@@ -1206,6 +1206,7 @@ rtError_t DqsInterChipNopTaskInit(TaskInfo* taskInfo, const uint32_t groupIdx, c
     UNUSED(groupIdx);
     UNUSED(type);
     taskInfo->type = TS_TASK_TYPE_NOP;
+    taskInfo->taskOwner = static_cast<uint8_t>(TaskOwner::RT_TASK_INNER);
     taskInfo->typeName = "NOP";
     return RT_ERROR_NONE;
 }

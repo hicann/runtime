@@ -46,7 +46,7 @@ void InitStarsSdmaCmoSqe(rtStarsSdmaSqe_t* const sdmaCmoSqe, const Stream* const
 
 } // namespace
 
-rtError_t StreamNopTask(Stream* const stm)
+rtError_t StreamNopTask(Stream* const stm, const TaskOwner owner)
 {
     Device* const device = stm->Device_();
     TaskInfo taskSubmit = {};
@@ -60,6 +60,7 @@ rtError_t StreamNopTask(Stream* const stm)
         error, ERROR_RECYCLE, "Failed to init NopTask, stream_id=%d, task_id=%hu, retCode=%#x.", streamId,
         rtNopTask->id, error);
 
+    rtNopTask->taskOwner = static_cast<uint8_t>(owner);
     error = device->SubmitTask(rtNopTask);
     ERROR_GOTO(error, ERROR_RECYCLE, "Failed to submit NopTask, retCode=%#x.", error);
 

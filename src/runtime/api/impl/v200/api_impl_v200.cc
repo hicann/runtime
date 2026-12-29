@@ -55,7 +55,7 @@ rtError_t ApiImplDavid::LaunchKernelV2(
         (taskCfg.extend.blockTaskPrefetch)) {
         const uint8_t prefetchCnt = PREFETCH_CNT_CLOUD_V2;
         for (uint8_t cntIdx = 0U; cntIdx < prefetchCnt; cntIdx++) {
-            error = NopTask(curStm);
+            error = StreamNopTask(curStm);
             ERROR_RETURN_MSG_INNER(error, "Failed to launch NOP task, retCode=%#x.", error);
         }
     }

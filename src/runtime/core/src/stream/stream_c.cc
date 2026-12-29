@@ -676,7 +676,7 @@ rtError_t StreamUbDirectSend(rtUbWqeInfo_t* const wqeInfo, Stream* const stm)
     return error;
 }
 
-rtError_t StreamNopTask(Stream* const stm)
+rtError_t StreamNopTask(Stream* const stm, const TaskOwner owner)
 {
     TaskInfo* rtNopTask = nullptr;
     uint32_t pos = 0xFFFFU;
@@ -693,6 +693,7 @@ rtError_t StreamNopTask(Stream* const stm)
     pos = rtNopTask->id;
     dstStm = rtNopTask->stream;
     (void)NopTaskInit(rtNopTask);
+    rtNopTask->taskOwner = static_cast<uint8_t>(owner);
     rtNopTask->stmArgPos = static_cast<DavidStream*>(dstStm)->GetArgPos();
     error = DavidSendTask(rtNopTask, dstStm);
     ERROR_PROC_RETURN_MSG_INNER(error, TaskUnInitProc(rtNopTask); TaskRollBack(dstStm, pos); stm->StreamUnLock();

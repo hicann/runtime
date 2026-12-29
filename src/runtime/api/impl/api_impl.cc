@@ -4075,7 +4075,7 @@ rtError_t ApiImpl::NopTask(Stream* const stm)
     COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
         stm, curCtx, RT_ERROR_STREAM_CONTEXT, "Executing a No-Operation (NOP) task");
 
-    return StreamNopTask(stm);
+    return StreamNopTask(stm, TaskOwner::RT_TASK_USER);
 }
 
 rtError_t ApiImpl::NotifyCreate(const int32_t deviceId, Notify** const notify, uint64_t flag)

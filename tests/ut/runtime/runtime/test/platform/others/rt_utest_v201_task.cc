@@ -1889,7 +1889,10 @@ TEST_F(TaskTestV201, LaunchKernelV2_NonCPU)
     taskCfg.attrs = attrs;
 
     ApiImplDavid impl;
-    MOCKER_CPP_VIRTUAL(impl, &ApiImplDavid::NopTask).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(StreamNopTask)
+        .expects(exactly(PREFETCH_CNT_CLOUD_V2))
+        .with(mockcpp::any(), eq(TaskOwner::RT_TASK_INNER))
+        .will(returnValue(RT_ERROR_NONE));
     Stream* launchStream = rt_ut::UnwrapOrNull<Stream>(stream);
     error = impl.LaunchKernelV2(kernel, 1, &argsWithType, launchStream, &taskCfg);
     EXPECT_EQ(error, RT_ERROR_NONE);
