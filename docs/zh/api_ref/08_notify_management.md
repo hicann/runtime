@@ -72,7 +72,7 @@ aclError aclrtCreateNotify(aclrtNotify *notify, uint64_t flag)
 <!-- @ref: runtime/res/docs/zh/api_ref/08_notify_management_res.md#id11 -->
 不同型号的硬件支持的Notify数量不同。
 <!-- npu="960" id84444 -->
-- 对于Ascend 960DT系列产品，单个Device支持的Notify最大数为77824。
+- 对于Ascend 960DT系列产品，单个Device支持的Notify最大数为77823。
 <!-- end id84444 -->
 <!-- npu="950" id1 -->
 - 对于Ascend 950PR&950DT系列产品，单个Device支持的Notify最大数为65535。
