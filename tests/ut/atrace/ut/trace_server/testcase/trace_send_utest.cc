@@ -185,7 +185,9 @@ TEST_F(TraceSendUtest, TraceDeviceProcessHello)
     helloMsg->msgType = TRACE_HELLO_MSG;
     helloMsg->magic = TRACE_HEAD_MAGIC;
     helloMsg->version = TRACE_HEAD_VERSION;
-    EXPECT_EQ(TRACE_SUCCESS, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceHelloMsg)));
+    EXPECT_EQ(
+        TRACE_SUCCESS,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceHelloMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -198,7 +200,9 @@ TEST_F(TraceSendUtest, TraceDeviceProcessEndNull)
     TraceDataMsg* msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     TraceEndMsg* endMsg = (TraceEndMsg*)msg->data;
     endMsg->msgType = TRACE_END_MSG;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -211,7 +215,9 @@ TEST_F(TraceSendUtest, TraceDeviceProcessStart)
     AdxCommConHandle handle1 = (AdxCommConHandle)AdiagMalloc(10);
     TraceDataMsg* msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     msg->status = MSG_STATUS_LONG_LINK;
-    EXPECT_EQ(TRACE_SUCCESS, TraceDeviceProcess(handle1, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_SUCCESS,
+        TraceDeviceProcess(handle1, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     free(msg);
     msg = NULL;
 
@@ -220,7 +226,9 @@ TEST_F(TraceSendUtest, TraceDeviceProcessStart)
     msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     TraceEndMsg* endMsg = (TraceEndMsg*)msg->data;
     endMsg->msgType = TRACE_END_MSG;
-    EXPECT_EQ(TRACE_SUCCESS, TraceDeviceProcess(handle2, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_SUCCESS,
+        TraceDeviceProcess(handle2, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -255,7 +263,9 @@ TEST_F(TraceSendUtest, TraceDeviceProcessDestroysShortHandleExactlyOnce)
     helloMsg->msgType = TRACE_HELLO_MSG;
     helloMsg->magic = TRACE_HEAD_MAGIC;
     helloMsg->version = TRACE_HEAD_VERSION;
-    EXPECT_EQ(TRACE_SUCCESS, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceHelloMsg)));
+    EXPECT_EQ(
+        TRACE_SUCCESS,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceHelloMsg))));
     EXPECT_EQ(1U, g_traceDestroyHandleCount);
 
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -274,13 +284,70 @@ TEST_F(TraceSendUtest, TraceDeviceProcessLongLinkDoesNotDestroyHandle)
     AdxCommConHandle handle = (AdxCommConHandle)AdiagMalloc(sizeof(CommHandle));
     TraceDataMsg* msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     msg->status = MSG_STATUS_LONG_LINK;
-    EXPECT_EQ(TRACE_SUCCESS, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_SUCCESS,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     EXPECT_EQ(0U, g_traceDestroyHandleCount);
 
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
     TraceServerSessionExit();
     free(msg);
     msg = NULL;
+}
+
+// 数据段为空的短消息走 TraceHandleCmd 新增的提前拒绝路径，句柄由该路径释放且仅释放一次。
+TEST_F(TraceSendUtest, TraceDeviceProcessHeaderOnlyShortMsg)
+{
+    EXPECT_EQ(TRACE_SUCCESS, TraceDeviceInit());
+    g_traceDestroyHandleCount = 0;
+    MOCKER(AdxDestroyCommHandle).stubs().will(invoke(TraceAdxDestroyCommHandleCountStub));
+
+    // 仅含包头：len 等于 sizeof(TraceDataMsg)，数据段为空，必须被拒绝。
+    AdxCommConHandle handle = (AdxCommConHandle)AdiagMalloc(sizeof(CommHandle));
+    TraceDataMsg* msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg));
+    msg->status = MSG_STATUS_SHORT_LINK;
+    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, (uint32_t)sizeof(TraceDataMsg)));
+    EXPECT_EQ(1U, g_traceDestroyHandleCount);
+    free(msg);
+    msg = NULL;
+
+    // HELLO 报文内容合法但 len 少 1 字节：长度阈值未计入包头时会被当作合法 HELLO 处理并返回成功。
+    AdxCommConHandle handle2 = (AdxCommConHandle)AdiagMalloc(sizeof(CommHandle));
+    msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg) + sizeof(TraceHelloMsg));
+    msg->status = MSG_STATUS_SHORT_LINK;
+    TraceHelloMsg* helloMsg = (TraceHelloMsg*)msg->data;
+    helloMsg->msgType = TRACE_HELLO_MSG;
+    helloMsg->magic = TRACE_HEAD_MAGIC;
+    helloMsg->version = TRACE_HEAD_VERSION;
+    uint32_t shortLen = (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceHelloMsg) - 1U);
+    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle2, (const void*)msg, shortLen));
+    EXPECT_EQ(2U, g_traceDestroyHandleCount);
+    free(msg);
+    msg = NULL;
+
+    EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
+}
+
+// END 报文长度少 1 字节时必须被拒绝，锁定 END 分支 sizeof(TraceDataMsg) + sizeof(TraceEndMsg) 的阈值。
+TEST_F(TraceSendUtest, TraceDeviceProcessShortEndMsg)
+{
+    EXPECT_EQ(TRACE_SUCCESS, TraceDeviceInit());
+    g_traceDestroyHandleCount = 0;
+    MOCKER(AdxDestroyCommHandle).stubs().will(invoke(TraceAdxDestroyCommHandleCountStub));
+    // 阈值被改回 sizeof(TraceEndMsg) 时短 END 报文会进入 END 分支并返回成功，此处打桩让该分支必然成功。
+    MOCKER(TraceServerDeleteSessionNode).stubs().will(returnValue(TRACE_SUCCESS));
+
+    AdxCommConHandle handle = (AdxCommConHandle)AdiagMalloc(sizeof(CommHandle));
+    uint32_t shortLen = (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg) - 1U);
+    TraceDataMsg* msg = (TraceDataMsg*)AdiagMalloc(shortLen);
+    msg->status = MSG_STATUS_SHORT_LINK;
+    msg->data[0] = TRACE_END_MSG;
+    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, shortLen));
+    EXPECT_EQ(1U, g_traceDestroyHandleCount);
+    free(msg);
+    msg = NULL;
+
+    EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
 }
 
 TEST_F(TraceSendUtest, TraceDeviceProcessNull)
@@ -300,7 +367,9 @@ TEST_F(TraceSendUtest, TraceMallocFailed)
     AdxCommConHandle handle = (AdxCommConHandle)malloc(10);
     TraceDataMsg* msg = (TraceDataMsg*)malloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     msg->status = MSG_STATUS_LONG_LINK;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -313,7 +382,9 @@ TEST_F(TraceSendUtest, TraceAdxRecvMsgFailed)
     AdxCommConHandle handle = (AdxCommConHandle)AdiagMalloc(10);
     TraceDataMsg* msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     msg->status = MSG_STATUS_LONG_LINK;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -329,7 +400,9 @@ TEST_F(TraceSendUtest, TraceAdxSendHelloMsgFailed)
     helloMsg->msgType = TRACE_HELLO_MSG;
     helloMsg->magic = TRACE_HEAD_MAGIC;
     helloMsg->version = TRACE_HEAD_VERSION;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceHelloMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceHelloMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -344,7 +417,9 @@ TEST_F(TraceSendUtest, TraceAdxSendInvalidMsg)
     helloMsg->msgType = 10;
     helloMsg->magic = TRACE_HEAD_MAGIC;
     helloMsg->version = TRACE_HEAD_VERSION;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceHelloMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceHelloMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -359,7 +434,9 @@ TEST_F(TraceSendUtest, TraceAdxSendInvalidMagic)
     helloMsg->msgType = TRACE_HELLO_MSG;
     helloMsg->magic = TRACE_HEAD_MAGIC + 1U;
     helloMsg->version = TRACE_HEAD_VERSION;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceHelloMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceHelloMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -375,7 +452,9 @@ TEST_F(TraceSendUtest, TraceAdxSendInvalidHandle)
     helloMsg->msgType = TRACE_HELLO_MSG;
     helloMsg->magic = TRACE_HEAD_MAGIC;
     helloMsg->version = TRACE_HEAD_VERSION;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceHelloMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceHelloMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -391,7 +470,9 @@ TEST_F(TraceSendUtest, TraceAdxSendMallocFailed)
     helloMsg->msgType = TRACE_HELLO_MSG;
     helloMsg->magic = TRACE_HEAD_MAGIC;
     helloMsg->version = TRACE_HEAD_VERSION;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceHelloMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceHelloMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -406,8 +487,12 @@ TEST_F(TraceSendUtest, TraceAdxGetAttrByCommHandleFailed)
     AdxCommConHandle handle2 = (AdxCommConHandle)AdiagMalloc(10);
     TraceDataMsg* msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     msg->status = MSG_STATUS_LONG_LINK;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle1, (const void*)msg, sizeof(TraceEndMsg)));
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle2, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle1, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle2, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     free(msg);
     msg = NULL;
 
@@ -415,7 +500,9 @@ TEST_F(TraceSendUtest, TraceAdxGetAttrByCommHandleFailed)
     msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     TraceEndMsg* endMsg = (TraceEndMsg*)msg->data;
     endMsg->msgType = TRACE_END_MSG;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle3, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle3, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -430,7 +517,9 @@ TEST_F(TraceSendUtest, TraceEndMsgAdxGetAttrByCommHandleFailed)
     TraceDataMsg* msg = (TraceDataMsg*)AdiagMalloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     TraceEndMsg* endMsg = (TraceEndMsg*)msg->data;
     endMsg->msgType = TRACE_END_MSG;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());
@@ -444,7 +533,9 @@ TEST_F(TraceSendUtest, TraceStartMsgAdxGetAttrByCommHandleFailed)
     AdxCommConHandle handle = (AdxCommConHandle)malloc(10);
     TraceDataMsg* msg = (TraceDataMsg*)malloc(sizeof(TraceDataMsg) + sizeof(TraceEndMsg));
     msg->status = MSG_STATUS_LONG_LINK;
-    EXPECT_EQ(TRACE_FAILURE, TraceDeviceProcess(handle, (const void*)msg, sizeof(TraceEndMsg)));
+    EXPECT_EQ(
+        TRACE_FAILURE,
+        TraceDeviceProcess(handle, (const void*)msg, (uint32_t)(sizeof(TraceDataMsg) + sizeof(TraceEndMsg))));
     free(msg);
     msg = NULL;
     EXPECT_EQ(TRACE_SUCCESS, TraceDeviceExit());

@@ -158,10 +158,15 @@ STATIC TraStatus TraceHandleCmd(const void* handle, const TraceDataMsg* msg, uin
         return TraceHandleLinkMsg(handle);
     } else {
         TraStatus ret = TRACE_FAILURE;
-        if ((msg->data[0] == TRACE_HELLO_MSG) && (len >= sizeof(TraceHelloMsg))) {
+        if (len <= sizeof(TraceDataMsg)) {
+            ADIAG_ERR("trace msg data is empty, len = %u bytes, expected len > %zu bytes.", len, sizeof(TraceDataMsg));
+            TraceAdxDestroyCommHandle(handle);
+            return ret;
+        }
+        if ((len >= (sizeof(TraceDataMsg) + sizeof(TraceHelloMsg))) && (msg->data[0] == TRACE_HELLO_MSG)) {
             ADIAG_INF("trace hello msg.");
             ret = TraceHandleHelloMsg(handle, (const TraceHelloMsg*)msg->data);
-        } else if ((msg->data[0] == TRACE_END_MSG) && (len >= sizeof(TraceEndMsg))) {
+        } else if ((len >= (sizeof(TraceDataMsg) + sizeof(TraceEndMsg))) && (msg->data[0] == TRACE_END_MSG)) {
             ADIAG_INF("trace end msg.");
             ret = TraceHandleEndMsg(handle, (const TraceEndMsg*)msg->data);
         } else {
