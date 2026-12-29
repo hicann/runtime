@@ -246,10 +246,15 @@ rtError_t ApiImpl::ModelTaskDisable(rtTask_t task)
     const std::lock_guard<std::mutex> graphUpdateLock(captureModel->GetGraphUpdateInfo().updateMutex);
     if (!captureModel->CanUpdate()) {
         RT_LOG_OUTER_MSG_IMPL(
-            ErrorCode::EE1016, "Checking whether the capture model is updatable",
+            ErrorCode::EE1017, "Disabling a captured task", "task",
             RtFmtMsg(
-                "The model (model_id=%u) must be ready or updating before changing a task state, status=%s",
-                captureModel->Id_(), CaptureModelStatusToString(captureModel->GetCaptureModelStatus()).c_str()));
+                "The task (task_id=%hu) on stream (stream_id=%d) cannot be disabled because the model "
+                "(model_id=%u) in which the task is located is not in the READY or UPDATING state, status=%s. "
+                "Ensure aclmdlRICaptureEnd has completed successfully before changing task states. "
+                "If the model is in the FAULT or CAPTURE_INVALIDATED state, recreate the model and obtain a new task "
+                "handle before retrying",
+                taskInfo->id, taskInfo->stream->Id_(), captureModel->Id_(),
+                CaptureModelStatusToString(captureModel->GetCaptureModelStatus()).c_str()));
         return RT_ERROR_MODEL_UPDATE_FAILED;
     }
     error = captureModel->RequestTaskEnabled(taskInfo, false);

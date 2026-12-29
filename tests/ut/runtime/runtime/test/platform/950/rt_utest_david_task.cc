@@ -1127,7 +1127,7 @@ TEST_F(DavidDynamicTaskEnabledTest, MemsetRequestsPreserveSqesAndRejectStaticUpd
     EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.count(&task_), 1U);
     EXPECT_EQ(memcmp(&host_, &original, sizeof(original)), 0);
     EXPECT_EQ(model_->GetCaptureModelStatus(), RtCaptureModelStatus::FAULT);
-    EXPECT_EQ(api.ModelTaskEnable(&task_), RT_ERROR_MODEL_UPDATE_FAILED);
+    EXPECT_EQ(api.ModelTaskEnable(&task_), RT_ERROR_INVALID_VALUE);
     EXPECT_FALSE(task_.updateInfo->latestEnabled);
     EXPECT_EQ(task_.updateFlag, static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_KEEP));
     EXPECT_EQ(model_->GetGraphUpdateInfo().updateTask.size(), 1U);

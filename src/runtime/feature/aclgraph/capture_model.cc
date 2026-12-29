@@ -120,21 +120,25 @@ rtError_t AllocateTaskUpdates(const std::vector<TaskInfo*>& members)
     return RT_ERROR_NONE;
 }
 
-bool IsFixedMemcpySupported(const TaskInfo* task)
+rtError_t CheckMemcpyTaskForStateUpdate(const TaskInfo* task, const char_t* operation, const uint32_t modelId)
 {
+    if (task->type != TS_TASK_TYPE_MEMCPY) {
+        return RT_ERROR_NONE;
+    }
     const MemcpyAsyncTaskInfo& memcpyInfo = task->u.memcpyAsyncTaskInfo;
-    if (IsDavidUbDma(memcpyInfo.copyType) || (memcpyInfo.copyType == RT_MEMCPY_DIR_D2D_UB)) {
-        return false;
-    }
-    if ((memcpyInfo.copyMethod != static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY)) ||
-        (memcpyInfo.copyKind < RT_MEMCPY_HOST_TO_DEVICE) || (memcpyInfo.copyKind > RT_MEMCPY_DEVICE_TO_DEVICE) ||
-        memcpyInfo.dsaSqeUpdateFlag || memcpyInfo.isSqeUpdateH2D || memcpyInfo.isSqeUpdateD2H) {
-        return false;
-    }
-    if (memcpyInfo.copyType == RT_MEMCPY_DIR_D2D_SDMA) {
-        return memcpyInfo.copyKind == RT_MEMCPY_DEVICE_TO_DEVICE;
-    }
-    return IsPcieDma(memcpyInfo.copyType) && (task->stream->Device_()->Driver_()->GetRunMode() == RT_RUN_MODE_ONLINE);
+    const bool isUb = IsDavidUbDma(memcpyInfo.copyType) || (memcpyInfo.copyType == RT_MEMCPY_DIR_D2D_UB);
+    COND_RETURN_AND_MSG_OUTER(
+        (memcpyInfo.copyMethod != static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY)) || isUb, RT_ERROR_INVALID_VALUE,
+        ErrorCode::EE1017, operation, "task",
+        RtFmtMsg(
+            "The task (task_id=%hu) on stream (stream_id=%d) in model (model_id=%u) cannot be changed because "
+            "%s, copy_type=%u",
+            task->id, task->stream->Id_(), modelId,
+            isUb ? "it uses the UB transfer channel. Use an aclrtMemcpyAsync task with a PCIe or SDMA "
+                   "transfer channel" :
+                   "only memcpy tasks created by aclrtMemcpyAsync are supported",
+            memcpyInfo.copyType));
+    return RT_ERROR_NONE;
 }
 
 rtError_t ConstructFixedNopSqe(TaskInfo* task, rtStarsSqe_t& sqe)
@@ -291,10 +295,14 @@ rtError_t CaptureModel::RequestTaskEnabled(TaskInfo* task, bool enabled)
 {
     const char_t* const operation = enabled ? "Enabling a captured task" : "Disabling a captured task";
     COND_RETURN_AND_MSG_OUTER(
-        !CanUpdate(), RT_ERROR_MODEL_UPDATE_FAILED, ErrorCode::EE1016, operation,
+        !CanUpdate(), RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, operation, "task",
         RtFmtMsg(
-            "The model (model_id=%u) must be ready or updating before changing a task state, status=%s", Id_(),
-            CaptureModelStatusToString(GetCaptureModelStatus()).c_str()));
+            "The task (task_id=%hu) on stream (stream_id=%d) cannot be changed because the model "
+            "(model_id=%u) in which the task is located is not in the READY or UPDATING state, status=%s. "
+            "Ensure aclmdlRICaptureEnd has completed successfully before changing task states. "
+            "If the model is in the FAULT or CAPTURE_INVALIDATED state, recreate the model and obtain a new task "
+            "handle before retrying",
+            task->id, task->stream->Id_(), Id_(), CaptureModelStatusToString(GetCaptureModelStatus()).c_str()));
     // Captured implementation tasks are controlled through their user-visible owner.
     if (task->taskOwner == static_cast<uint8_t>(TaskOwner::RT_TASK_INNER)) {
         SetCaptureModelStatus(RtCaptureModelStatus::FAULT);
@@ -313,18 +321,27 @@ rtError_t CaptureModel::RequestTaskEnabled(TaskInfo* task, bool enabled)
         RT_LOG_OUTER_MSG_IMPL(
             ErrorCode::EE1017, operation, "task",
             RtFmtMsg(
-                "Task (task_id=%hu) on stream (stream_id=%d) in model (model_id=%u) cannot be enabled or disabled, "
-                "task_type=%s",
+                "The task (task_id=%hu) on stream (stream_id=%d) in model (model_id=%u) cannot be changed, "
+                "task_type=%s. Supported task types are TASK_KERNEL(1), TASK_SIMT_KERNEL(15), "
+                "TASK_EVENT_RECORD(2), TASK_EVENT_WAIT(3), TASK_EVENT_RESET(4), TASK_VALUE_WRITE(5), "
+                "TASK_VALUE_WAIT(6), TASK_MEMCPY(7), TASK_MEMSET(9), and TASK_HOST(11)",
                 task->id, task->stream->Id_(), Id_(), GetUserTaskTypeDescription(task).c_str()));
         return RT_ERROR_INVALID_VALUE;
     }
     if (enabled && (updateLayout_ == CaptureUpdateLayout::STATIC)) {
         SetCaptureModelStatus(RtCaptureModelStatus::FAULT);
         RT_LOG_OUTER_MSG_IMPL(
-            ErrorCode::EE1016, operation,
-            RtFmtMsg("Static updates do not support aclmdlRITaskEnable for model (model_id=%u)", Id_()));
+            ErrorCode::EE1017, operation, "task",
+            RtFmtMsg(
+                "The task (task_id=%hu) on stream (stream_id=%d) cannot be enabled because the model "
+                "(model_id=%u) in which the task is located already uses static update mode. "
+                "Recreate the model and use aclmdlRIExecuteAsync to apply dynamic updates without calling "
+                "aclmdlRIUpdate",
+                task->id, task->stream->Id_(), Id_()));
         return RT_ERROR_INVALID_VALUE;
     }
+    const rtError_t checkError = CheckMemcpyTaskForStateUpdate(task, operation, Id_());
+    COND_RETURN_WITH_NOLOG(checkError != RT_ERROR_NONE, checkError);
     const bool paramsPending = task->updateFlag == static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE);
     if ((GetLatestTaskEnabled(task) != static_cast<uint8_t>(enabled)) || (enabled && paramsPending)) {
         const rtError_t error = AllocateTaskUpdates({task});
@@ -342,7 +359,7 @@ rtError_t CaptureModel::PrepareCompactTaskUpdates(bool& hasWork)
 {
     hasWork = false;
     COND_RETURN_AND_MSG_OUTER(
-        updateLayout_ == CaptureUpdateLayout::DYNAMIC, RT_ERROR_MODEL_UPDATE_FAILED, ErrorCode::EE1016, "Model update",
+        updateLayout_ == CaptureUpdateLayout::DYNAMIC, RT_ERROR_MODEL_UPDATE_FAILED, ErrorCode::EE1018, "Model update",
         RtFmtMsg(
             "The model (model_id=%u) uses dynamic updates and cannot be updated through aclmdlRIUpdate. "
             "Recreate the model and use aclmdlRIExecuteAsync to submit dynamic updates",
@@ -363,15 +380,14 @@ rtError_t CaptureModel::PrepareCompactTaskUpdates(bool& hasWork)
             const bool cannotDisable = !isSupportedTaskType || (task->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL);
             COND_PROC(cannotDisable, SetCaptureModelStatus(RtCaptureModelStatus::FAULT));
             COND_RETURN_AND_MSG_OUTER(
-                cannotDisable, RT_ERROR_INVALID_VALUE, ErrorCode::EE1016, "Updating the capture model",
+                cannotDisable, RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Updating the capture model", "task",
                 RtFmtMsg(
-                    "Static updates do not support disabling tasks of type %s%s. The task (task_id=%hu) is on "
-                    "stream (stream_id=%d) in model (model_id=%u). Supported task types are "
+                    "The task (task_id=%hu) on stream (stream_id=%d) in model (model_id=%u) cannot be disabled "
+                    "in static update mode, task_type=%s%s. Supported task types are "
                     "TASK_KERNEL(1), TASK_SIMT_KERNEL(15), TASK_EVENT_RECORD(2) (excluding external event record), "
                     "TASK_EVENT_WAIT(3), TASK_EVENT_RESET(4), TASK_VALUE_WRITE(5), and TASK_VALUE_WAIT(6)",
-                    TaskTypeToString(taskType).c_str(),
-                    task->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL ? " (external event record)" : "", task->id,
-                    task->stream->Id_(), Id_()));
+                    task->id, task->stream->Id_(), Id_(), TaskTypeToString(taskType).c_str(),
+                    task->type == TS_TASK_TYPE_CAPTURE_RECORD_EXTERNAL ? " (external event record)" : ""));
         }
     }
     return RT_ERROR_NONE;
@@ -1272,10 +1288,11 @@ rtError_t CaptureModel::CheckUpdateTask() const
             enabledChanged &&
                 ((taskInfo->type == TS_TASK_TYPE_MEM_WAIT_VALUE) || ((taskInfo->type == TS_TASK_TYPE_MEM_WRITE_VALUE) &&
                                                                      (strcmp(taskInfo->typeName, "EVENT_RESET") != 0))),
-            RT_ERROR_MODEL_EXE_FAILED, ErrorCode::EE1017, "Updating task state", "modelRI",
+            RT_ERROR_INVALID_VALUE, ErrorCode::EE1017, "Updating task state", "task",
             RtFmtMsg(
-                "ValueWait/ValueWrite tasks do not support dynamic state updates. "
-                "Use aclmdlRIUpdate to apply task state changes in static update mode. "
+                "Tasks created by aclrtValueWait or aclrtValueWrite cannot be enabled or disabled through "
+                "dynamic updates. "
+                "Call aclmdlRIUpdate to submit task state changes in static update mode. "
                 "If the model already uses dynamic updates, recreate it first. "
                 "model_id=%u, stream_id=%d, task_id=%hu, task_type=%s",
                 Id_(), taskInfo->stream->Id_(), taskInfo->id, GetUserTaskTypeDescription(taskInfo).c_str()));
@@ -1291,13 +1308,13 @@ rtError_t CaptureModel::CheckUpdateTask() const
                 "TASK_MEMCPY(7), TASK_MEMSET(9), and TASK_HOST(11)",
                 GetUserTaskTypeDescription(taskInfo).c_str(), externalEvent);
             RT_LOG_OUTER_MSG_IMPL(
-                ErrorCode::EE1016, "Updating captured task states",
+                ErrorCode::EE1017, "Updating captured task states", "task",
                 RtFmtMsg(
                     "%s. The operation targets task (task_id=%hu) on stream (stream_id=%d) "
                     "in model (model_id=%u), task_type=%s",
                     reason.c_str(), taskInfo->id, taskInfo->stream->Id_(), Id_(),
                     GetUserTaskTypeDescription(taskInfo).c_str()));
-            return RT_ERROR_MODEL_EXE_FAILED;
+            return RT_ERROR_INVALID_VALUE;
         }
         // Keep parameter admission before requests are consumed; disabled tasks defer their parameters.
         if (!HasPendingTaskParams(taskInfo) || (GetLatestTaskEnabled(taskInfo) == 0U)) {
@@ -1650,9 +1667,10 @@ rtError_t CaptureModel::PrepareGraphUpdateProc(Stream* const exeStm)
     std::unique_lock<std::mutex> graphUpdateLock(updateInfo.updateMutex);
     COND_RETURN_AND_MSG_OUTER(
         (updateLayout_ == CaptureUpdateLayout::STATIC) && !updateInfo.updateTask.empty(), RT_ERROR_MODEL_EXE_FAILED,
-        ErrorCode::EE1017, "Updating task parameters or state", "modelRI",
+        ErrorCode::EE1018, "Executing the capture model",
         RtFmtMsg(
-            "ModelRI (model_id=%u) has pending updates in static mode. Please try calling aclmdlRIUpdate first",
+            "The model (model_id=%u) cannot be executed because it has pending task updates in static update mode. "
+            "Call aclmdlRIUpdate to submit the pending updates before executing the model",
             Id_()));
     error = CheckUpdateTask();
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
@@ -1672,18 +1690,6 @@ rtError_t CaptureModel::PrepareGraphUpdateProc(Stream* const exeStm)
                 "No associated tasks were found for enabling or disabling task (task_id=%hu) "
                 "on stream (stream_id=%d) in model (model_id=%u).",
                 taskInfo->id, taskInfo->stream->Id_(), Id_());
-            COND_RETURN_AND_MSG_OUTER(
-                (taskInfo->type == TS_TASK_TYPE_MEMCPY) && ((enabled == 0U) || !CanReuseNormalTaskSqes(taskInfo)) &&
-                    !IsFixedMemcpySupported(taskInfo),
-                RT_ERROR_INVALID_VALUE, ErrorCode::EE1016, "Dynamic update of the capture model",
-                RtFmtMsg(
-                    "%s. The operation targets task (task_id=%hu) on stream (stream_id=%d) "
-                    "in model (model_id=%u), copy_type=%u",
-                    (IsDavidUbDma(taskInfo->u.memcpyAsyncTaskInfo.copyType) ||
-                     (taskInfo->u.memcpyAsyncTaskInfo.copyType == RT_MEMCPY_DIR_D2D_UB)) ?
-                        "Dynamic updates do not support UBDMA" :
-                        "Dynamic updates do not support this memcpy configuration",
-                    taskInfo->id, taskInfo->stream->Id_(), Id_(), taskInfo->u.memcpyAsyncTaskInfo.copyType));
             const MemcpyCaptureInfo* const captureInfo = GetMemoryCaptureInfo(*taskInfo);
             error = captureInfo != nullptr ? CreateUpdateInfoForSplitTask(captureInfo) : AllocateTaskUpdates(tasks);
             ERROR_RETURN(

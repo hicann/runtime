@@ -12473,6 +12473,8 @@ TEST_F(ApiDavidTaskGetParamsTest, TestTaskGetParamsUpdateContract)
         task.updateInfo = &updateInfo;
         if (task.type == TS_TASK_TYPE_MEMCPY) {
             task.u.memcpyAsyncTaskInfo.copyMethod = static_cast<uint8_t>(taskType.copyMethod);
+            task.u.memcpyAsyncTaskInfo.copyType = RT_MEMCPY_DIR_D2D_SDMA;
+            task.u.memcpyAsyncTaskInfo.copyKind = RT_MEMCPY_DEVICE_TO_DEVICE;
         }
         EXPECT_EQ(CacheWriteValueTaskParams(&task, &params), RT_ERROR_INVALID_VALUE);
         params.type = RT_TASK_VALUE_WAIT;
@@ -12480,8 +12482,9 @@ TEST_F(ApiDavidTaskGetParamsTest, TestTaskGetParamsUpdateContract)
         params.type = RT_TASK_VALUE_WRITE;
         EXPECT_EQ(updateInfo.latestParams.isValid, 0U);
         captureModel->SetCaptureModelStatus(RtCaptureModelStatus::READY);
-        const bool supportsStateRequest = (task.type == TS_TASK_TYPE_MEMCPY) || (task.type == TS_TASK_TYPE_MEMSET) ||
-                                          (task.type == TS_TASK_TYPE_HOSTFUNC_CALLBACK);
+        const bool supportsStateRequest =
+            ((task.type == TS_TASK_TYPE_MEMCPY) && (taskType.copyMethod == rtAsyncCpyMethod::RT_ASYNC_CPY)) ||
+            (task.type == TS_TASK_TYPE_MEMSET) || (task.type == TS_TASK_TYPE_HOSTFUNC_CALLBACK);
         if (supportsStateRequest) {
             EXPECT_EQ(apiImpl_.ModelTaskDisable(&task), RT_ERROR_NONE);
             EXPECT_FALSE(updateInfo.latestEnabled);
