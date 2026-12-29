@@ -251,6 +251,136 @@ struct rtStarsLabelSwitchByIndexFcPara_t {
     uint16_t sqHeadOffset;
     uint16_t sqTailOffset;
 };
+constexpr uint32_t STARS_TIMESTAMP_GENERAL_MODULO_BITS = 64U;
+
+struct TimestampRegisterInfo {
+    uint64_t syscntAddr; // C-CORE读取完整64位SYSCNT的物理地址
+    uint32_t ticksPerUs; // SYSCNT 每微秒计数次数
+};
+
+// 构造打点程序所需的地址、记录容量和计数频率参数
+struct RtStarsTimestampFcPara {
+    uint64_t memAddr;        // Device记录区的起始地址
+    uint64_t counterAddr;    // Device计数器的地址，保存下一次打点的序号
+    uint64_t syscntAddr;     // SYSCNT寄存器的物理地址
+    uint32_t recordCapacity; // 可存放的记录条数，等于memSize/16
+    uint32_t ticksPerUs;     // SYSCNT每微秒计数次数
+};
+
+// 以下结构保存C-CORE指令编码，按执行顺序组成完整打点程序，再整体拷到Device
+// 读取时钟：切到物理地址模式，读取完整64位SYSCNT，再恢复虚拟地址模式
+struct RtStarsTimestampReadFc {
+    RtStarsCondOpLHWI lhwiMask;
+    RtStarsCondOpLLWI llwiMask;
+    RtStarsCondOpSystemCsr usePhysicalAddress;
+    RtStarsCondOpLoadImm syscnt;
+    RtStarsCondOpSystemCsr restoreAddressMode;
+};
+
+// 除以10中的一次移位加法：q += q >> shift，用于逐步逼近正确的商
+struct RtStarsTimestampDivideTenStep {
+    RtStarsCondOpImmSLLI shift;
+    RtStarsCondOpOp add;
+};
+
+// 完整的除以10程序
+struct RtStarsTimestampDivideTenFc {
+    RtStarsCondOpImmSLLI half;
+    RtStarsCondOpImmSLLI quarter;
+    RtStarsCondOpOp addQuotient;
+    RtStarsTimestampDivideTenStep refine[4];
+    RtStarsCondOpImmSLLI shiftQuotient;
+    RtStarsCondOpImmSLLI timesEight;
+    RtStarsCondOpImmSLLI timesTwo;
+    RtStarsCondOpOp addProduct;
+    RtStarsCondOpOp remainder;
+    RtStarsCondOpImm addCorrection;
+    RtStarsCondOpImmSLLI shiftCorrection;
+    RtStarsCondOpOp correctQuotient;
+};
+
+// 除以50：先除以10，再乘以2，最后除以10，输入在r1，结果在r2
+struct RtStarsTimestampFor50MHzFc {
+    RtStarsTimestampDivideTenFc first;
+    RtStarsCondOpImmSLLI timesTwo;
+    RtStarsTimestampDivideTenFc second;
+};
+
+// 除以1000：连续三次除以10，每次将r2中的商复制到r1后继续计算
+struct RtStarsTimestampFor1GHzFc {
+    RtStarsTimestampDivideTenFc first;
+    RtStarsCondOpImmSLLI copyFirstQuotient;
+    RtStarsTimestampDivideTenFc second;
+    RtStarsCondOpImmSLLI copySecondQuotient;
+    RtStarsTimestampDivideTenFc third;
+};
+
+// 一般取余的一轮：比较余数和当前除数，够减就相减，再将除数右移一位
+struct RtStarsTimestampGeneralModuloStep {
+    RtStarsSetCsrJumpPc jumpToShift;
+    RtStarsCondOpBranch less;
+    RtStarsCondOpOp subtract;
+    RtStarsCondOpImmSLLI shiftDivisor;
+};
+
+// 用于记录容量不是2的幂时计算写入下标，计算中保留原始count和时间戳
+struct RtStarsTimestampGeneralModuloFc {
+    RtStarsCondOpImm copyCount;
+    RtStarsCondOpLHWI divisorHigh;
+    RtStarsCondOpLLWI divisorLow;
+    RtStarsSetCsrJumpPc jumpToFirst;
+    RtStarsCondOpBranch first;
+    RtStarsTimestampGeneralModuloStep steps[STARS_TIMESTAMP_GENERAL_MODULO_BITS];
+};
+
+// 记录容量为2的幂时，用count&(recordCapacity-1)直接得到写入下标，减少设备指令
+struct RtStarsTimestampBitwiseAndFc {
+    RtStarsCondOpLHWI maskHigh;
+    RtStarsCondOpLLWI maskLow;
+    RtStarsCondOpOp index;
+};
+
+// 写回打点结果：计算memPtr+index*16，写入时间戳和count，再更新*counterPtr=count+1
+struct RtStarsTimestampStoreFc {
+    RtStarsCondOpImmSLLI shiftIndex;
+    RtStarsCondOpLHWI addressHigh;
+    RtStarsCondOpLLWI addressLow;
+    RtStarsCondOpOp addAddress;
+    RtStarsCondOpStore timestamp;
+    RtStarsCondOpStore count;
+    RtStarsCondOpLHWI counterHigh;
+    RtStarsCondOpLLWI counterLow;
+    RtStarsCondOpImm incrementCount;
+    RtStarsCondOpStore counter;
+    RtStarsCondOpNop end;
+};
+
+template <typename IndexFc, typename DivideFc>
+struct RtStarsTimestampFc {
+    RtStarsTimestampReadFc readClock; // 切换到物理地址模式读取SYSCNT到r1寄存器，再恢复虚拟地址模式
+    DivideFc divideTicks;             // SYSCNT计数换算成时间戳：timestampUs = syscnt / ticksPerUs
+    RtStarsCondOpImm saveTimestamp; // 时间戳从r2寄存器复制到r5寄存器，避免后续计算下标时被覆盖
+    RtStarsCondOpLoadImm loadCount; // 从counterPtr读取本次记录序号count：count = *counterPtr
+    IndexFc index;                  // 计算下标：recordCapacity = memSize/16，index = count % recordCapacity
+    RtStarsTimestampStoreFc
+        storeRecord; // 写入时间戳和count：records[index] = {timestampUs, count}，*counterPtr=count+1
+};
+
+// 两个成员共用内存，每次只填写并拷贝选中的一种
+template <typename DivideFc>
+union RtStarsTimestampProgramFc {
+    // 记录容量为2的幂，使用按位与计算写入下标
+    RtStarsTimestampFc<RtStarsTimestampBitwiseAndFc, DivideFc> bitwiseAndProgram;
+    // 记录容量不是2的幂，使用一般取余计算写入下标
+    RtStarsTimestampFc<RtStarsTimestampGeneralModuloFc, DivideFc> generalModuloProgram;
+};
+
+// 配合各自的两种下标算法形成四种组合，每次只生成其中一种
+union RtStarsTimestampTaskFc {
+    RtStarsTimestampProgramFc<RtStarsTimestampFor50MHzFc> divide50;
+    RtStarsTimestampProgramFc<RtStarsTimestampFor1GHzFc> divide1000;
+};
+
 // stream switch func call
 /*
  * 1910b tiny无法访问条件算子指令中的虚拟地址，需要在内核驱动中将虚拟地址转换为物理地址

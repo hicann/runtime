@@ -215,6 +215,17 @@ rtError_t ApiImpl::MemcpyBatchAsync(
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t ApiImpl::MemWriteTimestamp(
+    void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm, const uint32_t flag)
+{
+    UNUSED(memPtr);
+    UNUSED(memSize);
+    UNUSED(counterPtr);
+    UNUSED(stm);
+    UNUSED(flag);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t ApiImpl::MemWaitValue(const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm)
 {
     UNUSED(devAddr);

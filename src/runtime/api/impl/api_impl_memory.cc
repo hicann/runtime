@@ -592,6 +592,17 @@ rtError_t ApiImpl::MemcpyBatchAsync(
     return RT_ERROR_DRV_NOT_SUPPORT;
 }
 
+rtError_t ApiImpl::MemWriteTimestamp(
+    void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm, const uint32_t flag)
+{
+    UNUSED(flag);
+    Context* const curCtx = CurrentContext();
+    CHECK_CONTEXT_VALID_WITH_RETURN(curCtx, RT_ERROR_CONTEXT_NULL);
+    COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
+        stm, curCtx, RT_ERROR_STREAM_CONTEXT, "Writing a device timestamp and count");
+    return cce::runtime::MemWriteTimestamp(memPtr, memSize, counterPtr, stm);
+}
+
 rtError_t ApiImpl::MemWaitValue(const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm)
 {
     Context* const curCtx = CurrentContext();

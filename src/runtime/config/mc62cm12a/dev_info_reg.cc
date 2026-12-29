@@ -237,6 +237,7 @@ static constexpr DevProperties CHIP_MC62CM12A_PROPERTIES = {
     .swapBufferUpdateRegOffset = 0UL,
     .sqSwapShift = 0U,
     .swapBufferProfCfgOffset = 0U,
+    .syscntConfig = {},
     .simtUbSize = RT_SIMT_UB_SIZE_DEFAULT,
     .taskFailPrintFlushTimeoutMs = 300U,
 };

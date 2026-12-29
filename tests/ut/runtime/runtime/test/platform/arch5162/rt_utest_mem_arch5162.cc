@@ -15,6 +15,9 @@
 #include "runtime.hpp"
 #include "rt_external_mem.h"
 #include "api_impl.hpp"
+#include "api_decorator.hpp"
+#include "api_error.hpp"
+#include "memory_c.hpp"
 #include "api_host_memory.hpp"
 #include "base_info.hpp"
 #include "rt_error_codes.h"
@@ -230,6 +233,11 @@ TEST_F(Arch5162MemTest, ManagedMemAllocApiImpl_ReturnNotSupport)
 TEST_F(Arch5162MemTest, UnsupportedMemoryCopyApiImpls_ReturnNotSupport)
 {
     ApiImpl apiImpl;
+    ApiDecorator api(&apiImpl);
+    ApiErrorDecorator errorApi(&apiImpl);
+    EXPECT_EQ(api.MemWriteTimestamp(nullptr, 0U, nullptr, nullptr, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(errorApi.MemWriteTimestamp(nullptr, 0U, nullptr, nullptr, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(MemWriteTimestamp(nullptr, 0U, nullptr, nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
 
     EXPECT_EQ(apiImpl.MemCopySyncEx(nullptr, 0U, nullptr, 0U, RT_MEMCPY_HOST_TO_HOST), RT_ERROR_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(

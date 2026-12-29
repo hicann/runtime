@@ -147,6 +147,9 @@ static constexpr std::array<uint32_t, RT_ATOMIC_OPERATION_MAX_VAL> GetStarsP2PAt
     return caps;
 }
 
+static constexpr SyscntConfig CHIP_CLOUD_V2_SYSCNT_CONFIG = {
+    RT_CLOUD_V2_SYSCNT_BASE_OFFSET + SYSCNT_CNTCVL_RO_OFFSET, SYSCNT_TICKS_PER_US_50_MHZ};
+
 static constexpr DevProperties CHIP_CLOUD_V2_PROPERTIES = {
     .isStars = true,
     .isStarsV2 = false,
@@ -279,6 +282,7 @@ static constexpr DevProperties CHIP_CLOUD_V2_PROPERTIES = {
     .swapBufferUpdateRegOffset = 0UL,
     .sqSwapShift = 0U,
     .swapBufferProfCfgOffset = 0U,
+    .syscntConfig = CHIP_CLOUD_V2_SYSCNT_CONFIG,
 };
 
 REGISTER_DEV_PROPERTIES(CHIP_910_B_93, CHIP_CLOUD_V2_PROPERTIES);

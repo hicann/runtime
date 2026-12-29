@@ -71,6 +71,15 @@ rtError_t DevMemSetAsyncByMemset(
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t MemWriteTimestamp(void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm)
+{
+    UNUSED(memPtr);
+    UNUSED(memSize);
+    UNUSED(counterPtr);
+    UNUSED(stm);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t MemWriteValue(const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm)
 {
     UNUSED(flag);

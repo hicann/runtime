@@ -13,6 +13,7 @@
 #include "task_info_v100.h"
 #include "cond_op_stream_task.h"
 #include "stars_cond_isa_helper.hpp"
+#include "memory_task.h"
 #include "runtime_task_manager.h"
 
 namespace cce {
@@ -87,8 +88,40 @@ void ConstructSqeForStreamLabelSwitchByIndexTask(TaskInfo* taskInfo, void* const
 }
 #endif
 
+#if F_DESC("WriteTimestampTask")
+static void ConstructSqeForWriteTimestampTask(TaskInfo* taskInfo, void* const sqeBuffer, const TaskSqeInfo& sqeInfo)
+{
+    UNUSED(sqeInfo);
+    rtStarsSqe_t* const command = static_cast<rtStarsSqe_t*>(sqeBuffer);
+    RtStarsFunctionCallSqe& sqe = command->fuctionCallSqe;
+    sqe = {};
+    sqe.kernel_credit = RT_STARS_DEFAULT_KERNEL_CREDIT;
+    sqe.csc = 1U;
+    sqe.sqeHeader.type = RT_STARS_SQE_TYPE_COND;
+    sqe.sqeHeader.wr_cqe = taskInfo->stream->GetStarsWrCqeFlag();
+    sqe.sqeHeader.rt_stream_id = static_cast<uint16_t>(taskInfo->stream->Id_());
+    sqe.sqeHeader.task_id = taskInfo->id;
+    sqe.conds_sub_type = CONDS_SUB_TYPE_WRITE_TIMESTAMP;
+    const WriteTimestampTaskInfo& writeTimestampTask = taskInfo->u.writeTimestampTask;
+    // 将打点程序的入口和长度填入SQE，供设备调用
+    ConstructFunctionCallInstr(
+        RtPtrToValue(writeTimestampTask.funcCallSvmMem), writeTimestampTask.funCallMemSize / sizeof(uint32_t), sqe);
+    PrintSqe(command, "WriteTimestampTask");
+}
+#endif
+
 static bool CondOpStreamTaskRegister()
 {
+    TaskFuncSingle writeTimestampFuncs = {
+        .toCommandFunc = nullptr,
+        .toSqeFunc = &ConstructSqeForWriteTimestampTask,
+        .doCompleteSuccFunc = &DoCompleteSuccess,
+        .taskUnInitFunc = &WriteTimestampTaskUnInit,
+        .waitAsyncCpCompleteFunc = nullptr,
+        .printErrorInfoFunc = &PrintErrorInfoCommon,
+        .setResultFunc = nullptr,
+        .setStarsResultFunc = &SetStarsResultCommon,
+    };
     TaskFuncSingle streamSwitchFuncs = {
         .toCommandFunc = &ToCommandBodyForStreamSwitchTask,
         .toSqeFunc = &ConstructSqeForStreamSwitchTask,
@@ -132,6 +165,7 @@ static bool CondOpStreamTaskRegister()
 
     const auto& chips = GetV100Chips();
     for (const auto chip : chips) {
+        RegTaskFunc(chip, TS_TASK_TYPE_WRITE_TIMESTAMP, writeTimestampFuncs);
         RegTaskFunc(chip, TS_TASK_TYPE_STREAM_SWITCH, streamSwitchFuncs);
         RegTaskFunc(chip, TS_TASK_TYPE_STREAM_SWITCH_N, streamSwitchNFuncs);
         RegTaskFunc(chip, TS_TASK_TYPE_STREAM_LABEL_SWITCH_BY_INDEX, streamLabelSwitchByIndexFuncs);

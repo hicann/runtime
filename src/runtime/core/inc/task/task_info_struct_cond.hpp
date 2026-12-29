@@ -62,6 +62,13 @@ struct StreamActiveTaskInfo {
     bool isFlattenedOut;
 };
 
+// 保存打点程序的Device内存信息，供SQE填写执行入口和任务回收时释放内存
+struct WriteTimestampTaskInfo {
+    void* baseFuncCallSvmMem; // 原始分配地址，释放程序内存时使用
+    void* funcCallSvmMem;     // 对齐后的程序入口地址，写入Function Call SQE
+    uint32_t funCallMemSize;  // 实际程序长度，单位为字节
+};
+
 struct MemWaitValueTaskInfo {
     uint64_t devAddr;
     uint64_t value;

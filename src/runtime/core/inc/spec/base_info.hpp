@@ -107,6 +107,14 @@ constexpr uint64_t STARS_NOTIFY_OFFSET = 0x4ULL;
 constexpr uint32_t STARS_NOTIFY_NUM_OF_SINGLE_TABLE = 512U;
 constexpr uint64_t STARS_NOTIFY_TABLE_OFFSET = 0x10000ULL;
 
+// SYSCNT 模块地址：A2/A3 相对 socket/Die 基址，A5 相对 Driver 返回的 STARS 基址
+constexpr uint64_t RT_CLOUD_V2_SYSCNT_BASE_OFFSET = 0x80020000ULL;
+constexpr uint64_t RT_DAVID_SYSCNT_BASE_OFFSET = 0xA0000ULL;
+// 64位计数从低32位只读寄存器地址开始读取
+constexpr uint64_t SYSCNT_CNTCVL_RO_OFFSET = 0x1000ULL;
+constexpr uint32_t SYSCNT_TICKS_PER_US_50_MHZ = 50U;
+constexpr uint32_t SYSCNT_TICKS_PER_US_1_GHZ = 1000U;
+
 constexpr uint64_t STARS_SIMPLE_SQ_OFFSET = 0x10000ULL;
 constexpr uint64_t STARS_SIMPLE_SQ_OFFSET_4K = 0x1000ULL; // 1910b is 4k model
 constexpr uint64_t STARS_SIMPLE_SQ0_STARS_P0_SQ_DB_0_REG = 0x08000008ULL;

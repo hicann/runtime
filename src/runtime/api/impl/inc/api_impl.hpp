@@ -274,6 +274,9 @@ public:
     rtError_t DevMalloc(
         void** const devPtr, const uint64_t size, rtMallocPolicy policy, rtMallocAdvise advise,
         const rtMallocConfig_t* const cfg) override;
+    rtError_t MemWriteTimestamp(
+        void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm,
+        const uint32_t flag) override;
     rtError_t MemWriteValue(
         const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm) override;
     rtError_t MemWaitValue(

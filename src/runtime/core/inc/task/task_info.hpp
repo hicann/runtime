@@ -145,6 +145,7 @@ typedef struct tagTaskInfoStru {
         DirectSendTaskInfo directSendTask;
         MemWriteValueTaskInfo memWriteValueTask;
         MemWaitValueTaskInfo memWaitValueTask;
+        WriteTimestampTaskInfo writeTimestampTask;
         AicpuMsgVersionTaskInfo aicpuMsgVersionTask;
 
         // 1952 DQS

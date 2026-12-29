@@ -186,6 +186,12 @@ enum class DeviceCvArchType : uint8_t {
     CV_ARCH_MAX = 3U
 };
 
+// 每种芯片的SYSCNT配置
+struct SyscntConfig {
+    uint64_t offset = 0U;
+    uint32_t ticksPerUs = 0U;
+};
+
 struct DevProperties final {
     bool isStars;
     bool isStarsV2;
@@ -316,6 +322,7 @@ struct DevProperties final {
     uint64_t swapBufferUpdateRegOffset;
     uint32_t sqSwapShift;
     uint32_t swapBufferProfCfgOffset;
+    SyscntConfig syscntConfig = {};
     uint32_t simtUbSize = RT_SIMT_UB_SIZE_MIN;
     uint32_t taskFailPrintFlushTimeoutMs = TASK_FAIL_PRINT_FLUSH_TIMEOUT_DEFAULT;
     MemsetTaskSupportType memsetTaskSupport = MemsetTaskSupportType::MEMSET_TASK_NOT_SUPPORT;
@@ -332,7 +339,6 @@ struct DevProperties final {
     // Append properties to preserve GCC 7.3.1 designated-initializer compatibility.
     uint64_t simtStackShareThreshold = 20971520ULL; // Per-die threshold in bytes.
 };
-
 } // namespace runtime
 } // namespace cce
 #endif

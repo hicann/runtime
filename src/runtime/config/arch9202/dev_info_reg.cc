@@ -266,6 +266,7 @@ static constexpr DevProperties CHIP_CLOUD_V6_PROPERTIES = {
     .swapBufferUpdateRegOffset = DAVID_SWAPBUFF_INFO_UPDATE_REG_OFFSET,
     .sqSwapShift = 7U,
     .swapBufferProfCfgOffset = 64U,
+    .syscntConfig = {},
     .simtUbSize = RT_SIMT_UB_SIZE_920X,
     .taskFailPrintFlushTimeoutMs = TASK_FAIL_PRINT_FLUSH_TIMEOUT_DEFAULT,
     .memsetTaskSupport = MemsetTaskSupportType::MEMSET_TASK_SUPPORT,

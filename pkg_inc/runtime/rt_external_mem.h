@@ -20,6 +20,25 @@ extern "C" {
 #endif
 
 /**
+ * @ingroup rts_mem
+ * @brief Asynchronously write a device timestamp (integer microseconds) and U64 sequence to a ring buffer
+ * @param [in] memPtr Current-device record buffer, with at least memSize bytes allocated
+ *        Each record contains timestamp then count (two U64s)
+ * @param [in] memSize Buffer bytes, at least 16
+ * @param [in] counterPtr Current-device U64 next sequence, at least 8 bytes
+ * @param [in] stream Execution stream; null selects the current default stream
+ * @param [in] flag Reserved; must be zero
+ * @note Initialize the counter before first use. Keep both allocations alive until all executions finish
+ *       Writers sharing a counter must be ordered. Capture records a node; every replay samples anew
+ *       Success means submission, not completion. Order D2H after completed writes before reading
+ * @return RT_ERROR_NONE for successful submission
+ * @return RT_ERROR_INVALID_VALUE for invalid parameters
+ * @return RT_ERROR_FEATURE_NOT_SUPPORT for unsupported devices
+ */
+RTS_API rtError_t
+rtWriteTimestampAndCountToMem(void* memPtr, uint32_t memSize, void* counterPtr, rtStream_t stream, uint32_t flag);
+
+/**
  * @brief Map host DDR through PCIe ATU using the current context's device.
  * @param [in] ptr Host memory base address. Must be aligned to 4KB.
  * @param [in] size Mapping size in bytes. Must be aligned to 4KB.

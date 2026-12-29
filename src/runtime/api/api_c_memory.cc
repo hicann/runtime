@@ -131,6 +131,20 @@ rtError_t rtsMemsetAsync(void* ptr, uint64_t destMax, uint32_t val, uint64_t cnt
 }
 
 VISIBILITY_DEFAULT
+rtError_t rtWriteTimestampAndCountToMem(
+    void* const memPtr, const uint32_t memSize, void* const counterPtr, rtStream_t stream, const uint32_t flag)
+{
+    GLOBAL_STATE_WAIT_IF_LOCKED();
+    Api* const apiInstance = Api::Instance();
+    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
+    RT_VALIDATE_AND_UNWRAP_OBJECT(stream, Stream, exeStream);
+    const rtError_t error = apiInstance->MemWriteTimestamp(memPtr, memSize, counterPtr, exeStream, flag);
+    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    ERROR_RETURN_WITH_EXT_ERRCODE(error);
+    return ACL_RT_SUCCESS;
+}
+
+VISIBILITY_DEFAULT
 rtError_t rtsValueWrite(const void* const devAddr, const uint64_t value, const uint32_t flag, rtStream_t stm)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();

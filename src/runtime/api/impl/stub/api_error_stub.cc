@@ -12,6 +12,17 @@
 namespace cce {
 namespace runtime {
 
+rtError_t ApiErrorDecorator::MemWriteTimestamp(
+    void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm, const uint32_t flag)
+{
+    UNUSED(memPtr);
+    UNUSED(memSize);
+    UNUSED(counterPtr);
+    UNUSED(stm);
+    UNUSED(flag);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t ApiErrorDecorator::DevMalloc(
     void** const devPtr, const uint64_t size, const rtMemType_t type, const uint16_t moduleId)
 {

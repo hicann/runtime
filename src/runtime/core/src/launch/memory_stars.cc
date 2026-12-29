@@ -126,6 +126,33 @@ ERROR_RECYCLE:
 }
 } // namespace
 
+rtError_t MemWriteTimestamp(void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm)
+{
+    // 获取不同芯片的syscnt寄存器地址
+    TimestampRegisterInfo registerInfo = {};
+    rtError_t error = GetTimestampRegisterInfo(stm->Device_(), registerInfo);
+    ERROR_RETURN(error, "Timestamp register is unavailable on this device.");
+    TaskInfo taskSubmit = {};
+    TaskInfo* rtWriteTimestampTask = stm->AllocTask(&taskSubmit, TS_TASK_TYPE_WRITE_TIMESTAMP, error);
+    NULL_PTR_RETURN(rtWriteTimestampTask, error);
+    std::function<void()> const timestampTaskRecycle = [stm, rtWriteTimestampTask]() {
+        (void)stm->Device_()->GetTaskFactory()->Recycle(rtWriteTimestampTask);
+    };
+    ScopeGuard taskGuarder(timestampTaskRecycle);
+
+    error = WriteTimestampTaskInit(rtWriteTimestampTask, memPtr, memSize, counterPtr, registerInfo);
+    ERROR_RETURN(
+        error, "Timestamp task initialization failed, stream_id=%d, retCode=%#x.", stm->Id_(),
+        static_cast<uint32_t>(error));
+    error = stm->Device_()->SubmitTask(rtWriteTimestampTask);
+    ERROR_RETURN(
+        error, "Timestamp task submission failed, stream_id=%d, retCode=%#x.", stm->Id_(),
+        static_cast<uint32_t>(error));
+    GET_THREAD_TASKID_AND_STREAMID(rtWriteTimestampTask, stm->AllocTaskStreamId());
+    taskGuarder.ReleaseGuard();
+    return RT_ERROR_NONE;
+}
+
 rtError_t MemWriteValue(const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm)
 {
     UNUSED(flag);

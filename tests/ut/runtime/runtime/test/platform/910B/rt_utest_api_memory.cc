@@ -17,6 +17,10 @@
 #include "runtime/event.h"
 #include "rt_external_mem.h"
 #include <thread>
+#include <array>
+#include <map>
+#include <stdexcept>
+#include <vector>
 #define private public
 #define protected public
 #include "context.hpp"
@@ -37,6 +41,15 @@
 #include <cstring>
 #undef protected
 #undef private
+#include "memory_task.h"
+#include "stars_cond_isa_helper.hpp"
+#include "inner_thread_local.hpp"
+#include "memcpy_c.hpp"
+#include "runtime_task_manager.h"
+#include "task.hpp"
+#include "device.hpp"
+#include "stream.hpp"
+#include "runtime/rt_model.h"
 
 using namespace testing;
 using namespace cce::runtime;
@@ -1483,3 +1496,308 @@ TEST_F(RtMemoryApiTest, HostRegisterByPciAtu_NoCurrentContext)
     EXPECT_EQ(registerResult, ACL_ERROR_RT_CONTEXT_NULL);
     EXPECT_EQ(unregisterResult, ACL_ERROR_RT_CONTEXT_NULL);
 }
+
+namespace {
+void* const timestampRecords = reinterpret_cast<void*>(0x100000000ULL);
+void* const timestampCounter = reinterpret_cast<void*>(0x200000000ULL);
+const TimestampRegisterInfo timestampRegisters = {0x300001000ULL, 50U};
+
+TEST_F(RtMemoryApiTest, TimestampParametersAndStreamCapture)
+{
+    for (const uint32_t memSize : {0U, 15U}) {
+        EXPECT_EQ(
+            rtWriteTimestampAndCountToMem(timestampRecords, memSize, timestampCounter, nullptr, 0U),
+            ACL_ERROR_RT_PARAM_INVALID);
+    }
+    EXPECT_EQ(rtWriteTimestampAndCountToMem(nullptr, 64U, timestampCounter, nullptr, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(rtWriteTimestampAndCountToMem(timestampRecords, 64U, nullptr, nullptr, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        rtWriteTimestampAndCountToMem(timestampRecords, 64U, timestampCounter, nullptr, 1U),
+        ACL_ERROR_RT_PARAM_INVALID);
+    rtStream_t stream = nullptr;
+    rtModel_t model = nullptr;
+    ASSERT_EQ(rtStreamCreate(&stream, 0), RT_ERROR_NONE);
+    EXPECT_EQ(rtWriteTimestampAndCountToMem(timestampRecords, 16U, timestampCounter, stream, 0U), RT_ERROR_NONE);
+    EXPECT_EQ(rtWriteTimestampAndCountToMem(timestampRecords, 63U, timestampCounter, stream, 0U), RT_ERROR_NONE);
+    EXPECT_EQ(rtWriteTimestampAndCountToMem(timestampRecords, 64U, timestampCounter, nullptr, 0U), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
+    EXPECT_EQ(rtWriteTimestampAndCountToMem(timestampRecords, 64U, timestampCounter, stream, 0U), RT_ERROR_NONE);
+    ASSERT_EQ(rtStreamEndCapture(stream, &model), RT_ERROR_NONE);
+    for (uint32_t i = 0U; i < 2U; ++i) {
+        EXPECT_EQ(rtModelExecute(model, stream, 0U), RT_ERROR_NONE);
+        EXPECT_EQ(rtStreamSynchronize(stream), RT_ERROR_NONE);
+    }
+    EXPECT_EQ(rtModelDestroy(model), RT_ERROR_NONE);
+    EXPECT_EQ(rtStreamDestroy(stream), RT_ERROR_NONE);
+    EXPECT_EQ(rtDeviceSynchronize(), RT_ERROR_NONE);
+}
+
+TEST_F(RtMemoryApiTest, TimestampTaskInitializationAndCleanup)
+{
+    Stream* const stream = Runtime::Instance()->CurrentContext()->DefaultStream_();
+    for (const rtError_t result : {RT_ERROR_NONE, RT_ERROR_MEMORY_ALLOCATION, RT_ERROR_INVALID_VALUE}) {
+        if (result == RT_ERROR_MEMORY_ALLOCATION) {
+            MOCKER_CPP_VIRTUAL(stream->Device_()->Driver_(), &Driver::DevMemAllocWithBackupFlag)
+                .stubs()
+                .will(returnValue(result));
+        } else if (result == RT_ERROR_INVALID_VALUE) {
+            MOCKER_CPP_VIRTUAL(stream->Device_()->Driver_(), &Driver::MemCopySync).stubs().will(returnValue(result));
+        }
+        TaskInfo task = {};
+        InitByStream(&task, stream);
+        ASSERT_EQ(WriteTimestampTaskInit(&task, timestampRecords, 63U, timestampCounter, timestampRegisters), result);
+        if (result == RT_ERROR_NONE) {
+            // 63字节只能容纳3条记录，尾部15字节不计入容量，仍使用一般取余程序
+            using TimestampFc = RtStarsTimestampFc<RtStarsTimestampGeneralModuloFc, RtStarsTimestampFor50MHzFc>;
+            EXPECT_EQ(task.u.writeTimestampTask.funCallMemSize, sizeof(TimestampFc));
+            EXPECT_NE(task.u.writeTimestampTask.baseFuncCallSvmMem, nullptr);
+            EXPECT_EQ(RtPtrToValue(task.u.writeTimestampTask.funcCallSvmMem) & 255ULL, 0ULL);
+            EXPECT_EQ(GetSendSqeNum(&task), 1U);
+            rtStarsSqe_t sqe = {};
+            ToConstructSqe(&task, &sqe, TaskSqeInfo{0ULL, 0ULL});
+            EXPECT_EQ(sqe.fuctionCallSqe.sqeHeader.type, RT_STARS_SQE_TYPE_COND);
+            EXPECT_EQ(sqe.fuctionCallSqe.conds_sub_type, CONDS_SUB_TYPE_WRITE_TIMESTAMP);
+            EXPECT_EQ(sqe.fuctionCallSqe.sqeHeader.wr_cqe, 0U);
+        } else {
+            EXPECT_EQ(task.u.writeTimestampTask.baseFuncCallSvmMem, nullptr);
+        }
+        WriteTimestampTaskUnInit(&task);
+        EXPECT_EQ(task.u.writeTimestampTask.baseFuncCallSvmMem, nullptr);
+        EXPECT_EQ(task.u.writeTimestampTask.funcCallSvmMem, nullptr);
+        WriteTimestampTaskUnInit(&task);
+        GlobalMockObject::verify();
+    }
+}
+
+TEST_F(RtMemoryApiTest, TimestampA2A3RegisterMapping)
+{
+    auto* const device = static_cast<RawDevice*>(Runtime::Instance()->CurrentContext()->Device_());
+    const DevProperties oldProperties = device->GetDevProperties();
+    const uint64_t oldBase = device->chipBaseAddr;
+    const uint64_t oldChipOffset = device->chipOffset;
+    const uint64_t oldDieOffset = device->chipDieOffset;
+    const int64_t oldChip = device->phyChipId_;
+    const int64_t oldDie = device->phyDieId_;
+    ScopeGuard restore([&]() {
+        device->RefreshDevProperties(oldProperties);
+        device->chipBaseAddr = oldBase;
+        device->chipOffset = oldChipOffset;
+        device->chipDieOffset = oldDieOffset;
+        device->phyChipId_ = oldChip;
+        device->phyDieId_ = oldDie;
+    });
+    struct AddressCase {
+        bool flat;
+        int64_t chip;
+        int64_t die;
+        uint64_t syscntAddr;
+    };
+    const AddressCase cases[] = {
+        {false, 0, 0, 0x80021000ULL},
+        {false, 7, 1, 0x390080021000ULL},
+        {true, 0, 0, 0x200080021000ULL},
+        {true, 1, 1, 0x230080021000ULL},
+        {true, 15, 1, 0x3F0080021000ULL}};
+    MOCKER_CPP_VIRTUAL(device->Driver_(), &Driver::GetDevInfo).expects(never());
+    device->chipDieOffset = RT_DIE_ADDR_OFFSET_1T;
+    for (const auto& item : cases) {
+        device->chipBaseAddr = item.flat ? RT_CHIP_BASE_ADDR : 0ULL;
+        device->chipOffset = item.flat ? RT_HCCS_CHIP_ADDR_OFFSET_2T : RT_CHIP_ADDR_OFFSET_8T;
+        device->phyChipId_ = item.chip;
+        device->phyDieId_ = item.die;
+        TimestampRegisterInfo info = {};
+        ASSERT_EQ(GetTimestampRegisterInfo(device, info), RT_ERROR_NONE);
+        EXPECT_EQ(info.syscntAddr, item.syscntAddr);
+        EXPECT_EQ(info.ticksPerUs, 50U);
+    }
+    DevProperties properties = oldProperties;
+    properties.syscntConfig.ticksPerUs = 0U;
+    device->RefreshDevProperties(properties);
+    MOCKER(GetTimestampRegisterInfo).expects(never());
+    EXPECT_EQ(
+        rtWriteTimestampAndCountToMem(timestampRecords, 64U, timestampCounter, nullptr, 0U),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+} // namespace
+
+namespace {
+constexpr uint64_t TIMESTAMP_RECORDS_ADDR = 0x100000000ULL;
+constexpr uint64_t TIMESTAMP_COUNTER_ADDR = 0x200000000ULL;
+constexpr uint64_t TIMESTAMP_SYSCNT_ADDR = 0x300001000ULL;
+
+// 独立解码并执行生成的指令，以 C++ 除法/求余结果校验写回值；不模拟 NPU 调度
+template <typename T>
+T DecodeTimestampInstruction(const std::vector<uint32_t>& code, size_t pc)
+{
+    if (pc + sizeof(T) / sizeof(uint32_t) > code.size()) {
+        throw std::runtime_error("truncated instruction");
+    }
+    T op = {};
+    std::memcpy(&op, code.data() + pc, sizeof(T));
+    return op;
+}
+
+bool RunTimestampCode(
+    const std::vector<uint32_t>& code, uint64_t ticks, std::map<uint64_t, uint64_t>& memory,
+    std::vector<uint64_t>& reads, std::vector<uint64_t>& stores)
+{
+    std::array<uint64_t, 6> regs = {};
+    uint64_t jump = 0ULL;
+    bool physical = false;
+    size_t pc = 0U;
+    reads.clear();
+    stores.clear();
+    for (size_t steps = 0U; pc < code.size() && steps < 4096U; ++steps) {
+        const auto inst = DecodeTimestampInstruction<RtStarsCondOpImm>(code, pc);
+        size_t next = pc + 1U;
+        switch (inst.opCode) {
+            case RT_STARS_COND_ISA_OP_CODE_LWI:
+                if (inst.func3 == RT_STARS_COND_ISA_LWI_FUNC3_LHWI) {
+                    const auto op = DecodeTimestampInstruction<RtStarsCondOpLHWI>(code, pc);
+                    regs.at(op.rd) = (regs.at(op.rd) & 0x1FFFFFFFFFFFFULL) | (static_cast<uint64_t>(op.immd) << 49U);
+                } else {
+                    const auto op = DecodeTimestampInstruction<RtStarsCondOpLLWI>(code, pc);
+                    regs.at(op.rd) = (regs.at(op.rd) & 0xFFFE000000000000ULL) |
+                                     (static_cast<uint64_t>(op.immdHigh) << 32U) | op.immdLow;
+                    ++next;
+                }
+                break;
+            case RT_STARS_COND_ISA_OP_CODE_LOAD_IMM: {
+                const auto op = DecodeTimestampInstruction<RtStarsCondOpLoadImm>(code, pc);
+                const uint64_t addr = (static_cast<uint64_t>(op.immdAddrHigh) << 32U) | op.immdAddrLow;
+                reads.push_back(addr);
+                if (op.func3 != RT_STARS_COND_ISA_LOAD_IMM_FUNC3_LD) {
+                    return false;
+                }
+                if (physical) {
+                    if (addr != TIMESTAMP_SYSCNT_ADDR) {
+                        return false;
+                    }
+                    regs.at(op.rd) = ticks;
+                } else {
+                    regs.at(op.rd) = memory.at(addr);
+                }
+                ++next;
+                break;
+            }
+            case RT_STARS_COND_ISA_OP_CODE_SYSTEM: {
+                const auto op = DecodeTimestampInstruction<RtStarsCondOpSystemCsr>(code, pc);
+                if (op.csrReg == RT_STARS_COND_CSR_JUMP_PC_REG) {
+                    jump = regs.at(op.rs1) << 4U;
+                } else if (op.csrReg == RT_STARS_COND_CSR_AXI_USER_REG) {
+                    physical = op.func3 == RT_STARS_COND_ISA_SYSTEM_FUNC3_CSRRC;
+                } else {
+                    return false;
+                }
+                break;
+            }
+            case RT_STARS_COND_ISA_OP_CODE_BRANCH: {
+                const auto op = DecodeTimestampInstruction<RtStarsCondOpBranch>(code, pc);
+                const uint64_t a = regs.at(op.rs1);
+                const uint64_t b = regs.at(op.rs2);
+                if ((op.func3 == RT_STARS_COND_ISA_BRANCH_FUNC3_BEQ && a == b) ||
+                    (op.func3 == RT_STARS_COND_ISA_BRANCH_FUNC3_BLTU && a < b)) {
+                    next = static_cast<size_t>(jump | op.jumpInstrOffset);
+                }
+                break;
+            }
+            case RT_STARS_COND_ISA_OP_CODE_OP_IMM: {
+                const uint64_t value = regs.at(inst.rs1);
+                if (inst.func3 == RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI) {
+                    regs.at(inst.rd) = value + (static_cast<int32_t>(inst.immd << 20U) >> 20);
+                } else if (inst.func3 == RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI) {
+                    regs.at(inst.rd) = value << (inst.immd & 63U);
+                } else if (inst.func3 == RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI) {
+                    regs.at(inst.rd) = value >> (inst.immd & 63U);
+                } else {
+                    return false;
+                }
+                break;
+            }
+            case RT_STARS_COND_ISA_OP_CODE_OP: {
+                const auto op = DecodeTimestampInstruction<RtStarsCondOpOp>(code, pc);
+                const uint64_t a = regs.at(op.rs1);
+                const uint64_t b = regs.at(op.rs2);
+                if (op.func3 == RT_STARS_COND_ISA_OP_FUNC3_AND && op.func7 == RT_STARS_COND_ISA_OP_FUNC7_AND) {
+                    regs.at(op.rd) = a & b;
+                } else if (op.func3 == RT_STARS_COND_ISA_OP_FUNC3_ADD && op.func7 == RT_STARS_COND_ISA_OP_FUNC7_ADD) {
+                    regs.at(op.rd) = a + b;
+                } else if (op.func3 == RT_STARS_COND_ISA_OP_FUNC3_SUB && op.func7 == RT_STARS_COND_ISA_OP_FUNC7_SUB) {
+                    regs.at(op.rd) = a - b;
+                } else {
+                    return false;
+                }
+                break;
+            }
+            case RT_STARS_COND_ISA_OP_CODE_STORE: {
+                const auto op = DecodeTimestampInstruction<RtStarsCondOpStore>(code, pc);
+                if (physical || op.func3 != RT_STARS_COND_ISA_STORE_FUNC3_SD) {
+                    return false;
+                }
+                const uint64_t addr = regs.at(op.rs1) + ((op.immdHigh << 5U) | op.immdLow);
+                memory[addr] = regs.at(op.rs2);
+                stores.push_back(addr);
+                break;
+            }
+            default:
+                return false;
+        }
+        regs[0] = 0ULL;
+        pc = next;
+    }
+    return pc == code.size() && !physical;
+}
+
+TEST(TimestampProgramTest, DivisionModuloAndRingWrites)
+{
+    const auto previousChip = InnerThreadLocalContainer::GetCurrentChipType();
+    ScopeGuard restore([&]() { InnerThreadLocalContainer::SetCurrentChipType(previousChip); });
+    InnerThreadLocalContainer::SetCurrentChipType(CHIP_DAVID);
+    RtStarsTimestampTaskFc unsupportedFc = {};
+    RtStarsTimestampFcPara fcPara = {};
+    fcPara.memAddr = TIMESTAMP_RECORDS_ADDR;
+    fcPara.counterAddr = TIMESTAMP_COUNTER_ADDR;
+    fcPara.syscntAddr = TIMESTAMP_SYSCNT_ADDR;
+    fcPara.recordCapacity = 1U;
+    fcPara.ticksPerUs = 100U;
+    uint32_t unsupportedSize = 0U;
+    EXPECT_EQ(ConstructTimestampTaskFc(unsupportedFc, fcPara, unsupportedSize), RT_ERROR_FEATURE_NOT_SUPPORT);
+    const uint64_t values[] = {0ULL,        1ULL,        9ULL,
+                               10ULL,       19ULL,       20ULL,
+                               49ULL,       50ULL,       51ULL,
+                               99ULL,       100ULL,      999ULL,
+                               1000ULL,     1001ULL,     (1ULL << 32U) - 1ULL,
+                               1ULL << 32U, 1ULL << 63U, UINT64_MAX - 1ULL,
+                               UINT64_MAX};
+    for (const uint32_t ticksPerUs : {50U, 1000U}) {
+        for (const uint32_t capacity : {1U, 3U, 8U, 255U, UINT32_MAX / 16U}) {
+            fcPara.recordCapacity = capacity;
+            fcPara.ticksPerUs = ticksPerUs;
+            RtStarsTimestampTaskFc fc = {};
+            uint32_t size = 0U;
+            ASSERT_EQ(ConstructTimestampTaskFc(fc, fcPara, size), RT_ERROR_NONE);
+            std::vector<uint32_t> code(size / sizeof(uint32_t));
+            std::memcpy(code.data(), &fc, size);
+            std::map<uint64_t, uint64_t> memory;
+            std::vector<uint64_t> reads;
+            std::vector<uint64_t> stores;
+            const uint64_t tail = TIMESTAMP_RECORDS_ADDR + capacity * 16ULL;
+            memory[tail] = 0xA5A5ULL;
+            for (const uint64_t ticks : values) {
+                for (const uint64_t count : values) {
+                    SCOPED_TRACE(testing::Message() << ticksPerUs << "/" << capacity << "/" << ticks << "/" << count);
+                    memory[TIMESTAMP_COUNTER_ADDR] = count;
+                    ASSERT_TRUE(RunTimestampCode(code, ticks, memory, reads, stores));
+                    const uint64_t slot = TIMESTAMP_RECORDS_ADDR + count % capacity * 16ULL;
+                    EXPECT_EQ(memory.at(slot), ticks / ticksPerUs);
+                    EXPECT_EQ(memory.at(slot + 8ULL), count);
+                    EXPECT_EQ(memory.at(TIMESTAMP_COUNTER_ADDR), count + 1ULL);
+                    EXPECT_EQ(memory.at(tail), 0xA5A5ULL);
+                    EXPECT_EQ(reads, (std::vector<uint64_t>{TIMESTAMP_SYSCNT_ADDR, TIMESTAMP_COUNTER_ADDR}));
+                    EXPECT_EQ(stores, (std::vector<uint64_t>{slot, slot + 8ULL, TIMESTAMP_COUNTER_ADDR}));
+                }
+            }
+        }
+    }
+}
+} // namespace

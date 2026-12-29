@@ -20,6 +20,7 @@
 
 #include "driver/ascend_hal.h"
 #include "runtime/rt.h"
+#include "rt_external_mem.h"
 #include <map>
 #include <string>
 #include "gtest/gtest.h"
@@ -87,6 +88,7 @@
 #include "fusion_c.hpp"
 #include "aix_c.hpp"
 #include "memory_task.h"
+#include "memory_c.hpp"
 #include "memset_common.h"
 #include "stream_task.h"
 #include "runtime_task_manager.h"
@@ -7870,3 +7872,129 @@ TEST_F(TaskTestDavid, SqExecTimesAddrRejectedStreamDoesNotAllocateTask)
     EXPECT_EQ(SendTaskToUnsetSqExecTimesAddr(device_), RT_ERROR_STREAM_ABORT);
     GlobalMockObject::verify();
 }
+
+TEST_F(TaskTestDavid, TimestampRegisterMapping)
+{
+    auto* const device = static_cast<RawDevice*>(device_);
+    const uint64_t oldBase = device->starsRegBaseAddr_;
+    const DevProperties oldProperties = device->GetDevProperties();
+    ScopeGuard restore([&]() {
+        device->starsRegBaseAddr_ = oldBase;
+        device->RefreshDevProperties(oldProperties);
+    });
+    device->starsRegBaseAddr_ = 0x80000000ULL;
+    TimestampRegisterInfo info = {};
+    ASSERT_EQ(GetTimestampRegisterInfo(device, info), RT_ERROR_NONE);
+    EXPECT_EQ(info.syscntAddr, 0x800A1000ULL);
+    EXPECT_EQ(info.ticksPerUs, 1000U);
+    device->starsRegBaseAddr_ = 0ULL;
+    EXPECT_EQ(GetTimestampRegisterInfo(device, info), RT_ERROR_FEATURE_NOT_SUPPORT);
+    device->starsRegBaseAddr_ = 0x80000000ULL;
+    DevProperties properties = oldProperties;
+    properties.syscntConfig.ticksPerUs = 0U;
+    device->RefreshDevProperties(properties);
+    MOCKER(ConstructTimestampTaskFc).expects(never());
+    EXPECT_EQ(
+        rtWriteTimestampAndCountToMem(
+            reinterpret_cast<void*>(0x10000ULL), 64U, reinterpret_cast<void*>(0x20000ULL), streamHandle_, 0U),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(TaskTestDavid, TimestampTaskUsesDavidResultCallbacks)
+{
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    task.type = TS_TASK_TYPE_WRITE_TIMESTAMP;
+    const uint32_t expectedErrors[] = {
+        TS_ERROR_TASK_EXCEPTION, TS_ERROR_TASK_BUS_ERROR,          TS_ERROR_TASK_TIMEOUT,
+        TS_ERROR_TASK_SQE_ERROR, TS_ERROR_TASK_RES_CONFLICT_ERROR, TS_ERROR_TASK_SW_STATUS_ERROR};
+    rtCqReport_t report = {};
+    for (uint32_t bit = 0U; bit < sizeof(expectedErrors) / sizeof(expectedErrors[0]); ++bit) {
+        task.errorCode = TS_SUCCESS;
+        report.errorType = static_cast<uint8_t>(1U << bit);
+        SetStarsResult(&task, report);
+        EXPECT_EQ(task.errorCode, expectedErrors[bit]);
+    }
+    report.errorCode = TS_ERROR_TASK_TIMEOUT;
+    SetStarsResult(&task, report);
+    EXPECT_EQ(task.errorCode, TS_ERROR_TASK_TIMEOUT);
+    task.errorCode = TS_SUCCESS;
+    const uint32_t legacyResult = TS_ERROR_TASK_EXCEPTION;
+    SetResult(&task, &legacyResult, sizeof(legacyResult));
+    EXPECT_EQ(task.errorCode, TS_SUCCESS);
+}
+
+TEST_F(TaskTestDavid, TimestampTaskUsesOneCondSqeAndReleasesProgram)
+{
+    const TimestampRegisterInfo registerInfo = {0x800A1000ULL, 1000U};
+    MOCKER(GetTimestampRegisterInfo)
+        .stubs()
+        .with(mockcpp::any(), outBound(registerInfo))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER(CheckTaskCanSend).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(DavidSendTask).expects(once()).will(invoke(+[](TaskInfo* task, Stream* stream) {
+        return stream->StarsAddTaskToStream(task, task->sqeNum);
+    }));
+    MOCKER(SubmitTaskPostProc).stubs().will(returnValue(RT_ERROR_NONE));
+    ASSERT_EQ(
+        MemWriteTimestamp(
+            reinterpret_cast<void*>(0x100000000ULL), 48U, reinterpret_cast<void*>(0x200000000ULL), stream_),
+        RT_ERROR_NONE);
+    TaskInfo* const task = stream_->taskResMang_->GetTaskInfo(stream_->GetLastTaskId());
+    ASSERT_NE(task, nullptr);
+    const ScopeGuard programGuard([task]() { WriteTimestampTaskUnInit(task); });
+    ASSERT_NE(task->u.writeTimestampTask.baseFuncCallSvmMem, nullptr);
+    rtDavidSqe_t sqe = {};
+    EXPECT_EQ(GetSendSqeNum(task), 1U);
+    ToConstructSqe(task, &sqe, TaskSqeInfo{0ULL, 0ULL});
+    EXPECT_EQ(sqe.fuctionCallSqe.header.type, RT_DAVID_SQE_TYPE_COND);
+    EXPECT_EQ(sqe.fuctionCallSqe.condsSubType, CONDS_SUB_TYPE_WRITE_TIMESTAMP);
+    TryReclaimToTask(task);
+    EXPECT_EQ(task->u.writeTimestampTask.baseFuncCallSvmMem, nullptr);
+    EXPECT_TRUE(stream_->taskResMang_->IsEmpty());
+    GlobalMockObject::verify();
+}
+
+// 复用同一组输入，检查提交各阶段的错误返回、解锁和任务回滚
+class TimestampSubmitDavid : public TaskTestDavid, public testing::WithParamInterface<int> {};
+
+TEST_P(TimestampSubmitDavid, ReturnsErrorAndRecyclesOnlyUnsubmittedTask)
+{
+    const int stage = GetParam(); // 0成功，1流不可用，2申请失败，3初始化失败，4发送失败，5后处理失败
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    task.id = 7U;
+    const bool allocated = stage != 1 && stage != 2;
+    const bool rollback = stage == 3 || stage == 4;
+    MOCKER(GetTimestampRegisterInfo).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(CheckTaskCanSend).expects(once()).will(returnValue(stage == 1 ? RT_ERROR_DRV_ERR : RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::StreamLock).expects(exactly(stage == 1 ? 0 : 1));
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::StreamUnLock).expects(exactly(stage == 1 ? 0 : 1));
+    MOCKER_CPP(&Stream::AllocTask)
+        .expects(exactly(stage == 1 ? 0 : 1))
+        .with(mockcpp::any(), eq(TS_TASK_TYPE_WRITE_TIMESTAMP), outBound(RT_ERROR_DRV_ERR))
+        .will(returnValue(stage == 2 ? static_cast<TaskInfo*>(nullptr) : &task));
+    MOCKER(WriteTimestampTaskInit)
+        .expects(exactly(allocated ? 1 : 0))
+        .with(eq(&task), eq(reinterpret_cast<void*>(0x10000ULL)), eq(64U), eq(reinterpret_cast<void*>(0x20000ULL)))
+        .will(returnValue(stage == 3 ? RT_ERROR_DRV_ERR : RT_ERROR_NONE));
+    MOCKER(DavidSendTask)
+        .expects(exactly(allocated && stage != 3 ? 1 : 0))
+        .with(eq(&task), eq(stream_))
+        .will(returnValue(stage == 4 ? RT_ERROR_DRV_ERR : RT_ERROR_NONE));
+    MOCKER(SubmitTaskPostProc)
+        .expects(exactly(stage == 0 || stage == 5 ? 1 : 0))
+        .with(eq(stream_), eq(static_cast<uint32_t>(task.id)))
+        .will(returnValue(stage == 5 ? RT_ERROR_DRV_ERR : RT_ERROR_NONE));
+    MOCKER(TaskUnInitProc).expects(exactly(rollback ? 1 : 0)).with(eq(&task));
+    MOCKER(TaskRollBack).expects(exactly(rollback ? 1 : 0)).with(eq(stream_), eq(static_cast<uint32_t>(task.id)));
+    EXPECT_EQ(
+        MemWriteTimestamp(reinterpret_cast<void*>(0x10000ULL), 64U, reinterpret_cast<void*>(0x20000ULL), stream_),
+        stage == 0 ? RT_ERROR_NONE : RT_ERROR_DRV_ERR);
+    if (allocated && stage != 3) {
+        EXPECT_EQ(task.stmArgPos, static_cast<DavidStream*>(stream_)->GetArgPos());
+    }
+    GlobalMockObject::verify();
+}
+
+INSTANTIATE_TEST_SUITE_P(TimestampSubmit, TimestampSubmitDavid, testing::Values(0, 1, 2, 3, 4, 5));

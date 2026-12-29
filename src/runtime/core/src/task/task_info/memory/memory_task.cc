@@ -13,6 +13,7 @@
 
 #include "common/api_enum_log.hpp"
 #include "enum_desc.hpp"
+#include "stars_cond_isa_helper.hpp"
 #include "memcpy_c.hpp"
 #include "stream.hpp"
 #include "runtime.hpp"
@@ -310,6 +311,101 @@ bool IsTimestampRequired(const Event* event, const Stream* stream)
     }
     return (event->GetEventFlag() & RT_EVENT_TIME_LINE) != 0U;
 }
+
+#if F_DESC("WriteTimestampTask")
+rtError_t GetTimestampRegisterInfo(const Device* const device, TimestampRegisterInfo& registerInfo)
+{
+    const auto& props = device->GetDevProperties();
+    const auto& config = props.syscntConfig;
+    uint64_t baseAddr = 0ULL;
+    // 叠加当前设备的chip、die偏移
+    if (props.starsResourceAddrCalculateMethod ==
+        StarsResourceAddrCalculateMethod::STARS_RESOURCE_ADDR_CALCULATE_BY_DEVICE_INFO) {
+        const uint64_t chipBase = device->GetChipAddr();
+        const uint64_t chipOffset = device->GetChipOffset();
+        const uint64_t dieOffset = device->GetDieOffset();
+        baseAddr = chipBase + chipOffset * static_cast<uint64_t>(device->GetPhyChipId()) +
+                   dieOffset * static_cast<uint64_t>(device->GetPhyDieId());
+    }
+    if (props.starsBaseMethod == StarsBaseMethod::STARS_BASE_CALCULATE_BY_DRIVER) {
+        baseAddr = device->GetStarsRegBaseAddr();
+        COND_RETURN_AND_MSG_OUTER(
+            baseAddr == 0ULL, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1006, "Writing a device timestamp and count",
+            "Timestamp register mapping",
+            RtFmtMsg("The STARS register base is unavailable, device_id=%u", device->Id_()));
+    }
+    registerInfo = {baseAddr + config.offset, config.ticksPerUs};
+    return RT_ERROR_NONE;
+}
+
+void WriteTimestampTaskUnInit(TaskInfo* const taskInfo)
+{
+    WriteTimestampTaskInfo& info = taskInfo->u.writeTimestampTask;
+    if (info.baseFuncCallSvmMem != nullptr) {
+        const auto device = taskInfo->stream->Device_();
+        // 释放原始分配地址；对齐后的入口只用于设备执行
+        (void)device->Driver_()->DevMemFree(info.baseFuncCallSvmMem, device->Id_());
+        info.baseFuncCallSvmMem = nullptr;
+        info.funcCallSvmMem = nullptr;
+        info.funCallMemSize = 0U;
+    }
+}
+
+rtError_t WriteTimestampTaskInit(
+    TaskInfo* const taskInfo, void* const memPtr, const uint32_t memSize, void* const counterPtr,
+    const TimestampRegisterInfo& registerInfo)
+{
+    TaskCommonInfoInit(taskInfo);
+    taskInfo->type = TS_TASK_TYPE_WRITE_TIMESTAMP;
+    taskInfo->typeName = "WRITE_TIMESTAMP";
+    taskInfo->u.writeTimestampTask = {};
+    // 生成时间戳打点指令
+    RtStarsTimestampTaskFc fc = {};
+    RtStarsTimestampFcPara fcPara = {};
+    fcPara.memAddr = RtPtrToValue(memPtr);
+    fcPara.counterAddr = RtPtrToValue(counterPtr);
+    fcPara.syscntAddr = registerInfo.syscntAddr;
+    fcPara.ticksPerUs = registerInfo.ticksPerUs;
+    // 每条记录包含8字节时间戳和8字节count，容量=memSize/16
+    fcPara.recordCapacity = memSize / 16U;
+    uint32_t fcSize = 0U;
+    rtError_t error = ConstructTimestampTaskFc(fc, fcPara, fcSize);
+    ERROR_RETURN(error, "Failed to construct timestamp program.");
+    // 申请device内存，存放打点指令
+    WriteTimestampTaskInfo& info = taskInfo->u.writeTimestampTask;
+    const auto device = taskInfo->stream->Device_();
+    const uint64_t allocSize = fcSize + FUNC_CALL_INSTR_ALIGN_SIZE;
+    void* devMem = nullptr;
+    error = device->Driver_()->DevMemAllocWithBackupFlag(&devMem, allocSize, RT_MEMORY_DDR, device->Id_());
+    if (error != RT_ERROR_NONE) {
+        RT_LOG_OUTER_MSG_WITH_FUNC_DESC(
+            ErrorCode::EE1023, "Allocating timestamp program memory",
+            RtFmtMsg(
+                "Device memory allocation failed, device_id=%u, requested_bytes=%" PRIu64 ", retCode=%#x",
+                device->Id_(), allocSize, static_cast<uint32_t>(error)));
+        return error;
+    }
+    info.baseFuncCallSvmMem = devMem;
+    // 预留对齐空间，程序入口向上调整到 256 字节边界
+    if ((RtPtrToValue(devMem) & 0xFFULL) != 0ULL) {
+        const uint64_t devMemAlign = (((RtPtrToValue(devMem)) >> 8U) + 1UL) << 8U;
+        devMem = RtValueToPtr<void*>(devMemAlign);
+    }
+    info.funcCallSvmMem = devMem;
+    info.funCallMemSize = fcSize;
+    // 将指令拷贝到device内存，SQE后续通过这个内存地址入口调用打点程序
+    error = device->Driver_()->MemCopySync(info.funcCallSvmMem, fcSize, &fc, fcSize, RT_MEMCPY_HOST_TO_DEVICE);
+    if (error != RT_ERROR_NONE) {
+        RT_LOG_CALL_MSG(
+            ERR_MODULE_DRV, "Failed to copy timestamp program, device_id=%u, bytes=%" PRIu64 ", retCode=%#x.",
+            device->Id_(), static_cast<uint64_t>(fcSize), static_cast<uint32_t>(error));
+        // 拷贝失败释放已经申请的内存
+        WriteTimestampTaskUnInit(taskInfo);
+    }
+    return error;
+}
+
+#endif
 
 #if F_DESC("MemWriteValueTask")
 rtError_t MemWriteValueTaskInit(TaskInfo* taskInfo, const void* const devAddr, const uint64_t value)

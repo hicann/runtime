@@ -19,6 +19,8 @@
 namespace cce {
 namespace runtime {
 
+rtError_t ConstructTimestampTaskFc(RtStarsTimestampTaskFc& fc, const RtStarsTimestampFcPara& fcPara, uint32_t& fcSize);
+
 void ConstrucModelExeScanSq(rtStarsModelExeFuncCallPara_t& funcCallPara, RtStarsModelExeScanSq& scanSq);
 void ConstrucModelExeCheckSqFsm(rtStarsModelExeFuncCallPara_t& funcCallPara, RtStarsModelExeCheckSqFsm& checkSqFsm);
 void ConstrucModelExeCheckSqDisable(

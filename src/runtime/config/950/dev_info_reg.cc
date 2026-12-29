@@ -138,6 +138,9 @@ static constexpr float64_t RT_STARS_TASK_KERNEL_CREDIT_SCALE_MIN = 0.001F; // 0.
 
 static constexpr uint32_t RT_SIMT_UB_SIZE_DEFAULT = 256U * 1024U;          // UBSize 256KB
 
+static constexpr SyscntConfig CHIP_DAVID_SYSCNT_CONFIG = {
+    RT_DAVID_SYSCNT_BASE_OFFSET + SYSCNT_CNTCVL_RO_OFFSET, SYSCNT_TICKS_PER_US_1_GHZ};
+
 static constexpr DevProperties CHIP_DAVID_PROPERTIES = {
     .isStars = true,
     .isStarsV2 = true,
@@ -270,6 +273,7 @@ static constexpr DevProperties CHIP_DAVID_PROPERTIES = {
     .swapBufferUpdateRegOffset = DAVID_SWAPBUFF_INFO_UPDATE_REG_OFFSET,
     .sqSwapShift = 6U,
     .swapBufferProfCfgOffset = 32U,
+    .syscntConfig = CHIP_DAVID_SYSCNT_CONFIG,
     .simtUbSize = RT_SIMT_UB_SIZE_DEFAULT,
     .taskFailPrintFlushTimeoutMs = TASK_FAIL_PRINT_FLUSH_TIMEOUT_DEFAULT,
     .memsetTaskSupport = MemsetTaskSupportType::MEMSET_TASK_SUPPORT,

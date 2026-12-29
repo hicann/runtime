@@ -129,6 +129,51 @@ rtError_t SubmitReduceTask(
 }
 } // namespace
 
+rtError_t MemWriteTimestamp(void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm)
+{
+    // 先确认当前芯片的取时寄存器，避免提交无法执行的任务
+    TimestampRegisterInfo registerInfo = {};
+    rtError_t error = GetTimestampRegisterInfo(stm->Device_(), registerInfo);
+    ERROR_RETURN(error, "Timestamp register is unavailable on this device.");
+    error = CheckTaskCanSend(stm);
+    ERROR_RETURN_MSG_INNER(
+        error, "Failed to check stream, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
+    TaskInfo* rtWriteTimestampTask = nullptr;
+    uint32_t pos = 0xFFFFU;
+    Stream* dstStm = stm;
+    // 初始化或提交失败时，释放程序内存并回滚任务位置
+    std::function<void()> const errRecycle = [&rtWriteTimestampTask, &stm, &pos, &dstStm]() {
+        TaskUnInitProc(rtWriteTimestampTask);
+        TaskRollBack(dstStm, pos);
+        stm->StreamUnLock();
+    };
+    stm->StreamLock();
+    rtWriteTimestampTask = stm->AllocTask(nullptr, TS_TASK_TYPE_WRITE_TIMESTAMP, error);
+    COND_PROC_RETURN_ERROR_MSG_INNER(
+        rtWriteTimestampTask == nullptr, error, stm->StreamUnLock(),
+        "Failed to allocate timestamp task, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
+    pos = rtWriteTimestampTask->id;
+    dstStm = rtWriteTimestampTask->stream;
+    ScopeGuard tskErrRecycle(errRecycle);
+    error = WriteTimestampTaskInit(rtWriteTimestampTask, memPtr, memSize, counterPtr, registerInfo);
+    ERROR_RETURN_MSG_INNER(
+        error, "Timestamp task initialization failed, stream_id=%d, retCode=%#x.", stm->Id_(),
+        static_cast<uint32_t>(error));
+    rtWriteTimestampTask->needPostProc = true;
+    rtWriteTimestampTask->stmArgPos = static_cast<DavidStream*>(dstStm)->GetArgPos();
+    error = DavidSendTask(rtWriteTimestampTask, dstStm);
+    ERROR_RETURN_MSG_INNER(
+        error, "Timestamp task submission failed, stream_id=%d, retCode=%#x.", stm->Id_(),
+        static_cast<uint32_t>(error));
+    tskErrRecycle.ReleaseGuard();
+    stm->StreamUnLock();
+    SET_THREAD_TASKID_AND_STREAMID(dstStm->GetExposedStreamId(), rtWriteTimestampTask->taskSn);
+    error = SubmitTaskPostProc(dstStm, pos);
+    ERROR_RETURN_MSG_INNER(
+        error, "Failed to recycle task, stream_id=%d, retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
+    return RT_ERROR_NONE;
+}
+
 rtError_t MemWriteValue(const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm)
 {
     UNUSED(flag);

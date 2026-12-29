@@ -1654,6 +1654,12 @@ rtError_t ApiDecorator::StreamTaskClean(Stream* const stm) { return impl_->Strea
 
 rtError_t ApiDecorator::DeviceResourceClean(const int32_t devId) { return impl_->DeviceResourceClean(devId); }
 
+rtError_t ApiDecorator::MemWriteTimestamp(
+    void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm, const uint32_t flag)
+{
+    return impl_->MemWriteTimestamp(memPtr, memSize, counterPtr, stm, flag);
+}
+
 rtError_t ApiDecorator::MemWriteValue(
     const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm)
 {

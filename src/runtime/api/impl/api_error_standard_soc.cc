@@ -32,6 +32,29 @@
 
 namespace cce {
 namespace runtime {
+rtError_t ApiErrorDecorator::MemWriteTimestamp(
+    void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm, const uint32_t flag)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(memPtr, RT_ERROR_INVALID_VALUE, "Writing a device timestamp and count");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        counterPtr, RT_ERROR_INVALID_VALUE, "Writing a device timestamp and count");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        (memSize < 16U), RT_ERROR_INVALID_VALUE, "Writing a device timestamp and count", memSize, ">= 16");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        (flag != 0U), RT_ERROR_INVALID_VALUE, "Writing a device timestamp and count", flag, "0");
+    Stream* const curStm = Runtime::Instance()->GetCurStream(stm);
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(curStm, RT_ERROR_INVALID_VALUE, "Writing a device timestamp and count");
+    const Device* const device = curStm->Device_();
+    const auto& config = device->GetDevProperties().syscntConfig;
+    COND_RETURN_AND_MSG_OUTER(
+        config.ticksPerUs == 0U, RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1006,
+        "Writing a device timestamp and count", "Timestamp register mapping",
+        RtFmtMsg(
+            "SYSCNT frequency is not configured, device_id=%u, ticks_per_us=%u (expected > 0)", device->Id_(),
+            config.ticksPerUs));
+    return impl_->MemWriteTimestamp(memPtr, memSize, counterPtr, curStm, flag);
+}
+
 rtError_t ApiErrorDecorator::DevMalloc(
     void** const devPtr, const uint64_t size, const rtMemType_t type, const uint16_t moduleId)
 {

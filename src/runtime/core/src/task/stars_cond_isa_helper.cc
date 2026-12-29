@@ -9,6 +9,8 @@
  */
 
 #include "stars_cond_isa_helper.hpp"
+#include <cstddef>
+#include "base_info.hpp"
 #include "enum_desc.hpp"
 #include "runtime.hpp"
 
@@ -2696,6 +2698,194 @@ void ConstructCaptureSwitchCondFc(rtStarsCaptureCondFcPara_t& para, RtStarsCaptu
     ConstrucModelExeFuncCall(modelPara, fc.modelExe);
 
     ConstructNop(fc.nop);
+}
+
+constexpr rtStarsCondIsaRegister_t r0 = RT_STARS_COND_ISA_REGISTER_R0;
+constexpr rtStarsCondIsaRegister_t r1 = RT_STARS_COND_ISA_REGISTER_R1;
+constexpr rtStarsCondIsaRegister_t r2 = RT_STARS_COND_ISA_REGISTER_R2;
+constexpr rtStarsCondIsaRegister_t r3 = RT_STARS_COND_ISA_REGISTER_R3;
+constexpr rtStarsCondIsaRegister_t r4 = RT_STARS_COND_ISA_REGISTER_R4;
+constexpr rtStarsCondIsaRegister_t r5 = RT_STARS_COND_ISA_REGISTER_R5;
+
+static void ConstructTimestampDivideTenFc(RtStarsTimestampDivideTenFc& fc)
+{
+    // 计算输入值除以10的整数商，输入在r1，最终结果放在r2
+    // 先通过移位和相加求近似商，结果最多比正确商小1
+    // 示例：100÷10，n=100，q为中间计算值，以下除法均取整数商
+    // 初始值：q=(n>>1)+(n>>2)，即100÷2+100÷4=50+25=75
+    // 第一轮：q+=q>>4，即75+75÷16=75+4=79
+    // 第二轮：q+=q>>8，即79+79÷256=79+0=79
+    // 第三轮：q+=q>>16，即79+79÷65536=79+0=79
+    // 第四轮：q+=q>>32，即79+79÷4294967296=79+0=79
+    // 近似商：q>>=3，即79÷8=9
+    // 计算乘积：q<<3得到9×8=72，q<<1得到9×2=18，相加得到q×10=90
+    // 剩余值：r=n-q×10，即100-90=10，还够一个10
+    // 补偿准备：r+6=10+6=16
+    // 补偿值：(r+6)>>4，即16÷16=1，说明商需要补1
+    // 最终商：q=9+1=10，完成100÷10
+    ConstructOpImmSlli(r1, r2, 1U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SRLI, fc.half);
+    ConstructOpImmSlli(
+        r1, r3, 2U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SRLI, fc.quarter);
+    ConstructOpOp(r2, r3, r2, RT_STARS_COND_ISA_OP_FUNC3_ADD, RT_STARS_COND_ISA_OP_FUNC7_ADD, fc.addQuotient);
+    uint8_t shift = 4U;
+    for (auto& step : fc.refine) {
+        ConstructOpImmSlli(
+            r2, r3, shift, RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SRLI, step.shift);
+        ConstructOpOp(r2, r3, r2, RT_STARS_COND_ISA_OP_FUNC3_ADD, RT_STARS_COND_ISA_OP_FUNC7_ADD, step.add);
+        shift = static_cast<uint8_t>(shift << 1U);
+    }
+    ConstructOpImmSlli(
+        r2, r2, 3U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SRLI, fc.shiftQuotient);
+    // 用输入值减去“近似商×10”，算出剩余值
+    ConstructOpImmSlli(
+        r2, r3, 3U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SLLI, fc.timesEight);
+    ConstructOpImmSlli(
+        r2, r4, 1U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SLLI, fc.timesTwo);
+    ConstructOpOp(r3, r4, r3, RT_STARS_COND_ISA_OP_FUNC3_ADD, RT_STARS_COND_ISA_OP_FUNC7_ADD, fc.addProduct);
+    ConstructOpOp(r1, r3, r1, RT_STARS_COND_ISA_OP_FUNC3_SUB, RT_STARS_COND_ISA_OP_FUNC7_SUB, fc.remainder);
+    // 剩余值不足10时保持原商，否则将商加1，得到正确结果
+    ConstructOpImmAndi(r1, r3, 6U, RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI, fc.addCorrection);
+    ConstructOpImmSlli(
+        r3, r3, 4U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SRLI, fc.shiftCorrection);
+    ConstructOpOp(r2, r3, r2, RT_STARS_COND_ISA_OP_FUNC3_ADD, RT_STARS_COND_ISA_OP_FUNC7_ADD, fc.correctQuotient);
+}
+
+static void ConstructTimestampDivideFc(RtStarsTimestampFor50MHzFc& fc)
+{
+    // 除以50：除以10 → 乘以2 → 除以10，最终商放在r2
+    ConstructTimestampDivideTenFc(fc.first);
+    ConstructOpImmSlli(
+        r2, r1, 1U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SLLI, fc.timesTwo);
+    ConstructTimestampDivideTenFc(fc.second);
+}
+
+static void ConstructTimestampDivideFc(RtStarsTimestampFor1GHzFc& fc)
+{
+    // 除以1000：连续三次除以10，最终商放在r2
+    ConstructTimestampDivideTenFc(fc.first);
+    ConstructOpImmSlli(
+        r2, r1, 0U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SLLI, fc.copyFirstQuotient);
+    ConstructTimestampDivideTenFc(fc.second);
+    ConstructOpImmSlli(
+        r2, r1, 0U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SLLI, fc.copySecondQuotient);
+    ConstructTimestampDivideTenFc(fc.third);
+}
+
+static void ConstructTimestampIndexFc(
+    RtStarsTimestampGeneralModuloFc& fc, const uint32_t recordCapacity, const uint64_t offsetStart)
+{
+    // 计算 index=count%recordCapacity，得到本次记录的写入下标，结果放在r2
+    // 以count为初始剩余值，把记录容量放大作为起始除数
+    uint32_t firstStep = 0U;
+    for (uint32_t value = recordCapacity; value > 1U; value >>= 1U) {
+        ++firstStep;
+    }
+    const uint64_t shiftedDivisor = static_cast<uint64_t>(recordCapacity)
+                                    << (STARS_TIMESTAMP_GENERAL_MODULO_BITS - 1U - firstStep);
+    ConstructOpImmAndi(r1, r2, 0U, RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI, fc.copyCount);
+    ConstructLHWI(r3, shiftedDivisor, fc.divisorHigh);
+    ConstructLLWI(r3, shiftedDivisor, fc.divisorLow);
+    const uint64_t firstOffset =
+        (offsetStart + offsetof(RtStarsTimestampGeneralModuloFc, steps) + firstStep * sizeof(fc.steps[0])) /
+        sizeof(uint32_t);
+    ConstructSetJumpPcFc(r4, firstOffset, fc.jumpToFirst);
+    ConstructBranch(r0, r0, RT_STARS_COND_ISA_BRANCH_FUNC3_BEQ, static_cast<uint8_t>(firstOffset & 0xFU), fc.first);
+    // 每轮比较剩余值和除数：够减就减，不够就跳过，再把除数缩小一半
+    // 处理完原始容量后，剩余值就是 count%recordCapacity
+    for (uint32_t bit = firstStep; bit < STARS_TIMESTAMP_GENERAL_MODULO_BITS; ++bit) {
+        auto& step = fc.steps[bit];
+        const uint64_t shiftOffset = (offsetStart + offsetof(RtStarsTimestampGeneralModuloFc, steps) +
+                                      bit * sizeof(step) + offsetof(RtStarsTimestampGeneralModuloStep, shiftDivisor)) /
+                                     sizeof(uint32_t);
+        ConstructSetJumpPcFc(r4, shiftOffset, step.jumpToShift);
+        ConstructBranch(
+            r2, r3, RT_STARS_COND_ISA_BRANCH_FUNC3_BLTU, static_cast<uint8_t>(shiftOffset & 0xFU), step.less);
+        ConstructOpOp(r2, r3, r2, RT_STARS_COND_ISA_OP_FUNC3_SUB, RT_STARS_COND_ISA_OP_FUNC7_SUB, step.subtract);
+        ConstructOpImmSlli(
+            r3, r3, 1U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SRLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SRLI, step.shiftDivisor);
+    }
+}
+
+static void ConstructTimestampIndexFc(
+    RtStarsTimestampBitwiseAndFc& fc, const uint32_t recordCapacity, const uint64_t offsetStart)
+{
+    // 容量是2的幂时，用count&(recordCapacity-1)直接计算写入下标
+    // 输入count在r1，结果放在r2
+    UNUSED(offsetStart);
+    ConstructLHWI(r4, recordCapacity - 1U, fc.maskHigh);
+    ConstructLLWI(r4, recordCapacity - 1U, fc.maskLow);
+    ConstructOpOp(r1, r4, r2, RT_STARS_COND_ISA_OP_FUNC3_AND, RT_STARS_COND_ISA_OP_FUNC7_AND, fc.index);
+}
+
+template <typename IndexFc, typename DivideFc>
+static void ConstructTimestampFc(RtStarsTimestampFc<IndexFc, DivideFc>& fc, const RtStarsTimestampFcPara& fcPara)
+{
+    using TimestampFc = RtStarsTimestampFc<IndexFc, DivideFc>;
+    // 1. 切到物理地址模式读取SYSCNT到r1，再恢复虚拟地址模式
+    constexpr uint64_t axiUserVaCfgMask = 0x100000001ULL;
+    ConstructLHWI(r4, axiUserVaCfgMask, fc.readClock.lhwiMask);
+    ConstructLLWI(r4, axiUserVaCfgMask, fc.readClock.llwiMask);
+    ConstructSystemCsr(
+        r4, r0, RT_STARS_COND_CSR_AXI_USER_REG, RT_STARS_COND_ISA_SYSTEM_FUNC3_CSRRC, fc.readClock.usePhysicalAddress);
+    ConstructLoadImm(r1, fcPara.syscntAddr, RT_STARS_COND_ISA_LOAD_IMM_FUNC3_LD, fc.readClock.syscnt);
+    ConstructSystemCsr(
+        r4, r0, RT_STARS_COND_CSR_AXI_USER_REG, RT_STARS_COND_ISA_SYSTEM_FUNC3_CSRRS, fc.readClock.restoreAddressMode);
+
+    // 2. 将计数值换算为微秒时间戳，先放入r2，再复制到r5保存
+    ConstructTimestampDivideFc(fc.divideTicks);
+    ConstructOpImmAndi(r2, r5, 0U, RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI, fc.saveTimestamp);
+    // 3. 从counterPtr读取本次记录序号count，放入r1
+    ConstructLoadImm(r1, fcPara.counterAddr, RT_STARS_COND_ISA_LOAD_IMM_FUNC3_LD, fc.loadCount);
+    // 4. 计算本次写入下标count%recordCapacity，放入r2
+    ConstructTimestampIndexFc(fc.index, fcPara.recordCapacity, offsetof(TimestampFc, index));
+
+    // 5. 按每条16字节计算记录地址放入r3，再写入时间戳和count
+    ConstructOpImmSlli(
+        r2, r2, 4U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SLLI,
+        fc.storeRecord.shiftIndex);
+    ConstructLHWI(r3, fcPara.memAddr, fc.storeRecord.addressHigh);
+    ConstructLLWI(r3, fcPara.memAddr, fc.storeRecord.addressLow);
+    ConstructOpOp(
+        r3, r2, r3, RT_STARS_COND_ISA_OP_FUNC3_ADD, RT_STARS_COND_ISA_OP_FUNC7_ADD, fc.storeRecord.addAddress);
+    ConstructStore(r3, r5, 0U, RT_STARS_COND_ISA_STORE_FUNC3_SD, fc.storeRecord.timestamp);
+    ConstructStore(r3, r1, sizeof(uint64_t), RT_STARS_COND_ISA_STORE_FUNC3_SD, fc.storeRecord.count);
+
+    // 6. 将count加1写回counterPtr，供下一次打点使用
+    ConstructLHWI(r2, fcPara.counterAddr, fc.storeRecord.counterHigh);
+    ConstructLLWI(r2, fcPara.counterAddr, fc.storeRecord.counterLow);
+    ConstructOpImmAndi(r1, r1, 1U, RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI, fc.storeRecord.incrementCount);
+    ConstructStore(r2, r1, 0U, RT_STARS_COND_ISA_STORE_FUNC3_SD, fc.storeRecord.counter);
+    ConstructNop(fc.storeRecord.end);
+}
+
+template <typename DivideFc>
+static void ConstructTimestampProgramFc(
+    RtStarsTimestampProgramFc<DivideFc>& fc, const RtStarsTimestampFcPara& fcPara, uint32_t& fcSize)
+{
+    // 根据记录容量选择下标算法：2的幂用按位与，其他用取余
+    if ((fcPara.recordCapacity & (fcPara.recordCapacity - 1U)) == 0U) {
+        fc.bitwiseAndProgram = {};
+        ConstructTimestampFc(fc.bitwiseAndProgram, fcPara);
+        fcSize = static_cast<uint32_t>(sizeof(fc.bitwiseAndProgram));
+    } else {
+        fc.generalModuloProgram = {};
+        ConstructTimestampFc(fc.generalModuloProgram, fcPara);
+        fcSize = static_cast<uint32_t>(sizeof(fc.generalModuloProgram));
+    }
+}
+
+rtError_t ConstructTimestampTaskFc(RtStarsTimestampTaskFc& fc, const RtStarsTimestampFcPara& fcPara, uint32_t& fcSize)
+{
+    // 根据每微秒计数次数，选择除以50或1000的程序
+    if (fcPara.ticksPerUs == SYSCNT_TICKS_PER_US_50_MHZ) {
+        ConstructTimestampProgramFc(fc.divide50, fcPara, fcSize);
+    } else if (fcPara.ticksPerUs == SYSCNT_TICKS_PER_US_1_GHZ) {
+        ConstructTimestampProgramFc(fc.divide1000, fcPara, fcSize);
+    } else {
+        RT_LOG(RT_LOG_DEBUG, "Unsupported SYSCNT frequency, ticks_per_us=%u (expected 50 or 1000).", fcPara.ticksPerUs);
+        return RT_ERROR_FEATURE_NOT_SUPPORT;
+    }
+    return RT_ERROR_NONE;
 }
 
 } // namespace runtime

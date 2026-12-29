@@ -16,6 +16,7 @@
 namespace cce {
 namespace runtime {
 
+rtError_t MemWriteTimestamp(void* const memPtr, const uint32_t memSize, void* const counterPtr, Stream* const stm);
 rtError_t MemWriteValue(const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm);
 rtError_t MemWaitValue(const void* const devAddr, const uint64_t value, const uint32_t flag, Stream* const stm);
 rtError_t ReduceAsync(

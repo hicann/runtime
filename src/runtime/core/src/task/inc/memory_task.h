@@ -19,6 +19,7 @@
 namespace cce {
 namespace runtime {
 
+class Device;
 struct TaskSqeInfo;
 struct TaskUpdateParams;
 struct TaskUpdateItem;
@@ -107,6 +108,12 @@ rtError_t UpdateD2HTaskInit(
 rtError_t MemcpyAsyncTaskPrepare(TaskInfo* const updateTask, void** const hostAddr);
 rtError_t UpdateTaskD2HSubmit(const TaskInfo* const updateTask, void* sqeAddr, Stream* const stm);
 rtError_t UpdateTaskH2DSubmit(TaskInfo* const updateTask, Stream* const stm, void* sqeDeviceAddr);
+
+rtError_t GetTimestampRegisterInfo(const Device* const device, TimestampRegisterInfo& registerInfo);
+rtError_t WriteTimestampTaskInit(
+    TaskInfo* const taskInfo, void* const memPtr, const uint32_t memSize, void* const counterPtr,
+    const TimestampRegisterInfo& registerInfo);
+void WriteTimestampTaskUnInit(TaskInfo* const taskInfo);
 
 rtError_t MemWriteValueTaskInit(TaskInfo* taskInfo, const void* const devAddr, const uint64_t value);
 void MemWriteTaskUnInit(TaskInfo* taskInfo);
