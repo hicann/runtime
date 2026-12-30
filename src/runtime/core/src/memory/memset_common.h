@@ -25,6 +25,8 @@ class Device;
 constexpr uint64_t MEMSET_SQE_MAX_LEN = 0x100000000ULL; // A zero lengthMove encodes a full 4 GiB SQE.
 rtError_t CreateMemsetHostBuffer(
     const Device& device, const uint64_t size, const uint32_t fillVal, std::shared_ptr<void>& buffer);
+rtError_t CreateMemsetD32HostBuffer(
+    const Device& device, const uint64_t count, const uint32_t fillVal, std::shared_ptr<void>& buffer);
 
 void MemsetD32Optimized(uint32_t* dst, uint32_t value, size_t count);
 // Perform 32-bit fill on Host memory (using SIMD acceleration)
@@ -32,10 +34,11 @@ rtError_t MemsetD32OnHost(void* dst, uint64_t destMax, uint32_t value, uint64_t 
 // Perform 32-bit fill on Device memory: unified entry, dispatches by sync/async and data size
 rtError_t MemsetD32OnDevice(
     void* dst, uint64_t destMax, uint32_t value, uint64_t count, Stream* stm, bool isAsync, uint32_t memDevId,
-    const Device* const device);
+    const Device* const device, MemsetCaptureArgs* const captureArgs = nullptr);
 // Perform 32-bit fill on Device memory via block-by-block Host→Device DMA copy
 rtError_t MemsetD32OnDeviceByMemcpy(
-    void* dst, uint64_t destMax, uint32_t value, uint64_t count, Stream* stm, bool isAsync);
+    void* dst, uint64_t destMax, uint32_t value, uint64_t count, Stream* stm, bool isAsync,
+    MemsetCaptureArgs* const captureArgs = nullptr);
 rtError_t DevMemSetAsyncByMemcpy(
     Stream* const stm, void* const ptr, const uint64_t destMax, const uint32_t fillVal, const uint64_t fillCount,
     MemsetCaptureArgs* const captureArgs = nullptr);

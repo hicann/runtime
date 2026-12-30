@@ -23,6 +23,7 @@
 #include "cmodel_driver.h"
 #include "thread_local_container.hpp"
 #include "../../common/rt_utest_context_reset_helper.hpp"
+#include "../../common/rt_utest_errmsg_helper.hpp"
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -176,10 +177,23 @@ TEST_F(MemsetTaskTest, MemsetD32OnHost_zero_count)
     }
 }
 
+TEST_F(MemsetTaskTest, MemsetD32OnDevice_count_overflows_byte_size)
+{
+    constexpr uint64_t maxCount = UINT64_MAX / sizeof(uint32_t);
+    ut::ClearErrMsgIfEnabled();
+    EXPECT_EQ(
+        MemsetD32OnDevice(nullptr, UINT64_MAX, 0U, maxCount + 1U, nullptr, true, 0U, nullptr), RT_ERROR_INVALID_VALUE);
+    ut::ExpectErrMsgFieldsIfEnabled(
+        "EE1003", {"asynchronously", "count", std::to_string(maxCount + 1U), "[0, " + std::to_string(maxCount) + "]"});
+}
+
 TEST_F(MemsetTaskTest, MemsetD32OnDevice_totalBytes_exceeds_destMax)
 {
+    ut::ClearErrMsgIfEnabled();
     rtError_t error = MemsetD32OnDevice(nullptr, 8U, 0xABABABABU, 10U, nullptr, false, 0U, nullptr);
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
+    ut::ExpectErrMsgFieldsIfEnabled(
+        "EE1003", {"synchronously", "value 40 for parameter totalBytes", "(0, 8] bytes", "count * 4 <= destMax"});
 }
 
 TEST_F(MemsetTaskTest, MemsetD32OnDeviceUsesExplicitDeviceCallback)

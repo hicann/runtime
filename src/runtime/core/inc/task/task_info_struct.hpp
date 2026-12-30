@@ -69,6 +69,7 @@ struct MemsetCaptureArgs {
     rtMemsetTaskParams originalParams;
     rtPtrAttributes_t originalDstAttributes;
     TaskInfo* firstTask;
+    uint64_t singleMaxSize = 0U;
 };
 
 struct MemcpyCaptureArgs {
@@ -174,6 +175,7 @@ struct MemcpyTaskUpdateInfo {
     struct DMA_ADDR dmaAddr;
     std::optional<uint32_t> copyType;
     std::shared_ptr<void> memsetSource;
+    bool isMemsetH2D{false};
 };
 
 struct KernelTaskUpdateItemInfo {

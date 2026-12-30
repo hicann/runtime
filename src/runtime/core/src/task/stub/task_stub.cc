@@ -9,6 +9,7 @@
  */
 
 #include "base.hpp"
+#include "memset_common.h"
 #include "task_to_sqe.hpp"
 #include "sq_exec_times_addr_task.h"
 
@@ -31,6 +32,16 @@ rtError_t SendTaskToSetSqExecTimesAddr(Device* const dev)
 rtError_t SendTaskToUnsetSqExecTimesAddr(Device* const dev)
 {
     UNUSED(dev);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t CreateMemsetD32HostBuffer(
+    const Device& device, const uint64_t count, const uint32_t fillVal, std::shared_ptr<void>& buffer)
+{
+    UNUSED(device);
+    UNUSED(count);
+    UNUSED(fillVal);
+    UNUSED(buffer);
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 

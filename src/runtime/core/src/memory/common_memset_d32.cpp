@@ -35,41 +35,58 @@ rtError_t MemsetD32OnHost(void* dst, uint64_t destMax, uint32_t value, uint64_t 
     return RT_ERROR_NONE;
 }
 
-// Single block: HostMemAlloc -> SIMD fill -> DMA copy -> HostMemFree.
-// sync uses MemCopySync, async uses MemcopyAsync with shared_ptr deferred release.
-static rtError_t MemsetD32OnDeviceSingleBlock(
-    void* curDst, uint64_t remainingMax, uint32_t value, uint64_t curCount, Stream* stm, bool isAsync, Device* device)
+rtError_t CreateMemsetD32HostBuffer(
+    const Device& device, const uint64_t count, const uint32_t fillVal, std::shared_ptr<void>& buffer)
 {
+    COND_RETURN_ERROR(
+        count > (UINT64_MAX / sizeof(uint32_t)), RT_ERROR_INVALID_VALUE,
+        "D32 memset count=%" PRIu64 " overflows byte size.", count);
+    const uint64_t size = count * sizeof(uint32_t);
+    Driver* const driver = device.Driver_();
+    void* hostPtr = nullptr;
+    const uint32_t deviceId = device.Id_();
+    const rtError_t error = driver->HostMemAlloc(&hostPtr, size, deviceId, 0, 0);
+    ERROR_RETURN(error, "Host alloc failed, size=%" PRIu64 "B, retCode=%#x.", size, static_cast<uint32_t>(error));
+    NULL_PTR_RETURN_MSG(hostPtr, RT_ERROR_MEMORY_ALLOCATION);
+    buffer.reset(hostPtr, [driver, deviceId](void* ptr) {
+        const rtError_t freeError = driver->HostMemFree(ptr);
+        if (freeError != RT_ERROR_NONE) {
+            RT_LOG(
+                RT_LOG_ERROR, "Failed to free D32 memset host buffer, device_id=%u, retCode=%#x.", deviceId,
+                static_cast<uint32_t>(freeError));
+        }
+    });
+    MemsetD32Optimized(static_cast<uint32_t*>(hostPtr), fillVal, static_cast<size_t>(count));
+    return RT_ERROR_NONE;
+}
+
+// Each H2D fragment retains the block until its DMA completes.
+static rtError_t MemsetD32OnDeviceSingleBlock(
+    void* curDst, uint64_t remainingMax, uint32_t value, uint64_t curCount, Stream* stm, bool isAsync, Device* device,
+    MemcpyCaptureArgs* const copyArgs)
+{
+    std::shared_ptr<void> hostBuffer;
+    rtError_t error = CreateMemsetD32HostBuffer(*device, curCount, value, hostBuffer);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     const uint64_t curBytes = curCount * sizeof(uint32_t);
-
-    void* tempHostBuf = nullptr;
-    const rtError_t allocError = device->Driver_()->HostMemAlloc(&tempHostBuf, curBytes, device->Id_(), 0, 0);
-    if (allocError != RT_ERROR_NONE) {
-        RT_LOG(
-            RT_LOG_ERROR, "Failed to allocate temp host memory for block, size=%" PRIu64 "(bytes), retCode=%#x.",
-            curBytes, static_cast<uint32_t>(allocError));
-        return allocError;
+    if (!isAsync) {
+        return device->Driver_()->MemCopySync(
+            curDst, remainingMax, hostBuffer.get(), curBytes, RT_MEMCPY_HOST_TO_DEVICE);
     }
 
-    uint32_t* tempPtr = static_cast<uint32_t*>(tempHostBuf);
-    MemsetD32Optimized(tempPtr, value, curCount);
-
-    rtError_t copyError = RT_ERROR_NONE;
-    if (isAsync) {
-        uint64_t realSize = 0;
-        std::shared_ptr<void> tempHostBufGuard(
-            tempHostBuf, [device](void* ptr) { (void)device->Driver_()->HostMemFree(ptr); });
-        copyError = MemcopyAsync(
-            curDst, remainingMax, tempHostBuf, curBytes, RT_MEMCPY_HOST_TO_DEVICE, stm, &realSize, tempHostBufGuard);
-    } else {
-        copyError =
-            device->Driver_()->MemCopySync(curDst, remainingMax, tempHostBuf, curBytes, RT_MEMCPY_HOST_TO_DEVICE);
-        (void)device->Driver_()->HostMemFree(tempHostBuf);
-    }
-
-    if (copyError != RT_ERROR_NONE) {
-        RT_LOG(RT_LOG_ERROR, "Failed to copy memory for block, retCode=%#x.", static_cast<uint32_t>(copyError));
-        return copyError;
+    uint64_t offset = 0U;
+    while (offset < curBytes) {
+        const uint64_t requested = curBytes - offset;
+        uint64_t realSize = 0U;
+        error = MemcopyAsync(
+            static_cast<char*>(curDst) + offset, remainingMax - offset, static_cast<char*>(hostBuffer.get()) + offset,
+            requested, RT_MEMCPY_HOST_TO_DEVICE, stm, &realSize, hostBuffer, nullptr, nullptr, copyArgs);
+        ERROR_RETURN(error, "Failed to copy D32 block, retCode=%#x.", static_cast<uint32_t>(error));
+        COND_RETURN_ERROR(
+            (realSize == 0U) || (realSize > requested), RT_ERROR_DRV_ERR,
+            "Invalid D32 transfer size=%" PRIu64 ", valid range=(0, %" PRIu64 "] bytes, requested=%" PRIu64 ".",
+            realSize, requested, requested);
+        offset += realSize;
     }
     return RT_ERROR_NONE;
 }
@@ -78,7 +95,8 @@ static rtError_t MemsetD32OnDeviceSingleBlock(
 // each block is SIMD-filled on host side then DMA-copied to device.
 // Block size is from MemcpyAsync single max copy size.
 rtError_t MemsetD32OnDeviceByMemcpy(
-    void* dst, uint64_t destMax, uint32_t value, uint64_t count, Stream* stm, bool isAsync)
+    void* dst, uint64_t destMax, uint32_t value, uint64_t count, Stream* stm, bool isAsync,
+    MemsetCaptureArgs* const captureArgs)
 {
     // Dynamically get block size (consistent with MemcpyAsync)
     const uint64_t blockBytes = CalculateMemcpyAsyncSingleMaxSize(RT_MEMCPY_HOST_TO_DEVICE);
@@ -92,6 +110,11 @@ rtError_t MemsetD32OnDeviceByMemcpy(
         "MemsetD32OnDevice: using block size=%" PRIu64 " bytes (%" PRIu64 " elements), total count=%" PRIu64,
         blockBytes, blockCount, count);
 
+    MemcpyCaptureArgs copyArgs = {};
+    copyArgs.memsetArgs = captureArgs;
+    if (captureArgs != nullptr) {
+        captureArgs->singleMaxSize = blockBytes;
+    }
     uint64_t remainingCount = count;
     uint64_t doneBytes = 0;
     const uint64_t totalBytes = count * sizeof(uint32_t);
@@ -103,7 +126,8 @@ rtError_t MemsetD32OnDeviceByMemcpy(
         void* curDst = static_cast<char*>(dst) + doneBytes;
         uint64_t remainingMax = destMax - doneBytes;
 
-        const rtError_t err = MemsetD32OnDeviceSingleBlock(curDst, remainingMax, value, curCount, stm, isAsync, device);
+        const rtError_t err = MemsetD32OnDeviceSingleBlock(
+            curDst, remainingMax, value, curCount, stm, isAsync, device, captureArgs != nullptr ? &copyArgs : nullptr);
         if (err != RT_ERROR_NONE) {
             return err;
         }
@@ -190,15 +214,19 @@ rtError_t MemsetD32OnDeviceByBatch(void* dst, uint64_t destMax, uint32_t value, 
 // - Sync: >= 2MB goes ByBatch, < 2MB goes ByMemcpy
 rtError_t MemsetD32OnDevice(
     void* dst, uint64_t destMax, uint32_t value, uint64_t count, Stream* stm, bool isAsync, uint32_t memDevId,
-    const Device* const device)
+    const Device* const device, MemsetCaptureArgs* const captureArgs)
 {
+    const char* const funcDesc =
+        isAsync ? "Setting the memory content to a specified 32-bit unsigned integer value asynchronously" :
+                  "Setting the memory content to a specified 32-bit unsigned integer value synchronously";
+    constexpr uint64_t maxCount = UINT64_MAX / sizeof(uint32_t);
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        count > maxCount, RT_ERROR_INVALID_VALUE, funcDesc, count,
+        RtFmtMsg("[0, %" PRIu64 "] elements, with count * 4 <= destMax", maxCount));
     const uint64_t totalBytes = count * sizeof(uint32_t);
-    if (totalBytes > destMax) {
-        RT_LOG(
-            RT_LOG_ERROR, "Total size exceeds destMax, totalBytes=%" PRIu64 ", destMax=%" PRIu64 ".", totalBytes,
-            destMax);
-        return RT_ERROR_INVALID_VALUE;
-    }
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        totalBytes > destMax, RT_ERROR_INVALID_VALUE, funcDesc, totalBytes,
+        RtFmtMsg("(0, %" PRIu64 "] bytes (count * 4 <= destMax)", destMax));
 
     NULL_PTR_RETURN_MSG(device, RT_ERROR_DEVICE_NULL);
     // Only async path tries SDMA Memset
@@ -207,7 +235,7 @@ rtError_t MemsetD32OnDevice(
         const DevProperties& props = device->GetDevProperties();
         if (IsSupportMemsetTask(memDevId, device->Id_(), props)) {
             return DevMemSetAsyncByMemset(
-                stm, dst, destMax, value, totalBytes, static_cast<uint32_t>(sizeof(uint32_t)));
+                stm, dst, destMax, value, totalBytes, static_cast<uint32_t>(sizeof(uint32_t)), captureArgs);
         }
     }
 
@@ -222,8 +250,7 @@ rtError_t MemsetD32OnDevice(
         return MemsetD32OnDeviceByBatch(dst, destMax, value, count, memDevId);
     }
 
-    // Fallback path (sync or async without memset task support)
-    return MemsetD32OnDeviceByMemcpy(dst, destMax, value, count, stm, isAsync);
+    return MemsetD32OnDeviceByMemcpy(dst, destMax, value, count, stm, isAsync, captureArgs);
 }
 } // namespace runtime
 } // namespace cce

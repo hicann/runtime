@@ -713,7 +713,10 @@ rtError_t ApiImpl::MemsetD32Async(
         COND_RETURN_AND_MSG_INVALID_CONTEXT_STREAM_WITH_FUNC_DESC(
             curStm, curCtx, RT_ERROR_STREAM_CONTEXT,
             "Setting the memory content to a specified 32-bit unsigned integer value asynchronously");
-        return MemsetD32OnDevice(dst, destMax, value, count, curStm, true, attr.location.id, curStm->Device_());
+        MemsetCaptureArgs args = {{dst, static_cast<int32_t>(value), static_cast<size_t>(count), 4U}, attr, nullptr};
+        MemsetCaptureArgs* const captureArgs = curStm->IsCapturing() ? &args : nullptr;
+        return MemsetD32OnDevice(
+            dst, destMax, value, count, curStm, true, attr.location.id, curStm->Device_(), captureArgs);
     }
 }
 

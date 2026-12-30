@@ -76,6 +76,7 @@
 #include "runtime_task_manager.h"
 #include "program.hpp"
 #include "memory_task.h"
+#include "memset_common.h"
 #include "stream_c.hpp"
 #include "device_sq_cq_pool.hpp"
 #include "device_error_proc.hpp"
@@ -1091,6 +1092,14 @@ TEST_F(TinyStubTest, task_stub)
     RtTimeoutConfig timeoutConfig;
     ret = UpdateTimeoutConfigTaskSubmitDavid(nullptr, timeoutConfig);
     EXPECT_EQ(ret, RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(TinyStubTest, D32HostBufferStubIsUnsupported)
+{
+    RawDevice device(0U);
+    std::shared_ptr<void> hostBuffer;
+    EXPECT_EQ(CreateMemsetD32HostBuffer(device, 4U, 0x12345678U, hostBuffer), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(hostBuffer, nullptr);
 }
 
 TEST_F(TinyStubTest, easy_model_stub)
