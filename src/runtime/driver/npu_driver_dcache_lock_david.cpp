@@ -50,6 +50,12 @@ rtError_t AllocAddrForDcache(const uint32_t deviceId, void*& dcacheAddr, const u
         &halMemAddressReserve == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT,
         "[drv api] halMemAddressReserve does not exist");
     COND_RETURN_WARN(&halMemMap == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT, "[drv api] halMemMap does not exist");
+    uint32_t phyId = 0U;
+    drvError_t drvRet = drvDeviceGetPhyIdByIndex(deviceId, &phyId);
+    if (drvRet != DRV_ERROR_NONE) {
+        RT_LOG(RT_LOG_WARNING, "[drv api] drvDeviceGetPhyIdByIndex failed, drvRet=%u, deviceId=%u.", drvRet, deviceId);
+        return RT_ERROR_DCACHE_MEM_ALLOC_FAIL;
+    }
     size_t outSize = 0;
     struct drv_mem_prop prop;
     drv_mem_handle_t* handle = nullptr;
@@ -62,7 +68,7 @@ rtError_t AllocAddrForDcache(const uint32_t deviceId, void*& dcacheAddr, const u
     const uint64_t readSize = (size % MEM_CTRL_TWO_M_GRANULARITY == 0U) ?
                                   size :
                                   ((size / MEM_CTRL_TWO_M_GRANULARITY + 1U) * MEM_CTRL_TWO_M_GRANULARITY);
-    drvError_t drvRet = halMemCreate(&handle, readSize, &prop, 0U);
+    drvRet = halMemCreate(&handle, readSize, &prop, 0U);
     if (drvRet != DRV_ERROR_NONE || handle == nullptr) {
         RT_LOG(
             RT_LOG_WARNING, "[drv api] halMemCreate failed, drvRet=%u, size=%lld, readSize=%lld.", drvRet, size,
@@ -70,7 +76,7 @@ rtError_t AllocAddrForDcache(const uint32_t deviceId, void*& dcacheAddr, const u
         return RT_ERROR_DCACHE_MEM_ALLOC_FAIL;
     }
     void* addr = nullptr;
-    const uint64_t offset = deviceId * DCACHE_LOCK_DEVICE_OFFSET;
+    const uint64_t offset = phyId * DCACHE_LOCK_DEVICE_OFFSET;
     drvRet = halMemGetAddressReserveRange(&addr, &outSize, MEM_ADDR_RESERVE_TYPE_DCACHE, 0U);
     if ((drvRet != DRV_ERROR_NONE) || (addr == nullptr) || (static_cast<uint64_t>(outSize) < offset)) {
         (void)halMemRelease(handle);
