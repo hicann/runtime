@@ -137,7 +137,7 @@ target_link_libraries(acp PRIVATE
     $<BUILD_INTERFACE:adump_headers>
     $<BUILD_INTERFACE:slog_headers>
     c_sec
-    unified_dlog
+    slog
     mmpa
 )
 
@@ -311,7 +311,7 @@ target_link_libraries(profinj PRIVATE
     $<BUILD_INTERFACE:adump_headers>
     c_sec
     mmpa
-    unified_dlog
+    slog
 )
 
 install(TARGETS profinj OPTIONAL

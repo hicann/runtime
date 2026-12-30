@@ -331,7 +331,7 @@ target_link_libraries(profimpl_fwk_share PRIVATE
     $<BUILD_INTERFACE:slog_headers>
     $<BUILD_INTERFACE:npu_runtime_headers>
     c_sec
-    unified_dlog
+    alog
     mmpa
     error_manager
     # 1911EP/310B adda compatibility dependency; remove after sunset.
