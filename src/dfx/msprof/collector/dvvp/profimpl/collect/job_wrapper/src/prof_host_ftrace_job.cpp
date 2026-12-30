@@ -230,7 +230,7 @@ std::string CollectorInstallRoot(const std::string& collector)
     return dir.empty() ? std::string(".") : dir;
 }
 
-// Directory holding libascendalog.so: <root>/<arch>-linux/lib64. The package arch tag does not always
+// Directory holding libunified_dlog.so: <root>/<arch>-linux/lib64. The package arch tag does not always
 // match uname, so the arch name is tried first and <root>/*-linux/lib64 is scanned as a fallback.
 std::string ArchLibDirectory(const std::string& root)
 {
