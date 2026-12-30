@@ -84,7 +84,7 @@ bool PluginVersionManager::CompareHostDeviceCompatPluginVersion(const std::strin
             pkgPureName.c_str());
         return false;
     }
-    if (ctx_.deviceIdle) {
+    if (ctx_.pluginCompatIdle) {
         TSD_RUN_INFO("device is idle, plugin pkg:%s fallback to checkcode comparison", pkgPureName.c_str());
         return !hashStore_.IsCommonSinkHostAndDevicePkgSame(pkgPureName);
     }
@@ -117,9 +117,11 @@ void PluginVersionManager::HandleDevicePluginVersionRsp(const HDCMessage& msg)
             "device plugin pkg:%s version:%s timestamp:%s", info.package_name().c_str(), ver.version.c_str(),
             ver.timestamp.c_str());
     }
-    ctx_.deviceIdle = msg.device_idle();
+    ctx_.pluginCompatIdle = msg.device_idle();
     ctx_.pkgRspCode = ((msg.tsd_rsp_code() == 0U) ? ResponseCode::SUCCESS : ResponseCode::FAIL);
-    TSD_RUN_INFO("device plugin info rsp, pkgCount:%d, idle:%d", msg.device_plugin_versions_size(), ctx_.deviceIdle);
+    TSD_RUN_INFO(
+        "device plugin info rsp, pkgCount:%d, pluginCompatIdle:%d", msg.device_plugin_versions_size(),
+        ctx_.pluginCompatIdle);
 }
 
 } // namespace tsd
