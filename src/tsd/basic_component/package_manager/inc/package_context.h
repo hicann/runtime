@@ -25,6 +25,7 @@ public:
 
     ResponseCode pkgRspCode = ResponseCode::FAIL;
     bool deviceIdle = false;
+    bool pluginCompatIdle = false;
     bool getCheckCodeRetrySupport = false;
     std::string loadPackageErrorMsg;
     bool aicpuPackageExistInDevice = false;

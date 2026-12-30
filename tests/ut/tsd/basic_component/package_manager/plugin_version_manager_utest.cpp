@@ -183,7 +183,7 @@ TEST_F(PluginVersionManagerComponentTest, ShouldLoadCompatPluginPkg_DeviceIdleFa
     ProcessModeManager pm(deviceId, 0);
     pm.GetPackageManager().pluginVersion_.SetPluginUpdateStrategy(tsd::PluginUpdateStrategy::PLUGIN_NOT_FORCE_UPDATE);
     pm.GetPackageManager().pluginVersion_.SetHasComputedPluginStrategy(true);
-    pm.GetPackageManager().ctx_.deviceIdle = true;
+    pm.GetPackageManager().ctx_.pluginCompatIdle = true;
     PackageProcessConfig::GetInstance()->hostPluginVersions_["cann-hcomm-compat.tar.gz"] = {
         "8.4.0", "20260114_115609804"};
     pm.GetPackageManager().pluginVersion_.GetDevicePluginVersions()["cann-hcomm-compat.tar.gz"] = {
@@ -299,12 +299,14 @@ TEST_F(PluginVersionManagerComponentTest, HandleDevicePluginVersionRsp_FailureCo
 TEST_F(PluginVersionManagerComponentTest, HandleDevicePluginVersionRsp_StoresIdleFlag)
 {
     ProcessModeManager manager(deviceId, 0);
+    manager.GetPackageManager().ctx_.deviceIdle = true;
     HDCMessage msg;
     msg.set_tsd_rsp_code(0U);
     msg.set_device_idle(true);
 
     manager.GetPackageManager().pluginVersion_.HandleDevicePluginVersionRsp(msg);
 
+    EXPECT_TRUE(manager.GetPackageManager().ctx_.pluginCompatIdle);
     EXPECT_TRUE(manager.GetPackageManager().ctx_.deviceIdle);
 
     HDCMessage idleClearedMsg;
@@ -312,5 +314,6 @@ TEST_F(PluginVersionManagerComponentTest, HandleDevicePluginVersionRsp_StoresIdl
     idleClearedMsg.set_device_idle(false);
     manager.GetPackageManager().pluginVersion_.HandleDevicePluginVersionRsp(idleClearedMsg);
 
-    EXPECT_FALSE(manager.GetPackageManager().ctx_.deviceIdle);
+    EXPECT_FALSE(manager.GetPackageManager().ctx_.pluginCompatIdle);
+    EXPECT_TRUE(manager.GetPackageManager().ctx_.deviceIdle);
 }
