@@ -359,8 +359,8 @@ aclError aclFinalize()
     if (DataReportMgr().GetMsprofConfig() == StProfConfigType::PROF_CONFIG_PURE_CPU) {
         MSPROF_EVENT("Begin to start with msprof config.");
         ClearSingleton();
-        MsprofConfig* cfg = DataReportMgr().GetMsprofConfigData();
-        if (MsprofStartByPureCpu(cfg) != 0) {
+        MsprofConfig cfg = DataReportMgr().GetMsprofConfigData();
+        if (MsprofStartByPureCpu(&cfg) != 0) {
             MSPROF_LOGE("Failed to MsprofStartByPureCpu.");
             return ACL_ERROR_INVALID_PARAM;
         }

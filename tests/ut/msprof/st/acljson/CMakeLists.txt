@@ -56,6 +56,7 @@ set(testStubSrc
 
 set(testSrc
     testcase/main.cpp
+    testcase/data_report_manager_stest.cpp
     testcase/acljson_milan_stest.cpp
     testcase/acljson_rc_mini_v3_steat.cpp
     testcase/acljson_prof_json_stest.cpp

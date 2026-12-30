@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <unordered_map>
 #include <memory>
+#include <mutex>
 #include <vector>
 #include <thread>
 #include <functional>
@@ -50,13 +51,16 @@ public:
     uint64_t GetBitSwitch();
     void SetMsprofConfig(StProfConfigType type);
     StProfConfigType GetMsprofConfig();
-    MsprofConfig* GetMsprofConfigData();
+    MsprofConfig GetMsprofConfigData();
     void SetSleepTime(int32_t sleepTime);
     int32_t GetSleepTime(void);
+    // 仅供 ST 用例校验待上报模块是否排空，访问 modules_ 时与 SimulateReport 共用 mtx_
+    size_t GetPendingModuleCount();
 
 private:
     int32_t ModuleReport();
     int32_t ReportData(std::shared_ptr<DataReport> report_);
+    void MarkReportFailed(MsprofReporterModuleId moduleId);
     int32_t ProcessSwitch(SwitchProcessCb callback, void* const data, const uint32_t len);
     void ProcessMsprofTxSwitch();
     DataReportManager()
@@ -75,7 +79,10 @@ private:
     StProfConfigType msprofConfig_;
     MsprofConfig cfg_;
     std::vector<std::thread> th_;
+    // 设备模拟线程的 ProcessXxxSwitch 与主线程的 SimulateReport/Get* 并发访问以下成员，统一由 mtx_ 保护
+    std::mutex mtx_;
     std::vector<MsprofReporterModuleId> modules_;
+    std::vector<MsprofReporterModuleId> failedModules_;
     std::unordered_map<MsprofReporterModuleId, std::shared_ptr<DataReport>> reports_;
     uint64_t bitSwitch_;
 };

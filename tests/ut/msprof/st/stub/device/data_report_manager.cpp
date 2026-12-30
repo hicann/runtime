@@ -26,33 +26,46 @@ DataReportManager& DataReportManager::GetInstance()
 
 int32_t DataReportManager::SimulateReport()
 {
-    MSPROF_LOGI(
-        "SimulateReport enter, module count: %zu, msprofTx: %d, thread: %llu.", modules_.size(), msprofTx_ ? 1 : 0,
-        static_cast<unsigned long long>(std::hash<std::thread::id>{}(std::this_thread::get_id())));
     if (msprofTx_) {
         ProcessMsprofTxSwitch();
     }
 
+    // 锁内取走待上报模块并清空，后续只遍历本地快照，避免与设备模拟线程的 emplace_back 竞争
+    std::vector<MsprofReporterModuleId> pendingModules;
+    {
+        std::lock_guard<std::mutex> lk(mtx_);
+        pendingModules = modules_;
+        modules_.clear();
+        failedModules_.clear();
+        rt_ = true;
+    }
+    MSPROF_LOGI(
+        "SimulateReport enter, module count: %zu, msprofTx: %d, thread: %llu.", pendingModules.size(),
+        msprofTx_ ? 1 : 0, static_cast<unsigned long long>(std::hash<std::thread::id>{}(std::this_thread::get_id())));
+
     std::shared_ptr<DataReport> report = nullptr;
     reports_.clear();
-    th_.clear();
-    rt_ = true;
-    for (auto module : modules_) {
+    for (auto module : pendingModules) {
         try {
             report = std::make_shared<DataReport>(module);
             reports_[module] = report;
         } catch (std::exception& e) {
             MSPROF_LOGE("Failed to make shared for DataReport, error message: %s", e.what());
+            // 整批放回等待下次重试：reports_ 每轮开头都会清空，已进入 reports_ 的模块不会重复上报
+            std::lock_guard<std::mutex> lk(mtx_);
+            modules_.insert(modules_.end(), pendingModules.begin(), pendingModules.end());
             return REPORT_FAILED;
         }
     }
 
     auto ret = ModuleReport();
     if (ret != 0) {
+        // 上报失败的模块放回 modules_，下一次 SimulateReport 重试，成功的不再重复
+        std::lock_guard<std::mutex> lk(mtx_);
+        modules_.insert(modules_.end(), failedModules_.begin(), failedModules_.end());
         return REPORT_FAILED;
     }
 
-    modules_.clear();
     return REPORT_SUCCESS;
 }
 
@@ -61,17 +74,27 @@ int32_t DataReportManager::ModuleReport()
     for (auto& report : reports_) {
         th_.push_back(std::thread([this, report]() -> void {
             if (this->ReportData(report.second) != REPORT_SUCCESS) {
-                this->rt_ = false;
+                this->MarkReportFailed(report.first);
             }
         }));
     }
 
     for_each(th_.begin(), th_.end(), std::mem_fn(&std::thread::join));
+    // 全部 join 之后才能清理，否则下一轮 SimulateReport 可能回收仍在运行的线程对象
+    th_.clear();
+    // 工作线程已全部 join，rt_ 的写入在此处可见，无需再加锁
     if (!rt_) {
         return REPORT_FAILED;
     }
 
     return REPORT_SUCCESS;
+}
+
+void DataReportManager::MarkReportFailed(MsprofReporterModuleId moduleId)
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    rt_ = false;
+    failedModules_.push_back(moduleId);
 }
 
 int32_t DataReportManager::ReportData(std::shared_ptr<DataReport> report_)
@@ -126,6 +149,7 @@ int32_t DataReportManager::ProcessAclSwitch(void* const data, const uint32_t len
     return ProcessSwitch(
         [this](uint64_t profSwitch, uint32_t type) {
             if (((profSwitch & PROF_ACL_API) != 0U) && (type == 1U)) {
+                std::lock_guard<std::mutex> lk(this->mtx_);
                 this->modules_.emplace_back(REPORT_MODULE_MAP.at("Acl"));
                 MSPROF_EVENT(
                     "modules_ insert Acl, module count: %zu, thread: %llu.", this->modules_.size(),
@@ -138,6 +162,7 @@ int32_t DataReportManager::ProcessAclSwitch(void* const data, const uint32_t len
 
 int32_t DataReportManager::ProcessGeSwitch(void* const data, const uint32_t len)
 {
+    std::lock_guard<std::mutex> lk(mtx_);
     int32_t ret = ProcessSwitch(
         [this](uint64_t profSwitch, uint32_t type) {
             if (((profSwitch & PROF_GE_API_L1) != 0U) && (type == 1U)) {
@@ -166,6 +191,7 @@ int32_t DataReportManager::ProcessAicpuSwitch(void* const data, const uint32_t l
     return ProcessSwitch(
         [this](uint64_t profSwitch, uint32_t type) {
             if (((profSwitch & PROF_AICPU_TRACE) != 0U) && (type == 1U)) {
+                std::lock_guard<std::mutex> lk(this->mtx_);
                 this->modules_.emplace_back(REPORT_MODULE_MAP.at("Aicpu"));
                 MSPROF_EVENT("modules_ insert, Aicpu.");
             }
@@ -179,6 +205,7 @@ int32_t DataReportManager::ProcessHcclSwitch(void* const data, const uint32_t le
     return ProcessSwitch(
         [this](uint64_t profSwitch, uint32_t type) {
             if (((profSwitch & PROF_HCCL_TRACE) != 0U) && (type == 1U)) {
+                std::lock_guard<std::mutex> lk(this->mtx_);
                 this->modules_.emplace_back(REPORT_MODULE_MAP.at("Hccl"));
                 MSPROF_EVENT("modules_ insert, Hccl.");
             }
@@ -192,6 +219,7 @@ int32_t DataReportManager::ProcessRuntimeSwitch(void* const data, const uint32_t
     return ProcessSwitch(
         [this](uint64_t profSwitch, uint32_t type) {
             if (((profSwitch & PROF_RUNTIME_API) != 0U) && (type == 1U)) {
+                std::lock_guard<std::mutex> lk(this->mtx_);
                 this->modules_.emplace_back(REPORT_MODULE_MAP.at("Runtime"));
                 MSPROF_EVENT("modules_ insert, Runtime.");
             }
@@ -202,6 +230,7 @@ int32_t DataReportManager::ProcessRuntimeSwitch(void* const data, const uint32_t
 
 void DataReportManager::ProcessMsprofTxSwitch()
 {
+    std::lock_guard<std::mutex> lk(mtx_);
     modules_.emplace_back(REPORT_MODULE_MAP.at("MsprofTx"));
     MSPROF_EVENT("modules_ insert, MsprofTx.");
 }
@@ -222,6 +251,7 @@ int32_t DataReportManager::ProcessBitSwitch(void* const data, const uint32_t len
 {
     return ProcessSwitch(
         [this](uint64_t profSwitch, uint32_t type) {
+            std::lock_guard<std::mutex> lk(this->mtx_);
             if (type == 1U) {
                 bitSwitch_ = profSwitch;
                 MSPROF_EVENT("Set bitSwitch: %llx ULL when type is 1.", profSwitch);
@@ -243,13 +273,35 @@ int32_t DataReportManager::ProcessBitSwitch(void* const data, const uint32_t len
         data, len);
 }
 
-uint64_t DataReportManager::GetBitSwitch() { return bitSwitch_; }
+uint64_t DataReportManager::GetBitSwitch()
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    return bitSwitch_;
+}
 
-void DataReportManager::SetMsprofConfig(StProfConfigType type) { msprofConfig_ = type; }
+void DataReportManager::SetMsprofConfig(StProfConfigType type)
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    msprofConfig_ = type;
+}
 
-StProfConfigType DataReportManager::GetMsprofConfig() { return msprofConfig_; }
+StProfConfigType DataReportManager::GetMsprofConfig()
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    return msprofConfig_;
+}
 
-MsprofConfig* DataReportManager::GetMsprofConfigData() { return &cfg_; }
+MsprofConfig DataReportManager::GetMsprofConfigData()
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    return cfg_;
+}
+
+size_t DataReportManager::GetPendingModuleCount()
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    return modules_.size();
+}
 } // namespace Test
 } // namespace Dvvp
 } // namespace Cann
