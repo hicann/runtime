@@ -3329,8 +3329,8 @@ rtError_t ApiErrorDecorator::ModelBindStream(Model* const mdl, Stream* const stm
     const uint32_t modelId = mdl->Id_();
     const int32_t streamId = curStm->Id_();
     RT_LOG(
-        RT_LOG_EVENT, "model_id=%u, stream_id=%d, model_name=%s, flag=%u, group_id=%u.", modelId, streamId,
-        mdl->GetName().c_str(), flag, curStm->GetGroupId());
+        RT_LOG_EVENT, "model_id=%u, stream_id=%d, sq_id=%u, model_name=%s, flag=%u, group_id=%u.", modelId, streamId,
+        curStm->GetSqId(), mdl->GetName().c_str(), flag, curStm->GetGroupId());
 
     const rtError_t error = impl_->ModelBindStream(mdl, curStm, flag);
     ERROR_RETURN(error, "Bind model stream failed, model_id=%u, stream_id=%d, flag=%u.", modelId, streamId, flag);
@@ -3355,8 +3355,8 @@ rtError_t ApiErrorDecorator::ModelUnbindStream(Model* const mdl, Stream* const s
     const uint32_t modelId = mdl->Id_();
     const int32_t streamId = curStm->Id_();
     RT_LOG(
-        RT_LOG_EVENT, "model_id=%u, stream_id=%d, model_name=%s, group_id=%u.", modelId, streamId,
-        mdl->GetName().c_str(), curStm->GetGroupId());
+        RT_LOG_EVENT, "model_id=%u, stream_id=%d, sq_id=%u, model_name=%s, group_id=%u.", modelId, streamId,
+        curStm->GetSqId(), mdl->GetName().c_str(), curStm->GetGroupId());
     const rtError_t error = impl_->ModelUnbindStream(mdl, curStm);
     ERROR_RETURN(error, "Unbind model stream failed, model_id=%u, stream_id=%d.", modelId, streamId);
     return error;
