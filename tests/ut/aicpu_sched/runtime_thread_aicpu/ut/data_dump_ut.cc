@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cerrno>
 #include <cstdlib>
 #include <cstdint>
 #include <cstring>
@@ -20,6 +21,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <sys/stat.h>
@@ -30,10 +32,15 @@
 
 #include <gtest/gtest.h>
 
+#include "aicpu_sched/aicpu_dump_transport/dump_transport_info.h"
+#include "datadump/data_dump_file_encoder.hpp"
+#include "datadump/data_dump_file_format.hpp"
 #include "datadump/data_dump_manager.hpp"
 #include "datadump/data_dump_parser.hpp"
-#include "datadump/data_dump_tlv.hpp"
+#include "datadump/data_dump_step.hpp"
 #include "datadump/data_dump_writer.hpp"
+#include "mockcpp/mockcpp.hpp"
+#include "securec.h"
 
 #define private public
 #include "runtime_thread_aicpu_service.hpp"
@@ -43,16 +50,20 @@ namespace {
 
 using cce::runtime_thread_aicpu::RuntimeThreadAicpuService;
 using cce::runtime_thread_aicpu::datadump::AddressType;
-using cce::runtime_thread_aicpu::datadump::BufferType;
 using cce::runtime_thread_aicpu::datadump::ConstOpDumpInfoPtr;
+using cce::runtime_thread_aicpu::datadump::DataDumpFileDescriptors;
 using cce::runtime_thread_aicpu::datadump::DataDumpManager;
 using cce::runtime_thread_aicpu::datadump::DataDumpParser;
 using cce::runtime_thread_aicpu::datadump::DataDumpTaskType;
 using cce::runtime_thread_aicpu::datadump::DataDumpWriter;
+using cce::runtime_thread_aicpu::datadump::DumpDataType;
 using cce::runtime_thread_aicpu::datadump::DumpInfoAction;
 using cce::runtime_thread_aicpu::datadump::DumpMode;
 using cce::runtime_thread_aicpu::datadump::DumpOutputType;
+using cce::runtime_thread_aicpu::datadump::DumpStepFilter;
+using cce::runtime_thread_aicpu::datadump::EncodeDataDumpFileDescriptors;
 using cce::runtime_thread_aicpu::datadump::InputDumpInfo;
+using cce::runtime_thread_aicpu::datadump::IsDumpStepSelected;
 using cce::runtime_thread_aicpu::datadump::MemoryRegion;
 using cce::runtime_thread_aicpu::datadump::ModelDumpConfig;
 using cce::runtime_thread_aicpu::datadump::ModelDumpInfo;
@@ -61,9 +72,22 @@ using cce::runtime_thread_aicpu::datadump::OpDumpInfo;
 using cce::runtime_thread_aicpu::datadump::OpDumpInfoPtr;
 using cce::runtime_thread_aicpu::datadump::OutputDumpInfo;
 using cce::runtime_thread_aicpu::datadump::ParsedDumpCommand;
+using cce::runtime_thread_aicpu::datadump::ParseDumpStep;
 using cce::runtime_thread_aicpu::datadump::TaskKey;
-using cce::runtime_thread_aicpu::datadump::WorkspaceType;
-namespace tlv = cce::runtime_thread_aicpu::datadump::tlv;
+namespace file_format = cce::runtime_thread_aicpu::datadump::file_format;
+using aicpu::dump::DumpTransAddressType;
+using aicpu::dump::DumpTransBufferInfo;
+using aicpu::dump::DumpTransBufferType;
+using aicpu::dump::DumpTransDumpData;
+using aicpu::dump::DumpTransInputInfo;
+using aicpu::dump::DumpTransModelInfo;
+using aicpu::dump::DumpTransOutputInfo;
+using aicpu::dump::DumpTransportInfo;
+using aicpu::dump::DumpTransStatus;
+using aicpu::dump::DumpTransTaskInfo;
+using aicpu::dump::DumpTransTaskType;
+using aicpu::dump::DumpTransWorkspaceInfo;
+using aicpu::dump::DumpTransWorkspaceType;
 
 struct DataDumpCallbackReport {
     volatile uint16_t phase : 1;
@@ -100,9 +124,18 @@ void AppendBytes(std::vector<uint8_t>& buffer, const void* const data, const siz
 
 void AppendTlv(std::vector<uint8_t>& buffer, const uint32_t type, const std::vector<uint8_t>& value)
 {
-    const tlv::TlvHeader header = {type, static_cast<uint32_t>(value.size())};
+    const file_format::TlvHeader header = {type, static_cast<uint32_t>(value.size())};
     AppendStruct(buffer, header);
     buffer.insert(buffer.end(), value.begin(), value.end());
+}
+
+std::vector<uint8_t> MakeEmptyDescriptor(const file_format::DescriptorType type)
+{
+    std::vector<uint8_t> list;
+    AppendStruct(list, file_format::ListPrefix{0U});
+    std::vector<uint8_t> descriptor;
+    AppendTlv(descriptor, static_cast<uint32_t>(type), list);
+    return descriptor;
 }
 
 void AppendStringTlv(std::vector<uint8_t>& buffer, const uint32_t type, const std::string& value)
@@ -233,15 +266,16 @@ struct DataDumpEndToEndInput {
     DumpOutputType dumpOutputType;
 
     std::array<float, 3U> inputData = {{1.0F, -2.0F, 3.0F}};
-    int32_t inputDataType = 0;
+    int32_t inputDataType = static_cast<int32_t>(DumpDataType::DT_FLOAT);
     int32_t inputFormat = 0;
     std::vector<int64_t> inputShape = {3};
 
     std::array<int32_t, 2U> outputData = {{4, -6}};
-    int32_t outputDataType = 3;
+    int32_t outputDataType = static_cast<int32_t>(DumpDataType::DT_INT32);
     int32_t outputFormat = 2;
     std::vector<int64_t> outputShape = {2};
     int32_t outputOriginalIndex = 0;
+    int32_t outputOriginalDataType = static_cast<int32_t>(file_format::DataType::DT_INT32);
     std::string outputOriginalName = "origin_output";
 };
 
@@ -249,7 +283,9 @@ OpDumpInfo MakeWriterOp(const std::string& dumpPath, const DumpMode dumpMode, co
 {
     std::shared_ptr<ModelDumpConfig> config = std::make_shared<ModelDumpConfig>();
     config->modelId = 42U;
+    config->hasModelId = true;
     config->modelName = "model_name";
+    config->hasModelName = true;
     config->dumpPath = dumpPath;
     config->dumpMode = dumpMode;
     config->dumpOutputType = dumpOutputType;
@@ -289,13 +325,14 @@ std::vector<uint8_t> MakeShapeValue(const std::vector<int64_t>& dimensions)
 std::vector<uint8_t> MakeEndToEndInputList(const DataDumpEndToEndInput& input)
 {
     std::vector<uint8_t> nested;
-    AppendTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::SHAPE), MakeShapeValue(input.inputShape));
-    AppendTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::ORIGINAL_SHAPE), MakeShapeValue(input.inputShape));
+    AppendTlv(nested, static_cast<uint32_t>(file_format::TensorFieldType::SHAPE), MakeShapeValue(input.inputShape));
+    AppendTlv(
+        nested, static_cast<uint32_t>(file_format::TensorFieldType::ORIGINAL_SHAPE), MakeShapeValue(input.inputShape));
 
     std::vector<uint8_t> value;
-    AppendStruct(value, tlv::ListPrefix{1U});
-    const tlv::InputDescPrefix descriptor = {
-        input.inputDataType,
+    AppendStruct(value, file_format::ListPrefix{1U});
+    const file_format::InputDescPrefix descriptor = {
+        static_cast<int32_t>(file_format::DataType::DT_FLOAT),
         input.inputFormat,
         static_cast<int32_t>(AddressType::RAW_ADDR),
         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(input.inputData.data())),
@@ -311,18 +348,20 @@ std::vector<uint8_t> MakeEndToEndInputList(const DataDumpEndToEndInput& input)
 std::vector<uint8_t> MakeEndToEndOutputList(const DataDumpEndToEndInput& input)
 {
     std::vector<uint8_t> nested;
-    AppendTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::SHAPE), MakeShapeValue(input.outputShape));
-    AppendTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::ORIGINAL_SHAPE), MakeShapeValue(input.outputShape));
-    AppendStringTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::ORIGINAL_NAME), input.outputOriginalName);
+    AppendTlv(nested, static_cast<uint32_t>(file_format::TensorFieldType::SHAPE), MakeShapeValue(input.outputShape));
+    AppendTlv(
+        nested, static_cast<uint32_t>(file_format::TensorFieldType::ORIGINAL_SHAPE), MakeShapeValue(input.outputShape));
+    AppendStringTlv(
+        nested, static_cast<uint32_t>(file_format::TensorFieldType::ORIGINAL_NAME), input.outputOriginalName);
 
     std::vector<uint8_t> value;
-    AppendStruct(value, tlv::ListPrefix{1U});
-    const tlv::OutputDescPrefix descriptor = {
-        input.outputDataType,
+    AppendStruct(value, file_format::ListPrefix{1U});
+    const file_format::OutputDescPrefix descriptor = {
+        static_cast<int32_t>(file_format::DataType::DT_INT32),
         input.outputFormat,
         static_cast<int32_t>(AddressType::RAW_ADDR),
         input.outputOriginalIndex,
-        input.outputDataType,
+        input.outputOriginalDataType,
         input.outputFormat,
         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(input.outputData.data())),
         0U,
@@ -336,158 +375,145 @@ std::vector<uint8_t> MakeEndToEndOutputList(const DataDumpEndToEndInput& input)
 
 std::vector<uint8_t> MakeEndToEndLoadInfo(const DataDumpEndToEndInput& input)
 {
+    DumpTransModelInfo model;
+    model.SetFlag(1U);
+    model.SetModelId(input.modelId);
+    model.SetModelName(input.modelName);
+    model.SetDumpPath(input.dumpPath);
+    model.SetStepIdAddr(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&input.stepId)));
+    model.SetDumpData(
+        input.dumpOutputType == DumpOutputType::TENSOR ? DumpTransDumpData::kTensor : DumpTransDumpData::kStats);
+
+    DumpTransInputInfo transportInput;
+    transportInput.SetDataType(input.inputDataType);
+    transportInput.SetFormat(input.inputFormat);
+    transportInput.SetAddress(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(input.inputData.data())));
+    transportInput.SetSize(sizeof(input.inputData));
+    transportInput.SetAddrType(DumpTransAddressType::kRaw);
+    transportInput.SetShape({3U});
+    transportInput.SetOriginShape({3U});
+
+    DumpTransOutputInfo transportOutput;
+    transportOutput.SetDataType(input.outputDataType);
+    transportOutput.SetFormat(input.outputFormat);
+    transportOutput.SetAddress(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(input.outputData.data())));
+    transportOutput.SetSize(sizeof(input.outputData));
+    transportOutput.SetAddrType(DumpTransAddressType::kRaw);
+    transportOutput.SetShape({2U});
+    transportOutput.SetOriginShape({2U});
+    transportOutput.SetOriginalName(input.outputOriginalName);
+    transportOutput.SetOriginalOutputIndex(input.outputOriginalIndex);
+    transportOutput.SetOriginalOutputDataType(input.outputOriginalDataType);
+    transportOutput.SetOriginalOutputFormat(input.outputFormat);
+
+    DumpTransTaskInfo task;
+    task.SetTaskId(input.taskId);
+    task.SetStreamId(input.streamId);
+    task.SetOpName(input.opName);
+    task.SetOpType(input.opType);
+    task.AddInput(std::move(transportInput));
+    task.AddOutput(std::move(transportOutput));
+
+    DumpTransportInfo transport;
+    transport.SetModel(std::move(model));
+    transport.AddTask(std::move(task));
     std::vector<uint8_t> buffer;
-    AppendStruct(buffer, tlv::DataHeader{tlv::DATA_VERSION, tlv::DATA_MAGIC});
-    AppendStringTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::MODEL_NAME), input.modelName);
-
-    std::vector<uint8_t> opNested;
-    AppendStringTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::OP_NAME), input.opName);
-    AppendStringTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::OP_TYPE), input.opType);
-    AppendTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::INPUT_DESC), MakeEndToEndInputList(input));
-    AppendTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::OUTPUT_DESC), MakeEndToEndOutputList(input));
-
-    std::vector<uint8_t> opList;
-    AppendStruct(opList, tlv::ListPrefix{1U});
-    AppendStruct(
-        opList, tlv::OpDescPrefix{
-                    input.taskId, input.streamId, input.logicStreamId, static_cast<int32_t>(DataDumpTaskType::AICORE),
-                    input.blockDim, 0U, static_cast<uint32_t>(opNested.size())});
-    opList.insert(opList.end(), opNested.begin(), opNested.end());
-    AppendTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::OP_DESC), opList);
-
-    std::vector<uint8_t> modelDesc;
-    AppendStruct(
-        modelDesc, tlv::ModelDescPrefix{
-                       static_cast<uint32_t>(DumpInfoAction::LOAD), input.modelId,
-                       static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&input.stepId)), 0U, 0U,
-                       static_cast<uint32_t>(input.dumpMode), static_cast<uint64_t>(input.dumpOutputType), 0U});
-    AppendTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::MODEL_DESC), modelDesc);
-    AppendStringTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::DUMP_PATH), input.dumpPath);
+    if (transport.Serialize(buffer) != DumpTransStatus::kOk) {
+        return {};
+    }
     return buffer;
 }
 
-std::vector<uint8_t> MakeInputList(const int32_t addressType)
-{
-    std::vector<uint8_t> nested;
-    AppendTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::SHAPE), MakeShapeValue({1, 3, 8, 8}));
-    AppendTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::ORIGINAL_SHAPE), MakeShapeValue({1, 3, 8, 8}));
-
-    std::vector<uint8_t> value;
-    AppendStruct(value, tlv::ListPrefix{1U});
-    const tlv::InputDescPrefix input = {
-        1, 2, addressType, 0x1000U, 0x20U, 0x300U, static_cast<uint32_t>(nested.size())};
-    AppendStruct(value, input);
-    value.insert(value.end(), nested.begin(), nested.end());
-    return value;
-}
-
-std::vector<uint8_t> MakeOutputList(const int32_t addressType)
-{
-    std::vector<uint8_t> nested;
-    AppendTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::SHAPE), MakeShapeValue({1, 16}));
-    AppendTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::ORIGINAL_SHAPE), MakeShapeValue({1, 16}));
-    AppendStringTlv(nested, static_cast<uint32_t>(tlv::TensorLevel3Type::ORIGINAL_NAME), "origin_output");
-
-    std::vector<uint8_t> value;
-    AppendStruct(value, tlv::ListPrefix{1U});
-    const tlv::OutputDescPrefix output = {3, 4,       addressType, 7,      8,
-                                          9, 0x2000U, 0x40U,       0x400U, static_cast<uint32_t>(nested.size())};
-    AppendStruct(value, output);
-    value.insert(value.end(), nested.begin(), nested.end());
-    return value;
-}
-
-std::vector<uint8_t> MakeWorkspaceList()
-{
-    std::vector<uint8_t> value;
-    AppendStruct(value, tlv::ListPrefix{1U});
-    AppendStruct(value, tlv::WorkspaceDescPrefix{static_cast<int32_t>(WorkspaceType::LOG), 0x3000U, 0x500U, 0U});
-    return value;
-}
-
-std::vector<uint8_t> MakeBufferList()
-{
-    std::vector<uint8_t> value;
-    AppendStruct(value, tlv::ListPrefix{1U});
-    AppendStruct(value, tlv::OpBufferPrefix{static_cast<uint8_t>(BufferType::L1), 0x4000U, 0x600U, 0U});
-    return value;
-}
-
-std::vector<uint8_t> MakeMemoryInfoList()
-{
-    std::vector<uint8_t> value;
-    AppendStruct(value, tlv::ListPrefix{1U});
-    AppendStruct(value, tlv::MemoryInfoPrefix{10U, 20U, 30U, 40U, 100U, 0U});
-    return value;
-}
-
-std::vector<uint8_t> MakeOriginalNames()
-{
-    std::vector<uint8_t> value;
-    const std::string first = "origin_a";
-    const std::string second = "origin_b";
-    const uint32_t firstLength = static_cast<uint32_t>(first.size());
-    const uint32_t secondLength = static_cast<uint32_t>(second.size());
-    AppendStruct(value, firstLength);
-    AppendBytes(value, first.data(), first.size());
-    AppendStruct(value, secondLength);
-    AppendBytes(value, second.data(), second.size());
-    return value;
-}
-
 std::vector<uint8_t> MakeLoadInfo(
-    const int32_t addressType = static_cast<int32_t>(AddressType::RAW_ADDR),
-    const int32_t taskType = static_cast<int32_t>(DataDumpTaskType::AICORE), const uint8_t isMultiOp = 0U,
-    const uint32_t streamId = 17U, const uint32_t taskId = 31U)
+    const DumpTransAddressType addressType = DumpTransAddressType::kRaw,
+    const DumpTransTaskType taskType = DumpTransTaskType::kAiCore, const uint32_t streamId = 17U,
+    const uint32_t taskId = 31U, const std::string& opName = "MatMul_0", const std::string& opType = "MatMul",
+    const bool endGraph = false, const std::string& dumpStep = "0|5-10",
+    const std::optional<uint64_t> stepIdAddress = 0x5000U)
 {
+    DumpTransModelInfo model;
+    model.SetFlag(1U);
+    model.SetModelId(5U);
+    model.SetModelName("test_model");
+    model.SetDumpPath("/tmp/datadump");
+    if (stepIdAddress.has_value()) {
+        model.SetStepIdAddr(*stepIdAddress);
+    }
+    model.SetIterationsPerLoopAddr(0x6000U);
+    model.SetLoopCondAddr(0x7000U);
+    model.SetDumpStep(dumpStep);
+    model.SetDumpData(DumpTransDumpData::kTensor);
+
+    DumpTransInputInfo input;
+    input.SetDataType(1);
+    input.SetFormat(2);
+    input.SetAddrType(addressType);
+    input.SetAddress(0x1000U);
+    input.SetOffset(0x20U);
+    input.SetSize(0x300U);
+    input.SetShape({1U, 3U, 8U, 8U});
+    input.SetOriginShape({1U, 3U, 8U, 8U});
+
+    DumpTransOutputInfo output;
+    output.SetDataType(3);
+    output.SetFormat(4);
+    output.SetAddrType(addressType);
+    output.SetAddress(0x2000U);
+    output.SetOffset(0x40U);
+    output.SetSize(0x400U);
+    output.SetShape({1U, 16U});
+    output.SetOriginShape({1U, 16U});
+    output.SetOriginalName("origin_output");
+    output.SetOriginalOutputIndex(7);
+    output.SetOriginalOutputDataType(8);
+    output.SetOriginalOutputFormat(9);
+
+    DumpTransWorkspaceInfo workspace;
+    workspace.SetType(DumpTransWorkspaceType::kLog);
+    workspace.SetDataAddr(0x3000U);
+    workspace.SetSize(0x500U);
+    DumpTransBufferInfo opBuffer;
+    opBuffer.SetType(DumpTransBufferType::kL1);
+    opBuffer.SetAddress(0x4000U);
+    opBuffer.SetSize(0x600U);
+
+    DumpTransTaskInfo task;
+    task.SetTaskId(taskId);
+    task.SetStreamId(streamId);
+    task.SetOpName(opName);
+    task.SetOpType(opType);
+    task.SetEndGraph(endGraph);
+    task.SetTaskType(taskType);
+    task.AddInput(std::move(input));
+    task.AddOutput(std::move(output));
+    task.AddWorkspace(std::move(workspace));
+    task.AddBuffer(std::move(opBuffer));
+
+    DumpTransportInfo transport;
+    transport.SetModel(std::move(model));
+    transport.AddTask(std::move(task));
     std::vector<uint8_t> buffer;
-    AppendStruct(buffer, tlv::DataHeader{tlv::DATA_VERSION, tlv::DATA_MAGIC});
-    AppendStringTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::MODEL_NAME), "test_model");
-
-    std::vector<uint8_t> opNested;
-    AppendStringTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::OP_NAME), "MatMul_0");
-    AppendStringTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::OP_TYPE), "MatMul");
-    AppendTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::ORIGINAL_OP_NAME), MakeOriginalNames());
-    AppendStringTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::L1_SUB_GRAPH_NO), "subgraph_0");
-    AppendTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::INPUT_DESC), MakeInputList(addressType));
-    AppendTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::OUTPUT_DESC), MakeOutputList(addressType));
-    AppendTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::WORKSPACE_DESC), MakeWorkspaceList());
-    AppendTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::OP_BUFFER), MakeBufferList());
-    AppendTlv(opNested, static_cast<uint32_t>(tlv::Level2Type::MEMORY_INFO), MakeMemoryInfoList());
-
-    std::vector<uint8_t> opList;
-    AppendStruct(opList, tlv::ListPrefix{1U});
-    AppendStruct(
-        opList,
-        tlv::OpDescPrefix{taskId, streamId, 19U, taskType, 8U, isMultiOp, static_cast<uint32_t>(opNested.size())});
-    opList.insert(opList.end(), opNested.begin(), opNested.end());
-    AppendTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::OP_DESC), opList);
-
-    std::vector<uint8_t> modelDesc;
-    AppendStruct(
-        modelDesc, tlv::ModelDescPrefix{
-                       static_cast<uint32_t>(DumpInfoAction::LOAD), 5U, 0x5000U, 0x6000U, 0x7000U,
-                       static_cast<uint32_t>(DumpMode::ALL), static_cast<uint64_t>(DumpOutputType::TENSOR), 0U});
-    AppendTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::MODEL_DESC), modelDesc);
-    AppendStringTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::DUMP_PATH), "/tmp/datadump");
-    AppendTlv(buffer, 99U, std::vector<uint8_t>{1U, 2U, 3U});
+    if (transport.Serialize(buffer) != DumpTransStatus::kOk) {
+        return {};
+    }
     return buffer;
 }
 
 std::vector<uint8_t> MakeUnloadInfo(const uint32_t modelId)
 {
+    DumpTransModelInfo model;
+    model.SetFlag(0U);
+    model.SetModelId(modelId);
+    DumpTransportInfo transport;
+    transport.SetModel(std::move(model));
     std::vector<uint8_t> buffer;
-    AppendStruct(buffer, tlv::DataHeader{tlv::DATA_VERSION, tlv::DATA_MAGIC});
-    std::vector<uint8_t> modelDesc;
-    AppendStruct(
-        modelDesc, tlv::ModelDescPrefix{
-                       static_cast<uint32_t>(DumpInfoAction::UNLOAD), modelId, 0U, 0U, 0U,
-                       static_cast<uint32_t>(DumpMode::ALL), static_cast<uint64_t>(DumpOutputType::STATS), 0U});
-    AppendTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::MODEL_DESC), modelDesc);
+    if (transport.Serialize(buffer) != DumpTransStatus::kOk) {
+        return {};
+    }
     return buffer;
 }
 
-void ExpectEndToEndDumpFile(const DataDumpEndToEndInput& input, const OpDumpInfo& op, const std::string& filePath)
+void ExpectEndToEndDumpFile(const DataDumpEndToEndInput& input, const std::string& filePath)
 {
     if (input.dumpOutputType == DumpOutputType::STATS) {
         std::ostringstream expected;
@@ -499,14 +525,19 @@ void ExpectEndToEndDumpFile(const DataDumpEndToEndInput& input, const OpDumpInfo
         return;
     }
 
+    std::vector<uint8_t> inputDescriptor;
+    AppendTlv(inputDescriptor, static_cast<uint32_t>(file_format::DescriptorType::INPUT), MakeEndToEndInputList(input));
+    std::vector<uint8_t> outputDescriptor;
+    AppendTlv(
+        outputDescriptor, static_cast<uint32_t>(file_format::DescriptorType::OUTPUT), MakeEndToEndOutputList(input));
     const uint64_t dataHeadLength =
-        op.inputDescTlv.size() + op.outputDescTlv.size() + sizeof(uint32_t) + sizeof(uint32_t);
+        inputDescriptor.size() + outputDescriptor.size() + sizeof(uint32_t) + sizeof(uint32_t);
     std::vector<uint8_t> expected;
     AppendStruct(expected, dataHeadLength);
-    AppendStruct(expected, tlv::DATA_MAGIC);
-    AppendStruct(expected, tlv::DATA_VERSION);
-    expected.insert(expected.end(), op.inputDescTlv.begin(), op.inputDescTlv.end());
-    expected.insert(expected.end(), op.outputDescTlv.begin(), op.outputDescTlv.end());
+    AppendStruct(expected, file_format::MAGIC);
+    AppendStruct(expected, file_format::VERSION);
+    expected.insert(expected.end(), inputDescriptor.begin(), inputDescriptor.end());
+    expected.insert(expected.end(), outputDescriptor.begin(), outputDescriptor.end());
     AppendBytes(expected, input.inputData.data(), sizeof(input.inputData));
     AppendBytes(expected, input.outputData.data(), sizeof(input.outputData));
     EXPECT_EQ(ReadBinaryFile(filePath), expected);
@@ -552,13 +583,6 @@ void RunDataDumpEndToEnd(const DumpOutputType outputType)
     EXPECT_EQ(
         op->outputList[0].memory.address, static_cast<uint64_t>(reinterpret_cast<uintptr_t>(input.outputData.data())));
 
-    std::vector<uint8_t> expectedInputDesc;
-    AppendTlv(expectedInputDesc, static_cast<uint32_t>(tlv::Level2Type::INPUT_DESC), MakeEndToEndInputList(input));
-    std::vector<uint8_t> expectedOutputDesc;
-    AppendTlv(expectedOutputDesc, static_cast<uint32_t>(tlv::Level2Type::OUTPUT_DESC), MakeEndToEndOutputList(input));
-    EXPECT_EQ(op->inputDescTlv, expectedInputDesc);
-    EXPECT_EQ(op->outputDescTlv, expectedOutputDesc);
-
     DataDumpCallbackReport report = {};
     report.streamId = static_cast<uint16_t>(input.streamId);
     report.taskId = static_cast<uint16_t>(input.taskId);
@@ -575,7 +599,7 @@ void RunDataDumpEndToEnd(const DumpOutputType outputType)
         ASSERT_GE(files[0].size(), std::strlen(".csv"));
         EXPECT_EQ(files[0].substr(files[0].size() - std::strlen(".csv")), ".csv");
     }
-    ExpectEndToEndDumpFile(input, *op, files[0]);
+    ExpectEndToEndDumpFile(input, files[0]);
 
     const std::vector<uint8_t> unloadBuffer = MakeUnloadInfo(input.modelId);
     request.dumpInfo = unloadBuffer.data();
@@ -584,21 +608,16 @@ void RunDataDumpEndToEnd(const DumpOutputType outputType)
     EXPECT_EQ(service.dataDumpManager_.SearchOp(key), nullptr);
 }
 
-TEST(DataDumpEndToEndTest, LoadsSearchesAndWritesStatsFileFromTlv) { RunDataDumpEndToEnd(DumpOutputType::STATS); }
+TEST(DataDumpEndToEndTest, LoadsSearchesAndWritesStatsFileFromDumpWire) { RunDataDumpEndToEnd(DumpOutputType::STATS); }
 
-TEST(DataDumpEndToEndTest, LoadsSearchesAndWritesTensorFileFromTlv) { RunDataDumpEndToEnd(DumpOutputType::TENSOR); }
+TEST(DataDumpEndToEndTest, LoadsSearchesAndWritesTensorFileFromDumpWire)
+{
+    RunDataDumpEndToEnd(DumpOutputType::TENSOR);
+}
 
-TEST(DataDumpParserTest, ParsesCompleteGeTlvAndOwnsAllData)
+TEST(DataDumpParserTest, ParsesCompleteGeDumpWireAndOwnsAllData)
 {
     std::vector<uint8_t> buffer = MakeLoadInfo();
-    std::vector<uint8_t> expectedInputDesc;
-    AppendTlv(
-        expectedInputDesc, static_cast<uint32_t>(tlv::Level2Type::INPUT_DESC),
-        MakeInputList(static_cast<int32_t>(AddressType::RAW_ADDR)));
-    std::vector<uint8_t> expectedOutputDesc;
-    AppendTlv(
-        expectedOutputDesc, static_cast<uint32_t>(tlv::Level2Type::OUTPUT_DESC),
-        MakeOutputList(static_cast<int32_t>(AddressType::RAW_ADDR)));
     DataDumpParser parser;
     ParsedDumpCommand command;
     std::string detail;
@@ -613,6 +632,13 @@ TEST(DataDumpParserTest, ParsesCompleteGeTlvAndOwnsAllData)
     EXPECT_EQ(command.model->config->stepIdAddress, 0x5000U);
     EXPECT_EQ(command.model->config->iterationsPerLoopAddress, 0x6000U);
     EXPECT_EQ(command.model->config->loopCondAddress, 0x7000U);
+    EXPECT_TRUE(command.model->config->hasStepIdAddress);
+    EXPECT_TRUE(command.model->config->hasIterationsPerLoopAddress);
+    EXPECT_TRUE(command.model->config->hasLoopCondAddress);
+    EXPECT_EQ(command.model->config->dumpStep.singleSteps.count(0U), 1U);
+    ASSERT_EQ(command.model->config->dumpStep.intervals.size(), 1U);
+    EXPECT_EQ(command.model->config->dumpStep.intervals[0].start, 5U);
+    EXPECT_EQ(command.model->config->dumpStep.intervals[0].end, 10U);
     EXPECT_EQ(command.model->config->dumpMode, DumpMode::ALL);
     EXPECT_EQ(command.model->config->dumpOutputType, DumpOutputType::TENSOR);
 
@@ -620,14 +646,9 @@ TEST(DataDumpParserTest, ParsesCompleteGeTlvAndOwnsAllData)
     ASSERT_EQ(command.model->ops.size(), 1U);
     const OpDumpInfoPtr op = command.model->ops.at(key);
     EXPECT_EQ(op->config, command.model->config);
-    EXPECT_EQ(op->logicStreamId, 19U);
     EXPECT_EQ(op->taskType, DataDumpTaskType::AICORE);
-    EXPECT_EQ(op->blockDim, 8U);
     EXPECT_EQ(op->opName, "MatMul_0");
     EXPECT_EQ(op->opType, "MatMul");
-    ASSERT_EQ(op->originalOpNames.size(), 2U);
-    EXPECT_EQ(op->originalOpNames[1], "origin_b");
-    EXPECT_EQ(op->l1SubGraphNo, "subgraph_0");
     ASSERT_EQ(op->inputList.size(), 1U);
     EXPECT_EQ(op->inputList[0].memory.address, 0x1000U);
     EXPECT_EQ(op->inputList[0].memory.offset, 0x20U);
@@ -637,20 +658,13 @@ TEST(DataDumpParserTest, ParsesCompleteGeTlvAndOwnsAllData)
     EXPECT_EQ(op->outputList[0].originalIndex, 7);
     EXPECT_EQ(op->outputList[0].originalDataType, 8);
     EXPECT_EQ(op->outputList[0].originalFormat, 9);
-    EXPECT_EQ(op->inputDescTlv, expectedInputDesc);
-    EXPECT_EQ(op->outputDescTlv, expectedOutputDesc);
     ASSERT_EQ(op->workspaces.size(), 1U);
     EXPECT_EQ(op->workspaces[0].dataAddress, 0x3000U);
     ASSERT_EQ(op->buffers.size(), 1U);
     EXPECT_EQ(op->buffers[0].address, 0x4000U);
-    ASSERT_EQ(op->memoryUsage.size(), 1U);
-    EXPECT_EQ(op->memoryUsage[0].totalSize, 100U);
-
     std::fill(buffer.begin(), buffer.end(), 0U);
     EXPECT_EQ(op->opName, "MatMul_0");
     EXPECT_EQ(command.model->config->dumpPath, "/tmp/datadump");
-    EXPECT_EQ(op->inputDescTlv, expectedInputDesc);
-    EXPECT_EQ(op->outputDescTlv, expectedOutputDesc);
 }
 
 TEST(DataDumpParserTest, ParsesMinimalUnloadCommand)
@@ -665,6 +679,39 @@ TEST(DataDumpParserTest, ParsesMinimalUnloadCommand)
     EXPECT_EQ(command.model, nullptr);
 }
 
+TEST(DataDumpParserTest, ParsesCanonicalVarintFramedUnloadFromWireBytes)
+{
+    // DumpWire v1 header + MODEL record. Both record lengths are canonical one-byte LEB128 values.
+    const std::array<uint8_t, 23U> buffer = {
+        0x01U, 0x54U, 0x4CU, 0x56U, 0x01U, 0x00U, 0x10U, 0x00U, 0x17U, 0x00U, 0x00U, 0x00U,
+        0x01U, 0x00U, 0x00U, 0x00U, 0x01U, 0x00U, 0x04U, 0x03U, 0x01U, 0x01U, 0x17U,
+    };
+    DataDumpParser parser;
+    ParsedDumpCommand command;
+    std::string detail;
+
+    ASSERT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::OK) << detail;
+    EXPECT_EQ(command.action, DumpInfoAction::UNLOAD);
+    EXPECT_EQ(command.modelId, 23U);
+    EXPECT_EQ(command.model, nullptr);
+}
+
+TEST(DataDumpParserTest, RejectsNonCanonicalVarintRecordLength)
+{
+    // MODEL length 4 encoded as 0x84 0x00 is numerically valid but not canonical LEB128.
+    const std::array<uint8_t, 24U> buffer = {
+        0x01U, 0x54U, 0x4CU, 0x56U, 0x01U, 0x00U, 0x10U, 0x00U, 0x18U, 0x00U, 0x00U, 0x00U,
+        0x01U, 0x00U, 0x00U, 0x00U, 0x01U, 0x00U, 0x84U, 0x00U, 0x03U, 0x01U, 0x01U, 0x17U,
+    };
+    DataDumpParser parser;
+    ParsedDumpCommand command;
+    std::string detail;
+
+    EXPECT_EQ(
+        parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::DATADUMP_PARSE_FAILED);
+    EXPECT_FALSE(detail.empty());
+}
+
 TEST(DataDumpParserTest, RejectsMalformedFramingAndTaskKeyOverflow)
 {
     DataDumpParser parser;
@@ -677,41 +724,100 @@ TEST(DataDumpParserTest, RejectsMalformedFramingAndTaskKeyOverflow)
     EXPECT_FALSE(detail.empty());
 
     buffer = MakeLoadInfo();
-    buffer[0] = 1U;
+    buffer[0] = 0U;
+    EXPECT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
+
+    buffer = MakeLoadInfo(DumpTransAddressType::kRaw, DumpTransTaskType::kAiCore, 0x10000U, 31U);
     EXPECT_EQ(
         parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::DATADUMP_PARSE_FAILED);
+}
+
+TEST(DataDumpParserTest, RejectsInvalidDumpStep)
+{
+    DataDumpParser parser;
+    ParsedDumpCommand command;
+    std::string detail;
+    std::vector<uint8_t> buffer = MakeLoadInfo(
+        DumpTransAddressType::kRaw, DumpTransTaskType::kAiCore, 17U, 31U, "MatMul_0", "MatMul", false, "1||2");
+    EXPECT_EQ(
+        parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::DATADUMP_PARSE_FAILED);
+}
+
+TEST(DataDumpParserTest, RequiresStepIdAddressOnlyForNonemptyDumpStep)
+{
+    DataDumpParser parser;
+    ParsedDumpCommand command;
+    std::string detail;
+    const auto parse = [&](const std::string& dumpStep, const std::optional<uint64_t> stepIdAddress) {
+        const auto buffer = MakeLoadInfo(
+            DumpTransAddressType::kRaw, DumpTransTaskType::kAiCore, 17U, 31U, "MatMul_0", "MatMul", false, dumpStep,
+            stepIdAddress);
+        return parser.Parse(buffer.data(), buffer.size(), command, detail);
+    };
+
+    EXPECT_EQ(parse("0", std::nullopt), RuntimeThreadAicpuStatus::DATADUMP_PARSE_FAILED);
+    EXPECT_EQ(detail, "DumpWire dump_step requires a nonzero step_id_addr");
+    EXPECT_EQ(parse("5-10", 0U), RuntimeThreadAicpuStatus::DATADUMP_PARSE_FAILED);
+    EXPECT_EQ(detail, "DumpWire dump_step requires a nonzero step_id_addr");
+
+    ASSERT_EQ(parse("", std::nullopt), RuntimeThreadAicpuStatus::OK);
+    ASSERT_NE(command.model, nullptr);
+    EXPECT_FALSE(command.model->config->hasStepIdAddress);
+    EXPECT_TRUE(command.model->config->dumpStep.Empty());
+}
+
+TEST(DataDumpStepTest, SelectsReversedIntervalBoundariesAndMaxSingleStep)
+{
+    DumpStepFilter filter;
+    const uint64_t maxStep = std::numeric_limits<uint64_t>::max();
+    ASSERT_TRUE(ParseDumpStep(" 9 - 5 | " + std::to_string(maxStep), filter));
+
+    EXPECT_FALSE(IsDumpStepSelected(filter, 4U));
+    EXPECT_TRUE(IsDumpStepSelected(filter, 5U));
+    EXPECT_TRUE(IsDumpStepSelected(filter, 9U));
+    EXPECT_FALSE(IsDumpStepSelected(filter, 10U));
+    EXPECT_TRUE(IsDumpStepSelected(filter, maxStep));
+}
+
+TEST(DataDumpStepTest, ClearsPartiallyParsedFilterWhenStepOverflows)
+{
+    DumpStepFilter filter;
+    const std::string overflowStep = std::to_string(std::numeric_limits<uint64_t>::max()) + "0";
+    EXPECT_FALSE(ParseDumpStep("0|5-9|10-" + overflowStep, filter));
+    EXPECT_TRUE(filter.Empty());
+}
+
+TEST(DataDumpParserTest, ReportsUnsupportedOperatorForms)
+{
+    DataDumpParser parser;
+    ParsedDumpCommand command;
+    std::string detail;
+    std::vector<uint8_t> buffer = MakeLoadInfo(DumpTransAddressType::kNanoIo);
+    EXPECT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
+
+    buffer = MakeLoadInfo(DumpTransAddressType::kRaw, DumpTransTaskType::kAiCpu);
+    EXPECT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
+
+    buffer = MakeLoadInfo(DumpTransAddressType::kRaw, DumpTransTaskType::kAiCore, 17U, 31U, "MatMul_0", "MatMul", true);
+    EXPECT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
 
     buffer = MakeLoadInfo(
-        static_cast<int32_t>(AddressType::RAW_ADDR), static_cast<int32_t>(DataDumpTaskType::AICORE), 0U, 0x10000U, 31U);
-    EXPECT_EQ(
-        parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::DATADUMP_PARSE_FAILED);
+        DumpTransAddressType::kTraditional, DumpTransTaskType::kAiCore, 17U, 31U, "Node_OpDebug", "Opdebug");
+    EXPECT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
 }
 
-TEST(DataDumpParserTest, RejectsDuplicateKnownLevelOneTlv)
+TEST(DataDumpParserTest, AcceptsTraditionalAddresses)
 {
+    const std::vector<uint8_t> buffer = MakeLoadInfo(DumpTransAddressType::kTraditional);
     DataDumpParser parser;
     ParsedDumpCommand command;
     std::string detail;
-    std::vector<uint8_t> buffer = MakeLoadInfo();
-    AppendStringTlv(buffer, static_cast<uint32_t>(tlv::Level1Type::MODEL_NAME), "duplicate");
-    EXPECT_EQ(
-        parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::DATADUMP_PARSE_FAILED);
-}
-
-TEST(DataDumpParserTest, ReportsUnsupportedPhaseOneOperatorForms)
-{
-    DataDumpParser parser;
-    ParsedDumpCommand command;
-    std::string detail;
-    std::vector<uint8_t> buffer = MakeLoadInfo(static_cast<int32_t>(AddressType::NANO_IO_ADDR));
-    EXPECT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
-
-    buffer = MakeLoadInfo(static_cast<int32_t>(AddressType::RAW_ADDR), static_cast<int32_t>(DataDumpTaskType::AICPU));
-    EXPECT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
-
-    buffer =
-        MakeLoadInfo(static_cast<int32_t>(AddressType::RAW_ADDR), static_cast<int32_t>(DataDumpTaskType::AICORE), 1U);
-    EXPECT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
+    ASSERT_EQ(parser.Parse(buffer.data(), buffer.size(), command, detail), RuntimeThreadAicpuStatus::OK) << detail;
+    const OpDumpInfoPtr op = command.model->ops.at(TaskKey{17U, 31U});
+    ASSERT_EQ(op->inputList.size(), 1U);
+    ASSERT_EQ(op->outputList.size(), 1U);
+    EXPECT_EQ(op->inputList[0].memory.addressType, AddressType::TRADITIONAL_ADDR);
+    EXPECT_EQ(op->outputList[0].memory.addressType, AddressType::TRADITIONAL_ADDR);
 }
 
 ModelDumpInfoPtr MakeModel(const uint32_t modelId, const TaskKey key, const std::string& opName)
@@ -778,9 +884,12 @@ TEST(DataDumpWriterTest, WritesFloatHalfAndInt8Statistics)
     uint16_t halfData[] = {0x3C00U, 0xC000U, 0x7C00U, 0xFC00U, 0x7E00U};
     int8_t int8Data[] = {-3, 5};
     OpDumpInfo op = MakeWriterOp(tempDirectory.Path(), DumpMode::ALL, DumpOutputType::STATS);
-    op.inputList.emplace_back(MakeTensor<InputDumpInfo>(floatData, 5U, 0, 0, {5}));
-    op.inputList.emplace_back(MakeTensor<InputDumpInfo>(halfData, 5U, 1, 1, {}));
-    op.outputList.emplace_back(MakeTensor<OutputDumpInfo>(int8Data, 2U, 2, 2, {2}));
+    op.inputList.emplace_back(
+        MakeTensor<InputDumpInfo>(floatData, 5U, static_cast<int32_t>(DumpDataType::DT_FLOAT), 0, {5}));
+    op.inputList.emplace_back(
+        MakeTensor<InputDumpInfo>(halfData, 5U, static_cast<int32_t>(DumpDataType::DT_FLOAT16), 1, {}));
+    op.outputList.emplace_back(
+        MakeTensor<OutputDumpInfo>(int8Data, 2U, static_cast<int32_t>(DumpDataType::DT_INT8), 2, {2}));
 
     DataDumpWriter writer;
     ASSERT_EQ(writer.DumpOp(op), RuntimeThreadAicpuStatus::OK);
@@ -796,13 +905,57 @@ TEST(DataDumpWriterTest, WritesFloatHalfAndInt8Statistics)
     EXPECT_EQ(contents, expected);
 }
 
-TEST(DataDumpWriterTest, UsesGeDataTypeAndFormatMappingsAndBuildsStepPath)
+TEST(DataDumpWriterTest, RejectsDataTypeMissingFromNanoFormat)
+{
+    uint8_t data = 0U;
+
+    TempDirectory inputDirectory;
+    ASSERT_FALSE(inputDirectory.Path().empty());
+    OpDumpInfo inputOp = MakeWriterOp(inputDirectory.Path(), DumpMode::INPUT, DumpOutputType::TENSOR);
+    inputOp.inputList.emplace_back(
+        MakeTensor<InputDumpInfo>(&data, 1U, static_cast<int32_t>(DumpDataType::DT_COMPLEX32), 0, {1}));
+    DataDumpWriter writer;
+    EXPECT_EQ(writer.DumpOp(inputOp), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
+    EXPECT_TRUE(GetRegularFiles(inputDirectory.Path()).empty());
+
+    TempDirectory outputDirectory;
+    ASSERT_FALSE(outputDirectory.Path().empty());
+    OpDumpInfo outputOp = MakeWriterOp(outputDirectory.Path(), DumpMode::OUTPUT, DumpOutputType::TENSOR);
+    outputOp.outputList.emplace_back(
+        MakeTensor<OutputDumpInfo>(&data, 1U, static_cast<int32_t>(DumpDataType::DT_UINT8), 0, {1}));
+    outputOp.outputList.back().originalDataType = static_cast<int32_t>(file_format::DataType::DT_MAX);
+    EXPECT_EQ(writer.DumpOp(outputOp), RuntimeThreadAicpuStatus::NOT_SUPPORTED);
+    EXPECT_TRUE(GetRegularFiles(outputDirectory.Path()).empty());
+}
+
+TEST(DataDumpWriterTest, ConvertsIrDataTypeToNanoAndBuildsStepPath)
 {
     const char* const expectedDataTypes[] = {
-        "DT_FLOAT",         "DT_FLOAT16",        "DT_INT8",      "DT_INT32",      "DT_UINT8",  "-",         "DT_INT16",
-        "DT_UINT16",        "DT_UINT32",         "DT_INT64",     "DT_UINT64",     "DT_DOUBLE", "DT_BOOL",   "DT_STRING",
-        "DT_DUAL_SUB_INT8", "DT_DUAL_SUB_UINT8", "DT_COMPLEX64", "DT_COMPLEX128", "DT_QINT8",  "DT_QINT16", "DT_QINT32",
-        "DT_QUINT8",        "DT_QUINT16",        "DT_RESOURCE",  "DT_STRING_REF",
+        "-",
+        "DT_FLOAT",
+        "DT_FLOAT16",
+        "DT_INT8",
+        "DT_UINT8",
+        "DT_INT16",
+        "DT_UINT16",
+        "DT_INT32",
+        "DT_INT64",
+        "DT_UINT32",
+        "DT_UINT64",
+        "DT_BOOL",
+        "DT_DOUBLE",
+        "DT_STRING",
+        "DT_DUAL_SUB_INT8",
+        "DT_DUAL_SUB_UINT8",
+        "DT_COMPLEX64",
+        "DT_COMPLEX128",
+        "DT_QINT8",
+        "DT_QINT16",
+        "DT_QINT32",
+        "DT_QUINT8",
+        "DT_QUINT16",
+        "DT_RESOURCE",
+        "DT_STRING_REF",
     };
     const char* const expectedFormats[] = {
         "NCHW",
@@ -854,6 +1007,7 @@ TEST(DataDumpWriterTest, UsesGeDataTypeAndFormatMappingsAndBuildsStepPath)
     OpDumpInfo op = MakeWriterOp(tempDirectory.Path(), DumpMode::INPUT, DumpOutputType::STATS);
     std::shared_ptr<ModelDumpConfig> config = std::const_pointer_cast<ModelDumpConfig>(op.config);
     config->stepIdAddress = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&stepId));
+    config->hasStepIdAddress = true;
     op.opType = "Type A.B/C\\D";
     op.opName = "scope/" + std::string(250U, 'x');
     for (size_t index = 0U; index < 41U; ++index) {
@@ -889,6 +1043,82 @@ TEST(DataDumpWriterTest, UsesGeDataTypeAndFormatMappingsAndBuildsStepPath)
     }
 }
 
+TEST(DataDumpWriterTest, FiltersByMainlineDumpNumberSemantics)
+{
+    TempDirectory tempDirectory;
+    ASSERT_FALSE(tempDirectory.Path().empty());
+    uint8_t data = 7U;
+    uint64_t stepId = 2U;
+    uint64_t iterationsPerLoop = 3U;
+    uint64_t loopCond = 1U;
+    OpDumpInfo op = MakeWriterOp(tempDirectory.Path(), DumpMode::INPUT, DumpOutputType::STATS);
+    std::shared_ptr<ModelDumpConfig> config = std::const_pointer_cast<ModelDumpConfig>(op.config);
+    config->stepIdAddress = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&stepId));
+    config->hasStepIdAddress = true;
+    config->iterationsPerLoopAddress = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&iterationsPerLoop));
+    config->hasIterationsPerLoopAddress = true;
+    config->loopCondAddress = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&loopCond));
+    config->hasLoopCondAddress = true;
+    config->dumpStep.singleSteps.insert(9U);
+    op.inputList.emplace_back(MakeTensor<InputDumpInfo>(&data, 1U, 4, 0, {1}));
+
+    DataDumpWriter writer;
+    ASSERT_EQ(writer.DumpOp(op), RuntimeThreadAicpuStatus::OK);
+    std::vector<std::string> files = GetRegularFiles(tempDirectory.Path());
+    ASSERT_EQ(files.size(), 1U);
+    const std::string expectedDirectory = tempDirectory.Path() + "/42/model_name/9/";
+    EXPECT_EQ(files[0].compare(0U, expectedDirectory.size(), expectedDirectory), 0U);
+
+    config->dumpStep.singleSteps.clear();
+    config->dumpStep.singleSteps.insert(10U);
+    EXPECT_EQ(writer.DumpOp(op), RuntimeThreadAicpuStatus::OK);
+    files = GetRegularFiles(tempDirectory.Path());
+    EXPECT_EQ(files.size(), 1U);
+
+    OpDumpInfo noStep = MakeWriterOp(tempDirectory.Path(), DumpMode::INPUT, DumpOutputType::STATS);
+    std::shared_ptr<ModelDumpConfig> noStepConfig = std::const_pointer_cast<ModelDumpConfig>(noStep.config);
+    noStepConfig->dumpStep.singleSteps.insert(0U);
+    noStep.inputList.emplace_back(MakeTensor<InputDumpInfo>(&data, 1U, 4, 0, {1}));
+    EXPECT_EQ(writer.DumpOp(noStep), RuntimeThreadAicpuStatus::OK);
+    files = GetRegularFiles(tempDirectory.Path());
+    EXPECT_EQ(files.size(), 1U);
+}
+
+TEST(DataDumpWriterTest, ReportsStepIdAddressOutsideReadRange)
+{
+    TempDirectory tempDirectory;
+    ASSERT_FALSE(tempDirectory.Path().empty());
+    uint8_t data = 7U;
+    const uint64_t maxAddress = std::numeric_limits<uintptr_t>::max();
+    OpDumpInfo op = MakeWriterOp(tempDirectory.Path(), DumpMode::INPUT, DumpOutputType::STATS);
+    std::shared_ptr<ModelDumpConfig> config = std::const_pointer_cast<ModelDumpConfig>(op.config);
+    config->hasStepIdAddress = true;
+    config->stepIdAddress = maxAddress;
+    op.inputList.emplace_back(MakeTensor<InputDumpInfo>(&data, 1U, 4, 0, {1}));
+    DataDumpWriter writer;
+
+    testing::internal::CaptureStdout();
+    const auto status = writer.DumpOp(op);
+    const std::string log = testing::internal::GetCapturedStdout();
+
+    const uint64_t maxReadStartAddress = maxAddress - sizeof(uint64_t) + 1U;
+    const std::string expected = "field=step_id, address=" + std::to_string(maxAddress) + ", valid_range=[1, " +
+                                 std::to_string(maxReadStartAddress) + "].";
+    EXPECT_EQ(status, RuntimeThreadAicpuStatus::DATADUMP_ADDRESS_INVALID);
+    EXPECT_NE(log.find(expected), std::string::npos) << log;
+    EXPECT_TRUE(GetRegularFiles(tempDirectory.Path()).empty());
+}
+
+TEST(DataDumpWriterTest, SkipsTaskWithoutTensorData)
+{
+    TempDirectory tempDirectory;
+    ASSERT_FALSE(tempDirectory.Path().empty());
+    OpDumpInfo op = MakeWriterOp(tempDirectory.Path(), DumpMode::ALL, DumpOutputType::TENSOR);
+    DataDumpWriter writer;
+    EXPECT_EQ(writer.DumpOp(op), RuntimeThreadAicpuStatus::OK);
+    EXPECT_TRUE(GetRegularFiles(tempDirectory.Path()).empty());
+}
+
 void ExpectTensorDumpMatchesGolden(const DumpMode dumpMode)
 {
     TempDirectory tempDirectory;
@@ -896,12 +1126,21 @@ void ExpectTensorDumpMatchesGolden(const DumpMode dumpMode)
     uint8_t inputData[] = {1U, 2U};
     uint8_t outputData[] = {3U, 4U, 5U};
     OpDumpInfo op = MakeWriterOp(tempDirectory.Path(), dumpMode, DumpOutputType::TENSOR);
-    op.inputList.emplace_back(MakeTensor<InputDumpInfo>(inputData, 2U, 4, 0, {2}));
-    op.outputList.emplace_back(MakeTensor<OutputDumpInfo>(outputData, 3U, 4, 2, {3}));
-    AppendTlv(op.inputDescTlv, static_cast<uint32_t>(tlv::Level2Type::INPUT_DESC), std::vector<uint8_t>{0x11U, 0x12U});
-    AppendTlv(
-        op.outputDescTlv, static_cast<uint32_t>(tlv::Level2Type::OUTPUT_DESC),
-        std::vector<uint8_t>{0x21U, 0x22U, 0x23U});
+    op.inputList.emplace_back(
+        MakeTensor<InputDumpInfo>(inputData, 2U, static_cast<int32_t>(DumpDataType::DT_FLOAT16), 0, {2}));
+    op.outputList.emplace_back(
+        MakeTensor<OutputDumpInfo>(outputData, 3U, static_cast<int32_t>(DumpDataType::DT_INT8), 2, {3}));
+    op.outputList.back().originalDataType = static_cast<int32_t>(file_format::DataType::DT_FLOAT16);
+    OpDumpInfo nanoOp = op;
+    nanoOp.inputList[0].dataType = static_cast<int32_t>(file_format::DataType::DT_FLOAT16);
+    nanoOp.outputList[0].dataType = static_cast<int32_t>(file_format::DataType::DT_INT8);
+    nanoOp.outputList[0].originalDataType = static_cast<int32_t>(file_format::DataType::DT_FLOAT16);
+    DataDumpFileDescriptors descriptors;
+    ASSERT_EQ(
+        EncodeDataDumpFileDescriptors(
+            nanoOp, {static_cast<uint64_t>(reinterpret_cast<uintptr_t>(inputData))},
+            {static_cast<uint64_t>(reinterpret_cast<uintptr_t>(outputData))}, descriptors),
+        RuntimeThreadAicpuStatus::OK);
 
     DataDumpWriter writer;
     ASSERT_EQ(writer.DumpOp(op), RuntimeThreadAicpuStatus::OK);
@@ -910,19 +1149,20 @@ void ExpectTensorDumpMatchesGolden(const DumpMode dumpMode)
 
     const bool includeInput = dumpMode != DumpMode::OUTPUT;
     const bool includeOutput = dumpMode != DumpMode::INPUT;
-    const uint64_t dataHeadLength = (includeInput ? op.inputDescTlv.size() : 0U) +
-                                    (includeOutput ? op.outputDescTlv.size() : 0U) + sizeof(uint32_t) +
-                                    sizeof(uint32_t);
+    if (!includeInput) {
+        EXPECT_EQ(descriptors.inputs, MakeEmptyDescriptor(file_format::DescriptorType::INPUT));
+    }
+    if (!includeOutput) {
+        EXPECT_EQ(descriptors.outputs, MakeEmptyDescriptor(file_format::DescriptorType::OUTPUT));
+    }
+    const uint64_t dataHeadLength =
+        descriptors.inputs.size() + descriptors.outputs.size() + sizeof(uint32_t) + sizeof(uint32_t);
     std::vector<uint8_t> expected;
     AppendStruct(expected, dataHeadLength);
-    AppendStruct(expected, tlv::DATA_MAGIC);
-    AppendStruct(expected, tlv::DATA_VERSION);
-    if (includeInput) {
-        expected.insert(expected.end(), op.inputDescTlv.begin(), op.inputDescTlv.end());
-    }
-    if (includeOutput) {
-        expected.insert(expected.end(), op.outputDescTlv.begin(), op.outputDescTlv.end());
-    }
+    AppendStruct(expected, file_format::MAGIC);
+    AppendStruct(expected, file_format::VERSION);
+    expected.insert(expected.end(), descriptors.inputs.begin(), descriptors.inputs.end());
+    expected.insert(expected.end(), descriptors.outputs.begin(), descriptors.outputs.end());
     if (includeInput) {
         AppendBytes(expected, inputData, sizeof(inputData));
     }
@@ -937,6 +1177,189 @@ TEST(DataDumpWriterTest, WritesTensorGoldenLayoutForAllDumpModes)
     ExpectTensorDumpMatchesGolden(DumpMode::INPUT);
     ExpectTensorDumpMatchesGolden(DumpMode::OUTPUT);
     ExpectTensorDumpMatchesGolden(DumpMode::ALL);
+}
+
+template <typename Prefix>
+void ExpectSecondTensorHasNoNestedFields(const std::vector<uint8_t>& encoded, const uint64_t address)
+{
+    constexpr size_t prefixOffset = sizeof(file_format::TlvHeader) + sizeof(file_format::ListPrefix);
+    ASSERT_GE(encoded.size(), prefixOffset + sizeof(Prefix));
+    file_format::ListPrefix list = {};
+    std::memcpy(&list, encoded.data() + sizeof(file_format::TlvHeader), sizeof(list));
+    EXPECT_EQ(list.count, 2U);
+    Prefix first = {};
+    std::memcpy(&first, encoded.data() + prefixOffset, sizeof(first));
+    ASSERT_GT(first.nestedLength, 0U);
+    const size_t secondOffset = prefixOffset + sizeof(first) + first.nestedLength;
+    ASSERT_EQ(encoded.size(), secondOffset + sizeof(Prefix));
+    Prefix second = {};
+    std::memcpy(&second, encoded.data() + secondOffset, sizeof(second));
+    EXPECT_EQ(second.address, address);
+    EXPECT_EQ(second.nestedLength, 0U);
+}
+
+TEST(DataDumpFileEncoderTest, KeepsNestedFieldsLocalToEachTensor)
+{
+    OpDumpInfo op = MakeWriterOp("/tmp", DumpMode::ALL, DumpOutputType::TENSOR);
+    op.inputList.resize(2U);
+    op.inputList[0].shape = {2};
+    op.outputList.resize(2U);
+    op.outputList[0].originalName = "first_output";
+    const std::vector<uint64_t> inputAddresses = {0x1000U, 0x2000U};
+    const std::vector<uint64_t> outputAddresses = {0x3000U, 0x4000U};
+    DataDumpFileDescriptors descriptors;
+
+    ASSERT_EQ(
+        EncodeDataDumpFileDescriptors(op, inputAddresses, outputAddresses, descriptors), RuntimeThreadAicpuStatus::OK);
+    ExpectSecondTensorHasNoNestedFields<file_format::InputDescPrefix>(descriptors.inputs, inputAddresses.back());
+    ExpectSecondTensorHasNoNestedFields<file_format::OutputDescPrefix>(descriptors.outputs, outputAddresses.back());
+}
+
+TEST(DataDumpFileEncoderTest, RejectsMismatchedTensorAndAddressCounts)
+{
+    OpDumpInfo op = MakeWriterOp("/tmp", DumpMode::ALL, DumpOutputType::TENSOR);
+    op.inputList.emplace_back();
+    op.outputList.emplace_back();
+    const DataDumpFileDescriptors previous = {{0x11U}, {0x22U}};
+    DataDumpFileDescriptors descriptors = previous;
+
+    EXPECT_EQ(
+        EncodeDataDumpFileDescriptors(op, {}, {0x2000U}, descriptors),
+        RuntimeThreadAicpuStatus::DATADUMP_TENSOR_INVALID);
+    EXPECT_EQ(descriptors.inputs, previous.inputs);
+    EXPECT_EQ(descriptors.outputs, previous.outputs);
+    EXPECT_EQ(
+        EncodeDataDumpFileDescriptors(op, {0x1000U}, {}, descriptors),
+        RuntimeThreadAicpuStatus::DATADUMP_TENSOR_INVALID);
+    EXPECT_EQ(descriptors.inputs, previous.inputs);
+    EXPECT_EQ(descriptors.outputs, previous.outputs);
+}
+
+struct DescriptorCopyFailure {
+    unsigned int copyNumber;
+    const char* name;
+    const char* errorMessage;
+};
+
+class DataDumpDescriptorCopyFailureTest : public testing::TestWithParam<DescriptorCopyFailure> {
+protected:
+    void SetUp() override { copyCount_ = 0U; }
+    void TearDown() override { GlobalMockObject::verify(); }
+
+    static errno_t CopyUntilFailure(void* dest, size_t destMax, const void* source, size_t count)
+    {
+        if ((++copyCount_ == GetParam().copyNumber) || (count > destMax)) {
+            return EINVAL;
+        }
+        (void)std::memcpy(dest, source, count);
+        return EOK;
+    }
+
+private:
+    static unsigned int copyCount_;
+};
+
+unsigned int DataDumpDescriptorCopyFailureTest::copyCount_ = 0U;
+
+TEST_P(DataDumpDescriptorCopyFailureTest, ReportsFailingFieldAndKeepsPreviousDescriptors)
+{
+    OpDumpInfo op = MakeWriterOp("/tmp", DumpMode::ALL, DumpOutputType::TENSOR);
+    InputDumpInfo input;
+    input.shape = {2};
+    input.originalShape = {1, 2};
+    op.inputList.push_back(input);
+    OutputDumpInfo output;
+    output.shape = {2};
+    output.originalShape = {1, 2};
+    output.originalName = "output";
+    op.outputList.push_back(output);
+    const DataDumpFileDescriptors previous = {{0x11U}, {0x22U}};
+    DataDumpFileDescriptors descriptors = previous;
+
+    MOCKER(memcpy_s).expects(exactly(GetParam().copyNumber)).will(invoke(CopyUntilFailure));
+    testing::internal::CaptureStdout();
+    const RuntimeThreadAicpuStatus status = EncodeDataDumpFileDescriptors(op, {0x1000U}, {0x2000U}, descriptors);
+    const std::string log = testing::internal::GetCapturedStdout();
+
+    EXPECT_EQ(status, RuntimeThreadAicpuStatus::DATADUMP_TENSOR_INVALID);
+    EXPECT_EQ(descriptors.inputs, previous.inputs);
+    EXPECT_EQ(descriptors.outputs, previous.outputs);
+    EXPECT_NE(log.find(GetParam().errorMessage), std::string::npos) << log;
+}
+
+// Shape TLVs each copy the value into a temporary buffer, then copy the TLV header and value into the descriptor.
+// Inputs are encoded before outputs. Each parameter selects the first copy of the named field or encoding stage.
+INSTANTIATE_TEST_SUITE_P(
+    ByEncodingStage, DataDumpDescriptorCopyFailureTest,
+    testing::Values(
+        DescriptorCopyFailure{1U, "InputListPrefix", "Append DataDump input list prefix failed"},
+        DescriptorCopyFailure{2U, "InputShape", "Encode DataDump input shape TLV failed"},
+        DescriptorCopyFailure{5U, "InputOriginalShape", "Encode DataDump input original shape TLV failed"},
+        DescriptorCopyFailure{8U, "InputDescriptorPrefix", "Append DataDump input descriptor prefix failed"},
+        DescriptorCopyFailure{9U, "InputNestedTlvs", "Append DataDump input nested TLVs failed"},
+        DescriptorCopyFailure{10U, "InputListTlv", "Encode DataDump input list TLV failed"},
+        DescriptorCopyFailure{12U, "OutputListPrefix", "Append DataDump output list prefix failed"},
+        DescriptorCopyFailure{13U, "OutputShape", "Encode DataDump output shape TLV failed"},
+        DescriptorCopyFailure{16U, "OutputOriginalShape", "Encode DataDump output original shape TLV failed"},
+        DescriptorCopyFailure{19U, "OutputOriginalName", "Encode DataDump output original name TLV failed"},
+        DescriptorCopyFailure{21U, "OutputDescriptorPrefix", "Append DataDump output descriptor prefix failed"},
+        DescriptorCopyFailure{22U, "OutputNestedTlvs", "Append DataDump output nested TLVs failed"},
+        DescriptorCopyFailure{23U, "OutputListTlv", "Encode DataDump output list TLV failed"}),
+    [](const testing::TestParamInfo<DescriptorCopyFailure>& info) { return info.param.name; });
+
+TEST(DataDumpWriterTest, WritesEmptyDescriptorForMissingTensorList)
+{
+    uint8_t data = 1U;
+    const uint64_t address = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&data));
+
+    OpDumpInfo outputOnly = MakeWriterOp("/tmp", DumpMode::ALL, DumpOutputType::TENSOR);
+    outputOnly.outputList.emplace_back(
+        MakeTensor<OutputDumpInfo>(&data, 1U, static_cast<int32_t>(file_format::DataType::DT_UINT8), 0, {1}));
+    DataDumpFileDescriptors outputOnlyDescriptors;
+    ASSERT_EQ(
+        EncodeDataDumpFileDescriptors(outputOnly, {}, {address}, outputOnlyDescriptors), RuntimeThreadAicpuStatus::OK);
+    EXPECT_EQ(outputOnlyDescriptors.inputs, MakeEmptyDescriptor(file_format::DescriptorType::INPUT));
+    EXPECT_GT(outputOnlyDescriptors.outputs.size(), MakeEmptyDescriptor(file_format::DescriptorType::OUTPUT).size());
+
+    OpDumpInfo inputOnly = MakeWriterOp("/tmp", DumpMode::ALL, DumpOutputType::TENSOR);
+    inputOnly.inputList.emplace_back(
+        MakeTensor<InputDumpInfo>(&data, 1U, static_cast<int32_t>(file_format::DataType::DT_UINT8), 0, {1}));
+    DataDumpFileDescriptors inputOnlyDescriptors;
+    ASSERT_EQ(
+        EncodeDataDumpFileDescriptors(inputOnly, {address}, {}, inputOnlyDescriptors), RuntimeThreadAicpuStatus::OK);
+    EXPECT_GT(inputOnlyDescriptors.inputs.size(), MakeEmptyDescriptor(file_format::DescriptorType::INPUT).size());
+    EXPECT_EQ(inputOnlyDescriptors.outputs, MakeEmptyDescriptor(file_format::DescriptorType::OUTPUT));
+}
+
+TEST(DataDumpWriterTest, IgnoresTensorAddressFromUndumpedSide)
+{
+    uint8_t data[] = {1U, 2U};
+    DataDumpWriter writer;
+
+    TempDirectory outputDirectory;
+    ASSERT_FALSE(outputDirectory.Path().empty());
+    OpDumpInfo outputOnly = MakeWriterOp(outputDirectory.Path(), DumpMode::OUTPUT, DumpOutputType::TENSOR);
+    InputDumpInfo invalidInput =
+        MakeTensor<InputDumpInfo>(data, 2U, static_cast<int32_t>(DumpDataType::DT_UINT8), 0, {2});
+    invalidInput.memory.address = 0U;
+    outputOnly.inputList.emplace_back(invalidInput);
+    outputOnly.outputList.emplace_back(
+        MakeTensor<OutputDumpInfo>(data, 2U, static_cast<int32_t>(DumpDataType::DT_UINT8), 0, {2}));
+    outputOnly.outputList.back().originalDataType = static_cast<int32_t>(file_format::DataType::DT_UINT8);
+    EXPECT_EQ(writer.DumpOp(outputOnly), RuntimeThreadAicpuStatus::OK);
+    EXPECT_EQ(GetRegularFiles(outputDirectory.Path()).size(), 1U);
+
+    TempDirectory inputDirectory;
+    ASSERT_FALSE(inputDirectory.Path().empty());
+    OpDumpInfo inputOnly = MakeWriterOp(inputDirectory.Path(), DumpMode::INPUT, DumpOutputType::TENSOR);
+    inputOnly.inputList.emplace_back(
+        MakeTensor<InputDumpInfo>(data, 2U, static_cast<int32_t>(DumpDataType::DT_UINT8), 0, {2}));
+    OutputDumpInfo invalidOutput =
+        MakeTensor<OutputDumpInfo>(data, 2U, static_cast<int32_t>(DumpDataType::DT_UINT8), 0, {2});
+    invalidOutput.memory.address = 0U;
+    inputOnly.outputList.emplace_back(invalidOutput);
+    EXPECT_EQ(writer.DumpOp(inputOnly), RuntimeThreadAicpuStatus::OK);
+    EXPECT_EQ(GetRegularFiles(inputDirectory.Path()).size(), 1U);
 }
 
 TEST(DataDumpWriterTest, ReportsAddressTensorDirectoryAndOpenFailures)
@@ -967,9 +1390,52 @@ TEST(DataDumpWriterTest, ReportsAddressTensorDirectoryAndOpenFailures)
     openFailure.inputList.emplace_back(MakeTensor<InputDumpInfo>(&data, 1U, 4, 0, {1}));
     EXPECT_EQ(writer.DumpOp(openFailure), RuntimeThreadAicpuStatus::DATADUMP_OPEN_FILE_FAILED);
 
-    OpDumpInfo missingDescriptor = MakeWriterOp(tempDirectory.Path(), DumpMode::INPUT, DumpOutputType::TENSOR);
-    missingDescriptor.inputList.emplace_back(MakeTensor<InputDumpInfo>(&data, 1U, 4, 0, {1}));
-    EXPECT_EQ(writer.DumpOp(missingDescriptor), RuntimeThreadAicpuStatus::DATADUMP_TENSOR_INVALID);
+    uint64_t dataAddress = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&data));
+    OpDumpInfo traditional = MakeWriterOp(tempDirectory.Path(), DumpMode::INPUT, DumpOutputType::TENSOR);
+    InputDumpInfo traditionalTensor = MakeTensor<InputDumpInfo>(&data, 1U, 4, 0, {1});
+    traditionalTensor.memory.addressType = AddressType::TRADITIONAL_ADDR;
+    traditionalTensor.memory.address = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(&dataAddress));
+    traditional.inputList.emplace_back(traditionalTensor);
+    ASSERT_EQ(writer.DumpOp(traditional), RuntimeThreadAicpuStatus::OK);
+    const std::vector<std::string> files = GetRegularFiles(tempDirectory.Path());
+    ASSERT_EQ(files.size(), 1U);
+    const std::vector<uint8_t> contents = ReadBinaryFile(files[0]);
+    const size_t prefixOffset = sizeof(uint64_t) + sizeof(uint32_t) + sizeof(uint32_t) +
+                                sizeof(file_format::TlvHeader) + sizeof(file_format::ListPrefix);
+    ASSERT_GE(contents.size(), prefixOffset + sizeof(file_format::InputDescPrefix) + sizeof(data));
+    file_format::InputDescPrefix prefix = {};
+    std::memcpy(&prefix, contents.data() + prefixOffset, sizeof(prefix));
+    EXPECT_EQ(prefix.addressType, static_cast<int32_t>(AddressType::TRADITIONAL_ADDR));
+    EXPECT_EQ(prefix.address, dataAddress);
+    EXPECT_EQ(contents.back(), data);
+}
+
+TEST(DataDumpWriterTest, RejectsInvalidResolvedTraditionalOutputAddress)
+{
+    TempDirectory tempDirectory;
+    ASSERT_FALSE(tempDirectory.Path().empty());
+    OpDumpInfo op = MakeWriterOp(tempDirectory.Path(), DumpMode::OUTPUT, DumpOutputType::TENSOR);
+    uint64_t addressSlot = 0U;
+    auto& output = op.outputList.emplace_back();
+    output.memory.addressType = AddressType::TRADITIONAL_ADDR;
+    output.memory.address = reinterpret_cast<uintptr_t>(&addressSlot);
+    output.memory.size = 2U;
+    DataDumpWriter writer;
+
+    EXPECT_EQ(writer.DumpOp(op), RuntimeThreadAicpuStatus::DATADUMP_ADDRESS_INVALID);
+    EXPECT_TRUE(GetRegularFiles(tempDirectory.Path()).empty());
+
+    const uint64_t maxAddress = std::numeric_limits<uintptr_t>::max();
+    addressSlot = maxAddress - 1U;
+    testing::internal::CaptureStdout();
+    const auto status = writer.DumpOp(op);
+    const std::string log = testing::internal::GetCapturedStdout();
+
+    const std::string expected = "resolved_address=" + std::to_string(addressSlot) +
+                                 ", max_address=" + std::to_string(maxAddress) + ", size=2 bytes.";
+    EXPECT_EQ(status, RuntimeThreadAicpuStatus::DATADUMP_ADDRESS_INVALID);
+    EXPECT_NE(log.find(expected), std::string::npos) << log;
+    EXPECT_TRUE(GetRegularFiles(tempDirectory.Path()).empty());
 }
 
 } // namespace

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -46,6 +47,54 @@ enum class AddressType : int32_t {
     NANO_IO_ADDR = 3,
     NANO_WEIGHT_ADDR = 4,
     NANO_WORK_ADDR = 5,
+};
+
+// DataDump transport tensor data_type fields use the GE IR/proto data type values.
+enum class DumpDataType : int32_t {
+    DT_UNDEFINED = 0,
+    DT_FLOAT = 1,
+    DT_FLOAT16 = 2,
+    DT_INT8 = 3,
+    DT_UINT8 = 4,
+    DT_INT16 = 5,
+    DT_UINT16 = 6,
+    DT_INT32 = 7,
+    DT_INT64 = 8,
+    DT_UINT32 = 9,
+    DT_UINT64 = 10,
+    DT_BOOL = 11,
+    DT_DOUBLE = 12,
+    DT_STRING = 13,
+    DT_DUAL_SUB_INT8 = 14,
+    DT_DUAL_SUB_UINT8 = 15,
+    DT_COMPLEX64 = 16,
+    DT_COMPLEX128 = 17,
+    DT_QINT8 = 18,
+    DT_QINT16 = 19,
+    DT_QINT32 = 20,
+    DT_QUINT8 = 21,
+    DT_QUINT16 = 22,
+    DT_RESOURCE = 23,
+    DT_STRING_REF = 24,
+    DT_DUAL = 25,
+    DT_VARIANT = 26,
+    DT_BF16 = 27,
+    DT_INT4 = 28,
+    DT_UINT1 = 29,
+    DT_INT2 = 30,
+    DT_UINT2 = 31,
+    DT_COMPLEX32 = 32,
+    DT_HIFLOAT8 = 33,
+    DT_FLOAT8_E5M2 = 34,
+    DT_FLOAT8_E4M3FN = 35,
+    DT_FLOAT8_E8M0 = 36,
+    DT_FLOAT6_E3M2 = 37,
+    DT_FLOAT6_E2M3 = 38,
+    DT_FLOAT4_E2M1 = 39,
+    DT_FLOAT4_E1M2 = 40,
+    DT_HIFLOAT4 = 41,
+    DT_HIFLOAT4_SCALE = 42,
+    DT_MAX = 43,
 };
 
 enum class DataDumpTaskType : int32_t {
@@ -102,6 +151,7 @@ struct InputDumpInfo : public TensorDumpInfo {};
 
 struct OutputDumpInfo : public TensorDumpInfo {
     int32_t originalIndex = 0;
+    // The original_output_data_type field uses GE DataType values, which match the Nano file format values.
     int32_t originalDataType = 0;
     int32_t originalFormat = 0;
     std::string originalName;
@@ -127,13 +177,31 @@ struct MemoryUsageInfo {
     uint64_t totalSize = 0U;
 };
 
+struct DumpStepInterval {
+    uint64_t start = 0U;
+    uint64_t end = 0U;
+};
+
+struct DumpStepFilter {
+    std::set<uint64_t> singleSteps;
+    std::vector<DumpStepInterval> intervals;
+
+    bool Empty() const { return singleSteps.empty() && intervals.empty(); }
+};
+
 struct ModelDumpConfig {
     uint32_t modelId = 0U;
+    bool hasModelId = false;
     std::string modelName;
+    bool hasModelName = false;
     std::string dumpPath;
     uint64_t stepIdAddress = 0U;
+    bool hasStepIdAddress = false;
     uint64_t iterationsPerLoopAddress = 0U;
+    bool hasIterationsPerLoopAddress = false;
     uint64_t loopCondAddress = 0U;
+    bool hasLoopCondAddress = false;
+    DumpStepFilter dumpStep;
     DumpMode dumpMode = DumpMode::ALL;
     DumpOutputType dumpOutputType = DumpOutputType::STATS;
 };
@@ -153,8 +221,6 @@ struct OpDumpInfo {
     std::string l1SubGraphNo;
     std::vector<InputDumpInfo> inputList;
     std::vector<OutputDumpInfo> outputList;
-    std::vector<uint8_t> inputDescTlv;
-    std::vector<uint8_t> outputDescTlv;
     std::vector<WorkspaceDumpInfo> workspaces;
     std::vector<OpBufferInfo> buffers;
     std::vector<MemoryUsageInfo> memoryUsage;

@@ -37,6 +37,7 @@ enum class RuntimeThreadAicpuStatus : uint32_t {
 enum class RuntimeThreadAicpuSqeSubtype : uint32_t {
     AICPU = 22U,
     DATADUMP = 23U,
+    DATADUMP_RESUME = 42U,
 };
 
 enum class RuntimeThreadAicpuStreamErrorType : uint32_t {
@@ -96,6 +97,18 @@ struct RuntimeThreadAicpuStartRequest {
     uint32_t tsId;
 };
 
+struct RuntimeThreadAicpuStartResult {
+    uint32_t structSize;
+    uint32_t callbackCqId;
+    uint32_t callbackGroupId;
+};
+
+struct RuntimeThreadAicpuStopRequest {
+    uint32_t structSize;
+    uint32_t deviceId;
+    uint32_t tsId;
+};
+
 struct RuntimeThreadAicpuDumpInfoRequest {
     uint32_t structSize;
     uint32_t deviceId;
@@ -110,10 +123,12 @@ struct RuntimeThreadAicpuPluginApi {
         const RuntimeThreadAicpuKernelRequest* request, RuntimeThreadAicpuPreparedKernel* preparedKernel);
     void (*releasePreparedKernel)(uint64_t taskCookie);
     void (*streamDestroyed)(void* streamHandle);
-    RuntimeThreadAicpuStatus (*startWorker)(const RuntimeThreadAicpuStartRequest* request);
+    RuntimeThreadAicpuStatus (*startWorker)(
+        const RuntimeThreadAicpuStartRequest* request, RuntimeThreadAicpuStartResult* result);
     RuntimeThreadAicpuStatus (*loadDumpInfo)(const RuntimeThreadAicpuDumpInfoRequest* request);
     void (*setExecuteTimeout)(uint64_t timeoutUs);
     void (*monitorExecutionTimeout)();
+    RuntimeThreadAicpuStatus (*stopWorker)(const RuntimeThreadAicpuStopRequest* request);
 };
 
 using RuntimeThreadAicpuGetPluginApiFunc = RuntimeThreadAicpuStatus (*)(

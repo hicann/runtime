@@ -73,6 +73,9 @@
 
 namespace cce {
 namespace runtime {
+
+__attribute__((weak)) rtError_t StopRuntimeThreadAicpuWorker(uint32_t deviceId, uint32_t tsId);
+
 namespace {
 // Launch blocking is enabled only when the environment variable is exactly "1".
 constexpr char_t LAUNCH_BLOCKING_ENABLE_VALUE = '1';
@@ -3481,6 +3484,13 @@ void Runtime::FinalizeDeviceRelease(RefObject<Device*>& refObj, Device* dev, con
     }
     dev->SetDevProfStatus(0x0ULL, false);
     profConfLock_.Unlock();
+    if (&StopRuntimeThreadAicpuWorker != nullptr) {
+        const rtError_t stopWorkerError = StopRuntimeThreadAicpuWorker(devId, tsId);
+        COND_LOG_WARN(
+            stopWorkerError != RT_ERROR_NONE,
+            "Stop RuntimeThreadAicpu worker before device release failed, device_id=%u, ts_id=%u, retCode=%#x.", devId,
+            tsId, static_cast<uint32_t>(stopWorkerError));
+    }
     dev->SetDeviceRelease();
     (void)dev->Stop();
     if (tsId == RT_TSC_ID) {

@@ -11,6 +11,7 @@
 #ifndef CCE_RUNTIME_STARS_SQE_HPP
 #define CCE_RUNTIME_STARS_SQE_HPP
 
+#include <cstddef>
 #include <cstdint>
 
 namespace cce {
@@ -105,6 +106,12 @@ struct rtStarsSqeHeader {
     uint16_t taskId;
 };
 
+struct RtStarsAicAivDataDumpInfo {
+    uint16_t cbCqId;
+    uint16_t cbGroupId;
+    uint32_t flags;
+};
+
 struct RtStarsAicAivKernelSqe {
     /* word0-1 */
     rtStarsSqeHeader header;
@@ -145,7 +152,10 @@ struct RtStarsAicAivKernelSqe {
     uint32_t TaskParamPtrHigh;
 
     /* word12-15 */
-    uint32_t res7[4];
+    union {
+        RtStarsAicAivDataDumpInfo dataDumpInfo;
+        uint32_t res7[4];
+    };
 };
 
 struct RtStarsNotifySqe {

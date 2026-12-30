@@ -157,6 +157,35 @@ void RuntimeThreadAicpuService::ReleaseCallbackChannel()
     callbackCqId_ = 0U;
 }
 
+void RuntimeThreadAicpuService::ClearDeviceScopedState()
+{
+    size_t eventCount = 0U;
+    size_t preparedTaskCount = 0U;
+    size_t executingTaskCount = 0U;
+    {
+        std::lock_guard<std::mutex> lock(resourceMutex_);
+        eventCount = events_.size();
+        events_.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(taskMutex_);
+        preparedTaskCount = kernelContexts_.size();
+        kernelContexts_.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(executionMutex_);
+        executingTaskCount = executingTasks_.size();
+        executingTasks_.clear();
+    }
+    if ((eventCount != 0U) || (preparedTaskCount != 0U) || (executingTaskCount != 0U)) {
+        aicpusd_warn(
+            "Clear residual RuntimeThreadAicpu device state, event_count=%zu, prepared_task_count=%zu, "
+            "executing_task_count=%zu.",
+            eventCount, preparedTaskCount, executingTaskCount);
+    }
+    dataDumpManager_.Clear();
+}
+
 RuntimeThreadAicpuStatus RuntimeThreadAicpuService::EnsureStarted(const uint32_t deviceId, const uint32_t tsId)
 {
     if (failed_.load(std::memory_order_acquire)) {
@@ -212,6 +241,7 @@ RuntimeThreadAicpuStatus RuntimeThreadAicpuService::EnsureStarted(const uint32_t
         return status;
     }
 
+    stopRequested_.store(false, std::memory_order_release);
     hooks_.monitorThreadEnter(hooks_.runtimeData);
     try {
         worker_ = std::thread(&RuntimeThreadAicpuService::WorkerLoop, this);
@@ -228,9 +258,10 @@ RuntimeThreadAicpuStatus RuntimeThreadAicpuService::EnsureStarted(const uint32_t
         return RuntimeThreadAicpuStatus::NO_MEMORY;
     }
     started_ = true;
-    aicpusd_info(
-        "RuntimeThreadAicpu worker started, device_id=%u, ts_id=%u, group_id=%u, sq_id=%u, cq_id=%u.", deviceId_, tsId_,
-        groupId_, callbackSqId_, callbackCqId_);
+    aicpusd_run_info(
+        "RuntimeThreadAicpu worker started successfully, device_id=%u, ts_id=%u, callback_group_id=%u, "
+        "callback_sq_id=%u, callback_cq_id=%u.",
+        deviceId_, tsId_, groupId_, callbackSqId_, callbackCqId_);
     return RuntimeThreadAicpuStatus::OK;
 }
 
@@ -442,15 +473,65 @@ RuntimeThreadAicpuStatus RuntimeThreadAicpuService::PrepareKernel(
     return RuntimeThreadAicpuStatus::OK;
 }
 
-RuntimeThreadAicpuStatus RuntimeThreadAicpuService::StartWorker(const RuntimeThreadAicpuStartRequest& request)
+RuntimeThreadAicpuStatus RuntimeThreadAicpuService::StartWorker(
+    const RuntimeThreadAicpuStartRequest& request, RuntimeThreadAicpuStartResult& result)
 {
-    if (request.structSize < sizeof(RuntimeThreadAicpuStartRequest)) {
+    if ((request.structSize < sizeof(RuntimeThreadAicpuStartRequest)) ||
+        (result.structSize < sizeof(RuntimeThreadAicpuStartResult))) {
         aicpusd_err(
-            "Start RuntimeThreadAicpu worker failed because request is invalid, request_size=%u, expected_size=%zu.",
-            request.structSize, sizeof(RuntimeThreadAicpuStartRequest));
+            "Start RuntimeThreadAicpu worker failed because input is invalid, request_size=%u, "
+            "expected_request_size=%zu, result_size=%u, expected_result_size=%zu.",
+            request.structSize, sizeof(RuntimeThreadAicpuStartRequest), result.structSize,
+            sizeof(RuntimeThreadAicpuStartResult));
         return RuntimeThreadAicpuStatus::INVALID_PARAM;
     }
-    return EnsureStarted(request.deviceId, request.tsId);
+    const RuntimeThreadAicpuStatus status = EnsureStarted(request.deviceId, request.tsId);
+    if (status != RuntimeThreadAicpuStatus::OK) {
+        return status;
+    }
+    result.callbackCqId = callbackCqId_;
+    result.callbackGroupId = groupId_;
+    return RuntimeThreadAicpuStatus::OK;
+}
+
+RuntimeThreadAicpuStatus RuntimeThreadAicpuService::StopWorker(const RuntimeThreadAicpuStopRequest& request)
+{
+    if (request.structSize < sizeof(RuntimeThreadAicpuStopRequest)) {
+        aicpusd_err(
+            "Stop RuntimeThreadAicpu worker failed because input is invalid, request_size=%u, expected_size=%zu.",
+            request.structSize, sizeof(RuntimeThreadAicpuStopRequest));
+        return RuntimeThreadAicpuStatus::INVALID_PARAM;
+    }
+
+    std::lock_guard<std::mutex> lock(startMutex_);
+    if (!started_) {
+        return RuntimeThreadAicpuStatus::OK;
+    }
+    if ((request.deviceId != deviceId_) || (request.tsId != tsId_)) {
+        aicpusd_debug(
+            "Skip stopping RuntimeThreadAicpu worker for another device, request_device_id=%u, request_ts_id=%u, "
+            "worker_device_id=%u, worker_ts_id=%u.",
+            request.deviceId, request.tsId, deviceId_, tsId_);
+        return RuntimeThreadAicpuStatus::OK;
+    }
+
+    stopRequested_.store(true, std::memory_order_release);
+    if (worker_.joinable()) {
+        worker_.join();
+    }
+    ReleaseCallbackChannel();
+    hooks_.releaseGroupId(hooks_.runtimeData, groupId_);
+    ClearDeviceScopedState();
+
+    started_ = false;
+    failed_.store(false, std::memory_order_release);
+    stopRequested_.store(false, std::memory_order_release);
+    deviceId_ = 0U;
+    tsId_ = 0U;
+    groupId_ = 0U;
+    aicpusd_run_info(
+        "RuntimeThreadAicpu worker stopped successfully, device_id=%u, ts_id=%u.", request.deviceId, request.tsId);
+    return RuntimeThreadAicpuStatus::OK;
 }
 
 RuntimeThreadAicpuStatus RuntimeThreadAicpuService::LoadDumpInfo(const RuntimeThreadAicpuDumpInfoRequest& request)
@@ -844,6 +925,9 @@ bool RuntimeThreadAicpuService::ProcessReports()
         return true;
     }
     if (waitError != DRV_ERROR_NONE) {
+        if (stopRequested_.load(std::memory_order_acquire)) {
+            return false;
+        }
         aicpusd_err(
             "Call halCqReportIrqWait failed, device_id=%u, ts_id=%u, group_id=%u, drv_ret_code=%d.", deviceId_, tsId_,
             groupId_, static_cast<int32_t>(waitError));
@@ -908,7 +992,7 @@ bool RuntimeThreadAicpuService::ProcessReports()
             }
         } else if (reportType == CallbackReportType::DATADUMP) {
             const uint32_t executeResult = ProcessDumpReport(&reports[index]);
-            if (FinishReport(&reports[index], executeResult, RuntimeThreadAicpuSqeSubtype::DATADUMP) !=
+            if (FinishReport(&reports[index], executeResult, RuntimeThreadAicpuSqeSubtype::DATADUMP_RESUME) !=
                 RuntimeThreadAicpuStatus::OK) {
                 success = false;
             }
@@ -943,9 +1027,9 @@ void RuntimeThreadAicpuService::WorkerLoop()
     aicpusd_info(
         "RuntimeThreadAicpu worker loop entered, device_id=%u, ts_id=%u, group_id=%u, cq_id=%u.", deviceId_, tsId_,
         groupId_, callbackCqId_);
-    while (!hooks_.isProcessExiting(hooks_.runtimeData)) {
+    while (!stopRequested_.load(std::memory_order_acquire) && !hooks_.isProcessExiting(hooks_.runtimeData)) {
         if (!ProcessReports()) {
-            if (!hooks_.isProcessExiting(hooks_.runtimeData)) {
+            if (!stopRequested_.load(std::memory_order_acquire) && !hooks_.isProcessExiting(hooks_.runtimeData)) {
                 failed_.store(true, std::memory_order_release);
                 aicpusd_err("RuntimeThreadAicpu worker stopped after a driver error.");
             }

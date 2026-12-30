@@ -59,6 +59,7 @@
 #include "model_graph_task.h"
 #include "random_num_task.h"
 #include "runtime_dump_task.h"
+#include "runtime_thread_aicpu.hpp"
 
 using namespace cce::runtime;
 
@@ -68,6 +69,28 @@ constexpr uint64_t DUMP_ARGS_BASE = 0x1000ULL;
 constexpr uint32_t MEMCPY_MODULE_ID = 7U;
 uint8_t g_dumpArgsBuf[DUMP_ARGS_SIZE] = {};
 bool g_memCopySyncFail = false;
+uint16_t g_callbackCqId = 0U;
+uint16_t g_callbackGroupId = 0U;
+
+rtError_t StartRuntimeThreadAicpuWorkerStub(
+    Api* const api, const uint32_t deviceId, const uint32_t tsId, RuntimeThreadAicpuCallbackChannel& callbackChannel)
+{
+    UNUSED(api);
+    UNUSED(deviceId);
+    UNUSED(tsId);
+    callbackChannel = {g_callbackCqId, g_callbackGroupId};
+    return RT_ERROR_NONE;
+}
+
+rtError_t StartRuntimeThreadAicpuWorkerFailureStub(
+    Api* const api, const uint32_t deviceId, const uint32_t tsId, RuntimeThreadAicpuCallbackChannel& callbackChannel)
+{
+    UNUSED(api);
+    UNUSED(deviceId);
+    UNUSED(tsId);
+    UNUSED(callbackChannel);
+    return RT_ERROR_DRV_ERR;
+}
 
 class MemcpyModuleNpuDriver final : public NpuDriver {
 public:
@@ -372,25 +395,62 @@ TEST_F(Arch5162TaskTest, ConstructAICoreSqeForDavinciTask)
 
 TEST_F(Arch5162TaskTest, ConstructAICoreSqeEnablesDataDumpWithoutChangingBlockDim)
 {
+    constexpr uint16_t callbackCqId = 21U;
+    constexpr uint16_t callbackGroupId = 9U;
     MOCKER(GetAicoreKernelCredit).stubs().will(returnValue((uint16_t)0));
+    MOCKER(SetTaskTag).stubs();
     RawDevice* device = new RawDevice(0);
     Stream* stream = new Stream(device, 0);
     ASSERT_NE(stream, nullptr);
+    g_callbackCqId = callbackCqId;
+    g_callbackGroupId = callbackGroupId;
+    MOCKER(StartRuntimeThreadAicpuWorker).stubs().will(invoke(StartRuntimeThreadAicpuWorkerStub));
     TaskInfo taskInfo = {};
     taskInfo.stream = stream;
-    taskInfo.u.aicTaskInfo.kernel = nullptr;
-    taskInfo.u.aicTaskInfo.comm.dim = 17U;
-    taskInfo.u.aicTaskInfo.comm.kernelFlag = RT_KERNEL_DUMPFLAG;
-    taskInfo.type = TS_TASK_TYPE_KERNEL_AICORE;
+    TaskCfg taskCfg = {};
+    taskCfg.isBaseValid = 1U;
+    taskCfg.base.dumpflag = RT_KERNEL_DUMPFLAG;
+    AicTaskInit(&taskInfo, nullptr, RT_KERNEL_ATTR_TYPE_AICORE, 17U, &taskCfg);
     rtStarsSqe_t sqe = {};
 
     ConstructAICoreSqeForDavinciTask(&taskInfo, &sqe, TaskSqeInfo{0ULL, 0ULL});
 
     EXPECT_EQ(sqe.aicAivKernelSqe.header.u.blockDim, 17U);
     EXPECT_EQ(sqe.aicAivKernelSqe.header.postP, RT_STARS_SQE_INT_DIR_TO_TSCPU);
-    EXPECT_EQ(sqe.aicAivKernelSqe.res7[1U] & SQE_BIZ_FLAG_DATADUMP, SQE_BIZ_FLAG_DATADUMP);
+    EXPECT_EQ(sqe.aicAivKernelSqe.dataDumpInfo.cbCqId, callbackCqId);
+    EXPECT_EQ(sqe.aicAivKernelSqe.dataDumpInfo.cbGroupId, callbackGroupId);
+    EXPECT_EQ(sizeof(RtStarsAicAivKernelSqe), 64U);
+    constexpr size_t dumpInfoOffset = offsetof(RtStarsAicAivKernelSqe, dataDumpInfo);
+    EXPECT_EQ(dumpInfoOffset + offsetof(RtStarsAicAivDataDumpInfo, cbCqId), 48U);
+    EXPECT_EQ(dumpInfoOffset + offsetof(RtStarsAicAivDataDumpInfo, cbGroupId), 50U);
+    EXPECT_EQ(dumpInfoOffset + offsetof(RtStarsAicAivDataDumpInfo, flags), 52U);
+    EXPECT_EQ(sqe.aicAivKernelSqe.dataDumpInfo.flags & SQE_BIZ_FLAG_DATADUMP, SQE_BIZ_FLAG_DATADUMP);
     delete stream;
     delete device;
+}
+
+TEST_F(Arch5162TaskTest, ConstructAICoreSqeSkipsDataDumpWhenStartWorkerFails)
+{
+    MOCKER(GetAicoreKernelCredit).stubs().will(returnValue((uint16_t)0));
+    MOCKER(SetTaskTag).stubs();
+    MOCKER(StartRuntimeThreadAicpuWorker).stubs().will(invoke(StartRuntimeThreadAicpuWorkerFailureStub));
+    RawDevice device(0U);
+    Stream stream(&device, 0U);
+    TaskInfo taskInfo = {};
+    taskInfo.stream = &stream;
+    TaskCfg taskCfg = {};
+    taskCfg.isBaseValid = 1U;
+    taskCfg.base.dumpflag = RT_KERNEL_DUMPFLAG;
+    AicTaskInit(&taskInfo, nullptr, RT_KERNEL_ATTR_TYPE_AICORE, 17U, &taskCfg);
+    rtStarsSqe_t sqe = {};
+
+    ConstructAICoreSqeForDavinciTask(&taskInfo, &sqe, TaskSqeInfo{0ULL, 0ULL});
+
+    EXPECT_NE(taskInfo.u.aicTaskInfo.comm.kernelFlag & RT_KERNEL_DUMPFLAG, 0U);
+    EXPECT_EQ(sqe.aicAivKernelSqe.header.postP, RT_STARS_SQE_INT_DIR_NO);
+    EXPECT_EQ(sqe.aicAivKernelSqe.dataDumpInfo.cbCqId, 0U);
+    EXPECT_EQ(sqe.aicAivKernelSqe.dataDumpInfo.cbGroupId, 0U);
+    EXPECT_EQ(sqe.aicAivKernelSqe.dataDumpInfo.flags, 0U);
 }
 
 TEST_F(Arch5162TaskTest, ConstructAICpuSqeForDavinciTask)

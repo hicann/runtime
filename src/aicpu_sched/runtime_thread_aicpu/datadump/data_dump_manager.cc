@@ -89,6 +89,16 @@ ConstOpDumpInfoPtr DataDumpManager::SearchOp(const TaskKey& key) const
     return (taskIt == taskMap_.end()) ? ConstOpDumpInfoPtr() : taskIt->second;
 }
 
+void DataDumpManager::Clear()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    const size_t modelCount = modelMap_.size();
+    const size_t taskCount = taskMap_.size();
+    taskMap_.clear();
+    modelMap_.clear();
+    aicpusd_info("Clear DataDump state, model_count=%zu, task_count=%zu.", modelCount, taskCount);
+}
+
 } // namespace datadump
 } // namespace runtime_thread_aicpu
 } // namespace cce

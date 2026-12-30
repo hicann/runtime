@@ -11,6 +11,7 @@
 #include "data_dump_writer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <cinttypes>
 #include <cmath>
@@ -27,8 +28,9 @@
 #include "securec.h"
 #include "aicpu_sched/aicpu_schedule/common/aicpusd_status.h"
 #include "aicpu_sched/common/type_def.h"
-#include "aicpu_sched/extern_include/metadef_types.h"
-#include "data_dump_tlv.hpp"
+#include "data_dump_file_encoder.hpp"
+#include "data_dump_file_format.hpp"
+#include "data_dump_step.hpp"
 
 namespace cce {
 namespace runtime_thread_aicpu {
@@ -107,11 +109,88 @@ const char* const FORMAT_NAMES[] = {
 struct OpDataView {
     std::vector<const uint8_t*> inputBaseAddrList;
     std::vector<const uint8_t*> outputBaseAddrList;
+    std::vector<uint64_t> inputAddresses;
+    std::vector<uint64_t> outputAddresses;
 };
 
 bool NeedInput(const DumpMode mode) { return mode != DumpMode::OUTPUT; }
 
 bool NeedOutput(const DumpMode mode) { return mode != DumpMode::INPUT; }
+
+constexpr std::array<file_format::DataType, static_cast<size_t>(DumpDataType::DT_COMPLEX32)> IR_TO_NANO_DATA_TYPE_MAP =
+    {
+        file_format::DataType::DT_UNDEFINED,     file_format::DataType::DT_FLOAT,
+        file_format::DataType::DT_FLOAT16,       file_format::DataType::DT_INT8,
+        file_format::DataType::DT_UINT8,         file_format::DataType::DT_INT16,
+        file_format::DataType::DT_UINT16,        file_format::DataType::DT_INT32,
+        file_format::DataType::DT_INT64,         file_format::DataType::DT_UINT32,
+        file_format::DataType::DT_UINT64,        file_format::DataType::DT_BOOL,
+        file_format::DataType::DT_DOUBLE,        file_format::DataType::DT_STRING,
+        file_format::DataType::DT_DUAL_SUB_INT8, file_format::DataType::DT_DUAL_SUB_UINT8,
+        file_format::DataType::DT_COMPLEX64,     file_format::DataType::DT_COMPLEX128,
+        file_format::DataType::DT_QINT8,         file_format::DataType::DT_QINT16,
+        file_format::DataType::DT_QINT32,        file_format::DataType::DT_QUINT8,
+        file_format::DataType::DT_QUINT16,       file_format::DataType::DT_RESOURCE,
+        file_format::DataType::DT_STRING_REF,    file_format::DataType::DT_DUAL,
+        file_format::DataType::DT_VARIANT,       file_format::DataType::DT_BF16,
+        file_format::DataType::DT_INT4,          file_format::DataType::DT_UINT1,
+        file_format::DataType::DT_INT2,          file_format::DataType::DT_UINT2,
+};
+
+RuntimeThreadAicpuStatus ConvertIrToNanoDataType(const int32_t source, int32_t& target)
+{
+    if ((source < 0) || (static_cast<size_t>(source) >= IR_TO_NANO_DATA_TYPE_MAP.size())) {
+        return RuntimeThreadAicpuStatus::NOT_SUPPORTED;
+    }
+    target = static_cast<int32_t>(IR_TO_NANO_DATA_TYPE_MAP[static_cast<size_t>(source)]);
+    return RuntimeThreadAicpuStatus::OK;
+}
+
+bool IsNanoDataType(const int32_t dataType)
+{
+    const auto nanoDataType = static_cast<file_format::DataType>(dataType);
+    return std::find(IR_TO_NANO_DATA_TYPE_MAP.begin(), IR_TO_NANO_DATA_TYPE_MAP.end(), nanoDataType) !=
+           IR_TO_NANO_DATA_TYPE_MAP.end();
+}
+
+RuntimeThreadAicpuStatus ConvertDataTypesForWrite(OpDumpInfo& op)
+{
+    if (NeedInput(op.config->dumpMode)) {
+        for (size_t index = 0U; index < op.inputList.size(); ++index) {
+            InputDumpInfo& input = op.inputList[index];
+            const int32_t source = input.dataType;
+            const RuntimeThreadAicpuStatus status = ConvertIrToNanoDataType(source, input.dataType);
+            if (status != RuntimeThreadAicpuStatus::OK) {
+                aicpusd_err(
+                    "Convert input DataDump data type to Nano format failed, stream_id=%u, task_id=%u, index=%zu, "
+                    "data_type=%d.",
+                    static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), index,
+                    source);
+                return status;
+            }
+        }
+    }
+    if (NeedOutput(op.config->dumpMode)) {
+        for (size_t index = 0U; index < op.outputList.size(); ++index) {
+            OutputDumpInfo& output = op.outputList[index];
+            const int32_t source = output.dataType;
+            const int32_t originalDataType = output.originalDataType;
+            RuntimeThreadAicpuStatus status = ConvertIrToNanoDataType(source, output.dataType);
+            if ((status == RuntimeThreadAicpuStatus::OK) && !IsNanoDataType(originalDataType)) {
+                status = RuntimeThreadAicpuStatus::NOT_SUPPORTED;
+            }
+            if (status != RuntimeThreadAicpuStatus::OK) {
+                aicpusd_err(
+                    "Prepare output DataDump data type for Nano format failed, stream_id=%u, task_id=%u, index=%zu, "
+                    "data_type=%d, original_data_type=%d.",
+                    static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), index, source,
+                    originalDataType);
+                return status;
+            }
+        }
+    }
+    return RuntimeThreadAicpuStatus::OK;
+}
 
 std::string JoinPath(const std::string& base, const std::string& component)
 {
@@ -161,17 +240,80 @@ RuntimeThreadAicpuStatus CreateDirectories(const std::string& path)
     return RuntimeThreadAicpuStatus::OK;
 }
 
-RuntimeThreadAicpuStatus CreateDumpPath(const ModelDumpConfig& config, std::string& dumpDirectory)
+RuntimeThreadAicpuStatus CreateDumpPath(
+    const ModelDumpConfig& config, const uint64_t dumpNumber, std::string& dumpDirectory)
 {
     dumpDirectory = config.dumpPath;
-    if (config.stepIdAddress != 0U) {
-        const auto* const stepIdAddress = PtrToPtr<void, const volatile uint64_t>(ValueToPtr(config.stepIdAddress));
-        const uint64_t stepId = *stepIdAddress;
+    if (config.hasStepIdAddress) {
         dumpDirectory = JoinPath(dumpDirectory, std::to_string(config.modelId));
         dumpDirectory = JoinPath(dumpDirectory, config.modelName);
-        dumpDirectory = JoinPath(dumpDirectory, std::to_string(stepId));
+        dumpDirectory = JoinPath(dumpDirectory, std::to_string(dumpNumber));
     }
     return CreateDirectories(dumpDirectory);
+}
+
+RuntimeThreadAicpuStatus ReadDumpNumberValue(
+    const uint64_t address, const char* const field, const OpDumpInfo& op, uint64_t& value)
+{
+    const uint64_t maxAddress = static_cast<uint64_t>(std::numeric_limits<uintptr_t>::max());
+    const uint64_t maxReadStartAddress = maxAddress - static_cast<uint64_t>(sizeof(uint64_t) - 1U);
+    if ((address == 0U) || (address > maxReadStartAddress)) {
+        aicpusd_err(
+            "Read DataDump number failed, stream_id=%u, task_id=%u, field=%s, address=%llu, valid_range=[1, %llu].",
+            static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), field,
+            static_cast<unsigned long long>(address), static_cast<unsigned long long>(maxReadStartAddress));
+        return RuntimeThreadAicpuStatus::DATADUMP_ADDRESS_INVALID;
+    }
+    const auto* const valueAddress = PtrToPtr<void, const volatile uint64_t>(ValueToPtr(address));
+    value = *valueAddress;
+    return RuntimeThreadAicpuStatus::OK;
+}
+
+RuntimeThreadAicpuStatus GetDumpNumber(const OpDumpInfo& op, uint64_t& dumpNumber)
+{
+    dumpNumber = 0U;
+    if (!op.config->hasStepIdAddress) {
+        return RuntimeThreadAicpuStatus::OK;
+    }
+    uint64_t stepId = 0U;
+    RuntimeThreadAicpuStatus status = ReadDumpNumberValue(op.config->stepIdAddress, "step_id", op, stepId);
+    if (status != RuntimeThreadAicpuStatus::OK) {
+        return status;
+    }
+    uint64_t iterationsPerLoop = 0U;
+    if (op.config->hasIterationsPerLoopAddress) {
+        status = ReadDumpNumberValue(op.config->iterationsPerLoopAddress, "iterations_per_loop", op, iterationsPerLoop);
+        if (status != RuntimeThreadAicpuStatus::OK) {
+            return status;
+        }
+    }
+    uint64_t loopCond = 0U;
+    if (op.config->hasLoopCondAddress) {
+        status = ReadDumpNumberValue(op.config->loopCondAddress, "loop_cond", op, loopCond);
+        if (status != RuntimeThreadAicpuStatus::OK) {
+            return status;
+        }
+    }
+    // Keep mainline semantics: uint64 overflow wraps naturally.
+    dumpNumber = (stepId * (iterationsPerLoop + 1U)) + loopCond;
+    return RuntimeThreadAicpuStatus::OK;
+}
+
+bool HasDumpData(const OpDumpInfo& op)
+{
+    return (NeedInput(op.config->dumpMode) && !op.inputList.empty()) ||
+           (NeedOutput(op.config->dumpMode) && !op.outputList.empty());
+}
+
+bool NeedDump(const OpDumpInfo& op, const uint64_t dumpNumber)
+{
+    if (!HasDumpData(op)) {
+        return false;
+    }
+    if (!op.config->hasStepIdAddress && !op.config->dumpStep.Empty()) {
+        return false;
+    }
+    return IsDumpStepSelected(op.config->dumpStep, dumpNumber);
 }
 
 void SanitizeFileNamePart(std::string& value)
@@ -232,10 +374,10 @@ RuntimeThreadAicpuStatus GetDumpFileName(const OpDumpInfo& op, std::string& file
 }
 
 RuntimeThreadAicpuStatus ResolveMemoryRegion(
-    const MemoryRegion& memory, const uint8_t*& baseAddress, const char* const side, const size_t index,
-    const OpDumpInfo& op)
+    const MemoryRegion& memory, const uint8_t*& baseAddress, uint64_t& resolvedAddress, const char* const side,
+    const size_t index, const OpDumpInfo& op)
 {
-    if (memory.addressType != AddressType::RAW_ADDR) {
+    if ((memory.addressType != AddressType::RAW_ADDR) && (memory.addressType != AddressType::TRADITIONAL_ADDR)) {
         aicpusd_err(
             "Resolve DataDump tensor address failed because address type is unsupported, stream_id=%u, task_id=%u, "
             "side=%s, index=%zu, address_type=%d.",
@@ -244,38 +386,65 @@ RuntimeThreadAicpuStatus ResolveMemoryRegion(
         return RuntimeThreadAicpuStatus::NOT_SUPPORTED;
     }
     const uint64_t maxAddress = static_cast<uint64_t>(std::numeric_limits<uintptr_t>::max());
-    if ((memory.address == 0U) || (memory.address > maxAddress) || (memory.size > (maxAddress - memory.address))) {
+    if ((memory.address == 0U) || (memory.address > maxAddress)) {
         aicpusd_err(
             "Resolve DataDump tensor address failed, stream_id=%u, task_id=%u, side=%s, index=%zu, size=%llu bytes.",
             static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), side, index,
             static_cast<unsigned long long>(memory.size));
         return RuntimeThreadAicpuStatus::DATADUMP_ADDRESS_INVALID;
     }
-    baseAddress = PtrToPtr<void, const uint8_t>(ValueToPtr(memory.address));
+    resolvedAddress = memory.address;
+    if (memory.addressType == AddressType::TRADITIONAL_ADDR) {
+        if (memory.address > (maxAddress - static_cast<uint64_t>(sizeof(uint64_t) - 1U))) {
+            return RuntimeThreadAicpuStatus::DATADUMP_ADDRESS_INVALID;
+        }
+        const auto* const addressSlot = PtrToPtr<void, const volatile uint64_t>(ValueToPtr(memory.address));
+        resolvedAddress = *addressSlot;
+    }
+    if ((resolvedAddress == 0U) || (resolvedAddress > maxAddress) || (memory.size > (maxAddress - resolvedAddress))) {
+        aicpusd_err(
+            "Resolve DataDump tensor data address failed, stream_id=%u, task_id=%u, side=%s, index=%zu, "
+            "resolved_address=%llu, max_address=%llu, size=%llu bytes.",
+            static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId), side, index,
+            static_cast<unsigned long long>(resolvedAddress), static_cast<unsigned long long>(maxAddress),
+            static_cast<unsigned long long>(memory.size));
+        return RuntimeThreadAicpuStatus::DATADUMP_ADDRESS_INVALID;
+    }
+    baseAddress = PtrToPtr<void, const uint8_t>(ValueToPtr(resolvedAddress));
     return RuntimeThreadAicpuStatus::OK;
 }
 
 RuntimeThreadAicpuStatus UpdateOpDataAddr(const OpDumpInfo& op, OpDataView& dataView)
 {
-    dataView.inputBaseAddrList.reserve(op.inputList.size());
-    for (size_t index = 0U; index < op.inputList.size(); ++index) {
-        const uint8_t* baseAddress = nullptr;
-        const RuntimeThreadAicpuStatus status =
-            ResolveMemoryRegion(op.inputList[index].memory, baseAddress, "input", index, op);
-        if (status != RuntimeThreadAicpuStatus::OK) {
-            return status;
+    if (NeedInput(op.config->dumpMode)) {
+        dataView.inputBaseAddrList.reserve(op.inputList.size());
+        dataView.inputAddresses.reserve(op.inputList.size());
+        for (size_t index = 0U; index < op.inputList.size(); ++index) {
+            const uint8_t* baseAddress = nullptr;
+            uint64_t resolvedAddress = 0U;
+            const RuntimeThreadAicpuStatus status =
+                ResolveMemoryRegion(op.inputList[index].memory, baseAddress, resolvedAddress, "input", index, op);
+            if (status != RuntimeThreadAicpuStatus::OK) {
+                return status;
+            }
+            dataView.inputBaseAddrList.emplace_back(baseAddress);
+            dataView.inputAddresses.emplace_back(resolvedAddress);
         }
-        dataView.inputBaseAddrList.emplace_back(baseAddress);
     }
-    dataView.outputBaseAddrList.reserve(op.outputList.size());
-    for (size_t index = 0U; index < op.outputList.size(); ++index) {
-        const uint8_t* baseAddress = nullptr;
-        const RuntimeThreadAicpuStatus status =
-            ResolveMemoryRegion(op.outputList[index].memory, baseAddress, "output", index, op);
-        if (status != RuntimeThreadAicpuStatus::OK) {
-            return status;
+    if (NeedOutput(op.config->dumpMode)) {
+        dataView.outputBaseAddrList.reserve(op.outputList.size());
+        dataView.outputAddresses.reserve(op.outputList.size());
+        for (size_t index = 0U; index < op.outputList.size(); ++index) {
+            const uint8_t* baseAddress = nullptr;
+            uint64_t resolvedAddress = 0U;
+            const RuntimeThreadAicpuStatus status =
+                ResolveMemoryRegion(op.outputList[index].memory, baseAddress, resolvedAddress, "output", index, op);
+            if (status != RuntimeThreadAicpuStatus::OK) {
+                return status;
+            }
+            dataView.outputBaseAddrList.emplace_back(baseAddress);
+            dataView.outputAddresses.emplace_back(resolvedAddress);
         }
-        dataView.outputBaseAddrList.emplace_back(baseAddress);
     }
     return RuntimeThreadAicpuStatus::OK;
 }
@@ -477,28 +646,28 @@ RuntimeThreadAicpuStatus GenerateStatistics(
     const uint8_t* const data, const uint64_t size, const int32_t dataType, std::string& statistics)
 {
     switch (dataType) {
-        case ge::DT_FLOAT:
+        case static_cast<int32_t>(file_format::DataType::DT_FLOAT):
             return GenerateFloatingStatistics<float>(data, size, statistics);
-        case ge::DT_FLOAT16:
+        case static_cast<int32_t>(file_format::DataType::DT_FLOAT16):
             return GenerateFloat16Statistics(data, size, statistics);
-        case ge::DT_INT8:
+        case static_cast<int32_t>(file_format::DataType::DT_INT8):
             return GenerateIntegralStatistics<int8_t>(data, size, statistics);
-        case ge::DT_UINT8:
-        case ge::DT_BOOL:
+        case static_cast<int32_t>(file_format::DataType::DT_UINT8):
+        case static_cast<int32_t>(file_format::DataType::DT_BOOL):
             return GenerateIntegralStatistics<uint8_t>(data, size, statistics);
-        case ge::DT_INT16:
+        case static_cast<int32_t>(file_format::DataType::DT_INT16):
             return GenerateIntegralStatistics<int16_t>(data, size, statistics);
-        case ge::DT_UINT16:
+        case static_cast<int32_t>(file_format::DataType::DT_UINT16):
             return GenerateIntegralStatistics<uint16_t>(data, size, statistics);
-        case ge::DT_INT32:
+        case static_cast<int32_t>(file_format::DataType::DT_INT32):
             return GenerateIntegralStatistics<int32_t>(data, size, statistics);
-        case ge::DT_UINT32:
+        case static_cast<int32_t>(file_format::DataType::DT_UINT32):
             return GenerateIntegralStatistics<uint32_t>(data, size, statistics);
-        case ge::DT_INT64:
+        case static_cast<int32_t>(file_format::DataType::DT_INT64):
             return GenerateIntegralStatistics<int64_t>(data, size, statistics);
-        case ge::DT_UINT64:
+        case static_cast<int32_t>(file_format::DataType::DT_UINT64):
             return GenerateIntegralStatistics<uint64_t>(data, size, statistics);
-        case ge::DT_DOUBLE:
+        case static_cast<int32_t>(file_format::DataType::DT_DOUBLE):
             return GenerateFloatingStatistics<double>(data, size, statistics);
         default:
             statistics = EMPTY_STATISTICS;
@@ -656,12 +825,6 @@ RuntimeThreadAicpuStatus DumpStats(const OpDumpInfo& op, const OpDataView& dataV
 RuntimeThreadAicpuStatus ValidateTensorListForWrite(const OpDumpInfo& op, const OpDataView& dataView)
 {
     if (NeedInput(op.config->dumpMode)) {
-        if (!op.inputList.empty() && op.inputDescTlv.empty()) {
-            aicpusd_err(
-                "Write DataDump tensor file failed because input descriptor TLV is missing, stream_id=%u, task_id=%u.",
-                static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId));
-            return RuntimeThreadAicpuStatus::DATADUMP_TENSOR_INVALID;
-        }
         for (size_t index = 0U; index < op.inputList.size(); ++index) {
             const RuntimeThreadAicpuStatus status =
                 ValidateTensor(op.inputList[index], dataView.inputBaseAddrList[index], op, "input", index);
@@ -671,12 +834,6 @@ RuntimeThreadAicpuStatus ValidateTensorListForWrite(const OpDumpInfo& op, const 
         }
     }
     if (NeedOutput(op.config->dumpMode)) {
-        if (!op.outputList.empty() && op.outputDescTlv.empty()) {
-            aicpusd_err(
-                "Write DataDump tensor file failed because output descriptor TLV is missing, stream_id=%u, task_id=%u.",
-                static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId));
-            return RuntimeThreadAicpuStatus::DATADUMP_TENSOR_INVALID;
-        }
         for (size_t index = 0U; index < op.outputList.size(); ++index) {
             const RuntimeThreadAicpuStatus status =
                 ValidateTensor(op.outputList[index], dataView.outputBaseAddrList[index], op, "output", index);
@@ -706,8 +863,13 @@ RuntimeThreadAicpuStatus DumpTensor(const OpDumpInfo& op, const OpDataView& data
     if (status != RuntimeThreadAicpuStatus::OK) {
         return status;
     }
-    const uint64_t inputHeadLength = NeedInput(op.config->dumpMode) ? op.inputDescTlv.size() : 0U;
-    const uint64_t outputHeadLength = NeedOutput(op.config->dumpMode) ? op.outputDescTlv.size() : 0U;
+    DataDumpFileDescriptors descriptors;
+    status = EncodeDataDumpFileDescriptors(op, dataView.inputAddresses, dataView.outputAddresses, descriptors);
+    if (status != RuntimeThreadAicpuStatus::OK) {
+        return status;
+    }
+    const uint64_t inputHeadLength = descriptors.inputs.size();
+    const uint64_t outputHeadLength = descriptors.outputs.size();
     if ((inputHeadLength > (std::numeric_limits<uint64_t>::max() - outputHeadLength)) ||
         ((inputHeadLength + outputHeadLength) >
          (std::numeric_limits<uint64_t>::max() - sizeof(uint32_t) - sizeof(uint32_t)))) {
@@ -722,8 +884,8 @@ RuntimeThreadAicpuStatus DumpTensor(const OpDumpInfo& op, const OpDataView& data
         return RuntimeThreadAicpuStatus::DATADUMP_TENSOR_INVALID;
     }
     const uint64_t dataHeadLength = inputHeadLength + outputHeadLength + sizeof(uint32_t) + sizeof(uint32_t);
-    const uint32_t magic = tlv::DATA_MAGIC;
-    const uint32_t version = tlv::DATA_VERSION;
+    const uint32_t magic = DATA_DUMP_FILE_MAGIC;
+    const uint32_t version = DATA_DUMP_FILE_VERSION;
     std::ofstream file;
     status = OpenDumpFile(filePath, std::ios::out | std::ios::binary | std::ios::trunc, file);
     if (status != RuntimeThreadAicpuStatus::OK) {
@@ -735,10 +897,10 @@ RuntimeThreadAicpuStatus DumpTensor(const OpDumpInfo& op, const OpDataView& data
         return AbortTensorWrite(
             file, filePath, "file_header", 0U, sizeof(dataHeadLength) + sizeof(magic) + sizeof(version));
     }
-    if ((inputHeadLength != 0U) && !WriteBytes(file, op.inputDescTlv.data(), inputHeadLength)) {
+    if ((inputHeadLength != 0U) && !WriteBytes(file, descriptors.inputs.data(), inputHeadLength)) {
         return AbortTensorWrite(file, filePath, "input_descriptor", 0U, inputHeadLength);
     }
-    if ((outputHeadLength != 0U) && !WriteBytes(file, op.outputDescTlv.data(), outputHeadLength)) {
+    if ((outputHeadLength != 0U) && !WriteBytes(file, descriptors.outputs.data(), outputHeadLength)) {
         return AbortTensorWrite(file, filePath, "output_descriptor", 0U, outputHeadLength);
     }
     if (NeedInput(op.config->dumpMode)) {
@@ -780,13 +942,30 @@ RuntimeThreadAicpuStatus DataDumpWriter::DumpOp(const OpDumpInfo& op) const
         op.opName.c_str(), static_cast<uint32_t>(op.config->dumpMode),
         static_cast<unsigned long long>(op.config->dumpOutputType));
     try {
+        uint64_t dumpNumber = 0U;
+        RuntimeThreadAicpuStatus status = GetDumpNumber(op, dumpNumber);
+        if (status != RuntimeThreadAicpuStatus::OK) {
+            return status;
+        }
+        if (!NeedDump(op, dumpNumber)) {
+            aicpusd_debug(
+                "Skip DataDump op, model_id=%u, stream_id=%u, task_id=%u, dump_number=%llu.", op.config->modelId,
+                static_cast<uint32_t>(op.taskKey.streamId), static_cast<uint32_t>(op.taskKey.taskId),
+                static_cast<unsigned long long>(dumpNumber));
+            return RuntimeThreadAicpuStatus::OK;
+        }
+        OpDumpInfo writeOp = op;
+        status = ConvertDataTypesForWrite(writeOp);
+        if (status != RuntimeThreadAicpuStatus::OK) {
+            return status;
+        }
         OpDataView dataView;
-        RuntimeThreadAicpuStatus status = UpdateOpDataAddr(op, dataView);
+        status = UpdateOpDataAddr(writeOp, dataView);
         if (status != RuntimeThreadAicpuStatus::OK) {
             return status;
         }
         std::string dumpDirectory;
-        status = CreateDumpPath(*op.config, dumpDirectory);
+        status = CreateDumpPath(*op.config, dumpNumber, dumpDirectory);
         if (status != RuntimeThreadAicpuStatus::OK) {
             return status;
         }
@@ -799,10 +978,10 @@ RuntimeThreadAicpuStatus DataDumpWriter::DumpOp(const OpDumpInfo& op) const
         switch (op.config->dumpOutputType) {
             case DumpOutputType::STATS:
                 filePath += STATS_FILE_SUFFIX;
-                status = DumpStats(op, dataView, filePath);
+                status = DumpStats(writeOp, dataView, filePath);
                 break;
             case DumpOutputType::TENSOR:
-                status = DumpTensor(op, dataView, filePath);
+                status = DumpTensor(writeOp, dataView, filePath);
                 break;
             default:
                 aicpusd_err(

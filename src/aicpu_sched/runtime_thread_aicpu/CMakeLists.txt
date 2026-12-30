@@ -13,7 +13,9 @@ set(RUNTIME_THREAD_AICPU_CONTEXT_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/../aicpu_sha
 
 add_library(runtime_thread_aicpu SHARED
     datadump/data_dump_manager.cc
+    datadump/data_dump_file_encoder.cc
     datadump/data_dump_parser.cc
+    datadump/data_dump_step.cc
     datadump/data_dump_writer.cc
     runtime_thread_aicpu_plugin.cc
     runtime_thread_aicpu_service.cc
@@ -23,7 +25,7 @@ add_library(runtime_thread_aicpu SHARED
 
 target_compile_options(runtime_thread_aicpu PRIVATE
     -O2
-    -std=c++11
+    -std=c++17
     -fno-common
     -fvisibility=hidden
     -Werror

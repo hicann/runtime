@@ -11,6 +11,8 @@
 #ifndef CCE_RUNTIME_THREAD_AICPU_HPP
 #define CCE_RUNTIME_THREAD_AICPU_HPP
 
+#include <cstdint>
+
 #include "runtime/runtime/kernel.h"
 
 namespace cce {
@@ -20,6 +22,11 @@ class Api;
 class Kernel;
 class Stream;
 
+struct RuntimeThreadAicpuCallbackChannel {
+    uint16_t callbackCqId;
+    uint16_t callbackGroupId;
+};
+
 rtError_t SetRuntimeThreadAicpuExecuteTimeout(Api* const api, const uint64_t timeoutUs);
 
 rtError_t LaunchRuntimeThreadAicpuKernel(
@@ -28,6 +35,11 @@ rtError_t LaunchRuntimeThreadAicpuKernel(
 
 rtError_t LoadRuntimeThreadAicpuDumpInfo(
     Api* const api, const uint32_t deviceId, const uint32_t tsId, const void* const dumpInfo, const uint32_t length);
+
+rtError_t StartRuntimeThreadAicpuWorker(
+    Api* const api, const uint32_t deviceId, const uint32_t tsId, RuntimeThreadAicpuCallbackChannel& channel);
+
+rtError_t StopRuntimeThreadAicpuWorker(const uint32_t deviceId, const uint32_t tsId);
 
 } // namespace runtime
 } // namespace cce

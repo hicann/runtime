@@ -14,8 +14,10 @@ add_executable(runtime_thread_aicpu_utest
     main_ut.cc
     data_dump_ut.cc
     runtime_thread_aicpu_ut.cc
+    ${RUNTIME_THREAD_AICPU_SRC_PATH}/datadump/data_dump_file_encoder.cc
     ${RUNTIME_THREAD_AICPU_SRC_PATH}/datadump/data_dump_manager.cc
     ${RUNTIME_THREAD_AICPU_SRC_PATH}/datadump/data_dump_parser.cc
+    ${RUNTIME_THREAD_AICPU_SRC_PATH}/datadump/data_dump_step.cc
     ${RUNTIME_THREAD_AICPU_SRC_PATH}/datadump/data_dump_writer.cc
     ${RUNTIME_THREAD_AICPU_SRC_PATH}/runtime_thread_aicpu_plugin.cc
     ${RUNTIME_THREAD_AICPU_SRC_PATH}/runtime_thread_aicpu_service.cc

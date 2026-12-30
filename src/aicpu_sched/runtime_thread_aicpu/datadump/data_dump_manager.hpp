@@ -27,6 +27,7 @@ public:
     RuntimeThreadAicpuStatus Load(const ModelDumpInfoPtr& model);
     RuntimeThreadAicpuStatus Unload(const uint32_t modelId);
     ConstOpDumpInfoPtr SearchOp(const TaskKey& key) const;
+    void Clear();
 
 private:
     mutable std::mutex mutex_;

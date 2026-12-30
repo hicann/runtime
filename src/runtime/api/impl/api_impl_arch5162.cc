@@ -74,7 +74,11 @@ rtError_t ApiImpl::DatadumpInfoLoad(const void* const dumpInfo, const uint32_t l
     CHECK_CONTEXT_VALID_WITH_RETURN(context, RT_ERROR_CONTEXT_NULL);
     Device* const device = context->Device_();
     COND_RETURN_ERROR(device == nullptr, RT_ERROR_DEVICE_NULL, "Device is null.");
-    return LoadRuntimeThreadAicpuDumpInfo(this, device->Id_(), device->DevGetTsId(), dumpInfo, length);
+    const uint32_t deviceId = device->Id_();
+    const uint32_t tsId = device->DevGetTsId();
+    const rtError_t error = LoadRuntimeThreadAicpuDumpInfo(this, deviceId, tsId, dumpInfo, length);
+    ERROR_RETURN(error, "Load RuntimeThreadAicpu DataDump info failed, retCode=%#x.", error);
+    return RT_ERROR_NONE;
 }
 
 rtError_t ApiImpl::SetOpExecuteTimeOutV2(uint64_t timeout, uint64_t* actualTimeout)

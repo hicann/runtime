@@ -34,7 +34,9 @@ public:
 
     RuntimeThreadAicpuStatus PrepareKernel(
         const RuntimeThreadAicpuKernelRequest& request, RuntimeThreadAicpuPreparedKernel& preparedKernel);
-    RuntimeThreadAicpuStatus StartWorker(const RuntimeThreadAicpuStartRequest& request);
+    RuntimeThreadAicpuStatus StartWorker(
+        const RuntimeThreadAicpuStartRequest& request, RuntimeThreadAicpuStartResult& result);
+    RuntimeThreadAicpuStatus StopWorker(const RuntimeThreadAicpuStopRequest& request);
     RuntimeThreadAicpuStatus LoadDumpInfo(const RuntimeThreadAicpuDumpInfoRequest& request);
     void ReleasePreparedKernel(const uint64_t taskCookie);
     void StreamDestroyed(void* const streamHandle);
@@ -90,6 +92,7 @@ private:
     RuntimeThreadAicpuStatus EnsureStarted(const uint32_t deviceId, const uint32_t tsId);
     RuntimeThreadAicpuStatus AllocateCallbackChannel();
     void ReleaseCallbackChannel();
+    void ClearDeviceScopedState();
     RuntimeThreadAicpuStatus GetOrCreateEvent(void* const streamHandle, const uint32_t streamId, EventEntry& event);
     RuntimeThreadAicpuStatus CreateKernelContext(const RuntimeThreadAicpuKernelRequest& request, uint64_t& taskCookie);
     RuntimeThreadAicpuStatus ResolveKernelNames(
@@ -113,6 +116,7 @@ private:
     std::mutex executionMutex_;
     std::thread worker_;
     std::atomic<bool> failed_{false};
+    std::atomic<bool> stopRequested_{false};
     std::atomic<uint64_t> nextTaskCookie_{1U};
     bool started_ = false;
     uint32_t deviceId_ = 0U;

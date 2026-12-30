@@ -24,12 +24,13 @@
 #include "runtime_task_manager.h"
 #include "task_execute_time.h"
 #include "error_code.h"
+#include "api.hpp"
+#include "runtime_thread_aicpu.hpp"
 
 namespace cce {
 namespace runtime {
 namespace {
 constexpr uint32_t DRV_CALLBACK_GROUPID = 11U; // Driver-defined callback group ID.
-constexpr size_t DATADUMP_FLAG_RES7_INDEX = 1U;
 } // namespace
 
 #if F_DESC("DavinciKernelTask")
@@ -113,9 +114,20 @@ void ConstructAICoreSqeForDavinciTask(TaskInfo* const taskInfo, void* const sqeB
         sqe->TaskParamPtrHigh |= stackLevel << 20U;
     }
     if ((aicTaskInfo->comm.kernelFlag & RT_KERNEL_DUMPFLAG) != 0U) {
-        sqe->header.postP = RT_STARS_SQE_INT_DIR_TO_TSCPU;
-        // res7[1] starts at byte 52 of the SQE; bit 0 is the DataDump marker reported to TSCPU.
-        sqe->res7[DATADUMP_FLAG_RES7_INDEX] |= SQE_BIZ_FLAG_DATADUMP;
+        RuntimeThreadAicpuCallbackChannel channel = {};
+        const rtError_t error = StartRuntimeThreadAicpuWorker(Api::Instance(), dev->Id_(), dev->DevGetTsId(), channel);
+        if (error == RT_ERROR_NONE) {
+            sqe->dataDumpInfo.cbCqId = channel.callbackCqId;
+            sqe->dataDumpInfo.cbGroupId = channel.callbackGroupId;
+            sqe->dataDumpInfo.flags |= SQE_BIZ_FLAG_DATADUMP;
+            sqe->header.postP = RT_STARS_SQE_INT_DIR_TO_TSCPU;
+        } else {
+            RT_LOG(
+                RT_LOG_WARNING,
+                "Skip AICore DataDump callback because worker startup failed, device_id=%u, ts_id=%u, "
+                "stream_id=%d, task_id=%hu, retCode=%#x.",
+                dev->Id_(), dev->DevGetTsId(), stm->Id_(), taskInfo->id, static_cast<uint32_t>(error));
+        }
     }
     PrintSqe(command, "AIC or AIV Task");
 }

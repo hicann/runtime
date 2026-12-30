@@ -12,6 +12,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -45,12 +46,14 @@ struct PluginState {
     RuntimeThreadAicpuStatus queryStatus = RuntimeThreadAicpuStatus::OK;
     RuntimeThreadAicpuStatus prepareStatus = RuntimeThreadAicpuStatus::OK;
     RuntimeThreadAicpuStatus startStatus = RuntimeThreadAicpuStatus::OK;
+    RuntimeThreadAicpuStatus stopStatus = RuntimeThreadAicpuStatus::OK;
     RuntimeThreadAicpuStatus loadStatus = RuntimeThreadAicpuStatus::OK;
     bool returnNullApi = false;
     uint32_t prepareCalls = 0U;
     uint32_t releaseCalls = 0U;
     uint32_t streamDestroyedCalls = 0U;
     uint32_t startCalls = 0U;
+    uint32_t stopCalls = 0U;
     uint32_t loadCalls = 0U;
     uint32_t setTimeoutCalls = 0U;
     uint32_t monitorCalls = 0U;
@@ -61,6 +64,8 @@ struct PluginState {
     RuntimeThreadAicpuRuntimeHooks hooks = {};
     RuntimeThreadAicpuPreparedKernel prepared = {};
     RuntimeThreadAicpuStartRequest startRequest = {};
+    RuntimeThreadAicpuStartResult startResult = {};
+    RuntimeThreadAicpuStopRequest stopRequest = {};
     RuntimeThreadAicpuDumpInfoRequest loadRequest = {};
 };
 
@@ -95,11 +100,17 @@ void FakeStreamDestroyed(void* const streamHandle)
     g_plugin.destroyedStream = streamHandle;
 }
 
-RuntimeThreadAicpuStatus FakeStartWorker(const RuntimeThreadAicpuStartRequest* const request)
+RuntimeThreadAicpuStatus FakeStartWorker(
+    const RuntimeThreadAicpuStartRequest* const request, RuntimeThreadAicpuStartResult* const result)
 {
     ++g_plugin.startCalls;
     if (request != nullptr) {
         g_plugin.startRequest = *request;
+    }
+    if (result != nullptr) {
+        const uint32_t structSize = result->structSize;
+        *result = g_plugin.startResult;
+        result->structSize = structSize;
     }
     return g_plugin.startStatus;
 }
@@ -111,6 +122,15 @@ RuntimeThreadAicpuStatus FakeLoadDumpInfo(const RuntimeThreadAicpuDumpInfoReques
         g_plugin.loadRequest = *request;
     }
     return g_plugin.loadStatus;
+}
+
+RuntimeThreadAicpuStatus FakeStopWorker(const RuntimeThreadAicpuStopRequest* const request)
+{
+    ++g_plugin.stopCalls;
+    if (request != nullptr) {
+        g_plugin.stopRequest = *request;
+    }
+    return g_plugin.stopStatus;
 }
 
 void FakeSetExecuteTimeout(const uint64_t timeoutUs)
@@ -177,11 +197,29 @@ void BlockingMonitorTask(Device* const dev)
     g_blockingMonitorCondition.wait(lock, []() { return g_releaseBlockingMonitor; });
 }
 
-class RuntimeThreadAicpuTestDevice final : public RawDevice {
+class RuntimeThreadAicpuTestDevice : public RawDevice {
 public:
     explicit RuntimeThreadAicpuTestDevice(const uint32_t deviceId) : RawDevice(deviceId) {}
 
     uint32_t GetDevRunningState() override { return static_cast<uint32_t>(DEV_RUNNING_DOWN); }
+};
+
+class WorkerReleaseTestDevice final : public RuntimeThreadAicpuTestDevice {
+public:
+    WorkerReleaseTestDevice(const uint32_t deviceId, bool& stopped)
+        : RuntimeThreadAicpuTestDevice(deviceId), stopped_(stopped)
+    {}
+
+    rtError_t Stop() override
+    {
+        EXPECT_EQ(g_plugin.stopCalls, 1U);
+        EXPECT_TRUE(IsDeviceRelease());
+        stopped_ = true;
+        return RT_ERROR_NONE;
+    }
+
+private:
+    bool& stopped_;
 };
 
 class RuntimeThreadAicpuTestApiImpl final : public ApiImpl {
@@ -232,6 +270,7 @@ protected:
             .loadDumpInfo = &FakeLoadDumpInfo,
             .setExecuteTimeout = &FakeSetExecuteTimeout,
             .monitorExecutionTimeout = &FakeMonitorExecutionTimeout,
+            .stopWorker = &FakeStopWorker,
         };
         g_plugin.prepared.structSize = sizeof(RuntimeThreadAicpuPreparedKernel);
         g_plugin.prepared.callbackCqId = 23U;
@@ -241,6 +280,9 @@ protected:
         g_plugin.prepared.taskCookie = 0x1122334455667788ULL;
         g_plugin.prepared.funcPtr = 0x123456789ABCDEF0ULL;
         g_plugin.prepared.fnData = g_plugin.prepared.taskCookie;
+        g_plugin.startResult.structSize = sizeof(RuntimeThreadAicpuStartResult);
+        g_plugin.startResult.callbackCqId = g_plugin.prepared.callbackCqId;
+        g_plugin.startResult.callbackGroupId = g_plugin.prepared.callbackGroupId;
         (void)StreamStateCallbackManager::Instance().RegStreamStateCallback(
             STREAM_OBSERVER_NAME, nullptr, nullptr, StreamStateCallback::RTS_STREAM_STATE_CALLBACK);
     }
@@ -257,6 +299,42 @@ protected:
         MOCKER(dlopen).stubs().will(returnValue(g_libraryHandle));
         MOCKER(dlsym).stubs().will(invoke(DlsymQueryPlugin));
         MOCKER(dlerror).stubs().will(invoke(NoDynamicLoadError));
+    }
+
+    void CheckDeviceRelease(const RuntimeThreadAicpuStatus stopStatus)
+    {
+        MockSuccessfulDynamicLoad();
+        Runtime* const runtime = Runtime::Instance();
+        ASSERT_NE(runtime, nullptr);
+        ApiImpl api;
+        RuntimeThreadAicpuAdapter adapter(&api);
+        auto& registry = GetAdapterRegistry();
+        auto* const savedAdapter = registry.adapter.exchange(&adapter);
+        const ScopeGuard restoreAdapter([&registry, savedAdapter]() { registry.adapter.store(savedAdapter); });
+
+        constexpr uint32_t deviceId = 3U;
+        RuntimeThreadAicpuCallbackChannel channel = {};
+        ASSERT_EQ(StartRuntimeThreadAicpuWorker(&api, deviceId, RT_TSC_ID, channel), RT_ERROR_NONE);
+        EXPECT_EQ(channel.callbackCqId, g_plugin.startResult.callbackCqId);
+        EXPECT_EQ(channel.callbackGroupId, g_plugin.startResult.callbackGroupId);
+        g_plugin.stopStatus = stopStatus;
+        MOCKER_CPP(&Runtime::StopAicpuExecutor)
+            .expects(once())
+            .with(deviceId, RT_TSC_ID, false)
+            .will(returnValue(RT_ERROR_NONE));
+        bool deviceStopped = false;
+        RefObject<Device*> ref;
+        Device* const device = new WorkerReleaseTestDevice(deviceId, deviceStopped);
+        ref.SetVal(device);
+
+        runtime->FinalizeDeviceRelease(ref, device, false);
+
+        EXPECT_TRUE(deviceStopped);
+        EXPECT_EQ(ref.GetVal(), nullptr);
+        EXPECT_EQ(g_plugin.stopCalls, 1U);
+        EXPECT_EQ(g_plugin.stopRequest.deviceId, deviceId);
+        EXPECT_EQ(g_plugin.stopRequest.tsId, RT_TSC_ID);
+        EXPECT_FALSE(adapter.hasCallbackChannelOwner_);
     }
 };
 
@@ -566,6 +644,16 @@ TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterRejectsMissingDataDumpFunctions)
     EXPECT_EQ(missingLoadDumpInfoAdapter.LoadDumpInfo(0U, 0U, &request, sizeof(request)), RT_ERROR_FEATURE_NOT_SUPPORT);
 }
 
+TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterRejectsMissingStopWorkerFunction)
+{
+    MockSuccessfulDynamicLoad();
+    g_pluginApi.stopWorker = nullptr;
+    RuntimeThreadAicpuAdapter adapter(nullptr);
+    RuntimeThreadAicpuKernelRequest request = {};
+    RuntimeThreadAicpuPreparedKernel prepared = {};
+    EXPECT_EQ(adapter.PrepareKernel(request, prepared), RT_ERROR_FEATURE_NOT_SUPPORT);
+}
+
 TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterStartsWorkerBeforeLoadingDataDumpInfo)
 {
     MockSuccessfulDynamicLoad();
@@ -578,10 +666,166 @@ TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterStartsWorkerBeforeLoadingDataDumpIn
     EXPECT_EQ(g_plugin.startRequest.tsId, 2U);
     EXPECT_EQ(g_plugin.loadRequest.dumpInfo, &dumpInfo);
     EXPECT_EQ(g_plugin.loadRequest.length, sizeof(dumpInfo));
+    RuntimeThreadAicpuCallbackChannel callbackChannel = {};
+    ASSERT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_NONE);
+    EXPECT_EQ(callbackChannel.callbackCqId, g_plugin.startResult.callbackCqId);
+    EXPECT_EQ(callbackChannel.callbackGroupId, g_plugin.startResult.callbackGroupId);
+    EXPECT_EQ(g_plugin.startCalls, 2U);
+    EXPECT_EQ(adapter.StartWorker(3U, 1U, callbackChannel), RT_ERROR_AICPU_INTERNAL_ERROR);
+    EXPECT_EQ(g_plugin.startCalls, 2U);
+
+    EXPECT_EQ(adapter.LoadDumpInfo(3U, 2U, &dumpInfo, sizeof(dumpInfo)), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.startCalls, 3U);
+    EXPECT_EQ(g_plugin.loadCalls, 2U);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterKeepsCallbackChannelWhenLoadingDumpInfoFails)
+{
+    MockSuccessfulDynamicLoad();
+    RuntimeThreadAicpuAdapter adapter(nullptr);
+    const uint32_t dumpInfo = 0x12345678U;
+    g_plugin.loadStatus = RuntimeThreadAicpuStatus::RUNTIME_ERROR;
+
+    EXPECT_EQ(adapter.LoadDumpInfo(3U, 2U, &dumpInfo, sizeof(dumpInfo)), RT_ERROR_AICPU_INTERNAL_ERROR);
+    RuntimeThreadAicpuCallbackChannel callbackChannel = {};
+    EXPECT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_NONE);
+    EXPECT_EQ(callbackChannel.callbackCqId, g_plugin.startResult.callbackCqId);
+    EXPECT_EQ(callbackChannel.callbackGroupId, g_plugin.startResult.callbackGroupId);
+    EXPECT_EQ(g_plugin.startCalls, 2U);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterReturnsWorkerFailureAfterSuccessfulStart)
+{
+    MockSuccessfulDynamicLoad();
+    RuntimeThreadAicpuAdapter adapter(nullptr);
+    RuntimeThreadAicpuCallbackChannel callbackChannel = {};
+
+    ASSERT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.startCalls, 1U);
 
     g_plugin.startStatus = RuntimeThreadAicpuStatus::RUNTIME_ERROR;
-    EXPECT_EQ(adapter.LoadDumpInfo(3U, 2U, &dumpInfo, sizeof(dumpInfo)), RT_ERROR_AICPU_INTERNAL_ERROR);
-    EXPECT_EQ(g_plugin.loadCalls, 1U);
+    RuntimeThreadAicpuCallbackChannel failedChannel = {};
+    EXPECT_EQ(adapter.StartWorker(3U, 2U, failedChannel), RT_ERROR_AICPU_INTERNAL_ERROR);
+    EXPECT_EQ(g_plugin.startCalls, 2U);
+    EXPECT_EQ(failedChannel.callbackCqId, 0U);
+    EXPECT_EQ(failedChannel.callbackGroupId, 0U);
+
+    EXPECT_EQ(adapter.StopWorker(4U, 2U), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.stopCalls, 0U);
+    EXPECT_EQ(adapter.StopWorker(3U, 2U), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.stopCalls, 1U);
+    EXPECT_EQ(g_plugin.stopRequest.deviceId, 3U);
+    EXPECT_EQ(g_plugin.stopRequest.tsId, 2U);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterDoesNotCacheStartWorkerFailure)
+{
+    MockSuccessfulDynamicLoad();
+    RuntimeThreadAicpuAdapter adapter(nullptr);
+    RuntimeThreadAicpuCallbackChannel callbackChannel = {};
+    g_plugin.startStatus = RuntimeThreadAicpuStatus::RUNTIME_ERROR;
+
+    EXPECT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_AICPU_INTERNAL_ERROR);
+    EXPECT_EQ(g_plugin.startCalls, 1U);
+
+    g_plugin.startStatus = RuntimeThreadAicpuStatus::OK;
+    EXPECT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.startCalls, 2U);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterStopsWorkerAndClearsCallbackChannelOwner)
+{
+    MockSuccessfulDynamicLoad();
+    RuntimeThreadAicpuAdapter adapter(nullptr);
+    RuntimeThreadAicpuCallbackChannel callbackChannel = {};
+    ASSERT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_NONE);
+    ASSERT_TRUE(adapter.hasCallbackChannelOwner_);
+
+    EXPECT_EQ(adapter.StopWorker(4U, 2U), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.stopCalls, 0U);
+    EXPECT_TRUE(adapter.hasCallbackChannelOwner_);
+
+    ASSERT_EQ(adapter.StopWorker(3U, 2U), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.stopCalls, 1U);
+    EXPECT_EQ(g_plugin.stopRequest.structSize, sizeof(RuntimeThreadAicpuStopRequest));
+    EXPECT_EQ(g_plugin.stopRequest.deviceId, 3U);
+    EXPECT_EQ(g_plugin.stopRequest.tsId, 2U);
+    EXPECT_FALSE(adapter.hasCallbackChannelOwner_);
+
+    ASSERT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.startCalls, 2U);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterStopDoesNotLoadUnusedPluginAndClearsOwnerOnFailure)
+{
+    RuntimeThreadAicpuAdapter unusedAdapter(nullptr);
+    EXPECT_EQ(unusedAdapter.StopWorker(3U, 2U), RT_ERROR_NONE);
+
+    MockSuccessfulDynamicLoad();
+    RuntimeThreadAicpuAdapter adapter(nullptr);
+    RuntimeThreadAicpuCallbackChannel callbackChannel = {};
+    ASSERT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_NONE);
+    g_plugin.stopStatus = RuntimeThreadAicpuStatus::RUNTIME_ERROR;
+    EXPECT_EQ(adapter.StopWorker(3U, 2U), RT_ERROR_AICPU_INTERNAL_ERROR);
+    EXPECT_FALSE(adapter.hasCallbackChannelOwner_);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, StopHookDoesNotCreateAdapterAndUsesExistingAdapter)
+{
+    RuntimeThreadAicpuAdapterRegistry& registry = GetAdapterRegistry();
+    RuntimeThreadAicpuAdapter* const savedAdapter = registry.adapter.exchange(nullptr, std::memory_order_acq_rel);
+    const ScopeGuard restoreAdapter(
+        [&registry, savedAdapter]() { registry.adapter.store(savedAdapter, std::memory_order_release); });
+
+    EXPECT_EQ(StopRuntimeThreadAicpuWorker(3U, 2U), RT_ERROR_NONE);
+    EXPECT_EQ(registry.adapter.load(std::memory_order_acquire), nullptr);
+
+    MockSuccessfulDynamicLoad();
+    RuntimeThreadAicpuAdapter adapter(nullptr);
+    RuntimeThreadAicpuCallbackChannel callbackChannel = {};
+    ASSERT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_NONE);
+    registry.adapter.store(&adapter, std::memory_order_release);
+    EXPECT_EQ(StopRuntimeThreadAicpuWorker(3U, 2U), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.stopCalls, 1U);
+    EXPECT_FALSE(adapter.hasCallbackChannelOwner_);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, DeviceReleaseStopsWorkerBeforeStoppingDevice)
+{
+    CheckDeviceRelease(RuntimeThreadAicpuStatus::OK);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, DeviceReleaseContinuesWhenWorkerStopFails)
+{
+    CheckDeviceRelease(RuntimeThreadAicpuStatus::RUNTIME_ERROR);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, StartWorkerRejectsNullApiWithoutCreatingAdapter)
+{
+    auto& registry = GetAdapterRegistry();
+    auto* const savedAdapter = registry.adapter.exchange(nullptr);
+    const ScopeGuard restoreAdapter([&registry, savedAdapter]() { registry.adapter.store(savedAdapter); });
+    RuntimeThreadAicpuCallbackChannel channel = {23U, 7U};
+    EXPECT_EQ(StartRuntimeThreadAicpuWorker(nullptr, 3U, 2U, channel), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(GetExistingAdapter(), nullptr);
+    EXPECT_EQ(channel.callbackCqId, 23U);
+    EXPECT_EQ(channel.callbackGroupId, 7U);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterRejectsCallbackChannelIdThatDoesNotFitSqe)
+{
+    MockSuccessfulDynamicLoad();
+    RuntimeThreadAicpuAdapter adapter(nullptr);
+    g_plugin.startResult.callbackCqId = static_cast<uint32_t>(std::numeric_limits<uint16_t>::max()) + 1U;
+
+    RuntimeThreadAicpuCallbackChannel callbackChannel = {};
+    EXPECT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(g_plugin.startCalls, 1U);
+    EXPECT_EQ(g_plugin.loadCalls, 0U);
+
+    g_plugin.startResult.callbackCqId = 23U;
+    EXPECT_EQ(adapter.StartWorker(3U, 2U, callbackChannel), RT_ERROR_NONE);
+    EXPECT_EQ(g_plugin.startCalls, 2U);
 }
 
 TEST_F(RuntimeThreadAicpuRuntimeTest, AdapterPropagatesPrepareAndForwardsLifecycleCalls)
@@ -844,6 +1088,19 @@ TEST_F(RuntimeThreadAicpuRuntimeTest, DataDumpInfoLoadRoutesToRuntimeThreadFeatu
     MOCKER(LoadRuntimeThreadAicpuDumpInfo).stubs().will(returnValue(RT_ERROR_DRV_ERR));
 
     EXPECT_EQ(api.DatadumpInfoLoad(&dumpInfo, sizeof(dumpInfo), RT_KERNEL_DEFAULT), RT_ERROR_DRV_ERR);
+}
+
+TEST_F(RuntimeThreadAicpuRuntimeTest, DataDumpInfoLoadCompletesAfterRuntimeThreadFeatureSucceeds)
+{
+    ApiImpl api;
+    RuntimeThreadAicpuTestDevice device(3U);
+    Context context(&device, false);
+    const uint32_t dumpInfo = 0x12345678U;
+    MOCKER_CPP(&ApiImpl::CurrentContext).stubs().will(returnValue(&context));
+    MOCKER(ContextManage::CheckContextIsValid).stubs().will(returnValue(true));
+    MOCKER(LoadRuntimeThreadAicpuDumpInfo).stubs().will(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(api.DatadumpInfoLoad(&dumpInfo, sizeof(dumpInfo), RT_KERNEL_DEFAULT), RT_ERROR_NONE);
 }
 
 TEST_F(RuntimeThreadAicpuRuntimeTest, CpuKernelLaunchExValidatesKernelContract)

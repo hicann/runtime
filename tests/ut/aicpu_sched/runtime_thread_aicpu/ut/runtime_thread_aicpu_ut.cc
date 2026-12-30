@@ -465,20 +465,69 @@ TEST_F(RuntimeThreadAicpuTest, DataDumpWorkerAndLoadRequestsAreValidated)
     HookState state;
     RuntimeThreadAicpuService service(MakeHooks(state));
     RuntimeThreadAicpuStartRequest start = {};
-    EXPECT_EQ(service.StartWorker(start), RuntimeThreadAicpuStatus::INVALID_PARAM);
+    RuntimeThreadAicpuStartResult result = {};
+    EXPECT_EQ(service.StartWorker(start, result), RuntimeThreadAicpuStatus::INVALID_PARAM);
     start.structSize = sizeof(start);
     start.deviceId = DEVICE_ID;
     start.tsId = TS_ID;
+    EXPECT_EQ(service.StartWorker(start, result), RuntimeThreadAicpuStatus::INVALID_PARAM);
+    result.structSize = sizeof(result);
     service.started_ = true;
     service.deviceId_ = DEVICE_ID;
     service.tsId_ = TS_ID;
-    EXPECT_EQ(service.StartWorker(start), RuntimeThreadAicpuStatus::OK);
+    service.callbackCqId_ = CQ_ID;
+    service.groupId_ = GROUP_ID;
+    EXPECT_EQ(service.StartWorker(start, result), RuntimeThreadAicpuStatus::OK);
+    EXPECT_EQ(result.callbackCqId, CQ_ID);
+    EXPECT_EQ(result.callbackGroupId, GROUP_ID);
 
     RuntimeThreadAicpuDumpInfoRequest load = {};
     load.structSize = sizeof(load);
     load.deviceId = DEVICE_ID;
     load.tsId = TS_ID;
     EXPECT_EQ(service.LoadDumpInfo(load), RuntimeThreadAicpuStatus::INVALID_PARAM);
+}
+
+TEST_F(RuntimeThreadAicpuTest, StopWorkerIsIdempotentAndAllowsRestart)
+{
+    HookState state;
+    state.processExiting.store(false);
+    RuntimeThreadAicpuService service(MakeHooks(state));
+    RuntimeThreadAicpuStartRequest start = {
+        .structSize = sizeof(RuntimeThreadAicpuStartRequest), .deviceId = DEVICE_ID, .tsId = TS_ID};
+    RuntimeThreadAicpuStartResult result = {.structSize = sizeof(RuntimeThreadAicpuStartResult)};
+    ASSERT_EQ(service.StartWorker(start, result), RuntimeThreadAicpuStatus::OK);
+
+    RuntimeThreadAicpuStopRequest stop = {};
+    EXPECT_EQ(service.StopWorker(stop), RuntimeThreadAicpuStatus::INVALID_PARAM);
+    stop.structSize = sizeof(RuntimeThreadAicpuStopRequest);
+    stop.deviceId = DEVICE_ID + 1U;
+    stop.tsId = TS_ID;
+    EXPECT_EQ(service.StopWorker(stop), RuntimeThreadAicpuStatus::OK);
+    EXPECT_TRUE(service.started_);
+    EXPECT_EQ(g_driver.freeCalls, 0U);
+
+    stop.deviceId = DEVICE_ID;
+    ASSERT_EQ(service.StopWorker(stop), RuntimeThreadAicpuStatus::OK);
+    EXPECT_FALSE(service.started_);
+    EXPECT_FALSE(service.failed_.load());
+    EXPECT_FALSE(service.stopRequested_.load());
+    EXPECT_FALSE(service.worker_.joinable());
+    EXPECT_EQ(g_driver.freeCalls, 1U);
+    EXPECT_EQ(state.releaseCalls, 1U);
+    EXPECT_EQ(state.monitorExitCalls, 1U);
+    EXPECT_EQ(service.deviceId_, 0U);
+    EXPECT_EQ(service.tsId_, 0U);
+    EXPECT_EQ(service.groupId_, 0U);
+    EXPECT_EQ(service.StopWorker(stop), RuntimeThreadAicpuStatus::OK);
+    EXPECT_EQ(g_driver.freeCalls, 1U);
+
+    ASSERT_EQ(service.StartWorker(start, result), RuntimeThreadAicpuStatus::OK);
+    EXPECT_EQ(state.reserveCalls, 2U);
+    EXPECT_EQ(g_driver.allocateCalls, 2U);
+    ASSERT_EQ(service.StopWorker(stop), RuntimeThreadAicpuStatus::OK);
+    EXPECT_EQ(g_driver.freeCalls, 2U);
+    EXPECT_EQ(state.releaseCalls, 2U);
 }
 
 TEST_F(RuntimeThreadAicpuTest, CompletionEventIsCachedAndDestroyedWithStream)
@@ -981,7 +1030,7 @@ TEST_F(RuntimeThreadAicpuTest, ProcessReportsRoutesDataDumpByReservedField)
     g_driver.reports[0].eventId = EVENT_ID;
     g_driver.reports[0].reserved = 1U;
     ASSERT_TRUE(service.ProcessReports());
-    EXPECT_EQ(g_driver.command.reserved1[0], static_cast<uint32_t>(RuntimeThreadAicpuSqeSubtype::DATADUMP));
+    EXPECT_EQ(g_driver.command.reserved1[0], static_cast<uint32_t>(RuntimeThreadAicpuSqeSubtype::DATADUMP_RESUME));
     EXPECT_EQ(g_driver.command.reserved1[1], static_cast<uint32_t>(RuntimeThreadAicpuStatus::INVALID_PARAM));
     EXPECT_EQ(state.streamErrorCalls, 1U);
     EXPECT_EQ(g_driver.reportReleaseCalls, 1U);
@@ -1006,7 +1055,8 @@ TEST_F(RuntimeThreadAicpuTest, WorkerLoopMarksUnexpectedDriverFailure)
 TEST_F(RuntimeThreadAicpuTest, PluginApiValidatesInputsAndReturnsCompleteTable)
 {
     const RuntimeThreadAicpuPluginApi* api = nullptr;
-    HookState state;
+    // The plugin retains the hooks for the lifetime of its service.
+    static HookState state;
     RuntimeThreadAicpuRuntimeHooks hooks = MakeHooks(state);
     EXPECT_EQ(RuntimeThreadAicpuGetPluginApi(nullptr, &api), RuntimeThreadAicpuStatus::INVALID_PARAM);
     EXPECT_EQ(RuntimeThreadAicpuGetPluginApi(&hooks, nullptr), RuntimeThreadAicpuStatus::INVALID_PARAM);
@@ -1019,9 +1069,11 @@ TEST_F(RuntimeThreadAicpuTest, PluginApiValidatesInputsAndReturnsCompleteTable)
     EXPECT_NE(api->prepareKernel, nullptr);
     EXPECT_NE(api->releasePreparedKernel, nullptr);
     EXPECT_NE(api->streamDestroyed, nullptr);
-    EXPECT_NE(api->startWorker, nullptr);
+    ASSERT_NE(api->startWorker, nullptr);
+    ASSERT_NE(api->stopWorker, nullptr);
     EXPECT_NE(api->loadDumpInfo, nullptr);
-    EXPECT_EQ(api->startWorker(nullptr), RuntimeThreadAicpuStatus::INVALID_PARAM);
+    EXPECT_EQ(api->startWorker(nullptr, nullptr), RuntimeThreadAicpuStatus::INVALID_PARAM);
+    EXPECT_EQ(api->stopWorker(nullptr), RuntimeThreadAicpuStatus::INVALID_PARAM);
     EXPECT_EQ(api->loadDumpInfo(nullptr), RuntimeThreadAicpuStatus::INVALID_PARAM);
     EXPECT_NE(api->setExecuteTimeout, nullptr);
     EXPECT_NE(api->monitorExecutionTimeout, nullptr);
@@ -1030,6 +1082,23 @@ TEST_F(RuntimeThreadAicpuTest, PluginApiValidatesInputsAndReturnsCompleteTable)
     api->streamDestroyed(nullptr);
     api->setExecuteTimeout(100U);
     api->monitorExecutionTimeout();
+
+    const RuntimeThreadAicpuStartRequest start = {
+        .structSize = sizeof(RuntimeThreadAicpuStartRequest), .deviceId = DEVICE_ID, .tsId = TS_ID};
+    RuntimeThreadAicpuStartResult result = {.structSize = sizeof(RuntimeThreadAicpuStartResult)};
+    EXPECT_EQ(api->startWorker(&start, nullptr), RuntimeThreadAicpuStatus::INVALID_PARAM);
+    EXPECT_EQ(g_driver.allocateCalls, 0U);
+    ASSERT_EQ(api->startWorker(&start, &result), RuntimeThreadAicpuStatus::OK);
+    EXPECT_EQ(result.callbackCqId, CQ_ID);
+    EXPECT_EQ(result.callbackGroupId, GROUP_ID);
+    EXPECT_EQ(g_driver.allocateCalls, 1U);
+
+    const RuntimeThreadAicpuStopRequest stop = {
+        .structSize = sizeof(RuntimeThreadAicpuStopRequest), .deviceId = DEVICE_ID, .tsId = TS_ID};
+    EXPECT_EQ(api->stopWorker(&stop), RuntimeThreadAicpuStatus::OK);
+    EXPECT_EQ(g_driver.freeCalls, 1U);
+    EXPECT_EQ(g_driver.freeInput.sqId, SQ_ID);
+    EXPECT_EQ(g_driver.freeInput.cqId, CQ_ID);
 }
 
 } // namespace

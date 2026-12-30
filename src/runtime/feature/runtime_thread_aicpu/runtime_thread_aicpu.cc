@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <dlfcn.h>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <new>
@@ -101,6 +102,10 @@ static_assert(
 static_assert(
     static_cast<uint32_t>(RuntimeThreadAicpuSqeSubtype::DATADUMP) == static_cast<uint32_t>(RT_SQE_SUBTYPE_DATADUMP),
     "RuntimeThreadAicpu DataDump SQE subtype does not match the runtime protocol");
+static_assert(
+    static_cast<uint32_t>(RuntimeThreadAicpuSqeSubtype::DATADUMP_RESUME) ==
+        static_cast<uint32_t>(RT_SQE_SUBTYPE_DATA_DUMP_RESUME),
+    "RuntimeThreadAicpu DataDump Resume SQE subtype does not match the runtime protocol");
 
 RuntimeThreadAicpuStatus ToPluginStatus(const rtError_t error)
 {
@@ -407,13 +412,8 @@ public:
         const uint32_t deviceId, const uint32_t tsId, const void* const dumpInfo, const uint32_t length)
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        rtError_t error = EnsurePlugin();
-        if (error != RT_ERROR_NONE) {
-            return error;
-        }
-        const RuntimeThreadAicpuStartRequest startRequest = {
-            .structSize = sizeof(RuntimeThreadAicpuStartRequest), .deviceId = deviceId, .tsId = tsId};
-        error = ToRuntimeStatus(pluginApi_->startWorker(&startRequest));
+        RuntimeThreadAicpuCallbackChannel callbackChannel = {};
+        const rtError_t error = StartWorkerLocked(deviceId, tsId, callbackChannel);
         if (error != RT_ERROR_NONE) {
             return error;
         }
@@ -425,6 +425,37 @@ public:
             .length = length,
         };
         return ToRuntimeStatus(pluginApi_->loadDumpInfo(&loadRequest));
+    }
+
+    rtError_t StartWorker(
+        const uint32_t deviceId, const uint32_t tsId, RuntimeThreadAicpuCallbackChannel& callbackChannel)
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        return StartWorkerLocked(deviceId, tsId, callbackChannel);
+    }
+
+    rtError_t StopWorker(const uint32_t deviceId, const uint32_t tsId)
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        if (hasCallbackChannelOwner_ && ((deviceId != callbackChannelDeviceId_) || (tsId != callbackChannelTsId_))) {
+            return RT_ERROR_NONE;
+        }
+        if (pluginApi_ == nullptr) {
+            return RT_ERROR_NONE;
+        }
+
+        const RuntimeThreadAicpuStopRequest stopRequest = {
+            .structSize = sizeof(RuntimeThreadAicpuStopRequest), .deviceId = deviceId, .tsId = tsId};
+        const rtError_t error = ToRuntimeStatus(pluginApi_->stopWorker(&stopRequest));
+        callbackChannelDeviceId_ = 0U;
+        callbackChannelTsId_ = 0U;
+        hasCallbackChannelOwner_ = false;
+        if (error == RT_ERROR_NONE) {
+            RT_LOG(
+                RT_LOG_EVENT, "RuntimeThreadAicpu worker stopped successfully, device_id=%u, ts_id=%u.", deviceId,
+                tsId);
+        }
+        return error;
     }
 
     void ReleasePreparedKernel(const uint64_t taskCookie)
@@ -492,19 +523,22 @@ private:
         const bool loadDumpInfoValid = apiTableValid && (pluginApi_->loadDumpInfo != nullptr);
         const bool setTimeoutValid = apiTableValid && (pluginApi_->setExecuteTimeout != nullptr);
         const bool monitorValid = apiTableValid && (pluginApi_->monitorExecutionTimeout != nullptr);
+        const bool stopWorkerValid = apiTableValid && (pluginApi_->stopWorker != nullptr);
         if ((status != RuntimeThreadAicpuStatus::OK) || (!apiTableValid) || (!prepareValid) || (!releaseValid) ||
             (!streamDestroyedValid) || (!startWorkerValid) || (!loadDumpInfoValid) || (!setTimeoutValid) ||
-            (!monitorValid)) {
+            (!monitorValid) || (!stopWorkerValid)) {
             RT_LOG(
                 RT_LOG_ERROR,
                 "Initialize RuntimeThreadAicpu plugin interface failed, plugin_status=%u, api_valid=%u, "
                 "api_size=%u, expected_size=%zu, prepare_valid=%u, release_valid=%u, stream_destroy_valid=%u, "
-                "start_worker_valid=%u, load_dump_info_valid=%u, set_timeout_valid=%u, monitor_valid=%u.",
+                "start_worker_valid=%u, load_dump_info_valid=%u, set_timeout_valid=%u, monitor_valid=%u, "
+                "stop_worker_valid=%u.",
                 static_cast<uint32_t>(status), static_cast<uint32_t>(pluginApi_ != nullptr), apiSize,
                 sizeof(RuntimeThreadAicpuPluginApi), static_cast<uint32_t>(prepareValid),
                 static_cast<uint32_t>(releaseValid), static_cast<uint32_t>(streamDestroyedValid),
                 static_cast<uint32_t>(startWorkerValid), static_cast<uint32_t>(loadDumpInfoValid),
-                static_cast<uint32_t>(setTimeoutValid), static_cast<uint32_t>(monitorValid));
+                static_cast<uint32_t>(setTimeoutValid), static_cast<uint32_t>(monitorValid),
+                static_cast<uint32_t>(stopWorkerValid));
             unsupported_ = true;
             pluginApi_ = nullptr;
             return RT_ERROR_FEATURE_NOT_SUPPORT;
@@ -540,6 +574,55 @@ private:
         return RT_ERROR_NONE;
     }
 
+    rtError_t StartWorkerLocked(
+        const uint32_t deviceId, const uint32_t tsId, RuntimeThreadAicpuCallbackChannel& callbackChannel)
+    {
+        if (hasCallbackChannelOwner_ && ((deviceId != callbackChannelDeviceId_) || (tsId != callbackChannelTsId_))) {
+            RT_LOG(
+                RT_LOG_ERROR,
+                "RuntimeThreadAicpu callback channel cannot switch device, request_device_id=%u, "
+                "request_ts_id=%u, worker_device_id=%u, worker_ts_id=%u.",
+                deviceId, tsId, callbackChannelDeviceId_, callbackChannelTsId_);
+            return RT_ERROR_AICPU_INTERNAL_ERROR;
+        }
+
+        rtError_t error = EnsurePlugin();
+        if (error != RT_ERROR_NONE) {
+            return error;
+        }
+        const RuntimeThreadAicpuStartRequest startRequest = {
+            .structSize = sizeof(RuntimeThreadAicpuStartRequest), .deviceId = deviceId, .tsId = tsId};
+        RuntimeThreadAicpuStartResult startResult = {};
+        startResult.structSize = sizeof(RuntimeThreadAicpuStartResult);
+        error = ToRuntimeStatus(pluginApi_->startWorker(&startRequest, &startResult));
+        if (error != RT_ERROR_NONE) {
+            return error;
+        }
+        constexpr uint32_t MAX_SQE_ID = std::numeric_limits<uint16_t>::max();
+        if ((startResult.callbackCqId > MAX_SQE_ID) || (startResult.callbackGroupId > MAX_SQE_ID)) {
+            RT_LOG(
+                RT_LOG_ERROR,
+                "RuntimeThreadAicpu callback channel ID exceeds SQE field width, device_id=%u, ts_id=%u, "
+                "callback_cq_id=%u, callback_group_id=%u, max_sqe_id=%u.",
+                deviceId, tsId, startResult.callbackCqId, startResult.callbackGroupId, MAX_SQE_ID);
+            return RT_ERROR_INVALID_VALUE;
+        }
+
+        callbackChannel = {
+            static_cast<uint16_t>(startResult.callbackCqId), static_cast<uint16_t>(startResult.callbackGroupId)};
+        if (!hasCallbackChannelOwner_) {
+            callbackChannelDeviceId_ = deviceId;
+            callbackChannelTsId_ = tsId;
+            hasCallbackChannelOwner_ = true;
+            RT_LOG(
+                RT_LOG_EVENT,
+                "RuntimeThreadAicpu worker started successfully, device_id=%u, ts_id=%u, callback_group_id=%hu, "
+                "callback_cq_id=%hu.",
+                deviceId, tsId, callbackChannel.callbackGroupId, callbackChannel.callbackCqId);
+        }
+        return RT_ERROR_NONE;
+    }
+
     Api* api_ = nullptr;
     std::mutex mutex_;
     uint64_t executeTimeoutUs_ = RUNTIME_THREAD_AICPU_DEFAULT_EXECUTE_TIMEOUT_US;
@@ -548,13 +631,40 @@ private:
     bool streamObserverRegistered_ = false;
     bool monitorTaskRegistered_ = false;
     bool unsupported_ = false;
+    uint32_t callbackChannelDeviceId_ = 0U;
+    uint32_t callbackChannelTsId_ = 0U;
+    bool hasCallbackChannelOwner_ = false;
 };
+
+struct RuntimeThreadAicpuAdapterRegistry {
+    std::mutex mutex;
+    std::atomic<RuntimeThreadAicpuAdapter*> adapter{nullptr};
+};
+
+RuntimeThreadAicpuAdapterRegistry& GetAdapterRegistry()
+{
+    static RuntimeThreadAicpuAdapterRegistry registry;
+    return registry;
+}
 
 RuntimeThreadAicpuAdapter* GetAdapter(Api* const api)
 {
-    static RuntimeThreadAicpuAdapter* const adapter = new (std::nothrow) RuntimeThreadAicpuAdapter(api);
+    RuntimeThreadAicpuAdapterRegistry& registry = GetAdapterRegistry();
+    RuntimeThreadAicpuAdapter* adapter = registry.adapter.load(std::memory_order_acquire);
+    if (adapter != nullptr) {
+        return adapter;
+    }
+
+    const std::lock_guard<std::mutex> lock(registry.mutex);
+    adapter = registry.adapter.load(std::memory_order_relaxed);
+    if (adapter == nullptr) {
+        adapter = new (std::nothrow) RuntimeThreadAicpuAdapter(api);
+        registry.adapter.store(adapter, std::memory_order_release);
+    }
     return adapter;
 }
+
+RuntimeThreadAicpuAdapter* GetExistingAdapter() { return GetAdapterRegistry().adapter.load(std::memory_order_acquire); }
 
 rtError_t SubmitAicpuTask(
     RuntimeThreadAicpuAdapter& adapter, Stream* const stream, const RuntimeThreadAicpuPreparedKernel& preparedKernel)
@@ -681,6 +791,22 @@ rtError_t LoadRuntimeThreadAicpuDumpInfo(
     }
     RuntimeThreadAicpuAdapter* const adapter = GetAdapter(api);
     return (adapter == nullptr) ? RT_ERROR_MEMORY_ALLOCATION : adapter->LoadDumpInfo(deviceId, tsId, dumpInfo, length);
+}
+
+rtError_t StartRuntimeThreadAicpuWorker(
+    Api* const api, const uint32_t deviceId, const uint32_t tsId, RuntimeThreadAicpuCallbackChannel& channel)
+{
+    if (api == nullptr) {
+        return RT_ERROR_INVALID_VALUE;
+    }
+    RuntimeThreadAicpuAdapter* const adapter = GetAdapter(api);
+    return (adapter == nullptr) ? RT_ERROR_MEMORY_ALLOCATION : adapter->StartWorker(deviceId, tsId, channel);
+}
+
+rtError_t StopRuntimeThreadAicpuWorker(const uint32_t deviceId, const uint32_t tsId)
+{
+    RuntimeThreadAicpuAdapter* const adapter = GetExistingAdapter();
+    return (adapter == nullptr) ? RT_ERROR_NONE : adapter->StopWorker(deviceId, tsId);
 }
 
 } // namespace runtime

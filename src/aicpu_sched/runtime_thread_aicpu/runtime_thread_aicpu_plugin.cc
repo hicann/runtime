@@ -50,16 +50,30 @@ void StreamDestroyed(void* const streamHandle)
     }
 }
 
-RuntimeThreadAicpuStatus StartWorker(const RuntimeThreadAicpuStartRequest* const request)
+RuntimeThreadAicpuStatus StartWorker(
+    const RuntimeThreadAicpuStartRequest* const request, RuntimeThreadAicpuStartResult* const result)
+{
+    if ((g_pluginService == nullptr) || (request == nullptr) || (result == nullptr)) {
+        aicpusd_err(
+            "Start RuntimeThreadAicpu worker failed because plugin input is invalid, service_valid=%u, "
+            "request_valid=%u, result_valid=%u.",
+            static_cast<uint32_t>(g_pluginService != nullptr), static_cast<uint32_t>(request != nullptr),
+            static_cast<uint32_t>(result != nullptr));
+        return RuntimeThreadAicpuStatus::INVALID_PARAM;
+    }
+    return g_pluginService->StartWorker(*request, *result);
+}
+
+RuntimeThreadAicpuStatus StopWorker(const RuntimeThreadAicpuStopRequest* const request)
 {
     if ((g_pluginService == nullptr) || (request == nullptr)) {
         aicpusd_err(
-            "Start RuntimeThreadAicpu worker failed because plugin input is invalid, service_valid=%u, "
+            "Stop RuntimeThreadAicpu worker failed because plugin input is invalid, service_valid=%u, "
             "request_valid=%u.",
             static_cast<uint32_t>(g_pluginService != nullptr), static_cast<uint32_t>(request != nullptr));
         return RuntimeThreadAicpuStatus::INVALID_PARAM;
     }
-    return g_pluginService->StartWorker(*request);
+    return g_pluginService->StopWorker(*request);
 }
 
 RuntimeThreadAicpuStatus LoadDumpInfo(const RuntimeThreadAicpuDumpInfoRequest* const request)
@@ -96,6 +110,7 @@ const RuntimeThreadAicpuPluginApi PLUGIN_API = {
     .loadDumpInfo = &LoadDumpInfo,
     .setExecuteTimeout = &SetExecuteTimeout,
     .monitorExecutionTimeout = &MonitorExecutionTimeout,
+    .stopWorker = &StopWorker,
 };
 
 } // namespace
