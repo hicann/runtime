@@ -9,6 +9,7 @@
  */
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
+#include "self_log_stub.h"
 #include "slog.h"
 using namespace std;
 using namespace testing;
@@ -17,6 +18,8 @@ class EP_ALOG_HOST_PERF_UTEST : public testing::Test {
 protected:
     virtual void SetUp()
     {
+        // issue #2146：本夹具不调用 ResetErrLog，显式做自日志回显去重的用例边界
+        ResetSelfLogEcho();
         system("echo [DBG][TEST][`date +%Y-%m-%d-%H-%M-%S`] Start test case");
         DlogConstructor();
     }

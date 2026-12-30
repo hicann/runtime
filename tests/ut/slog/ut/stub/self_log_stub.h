@@ -36,6 +36,17 @@ const char* GetLogCaptureBuffer(void);
 void AppendLogCapture(const char* data, size_t len);
 int IsLogCaptureOverflow(void);
 
+// issue #2146：自日志回显去重。洪泛用例里同一调用点的消息随事件线程每拍重复（单进程 1.3 万行），
+// 回显只保留每条不同消息的前 SELF_LOG_ECHO_LIMIT 次，之后仅计数；ResetErrLog()（用例边界）为
+// 上一用例输出 "[SELF_LOG] repeated N time(s), echo suppressed: ..." 汇总行。
+// 跟踪表最多记录 SELF_LOG_ECHO_TRACK_MAX 条不同消息，表满后新消息不去重，保证任何消息不被静默丢弃。
+// GetErrLogNum/GetWarnLogNum/GetInfoLogNum 计数、errLogFile.txt 落盘与内存捕获模式不受影响。
+// 不调用 ResetErrLog() 的夹具在 SetUp 调用 ResetSelfLogEcho() 作为用例边界；未边界的套件由进程退出时的
+// atexit 汇总兜底，保证被省略的回显次数不会随进程退出丢失。
+void ResetSelfLogEcho(void);
+#define SELF_LOG_ECHO_LIMIT 2
+#define SELF_LOG_ECHO_TRACK_MAX 64
+
 #ifdef __cplusplus
 }
 #endif

@@ -169,6 +169,8 @@ protected:
         MOCKER(dlopen).stubs().will(invoke(DlopenStub));
         MOCKER(dlclose).stubs().will(invoke(DlcloseStub));
         MOCKER(dlsym).stubs().will(invoke(DlsymStub));
+        // issue #2146：本夹具不调用 ResetErrLog，显式做自日志回显去重的用例边界
+        ResetSelfLogEcho();
         system("echo [DBG][TEST][`date +%Y-%m-%d-%H-%M-%S`] Start test case");
     }
 

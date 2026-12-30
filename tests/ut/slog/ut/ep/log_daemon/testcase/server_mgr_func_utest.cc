@@ -23,6 +23,7 @@
 #include "adcore_api.h"
 #include "ascend_hal.h"
 #include "log_common.h"
+#include "self_log_stub.h"
 #include "server_mgr.h"
 
 extern ServerMgr g_serverMgr[NR_COMPONENTS];
@@ -117,6 +118,8 @@ void UtParkedStop(void)
 // ServerMgrNodeReset inside ServerRelease, so the last releaser destroys the comm handle.
 TEST(ServerMgrDyingListUtest, DyingHandleSurvivesReleaseAndIsDestroyedByLastReleaser)
 {
+    // issue #2146：本套件无夹具，逐用例做自日志回显去重的边界
+    ResetSelfLogEcho();
     g_utSessionValid = true;
     g_utDestroyCount = 0;
     g_utRecvEntered = false;
@@ -174,6 +177,8 @@ TEST(ServerMgrDyingListUtest, DyingHandleSurvivesReleaseAndIsDestroyedByLastRele
 // handle, no pending dying node, and a new session of the same component is accepted again
 TEST(ServerMgrDyingListUtest, ReleaseLeavesNoSlotOrHandleResidue)
 {
+    // issue #2146：本套件无夹具，逐用例做自日志回显去重的边界
+    ResetSelfLogEcho();
     ServerAttr attr = {0};
     attr.num = 1;
     attr.linkType = SERVER_LONG_LINK;
@@ -210,6 +215,8 @@ TEST(ServerMgrDyingListUtest, ReleaseLeavesNoSlotOrHandleResidue)
 // the new connection must complete within the timeout and the old thread must exit cleanly.
 TEST(ServerMgrDyingListUtest, NewSessionCompletesWhileOldMonitorIsInExitTail)
 {
+    // issue #2146：本套件无夹具，逐用例做自日志回显去重的边界
+    ResetSelfLogEcho();
     g_utSessionValid = true;
     g_utStopEntered = false;
     ServerAttr attr = {0};
@@ -286,6 +293,8 @@ TEST(ServerMgrDyingListUtest, NewSessionCompletesWhileOldMonitorIsInExitTail)
 // zero and leak, and later generations would under-count into a premature destroy.
 TEST(ServerMgrDyingListUtest, CrossGenerationReferencesAreCountedPerSession)
 {
+    // issue #2146：本套件无夹具，逐用例做自日志回显去重的边界
+    ResetSelfLogEcho();
     g_utInvalidSession = 0;
     g_utRecvEntered = false;
     ServerAttr attr = {0};
@@ -389,6 +398,8 @@ TEST(ServerMgrDyingListUtest, CrossGenerationReferencesAreCountedPerSession)
 // hold B's node and orphan A's.
 TEST(ServerMgrDyingListUtest, MonitorBindsToItsOwnGenerationNodeUnderDelayedStart)
 {
+    // issue #2146：本套件无夹具，逐用例做自日志回显去重的边界
+    ResetSelfLogEcho();
     g_utInvalidSession = 0;
     g_utDestroyCount = 0;
     g_utLogFreeParkArmed = 1;

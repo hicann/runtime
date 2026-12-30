@@ -7,6 +7,8 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include <atomic>
+
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 
@@ -31,6 +33,12 @@ int32_t FileMonitorStart(ServerHandle handle);
 int32_t FileMonitorStop(void);
 int32_t ServerProcess(const CommHandle* handle, const void* msg, uint32_t len);
 }
+
+// FileMonitor 用例预期的 ServerSyncFile 调用数：初始扫描 8 + slogdlog 扫描/mv/create 4 +
+// stackcore 新文件 2 + bbox 延迟事件 2 + run-456 延迟事件 1。
+constexpr uint32_t kFileMonitorExpectedSyncCnt = 17U;
+// 事件收敛等待上限（秒）：延迟事件约 600 个 1ms 节拍触发，15s 约为标称 25 倍，仅回归时才会等满。
+constexpr uint32_t kFileMonitorSyncWaitSec = 15U;
 
 class EP_FILE_MONITOR_FUNC_UTEST : public testing::Test {
 protected:
@@ -113,11 +121,12 @@ static int32_t ToolCondTimedWaitStub(ToolCond* cond, ToolMutex* mutex, UINT32 mi
     return 0;
 }
 
-// 1ms variant for tests that mock a persistent failure in the aging scan: with the 1us stub the
-// event thread spins at ~1000 passes/s, the 30s scan period elapses ~3 times per millisecond and
-// every pass re-attempts the mocked remove over all files, flooding the log at ~6K lines/s
-// (CI console capture cannot keep up and the step times out). 1ms still lets the scan fire
-// several times within the test window, so the failure path stays covered.
+// 1ms variant for tests that mock a persistent failure hit from the event thread: with the 1us stub
+// the event thread spins at ~1000 passes/s, the LOOP events (period == EVENT_INTERVAL, i.e. every pass)
+// and the 30s aging scan (elapsing ~3 times per millisecond) re-attempt the mocked failure and flood
+// the log at ~6K lines/s (CI console capture cannot keep up and the step times out; issue #2146 logged
+// 294K lines for FileMonitorStrcpyFailed alone). 1ms still lets every scan fire within the test window,
+// so the failure path stays covered.
 static int32_t ToolCondTimedWaitMsStub(ToolCond* cond, ToolMutex* mutex, UINT32 milliSecond)
 {
     usleep(1000);
@@ -172,14 +181,32 @@ TEST_F(EP_FILE_MONITOR_FUNC_UTEST, StackcoreMonitorAgingRemoveFailed)
     free(handle);
 }
 
+// issue #2146：ServerSyncFile 调用计数，供 FileMonitor 用例按事件收敛等待（替代固定 sleep）。
+static std::atomic<uint32_t> g_serverSyncFileCnt{0U};
+
 static int32_t ServerSyncFileStub(ServerHandle handle, const char* srcFileName, const char* dstFileName)
 {
+    g_serverSyncFileCnt.fetch_add(1U, std::memory_order_relaxed);
     printf("send file: %s\n", srcFileName);
     return 0;
 }
 
+// issue #2146：固定 sleep(4) 依赖事件线程在窗口内跑满延迟事件的 600 个节拍，CI 高负载下节拍不足
+// 即以 invoked(16) 偶现失败。改为有界轮询：同步计数达到预期即结束等待；超时则按原流程进入
+// FileMonitorStop，由 TearDown 的 exactly(17) 报出真实缺口，不降低断言强度。
+static void WaitServerSyncFileCnt(uint32_t expected, uint32_t timeoutSec)
+{
+    for (uint32_t i = 0; i < timeoutSec * 20U; i++) {
+        if (g_serverSyncFileCnt.load(std::memory_order_relaxed) >= expected) {
+            break;
+        }
+        usleep(50 * 1000); // 50ms 轮询节拍
+    }
+}
+
 TEST_F(EP_FILE_MONITOR_FUNC_UTEST, FileMonitor)
 {
+    g_serverSyncFileCnt.store(0U, std::memory_order_relaxed);
     system("mkdir -p " BBOX_DIR_MONITOR);
     system("mkdir -p " CORE_DEFAULT_PATH);
     system("mkdir -p " CORE_DEFAULT_PATH "udf");
@@ -204,7 +231,7 @@ TEST_F(EP_FILE_MONITOR_FUNC_UTEST, FileMonitor)
     // 落盘（fork+exec 5-10ms），目录仍为空偶发丢 1 次同步（CI 16 次 vs 期望 17 次）。
     // 1ms 桩下延迟事件不早于 600ms 触发，文件先于事件就绪，exactly(17) 确定性成立。
     MOCKER(ToolCondTimedWait).stubs().will(invoke(ToolCondTimedWaitMsStub));
-    MOCKER(ServerSyncFile).expects(exactly(17)).will(invoke(ServerSyncFileStub));
+    MOCKER(ServerSyncFile).expects(exactly(kFileMonitorExpectedSyncCnt)).will(invoke(ServerSyncFileStub));
     char* rootPath = SLOG_PATH;
     MOCKER(LogGetRootPath).stubs().will(returnValue(rootPath));
     EXPECT_EQ(LOG_SUCCESS, FileMonitorInit());
@@ -229,6 +256,9 @@ TEST_F(EP_FILE_MONITOR_FUNC_UTEST, FileMonitor)
     system("mkdir -p " PATH_ROOT "/slog/run/device-app-456");
     system("echo test > " PATH_ROOT "/slog/debug/device-app-456/device-app-456_2024.log");
     system("echo test > " PATH_ROOT "/slog/run/device-app-456/device-app-456_2024.log");
+    // 等待全部同步事件收敛后再保留与原用例等长的 4s 沉淀窗口：多余同步（如 18 次）仍会在此窗口内到达
+    // 并被 exactly(17) 捕获，收敛等待只增加对迟到同步的容忍，不压缩多同步的检出窗口
+    WaitServerSyncFileCnt(kFileMonitorExpectedSyncCnt, kFileMonitorSyncWaitSec);
     sleep(4);
     FileMonitorStop();
     sleep(1);
@@ -462,7 +492,8 @@ TEST_F(EP_FILE_MONITOR_FUNC_UTEST, FileMonitorSprintfFailed)
         system("echo test > " CORE_DEFAULT_PATH "udf/stackcore.udf.11.1290318907");
         system("chmod 440 " CORE_DEFAULT_PATH "stackcore.slogd.11.1290318907");
         system("chmod 440 " CORE_DEFAULT_PATH "udf/stackcore.udf.11.1290318907");
-        MOCKER(ToolCondTimedWait).stubs().will(invoke(ToolCondTimedWaitStub));
+        // issue #2146：mock 持续失败会随每拍 LOOP 事件刷错误日志，改用 1ms 桩降低节拍频率
+        MOCKER(ToolCondTimedWait).stubs().will(invoke(ToolCondTimedWaitMsStub));
         MOCKER(ServerSyncFile).stubs().will(returnValue(0));
 
         MOCKER(vsprintf_s).stubs().will(repeat(0, i)).then(returnValue(-1));
@@ -488,7 +519,8 @@ TEST_F(EP_FILE_MONITOR_FUNC_UTEST, FileMonitorStrcpyFailed)
         system("echo test > " CORE_DEFAULT_PATH "udf/stackcore.udf.11.1290318907");
         system("chmod 440 " CORE_DEFAULT_PATH "stackcore.slogd.11.1290318907");
         system("chmod 440 " CORE_DEFAULT_PATH "udf/stackcore.udf.11.1290318907");
-        MOCKER(ToolCondTimedWait).stubs().will(invoke(ToolCondTimedWaitStub));
+        // issue #2146：mock 持续失败会随每拍 LOOP 事件刷错误日志，改用 1ms 桩降低节拍频率
+        MOCKER(ToolCondTimedWait).stubs().will(invoke(ToolCondTimedWaitMsStub));
         MOCKER(ServerSyncFile).stubs().will(returnValue(0));
 
         MOCKER(strcpy_s).stubs().will(repeat(0, i)).then(returnValue(-1));

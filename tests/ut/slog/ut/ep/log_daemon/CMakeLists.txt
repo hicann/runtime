@@ -60,6 +60,8 @@ set(logDaemonSrc
     ${CMAKE_CURRENT_SOURCE_DIR}/testcase/file_dump/file_dump_func_utest.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/testcase/file_dump/file_dump_excp_utest.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/testcase/log_daemon_func_utest.cc
+    # self log stub echo de-duplication contract (issue #2146)
+    ${CMAKE_CURRENT_SOURCE_DIR}/testcase/self_log_stub_utest.cc
     # config_cmd
     ${CMAKE_CURRENT_SOURCE_DIR}/testcase/config_cmd/log_cmd.cc
     # sys_monitor
