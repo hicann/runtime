@@ -92,7 +92,7 @@ rtError_t rtsFree(void* devPtr)
 
 VISIBILITY_DEFAULT
 rtError_t rtWriteTimestampAndCountToMem(
-    void* const memPtr, const uint32_t memSize, void* const counterPtr, rtStream_t stream, const uint32_t flag)
+    void* memPtr, uint32_t memSize, void* counterPtr, rtStream_t stream, uint32_t flag)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
     Api* const apiInstance = Api::Instance();

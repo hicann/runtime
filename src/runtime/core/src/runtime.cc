@@ -1854,7 +1854,7 @@ rtError_t Runtime::MallocProgramAndReg(const rtDevBinary_t* const bin, Program**
 {
     Program* prog = nullptr;
     size_t programSize = 0U;
-    rtKernelAttrType kernelAttrType = Magic2KernelAttrType(bin->magic);
+    const rtKernelAttrType kernelAttrType = Magic2KernelAttrType(bin->magic);
     switch (bin->magic) {
         case RT_DEV_BINARY_MAGIC_PLAIN:
         case RT_DEV_BINARY_MAGIC_PLAIN_AICPU:
