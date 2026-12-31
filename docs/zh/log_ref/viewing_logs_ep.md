@@ -52,7 +52,7 @@
 
 注2：以上目录是容器或物理机内所有应用程序共同使用的，会不断增加新的应用进程，日志会不断增多，因此需要用户定期清理该目录，否则可能导致磁盘空间不足，影响业务正常运行。
 
-注3：如果存储在只有emmc/flash等有写次数限制的介质下，建议将日志落盘路径设置到内存文件系统路径下，启动业务进程时通过环境变量ASCEND\_PROCESS\_LOG\_PATH设置日志落盘路径，可以另起一个常驻进程定时定量将内存文件系统下的日志转储在`emmc/flash`，具体请参考《[环境变量参考](https://gitcode.com/cann/docs/blob/master/docs/zh/env-vars/README.md)》。
+注3：如果日志存储在只有emmc/flash等有写次数限制的介质下，建议将日志落盘路径设置到内存文件系统路径下，启动业务进程时通过环境变量ASCEND\_PROCESS\_LOG\_PATH设置日志落盘路径，可以另起一个常驻进程定时定量将内存文件系统下的日志转储在`emmc/flash`，具体请参考《[环境变量参考](https://gitcode.com/cann/docs/blob/master/docs/zh/env-vars/README.md)》。
 
 注4：在容器内，目录中的`device-id`为逻辑ID。
 
@@ -61,7 +61,7 @@
 - **修改应用类日志落盘**：可以使用环境变量ASCEND\_PROCESS\_LOG\_PATH指定日志落盘路径；若开发者期望编译运行过程中产生的文件落盘到归一路径，可通过ASCEND\_WORK\_PATH设置单机独享文件的存储路径。
 - **设置Device侧应用类日志回传延时**：Ascend EP标准形态下，Device侧的slogd进程会将Device侧应用类日志自动回传到Host侧，使用户在Host侧可以直接查看Device侧的应用类日志。在业务进程退出前，系统有2000ms的默认延时将Device侧应用类日志回传到Host侧，超时后业务进程退出。未回传到Host侧的日志直接在Device侧落盘。可以通过环境变量ASCEND\_LOG\_DEVICE\_FLUSH\_TIMEOUT设置更高的Device侧应用类日志回传到Host侧的延时时间。
 - **设置应用类日志目录（plog和device-id）下存储每个进程日志文件的数量**：`plog`和`device-id`日志目录下能够存储的单个进程回传的日志文件数量，默认为10个，该数量可以通过环境变量ASCEND\_HOST\_LOG\_FILE\_NUM进行设置。
-- **指定日志拥塞处理方式**：在日志拥塞或IO访问性能差的情况下，为保证业务性能不劣化，系统可能会丢失日志。为便于问题定位，用户可通过ASCEND\_LOG\_SYNC\_SAVE配置在日志拥塞或IO访问性能差的情况下，不丢失日志。
+- **指定日志拥塞处理方式**：在日志拥塞或IO访问性能差的情况下，为保证业务性能不劣化，系统可能会丢失日志。如需保障日志不丢失、方便后续问题定位，可配置ASCEND\_LOG\_SYNC\_SAVE参数。
 - **设置日志展示方式**：日志的默认输出方式为将日志保存在log文件中，如果需要打印日志，可以配置环境变量ASCEND\_LOG\_PRINT\_TO\_STDOUT。开启日志打印功能后，也可以在启动应用进程时，通过输出重定向方式将日志保存到指定文件中。例如：./main \> log.txt
 
 注：如上环境变量详细信息请参考《[环境变量参考](https://gitcode.com/cann/docs/blob/master/docs/zh/env-vars/README.md)》。
