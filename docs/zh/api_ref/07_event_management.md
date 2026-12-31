@@ -302,8 +302,8 @@ aclError aclrtCreateEventExWithFlag(aclrtEvent *event, uint32_t flag)
 
 - 采用本API创建的Event，不支持在以下接口中使用：[aclrtResetEvent](#aclrtResetEvent)、[aclrtQueryEvent](#aclrtQueryEvent)、[aclrtQueryEventWaitStatus](#aclrtQueryEventWaitStatus)，否则返回报错。
 
-<!-- npu="950,960" id45 -->
-- 对于Ascend 960DT系列产品、Ascend 950DT系列产品，flag不支持ACL\_EVENT\_IPC。 
+<!-- npu="960" id45 -->
+- 对于Ascend 960DT系列产品，flag不支持ACL\_EVENT\_IPC。
 <!-- end id45 -->
 
 <!-- npu="5162A" id46 -->
@@ -1436,8 +1436,7 @@ aclError aclrtIpcGetEventHandle(aclrtEvent event, aclrtIpcEventHandle *handle)
 - Ascend 960DT系列产品：不支持
 <!-- end id84431 -->
 <!-- npu="950" id1891 -->
-- Ascend 950PR系列产品：支持
-- Ascend 950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id1891 -->
 <!-- npu="A3" id1892 -->
 - Atlas A3系列产品：支持
@@ -1507,8 +1506,7 @@ aclError aclrtIpcOpenEventHandle(aclrtIpcEventHandle handle, aclrtEvent *event)
 - Ascend 960DT系列产品：不支持
 <!-- end id84432 -->
 <!-- npu="950" id2164 -->
-- Ascend 950PR系列产品：支持
-- Ascend 950DT系列产品：不支持
+- Ascend 950PR&950DT系列产品：支持
 <!-- end id2164 -->
 <!-- npu="A3" id2165 -->
 - Atlas A3系列产品：支持
