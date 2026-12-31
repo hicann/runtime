@@ -55,6 +55,18 @@ class H2cDefaultOutputTest(unittest.TestCase):
             self.assertIn("int drvExtra(void)", content)
         self.assertFalse((self.inputs / "driver.c").exists())
 
+    def test_external_identifier(self):
+        self.first.write_text(
+            "extern int external_query(int external_id);\nSECUREC_API int SECUREC_API_query(int securec_id);\n",
+            encoding="utf-8",
+        )
+        self.run_generator([self.first], [])
+        source = (self.root / "driver.c").read_text(encoding="utf-8")
+        self.assertIn("int external_query(int external_id)", source)
+        self.assertIn("int SECUREC_API_query(int securec_id)", source)
+        self.assertNotRegex(source, r"\bextern\b")
+        self.assertNotRegex(source, r"\bSECUREC_API\b")
+
     def test_omitted_output_uses_header_name_in_working_directory(self):
         self.run_generator([self.first], [])
         self.assert_generated(self.root / "driver.c")

@@ -55,7 +55,7 @@ def collect_content(file_path):
                 continue
             left += i.count('(')
             right += i.count(')')
-            i = i.replace('extern', '').replace('SECUREC_API', '')
+            i = re.sub(r'\b(?:extern|SECUREC_API)\b', '', i)
             is_exported_declaration = i.lstrip().startswith("DLLEXPORT")
             is_declaration_prefix = is_exported_declaration and '(' not in i
             if change_line == 0:
