@@ -461,14 +461,14 @@ typedef struct aclmdlRIMemsetTaskParams {
 
 | 成员名称 | 描述 |
 | --- | --- |
-| devPtr | 内存起始地址的指针。<br>设置时不能为nullptr，所指内存的位置类型、所属Device及内存页大小须与首次捕获时一致。 |
-| value | 内存初始化的值。查询时返回传入的完整值。<br>更新时使用该值的低8位填充每个字节。 |
-| count | 需要设置为指定值的元素个数。elementSize为1时，表示内存长度，单位Byte。elementSize为4时，表示所填充的32位无符号整数值的数量。<br>更新时以Byte为单位，取值为0表示本次执行不填充内存。<br>用户须确保从devPtr开始的可写内存长度至少为count字节。count不能超过首次捕获时为该任务预留的内存初始化容量。超出该容量时，即使参数设置成功，后续执行模型也可能失败。 |
-| elementSize | 每个元素的大小，单位Byte。<br>通过aclrtMemsetAsync下发的任务按字节填充，查询时返回1，更新时必须设为1。<br>通过aclrtMemsetD32Async下发的任务按32位无符号整数填充，查询时返回4。此类任务不支持更新参数。 |
+| devPtr | 内存起始地址的指针。<br>设置时不能为nullptr，所指内存的位置类型、所属Device及内存页大小须与首次捕获时一致。elementSize为4时，devPtr须按4字节对齐。 |
+| value | 内存初始化的值。查询时返回传入的完整值。<br>elementSize为1时，使用该值的低8位填充每个字节。elementSize为4时，使用该值的全部32位填充每个元素。 |
+| count | 需要设置为指定值的元素个数。elementSize为1时，表示内存长度，单位Byte。elementSize为4时，表示所填充的32位无符号整数值的数量。<br>更新时，取值为0表示本次执行不填充内存。<br>实际填充的字节数为count × elementSize，不能超过从devPtr开始的可写内存长度，也不能超过首次捕获时为该任务预留的内存初始化容量。超出该容量时，即使参数设置成功，后续执行模型也可能失败。 |
+| elementSize | 每个元素的大小，单位Byte。<br>通过aclrtMemsetAsync下发的任务按字节填充，查询时返回1，更新时必须设为1。<br>通过aclrtMemsetD32Async下发的任务按32位无符号整数填充，查询时返回4，更新时必须设为4。 |
 
 调用aclmdlRITaskGetParams查询时，返回当前任务的内存初始化参数。若已成功调用aclmdlRITaskSetParams设置参数，则返回最近一次成功设置的参数。
 
-aclmdlRITaskSetParams仅支持更新通过aclrtMemsetAsync下发的内存初始化任务的参数。
+aclmdlRITaskSetParams仅支持更新通过aclrtMemsetAsync或aclrtMemsetD32Async下发的内存初始化任务的参数。
 
 <br>
 
@@ -558,7 +558,7 @@ typedef struct aclmdlRITaskParams {
 | valueWaitTaskParams | Value Wait任务（通常对应aclrtValueWait接口下发的任务）的参数。类型定义请参见[aclmdlRIValueWaitTaskParams](#aclmdlRIValueWaitTaskParams)。调用aclmdlRITaskSetParams更新Value Wait任务参数时，aclmdlRITaskParams.taskGrp和opInfoPtr必须为nullptr，opInfoSize必须为0。 |
 | memcpyTaskParams | 内存复制任务（通常对应aclrtMemcpyAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpyTaskParams](#aclmdlRIMemcpyTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_MEMCPY`并填写该成员。 |
 | memcpy2DTaskParams | 二维内存复制任务（通常对应aclrtMemcpy2dAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpy2DTaskParams](#aclmdlRIMemcpy2DTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
-| memsetTaskParams | 内存初始化任务（通常对应aclrtMemsetAsync接口下发的任务）的参数。类型定义请参见[aclmdlRIMemsetTaskParams](#aclmdlRIMemsetTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_MEMSET`并填写该成员。 |
+| memsetTaskParams | 内存初始化任务（通常对应aclrtMemsetAsync或aclrtMemsetD32Async接口下发的任务）的参数。类型定义请参见[aclmdlRIMemsetTaskParams](#aclmdlRIMemsetTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_MEMSET`并填写该成员。 |
 | memcpyBatchTaskParams | 批量内存复制任务（通常对应aclrtMemcpyBatchAsyncV2接口下发的任务）的参数。类型定义请参见[aclmdlRIMemcpyBatchTaskParams](#aclmdlRIMemcpyBatchTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |
 | hostTaskParams | Host回调任务（对应aclrtLaunchHostFunc接口下发的任务）的参数。类型定义请参见[aclmdlRIHostTaskParams](#aclmdlRIHostTaskParams)。<br>调用[aclmdlRITaskGetParams](15_model_running_instance_management.md#aclmdlRITaskGetParams)查询时，该成员用于返回参数。调用[aclmdlRITaskSetParams](15_model_running_instance_management.md#aclmdlRITaskSetParams)更新时，将`type`设为`ACL_MODEL_RI_TASK_HOST`并填写该成员。 |
 | condTaskParams | 条件任务（通常对应aclmdlRIAddCondTask接口下发的任务）的参数。类型定义请参见[aclmdlRICondTaskParams](#aclmdlRICondTaskParams)。<br>该参数作为查询接口的输出，设置接口无需关注。 |

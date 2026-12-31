@@ -156,7 +156,7 @@ aclError UpdateValueWrite(aclmdlRI modelRI, aclrtStream executeStream,
 - Event Record任务（ACL_MODEL_RI_TASK_EVENT_RECORD）：仅支持被更新为Event Record（ACL_MODEL_RI_TASK_EVENT_RECORD）任务，更新前后的recordFlag均须为ACL_EVENT_RECORD_EXTERNAL。
 - Event Wait任务（ACL_MODEL_RI_TASK_EVENT_WAIT）仅支持更新为同类型任务。捕获时须通过aclrtStreamWaitEventWithFlag下发任务，且timeout为0。更新前后的waitFlag均须为ACL_EVENT_WAIT_EXTERNAL。
 - Memcpy任务（ACL_MODEL_RI_TASK_MEMCPY）：仅支持将通过aclrtMemcpyAsync下发的任务更新为Memcpy（ACL_MODEL_RI_TASK_MEMCPY）任务。
-- 内存初始化任务（ACL_MODEL_RI_TASK_MEMSET）：仅支持将通过aclrtMemsetAsync下发的任务更新为内存初始化（ACL_MODEL_RI_TASK_MEMSET）任务。
+- 内存初始化任务（ACL_MODEL_RI_TASK_MEMSET）：仅支持将通过aclrtMemsetAsync或aclrtMemsetD32Async下发的任务更新为同类型任务，更新前后elementSize须保持一致。具体约束请参见[aclmdlRIMemsetTaskParams](../api_ref/25-04_Structs.md#aclmdlRIMemsetTaskParams)。
 - Host回调任务（ACL_MODEL_RI_TASK_HOST）：仅支持将通过aclrtLaunchHostFunc下发且不采用用户线程执行回调的任务更新为Host回调（ACL_MODEL_RI_TASK_HOST）任务。
 
 以下任务支持禁用和启用：
@@ -167,7 +167,7 @@ aclError UpdateValueWrite(aclmdlRI modelRI, aclrtStream executeStream,
 - Event Reset任务（ACL_MODEL_RI_TASK_EVENT_RESET）。
 - Memcpy任务（ACL_MODEL_RI_TASK_MEMCPY）：仅支持通过aclrtMemcpyAsync下发的任务。
 - Host回调任务（ACL_MODEL_RI_TASK_HOST）：仅支持通过aclrtLaunchHostFunc下发且不采用用户线程执行回调的任务。
-- 内存初始化任务（ACL_MODEL_RI_TASK_MEMSET）：仅支持通过aclrtMemsetAsync下发的任务。
+- 内存初始化任务（ACL_MODEL_RI_TASK_MEMSET）：仅支持通过aclrtMemsetAsync或aclrtMemsetD32Async下发的任务。
 
 以下以修改Memcpy任务的目标地址为例，展示获取目标任务、设置参数及执行动态更新的流程。源内存及各批次目标缓冲区须保持有效，直至对应的模型执行结束。
 
