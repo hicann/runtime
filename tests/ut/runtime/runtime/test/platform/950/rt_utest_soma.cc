@@ -117,6 +117,46 @@ TEST_F(SomaTest, AlignAndValidate_SizeRoundUp)
     EXPECT_EQ(poolProps.maxSize, DEVICE_POOL_ALIGN_SIZE);
 }
 
+TEST_F(SomaTest, AlignAndValidate_SizeLimit)
+{
+    constexpr size_t alignSize = DEVICE_POOL_ALIGN_SIZE;
+    constexpr size_t limit = SIZE_MAX - (alignSize - 1);
+    rtMemPoolProps props = {};
+    props.maxSize = limit;
+    EXPECT_EQ(SomaApi::AlignAndValidatePoolSize(props, SIZE_MAX, alignSize), RT_ERROR_NONE);
+    EXPECT_EQ(props.maxSize, limit);
+
+    props.maxSize = limit + 1;
+    EXPECT_EQ(SomaApi::AlignAndValidatePoolSize(props, SIZE_MAX, alignSize), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(props.maxSize, limit + 1);
+}
+
+TEST_F(SomaTest, AlignAndValidate_PartialLastBlock)
+{
+    constexpr size_t alignSize = 3;
+    constexpr size_t totalSize = 10;
+    rtMemPoolProps props = {};
+    EXPECT_EQ(SomaApi::AlignAndValidatePoolSize(props, totalSize, alignSize), RT_ERROR_NONE);
+    EXPECT_EQ(props.maxSize, 9U);
+
+    props.maxSize = 8;
+    EXPECT_EQ(SomaApi::AlignAndValidatePoolSize(props, totalSize, alignSize), RT_ERROR_NONE);
+    EXPECT_EQ(props.maxSize, 9U);
+
+    props.maxSize = totalSize;
+    EXPECT_EQ(SomaApi::AlignAndValidatePoolSize(props, totalSize, alignSize), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(props.maxSize, totalSize);
+}
+
+TEST_F(SomaTest, AlignAndValidate_ZeroAlignSize)
+{
+    constexpr size_t totalSize = 10;
+    rtMemPoolProps props = {};
+    props.maxSize = 3;
+    EXPECT_EQ(SomaApi::AlignAndValidatePoolSize(props, totalSize, 0), RT_ERROR_INVALID_VALUE);
+    EXPECT_EQ(props.maxSize, 3U);
+}
+
 TEST_F(SomaTest, MemPool_CreateAndDestroy_Direct)
 {
     uint64_t totalSize = DEVICE_POOL_ALIGN_SIZE * 4;
@@ -223,6 +263,7 @@ TEST_F(SomaTest, MemPoolCreate_SizeExceedTotal_Fail)
         .with(mockcpp::any(), mockcpp::any(), mockcpp::any(), outBoundP(&totalSize, sizeof(totalSize)))
         .will(returnValue(RT_ERROR_NONE));
 
+    MOCKER_CPP_VIRTUAL(*device->driver_, &Driver::StreamMemPoolCreate).expects(never());
     rtMemPool_t memPool = nullptr;
     rtMemPoolProps poolProps = {
         .side = 1,
@@ -230,8 +271,11 @@ TEST_F(SomaTest, MemPoolCreate_SizeExceedTotal_Fail)
         .handleType = RT_MEM_HANDLE_TYPE_POSIX,
         .maxSize = (20UL * 1024 * 1024 * 1024),
         .reserve = 0};
-    rtError_t error = rtMemPoolCreate(&memPool, &poolProps);
-    EXPECT_NE(error, RT_ERROR_NONE);
+    EXPECT_EQ(rtMemPoolCreate(&memPool, &poolProps), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(memPool, nullptr);
+
+    poolProps.maxSize = SIZE_MAX;
+    EXPECT_EQ(rtMemPoolCreate(&memPool, &poolProps), ACL_ERROR_RT_PARAM_INVALID);
     EXPECT_EQ(memPool, nullptr);
     delete device;
 }
