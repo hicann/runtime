@@ -22,9 +22,24 @@ JettyManager::JettyManager(uint32_t deviceId) { UNUSED(deviceId); }
 
 void JettyManager::Clear() {}
 
+rtError_t JettyManager::CheckJettyResourcesForCaptureModel(const Model* model)
+{
+    UNUSED(model);
+    return RT_ERROR_NONE;
+}
+
+bool StreamJettyContext::HasBoundJetty() const { return false; }
+
+StreamJettyContext* JettyManager::GetStreamJettyContext(int32_t streamId, JettyType type) const
+{
+    UNUSED(streamId);
+    UNUSED(type);
+    return nullptr;
+}
+
 rtError_t JettyManager::ResetJettyForSnapshotRestore() { return RT_ERROR_NONE; }
 
-rtError_t StreamJettyHandler::FillNopWqeOnCaptureEnd(const Stream* stream, JettyType jettyType)
+rtError_t StreamJettyHandler::PrepareJettyOnModelEnd(const Stream* stream, JettyType jettyType)
 {
     UNUSED(stream);
     UNUSED(jettyType);
@@ -38,7 +53,7 @@ JettyType StreamJettyHandler::GetJettyTypeFromTask(const TaskInfo* task)
 }
 
 rtError_t StreamJettyHandler::HandleUbDmaTask(
-    const TaskInfo* task, JettyType jettyType, AsyncWqeInputPara* input, AsyncWqeOutputPara* output)
+    TaskInfo* task, JettyType jettyType, AsyncWqeInputPara* input, AsyncWqeOutputPara* output)
 {
     UNUSED(task);
     UNUSED(jettyType);
@@ -85,17 +100,12 @@ rtError_t StreamJettyHandler::PrepareDwqeJetty(Model* const mdl)
 
 void StreamJettyHandler::RollbackDwqeJetty(Model* const mdl) { UNUSED(mdl); }
 
-StreamJettyContext* JettyManager::GetStreamJettyContext(int32_t streamId, JettyType type) const
+rtError_t JettyManager::UnbindJettyForStream(
+    int32_t streamId, JettyType type, std::pair<uint32_t, uint64_t>& jettyHandleInfo)
 {
     UNUSED(streamId);
     UNUSED(type);
-    return nullptr;
-}
-
-rtError_t JettyManager::UnbindJettyForStream(int32_t streamId, JettyType type)
-{
-    UNUSED(streamId);
-    UNUSED(type);
+    UNUSED(jettyHandleInfo);
     return RT_ERROR_NONE;
 }
 

@@ -44,6 +44,20 @@ TIMESTAMP_EXTERN(rtMemcpyAsync_drvMemConvertAddr);
 
 #if F_DESC("MemcpyAsyncTask")
 
+void FillMemcpy2DWqeInput(
+    void* const dst, const uint64_t dstPitch, const void* const src, const uint64_t srcPitch, const uint64_t width,
+    const uint64_t height, const uint64_t fixedSize, AsyncWqeInputPara& input)
+{
+    input.wqeType = static_cast<uint32_t>(DRV_ASYNC_DMA_TYPE_2D);
+    input.matrix2d.src = RtPtrToPtr<uint64_t*>(RtPtrToPtr<uintptr_t>(src));
+    input.matrix2d.dst = RtPtrToPtr<uint64_t*>(RtPtrToPtr<uintptr_t>(dst));
+    input.matrix2d.dpitch = dstPitch;
+    input.matrix2d.spitch = srcPitch;
+    input.matrix2d.width = width;
+    input.matrix2d.height = height;
+    input.matrix2d.fixedSize = fixedSize;
+}
+
 static rtError_t ConvertUBDma2DForModel(
     TaskInfo* const taskInfo2D, void* const dst, const void* const src, const uint64_t dstPitch,
     const uint64_t srcPitch, const uint64_t width, const uint64_t height, const uint64_t fixedSize)
@@ -52,20 +66,11 @@ static rtError_t ConvertUBDma2DForModel(
     const uint32_t devId = stream->Device_()->Id_();
     MemcpyAsyncTaskInfo* memcpyAsyncTaskInfo = &(taskInfo2D->u.memcpyAsyncTaskInfo);
 
-    rtError_t error = RT_ERROR_NONE;
     const JettyType jettyType = StreamJettyHandler::GetJettyTypeFromTask(taskInfo2D);
     AsyncWqeInputPara input = {};
     AsyncWqeOutputPara output = {};
-    input.wqeType = static_cast<uint32_t>(DRV_ASYNC_DMA_TYPE_2D);
-    input.matrix2d.src = RtPtrToPtr<uint64_t*>(RtPtrToPtr<uintptr_t>(src));
-    input.matrix2d.dst = RtPtrToPtr<uint64_t*>(RtPtrToPtr<uintptr_t>(dst));
-
-    input.matrix2d.dpitch = dstPitch;
-    input.matrix2d.spitch = srcPitch;
-    input.matrix2d.width = width;
-    input.matrix2d.height = height;
-    input.matrix2d.fixedSize = fixedSize;
-    error = StreamJettyHandler::HandleUbDmaTask(taskInfo2D, jettyType, &input, &output);
+    FillMemcpy2DWqeInput(dst, dstPitch, src, srcPitch, width, height, fixedSize, input);
+    const rtError_t error = StreamJettyHandler::HandleUbDmaTask(taskInfo2D, jettyType, &input, &output);
     if (error != RT_ERROR_NONE) {
         RT_LOG(
             RT_LOG_ERROR, "HandleUbDmaTask failed, device_id=%u, stream_id=%d, retCode=%#x.", devId, stream->Id_(),

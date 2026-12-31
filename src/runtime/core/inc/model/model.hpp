@@ -53,7 +53,6 @@ struct UbAsyncJettyInfo {
     uint16_t dieId;
     uint16_t jettyId;
     uint16_t piValue;
-    uint32_t sqId;
 };
 
 struct MdlDestroyCallbackInfo {
@@ -466,7 +465,7 @@ private:
     uint8_t allocTimes_ = 0;
     std::vector<void*> devAddrList_;
     std::vector<UbAsyncJettyInfo> jettyInfoList_;
-    std::atomic<bool> needRebindJetty_;
+    std::atomic<bool> needRebindJetty_; // GE 执行异常后重新绑定 Jetty
     mutable std::mutex extendInfosMutex_;
     std::map<int32_t, std::map<uint32_t, std::string>> extendInfos_;
     std::set<MdlDestroyCallbackInfo> mdlDestroyCallbackSet_;

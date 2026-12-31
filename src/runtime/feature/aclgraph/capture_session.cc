@@ -1163,26 +1163,40 @@ rtError_t CaptureSession::StreamEndCapture(Stream* const stm, Model** const capt
             "capture model load complete failed, device_id=%u, origin stream_id=%d, "
             "capture model_id=%u, stream_id=%d, retCode=%#x.",
             ctx_->Device_()->Id_(), stm->Id_(), captureModel->Id_(), captureStream->Id_(), error);
-    } else if (Runtime::Instance()->GetConnectUbFlag()) {
+    } else if (Runtime::Instance()->GetConnectUbFlag() && !captureModelTmp->IsUseDwqe()) {
         // ub + software sq enable
         for (Stream* innerStm : captureModelTmp->StreamList_()) {
             if (innerStm != nullptr) {
-                error = StreamJettyHandler::FillNopWqeOnCaptureEnd(innerStm, JettyType::JETTY_TYPE_H2D);
+                error = StreamJettyHandler::PrepareJettyOnModelEnd(innerStm, JettyType::JETTY_TYPE_H2D);
                 COND_PROC_RETURN_ERROR(
                     error != RT_ERROR_NONE, error, ClearCaptureModel(stm, captureModel),
-                    "Failed to fill nop wqe, retCode=%#x.", static_cast<uint32_t>(error));
+                    "Failed to prepare jetty on capture end, stream_id=%d, type=%s(%d), retCode=%#x.", innerStm->Id_(),
+                    JettyTypeName(JettyType::JETTY_TYPE_H2D), static_cast<int32_t>(JettyType::JETTY_TYPE_H2D), error);
 
-                error = StreamJettyHandler::FillNopWqeOnCaptureEnd(innerStm, JettyType::JETTY_TYPE_D2D_IN_BOARD);
+                error = StreamJettyHandler::PrepareJettyOnModelEnd(innerStm, JettyType::JETTY_TYPE_D2D_IN_BOARD);
                 COND_PROC_RETURN_ERROR(
                     error != RT_ERROR_NONE, error, ClearCaptureModel(stm, captureModel),
-                    "Failed to fill nop wqe, retCode=%#x.", static_cast<uint32_t>(error));
+                    "Failed to prepare jetty on capture end, stream_id=%d, type=%s(%d), retCode=%#x.", innerStm->Id_(),
+                    JettyTypeName(JettyType::JETTY_TYPE_D2D_IN_BOARD),
+                    static_cast<int32_t>(JettyType::JETTY_TYPE_D2D_IN_BOARD), error);
 
-                error = StreamJettyHandler::FillNopWqeOnCaptureEnd(innerStm, JettyType::JETTY_TYPE_D2D_CROSS_BOARD);
+                error = StreamJettyHandler::PrepareJettyOnModelEnd(innerStm, JettyType::JETTY_TYPE_D2D_CROSS_BOARD);
                 COND_PROC_RETURN_ERROR(
                     error != RT_ERROR_NONE, error, ClearCaptureModel(stm, captureModel),
-                    "Failed to fill nop wqe, retCode=%#x.", static_cast<uint32_t>(error));
+                    "Failed to prepare jetty on capture end, stream_id=%d, type=%s(%d), retCode=%#x.", innerStm->Id_(),
+                    JettyTypeName(JettyType::JETTY_TYPE_D2D_CROSS_BOARD),
+                    static_cast<int32_t>(JettyType::JETTY_TYPE_D2D_CROSS_BOARD), error);
             }
         }
+
+        // 检查图粒度所需jetty，当前jetty pool是否能够满足
+        JettyManager* const jettyMgr = ctx_->Device_()->GetJettyManager();
+        NULL_PTR_PROC_RETURN_ERROR(jettyMgr, RT_ERROR_INVALID_VALUE, ClearCaptureModel(stm, captureModel));
+        error = jettyMgr->CheckJettyResourcesForCaptureModel(captureModelTmp);
+        COND_PROC_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, ClearCaptureModel(stm, captureModel),
+            "Insufficient jetty resources for capture model, model_id=%u, retCode=%#x.", captureModelTmp->Id_(),
+            static_cast<uint32_t>(error));
     } else {
         // no operation
     }

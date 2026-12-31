@@ -450,7 +450,6 @@ private:
     rtError_t CheckUpdateTask() const;
     std::vector<CaptureModel*>& GetAllSubCaptureModels();
     void RestoreJettyForSnapshot();
-    rtError_t RefreshJettyInfoList();
     bool ReportSingleCaptureStreamInfo(
         uint16_t captureStatus, uint32_t captureStmId, uint32_t singleOperStmId, uint64_t timeStamp) const;
     RtCaptureModelStatus captureModelStatus_{RtCaptureModelStatus::NONE};

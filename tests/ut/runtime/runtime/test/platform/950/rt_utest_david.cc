@@ -15,6 +15,7 @@
 #include <cerrno>
 #include <regex.h>
 #include <cinttypes>
+#include <cstring>
 #define protected public
 #define private public
 #include "task.hpp"
@@ -38,6 +39,7 @@
 #include "timeout_set_task.h"
 #include "base.hpp"
 #include "stars_david.hpp"
+#include "david_sqe_adapter.hpp"
 #include "ccu_task.hpp"
 #include "task_res_da.hpp"
 #include "notify.hpp"
@@ -5068,13 +5070,30 @@ TEST_F(DavidTaskTest1, memcpy_async_task_init_d2h_ex_for_ubdma)
     uint64_t size = sizeof(void*);
 
     InitByStream(&memcpyTask, stream);
-    (void)MemcpyAsyncTaskInitV3(&memcpyTask, RT_MEMCPY_DEVICE_TO_HOST_EX, src, dst, size, 0, NULL);
+    memcpyTask.type = TS_TASK_TYPE_MEMCPY;
+    ASSERT_EQ(MemcpyAsyncTaskInitV3(&memcpyTask, RT_MEMCPY_DEVICE_TO_HOST_EX, src, dst, size, 0, NULL), RT_ERROR_NONE);
 
     MOCKER(IsDavidUbDma).stubs().will(invoke(IsDavidUbDmaStub));
-    stream->flags_ |= RT_STREAM_PERSISTENT;
+    // 发送 SQE 数由上游 AllocTask 按 GetSqeNumForMemcopyAsync 赋值（UB DMA 单算子 D2H_EX 为 2），
+    // GetSendDavidSqeNum 直接上报 taskInfo->sqeNum；赋值规则需在 ConnectUbFlag 开启下验证（与真实链路一致）。
+    const bool previousUbFlag = Runtime::Instance()->GetConnectUbFlag();
+    Runtime::Instance()->SetConnectUbFlag(true);
+    memcpyTask.sqeNum = GetSqeNumForMemcopyAsync(
+        RT_MEMCPY_DEVICE_TO_HOST_EX, false, UINT32_MAX, static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY), stream);
+    Runtime::Instance()->SetConnectUbFlag(previousUbFlag);
     uint32_t sqeNum = GetSendDavidSqeNum(&memcpyTask);
-    EXPECT_EQ(sqeNum, 1U);
+    EXPECT_EQ(sqeNum, 2U);
+    // PERSISTENT 流发送侧不再截断为 1，上报全部预留 SQE。
+    stream->flags_ |= RT_STREAM_PERSISTENT;
+    sqeNum = GetSendDavidSqeNum(&memcpyTask);
+    EXPECT_EQ(sqeNum, 2U);
+    // 2D/批量拷贝在上游赋值阶段即只占 1 个 SQE。
     memcpyTask.u.memcpyAsyncTaskInfo.copyMethod = static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_2D);
+    Runtime::Instance()->SetConnectUbFlag(true);
+    memcpyTask.sqeNum = GetSqeNumForMemcopyAsync(
+        RT_MEMCPY_DEVICE_TO_HOST_EX, false, UINT32_MAX, static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_2D),
+        stream);
+    Runtime::Instance()->SetConnectUbFlag(previousUbFlag);
     sqeNum = GetSendDavidSqeNum(&memcpyTask);
     EXPECT_EQ(sqeNum, 1U);
 
@@ -7104,63 +7123,77 @@ TEST_F(DavidTaskTest, GetDeviceCurrentTime_driver_not_support)
     GlobalMockObject::verify();
 }
 
+static TaskWqeRecord MakeTaskWqeRecordForTest(uint32_t count)
+{
+    TaskWqeRecord record;
+    record.wqeCount = count;
+    TaskJettySlice slice;
+    slice.jettyHandle = 1ULL;
+    slice.wqeCount = count;
+    record.jettySlices.push_back(slice);
+    return record;
+}
+
 TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_NullStream)
 {
     StreamJettyContext context;
-    JettyInfo jettyInfo = {};
-    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(nullptr, &context, jettyInfo);
+    context.jettyType = JettyType::JETTY_TYPE_H2D;
+    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(nullptr, &context);
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
 }
 
 TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_NullContext)
 {
-    JettyInfo jettyInfo = {};
-    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, nullptr, jettyInfo);
+    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, nullptr);
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
 }
 
 TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_EmptyTaskWqeRecords)
 {
     StreamJettyContext context;
-    JettyInfo jettyInfo = {};
-    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context, jettyInfo);
+    context.jettyType = JettyType::JETTY_TYPE_H2D;
+    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context);
     EXPECT_EQ(error, RT_ERROR_NONE);
 }
 
 TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_TaskInfoNullSkipped)
 {
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev_);
+    auto originalJettyManager = std::move(rawDev->jettyManager_);
+    rawDev->jettyManager_ = std::make_unique<JettyManager>(dev_->Id_());
+    ScopeGuard restoreJettyManager([&]() { rawDev->jettyManager_ = std::move(originalJettyManager); });
     StreamJettyContext context;
-    context.taskWqeRecords.emplace_back(nullptr, TaskWqeRecord{1U});
-    JettyInfo jettyInfo = {};
-    jettyInfo.jettyId = 10;
-    jettyInfo.dieId = 5;
-    jettyInfo.functionId = 3;
-    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context, jettyInfo);
+    context.jettyType = JettyType::JETTY_TYPE_H2D;
+    context.taskWqeRecords.push_back({nullptr, MakeTaskWqeRecordForTest(1U)});
+    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context);
     EXPECT_EQ(error, RT_ERROR_NONE);
 }
 
-TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_TaskFactoryNull)
+TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_JettyManagerNull)
 {
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev_);
+    auto originalJettyManager = std::move(rawDev->jettyManager_);
+    ScopeGuard restoreJettyManager([&]() { rawDev->jettyManager_ = std::move(originalJettyManager); });
     TaskInfo taskInfo = {};
+    taskInfo.sqeNum = 1U;
     taskInfo.stream = stream_;
     StreamJettyContext context;
-    context.taskWqeRecords.emplace_back(&taskInfo, TaskWqeRecord{1U});
-    JettyInfo jettyInfo = {};
-    TaskFactory* origFactory = dev_->GetTaskFactory();
-    RawDevice* rawDev = dynamic_cast<RawDevice*>(dev_);
-    if (rawDev != nullptr) {
-        rawDev->taskFactory_ = nullptr;
-    }
-    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context, jettyInfo);
+    context.jettyType = JettyType::JETTY_TYPE_H2D;
+    context.taskWqeRecords.push_back({&taskInfo, MakeTaskWqeRecordForTest(1U)});
+
+    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context);
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
-    if (rawDev != nullptr) {
-        rawDev->taskFactory_ = origFactory;
-    }
+    EXPECT_EQ(taskInfo.u.memcpyAsyncTaskInfo.ubDma.pi, 0U);
 }
 
 TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_JettyInfoFieldsUpdated)
 {
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev_);
+    auto originalJettyManager = std::move(rawDev->jettyManager_);
+    rawDev->jettyManager_ = std::make_unique<JettyManager>(dev_->Id_());
+    ScopeGuard restoreJettyManager([&]() { rawDev->jettyManager_ = std::move(originalJettyManager); });
     TaskInfo taskInfo = {};
+    taskInfo.sqeNum = 1U;
     taskInfo.stream = stream_;
     taskInfo.type = TS_TASK_TYPE_MEMCPY;
     taskInfo.id = 0;
@@ -7170,31 +7203,45 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_JettyInfoFieldsUpdated)
 
     uint8_t sqeBuffer[SQE_SIZE_PER_TASK_MAX] = {};
     const bool oldSoftwareSqEnable = stream_->isSoftwareSqEnable_;
+    uint8_t* const oldSqeBuffer = stream_->sqeBuffer_;
+    const uint64_t oldSqeBufferSize = stream_->sqeBufferSize_;
+    ScopeGuard restoreSqeBuffer([&]() {
+        stream_->sqeBuffer_ = oldSqeBuffer;
+        stream_->sqeBufferSize_ = oldSqeBufferSize;
+        stream_->isSoftwareSqEnable_ = oldSoftwareSqEnable;
+    });
     stream_->isSoftwareSqEnable_ = false;
     stream_->sqeBuffer_ = sqeBuffer;
     stream_->sqeBufferSize_ = sizeof(sqeBuffer);
 
     StreamJettyContext context;
-    context.taskWqeRecords.emplace_back(&taskInfo, TaskWqeRecord{1U});
+    context.jettyType = JettyType::JETTY_TYPE_H2D;
+    context.taskWqeRecords.push_back({&taskInfo, MakeTaskWqeRecordForTest(1U)});
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 10;
     jettyInfo.dieId = 5;
     jettyInfo.functionId = 3;
 
-    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context, jettyInfo);
+    MOCKER_CPP(&JettyManager::GetJettyInfoByHandle)
+        .stubs()
+        .with(eq(static_cast<uint64_t>(1U)), outBound(jettyInfo))
+        .will(returnValue(RT_ERROR_NONE));
+    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context);
     EXPECT_EQ(error, RT_ERROR_NONE);
     EXPECT_EQ(taskInfo.u.memcpyAsyncTaskInfo.ubDma.jettyId, 10);
     EXPECT_EQ(taskInfo.u.memcpyAsyncTaskInfo.ubDma.dieId, 5);
     EXPECT_EQ(taskInfo.u.memcpyAsyncTaskInfo.ubDma.functionId, 3);
     EXPECT_EQ(taskInfo.u.memcpyAsyncTaskInfo.ubDma.pi, 1);
-    stream_->sqeBuffer_ = nullptr;
-    stream_->sqeBufferSize_ = 0U;
-    stream_->isSoftwareSqEnable_ = oldSoftwareSqEnable;
 }
 
 TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_MultipleTasks)
 {
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev_);
+    auto originalJettyManager = std::move(rawDev->jettyManager_);
+    rawDev->jettyManager_ = std::make_unique<JettyManager>(dev_->Id_());
+    ScopeGuard restoreJettyManager([&]() { rawDev->jettyManager_ = std::move(originalJettyManager); });
     TaskInfo taskInfo0 = {};
+    taskInfo0.sqeNum = 1U;
     taskInfo0.stream = stream_;
     taskInfo0.type = TS_TASK_TYPE_MEMCPY;
     taskInfo0.id = 0;
@@ -7204,32 +7251,52 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_MultipleTasks)
 
     uint8_t sqeBuffer[SQE_SIZE_PER_TASK_MAX] = {};
     const bool oldSoftwareSqEnable = stream_->isSoftwareSqEnable_;
+    uint8_t* const oldSqeBuffer = stream_->sqeBuffer_;
+    const uint64_t oldSqeBufferSize = stream_->sqeBufferSize_;
+    ScopeGuard restoreSqeBuffer([&]() {
+        stream_->sqeBuffer_ = oldSqeBuffer;
+        stream_->sqeBufferSize_ = oldSqeBufferSize;
+        stream_->isSoftwareSqEnable_ = oldSoftwareSqEnable;
+    });
     stream_->isSoftwareSqEnable_ = false;
     stream_->sqeBuffer_ = sqeBuffer;
     stream_->sqeBufferSize_ = sizeof(sqeBuffer);
 
+    TaskInfo taskInfo1 = taskInfo0;
+    taskInfo1.id = 1U;
+    taskInfo1.pos = 1U;
     StreamJettyContext context;
-    context.taskWqeRecords.emplace_back(&taskInfo0, TaskWqeRecord{2U});
-    context.taskWqeRecords.emplace_back(&taskInfo0, TaskWqeRecord{3U});
+    context.jettyType = JettyType::JETTY_TYPE_H2D;
+    context.taskWqeRecords.push_back({&taskInfo0, MakeTaskWqeRecordForTest(2U)});
+    context.taskWqeRecords.push_back({&taskInfo1, MakeTaskWqeRecordForTest(3U)});
+    context.taskWqeRecords.back().second.hostWqeBufferFirstPos = 2U;
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 20;
     jettyInfo.dieId = 8;
     jettyInfo.functionId = 7;
 
-    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context, jettyInfo);
+    MOCKER_CPP(&JettyManager::GetJettyInfoByHandle)
+        .stubs()
+        .with(eq(static_cast<uint64_t>(1U)), outBound(jettyInfo))
+        .will(returnValue(RT_ERROR_NONE));
+    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context);
     EXPECT_EQ(error, RT_ERROR_NONE);
     EXPECT_EQ(taskInfo0.u.memcpyAsyncTaskInfo.ubDma.jettyId, 20);
     EXPECT_EQ(taskInfo0.u.memcpyAsyncTaskInfo.ubDma.dieId, 8);
     EXPECT_EQ(taskInfo0.u.memcpyAsyncTaskInfo.ubDma.functionId, 7);
-    EXPECT_EQ(taskInfo0.u.memcpyAsyncTaskInfo.ubDma.pi, 3);
-    stream_->sqeBuffer_ = nullptr;
-    stream_->sqeBufferSize_ = 0U;
-    stream_->isSoftwareSqEnable_ = oldSoftwareSqEnable;
+    EXPECT_EQ(taskInfo0.u.memcpyAsyncTaskInfo.ubDma.pi, 2U);
+    EXPECT_EQ(taskInfo1.u.memcpyAsyncTaskInfo.ubDma.pi, 3U);
+    EXPECT_EQ(taskInfo1.u.memcpyAsyncTaskInfo.ubDma.jettyId, 20U);
 }
 
 TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_PartialNullTaskInfo)
 {
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev_);
+    auto originalJettyManager = std::move(rawDev->jettyManager_);
+    rawDev->jettyManager_ = std::make_unique<JettyManager>(dev_->Id_());
+    ScopeGuard restoreJettyManager([&]() { rawDev->jettyManager_ = std::move(originalJettyManager); });
     TaskInfo taskInfo0 = {};
+    taskInfo0.sqeNum = 1U;
     taskInfo0.stream = stream_;
     taskInfo0.type = TS_TASK_TYPE_MEMCPY;
     taskInfo0.id = 0;
@@ -7238,32 +7305,46 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_PartialNullTaskInfo)
 
     uint8_t sqeBuffer[SQE_SIZE_PER_TASK_MAX] = {};
     const bool oldSoftwareSqEnable = stream_->isSoftwareSqEnable_;
+    uint8_t* const oldSqeBuffer = stream_->sqeBuffer_;
+    const uint64_t oldSqeBufferSize = stream_->sqeBufferSize_;
+    ScopeGuard restoreSqeBuffer([&]() {
+        stream_->sqeBuffer_ = oldSqeBuffer;
+        stream_->sqeBufferSize_ = oldSqeBufferSize;
+        stream_->isSoftwareSqEnable_ = oldSoftwareSqEnable;
+    });
     stream_->isSoftwareSqEnable_ = false;
     stream_->sqeBuffer_ = sqeBuffer;
     stream_->sqeBufferSize_ = sizeof(sqeBuffer);
 
     StreamJettyContext context;
-    context.taskWqeRecords.emplace_back(&taskInfo0, TaskWqeRecord{1U});
-    context.taskWqeRecords.emplace_back(nullptr, TaskWqeRecord{2U});
+    context.jettyType = JettyType::JETTY_TYPE_H2D;
+    context.taskWqeRecords.push_back({&taskInfo0, MakeTaskWqeRecordForTest(1U)});
+    context.taskWqeRecords.push_back({nullptr, MakeTaskWqeRecordForTest(2U)});
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 15;
     jettyInfo.dieId = 3;
     jettyInfo.functionId = 2;
 
-    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context, jettyInfo);
+    MOCKER_CPP(&JettyManager::GetJettyInfoByHandle)
+        .stubs()
+        .with(eq(static_cast<uint64_t>(1U)), outBound(jettyInfo))
+        .will(returnValue(RT_ERROR_NONE));
+    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context);
     EXPECT_EQ(error, RT_ERROR_NONE);
     EXPECT_EQ(taskInfo0.u.memcpyAsyncTaskInfo.ubDma.jettyId, 15);
     EXPECT_EQ(taskInfo0.u.memcpyAsyncTaskInfo.ubDma.dieId, 3);
     EXPECT_EQ(taskInfo0.u.memcpyAsyncTaskInfo.ubDma.functionId, 2);
     EXPECT_EQ(taskInfo0.u.memcpyAsyncTaskInfo.ubDma.pi, 1);
-    stream_->sqeBuffer_ = nullptr;
-    stream_->sqeBufferSize_ = 0U;
-    stream_->isSoftwareSqEnable_ = oldSoftwareSqEnable;
 }
 
-TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_SqBaseAddrUsed)
+TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_ClearsHeadUpdate)
 {
+    RawDevice* const rawDev = static_cast<RawDevice*>(dev_);
+    auto originalJettyManager = std::move(rawDev->jettyManager_);
+    rawDev->jettyManager_ = std::make_unique<JettyManager>(dev_->Id_());
+    ScopeGuard restoreJettyManager([&]() { rawDev->jettyManager_ = std::move(originalJettyManager); });
     TaskInfo taskInfo = {};
+    taskInfo.sqeNum = 3U;
     taskInfo.stream = stream_;
     taskInfo.type = TS_TASK_TYPE_MEMCPY;
     taskInfo.id = 0;
@@ -7273,26 +7354,49 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_SqBaseAddrUsed)
 
     uint8_t sqeBuffer[SQE_SIZE_PER_TASK_MAX] = {};
     const bool oldSoftwareSqEnable = stream_->isSoftwareSqEnable_;
+    uint8_t* const oldSqeBuffer = stream_->sqeBuffer_;
+    const uint64_t oldSqeBufferSize = stream_->sqeBufferSize_;
+    ScopeGuard restoreSqeBuffer([&]() {
+        stream_->sqeBuffer_ = oldSqeBuffer;
+        stream_->sqeBufferSize_ = oldSqeBufferSize;
+        stream_->isSoftwareSqEnable_ = oldSoftwareSqEnable;
+    });
     stream_->isSoftwareSqEnable_ = false;
     stream_->sqeBuffer_ = sqeBuffer;
     stream_->sqeBufferSize_ = sizeof(sqeBuffer);
-    uint64_t sqBaseAddr = stream_->GetSqBaseAddr();
+    auto* const oldSqe = reinterpret_cast<rtDavidSqe_t*>(sqeBuffer);
+    oldSqe->commonSqe.sqeHeader.headUpdate = 1U;
+    rtDavidSqe_t unusedSqes[2] = {};
+    for (uint32_t i = 1U; i < taskInfo.sqeNum; ++i) {
+        auto* const reservedSqe = reinterpret_cast<rtDavidSqe_t*>(sqeBuffer + i * SQE_SIZE_UNIT);
+        ConstructDavidPlaceHolderSqe(&taskInfo, reservedSqe, TaskSqeInfo{});
+        unusedSqes[i - 1U] = *reservedSqe;
+    }
 
     StreamJettyContext context;
-    context.taskWqeRecords.emplace_back(&taskInfo, TaskWqeRecord{1U});
+    context.jettyType = JettyType::JETTY_TYPE_H2D;
+    context.taskWqeRecords.push_back({&taskInfo, MakeTaskWqeRecordForTest(1U)});
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 1;
     jettyInfo.dieId = 1;
     jettyInfo.functionId = 1;
 
-    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context, jettyInfo);
+    MOCKER_CPP(&JettyManager::GetJettyInfoByHandle)
+        .stubs()
+        .with(eq(static_cast<uint64_t>(1U)), outBound(jettyInfo))
+        .will(returnValue(RT_ERROR_NONE));
+    rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(stream_, &context);
     EXPECT_EQ(error, RT_ERROR_NONE);
     EXPECT_EQ(taskInfo.u.memcpyAsyncTaskInfo.ubDma.jettyId, 1);
     EXPECT_EQ(taskInfo.u.memcpyAsyncTaskInfo.ubDma.dieId, 1);
     EXPECT_EQ(taskInfo.u.memcpyAsyncTaskInfo.ubDma.functionId, 1);
-    stream_->sqeBuffer_ = nullptr;
-    stream_->sqeBufferSize_ = 0U;
-    stream_->isSoftwareSqEnable_ = oldSoftwareSqEnable;
+    EXPECT_EQ(oldSqe->commonSqe.sqeHeader.headUpdate, 0U);
+    EXPECT_EQ(oldSqe->davidUbdmaDbSqe.piValue1, 1U);
+    for (uint32_t i = 1U; i < taskInfo.sqeNum; ++i) {
+        const auto* const reservedSqe = reinterpret_cast<const rtDavidSqe_t*>(sqeBuffer + i * SQE_SIZE_UNIT);
+        EXPECT_EQ(reservedSqe->commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
+        EXPECT_EQ(std::memcmp(reservedSqe, &unusedSqes[i - 1U], sizeof(rtDavidSqe_t)), 0);
+    }
 }
 
 TEST_F(DavidTaskTest, LaunchKernelArgsLog_UnhandledValuesKeepUnsignedWidth)

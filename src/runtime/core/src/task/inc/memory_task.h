@@ -20,6 +20,7 @@ namespace cce {
 namespace runtime {
 
 class Device;
+enum class JettyType : uint8_t;
 struct TaskSqeInfo;
 struct TaskUpdateParams;
 struct TaskUpdateItem;
@@ -36,6 +37,15 @@ rtError_t PrepareMemsetTaskUpdate(
     TaskInfo& taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
 rtError_t PrepareMemcpyTaskUpdate(
     TaskInfo* const taskInfo, std::vector<void*>& dsts, std::vector<void*>& srcs, std::vector<size_t>& sizes);
+
+struct PreparedMemcpyWqe {
+    AsyncWqeInputPara input;
+    AsyncWqeOutputPara output;
+    JettyType jettyType;
+    // 2D 拷贝在预转换时确定传输类型，初始化任务时复用。
+    uint32_t copyType;
+    bool isD2dCross8P;
+};
 
 struct MemcpyBatchTaskParamsInput {
     void** dsts;
@@ -71,8 +81,8 @@ void MemsetAsyncTaskInit(
 rtError_t MemcpyAsyncTaskInitV1(TaskInfo* const taskInfo, void* memcpyAddrInfo, const uint64_t cpySize);
 rtError_t MemcpyAsyncTaskInitV2(
     TaskInfo* const taskInfo, void* const dst, const uint64_t dstPitch, const void* const srcAddr,
-    const uint64_t srcPitch, const uint64_t width, const uint64_t height, const uint32_t kind,
-    const uint64_t fixedSize);
+    const uint64_t srcPitch, const uint64_t width, const uint64_t height, const uint32_t kind, const uint64_t fixedSize,
+    PreparedMemcpyWqe* const preparedWqe = nullptr);
 rtError_t MemcpyAsyncTaskInitV3(
     TaskInfo* const taskInfo, uint32_t cpyType, const void* srcAddr, void* desAddr, const uint64_t cpySize,
     const rtTaskCfgInfo_t* cfgInfo, const rtD2DAddrCfgInfo_t* const addrCfg, const bool isGraphDynamicUpdate = false);
@@ -80,7 +90,12 @@ bool NeedUpdateMemcpyTaskInfoForSnapshot(const TaskInfo* const taskInfo);
 rtError_t UpdateMemcpyTaskInfoForSnapshot(TaskInfo* const taskInfo);
 
 rtError_t MemcpyAsyncBatchTaskInit(
-    TaskInfo* const taskInfo, AsyncDmaBatchInfo& batchInfo, const MemcpyBatchTaskParamsInput* const params = nullptr);
+    TaskInfo* const taskInfo, AsyncDmaBatchInfo& batchInfo, const MemcpyBatchTaskParamsInput* const params = nullptr,
+    PreparedMemcpyWqe* const preparedWqe = nullptr);
+void FillMemcpy2DWqeInput(
+    void* const dst, const uint64_t dstPitch, const void* const src, const uint64_t srcPitch, const uint64_t width,
+    const uint64_t height, const uint64_t fixedSize, AsyncWqeInputPara& input);
+rtError_t FillMemcpyBatchWqeInput(AsyncDmaBatchInfo& batchInfo, AsyncWqeInputPara& input);
 rtError_t MemcpyAsyncD2HTaskInit(
     TaskInfo* const taskInfo, const void* srcAddr, const uint64_t cpySize, uint32_t sqId, uint32_t pos);
 rtError_t ConvertAsyncDma(TaskInfo* const taskInfo);

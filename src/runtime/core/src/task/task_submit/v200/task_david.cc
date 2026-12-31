@@ -172,8 +172,7 @@ static rtError_t TryCreateAutoSplitSlaveStream(Stream* const masterStm, uint32_t
         "TryCreateAutoSplitSlaveStream failed because splitCtx cannot be a NULL pointer, stream_id=%d.",
         curStream->Id_());
 
-    if ((splitCtx->curStreamSqeCount + sqeNum + CAPTURE_TASK_RESERVED_NUM +
-         masterStm->Device_()->GetDevProperties().expandStreamRsvTaskNum) < HOST_SQ_MAX_COUNT) {
+    if (!NeedCascadeExpandStream(curStream, sqeNum)) {
         return RT_ERROR_NONE; // 容量充足，无需创建
     }
 
@@ -291,14 +290,23 @@ rtError_t AllocAutoSplitTaskInfo(TaskInfo** taskInfo, Stream* const stm, uint32_
     return RT_ERROR_NONE;
 }
 
-bool NeedCascadeExpandStream(Stream* captureStm)
+bool NeedCascadeExpandStream(Stream* stream, uint32_t sqeNum)
 {
-    if (captureStm->taskResMang_ != nullptr) {
-        return (static_cast<uint32_t>(captureStm->taskResMang_->GetResTail()) + CAPTURE_TASK_RESERVED_NUM) >=
-               captureStm->GetSqDepth();
+    const uint32_t reservedSqeNum =
+        MODEL_STREAM_RESERVED_SQE_NUM + stream->Device_()->GetDevProperties().expandStreamRsvTaskNum;
+
+    if (stream->IsAutoSplitSq()) {
+        const AutoSplitSqContext* const splitCtx = stream->GetAutoSplitCtx();
+        NULL_PTR_RETURN(splitCtx, false);
+        return (splitCtx->curStreamSqeCount + sqeNum + reservedSqeNum) >= HOST_SQ_MAX_COUNT;
     }
-    return (captureStm->GetCaptureSqeNum() + CAPTURE_TASK_RESERVED_NUM +
-            captureStm->Device_()->GetDevProperties().expandStreamRsvTaskNum) >= captureStm->GetSqDepth();
+
+    if (stream->taskResMang_ != nullptr) {
+        return (static_cast<uint32_t>(stream->taskResMang_->GetResTail()) + MODEL_STREAM_RESERVED_SQE_NUM) >=
+               stream->GetSqDepth();
+    }
+
+    return (stream->GetCaptureSqeNum() + sqeNum + reservedSqeNum) >= stream->GetSqDepth();
 }
 
 rtError_t AllocCaptureTaskByTaskRes(Stream* captureStm, uint32_t sqeNum, TaskInfo** task)

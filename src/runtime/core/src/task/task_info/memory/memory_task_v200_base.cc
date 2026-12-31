@@ -8,12 +8,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "memory_task.h"
+
+#include <algorithm>
+#include <cstdint>
+
 #include "common/enum_log.hpp"
 #include "runtime/base.h"
 #include "stars_david.hpp"
 #include "david_sqe_adapter.hpp"
 #include "stars_base.hpp"
-#include "memory_task.h"
 #include "stream.hpp"
 #include "runtime.hpp"
 #include "runtime_task_manager.h"
@@ -29,8 +33,6 @@
 #include "capture_func.hpp"
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
-
-#include <cstdint>
 
 namespace cce {
 namespace runtime {
@@ -241,26 +243,29 @@ static rtError_t ShiftBatchArrays(AsyncDmaBatchInfo& batchInfo, bool handleFixed
     return RT_ERROR_NONE;
 }
 
+rtError_t FillMemcpyBatchWqeInput(AsyncDmaBatchInfo& batchInfo, AsyncWqeInputPara& input)
+{
+    const rtError_t error = ShiftBatchArrays(batchInfo, true);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+    input.wqeType = static_cast<uint32_t>(DRV_ASYNC_DMA_TYPE_BATCH);
+    input.batch.src = RtPtrToPtr<uint64_t*>(batchInfo.srcs);
+    input.batch.dst = RtPtrToPtr<uint64_t*>(batchInfo.dsts);
+    input.batch.len = batchInfo.sizes;
+    input.batch.count = std::min(batchInfo.count, MAX_BATCH_DMA_CNT);
+    return RT_ERROR_NONE;
+}
+
 static rtError_t ConvertUBDmaBatchForModel(TaskInfo* const taskInfo, AsyncDmaBatchInfo& batchInfo)
 {
     Stream* const stream = taskInfo->stream;
     const uint32_t devId = stream->Device_()->Id_();
     MemcpyAsyncTaskInfo* memcpyAsyncTaskInfo = &(taskInfo->u.memcpyAsyncTaskInfo);
 
-    rtError_t error = RT_ERROR_NONE;
     const JettyType jettyType = StreamJettyHandler::GetJettyTypeFromTask(taskInfo);
     AsyncWqeInputPara input = {};
     AsyncWqeOutputPara output = {};
-    input.wqeType = static_cast<uint32_t>(DRV_ASYNC_DMA_TYPE_BATCH);
-
-    error = ShiftBatchArrays(batchInfo, true);
-    if (error != RT_ERROR_NONE) {
-        return error;
-    }
-    input.batch.len = batchInfo.sizes;
-    input.batch.count = batchInfo.count > MAX_BATCH_DMA_CNT ? MAX_BATCH_DMA_CNT : batchInfo.count;
-    input.batch.src = RtPtrToPtr<uint64_t*>(batchInfo.srcs);
-    input.batch.dst = RtPtrToPtr<uint64_t*>(batchInfo.dsts);
+    rtError_t error = FillMemcpyBatchWqeInput(batchInfo, input);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
 
     error = StreamJettyHandler::HandleUbDmaTask(taskInfo, jettyType, &input, &output);
     if (error != RT_ERROR_NONE) {
@@ -472,8 +477,22 @@ static rtError_t SaveMemcpyBatchTaskParams(
     return RT_ERROR_NONE;
 }
 
+static rtError_t HandlePreparedBatchWqe(TaskInfo* const taskInfo, PreparedMemcpyWqe& wqe)
+{
+    const rtError_t error = StreamJettyHandler::HandleUbDmaTask(taskInfo, wqe.jettyType, &wqe.input, &wqe.output);
+    ERROR_RETURN_MSG_INNER(
+        error, "Append model batch WQE failed, stream_id=%d, retCode=%#x.", taskInfo->stream->Id_(), error);
+
+    MemcpyAsyncTaskInfo& memcpyInfo = taskInfo->u.memcpyAsyncTaskInfo;
+    memcpyInfo.ubDma.fixedSize = wqe.output.fixedSize;
+    memcpyInfo.ubDma.fixedCnt = wqe.output.fixedCnt;
+    memcpyInfo.size = wqe.output.fixedCnt;
+    return RT_ERROR_NONE;
+}
+
 rtError_t MemcpyAsyncBatchTaskInit(
-    TaskInfo* const taskInfo, AsyncDmaBatchInfo& batchInfo, const MemcpyBatchTaskParamsInput* const params)
+    TaskInfo* const taskInfo, AsyncDmaBatchInfo& batchInfo, const MemcpyBatchTaskParamsInput* const params,
+    PreparedMemcpyWqe* const preparedWqe)
 {
     rtError_t error = MemcpyAsyncTaskCommonInit(taskInfo);
     ERROR_RETURN_MSG_INNER(error, "MemcpyAsyncTaskCommonInit V3 failed, retCode=%#x.", error);
@@ -483,8 +502,12 @@ rtError_t MemcpyAsyncBatchTaskInit(
     if (IsDavidUbDma(memcpyAsyncTaskInfo->copyType)) {
         // fixedSize清零，避免保存参数时误判存在部分子拷贝
         memcpyAsyncTaskInfo->ubDma.fixedSize = 0U;
-        error = ConvertAsyncDmaBatch(taskInfo, batchInfo);
-        ERROR_RETURN_MSG_INNER(error, "ConvertAsyncDmaBatch failed, retCode=%#x.", error);
+        if (preparedWqe != nullptr) {
+            error = HandlePreparedBatchWqe(taskInfo, *preparedWqe);
+        } else {
+            error = ConvertAsyncDmaBatch(taskInfo, batchInfo);
+        }
+        ERROR_RETURN_MSG_INNER(error, "Process batch WQE failed, retCode=%#x.", error);
         memcpyAsyncTaskInfo->dmaKernelConvertFlag = true;
     } else {
         // 除DavidUbDma之外的其他情况不处理
@@ -655,25 +678,7 @@ uint32_t GetSendSqeNumForAsyncDmaTask(const TaskInfo* const taskInfo)
 {
     const MemcpyAsyncTaskInfo* const memcpyAsyncTask = &(taskInfo->u.memcpyAsyncTaskInfo);
     /* Ascned950装备场景下的配置是pcie互联 */
-    if (IsDavidUbDma(memcpyAsyncTask->copyType)) {
-        const Stream* const stream = taskInfo->stream;
-        if (stream->IsSoftwareSqEnable() || stream->IsAutoSplitSq()) {
-            return taskInfo->sqeNum;
-        }
-        // ub图下沉场景使用ub db
-        if ((taskInfo->stream->Flags() & RT_STREAM_PERSISTENT) != 0U) {
-            return 1U;
-        }
-
-        // UB 2D异步拷贝和批量异步拷贝需要1个sqe ub db
-        const uint32_t copyMethod = memcpyAsyncTask->copyMethod;
-        if (copyMethod == static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_BATCH) ||
-            copyMethod == static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_2D)) {
-            return 1U;
-        }
-        return 2U;
-    }
-    return 1U;
+    return IsDavidUbDma(memcpyAsyncTask->copyType) ? taskInfo->sqeNum : 1U;
 }
 #endif
 
@@ -1121,7 +1126,7 @@ rtError_t ConvertAsyncDmaForTaskUpdate(TaskInfo* const taskInfo, TaskInfo* const
                 logicSq == nullptr, RT_ERROR_INVALID_VALUE, "Get logic sq failed, device_id=%u, stream_id=%d, pos=%u.",
                 updateStm->Device_()->Id_(), updateStm->Id_(), updateTaskInfo->pos);
             const rtError_t ret = logicSq->AllocDeviceSqeAddr(
-                CAPTURE_TASK_RESERVED_NUM + updateStm->Device_()->GetDevProperties().expandStreamRsvTaskNum);
+                MODEL_STREAM_RESERVED_SQE_NUM + updateStm->Device_()->GetDevProperties().expandStreamRsvTaskNum);
             COND_RETURN_ERROR(
                 ret != RT_ERROR_NONE, ret,
                 "Failed to allocate software SQ address, device_id=%u, stream_id=%d, retCode=%#x.",

@@ -977,9 +977,9 @@ TEST_F(ApiCloudV2DisableThreadTest, task_group_capture_invalid)
     ASSERT_NE(realStream1, nullptr);
     Stream* captureStm = realStream1->GetCaptureStream();
     if (captureStm != nullptr) {
-        captureStm->SetSqDepth(CAPTURE_TASK_RESERVED_NUM);
+        captureStm->SetSqDepth(MODEL_STREAM_RESERVED_SQE_NUM);
     }
-    realStream1->SetSqDepth(CAPTURE_TASK_RESERVED_NUM);
+    realStream1->SetSqDepth(MODEL_STREAM_RESERVED_SQE_NUM);
 
     error = rtKernelLaunch(&function_, 1, (void*)args, sizeof(args), nullptr, stream1);
     EXPECT_EQ(error, ACL_ERROR_RT_RESOURCE_ALLOC_FAIL);

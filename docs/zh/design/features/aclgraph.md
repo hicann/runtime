@@ -463,7 +463,7 @@ rtError_t Stream::AllocCaptureTaskWithoutLock(tsTaskType_t taskType, uint32_t sq
     }
 
     // 检查 SQ 深度是否足够
-    if ((curCaptureStream->GetCaptureSqeNum() + CAPTURE_TASK_RESERVED_NUM +
+    if ((curCaptureStream->GetCaptureSqeNum() + MODEL_STREAM_RESERVED_SQE_NUM +
          device_->GetDevProperties().expandStreamRsvTaskNum) >=
          curCaptureStream->GetSqDepth()) {
         // SQ 深度不足，创建级联流

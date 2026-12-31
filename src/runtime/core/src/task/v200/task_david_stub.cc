@@ -11,6 +11,7 @@
 #include "task_info.hpp"
 #include "stream.hpp"
 #include "stars_david.hpp"
+#include "david_sqe_adapter.hpp"
 
 namespace cce {
 namespace runtime {
@@ -24,6 +25,13 @@ void ConstructDavidAsyncUbDbSqe(TaskInfo* const taskInfo, rtDavidSqe_t* const co
 {
     UNUSED(taskInfo);
     UNUSED(command);
+}
+
+void ConstructDavidPlaceHolderSqe(TaskInfo* const taskInfo, void* const sqe, const TaskSqeInfo& sqeInfo)
+{
+    UNUSED(taskInfo);
+    UNUSED(sqe);
+    UNUSED(sqeInfo);
 }
 
 } // namespace runtime

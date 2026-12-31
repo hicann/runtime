@@ -21,6 +21,7 @@
 #include "inner_thread_local.hpp"
 #include "npu_driver.hpp"
 #include "stream_david.hpp"
+#include "stream_jetty_handler.h"
 #include "profiler_c.hpp"
 #include "capture_model.hpp"
 #include "context.hpp"
@@ -96,6 +97,27 @@ rtError_t MemcopyAsyncPtr(
     return RT_ERROR_NONE;
 }
 
+// 当前模型场景是否需要在 AllocTask 前预转换 WQE
+static bool NeedPrepareUbdmaWqeForModel(Stream* const stm)
+{
+    if (!Runtime::Instance()->GetConnectUbFlag()) {
+        return false;
+    }
+    if (stm->IsCapturing()) {
+        const Stream* const captureStream = stm->GetCaptureStream();
+        return captureStream != nullptr && captureStream->IsSoftwareSqEnable();
+    }
+    return stm->IsAutoSplitSq();
+}
+
+static void FreeTemporaryMemcpyBuffer(Driver* const driver, void* const buffer)
+{
+    if (buffer != nullptr) {
+        const rtError_t error = driver->HostMemFree(buffer);
+        COND_RETURN_VOID(error != RT_ERROR_NONE, "Free temporary memcpy buffer failed, retCode=%#x.", error);
+    }
+}
+
 rtError_t Memcpy2DAsync(
     void* const dst, const uint64_t dstPitch, const void* const src, const uint64_t srcPitch, const uint64_t width,
     const uint64_t height, const rtMemcpyKind_t kind, uint64_t* const realSize, Stream* const stm,
@@ -105,25 +127,40 @@ rtError_t Memcpy2DAsync(
     rtError_t error = CheckTaskCanSend(stm);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to check stream (stream_id=%d), retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
-    uint32_t pos = 0xFFFFU;
-    TaskInfo* taskAsync2d = nullptr;
-    Stream* dstStm = stm;
-    std::function<void()> const errRecycle = [&taskAsync2d, &stm, &pos, &dstStm]() {
+    uint32_t sqeNum =
+        GetSqeNumForMemcopyAsync(kind, false, UINT32_MAX, static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_2D));
+    PreparedMemcpyWqe wqe = {};
+    ScopeGuard freeWqe([&]() { FreeTemporaryMemcpyBuffer(stm->Device_()->Driver_(), wqe.input.wqeBuffer); });
+    stm->StreamLock();
+    if (NeedPrepareUbdmaWqeForModel(stm)) {
+        if (kind == RT_MEMCPY_DEVICE_TO_DEVICE) {
+            error = ConvertD2DCpyType(stm, wqe.copyType, src, dst, &wqe.isD2dCross8P);
+            COND_PROC_RETURN_ERROR_MSG_INNER(
+                error != RT_ERROR_NONE, error, stm->StreamUnLock(),
+                "Convert 2D copy type failed, stream_id=%d, retCode=%#x.", stm->Id_(), error);
+        } else {
+            wqe.copyType = (kind == RT_MEMCPY_HOST_TO_DEVICE) ? RT_MEMCPY_DIR_H2D : RT_MEMCPY_DIR_D2H;
+        }
+        FillMemcpy2DWqeInput(dst, dstPitch, src, srcPitch, width, height, fixedSize, wqe.input);
+        error = StreamJettyHandler::PrepareModelMemcpyWqe(stm, wqe, sqeNum);
+        COND_PROC_RETURN_ERROR_MSG_INNER(
+            error != RT_ERROR_NONE, error, stm->StreamUnLock(),
+            "Prepare model 2D WQE failed, stream_id=%d, retCode=%#x.", stm->Id_(), error);
+    }
+    TaskInfo* const taskAsync2d = stm->AllocTask(nullptr, TS_TASK_TYPE_MEMCPY, error, sqeNum);
+    COND_PROC_RETURN_ERROR_MSG_INNER(
+        taskAsync2d == nullptr, error, stm->StreamUnLock(), "Failed to alloc task (stream_id=%d), retCode=%#x.",
+        stm->Id_(), static_cast<uint32_t>(error));
+    const uint32_t pos = taskAsync2d->id;
+    Stream* const dstStm = taskAsync2d->stream;
+    ScopeGuard tskErrRecycle([&]() {
         TaskUnInitProc(taskAsync2d);
         TaskRollBack(dstStm, pos);
         stm->StreamUnLock();
-    };
-    const uint32_t sqeNum =
-        GetSqeNumForMemcopyAsync(kind, false, UINT32_MAX, static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_2D));
-    stm->StreamLock();
-    taskAsync2d = stm->AllocTask(nullptr, TS_TASK_TYPE_MEMCPY, error, sqeNum);
-    COND_PROC_RETURN_ERROR_MSG_INNER(taskAsync2d == nullptr, error, stm->StreamUnLock();
-                                     , "Failed to alloc task (stream_id=%d), retCode=%#x.", stm->Id_(),
-                                     static_cast<uint32_t>(error));
-    pos = taskAsync2d->id;
-    dstStm = taskAsync2d->stream;
-    ScopeGuard tskErrRecycle(errRecycle);
-    error = MemcpyAsyncTaskInitV2(taskAsync2d, dst, dstPitch, src, srcPitch, width, height, kind, fixedSize);
+    });
+    error = MemcpyAsyncTaskInitV2(
+        taskAsync2d, dst, dstPitch, src, srcPitch, width, height, kind, fixedSize,
+        wqe.input.wqeBuffer != nullptr ? &wqe : nullptr);
     taskAsync2d->u.memcpyAsyncTaskInfo.copyMethod = static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_2D);
     COND_RETURN_ERROR(
         error != RT_ERROR_NONE, error, "Init MemcpyAsyncTask failed, stream_id=%d, retCode=%#x", stm->Id_(),
@@ -165,25 +202,35 @@ rtError_t MemcopyBatchAsync(
     rtError_t error = CheckTaskCanSend(stm);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to check stream (stream_id=%d), retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
-    uint32_t pos = 0xFFFFU;
-    TaskInfo* taskAsyncBatch = nullptr;
-    Stream* dstStm = stm;
-    std::function<void()> const errRecycle = [&taskAsyncBatch, &stm, &pos, &dstStm]() {
+    uint32_t sqeNum = GetSqeNumForMemcopyAsync(
+        RT_MEMCPY_RESERVED, false, UINT32_MAX, static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_BATCH));
+    PreparedMemcpyWqe wqe = {};
+    ScopeGuard freeWqe([&]() { FreeTemporaryMemcpyBuffer(stm->Device_()->Driver_(), wqe.input.wqeBuffer); });
+    stm->StreamLock();
+    if (NeedPrepareUbdmaWqeForModel(stm)) {
+        wqe.copyType = RT_MEMCPY_DIR_H2D;
+        error = FillMemcpyBatchWqeInput(batchInfo, wqe.input);
+        COND_PROC_RETURN_ERROR_MSG_INNER(
+            error != RT_ERROR_NONE, error, stm->StreamUnLock(),
+            "Prepare model batch arrays failed, stream_id=%d, retCode=%#x.", stm->Id_(), error);
+        error = StreamJettyHandler::PrepareModelMemcpyWqe(stm, wqe, sqeNum);
+        COND_PROC_RETURN_ERROR_MSG_INNER(
+            error != RT_ERROR_NONE, error, stm->StreamUnLock(),
+            "Prepare model batch WQE failed, stream_id=%d, retCode=%#x.", stm->Id_(), error);
+    }
+    TaskInfo* const taskAsyncBatch = stm->AllocTask(nullptr, TS_TASK_TYPE_MEMCPY, error, sqeNum);
+    COND_PROC_RETURN_ERROR_MSG_INNER(
+        taskAsyncBatch == nullptr, error, stm->StreamUnLock(), "Failed to alloc task (stream_id=%d), retCode=%#x.",
+        stm->Id_(), static_cast<uint32_t>(error));
+    const uint32_t pos = taskAsyncBatch->id;
+    Stream* const dstStm = taskAsyncBatch->stream;
+    ScopeGuard tskErrRecycle([&]() {
         TaskUnInitProc(taskAsyncBatch);
         TaskRollBack(dstStm, pos);
         stm->StreamUnLock();
-    };
-    const uint32_t sqeNum = GetSqeNumForMemcopyAsync(
-        RT_MEMCPY_RESERVED, false, UINT32_MAX, static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_BATCH));
-    stm->StreamLock();
-    taskAsyncBatch = stm->AllocTask(nullptr, TS_TASK_TYPE_MEMCPY, error, sqeNum);
-    COND_PROC_RETURN_ERROR_MSG_INNER(taskAsyncBatch == nullptr, error, stm->StreamUnLock();
-                                     , "Failed to alloc task (stream_id=%d), retCode=%#x.", stm->Id_(),
-                                     static_cast<uint32_t>(error));
-    pos = taskAsyncBatch->id;
-    dstStm = taskAsyncBatch->stream;
-    ScopeGuard tskErrRecycle(errRecycle);
-    error = MemcpyAsyncBatchTaskInit(taskAsyncBatch, batchInfo, params);
+    });
+    error =
+        MemcpyAsyncBatchTaskInit(taskAsyncBatch, batchInfo, params, wqe.input.wqeBuffer != nullptr ? &wqe : nullptr);
     taskAsyncBatch->u.memcpyAsyncTaskInfo.copyMethod = static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_BATCH);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to init task (stream_id=%d), retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
@@ -287,7 +334,6 @@ rtError_t MemcopyAsync(
         error = ConvertD2DCpyType(stm, transType, src, dst);
         ERROR_RETURN_MSG_INNER(error, "ConvertD2DCpyType failed, retCode=%#x.", static_cast<uint32_t>(error));
     }
-
     const bool modelByUb = isModelByUb(stm);
     std::unique_lock<std::mutex> taskSubmitLock;
     if (modelByUb) {
@@ -334,6 +380,7 @@ rtError_t MemcopyAsync(
     ERROR_RETURN_MSG_INNER(
         error, "Failed to submit task (stream_id=%d), pos=%u, copy_type=%u, retCode=%#x.", stm->Id_(), pos, copyType,
         static_cast<uint32_t>(error));
+
     tskErrRecycle.ReleaseGuard();
     stm->StreamUnLock();
     if (taskSubmitLock.owns_lock()) {

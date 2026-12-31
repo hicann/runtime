@@ -64,6 +64,7 @@
 #include "jetty_pool.h"
 #include "stream_jetty_handler.h"
 #include "stars_david.hpp"
+#include "david_sqe_adapter.hpp"
 #include "device_snapshot.hpp"
 #include "snapshot_process_helper.hpp"
 #include "snapshot_callback_manager.hpp"
@@ -1350,7 +1351,7 @@ TEST_F(TinyStubTest, capture_adapt_stub)
     TaskInfo* task = GetStreamTaskInfo(nullptr, 0, 0);
     EXPECT_EQ(task, nullptr);
 
-    EXPECT_EQ(NeedCascadeExpandStream(nullptr), false);
+    EXPECT_EQ(NeedCascadeExpandStream(nullptr, 1U), false);
 
     rtError_t capErr = AllocCaptureTaskByTaskRes(nullptr, 0, &task);
     EXPECT_EQ(capErr, RT_ERROR_FEATURE_NOT_SUPPORT);
@@ -1860,20 +1861,29 @@ TEST_F(TinyStubTest, context_capture_info_stub)
 
 TEST_F(TinyStubTest, jetty_stub)
 {
-    JettyManager mgr(0);
-    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    JettyManager mgr(0U);
     mgr.Clear();
     EXPECT_EQ(mgr.ResetJettyForSnapshotRestore(), RT_ERROR_NONE);
-    EXPECT_EQ(mgr.GetStreamJettyContext(0, type), nullptr);
-    EXPECT_EQ(mgr.UnbindJettyForStream(0, type), RT_ERROR_NONE);
+    EXPECT_EQ(mgr.CheckJettyResourcesForCaptureModel(nullptr), RT_ERROR_NONE);
+    EXPECT_EQ(mgr.GetStreamJettyContext(0, JettyType::JETTY_TYPE_H2D), nullptr);
+
+    StreamJettyContext jettyContext;
+    EXPECT_FALSE(jettyContext.HasBoundJetty());
+    jettyContext.jettyHandleList.emplace_back(64U, 1ULL);
+    EXPECT_FALSE(jettyContext.HasBoundJetty());
+    ASSERT_EQ(jettyContext.jettyHandleList.size(), 1U);
+    EXPECT_EQ(jettyContext.jettyHandleList[0].second, 1ULL);
 
     JettyPool* pool = new JettyPool(0);
     delete pool;
 
-    EXPECT_EQ(StreamJettyHandler::FillNopWqeOnCaptureEnd(nullptr, JettyType::JETTY_TYPE_H2D), RT_ERROR_NONE);
+    EXPECT_EQ(StreamJettyHandler::PrepareJettyOnModelEnd(nullptr, JettyType::JETTY_TYPE_H2D), RT_ERROR_NONE);
     EXPECT_EQ(StreamJettyHandler::GetJettyTypeFromTask(nullptr), JettyType::JETTY_TYPE_MAX);
     EXPECT_EQ(StreamJettyHandler::HandleUbDmaTask(nullptr, JettyType::JETTY_TYPE_H2D, nullptr, nullptr), RT_ERROR_NONE);
-    EXPECT_EQ(StreamJettyHandler::BindJetty(nullptr, type, nullptr), RT_ERROR_NONE);
+    EXPECT_EQ(StreamJettyHandler::BindJetty(nullptr, JettyType::JETTY_TYPE_H2D, nullptr), RT_ERROR_NONE);
+    uint32_t releasedCount = 7U;
+    EXPECT_EQ(StreamJettyHandler::RecycleJetty(nullptr, JettyType::JETTY_TYPE_H2D, releasedCount), RT_ERROR_NONE);
+    EXPECT_EQ(releasedCount, 7U);
     EXPECT_EQ(StreamJettyHandler::RefreshModelJettyInfoList(nullptr), RT_ERROR_NONE);
     EXPECT_EQ(StreamJettyHandler::PrepareDwqeJetty(nullptr), RT_ERROR_NONE);
     StreamJettyHandler::RollbackDwqeJetty(nullptr);
@@ -1895,6 +1905,11 @@ TEST_F(TinyStubTest, task_david_stub)
     TaskInfo taskInfo = {};
     rtDavidSqe_t sqe = {};
     ConstructDavidAsyncUbDbSqe(&taskInfo, &sqe);
+    const TaskSqeInfo sqeInfo = {};
+    ConstructDavidPlaceHolderSqe(nullptr, nullptr, sqeInfo);
+    sqe.commonSqe.sqeHeader.type = RT_DAVID_SQE_TYPE_UBDMA;
+    ConstructDavidPlaceHolderSqe(&taskInfo, &sqe, sqeInfo);
+    EXPECT_EQ(sqe.commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_UBDMA);
 }
 
 TEST_F(TinyStubTest, rtMallocCached_Unsupported_PreservesOutput)

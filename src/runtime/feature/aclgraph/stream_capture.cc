@@ -324,7 +324,7 @@ rtError_t StreamCapture::AllocTaskWithoutLock(Stream* stm, tsTaskType_t taskType
         stm->SetTaskGroupErrCode(RT_ERROR_STREAM_TASKGRP_INTR), "Adding a task to the task group",
         "The task group has been interrupted and does not support further task delivery");
 
-    if (NeedCascadeExpandStream(curCaptureStream)) {
+    if (NeedCascadeExpandStream(curCaptureStream, sqeNum)) {
         Stream* newCaptureStream = nullptr;
         Context* const ctx = stm->Context_();
         if (ctx == nullptr) {
@@ -351,7 +351,6 @@ rtError_t StreamCapture::AllocTaskWithoutLock(Stream* stm, tsTaskType_t taskType
         UpdateCascadeStreamInfo(stm, newCaptureStream, curCaptureStream);
         curCaptureStream = newCaptureStream;
     }
-
     if (curCaptureStream->taskResMang_ == nullptr) {
         rtError_t errCode = RT_ERROR_TASK_NEW;
         *task = stm->Device_()->GetTaskFactory()->Alloc(curCaptureStream, taskType, errCode);

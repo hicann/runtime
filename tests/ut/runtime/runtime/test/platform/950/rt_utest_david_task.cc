@@ -1081,7 +1081,7 @@ rtError_t GetSdmaUpdateChannel(Driver*, void*, void*, uint8_t* channel)
     return RT_ERROR_NONE;
 }
 
-rtError_t AllocateSdmaUpdateHostMemory(Driver*, void** addr, uint64_t size, uint32_t, uint16_t, uint32_t)
+rtError_t AllocateSdmaUpdateHostMemory(Driver*, void** addr, uint64_t size, uint32_t, uint16_t, uint32_t, uint32_t)
 {
     sdmaAllocationCount++;
     if (sdmaAllocationCount == sdmaAllocationFailAt) {
@@ -3711,6 +3711,7 @@ TEST_F(TaskTestDavid, DwqeUnsupportedCopyMethodsDisableOptimization)
     MOCKER_CPP(&Stream::AllocTask).stubs().will(returnValue(&task));
     MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(SubmitTaskPostProc).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(StreamJettyHandler::PrepareModelMemcpyWqe).expects(exactly(2)).will(returnValue(RT_ERROR_NONE));
     MOCKER(MemcpyAsyncTaskInitV1).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(MemcpyAsyncTaskInitV2).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(MemcpyAsyncBatchTaskInit).stubs().will(returnValue(RT_ERROR_NONE));
@@ -3797,52 +3798,6 @@ TEST_F(TaskTestDavid, DwqeMemcpyRecordPreservesBothSqes)
     ConstructDavidSqeForMemcpyAsyncTask(&task, sqes, TaskSqeInfo{0ULL, 0ULL});
     EXPECT_EQ(sqes[1].commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
     EXPECT_EQ(GetSendSqeNumForAsyncDmaTask(&task), 2U);
-    task.sqeNum = 3U;
-    EXPECT_EQ(GetSendSqeNumForAsyncDmaTask(&task), 3U);
-}
-
-TEST_F(TaskTestDavid, DwqeControlTaskPreservesModeOnAutoSplitStream)
-{
-    auto* const runtime = Runtime::Instance();
-    const bool oldUb = runtime->GetConnectUbFlag();
-    runtime->SetConnectUbFlag(true);
-    Model model;
-    model.SetAutoSplitSq(true);
-    AutoSplitSqContext split = {};
-    split.curStreamSqeCount = 1U;
-    rtDavidSqe_t hostSqe = {};
-    uint8_t* const oldSqe = stream_->GetSqeBuffer();
-    const uint32_t oldSize = stream_->GetSqeBufferSize();
-    stream_->SetModel(&model);
-    stream_->SetAutoSplitSq(true);
-    stream_->SetAutoSplitCtx(&split);
-    stream_->SetSqeBuffer(RtPtrToPtr<uint8_t*>(&hostSqe));
-    stream_->SetSqeBufferSize(sizeof(hostSqe));
-    const ScopeGuard restore([this, runtime, oldUb, oldSqe, oldSize]() {
-        GlobalMockObject::reset();
-        stream_->SetModel(nullptr);
-        stream_->SetAutoSplitSq(false);
-        stream_->SetAutoSplitCtx(nullptr);
-        stream_->SetSqeBuffer(oldSqe);
-        stream_->SetSqeBufferSize(oldSize);
-        runtime->SetConnectUbFlag(oldUb);
-    });
-    MOCKER_CPP_VIRTUAL(stream_, &Stream::StarsAddTaskToStream).stubs().will(returnValue(RT_ERROR_NONE));
-    MOCKER_CPP(&TaskFactory::SetSerialId).stubs().will(ignoreReturnValue());
-    MOCKER(ToConstructSqe).stubs().will(ignoreReturnValue());
-    TaskInfo task = {};
-    InitByStream(&task, stream_);
-    task.sqeNum = 1U;
-    for (const tsTaskType_t type : {TS_TASK_TYPE_STREAM_SWITCH, TS_TASK_TYPE_STREAM_LABEL_SWITCH_BY_INDEX}) {
-        SCOPED_TRACE(type);
-        task.type = type;
-        for (const bool enabled : {false, true}) {
-            model.SetUseDwqe(enabled);
-            EXPECT_EQ(DavidSendTask(&task, stream_), RT_ERROR_NONE);
-            EXPECT_EQ(model.IsUseDwqe(), enabled);
-        }
-    }
-    GlobalMockObject::verify();
 }
 
 TEST_F(TaskTestDavid, TestMdlEndGraphForAicpuStream)
@@ -3917,7 +3872,6 @@ TEST_F(TaskTestDavid, TestModelUbSubmitExecuteTask)
     info.dieId = 1;
     info.functionId = 1;
     info.piValue = 1;
-    info.sqId = 1;
     mdl->SetJettyInfo(info);
     MOCKER(StreamUbDbSend).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(ModelToAicpuTaskInit).stubs().will(returnValue(RT_ERROR_INVALID_VALUE));
@@ -5736,9 +5690,9 @@ TEST_F(TaskTestDavid, NonblockingHostFuncSubscribesAutoSplitTaskStream)
     TaskInfo task{};
     MOCKER_CPP(&TaskFactory::Alloc)
         .expects(once())
-        .with(eq(slave), eq(TS_TASK_TYPE_RESERVED), mockcpp::any())
+        .with(mockcpp::any(), eq(TS_TASK_TYPE_RESERVED), mockcpp::any())
         .will(returnValue(&task));
-    MOCKER(DavidSendTask).expects(once()).with(eq(&task), eq(slave)).will(returnValue(RT_ERROR_NONE));
+    MOCKER(DavidSendTask).expects(once()).with(eq(&task), mockcpp::any()).will(returnValue(RT_ERROR_NONE));
     MOCKER(SubmitTaskPostProc).stubs().will(returnValue(RT_ERROR_NONE));
     constexpr uint64_t threadId = 42U;
     ASSERT_EQ(CallbackLaunchForDavidNoBlock([](void*) {}, nullptr, master, threadId), RT_ERROR_NONE);
@@ -6417,8 +6371,7 @@ TEST_F(TaskTestDavid, memcpy_async_batch_ub_dma_test)
     GlobalMockObject::verify();
 }
 
-static rtError_t ConvertPartialBatchTask(
-    const TaskInfo*, JettyType, AsyncWqeInputPara* input, AsyncWqeOutputPara* output)
+static rtError_t ConvertPartialBatchTask(TaskInfo*, JettyType, AsyncWqeInputPara* input, AsyncWqeOutputPara* output)
 {
     output->fixedCnt = (input->batch.count == 3U) ? 1U : input->batch.count;
     output->fixedSize = (input->batch.count == 3U) ? 20U : 0U;

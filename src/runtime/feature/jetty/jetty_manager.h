@@ -39,7 +39,7 @@ public:
      * @param type Jetty 类型
      * @return rtError_t 错误码
      */
-    rtError_t PreAllocJetty(JettyType type);
+    rtError_t PreAllocJetty(JettyType type, const std::vector<uint32_t>& depths);
 
     /**
      * @brief 绑定 Jetty 到流(Graph Reply 阶段使用)
@@ -54,17 +54,25 @@ public:
      * @brief 解绑 Jetty 从流
      * @param streamId 流 ID
      * @param type Jetty 类型
+     * @param jettyHandleInfo context 中的原始列表项，解绑成功后将 handle 清零
      * @return rtError_t 错误码
      */
-    rtError_t UnbindJettyForStream(int32_t streamId, JettyType type);
+    rtError_t UnbindJettyForStream(int32_t streamId, JettyType type, std::pair<uint32_t, uint64_t>& jettyHandleInfo);
+
+    /**
+     * @brief 检查池内资源数量是否满足整张模型的 Jetty 需求
+     * @param model 模型对象
+     * @return rtError_t 错误码
+     */
+    rtError_t CheckJettyResourcesForCaptureModel(const Model* model);
 
     /**
      * @brief 根据 handle 直接释放 Jetty（不依赖 context）
-     * @param handle Jetty 句柄
+     * @param handle 待销毁的 Jetty 句柄
      * @param type Jetty 类型
      * @return rtError_t 错误码
      */
-    rtError_t FreeJettyByHandle(uint64_t handle, JettyAllocMode allocMode, JettyType type) const;
+    rtError_t FreeJettyByHandle(uint64_t handle, JettyType type) const;
 
     /**
      * @brief 重置 snapshot restore 前遗留的 Jetty 状态，保留 WQE 元数据
@@ -73,13 +81,12 @@ public:
     rtError_t ResetJettyForSnapshotRestore();
 
     /**
-     * @brief 获取流的 Jetty 信息
-     * @param streamId 流 ID
-     * @param type Jetty 类型
+     * @brief 根据 handle 获取 Jetty 信息
+     * @param jettyHandle Jetty handle
      * @param jettyInfo 输出参数，返回 Jetty 信息
      * @return rtError_t 错误码
      */
-    rtError_t GetJettyInfoForStream(int32_t streamId, JettyType type, JettyInfo& jettyInfo);
+    rtError_t GetJettyInfoByHandle(uint64_t jettyHandle, JettyInfo& jettyInfo);
 
     /**
      * @brief 获取或创建流的 Capture Jetty 上下文
@@ -129,7 +136,7 @@ private:
     mutable std::recursive_mutex managerLock_;
 
     rtError_t AllocJettyWithRetry(
-        JettyType type, int32_t streamId, const Model* const excludeMdl, JettyInfo& jettyInfo);
+        JettyType type, uint32_t depth, int32_t streamId, const Model* const excludeMdl, JettyInfo& jettyInfo);
     rtError_t AllocDwqeJettyWithRetry(JettyType type, const Model* const excludeMdl, JettyInfo& jettyInfo);
 };
 

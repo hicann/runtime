@@ -19,15 +19,15 @@ namespace runtime {
 
 JettyPool::JettyPool(uint32_t deviceId) : deviceId_(deviceId)
 {
-    h2dJettyPool_.reserve(JETTY_POOL_H2D_MAX_SIZE);
-    d2dInBoardJettyPool_.reserve(JETTY_POOL_D2D_MAX_SIZE);
-    d2dCrossBoardJettyPool_.reserve(JETTY_POOL_D2D_MAX_SIZE);
-    // tsdrv约束, 必须device申请过jetty,才能create wqe
-    JettyInfo h2dJetty;
+    // 三个方向共享 994 个普通额度和 30 个按规格预留的额度。
+    h2dJettyPool_.reserve(JETTY_POOL_H2D_AND_D2D_MAX_SIZE);
+    d2dInBoardJettyPool_.reserve(JETTY_POOL_H2D_AND_D2D_MAX_SIZE);
+    d2dCrossBoardJettyPool_.reserve(JETTY_POOL_H2D_AND_D2D_MAX_SIZE);
+    // tsdrv约束, 必须device申请过jetty,才能create
+    JettyInfo h2dJetty = {};
     (void)CreateJetty(JettyType::JETTY_TYPE_H2D, JETTY_DEPTH_STANDARD, h2dJetty);
-    JettyInfo d2dInBoardJetty;
+    JettyInfo d2dInBoardJetty = {};
     (void)CreateJetty(JettyType::JETTY_TYPE_D2D_IN_BOARD, JETTY_DEPTH_STANDARD, d2dInBoardJetty);
-
     RT_LOG(RT_LOG_INFO, "Jetty pool created, device_id=%u.", deviceId_);
 }
 
@@ -83,57 +83,111 @@ rtError_t JettyPool::CreateJetty(JettyType type, uint32_t depth, JettyInfo& jett
     return RT_ERROR_NONE;
 }
 
-rtError_t JettyPool::PreAllocJetty(JettyType type)
+std::vector<JettyInfo>* JettyPool::GetJettyPool(JettyType type)
 {
-    std::lock_guard<std::mutex> lock(poolLock_);
-    std::vector<JettyInfo>* poolPtr = nullptr;
-    uint32_t maxSize = 0, poolSize = 0;
-    uint32_t depth = JETTY_DEPTH_STANDARD;
     switch (type) {
         case JettyType::JETTY_TYPE_H2D:
-            poolPtr = &h2dJettyPool_;
-            maxSize = JETTY_POOL_H2D_MAX_SIZE;
-            poolSize = h2dJettyPool_.size();
-            break;
+            return &h2dJettyPool_;
         case JettyType::JETTY_TYPE_D2D_IN_BOARD:
-            poolPtr = &d2dInBoardJettyPool_;
-            maxSize = JETTY_POOL_D2D_MAX_SIZE;
-            poolSize = d2dInBoardJettyPool_.size() + d2dCrossBoardJettyPool_.size();
-            break;
+            return &d2dInBoardJettyPool_;
         case JettyType::JETTY_TYPE_D2D_CROSS_BOARD:
-            poolPtr = &d2dCrossBoardJettyPool_;
-            maxSize = JETTY_POOL_D2D_MAX_SIZE;
-            poolSize = d2dInBoardJettyPool_.size() + d2dCrossBoardJettyPool_.size();
-            break;
+            return &d2dCrossBoardJettyPool_;
         case JettyType::JETTY_TYPE_H2D_DWQE:
-            poolPtr = &dwqeJettyPool_;
-            maxSize = JETTY_POOL_DWQE_MAX_SIZE;
-            poolSize = dwqeJettyPool_.size();
-            depth = JETTY_DEPTH_DWQE;
-            break;
+            return &dwqeJettyPool_;
         default:
-            RT_LOG(RT_LOG_ERROR, "Invalid jetty type=%s(%d).", JettyTypeName(type), static_cast<int32_t>(type));
-            return RT_ERROR_INVALID_VALUE;
+            RT_LOG(
+                RT_LOG_ERROR, "Invalid jetty type=" RT_ENUM_LOG_FORMAT("%d") ".",
+                RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), JettyTypeToString(type)));
+            return nullptr;
     }
-    if (poolSize < maxSize) {
-        JettyInfo newJetty;
-        const rtError_t error = CreateJetty(type, depth, newJetty);
-        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-        newJetty.state = JettyState::FREE;
-        poolPtr->push_back(newJetty);
-        RT_LOG(
-            RT_LOG_INFO, "Create jetty (FREE), device_id=%u, type=" RT_ENUM_LOG_FORMAT("%d") ", jetty_id=%u.",
-            deviceId_, RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), JettyTypeToString(type)), newJetty.jettyId);
+}
+
+rtError_t JettyPool::PreAllocJetty(JettyType type, const std::vector<uint32_t>& depths)
+{
+    if (depths.empty()) {
         return RT_ERROR_NONE;
     }
 
-    RT_LOG(
-        RT_LOG_DEBUG, "Jetty pool exhausted, device_id=%u, type=" RT_ENUM_LOG_FORMAT("%d") ".", deviceId_,
-        RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), JettyTypeToString(type)));
+    std::lock_guard<std::mutex> lock(poolLock_);
+    for (const uint32_t depth : depths) {
+        const rtError_t error = (type == JettyType::JETTY_TYPE_H2D_DWQE) ? PreAllocDWQEJetty(type, depth) :
+                                                                           PreAllocNormalJetty(type, depth);
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "PreAlloc jetty failed, device_id=%u, type=%s(%d), depth=%u, retCode=%#x.",
+            deviceId_, JettyTypeName(type), static_cast<int32_t>(type), depth, error);
+    }
+
     return RT_ERROR_NONE;
 }
 
-rtError_t JettyPool::FreeJetty(uint64_t handle, JettyAllocMode mode, JettyType type)
+rtError_t JettyPool::PreAllocNormalJetty(JettyType type, uint32_t depth)
+{
+    std::vector<JettyInfo>* const poolPtr = GetJettyPool(type);
+    NULL_PTR_RETURN(poolPtr, RT_ERROR_INVALID_VALUE);
+
+    const size_t poolSize = h2dJettyPool_.size() + d2dInBoardJettyPool_.size() + d2dCrossBoardJettyPool_.size();
+    // 超过Jetty池中最大上限不报错，等模型执行时尝试回收复用
+    if (poolSize >= JETTY_POOL_H2D_AND_D2D_MAX_SIZE) {
+        RT_LOG(
+            RT_LOG_DEBUG, "Jetty pool exhausted, device_id=%u, type=%s(%d).", deviceId_, JettyTypeName(type),
+            static_cast<int32_t>(type));
+        return RT_ERROR_NONE;
+    }
+
+    // 如果非预留Jetty资源达到上限，则使用预留Jetty
+    ReservedJettyStatus* const reservedStatus = GetReservedJettyStatus(type, depth);
+    const bool useReserveJetty = GetNormalNonReservedJettyCount() >= JETTY_POOL_NORMAL_ORDINARY_MAX_SIZE;
+    if (useReserveJetty) {
+        NULL_PTR_RETURN(reservedStatus, RT_ERROR_INVALID_VALUE);
+        if (reservedStatus->created) {
+            return RT_ERROR_NONE;
+        }
+    }
+
+    JettyInfo newJetty = {};
+    const rtError_t error = CreateJetty(type, depth, newJetty);
+    ERROR_RETURN_MSG_INNER(
+        error, "Create jetty failed, device_id=%u, type=%s(%d), depth=%u, retCode=%#x.", deviceId_, JettyTypeName(type),
+        static_cast<int32_t>(type), depth, error);
+
+    poolPtr->push_back(newJetty);
+    if (useReserveJetty) {
+        reservedStatus->created = true;
+        reservedStatus->state = JettyState::FREE;
+    }
+    RT_LOG(
+        RT_LOG_INFO, "Create normal jetty (FREE), device_id=%u, type=" RT_ENUM_LOG_FORMAT("%d") ", jetty_id=%u.",
+        deviceId_, RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), JettyTypeToString(type)), newJetty.jettyId);
+    return RT_ERROR_NONE;
+}
+
+rtError_t JettyPool::PreAllocDWQEJetty(JettyType type, uint32_t depth)
+{
+    std::vector<JettyInfo>* const poolPtr = GetJettyPool(type);
+    NULL_PTR_RETURN(poolPtr, RT_ERROR_INVALID_VALUE);
+
+    if (poolPtr->size() >= JETTY_POOL_DWQE_MAX_SIZE) {
+        RT_LOG(
+            RT_LOG_DEBUG, "DWQE jetty pool exhausted, device_id=%u, type=%s(%d), max_size=%u.", deviceId_,
+            JettyTypeName(type), static_cast<int32_t>(type), JETTY_POOL_DWQE_MAX_SIZE);
+        return RT_ERROR_NONE;
+    }
+
+    JettyInfo newJetty = {};
+    const rtError_t error = CreateJetty(type, depth, newJetty);
+    ERROR_RETURN_MSG_INNER(
+        error, "Create DWQE jetty failed, device_id=%u, type=%s(%d), depth=%u, retCode=%#x.", deviceId_,
+        JettyTypeName(type), static_cast<int32_t>(type), depth, error);
+
+    poolPtr->push_back(newJetty);
+    RT_LOG(
+        RT_LOG_INFO,
+        "Create DWQE jetty (FREE), device_id=%u, type=" RT_ENUM_LOG_FORMAT("%d") ", depth=%u, jetty_id=%u.", deviceId_,
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), JettyTypeToString(type)), depth, newJetty.jettyId);
+    return RT_ERROR_NONE;
+}
+
+rtError_t JettyPool::FreeJetty(uint64_t handle, JettyType type)
 {
     std::lock_guard<std::mutex> lock(poolLock_);
 
@@ -142,11 +196,10 @@ rtError_t JettyPool::FreeJetty(uint64_t handle, JettyAllocMode mode, JettyType t
         return RT_ERROR_INVALID_VALUE;
     }
 
-    std::vector<JettyInfo>& pool = (type == JettyType::JETTY_TYPE_H2D_DWQE)     ? dwqeJettyPool_ :
-                                   (mode == JettyAllocMode::DIRECT)             ? directJettyList_ :
-                                   (type == JettyType::JETTY_TYPE_H2D)          ? h2dJettyPool_ :
-                                   (type == JettyType::JETTY_TYPE_D2D_IN_BOARD) ? d2dInBoardJettyPool_ :
-                                                                                  d2dCrossBoardJettyPool_;
+    std::vector<JettyInfo>* const poolPtr = GetJettyPool(type);
+    NULL_PTR_RETURN(poolPtr, RT_ERROR_INVALID_VALUE);
+
+    std::vector<JettyInfo>& pool = *poolPtr;
     for (auto it = pool.begin(); it != pool.end(); ++it) {
         if (it->handle == handle) {
             const rtError_t ret = driver->AsyncDmaJettyDestroy(deviceId_, it->handle);
@@ -163,29 +216,46 @@ rtError_t JettyPool::FreeJetty(uint64_t handle, JettyAllocMode mode, JettyType t
             RT_LOG(
                 RT_LOG_INFO, "Release jetty success, device_id=%u, handle=%" PRIu64 ", jetty_id=%u.", deviceId_, handle,
                 it->jettyId);
+            if (type != JettyType::JETTY_TYPE_H2D_DWQE) {
+                RefreshReserveState(it->type, it->depth, false);
+            }
             (void)pool.erase(it);
             return RT_ERROR_NONE;
         }
     }
-
     return RT_ERROR_INVALID_VALUE;
 }
 
-rtError_t JettyPool::AllocJetty(JettyType type, JettyInfo& jettyInfo)
+rtError_t JettyPool::AllocJetty(JettyType type, uint32_t depth, JettyInfo& jettyInfo)
 {
     std::lock_guard<std::mutex> lock(poolLock_);
     JettyInfo* freeJetty = nullptr;
-    if (FindJettyByState(type, JettyState::FREE, freeJetty)) {
-        freeJetty->state = JettyState::BOUND;
-        jettyInfo = *freeJetty;
+    // 优先查找jetty pool中是否存在空闲jetty，如不存在且jetty pool池子已满，则使用预留jetty
+    if (!FindJettyByState(type, depth, JettyState::FREE, freeJetty)) {
         RT_LOG(
-            RT_LOG_INFO, "Acquire jetty (FREE->BOUND), device_id=%u, type=" RT_ENUM_LOG_FORMAT("%d") ", jetty_id=%u.",
-            deviceId_, RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), JettyTypeToString(type)), freeJetty->jettyId);
+            RT_LOG_WARNING, "No free jetty available, device_id=%u, type=" RT_ENUM_LOG_FORMAT("%d") ", depth=%u.",
+            deviceId_, RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), JettyTypeToString(type)), depth);
+        return RT_ERROR_JETTY_POOL_NO_RESOURCES;
+    }
+    // 无论是预留或非预留Jetty，都在pool中，找到即可绑定使用
+    freeJetty->state = JettyState::BOUND;
+    jettyInfo = *freeJetty;
+
+    if (type == JettyType::JETTY_TYPE_H2D_DWQE) {
         return RT_ERROR_NONE;
     }
 
-    RT_LOG(RT_LOG_WARNING, "No FREE jetty to acquire, device_id=%u, type=%d.", deviceId_, static_cast<int32_t>(type));
-    return RT_ERROR_JETTY_POOL_NO_RESOURCES;
+    // 如果池中没有free的jetty，则使用预留jetty，刷新预留Jetty状态
+    ReservedJettyStatus* const reservedStatus = GetReservedJettyStatus(type, depth);
+    if (reservedStatus != nullptr && reservedStatus->created) {
+        JettyInfo* remainingFreeJetty = nullptr;
+        reservedStatus->state =
+            FindJettyByState(type, depth, JettyState::FREE, remainingFreeJetty) ? JettyState::FREE : JettyState::BOUND;
+    }
+    RT_LOG(
+        RT_LOG_INFO, "Acquire jetty (FREE->BOUND), device_id=%u, type=" RT_ENUM_LOG_FORMAT("%d") ", jetty_id=%u.",
+        deviceId_, RT_ENUM_LOG_VALUE(static_cast<int32_t>(type), JettyTypeToString(type)), jettyInfo.jettyId);
+    return RT_ERROR_NONE;
 }
 
 rtError_t JettyPool::FreeJettyLazy(uint64_t handle)
@@ -199,24 +269,8 @@ rtError_t JettyPool::FreeJettyLazy(uint64_t handle)
     }
 
     jetty->state = JettyState::FREE;
+    RefreshReserveState(jetty->type, jetty->depth, true);
     RT_LOG(RT_LOG_INFO, "Mark jetty free success, device_id=%u, jetty_id=%u.", deviceId_, jetty->jettyId);
-    return RT_ERROR_NONE;
-}
-
-rtError_t JettyPool::AllocDirectJetty(JettyType type, uint32_t depth, JettyInfo& jettyInfo)
-{
-    COND_RETURN_ERROR(
-        depth < JETTY_DEPTH_STANDARD, RT_ERROR_INVALID_VALUE, "Invalid direct jetty depth=%u, minimum valid depth=%u.",
-        depth, JETTY_DEPTH_STANDARD);
-
-    std::lock_guard<std::mutex> lock(poolLock_);
-    JettyInfo newJetty{};
-    const rtError_t error = CreateJetty(type, depth, newJetty);
-    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
-
-    newJetty.state = JettyState::BOUND;
-    directJettyList_.push_back(newJetty);
-    jettyInfo = newJetty;
     return RT_ERROR_NONE;
 }
 
@@ -277,12 +331,31 @@ rtError_t JettyPool::GetJettyInfo(uint64_t handle, uint32_t& dieId, uint32_t& fu
     return driver->AsyncDmaJettyQuery(deviceId_, handle, dieId, functionId, jettyId);
 }
 
+uint32_t JettyPool::GetJettyCount(JettyType type, uint32_t depth)
+{
+    std::lock_guard<std::mutex> lock(poolLock_);
+
+    uint32_t jettyCount = 0U;
+    const std::vector<JettyInfo>* const poolPtr = GetJettyPool(type);
+    if (poolPtr == nullptr) {
+        return 0U;
+    }
+    for (const JettyInfo& jettyInfo : *poolPtr) {
+        if (jettyInfo.depth == depth) {
+            ++jettyCount;
+        }
+    }
+    return jettyCount;
+}
+
 void JettyPool::CreateCrossBoardJetty()
 {
     std::lock_guard<std::mutex> lock(poolLock_);
     if (!ifHasCrossBoardJetty_) {
         JettyInfo d2dCrossBoardJetty;
-        (void)CreateJetty(JettyType::JETTY_TYPE_D2D_CROSS_BOARD, JETTY_DEPTH_STANDARD, d2dCrossBoardJetty);
+        const rtError_t error =
+            CreateJetty(JettyType::JETTY_TYPE_D2D_CROSS_BOARD, JETTY_DEPTH_STANDARD, d2dCrossBoardJetty);
+        COND_RETURN_VOID(error != RT_ERROR_NONE, "Create cross-board jetty failed, retCode=%#x.", error);
         ifHasCrossBoardJetty_ = true;
         RT_LOG(RT_LOG_INFO, "D2d Cross Board jetty created, device_id=%u.", deviceId_);
     }
@@ -295,7 +368,10 @@ void JettyPool::Clear()
     h2dJettyPool_.clear();
     d2dInBoardJettyPool_.clear();
     d2dCrossBoardJettyPool_.clear();
-    directJettyList_.clear();
+    h2dReserveJetty_ = {};
+    d2dInBoardReserveJetty_ = {};
+    d2dCrossBoardReserveJetty_ = {};
+    ifHasCrossBoardJetty_ = false;
 
     Runtime* const rtInstance = Runtime::Instance();
     Driver* const driver =
@@ -310,14 +386,15 @@ void JettyPool::Clear()
     RT_LOG(RT_LOG_INFO, "Jetty pool cleared, device_id=%u.", deviceId_);
 }
 
-bool JettyPool::FindJettyByState(JettyType type, JettyState state, JettyInfo*& jettyInfo)
+bool JettyPool::FindJettyByState(JettyType type, uint32_t depth, JettyState state, JettyInfo*& jettyInfo)
 {
-    std::vector<JettyInfo>& pool = (type == JettyType::JETTY_TYPE_H2D_DWQE)     ? dwqeJettyPool_ :
-                                   (type == JettyType::JETTY_TYPE_H2D)          ? h2dJettyPool_ :
-                                   (type == JettyType::JETTY_TYPE_D2D_IN_BOARD) ? d2dInBoardJettyPool_ :
-                                                                                  d2dCrossBoardJettyPool_;
-    for (auto& jetty : pool) {
-        if (jetty.state == state) {
+    std::vector<JettyInfo>* const poolPtr = GetJettyPool(type);
+    if (poolPtr == nullptr) {
+        return false;
+    }
+
+    for (auto& jetty : *poolPtr) {
+        if (jetty.depth == depth && jetty.state == state) {
             jettyInfo = &jetty;
             return true;
         }
@@ -327,37 +404,72 @@ bool JettyPool::FindJettyByState(JettyType type, JettyState state, JettyInfo*& j
 
 bool JettyPool::FindJettyByHandle(uint64_t handle, JettyInfo*& jettyInfo)
 {
-    for (auto& jetty : h2dJettyPool_) {
-        if (jetty.handle == handle) {
-            jettyInfo = &jetty;
-            return true;
-        }
-    }
-    for (auto& jetty : d2dInBoardJettyPool_) {
-        if (jetty.handle == handle) {
-            jettyInfo = &jetty;
-            return true;
-        }
-    }
-    for (auto& jetty : d2dCrossBoardJettyPool_) {
-        if (jetty.handle == handle) {
-            jettyInfo = &jetty;
-            return true;
-        }
-    }
-    for (auto& jetty : directJettyList_) {
-        if (jetty.handle == handle) {
-            jettyInfo = &jetty;
-            return true;
-        }
-    }
-    for (auto& jetty : dwqeJettyPool_) {
-        if (jetty.handle == handle) {
-            jettyInfo = &jetty;
-            return true;
+    jettyInfo = nullptr;
+    std::vector<JettyInfo>* const pools[] = {
+        &h2dJettyPool_, &d2dInBoardJettyPool_, &d2dCrossBoardJettyPool_, &dwqeJettyPool_};
+
+    for (std::vector<JettyInfo>* pool : pools) {
+        for (JettyInfo& jetty : *pool) {
+            if (jetty.handle == handle) {
+                jettyInfo = &jetty;
+                return true;
+            }
         }
     }
     return false;
+}
+
+ReservedJettyStatus* JettyPool::GetReservedJettyStatus(JettyType type, uint32_t depth)
+{
+    const auto depthIt = std::find(RESERVED_JETTY_DEPTHS.begin(), RESERVED_JETTY_DEPTHS.end(), depth);
+    if (depthIt == RESERVED_JETTY_DEPTHS.end()) {
+        return nullptr;
+    }
+    const size_t index = static_cast<size_t>(std::distance(RESERVED_JETTY_DEPTHS.begin(), depthIt));
+    switch (type) {
+        case JettyType::JETTY_TYPE_H2D:
+            return &h2dReserveJetty_[index];
+        case JettyType::JETTY_TYPE_D2D_IN_BOARD:
+            return &d2dInBoardReserveJetty_[index];
+        case JettyType::JETTY_TYPE_D2D_CROSS_BOARD:
+            return &d2dCrossBoardReserveJetty_[index];
+        default:
+            return nullptr;
+    }
+}
+
+void JettyPool::RefreshReserveState(JettyType type, uint32_t depth, bool isFreeLazy)
+{
+    ReservedJettyStatus* const status = GetReservedJettyStatus(type, depth);
+    if (status == nullptr || !status->created) {
+        return;
+    }
+    if (isFreeLazy) {
+        status->state = JettyState::FREE;
+    } else {
+        *status = {};
+    }
+}
+
+uint32_t JettyPool::GetNormalNonReservedJettyCount() const
+{
+    const uint32_t totalCount =
+        static_cast<uint32_t>(h2dJettyPool_.size() + d2dInBoardJettyPool_.size() + d2dCrossBoardJettyPool_.size());
+
+    uint32_t reservedCount = 0U;
+    for (uint32_t i = 0U; i < JETTY_DEPTH_COUNT; ++i) {
+        if (h2dReserveJetty_[i].created) {
+            ++reservedCount;
+        }
+        if (d2dInBoardReserveJetty_[i].created) {
+            ++reservedCount;
+        }
+        if (d2dCrossBoardReserveJetty_[i].created) {
+            ++reservedCount;
+        }
+    }
+
+    return totalCount - reservedCount;
 }
 
 } // namespace runtime

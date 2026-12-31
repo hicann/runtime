@@ -101,9 +101,9 @@ bool TaskTypeIsSupportTaskGroup(const TaskInfo* const task)
     return ((task->type == TS_TASK_TYPE_KERNEL_AICORE) || (task->type == TS_TASK_TYPE_KERNEL_AIVEC));
 }
 
-bool NeedCascadeExpandStream(Stream* captureStm)
+bool NeedCascadeExpandStream(Stream* captureStm, uint32_t sqeNum)
 {
-    return (captureStm->GetCaptureSqeNum() + CAPTURE_TASK_RESERVED_NUM +
+    return (captureStm->GetCaptureSqeNum() + sqeNum + MODEL_STREAM_RESERVED_SQE_NUM +
             captureStm->Device_()->GetDevProperties().expandStreamRsvTaskNum) >= captureStm->GetSqDepth();
 }
 

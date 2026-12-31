@@ -892,7 +892,7 @@ TEST_F(SchedGateTest, CaptureExpansionPreservesCounterBeforeNextOperator)
     Stream* original = stream_->GetCaptureStream();
     ASSERT_NE(original, nullptr);
     ASSERT_TRUE(original->IsSoftwareSqEnable());
-    const uint32_t reserved = CAPTURE_TASK_RESERVED_NUM + device_->GetDevProperties().expandStreamRsvTaskNum;
+    const uint32_t reserved = MODEL_STREAM_RESERVED_SQE_NUM + device_->GetDevProperties().expandStreamRsvTaskNum;
     ASSERT_GT(original->GetSqDepth(), reserved + 1U);
     const uint32_t fillLimit = original->GetSqDepth() - reserved - 1U;
     while (original->GetCaptureSqeNum() < fillLimit) {
@@ -900,16 +900,16 @@ TEST_F(SchedGateTest, CaptureExpansionPreservesCounterBeforeNextOperator)
         ASSERT_EQ(stream_->GetCaptureStream(), original);
     }
     ASSERT_EQ(SubmitOperator(), RT_ERROR_NONE);
-    ASSERT_EQ(original->GetSchedOperatorCount(), 1U);
-    ASSERT_TRUE(NeedCascadeExpandStream(original));
+    ASSERT_EQ(original->GetSchedOperatorCount(), 0U);
+    ASSERT_TRUE(NeedCascadeExpandStream(original, 1U));
     ASSERT_EQ(SubmitOperator(), RT_ERROR_NONE);
     Stream* expanded = stream_->GetCaptureStream();
     ASSERT_NE(expanded, original);
-    EXPECT_EQ(original->GetSchedOperatorCount(), 1U);
+    EXPECT_EQ(original->GetSchedOperatorCount(), 0U);
     EXPECT_EQ(expanded->GetSchedOperatorCount(), TASK_INTERVAL);
-    EXPECT_EQ(expanded->GetCaptureSqeNum(), 1U);
+    EXPECT_EQ(expanded->GetCaptureSqeNum(), 2U);
     ASSERT_EQ(SubmitOperator(), RT_ERROR_NONE);
     EXPECT_EQ(expanded->GetSchedOperatorCount(), 1U);
-    EXPECT_EQ(expanded->GetCaptureSqeNum(), 3U);
+    EXPECT_EQ(expanded->GetCaptureSqeNum(), 4U);
 }
 } // namespace

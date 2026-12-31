@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "enum_desc.hpp"
+#include <algorithm>
 #include <string>
 #include "model_c.hpp"
 #include "notify_c.hpp"
@@ -257,26 +258,27 @@ static rtError_t AsyncJettyToHead(const Model* const mdl, Stream* const stm)
     if (!mdl->GetNeedUpdateUBPi()) {
         return RT_ERROR_NONE;
     }
-    if (mdl->GetJettyInfo().empty()) {
+    const auto jettyInfo = mdl->GetJettyInfo();
+    if (jettyInfo.empty()) {
         return RT_ERROR_NONE;
     }
 
-    RT_LOG(RT_LOG_INFO, "ub model includes async copy task, list_size=%d.", mdl->GetJettyInfo().size());
+    RT_LOG(RT_LOG_INFO, "ub model includes async copy task, list_size=%zu.", jettyInfo.size());
 
     rtError_t error = RT_ERROR_NONE;
     rtUbDbInfo_t dbInfo;
     dbInfo.wrCqe = 0U;
     dbInfo.dbNum = UB_DOORBELL_NUM_MIN;
 
-    for (auto& info : mdl->GetJettyInfo()) {
+    for (const auto& info : jettyInfo) {
         dbInfo.info[0].dieId = info.dieId;
         dbInfo.info[0].jettyId = info.jettyId;
         dbInfo.info[0].functionId = info.functionId;
         dbInfo.info[0].piValue = info.piValue;
         error = StreamUbDbSend(&dbInfo, stm, static_cast<uint16_t>(UbDmaSqeSource::RT_UBDMA_SOURCE_MODEL_EXE));
         COND_RETURN_ERROR(
-            (error != RT_ERROR_NONE), error, "send ub doorbell failed, stream_id=%d, model_sq_id=%u, error=%d.",
-            stm->Id_(), info.sqId, error);
+            (error != RT_ERROR_NONE), error, "send ub doorbell failed, stream_id=%d, jetty_id=%u, error=%d.",
+            stm->Id_(), static_cast<uint32_t>(info.jettyId), error);
     }
 
     return RT_ERROR_NONE;
@@ -303,6 +305,7 @@ static rtError_t FlushJettyForModel(Model* const mdl)
         }
     });
     RT_LOG(RT_LOG_INFO, "FlushJettyForModel start, model_id=%u.", mdl->Id_());
+    rtError_t error = RT_ERROR_NONE;
     for (Stream* stm : mdl->StreamList_()) {
         if (stm == nullptr) {
             continue;
@@ -312,29 +315,29 @@ static rtError_t FlushJettyForModel(Model* const mdl)
             if (ctx == nullptr || ctx->filledWqeCount == 0U) {
                 continue;
             }
-            rtError_t error = StreamJettyHandler::FillNopWqeOnCaptureEnd(stm, type);
-            COND_RETURN_ERROR(
-                error != RT_ERROR_NONE, error, "FillNopWqeOnCaptureEnd failed, stream_id=%d, type=%s(%d), retCode=%#x.",
-                stm->Id_(), JettyTypeName(type), static_cast<int32_t>(type), error);
-
-            if (type == JettyType::JETTY_TYPE_H2D_DWQE && mdl->GetNeedRebindJetty() && ctx->jettyHandle == 0ULL) {
-                error = jettyMgr->PreAllocJetty(type);
+            if (type != JettyType::JETTY_TYPE_H2D_DWQE) {
+                error = StreamJettyHandler::PrepareJettyOnModelEnd(stm, type);
                 ERROR_RETURN_MSG_INNER(
-                    error, "PreAlloc DWQE jetty during rebind failed, model_id=%u, stream_id=%d, retCode=%#x.",
-                    mdl->Id_(), stm->Id_(), static_cast<uint32_t>(error));
+                    error, "PrepareJettyOnModelEnd failed, stream_id=%d, type=%s(%d), retCode=%#x.", stm->Id_(),
+                    JettyTypeName(type), static_cast<int32_t>(type), error);
+            } else {
+                if (mdl->GetNeedRebindJetty() && ctx->jettyHandleList.front().second == 0ULL) {
+                    error = jettyMgr->PreAllocJetty(type, {JETTY_DEPTH_DWQE});
+                    ERROR_RETURN_MSG_INNER(
+                        error, "PreAlloc DWQE jetty during rebind failed, model_id=%u, stream_id=%d, retCode=%#x.",
+                        mdl->Id_(), stm->Id_(), static_cast<uint32_t>(error));
+                }
             }
-            error = StreamJettyHandler::BindJetty(stm, type, nullptr);
-            COND_RETURN_ERROR(
-                error != RT_ERROR_NONE, error, "BindJetty failed, stream_id=%d, type=%s(%d), retCode=%#x.", stm->Id_(),
+            error = StreamJettyHandler::BindJetty(stm, type, mdl);
+            ERROR_RETURN_MSG_INNER(
+                error, "BindJetty failed, model_id=%u, stream_id=%d, type=%s(%d), retCode=%#x.", mdl->Id_(), stm->Id_(),
                 JettyTypeName(type), static_cast<int32_t>(type), error);
         }
     }
 
-    const rtError_t error = StreamJettyHandler::RefreshModelJettyInfoList(mdl);
-    COND_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, "RefreshModelJettyInfoList failed, model_id=%u, retCode=%#x.", mdl->Id_(),
-        error);
-
+    error = StreamJettyHandler::RefreshModelJettyInfoList(mdl);
+    ERROR_RETURN_MSG_INNER(
+        error, "RefreshModelJettyInfoList failed, model_id=%u, retCode=%#x.", mdl->Id_(), static_cast<uint32_t>(error));
     mdl->SetNeedUpdateUBPi(false);
     mdl->SetNeedRebindJetty(false);
     rollbackJetty.ReleaseGuard();
@@ -362,7 +365,6 @@ rtError_t ModelSubmitExecuteTask(Model* const mdl, Notify* const notify, Stream*
             static_cast<uint32_t>(error));
     }
 
-    /* UB互连场景下如果模型中下过H2D/D2H/跨片D2D，需要先下UB DB任务 */
     rtError_t error = AsyncJettyToHead(mdl, streamIn);
     COND_RETURN_ERROR_MSG_INNER(
         error != RT_ERROR_NONE, error, "Failed to send UB doorbell, stream_id=%d, model_id=%u.", streamIn->Id_(),
@@ -748,7 +750,8 @@ static rtError_t BuildDwqePiInfoForStreams(
             wqePiAddrArrays.emplace_back(RtPtrToValue(firstSqe) + SQE_SIZE_UNIT);
         }
 
-        const rtError_t error = jettyMgr->PrepareDwqePiAddr(ctx->jettyHandle, info.currentPiAddr);
+        // 目前DWQE模式限制一个jetty ctx只有一个jettyHandle
+        const rtError_t error = jettyMgr->PrepareDwqePiAddr(ctx->jettyHandleList.front().second, info.currentPiAddr);
         COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
         infos.emplace_back(info);
     }

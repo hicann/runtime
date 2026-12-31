@@ -391,7 +391,7 @@ rtError_t InternalUpdateNormalKernelTaskForSoftwareSq(
          * normal capture
          * mode场景：deviceSqeAddr_在CaptureModel::AllocLogicSqDeviceSqe()函数中申请，即在CaptureModel执行前申请SqMem
          * 但存在update task在capture mode执行前下发的场景，需要提前申请SqMem
-         * 预留的CAPTURE_TASK_RESERVED_NUM(32)个SQE用于CaptureModel执行时申请的LoadComplete等SQE
+         * 预留的MODEL_STREAM_RESERVED_SQE_NUM(32)个SQE用于CaptureModel执行时申请的LoadComplete等SQE
          */
 
         LogicSq* const logicSq = updateTask->stream->GetLogicSqByPos(updateTask->pos);
@@ -399,7 +399,7 @@ rtError_t InternalUpdateNormalKernelTaskForSoftwareSq(
             logicSq == nullptr, RT_ERROR_INVALID_VALUE, "Get logic sq failed, device_id=%u, stream_id=%d, task_pos=%u.",
             ctx->Device_()->Id_(), updateTask->stream->Id_(), updateTask->pos);
         const rtError_t ret = logicSq->AllocDeviceSqeAddr(
-            CAPTURE_TASK_RESERVED_NUM + ctx->Device_()->GetDevProperties().expandStreamRsvTaskNum);
+            MODEL_STREAM_RESERVED_SQE_NUM + ctx->Device_()->GetDevProperties().expandStreamRsvTaskNum);
         COND_RETURN_ERROR(
             (ret != RT_ERROR_NONE), ret,
             "Alloc logic sq device addr failed. device_id=%u, stream_id=%d, "

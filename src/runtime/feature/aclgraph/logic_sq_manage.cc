@@ -42,7 +42,7 @@ rtError_t LogicSqManage::CreateLogicSq(LogicSq*& logicSq)
     }
 
     const uint32_t logicSqId = AllocLogicSqId();
-    const uint32_t reserveSqeNum = CAPTURE_TASK_RESERVED_NUM + device_->GetDevProperties().expandStreamRsvTaskNum;
+    const uint32_t reserveSqeNum = MODEL_STREAM_RESERVED_SQE_NUM + device_->GetDevProperties().expandStreamRsvTaskNum;
     const rtError_t error = logicSq->SetUp(logicSqId, reserveSqeNum);
     if (error != RT_ERROR_NONE) {
         DELETE_O(logicSq);

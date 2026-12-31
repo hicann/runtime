@@ -24,6 +24,7 @@
 #include "capture_model.hpp"
 #include "jetty_manager.h"
 #include "stream_jetty_context.h"
+#include "stream_jetty_handler.h"
 
 namespace cce {
 namespace runtime {
@@ -558,9 +559,26 @@ rtError_t MemcpyAsyncTaskInitV1(TaskInfo* const taskInfo, void* memcpyAddrInfo, 
     return RT_ERROR_NONE;
 }
 
+static rtError_t HandlePrepared2DWqe(TaskInfo* const taskInfo, PreparedMemcpyWqe& wqe)
+{
+    MemcpyAsyncTaskInfo& memcpyInfo = taskInfo->u.memcpyAsyncTaskInfo;
+    memcpyInfo.copyType = wqe.copyType;
+    memcpyInfo.isD2dCross8P = wqe.isD2dCross8P;
+    const rtError_t error = StreamJettyHandler::HandleUbDmaTask(taskInfo, wqe.jettyType, &wqe.input, &wqe.output);
+    ERROR_RETURN_MSG_INNER(
+        error, "Append model 2D WQE failed, stream_id=%d, retCode=%#x.", taskInfo->stream->Id_(), error);
+
+    const uint64_t size = (wqe.output.fixedCnt == 1U) ? memcpyInfo.width * memcpyInfo.height : wqe.output.fixedSize;
+    memcpyInfo.ubDma.fixedSize = size;
+    memcpyInfo.size = size;
+    memcpyInfo.dmaKernelConvertFlag = true;
+    return RT_ERROR_NONE;
+}
+
 rtError_t MemcpyAsyncTaskInitV2(
     TaskInfo* const taskInfo, void* const dst, const uint64_t dstPitch, const void* const srcAddr,
-    const uint64_t srcPitch, const uint64_t width, const uint64_t height, const uint32_t kind, const uint64_t fixedSize)
+    const uint64_t srcPitch, const uint64_t width, const uint64_t height, const uint32_t kind, const uint64_t fixedSize,
+    PreparedMemcpyWqe* const preparedWqe)
 {
     rtError_t error = MemcpyAsyncTaskCommonInit(taskInfo);
     ERROR_RETURN(error, "MemcpyAsyncTaskCommonInit V2 failed, retCode=%#x.", error);
@@ -576,7 +594,11 @@ rtError_t MemcpyAsyncTaskInitV2(
     memcpyAsyncTaskInfo->height = height;
     memcpyAsyncTaskInfo->fixedSize = fixedSize;
     memcpyAsyncTaskInfo->copyKind = kind;
+    memcpyAsyncTaskInfo->dmaAddr.offsetAddr.devid = static_cast<uint32_t>(stream->Device_()->Id_());
 
+    if (preparedWqe != nullptr) {
+        return HandlePrepared2DWqe(taskInfo, *preparedWqe);
+    }
     if (kind == RT_MEMCPY_HOST_TO_DEVICE) {
         memcpyAsyncTaskInfo->copyType = RT_MEMCPY_DIR_H2D;
     } else if (kind == RT_MEMCPY_DEVICE_TO_HOST) {
@@ -590,7 +612,6 @@ rtError_t MemcpyAsyncTaskInitV2(
         // reserve
     }
 
-    memcpyAsyncTaskInfo->dmaAddr.offsetAddr.devid = static_cast<uint32_t>(stream->Device_()->Id_());
     const uint32_t copyType = memcpyAsyncTaskInfo->copyType;
     // d2d copy data convert
     if ((copyType == RT_MEMCPY_DIR_D2D_SDMA) || (copyType == RT_MEMCPY_DIR_D2D_HCCs) ||

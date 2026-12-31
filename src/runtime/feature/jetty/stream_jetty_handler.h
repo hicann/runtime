@@ -19,13 +19,18 @@ namespace cce {
 namespace runtime {
 
 class Model;
+struct PreparedMemcpyWqe;
 
 class StreamJettyHandler {
 public:
     static rtError_t HandleUbDmaTask(
-        const TaskInfo* task, JettyType jettyType, AsyncWqeInputPara* input, AsyncWqeOutputPara* output);
+        TaskInfo* task, JettyType jettyType, AsyncWqeInputPara* input, AsyncWqeOutputPara* output);
 
-    static rtError_t FillNopWqeOnCaptureEnd(const Stream* stream, JettyType jettyType);
+    static rtError_t PrepareModelMemcpyWqe(Stream* stm, PreparedMemcpyWqe& wqe, uint32_t& sqeNum);
+
+    static JettyType ConvertCopyTypeToJettyType(const uint32_t copyType, const bool isD2dCross8P);
+
+    static rtError_t PrepareJettyOnModelEnd(const Stream* stream, JettyType jettyType);
 
     static rtError_t GetOrCreateStreamJettyContext(
         const Stream* stream, JettyType jettyType, StreamJettyContext*& jettyCtx);
@@ -36,11 +41,9 @@ public:
 
     static JettyType GetJettyTypeFromTask(const TaskInfo* task);
 
-    static rtError_t FillWqeToDevice(
-        const Stream* stream, const StreamJettyContext* jettyCtx, const JettyInfo& jettyInfo);
+    static rtError_t FillWqeToDevice(const Stream* stream, const StreamJettyContext* jettyCtx);
 
-    static rtError_t UpdateUbdmaSqeWithJettyInfo(
-        const Stream* stream, const StreamJettyContext* jettyCtx, const JettyInfo& jettyInfo);
+    static rtError_t UpdateUbdmaSqeWithJettyInfo(const Stream* stream, const StreamJettyContext* jettyCtx);
 
     static rtError_t UpdateDwqeSqeWithJettyInfo(
         const Stream* stream, const StreamJettyContext* jettyCtx, const JettyInfo& jettyInfo);
@@ -62,15 +65,14 @@ private:
         const Stream* stream, const StreamJettyContext* jettyCtx, const TaskInfo* taskInfo, uint32_t wqeStartIndex,
         uint32_t wqeCount);
     static rtError_t ResetJettyCi(
-        JettyManager* jettyMgr, Stream* stream, JettyType type, const StreamJettyContext* ctx);
+        JettyManager* jettyMgr, Stream* stream, JettyType type, uint64_t handle, uint32_t nopCount);
     static rtError_t CreateAndAppendWqe(
-        const TaskInfo* task, StreamJettyContext* jettyCtx, AsyncWqeInputPara* input, AsyncWqeOutputPara* output);
+        TaskInfo* task, StreamJettyContext* jettyCtx, AsyncWqeInputPara* input, AsyncWqeOutputPara* output);
 
-    static rtError_t FillNopWqeForPartialBuffer(const Stream* stream, const StreamJettyContext* jettyCtx);
+    static rtError_t FillNopWqeForWqeBuffer(
+        const Stream* stream, const StreamJettyContext* jettyCtx, uint32_t nopCount);
 
     static rtError_t GetDriverAndDeviceId(const Stream* stream, Driver*& driver, uint32_t& deviceId);
-
-    static JettyType ConvertCopyTypeToJettyType(const uint32_t copyType, const bool isD2dCross8P);
 };
 
 } // namespace runtime

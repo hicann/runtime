@@ -247,12 +247,10 @@ void ConstructDavidSqeForMemcpyAsyncTask(TaskInfo* const taskInfo, void* const s
     if (driver->GetRunMode() == RT_RUN_MODE_ONLINE) {
         if (IsDavidUbDma(memcpyAsyncTaskInfo->copyType)) {
             taskInfo->isNoRingbuffer = 1U;
-            if (stream->GetBindFlag()) {
+            if (stream->IsSoftwareSqEnable() || stream->IsAutoSplitSq()) {
                 ConstructDavidAsyncUbDbSqe(taskInfo, davidSqe);
-                if (stream->IsSoftwareSqEnable() || stream->IsAutoSplitSq()) {
-                    for (uint32_t i = 1U; i < taskInfo->sqeNum; ++i) {
-                        ConstructDavidPlaceHolderSqe(taskInfo, &davidSqe[i], sqeInfo);
-                    }
+                for (uint32_t i = 1U; i < taskInfo->sqeNum; ++i) {
+                    ConstructDavidPlaceHolderSqe(taskInfo, &davidSqe[i], sqeInfo);
                 }
             } else {
                 if (memcpyAsyncTaskInfo->copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_2D) ||

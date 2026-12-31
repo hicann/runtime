@@ -4019,11 +4019,13 @@ rtError_t Stream::UpdateAllPersistentTask()
         COND_RETURN_ERROR_MSG_INNER(
             workTask == nullptr, RT_ERROR_TASK_NULL, "Get task failed, stream_id=%d, task_id=%hu.", streamId_, taskId);
         const uint32_t sendSqeNum = GetSendSqeNum(workTask);
+        const uint32_t maxSqeNumPerTask =
+            Device_()->IsDavidPlatform() ? SQE_NUM_PER_DAVID_TASK_MAX : SQE_NUM_PER_STARS_TASK_MAX;
         COND_RETURN_ERROR_MSG_INNER(
-            sendSqeNum > SQE_NUM_PER_STARS_TASK_MAX, RT_ERROR_INVALID_VALUE,
+            sendSqeNum > maxSqeNumPerTask, RT_ERROR_INVALID_VALUE,
             "Value %u of sendSqeNum cannot be greater than the maximum number (%u) of SQEs allowed by the task. "
             "task_id=%hu, task_type=%d(%s).",
-            sendSqeNum, SQE_NUM_PER_STARS_TASK_MAX, workTask->id, workTask->type, workTask->typeName);
+            sendSqeNum, maxSqeNumPerTask, workTask->id, workTask->type, workTask->typeName);
         workTask->sqeNum = static_cast<uint8_t>(sendSqeNum);
         if (workTask->updateFlag == static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_UPDATE) ||
             workTask->updateFlag == static_cast<uint8_t>(TaskUpdateFlag::RT_TASK_KEEP)) {

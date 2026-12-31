@@ -463,7 +463,7 @@ rtError_t Stream::AllocCaptureTaskWithoutLock(tsTaskType_t taskType, uint32_t sq
     }
 
     // Check whether the SQ depth is sufficient
-    if ((curCaptureStream->GetCaptureSqeNum() + CAPTURE_TASK_RESERVED_NUM +
+    if ((curCaptureStream->GetCaptureSqeNum() + MODEL_STREAM_RESERVED_SQE_NUM +
          device_->GetDevProperties().expandStreamRsvTaskNum) >=
          curCaptureStream->GetSqDepth()) {
         // The SQ depth is insufficient. Create a cascade stream

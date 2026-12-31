@@ -937,12 +937,14 @@ TEST_F(ApiTestUb1, ub_async_h2d_dma_submit)
     error = rtMallocHost(&src, 100, DEFAULT_MODULEID);
     EXPECT_EQ(error, RT_ERROR_NONE);
     MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::GetRunMode).stubs().will(returnValue((uint32_t)RT_RUN_MODE_ONLINE));
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemConvertAddr).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(halAsyncDmaCreate).stubs().will(invoke(halAsyncDmaCreateStub));
     MOCKER(halAsyncDmaDestory).stubs().will(invoke(halAsyncDmaDestoryStub));
     TaskInfo* task = device_->GetTaskFactory()->Alloc(stream_, TS_TASK_TYPE_MEMCPY, error);
     EXPECT_NE(task, nullptr);
+    task->sqeNum = 2U;
     InitByStream(task, stream_);
-    MemcpyAsyncTaskInitV3(task, kind, src, dst, count, 0, NULL);
+    ASSERT_EQ(MemcpyAsyncTaskInitV3(task, kind, src, dst, count, 0, NULL), RT_ERROR_NONE);
 
     rtDavidSqe_t sqe[2];
     TaskSqeInfo sqeInfo = {0ULL, 0ULL};
@@ -971,12 +973,16 @@ TEST_F(ApiTestUb1, ub_async_d2d_dma_submit)
     EXPECT_EQ(error, RT_ERROR_NONE);
     drv_trans_type = RT_MEMCPY_CHANNEL_TYPE_UB;
     MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::GetRunMode).stubs().will(returnValue((uint32_t)RT_RUN_MODE_ONLINE));
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemConvertAddr).stubs().will(returnValue(RT_ERROR_NONE));
     MOCKER(halAsyncDmaCreate).stubs().will(invoke(halAsyncDmaCreateStub));
     MOCKER(halAsyncDmaDestory).stubs().will(invoke(halAsyncDmaDestoryStub));
     TaskInfo* task = device_->GetTaskFactory()->Alloc(stream_, TS_TASK_TYPE_MEMCPY, error);
     EXPECT_NE(task, nullptr);
+    // 发送 SQE 数由上游 AllocTask 按 GetSqeNumForMemcopyAsync 赋值（UB 通道 D2D 为 2），
+    // 工厂直接分配的 task 不经过 AllocTask，需显式赋值以对齐真实链路。
+    task->sqeNum = 2U;
     InitByStream(task, stream_);
-    MemcpyAsyncTaskInitV3(task, kind, src, dst, count, 0, NULL);
+    ASSERT_EQ(MemcpyAsyncTaskInitV3(task, kind, src, dst, count, 0, NULL), RT_ERROR_NONE);
 
     rtDavidSqe_t sqe[2];
     TaskSqeInfo sqeInfo = {0ULL, 0ULL};

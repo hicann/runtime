@@ -93,9 +93,10 @@ TaskInfo* GetStreamTaskInfo(const Device* const dev, uint16_t streamId, uint16_t
     return nullptr;
 }
 
-bool NeedCascadeExpandStream(Stream* captureStm)
+bool NeedCascadeExpandStream(Stream* captureStm, uint32_t sqeNum)
 {
     UNUSED(captureStm);
+    UNUSED(sqeNum);
     return false;
 }
 

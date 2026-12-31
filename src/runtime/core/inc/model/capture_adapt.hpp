@@ -37,8 +37,7 @@ rtError_t SubmitCaptureControlTask(TaskInfo* const task);
 bool TaskTypeIsSupportTaskGroup(const TaskInfo* const task);
 void ConstructStarsSqeForNotifyRecordTask(TaskInfo* taskInfo, uint8_t* const command);
 void ConstructStarsSqeForConditionNotifyWait(TaskInfo* taskInfo, uint8_t* const command);
-
-bool NeedCascadeExpandStream(Stream* captureStm);
+bool NeedCascadeExpandStream(Stream* stream, uint32_t sqeNum);
 rtError_t AllocCaptureTaskByTaskRes(Stream* captureStm, uint32_t sqeNum, TaskInfo** task);
 rtError_t AllocAutoSplitTaskInfo(TaskInfo** taskInfo, Stream* const stm, uint32_t sqeNum);
 TaskInfo* AllocNonCaptureTask(

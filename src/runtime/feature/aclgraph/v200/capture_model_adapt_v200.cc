@@ -91,41 +91,6 @@ rtError_t CaptureModel::BindSqCqAndSendSqe(void)
     return error;
 }
 
-rtError_t CaptureModel::RefreshJettyInfoList()
-{
-    JettyManager* jettyMgr = Context_()->Device_()->GetJettyManager();
-    NULL_PTR_RETURN(jettyMgr, RT_ERROR_INVALID_VALUE);
-    ClearJettyInfoList();
-    for (Stream* stm : StreamList_()) {
-        const int32_t streamId = stm->Id_();
-        for (const JettyType type :
-             {JettyType::JETTY_TYPE_H2D, JettyType::JETTY_TYPE_D2D_IN_BOARD, JettyType::JETTY_TYPE_D2D_CROSS_BOARD}) {
-            StreamJettyContext* jettyCtx = jettyMgr->GetStreamJettyContext(streamId, type);
-            if (jettyCtx == nullptr || jettyCtx->jettyHandle == 0U || jettyCtx->filledWqeCount == 0U) {
-                continue;
-            }
-            JettyInfo jettyInfo = {};
-            const rtError_t ret = jettyMgr->GetJettyInfoForStream(streamId, type, jettyInfo);
-            COND_RETURN_ERROR(
-                (ret != RT_ERROR_NONE), ret, "GetJettyInfoForStream failed, stream_id=%d, type=%s(%d), retCode=%#x.",
-                streamId, JettyTypeName(type), static_cast<int32_t>(type), ret);
-
-            UbAsyncJettyInfo info = {};
-            info.dieId = static_cast<uint16_t>(std::min(jettyInfo.dieId, static_cast<uint32_t>(UINT16_MAX)));
-            info.functionId = static_cast<uint16_t>(std::min(jettyInfo.functionId, static_cast<uint32_t>(UINT16_MAX)));
-            info.jettyId = static_cast<uint16_t>(std::min(jettyInfo.jettyId, static_cast<uint32_t>(UINT16_MAX)));
-            const uint32_t piVal = jettyCtx->capacity - jettyCtx->filledWqeCount;
-            if ((piVal == 0U) || (piVal == jettyCtx->capacity)) {
-                continue;
-            }
-            info.piValue = static_cast<uint16_t>(piVal);
-            info.sqId = stm->GetSqId();
-            SetJettyInfo(info);
-        }
-    }
-    return RT_ERROR_NONE;
-}
-
 rtError_t CaptureModel::BindJettyForUbdma()
 {
     COND_PROC((!IsSoftwareSqEnable()) || (!Runtime::Instance()->GetConnectUbFlag()), return RT_ERROR_NONE);
@@ -155,8 +120,8 @@ rtError_t CaptureModel::BindJettyForUbdma()
     }
 
     // jetty 可能因回收而更换，清空旧 info 列表,重新添加
-    rtError_t error = RefreshJettyInfoList();
-    ERROR_RETURN_MSG_INNER(error, "RefreshJettyInfoList failed, model_id=%u, retCode=%#x.", Id_(), error);
+    const rtError_t error = StreamJettyHandler::RefreshModelJettyInfoList(this);
+    ERROR_RETURN_MSG_INNER(error, "RefreshModelJettyInfoList failed, model_id=%u, retCode=%#x.", Id_(), error);
 
     // graph replay 走这里更新PI表，首次 launch 在 alloc sq 后创建PI表
     if (IsUseDwqe() && IsSendSqe()) {

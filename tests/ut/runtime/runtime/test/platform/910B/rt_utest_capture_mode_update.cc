@@ -40,6 +40,7 @@
 #include "capture_model_enum_desc.hpp"
 #include "cond_handle/cond_handle.hpp"
 #include "raw_device.hpp"
+#include "jetty_manager.h"
 #include "module.hpp"
 #include "notify.hpp"
 #include "event.hpp"
@@ -225,6 +226,20 @@ static void CheckSplitMemsetCapture(const uint32_t elementSize, const uint32_t v
     const bool originalUb = runtime->GetConnectUbFlag();
     ScopeGuard restoreUb([runtime, originalUb]() { runtime->SetConnectUbFlag(originalUb); });
     runtime->SetConnectUbFlag(ub);
+    std::unique_ptr<JettyManager> previousJettyManager;
+    RawDevice* jettyManagerOwner = nullptr;
+    ScopeGuard restoreJettyManager([&jettyManagerOwner, &previousJettyManager]() {
+        if (jettyManagerOwner != nullptr) {
+            jettyManagerOwner->jettyManager_ = std::move(previousJettyManager);
+        }
+    });
+    if (ub) {
+        auto* const rawDevice = dynamic_cast<RawDevice*>(streamImpl->Device_());
+        ASSERT_NE(rawDevice, nullptr);
+        previousJettyManager = std::move(rawDevice->jettyManager_);
+        rawDevice->jettyManager_ = std::make_unique<JettyManager>(rawDevice->Id_());
+        jettyManagerOwner = rawDevice;
+    }
     ASSERT_EQ(rtStreamBeginCapture(stream, RT_STREAM_CAPTURE_MODE_GLOBAL), RT_ERROR_NONE);
     if (elementSize == sizeof(uint32_t)) {
         ASSERT_EQ(rtMemsetD32Async(dst, bytes, value, count, stream), RT_ERROR_NONE);

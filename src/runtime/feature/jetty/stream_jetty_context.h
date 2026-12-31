@@ -22,8 +22,21 @@ namespace runtime {
 
 class Driver;
 
+constexpr uint32_t JETTY_MAX_CASCADE_NUM = 9U;
+constexpr uint32_t JETTY_QUEUE_MIN_DEPTH = 64U;
+constexpr uint32_t JETTY_QUEUE_MAX_DEPTH = 32768U;
+constexpr uint32_t JETTY_QUEUE_NOP_MAX_NUM = 100U; // 补齐所需的 NOP 不多于 100 个时直接使用当前档位
+
+struct TaskJettySlice {
+    uint64_t jettyHandle = 0ULL; // 当前分片对应的实际 handle
+    uint32_t wqeCount = 0U; // 当前 Jetty 切片的有效WQE数，也是某个 Task 中的某一个 UB DB SQE的PI值
+};
+
 struct TaskWqeRecord {
-    uint32_t wqeCount = 0U;
+    uint32_t wqeCount = 0U;              // 当前任务实际生成的有效 WQE 数量，不含 NOP
+    uint32_t hostWqeBufferFirstPos = 0U; // 当前异步拷贝任务第一个WQE的在host wqe buffer中的位置
+    std::vector<TaskJettySlice>
+        jettySlices; // 当前任务最终被分到哪些 Jetty，以及每个 Jetty 承担多少个 WQE，在Capture End 阶段填充
 };
 
 struct StreamJettyContext {
@@ -37,17 +50,22 @@ struct StreamJettyContext {
     uint32_t filledWqeCount = 0U;
     uint32_t capacity = 0U;
 
-    // Memcpy tasks and their WQE conversion results.
+    // Record of tasks that need jetty info patch: (taskInfo pointer, taskWqeRecord)
     std::vector<std::pair<TaskInfo*, TaskWqeRecord>> taskWqeRecords;
     JettyType jettyType = JettyType::JETTY_TYPE_MAX;
-    JettyAllocMode allocMode = JettyAllocMode::POOLED;
-    uint64_t jettyHandle = 0ULL;
+    // 按分段顺序，保存当前 context 每一段 Jetty 的深度及handle
+    std::vector<std::pair<uint32_t, uint64_t>> jettyHandleList;
     ModelType modelType = ModelType::RT_MODEL_CAPTURE_MODEL;
 
+    uint8_t* GetWqeBufferByPos(uint32_t hostWqeBufferPos) const;
     uint8_t* GetNextWqeBuffer() const;
     rtError_t ExpandCapacity(Driver* driver);
-    rtError_t RoundUpCapacity(Driver* driver, uint32_t deviceId);
     void ReleaseBuffers(Driver* driver);
+
+    rtError_t OrchestrateJetty(std::vector<uint32_t>& depths);
+    static rtError_t OrchestrateJetty(uint32_t wqeCount, std::vector<uint32_t>& depths);
+    bool HasBoundJetty() const;
+    static uint32_t CalcTaskWqeCountInJetty(const TaskWqeRecord& record, uint64_t sliceBegin, uint32_t depth);
 
 private:
     rtError_t AllocWqeBuffer(Driver* driver);

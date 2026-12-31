@@ -6121,7 +6121,7 @@ void CloudV2CaptureModelTest::CheckFlattenedLogicSqBuild(
             (void)ctx->StreamDestroy(source, true);
         }
     });
-    const uint32_t reserve = CAPTURE_TASK_RESERVED_NUM + dev->GetDevProperties().expandStreamRsvTaskNum;
+    const uint32_t reserve = MODEL_STREAM_RESERVED_SQE_NUM + dev->GetDevProperties().expandStreamRsvTaskNum;
     constexpr uint32_t threshold = 4U;
     MOCKER_CPP(&LogicSq::GetLogicSqDepth).stubs().will(returnValue(reserve + threshold));
     MOCKER(GetSendSqeNum).stubs().will(invoke(+[](TaskInfo* task) { return static_cast<uint32_t>(task->sqeNum); }));
@@ -6306,7 +6306,7 @@ TEST_F(CloudV2CaptureModelTest, RdmaSinkKeepsModelCounterAfterFlattenAndUpdate)
         .with(eq(TS_FEATURE_ACLGRAPH_COND_OP))
         .will(returnValue(true));
     MOCKER(CheckCaptureModelSupportSoftwareSq).stubs().will(returnValue(RT_ERROR_NONE));
-    const uint32_t testDepth = CAPTURE_TASK_RESERVED_NUM + dev->GetDevProperties().expandStreamRsvTaskNum + 2U;
+    const uint32_t testDepth = MODEL_STREAM_RESERVED_SQE_NUM + dev->GetDevProperties().expandStreamRsvTaskNum + 2U;
     MOCKER_CPP(&LogicSq::GetLogicSqDepth).stubs().will(returnValue(testDepth));
     MOCKER_CPP(&CaptureModel::CreateLogicSqActiveTask).stubs().will(returnValue(RT_ERROR_NONE));
     rtStream_t stream = nullptr;
