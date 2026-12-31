@@ -76,6 +76,20 @@ class GenerateRuntimeApiStubsTest(unittest.TestCase):
             text=True,
         )
 
+    def test_distinct_stub_output_paths(self):
+        product = self.write_product("RUNTIME_API_CATALOG_VERSION(1)\nRUNTIME_API_STUB(rtNoop)\n")
+        for output, report, tests in (("a", "a", "b"), ("a", "b", "a"), ("a", "b", "b")):
+            with self.subTest(report=report, tests=tests):
+                result = subprocess.run(
+                    [sys.executable, str(GENERATOR_PATH), "--catalog", str(self.catalog_path),
+                     "--product-def", str(product), "--product", "test", "--output", output,
+                     "--report", report, "--test-output", tests],
+                    cwd=self.root, capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("distinct paths", result.stderr)
+                self.assertFalse((self.root / output).exists())
+
     def test_block_comment_between_type_and_parameter_name(self):
         self.catalog_path.write_text(
             CATALOG.replace("int32_t value", "int32_t/* parameter */value", 1),

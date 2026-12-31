@@ -344,6 +344,12 @@ def main() -> None:
     parser.add_argument("--test-output", type=Path)
     args = parser.parse_args()
 
+    outputs = [args.output, args.report]
+    if args.test_output is not None:
+        outputs.append(args.test_output)
+    if len({path.resolve() for path in outputs}) != len(outputs):
+        parser.error("--output, --report and --test-output must use distinct paths")
+
     catalog_version, catalog = parse_catalog(args.catalog)
     product_version, stub_names, product_stub_visibility, visibility_overrides = parse_product_def(args.product_def)
     if product_version != catalog_version:
