@@ -120,6 +120,7 @@ set(adumpBaseUtestSrcList
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/common/common_file_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/common/common_sys_utils_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/common/platform_impl_utest.cpp
+    ${ADUMP_BASE_UT_ROOT_PATH}/testcase/common/adump_platform_api_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/dump_manager/dump_manager_utest.cpp
 ${ADUMP_BASE_UT_ROOT_PATH}/testcase/dump_manager/adump_concurrency_utest.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/testcase/dump_manager/kfc_resource_init_utest.cpp

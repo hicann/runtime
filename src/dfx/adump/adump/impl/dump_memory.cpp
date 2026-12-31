@@ -34,10 +34,6 @@ constexpr uint16_t ADUMP_MODULE_NAME_U16 = static_cast<uint16_t>(IDEDD);
 // 驱动确定性"不支持 pcie through 地址区间查询"的进程级标记（见 InitPcieThroughAddrRanges）。
 // 与调用时机无关，置位后永久关闭检测，避免无 context 的回调线程反复 ioctl。
 std::atomic<bool> g_pcieThroughUnsupported{false};
-// rt 层把驱动的 RT_ERROR_DRV_NOT_SUPPORT 转成 ACL_ERROR_RT_FEATURE_NOT_SUPPORT 返回
-// （见 src/runtime/api/api_c_host_memory.cc 的 COND_RETURN_WITH_NOLOG）。此处用字面量
-// 而非 acl 错误码头，避免 adump 为了一个错误码额外引入 acl 头依赖。
-constexpr rtError_t RT_PCIE_THROUGH_UNSUPPORTED = 207000;
 
 // D2H 拷贝必须在**自有线程**里执行：HDC 接收回调线程里调用任何 runtime 接口
 // （rtMallocHost / rtSetDevice / rtCtxSetCurrent）都会在驱动侧重入死锁，
@@ -157,7 +153,7 @@ void* DoRtCopyToHost(const void* mem, uint64_t memSize)
 
 } // namespace
 
-int32_t DumpMemory::CheckDeviceMemory(int32_t deviceId, const void* addr)
+DeviceAddrCheckResult DumpMemory::CheckDeviceAddr(int32_t deviceId, const void* addr)
 {
     uint64_t* deviceAddr[1] = {static_cast<uint64_t*>(const_cast<void*>(addr))};
     rtMemInfo_t memInfo{};
@@ -165,11 +161,29 @@ int32_t DumpMemory::CheckDeviceMemory(int32_t deviceId, const void* addr)
     memInfo.addrInfo.cnt = 1;
     memInfo.addrInfo.memType = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_RSVD_TYPE;
     memInfo.addrInfo.flag = true;
-    rtError_t ret = rtMemGetInfoByType(deviceId, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
+    const rtError_t ret = rtMemGetInfoByType(deviceId, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
+    if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+        IDE_LOGD(
+            "Device %d does not support addr check, skip the check and copy data directly, ret: 0x%X, addr: %p.",
+            deviceId, static_cast<uint32_t>(ret), addr);
+        return DeviceAddrCheckResult::kNotSupported;
+    }
     if ((ret != RT_ERROR_NONE) || (memInfo.addrInfo.flag == false)) {
         IDE_LOGE(
-            "Address[%p] is the valid address of device: %d, ret: %d, check flag: %u", addr, deviceId, ret,
-            memInfo.addrInfo.flag);
+            "Address[%p] is the valid address of device: %d, ret: %d, check flag: %u", addr, deviceId,
+            static_cast<int32_t>(ret), memInfo.addrInfo.flag);
+        return DeviceAddrCheckResult::kInvalid;
+    }
+    return DeviceAddrCheckResult::kValid;
+}
+
+int32_t DumpMemory::CheckDeviceMemory(int32_t deviceId, const void* addr)
+{
+    const DeviceAddrCheckResult checkResult = CheckDeviceAddr(deviceId, addr);
+    if (checkResult == DeviceAddrCheckResult::kNotSupported) {
+        return ADUMP_SUCCESS;
+    }
+    if (checkResult == DeviceAddrCheckResult::kInvalid) {
         return ADUMP_FAILED;
     }
     return ADUMP_SUCCESS;
@@ -462,9 +476,8 @@ std::map<uint32_t, std::vector<PcieThroughAddrRange>> DumpMemory::pcieThroughRan
 // 均为暂时态，留待持 context 时机重查；驱动确定性不支持置全局标记永久关闭）。
 bool DumpMemory::QueryPcieThroughRanges(uint32_t devId, std::vector<PcieThroughAddrRange>& outRanges)
 {
-    // 驱动确定性不支持（ACL_ERROR_RT_FEATURE_NOT_SUPPORT = 207000，由 rt 层把
-    // RT_ERROR_DRV_NOT_SUPPORT 转换而来）——与调用时机/是否注册无关，永久关闭，
-    // 避免无 context 的回调线程每个 tensor 都白打一次 ioctl。
+    // 驱动确定性不支持（ACL_ERROR_RT_FEATURE_NOT_SUPPORT = 207000）——与调用时机/是否注册无关，
+    // 永久关闭，避免无 context 的回调线程每个 tensor 都白打一次 ioctl。
     if (g_pcieThroughUnsupported.load()) {
         return false;
     }
@@ -484,7 +497,7 @@ bool DumpMemory::QueryPcieThroughRanges(uint32_t devId, std::vector<PcieThroughA
         //    aclInit 时机必然取不到 ctx，留待持 context 的下发路径重查；
         //  - count == 0：查询成功但用户可能尚未 aclrtHostRegister，随后会变为非 0。
         // 代价：未预热成功前每次判向多一次 ioctl（成功后即转为只读缓存）。
-        if (rtRet == RT_PCIE_THROUGH_UNSUPPORTED) {
+        if (rtRet == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
             g_pcieThroughUnsupported.store(true);
             IDE_LOGI("Pcie through addr range unsupported by driver, disable detection permanently, devId: %u.", devId);
             return false;

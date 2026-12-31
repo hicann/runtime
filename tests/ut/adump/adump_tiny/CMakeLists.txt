@@ -43,7 +43,6 @@ set(adumpTinySrcList
     ${SRC_CODE_ROOT_PATH}/adcore/common/thread_without_attr.cpp
     ${SRC_CODE_ROOT_PATH}/adcore/hdc/hdc_api_stub.cpp
 
-    ${SRC_CODE_ROOT_PATH}/adump/common/adump_platform_api/adump_platform_api_device.cpp
     ${SRC_CODE_ROOT_PATH}/adump/operator/operator_preliminary/operator_preliminary_device.cpp
 
     ${SRC_CODE_ROOT_PATH}/adump/impl/dump_datatype.cpp
@@ -64,7 +63,6 @@ set(adumpTinyUtestSrcList
     ${ADUMP_TINY_UT_ROOT_PATH}/testcase/hdc_api_stub_utest.cpp
     ${ADUMP_TINY_UT_ROOT_PATH}/testcase/adump_api_platform_utest.cpp
     ${ADUMP_TINY_UT_ROOT_PATH}/testcase/dump_printf_utest.cpp
-    ${ADUMP_TINY_UT_ROOT_PATH}/testcase/adump_platform_api_device_utest.cpp
     ${ADUMP_TINY_UT_ROOT_PATH}/testcase/operator_preliminary_device_utest.cpp
     ${ADUMP_TINY_UT_ROOT_PATH}/testcase/main.cpp
 )
@@ -73,7 +71,6 @@ set(adumpTinyStubSrcList
     ${ADUMP_BASE_UT_ROOT_PATH}/stub/slog_stub.cpp
     ${ADUMP_TINY_UT_ROOT_PATH}/stub/mmpa_stub.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/stub/runtime_stub.cpp
-    ${ADUMP_BASE_UT_ROOT_PATH}/stub/platform_info_stub.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/stub/drv_stub.cpp
     ${ADUMP_BASE_UT_ROOT_PATH}/stub/error_manager_stub.cpp
 )

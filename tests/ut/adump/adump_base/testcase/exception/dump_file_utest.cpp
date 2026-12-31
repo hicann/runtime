@@ -25,6 +25,7 @@
 #include "hccl_mc2_define.h"
 #include "dump_manager.h"
 #include "runtime_stub.h"
+#include "error_codes/rt_error_codes.h"
 
 using namespace Adx;
 namespace {
@@ -152,6 +153,8 @@ TEST_F(DumpFileUtest, Test_SetOpAttr)
 
     DumpFileChecker checker;
     EXPECT_EQ(checker.Load(dumpFilePath), true);
+    // FreeHost 被 mock 为桩，需由用例释放 malloc 的内存，避免泄漏
+    free(fakeHostData);
 }
 
 TEST_F(DumpFileUtest, Test_DumpDataWithCcMode)
@@ -534,6 +537,33 @@ TEST_F(DumpFileExtraUtest, WriteDeviceDataToFile_CheckAddrFailed_UsesDefaultMem)
     // LogIsOtherDeviceAddress + AllocDefaultMemory + Write path covered
     (void)ret;
     EXPECT_TRUE(true);
+}
+
+// 芯片不支持地址预校验（207000）：跳过校验直接尝试 D2H 拷贝，拷贝成功则正常落盘
+TEST_F(DumpFileExtraUtest, WriteDeviceDataToFile_AddrCheckNotSupported_TryCopy)
+{
+    std::string dumpPath = "/tmp/adump_extra_addrcheck_unsupported.bin";
+    DumpFile dumpFile(0, dumpPath);
+    dumpFile.SetHeader("op_addrcheck_unsupported");
+
+    TensorInfoV2 ti = MakeValidTensorInfo(TensorType::INPUT, 0U);
+    std::vector<DumpTensor> inputs;
+    inputs.emplace_back(ti);
+    dumpFile.SetInputTensors(inputs);
+
+    int64_t fakeData[16] = {1, 2, 3, 4};
+    void* fakeHostData = malloc(sizeof(fakeData));
+    ASSERT_NE(fakeHostData, nullptr);
+    memcpy(fakeHostData, fakeData, sizeof(fakeData));
+    MOCKER(rtMemGetInfoByType).stubs().will(returnValue(static_cast<rtError_t>(ACL_ERROR_RT_FEATURE_NOT_SUPPORT)));
+    MOCKER(&DumpMemory::CopyDeviceToHostDirect).expects(once()).will(returnValue(fakeHostData));
+    MOCKER(&DumpMemory::FreeHost).expects(once());
+
+    std::vector<std::string> localRecord;
+    int32_t ret = dumpFile.Dump(localRecord);
+    EXPECT_EQ(ret, ADUMP_SUCCESS);
+    // FreeHost 被 mock 为桩，需由用例释放 malloc 的内存，避免泄漏
+    free(fakeHostData);
 }
 
 // ============================================================================

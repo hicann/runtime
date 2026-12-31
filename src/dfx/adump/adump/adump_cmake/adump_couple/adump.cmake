@@ -37,12 +37,11 @@ set(adumpSrcList
     ${ADUMP_ADUMP_DIR}/device/adx_dump_soc_api.cpp
 )
 
-# MODULE_EXT 由 build.sh --module_extension=<VALUE> 传入，非空时标识需隐藏的类产品。
 if(ENABLE_NPUF10 STREQUAL true OR
     PRODUCT STREQUAL "npuf10" OR
     PRODUCT STREQUAL "ascend310" OR
     PRODUCT STREQUAL "ascend035" OR
-    (DEFINED MODULE_EXT AND NOT (MODULE_EXT STREQUAL "")))
+    ADUMP_ENABLE_MODULE_EXT)
     list(APPEND adumpSrcList
         ${ADUMP_DIR}/adcore/common/thread_without_attr.cpp
     )

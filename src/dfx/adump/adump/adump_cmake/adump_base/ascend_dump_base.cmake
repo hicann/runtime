@@ -8,6 +8,18 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # -----------------------------------------------------------------------------------------------------------
 
+# 预留变量：由外部构建入口注入；开源默认构建为空。
+# 用 if(NOT DEFINED) 守卫，避免子目录 CACHE 声明清空父作用域已注入的普通变量。
+if(NOT DEFINED ADUMP_MODULE_EXT_PLATFORM_CPP)
+    set(ADUMP_MODULE_EXT_PLATFORM_CPP "" CACHE STRING "Reserved: extension platform source files")
+endif()
+if(NOT DEFINED ADUMP_MODULE_EXT_PLATFORM_INC)
+    set(ADUMP_MODULE_EXT_PLATFORM_INC "" CACHE STRING "Reserved: extension platform include dirs")
+endif()
+if(NOT DEFINED ADUMP_MODULE_EXT_COMPILE_DEFINITIONS)
+    set(ADUMP_MODULE_EXT_COMPILE_DEFINITIONS "" CACHE STRING "Reserved: extension platform compile definitions")
+endif()
+
 set(ascendDumpBaseSrcList
     ${ADUMP_ADUMP_DIR}/adx_dump_process.cpp
     ${ADUMP_ADUMP_DIR}/adx_dump_record.cpp
@@ -17,6 +29,7 @@ set(ascendDumpBaseSrcList
     ${ADUMP_ADUMP_DIR}/common/platform/cloud_v5_platform.cpp
     ${ADUMP_ADUMP_DIR}/common/platform/cloud_v6_platform.cpp
     ${ADUMP_ADUMP_DIR}/common/platform/dc_platform.cpp
+    ${ADUMP_ADUMP_DIR}/common/adump_platform_api/adump_platform_api.cpp
     ${ADUMP_ADUMP_DIR}/common/file.cpp
     ${ADUMP_ADUMP_DIR}/common/json_parser.cpp
     ${ADUMP_ADUMP_DIR}/common/lib_path.cpp
@@ -65,15 +78,21 @@ set(ascendDumpBaseSrcList
     ${ADUMP_ADUMP_DIR}/printf/hifloat.cpp
 )
 
+# 模块扩展平台源文件需排在默认源文件列表之前，保证其静态注册对象先于AdumpInit构造，避免静态初始化顺序竞态。
+set(ascendDumpExtPlatformSrcList "")
+if(ADUMP_ENABLE_MODULE_EXT)
+    set(ascendDumpExtPlatformSrcList ${ADUMP_MODULE_EXT_PLATFORM_CPP})
+endif()
+
 set(ascendDumpCoupleBaseSrcList
+    ${ascendDumpExtPlatformSrcList}
     ${ascendDumpBaseSrcList}
-    ${ADUMP_ADUMP_DIR}/common/adump_platform_api/adump_platform_api_device.cpp
     ${ADUMP_ADUMP_DIR}/operator/operator_preliminary/operator_preliminary_device.cpp
 )
 
 set(ascendDumpDeCoupleBaseSrcList
+    ${ascendDumpExtPlatformSrcList}
     ${ascendDumpBaseSrcList}
-    ${ADUMP_ADUMP_DIR}/common/adump_platform_api/adump_platform_api.cpp
     ${ADUMP_ADUMP_DIR}/operator/operator_preliminary/operator_preliminary.cpp
     ${ADUMP_ADUMP_DIR}/operator/operator_preliminary/operator_preliminary_platform.cpp
 )
@@ -107,6 +126,11 @@ set(ascendDumpBaseHeaderList
 set(ascendDumpBaseCompileDefinitions
     RT_RUNTIME_DISABLE_DEPRECATED_WARNINGS
 )
+
+if(ADUMP_ENABLE_MODULE_EXT)
+    list(APPEND ascendDumpBaseHeaderList ${ADUMP_MODULE_EXT_PLATFORM_INC})
+    list(APPEND ascendDumpBaseCompileDefinitions ${ADUMP_MODULE_EXT_COMPILE_DEFINITIONS})
+endif()
 
 set(ascendDumpBaseCompileOptions
     -fno-common

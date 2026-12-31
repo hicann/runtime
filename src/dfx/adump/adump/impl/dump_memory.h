@@ -28,8 +28,20 @@ struct PcieThroughAddrRange {
 // IsPcieThroughAddr 的"任意设备"哨兵值（并集判定）
 constexpr uint32_t PCIE_THROUGH_ANY_DEVICE = 0xFFFFFFFFU;
 
+// 设备地址预校验结果（rtMemGetInfoByType ADDR_CHECK）
+enum class DeviceAddrCheckResult : int32_t {
+    kValid = 0,        // 校验通过
+    kInvalid = 1,      // 地址非法或校验接口返回其他错误
+    kNotSupported = 2, // 芯片/驱动不支持该接口（207000），调用方应跳过校验直接尝试拷贝
+};
+
 class DumpMemory {
 public:
+    // 设备地址预校验统一封装：rtMemGetInfoByType(RT_MEM_INFO_TYPE_ADDR_CHECK)。
+    // 返回 kNotSupported 表示芯片/驱动不支持该接口（ACL_ERROR_RT_FEATURE_NOT_SUPPORT=207000），
+    // 调用方按"跳过地址预校验、直接尝试 rtMemcpy/D2H"处理，而不是判定地址非法。
+    // 地址非法（kInvalid）时在本函数内打印错误日志
+    static DeviceAddrCheckResult CheckDeviceAddr(int32_t deviceId, const void* addr);
     static int32_t CheckDeviceMemory(int32_t deviceId, const void* addr);
     // 普通 host → host 拷贝：rtMallocHost + RT_MEMCPY_HOST_TO_HOST（master 既有语义）。
     // 适用栈上/堆上普通 host 结构体搬家（如异常现场 rtExceptionInfo 拷给恢复线程）；

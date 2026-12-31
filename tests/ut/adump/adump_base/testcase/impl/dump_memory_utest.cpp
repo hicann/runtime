@@ -11,6 +11,8 @@
 #include "mockcpp/mockcpp.hpp"
 #include "dump_memory.h"
 #include "runtime/mem.h"
+#include "error_codes/rt_error_codes.h"
+#include "adump_pub.h"
 
 using namespace Adx;
 
@@ -166,4 +168,28 @@ TEST_F(DumpMemoryUtest, Test_CopyDeviceToHost_RetryAfterRebindSuccess)
     void* hostMem = DumpMemory::CopyDeviceToHost(stubData, sizeof(stubData), 0);
     EXPECT_TRUE(hostMem != nullptr);
     DumpMemory::FreeHost(hostMem);
+}
+
+// 地址预校验统一封装：rtMemGetInfoByType 返回 207000（FEATURE_NOT_SUPPORT）时判为不支持，
+// CheckDeviceMemory 视为通过（跳过校验由调用方直接尝试拷贝）；其他错误判为非法。
+TEST_F(DumpMemoryUtest, Test_CheckDeviceAddr_FeatureNotSupport)
+{
+    const int32_t addr = 0;
+    // 芯片/驱动不支持地址校验接口
+    MOCKER(rtMemGetInfoByType).stubs().will(returnValue(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+    EXPECT_EQ(DumpMemory::CheckDeviceAddr(0, &addr), DeviceAddrCheckResult::kNotSupported);
+    // CheckDeviceMemory 对不支持场景返回成功（不阻断后续拷贝）
+    EXPECT_EQ(DumpMemory::CheckDeviceMemory(0, &addr), ADUMP_SUCCESS);
+    GlobalMockObject::verify();
+
+    // 其他错误码仍判为地址非法
+    MOCKER(rtMemGetInfoByType).stubs().will(returnValue(static_cast<rtError_t>(1)));
+    EXPECT_EQ(DumpMemory::CheckDeviceAddr(0, &addr), DeviceAddrCheckResult::kInvalid);
+    EXPECT_EQ(DumpMemory::CheckDeviceMemory(0, &addr), ADUMP_FAILED);
+    GlobalMockObject::verify();
+
+    // 正常返回且 flag=true 判为合法
+    MOCKER(rtMemGetInfoByType).stubs().will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(DumpMemory::CheckDeviceAddr(0, &addr), DeviceAddrCheckResult::kValid);
+    EXPECT_EQ(DumpMemory::CheckDeviceMemory(0, &addr), ADUMP_SUCCESS);
 }

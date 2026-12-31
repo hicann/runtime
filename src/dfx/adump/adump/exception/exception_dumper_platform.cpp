@@ -16,6 +16,7 @@
 #include "dump_core.h"
 #include "dump_memory.h"
 #include "exception_dumper.h"
+#include "adump_platform_manager.h"
 
 namespace Adx {
 namespace {
@@ -32,6 +33,13 @@ int32_t ExceptionDumper::LoadTensorPluginLib()
 int32_t ExceptionDumper::DumpArgsException(
     const rtExceptionInfo& exception, const std::string& dumpPath, const ExceptionRegInfo& regInfo)
 {
+    // 不支持快恢的平台不按超时阈值跳过，直接走正常 L0 异常 dump
+    const auto* plat = ExceptionDumpManager::Get();
+    if ((plat != nullptr) && !plat->IsSupportFastRecovery()) {
+        IDE_LOGI("Platform does not support fast recovery, skip timeout check and dump args exception.");
+        return DumpArgsExceptionInner(exception, dumpPath, regInfo);
+    }
+
     // L0 exception dump: support fast recovery
     uint32_t timeout = 0;
     rtError_t ret = rtGetOpExecuteTimeoutV2(&timeout);

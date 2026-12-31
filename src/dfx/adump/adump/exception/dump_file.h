@@ -63,7 +63,7 @@ private:
     };
     int32_t WriteDeviceDataToFile(const DeviceData& devData) const;
     bool CheckDeviceDataAddr(const DeviceData& devData, bool& isPcieThrough) const;
-    void LogIsOtherDeviceAddress(const DeviceData& devData, rtMemInfo_t& memInfo) const;
+    void LogIsOtherDeviceAddress(const DeviceData& devData) const;
     int32_t AllocDefaultMemory(void** hostPtr, uint64_t size) const;
 #if !defined(ADUMP_SOC_HOST) || ADUMP_SOC_HOST == 1
     bool SupportDumpMc2spaces() const;

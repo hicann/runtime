@@ -16,6 +16,30 @@ set(ADUMP_DEPENDENCE_INC "${ADUMP_DIR}/inc")
 # set top path of runtime
 get_filename_component(PROJECT_TOP_DIR "${ADUMP_DIR}/../../../" ABSOLUTE)
 
+# 模块扩展总开关：MODULE_EXT 为 TRUE/ON/1（不区分大小写）时启用，其他值默认不进入。
+set(ADUMP_ENABLE_MODULE_EXT OFF)
+if(DEFINED MODULE_EXT)
+    string(TOUPPER "${MODULE_EXT}" ADUMP_MODULE_EXT_UPPER)
+    if(ADUMP_MODULE_EXT_UPPER STREQUAL "TRUE" OR
+        ADUMP_MODULE_EXT_UPPER STREQUAL "ON" OR
+        ADUMP_MODULE_EXT_UPPER STREQUAL "1")
+        set(ADUMP_ENABLE_MODULE_EXT ON)
+    endif()
+    unset(ADUMP_MODULE_EXT_UPPER)
+endif()
+
+if(ADUMP_ENABLE_MODULE_EXT)
+    if(NOT DEFINED ADUMP_MODULE_EXT_ROOT OR "${ADUMP_MODULE_EXT_ROOT}" STREQUAL "")
+        get_filename_component(ADUMP_MODULE_EXT_ROOT
+            "${PROJECT_TOP_DIR}/../modext/runtime_modext/src/dfx/adump" ABSOLUTE)
+    endif()
+    set(ADUMP_MODULE_EXT_CMAKE "${ADUMP_MODULE_EXT_ROOT}/cmake/adump_module_ext.cmake")
+    if(NOT EXISTS "${ADUMP_MODULE_EXT_CMAKE}")
+        message(FATAL_ERROR "Adump module ext cmake not found: ${ADUMP_MODULE_EXT_CMAKE}")
+    endif()
+    include("${ADUMP_MODULE_EXT_CMAKE}")
+endif()
+
 add_subdirectory(adcore)
 add_subdirectory(adump)
 install_package(

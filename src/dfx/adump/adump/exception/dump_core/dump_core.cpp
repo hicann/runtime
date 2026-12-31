@@ -305,14 +305,10 @@ int32_t DumpCore::D2HMemcpyWithCheck(const GlobalMemInfo& memInfo, std::string& 
     const bool isPcieThrough =
         DumpMemory::IsPcieThroughAddr(reinterpret_cast<void*>(memInfo.devAddr), memInfo.size, devId_);
     if (!isPcieThrough) {
-        rtMemInfo_t info{};
-        uint64_t* deviceAddr[1] = {reinterpret_cast<uint64_t*>(memInfo.devAddr)};
-        info.addrInfo.addr = static_cast<uint64_t**>(deviceAddr);
-        info.addrInfo.cnt = 1;
-        info.addrInfo.memType = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_RSVD_TYPE;
-        info.addrInfo.flag = true;
-        rtError_t rtRet = rtMemGetInfoByType(static_cast<int32_t>(devId_), RT_MEM_INFO_TYPE_ADDR_CHECK, &info);
-        if ((rtRet != RT_ERROR_NONE) || (info.addrInfo.flag == false)) {
+        const DeviceAddrCheckResult checkResult =
+            DumpMemory::CheckDeviceAddr(static_cast<int32_t>(devId_), reinterpret_cast<const void*>(memInfo.devAddr));
+        // kNotSupported：芯片/驱动不支持地址预校验，跳过校验直接尝试 D2H 拷贝
+        if (checkResult == DeviceAddrCheckResult::kInvalid) {
             IDE_LOGE("Check global memory addr 0x%llx invalid", memInfo.devAddr);
             return ADUMP_FAILED;
         }

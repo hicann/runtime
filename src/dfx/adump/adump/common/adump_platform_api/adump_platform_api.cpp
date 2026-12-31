@@ -13,21 +13,30 @@
 #include "adx_log.h"
 
 namespace Adx {
-inline bool GetPlatformInfo(const std::string socVersion, fe::PlatformInfo& platInfo, fe::OptionalInfo& optionalInfo)
+namespace {
+bool GetPlatformInfo(const std::string& socVersion, fe::PlatformInfo& platInfo, fe::OptionalInfo& optionalInfo)
 {
     const uint32_t initRet = fe::PlatformInfoManager::GeInstance().InitializePlatformInfo();
-    IDE_CTRL_VALUE_FAILED(initRet == 0U, return false, "Init platform info failed, ret is %u", initRet);
-    uint32_t ret = fe::PlatformInfoManager::GeInstance().GetPlatformInfo(socVersion, platInfo, optionalInfo);
-    IDE_CTRL_VALUE_FAILED(ret == 0U, return false, "Failed to get platform info, ret is %u", ret);
+    if (initRet != 0U) {
+        IDE_LOGW("Init platform info failed, socVersion: %s, ret: %u.", socVersion.c_str(), initRet);
+        return false;
+    }
+    const uint32_t ret = fe::PlatformInfoManager::GeInstance().GetPlatformInfo(socVersion, platInfo, optionalInfo);
+    if (ret != 0U) {
+        IDE_LOGW("Failed to get platform info, socVersion: %s, ret: %u.", socVersion.c_str(), ret);
+        return false;
+    }
     return true;
 }
+} // namespace
 
 bool AdumpPlatformApi::GetUBSizeAndCoreNum(const std::string& socVersion, PlatformType platform, PlatformData& data)
 {
-    fe::PlatformInfo platInfo;
-    fe::OptionalInfo optionalInfo;
-    IDE_CTRL_VALUE_FAILED(
-        GetPlatformInfo(socVersion, platInfo, optionalInfo), return false, "Failed to get ub size and core number.");
+    fe::PlatformInfo platInfo{};
+    fe::OptionalInfo optionalInfo{};
+    if (!GetPlatformInfo(socVersion, platInfo, optionalInfo)) {
+        return false;
+    }
 
     auto plat = PlatformReflection<DataDumpInterface>::CreatePlatform(platform);
     IDE_CTRL_VALUE_FAILED(
@@ -44,11 +53,11 @@ bool AdumpPlatformApi::GetUBSizeAndCoreNum(const std::string& socVersion, Platfo
 
 bool AdumpPlatformApi::GetAicoreSizeInfo(const std::string& socVersion, BufferSize& bufferSize)
 {
-    fe::PlatformInfo platInfo;
-    fe::OptionalInfo optionalInfo;
-    IDE_CTRL_VALUE_FAILED(
-        GetPlatformInfo(socVersion, platInfo, optionalInfo), return false,
-        "Failed to read size information from ge platform in GetAicoreSizeInfo.");
+    fe::PlatformInfo platInfo{};
+    fe::OptionalInfo optionalInfo{};
+    if (!GetPlatformInfo(socVersion, platInfo, optionalInfo)) {
+        return false;
+    }
 
     bufferSize.l0aSize = platInfo.ai_core_spec.l0_a_size;
     bufferSize.l0bSize = platInfo.ai_core_spec.l0_b_size;

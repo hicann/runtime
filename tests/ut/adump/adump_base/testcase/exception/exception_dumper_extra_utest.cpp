@@ -19,6 +19,7 @@
 #include "kernel_info_collector.h"
 #include "exception_info_common.h"
 #include "path.h"
+#include "adump_platform_manager.h"
 #include <gtest/gtest.h>
 #include "mockcpp/mockcpp.hpp"
 #include <fstream>
@@ -39,17 +40,25 @@ uint32_t CountingOverwriteCallback(
     }
     return MockCallbackWithOverwrite(exceptionInfo, dumpInfo, dumpSize, realSize, mode);
 }
+
+class NoFastRecoveryTestException : public ExceptionDumpInterface {
+public:
+    bool IsSupportFastRecovery() const override { return false; }
+};
+ADUMP_PLATFORM_REGISTER(ExceptionDumpInterface, static_cast<PlatformType>(100U), NoFastRecoveryTestException);
 } // namespace
 
 class ExceptionDumperExtraUtest : public testing::Test {
 protected:
     void SetUp() override
     {
+        ResetAllPlatformManagers();
         MOCKER(Thread::CreateDetachTaskWithDefaultAttr).stubs().will(returnValue(EN_OK));
         MOCKER(&AdxDumpRecord::RecordDumpDataToQueue).stubs().will(returnValue(true));
     }
     void TearDown() override
     {
+        ResetAllPlatformManagers();
         DumpManager::Instance().Reset();
         GlobalMockObject::verify();
     }
@@ -585,6 +594,31 @@ TEST_F(ExceptionDumperExtraUtest, DumpException_Aicpu_Args_FastRecovery_Rejected
     exception.streamid = 2U;
     exception.expandInfo.type = RT_EXCEPTION_AICPU;
     EXPECT_EQ(dumper.DumpException(exception), ADUMP_FAILED);
+    (void)rtSetOpExecuteTimeOutWithMs(18U * 60U * 1000U);
+}
+
+TEST_F(ExceptionDumperExtraUtest, DumpException_Aicpu_Args_NoFastRecovery_SkipsTimeoutCheck)
+{
+    constexpr uint32_t noFastRecoveryType = 100U;
+    MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(noFastRecoveryType)).will(returnValue(true));
+
+    ExceptionDumper dumper;
+    DumpConfig config;
+    config.dumpStatus = "on";
+    config.dumpPath = "/tmp/adump_aicpu_no_fastrecovery_test";
+    ASSERT_EQ(dumper.ExceptionDumperInit(DumpType::ARGS_EXCEPTION, config), ADUMP_SUCCESS);
+    ASSERT_TRUE(dumper.GetArgsExceptionStatus());
+    (void)rtSetOpExecuteTimeOutWithMs(300U);
+
+    MOCKER(rtGetOpExecuteTimeoutV2).expects(never());
+    MOCKER_CPP(&ExceptionDumper::DumpArgsExceptionInner).expects(once()).will(returnValue(ADUMP_SUCCESS));
+
+    rtExceptionInfo exception = {};
+    exception.deviceid = 0U;
+    exception.taskid = 1U;
+    exception.streamid = 2U;
+    exception.expandInfo.type = RT_EXCEPTION_AICORE;
+    EXPECT_EQ(dumper.DumpException(exception), ADUMP_SUCCESS);
     (void)rtSetOpExecuteTimeOutWithMs(18U * 60U * 1000U);
 }
 

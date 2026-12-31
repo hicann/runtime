@@ -27,6 +27,14 @@
 
 using namespace Adx;
 
+namespace {
+class DpAssertNoFastRecoveryTestException : public ExceptionDumpInterface {
+public:
+    bool IsSupportFastRecovery() const override { return false; }
+};
+ADUMP_PLATFORM_REGISTER(ExceptionDumpInterface, static_cast<PlatformType>(101U), DpAssertNoFastRecoveryTestException);
+} // namespace
+
 class ADX_DUMP_PRINTF_UTEST : public testing::Test {
 protected:
     virtual void SetUp() {}
@@ -925,8 +933,12 @@ TEST_F(ADX_DUMP_PRINTF_UTEST, FLOAT8_E8M0_AdxDumptensor)
 
 class ADX_DUMP_ASSERT_UTEST : public testing::Test {
 protected:
-    virtual void SetUp() {}
-    virtual void TearDown() { GlobalMockObject::verify(); }
+    virtual void SetUp() { ResetAllPlatformManagers(); }
+    virtual void TearDown()
+    {
+        ResetAllPlatformManagers();
+        GlobalMockObject::verify();
+    }
 };
 
 template <typename T>
@@ -1142,6 +1154,24 @@ TEST_F(ADX_DUMP_ASSERT_UTEST, AdxDumpAssert_WithFfts)
 
     delete[] argsAddr;
     delete[] workspace;
+}
+
+TEST_F(ADX_DUMP_ASSERT_UTEST, AdxDumpAssert_NoFastRecovery_SkipsTimeoutCheck)
+{
+    constexpr uint32_t noFastRecoveryType = 101U;
+    MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(noFastRecoveryType)).will(returnValue(true));
+
+    rtExceptionInfo_t exceptionInfo{};
+    exceptionInfo.deviceid = 0U;
+    exceptionInfo.expandInfo.type = RT_EXCEPTION_AICORE;
+    auto& argsInfo = exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs;
+    argsInfo.sizeInfo.infoAddr = nullptr;
+
+    (void)rtSetOpExecuteTimeOutWithMs(300U);
+    MOCKER(rtGetOpExecuteTimeoutV2).expects(never());
+    MOCKER(rtMemcpy).expects(never());
+    AdxAssertCallBack(&exceptionInfo);
+    (void)rtSetOpExecuteTimeOutWithMs(18U * 60U * 1000U);
 }
 
 TEST_F(ADX_DUMP_ASSERT_UTEST, AdxDumpAssert_Check_DumpType)

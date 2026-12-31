@@ -19,6 +19,7 @@
 #include "coredump_register_interface.h"
 #include "dump_exception_stub.h"
 #include "runtime_stub.h"
+#include "error_codes/rt_error_codes.h"
 
 using namespace Adx;
 
@@ -677,6 +678,35 @@ TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_PcieThrough_CopySuccess)
     EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -t"));
     GlobalMockObject::verify();
     SetStubPcieThroughAddrRange(RT_ERROR_NONE, 0U, 0U, 0U);
+    system("rm -r /tmp/adump_coredump_utest");
+}
+
+// 芯片不支持地址预校验（rtMemGetInfoByType 返回 207000）：跳过 ADDR_CHECK 直接尝试 D2H 拷贝。
+TEST_F(DUMP_CORE_UTEST, TEST_CORE_DUMP_AddrCheckNotSupported_SkipCheckAndCopy)
+{
+    system("mkdir -p /tmp/adump_coredump_utest");
+    MOCKER_CPP(&Adx::AdumpDsmi::DrvGetPlatformType).stubs().with(outBound(5U)).will(returnValue(true));
+    rtExceptionInfo exceptionInfo = {0};
+    exceptionInfo.streamid = 1;
+    exceptionInfo.taskid = 1;
+    exceptionInfo.deviceid = 40U;
+    exceptionInfo.expandInfo.type = RT_EXCEPTION_AICORE;
+    static uint64_t args[8] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88};
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argAddr = reinterpret_cast<uint64_t*>(0x51000000000UL);
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.argsize = sizeof(args);
+    static char kernelNameBuf[] = "test_addrcheck_kernel";
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelName = kernelNameBuf;
+    exceptionInfo.expandInfo.u.aicoreInfo.exceptionArgs.exceptionKernelInfo.kernelNameSize = sizeof(kernelNameBuf) - 1U;
+
+    DumpCore dumpCore("/tmp/adump_coredump_utest", 40U);
+    MOCKER(rtMemGetInfoByType)
+        .expects(atLeast(1))
+        .will(returnValue(static_cast<rtError_t>(ACL_ERROR_RT_FEATURE_NOT_SUPPORT)));
+    MOCKER(rtMemcpy).expects(atLeast(1)).will(returnValue(RT_ERROR_NONE));
+    MOCKER(rtDebugReadAICore).stubs().will(returnValue(static_cast<rtError_t>(-1)));
+    dumpCore.DumpCoreFile(exceptionInfo, ExceptionRegInfo{0U, nullptr});
+    EXPECT_EQ(0, system("readelf /tmp/adump_coredump_utest/*.core -t"));
+    GlobalMockObject::verify();
     system("rm -r /tmp/adump_coredump_utest");
 }
 

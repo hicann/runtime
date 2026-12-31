@@ -63,6 +63,7 @@ TEST_F(PlatformImplUtest, DcException_Behaviour)
 {
     DcException exception;
     EXPECT_TRUE(exception.IsArgsDataTypeSizeByByte());
+    EXPECT_TRUE(exception.IsSupportFastRecovery());
     // 走基类默认值
     EXPECT_FALSE(exception.SupportMc2SpacesDump());
     EXPECT_EQ(exception.GetMc2StructSize(), 0U);
@@ -110,6 +111,7 @@ TEST_F(PlatformImplUtest, CloudV4Exception_Behaviour)
 {
     CloudV4Exception exception;
     EXPECT_FALSE(exception.IsArgsDataTypeSizeByByte());
+    EXPECT_TRUE(exception.IsSupportFastRecovery());
     EXPECT_FALSE(exception.SupportMc2SpacesDump());
     EXPECT_EQ(exception.GetMc2StructSize(), 0U);
 }
@@ -164,6 +166,7 @@ TEST_F(PlatformImplUtest, CloudV5Exception_Behaviour)
 {
     CloudV5Exception exception;
     EXPECT_FALSE(exception.IsArgsDataTypeSizeByByte());
+    EXPECT_TRUE(exception.IsSupportFastRecovery());
     EXPECT_FALSE(exception.SupportMc2SpacesDump());
     EXPECT_EQ(exception.GetMc2StructSize(), 0U);
 }
@@ -222,6 +225,7 @@ TEST_F(PlatformImplUtest, CloudV6Exception_InheritsCloudV4Behaviour)
 {
     CloudV6Exception exception;
     EXPECT_FALSE(exception.IsArgsDataTypeSizeByByte());
+    EXPECT_TRUE(exception.IsSupportFastRecovery());
     EXPECT_FALSE(exception.SupportMc2SpacesDump());
     EXPECT_EQ(exception.GetMc2StructSize(), 0U);
 }
@@ -282,6 +286,7 @@ TEST_F(PlatformImplUtest, CloudV2Exception_Behaviour)
 {
     CloudV2Exception exception;
     EXPECT_TRUE(exception.IsArgsDataTypeSizeByByte());
+    EXPECT_TRUE(exception.IsSupportFastRecovery());
     EXPECT_TRUE(exception.SupportMc2SpacesDump());
 }
 
@@ -329,6 +334,7 @@ TEST_F(PlatformImplUtest, CloudLegacyException_SupportMc2)
     EXPECT_TRUE(exception.SupportMc2SpacesDump());
     // 未 override，走基类默认
     EXPECT_FALSE(exception.IsArgsDataTypeSizeByByte());
+    EXPECT_TRUE(exception.IsSupportFastRecovery());
 }
 
 TEST_F(PlatformImplUtest, CloudLegacyException_Mc2StructSize_910_93)

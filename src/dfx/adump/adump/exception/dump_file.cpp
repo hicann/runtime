@@ -575,7 +575,7 @@ uint64_t DumpFile::GetMc2DataSize(const void* addr, size_t index, uint64_t& opPa
 }
 #endif
 
-void DumpFile::LogIsOtherDeviceAddress(const DeviceData& devData, rtMemInfo_t& memInfo) const
+void DumpFile::LogIsOtherDeviceAddress(const DeviceData& devData) const
 {
     const uint32_t devNum = AdumpDsmi::DrvGetDevNum();
     IDE_CTRL_VALUE_FAILED(devNum != 0, return, "[Dump][Exception] DrvGetDevNum failed.");
@@ -587,8 +587,9 @@ void DumpFile::LogIsOtherDeviceAddress(const DeviceData& devData, rtMemInfo_t& m
         if (devId == deviceId_) {
             continue;
         }
-        rtError_t ret = rtMemGetInfoByType(devId, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
-        if ((ret == RT_ERROR_NONE) && (memInfo.addrInfo.flag == true)) {
+        const DeviceAddrCheckResult checkResult =
+            DumpMemory::CheckDeviceAddr(static_cast<int32_t>(devId), devData.addr);
+        if (checkResult == DeviceAddrCheckResult::kValid) {
             IDE_LOGE(
                 "[Dump][Exception] The address[%p] of %s[%zu] is the valid address of device[%u], "
                 "not current device[%u].",
@@ -619,19 +620,17 @@ bool DumpFile::CheckDeviceDataAddr(const DeviceData& devData, bool& isPcieThroug
         return true;
     }
 
-    rtMemInfo_t memInfo{};
-    uint64_t* deviceAddr[1] = {static_cast<uint64_t*>(const_cast<void*>(devData.addr))};
-    memInfo.addrInfo.addr = static_cast<uint64_t**>(deviceAddr);
-    memInfo.addrInfo.cnt = 1;
-    memInfo.addrInfo.memType = RT_MEM_MASK_DEV_TYPE | RT_MEM_MASK_RSVD_TYPE;
-    memInfo.addrInfo.flag = true;
-    const rtError_t err = rtMemGetInfoByType(deviceId_, RT_MEM_INFO_TYPE_ADDR_CHECK, &memInfo);
-    if ((err != RT_ERROR_NONE) || (memInfo.addrInfo.flag == false)) {
+    const DeviceAddrCheckResult checkResult =
+        DumpMemory::CheckDeviceAddr(static_cast<int32_t>(deviceId_), devData.addr);
+    if (checkResult == DeviceAddrCheckResult::kNotSupported) {
+        // 芯片/驱动不支持地址预校验，跳过校验直接尝试 D2H 拷贝，由拷贝结果决定成败
+        return true;
+    }
+    if (checkResult == DeviceAddrCheckResult::kInvalid) {
         IDE_LOGE(
-            "[Dump][Exception] The address may be invalid, check addr failed, %s[%zu], ret=%d, "
-            "addr info=%p;%llu.",
-            devData.kind, devData.index, static_cast<int32_t>(err), devData.addr, devData.bytes);
-        LogIsOtherDeviceAddress(devData, memInfo);
+            "[Dump][Exception] The address may be invalid, check addr failed, %s[%zu], addr info=%p;%llu.",
+            devData.kind, devData.index, devData.addr, devData.bytes);
+        LogIsOtherDeviceAddress(devData);
         return false;
     }
     return true;

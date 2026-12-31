@@ -45,7 +45,7 @@ if(PRODUCT)
             PRODUCT STREQUAL "ascend310Brcemu" OR
             PRODUCT STREQUAL "ascend035" OR
             PRODUCT STREQUAL "ascend310Brc" OR
-            (DEFINED MODULE_EXT AND NOT (MODULE_EXT STREQUAL "")))
+            ADUMP_ENABLE_MODULE_EXT)
         include(adump_cmake/adump_couple/adump_server.cmake)
         include(adump_cmake/adump_couple/ascend_dump.cmake)
         include(adump_cmake/adump_couple/adump.cmake)
@@ -70,7 +70,7 @@ if(PRODUCT)
         include(adump_cmake/adump_decouple/ascend_dump.cmake)
         include(adump_cmake/adump_decouple/adump.cmake)
     else()
-        message(STATUS "Unknown PRODUCT, no chip type matched and MODULE_EXT is empty, "
+        message(STATUS "Unknown PRODUCT, no chip type matched and ADUMP_ENABLE_MODULE_EXT is OFF, "
                         "will build artifacts with default stragety")
         include(adump_cmake/adump_decouple/adump_server.cmake)
         include(adump_cmake/adump_decouple/ascend_dump.cmake)

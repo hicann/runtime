@@ -31,6 +31,7 @@
 #include "dump_printf.h"
 #include "dfx_struct.h"
 #include "adump_cc_mode.h"
+#include "adump_platform_manager.h"
 
 using namespace Adx;
 namespace {
@@ -1260,12 +1261,17 @@ bool AdxCheckAtomicIndex(const rtExceptionArgsInfo_t& exceptionArgsInfo)
 
 void AdxAssertCallBack(rtExceptionInfo_t* exceptionInfo)
 {
+    bool fastRecovery = false;
     uint32_t timeout = 0U;
-    rtError_t ret = rtGetOpExecuteTimeoutV2(&timeout);
-    if (ret != ACL_RT_SUCCESS) {
-        IDE_LOGE("Get operator timeout failed, ret: %d", ret);
-    } else {
-        IDE_LOGI("Get operator timeout %ums", timeout);
+    const auto* plat = Adx::ExceptionDumpManager::Get();
+    if ((plat == nullptr) || plat->IsSupportFastRecovery()) {
+        rtError_t ret = rtGetOpExecuteTimeoutV2(&timeout);
+        if (ret != ACL_RT_SUCCESS) {
+            IDE_LOGE("Get operator timeout failed, ret: %d", ret);
+        } else {
+            IDE_LOGI("Get operator timeout %ums", timeout);
+            fastRecovery = (timeout < TIMEOUT_THRESHOLD);
+        }
     }
 
     int32_t deviceId = -1;
@@ -1278,7 +1284,7 @@ void AdxAssertCallBack(rtExceptionInfo_t* exceptionInfo)
         return;
     }
 
-    if ((ret == ACL_RT_SUCCESS) && (timeout < TIMEOUT_THRESHOLD)) {
+    if (fastRecovery) {
         IDE_LOGI(
             "Operator timeout %ums, enable fast recovery, skip parsing printf/assert/DumpTensor content.", timeout);
         return;
