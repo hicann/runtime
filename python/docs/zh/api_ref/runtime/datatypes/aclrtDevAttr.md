@@ -246,19 +246,18 @@
 - 当AI数据处理核心单元是AI Core：
   - 在AI Core内，Cube和Vector共用一个Scalar调度单元。
 
-        <!-- npu="910" id37 -->
-        此处以Atlas训练系列产品为例。
-        <!-- end id37 -->
+    <!-- npu="910" id37 -->
+    此处以Atlas训练系列产品为例。
+    <!-- end id37 -->
 
-        ![](../figures/aicore_shares_one_scalar.png)
+    ![](../figures/aicore_shares_one_scalar.png)
 
   - 在AI Core内，Cube和Vector都有各自的Scalar调度单元，因此又被称为Cube Core、Vector Core。这时，一个Cube Core和一组Vector Core被定义为一个AI Core，AI Core数量通常是以多少个Cube Core为基准计算的。
+    <!-- npu="910b" id38 -->
+    此处以Atlas A2系列产品为例。
+    <!-- end id38 -->
 
-        <!-- npu="910b" id38 -->
-        此处以Atlas A2系列产品为例。
-        <!-- end id38 -->
-
-        ![](../figures/aicore_contains_multi_scalars.png)
+    ![](../figures/aicore_contains_multi_scalars.png)
 
 - 当AI数据处理核心单元是AI Core以及单独的Vector Core：AI Core和Vector Core都拥有独立的Scalar调度单元。
 
