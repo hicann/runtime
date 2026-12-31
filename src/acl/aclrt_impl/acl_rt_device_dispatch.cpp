@@ -22,4 +22,5 @@ aclError AclDeviceGetStreamPriorityRange(int32_t* const leastPriority, int32_t* 
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_SUCCESS;
 }
+
 } // namespace cce::runtime

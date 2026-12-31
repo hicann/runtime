@@ -16,6 +16,7 @@
 #include "runtime/config.h"
 #include "runtime/dev.h"
 #include "runtime/event.h"
+#include "runtime/rt_inner_device.h"
 #include "runtime/kernel.h"
 #include "runtime/mem.h"
 #include "runtime/mem_base.h"
@@ -33,6 +34,8 @@ RT_ENUM_LOG_DECLARE(RtDevCallBackDirToString, rtDevCallBackDir_t)
 // rtRunMode from runtime/dev.h.
 RT_ENUM_LOG_DECLARE(RtRunModeToString, rtRunMode)
 RT_ENUM_LOG_DECLARE(RtRunModeToString, uint32_t)
+// rtDeviceSuspendMode from runtime/rt_inner_device.h.
+RT_ENUM_LOG_DECLARE(RtDeviceSuspendModeToString, rtDeviceSuspendMode)
 // rtEventStatus_t from runtime/event.h.
 RT_ENUM_LOG_DECLARE(RtEventStatusToString, rtEventStatus_t)
 // rtKernelType_t from runtime/kernel.h.
@@ -57,6 +60,8 @@ RT_ENUM_LOG_DECLARE(RtExceptionExpandTypeToString, rtExceptionExpandType_t)
 RT_ENUM_LOG_DECLARE(ProfCtrlTypeToString, uint32_t)
 // rtTypeUtil_t from runtime/base.h.
 RT_ENUM_LOG_DECLARE(RtTypeUtilToString, rtTypeUtil_t)
+// rtLimitType_t from runtime/base.h. RT_LIMIT_TYPE_RESERVED marks an invalid limit.
+RT_ENUM_LOG_DECLARE(RtLimitTypeToString, rtLimitType_t)
 
 // rtDeviceCapabilityType from runtime/config.h describes device capabilities.
 RT_ENUM_LOG_DECLARE(RtDeviceCapabilityTypeToString, rtDeviceCapabilityType)

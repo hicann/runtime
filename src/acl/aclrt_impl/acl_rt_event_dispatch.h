@@ -16,6 +16,18 @@
 
 namespace cce::runtime {
 aclError AclGetAvailEventNum(uint32_t* const eventCount);
+aclError AclEventCreateWithFlag(aclrtEvent* const event, const uint32_t flag);
+
+aclError AclEventCreateExWithFlag(aclrtEvent* const event, const uint32_t flag);
+
+aclError AclEventDestroy(const aclrtEvent event);
+
+aclError AclEventCreate(aclrtEvent* const event);
+
+aclError AclEventElapsedTime(float* const ms, const aclrtEvent startEvent, const aclrtEvent endEvent);
+
+aclError AclEventGetTimeStamp(uint64_t* const timestamp, const aclrtEvent event);
+
 } // namespace cce::runtime
 
 #endif

@@ -221,6 +221,8 @@ def metadata_domain(path, macro):
 # On arch5162, FFTS and KS_AIC are both zero and the switch uses KS_AIC.
 # Only these exact aliases are excluded; new aliases still need review.
 DOMAINS = {
+    "ACL_DEVICE_SUSPEND_MODE_LOG_META": ("include/external/acl/acl_rt.h", "ACL_RT_DEVICE_SUSPEND_MODE_DISABLE", ()),
+    "ACL_DEVICE_LIMIT_LOG_META": ("include/external/acl/acl_rt.h", "ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE", ()),
     "ACL_MEMCPY_KIND_LOG_META": ("include/external/acl/acl_rt.h", "ACL_MEMCPY_HOST_TO_HOST", ()),
     "ACL_MEM_ATTR_LOG_META": ("include/external/acl/acl_rt.h", "ACL_DDR_MEM", ()),
     "ACL_MEM_MALLOC_POLICY_LOG_META": ("include/external/acl/acl_rt.h", "ACL_MEM_MALLOC_HUGE_FIRST", ()),
@@ -246,10 +248,12 @@ DOMAINS = {
     "RT_TASK_BUFFER_TYPE_META": ("pkg_inc/runtime/rt_external_preload.h", "HWTS_STATIC_TASK_DESC", ()),
     "RT_PRELOAD_TASK_TYPE_META": ("pkg_inc/runtime/rt_external_preload.h", "RT_TASK_TYPE_KERNEL_AICORE", ()),
     "RT_UTILIZATION_TYPE_META": ("pkg_inc/runtime/runtime/base.h", "RT_UTIL_TYPE_AICORE", ()),
+    "RT_LIMIT_TYPE_META": ("pkg_inc/runtime/runtime/base.h", "RT_LIMIT_TYPE_LOW_POWER_TIMEOUT", ()),
     "RT_DEVICE_CALLBACK_DIRECTION_META": ("pkg_inc/runtime/runtime/base.h", "DEV_CB_POS_FRONT", ()),
     "RT_DEVICE_CAPABILITY_META": ("pkg_inc/runtime/runtime/config.h", "RT_SCHEDULE_SOFTWARE", ()),
     "RT_TASK_TIMEOUT_TYPE_META": ("pkg_inc/runtime/runtime/config.h", "RT_TIMEOUT_TYPE_OP_WAIT", ()),
     "RT_RUN_MODE_META": ("pkg_inc/runtime/runtime/dev.h", "RT_RUN_MODE_OFFLINE", ()),
+    "RT_DEVICE_SUSPEND_MODE_META": ("src/inc/runtime/rt_inner_device.h", "RT_DEVICE_SUSPEND_MODE_DISABLE", ()),
     "RT_HDC_SERVICE_TYPE_META": ("pkg_inc/runtime/runtime/dev.h", "RT_HDC_SERVICE_TYPE_DMP", ()),
     "RT_EVENT_STATUS_META": ("pkg_inc/runtime/runtime/event.h", "RT_EVENT_INIT", ()),
     "RT_LAUNCH_KERNEL_TYPE_META": ("pkg_inc/runtime/runtime/kernel.h", "KERNEL_TYPE_CCE", ()),

@@ -19,6 +19,7 @@ acl:
       - src/acl/acl_tdt_queue
       # ACL UT mocks these entry points. Runtime UT covers their implementations in rts_common.
       - src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_device_dispatch_standard_soc.cpp
       - src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_kernel_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp
@@ -47,6 +48,7 @@ rts_common:
     release:
       - src/runtime
       - src/acl/aclrt_impl/acl_rt_device_dispatch.cpp
+      - src/acl/aclrt_impl/acl_rt_device_dispatch_standard_soc.cpp
       - src/acl/aclrt_impl/acl_rt_event_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_kernel_dispatch.cpp
       - src/acl/aclrt_impl/acl_rt_stream_dispatch.cpp

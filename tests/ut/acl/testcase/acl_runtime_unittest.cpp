@@ -1531,7 +1531,8 @@ TEST_F(UTEST_ACL_Runtime, aclrtCreateEventTest)
     ret = aclrtCreateEvent(nullptr);
     EXPECT_NE(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreate(_)).WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEvent(_))
+        .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtCreateEvent(&event);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
 }
@@ -1546,7 +1547,8 @@ TEST_F(UTEST_ACL_Runtime, aclrtDestroyEventTest)
     ret = aclrtDestroyEvent(nullptr);
     EXPECT_NE(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventDestroy(_)).WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDestroyEvent(_))
+        .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtDestroyEvent(event);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
 }
@@ -1766,7 +1768,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtCreateEventWithFlagTest)
     ret = aclrtCreateEventWithFlag(&event, flag);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreateWithFlag(_, ACL_EVENT_EXTERNAL))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEventWithFlag(_, ACL_EVENT_EXTERNAL))
         .Times(2)
         .WillRepeatedly(Return(RT_ERROR_NONE));
     testing::internal::CaptureStdout();
@@ -1782,7 +1784,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtCreateEventWithFlagTest)
     }
     EXPECT_EQ(warnCount, 1U);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreateWithFlag(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEventWithFlag(_, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtCreateEventWithFlag(&event, flag);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
@@ -1800,12 +1802,12 @@ TEST_F(UTEST_ACL_Runtime, aclrtCreateEventExWithFlagTest)
     ret = aclrtCreateEventExWithFlag(&event, flag);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreateExWithFlag(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEventExWithFlag(_, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtCreateEventExWithFlag(&event, flag);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreateExWithFlag(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEventExWithFlag(_, _))
         .WillOnce(Return((ACL_ERROR_RT_FEATURE_NOT_SUPPORT)));
     ret = aclrtCreateEventExWithFlag(&event, flag);
     EXPECT_EQ(ret, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
@@ -1829,7 +1831,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtEventElapsedTimeTest)
     ret = aclrtEventElapsedTime(&time, start, end);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventElapsedTime(_, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtEventElapsedTime(_, _, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtEventElapsedTime(&time, start, end);
     EXPECT_EQ(ret, ACL_ERROR_RT_PARAM_INVALID);
@@ -5373,7 +5375,8 @@ TEST_F(UTEST_ACL_Runtime, set_device_task_abort_failed_with_rts_error)
 {
     int32_t deviceId = 0;
     uint32_t timeOut = 100;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceTaskAbort(_, _)).WillOnce(Return(ACL_ERROR_INVALID_PARAM));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceTaskAbort(_, _))
+        .WillOnce(Return(ACL_ERROR_INVALID_PARAM));
     aclError ret = aclrtDeviceTaskAbort(deviceId, timeOut);
     EXPECT_EQ(ret, ACL_ERROR_INVALID_PARAM);
 }
@@ -7664,7 +7667,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtResetDeviceResLimit_success)
 // Coverage path: enum mapping invalid value validation
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_failed_with_invalid_limit)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(_, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(_, _, _, _)).Times(0);
     for (const int32_t limit : {5, 99}) {
         SCOPED_TRACE(limit);
         EXPECT_EQ(aclrtDeviceSetLimit(static_cast<aclrtDeviceLimit>(limit), 1024U), ACL_ERROR_INVALID_PARAM);
@@ -7675,7 +7678,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_failed_with_invalid_limit)
 // Coverage path: error code conversion in ACL layer when RT layer fails
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_failed_with_rt_error)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(_, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(_, _, _, _))
         .WillOnce(Return(ACL_ERROR_RT_INTERNAL_ERROR));
     const auto ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, 8192U);
     EXPECT_NE(ret, ACL_SUCCESS);
@@ -7686,7 +7689,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_failed_with_rt_error)
 // Note: do not mock rtGetDevice, verify interface does not depend on SetDevice
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_success)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(_, _, _)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(_, _, _, _)).WillOnce(Return(RT_ERROR_NONE));
     const auto ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, 8192U);
     EXPECT_EQ(ret, ACL_SUCCESS);
 }
@@ -7703,7 +7706,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceGetLimit_failed_with_null_value)
 // Coverage path: Get-side enum mapping invalid value validation
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceGetLimit_failed_with_invalid_limit)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceGetLimit(_, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceGetLimit(_, _, _)).Times(0);
     for (const int32_t limit : {5, 99}) {
         SCOPED_TRACE(limit);
         size_t value = 123U;
@@ -7713,7 +7716,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceGetLimit_failed_with_invalid_limit)
 
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceGetLimit_success)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceGetLimit(_, _)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceGetLimit(_, _, _)).WillOnce(Return(RT_ERROR_NONE));
     size_t value = 0U;
     const auto ret = aclrtDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, &value);
     EXPECT_EQ(ret, ACL_SUCCESS);
@@ -7721,7 +7724,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceGetLimit_success)
 
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceGetLimit_unsupported_type_returns_error)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceGetLimit(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceGetLimit(_, _, _))
         .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
     size_t value = 999U;
     const auto ret = aclrtDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, &value);
@@ -7747,14 +7750,15 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetGetLimit_all_types_roundtrip)
     for (const auto& tc : cases) {
         EXPECT_CALL(
             MockFunctionTest::aclStubInstance(),
-            rtDeviceSetLimit(0, static_cast<rtLimitType_t>(tc.expectedRtType), tc.value))
+            aclrtDeviceSetLimit(0, _, static_cast<rtLimitType_t>(tc.expectedRtType), tc.value))
             .WillOnce(Return(RT_ERROR_NONE));
         auto ret = aclrtDeviceSetLimit(tc.aclLimit, tc.value);
         EXPECT_EQ(ret, ACL_SUCCESS);
 
         EXPECT_CALL(
-            MockFunctionTest::aclStubInstance(), rtDeviceGetLimit(static_cast<rtLimitType_t>(tc.expectedRtType), _))
-            .WillOnce(DoAll(SetArgPointee<1>(tc.value), Return(RT_ERROR_NONE)));
+            MockFunctionTest::aclStubInstance(),
+            aclrtDeviceGetLimit(_, static_cast<rtLimitType_t>(tc.expectedRtType), _))
+            .WillOnce(DoAll(SetArgPointee<2>(tc.value), Return(RT_ERROR_NONE)));
         size_t getValue = 0U;
         ret = aclrtDeviceGetLimit(tc.aclLimit, &getValue);
         EXPECT_EQ(ret, ACL_SUCCESS);
@@ -7767,12 +7771,12 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetGetLimit_all_types_roundtrip)
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_boundary_values)
 {
     // value = 0
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(_, _, 0U)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(_, _, _, 0U)).WillOnce(Return(RT_ERROR_NONE));
     auto ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE, 0U);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
     // value = UINT32_MAX
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(_, _, UINT32_MAX))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(_, _, _, UINT32_MAX))
         .WillOnce(Return(RT_ERROR_NONE));
     ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE, UINT32_MAX);
     EXPECT_EQ(ret, ACL_SUCCESS);
@@ -7787,13 +7791,13 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_boundary_values)
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_enum_mapping_acl0_to_rt1)
 {
     // Exact match: mock expects type=1 (not 0), verify lookup table mapping is correct
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(0, RT_LIMIT_TYPE_SIMT_STACK_SIZE, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(0, _, RT_LIMIT_TYPE_SIMT_STACK_SIZE, _))
         .WillOnce(Return(RT_ERROR_NONE));
     auto ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, 256U);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
     // Verify ACL enum 4 → RT enum 5
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(0, RT_LIMIT_TYPE_SIMT_PRINTF_FIFO_SIZE, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(0, _, RT_LIMIT_TYPE_SIMT_PRINTF_FIFO_SIZE, _))
         .WillOnce(Return(RT_ERROR_NONE));
     ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMT_PRINTF_FIFO_SIZE, 4096U);
     EXPECT_EQ(ret, ACL_SUCCESS);
@@ -7803,18 +7807,20 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_enum_mapping_acl0_to_rt1)
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_multiple_set_last_wins)
 {
     // First Set(100)
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(_, _, 100U)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(_, _, _, 100U))
+        .WillOnce(Return(RT_ERROR_NONE));
     auto ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE, 100U);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
     // Second Set(200)
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(_, _, 200U)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(_, _, _, 200U))
+        .WillOnce(Return(RT_ERROR_NONE));
     ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE, 200U);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
     // Get returns the last value
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceGetLimit(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(200U), Return(RT_ERROR_NONE)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceGetLimit(_, _, _))
+        .WillOnce(DoAll(SetArgPointee<2>(200U), Return(RT_ERROR_NONE)));
     size_t value = 0U;
     ret = aclrtDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE, &value);
     EXPECT_EQ(ret, ACL_SUCCESS);
@@ -7825,29 +7831,31 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetLimit_multiple_set_last_wins)
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceSetGetLimit_different_types_independent)
 {
     // Set STACK_SIZE = 100
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(0, RT_LIMIT_TYPE_STACK_SIZE, 100U))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetLimit(0, _, RT_LIMIT_TYPE_STACK_SIZE, 100U))
         .WillOnce(Return(RT_ERROR_NONE));
     auto ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE, 100U);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
     // Set SIMD_FIFO = 200
     EXPECT_CALL(
-        MockFunctionTest::aclStubInstance(), rtDeviceSetLimit(0, RT_LIMIT_TYPE_SIMD_PRINTF_FIFO_SIZE_PER_CORE, 200U))
+        MockFunctionTest::aclStubInstance(),
+        aclrtDeviceSetLimit(0, _, RT_LIMIT_TYPE_SIMD_PRINTF_FIFO_SIZE_PER_CORE, 200U))
         .WillOnce(Return(RT_ERROR_NONE));
     ret = aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMD_PRINTF_FIFO_SIZE_PER_CORE, 200U);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
     // Get STACK_SIZE = 100 (unaffected by FIFO Set)
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceGetLimit(RT_LIMIT_TYPE_STACK_SIZE, _))
-        .WillOnce(DoAll(SetArgPointee<1>(100U), Return(RT_ERROR_NONE)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceGetLimit(_, RT_LIMIT_TYPE_STACK_SIZE, _))
+        .WillOnce(DoAll(SetArgPointee<2>(100U), Return(RT_ERROR_NONE)));
     size_t value = 0U;
     ret = aclrtDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE, &value);
     EXPECT_EQ(ret, ACL_SUCCESS);
     EXPECT_EQ(value, 100U);
 
     // Get SIMD_FIFO = 200
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceGetLimit(RT_LIMIT_TYPE_SIMD_PRINTF_FIFO_SIZE_PER_CORE, _))
-        .WillOnce(DoAll(SetArgPointee<1>(200U), Return(RT_ERROR_NONE)));
+    EXPECT_CALL(
+        MockFunctionTest::aclStubInstance(), aclrtDeviceGetLimit(_, RT_LIMIT_TYPE_SIMD_PRINTF_FIFO_SIZE_PER_CORE, _))
+        .WillOnce(DoAll(SetArgPointee<2>(200U), Return(RT_ERROR_NONE)));
     ret = aclrtDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMD_PRINTF_FIFO_SIZE_PER_CORE, &value);
     EXPECT_EQ(ret, ACL_SUCCESS);
     EXPECT_EQ(value, 200U);
@@ -11063,7 +11071,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceL2CacheFlush_failed_with_invalid_param)
 
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceL2CacheFlush_failed_with_rt_error)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceL2CacheFlush(_))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceL2CacheFlush(_))
         .WillOnce(Return(ACL_ERROR_RT_INTERNAL_ERROR));
     aclError ret = aclrtDeviceL2CacheFlush(nullptr);
     EXPECT_EQ(ret, ACL_ERROR_RT_INTERNAL_ERROR);
@@ -11071,7 +11079,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceL2CacheFlush_failed_with_rt_error)
 
 TEST_F(UTEST_ACL_Runtime, aclrtDeviceL2CacheFlush_success)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceL2CacheFlush(_)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceL2CacheFlush(_)).WillOnce(Return(RT_ERROR_NONE));
     aclError ret = aclrtDeviceL2CacheFlush(nullptr);
     EXPECT_EQ(ret, ACL_SUCCESS);
 }
@@ -11230,7 +11238,7 @@ TEST_F(UTEST_ACL_Runtime, aclrtOverloadCreateEventTest)
     aclrtEvent event = nullptr;
     uint32_t flag = 0x00000008u;
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreateExWithFlag(_, _)).WillOnce(Return(RT_ERROR_NONE));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEventExWithFlag(_, _)).WillOnce(Return(RT_ERROR_NONE));
     aclError ret = aclrtCreateEvent(&event, flag);
     EXPECT_EQ(ret, ACL_SUCCESS);
 }
@@ -12150,6 +12158,120 @@ TEST_F(UTEST_ACL_Runtime, aclrtDeviceFlags_propagates_context_and_support_errors
     EXPECT_EQ(aclrtGetDeviceFlags(&flags), ACL_ERROR_RT_CONTEXT_NULL);
     EXPECT_EQ(aclrtGetDeviceFlags(&flags), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     EXPECT_EQ(flags, UINT32_MAX);
+}
+
+TEST_F(UTEST_ACL_Runtime, acl_remaining_01_suspend_config_validation)
+{
+    auto& stub = MockFunctionTest::aclStubInstance();
+    EXPECT_CALL(stub, aclrtDeviceSetSuspendConfig(_, _, _)).Times(0);
+    EXPECT_CALL(stub, aclrtDeviceGetSuspendConfig(_, _)).Times(0);
+    EXPECT_EQ(aclrtDeviceSetSuspendConfig(0, nullptr), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(aclrtDeviceGetSuspendConfig(0, nullptr), ACL_ERROR_INVALID_PARAM);
+    aclrtDeviceSuspendConfig config{};
+    config.mode = static_cast<aclrtDeviceSuspendMode>(2);
+    EXPECT_EQ(aclrtDeviceSetSuspendConfig(0, &config), ACL_ERROR_INVALID_PARAM);
+    config.mode = ACL_RT_DEVICE_SUSPEND_MODE_DEVICE;
+    config.taskInterval = 1025U;
+    EXPECT_EQ(aclrtDeviceSetSuspendConfig(0, &config), ACL_ERROR_INVALID_PARAM);
+    config.taskInterval = 1024U;
+    config.reserved[0] = 1U;
+    EXPECT_EQ(aclrtDeviceSetSuspendConfig(0, &config), ACL_ERROR_INVALID_PARAM);
+}
+
+TEST_F(UTEST_ACL_Runtime, acl_remaining_01_suspend_config_conversion)
+{
+    auto& stub = MockFunctionTest::aclStubInstance();
+    EXPECT_CALL(stub, rtDeviceSetSuspendConfig(_, _)).Times(0);
+    EXPECT_CALL(stub, rtDeviceGetSuspendConfig(_, _)).Times(0);
+    aclrtDeviceSuspendConfig config{};
+    config.mode = ACL_RT_DEVICE_SUSPEND_MODE_DEVICE;
+    config.taskInterval = 1024U;
+    EXPECT_CALL(stub, aclrtDeviceSetSuspendConfig(2, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, _))
+        .WillOnce(Invoke([](int32_t, aclrtDeviceSuspendMode, const rtDeviceSuspendConfig* execution) {
+            EXPECT_EQ(execution->mode, RT_DEVICE_SUSPEND_MODE_DEVICE);
+            EXPECT_EQ(execution->taskInterval, 1024U);
+            EXPECT_EQ(execution->reserved[0], 0U);
+            return ACL_SUCCESS;
+        }));
+    EXPECT_EQ(aclrtDeviceSetSuspendConfig(2, &config), ACL_SUCCESS);
+    rtDeviceSuspendConfig result{};
+    result.mode = RT_DEVICE_SUSPEND_MODE_DISABLE;
+    result.taskInterval = 17U;
+    EXPECT_CALL(stub, aclrtDeviceGetSuspendConfig(2, _))
+        .WillOnce(DoAll(SetArgPointee<1>(result), Return(ACL_SUCCESS)))
+        .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
+    EXPECT_EQ(aclrtDeviceGetSuspendConfig(2, &config), ACL_SUCCESS);
+    EXPECT_EQ(config.mode, ACL_RT_DEVICE_SUSPEND_MODE_DISABLE);
+    EXPECT_EQ(config.taskInterval, 17U);
+    EXPECT_EQ(aclrtDeviceGetSuspendConfig(2, &config), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(config.taskInterval, 17U);
+}
+
+TEST_F(UTEST_ACL_Runtime, acl_remaining_01_limit_preserves_original_and_execution_domains)
+{
+    auto& stub = MockFunctionTest::aclStubInstance();
+    EXPECT_CALL(stub, rtDeviceGetLimit(_, _)).Times(0);
+    EXPECT_CALL(stub, rtDeviceSetLimit(_, _, _)).Times(0);
+    EXPECT_CALL(stub, aclrtDeviceSetLimit(0, ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, 123U))
+        .WillOnce(Return(ACL_SUCCESS));
+    EXPECT_CALL(stub, aclrtDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, _))
+        .WillOnce(DoAll(SetArgPointee<2>(321U), Return(ACL_SUCCESS)));
+    EXPECT_EQ(aclrtDeviceSetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, 123U), ACL_SUCCESS);
+    size_t value = 0U;
+    EXPECT_EQ(aclrtDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, &value), ACL_SUCCESS);
+    EXPECT_EQ(value, 321U);
+}
+
+TEST_F(UTEST_ACL_Runtime, acl_remaining_02_execution_reserved_flags_and_forwarding)
+{
+    auto& stub = MockFunctionTest::aclStubInstance();
+    EXPECT_CALL(stub, rtDeviceSuspendExecution(_, _)).Times(0);
+    EXPECT_CALL(stub, rtDeviceResumeExecution(_, _)).Times(0);
+    EXPECT_CALL(stub, aclrtDeviceSuspendExecution(2, 0U)).WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+    EXPECT_CALL(stub, aclrtDeviceResumeExecution(3, 0U)).WillOnce(Return(ACL_SUCCESS));
+    EXPECT_EQ(aclrtDeviceSuspendExecution(2, 1U), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(aclrtDeviceResumeExecution(3, 1U), ACL_ERROR_INVALID_PARAM);
+    EXPECT_EQ(aclrtDeviceSuspendExecution(2, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(aclrtDeviceResumeExecution(3, 0U), ACL_SUCCESS);
+}
+
+TEST_F(UTEST_ACL_Runtime, acl_remaining_09_event_output_and_error_domain)
+{
+    aclrtEvent event = reinterpret_cast<aclrtEvent>(0x1234);
+    const auto sentinel = event;
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreate(_)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreateWithFlag(_, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreateExWithFlag(_, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventDestroy(_)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEvent(_))
+        .WillOnce(DoAll(SetArgPointee<0>(sentinel), Return(ACL_SUCCESS)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEventWithFlag(_, ACL_EVENT_DEVICE_USE_ONLY))
+        .WillOnce(Return(ACL_ERROR_RT_PARAM_INVALID));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDestroyEvent(sentinel))
+        .WillOnce(Return(ACL_ERROR_RT_INVALID_HANDLE));
+    EXPECT_EQ(aclrtCreateEvent(&event), ACL_SUCCESS);
+    EXPECT_EQ(event, sentinel);
+    EXPECT_EQ(aclrtCreateEventWithFlag(&event, ACL_EVENT_DEVICE_USE_ONLY), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(event, sentinel);
+    EXPECT_EQ(aclrtDestroyEvent(event), ACL_ERROR_RT_INVALID_HANDLE);
+}
+
+TEST_F(UTEST_ACL_Runtime, acl_remaining_10_event_time_outputs_and_parameter_order)
+{
+    float ms = 0.0F;
+    uint64_t timestamp = 0U;
+    auto start = reinterpret_cast<aclrtEvent>(0x1234);
+    auto end = reinterpret_cast<aclrtEvent>(0x5678);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventElapsedTime(_, _, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventGetTimeStamp(_, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtEventElapsedTime(&ms, start, end))
+        .WillOnce(DoAll(SetArgPointee<0>(1.25F), Return(ACL_SUCCESS)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtEventGetTimestamp(&timestamp, start))
+        .WillOnce(DoAll(SetArgPointee<0>(uint64_t{12345U}), Return(ACL_SUCCESS)));
+    EXPECT_EQ(aclrtEventElapsedTime(&ms, start, end), ACL_SUCCESS);
+    EXPECT_FLOAT_EQ(ms, 1.25F);
+    EXPECT_EQ(aclrtEventGetTimestamp(start, &timestamp), ACL_SUCCESS);
+    EXPECT_EQ(timestamp, 12345U);
 }
 
 TEST_F(UTEST_ACL_Runtime, acl_async_memory_private_dispatch_preserves_inputs)

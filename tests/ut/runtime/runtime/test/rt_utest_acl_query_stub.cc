@@ -9,12 +9,14 @@
  */
 
 #include "acl/acl_api_error.hpp"
+#include "acl_rt_device_dispatch.h"
 #include "api_error.hpp"
 #include "api_impl.hpp"
 #include "base.hpp"
 #include "gtest/gtest.h"
 #include "mockcpp/mockcpp.hpp"
 #include "runtime/dev.h"
+#include "runtime/event.h"
 #include "runtime/stream.h"
 #include "runtime/rts/rts_device.h"
 #include "runtime/rts/rts_event.h"
@@ -135,4 +137,126 @@ TEST(AclQueryTest, StreamPriorityRangeAllowsOptionalOutputs)
     EXPECT_EQ(api.DeviceGetStreamPriorityRange(nullptr, &greatestPriority), RT_ERROR_NONE);
     EXPECT_EQ(greatestPriority, cce::runtime::RT_STREAM_GREATEST_PRIORITY);
     EXPECT_EQ(api.DeviceGetStreamPriorityRange(nullptr, nullptr), RT_ERROR_NONE);
+}
+
+TEST(AclRemainingStubTest, Batch01DeviceConfiguration)
+{
+    cce::runtime::AclApiErrorDecorator decorator(nullptr);
+    uint32_t value = 271U;
+    rtDeviceSuspendConfig config{};
+    config.taskInterval = 19U;
+    EXPECT_EQ(
+        decorator.DeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, &value),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        decorator.DeviceSetLimit(0, ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, 1U),
+        RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(decorator.DeviceGetSuspendConfig(0, &config), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        decorator.DeviceSetSuspendConfig(0, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, &config), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(value, 271U);
+    EXPECT_EQ(config.taskInterval, 19U);
+    EXPECT_EQ(rtDeviceGetLimit(RT_LIMIT_TYPE_SIMT_STACK_SIZE, &value), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtDeviceSetLimit(0, RT_LIMIT_TYPE_SIMT_STACK_SIZE, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtDeviceGetSuspendConfig(0, &config), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtDeviceSetSuspendConfig(0, &config), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(value, 271U);
+    EXPECT_EQ(config.taskInterval, 19U);
+}
+
+TEST(AclRemainingStubTest, Batch02DeviceExecution)
+{
+    cce::runtime::AclApiErrorDecorator decorator(nullptr);
+    EXPECT_EQ(decorator.DeviceL2CacheFlush(), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(decorator.DeviceResumeExecution(0, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(decorator.DeviceSuspendExecution(0, 0U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(decorator.DeviceTaskAbort(0, 1U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtDeviceResumeExecution(0, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtDeviceSuspendExecution(0, 0U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtDeviceTaskAbort(0, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST(AclDeviceDispatchStubTest, ConfigurationPreservesOutputsWithoutRuntime)
+{
+    uint32_t value = 271U;
+    rtDeviceSuspendConfig config{};
+    config.taskInterval = 19U;
+
+    EXPECT_EQ(
+        cce::runtime::AclDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, &value),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        cce::runtime::AclDeviceSetLimit(-1, ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, 1U),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclDeviceGetSuspendConfig(-1, &config), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        cce::runtime::AclDeviceSetSuspendConfig(-1, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, &config),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(value, 271U);
+    EXPECT_EQ(config.taskInterval, 19U);
+    EXPECT_EQ(
+        cce::runtime::AclDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclDeviceGetSuspendConfig(-1, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        cce::runtime::AclDeviceSetSuspendConfig(-1, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, nullptr),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST(AclDeviceDispatchStubTest, ExecutionDoesNotAccessRuntime)
+{
+    uint32_t reserved = 123U;
+    EXPECT_EQ(cce::runtime::AclDeviceL2CacheFlush(nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclDeviceL2CacheFlush(&reserved), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclDeviceResumeExecution(-1, UINT32_MAX), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclDeviceSuspendExecution(-1, UINT32_MAX), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(cce::runtime::AclDeviceTaskAbort(-1, UINT32_MAX), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(reserved, 123U);
+}
+
+TEST(RtRemainingStubTest, DeviceLimitDecoratorsPreserveOutputWithoutBackend)
+{
+    cce::runtime::ApiErrorDecorator decorator(nullptr);
+    uint32_t value = 271U;
+    EXPECT_EQ(decorator.DeviceGetLimit(RT_LIMIT_TYPE_SIMT_STACK_SIZE, &value), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(decorator.DeviceGetLimit(RT_LIMIT_TYPE_SIMT_STACK_SIZE, nullptr), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(decorator.DeviceSetLimit(-1, RT_LIMIT_TYPE_SIMT_STACK_SIZE, 1U), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(value, 271U);
+}
+
+TEST(RtRemainingStubTest, EventFrontendsPreserveOutputsWithoutRuntime)
+{
+    uint32_t token = 123U;
+    rtEvent_t event = &token;
+    float elapsed = 7.5F;
+    uint64_t timestamp = 456U;
+    EXPECT_EQ(rtEventCreate(&event), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtEventCreateWithFlag(&event, UINT32_MAX), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtEventCreateExWithFlag(&event, UINT32_MAX), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsEventCreate(&event, UINT64_MAX), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsEventCreateEx(&event, UINT64_MAX), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(event, &token);
+    EXPECT_EQ(rtEventCreate(nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtEventDestroy(event), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsEventDestroy(event), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtEventElapsedTime(&elapsed, event, event), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsEventElapsedTime(&elapsed, event, event), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtEventGetTimeStamp(&timestamp, event), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(rtsEventGetTimeStamp(&timestamp, event), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_FLOAT_EQ(elapsed, 7.5F);
+    EXPECT_EQ(timestamp, 456U);
+    EXPECT_EQ(token, 123U);
+}
+
+TEST(RtRemainingStubTest, EventDecoratorsDoNotAccessBackend)
+{
+    cce::runtime::ApiErrorDecorator decorator(nullptr);
+    uint32_t token = 123U;
+    auto* const sentinel = reinterpret_cast<cce::runtime::Event*>(&token);
+    auto* event = sentinel;
+    EXPECT_EQ(decorator.EventCreate(&event, UINT64_MAX), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(decorator.EventCreateEx(&event, UINT64_MAX), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(decorator.EventDestroy(event), RT_ERROR_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(event, sentinel);
+    EXPECT_EQ(token, 123U);
 }

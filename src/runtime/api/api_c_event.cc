@@ -20,7 +20,6 @@ using namespace cce::runtime;
 
 namespace cce {
 namespace runtime {
-TIMESTAMP_EXTERN(rtsEventCreate);
 TIMESTAMP_EXTERN(rtsNotifyCreate);
 } // namespace runtime
 } // namespace cce
@@ -28,54 +27,6 @@ TIMESTAMP_EXTERN(rtsNotifyCreate);
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
-constexpr uint64_t RT_EVENT_FLAG_VALID_MASK =
-    (RT_EVENT_FLAG_SYNC | RT_EVENT_FLAG_TRACE_STREAM | RT_EVENT_FLAG_TIME_LINE | RT_EVENT_FLAG_EXTERNAL | RT_EVENT_MC2);
-
-VISIBILITY_DEFAULT
-rtError_t rtEventCreate(rtEvent_t* evt) { return rtEventCreateWithFlag(evt, RT_EVENT_DEFAULT); }
-
-VISIBILITY_DEFAULT
-rtError_t rtsEventCreate(rtEvent_t* evt, uint64_t flag)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    if ((flag & ~RT_EVENT_FLAG_VALID_MASK) != 0U) {
-        RT_LOG_OUTER_MSG_INVALID_PARAM(flag, "exclusive OR value with RT_EVENT_FLAG");
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_INVALID_VALUE);
-    }
-    if (flag == RT_EVENT_FLAG_DEFAULT) {
-        flag = RT_EVENT_DEFAULT;
-    }
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtsEventCreate);
-    const rtError_t error = apiInstance->EventCreate(RtPtrToPtr<Event**>(evt), flag);
-    TIMESTAMP_END(rtsEventCreate);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    Event* realEvent = RtPtrToPtr<Event*>(*evt);
-    *evt = ExportEmbeddedHandle<rtEvent_t>(realEvent);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsEventCreateEx(rtEvent_t* evt, uint64_t flag)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    if (flag == RT_EVENT_FLAG_DEFAULT || (flag & ~RT_EVENT_FLAG_VALID_MASK) != 0U) {
-        RT_LOG_OUTER_MSG_INVALID_PARAM(flag, "exclusive OR value with RT_EVENT_FLAG and cannot be 0");
-        return GetRtExtErrCodeAndSetGlobalErr(RT_ERROR_INVALID_VALUE);
-    }
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->EventCreateEx(RtPtrToPtr<Event**>(evt), flag);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    Event* realEvent = RtPtrToPtr<Event*>(*evt);
-    *evt = ExportEmbeddedHandle<rtEvent_t>(realEvent);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtsEventDestroy(rtEvent_t evt) { return rtEventDestroy(evt); }
-
 VISIBILITY_DEFAULT
 rtError_t rtsEventGetId(rtEvent_t evt, uint32_t* evtId) { return rtGetEventID(evt, evtId); }
 
@@ -101,16 +52,7 @@ rtError_t rtsEventSynchronize(rtEvent_t evt, const int32_t timeout)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtsEventGetTimeStamp(uint64_t* timeStamp, rtEvent_t evt) { return rtEventGetTimeStamp(timeStamp, evt); }
-
-VISIBILITY_DEFAULT
 rtError_t rtsEventReset(rtEvent_t evt, rtStream_t stm) { return rtEventReset(evt, stm); }
-
-VISIBILITY_DEFAULT
-rtError_t rtsEventElapsedTime(float32_t* timeInterval, rtEvent_t startEvent, rtEvent_t endEvent)
-{
-    return rtEventElapsedTime(timeInterval, startEvent, endEvent);
-}
 
 VISIBILITY_DEFAULT
 rtError_t rtsNotifyCreate(rtNotify_t* notify, uint64_t flag)

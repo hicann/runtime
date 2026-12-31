@@ -97,6 +97,23 @@ public:
     virtual rtError_t rtDeviceSynchronize(void);
     virtual rtError_t rtDeviceSynchronizeWithTimeout(int32_t timeout);
     virtual rtError_t rtGetDevice(int32_t* device);
+    virtual aclError aclrtDeviceGetLimit(
+        const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, uint32_t* const value);
+    virtual aclError aclrtDeviceSetLimit(
+        const int32_t deviceId, const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, const uint32_t value);
+    virtual aclError aclrtDeviceGetSuspendConfig(const int32_t deviceId, rtDeviceSuspendConfig* const config);
+    virtual aclError aclrtDeviceSetSuspendConfig(
+        const int32_t deviceId, const aclrtDeviceSuspendMode mode, const rtDeviceSuspendConfig* const config);
+    virtual aclError aclrtDeviceL2CacheFlush(void* const rsv);
+    virtual aclError aclrtDeviceResumeExecution(const int32_t deviceId, const uint32_t flag);
+    virtual aclError aclrtDeviceSuspendExecution(const int32_t deviceId, const uint32_t flag);
+    virtual aclError aclrtDeviceTaskAbort(const int32_t deviceId, const uint32_t timeout);
+    virtual aclError aclrtCreateEventWithFlag(aclrtEvent* const event, const uint32_t flag);
+    virtual aclError aclrtCreateEventExWithFlag(aclrtEvent* const event, const uint32_t flag);
+    virtual aclError aclrtDestroyEvent(const aclrtEvent event);
+    virtual aclError aclrtCreateEvent(aclrtEvent* const event);
+    virtual aclError aclrtEventElapsedTime(float* const ms, const aclrtEvent startEvent, const aclrtEvent endEvent);
+    virtual aclError aclrtEventGetTimestamp(uint64_t* const timestamp, const aclrtEvent event);
     virtual rtError_t rtsGetDevice(int32_t* device);
     virtual rtError_t rtSetTSDevice(uint32_t tsId);
     virtual rtError_t rtStreamCreate(rtStream_t* stream, int32_t priority);
@@ -170,6 +187,7 @@ public:
     virtual rtError_t rtGetRunMode(rtRunMode* mode);
     virtual rtError_t rtGetDeviceCount(int32_t* count);
     virtual rtError_t rtEventElapsedTime(float* time, rtEvent_t start, rtEvent_t end);
+    virtual rtError_t rtEventGetTimeStamp(uint64_t* timestamp, rtEvent_t evt);
     virtual rtError_t rtDevBinaryUnRegister(void* handle);
     virtual rtError_t rtDevBinaryRegister(const rtDevBinary_t* bin, void** handle);
     virtual rtError_t rtFunctionRegister(
@@ -824,6 +842,28 @@ public:
     MOCK_METHOD0(rtDeviceSynchronize, rtError_t(void));
     MOCK_METHOD1(rtDeviceSynchronizeWithTimeout, rtError_t(int32_t timeout));
     MOCK_METHOD1(rtGetDevice, rtError_t(int32_t* device));
+    MOCK_METHOD3(
+        aclrtDeviceGetLimit,
+        aclError(const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, uint32_t* const value));
+    MOCK_METHOD4(
+        aclrtDeviceSetLimit, aclError(
+                                 const int32_t deviceId, const aclrtDeviceLimit limit,
+                                 const rtLimitType_t executionLimit, const uint32_t value));
+    MOCK_METHOD2(aclrtDeviceGetSuspendConfig, aclError(const int32_t deviceId, rtDeviceSuspendConfig* const config));
+    MOCK_METHOD3(
+        aclrtDeviceSetSuspendConfig,
+        aclError(const int32_t deviceId, const aclrtDeviceSuspendMode mode, const rtDeviceSuspendConfig* const config));
+    MOCK_METHOD1(aclrtDeviceL2CacheFlush, aclError(void* const rsv));
+    MOCK_METHOD2(aclrtDeviceResumeExecution, aclError(const int32_t deviceId, const uint32_t flag));
+    MOCK_METHOD2(aclrtDeviceSuspendExecution, aclError(const int32_t deviceId, const uint32_t flag));
+    MOCK_METHOD2(aclrtDeviceTaskAbort, aclError(const int32_t deviceId, const uint32_t timeout));
+    MOCK_METHOD2(aclrtCreateEventWithFlag, aclError(aclrtEvent* const event, const uint32_t flag));
+    MOCK_METHOD2(aclrtCreateEventExWithFlag, aclError(aclrtEvent* const event, const uint32_t flag));
+    MOCK_METHOD1(aclrtDestroyEvent, aclError(const aclrtEvent event));
+    MOCK_METHOD1(aclrtCreateEvent, aclError(aclrtEvent* const event));
+    MOCK_METHOD3(
+        aclrtEventElapsedTime, aclError(float* const ms, const aclrtEvent startEvent, const aclrtEvent endEvent));
+    MOCK_METHOD2(aclrtEventGetTimestamp, aclError(uint64_t* const timestamp, const aclrtEvent event));
     MOCK_METHOD1(rtsGetDevice, rtError_t(int32_t* device));
     MOCK_METHOD1(rtSetTSDevice, rtError_t(uint32_t tsId));
     MOCK_METHOD2(rtStreamCreate, rtError_t(rtStream_t* stream, int32_t priority));
@@ -903,6 +943,7 @@ public:
     MOCK_METHOD1(rtGetRunMode, rtError_t(rtRunMode* mode));
     MOCK_METHOD1(rtGetDeviceCount, rtError_t(int32_t* count));
     MOCK_METHOD3(rtEventElapsedTime, rtError_t(float* time, rtEvent_t start, rtEvent_t end));
+    MOCK_METHOD2(rtEventGetTimeStamp, rtError_t(uint64_t* timestamp, rtEvent_t evt));
     MOCK_METHOD1(rtDevBinaryUnRegister, rtError_t(void* handle));
     MOCK_METHOD2(rtDevBinaryRegister, rtError_t(const rtDevBinary_t* bin, void** handle));
     MOCK_METHOD5(

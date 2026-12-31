@@ -35,8 +35,8 @@ aclError aclrtCreateEventImpl(aclrtEvent* event)
     ACL_LOG_INFO("start to execute aclrtCreateEvent");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(event);
 
-    rtEvent_t rtEvent = nullptr;
-    ACL_REQUIRES_RTS_OK(rtEventCreate(&rtEvent));
+    aclrtEvent rtEvent = nullptr;
+    ACL_REQUIRES_OK(cce::runtime::AclEventCreate(&rtEvent));
 
     *event = static_cast<aclrtEvent>(rtEvent);
     ACL_LOG_INFO("successfully execute aclrtCreateEvent");
@@ -60,8 +60,8 @@ aclError aclrtCreateEventWithFlagImpl(aclrtEvent* event, uint32_t flag)
     ACL_ADD_APPLY_TOTAL_COUNT(acl::ACL_STATISTICS_CREATE_DESTROY_EVENT);
     ACL_LOG_INFO("start to execute aclrtCreateEventWithFlag.");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(event);
-    rtEvent_t rtEvent = nullptr;
-    ACL_REQUIRES_RTS_OK(rtEventCreateWithFlag(&rtEvent, flag));
+    aclrtEvent rtEvent = nullptr;
+    ACL_REQUIRES_OK(cce::runtime::AclEventCreateWithFlag(&rtEvent, flag));
     *event = static_cast<aclrtEvent>(rtEvent);
     ACL_LOG_INFO("successfully execute aclrtCreateEventWithFlag.");
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_CREATE_DESTROY_EVENT);
@@ -74,8 +74,9 @@ aclError aclrtCreateEventExWithFlagImpl(aclrtEvent* event, uint32_t flag)
     ACL_ADD_APPLY_TOTAL_COUNT(acl::ACL_STATISTICS_CREATE_DESTROY_EVENT);
     ACL_LOG_INFO("start to execute aclrtCreateEventExWithFlag.");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(event);
-    rtEvent_t rtEvent = nullptr;
-    ACL_REQUIRES_RTS_OK_WARN_NOT_SUPPORT(rtEventCreateExWithFlag(&rtEvent, flag), rtEventCreateExWithFlag);
+    aclrtEvent rtEvent = nullptr;
+    ACL_REQUIRES_OK_WARN_NOT_SUPPORT(
+        cce::runtime::AclEventCreateExWithFlag(&rtEvent, flag), aclrtCreateEventExWithFlag);
     *event = static_cast<aclrtEvent>(rtEvent);
     ACL_LOG_INFO("successfully execute aclrtCreateEventExWithFlag.");
     ACL_ADD_APPLY_SUCCESS_COUNT(acl::ACL_STATISTICS_CREATE_DESTROY_EVENT);
@@ -89,7 +90,7 @@ aclError aclrtDestroyEventImpl(aclrtEvent event)
     ACL_LOG_INFO("start to execute aclrtDestroyEvent");
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(event);
 
-    ACL_REQUIRES_RTS_OK(rtEventDestroy(static_cast<rtEvent_t>(event)));
+    ACL_REQUIRES_OK(cce::runtime::AclEventDestroy(event));
     ACL_LOG_INFO("successfully execute aclrtDestroyEvent");
     ACL_ADD_RELEASE_SUCCESS_COUNT(acl::ACL_STATISTICS_CREATE_DESTROY_EVENT);
     return ACL_SUCCESS;
@@ -231,7 +232,7 @@ aclError aclrtEventElapsedTimeImpl(float* ms, aclrtEvent startEvent, aclrtEvent 
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(startEvent);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(endEvent);
 
-    ACL_REQUIRES_RTS_OK(rtEventElapsedTime(ms, startEvent, endEvent));
+    ACL_REQUIRES_OK(cce::runtime::AclEventElapsedTime(ms, startEvent, endEvent));
     ACL_LOG_INFO("successfully execute aclrtEventElapsedTime");
     return ACL_SUCCESS;
 }
@@ -242,7 +243,7 @@ aclError aclrtEventGetTimestampImpl(aclrtEvent event, uint64_t* timestamp)
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(timestamp);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(event);
 
-    ACL_REQUIRES_RTS_OK(rtEventGetTimeStamp(timestamp, event));
+    ACL_REQUIRES_OK(cce::runtime::AclEventGetTimeStamp(timestamp, event));
 
     ACL_LOG_INFO("successfully execute aclrtEventGetTimestamp");
     return ACL_SUCCESS;

@@ -699,6 +699,41 @@ rtError_t ApiErrorDecorator::DeviceGetStreamPriorityRange(int32_t* const leastPr
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t ApiErrorDecorator::DeviceGetLimit(const rtLimitType_t type, uint32_t* val)
+{
+    UNUSED(type);
+    UNUSED(val);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::DeviceSetLimit(const int32_t devId, const rtLimitType_t type, const uint32_t val)
+{
+    UNUSED(devId);
+    UNUSED(type);
+    UNUSED(val);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::EventCreateEx(Event** const evt, const uint64_t flag)
+{
+    UNUSED(evt);
+    UNUSED(flag);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::EventCreate(Event** const evt, const uint64_t flag)
+{
+    UNUSED(evt);
+    UNUSED(flag);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t ApiErrorDecorator::EventDestroy(Event* evt)
+{
+    UNUSED(evt);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 rtError_t ApiErrorDecorator::MemcpyAsyncWithDesc(
     rtMemcpyDesc_t desc, Stream* stm, const rtMemcpyKind kind, rtMemcpyConfig_t* const config)
 {

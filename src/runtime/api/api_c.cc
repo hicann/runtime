@@ -40,8 +40,6 @@ namespace runtime {
 TIMESTAMP_EXTERN(rtKernelLaunch);
 TIMESTAMP_EXTERN(rtKernelLaunchWithFlagV2);
 TIMESTAMP_EXTERN(rtKernelConfigTransArg);
-TIMESTAMP_EXTERN(rtEventCreate);
-TIMESTAMP_EXTERN(rtEventDestroy);
 TIMESTAMP_EXTERN(rtEventDestroySync);
 TIMESTAMP_EXTERN(rtEventRecord);
 TIMESTAMP_EXTERN(rtEventRecordWithFlag);
@@ -645,50 +643,6 @@ rtError_t rtKernelFusionEnd(rtStream_t stm)
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtEventCreateWithFlag(rtEvent_t* evt, uint32_t flag)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    TIMESTAMP_BEGIN(rtEventCreate);
-    const rtError_t error = apiInstance->EventCreate(RtPtrToPtr<Event**>(evt), static_cast<uint64_t>(flag));
-    TIMESTAMP_END(rtEventCreate);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    Event* realEvent = RtPtrToPtr<Event*>(*evt);
-    *evt = ExportEmbeddedHandle<rtEvent_t>(realEvent);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtEventCreateExWithFlag(rtEvent_t* evt, uint32_t flag)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->EventCreateEx(RtPtrToPtr<Event**>(evt), static_cast<uint64_t>(flag));
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    Event* realEvent = RtPtrToPtr<Event*>(*evt);
-    *evt = ExportEmbeddedHandle<rtEvent_t>(realEvent);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtEventDestroy(rtEvent_t evt)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-
-    TIMESTAMP_BEGIN(rtEventDestroy);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(evt, Event, eventPtr);
-    const rtError_t error = apiInstance->EventDestroy(eventPtr);
-    TIMESTAMP_END(rtEventDestroy);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtEventDestroySync(rtEvent_t evt)
 {
     GLOBAL_STATE_WAIT_IF_LOCKED();
@@ -828,31 +782,6 @@ rtError_t rtEventQueryWaitStatus(rtEvent_t evt, rtEventWaitStatus_t* status)
     NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiEventInstance);
     RT_VALIDATE_AND_UNWRAP_OBJECT(evt, Event, eventPtr);
     const rtError_t error = apiEventInstance->EventQueryWaitStatus(eventPtr, status);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtEventElapsedTime(float32_t* timeInterval, rtEvent_t startEvent, rtEvent_t endEvent)
-{
-    ApiEvent* const apiEventInstance = ApiEvent::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiEventInstance);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(startEvent, Event, startEventPtr);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(endEvent, Event, endEventPtr);
-    const rtError_t error = apiEventInstance->EventElapsedTime(timeInterval, startEventPtr, endEventPtr);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtEventGetTimeStamp(uint64_t* timeStamp, rtEvent_t evt)
-{
-    ApiEvent* const apiEventInstance = ApiEvent::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiEventInstance);
-    RT_VALIDATE_AND_UNWRAP_OBJECT(evt, Event, eventPtr);
-    const rtError_t error = apiEventInstance->EventGetTimeStamp(timeStamp, eventPtr);
     COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
     ERROR_RETURN_WITH_EXT_ERRCODE(error);
     return ACL_RT_SUCCESS;

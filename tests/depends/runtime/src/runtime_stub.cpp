@@ -50,6 +50,112 @@ rtError_t aclStub::rtGetDevice(int32_t* device)
     return RT_ERROR_NONE;
 }
 
+aclError aclStub::aclrtDeviceGetLimit(
+    const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, uint32_t* const value)
+{
+    (void)limit;
+    (void)executionLimit;
+    (void)value;
+    if (value != nullptr) {
+        *value = 0U;
+    }
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtDeviceSetLimit(
+    const int32_t deviceId, const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, const uint32_t value)
+{
+    (void)deviceId;
+    (void)limit;
+    (void)executionLimit;
+    (void)value;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtDeviceGetSuspendConfig(const int32_t deviceId, rtDeviceSuspendConfig* const config)
+{
+    (void)deviceId;
+    (void)config;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtDeviceSetSuspendConfig(
+    const int32_t deviceId, const aclrtDeviceSuspendMode mode, const rtDeviceSuspendConfig* const config)
+{
+    (void)deviceId;
+    (void)mode;
+    (void)config;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtDeviceL2CacheFlush(void* const rsv)
+{
+    (void)rsv;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtDeviceResumeExecution(const int32_t deviceId, const uint32_t flag)
+{
+    (void)deviceId;
+    (void)flag;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtDeviceSuspendExecution(const int32_t deviceId, const uint32_t flag)
+{
+    (void)deviceId;
+    (void)flag;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtDeviceTaskAbort(const int32_t deviceId, const uint32_t timeout)
+{
+    (void)deviceId;
+    (void)timeout;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtCreateEventWithFlag(aclrtEvent* const event, const uint32_t flag)
+{
+    (void)event;
+    (void)flag;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtCreateEventExWithFlag(aclrtEvent* const event, const uint32_t flag)
+{
+    (void)event;
+    (void)flag;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtDestroyEvent(const aclrtEvent event)
+{
+    (void)event;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtCreateEvent(aclrtEvent* const event)
+{
+    (void)event;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtEventElapsedTime(float* const ms, const aclrtEvent startEvent, const aclrtEvent endEvent)
+{
+    (void)ms;
+    (void)startEvent;
+    (void)endEvent;
+    return ACL_SUCCESS;
+}
+
+aclError aclStub::aclrtEventGetTimestamp(uint64_t* const timestamp, const aclrtEvent event)
+{
+    (void)timestamp;
+    (void)event;
+    return ACL_SUCCESS;
+}
+
 rtError_t aclStub::rtsGetDevice(int32_t* device)
 {
     *device = 0;
@@ -418,6 +524,13 @@ rtError_t aclStub::rtEventElapsedTime(float* time, rtEvent_t start, rtEvent_t en
 {
     *time = 1.0f;
     return RT_ERROR_NONE;
+}
+
+rtError_t aclStub::rtEventGetTimeStamp(uint64_t* timestamp, rtEvent_t evt)
+{
+    (void)timestamp;
+    (void)evt;
+    return ACL_RT_SUCCESS;
 }
 
 rtError_t aclStub::rtDevBinaryUnRegister(void* handle) { return RT_ERROR_NONE; }
@@ -3339,7 +3452,10 @@ rtError_t rtEventElapsedTime(float* time, rtEvent_t start, rtEvent_t end)
     return MockFunctionTest::aclStubInstance().rtEventElapsedTime(time, start, end);
 }
 
-rtError_t rtEventGetTimeStamp(uint64_t* timestamp, rtEvent_t evt) { return ACL_RT_SUCCESS; }
+rtError_t rtEventGetTimeStamp(uint64_t* timestamp, rtEvent_t evt)
+{
+    return MockFunctionTest::aclStubInstance().rtEventGetTimeStamp(timestamp, evt);
+}
 
 rtError_t rtDevBinaryUnRegister(void* handle)
 {
@@ -4075,6 +4191,76 @@ aclError AclGetFreeStreamNum(uint32_t* const streamCount)
 {
     return MockFunctionTest::aclStubInstance().aclrtGetStreamAvailableNum(streamCount);
 }
+
+aclError AclDeviceGetLimit(const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, uint32_t* const value)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDeviceGetLimit(limit, executionLimit, value);
+}
+
+aclError AclDeviceSetLimit(
+    const int32_t deviceId, const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, const uint32_t value)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDeviceSetLimit(deviceId, limit, executionLimit, value);
+}
+
+aclError AclDeviceGetSuspendConfig(const int32_t deviceId, rtDeviceSuspendConfig* const config)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDeviceGetSuspendConfig(deviceId, config);
+}
+
+aclError AclDeviceSetSuspendConfig(
+    const int32_t deviceId, const aclrtDeviceSuspendMode mode, const rtDeviceSuspendConfig* const config)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDeviceSetSuspendConfig(deviceId, mode, config);
+}
+
+aclError AclDeviceL2CacheFlush(void* const rsv)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDeviceL2CacheFlush(rsv);
+}
+
+aclError AclDeviceResumeExecution(const int32_t deviceId, const uint32_t flag)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDeviceResumeExecution(deviceId, flag);
+}
+
+aclError AclDeviceSuspendExecution(const int32_t deviceId, const uint32_t flag)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDeviceSuspendExecution(deviceId, flag);
+}
+
+aclError AclDeviceTaskAbort(const int32_t deviceId, const uint32_t timeout)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDeviceTaskAbort(deviceId, timeout);
+}
+
+aclError AclEventCreateWithFlag(aclrtEvent* const event, const uint32_t flag)
+{
+    return MockFunctionTest::aclStubInstance().aclrtCreateEventWithFlag(event, flag);
+}
+
+aclError AclEventCreateExWithFlag(aclrtEvent* const event, const uint32_t flag)
+{
+    return MockFunctionTest::aclStubInstance().aclrtCreateEventExWithFlag(event, flag);
+}
+
+aclError AclEventDestroy(const aclrtEvent event)
+{
+    return MockFunctionTest::aclStubInstance().aclrtDestroyEvent(event);
+}
+
+aclError AclEventCreate(aclrtEvent* const event) { return MockFunctionTest::aclStubInstance().aclrtCreateEvent(event); }
+
+aclError AclEventElapsedTime(float* const ms, const aclrtEvent startEvent, const aclrtEvent endEvent)
+{
+    return MockFunctionTest::aclStubInstance().aclrtEventElapsedTime(ms, startEvent, endEvent);
+}
+
+aclError AclEventGetTimeStamp(uint64_t* const timestamp, const aclrtEvent event)
+{
+    return MockFunctionTest::aclStubInstance().aclrtEventGetTimestamp(timestamp, event);
+}
+
 } // namespace runtime
 } // namespace cce
 

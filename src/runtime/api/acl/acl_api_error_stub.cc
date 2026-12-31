@@ -193,5 +193,63 @@ rtError_t AclApiErrorDecorator::CtxGetOverflowAddr(void** overflowAddr)
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 
+rtError_t AclApiErrorDecorator::DeviceGetLimit(
+    const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, uint32_t* const value)
+{
+    UNUSED(limit);
+    UNUSED(executionLimit);
+    UNUSED(value);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AclApiErrorDecorator::DeviceSetLimit(
+    const int32_t deviceId, const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, const uint32_t value)
+{
+    UNUSED(deviceId);
+    UNUSED(limit);
+    UNUSED(executionLimit);
+    UNUSED(value);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AclApiErrorDecorator::DeviceGetSuspendConfig(const int32_t deviceId, rtDeviceSuspendConfig* const config)
+{
+    UNUSED(deviceId);
+    UNUSED(config);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AclApiErrorDecorator::DeviceSetSuspendConfig(
+    const int32_t deviceId, const aclrtDeviceSuspendMode mode, const rtDeviceSuspendConfig* const config)
+{
+    UNUSED(deviceId);
+    UNUSED(mode);
+    UNUSED(config);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AclApiErrorDecorator::DeviceL2CacheFlush() { return RT_ERROR_FEATURE_NOT_SUPPORT; }
+
+rtError_t AclApiErrorDecorator::DeviceResumeExecution(const int32_t deviceId, const uint32_t flag)
+{
+    UNUSED(deviceId);
+    UNUSED(flag);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AclApiErrorDecorator::DeviceSuspendExecution(const int32_t deviceId, const uint32_t flag)
+{
+    UNUSED(deviceId);
+    UNUSED(flag);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
+rtError_t AclApiErrorDecorator::DeviceTaskAbort(const int32_t deviceId, const uint32_t timeout)
+{
+    UNUSED(deviceId);
+    UNUSED(timeout);
+    return RT_ERROR_FEATURE_NOT_SUPPORT;
+}
+
 } // namespace runtime
 } // namespace cce

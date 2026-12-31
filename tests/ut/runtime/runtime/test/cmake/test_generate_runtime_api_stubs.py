@@ -441,12 +441,6 @@ RUNTIME_API_STUB(rtNoop)
         self.assertFalse(set(names) - set(catalog))
         self.assertEqual(names, sorted(names))
         self.assertEqual(len(catalog), 812)
-        self.assertEqual(len(names), 688)
-        self.assertEqual(len(set(catalog) - set(names)), 124)
-        self.assertEqual(
-            sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
-            684,
-        )
         self.assertEqual(
             sum(catalog[name].policy == "SUCCESS_NOOP" for name in names), 3
         )
@@ -502,7 +496,7 @@ RUNTIME_API_STUB(rtNoop)
         ):
             self.assertIn(api, catalog)
             self.assertNotIn(api, names)
-        for api in (
+        expected_stub_apis = {
             "rtCheckArchCompatibility",
             "rtCtxGetOverflowAddr",
             "rtFreeHost",
@@ -548,6 +542,12 @@ RUNTIME_API_STUB(rtNoop)
             "rtDeviceGetHostAtomicCapabilities",
             "rtDeviceGetLimit",
             "rtDeviceGetP2PAtomicCapabilities",
+            "rtEventCreate",
+            "rtEventCreateExWithFlag",
+            "rtEventCreateWithFlag",
+            "rtEventDestroy",
+            "rtEventElapsedTime",
+            "rtEventGetTimeStamp",
             "rtEventRecordWithFlag",
             "rtGetModelByStream",
             "rtMemAlloc",
@@ -563,8 +563,18 @@ RUNTIME_API_STUB(rtNoop)
             "rtsMalloc",
             "rtsLaunchUpdateTask",
             "rtsModelAbort",
-        ):
+        }
+        for api in expected_stub_apis:
             self.assertIn(api, names)
+        # The product also has 628 stubs outside the explicit list above.
+        expected_total = 628 + len(expected_stub_apis)
+        self.assertEqual(len(names), expected_total)
+        self.assertEqual(len(set(catalog) - set(names)), len(catalog) - expected_total)
+        # Three SUCCESS_NOOP and one VOID_NOOP are checked separately.
+        self.assertEqual(
+            sum(catalog[name].policy == "FEATURE_NOT_SUPPORT" for name in names),
+            expected_total - 4,
+        )
         self.assertEqual(catalog["rtsValueWrite"].policy, "FEATURE_NOT_SUPPORT")
         self.assertEqual(catalog["rtsProfTrace"].policy, "FEATURE_NOT_SUPPORT")
         prof_trace_source = GENERATOR.render_stub(
@@ -606,6 +616,31 @@ RUNTIME_API_STUB(rtNoop)
         self.assertSetEqual(expected_real_apis & tiny_stubs, set(), "unexpected stubs for tiny real APIs")
         self.assertEqual(visibility, "CATALOG")
         self.assertFalse(overrides, "tiny stub visibility follows the catalog")
+
+    def test_rectified_device_and_event_frontends_have_product_stubs(self):
+        apis = (
+            "rtDeviceGetLimit",
+            "rtDeviceGetSuspendConfig",
+            "rtDeviceL2CacheFlush",
+            "rtDeviceResumeExecution",
+            "rtDeviceSetLimit",
+            "rtDeviceSetSuspendConfig",
+            "rtDeviceSuspendExecution",
+            "rtDeviceTaskAbort",
+            "rtEventCreate",
+            "rtEventCreateExWithFlag",
+            "rtEventCreateWithFlag",
+            "rtEventDestroy",
+            "rtEventElapsedTime",
+            "rtEventGetTimeStamp",
+            "rtsDeviceTaskAbort",
+            "rtsEventCreate",
+            "rtsEventCreateEx",
+            "rtsEventDestroy",
+            "rtsEventElapsedTime",
+            "rtsEventGetTimeStamp",
+        )
+        self.assert_product_stubs(apis)
 
     def test_query_frontends_are_unsupported_on_tiny_and_arch5162(self):
         _, catalog = GENERATOR.parse_catalog(
@@ -660,6 +695,27 @@ RUNTIME_API_STUB(rtNoop)
                 with self.subTest(product=product, name=name):
                     self.assertIn(name, names)
                     self.assertEqual(catalog[name].policy, "FEATURE_NOT_SUPPORT")
+
+    def assert_product_stubs(self, apis):
+        _, catalog = GENERATOR.parse_catalog(
+            REPO_ROOT / "src/runtime/api/runtime_api_stub_catalog.def"
+        )
+        for product in ("tiny", "arch5162"):
+            _, names, visibility, overrides = GENERATOR.parse_product_def(
+                REPO_ROOT / f"src/runtime/cmake/{product}_unsupported_runtime_api.def"
+            )
+            for name in apis:
+                with self.subTest(product=product, api=name):
+                    self.assertIn(name, names)
+                    self.assertEqual(catalog[name].policy, "FEATURE_NOT_SUPPORT")
+            source = GENERATOR.render_source(
+                product, [catalog[name] for name in apis], visibility, overrides
+            )
+            self.assertEqual(
+                source.count("return ACL_ERROR_RT_FEATURE_NOT_SUPPORT;"), len(apis)
+            )
+            self.assertNotIn("Api::Instance", source)
+            self.assertNotIn("RT_VALIDATE_AND_UNWRAP_OBJECT", source)
 
     def test_stream_batch_mem_op_is_unsupported_on_tiny_and_arch5162(self):
         _, catalog = GENERATOR.parse_catalog(

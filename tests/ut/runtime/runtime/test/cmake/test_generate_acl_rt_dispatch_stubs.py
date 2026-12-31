@@ -39,7 +39,12 @@ class AclRtDispatchStubTest(unittest.TestCase):
             "AclMemcpyBatchAsync", "AclMemsetD32", "AclMemsetD32Async", "AclLaunchReduceAsyncTask",
             "AclSetMemcpyDesc", "AclMemcpyAsyncWithDesc",
         }
-        for product, expected in (("tiny", memory | {"AclGetSocSpec"}), ("arch5162", memory)):
+        device = {
+            "AclDeviceGetLimit", "AclDeviceSetLimit", "AclDeviceGetSuspendConfig", "AclDeviceSetSuspendConfig",
+            "AclDeviceL2CacheFlush", "AclDeviceResumeExecution", "AclDeviceSuspendExecution", "AclDeviceTaskAbort",
+        }
+        common = memory | device
+        for product, expected in (("tiny", common | {"AclGetSocSpec"}), ("arch5162", common)):
             with self.subTest(product=product):
                 source = GENERATOR.render_source(CMAKE_DIR / f"{product}_unsupported_acl_rt_dispatch.def", headers)
                 self.assertCountEqual(re.findall(r"aclError (Acl\w+)\(", source), expected)

@@ -11,6 +11,8 @@
 #ifndef CCE_RUNTIME_ACL_API_HPP
 #define CCE_RUNTIME_ACL_API_HPP
 
+#include "runtime/rt_inner_device.h"
+#include "runtime/dev.h"
 #include <cstdint>
 
 #include "acl_rt.h"
@@ -23,6 +25,7 @@ namespace runtime {
 
 class Api;
 class Stream;
+class Event;
 struct rtD2DAddrCfgInfo_t;
 struct MemcpyCaptureArgs;
 
@@ -104,6 +107,32 @@ public:
         void* dst, const void* src, uint64_t count, aclrtReduceKind aclKind, aclDataType aclType,
         rtRecudeKind_t executionKind, rtDataType_t executionType, Stream* stm, void* overflowAddr) = 0;
     virtual rtError_t CtxGetOverflowAddr(void** overflowAddr) = 0;
+
+    virtual rtError_t DeviceGetLimit(
+        const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, uint32_t* const value) = 0;
+
+    virtual rtError_t DeviceSetLimit(
+        const int32_t deviceId, const aclrtDeviceLimit limit, const rtLimitType_t executionLimit,
+        const uint32_t value) = 0;
+
+    virtual rtError_t DeviceGetSuspendConfig(const int32_t deviceId, rtDeviceSuspendConfig* const config) = 0;
+
+    virtual rtError_t DeviceSetSuspendConfig(
+        const int32_t deviceId, const aclrtDeviceSuspendMode mode, const rtDeviceSuspendConfig* const config) = 0;
+
+    virtual rtError_t DeviceL2CacheFlush() = 0;
+
+    virtual rtError_t DeviceResumeExecution(const int32_t deviceId, const uint32_t flag) = 0;
+
+    virtual rtError_t DeviceSuspendExecution(const int32_t deviceId, const uint32_t flag) = 0;
+
+    virtual rtError_t DeviceTaskAbort(const int32_t deviceId, const uint32_t timeout) = 0;
+
+    virtual rtError_t EventCreate(Event** const event, const uint64_t flag) = 0;
+
+    virtual rtError_t EventCreateEx(Event** const event, const uint64_t flag) = 0;
+
+    virtual rtError_t EventDestroy(Event* event) = 0;
 
     static AclApi* Instance();
     void SetImpl(Api* const impl) { impl_ = impl; }

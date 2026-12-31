@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "dev_info_manage.h"
 #include "acl/acl_api_error.hpp"
 
 #include <cinttypes>
@@ -32,6 +33,8 @@ namespace cce {
 namespace runtime {
 
 namespace {
+
+constexpr uint32_t TASK_ABORT_TIMEOUT_MAX = (36 * 60 * 1000U); // 36min
 
 static bool IsCombinedMallocPolicy(const aclrtMemMallocPolicy policy)
 {
@@ -720,6 +723,188 @@ rtError_t AclApiErrorDecorator::ReduceAsyncV2(
         count, RT_ENUM_LOG_VALUE(static_cast<int32_t>(aclKind), AclApiReduceKindToString(aclKind)),
         static_cast<uint32_t>(error));
     return error;
+}
+
+rtError_t AclApiErrorDecorator::DeviceGetLimit(
+    const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, uint32_t* const value)
+{
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        value == nullptr, RT_ERROR_INVALID_VALUE, "Querying device restriction parameters", value, "non-null");
+    rtError_t error = impl_->DeviceGetLimit(executionLimit, value);
+    COND_RETURN_ERROR(
+        (error != RT_ERROR_NONE) && (error != RT_ERROR_FEATURE_NOT_SUPPORT), error,
+        "Device get limit failed, limit=" RT_ENUM_LOG_FORMAT("%d") ", executionRtLimit=" RT_ENUM_LOG_FORMAT("%d") ".",
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(limit), AclApiDeviceLimitToString(limit)),
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(executionLimit), RtLimitTypeToString(executionLimit)));
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::DeviceSetLimit(
+    const int32_t deviceId, const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, const uint32_t value)
+{
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        (deviceId < 0) || (deviceId >= static_cast<int32_t>(RT_MAX_DEV_NUM)), RT_ERROR_INVALID_VALUE,
+        "Setting device restriction parameters", deviceId, "[0, " + std::to_string(RT_MAX_DEV_NUM) + ")");
+    int32_t realDeviceId;
+    rtError_t error = Runtime::Instance()->ChgUserDevIdToDeviceId(
+        static_cast<uint32_t>(deviceId), RtPtrToPtr<uint32_t*>(&realDeviceId));
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "Failed to convert the user device ID %d to driver device ID.", deviceId);
+    error = impl_->DeviceSetLimit(realDeviceId, executionLimit, value);
+    COND_RETURN_ERROR(
+        (error != RT_ERROR_NONE) && (error != RT_ERROR_FEATURE_NOT_SUPPORT), error,
+        "Device set limit failed, device_id=%d, limit=" RT_ENUM_LOG_FORMAT(
+            "%d") ", executionRtLimit=" RT_ENUM_LOG_FORMAT("%d") ", value=%u.",
+        deviceId, RT_ENUM_LOG_VALUE(static_cast<int32_t>(limit), AclApiDeviceLimitToString(limit)),
+        RT_ENUM_LOG_VALUE(static_cast<int32_t>(executionLimit), RtLimitTypeToString(executionLimit)), value);
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::DeviceGetSuspendConfig(const int32_t deviceId, rtDeviceSuspendConfig* const config)
+{
+    Runtime* rt = Runtime::Instance();
+    COND_RETURN_AND_MSG_OUTER(
+        !IS_SUPPORT_CHIP_FEATURE(rt->GetChipType(), RtOptionalFeatureType::RT_FEATURE_TASK_FUSION) ||
+            !IS_SUPPORT_CHIP_FEATURE(rt->GetChipType(), RtOptionalFeatureType::RT_FEATURE_DEVICE_CTRL_SQ),
+        RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1005, "querying the device suspend/resume configuration");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        config, RT_ERROR_INVALID_VALUE, "Querying the device suspend/resume configuration");
+    uint32_t realDevId = 0U;
+    rtError_t error = rt->ChgUserDevIdToDeviceId(static_cast<uint32_t>(deviceId), &realDevId);
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "Failed to convert the user device ID %d to driver device ID.", deviceId);
+    error = rt->CheckDeviceIdIsValid(static_cast<int32_t>(realDevId));
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "drv deviceId is invalid, deviceId=%d, drv deviceId=%u, retCode=%#x", deviceId,
+        realDevId, static_cast<uint32_t>(error));
+    return impl_->DeviceGetSuspendConfig(static_cast<int32_t>(realDevId), config);
+}
+
+rtError_t AclApiErrorDecorator::DeviceSetSuspendConfig(
+    const int32_t deviceId, const aclrtDeviceSuspendMode mode, const rtDeviceSuspendConfig* const config)
+{
+    Runtime* rt = Runtime::Instance();
+    COND_RETURN_AND_MSG_OUTER(
+        !IS_SUPPORT_CHIP_FEATURE(rt->GetChipType(), RtOptionalFeatureType::RT_FEATURE_TASK_FUSION) ||
+            !IS_SUPPORT_CHIP_FEATURE(rt->GetChipType(), RtOptionalFeatureType::RT_FEATURE_DEVICE_CTRL_SQ),
+        RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1005, "configuring device execution suspension and resumption");
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(
+        config, RT_ERROR_INVALID_VALUE, "Configuring device execution suspension and resumption");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        (config->mode != RT_DEVICE_SUSPEND_MODE_DISABLE) && (config->mode != RT_DEVICE_SUSPEND_MODE_DEVICE),
+        RT_ERROR_INVALID_VALUE, "Configuring device execution suspension and resumption",
+        RtFmtMsg(
+            RT_ENUM_LOG_FORMAT("%d") " (executionRtMode=" RT_ENUM_LOG_FORMAT("%d") ")",
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(mode), AclApiDeviceSuspendModeToString(mode)),
+            RT_ENUM_LOG_VALUE(static_cast<int32_t>(config->mode), RtDeviceSuspendModeToString(config->mode))),
+        "config->mode",
+        RtFmtMsg(
+            RT_ENUM_LOG_FORMAT("%d") " or " RT_ENUM_LOG_FORMAT("%d"),
+            RT_ENUM_LOG_VALUE(
+                static_cast<int32_t>(ACL_RT_DEVICE_SUSPEND_MODE_DISABLE),
+                AclApiDeviceSuspendModeToString(ACL_RT_DEVICE_SUSPEND_MODE_DISABLE)),
+            RT_ENUM_LOG_VALUE(
+                static_cast<int32_t>(ACL_RT_DEVICE_SUSPEND_MODE_DEVICE),
+                AclApiDeviceSuspendModeToString(ACL_RT_DEVICE_SUSPEND_MODE_DEVICE))));
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        config->mode == RT_DEVICE_SUSPEND_MODE_DEVICE && config->taskInterval > MAX_DEVICE_SUSPEND_TASK_INTERVAL,
+        RT_ERROR_INVALID_VALUE, "Configuring device execution suspension and resumption",
+        RtFmtMsg("%u compute tasks", config->taskInterval), "config->taskInterval",
+        RtFmtMsg("[0, %u] compute tasks (0 selects the default interval)", MAX_DEVICE_SUSPEND_TASK_INTERVAL));
+    constexpr size_t reservedCount = sizeof(config->reserved) / sizeof(config->reserved[0]);
+    for (size_t i = 0U; i < reservedCount; ++i) {
+        COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+            config->reserved[i] != 0U, RT_ERROR_INVALID_VALUE, "Configuring device execution suspension and resumption",
+            config->reserved[i], RtFmtMsg("config->reserved[%zu]", i), "0");
+    }
+    uint32_t realDevId = 0U;
+    rtError_t error = rt->ChgUserDevIdToDeviceId(static_cast<uint32_t>(deviceId), &realDevId);
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "Failed to convert the user device ID %d to driver device ID.", deviceId);
+    error = rt->CheckDeviceIdIsValid(static_cast<int32_t>(realDevId));
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "drv deviceId is invalid, deviceId=%d, drv deviceId=%u, retCode=%#x", deviceId,
+        realDevId, static_cast<uint32_t>(error));
+    return impl_->DeviceSetSuspendConfig(static_cast<int32_t>(realDevId), config);
+}
+
+rtError_t AclApiErrorDecorator::DeviceL2CacheFlush()
+{
+    const rtError_t error = impl_->DeviceL2CacheFlush();
+    if (error == RT_ERROR_FEATURE_NOT_SUPPORT) {
+        return error;
+    }
+    ERROR_RETURN(error, "Flush L2 cache failed.");
+    return error;
+}
+
+rtError_t AclApiErrorDecorator::DeviceResumeExecution(const int32_t deviceId, const uint32_t flag)
+{
+    Runtime* rt = Runtime::Instance();
+    COND_RETURN_AND_MSG_OUTER(
+        !IS_SUPPORT_CHIP_FEATURE(rt->GetChipType(), RtOptionalFeatureType::RT_FEATURE_TASK_FUSION) ||
+            !IS_SUPPORT_CHIP_FEATURE(rt->GetChipType(), RtOptionalFeatureType::RT_FEATURE_DEVICE_CTRL_SQ),
+        RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1005, "resuming device execution");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        flag != 0U, RT_ERROR_INVALID_VALUE, "Resuming device execution", flag, "0");
+    uint32_t realDevId = 0U;
+    rtError_t error = rt->ChgUserDevIdToDeviceId(static_cast<uint32_t>(deviceId), &realDevId);
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "Failed to convert the user device ID %d to driver device ID.", deviceId);
+    error = rt->CheckDeviceIdIsValid(static_cast<int32_t>(realDevId));
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "drv deviceId is invalid, deviceId=%d, drv deviceId=%u, retCode=%#x", deviceId,
+        realDevId, static_cast<uint32_t>(error));
+    return impl_->DeviceResumeExecution(static_cast<int32_t>(realDevId), flag);
+}
+
+rtError_t AclApiErrorDecorator::DeviceSuspendExecution(const int32_t deviceId, const uint32_t flag)
+{
+    Runtime* rt = Runtime::Instance();
+    COND_RETURN_AND_MSG_OUTER(
+        !IS_SUPPORT_CHIP_FEATURE(rt->GetChipType(), RtOptionalFeatureType::RT_FEATURE_TASK_FUSION) ||
+            !IS_SUPPORT_CHIP_FEATURE(rt->GetChipType(), RtOptionalFeatureType::RT_FEATURE_DEVICE_CTRL_SQ),
+        RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1005, "suspending device execution");
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        flag != 0U, RT_ERROR_INVALID_VALUE, "Suspending device execution", flag, "0");
+    uint32_t realDevId = 0U;
+    rtError_t error = rt->ChgUserDevIdToDeviceId(static_cast<uint32_t>(deviceId), &realDevId);
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "Failed to convert the user device ID %d to driver device ID.", deviceId);
+    error = rt->CheckDeviceIdIsValid(static_cast<int32_t>(realDevId));
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "drv deviceId is invalid, deviceId=%d, drv deviceId=%u, retCode=%#x", deviceId,
+        realDevId, static_cast<uint32_t>(error));
+    return impl_->DeviceSuspendExecution(static_cast<int32_t>(realDevId), flag);
+}
+
+rtError_t AclApiErrorDecorator::DeviceTaskAbort(const int32_t deviceId, const uint32_t timeout)
+{
+    Runtime* const rt = Runtime::Instance();
+    const driverType_t rawDrvType = rt->GetDriverType();
+    Driver* const rawDrv = rt->driverFactory_.GetDriver(rawDrvType);
+    NULL_PTR_RETURN_MSG(rawDrv, RT_ERROR_DRV_NULL);
+    int32_t deviceCnt;
+    int32_t realDeviceId;
+    COND_RETURN_WITH_NOLOG(
+        !IS_SUPPORT_CHIP_FEATURE(rt->GetChipType(), RtOptionalFeatureType::RT_FEATURE_DFX_FAST_RECOVER),
+        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        (timeout > TASK_ABORT_TIMEOUT_MAX), RT_ERROR_INVALID_VALUE, "Stopping all tasks running on the current device",
+        RtFmtMsg("%u ms", timeout), "timeout", RtFmtMsg("[0, %u] ms", TASK_ABORT_TIMEOUT_MAX));
+
+    rtError_t error = rt->ChgUserDevIdToDeviceId(static_cast<uint32_t>(deviceId), RtPtrToPtr<uint32_t*>(&realDeviceId));
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "Failed to convert the user device ID %d to driver device ID.", deviceId);
+
+    error = rawDrv->GetDeviceCount(&deviceCnt);
+    ERROR_RETURN_MSG_CALL(ERR_MODULE_DRV, error, "Get device cnt failed, retCode=%#x", static_cast<uint32_t>(error));
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_NAME_AND_FUNC_DESC(
+        ((realDeviceId < 0) || (realDeviceId >= deviceCnt)), RT_ERROR_DEVICE_ID,
+        "Stopping all tasks running on the current device", deviceId, "deviceId",
+        RtFmtMsg("Device must map to driverDeviceId in [0, %d), actual driverDeviceId=%d", deviceCnt, realDeviceId));
+
+    return impl_->DeviceTaskAbort(realDeviceId, timeout);
 }
 
 } // namespace runtime

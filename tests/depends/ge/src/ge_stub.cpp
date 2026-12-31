@@ -257,6 +257,9 @@ void MockFunctionTest::ResetToDefaultMock()
         };
     ON_CALL(*this, aclMemGetHandleForAddressRange).WillByDefault(getHandleForAddressRange);
     ON_CALL(*this, aclGetDevice).WillByDefault([this](int32_t* deviceId) { return aclStub::aclGetDevice(deviceId); });
+    ON_CALL(*this, rtEventGetTimeStamp).WillByDefault([this](uint64_t* timestamp, rtEvent_t evt) {
+        return aclStub::rtEventGetTimeStamp(timestamp, evt);
+    });
     ON_CALL(*this, rtSetDeviceFlags).WillByDefault([this](uint32_t flags) { return aclStub::rtSetDeviceFlags(flags); });
     ON_CALL(*this, rtGetDeviceFlags).WillByDefault([this](uint32_t* flags) {
         return aclStub::rtGetDeviceFlags(flags);

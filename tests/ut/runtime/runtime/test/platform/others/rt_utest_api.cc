@@ -7,9 +7,12 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
+#include "api_event.hpp"
 #include "kernel.hpp"
 #include "api_impl_mem_queue.hpp"
 #include "../../rt_utest_api.hpp"
+#include "../../common/rt_utest_errmsg_helper.hpp"
+#include "enum_log.h"
 #include "acl_base_rt.h"
 #include "profiling_task.h"
 #include "../../data/elf.h"
@@ -36,6 +39,9 @@
 #include <cerrno>
 #include <thread>
 #include "task.hpp"
+
+void ClearLastDlogRecordLine();
+bool DlogRecordContains(const std::string& keyword);
 
 namespace {
 constexpr const char_t* TASK_FAIL_CALLBACK_TEST_MODULE = "ASCENDCL";
@@ -9455,6 +9461,161 @@ TEST_F(ApiTest, acl_get_avail_event_num_context_null)
     EXPECT_EQ(cce::runtime::AclGetAvailEventNum(&eventCount), ACL_ERROR_RT_CONTEXT_NULL);
 }
 
+TEST_F(ApiTest, acl_remaining_09_event_output_and_flag_validation)
+{
+    EXPECT_EQ(AclEventCreate(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclEventCreateExWithFlag(nullptr, ACL_EVENT_SYNC), ACL_ERROR_RT_PARAM_INVALID);
+    aclrtEvent output = reinterpret_cast<aclrtEvent>(0x1234);
+    const auto sentinel = output;
+    EXPECT_EQ(AclEventCreateWithFlag(&output, 0U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclEventCreateWithFlag(&output, ACL_EVENT_DEVICE_USE_ONLY | ACL_EVENT_SYNC), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclEventCreateExWithFlag(&output, ACL_EVENT_IPC | ACL_EVENT_SYNC), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(output, sentinel);
+    rtInnerObject invalid;
+    InitializeInnerObject(invalid, 0U, nullptr);
+    EXPECT_EQ(AclEventDestroy(&invalid), ACL_ERROR_RT_INVALID_HANDLE);
+    EXPECT_EQ(AclEventDestroy(nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_remaining_09_event_exported_handle_and_current_target)
+{
+    rtEvent_t original = nullptr;
+    ASSERT_EQ(rtEventCreate(&original), ACL_SUCCESS);
+    auto* realEvent = rt_ut::UnwrapOrNull<Event>(original);
+    ASSERT_NE(realEvent, nullptr);
+    auto* aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    auto* target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::EventCreate)
+        .expects(once())
+        .with(outBoundP(&realEvent, sizeof(realEvent)), eq(uint64_t{RT_EVENT_DEFAULT}))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::EventCreate)
+        .expects(once())
+        .with(outBoundP(&realEvent, sizeof(realEvent)), eq(uint64_t{ACL_EVENT_TIME_LINE}))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::EventCreateEx)
+        .expects(once())
+        .with(outBoundP(&realEvent, sizeof(realEvent)), eq(uint64_t{ACL_EVENT_SYNC}))
+        .will(returnValue(RT_ERROR_NONE));
+    aclrtEvent output = nullptr;
+    EXPECT_EQ(AclEventCreate(&output), ACL_SUCCESS);
+    EXPECT_EQ(output, original);
+    EXPECT_EQ(AclEventCreateWithFlag(&output, ACL_EVENT_TIME_LINE), ACL_SUCCESS);
+    EXPECT_EQ(output, original);
+    EXPECT_EQ(AclEventCreateExWithFlag(&output, ACL_EVENT_SYNC), ACL_SUCCESS);
+    EXPECT_EQ(output, original);
+    // All three mocked creations export the same pre-existing object; destroy it exactly once.
+    EXPECT_EQ(AclEventDestroy(original), ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_remaining_09_event_unsupported_and_failure_preserve_output)
+{
+    auto* aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    auto* target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::EventCreate)
+        .expects(once())
+        .with(mockcpp::any(), eq(uint64_t{4U}))
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP_VIRTUAL(target, &Api::EventCreateEx)
+        .expects(once())
+        .with(mockcpp::any(), eq(uint64_t{ACL_EVENT_SYNC}))
+        .will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+    aclrtEvent output = reinterpret_cast<aclrtEvent>(0x1234);
+    const auto sentinel = output;
+    EXPECT_EQ(AclEventCreateWithFlag(&output, 4U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclEventCreateExWithFlag(&output, ACL_EVENT_SYNC), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(output, sentinel);
+}
+
+TEST_F(ApiTest, acl_remaining_09_event_capability_is_checked_before_target)
+{
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(false));
+    aclrtEvent output = nullptr;
+    EXPECT_EQ(AclEventCreateWithFlag(&output, ACL_EVENT_EXTERNAL), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclEventCreateExWithFlag(&output, ACL_EVENT_IPC), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(output, nullptr);
+}
+
+TEST_F(ApiTest, acl_remaining_10_event_time_guards_and_shared_validation)
+{
+    float ms = 9.0F;
+    uint64_t timestamp = 7U;
+    rtInnerObject invalid;
+    InitializeInnerObject(invalid, 0U, nullptr);
+    EXPECT_EQ(AclEventElapsedTime(&ms, &invalid, nullptr), ACL_ERROR_RT_INVALID_HANDLE);
+    EXPECT_EQ(AclEventElapsedTime(&ms, nullptr, &invalid), ACL_ERROR_RT_INVALID_HANDLE);
+    EXPECT_EQ(AclEventGetTimeStamp(&timestamp, &invalid), ACL_ERROR_RT_INVALID_HANDLE);
+    EXPECT_EQ(AclEventElapsedTime(nullptr, nullptr, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclEventGetTimeStamp(nullptr, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_FLOAT_EQ(ms, 9.0F);
+    EXPECT_EQ(timestamp, 7U);
+}
+
+TEST_F(ApiTest, acl_remaining_10_event_time_routes_existing_event_api)
+{
+    rtEvent_t start = nullptr;
+    rtEvent_t end = nullptr;
+    ASSERT_EQ(rtEventCreate(&start), ACL_SUCCESS);
+    ASSERT_EQ(rtEventCreate(&end), ACL_SUCCESS);
+    auto* startObject = rt_ut::UnwrapOrNull<Event>(start);
+    auto* endObject = rt_ut::UnwrapOrNull<Event>(end);
+    ASSERT_NE(startObject, nullptr);
+    ASSERT_NE(endObject, nullptr);
+    auto* api = ApiEvent::Instance();
+    ASSERT_NE(api, nullptr);
+    float measuredMs = 1.5F;
+    uint64_t measuredTimestamp = 12345U;
+    MOCKER_CPP_VIRTUAL(api, &ApiEvent::EventElapsedTime)
+        .expects(once())
+        .with(outBoundP(&measuredMs, sizeof(measuredMs)), eq(startObject), eq(endObject))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(api, &ApiEvent::EventGetTimeStamp)
+        .expects(once())
+        .with(outBoundP(&measuredTimestamp, sizeof(measuredTimestamp)), eq(startObject))
+        .will(returnValue(RT_ERROR_NONE));
+    float ms = 0.0F;
+    uint64_t timestamp = 0U;
+    EXPECT_EQ(AclEventElapsedTime(&ms, start, end), ACL_SUCCESS);
+    EXPECT_FLOAT_EQ(ms, measuredMs);
+    EXPECT_EQ(AclEventGetTimeStamp(&timestamp, start), ACL_SUCCESS);
+    EXPECT_EQ(timestamp, measuredTimestamp);
+    EXPECT_EQ(rtEventDestroy(end), ACL_SUCCESS);
+    EXPECT_EQ(rtEventDestroy(start), ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_remaining_10_event_time_preserves_unsupported_mapping)
+{
+    auto* api = ApiEvent::Instance();
+    ASSERT_NE(api, nullptr);
+    MOCKER_CPP_VIRTUAL(api, &ApiEvent::EventElapsedTime)
+        .expects(once())
+        .will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+    MOCKER_CPP_VIRTUAL(api, &ApiEvent::EventGetTimeStamp)
+        .expects(once())
+        .will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+    float ms = 9.0F;
+    uint64_t timestamp = 7U;
+    EXPECT_EQ(AclEventElapsedTime(&ms, nullptr, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclEventGetTimeStamp(&timestamp, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_FLOAT_EQ(ms, 9.0F);
+    EXPECT_EQ(timestamp, 7U);
+}
+
+TEST_F(ApiTest, acl_remaining_10_event_time_instance_failure_precedes_handles)
+{
+    MOCKER_CPP(&ApiEvent::Instance).stubs().will(returnValue(static_cast<ApiEvent*>(nullptr)));
+    rtInnerObject invalid;
+    InitializeInnerObject(invalid, 0U, nullptr);
+    float ms = 0.0F;
+    uint64_t timestamp = 0U;
+    EXPECT_EQ(AclEventElapsedTime(&ms, &invalid, &invalid), ACL_ERROR_RT_INTERNAL_ERROR);
+    EXPECT_EQ(AclEventGetTimeStamp(&timestamp, &invalid), ACL_ERROR_RT_INTERNAL_ERROR);
+}
+
 TEST_F(ApiTest, acl_device_get_stream_priority_range_optional_outputs)
 {
     int32_t least = -1;
@@ -9483,6 +9644,293 @@ TEST_F(ApiTest, acl_device_get_stream_priority_range_both_null_forwards_error)
         .will(returnValue(RT_ERROR_INVALID_VALUE));
 
     EXPECT_EQ(cce::runtime::AclDeviceGetStreamPriorityRange(nullptr, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_remaining_01_limit_validation)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceGetLimit).expects(never());
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceSetLimit).expects(never());
+    EXPECT_EQ(
+        AclDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, nullptr),
+        ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(
+        AclDeviceSetLimit(-1, ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, 1U),
+        ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_remaining_01_limit_routes_execution_and_output)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t expected = 271U;
+    uint32_t actual = 0U;
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceGetLimit)
+        .expects(once())
+        .with(eq(RT_LIMIT_TYPE_SIMT_STACK_SIZE), outBoundP(&expected, sizeof(expected)))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(AclDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, &actual), ACL_SUCCESS);
+    EXPECT_EQ(actual, expected);
+}
+
+TEST_F(ApiTest, acl_remaining_01_limit_propagates_backend_error)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t actual = 271U;
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceGetLimit).expects(once()).will(returnValue(RT_ERROR_CONTEXT_NULL));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(
+        AclDeviceGetLimit(ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, &actual),
+        ACL_ERROR_RT_CONTEXT_NULL);
+    EXPECT_EQ(actual, 271U);
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    EXPECT_TRUE(
+        DlogRecordContains("limit=DEV_LIMIT_SIMT_STACK_SIZE(0), executionRtLimit=LIMIT_TYPE_SIMT_STACK_SIZE(1)."));
+#else
+    EXPECT_TRUE(DlogRecordContains("limit=0, executionRtLimit=1."));
+#endif
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(ApiTest, acl_remaining_01_config_capability_precedes_null_check)
+{
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(false));
+    EXPECT_EQ(AclDeviceGetSuspendConfig(0, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(
+        AclDeviceSetSuspendConfig(0, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(ApiTest, acl_remaining_01_config_validation)
+{
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(true));
+    EXPECT_EQ(AclDeviceGetSuspendConfig(0, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclDeviceSetSuspendConfig(0, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+    rtDeviceSuspendConfig execution{};
+    execution.mode = static_cast<rtDeviceSuspendMode>(2);
+    EXPECT_EQ(
+        AclDeviceSetSuspendConfig(0, static_cast<aclrtDeviceSuspendMode>(2), &execution), ACL_ERROR_RT_PARAM_INVALID);
+    ut::ClearErrMsgIfEnabled();
+    EXPECT_EQ(AclDeviceSetSuspendConfig(0, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, &execution), ACL_ERROR_RT_PARAM_INVALID);
+    ut::ExpectErrMsgFieldsIfEnabled(
+        "EE1003",
+        {"config->mode", RUNTIME_ENABLE_ENUM_LOG_NAMES ? "DEVICE_SUSPEND_MODE_DEVICE(1) (executionRtMode=UNKNOWN(2))" :
+                                                         "1 (executionRtMode=2)"});
+    execution.mode = RT_DEVICE_SUSPEND_MODE_DEVICE;
+    execution.taskInterval = 1025U;
+    ut::ClearErrMsgIfEnabled();
+    EXPECT_EQ(AclDeviceSetSuspendConfig(0, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, &execution), ACL_ERROR_RT_PARAM_INVALID);
+    ut::ExpectErrMsgFieldsIfEnabled(
+        "EE1003", {"config->taskInterval", "1025 compute tasks", "[0, 1024] compute tasks"});
+    execution.taskInterval = 1024U;
+    execution.reserved[0] = 1U;
+    EXPECT_EQ(AclDeviceSetSuspendConfig(0, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, &execution), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_remaining_01_config_routes_active_target)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(true));
+    uint32_t realDeviceId = 7U;
+    MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChgUserDevIdToDeviceId)
+        .stubs()
+        .with(eq(0U), outBoundP(&realDeviceId, sizeof(realDeviceId)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Runtime::CheckDeviceIdIsValid).stubs().will(returnValue(RT_ERROR_NONE));
+    rtDeviceSuspendConfig expected{};
+    expected.mode = RT_DEVICE_SUSPEND_MODE_DEVICE;
+    expected.taskInterval = 19U;
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceGetSuspendConfig)
+        .expects(once())
+        .with(eq(7), outBoundP(&expected, sizeof(expected)))
+        .will(returnValue(RT_ERROR_NONE));
+    rtDeviceSuspendConfig actual{};
+    EXPECT_EQ(AclDeviceGetSuspendConfig(0, &actual), ACL_SUCCESS);
+    EXPECT_EQ(actual.taskInterval, 19U);
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceSetSuspendConfig)
+        .expects(once())
+        .with(eq(7), eq(static_cast<const rtDeviceSuspendConfig*>(&actual)))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(AclDeviceSetSuspendConfig(0, ACL_RT_DEVICE_SUSPEND_MODE_DEVICE, &actual), ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_remaining_01_limit_set_converts_device_id)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t realDeviceId = 13U;
+    MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChgUserDevIdToDeviceId)
+        .expects(once())
+        .with(eq(0U), outBoundP(&realDeviceId, sizeof(realDeviceId)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceSetLimit)
+        .expects(once())
+        .with(eq(13), eq(RT_LIMIT_TYPE_SIMT_STACK_SIZE), eq(66U))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(AclDeviceSetLimit(0, ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, 66U), ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_remaining_01_limit_set_logs_backend_error)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    uint32_t realDeviceId = 13U;
+    MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChgUserDevIdToDeviceId)
+        .expects(once())
+        .with(eq(0U), outBoundP(&realDeviceId, sizeof(realDeviceId)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceSetLimit)
+        .expects(once())
+        .with(eq(13), eq(RT_LIMIT_TYPE_STACK_SIZE), eq(66U))
+        .will(returnValue(RT_ERROR_CONTEXT_NULL));
+    ClearLastDlogRecordLine();
+    EXPECT_EQ(
+        AclDeviceSetLimit(0, ACL_RT_DEV_LIMIT_SIMD_STACK_SIZE, RT_LIMIT_TYPE_STACK_SIZE, 66U),
+        ACL_ERROR_RT_CONTEXT_NULL);
+#if RUNTIME_ENABLE_ENUM_LOG_NAMES
+    EXPECT_TRUE(DlogRecordContains(
+        "device_id=0, limit=DEV_LIMIT_SIMD_STACK_SIZE(2), executionRtLimit=LIMIT_TYPE_STACK_SIZE(3), value=66."));
+#else
+    EXPECT_TRUE(DlogRecordContains("device_id=0, limit=2, executionRtLimit=3, value=66."));
+#endif
+    ClearLastDlogRecordLine();
+}
+
+TEST_F(ApiTest, acl_remaining_01_limit_set_map_failure_skips_backend)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChgUserDevIdToDeviceId)
+        .expects(once())
+        .will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceSetLimit).expects(never());
+    EXPECT_EQ(
+        AclDeviceSetLimit(0, ACL_RT_DEV_LIMIT_SIMT_STACK_SIZE, RT_LIMIT_TYPE_SIMT_STACK_SIZE, 66U),
+        ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_remaining_02_l2_cache_routes_active_target)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceL2CacheFlush)
+        .expects(exactly(2))
+        .will(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT));
+    EXPECT_EQ(AclDeviceL2CacheFlush(nullptr), ACL_SUCCESS);
+    EXPECT_EQ(AclDeviceL2CacheFlush(nullptr), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(ApiTest, acl_remaining_02_execution_capability_precedes_reserved_flag)
+{
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(false));
+    EXPECT_EQ(AclDeviceSuspendExecution(0, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclDeviceResumeExecution(0, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+}
+
+TEST_F(ApiTest, acl_remaining_02_execution_flag_validation)
+{
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(true));
+    EXPECT_EQ(AclDeviceSuspendExecution(0, 1U), ACL_ERROR_RT_PARAM_INVALID);
+    EXPECT_EQ(AclDeviceResumeExecution(0, 1U), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_remaining_02_execution_device_mapping)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(true));
+    uint32_t realDeviceId = 7U;
+    MOCKER_CPP_VIRTUAL(Runtime::Instance(), &Runtime::ChgUserDevIdToDeviceId)
+        .stubs()
+        .with(eq(0U), outBoundP(&realDeviceId, sizeof(realDeviceId)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Runtime::CheckDeviceIdIsValid).stubs().with(eq(7)).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceSuspendExecution)
+        .expects(once())
+        .with(eq(7), eq(0U))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceResumeExecution)
+        .expects(once())
+        .with(eq(7), eq(0U))
+        .will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(AclDeviceSuspendExecution(0, 0U), ACL_SUCCESS);
+    EXPECT_EQ(AclDeviceResumeExecution(0, 0U), ACL_SUCCESS);
+}
+
+TEST_F(ApiTest, acl_remaining_02_abort_timeout_validation)
+{
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(true));
+    EXPECT_EQ(AclDeviceTaskAbort(0, UINT32_MAX), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(ApiTest, acl_remaining_02_abort_maps_device_and_propagates_backend_error)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    Api* const target = aclApi->GetImpl();
+    ASSERT_NE(target, nullptr);
+    Runtime* const runtime = Runtime::Instance();
+    ASSERT_NE(runtime, nullptr);
+    Driver* const driver = runtime->driverFactory_.GetDriver(runtime->GetDriverType());
+    ASSERT_NE(driver, nullptr);
+    MOCKER_CPP(&DevInfoManage::IsSupportChipFeature).stubs().will(returnValue(true));
+    uint32_t realDeviceId = 1U;
+    int32_t deviceCount = 2;
+    MOCKER_CPP_VIRTUAL(runtime, &Runtime::ChgUserDevIdToDeviceId)
+        .expects(once())
+        .with(eq(0U), outBoundP(&realDeviceId, sizeof(realDeviceId)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::GetDeviceCount)
+        .expects(once())
+        .with(outBoundP(&deviceCount, sizeof(deviceCount)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(target, &Api::DeviceTaskAbort)
+        .expects(once())
+        .with(eq(int32_t{1}), eq(uint32_t{19}))
+        .will(returnValue(RT_ERROR_CONTEXT_NULL));
+    EXPECT_EQ(AclDeviceTaskAbort(0, 19U), ACL_ERROR_RT_CONTEXT_NULL);
+}
+
+TEST_F(ApiTest, acl_remaining_02_missing_frontend_instance)
+{
+    MOCKER_CPP(&AclApi::Instance).stubs().will(returnValue(static_cast<AclApi*>(nullptr)));
+    EXPECT_EQ(AclDeviceL2CacheFlush(nullptr), ACL_ERROR_RT_INTERNAL_ERROR);
+    EXPECT_EQ(AclDeviceResumeExecution(0, 0U), ACL_ERROR_RT_INTERNAL_ERROR);
+    EXPECT_EQ(AclDeviceSuspendExecution(0, 0U), ACL_ERROR_RT_INTERNAL_ERROR);
+    EXPECT_EQ(AclDeviceTaskAbort(0, 1U), ACL_ERROR_RT_INTERNAL_ERROR);
+}
+
+TEST_F(ApiTest, acl_remaining_02_abort_handles_both_unsupported_code_domains)
+{
+    AclApi* const aclApi = AclApi::Instance();
+    ASSERT_NE(aclApi, nullptr);
+    MOCKER_CPP_VIRTUAL(aclApi, &AclApi::DeviceTaskAbort)
+        .expects(exactly(2))
+        .will(returnValue(RT_ERROR_FEATURE_NOT_SUPPORT))
+        .then(returnValue(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
+    EXPECT_EQ(AclDeviceTaskAbort(0, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+    EXPECT_EQ(AclDeviceTaskAbort(0, 1U), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
 }
 
 namespace {

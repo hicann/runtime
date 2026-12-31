@@ -100,6 +100,32 @@ public:
         rtRecudeKind_t executionKind, rtDataType_t executionType, Stream* stm, void* overflowAddr) override;
     rtError_t CtxGetOverflowAddr(void** overflowAddr) override;
 
+    rtError_t DeviceGetLimit(
+        const aclrtDeviceLimit limit, const rtLimitType_t executionLimit, uint32_t* const value) override;
+
+    rtError_t DeviceSetLimit(
+        const int32_t deviceId, const aclrtDeviceLimit limit, const rtLimitType_t executionLimit,
+        const uint32_t value) override;
+
+    rtError_t DeviceGetSuspendConfig(const int32_t deviceId, rtDeviceSuspendConfig* const config) override;
+
+    rtError_t DeviceSetSuspendConfig(
+        const int32_t deviceId, const aclrtDeviceSuspendMode mode, const rtDeviceSuspendConfig* const config) override;
+
+    rtError_t DeviceL2CacheFlush() override;
+
+    rtError_t DeviceResumeExecution(const int32_t deviceId, const uint32_t flag) override;
+
+    rtError_t DeviceSuspendExecution(const int32_t deviceId, const uint32_t flag) override;
+
+    rtError_t DeviceTaskAbort(const int32_t deviceId, const uint32_t timeout) override;
+
+    rtError_t EventCreate(Event** const event, const uint64_t flag) override;
+
+    rtError_t EventCreateEx(Event** const event, const uint64_t flag) override;
+
+    rtError_t EventDestroy(Event* event) override;
+
 private:
     rtError_t MemcpyAsyncCheckParam(rtMemcpyKind_t kind, const Stream* stm, aclrtMemcpyKind aclKind) const;
     rtError_t MemcpyAsyncCheckAddrCfg(uint64_t destMax, uint64_t count, const rtD2DAddrCfgInfo_t* addrCfg) const;

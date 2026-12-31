@@ -1304,6 +1304,105 @@ rtError_t ApiErrorDecorator::DeviceGetStreamPriorityRange(int32_t* const leastPr
     return impl_->DeviceGetStreamPriorityRange(leastPriority, greatestPriority);
 }
 
+rtError_t ApiErrorDecorator::DeviceGetLimit(const rtLimitType_t type, uint32_t* val)
+{
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        val == nullptr, RT_ERROR_INVALID_VALUE, "Querying device restriction parameters", val, "non-null");
+    rtError_t error = impl_->DeviceGetLimit(type, val);
+    COND_RETURN_ERROR(
+        (error != RT_ERROR_NONE) && (error != RT_ERROR_FEATURE_NOT_SUPPORT), error, "Device get limit failed, type=%s.",
+        LimitTypeToString(type).c_str());
+    return error;
+}
+
+rtError_t ApiErrorDecorator::DeviceSetLimit(const int32_t devId, const rtLimitType_t type, const uint32_t val)
+{
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        (devId < 0) || (devId >= static_cast<int32_t>(RT_MAX_DEV_NUM)), RT_ERROR_INVALID_VALUE,
+        "Setting device restriction parameters", devId, "[0, " + std::to_string(RT_MAX_DEV_NUM) + ")");
+    int32_t realDeviceId;
+    rtError_t error =
+        Runtime::Instance()->ChgUserDevIdToDeviceId(static_cast<uint32_t>(devId), RtPtrToPtr<uint32_t*>(&realDeviceId));
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "Failed to convert the user device ID %d to driver device ID.", devId);
+    error = impl_->DeviceSetLimit(realDeviceId, type, val);
+    COND_RETURN_ERROR(
+        (error != RT_ERROR_NONE) && (error != RT_ERROR_FEATURE_NOT_SUPPORT), error,
+        "Device set limit failed, device_id=%d, type=%s, value=%u.", devId, LimitTypeToString(type).c_str(), val);
+    return error;
+}
+
+rtError_t ApiErrorDecorator::EventCreateEx(Event** const evt, const uint64_t flag)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(evt, RT_ERROR_INVALID_VALUE, "Event creation");
+    const rtChipType_t chipType = Runtime::Instance()->GetChipType();
+    constexpr uint64_t solelyFlag[] = {RT_EVENT_MC2, RT_EVENT_EXTERNAL, RT_EVENT_IPC};
+    for (const uint64_t itemFlag : solelyFlag) {
+        COND_RETURN_AND_MSG_OUTER(
+            (((flag & itemFlag) != 0UL) && ((flag & (~itemFlag)) != 0UL)), RT_ERROR_INVALID_VALUE, ErrorCode::EE1006,
+            "Event creation", RtFmtMsg("Parameter flag value %" PRIu64, flag),
+            "RT_EVENT_MC2(0x10U), RT_EVENT_EXTERNAL(0x20U), and RT_EVENT_IPC(0x40U) do not support OR combination "
+            "with other flags");
+    }
+    if ((flag == RT_EVENT_IPC) && (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_IPC_EVENT))) {
+        RT_LOG(RT_LOG_WARNING, "chip type(%d) does not support ipc event.", static_cast<int32_t>(chipType));
+        return RT_ERROR_FEATURE_NOT_SUPPORT;
+    }
+    constexpr uint32_t maxFlag =
+        (RT_EVENT_DDSYNC_NS | RT_EVENT_STREAM_MARK | RT_EVENT_DDSYNC | RT_EVENT_TIME_LINE | RT_EVENT_IPC);
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        ((flag & maxFlag) == 0U) || (flag > maxFlag), RT_ERROR_INVALID_VALUE, "Event creation", flag,
+        "an OR combination of RT_EVENT_DDSYNC_NS(0x1U), RT_EVENT_STREAM_MARK(0x2U),"
+        " RT_EVENT_DDSYNC(0x4U), and RT_EVENT_TIME_LINE(0x8U); or RT_EVENT_IPC(0x40U) used alone");
+
+    const rtError_t error = impl_->EventCreateEx(evt, flag);
+    ERROR_RETURN(error, "Create event failed.");
+    RT_LOG(RT_LOG_DEBUG, "event create success, flag = %" PRIu64 "", flag);
+    return error;
+}
+
+rtError_t ApiErrorDecorator::EventCreate(Event** const evt, const uint64_t flag)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(evt, RT_ERROR_INVALID_VALUE, "Event creation");
+
+    constexpr uint32_t maxFlag = RT_EVENT_FLAG_MAX;
+    COND_RETURN_AND_MSG_OUTER_WITH_PARAM_AND_FUNC_DESC(
+        ((flag & maxFlag) == 0U) || (flag > maxFlag), RT_ERROR_INVALID_VALUE, "Event creation", flag,
+        "an OR combination of RT_EVENT_DDSYNC_NS(0x1U), RT_EVENT_STREAM_MARK(0x2U),"
+        " RT_EVENT_DDSYNC(0x4U), and RT_EVENT_TIME_LINE(0x8U);"
+        " or RT_EVENT_MC2(0x10U) or RT_EVENT_EXTERNAL(0x20U) used alone");
+
+    constexpr uint64_t solelyFlag[] = {RT_EVENT_MC2, RT_EVENT_EXTERNAL};
+    for (const uint64_t itemFlag : solelyFlag) {
+        COND_RETURN_AND_MSG_OUTER(
+            (((flag & (itemFlag)) != 0UL) && ((flag & (~itemFlag)) != 0UL)), RT_ERROR_INVALID_VALUE, ErrorCode::EE1006,
+            "Event creation", RtFmtMsg("Parameter flag value %" PRIu64, flag),
+            "RT_EVENT_MC2(0x10U) and RT_EVENT_EXTERNAL(0x20U) do not support OR combination with other flags");
+    }
+
+    const rtChipType_t chipType = Runtime::Instance()->GetChipType();
+    COND_PROC_RETURN_AND_MSG_OUTER(
+        (flag == RT_EVENT_EXTERNAL) &&
+            (!IS_SUPPORT_CHIP_FEATURE(chipType, RtOptionalFeatureType::RT_FEATURE_MODEL_ACL_GRAPH)),
+        RT_ERROR_FEATURE_NOT_SUPPORT, ErrorCode::EE1006,
+        RT_LOG(RT_LOG_WARNING, "chip type(%d) does not support external event.", static_cast<int32_t>(chipType)),
+        "Event creation", RtFmtMsg("Parameter flag value %" PRIu64, flag),
+        RtFmtMsg(
+            "The current chip type (%d) does not support ACL Graph, so external events cannot be created",
+            static_cast<int32_t>(chipType)));
+
+    const rtError_t error = impl_->EventCreate(evt, flag);
+    ERROR_RETURN(error, "Create event failed.");
+    RT_LOG(RT_LOG_DEBUG, "event create success, flag = %" PRIu64 "", flag);
+    return error;
+}
+
+rtError_t ApiErrorDecorator::EventDestroy(Event* evt)
+{
+    NULL_PTR_RETURN_MSG_OUTER_WITH_FUNC_DESC(evt, RT_ERROR_INVALID_VALUE, "Event destruction");
+    return impl_->EventDestroy(evt);
+}
+
 rtError_t ApiErrorDecorator::MemcpyAsyncWithDesc(
     rtMemcpyDesc_t desc, Stream* stm, const rtMemcpyKind kind, rtMemcpyConfig_t* const config)
 {

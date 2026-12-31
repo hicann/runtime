@@ -1581,7 +1581,8 @@ TEST_F(UTEST_ACL_Common, event)
     ret = aclrtCreateEvent(nullptr);
     EXPECT_NE(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreate(_)).WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEvent(_))
+        .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtCreateEvent(&event);
     EXPECT_NE(ret, ACL_SUCCESS);
     Mock::VerifyAndClear((void*)(&MockFunctionTest::aclStubInstance()));
@@ -1594,7 +1595,8 @@ TEST_F(UTEST_ACL_Common, event)
     ret = aclrtDestroyEvent(nullptr);
     EXPECT_NE(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventDestroy(_)).WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDestroyEvent(_))
+        .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtDestroyEvent(event);
     EXPECT_NE(ret, ACL_SUCCESS);
 
@@ -1677,7 +1679,7 @@ TEST_F(UTEST_ACL_Common, eventWithFlag)
     ret = aclrtCreateEventWithFlag(&event, flag);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventCreateWithFlag(_, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtCreateEventWithFlag(_, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtCreateEventWithFlag(&event, flag);
     EXPECT_NE(ret, ACL_SUCCESS);
@@ -1701,7 +1703,7 @@ TEST_F(UTEST_ACL_Common, elapsedTime)
     ret = aclrtEventElapsedTime(&time, start, end);
     EXPECT_EQ(ret, ACL_SUCCESS);
 
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtEventElapsedTime(_, _, _))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtEventElapsedTime(_, _, _))
         .WillOnce(Return((ACL_ERROR_RT_PARAM_INVALID)));
     ret = aclrtEventElapsedTime(&time, start, end);
     EXPECT_NE(ret, ACL_SUCCESS);

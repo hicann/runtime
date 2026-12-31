@@ -39,13 +39,13 @@ protected:
 
 TEST_F(AclSuspendTest, SetNullConfigDoesNotCallRuntime)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetSuspendConfig(_, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetSuspendConfig(_, _, _)).Times(0);
     EXPECT_EQ(aclrtDeviceSetSuspendConfig(DEVICE_ID, nullptr), ACL_ERROR_INVALID_PARAM);
 }
 
 TEST_F(AclSuspendTest, GetNullConfigDoesNotCallRuntime)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceGetSuspendConfig(_, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceGetSuspendConfig(_, _)).Times(0);
     EXPECT_EQ(aclrtDeviceGetSuspendConfig(DEVICE_ID, nullptr), ACL_ERROR_INVALID_PARAM);
 }
 
@@ -64,8 +64,9 @@ TEST_P(AclSuspendConfigTest, ValidatesConfigBeforeForwardingAllFields)
     config.taskInterval = param.interval;
     auto& stub = MockFunctionTest::aclStubInstance();
     if (param.expected == ACL_SUCCESS) {
-        EXPECT_CALL(stub, rtDeviceSetSuspendConfig(DEVICE_ID, NotNull()))
-            .WillOnce(Invoke([param](int32_t, const rtDeviceSuspendConfig* actual) {
+        EXPECT_CALL(stub, aclrtDeviceSetSuspendConfig(DEVICE_ID, _, NotNull()))
+            .WillOnce(Invoke([param](int32_t, aclrtDeviceSuspendMode mode, const rtDeviceSuspendConfig* actual) {
+                EXPECT_EQ(mode, param.mode);
                 EXPECT_EQ(actual->mode, static_cast<rtDeviceSuspendMode>(param.mode));
                 EXPECT_EQ(actual->taskInterval, param.interval);
                 for (const auto value : actual->reserved) {
@@ -74,7 +75,7 @@ TEST_P(AclSuspendConfigTest, ValidatesConfigBeforeForwardingAllFields)
                 return RT_ERROR_NONE;
             }));
     } else {
-        EXPECT_CALL(stub, rtDeviceSetSuspendConfig(_, _)).Times(0);
+        EXPECT_CALL(stub, aclrtDeviceSetSuspendConfig(_, _, _)).Times(0);
     }
     EXPECT_EQ(aclrtDeviceSetSuspendConfig(DEVICE_ID, &config), param.expected);
 }
@@ -96,14 +97,14 @@ TEST_P(AclSuspendReservedTest, NonzeroReservedFieldDoesNotCallRuntime)
     aclrtDeviceSuspendConfig config{};
     ASSERT_LT(GetParam(), sizeof(config.reserved) / sizeof(config.reserved[0]));
     config.reserved[GetParam()] = 1U;
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetSuspendConfig(_, _)).Times(0);
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetSuspendConfig(_, _, _)).Times(0);
     EXPECT_EQ(aclrtDeviceSetSuspendConfig(DEVICE_ID, &config), ACL_ERROR_INVALID_PARAM);
 }
 INSTANTIATE_TEST_SUITE_P(Fields, AclSuspendReservedTest, Range(size_t{0}, size_t{6}));
 
 TEST_F(AclSuspendTest, GetCopiesConfigurationAndClearsReservedFields)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceGetSuspendConfig(DEVICE_ID, NotNull()))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceGetSuspendConfig(DEVICE_ID, NotNull()))
         .WillOnce(Invoke([](int32_t, rtDeviceSuspendConfig* config) {
             config->mode = RT_DEVICE_SUSPEND_MODE_DEVICE;
             config->taskInterval = MAX_INTERVAL;
@@ -121,7 +122,7 @@ TEST_F(AclSuspendTest, GetCopiesConfigurationAndClearsReservedFields)
 
 TEST_F(AclSuspendTest, FailedGetPreservesEveryOutputField)
 {
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceGetSuspendConfig(DEVICE_ID, NotNull()))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceGetSuspendConfig(DEVICE_ID, NotNull()))
         .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
     aclrtDeviceSuspendConfig config{};
     config.mode = ACL_RT_DEVICE_SUSPEND_MODE_DEVICE;
@@ -138,7 +139,7 @@ TEST_F(AclSuspendTest, FailedGetPreservesEveryOutputField)
 TEST_F(AclSuspendTest, SetPropagatesRuntimeError)
 {
     aclrtDeviceSuspendConfig config{};
-    EXPECT_CALL(MockFunctionTest::aclStubInstance(), rtDeviceSetSuspendConfig(DEVICE_ID, NotNull()))
+    EXPECT_CALL(MockFunctionTest::aclStubInstance(), aclrtDeviceSetSuspendConfig(DEVICE_ID, _, NotNull()))
         .WillOnce(Return(ACL_ERROR_RT_FEATURE_NOT_SUPPORT));
     EXPECT_EQ(aclrtDeviceSetSuspendConfig(DEVICE_ID, &config), ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
 }
@@ -155,19 +156,19 @@ TEST_P(AclSuspendControlTest, ValidatesFlagsAndPropagatesRuntimeResult)
     const auto param = GetParam();
     auto& stub = MockFunctionTest::aclStubInstance();
     if (param.resume) {
-        EXPECT_CALL(stub, rtDeviceSuspendExecution(_, _)).Times(0);
+        EXPECT_CALL(stub, aclrtDeviceSuspendExecution(_, _)).Times(0);
         if (param.flag == 0U) {
-            EXPECT_CALL(stub, rtDeviceResumeExecution(DEVICE_ID, 0U)).WillOnce(Return(param.runtimeResult));
+            EXPECT_CALL(stub, aclrtDeviceResumeExecution(DEVICE_ID, 0U)).WillOnce(Return(param.runtimeResult));
         } else {
-            EXPECT_CALL(stub, rtDeviceResumeExecution(_, _)).Times(0);
+            EXPECT_CALL(stub, aclrtDeviceResumeExecution(_, _)).Times(0);
         }
         EXPECT_EQ(aclrtDeviceResumeExecution(DEVICE_ID, param.flag), param.expected);
     } else {
-        EXPECT_CALL(stub, rtDeviceResumeExecution(_, _)).Times(0);
+        EXPECT_CALL(stub, aclrtDeviceResumeExecution(_, _)).Times(0);
         if (param.flag == 0U) {
-            EXPECT_CALL(stub, rtDeviceSuspendExecution(DEVICE_ID, 0U)).WillOnce(Return(param.runtimeResult));
+            EXPECT_CALL(stub, aclrtDeviceSuspendExecution(DEVICE_ID, 0U)).WillOnce(Return(param.runtimeResult));
         } else {
-            EXPECT_CALL(stub, rtDeviceSuspendExecution(_, _)).Times(0);
+            EXPECT_CALL(stub, aclrtDeviceSuspendExecution(_, _)).Times(0);
         }
         EXPECT_EQ(aclrtDeviceSuspendExecution(DEVICE_ID, param.flag), param.expected);
     }

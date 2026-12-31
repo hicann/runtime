@@ -20,6 +20,8 @@ namespace cce {
 namespace runtime {
 
 RT_ENUM_LOG_DECLARE(AclApiMemcpyKindToString, aclrtMemcpyKind)
+RT_ENUM_LOG_DECLARE(AclApiDeviceLimitToString, aclrtDeviceLimit)
+RT_ENUM_LOG_DECLARE(AclApiDeviceSuspendModeToString, aclrtDeviceSuspendMode)
 RT_ENUM_LOG_DECLARE(AclApiMemAttrToString, aclrtMemAttr)
 RT_ENUM_LOG_DECLARE(AclApiMemMallocPolicyToString, aclrtMemMallocPolicy)
 RT_ENUM_LOG_DECLARE(AclApiMemLocationTypeToString, aclrtMemLocationType)

@@ -149,28 +149,6 @@ VISIBILITY_DEFAULT
 rtError_t rtsSetOpWaitTimeOut(uint32_t timeout) { return rtSetOpWaitTimeOut(timeout); }
 
 VISIBILITY_DEFAULT
-rtError_t rtDeviceSetLimit(int32_t devId, rtLimitType_t type, uint32_t val)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->DeviceSetLimit(devId, type, val);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtDeviceGetLimit(rtLimitType_t type, uint32_t* val)
-{
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->DeviceGetLimit(type, val);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtDeviceSynchronize(void)
 {
     Api* const apiInstance = Api::Instance();
@@ -405,68 +383,6 @@ RTS_API rtError_t rtDeviceStatusQuery(const uint32_t devId, rtDeviceStatus* devi
 }
 
 VISIBILITY_DEFAULT
-rtError_t rtDeviceSetSuspendConfig(const int32_t deviceId, const rtDeviceSuspendConfig* const config)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const api = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(api);
-    const rtError_t error = api->DeviceSetSuspendConfig(deviceId, config);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtDeviceGetSuspendConfig(const int32_t deviceId, rtDeviceSuspendConfig* const config)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const api = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(api);
-    const rtError_t error = api->DeviceGetSuspendConfig(deviceId, config);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtDeviceSuspendExecution(const int32_t deviceId, const uint32_t flag)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const api = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(api);
-    const rtError_t error = api->DeviceSuspendExecution(deviceId, flag);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtDeviceResumeExecution(const int32_t deviceId, const uint32_t flag)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const api = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(api);
-    const rtError_t error = api->DeviceResumeExecution(deviceId, flag);
-    COND_RETURN_WITH_NOLOG(error == RT_ERROR_FEATURE_NOT_SUPPORT, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
-rtError_t rtDeviceTaskAbort(int32_t devId, uint32_t timeout)
-{
-    GLOBAL_STATE_WAIT_IF_LOCKED();
-    Api* const apiInstance = Api::Instance();
-    NULL_RETURN_ERROR_WITH_EXT_ERRCODE(apiInstance);
-    const rtError_t error = apiInstance->DeviceTaskAbort(devId, timeout);
-    COND_RETURN_WITH_NOLOG(
-        (error == RT_ERROR_FEATURE_NOT_SUPPORT) || (error == ACL_ERROR_RT_FEATURE_NOT_SUPPORT),
-        ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
-    ERROR_RETURN_WITH_EXT_ERRCODE(error);
-    return ACL_RT_SUCCESS;
-}
-
-VISIBILITY_DEFAULT
 rtError_t rtSetDeviceFailureMode(uint64_t failureMode)
 {
     const Runtime* const rtInstance = Runtime::Instance();
@@ -643,9 +559,6 @@ RTS_API rtError_t rtsSetSysParamOpt(const rtSysParamOpt configOpt, const int64_t
 
 VISIBILITY_DEFAULT
 rtError_t rtsDeviceSynchronize(int32_t timeout) { return rtDeviceSynchronizeWithTimeout(timeout); }
-
-VISIBILITY_DEFAULT
-rtError_t rtsDeviceTaskAbort(int32_t devId, uint32_t timeout) { return rtDeviceTaskAbort(devId, timeout); }
 
 VISIBILITY_DEFAULT
 rtError_t rtsSetOpExecuteTimeOut(uint32_t timeout) { return rtSetOpExecuteTimeOut(timeout); }

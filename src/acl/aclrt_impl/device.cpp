@@ -308,7 +308,7 @@ aclError aclrtDeviceSetSuspendConfigImpl(int32_t deviceId, const aclrtDeviceSusp
     rtDeviceSuspendConfig rtConfig{};
     rtConfig.mode = static_cast<rtDeviceSuspendMode>(config->mode);
     rtConfig.taskInterval = config->taskInterval;
-    ACL_REQUIRES_RTS_OK(rtDeviceSetSuspendConfig(deviceId, &rtConfig));
+    ACL_REQUIRES_OK(cce::runtime::AclDeviceSetSuspendConfig(deviceId, config->mode, &rtConfig));
     ACL_LOG_INFO("successfully execute aclrtDeviceSetSuspendConfig, deviceId = %d.", deviceId);
     return ACL_SUCCESS;
 }
@@ -319,7 +319,7 @@ aclError aclrtDeviceGetSuspendConfigImpl(int32_t deviceId, aclrtDeviceSuspendCon
     ACL_LOG_INFO("start to execute aclrtDeviceGetSuspendConfig, deviceId = %d.", deviceId);
     ACL_REQUIRES_NOT_NULL_WITH_INPUT_REPORT(config);
     rtDeviceSuspendConfig rtConfig{};
-    ACL_REQUIRES_RTS_OK(rtDeviceGetSuspendConfig(deviceId, &rtConfig));
+    ACL_REQUIRES_OK(cce::runtime::AclDeviceGetSuspendConfig(deviceId, &rtConfig));
     aclrtDeviceSuspendConfig result{};
     result.mode = static_cast<aclrtDeviceSuspendMode>(rtConfig.mode);
     result.taskInterval = rtConfig.taskInterval;
@@ -333,7 +333,7 @@ aclError aclrtDeviceSuspendExecutionImpl(int32_t deviceId, uint32_t flag)
     ACL_PROFILING_REG(acl::AclProfType::AclrtDeviceSuspendExecution);
     ACL_LOG_INFO("start to execute aclrtDeviceSuspendExecution, deviceId = %d, flag = %u.", deviceId, flag);
     ACL_CHECK_RESERVED_PARAM_REPORT_RET(flag, 0U, ACL_ERROR_INVALID_PARAM);
-    ACL_REQUIRES_RTS_OK(rtDeviceSuspendExecution(deviceId, flag));
+    ACL_REQUIRES_OK(cce::runtime::AclDeviceSuspendExecution(deviceId, flag));
     ACL_LOG_INFO("successfully execute aclrtDeviceSuspendExecution, deviceId = %d.", deviceId);
     return ACL_SUCCESS;
 }
@@ -343,7 +343,7 @@ aclError aclrtDeviceResumeExecutionImpl(int32_t deviceId, uint32_t flag)
     ACL_PROFILING_REG(acl::AclProfType::AclrtDeviceResumeExecution);
     ACL_LOG_INFO("start to execute aclrtDeviceResumeExecution, deviceId = %d, flag = %u.", deviceId, flag);
     ACL_CHECK_RESERVED_PARAM_REPORT_RET(flag, 0U, ACL_ERROR_INVALID_PARAM);
-    ACL_REQUIRES_RTS_OK(rtDeviceResumeExecution(deviceId, flag));
+    ACL_REQUIRES_OK(cce::runtime::AclDeviceResumeExecution(deviceId, flag));
     ACL_LOG_INFO("successfully execute aclrtDeviceResumeExecution, deviceId = %d.", deviceId);
     return ACL_SUCCESS;
 }
@@ -352,11 +352,11 @@ aclError aclrtDeviceTaskAbortImpl(int32_t deviceId, uint32_t timeout)
 {
     ACL_PROFILING_REG(acl::AclProfType::AclrtDeviceTaskAbort);
     ACL_LOG_INFO("start to execute aclrtDeviceTaskAbort on device %d, timeout %ums", deviceId, timeout);
-    const rtError_t rtErr = rtDeviceTaskAbort(deviceId, timeout);
-    if (rtErr != RT_ERROR_NONE) {
+    const aclError aclRet = cce::runtime::AclDeviceTaskAbort(deviceId, timeout);
+    if (aclRet != ACL_SUCCESS) {
         ACL_LOG_ERROR(
-            "rtDeviceTaskAbort for device %d, failed, runtime result = %d.", deviceId, static_cast<int32_t>(rtErr));
-        return ACL_GET_ERRCODE_RTS(rtErr);
+            "AclDeviceTaskAbort for device %d, failed, ACL result = %d.", deviceId, static_cast<int32_t>(aclRet));
+        return aclRet;
     }
     return ACL_SUCCESS;
 }
@@ -706,16 +706,16 @@ aclError aclrtDeviceSetLimitImpl(aclrtDeviceLimit limit, size_t value)
             std::vector<const char*>({funcName.c_str(), valueStr.c_str(), "value", "[0, UINT32_MAX]"}));
         return ACL_ERROR_INVALID_PARAM;
     }
-    const rtError_t rtSetErr = rtDeviceSetLimit(0, rtType, static_cast<uint32_t>(value));
-    if (rtSetErr != RT_ERROR_NONE) {
-        if (rtSetErr == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+    const aclError aclRet = cce::runtime::AclDeviceSetLimit(0, limit, rtType, static_cast<uint32_t>(value));
+    if (aclRet != ACL_SUCCESS) {
+        if (aclRet == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
             ACL_LOG_WARN(
                 "aclrtDeviceSetLimit not supported, limit is [%s], value is [%zu].", acl::GetDeviceLimitDesc(limit),
                 value);
-            return rtSetErr;
+            return aclRet;
         }
-        ACL_LOG_CALL_ERROR("rtDeviceSetLimit failed, runtime result = %d.", static_cast<int32_t>(rtSetErr));
-        return ACL_GET_ERRCODE_RTS(rtSetErr);
+        ACL_LOG_CALL_ERROR("AclDeviceSetLimit failed, ACL result = %d.", static_cast<int32_t>(aclRet));
+        return aclRet;
     }
     ACL_LOG_INFO(
         "successfully execute aclrtDeviceSetLimit, limit is [%s], value is [%zu]", acl::GetDeviceLimitDesc(limit),
@@ -742,14 +742,14 @@ aclError aclrtDeviceGetLimitImpl(aclrtDeviceLimit limit, size_t* value)
         return ACL_ERROR_INVALID_PARAM;
     }
     uint32_t rtValue = 0U;
-    const rtError_t rtGetErr = rtDeviceGetLimit(rtType, &rtValue);
-    if (rtGetErr != RT_ERROR_NONE) {
-        if (rtGetErr == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+    const aclError aclRet = cce::runtime::AclDeviceGetLimit(limit, rtType, &rtValue);
+    if (aclRet != ACL_SUCCESS) {
+        if (aclRet == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
             ACL_LOG_WARN("aclrtDeviceGetLimit not supported, limit is [%s].", acl::GetDeviceLimitDesc(limit));
-            return rtGetErr;
+            return aclRet;
         }
-        ACL_LOG_CALL_ERROR("rtDeviceGetLimit failed, runtime result = %d.", static_cast<int32_t>(rtGetErr));
-        return ACL_GET_ERRCODE_RTS(rtGetErr);
+        ACL_LOG_CALL_ERROR("AclDeviceGetLimit failed, ACL result = %d.", static_cast<int32_t>(aclRet));
+        return aclRet;
     }
     *value = static_cast<size_t>(rtValue);
     ACL_LOG_INFO(
@@ -764,7 +764,7 @@ aclError aclrtDeviceL2CacheFlushImpl(void* rsv)
     ACL_LOG_INFO("start to execute aclrtDeviceL2CacheFlush");
     ACL_CHECK_INVALID_PARAM_NO_VALUE(rsv == nullptr, "rsv", "rsv must be nullptr");
 
-    ACL_REQUIRES_RTS_OK(rtDeviceL2CacheFlush(rsv));
+    ACL_REQUIRES_OK(cce::runtime::AclDeviceL2CacheFlush(rsv));
 
     return ACL_SUCCESS;
 }
