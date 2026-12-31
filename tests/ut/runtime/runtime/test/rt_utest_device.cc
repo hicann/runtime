@@ -224,6 +224,10 @@ TEST_F(AiCoreTaskSyncCheckDeviceTest, DisabledEnvironmentSkipsDriver)
 
 TEST_F(AiCoreTaskSyncCheckDeviceTest, EnabledEnvironmentEnablesDeviceCheck)
 {
+    const bool originalOstFlag = Runtime::Instance()->GetEnableOstFlag();
+    const ScopeGuard restoreOstFlag([originalOstFlag]() { Runtime::Instance()->SetEnableOstFlag(originalOstFlag); });
+    Runtime::Instance()->SetEnableOstFlag(true);
+
     RawDevice device(0U);
     ASSERT_EQ(GET_CHIP_FEATURE_SET(CHIP_CLOUD_V6, device.featureSet_), RT_ERROR_NONE);
     ASSERT_TRUE(device.IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_KERNEL_EARLY_START));
@@ -236,6 +240,7 @@ TEST_F(AiCoreTaskSyncCheckDeviceTest, EnabledEnvironmentEnablesDeviceCheck)
 
     EXPECT_EQ(device.InitAiCoreTaskSyncCheck(), RT_ERROR_NONE);
     EXPECT_TRUE(device.IsAiCoreTaskSyncCheckEnabled());
+    EXPECT_TRUE(Runtime::Instance()->GetEnableOstFlag());
 }
 
 TEST_F(AiCoreTaskSyncCheckDeviceTest, DriverFailureKeepsDeviceCheckDisabled)

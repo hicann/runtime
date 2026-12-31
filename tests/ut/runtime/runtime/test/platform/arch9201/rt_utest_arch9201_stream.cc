@@ -176,6 +176,34 @@ TEST_F(Arch9201StreamInfoExTest, CoprocessorStreamSqCqAllocationPassesSimtInfoEx
     EXPECT_EQ(g_sqCqAllocateCapture.infoEx.body.streamFlag.bits.waitLock, 1U);
 }
 
+TEST_F(Arch9201StreamInfoExTest, CoprocessorStreamSqCqAllocationSkipsOstForAiCoreTaskSyncCheck)
+{
+    const bool originalOstFlag = Runtime::Instance()->GetEnableOstFlag();
+    const bool originalSyncCheckEnabled = device_->IsAiCoreTaskSyncCheckEnabled();
+    const ScopeGuard restoreFlags([originalOstFlag, originalSyncCheckEnabled, this]() {
+        Runtime::Instance()->SetEnableOstFlag(originalOstFlag);
+        device_->SetAiCoreTaskSyncCheckEnabled(originalSyncCheckEnabled);
+    });
+    Runtime::Instance()->SetEnableOstFlag(true);
+    device_->SetAiCoreTaskSyncCheckEnabled(true);
+    ASSERT_TRUE(device_->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_DEVICE_SIMT));
+    ASSERT_TRUE(device_->IsSupportFeature(RtOptionalFeatureType::RT_FEATURE_KERNEL_EARLY_START));
+
+    constexpr uint32_t streamFlags = RT_STREAM_CP_PROCESS_USE | RT_STREAM_ACSQ_LOCK;
+    CoprocessorStream stream(device_, 0U, streamFlags);
+    MockNormalSqCqAllocate();
+    uint32_t sqId = 0U;
+    uint32_t cqId = 0U;
+
+    ASSERT_EQ(
+        device_->GetStreamSqCqManage()->AllocStreamSqCq(
+            &stream, 0U, static_cast<uint32_t>(TSDRV_FLAG_REMOTE_ID), sqId, cqId),
+        RT_ERROR_NONE);
+    EXPECT_EQ(
+        g_sqCqAllocateCapture.infoEx.body.validFlag & static_cast<uint64_t>(InfoExValidFlag::INFO_EX_BODY_FLAG_OST),
+        0ULL);
+}
+
 TEST_F(Arch9201StreamInfoExTest, AclGraphSqCqPreAllocationPassesSimtInfoExWithoutStream)
 {
     MockNormalSqCqAllocate();

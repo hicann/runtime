@@ -42,7 +42,7 @@ void StreamSqCqManage::FillStreamAttrSimt(const Stream* const stm, rtStreamInfoE
         const uint64_t stackPhyAddr = RtPtrToValue(device_->GetStackPhyBase32k());
         infoEX.body.stackPhyBaseAddrLow = static_cast<uint32_t>(stackPhyAddr);
         infoEX.body.stackPhyBaseAddrHigh = static_cast<uint32_t>(stackPhyAddr >> UINT32_BIT_NUM);
-        if (Runtime::Instance()->GetEnableOstFlag()) {
+        if (Runtime::Instance()->GetEnableOstFlag() && !device_->IsAiCoreTaskSyncCheckEnabled()) {
             infoEX.body.validFlag |= static_cast<uint64_t>(InfoExValidFlag::INFO_EX_BODY_FLAG_OST);
         }
     }
