@@ -13,7 +13,7 @@ export SLOG_PRINT_TO_STDOUT=1
 export ASCEND_SLOG_PRINT_TO_STDOUT=1
 export ASCEND_GLOBAL_LOG_LEVEL=2
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 PARAM_FILE="${SCRIPT_DIR}/../pre-smoking-testcase"
 RTS_PACKAGE_URL_910B="https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/package/master/latest/aarch64/910b-testcase-9.3.0-aarch64.tar.gz"
 RTS_PACKAGE_URL_950="https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/package/master/latest/x86_64/A5-testcase-9.3.0-x86_64.tar.gz"
