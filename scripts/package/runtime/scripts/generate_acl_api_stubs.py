@@ -108,7 +108,10 @@ def parse_wrapper(path: Path) -> Dict[str, AclApiEntry]:
     for map_name in TARGET_WRAPPER_MAPS:
         body = extract_wrapper_macro_body(content, map_name)
         if body == "":
-            definition = re.compile(rf"^\s*#define\s+{re.escape(map_name)}\s*\(_\)\s*$", re.MULTILINE)
+            definition = re.compile(
+                rf"^[ \t]*#[ \t]*define[ \t]+{re.escape(map_name)}\(_\)[ \t]*$",
+                re.MULTILINE,
+            )
             if definition.search(content) is None:
                 raise ValueError(f"{path}: wrapper map not found: {map_name}")
             continue

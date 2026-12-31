@@ -83,6 +83,19 @@ class GenerateAclApiStubsTest(unittest.TestCase):
             text=True,
         )
 
+    def test_empty_wrapper_map_spacing(self):
+        original = "#define ACL_RT_FUNC_MAP(_)"
+        expected = GENERATOR.parse_wrapper(self.wrapper_path)
+        spaced = WRAPPER.replace(original, "# define ACL_RT_FUNC_MAP(_)")
+        self.wrapper_path.write_text(spaced, encoding="utf-8")
+        self.assertEqual(GENERATOR.parse_wrapper(self.wrapper_path), expected)
+        invalid = WRAPPER.replace(original, "#define ACL_RT_FUNC_MAP (_)")
+        self.wrapper_path.write_text(invalid, encoding="utf-8")
+        with self.assertRaisesRegex(
+            ValueError, "wrapper map not found: ACL_RT_FUNC_MAP"
+        ):
+            GENERATOR.parse_wrapper(self.wrapper_path)
+
     def test_inline_wrapper_entry_is_available_to_generator(self):
         self.wrapper_path.write_text(
             WRAPPER.replace(

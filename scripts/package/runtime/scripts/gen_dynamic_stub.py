@@ -191,13 +191,13 @@ def split_top_level_commas(text):
 
 def extract_wrapper_macro_body(content, macro_name):
     lines = content.splitlines()
-    define_prefix = "#define {}(".format(macro_name)
+    define_prefix = re.compile(r"#\s*define\s+" + re.escape(macro_name) + r"\(")
     collecting = False
     body_lines = []
     for line in lines:
         stripped = line.strip()
         if not collecting:
-            if not stripped.startswith(define_prefix):
+            if not define_prefix.match(stripped):
                 continue
             collecting = True
             _, closing_paren, line = stripped.partition(")")

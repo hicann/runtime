@@ -76,6 +76,16 @@ int main()
 """
 
 
+class WrapperSpacingTest(unittest.TestCase):
+    def test_directive_whitespace(self):
+        for directive in ("#define  ", "#define\t", "# define "):
+            with self.subTest(directive=directive):
+                text = directive + "MAP(_) _((void), api, (void), ())"
+                body = GENERATOR.extract_wrapper_macro_body(text, "MAP")
+                self.assertIn("api", body)
+                self.assertEqual(GENERATOR.extract_wrapper_macro_body(text, "MA"), "")
+
+
 class MultilineAclStubTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="runtime-multiline-stub-")
