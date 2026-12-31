@@ -71,7 +71,7 @@ usage() {
   echo "                   Asan libraries are usually integrated with gcc. If not found, install them:"
   echo "                   Ubuntu/Debian: sudo apt install libasan6 libubsan1 libtsan2"
   echo "                   Ensure the version matches your gcc (e.g., gcc 9.5.0 -> libasan6)"
-  echo "    -t, --target   Build only the selected target and run"
+  echo "    -t, --target   List consecutive build targets. Repeat --target after another option to add more."
   echo "    --cann_3rd_lib_path=<PATH>"
   echo "                   Set ascend third_party package install path, default ./output/third_party"
   echo ""
@@ -92,7 +92,8 @@ checkopts() {
   TARGETS=()
 
   # Process the options
-  parsed_args=$(getopt -o j:hvu::ct:f: -l help,cann_3rd_lib_path:,ut::,verbose,asan,target:,ut_timeout:, -- "$@") || {
+  # Keep target operands next to -t/--target instead of permuting them behind --.
+  parsed_args=$(getopt -o -j:hvu::ct:f: -l help,cann_3rd_lib_path:,ut::,verbose,asan,target:,ut_timeout:, -- "$@") || {
     usage
     exit 1
   }
@@ -123,6 +124,9 @@ checkopts() {
         ;;
       -u | --ut)
         ENABLE_UT="on"
+        if [[ -z "$2" && -n "${3:-}" && "$3" != -* ]]; then
+          shift
+        fi
         if [[ -n $2 && $2 != -* ]]; then
           if [[ -n "${ut_path_map[$2]}" ]]; then
             UT_TARGET=$2
@@ -164,7 +168,7 @@ checkopts() {
         break
         ;;
       *)
-        echo "Undefined option: $1"
+        echo "Unexpected argument: '$1'. List build targets directly after -t or --target." >&2
         usage
         exit 1
         ;;
@@ -491,4 +495,6 @@ main() {
   echo "---------------- ut finished -------------------"
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
