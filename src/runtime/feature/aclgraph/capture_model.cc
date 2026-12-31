@@ -2260,23 +2260,15 @@ rtError_t CaptureModel::TryRecycleResource(const JettyType type, uint32_t& relea
         return RT_ERROR_NONE;
     }
 
-    uint32_t h2dCount = 0U;
-    uint32_t d2dInBoardCount = 0U;
-    uint32_t d2dCrossBoardCount = 0U;
-    const rtError_t error = RecycleAllJetty(h2dCount, d2dInBoardCount, d2dCrossBoardCount);
-    ModelSqOperUnLock();
-    if (error != RT_ERROR_NONE) {
-        return error;
-    }
+    constexpr uint32_t normalJettyBitmap = (1U << static_cast<uint32_t>(JettyType::JETTY_TYPE_H2D)) |
+                                           (1U << static_cast<uint32_t>(JettyType::JETTY_TYPE_D2D_IN_BOARD)) |
+                                           (1U << static_cast<uint32_t>(JettyType::JETTY_TYPE_D2D_CROSS_BOARD));
+    constexpr uint32_t dwqeJettyBitmap = 1U << static_cast<uint32_t>(JettyType::JETTY_TYPE_H2D_DWQE);
+    const uint32_t jettyTypeBitmap = (type == JettyType::JETTY_TYPE_H2D_DWQE) ? dwqeJettyBitmap : normalJettyBitmap;
+    const rtError_t error = RecycleJettyByType(jettyTypeBitmap, type, releaseNum);
 
-    if (type == JettyType::JETTY_TYPE_H2D) {
-        releaseNum = h2dCount;
-    } else if (type == JettyType::JETTY_TYPE_D2D_IN_BOARD) {
-        releaseNum = d2dInBoardCount;
-    } else {
-        releaseNum = d2dCrossBoardCount;
-    }
-    return RT_ERROR_NONE;
+    ModelSqOperUnLock();
+    return error;
 }
 
 rtError_t CaptureModel::ReleaseSqCqAndNotifyId(uint32_t& releaseSqNum, uint32_t& releaseNtyNum, bool isDeconstruct)
@@ -3520,8 +3512,11 @@ rtError_t CaptureModel::UpdateStreamActiveTaskFuncCallMemAll()
 
 rtError_t CaptureModel::EndCaptureAdapterProc()
 {
+    rtError_t error = PrepareDwqeJetty();
+    COND_RETURN_ERROR(
+        error != RT_ERROR_NONE, error, "Failed to prepare DWQE SQEs, retCode=%#x.", static_cast<uint32_t>(error));
     // 先完成外部 Event 源 SQE 的刷新，再参与 Range 收集和复制。
-    const rtError_t error = FinalizeExternalRefreshTable();
+    error = FinalizeExternalRefreshTable();
     COND_RETURN_ERROR(
         error != RT_ERROR_NONE, error, "Failed to finalize external refresh table, retCode=%#x.",
         static_cast<uint32_t>(error));

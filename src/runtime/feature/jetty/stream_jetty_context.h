@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <vector>
 #include <memory>
+#include <utility>
 #include "jetty_pool.h"
 #include "task_info.hpp"
 #include "model.hpp"
@@ -20,6 +21,10 @@ namespace cce {
 namespace runtime {
 
 class Driver;
+
+struct TaskWqeRecord {
+    uint32_t wqeCount = 0U;
+};
 
 struct StreamJettyContext {
     static constexpr uint32_t WQE_BUFFER_DEPTH = 2048U;
@@ -32,8 +37,8 @@ struct StreamJettyContext {
     uint32_t filledWqeCount = 0U;
     uint32_t capacity = 0U;
 
-    // Record of tasks that need jetty info patch: (taskInfo pointer, wqeCount)
-    std::vector<std::pair<TaskInfo*, uint32_t>> taskWqeCounts;
+    // Memcpy tasks and their WQE conversion results.
+    std::vector<std::pair<TaskInfo*, TaskWqeRecord>> taskWqeRecords;
     JettyType jettyType = JettyType::JETTY_TYPE_MAX;
     JettyAllocMode allocMode = JettyAllocMode::POOLED;
     uint64_t jettyHandle = 0ULL;

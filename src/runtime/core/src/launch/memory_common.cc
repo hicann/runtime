@@ -326,6 +326,16 @@ rtError_t DevMemSetAsyncByMemcpy(
     std::shared_ptr<void> hostPtrGuard;
     rtError_t error = CreateMemsetHostBuffer(*stm->Device_(), setSize, fillVal, hostPtrGuard);
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+
+    if (Runtime::Instance()->GetConnectUbFlag()) {
+        const Stream* const captureStream = stm->GetCaptureStream();
+        const Stream* const graphStream = captureStream != nullptr ? captureStream : stm;
+        Model* const model = graphStream->Model_();
+        if (model != nullptr) {
+            model->SetUseDwqe(false);
+        }
+    }
+
     const uint64_t hostBase = RtPtrToValue(hostPtrGuard.get());
     const uint64_t dstBase = RtPtrToValue(ptr);
     uint64_t remainSize = setSize;

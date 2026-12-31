@@ -642,8 +642,8 @@ public:
     virtual rtError_t StreamMemPoolDestroy(const uint32_t deviceId, const uint64_t poolId) = 0;
     virtual rtError_t StreamMemPoolFreeSync(void* const pp) = 0;
     virtual rtError_t AsyncDmaJettyCreate(
-        const uint32_t devId, const uint32_t piType, const uint32_t depth, const uint32_t dir,
-        uint64_t* const handle) = 0;
+        const uint32_t devId, const uint32_t piType, const uint32_t depth, const uint32_t dir, uint64_t* const handle,
+        drvAsyncDmaJettyType_t jettyMode = DRV_ASYNC_DMA_JETTY_TYPE_NORMAL) = 0;
     virtual rtError_t AsyncDmaJettyDestroy(const uint32_t devId, const uint64_t handle) = 0;
     virtual rtError_t AsyncDmaJettyQuery(
         const uint32_t devId, const uint64_t handle, uint32_t& dieId, uint32_t& functionId, uint32_t& jettyId) = 0;

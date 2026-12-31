@@ -295,13 +295,19 @@ static rtError_t FlushJettyForModel(Model* const mdl)
     if (jettyMgr == nullptr) {
         return RT_ERROR_NONE;
     }
+
+    ScopeGuard rollbackJetty([mdl]() {
+        if (mdl->IsAutoSplitSq() && mdl->IsUseDwqe()) {
+            StreamJettyHandler::RollbackDwqeJetty(mdl);
+            mdl->SetNeedRebindJetty(true);
+        }
+    });
     RT_LOG(RT_LOG_INFO, "FlushJettyForModel start, model_id=%u.", mdl->Id_());
     for (Stream* stm : mdl->StreamList_()) {
         if (stm == nullptr) {
             continue;
         }
-        for (const JettyType type :
-             {JettyType::JETTY_TYPE_H2D, JettyType::JETTY_TYPE_D2D_IN_BOARD, JettyType::JETTY_TYPE_D2D_CROSS_BOARD}) {
+        for (const JettyType type : MODEL_JETTY_TYPES) {
             StreamJettyContext* ctx = jettyMgr->GetStreamJettyContext(stm->Id_(), type);
             if (ctx == nullptr || ctx->filledWqeCount == 0U) {
                 continue;
@@ -311,6 +317,12 @@ static rtError_t FlushJettyForModel(Model* const mdl)
                 error != RT_ERROR_NONE, error, "FillNopWqeOnCaptureEnd failed, stream_id=%d, type=%s(%d), retCode=%#x.",
                 stm->Id_(), JettyTypeName(type), static_cast<int32_t>(type), error);
 
+            if (type == JettyType::JETTY_TYPE_H2D_DWQE && mdl->GetNeedRebindJetty() && ctx->jettyHandle == 0ULL) {
+                error = jettyMgr->PreAllocJetty(type);
+                ERROR_RETURN_MSG_INNER(
+                    error, "PreAlloc DWQE jetty during rebind failed, model_id=%u, stream_id=%d, retCode=%#x.",
+                    mdl->Id_(), stm->Id_(), static_cast<uint32_t>(error));
+            }
             error = StreamJettyHandler::BindJetty(stm, type, nullptr);
             COND_RETURN_ERROR(
                 error != RT_ERROR_NONE, error, "BindJetty failed, stream_id=%d, type=%s(%d), retCode=%#x.", stm->Id_(),
@@ -325,19 +337,29 @@ static rtError_t FlushJettyForModel(Model* const mdl)
 
     mdl->SetNeedUpdateUBPi(false);
     mdl->SetNeedRebindJetty(false);
+    rollbackJetty.ReleaseGuard();
     RT_LOG(RT_LOG_INFO, "FlushJettyForModel success, model_id=%u.", mdl->Id_());
     return RT_ERROR_NONE;
 }
 
 rtError_t ModelSubmitExecuteTask(Model* const mdl, Notify* const notify, Stream* const streamIn)
 {
-    if (mdl->GetNeedRebindJetty()) {
+    const bool needRebind = mdl->GetNeedRebindJetty();
+    if (needRebind) {
         RT_LOG(RT_LOG_INFO, "Jetty rebind needed for model after execution failure, model_id=%u.", mdl->Id_());
         const rtError_t rebindError = FlushJettyForModel(mdl);
         COND_RETURN_ERROR_MSG_INNER(
             rebindError != RT_ERROR_NONE, rebindError,
             "FlushJettyForModel failed during rebind, model_id=%u, retCode=%#x.", mdl->Id_(),
             static_cast<uint32_t>(rebindError));
+    }
+    // 首次绑定或重绑Jetty需要刷新PI表
+    if (mdl->IsAutoSplitSq() && mdl->IsSendSqe() && mdl->IsUseDwqe() &&
+        (needRebind || mdl->GetDwqePiInfoDevice().empty())) {
+        const rtError_t error = PrepareDwqePiInfo(mdl);
+        ERROR_PROC_RETURN_MSG_INNER(
+            error, mdl->SetNeedRebindJetty(true), "Prepare DWQE PI info failed, model_id=%u, retCode=%#x.", mdl->Id_(),
+            static_cast<uint32_t>(error));
     }
 
     /* UB互连场景下如果模型中下过H2D/D2H/跨片D2D，需要先下UB DB任务 */
@@ -688,6 +710,110 @@ rtError_t ModelAddEndGraph(Model* const mdl, Stream* const stm, const uint32_t f
     }
     error = ModelAddEndGraphForAicpuModel(mdl, stm, flags, modelExecuteType);
     return error;
+}
+
+static rtError_t BuildDwqePiInfoForStreams(
+    Model* const mdl, std::vector<UbDwqePiInfo>& infos, std::vector<uint64_t>& wqePiAddrArrays)
+{
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    JettyManager* const jettyMgr = mdl->Context_()->Device_()->GetJettyManager();
+    NULL_PTR_RETURN(jettyMgr, RT_ERROR_INVALID_VALUE);
+
+    for (Stream* const stream : mdl->StreamList_()) {
+        const int32_t streamId = stream->Id_();
+        const auto* const ctx = jettyMgr->GetStreamJettyContext(streamId, type);
+        if (ctx == nullptr) {
+            continue;
+        }
+
+        const auto& records = ctx->taskWqeRecords;
+        if (records.empty() || wqePiAddrArrays.size() + records.size() > MAX_DWQE_MEMCPY_TASK_NUM) {
+            RT_LOG(
+                RT_LOG_ERROR,
+                "Invalid DWQE copy task count, model_id=%u, stream_id=%d, "
+                "stream_task_count=%zu, total_task_count=%zu, max_task_count=%zu.",
+                mdl->Id_(), streamId, records.size(), wqePiAddrArrays.size() + records.size(),
+                MAX_DWQE_MEMCPY_TASK_NUM);
+            return RT_ERROR_INVALID_VALUE;
+        }
+
+        UbDwqePiInfo info{};
+        info.count = static_cast<uint64_t>(records.size());
+        for (const auto& record : records) {
+            const TaskInfo* const task = record.first;
+            NULL_PTR_RETURN(task, RT_ERROR_INVALID_VALUE);
+
+            void* const firstSqe = stream->GetDeviceSqeAddrByPos(task->pos);
+            NULL_PTR_RETURN(firstSqe, RT_ERROR_INVALID_VALUE);
+            wqePiAddrArrays.emplace_back(RtPtrToValue(firstSqe) + SQE_SIZE_UNIT);
+        }
+
+        const rtError_t error = jettyMgr->PrepareDwqePiAddr(ctx->jettyHandle, info.currentPiAddr);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        infos.emplace_back(info);
+    }
+
+    COND_RETURN_ERROR(infos.empty(), RT_ERROR_INVALID_VALUE, "No DWQE jetty found, model_id=%u.", mdl->Id_());
+    return RT_ERROR_NONE;
+}
+
+rtError_t PrepareDwqePiInfo(Model* const mdl)
+{
+    constexpr uint64_t bufferBytes = 4096U;
+    std::vector<UbDwqePiInfo> infos;
+    std::vector<uint64_t> wqePiAddrArrays;
+    rtError_t error = BuildDwqePiInfoForStreams(mdl, infos, wqePiAddrArrays);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+
+    Device* const dev = mdl->Context_()->Device_();
+    Driver* const driver = dev->Driver_();
+    std::vector<void*> piInfoDevices;
+    piInfoDevices.reserve(infos.size());
+    const auto& oldPiInfoDevices = mdl->GetDwqePiInfoDevice();
+    const bool needAlloc = oldPiInfoDevices.empty();
+    void* dwqePiInfoDevice = needAlloc ? nullptr : oldPiInfoDevices.front();
+
+    if (needAlloc) {
+        error = driver->DevMemAllocWithBackupFlag(
+            &dwqePiInfoDevice, bufferBytes, RT_MEMORY_DDR, dev->Id_(), DevMemBackupType::SNAPSHOT_NO_BACKUP);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+        NULL_PTR_RETURN(dwqePiInfoDevice, RT_ERROR_DRV_MEMORY);
+    }
+
+    ScopeGuard memGuard([driver, dev, dwqePiInfoDevice, needAlloc]() {
+        if (needAlloc) {
+            (void)driver->DevMemFree(dwqePiInfoDevice, dev->Id_());
+        }
+    });
+
+    const size_t arrayOffset = infos.size() * sizeof(UbDwqePiInfo);
+    const size_t arrayBytes = wqePiAddrArrays.size() * sizeof(uint64_t);
+    uint8_t hostBuffer[MAX_DWQE_MEMCPY_TASK_NUM * (sizeof(UbDwqePiInfo) + sizeof(uint64_t))]{};
+
+    size_t offset = arrayOffset;
+    for (size_t i = 0U; i < infos.size(); ++i) {
+        infos[i].wqePiAddrArray = RtValueToPtr<void*>(RtPtrToValue(dwqePiInfoDevice) + offset);
+        piInfoDevices.emplace_back(RtValueToPtr<void*>(RtPtrToValue(dwqePiInfoDevice) + i * sizeof(UbDwqePiInfo)));
+        offset += infos[i].count * sizeof(uint64_t);
+    }
+
+    errno_t copyRet = memcpy_s(hostBuffer, sizeof(hostBuffer), infos.data(), arrayOffset);
+    COND_RETURN_ERROR(
+        copyRet != EOK, RT_ERROR_SEC_HANDLE, "Failed to copy DWQE PI info, model_id=%u, retCode=%d.", mdl->Id_(),
+        copyRet);
+
+    copyRet = memcpy_s(hostBuffer + arrayOffset, sizeof(hostBuffer) - arrayOffset, wqePiAddrArrays.data(), arrayBytes);
+    COND_RETURN_ERROR(
+        copyRet != EOK, RT_ERROR_SEC_HANDLE, "Failed to copy WQE PI address array, model_id=%u, retCode=%d.",
+        mdl->Id_(), copyRet);
+
+    error = driver->MemCopySync(
+        dwqePiInfoDevice, bufferBytes, hostBuffer, arrayOffset + arrayBytes, RT_MEMCPY_HOST_TO_DEVICE);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+
+    mdl->SetDwqePiInfoDevice(std::move(piInfoDevices));
+    memGuard.ReleaseGuard();
+    return RT_ERROR_NONE;
 }
 
 } // namespace runtime

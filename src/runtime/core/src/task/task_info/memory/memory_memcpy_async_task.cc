@@ -21,6 +21,9 @@
 #include "task_execute_time.h"
 #include "error_message_manage.hpp"
 #include "enum_desc.hpp"
+#include "capture_model.hpp"
+#include "jetty_manager.h"
+#include "stream_jetty_context.h"
 
 namespace cce {
 namespace runtime {
@@ -360,14 +363,53 @@ rtError_t MemcpyAsyncTaskCommonInit(TaskInfo* const taskInfo)
     return RT_ERROR_NONE;
 }
 
-uint32_t GetSqeNumForMemcopyAsync(const rtMemcpyKind_t kind, bool isModelByUb, uint32_t cpyType, uint32_t cpyMethod)
+static uint32_t GetSqeNumForUbMemcpy(const Stream* const stm, const rtMemcpyKind_t kind)
+{
+    const Stream* const captureStream = stm->GetCaptureStream();
+    const Stream* const graphStream = captureStream != nullptr ? captureStream : stm;
+    Model* const model = graphStream->Model_();
+    if (model == nullptr || !model->IsUseDwqe()) {
+        return 1U;
+    }
+
+    JettyManager* const jettyMgr = graphStream->Device_()->GetJettyManager();
+    if (jettyMgr == nullptr || (kind != RT_MEMCPY_HOST_TO_DEVICE && kind != RT_MEMCPY_DEVICE_TO_HOST)) {
+        model->SetUseDwqe(false);
+        return 1U;
+    }
+
+    const auto* const captureModel = dynamic_cast<const CaptureModel*>(model);
+    const int32_t submitUserStreamId = (captureModel != nullptr) ? stm->Id_() : stm->GetExposedStreamId();
+    size_t memcpyTaskCount = 0U;
+
+    for (const Stream* const modelStream : model->StreamList_()) {
+        const auto* const jettyCtx = jettyMgr->GetStreamJettyContext(modelStream->Id_(), JettyType::JETTY_TYPE_H2D);
+        if (jettyCtx == nullptr || jettyCtx->taskWqeRecords.empty()) {
+            continue;
+        }
+
+        const int32_t originalStreamId = (captureModel != nullptr) ?
+                                             captureModel->GetOriginalStreamId(modelStream->Id_()) :
+                                             modelStream->GetExposedStreamId();
+        memcpyTaskCount += jettyCtx->taskWqeRecords.size();
+        if (originalStreamId != submitUserStreamId || memcpyTaskCount >= MAX_DWQE_MEMCPY_TASK_NUM) {
+            model->SetUseDwqe(false);
+            return 1U;
+        }
+    }
+
+    return 2U;
+}
+
+uint32_t GetSqeNumForMemcopyAsync(
+    const rtMemcpyKind_t kind, bool isModelByUb, uint32_t cpyType, uint32_t cpyMethod, const Stream* const stm)
 {
     if (!Runtime::Instance()->GetConnectUbFlag()) {
         return 1U;
     }
     // ub图下沉场景
     if (isModelByUb) {
-        return 1U;
+        return GetSqeNumForUbMemcpy(stm, kind);
     }
 
     // UB 2D异步拷贝和批量异步拷贝需要1个sqe ub db

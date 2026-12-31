@@ -656,6 +656,10 @@ uint32_t GetSendSqeNumForAsyncDmaTask(const TaskInfo* const taskInfo)
     const MemcpyAsyncTaskInfo* const memcpyAsyncTask = &(taskInfo->u.memcpyAsyncTaskInfo);
     /* Ascned950装备场景下的配置是pcie互联 */
     if (IsDavidUbDma(memcpyAsyncTask->copyType)) {
+        const Stream* const stream = taskInfo->stream;
+        if (stream->IsSoftwareSqEnable() || stream->IsAutoSplitSq()) {
+            return taskInfo->sqeNum;
+        }
         // ub图下沉场景使用ub db
         if ((taskInfo->stream->Flags() & RT_STREAM_PERSISTENT) != 0U) {
             return 1U;

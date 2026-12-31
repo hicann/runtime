@@ -33,6 +33,7 @@ rtError_t ModelExecStreamAddEventRecord(Stream* const stm, int32_t timeout, Sync
 rtError_t ModelExecStreamSync(Stream* const stm, const SyncRecordInfo& recordId, int32_t timeout, uint32_t mode);
 rtError_t MdlBindTaskSubmit(Model* const mdl, Stream* const streamIn, const uint32_t flag);
 rtError_t MdlUnBindTaskSubmit(Model* const mdl, Stream* const streamIn, const bool force);
+rtError_t PrepareDwqePiInfo(Model* const mdl);
 } // namespace runtime
 } // namespace cce
 #endif

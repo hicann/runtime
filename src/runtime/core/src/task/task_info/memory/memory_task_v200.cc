@@ -249,6 +249,11 @@ void ConstructDavidSqeForMemcpyAsyncTask(TaskInfo* const taskInfo, void* const s
             taskInfo->isNoRingbuffer = 1U;
             if (stream->GetBindFlag()) {
                 ConstructDavidAsyncUbDbSqe(taskInfo, davidSqe);
+                if (stream->IsSoftwareSqEnable() || stream->IsAutoSplitSq()) {
+                    for (uint32_t i = 1U; i < taskInfo->sqeNum; ++i) {
+                        ConstructDavidPlaceHolderSqe(taskInfo, &davidSqe[i], sqeInfo);
+                    }
+                }
             } else {
                 if (memcpyAsyncTaskInfo->copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_2D) ||
                     memcpyAsyncTaskInfo->copyMethod == static_cast<uint8_t>(rtAsyncCpyMethod::RT_ASYNC_CPY_BATCH)) {

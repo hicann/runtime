@@ -506,6 +506,11 @@ rtError_t Model::ClearMemory()
     }
 
     FreeExecutedTimesSvm();
+
+    if (!dwqePiInfoDeviceAddr_.empty()) {
+        (void)deviceDrv->DevMemFree(dwqePiInfoDeviceAddr_.front(), dev->Id_());
+        dwqePiInfoDeviceAddr_.clear();
+    }
     (void)MemWaitDevListFree(dev);
 
     funCallMemSize_ = 0ULL;
@@ -617,7 +622,7 @@ rtError_t Model::BindStream(Stream* const streamIn, const uint32_t flag)
         return error;
     }
 
-    streams_.push_front(streamIn);
+    ModelPushFrontStream(streamIn);
     if (flag == static_cast<uint32_t>(RT_HEAD_STREAM)) {
         headStreams_.push_back(streamIn);
     }
@@ -630,7 +635,7 @@ rtError_t Model::BindStream(Stream* const streamIn, const uint32_t flag)
 
     error = EnterBindStream(streamIn, flag);
     if (error != RT_ERROR_NONE) {
-        streams_.remove(streamIn);
+        ModelRemoveStream(streamIn);
         if (flag == static_cast<uint32_t>(RT_HEAD_STREAM)) {
             headStreams_.remove(streamIn);
         }
@@ -725,7 +730,7 @@ rtError_t Model::UnbindStream(Stream* const streamIn, const bool force)
 
     /* AICPU streamIn no need sent to TS */
     if ((streamIn->Flags() & RT_STREAM_AICPU) != 0U) {
-        streams_.remove(streamIn);
+        ModelRemoveStream(streamIn);
         streamIn->SetModel(nullptr);
         headStreams_.remove(streamIn);
         return RT_ERROR_NONE;
@@ -736,8 +741,7 @@ rtError_t Model::UnbindStream(Stream* const streamIn, const bool force)
         error, "Failed to unbind the stream from the model, stream_id=%d, retCode=%#x.", streamId,
         static_cast<uint32_t>(error));
     if (Runtime::Instance()->GetConnectUbFlag()) {
-        for (const JettyType type :
-             {JettyType::JETTY_TYPE_H2D, JettyType::JETTY_TYPE_D2D_IN_BOARD, JettyType::JETTY_TYPE_D2D_CROSS_BOARD}) {
+        for (const JettyType type : MODEL_JETTY_TYPES) {
             (void)StreamJettyHandler::ReleaseJetty(streamIn, type, true);
         }
     }
@@ -754,7 +758,7 @@ rtError_t Model::AddStream(Stream* const streamIn, const uint32_t flag)
     rtError_t error = CheckBindStream(streamIn);
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
 
-    streams_.push_front(streamIn);
+    ModelPushFrontStream(streamIn);
     if (flag == static_cast<uint32_t>(RT_HEAD_STREAM)) {
         headStreams_.push_back(streamIn);
     }
@@ -787,12 +791,12 @@ rtError_t Model::DelStream(Stream* const streamIn)
 
     /* AICPU streamIn no need sent to TS */
     if ((streamIn->Flags() & RT_STREAM_AICPU) != 0U) {
-        streams_.remove(streamIn);
+        ModelRemoveStream(streamIn);
         streamIn->SetModel(nullptr);
         headStreams_.remove(streamIn);
         return RT_ERROR_NONE;
     }
-    streams_.remove(streamIn);
+    ModelRemoveStream(streamIn);
     streamIn->SetModel(nullptr);
     streamIn->SetBindFlag(false);
     streamIn->EraseCacheStream();
@@ -1021,6 +1025,11 @@ rtError_t Model::BuildSqCqForAutoSplit()
         (error != RT_ERROR_NONE), error,
         "stream bind sq failed, device_id=%u, model_id=%u, auto_split_sq=%d, sq_num=%u, retCode=%#x.", dev->Id_(),
         Id_(), IsAutoSplitSq(), streamNum, static_cast<uint32_t>(error));
+
+    error = StreamJettyHandler::PrepareDwqeJetty(this);
+    ERROR_RETURN_MSG_INNER(
+        error, "Prepare DWQE SQEs failed, model_id=%u, retCode=%#x.", Id_(), static_cast<uint32_t>(error));
+
     error = SendSqeForAutoSplit();
     ERROR_RETURN_MSG_INNER(
         error, "Send sqe failed, model_id=%u, auto_split_sq=%d, retCode=%#x.", Id_(), IsAutoSplitSq(),

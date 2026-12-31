@@ -13,6 +13,7 @@
 #include "base_info.hpp"
 #include "enum_desc.hpp"
 #include "runtime.hpp"
+#include "capture_model.hpp"
 
 namespace cce {
 namespace runtime {
@@ -209,6 +210,42 @@ void ConstructRdmaPiValueModifyInstr(
             RT_LOG(RT_LOG_DEBUG, "model execute pi value modify instr[%zu]=0x%08x", i, cmd[i]);
         }
     }
+}
+
+void ConstructDwqePiRefreshInstr(uint64_t infoAddr, DwqePiRefreshInstr& instr, uint64_t instrOffset)
+{
+    constexpr auto r1 = RT_STARS_COND_ISA_REGISTER_R1;
+    constexpr auto r2 = RT_STARS_COND_ISA_REGISTER_R2;
+    constexpr auto r3 = RT_STARS_COND_ISA_REGISTER_R3;
+    constexpr auto r4 = RT_STARS_COND_ISA_REGISTER_R4;
+    constexpr auto r5 = RT_STARS_COND_ISA_REGISTER_R5;
+    constexpr auto ldr = RT_STARS_COND_ISA_LOAD_FUNC3_LDR;
+    constexpr auto sh = RT_STARS_COND_ISA_STORE_FUNC3_SH;
+    constexpr auto addi = RT_STARS_COND_ISA_OP_IMM_FUNC3_ADDI;
+    const uint64_t loopPc = instrOffset + offsetof(DwqePiRefreshInstr, loadFieldAddr) / sizeof(uint32_t);
+
+    // R1 holds the Jetty PI address and R2 holds the current PI.
+    ConstructLHWI(r5, infoAddr, instr.infoHi);
+    ConstructLLWI(r5, infoAddr, instr.infoLo);
+    ConstructLoad(r5, offsetof(UbDwqePiInfo, currentPiAddr), r1, ldr, instr.loadPiAddr);
+    ConstructLoadImm(
+        r3, infoAddr + offsetof(UbDwqePiInfo, count), RT_STARS_COND_ISA_LOAD_IMM_FUNC3_LD, instr.loadCount);
+    ConstructLoad(r5, offsetof(UbDwqePiInfo, wqePiAddrArray), r4, ldr, instr.loadArray);
+    ConstructLoad(r1, 0U, r2, ldr, instr.loadPi);
+
+    // R4 points to the current entry and R3 points just past the last entry.
+    ConstructOpImmSlli(
+        r3, r3, 3U, RT_STARS_COND_ISA_OP_IMM_FUNC3_SLLI, RT_STARS_COND_ISA_OP_IMM_FUNC7_SLLI, instr.countToBytes);
+    ConstructOpOp(r4, r3, r3, RT_STARS_COND_ISA_OP_FUNC3_ADD, RT_STARS_COND_ISA_OP_FUNC7_ADD, instr.calcArrayEnd);
+    ConstructSetJumpPcFc(r5, loopPc, instr.jumpToLoop);
+
+    ConstructLoad(r4, 0U, r5, ldr, instr.loadFieldAddr);
+    ConstructOpImmAndi(r2, r2, 1U, addi, instr.incPi);
+    ConstructStore(r5, r2, 0U, sh, instr.writeField);
+    ConstructOpImmAndi(r4, r4, sizeof(uint64_t), addi, instr.nextEntry);
+    ConstructBranch(r4, r3, RT_STARS_COND_ISA_BRANCH_FUNC3_BLTU, static_cast<uint8_t>(loopPc & 0xFU), instr.loop);
+
+    ConstructStore(r1, r2, 0U, sh, instr.savePi);
 }
 
 void ConstrucModelExeScanSqAdapt(rtStarsModelExeFuncCallPara_t& funcCallPara, RtStarsModelExeScanSq& scanSq)

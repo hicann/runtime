@@ -61,6 +61,35 @@ public:
     static uint32_t binary_[32];
 };
 
+TEST_F(ContextTestDavid, ModelCreateEnablesDwqeForUbAutoSplit)
+{
+    Runtime* const runtime = Runtime::Instance();
+    Context* const ctx = runtime->CurrentContext();
+    ASSERT_NE(ctx, nullptr);
+    Device* const device = ctx->Device_();
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportFeature).defaults().will(returnValue(false));
+    MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport).defaults().will(returnValue(false));
+    MOCKER_CPP_VIRTUAL(device, &Device::IsSupportFeature)
+        .stubs()
+        .with(eq(RtOptionalFeatureType::RT_FEATURE_MODEL_PERSISTENT_STREAM_UNLIMITED_DEPTH))
+        .will(returnValue(true));
+    MOCKER_CPP_VIRTUAL(device, &Device::CheckFeatureSupport)
+        .stubs()
+        .with(eq(static_cast<uint32_t>(TS_FEATURE_SOFTWARE_SQ_ENABLE)))
+        .will(returnValue(true));
+    const bool oldUb = runtime->GetConnectUbFlag();
+    const ScopeGuard restoreUb([runtime, oldUb]() { runtime->SetConnectUbFlag(oldUb); });
+    for (const bool connectUb : {true, false}) {
+        runtime->SetConnectUbFlag(connectUb);
+        Model* model = nullptr;
+        ASSERT_EQ(ctx->ModelCreate(&model, RT_MODEL_NORMAL), RT_ERROR_NONE);
+        ASSERT_NE(model, nullptr);
+        EXPECT_TRUE(model->IsAutoSplitSq());
+        EXPECT_EQ(model->IsUseDwqe(), connectUb);
+        EXPECT_EQ(ctx->ModelDestroy(model), RT_ERROR_NONE);
+    }
+}
+
 TEST_F(ContextTestDavid, CopyTilingTabToDevForDavid_ForNewBinaryLoadFlow_Test)
 {
     GlobalMockObject::verify();

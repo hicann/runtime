@@ -21,6 +21,9 @@
 #include "logic_sq.hpp"
 #include "logic_sq_manage.hpp"
 #include <cstring>
+#include "david_sqe_adapter.hpp"
+#include "model_c.hpp"
+#include "securec.h"
 #include <algorithm>
 
 namespace cce {
@@ -64,6 +67,14 @@ rtError_t CaptureModel::BindSqCqAndSendSqe(void)
     error = RebuildAllExternalTaskSqes();
     ERROR_RETURN(
         error, "Failed to rebuild external task SQE, model_id=%u, retCode=%#x.", Id_(), static_cast<uint32_t>(error));
+
+    // 首次graph launch在此处创建PI表
+    if (IsUseDwqe()) {
+        error = PrepareDwqePiInfo(this);
+        ERROR_PROC_RETURN_MSG_INNER(
+            error, SetJettyBindFlag(false), "Prepare DWQE PI info failed, model_id=%u, retCode=%#x.", Id_(),
+            static_cast<uint32_t>(error));
+    }
 
     error = SendSqe();
     ERROR_RETURN(error, "Failed to send SQE, model_id=%u, retCode=%#x.", Id_(), static_cast<uint32_t>(error));
@@ -138,43 +149,63 @@ rtError_t CaptureModel::BindJettyForUbdma()
         COND_RETURN_ERROR(
             error != RT_ERROR_NONE, error, "BindJetty D2D cross board failed, stream_id=%d, retCode=%#x.", stm->Id_(),
             error);
+        error = StreamJettyHandler::BindJetty(stm, JettyType::JETTY_TYPE_H2D_DWQE, this);
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "BindJetty H2D DWQE failed, stream_id=%d, retCode=%#x.", stm->Id_(), error);
     }
 
     // jetty 可能因回收而更换，清空旧 info 列表,重新添加
-    const rtError_t error = RefreshJettyInfoList();
+    rtError_t error = RefreshJettyInfoList();
     ERROR_RETURN_MSG_INNER(error, "RefreshJettyInfoList failed, model_id=%u, retCode=%#x.", Id_(), error);
+
+    // graph replay 走这里更新PI表，首次 launch 在 alloc sq 后创建PI表
+    if (IsUseDwqe() && IsSendSqe()) {
+        const rtError_t piError = PrepareDwqePiInfo(this);
+        ERROR_PROC_RETURN_MSG_INNER(
+            piError, SetJettyBindFlag(false), "Refresh DWQE PI info failed, model_id=%u, retCode=%#x.", Id_(),
+            static_cast<uint32_t>(piError));
+    }
     SetJettyBindFlag(true);
     SetNeedUpdateUBPi(false);
     return RT_ERROR_NONE;
 }
 
-rtError_t CaptureModel::RecycleAllJetty(uint32_t& h2dCount, uint32_t& d2dInBoardCount, uint32_t& d2dCrossBoardCount)
+rtError_t CaptureModel::RecycleJettyByType(
+    const uint32_t jettyTypeBitmap, const JettyType requiredType, uint32_t& releaseNum)
 {
     const std::unique_lock<std::mutex> lk(jettyMutex_);
-    h2dCount = 0U;
-    d2dInBoardCount = 0U;
-    d2dCrossBoardCount = 0U;
-    for (Stream* stm : StreamList_()) {
-        const int32_t streamId = stm->Id_();
-        rtError_t error = StreamJettyHandler::RecycleJetty(stm, JettyType::JETTY_TYPE_H2D, h2dCount);
-        COND_RETURN_ERROR(
-            error != RT_ERROR_NONE, error, "RecycleJetty H2D failed, stream_id=%d, retCode=%#x.", streamId, error);
-        error = StreamJettyHandler::RecycleJetty(stm, JettyType::JETTY_TYPE_D2D_IN_BOARD, d2dInBoardCount);
-        COND_RETURN_ERROR(
-            error != RT_ERROR_NONE, error, "RecycleJetty D2D in board failed, stream_id=%d, retCode=%#x.", streamId,
-            error);
-        error = StreamJettyHandler::RecycleJetty(stm, JettyType::JETTY_TYPE_D2D_CROSS_BOARD, d2dCrossBoardCount);
-        COND_RETURN_ERROR(
-            error != RT_ERROR_NONE, error, "RecycleJetty D2D cross board failed, stream_id=%d, retCode=%#x.", streamId,
-            error);
+    releaseNum = 0U;
+
+    const JettyType jettyTypes[] = {
+        JettyType::JETTY_TYPE_H2D, JettyType::JETTY_TYPE_D2D_IN_BOARD, JettyType::JETTY_TYPE_D2D_CROSS_BOARD,
+        JettyType::JETTY_TYPE_H2D_DWQE};
+
+    for (const JettyType jettyType : jettyTypes) {
+        const uint32_t jettyBit = 1U << static_cast<uint32_t>(jettyType);
+        if ((jettyTypeBitmap & jettyBit) == 0U) {
+            continue;
+        }
+
+        uint32_t currentCount = 0U;
+        for (Stream* const stream : StreamList_()) {
+            const int32_t streamId = stream->Id_();
+            const rtError_t error = StreamJettyHandler::RecycleJetty(stream, jettyType, currentCount);
+            COND_RETURN_ERROR(
+                error != RT_ERROR_NONE, error, "RecycleJetty failed, stream_id=%d, type=%s(%d), retCode=%#x.", streamId,
+                JettyTypeName(jettyType), static_cast<int32_t>(jettyType), error);
+        }
+
+        if (jettyType == requiredType) {
+            releaseNum = currentCount;
+        }
     }
+
     SetNeedUpdateUBPi(false);
     ClearJettyInfoList();
     SetJettyBindFlag(false);
     RT_LOG(
-        RT_LOG_DEBUG,
-        "RecycleAllJetty completed, model_id=%u, h2d_count=%u, d2d_in_board_count=%u, d2d_cross_board_count=%u.", Id_(),
-        h2dCount, d2dInBoardCount, d2dCrossBoardCount);
+        RT_LOG_DEBUG, "Recycle jetty by type completed, model_id=%u, bitmap=%#x, release_num=%u.", Id_(),
+        jettyTypeBitmap, releaseNum);
     return RT_ERROR_NONE;
 }
 
@@ -201,12 +232,19 @@ rtError_t CaptureModel::ReleaseAllJetty()
             RT_LOG(RT_LOG_ERROR, "ReleaseJetty D2D cross board failed, stream_id=%d, retCode=%#x.", streamId, ret);
             finalError = ret;
         }
+        ret = StreamJettyHandler::ReleaseJetty(stm, JettyType::JETTY_TYPE_H2D_DWQE);
+        if (ret != RT_ERROR_NONE) {
+            RT_LOG(RT_LOG_ERROR, "ReleaseJetty H2D DWQE failed, stream_id=%d, retCode=%#x.", streamId, ret);
+            finalError = ret;
+        }
     }
 
     SetJettyBindFlag(false);
     RT_LOG(RT_LOG_DEBUG, "ReleaseAllJetty completed, model_id=%u.", Id_());
     return finalError;
 }
+
+rtError_t CaptureModel::PrepareDwqeJetty() { return StreamJettyHandler::PrepareDwqeJetty(this); }
 
 rtError_t UpdateHostSqeBufferByTask(TaskInfo* const task)
 {

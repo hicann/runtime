@@ -24,6 +24,9 @@
 #include "task.hpp"
 #include "model.hpp"
 #include "context.hpp"
+#include "capture_model.hpp"
+#include "david_sqe_adapter.hpp"
+#include "runtime/rt_model.h"
 #include <algorithm>
 
 namespace cce {
@@ -135,13 +138,14 @@ rtError_t StreamJettyHandler::CreateAndAppendWqe(
         StreamJettyContext::WQE_SIZE;
     error = driver->AsyncDmaWqeConvert(deviceId, input, output);
     COND_RETURN_ERROR(
-        error != RT_ERROR_NONE, error, "AsyncDmaWqeConvert failed, device_id=%u, size=%lu bytes, retCode=%#x.",
+        error != RT_ERROR_NONE, error, "AsyncDmaWqeConvert failed, device_id=%u, size=%" PRIu64 " bytes, retCode=%#x.",
         deviceId, memcpyInfo->size, error);
+
     jettyCtx->filledWqeCount += output->wqeCnt;
-    // 记录 task 和 totalWqeCount 用于后续刷新 dieId/funcId/jettyId/pi
-    jettyCtx->taskWqeCounts.push_back(std::pair<TaskInfo*, uint32_t>(const_cast<TaskInfo*>(task), output->wqeCnt));
+    jettyCtx->taskWqeRecords.emplace_back(const_cast<TaskInfo*>(task), TaskWqeRecord{output->wqeCnt});
+
     RT_LOG(
-        RT_LOG_DEBUG, "Create and append wqe success, stream_id=%d, task_id=%u, size=%lu bytes, wqeCount=%u.",
+        RT_LOG_DEBUG, "Create and append wqe success, stream_id=%d, task_id=%u, size=%" PRIu64 " bytes, wqeCount=%u.",
         stream->Id_(), task->id, memcpyInfo->size, output->wqeCnt);
     return RT_ERROR_NONE;
 }
@@ -239,6 +243,11 @@ rtError_t StreamJettyHandler::FillNopWqeOnCaptureEnd(const Stream* stream, Jetty
         return RT_ERROR_NONE;
     }
 
+    if (jettyCtx->jettyType == JettyType::JETTY_TYPE_H2D_DWQE) {
+        RT_LOG(RT_LOG_INFO, "Skip filling NOP WQE for DWQE jetty, stream_id=%d.", streamId);
+        return RT_ERROR_NONE;
+    }
+
     if (jettyCtx->filledWqeCount == 0U) {
         RT_LOG(RT_LOG_INFO, "No WQE to fill NOP, stream_id=%d.", streamId);
         return RT_ERROR_NONE;
@@ -272,6 +281,12 @@ rtError_t StreamJettyHandler::FillWqeToDevice(
     if (stream == nullptr || jettyCtx == nullptr) {
         return RT_ERROR_INVALID_VALUE;
     }
+
+    if (jettyCtx->jettyType == JettyType::JETTY_TYPE_H2D_DWQE) {
+        RT_LOG(RT_LOG_INFO, "Skip filling WQE to device for DWQE jetty, stream_id=%d.", stream->Id_());
+        return RT_ERROR_NONE;
+    }
+
     if (jettyCtx->wqeBuffers.empty() || jettyCtx->filledWqeCount == 0U) {
         RT_LOG(RT_LOG_INFO, "No WQE buffer to sync, stream_id=%d.", stream->Id_());
         return RT_ERROR_NONE;
@@ -315,7 +330,7 @@ rtError_t StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(
         return RT_ERROR_INVALID_VALUE;
     }
 
-    if (jettyCtx->taskWqeCounts.empty()) {
+    if (jettyCtx->taskWqeRecords.empty()) {
         RT_LOG(RT_LOG_INFO, "No SQE positions to update, stream_id=%d.", stream->Id_());
         return RT_ERROR_NONE;
     }
@@ -325,54 +340,156 @@ rtError_t StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(
     rtError_t error = GetDriverAndDeviceId(stream, driver, deviceId);
     COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
     NULL_PTR_RETURN(stream->Device_()->GetTaskFactory(), RT_ERROR_INVALID_VALUE);
-    for (const auto& pos : jettyCtx->taskWqeCounts) {
-        const uint32_t wqeCount = pos.second;
-        TaskInfo* taskInfo = pos.first;
+
+    for (const auto& record : jettyCtx->taskWqeRecords) {
+        TaskInfo* taskInfo = record.first;
+        const uint32_t wqeCount = record.second.wqeCount;
         if (taskInfo == nullptr) {
             continue;
         }
+
         const uint32_t taskId = taskInfo->id;
         MemcpyAsyncTaskInfo* memcpyAsyncTaskInfo = &(taskInfo->u.memcpyAsyncTaskInfo);
         memcpyAsyncTaskInfo->ubDma.jettyId = jettyInfo.jettyId;
         memcpyAsyncTaskInfo->ubDma.dieId = jettyInfo.dieId;
         memcpyAsyncTaskInfo->ubDma.functionId = jettyInfo.functionId;
         memcpyAsyncTaskInfo->ubDma.pi = wqeCount;
+
         TaskSqeBuffer sqeBuffer = {};
         rtDavidSqe_t* davidSqe = RtPtrToPtr<rtDavidSqe_t*>(sqeBuffer.data);
         taskInfo->bindFlag = taskInfo->stream->GetBindFlag();
         taskInfo->isNoRingbuffer = 1U;
+
         ConstructDavidAsyncUbDbSqe(taskInfo, davidSqe);
         davidSqe->phSqe.header.headUpdate = 0U;
+
         uint8_t* hostSqeAddr = stream->GetHostSqeAddrByPos(taskInfo->pos);
         COND_RETURN_ERROR(
             hostSqeAddr == nullptr, RT_ERROR_INVALID_VALUE,
             "Get host sqe addr failed, stream_id=%d, task_id=%u, task_pos=%u.", stream->Id_(), taskId, taskInfo->pos);
+
         const errno_t rc = memcpy_s(hostSqeAddr, SQE_SIZE_UNIT, RtPtrToPtr<void*>(davidSqe), SQE_SIZE_UNIT);
         COND_RETURN_ERROR(
             rc != EOK, RT_ERROR_SEC_HANDLE, "memcpy_s failed for SQE update, stream_id=%d, task_id=%u, rc=%d.",
             stream->Id_(), taskId, static_cast<int32_t>(rc));
 
-        // sqe已经拷贝到device场景下,需要做同步拷贝
         if (stream->Model_() != nullptr && stream->Model_()->IsSendSqe()) {
             void* deviceSqeAddr = stream->GetDeviceSqeAddrByPos(taskInfo->pos);
             COND_RETURN_ERROR(
                 deviceSqeAddr == nullptr, RT_ERROR_INVALID_VALUE,
                 "Get device sqe addr failed, stream_id=%d, task_id=%u, task_pos=%u.", stream->Id_(), taskId,
                 taskInfo->pos);
+
             error = driver->MemCopySync(
                 deviceSqeAddr, SQE_SIZE_UNIT, RtPtrToPtr<void*>(davidSqe), SQE_SIZE_UNIT, RT_MEMCPY_HOST_TO_DEVICE);
             COND_RETURN_ERROR(
                 error != RT_ERROR_NONE, error, "Copy sqe to device failed, stream_id=%d, retCode=%#x.", stream->Id_(),
                 error);
         }
+
         RT_LOG(
             RT_LOG_DEBUG,
             "Update Ubdma sqe, stream_id=%d, task_id=%u, wqeCount=%u, jetty_id=%u, die_id=%u, func_id=%u.",
             stream->Id_(), taskId, wqeCount, jettyInfo.jettyId, jettyInfo.dieId, jettyInfo.functionId);
     }
+
     RT_LOG(
         RT_LOG_DEBUG, "Update Ubdma sqe success, stream_id=%d, posCount=%zu.", stream->Id_(),
-        jettyCtx->taskWqeCounts.size());
+        jettyCtx->taskWqeRecords.size());
+    return RT_ERROR_NONE;
+}
+
+rtError_t StreamJettyHandler::ReConstructDwqeSqeForUbdma(
+    const Stream* stream, const StreamJettyContext* jettyCtx, const TaskInfo* taskInfo, const uint32_t wqeStartIndex,
+    const uint32_t wqeCount)
+{
+    uint8_t* const firstSqe = stream->GetHostSqeAddrByPos(taskInfo->pos);
+    COND_RETURN_ERROR(
+        firstSqe == nullptr, RT_ERROR_INVALID_VALUE,
+        "Get first DWQE SQE addr failed, stream_id=%d, task_id=%u, task_pos=%u.", stream->Id_(), taskInfo->id,
+        taskInfo->pos);
+
+    ConstructDavidDwqeSqeHeader(taskInfo, RtPtrToPtr<rtDavidSqe_t*>(firstSqe));
+
+    auto* const davidSqe = RtPtrToPtr<rtDavidSqe_t*>(firstSqe);
+    auto& sqe = davidSqe->davidAsyncDmaDirectSqe;
+    const auto& ubDma = taskInfo->u.memcpyAsyncTaskInfo.ubDma;
+    sqe.jettyId = ubDma.jettyId;
+    sqe.dieId = ubDma.dieId;
+    sqe.funcId = ubDma.functionId;
+
+    for (uint32_t wqeIndex = 0U; wqeIndex < wqeCount; ++wqeIndex) {
+        const uint32_t globalWqeIndex = wqeStartIndex + wqeIndex;
+        const uint32_t bufferIndex = globalWqeIndex / StreamJettyContext::WQE_BUFFER_DEPTH;
+        const uint32_t bufferOffset =
+            (globalWqeIndex % StreamJettyContext::WQE_BUFFER_DEPTH) * StreamJettyContext::WQE_SIZE;
+
+        COND_RETURN_ERROR(
+            bufferIndex >= jettyCtx->wqeBuffers.size() || jettyCtx->wqeBuffers[bufferIndex] == nullptr,
+            RT_ERROR_INVALID_VALUE,
+            "DWQE WQE buffer index out of range or buffer is null, stream_id=%d, task_id=%u, "
+            "wqe_index=%u, buffer_index=%u, buffer_count=%zu.",
+            stream->Id_(), taskInfo->id, globalWqeIndex, bufferIndex, jettyCtx->wqeBuffers.size());
+
+        uint8_t* const wqeSqe = firstSqe + (wqeIndex + 1U) * SQE_SIZE_UNIT;
+        const uint8_t* const wqe = jettyCtx->wqeBuffers[bufferIndex].get() + bufferOffset;
+
+        const errno_t ret = memcpy_s(wqeSqe, SQE_SIZE_UNIT, wqe, StreamJettyContext::WQE_SIZE);
+        COND_RETURN_ERROR(
+            ret != EOK, RT_ERROR_SEC_HANDLE,
+            "Copy DWQE WQE to host SQE failed, stream_id=%d, task_id=%u, "
+            "task_pos=%u, wqe_index=%u, retCode=%d.",
+            stream->Id_(), taskInfo->id, taskInfo->pos, wqeIndex, ret);
+    }
+
+    return RT_ERROR_NONE;
+}
+
+rtError_t StreamJettyHandler::UpdateDwqeSqeWithJettyInfo(
+    const Stream* stream, const StreamJettyContext* jettyCtx, const JettyInfo& jettyInfo)
+{
+    Driver* driver = nullptr;
+    uint32_t deviceId = 0U;
+    rtError_t error = GetDriverAndDeviceId(stream, driver, deviceId);
+    COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+
+    uint32_t processedWqeCount = 0U;
+    for (const auto& record : jettyCtx->taskWqeRecords) {
+        TaskInfo* const taskInfo = record.first;
+        const uint32_t wqeCount = record.second.wqeCount;
+        if (taskInfo == nullptr || wqeCount == 0U) {
+            continue;
+        }
+
+        auto* const memcpyInfo = &(taskInfo->u.memcpyAsyncTaskInfo);
+        memcpyInfo->ubDma.jettyId = jettyInfo.jettyId;
+        memcpyInfo->ubDma.dieId = jettyInfo.dieId;
+        memcpyInfo->ubDma.functionId = jettyInfo.functionId;
+        taskInfo->bindFlag = taskInfo->stream->GetBindFlag();
+        taskInfo->isNoRingbuffer = 1U;
+
+        error = ReConstructDwqeSqeForUbdma(stream, jettyCtx, taskInfo, processedWqeCount, wqeCount);
+        COND_RETURN_WITH_NOLOG(error != RT_ERROR_NONE, error);
+
+        if (stream->Model_() != nullptr && stream->Model_()->IsSendSqe()) {
+            void* const deviceSqeAddr = stream->GetDeviceSqeAddrByPos(taskInfo->pos);
+            uint8_t* const hostSqeAddr = stream->GetHostSqeAddrByPos(taskInfo->pos);
+            COND_RETURN_ERROR(
+                deviceSqeAddr == nullptr || hostSqeAddr == nullptr, RT_ERROR_INVALID_VALUE,
+                "Get DWQE SQE addr failed, stream_id=%d, task_id=%u, task_pos=%u.", stream->Id_(), taskInfo->id,
+                taskInfo->pos);
+
+            const uint64_t dwqeSqeBytes = (1U + wqeCount) * SQE_SIZE_UNIT;
+            error =
+                driver->MemCopySync(deviceSqeAddr, dwqeSqeBytes, hostSqeAddr, dwqeSqeBytes, RT_MEMCPY_HOST_TO_DEVICE);
+            COND_RETURN_ERROR(
+                error != RT_ERROR_NONE, error,
+                "Copy DWQE SQE to device failed, stream_id=%d, task_id=%u, task_pos=%u, retCode=%#x.", stream->Id_(),
+                taskInfo->id, taskInfo->pos, error);
+        }
+        processedWqeCount += wqeCount;
+    }
+
     return RT_ERROR_NONE;
 }
 
@@ -386,7 +503,22 @@ static void RollbackJetty(JettyManager* jettyMgr, int32_t streamId, JettyType ty
     }
 }
 
-rtError_t StreamJettyHandler::BindJetty(Stream* stream, JettyType type, const CaptureModel* excludeMdl)
+void StreamJettyHandler::RollbackDwqeJetty(Model* const mdl)
+{
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    JettyManager* const jettyMgr = mdl->Context_()->Device_()->GetJettyManager();
+
+    for (Stream* const stream : mdl->StreamList_()) {
+        const int32_t streamId = stream->Id_();
+        const auto* const ctx = jettyMgr->GetStreamJettyContext(streamId, type);
+        if (ctx == nullptr || ctx->jettyHandle == 0ULL) {
+            continue;
+        }
+        RollbackJetty(jettyMgr, streamId, type);
+    }
+}
+
+rtError_t StreamJettyHandler::BindJetty(Stream* stream, JettyType type, const Model* excludeMdl)
 {
     NULL_PTR_RETURN(stream, RT_ERROR_INVALID_VALUE);
     NULL_PTR_RETURN(stream->Device_(), RT_ERROR_INVALID_VALUE);
@@ -424,10 +556,12 @@ rtError_t StreamJettyHandler::BindJetty(Stream* stream, JettyType type, const Ca
         "FillWqeToDevice failed, stream_id=%d, type=%s(%d), retCode=%#x.", streamId, JettyTypeName(type),
         static_cast<int32_t>(type), error);
 
-    error = UpdateUbdmaSqeWithJettyInfo(stream, jettyCtx, jettyInfo);
+    error = jettyCtx->jettyType == JettyType::JETTY_TYPE_H2D_DWQE ?
+                UpdateDwqeSqeWithJettyInfo(stream, jettyCtx, jettyInfo) :
+                UpdateUbdmaSqeWithJettyInfo(stream, jettyCtx, jettyInfo);
     ERROR_PROC_RETURN_MSG_INNER(
         error, RollbackJetty(jettyMgr, streamId, type),
-        "UpdateUbdmaSqeWithJettyInfo failed, stream_id=%d, type=%s(%d), retCode=%#x.", streamId, JettyTypeName(type),
+        "Update SQE with Jetty info failed, stream_id=%d, type=%s(%d), retCode=%#x.", streamId, JettyTypeName(type),
         static_cast<int32_t>(type), error);
     return RT_ERROR_NONE;
 }
@@ -481,6 +615,14 @@ rtError_t StreamJettyHandler::RecycleJetty(Stream* stream, JettyType type, uint3
     if (jettyCtx == nullptr || jettyCtx->jettyHandle == 0ULL) {
         return RT_ERROR_NONE;
     }
+    if (jettyCtx->jettyType == JettyType::JETTY_TYPE_H2D_DWQE) {
+        const rtError_t error = jettyMgr->UnbindJettyForStream(streamId, type);
+        COND_RETURN_ERROR(
+            error != RT_ERROR_NONE, error, "UnbindJettyForStream failed, stream_id=%d, type=%s(%d), retCode=%#x.",
+            streamId, JettyTypeName(type), static_cast<int32_t>(type), error);
+        count++;
+        return RT_ERROR_NONE;
+    }
     rtError_t error = ResetJettyCi(jettyMgr, stream, type, jettyCtx);
     COND_RETURN_ERROR(
         (error != RT_ERROR_NONE), error, "ResetJettyCi failed, stream_id=%d, type=%s(%d), retCode=%#x.", streamId,
@@ -513,7 +655,7 @@ rtError_t StreamJettyHandler::ReleaseJetty(Stream* const stream, JettyType type,
     if (savedHandle != 0ULL) {
         error = jettyMgr->FreeJettyByHandle(savedHandle, jettyCtx->allocMode, type);
         COND_RETURN_ERROR(
-            (error != RT_ERROR_NONE), error, "FreeJettyByHandle failed, stream_id=%d, handle=%lu, retCode=%#x.",
+            (error != RT_ERROR_NONE), error, "FreeJettyByHandle failed, stream_id=%d, handle=%" PRIu64 ", retCode=%#x.",
             streamId, savedHandle, error);
     } else {
         // do nothing
@@ -528,6 +670,59 @@ rtError_t StreamJettyHandler::ReleaseJetty(Stream* const stream, JettyType type,
         jettyMgr->DeleteStreamJettyContext(streamId, type);
     }
     return error;
+}
+
+rtError_t StreamJettyHandler::PrepareDwqeJetty(Model* const mdl)
+{
+    if (!mdl->IsUseDwqe()) {
+        return RT_ERROR_NONE;
+    }
+
+    Device* const device = mdl->Context_()->Device_();
+    JettyManager* const jettyMgr = device->GetJettyManager();
+    NULL_PTR_RETURN(jettyMgr, RT_ERROR_INVALID_VALUE);
+
+    std::vector<std::pair<Stream*, StreamJettyContext*>> copyStreams;
+    for (Stream* const stream : mdl->StreamList_()) {
+        StreamJettyContext* const ctx = jettyMgr->GetStreamJettyContext(stream->Id_(), JettyType::JETTY_TYPE_H2D);
+        if (ctx == nullptr || ctx->taskWqeRecords.empty()) {
+            continue;
+        }
+        copyStreams.emplace_back(stream, ctx);
+    }
+
+    if (copyStreams.empty()) {
+        mdl->SetUseDwqe(false);
+        return RT_ERROR_NONE;
+    }
+
+    // 每条实际拷贝流预留一个 DWQE Jetty。
+    for (const auto& entry : copyStreams) {
+        const auto* const ctx = entry.second;
+        COND_RETURN_ERROR_MSG_INNER(
+            ctx->wqeBuffers.empty() || ctx->wqeBuffers.front() == nullptr, RT_ERROR_INVALID_VALUE,
+            "Host WQE buffer is empty, stream_id=%d.", entry.first->Id_());
+
+        const rtError_t error = jettyMgr->PreAllocJetty(JettyType::JETTY_TYPE_H2D_DWQE);
+        ERROR_RETURN_MSG_INNER(
+            error, "PreAlloc DWQE jetty failed, stream_id=%d, retCode=%#x.", entry.first->Id_(),
+            static_cast<uint32_t>(error));
+    }
+
+    for (const auto& entry : copyStreams) {
+        Stream* const copyStream = entry.first;
+        StreamJettyContext* const copyCtx = entry.second;
+
+        const rtError_t error = jettyMgr->ChangeStreamJettyContextType(
+            copyStream->Id_(), JettyType::JETTY_TYPE_H2D, JettyType::JETTY_TYPE_H2D_DWQE);
+        ERROR_RETURN_MSG_INNER(
+            error, "Change jetty context type failed, stream_id=%d, retCode=%#x.", copyStream->Id_(),
+            static_cast<uint32_t>(error));
+        copyCtx->allocMode = JettyAllocMode::POOLED;
+    }
+    RT_LOG(
+        RT_LOG_INFO, "Prepare DWQE Jetty success, model_id=%u, copy_stream_count=%zu.", mdl->Id_(), copyStreams.size());
+    return RT_ERROR_NONE;
 }
 
 rtError_t StreamJettyHandler::RefreshModelJettyInfoList(Model* const mdl)

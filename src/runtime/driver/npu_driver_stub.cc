@@ -261,13 +261,15 @@ rtError_t NpuDriver::StreamMemPoolFreeSync(void* const pp)
 }
 
 rtError_t NpuDriver::AsyncDmaJettyCreate(
-    const uint32_t devId, const uint32_t piType, const uint32_t depth, const uint32_t dir, uint64_t* const handle)
+    const uint32_t devId, const uint32_t piType, const uint32_t depth, const uint32_t dir, uint64_t* const handle,
+    drvAsyncDmaJettyType_t jettyMode)
 {
     UNUSED(devId);
     UNUSED(piType);
     UNUSED(depth);
     UNUSED(dir);
     UNUSED(handle);
+    UNUSED(jettyMode);
     return RT_ERROR_FEATURE_NOT_SUPPORT;
 }
 

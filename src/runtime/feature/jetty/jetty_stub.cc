@@ -47,7 +47,7 @@ rtError_t StreamJettyHandler::HandleUbDmaTask(
     return RT_ERROR_NONE;
 }
 
-rtError_t StreamJettyHandler::BindJetty(Stream* stream, JettyType type, const CaptureModel* excludeMdl)
+rtError_t StreamJettyHandler::BindJetty(Stream* stream, JettyType type, const Model* excludeMdl)
 {
     UNUSED(stream);
     UNUSED(type);
@@ -74,6 +74,28 @@ rtError_t StreamJettyHandler::ReleaseJetty(Stream* const stream, JettyType type,
     UNUSED(stream);
     UNUSED(type);
     UNUSED(deleteContext);
+    return RT_ERROR_NONE;
+}
+
+rtError_t StreamJettyHandler::PrepareDwqeJetty(Model* const mdl)
+{
+    UNUSED(mdl);
+    return RT_ERROR_NONE;
+}
+
+void StreamJettyHandler::RollbackDwqeJetty(Model* const mdl) { UNUSED(mdl); }
+
+StreamJettyContext* JettyManager::GetStreamJettyContext(int32_t streamId, JettyType type) const
+{
+    UNUSED(streamId);
+    UNUSED(type);
+    return nullptr;
+}
+
+rtError_t JettyManager::UnbindJettyForStream(int32_t streamId, JettyType type)
+{
+    UNUSED(streamId);
+    UNUSED(type);
     return RT_ERROR_NONE;
 }
 

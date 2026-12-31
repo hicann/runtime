@@ -64,6 +64,12 @@ void Model::ResetFuncCallMem(const Device* const dev)
     if (executedTimesSvm_ != nullptr) {
         (void)deviceDrv->MemSetSync(executedTimesSvm_, sizeof(uint64_t), 0xFFU, sizeof(uint64_t));
     }
+
+    if (!dwqePiInfoDeviceAddr_.empty()) {
+        (void)deviceDrv->DevMemFree(dwqePiInfoDeviceAddr_.front(), deviceId);
+        dwqePiInfoDeviceAddr_.clear();
+    }
+
     funCallMemSize_ = 0ULL;
     funcCallSvmMem_ = 0ULL;
     funcCallInstrSize_ = 0U;

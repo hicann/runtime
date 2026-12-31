@@ -68,6 +68,7 @@
 #include "program.hpp"
 #include "memcpy_c.hpp"
 #include "model_c.hpp"
+#include "jetty_manager.h"
 #include "task_recycle.hpp"
 #include "securec.h"
 #include "npu_driver.hpp"
@@ -3515,6 +3516,11 @@ TEST_F(TaskTestDavid, MemcopyAsyncForUBDmaUsesDriverSegmentSizesForH2D)
 {
     uint8_t hostBuffer[10] = {};
     uint8_t deviceBuffer[10] = {};
+    Model model;
+    model.SetUseDwqe(true);
+    Model* const originalModel = stream_->Model_();
+    stream_->SetModel(&model);
+    const ScopeGuard restoreModel([this, originalModel]() { stream_->SetModel(originalModel); });
     ResetUbMemcpyStubState();
     g_addrRanges = {{0x1000U, 4U}, {0x2000U, 6U}};
     MOCKER(NpuDriver::MemGetAddrSegOfUB).expects(once()).will(invoke(GetAddrRangesStub));
@@ -3524,6 +3530,7 @@ TEST_F(TaskTestDavid, MemcopyAsyncForUBDmaUsesDriverSegmentSizesForH2D)
         deviceBuffer, sizeof(deviceBuffer), hostBuffer, sizeof(deviceBuffer), RT_MEMCPY_HOST_TO_DEVICE, stream_);
 
     ASSERT_EQ(error, RT_ERROR_NONE);
+    EXPECT_FALSE(model.IsUseDwqe());
     EXPECT_EQ(g_queriedHostAddr, RtPtrToValue(hostBuffer));
     EXPECT_EQ(g_queriedCopySize, sizeof(deviceBuffer));
     ASSERT_EQ(g_ubMemcpyCalls.size(), 2U);
@@ -3612,6 +3619,230 @@ TEST_F(TaskTestDavid, MemcopyAsyncForUBDmaRejectsSegmentCountOverflow)
         MemcopyAsyncForUBDma(&deviceBuffer, UINT64_MAX, &hostBuffer, UINT64_MAX, RT_MEMCPY_HOST_TO_DEVICE, stream_);
 
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
+}
+
+TEST_F(TaskTestDavid, DwqeReservationChecksGraphCopyCountAndKind)
+{
+    auto* const runtime = Runtime::Instance();
+    const bool oldUb = runtime->GetConnectUbFlag();
+    runtime->SetConnectUbFlag(true);
+    JettyManager manager(device_->Id_());
+    Model model;
+    model.SetAutoSplitSq(true);
+    model.SetUseDwqe(true);
+    model.ModelPushFrontStream(stream_);
+    stream_->SetModel(&model);
+    stream_->SetBindFlag(true);
+    stream_->SetAutoSplitSq(true);
+    const ScopeGuard restore([&]() {
+        GlobalMockObject::reset();
+        model.ModelRemoveStream(stream_);
+        stream_->SetModel(nullptr);
+        stream_->SetBindFlag(false);
+        stream_->SetAutoSplitSq(false);
+        runtime->SetConnectUbFlag(oldUb);
+    });
+
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetJettyManager).stubs().will(returnValue(&manager));
+    MOCKER(CheckTaskCanSend).stubs().will(returnValue(RT_ERROR_NONE));
+    TaskInfo task = {};
+    task.stream = stream_;
+    task.u.memcpyAsyncTaskInfo.size = 8U;
+    std::vector<uint32_t> reservedSqes;
+    auto recordSqeNum = [&](uint32_t sqeNum) mutable {
+        reservedSqes.push_back(sqeNum);
+        return true;
+    };
+    MOCKER_CPP(&Stream::AllocTask)
+        .stubs()
+        .with(mockcpp::any(), eq(TS_TASK_TYPE_MEMCPY), mockcpp::any(), checkWith(recordSqeNum))
+        .will(returnValue(&task));
+    MOCKER(MemcpyAsyncTaskInitV3).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(SubmitTaskPostProc).stubs().will(returnValue(RT_ERROR_NONE));
+
+    uint64_t size = 8U;
+    uint64_t src = 0U;
+    uint64_t dst = 0U;
+    ASSERT_EQ(MemcopyAsync(&dst, size, &src, size, RT_MEMCPY_HOST_TO_DEVICE, stream_, &size), RT_ERROR_NONE);
+
+    auto* const ctx = manager.GetOrCreateStreamJettyContext(stream_, JettyType::JETTY_TYPE_H2D);
+    ASSERT_NE(ctx, nullptr);
+    ctx->taskWqeRecords.resize(MAX_DWQE_MEMCPY_TASK_NUM - 1U, std::make_pair(&task, TaskWqeRecord{1U}));
+    ASSERT_EQ(MemcopyAsync(&dst, 8U, &src, 8U, RT_MEMCPY_DEVICE_TO_HOST, stream_, &size), RT_ERROR_NONE);
+    EXPECT_TRUE(model.IsUseDwqe());
+
+    ctx->taskWqeRecords.emplace_back(&task, TaskWqeRecord{1U});
+    ASSERT_EQ(MemcopyAsync(&dst, 8U, &src, 8U, RT_MEMCPY_HOST_TO_DEVICE, stream_, &size), RT_ERROR_NONE);
+    EXPECT_FALSE(model.IsUseDwqe());
+
+    model.SetUseDwqe(true);
+    ASSERT_EQ(MemcopyAsync(&dst, 8U, &src, 8U, RT_MEMCPY_HOST_TO_DEVICE_EX, stream_, &size), RT_ERROR_NONE);
+    EXPECT_FALSE(model.IsUseDwqe());
+
+    model.SetUseDwqe(true);
+    runtime->SetConnectUbFlag(false);
+    ASSERT_EQ(MemcopyAsync(&dst, 8U, &src, 8U, RT_MEMCPY_HOST_TO_DEVICE, stream_, &size), RT_ERROR_NONE);
+    EXPECT_TRUE(model.IsUseDwqe());
+    const std::vector<uint32_t> expectedSqes{2U, 2U, 1U, 1U, 1U};
+    EXPECT_EQ(reservedSqes, expectedSqes);
+}
+
+TEST_F(TaskTestDavid, DwqeUnsupportedCopyMethodsDisableOptimization)
+{
+    auto* const runtime = Runtime::Instance();
+    const bool oldUb = runtime->GetConnectUbFlag();
+    runtime->SetConnectUbFlag(true);
+    Model model;
+    model.SetAutoSplitSq(true);
+    stream_->SetModel(&model);
+    stream_->SetBindFlag(true);
+    stream_->SetAutoSplitSq(true);
+    const ScopeGuard restore([&]() {
+        GlobalMockObject::reset();
+        stream_->SetModel(nullptr);
+        stream_->SetBindFlag(false);
+        stream_->SetAutoSplitSq(false);
+        runtime->SetConnectUbFlag(oldUb);
+    });
+    TaskInfo task = {};
+    task.stream = stream_;
+    MOCKER(CheckTaskCanSend).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&Stream::AllocTask).stubs().will(returnValue(&task));
+    MOCKER(DavidSendTask).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(SubmitTaskPostProc).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(MemcpyAsyncTaskInitV1).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(MemcpyAsyncTaskInitV2).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(MemcpyAsyncBatchTaskInit).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemCopySync).stubs().will(returnValue(RT_ERROR_NONE));
+
+    rtDavidMemcpyAddrInfo desc = {};
+    model.SetUseDwqe(true);
+    EXPECT_EQ(MemcopyAsyncPtr(&desc, sizeof(desc), 8U, stream_, nullptr, nullptr, true), RT_ERROR_NONE);
+    EXPECT_FALSE(model.IsUseDwqe());
+
+    uint64_t size = 0U;
+    model.SetUseDwqe(true);
+    EXPECT_EQ(
+        Memcpy2DAsync(nullptr, 0U, nullptr, 0U, 0U, 0U, RT_MEMCPY_HOST_TO_DEVICE, &size, stream_, 0U), RT_ERROR_NONE);
+    EXPECT_FALSE(model.IsUseDwqe());
+
+    uint64_t count = 0U;
+    AsyncDmaBatchInfo batchInfo = {nullptr, nullptr, nullptr, 1U, 0U, 0U};
+    model.SetUseDwqe(true);
+    EXPECT_EQ(MemcopyBatchAsync(batchInfo, &count, &size, stream_), RT_ERROR_NONE);
+    EXPECT_FALSE(model.IsUseDwqe());
+    GlobalMockObject::verify();
+}
+
+TEST_F(TaskTestDavid, DwqeMemsetMemcpyFallbackDisablesOptimization)
+{
+    auto* const runtime = Runtime::Instance();
+    const bool oldUb = runtime->GetConnectUbFlag();
+    runtime->SetConnectUbFlag(true);
+    Model model;
+    model.SetUseDwqe(true);
+    model.SetAutoSplitSq(true);
+    stream_->SetModel(&model);
+    stream_->SetBindFlag(true);
+    stream_->SetAutoSplitSq(true);
+    const ScopeGuard restore([&]() {
+        GlobalMockObject::reset();
+        stream_->SetModel(nullptr);
+        stream_->SetBindFlag(false);
+        stream_->SetAutoSplitSq(false);
+        runtime->SetConnectUbFlag(oldUb);
+    });
+    ResetUbMemcpyStubState();
+    MOCKER(MemcopyAsync).expects(once()).will(invoke(RecordUbMemcpyAsyncStub));
+    uint8_t dst[16] = {};
+    uint8_t hostBuffer[sizeof(dst)] = {};
+    void* hostAddr = hostBuffer;
+    Driver* const driver = device_->Driver_();
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemAlloc)
+        .stubs()
+        .with(outBoundP(&hostAddr, sizeof(hostAddr)))
+        .will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(driver, &Driver::HostMemFree).stubs().will(returnValue(RT_ERROR_NONE));
+    EXPECT_EQ(DevMemSetAsyncByMemcpy(stream_, dst, sizeof(dst), 0x5AU, sizeof(dst)), RT_ERROR_NONE);
+    EXPECT_FALSE(model.IsUseDwqe());
+    ASSERT_EQ(g_ubMemcpyCalls.size(), 1U);
+    EXPECT_EQ(g_ubMemcpyCalls.front().size, sizeof(dst));
+    EXPECT_EQ(g_ubMemcpyCalls.front().kind, RT_MEMCPY_HOST_TO_DEVICE);
+    GlobalMockObject::verify();
+}
+
+TEST_F(TaskTestDavid, DwqeMemcpyRecordPreservesBothSqes)
+{
+    auto* const runtime = Runtime::Instance();
+    const bool oldUb = runtime->GetConnectUbFlag();
+    runtime->SetConnectUbFlag(true);
+    stream_->SetAutoSplitSq(true);
+    stream_->SetBindFlag(true);
+    const ScopeGuard restore([&]() {
+        GlobalMockObject::reset();
+        stream_->SetAutoSplitSq(false);
+        stream_->SetBindFlag(false);
+        runtime->SetConnectUbFlag(oldUb);
+    });
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::GetRunMode)
+        .stubs()
+        .will(returnValue(static_cast<uint32_t>(RT_RUN_MODE_ONLINE)));
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    task.type = TS_TASK_TYPE_MEMCPY;
+    task.sqeNum = 2U;
+    task.u.memcpyAsyncTaskInfo.copyType = RT_MEMCPY_DIR_H2D;
+    rtDavidSqe_t sqes[2] = {};
+    ConstructDavidSqeForMemcpyAsyncTask(&task, sqes, TaskSqeInfo{0ULL, 0ULL});
+    EXPECT_EQ(sqes[1].commonSqe.sqeHeader.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
+    EXPECT_EQ(GetSendSqeNumForAsyncDmaTask(&task), 2U);
+    task.sqeNum = 3U;
+    EXPECT_EQ(GetSendSqeNumForAsyncDmaTask(&task), 3U);
+}
+
+TEST_F(TaskTestDavid, DwqeControlTaskPreservesModeOnAutoSplitStream)
+{
+    auto* const runtime = Runtime::Instance();
+    const bool oldUb = runtime->GetConnectUbFlag();
+    runtime->SetConnectUbFlag(true);
+    Model model;
+    model.SetAutoSplitSq(true);
+    AutoSplitSqContext split = {};
+    split.curStreamSqeCount = 1U;
+    rtDavidSqe_t hostSqe = {};
+    uint8_t* const oldSqe = stream_->GetSqeBuffer();
+    const uint32_t oldSize = stream_->GetSqeBufferSize();
+    stream_->SetModel(&model);
+    stream_->SetAutoSplitSq(true);
+    stream_->SetAutoSplitCtx(&split);
+    stream_->SetSqeBuffer(RtPtrToPtr<uint8_t*>(&hostSqe));
+    stream_->SetSqeBufferSize(sizeof(hostSqe));
+    const ScopeGuard restore([this, runtime, oldUb, oldSqe, oldSize]() {
+        GlobalMockObject::reset();
+        stream_->SetModel(nullptr);
+        stream_->SetAutoSplitSq(false);
+        stream_->SetAutoSplitCtx(nullptr);
+        stream_->SetSqeBuffer(oldSqe);
+        stream_->SetSqeBufferSize(oldSize);
+        runtime->SetConnectUbFlag(oldUb);
+    });
+    MOCKER_CPP_VIRTUAL(stream_, &Stream::StarsAddTaskToStream).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&TaskFactory::SetSerialId).stubs().will(ignoreReturnValue());
+    MOCKER(ToConstructSqe).stubs().will(ignoreReturnValue());
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    task.sqeNum = 1U;
+    for (const tsTaskType_t type : {TS_TASK_TYPE_STREAM_SWITCH, TS_TASK_TYPE_STREAM_LABEL_SWITCH_BY_INDEX}) {
+        SCOPED_TRACE(type);
+        task.type = type;
+        for (const bool enabled : {false, true}) {
+            model.SetUseDwqe(enabled);
+            EXPECT_EQ(DavidSendTask(&task, stream_), RT_ERROR_NONE);
+            EXPECT_EQ(model.IsUseDwqe(), enabled);
+        }
+    }
+    GlobalMockObject::verify();
 }
 
 TEST_F(TaskTestDavid, TestMdlEndGraphForAicpuStream)
@@ -4836,6 +5067,44 @@ TEST_F(TaskTestDavid, RootModelExecuteAddsExecTimesBeforeSqScan)
     EXPECT_FALSE(para.isCondTaskModelExec);
     EXPECT_EQ(para.endInstrDistance, offsetof(RtStarsModelExeFuncCall, endInstr));
     EXPECT_EQ(offsetof(RtStarsModelExeFuncCall, addModelExecTimes), 0U);
+    GlobalMockObject::verify();
+}
+
+TEST_F(TaskTestDavid, RootModelExecuteWritesDwqePiRefreshPrefix)
+{
+    const rtChipType_t originalChip = InnerThreadLocalContainer::GetCurrentChipType();
+    InnerThreadLocalContainer::SetCurrentChipType(CHIP_DAVID);
+    Model model;
+    UbDwqePiInfo piInfos[2] = {};
+    uint8_t hostInstr[2U * sizeof(DwqePiRefreshInstr) + sizeof(RtStarsModelExeFuncCall)] = {};
+    model.SetDwqePiInfoDevice({&piInfos[0], &piInfos[1]});
+    model.SetFuncCallHostMem(hostInstr);
+    model.SetFunCallMemSize(sizeof(hostInstr));
+    model.SetFuncCallInstrSize(sizeof(hostInstr));
+    model.SetFuncCallSvmMem(RtPtrToValue(hostInstr));
+    model.SetFirstExecute(true);
+    const ScopeGuard restore([&]() {
+        GlobalMockObject::reset();
+        InnerThreadLocalContainer::SetCurrentChipType(originalChip);
+        model.SetDwqePiInfoDevice({});
+        model.SetFuncCallHostMem(nullptr);
+        model.SetFuncCallSvmMem(0ULL);
+    });
+    TaskInfo task = {};
+    InitByStream(&task, stream_);
+    task.u.modelExecuteTaskInfo.model = &model;
+    MOCKER(AllocFuncCallMemForModelExecuteTask).expects(once()).will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device_, &Device::GetStarsRegBaseAddr)
+        .stubs()
+        .will(returnValue(static_cast<uint64_t>(0x100000000ULL)));
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemCopySync).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemAdvise).stubs().will(returnValue(RT_ERROR_NONE));
+
+    ASSERT_EQ(PrepareSqeInfoForModelExecuteTask(&task), RT_ERROR_NONE);
+    EXPECT_FALSE(model.GetFirstExecute());
+    DwqePiRefreshInstr expected = {};
+    ConstructDwqePiRefreshInstr(RtPtrToValue(&piInfos[1]), expected, sizeof(DwqePiRefreshInstr) / sizeof(uint32_t));
+    EXPECT_EQ(std::memcmp(hostInstr + sizeof(DwqePiRefreshInstr), &expected, sizeof(expected)), 0);
     GlobalMockObject::verify();
 }
 

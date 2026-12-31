@@ -32,6 +32,17 @@ inline void ConstructDavidSqeForHeadCommon(const TaskInfo* const taskInfo, rtDav
     PostProcessTaskSqeHeader(&(sqe->commonSqe.sqeHeader));
 }
 
+inline void ConstructDavidDwqeSqeHeader(const TaskInfo* const taskInfo, rtDavidSqe_t* const command)
+{
+    ConstructDavidSqeForHeadCommon(taskInfo, command);
+    auto& sqe = command->davidAsyncDmaDirectSqe;
+    sqe.header.type = RT_DAVID_SQE_TYPE_UBDMA;
+    sqe.kernelCredit = RT_STARS_DEFAULT_KERNEL_CREDIT_DAVID;
+    sqe.sqeLength = 1U;
+    sqe.wqeSize = 0U;
+    sqe.mode = static_cast<uint16_t>(rtDavidUbDmaSqeMode::RT_DAVID_SQE_DIRECTWQE_MODE);
+}
+
 constexpr uint8_t GetDavidHeadUpdateFlag(const uint64_t allocTimes)
 {
     return ((allocTimes % DAVID_TASK_NUM_FOR_HEAD_UPDATE) == 0U) ? 1U : 0U;

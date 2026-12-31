@@ -133,6 +133,14 @@ public:
         return;
     }
 
+    bool TryLock()
+    {
+        if (!g_isAddrFlatDevice) {
+            return pthread_spin_trylock(&lock_) == 0;
+        }
+        return atomicLock_.CompareExchange(1U, 0U);
+    }
+
     void Unlock()
     {
         if (g_isAddrFlatDevice == false) {

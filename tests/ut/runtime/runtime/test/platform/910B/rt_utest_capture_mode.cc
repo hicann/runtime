@@ -164,6 +164,22 @@ private:
     bool isCfgOpExcTaskTimeout{false};
 };
 
+TEST_F(CloudV2CaptureModelTest, DwqeModeIsUnsupportedOnV100)
+{
+    Context* const context = Runtime::Instance()->CurrentContext();
+    ASSERT_NE(context, nullptr);
+    CaptureModel model;
+    model.context_ = context;
+    EXPECT_EQ(model.PrepareDwqeJetty(), RT_ERROR_NONE);
+    EXPECT_FALSE(model.IsUseDwqe());
+    EXPECT_EQ(StreamJettyHandler::PrepareDwqeJetty(&model), RT_ERROR_NONE);
+    EXPECT_FALSE(model.IsUseDwqe());
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    uint32_t released = 1U;
+    EXPECT_EQ(model.RecycleJettyByType(1U << static_cast<uint32_t>(type), type, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 0U);
+}
+
 class CloudV2HostFuncUpdateTest : public CloudV2CaptureModelTest {
 protected:
     void SetUp() override

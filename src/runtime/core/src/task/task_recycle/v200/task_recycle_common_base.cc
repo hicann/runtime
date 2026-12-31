@@ -98,6 +98,7 @@ bool GetPublicTask(
         earlyBreakFlag = true;
         return true;
     }
+
     *workTask = delWorkTask;
     return false;
 }

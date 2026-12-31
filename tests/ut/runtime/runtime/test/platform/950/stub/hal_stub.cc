@@ -1567,10 +1567,16 @@ drvError_t halAsyncDmaJettyCreate(
     static halAsyncJettyHandle h2dHandle = {};
     static halAsyncJettyHandle d2dInBoardHandle = {};
     static halAsyncJettyHandle d2dCrossBoardHandle = {};
+    static halAsyncJettyHandle dwqeHandle = {};
     // 区分 handle 内容以便后续区分 H2D/D2D
     h2dHandle.handle[0] = 1;
     d2dInBoardHandle.handle[0] = 2;
     d2dCrossBoardHandle.handle[0] = 3;
+    dwqeHandle.handle[0] = 4;
+    if (in->jettyType == DRV_ASYNC_DMA_JETTY_TYPE_CACHE_LOCK_DWQE) {
+        out->jettyHandle = &dwqeHandle;
+        return DRV_ERROR_NONE;
+    }
     if (in->dir == TRS_ASYNC_JETTY_HOST_DEVICE) {
         out->jettyHandle = &h2dHandle;
     }

@@ -27,6 +27,14 @@ public:
     ~JettyManager() { Clear(); }
 
     /**
+     * @brief 获取并初始化 DWQE Jetty 的 current PI 设备地址
+     * @param handle DWQE Jetty 句柄
+     * @param piAddr 输出参数，返回 current PI 设备地址
+     * @return rtError_t 错误码
+     */
+    rtError_t PrepareDwqePiAddr(uint64_t handle, void*& piAddr);
+
+    /**
      * @brief 为流预留 Jetty(Capture 阶段使用)
      * @param type Jetty 类型
      * @return rtError_t 错误码
@@ -40,7 +48,7 @@ public:
      * @param type Jetty 类型
      * @return rtError_t 错误码
      */
-    rtError_t BindJettyForStream(int32_t streamId, const CaptureModel* const excludeMdl, JettyType type);
+    rtError_t BindJettyForStream(int32_t streamId, const Model* const excludeMdl, JettyType type);
 
     /**
      * @brief 解绑 Jetty 从流
@@ -90,6 +98,15 @@ public:
     StreamJettyContext* GetStreamJettyContext(int32_t streamId, JettyType type) const;
 
     /**
+     * @brief 迁移流的 Jetty 上下文到新的 Jetty 类型
+     * @param streamId 流 ID
+     * @param oldType 当前 Jetty 类型
+     * @param newType 目标 Jetty 类型
+     * @return rtError_t 错误码
+     */
+    rtError_t ChangeStreamJettyContextType(int32_t streamId, JettyType oldType, JettyType newType);
+
+    /**
      * @brief 销毁流的 Capture Jetty 上下文
      * @param streamId 流 ID
      * @param type Jetty 类型
@@ -112,7 +129,8 @@ private:
     mutable std::recursive_mutex managerLock_;
 
     rtError_t AllocJettyWithRetry(
-        JettyType type, int32_t streamId, const CaptureModel* const excludeMdl, JettyInfo& jettyInfo);
+        JettyType type, int32_t streamId, const Model* const excludeMdl, JettyInfo& jettyInfo);
+    rtError_t AllocDwqeJettyWithRetry(JettyType type, const Model* const excludeMdl, JettyInfo& jettyInfo);
 };
 
 } // namespace runtime

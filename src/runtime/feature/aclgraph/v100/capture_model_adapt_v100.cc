@@ -133,14 +133,18 @@ rtError_t FillExternalRecordRefreshEntry(void* const entry, uint64_t eventAddr)
 
 rtError_t CaptureModel::BindJettyForUbdma() { return RT_ERROR_NONE; }
 
-rtError_t CaptureModel::RecycleAllJetty(uint32_t& h2dCount, uint32_t& d2dInBoardCount, uint32_t& d2dCrossBoardCount)
+rtError_t CaptureModel::RecycleJettyByType(
+    const uint32_t jettyTypeBitmap, const JettyType requiredType, uint32_t& releaseNum)
 {
-    h2dCount = 0;
-    d2dInBoardCount = 0;
-    d2dCrossBoardCount = 0;
+    UNUSED(jettyTypeBitmap);
+    UNUSED(requiredType);
+    releaseNum = 0U;
     return RT_ERROR_NONE;
 }
 
 rtError_t CaptureModel::ReleaseAllJetty() { return RT_ERROR_NONE; }
+
+rtError_t CaptureModel::PrepareDwqeJetty() { return RT_ERROR_NONE; }
+
 } // namespace runtime
 } // namespace cce

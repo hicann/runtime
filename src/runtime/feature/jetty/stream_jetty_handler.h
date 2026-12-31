@@ -42,15 +42,25 @@ public:
     static rtError_t UpdateUbdmaSqeWithJettyInfo(
         const Stream* stream, const StreamJettyContext* jettyCtx, const JettyInfo& jettyInfo);
 
-    static rtError_t BindJetty(Stream* stream, JettyType type, const CaptureModel* excludeMdl);
+    static rtError_t UpdateDwqeSqeWithJettyInfo(
+        const Stream* stream, const StreamJettyContext* jettyCtx, const JettyInfo& jettyInfo);
+
+    static rtError_t BindJetty(Stream* stream, JettyType type, const Model* excludeMdl);
 
     static rtError_t RecycleJetty(Stream* stream, JettyType type, uint32_t& count);
 
     static rtError_t ReleaseJetty(Stream* const stream, JettyType type, bool deleteContext = true);
 
+    static rtError_t PrepareDwqeJetty(Model* const mdl);
+
+    static void RollbackDwqeJetty(Model* const mdl);
+
     static rtError_t RefreshModelJettyInfoList(Model* const mdl);
 
 private:
+    static rtError_t ReConstructDwqeSqeForUbdma(
+        const Stream* stream, const StreamJettyContext* jettyCtx, const TaskInfo* taskInfo, uint32_t wqeStartIndex,
+        uint32_t wqeCount);
     static rtError_t ResetJettyCi(
         JettyManager* jettyMgr, Stream* stream, JettyType type, const StreamJettyContext* ctx);
     static rtError_t CreateAndAppendWqe(

@@ -10,6 +10,7 @@
 #include "common/enum_log.hpp"
 #include "runtime/base.h"
 #include <cstdio>
+#include <cstring>
 #include <stdlib.h>
 #include <iostream>
 #include <unistd.h>
@@ -30,7 +31,6 @@
 #include "task_base.hpp"
 #include "task.hpp"
 #include "task_david.hpp"
-#include "task_recycle.hpp"
 #include "drv/driver_types.hpp"
 #include "thread_local_container.hpp"
 #include "memory_task.h"
@@ -244,6 +244,36 @@ TEST_F(JettyPoolTest, AllocJetty_NoAvailable)
     JettyInfo acquireInfo;
     rtError_t error = jettyPool_->AllocJetty(JettyType::JETTY_TYPE_H2D, acquireInfo);
     EXPECT_EQ(error, RT_ERROR_JETTY_POOL_NO_RESOURCES);
+}
+
+TEST_F(JettyPoolTest, DwqeJettyReusesPiStorageAcrossBindings)
+{
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    JettyInfo jetty = {};
+    ASSERT_EQ(jettyPool_->PreAllocJetty(type), RT_ERROR_NONE);
+    EXPECT_EQ(jettyPool_->AllocJetty(JettyType::JETTY_TYPE_H2D, jetty), RT_ERROR_JETTY_POOL_NO_RESOURCES);
+    ASSERT_EQ(jettyPool_->AllocJetty(type, jetty), RT_ERROR_NONE);
+    EXPECT_EQ(jetty.depth, JETTY_DEPTH_DWQE);
+    EXPECT_EQ(jetty.state, JettyState::BOUND);
+
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemSetSync)
+        .expects(once())
+        .with(mockcpp::any(), eq(sizeof(uint64_t)), eq(0U), eq(sizeof(uint64_t)))
+        .will(returnValue(RT_ERROR_NONE));
+    void* piAddr = nullptr;
+    ASSERT_EQ(jettyPool_->PrepareDwqePiAddr(jetty.handle, piAddr), RT_ERROR_NONE);
+    ASSERT_NE(piAddr, nullptr);
+    ASSERT_EQ(jettyPool_->FreeJettyLazy(jetty.handle), RT_ERROR_NONE);
+
+    JettyInfo reused = {};
+    ASSERT_EQ(jettyPool_->AllocJetty(type, reused), RT_ERROR_NONE);
+    EXPECT_EQ(reused.handle, jetty.handle);
+    void* reusedPiAddr = nullptr;
+    ASSERT_EQ(jettyPool_->PrepareDwqePiAddr(reused.handle, reusedPiAddr), RT_ERROR_NONE);
+    EXPECT_EQ(reusedPiAddr, piAddr);
+    EXPECT_EQ(jettyPool_->FreeJetty(reused.handle, JettyAllocMode::POOLED, type), RT_ERROR_NONE);
+    EXPECT_EQ(jettyPool_->AllocJetty(type, reused), RT_ERROR_JETTY_POOL_NO_RESOURCES);
+    GlobalMockObject::verify();
 }
 
 TEST_F(JettyPoolTest, FreeJettyLazy_Success)
@@ -656,7 +686,7 @@ TEST_F(StreamJettyHandlerIntegrationTest, FillWqeToDevice_WithValidBuffers)
 TEST_F(StreamJettyHandlerIntegrationTest, UpdateUbdmaSqeWithJettyInfo_WithPositions)
 {
     StreamJettyContext context;
-    context.taskWqeCounts.push_back({nullptr, 1});
+    context.taskWqeRecords.emplace_back(nullptr, TaskWqeRecord{1U});
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 1;
     jettyInfo.dieId = 2;
@@ -777,7 +807,7 @@ TEST_F(StreamJettyHandlerIntegrationTest, JettyManager_ResetJettyForSnapshotRest
     ASSERT_NE(ctx, nullptr);
     ctx->capacity = 2048;
     ctx->filledWqeCount = 100;
-    ctx->taskWqeCounts.push_back({nullptr, 2});
+    ctx->taskWqeRecords.emplace_back(nullptr, TaskWqeRecord{2U});
     auto buffer = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 64]);
     ctx->wqeBuffers.push_back(std::move(buffer));
 
@@ -811,7 +841,7 @@ TEST_F(StreamJettyHandlerIntegrationTest, JettyManager_ResetJettyForSnapshotRest
     EXPECT_EQ(ctx3->jettyHandle, 0U);
     EXPECT_EQ(ctx->capacity, 2048U);
     EXPECT_EQ(ctx->filledWqeCount, 100U);
-    EXPECT_EQ(ctx->taskWqeCounts.size(), 1U);
+    EXPECT_EQ(ctx->taskWqeRecords.size(), 1U);
     EXPECT_EQ(ctx->wqeBuffers.size(), 1U);
 
     JettyInfo jettyInfo;
@@ -1186,6 +1216,93 @@ TEST_F(CaptureModelJettyTest, BindJettyForUbdma_NoStreams)
     EXPECT_EQ(error, RT_ERROR_NONE);
 }
 
+TEST_F(CaptureModelJettyTest, DwqePoolRecyclesIdleCaptureModel)
+{
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    JettyManager* const mgr = device_->GetJettyManager();
+    ASSERT_NE(mgr, nullptr);
+    captureModel_->ModelPushFrontStream(stream_);
+    auto* const ctx = mgr->GetOrCreateStreamJettyContext(stream_, type);
+    ASSERT_NE(ctx, nullptr);
+    ASSERT_EQ(mgr->PreAllocJetty(type), RT_ERROR_NONE);
+    ASSERT_EQ(mgr->BindJettyForStream(stream_->Id_(), captureModel_, type), RT_ERROR_NONE);
+    const uint64_t handle = ctx->jettyHandle;
+    ASSERT_NE(handle, 0ULL);
+    captureModel_->SetUseDwqe(true);
+    uint32_t released = 0U;
+    EXPECT_EQ(captureModel_->TryRecycleResource(JettyType::JETTY_TYPE_H2D, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 0U);
+    EXPECT_EQ(ctx->jettyHandle, handle);
+
+    captureModel_->SetJettyBindFlag(true);
+    captureModel_->refCount_ = 1U;
+    EXPECT_EQ(captureModel_->TryRecycleResource(type, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 0U);
+    EXPECT_EQ(ctx->jettyHandle, handle);
+    captureModel_->refCount_ = 0U;
+
+    Context* const curCtx = captureModel_->Context_();
+    Model normalModel;
+    curCtx->models_.push_front(&normalModel);
+    curCtx->models_.push_back(captureModel_);
+    const ScopeGuard removeModel([&]() {
+        curCtx->models_.remove(captureModel_);
+        curCtx->models_.remove(&normalModel);
+    });
+    // Simulate a full pool so retry has to recycle the idle model's Jetty.
+    MOCKER_CPP(&JettyManager::PreAllocJetty).expects(exactly(2)).with(eq(type)).will(returnValue(RT_ERROR_NONE));
+    JettyInfo reused = {};
+    ASSERT_EQ(mgr->AllocDwqeJettyWithRetry(type, nullptr, reused), RT_ERROR_NONE);
+    EXPECT_EQ(reused.handle, handle);
+    EXPECT_EQ(ctx->jettyHandle, 0ULL);
+    EXPECT_FALSE(captureModel_->GetJettyBindFlag());
+    EXPECT_EQ(mgr->FreeJettyByHandle(reused.handle, JettyAllocMode::POOLED, type), RT_ERROR_NONE);
+    GlobalMockObject::verify();
+}
+
+TEST_F(CaptureModelJettyTest, DwqeCaptureEndFallsBackForEmptyGraph)
+{
+    captureModel_->SetUseDwqe(true);
+    captureModel_->ModelPushFrontStream(stream_);
+    EXPECT_EQ(captureModel_->PrepareDwqeJetty(), RT_ERROR_NONE);
+    EXPECT_FALSE(captureModel_->IsUseDwqe());
+}
+
+TEST_F(CaptureModelJettyTest, DwqeFirstLaunchStopsWhenPiTablePreparationFails)
+{
+    captureModel_->SetUseDwqe(true);
+    captureModel_->SetJettyBindFlag(true);
+    MOCKER_CPP(&CaptureModel::BindSqCq).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER_CPP(&CaptureModel::RebuildAllExternalTaskSqes).stubs().will(returnValue(RT_ERROR_NONE));
+    MOCKER(PrepareDwqePiInfo)
+        .expects(once())
+        .with(eq(static_cast<Model*>(captureModel_)))
+        .will(returnValue(RT_ERROR_DRV_ERR));
+    MOCKER_CPP(&Model::SendSqe).expects(never());
+    EXPECT_EQ(captureModel_->BindSqCqAndSendSqe(), RT_ERROR_DRV_ERR);
+    EXPECT_FALSE(captureModel_->GetJettyBindFlag());
+    GlobalMockObject::verify();
+}
+
+TEST_F(CaptureModelJettyTest, DwqeRebindRefreshesPiTable)
+{
+    captureModel_->SetUseDwqe(true);
+    captureModel_->SetIsSendSqe(true);
+    captureModel_->SetJettyBindFlag(false);
+    MOCKER(PrepareDwqePiInfo)
+        .expects(exactly(2))
+        .with(eq(static_cast<Model*>(captureModel_)))
+        .will(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_DRV_ERR));
+    EXPECT_EQ(captureModel_->BindJettyForUbdma(), RT_ERROR_NONE);
+    EXPECT_TRUE(captureModel_->GetJettyBindFlag());
+    EXPECT_FALSE(captureModel_->GetNeedUpdateUBPi());
+    captureModel_->SetJettyBindFlag(false);
+    EXPECT_EQ(captureModel_->BindJettyForUbdma(), RT_ERROR_DRV_ERR);
+    EXPECT_FALSE(captureModel_->GetJettyBindFlag());
+    GlobalMockObject::verify();
+}
+
 TEST_F(CaptureModelJettyTest, BindJettyForUbdma_StreamWithoutContext)
 {
     captureModel_->ModelPushFrontStream(stream_);
@@ -1286,32 +1403,22 @@ TEST_F(CaptureModelJettyTest, BindJettyForUbdma_MultipleStreams)
     delete stream2;
 }
 
-TEST_F(CaptureModelJettyTest, RecycleAllJetty_NoStreams)
+TEST_F(CaptureModelJettyTest, RecycleJettyByType_NoStreams)
 {
-    uint32_t h2dCount = 0;
-    uint32_t d2dCountInBoard = 0;
-    uint32_t d2dCountCrossBoard = 0;
-    rtError_t error = captureModel_->RecycleAllJetty(h2dCount, d2dCountInBoard, d2dCountCrossBoard);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(h2dCount, 0U);
-    EXPECT_EQ(d2dCountInBoard, 0U);
-    EXPECT_EQ(d2dCountCrossBoard, 0U);
+    uint32_t released = 0U;
+    EXPECT_EQ(captureModel_->TryRecycleResource(JettyType::JETTY_TYPE_H2D, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 0U);
 }
 
-TEST_F(CaptureModelJettyTest, RecycleAllJetty_StreamWithoutContext)
+TEST_F(CaptureModelJettyTest, RecycleJettyByType_StreamWithoutContext)
 {
     captureModel_->ModelPushFrontStream(stream_);
-    uint32_t h2dCount = 0;
-    uint32_t d2dCountInBoard = 0;
-    uint32_t d2dCountCrossBoard = 0;
-    rtError_t error = captureModel_->RecycleAllJetty(h2dCount, d2dCountInBoard, d2dCountCrossBoard);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(h2dCount, 0U);
-    EXPECT_EQ(d2dCountInBoard, 0U);
-    EXPECT_EQ(d2dCountCrossBoard, 0U);
+    uint32_t released = 0U;
+    EXPECT_EQ(captureModel_->TryRecycleResource(JettyType::JETTY_TYPE_H2D, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 0U);
 }
 
-TEST_F(CaptureModelJettyTest, RecycleAllJetty_H2DStandard_Success)
+TEST_F(CaptureModelJettyTest, RecycleJettyByType_H2DStandard_Success)
 {
     captureModel_->ModelPushFrontStream(stream_);
     SetupJettyContext(stream_, JettyType::JETTY_TYPE_H2D, 100, false);
@@ -1320,17 +1427,12 @@ TEST_F(CaptureModelJettyTest, RecycleAllJetty_H2DStandard_Success)
     rtError_t bindError = mgr->BindJettyForStream(streamId, nullptr, JettyType::JETTY_TYPE_H2D);
     ASSERT_EQ(bindError, RT_ERROR_NONE);
     MOCKER(StreamUbDbSend).stubs().will(returnValue(RT_ERROR_NONE));
-    uint32_t h2dCount = 0;
-    uint32_t d2dCountInBoard = 0;
-    uint32_t d2dCountCrossBoard = 0;
-    rtError_t error = captureModel_->RecycleAllJetty(h2dCount, d2dCountInBoard, d2dCountCrossBoard);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(h2dCount, 1U);
-    EXPECT_EQ(d2dCountInBoard, 0U);
-    EXPECT_EQ(d2dCountCrossBoard, 0U);
+    uint32_t released = 0U;
+    EXPECT_EQ(captureModel_->TryRecycleResource(JettyType::JETTY_TYPE_H2D, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 1U);
 }
 
-TEST_F(CaptureModelJettyTest, RecycleAllJetty_LargeJetty_Success_In_Board)
+TEST_F(CaptureModelJettyTest, RecycleJettyByType_LargeJetty_Success_In_Board)
 {
     captureModel_->ModelPushFrontStream(stream_);
     SetupJettyContext(stream_, JettyType::JETTY_TYPE_D2D_IN_BOARD, 3000, true);
@@ -1339,18 +1441,13 @@ TEST_F(CaptureModelJettyTest, RecycleAllJetty_LargeJetty_Success_In_Board)
     rtError_t bindError = mgr->BindJettyForStream(streamId, nullptr, JettyType::JETTY_TYPE_D2D_IN_BOARD);
     ASSERT_EQ(bindError, RT_ERROR_NONE);
     MOCKER(StreamUbDbSend).stubs().will(returnValue(RT_ERROR_NONE));
-    uint32_t h2dCount = 0;
-    uint32_t d2dCountInBoard = 0;
-    uint32_t d2dCountCrossBoard = 0;
-    rtError_t error = captureModel_->RecycleAllJetty(h2dCount, d2dCountInBoard, d2dCountCrossBoard);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(d2dCountInBoard, 0U);
-    EXPECT_EQ(d2dCountCrossBoard, 0U);
-    error = StreamJettyHandler::ReleaseJetty(stream_, JettyType::JETTY_TYPE_D2D_IN_BOARD);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    uint32_t released = 0U;
+    EXPECT_EQ(captureModel_->TryRecycleResource(JettyType::JETTY_TYPE_D2D_IN_BOARD, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 0U);
+    EXPECT_EQ(StreamJettyHandler::ReleaseJetty(stream_, JettyType::JETTY_TYPE_D2D_IN_BOARD), RT_ERROR_NONE);
 }
 
-TEST_F(CaptureModelJettyTest, RecycleAllJetty_LargeJetty_Success_Cross_Board)
+TEST_F(CaptureModelJettyTest, RecycleJettyByType_LargeJetty_Success_Cross_Board)
 {
     captureModel_->ModelPushFrontStream(stream_);
     SetupJettyContext(stream_, JettyType::JETTY_TYPE_D2D_CROSS_BOARD, 3000, true);
@@ -1359,18 +1456,13 @@ TEST_F(CaptureModelJettyTest, RecycleAllJetty_LargeJetty_Success_Cross_Board)
     rtError_t bindError = mgr->BindJettyForStream(streamId, nullptr, JettyType::JETTY_TYPE_D2D_CROSS_BOARD);
     ASSERT_EQ(bindError, RT_ERROR_NONE);
     MOCKER(StreamUbDbSend).stubs().will(returnValue(RT_ERROR_NONE));
-    uint32_t h2dCount = 0;
-    uint32_t d2dCountInBoard = 0;
-    uint32_t d2dCountCrossBoard = 0;
-    rtError_t error = captureModel_->RecycleAllJetty(h2dCount, d2dCountInBoard, d2dCountCrossBoard);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(d2dCountInBoard, 0U);
-    EXPECT_EQ(d2dCountCrossBoard, 0U);
-    error = StreamJettyHandler::ReleaseJetty(stream_, JettyType::JETTY_TYPE_D2D_CROSS_BOARD);
-    EXPECT_EQ(error, RT_ERROR_NONE);
+    uint32_t released = 0U;
+    EXPECT_EQ(captureModel_->TryRecycleResource(JettyType::JETTY_TYPE_D2D_CROSS_BOARD, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 0U);
+    EXPECT_EQ(StreamJettyHandler::ReleaseJetty(stream_, JettyType::JETTY_TYPE_D2D_CROSS_BOARD), RT_ERROR_NONE);
 }
 
-TEST_F(CaptureModelJettyTest, RecycleAllJetty_BothTypes_Success)
+TEST_F(CaptureModelJettyTest, RecycleJettyByType_BothTypes_Success)
 {
     captureModel_->ModelPushFrontStream(stream_);
     SetupJettyContext(stream_, JettyType::JETTY_TYPE_H2D, 100, false);
@@ -1385,17 +1477,22 @@ TEST_F(CaptureModelJettyTest, RecycleAllJetty_BothTypes_Success)
     ASSERT_EQ(bindD2dInBoard, RT_ERROR_NONE);
     ASSERT_EQ(bindD2dCrossBoard, RT_ERROR_NONE);
     MOCKER(StreamUbDbSend).stubs().will(returnValue(RT_ERROR_NONE));
-    uint32_t h2dCount = 0;
-    uint32_t d2dCountInBoard = 0;
-    uint32_t d2dCountCrossBoard = 0;
-    rtError_t error = captureModel_->RecycleAllJetty(h2dCount, d2dCountInBoard, d2dCountCrossBoard);
-    EXPECT_EQ(error, RT_ERROR_NONE);
-    EXPECT_EQ(h2dCount, 1U);
-    EXPECT_EQ(d2dCountInBoard, 1U);
-    EXPECT_EQ(d2dCountCrossBoard, 1U);
+    uint32_t released = 0U;
+    EXPECT_EQ(captureModel_->TryRecycleResource(JettyType::JETTY_TYPE_H2D, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 1U);
+    constexpr JettyType normalJettyTypes[] = {
+        JettyType::JETTY_TYPE_H2D,
+        JettyType::JETTY_TYPE_D2D_IN_BOARD,
+        JettyType::JETTY_TYPE_D2D_CROSS_BOARD,
+    };
+    for (const JettyType type : normalJettyTypes) {
+        const auto* const ctx = mgr->GetStreamJettyContext(streamId, type);
+        ASSERT_NE(ctx, nullptr);
+        EXPECT_EQ(ctx->jettyHandle, 0ULL);
+    }
 }
 
-TEST_F(CaptureModelJettyTest, RecycleAllJetty_AlreadyRecycled)
+TEST_F(CaptureModelJettyTest, RecycleJettyByType_AlreadyRecycled)
 {
     captureModel_->ModelPushFrontStream(stream_);
     SetupJettyContext(stream_, JettyType::JETTY_TYPE_H2D, 100, false);
@@ -1404,17 +1501,11 @@ TEST_F(CaptureModelJettyTest, RecycleAllJetty_AlreadyRecycled)
     rtError_t bindError = mgr->BindJettyForStream(streamId, nullptr, JettyType::JETTY_TYPE_H2D);
     ASSERT_EQ(bindError, RT_ERROR_NONE);
     MOCKER(StreamUbDbSend).stubs().will(returnValue(RT_ERROR_NONE));
-    uint32_t h2dCount1 = 0;
-    uint32_t d2dCountInBoard1 = 0;
-    uint32_t d2dCountCrossBoard1 = 0;
-    rtError_t error1 = captureModel_->RecycleAllJetty(h2dCount1, d2dCountInBoard1, d2dCountCrossBoard1);
-    ASSERT_EQ(error1, RT_ERROR_NONE);
-    uint32_t h2dCount2 = 0;
-    uint32_t d2dCountInBoard2 = 0;
-    uint32_t d2dCountCrossBoard2 = 0;
-    rtError_t error2 = captureModel_->RecycleAllJetty(h2dCount2, d2dCountInBoard2, d2dCountCrossBoard2);
-    EXPECT_EQ(error2, RT_ERROR_NONE);
-    EXPECT_EQ(h2dCount2, 0U);
+    uint32_t released = 0U;
+    ASSERT_EQ(captureModel_->TryRecycleResource(JettyType::JETTY_TYPE_H2D, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 1U);
+    EXPECT_EQ(captureModel_->TryRecycleResource(JettyType::JETTY_TYPE_H2D, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 0U);
 }
 
 TEST_F(CaptureModelJettyTest, ReleaseJetty_Success)
@@ -1666,18 +1757,17 @@ protected:
     Stream* stream_ = nullptr;
 };
 
-TEST_F(NpuDriverJettyTest, GetOrCreateStreamJettyContext_ReserveFail_ReturnsDrvNoResources)
+TEST_F(NpuDriverJettyTest, GetOrCreateStreamJettyContext_DoesNotPreAllocate)
 {
     FullResetAndSetupMocks(stream_->Device_()->Driver_());
-    // Mock AsyncDmaJettyCreate to fail, causing PreAllocJetty to fail
-    MOCKER_CPP_VIRTUAL(stream_->Device_()->Driver_(), &Driver::AsyncDmaJettyCreate)
-        .stubs()
-        .will(returnValue(RT_ERROR_INVALID_VALUE));
+    MOCKER_CPP_VIRTUAL(stream_->Device_()->Driver_(), &Driver::AsyncDmaJettyCreate).expects(never());
 
     StreamJettyContext* context = nullptr;
     rtError_t error = StreamJettyHandler::GetOrCreateStreamJettyContext(stream_, JettyType::JETTY_TYPE_H2D, context);
-    EXPECT_EQ(error, RT_ERROR_DRV_NO_RESOURCES);
-    EXPECT_EQ(context, nullptr);
+    EXPECT_EQ(error, RT_ERROR_NONE);
+    ASSERT_NE(context, nullptr);
+    EXPECT_EQ(context->jettyHandle, 0ULL);
+    GlobalMockObject::verify();
 }
 
 TEST_F(NpuDriverJettyTest, ExternalRefreshUsesHostToDeviceExForUbDma)
@@ -2096,18 +2186,18 @@ TEST_F(JettyPoolTest, Clear_AllPools)
 
 // ========== JettyManager extended coverage tests ==========
 
-// Cover GetOrCreateStreamJettyContext with PreAllocJetty retry
-TEST_F(NpuDriverJettyTest, GetOrCreateStreamJettyContext_ReserveFail)
+TEST_F(NpuDriverJettyTest, PreAllocJetty_H2DPoolStopsAtLimit)
 {
     FullResetAndSetupMocks(stream_->Device_()->Driver_());
-    // Mock to exhaust pool quickly
-    JettyPool* pool = new JettyPool(0);
-    for (uint32_t i = 0; i < JETTY_POOL_H2D_MAX_SIZE + 5; ++i) {
-        if (pool->PreAllocJetty(JettyType::JETTY_TYPE_H2D) == RT_ERROR_JETTY_POOL_NO_RESOURCES) {
-            break;
-        }
+    JettyPool pool(0);
+    constexpr auto type = JettyType::JETTY_TYPE_H2D;
+    JettyInfo info = {};
+    for (uint32_t i = 0U; i < JETTY_POOL_H2D_MAX_SIZE; ++i) {
+        ASSERT_EQ(pool.PreAllocJetty(type), RT_ERROR_NONE);
+        ASSERT_EQ(pool.AllocJetty(type, info), RT_ERROR_NONE);
     }
-    delete pool;
+    EXPECT_EQ(pool.PreAllocJetty(type), RT_ERROR_NONE);
+    EXPECT_EQ(pool.AllocJetty(type, info), RT_ERROR_JETTY_POOL_NO_RESOURCES);
 }
 
 // Cover BindJettyForStream with large depth context
@@ -2321,7 +2411,7 @@ TEST_F(NpuDriverJettyTest, UpdateUbdmaSqeWithJettyInfo_Success)
     StreamJettyContext context;
     JettyInfo jettyInfo;
 
-    // No taskWqeCounts - should return early with success
+    // No taskWqeRecords - should return early with success
     rtError_t error = StreamJettyHandler::UpdateUbdmaSqeWithJettyInfo(nullptr, &context, jettyInfo);
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
 }
@@ -2886,7 +2976,7 @@ TEST_F(NpuDriverJettyTest, UpdateUbdmaSqeWithJettyInfo_TaskFactoryNull)
 {
     FullResetAndSetupMocks(stream_->Device_()->Driver_());
     StreamJettyContext context;
-    context.taskWqeCounts.push_back(std::make_pair(static_cast<TaskInfo*>(nullptr), 1U));
+    context.taskWqeRecords.emplace_back(nullptr, TaskWqeRecord{1U});
     JettyInfo jettyInfo;
     RawDevice* rawDev = static_cast<RawDevice*>(stream_->Device_());
     TaskFactory* origFactory = rawDev->taskFactory_;
@@ -2964,7 +3054,7 @@ TEST_F(CaptureModelJettyTest, ReleaseAllJetty_WithFailures)
     Runtime::Instance()->SetConnectUbFlag(false);
 }
 
-TEST_F(NpuDriverJettyTest, GetOrCreateStreamJettyContext_ReserveJettyFail)
+TEST_F(NpuDriverJettyTest, PreAllocJetty_ReturnsCreateError)
 {
     FullResetAndSetupMocks(stream_->Device_()->Driver_());
     MOCKER_CPP_VIRTUAL(stream_->Device_()->Driver_(), &Driver::AsyncDmaJettyCreate)
@@ -2972,20 +3062,16 @@ TEST_F(NpuDriverJettyTest, GetOrCreateStreamJettyContext_ReserveJettyFail)
         .will(returnValue(RT_ERROR_INVALID_VALUE));
 
     JettyManager mgr(0);
-    StreamJettyContext* ctx = mgr.GetOrCreateStreamJettyContext(stream_, JettyType::JETTY_TYPE_H2D);
-    EXPECT_EQ(ctx, nullptr);
+    EXPECT_EQ(mgr.PreAllocJetty(JettyType::JETTY_TYPE_H2D), RT_ERROR_INVALID_VALUE);
 }
 
-TEST_F(NpuDriverJettyTest, GetOrCreateStreamJettyContext_NullModelKeepsPreAlloc)
+TEST_F(NpuDriverJettyTest, GetOrCreateStreamJettyContext_NullModelUsesPooledMode)
 {
     FullResetAndSetupMocks(stream_->Device_()->Driver_());
-    MOCKER_CPP_VIRTUAL(stream_->Device_()->Driver_(), &Driver::AsyncDmaJettyCreate)
-        .stubs()
-        .will(returnValue(RT_ERROR_INVALID_VALUE));
-
     JettyManager mgr(0);
     StreamJettyContext* ctx = mgr.GetOrCreateStreamJettyContext(stream_, JettyType::JETTY_TYPE_H2D);
-    EXPECT_EQ(ctx, nullptr);
+    ASSERT_NE(ctx, nullptr);
+    EXPECT_EQ(ctx->allocMode, JettyAllocMode::POOLED);
 }
 
 TEST_F(NpuDriverJettyTest, CreateJetty_QueryFail)
@@ -3272,6 +3358,193 @@ protected:
     Stream* stream_ = nullptr;
     Context* context_ = nullptr;
 };
+
+TEST_F(NormalModelJettyTest, CreateAndAppendWqe_RecordsSplitCopy)
+{
+    stream_->SetModel(mdl_);
+    stream_->SetAutoSplitSq(true);
+    const ScopeGuard restoreStream([this]() {
+        stream_->SetAutoSplitSq(false);
+        stream_->SetModel(nullptr);
+    });
+    mdl_->SetUseDwqe(false);
+
+    StreamJettyContext ctx;
+    SetupContextWithBuffer(ctx);
+    TaskInfo copy = {};
+    copy.stream = stream_;
+    copy.sqeNum = 1U;
+    AsyncWqeInputPara input = {};
+    input.wqeType = static_cast<uint32_t>(DRV_ASYNC_DMA_TYPE_NORMAL);
+    // The fixture's conversion stub leaves the driver output intact.
+    AsyncWqeOutputPara output = {};
+    output.wqeCnt = 2U;
+    output.fixedCnt = 1U;
+
+    ASSERT_EQ(StreamJettyHandler::CreateAndAppendWqe(&copy, &ctx, &input, &output), RT_ERROR_NONE);
+    EXPECT_FALSE(mdl_->IsUseDwqe());
+    EXPECT_EQ(ctx.filledWqeCount, 2U);
+    ASSERT_EQ(ctx.taskWqeRecords.size(), 1U);
+    EXPECT_EQ(ctx.taskWqeRecords.front().first, &copy);
+    EXPECT_EQ(ctx.taskWqeRecords.front().second.wqeCount, 2U);
+}
+
+TEST_F(NormalModelJettyTest, DwqeBindEmbedsWqeAndBuildsDevicePiTable)
+{
+    constexpr auto normalType = JettyType::JETTY_TYPE_H2D;
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    rtDavidSqe_t hostSqes[2] = {};
+    rtDavidSqe_t deviceSqes[2] = {};
+    hostSqes[1].phSqe.header.type = RT_DAVID_SQE_TYPE_PLACE_HOLDER;
+    const int32_t oldStreamId = stream_->Id_();
+    stream_->streamId_ = 7;
+    stream_->SetModel(mdl_);
+    stream_->SetAutoSplitSq(true);
+    stream_->SetSqeBuffer(RtPtrToPtr<uint8_t*>(hostSqes));
+    stream_->SetSqeBufferSize(sizeof(hostSqes));
+    stream_->SetSqBaseAddr(RtPtrToValue(deviceSqes));
+    const uint32_t oldSqDepth = stream_->GetSqDepth();
+    stream_->SetSqDepth(2U);
+    const ScopeGuard restoreStream([this, oldSqDepth, oldStreamId]() {
+        mdl_->SetIsSendSqe(false);
+        stream_->streamId_ = oldStreamId;
+        stream_->SetModel(nullptr);
+        stream_->SetAutoSplitSq(false);
+        stream_->SetSqeBuffer(nullptr);
+        stream_->SetSqeBufferSize(0U);
+        stream_->SetSqBaseAddr(0ULL);
+        stream_->SetSqDepth(oldSqDepth);
+    });
+    mdl_->SetUseDwqe(true);
+
+    JettyManager* const manager = device_->GetJettyManager();
+    ASSERT_NE(manager, nullptr);
+    auto* const ctx = manager->GetOrCreateStreamJettyContext(stream_, normalType);
+    ASSERT_NE(ctx, nullptr);
+    SetupContextWithBuffer(*ctx);
+    ctx->filledWqeCount = 1U;
+    uint8_t* const hostWqe = ctx->wqeBuffers.front().get();
+    hostWqe[0] = 0x5AU;
+    TaskInfo copy = {};
+    copy.stream = stream_;
+    copy.sqeNum = 2U;
+    ctx->taskWqeRecords.emplace_back(&copy, TaskWqeRecord{1U});
+
+    ASSERT_EQ(StreamJettyHandler::PrepareDwqeJetty(mdl_), RT_ERROR_NONE);
+    EXPECT_EQ(manager->GetStreamJettyContext(stream_->Id_(), normalType), nullptr);
+    EXPECT_EQ(manager->GetStreamJettyContext(stream_->Id_(), type), ctx);
+    EXPECT_EQ(hostSqes[1].phSqe.header.type, RT_DAVID_SQE_TYPE_PLACE_HOLDER);
+    ASSERT_EQ(StreamJettyHandler::BindJetty(stream_, type, nullptr), RT_ERROR_NONE);
+    const uint64_t handle = ctx->jettyHandle;
+    ASSERT_NE(handle, 0ULL);
+    EXPECT_EQ(std::memcmp(hostSqes + 1U, hostWqe, SQE_SIZE_UNIT), 0);
+
+    uint64_t copiedBytes = 0U;
+    auto recordCopySize = [&copiedBytes](uint64_t size) mutable {
+        copiedBytes = size;
+        return true;
+    };
+    using mockcpp::any;
+    MOCKER_CPP_VIRTUAL(device_->Driver_(), &Driver::MemCopySync)
+        .expects(exactly(3))
+        .with(any(), any(), any(), checkWith(recordCopySize), any(), any(), any())
+        .will(returnValue(RT_ERROR_DRV_ERR))
+        .then(returnValue(RT_ERROR_NONE))
+        .then(returnValue(RT_ERROR_NONE));
+
+    EXPECT_EQ(PrepareDwqePiInfo(mdl_), RT_ERROR_DRV_ERR);
+    EXPECT_EQ(ctx->jettyHandle, handle);
+    EXPECT_TRUE(mdl_->GetDwqePiInfoDevice().empty());
+
+    ASSERT_EQ(PrepareDwqePiInfo(mdl_), RT_ERROR_NONE);
+    ASSERT_EQ(mdl_->GetDwqePiInfoDevice().size(), 1U);
+    ASSERT_NE(mdl_->GetDwqePiInfoDevice().front(), nullptr);
+
+    mdl_->SetIsSendSqe(true);
+    JettyInfo newJetty = {};
+    newJetty.jettyId = 10U;
+    EXPECT_EQ(StreamJettyHandler::UpdateDwqeSqeWithJettyInfo(stream_, ctx, newJetty), RT_ERROR_NONE);
+    EXPECT_EQ(hostSqes[0].davidAsyncDmaDirectSqe.jettyId, newJetty.jettyId);
+    EXPECT_EQ(copiedBytes, sizeof(deviceSqes));
+
+    mdl_->ResetFuncCallMem(device_);
+    EXPECT_TRUE(mdl_->GetDwqePiInfoDevice().empty());
+    GlobalMockObject::verify();
+}
+
+TEST_F(NormalModelJettyTest, PrepareDwqePiInfo_RejectsCopyCountExceedingLimit)
+{
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    auto* const ctx = device_->GetJettyManager()->GetOrCreateStreamJettyContext(stream_, type);
+    ASSERT_NE(ctx, nullptr);
+    TaskInfo copy = {};
+    ctx->taskWqeRecords.resize(MAX_DWQE_MEMCPY_TASK_NUM + 1U, std::make_pair(&copy, TaskWqeRecord{1U}));
+    EXPECT_EQ(PrepareDwqePiInfo(mdl_), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(mdl_->GetDwqePiInfoDevice().empty());
+}
+
+TEST_F(NormalModelJettyTest, DwqeExecuteRejectsEmptyPiRecords)
+{
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    mdl_->SetAutoSplitSq(true);
+    mdl_->SetUseDwqe(true);
+    mdl_->SetIsSendSqe(true);
+    stream_->SetModel(mdl_);
+    const ScopeGuard clearModel([&]() { stream_->SetModel(nullptr); });
+    auto* const mgr = device_->GetJettyManager();
+    ASSERT_NE(mgr, nullptr);
+    auto* const ctx = mgr->GetOrCreateStreamJettyContext(stream_, type);
+    ASSERT_NE(ctx, nullptr);
+    ctx->allocMode = JettyAllocMode::POOLED;
+    ASSERT_EQ(mgr->PreAllocJetty(type), RT_ERROR_NONE);
+    ASSERT_EQ(mgr->BindJettyForStream(stream_->Id_(), nullptr, type), RT_ERROR_NONE);
+    const uint64_t handle = ctx->jettyHandle;
+    ASSERT_NE(handle, 0ULL);
+    EXPECT_EQ(ModelSubmitExecuteTask(mdl_, nullptr, stream_), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(mdl_->GetNeedRebindJetty());
+    EXPECT_EQ(ctx->jettyHandle, handle);
+    EXPECT_TRUE(mdl_->GetDwqePiInfoDevice().empty());
+    // Rebind on the next launch still must not submit an invalid PI table.
+    EXPECT_EQ(ModelSubmitExecuteTask(mdl_, nullptr, stream_), RT_ERROR_INVALID_VALUE);
+    EXPECT_TRUE(mdl_->GetNeedRebindJetty());
+    EXPECT_EQ(ctx->jettyHandle, handle);
+}
+
+TEST_F(NormalModelJettyTest, DwqeGeJettyStaysBoundAfterEndGraphWaitCompletes)
+{
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
+    JettyManager manager(device_->Id_());
+    mdl_->SetAutoSplitSq(true);
+    mdl_->SetUseDwqe(true);
+    mdl_->SetModelLoadComplete(true);
+    stream_->SetModel(mdl_);
+    const ScopeGuard restore([&]() {
+        GlobalMockObject::reset();
+        stream_->SetModel(nullptr);
+    });
+    MOCKER_CPP_VIRTUAL(context_->Device_(), &Device::GetJettyManager).stubs().will(returnValue(&manager));
+    auto* const ctx = manager.GetOrCreateStreamJettyContext(stream_, type);
+    ASSERT_NE(ctx, nullptr);
+    ctx->allocMode = JettyAllocMode::POOLED;
+    ASSERT_EQ(manager.PreAllocJetty(type), RT_ERROR_NONE);
+    ASSERT_EQ(manager.BindJettyForStream(stream_->Id_(), mdl_, type), RT_ERROR_NONE);
+    const uint64_t handle = ctx->jettyHandle;
+    ASSERT_NE(handle, 0ULL);
+
+    Notify notify(device_->Id_(), device_->DevGetTsId());
+    notify.SetEndGraphModel(mdl_);
+    TaskInfo waitTask = {};
+    waitTask.stream = stream_;
+    ASSERT_EQ(EndGraphNotifyWaitTaskInit(&waitTask, notify.GetNotifyId(), MAX_UINT32_NUM, &notify), RT_ERROR_NONE);
+    const ScopeGuard uninit([&]() { EndGraphNotifyWaitTaskUnInit(&waitTask); });
+    DoCompleteSuccessForEndGraphNotifyWaitTask(&waitTask, device_->Id_());
+
+    uint32_t released = 1U;
+    EXPECT_EQ(mdl_->TryRecycleResource(type, released), RT_ERROR_NONE);
+    EXPECT_EQ(released, 0U);
+    EXPECT_EQ(ctx->jettyHandle, handle);
+    EXPECT_FALSE(mdl_->GetNeedRebindJetty());
+}
 
 TEST_F(NormalModelJettyTest, RefreshModelJettyInfoList_NormalModel)
 {

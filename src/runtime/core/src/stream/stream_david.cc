@@ -43,6 +43,7 @@
 #include "capture_model_utils.hpp"
 #include "cond_handle.hpp"
 #include "kernel_utils.hpp"
+#include "jetty_manager.h"
 
 namespace cce {
 namespace runtime {

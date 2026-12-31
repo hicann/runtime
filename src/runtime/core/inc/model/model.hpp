@@ -67,6 +67,7 @@ struct MdlDestroyCallbackInfo {
 
 constexpr int32_t MODEL_ID_INVALID = -1;
 constexpr size_t MALLOC_DEV_NAME_STRING_MAX = 128U;
+constexpr size_t MAX_DWQE_MEMCPY_TASK_NUM = 6U; // 单个图使用 DWQE 模式时允许的 H2D/D2H 拷贝任务总数上限
 
 class Model : public NoCopy {
 public:
@@ -333,6 +334,16 @@ public:
 
     void SetNeedRebindJetty(bool flag) { needRebindJetty_.store(flag); }
 
+    bool IsUseDwqe() const { return useDwqe_; }
+
+    void SetUseDwqe(bool useDwqe) { useDwqe_ = useDwqe; }
+
+    std::mutex& GetTaskSubmitMutex() { return taskSubmitMutex_; }
+
+    const std::vector<void*>& GetDwqePiInfoDevice() const { return dwqePiInfoDeviceAddr_; }
+
+    void SetDwqePiInfoDevice(std::vector<void*> devAddrs) { dwqePiInfoDeviceAddr_ = std::move(devAddrs); }
+
     rtError_t BuildSqCqForAutoSplit();
     rtError_t SendSqe(void); // copy sqe to sqe addr
     rtError_t SendSqeForAutoSplit(void);
@@ -463,6 +474,9 @@ private:
     mutable std::mutex hcclStreamsMutex_;
     std::set<Stream*> hcclStreams_; // Non-owning original HCCL streams for normal models.
     uint64_t* executedTimesSvm_;
+    bool useDwqe_{false}; // 表示当前model里jetty的使用模式，true表示dwqe模式，false表示doorbell模式
+    std::mutex taskSubmitMutex_;
+    std::vector<void*> dwqePiInfoDeviceAddr_;
 };
 } // namespace runtime
 } // namespace cce

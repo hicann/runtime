@@ -1696,6 +1696,9 @@ rtError_t Context::ModelCreate(Model** const result, ModelType type)
 
     if (type == RT_MODEL_NORMAL && isHostSupport && isTsSupport && isDrvSupport) {
         newModel->SetAutoSplitSq(true);
+        if (Runtime::Instance()->GetConnectUbFlag()) {
+            newModel->SetUseDwqe(true);
+        }
     }
     modelLock_.Lock();
     models_.push_back(newModel);

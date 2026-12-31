@@ -162,8 +162,8 @@ void ToCommandBodyForCreateL2AddrTask(TaskInfo* const taskInfo, rtCommand_t* con
 rtError_t UpdateAddressTaskInit(TaskInfo* taskInfo, uint64_t devAddr, uint64_t len);
 
 uint32_t GetSqeNumForMemcopyAsync(
-    const rtMemcpyKind_t kind, bool isModelByUb = false, uint32_t cpyType = UINT32_MAX,
-    uint32_t cpyMethod = UINT32_MAX);
+    const rtMemcpyKind_t kind, bool isModelByUb = false, uint32_t cpyType = UINT32_MAX, uint32_t cpyMethod = UINT32_MAX,
+    const Stream* stm = nullptr);
 rtError_t ConvertD2DCpyType(
     const Stream* const stm, uint32_t& cpyType, const void* const srcAddr, void* const desAddr,
     bool* const isD2dCross8P = nullptr);

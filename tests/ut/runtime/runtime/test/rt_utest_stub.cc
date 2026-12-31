@@ -1861,8 +1861,11 @@ TEST_F(TinyStubTest, context_capture_info_stub)
 TEST_F(TinyStubTest, jetty_stub)
 {
     JettyManager mgr(0);
+    constexpr auto type = JettyType::JETTY_TYPE_H2D_DWQE;
     mgr.Clear();
     EXPECT_EQ(mgr.ResetJettyForSnapshotRestore(), RT_ERROR_NONE);
+    EXPECT_EQ(mgr.GetStreamJettyContext(0, type), nullptr);
+    EXPECT_EQ(mgr.UnbindJettyForStream(0, type), RT_ERROR_NONE);
 
     JettyPool* pool = new JettyPool(0);
     delete pool;
@@ -1870,7 +1873,10 @@ TEST_F(TinyStubTest, jetty_stub)
     EXPECT_EQ(StreamJettyHandler::FillNopWqeOnCaptureEnd(nullptr, JettyType::JETTY_TYPE_H2D), RT_ERROR_NONE);
     EXPECT_EQ(StreamJettyHandler::GetJettyTypeFromTask(nullptr), JettyType::JETTY_TYPE_MAX);
     EXPECT_EQ(StreamJettyHandler::HandleUbDmaTask(nullptr, JettyType::JETTY_TYPE_H2D, nullptr, nullptr), RT_ERROR_NONE);
+    EXPECT_EQ(StreamJettyHandler::BindJetty(nullptr, type, nullptr), RT_ERROR_NONE);
     EXPECT_EQ(StreamJettyHandler::RefreshModelJettyInfoList(nullptr), RT_ERROR_NONE);
+    EXPECT_EQ(StreamJettyHandler::PrepareDwqeJetty(nullptr), RT_ERROR_NONE);
+    StreamJettyHandler::RollbackDwqeJetty(nullptr);
     EXPECT_EQ(StreamJettyHandler::ReleaseJetty(nullptr, JettyType::JETTY_TYPE_H2D), RT_ERROR_NONE);
     EXPECT_EQ(StreamJettyHandler::ReleaseJetty(nullptr, JettyType::JETTY_TYPE_D2D_IN_BOARD, false), RT_ERROR_NONE);
     EXPECT_EQ(StreamJettyHandler::ReleaseJetty(nullptr, JettyType::JETTY_TYPE_D2D_CROSS_BOARD, false), RT_ERROR_NONE);

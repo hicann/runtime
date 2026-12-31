@@ -707,13 +707,14 @@ rtError_t NpuDriver::PutTsegInfo(uint32_t devid, struct halTsegInfo* tsegInfo)
 }
 
 rtError_t NpuDriver::AsyncDmaJettyCreate(
-    const uint32_t devId, const uint32_t piType, const uint32_t depth, const uint32_t dir, uint64_t* const handle)
+    const uint32_t devId, const uint32_t piType, const uint32_t depth, const uint32_t dir, uint64_t* const handle,
+    drvAsyncDmaJettyType_t jettyMode)
 {
     COND_RETURN_WARN(
         &halAsyncDmaJettyCreate == nullptr, RT_ERROR_FEATURE_NOT_SUPPORT,
         "[drv api] halAsyncDmaJettyCreate does not exist");
     struct halAsyncDmaJettyCreateIn input = {};
-    input.jettyType = DRV_ASYNC_DMA_JETTY_TYPE_NORMAL;
+    input.jettyType = jettyMode;
     input.piMode = static_cast<drvAsyncDmaJettyPiMode_t>(piType);
     input.dir = static_cast<drvAsyncDmaJettyDir_t>(dir);
     input.depth = depth;

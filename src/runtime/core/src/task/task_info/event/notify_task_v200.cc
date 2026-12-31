@@ -68,6 +68,7 @@ void ReleaseResourceForEndGraphNotifyWaitTaskOnlModel(const TaskInfo* taskInfo)
         (void)StreamJettyHandler::ReleaseJetty(stm, JettyType::JETTY_TYPE_H2D, false);
         (void)StreamJettyHandler::ReleaseJetty(stm, JettyType::JETTY_TYPE_D2D_IN_BOARD, false);
         (void)StreamJettyHandler::ReleaseJetty(stm, JettyType::JETTY_TYPE_D2D_CROSS_BOARD, false);
+        (void)StreamJettyHandler::ReleaseJetty(stm, JettyType::JETTY_TYPE_H2D_DWQE, false);
     }
     model->ClearJettyInfoList();
     model->SetNeedUpdateUBPi(false);

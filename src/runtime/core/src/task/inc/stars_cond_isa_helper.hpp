@@ -55,6 +55,8 @@ void ConvertOpToReverseOp(const rtStarsCondIsaBranchFunc3_t branchFunc, rtStarsC
 void ConstructRdmaPiValueModifyInstr(
     uint64_t piValueArrAddr, uint64_t piValueVecLength, uint64_t dfxAddr, RtStarsPivalueModifyFuncCall& fc);
 
+void ConstructDwqePiRefreshInstr(uint64_t infoAddr, DwqePiRefreshInstr& instr, uint64_t instrOffset = 0U);
+
 void ConstructNop(RtStarsCondOpNop& nop);
 
 void ConstructLoad(

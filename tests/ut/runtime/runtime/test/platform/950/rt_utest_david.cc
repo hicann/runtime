@@ -7119,7 +7119,7 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_NullContext)
     EXPECT_EQ(error, RT_ERROR_INVALID_VALUE);
 }
 
-TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_EmptyTaskWqeCounts)
+TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_EmptyTaskWqeRecords)
 {
     StreamJettyContext context;
     JettyInfo jettyInfo = {};
@@ -7130,7 +7130,7 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_EmptyTaskWqeCounts)
 TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_TaskInfoNullSkipped)
 {
     StreamJettyContext context;
-    context.taskWqeCounts.push_back({nullptr, 1});
+    context.taskWqeRecords.emplace_back(nullptr, TaskWqeRecord{1U});
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 10;
     jettyInfo.dieId = 5;
@@ -7144,7 +7144,7 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_TaskFactoryNull)
     TaskInfo taskInfo = {};
     taskInfo.stream = stream_;
     StreamJettyContext context;
-    context.taskWqeCounts.push_back({&taskInfo, 1});
+    context.taskWqeRecords.emplace_back(&taskInfo, TaskWqeRecord{1U});
     JettyInfo jettyInfo = {};
     TaskFactory* origFactory = dev_->GetTaskFactory();
     RawDevice* rawDev = dynamic_cast<RawDevice*>(dev_);
@@ -7175,7 +7175,7 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_JettyInfoFieldsUpdated)
     stream_->sqeBufferSize_ = sizeof(sqeBuffer);
 
     StreamJettyContext context;
-    context.taskWqeCounts.push_back({&taskInfo, 1});
+    context.taskWqeRecords.emplace_back(&taskInfo, TaskWqeRecord{1U});
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 10;
     jettyInfo.dieId = 5;
@@ -7209,8 +7209,8 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_MultipleTasks)
     stream_->sqeBufferSize_ = sizeof(sqeBuffer);
 
     StreamJettyContext context;
-    context.taskWqeCounts.push_back({&taskInfo0, 2});
-    context.taskWqeCounts.push_back({&taskInfo0, 3});
+    context.taskWqeRecords.emplace_back(&taskInfo0, TaskWqeRecord{2U});
+    context.taskWqeRecords.emplace_back(&taskInfo0, TaskWqeRecord{3U});
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 20;
     jettyInfo.dieId = 8;
@@ -7243,8 +7243,8 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_PartialNullTaskInfo)
     stream_->sqeBufferSize_ = sizeof(sqeBuffer);
 
     StreamJettyContext context;
-    context.taskWqeCounts.push_back({&taskInfo0, 1});
-    context.taskWqeCounts.push_back({nullptr, 2});
+    context.taskWqeRecords.emplace_back(&taskInfo0, TaskWqeRecord{1U});
+    context.taskWqeRecords.emplace_back(nullptr, TaskWqeRecord{2U});
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 15;
     jettyInfo.dieId = 3;
@@ -7279,7 +7279,7 @@ TEST_F(DavidTaskTest, UpdateUbdmaSqeWithJettyInfo_SqBaseAddrUsed)
     uint64_t sqBaseAddr = stream_->GetSqBaseAddr();
 
     StreamJettyContext context;
-    context.taskWqeCounts.push_back({&taskInfo, 1});
+    context.taskWqeRecords.emplace_back(&taskInfo, TaskWqeRecord{1U});
     JettyInfo jettyInfo = {};
     jettyInfo.jettyId = 1;
     jettyInfo.dieId = 1;

@@ -86,6 +86,12 @@ struct GraphUpdateInfo {
 
 enum class CaptureUpdateLayout : uint8_t { UNSELECTED, DYNAMIC, STATIC };
 
+struct UbDwqePiInfo {
+    void* currentPiAddr; // 指每个Jetty当前PI值对应的地址
+    uint64_t count;      // 指当前Jetty上wqe的数量
+    void* wqePiAddrArray; // 指每个wqe的pi值地址（sqe地址）*wqePiAddrArray[i] = (*currentPiAddr + i + 1) & 0xFFFF
+};
+
 class CaptureModel : public Model {
 public:
     bool SupportsFixedTask(const TaskInfo* task) const;
@@ -151,6 +157,16 @@ public:
     void InsertSingleOperStmIdAndCaptureStmId(const int32_t singleOperStmId, const int32_t captureStmId)
     {
         singleOperStmIdAndCaptureStmIdMap_[singleOperStmId].insert(captureStmId);
+    }
+
+    int32_t GetOriginalStreamId(int32_t captureStreamId) const
+    {
+        for (const auto& entry : singleOperStmIdAndCaptureStmIdMap_) {
+            if (entry.second.count(captureStreamId) != 0U) {
+                return entry.first;
+            }
+        }
+        return -1;
     }
 
     void InsertCaptureEvent(Event* const event) { captureEvents_.insert(event); }
@@ -341,8 +357,9 @@ public:
     rtError_t RestoreForSoftwareSqForOneModels(Device* const dev);
 
     rtError_t BindJettyForUbdma();
-    rtError_t RecycleAllJetty(uint32_t& h2dCount, uint32_t& d2dInBoardCount, uint32_t& d2dCrossBoardCount);
+    rtError_t RecycleJettyByType(uint32_t jettyTypeBitmap, JettyType requiredType, uint32_t& releaseNum);
     rtError_t ReleaseAllJetty();
+    rtError_t PrepareDwqeJetty();
 
     bool GetJettyBindFlag() const { return jettyBindFlag_; }
     void SetJettyBindFlag(bool bound) { jettyBindFlag_ = bound; }

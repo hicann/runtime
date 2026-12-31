@@ -17,17 +17,27 @@
 namespace cce {
 namespace runtime {
 
+constexpr uint32_t JETTY_POOL_DWQE_MAX_SIZE = 1024U;
 constexpr uint32_t JETTY_POOL_H2D_MAX_SIZE = 1024U;
 constexpr uint32_t JETTY_POOL_D2D_MAX_SIZE = 1024U;
 constexpr uint32_t JETTY_DEPTH_STANDARD = 2048U;
+constexpr uint32_t JETTY_DEPTH_DWQE = 64U;
 
 enum class JettyType : uint8_t {
-    JETTY_TYPE_H2D = 0,
+    JETTY_TYPE_H2D = 0, // NORMAL
     JETTY_TYPE_D2D_IN_BOARD = 1,
     JETTY_TYPE_D2D_CROSS_BOARD = 2,
+    JETTY_TYPE_H2D_DWQE = 3,
     JETTY_TYPE_MAX
 };
 RT_ENUM_LOG_DECLARE(JettyTypeToString, const JettyType)
+
+constexpr JettyType MODEL_JETTY_TYPES[] = {
+    JettyType::JETTY_TYPE_H2D,
+    JettyType::JETTY_TYPE_D2D_IN_BOARD,
+    JettyType::JETTY_TYPE_D2D_CROSS_BOARD,
+    JettyType::JETTY_TYPE_H2D_DWQE,
+};
 
 static inline const char* JettyTypeName(const JettyType type)
 {
@@ -38,6 +48,8 @@ static inline const char* JettyTypeName(const JettyType type)
             return "JETTY_TYPE_D2D_IN_BOARD";
         case JettyType::JETTY_TYPE_D2D_CROSS_BOARD:
             return "JETTY_TYPE_D2D_CROSS_BOARD";
+        case JettyType::JETTY_TYPE_H2D_DWQE:
+            return "JETTY_TYPE_H2D_DWQE";
         case JettyType::JETTY_TYPE_MAX:
             return "JETTY_TYPE_MAX";
         default:
@@ -57,6 +69,7 @@ struct JettyInfo {
     uint32_t depth = JETTY_DEPTH_STANDARD;
     JettyType type = JettyType::JETTY_TYPE_MAX;
     JettyState state = JettyState::FREE;
+    void* currentPiAddr = nullptr; // only for DWQE Jetty
 };
 
 class JettyPool {
@@ -74,8 +87,8 @@ public:
     /**
      * @brief 释放 Jetty（销毁并移除）
      * @param handle Jetty 句柄
-     * @param mode 分配模式：POOLED 从 h2d/d2d pool 中查找，DIRECT 从 directJettyList 中查找
-     * @param type Jetty 类型（仅 POOLED 模式使用）
+     * @param mode 普通 Jetty 分配模式，POOLED 或 DIRECT
+     * @param type Jetty 类型，POOLED 模式使用
      * @return rtError_t 错误码
      */
     rtError_t FreeJetty(uint64_t handle, JettyAllocMode mode, JettyType type);
@@ -103,6 +116,14 @@ public:
      * @return rtError_t 错误码
      */
     rtError_t AllocDirectJetty(JettyType type, uint32_t depth, JettyInfo& jettyInfo);
+
+    /**
+     * @brief 获取并初始化 DWQE Jetty 的 current PI 设备地址
+     * @param handle DWQE Jetty 句柄
+     * @param piAddr 输出参数，返回 current PI 设备地址
+     * @return rtError_t 错误码
+     */
+    rtError_t PrepareDwqePiAddr(uint64_t handle, void*& piAddr);
 
     /**
      * @brief 查询 Jetty 信息
@@ -149,6 +170,7 @@ private:
     std::vector<JettyInfo> d2dInBoardJettyPool_;
     std::vector<JettyInfo> d2dCrossBoardJettyPool_;
     std::vector<JettyInfo> directJettyList_;
+    std::vector<JettyInfo> dwqeJettyPool_;
     std::mutex poolLock_;
     bool ifHasCrossBoardJetty_{false};
 };

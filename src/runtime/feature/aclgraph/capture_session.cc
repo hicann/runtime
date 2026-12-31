@@ -874,6 +874,9 @@ rtError_t CaptureSession::StreamBeginCapture(Stream* const stm, const rtStreamCa
         (NpuDriver::CheckIsSupportFeature(ctx_->Device_()->Id_(), FEATURE_TRSDRV_SQ_SUPPORT_DYNAMIC_BIND))) {
         CaptureModel* captureModelTmp = dynamic_cast<CaptureModel*>(captureModel);
         captureModelTmp->SetSoftwareSqEnable();
+        if (Runtime::Instance()->GetConnectUbFlag()) {
+            captureModelTmp->SetUseDwqe(true);
+        }
         RT_LOG(
             RT_LOG_DEBUG, "Capture model set software sq enable, device_id=%u, model_id=%u", ctx_->Device_()->Id_(),
             captureModel->Id_());

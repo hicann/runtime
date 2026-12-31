@@ -231,6 +231,7 @@ struct rtStarsModelExeFuncCallPara_t {
     uint64_t modelExecTimesAddr;
     uint16_t sqHeadOffset;
     uint16_t sqTailOffset;
+    // 模型执行的指令 = 前处理(自定义) + RtStarsModelExeFuncCall，deltaOffset = size(前处理的指令) / sizeof(uint32_t)
     uint64_t deltaOffset;
     bool isCondTaskModelExec;
     uint16_t sqStateOffset;
@@ -306,6 +307,28 @@ struct RtStarsPivalueModifyFuncCall {
     RtStarsCondOpNop nop;
 };
 
+// Refresh DWQE PI values once per replay, before MODEL_EXECUTE activates the graph streams.
+struct DwqePiRefreshInstr {
+    RtStarsCondOpLHWI infoHi;          // LHWI loads the high bits of the UbDwqePiInfo device address into R5.
+    RtStarsCondOpLLWI infoLo;          // LLWI loads the low bits to complete the address in R5.
+    RtStarsCondOpLoad loadPiAddr;      // LDR loads info.currentPiAddr into R1.
+    RtStarsCondOpLoadImm loadCount;    // LHU loads the 64-bit WQE count, info.count, into R3.
+    RtStarsCondOpLoad loadArray;       // LDR loads info.wqePiAddrArray into R4.
+    RtStarsCondOpLoad loadPi;          // LDR loads the Jetty's current_pi from [R1] into R2.
+
+    RtStarsCondOpImmSLLI countToBytes; // SLLI converts the count in R3 to bytes (8 bytes per entry).
+    RtStarsCondOpOp calcArrayEnd;      // ADD sets R3 to the address just past the last array entry.
+    RtStarsSetCsrJumpPc jumpToLoop;    // Sets jump_pc to the loop entry at loadFieldAddr.
+
+    // Loop entry. R4 points to the current array entry.
+    RtStarsCondOpLoad loadFieldAddr; // LDR loads the WQE's sqe_bb_idx address from [R4] into R5.
+    RtStarsCondOpImm incPi;          // ADDI increments the PI in R2 for this WQE.
+    RtStarsCondOpStore writeField;   // SH writes the low 16 bits of R2 to sqe_bb_idx at [R5].
+    RtStarsCondOpImm nextEntry;      // ADDI advances R4 by 8 bytes to the next entry.
+    RtStarsCondOpBranch loop;        // BLTU jumps to loadFieldAddr while R4 is below the array end in R3.
+
+    RtStarsCondOpStore savePi;       // SH saves the low 16 bits of the last PI to current_pi at [R1].
+};
 #pragma pack(pop)
 
 } // namespace runtime

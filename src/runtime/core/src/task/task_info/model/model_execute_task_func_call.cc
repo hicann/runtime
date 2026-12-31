@@ -278,9 +278,12 @@ rtError_t ConstructFuncCallParaForModelExecuteTask(
     Stream* const stream = taskInfo->stream;
     ModelExecuteTaskInfo* modelExecuteTaskInfo = &(taskInfo->u.modelExecuteTaskInfo);
     RtStarsModelExeFuncCall funcCall = {};
-    funcCallPara.deltaOffset = 0ULL;
+
+    const size_t prefixBytes = modelExecuteTaskInfo->model->GetDwqePiInfoDevice().size() * sizeof(DwqePiRefreshInstr);
+
+    funcCallPara.deltaOffset = prefixBytes / sizeof(uint32_t);
     funcCallPara.isCondTaskModelExec = false;
-    funcCallPara.funcCallInstrSize = sizeof(funcCall);
+    funcCallPara.funcCallInstrSize = static_cast<uint16_t>(sizeof(funcCall) + prefixBytes);
     funcCallPara.checkSqStateInstrSize = sizeof(funcCall.checkSqFsm);
     funcCallPara.checkSqFsmInstrDistance = RtPtrToValue(&(funcCall.checkSqFsm.lhwi0)) - RtPtrToValue(&funcCall);
     funcCallPara.endInstrDistance = RtPtrToValue(&(funcCall.endInstr.nop)) - RtPtrToValue(&funcCall);
@@ -292,6 +295,7 @@ rtError_t ConstructFuncCallParaForModelExecuteTask(
         RtPtrToValue(&(funcCall.scanSq.u.rootModelAdapt.lhwi1)) - RtPtrToValue(&funcCall);
     funcCallPara.errInstrDistance = RtPtrToValue(&(funcCall.errInstr.err)) - RtPtrToValue(&funcCall);
     funcCallPara.deactiveSqGotoRInstrDistance = RtPtrToValue(&(funcCall.deactiveSq.gotoR)) - RtPtrToValue(&funcCall);
+
     const rtError_t ret = AllocFuncCallMemForModelExecuteTask(taskInfo, funcCallPara);
     ERROR_RETURN(ret, "alloc func call svm failed, retCode=%#x.", ret);
 
@@ -321,6 +325,7 @@ rtError_t ConstructFuncCallParaForModelExecuteTask(
         }
         funcCallPara.sqFsmSelBasAddr = baseAddr + DAVID_SIMPLE_RTSQ_FSM_SEL_REG;
     }
+
     funcCallPara.sqVirtualAddr = RtPtrToValue(stream->Device_()->GetSqVirtualArrBaseAddr_());
     funcCallPara.dfxAddr = RtPtrToValue(modelExecuteTaskInfo->model->GetDfxPtr());
     return RT_ERROR_NONE;
@@ -368,13 +373,28 @@ static rtError_t FuncCallSvmMemCopy(const Device* const dev, const Model* const 
     return RT_ERROR_NONE;
 }
 
+static rtError_t ConstructDwqePiRefreshInstrGroup(
+    TaskInfo* const taskInfo, uint8_t* const hostMem, const size_t prefixBytes)
+{
+    const auto& piInfoDevices = taskInfo->u.modelExecuteTaskInfo.model->GetDwqePiInfoDevice();
+    for (size_t i = 0U; i < piInfoDevices.size(); ++i) {
+        const size_t offset = i * sizeof(DwqePiRefreshInstr);
+        DwqePiRefreshInstr refresh = {};
+        ConstructDwqePiRefreshInstr(RtPtrToValue(piInfoDevices[i]), refresh, offset / sizeof(uint32_t));
+
+        const errno_t copyRet = memcpy_s(hostMem + offset, prefixBytes - offset, &refresh, sizeof(refresh));
+        COND_RETURN_ERROR(
+            copyRet != EOK, RT_ERROR_SEC_HANDLE, "Failed to copy DWQE PI refresh instructions, retCode=%d.", copyRet);
+    }
+    return RT_ERROR_NONE;
+}
+
 static rtError_t PrepareModelExecuteFuncCallDefault(TaskInfo* const taskInfo)
 {
-    rtError_t ret;
     Model* const model = taskInfo->u.modelExecuteTaskInfo.model;
     RtStarsModelExeFuncCall funcCall = {};
     rtStarsModelExeFuncCallPara_t funcCallPara = {};
-    ret = ConstructFuncCallParaForModelExecuteTask(taskInfo, funcCallPara);
+    rtError_t ret = ConstructFuncCallParaForModelExecuteTask(taskInfo, funcCallPara);
     COND_RETURN_ERROR(ret != RT_ERROR_NONE, ret, "construct func call para failed, retCode=%#x.", ret);
 
     RT_LOG(
@@ -386,15 +406,20 @@ static rtError_t PrepareModelExecuteFuncCallDefault(TaskInfo* const taskInfo)
         funcCallPara.streamSvmArrMax, funcCallPara.sqFsmSelBasAddr, funcCallPara.dfxAddr);
 
     ConstrucModelExeFuncCall(funcCallPara, funcCall);
-    ret = memcpy_s(
-        model->GetFuncCallHostMem(), sizeof(RtStarsModelExeFuncCall), RtPtrToPtr<void*>(&funcCall),
-        sizeof(RtStarsModelExeFuncCall));
+    auto* const hostMem = RtPtrToPtr<uint8_t*>(model->GetFuncCallHostMem());
+    const size_t prefixBytes = funcCallPara.deltaOffset * sizeof(uint32_t);
+
+    ret = ConstructDwqePiRefreshInstrGroup(taskInfo, hostMem, prefixBytes);
     COND_PROC_RETURN_ERROR_MSG_INNER(
-        ret != EOK, RT_ERROR_SEC_HANDLE, (void)FreeFuncCallHostMemAndSvmMem(taskInfo),
-        "Failed to call memcpy_s to copy funcCall, src=%p, dest=%p, dest_max=%zu, count=%zu, retCode=%#x.",
-        RtPtrToPtr<void*>(&funcCall), model->GetFuncCallHostMem(), sizeof(RtStarsModelExeFuncCall),
-        sizeof(RtStarsModelExeFuncCall), ret);
-    return ret;
+        ret != RT_ERROR_NONE, ret, (void)FreeFuncCallHostMemAndSvmMem(taskInfo),
+        "Failed to construct DWQE PI refresh instructions, retCode=%#x.", static_cast<uint32_t>(ret));
+
+    const errno_t copyRet = memcpy_s(hostMem + prefixBytes, sizeof(funcCall), &funcCall, sizeof(funcCall));
+    COND_PROC_RETURN_ERROR_MSG_INNER(
+        copyRet != EOK, RT_ERROR_SEC_HANDLE, (void)FreeFuncCallHostMemAndSvmMem(taskInfo),
+        "Failed to call memcpy_s to copy funcCall, src=%p, dest=%p, dest_max=%zu, count=%zu, retCode=%d.",
+        RtPtrToPtr<void*>(&funcCall), hostMem + prefixBytes, sizeof(funcCall), sizeof(funcCall), copyRet);
+    return RT_ERROR_NONE;
 }
 
 rtError_t PrepareSqeInfoForModelExecuteTask(TaskInfo* const taskInfo)

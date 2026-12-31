@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <mutex>
 #include <algorithm>
 #include <limits>
 #include <string>
@@ -21,6 +22,9 @@
 #include "npu_driver.hpp"
 #include "stream_david.hpp"
 #include "profiler_c.hpp"
+#include "capture_model.hpp"
+#include "context.hpp"
+#include "jetty_manager.h"
 
 namespace cce {
 namespace runtime {
@@ -76,6 +80,12 @@ rtError_t MemcopyAsyncPtr(
     error = DavidSendTask(cpyAsyncTask, dstStm);
     ERROR_RETURN_MSG_INNER(
         error, "Failed to submit task (stream_id=%d), retCode=%#x.", stm->Id_(), static_cast<uint32_t>(error));
+
+    Model* const model = dstStm->Model_();
+    if (model != nullptr && (dstStm->IsSoftwareSqEnable() || dstStm->IsAutoSplitSq())) {
+        model->SetUseDwqe(false);
+    }
+
     tskErrRecycle.ReleaseGuard();
     stm->StreamUnLock();
     SET_THREAD_TASKID_AND_STREAMID(dstStm->GetExposedStreamId(), cpyAsyncTask->taskSn);
@@ -134,6 +144,10 @@ rtError_t Memcpy2DAsync(
     ERROR_RETURN_MSG_INNER(
         error, "Failed to submit task (stream_id=%d), pos=%u, retCode=%#x.", stm->Id_(), pos,
         static_cast<uint32_t>(error));
+    Model* const model = dstStm->Model_();
+    if (model != nullptr && (dstStm->IsSoftwareSqEnable() || dstStm->IsAutoSplitSq())) {
+        model->SetUseDwqe(false);
+    }
     tskErrRecycle.ReleaseGuard();
     stm->StreamUnLock();
     SET_THREAD_TASKID_AND_STREAMID(dstStm->GetExposedStreamId(), taskAsync2d->taskSn);
@@ -188,6 +202,10 @@ rtError_t MemcopyBatchAsync(
     ERROR_RETURN_MSG_INNER(
         error, "Failed to submit task (stream_id=%d), pos=%u, retCode=%#x.", stm->Id_(), pos,
         static_cast<uint32_t>(error));
+    Model* const model = dstStm->Model_();
+    if (model != nullptr && (dstStm->IsSoftwareSqEnable() || dstStm->IsAutoSplitSq())) {
+        model->SetUseDwqe(false);
+    }
     tskErrRecycle.ReleaseGuard();
     stm->StreamUnLock();
     SET_THREAD_TASKID_AND_STREAMID(dstStm->Id_(), taskAsyncBatch->taskSn);
@@ -269,7 +287,23 @@ rtError_t MemcopyAsync(
         error = ConvertD2DCpyType(stm, transType, src, dst);
         ERROR_RETURN_MSG_INNER(error, "ConvertD2DCpyType failed, retCode=%#x.", static_cast<uint32_t>(error));
     }
-    const uint32_t sqeNum = GetSqeNumForMemcopyAsync(kind, isModelByUb(stm), transType);
+
+    const bool modelByUb = isModelByUb(stm);
+    std::unique_lock<std::mutex> taskSubmitLock;
+    if (modelByUb) {
+        Model* model = nullptr;
+        {
+            const std::lock_guard<std::mutex> lock(stm->GetCaptureLock());
+            const Stream* const captureStream = stm->GetCaptureStream();
+            model = captureStream != nullptr ? captureStream->Model_() : stm->Model_();
+        }
+        if (model != nullptr) {
+            taskSubmitLock = std::unique_lock<std::mutex>(model->GetTaskSubmitMutex());
+        }
+    }
+
+    const uint32_t sqeNum = GetSqeNumForMemcopyAsync(
+        kind, modelByUb, transType, static_cast<uint32_t>(rtAsyncCpyMethod::RT_ASYNC_CPY), stm);
     uint32_t pos = 0xFFFFU;
     Stream* dstStm = stm;
     std::function<void()> const errRecycle = [&rtMemcpyAsyncTask, &stm, &pos, &dstStm]() {
@@ -302,6 +336,9 @@ rtError_t MemcopyAsync(
         static_cast<uint32_t>(error));
     tskErrRecycle.ReleaseGuard();
     stm->StreamUnLock();
+    if (taskSubmitLock.owns_lock()) {
+        taskSubmitLock.unlock();
+    }
     SET_THREAD_TASKID_AND_STREAMID(dstStm->GetExposedStreamId(), rtMemcpyAsyncTask->taskSn);
     error = SubmitTaskPostProc(dstStm, pos);
     ERROR_RETURN_MSG_INNER(
@@ -439,6 +476,15 @@ rtError_t MemcopyAsyncForUBDma(
     ERROR_RETURN_MSG_INNER(
         error, "Get host VMM address segments failed, count=%" PRIu64 ", retCode=%#x.", cpySize,
         static_cast<uint32_t>(error));
+
+    if (rangeCnt > 1U) {
+        const Stream* const captureStream = stm->GetCaptureStream();
+        const Stream* const graphStream = captureStream != nullptr ? captureStream : stm;
+        Model* const model = graphStream->Model_();
+        if (model != nullptr) {
+            model->SetUseDwqe(false);
+        }
+    }
 
     uint64_t totalSize = 0U;
     for (uint32_t i = 0U; i < rangeCnt; ++i) {
