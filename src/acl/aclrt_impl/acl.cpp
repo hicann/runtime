@@ -553,7 +553,7 @@ aclError aclFinalizeInternal()
     if (DlogReportFinalize() != 0) {
         ACL_LOG_WARN("Cannot init device's log module");
     }
-    acl::ResourceStatistics::GetInstance().TraverseStatistics();
+
     const int32_t profRet = MsprofFinalize();
     if (profRet != MSPROF_ERROR_NONE) {
         ACL_LOG_CALL_ERROR("[Finalize][Profiling]Failed to call MsprofFinalize, prof errorCode = %d.", profRet);
