@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #include "test/rt_utest_api.hpp"
+#include "global_state_manager.hpp"
 #include "uvm_callback.hpp"
 
 using namespace testing;
@@ -192,6 +193,21 @@ TEST_F(UvmApiTest, memcpy_async_uvm_to_uvm)
 
     error = rtFree(hostPtr);
     EXPECT_EQ(error, RT_ERROR_NONE);
+}
+
+TEST_F(UvmApiTest, rtMemManagedPrefetchAsync_ChecksSnapshotLock)
+{
+    MOCKER_CPP(&GlobalStateManager::WaitIfLocked).expects(once());
+    const rtMemManagedLocation location = {rtMemLocationTypeHost, 0};
+    EXPECT_EQ(rtMemManagedPrefetchAsync(nullptr, 1U, location, 0U, nullptr), ACL_ERROR_RT_PARAM_INVALID);
+}
+
+TEST_F(UvmApiTest, rtMemManagedPrefetchBatchAsync_ChecksSnapshotLock)
+{
+    MOCKER_CPP(&GlobalStateManager::WaitIfLocked).expects(once());
+    EXPECT_EQ(
+        rtMemManagedPrefetchBatchAsync(nullptr, nullptr, 1U, nullptr, nullptr, 1U, 0U, nullptr),
+        ACL_ERROR_RT_PARAM_INVALID);
 }
 
 TEST_F(UvmApiTest, rtMemManagedPrefetchAsync_abnormal_para)
