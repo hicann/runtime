@@ -313,18 +313,19 @@ build_rts() {
   mk_dir "${BUILD_PATH}"
   cd "${BUILD_PATH}"
 
-  CMAKE_ARGS="-DENABLE_OPEN_SRC=True \
-              -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
-              -DCMAKE_INSTALL_PREFIX=${OUTPUT_PATH} \
-              -DCANN_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH} \
-              -DENABLE_ASAN=${ENABLE_ASAN} \
-              -DENABLE_COV=${ENABLE_COV} \
-              -DENABLE_UT=${ENABLE_UT}"
+  local cmake_args=(
+    "-DENABLE_OPEN_SRC=True"
+    "-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}"
+    "-DCMAKE_INSTALL_PREFIX=${OUTPUT_PATH}"
+    "-DCANN_3RD_LIB_PATH=${ASCEND_3RD_LIB_PATH}"
+    "-DENABLE_ASAN=${ENABLE_ASAN}"
+    "-DENABLE_COV=${ENABLE_COV}"
+    "-DENABLE_UT=${ENABLE_UT}"
+  )
 
-  echo "CMAKE_ARGS=${CMAKE_ARGS}"
-  cmake ${CMAKE_ARGS} ..
-  if [ $? -ne 0 ]; then
-    echo "execute command: cmake ${CMAKE_ARGS} .. failed."
+  echo "CMAKE_ARGS=${cmake_args[*]}"
+  if ! cmake "${cmake_args[@]}" ..; then
+    echo "execute command: cmake ${cmake_args[*]} .. failed."
     return 1
   fi
 
@@ -445,24 +446,24 @@ run_ut() {
 
     if [[ "X$ENABLE_COV" = "Xon" ]]; then
       echo "Generated coverage statistics, please wait..."
-      cd ${BASEPATH}
-      rm -rf ${BASEPATH}/cov
-      mkdir -p ${BASEPATH}/cov
+      cd "${BASEPATH}"
+      rm -rf "${BASEPATH}/cov"
+      mkdir -p "${BASEPATH}/cov"
       echo "WARNING: If an error occurs due to the version of the lcov tool, please select the appropriate parameters according to the prompts for adaptation."
       local os_version=""
       if [ -f /etc/os-release ]; then
         os_version="$(grep '^VERSION_ID=' /etc/os-release | cut -d '=' -f 2 | tr -d '"')"
       fi
       if [[ "${os_version}" == "24.04" ]]; then
-        lcov -c -d ${ut_dir} -o cov/tmp.info --ignore-errors mismatch,gcov,source,negative
+        lcov -c -d "${ut_dir}" -o cov/tmp.info --ignore-errors mismatch,gcov,source,negative
         lcov -r cov/tmp.info '/usr/*' "${OUTPUT_PATH}/*" "${BASEPATH}/tests/*" \
           "${ASCEND_3RD_LIB_PATH}/*" "${BASEPATH}/build/*" -o cov/coverage.info --ignore-errors mismatch,unused
       else
-        lcov -c -d ${ut_dir} -o cov/tmp.info
+        lcov -c -d "${ut_dir}" -o cov/tmp.info
         lcov -r cov/tmp.info '/usr/*' "${OUTPUT_PATH}/*" "${BASEPATH}/tests/*" \
           "${ASCEND_3RD_LIB_PATH}/*" "${BASEPATH}/build/*" -o cov/coverage.info
       fi
-      cd ${BASEPATH}/cov
+      cd "${BASEPATH}/cov"
       genhtml coverage.info
     fi
   else
@@ -483,7 +484,7 @@ main() {
   # build start
   echo "---------------- build start ----------------"
   g++ -v
-  mk_dir ${OUTPUT_PATH}
+  mk_dir "${OUTPUT_PATH}"
   build_rts
   if [[ "$?" -ne 0 ]]; then
     echo "build failed.";
